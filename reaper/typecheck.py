@@ -31,6 +31,21 @@ ANY = "Any"
 NOTHING = "Nothing"
 NUMERIC = {"Int", "Float", "Number", "i8", "u8", "i16", "u16", "i32", "u32", "i64", "u64", "isize", "usize"}
 
+SUPPORTED_EFFECTS = frozenset({
+    "console", "filesystem", "network", "clock", "native",
+    "process", "device", "unsafe", "allocate", "synchronize",
+})
+SUPPORTED_TRAITS = frozenset({"Numeric", "Copy", "Clone", "Eq", "Ord", "Display"})
+BUILTIN_EFFECTS: dict[str, str] = {
+    "say": "console", "ask": "console",
+    "file_open": "filesystem", "file_read": "filesystem",
+    "file_write": "filesystem", "file_close": "filesystem", "with_file": "filesystem",
+    "ffi_open": "native", "ffi_bind": "native", "ffi_close": "native",
+    "pytyliki_open": "native",
+    "heap_collect": "allocate", "region_begin": "allocate", "region_end": "allocate",
+    "consent_check": "unsafe", "consent_revoke": "unsafe",
+}
+
 BUILTIN_ARITY: dict[str, tuple[int, int | None]] = {
     "divmod_euclidean": (2, 2), "euclidean_divmod": (2, 2),
     "quotient": (2, 2), "remainder": (2, 2), "is_divisible": (2, 2),
