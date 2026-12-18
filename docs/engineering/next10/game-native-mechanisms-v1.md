@@ -28,17 +28,17 @@
 |---:|---|---|---|---|---|
 | 1 | Reconcile Game Forge, System ABI and workstream ownership | Exact current contracts and AGENTS.md inspected | Keep native/OS ownership out of Reaper source | High | Verified |
 | 2 | Extend the existing host ABI for GPU/audio and durable filesystem sync | Stable operation IDs, separate capability bits, count/lookups and denial tests | Do not expose GPU reset or global input | High | In progress |
-| 3 | Implement deterministic 2D rigid-body solver in Reaper | Fixed-point OBB bodies, integration, SAT, angular impulses, friction and positional correction | Bound body count and every numeric field; reject malformed worlds | Medium | Ready |
-| 4 | Implement Reaper GPU command/resource and frame contracts | Validated target, frame, resource, pipeline and fence records | Host owns device/driver submission | High | Ready |
-| 5 | Implement audio-device session and buffer contracts | Device config, generations, bounded PCM periods and lifecycle transitions | No real-time callback is run by the Reaper interpreter | High | Ready |
-| 6 | Implement focused system-input, network and HMAC authentication policy | Focus-bound events, bounded packet envelopes, replay window, opaque key handles and verified host result | No global input capture; no home-grown crypto | High | Ready |
-| 7 | Implement transactional durable snapshot protocol | WAL sequence, sync acknowledgement, atomic publish and crash-recovery decisions | Never claim durable commit from a write acknowledgement | High | Ready |
-| 8 | Add positive, malformed, negative, boundary and deterministic fixtures | Tree-walk/VM conformance manifest + C host ABI regression tests | Reference-runtime pass is not device qualification | Medium | Ready |
-| 9 | Update docs, requirement traceability and maturity states | Every new conformance case mapped; host limitations explicit | Avoid promoting descriptors to implementations | High | Ready |
-| 10 | Run CI, review diff and report target gates | CI green plus external host qualification evidence for any actual device claim | Queued checks remain unverified; report exact blockers | Medium | Predicted |
+| 3 | Implement deterministic 2D rigid-body solver in Reaper | Fixed-point OBB bodies, integration, SAT, angular impulses, friction and positional correction; tests include fixed wall collision, tangential friction and off-centre torque | Broad-phase, other shapes, CCD, joints and 3D remain out of v1 | Medium | In progress |
+| 4 | Implement Reaper GPU command/resource and frame contracts | Reaper device, resource, frame, command, byte-budget and fence validators; C17 GPU_INFO/GPU_RESOURCE/GPU_SUBMIT dispatch IDs | A real Vulkan/D3D/Metal adapter and device run remain external | High | In progress |
+| 5 | Implement audio-device session and buffer contracts | Reaper format/period/queue validation, stream lifecycle, AUDIO_DEVICE dispatch IDs | Real WASAPI/CoreAudio/ALSA callback and underrun tests remain host-side | High | In progress |
+| 6 | Implement focused system-input, network and HMAC authentication policy | Reaper focus-generation event state, bounded session/packet/replay checks, opaque key handle and exact HMAC context result binding | Actual input broker, sockets, key provider and cryptographic vectors remain external | High | In progress |
+| 7 | Implement transactional durable snapshot protocol | Reaper snapshot state machine plus fs.sync/fs.sync_directory/fs.atomic_replace host operations | Actual fsync semantics and power-loss recovery need a real storage adapter | High | In progress |
+| 8 | Add positive, malformed, negative, boundary and deterministic fixtures | Reaper fixture is registered; C test checks 67 dispatch operations and capability denial; 21 cases map to 21 requirements | No source fixture or C regression has run yet in this execution environment | Medium | In progress |
+| 9 | Update docs, requirement traceability and maturity states | Docs, Game Forge and roadmap maturity updated; all 21 fixtures have a requirement mapping, no duplicate IDs or orphan cases | Keep partial/delegated states honest | High | Verified |
+| 10 | Run CI, review diff and report target gates | PR #941 remains open and mergeable; CI jobs must conclude green before merge; real target adapters require separate hardware evidence | All current GitHub Actions jobs are queued/pending; local clone failed because github.com DNS was unavailable | Medium | In progress |
 
 ## Evidence log
 
 - Repository boundary and native host ABI inspected on the current PR head.
 - Work starts on the existing PR #941 branch; no direct main writes or merges.
-- The Reaper layer will implement algorithms, validators, protocol state and typed host requests. Actual GPU/audio drivers, OS input acquisition, socket execution, key custody, fsync and kernel calls remain trusted adapter responsibilities until their target implementations and integration tests exist.
+- Reaper now contains the bounded Q16.16 2D OBB solver; GPU/audio/focused-input/network/HMAC/durable-store request contracts; and 15 additive C17 host-dispatch operations (five GPU, seven audio, three durable-filesystem).
