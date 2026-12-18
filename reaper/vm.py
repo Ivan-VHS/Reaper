@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .debugger import DebuggerStopped
-from .errors import ReaperRuntimeError
+from .errors import ExecutionLimitError, ReaperRuntimeError
 from .ir import CanonicalIR, IRFunction, IRInstruction, verify
 from .runtime import Builtin, Environment, _is_register_number
 from .lexer import Token
@@ -18,7 +18,7 @@ _OPCODES = {
         "CONST", "LOAD", "DEFINE", "DEFINE_REGISTER", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
         "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
         "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
-        "CALL", "PIPE_CALL", "BINARY", "BUILD_MAP", "AND_JUMP", "OR_JUMP", "IMPORT", "EXPORT", "MAZA",
+        "CALL", "PIPE_CALL", "BINARY", "BUILD_MAP", "AND_JUMP", "OR_JUMP", "IMPORT", "EXPORT", "MAZA", "ATTEMPT",
     ), start=1)
 }
 _OPCODE_NAMES = {value: key for key, value in _OPCODES.items()}
@@ -59,6 +59,13 @@ def assemble(module: CanonicalIR) -> BytecodeProgram:
             if instruction.op == "MAKE_FUNCTION":
                 function = argument
                 argument = (function.name, function.parameters, encode(function.code))
+            elif instruction.op == "ATTEMPT":
+                body_code, handlers, final_code = argument
+                argument = (
+                    encode(body_code.code),
+                    tuple((kind, name, encode(handler.code)) for kind, name, handler in handlers),
+                    encode(final_code.code) if final_code is not None else None,
+                )
             result.append(BytecodeInstruction(
                 _OPCODES[instruction.op], argument, instruction.token, instruction.span
             ))
@@ -270,21 +277,26 @@ class VirtualMachine:
                 else:
                     stack.pop()
             elif name == "ATTEMPT":
-                recover_name, body_code, recover_code, final_code = instruction.argument
+                body_code, handlers, final_code = instruction.argument
                 try:
                     try:
-                        self._execute(body_code, Environment(environment), allow_return)
+                        self._execute(body_code, environment, allow_return)
                     except ExecutionLimitError:
                         raise
                     except ReaperRuntimeError as error:
-                        if recover_code is None:
+                        selected = next(
+                            (item for item in handlers if item[0] is None or item[0] == error.kind),
+                            None,
+                        )
+                        if selected is None:
                             raise
+                        _kind, recover_name, recover_code = selected
                         recovery_environment = Environment(environment)
-                        recovery_environment.define(recover_name, str(error))
-                        self._execute(recover_code, recovery_environment, allow_return)
+                        recovery_environment.define(recover_name, error.as_failure_context())
+                        self._execute(recover_code, environment, allow_return)
                 finally:
                     if final_code is not None:
-                        self._execute(final_code, Environment(environment), allow_return)
+                        self._execute(final_code, environment, allow_return)
             elif name == "IMPORT":
                 specifier, alias = instruction.argument
                 exports = self.interpreter.module_loader.load(specifier, self.interpreter.filename)
