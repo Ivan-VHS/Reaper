@@ -1,0 +1,150 @@
+# Ponble combat policy v1.
+# Pure, deterministic rules extracted from the Ponble 0.6.x combat contract.
+# This module does not render frames, access devices, or execute host effects.
+
+export make PONBLE_COMBAT_POLICY_SCHEMA := "reaper.ponble-combat-policy/v1"
+export make PONBLE_MAX_PLAN_INPUTS := 10
+export make PONBLE_MAX_STAMINA := 100
+export make PONBLE_DODGE_COST := 22
+export make PONBLE_PARRY_COST := 20
+export make PONBLE_FAKE_OUT_COST := 14
+export make PONBLE_CELL_DURATION_MS := 780
+export make PONBLE_PERFECT_GUARD_START_MS := 580
+
+export craft ponble_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 {
+        yield false
+    }
+    yield value >= minimum and value <= maximum
+}
+
+export craft ponble_action_valid(action) {
+    yield action == "P" or action == "K" or action == "G" or
+        action == "F" or action == "D" or action == "R"
+}
+
+export craft ponble_plan_valid(actions) {
+    when kind(actions) != "list" or size(actions) > PONBLE_MAX_PLAN_INPUTS {
+        yield false
+    }
+    each action in actions {
+        when not ponble_action_valid(action) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft ponble_action_cost(action) {
+    when action == "D" { yield PONBLE_DODGE_COST }
+    when action == "R" { yield PONBLE_PARRY_COST }
+    when action == "F" { yield PONBLE_FAKE_OUT_COST }
+    yield 0
+}
+
+export craft ponble_action_admissible(action, stamina) {
+    when not ponble_action_valid(action) or
+         not ponble_integer_between(stamina, 0, PONBLE_MAX_STAMINA) {
+        yield false
+    }
+    yield stamina >= ponble_action_cost(action)
+}
+
+export craft ponble_stamina_recover(current, amount) {
+    when not ponble_integer_between(current, 0, PONBLE_MAX_STAMINA) or
+         not ponble_integer_between(amount, 0, PONBLE_MAX_STAMINA) {
+        yield 0
+    }
+    when current + amount > PONBLE_MAX_STAMINA {
+        yield PONBLE_MAX_STAMINA
+    }
+    yield current + amount
+}
+
+export craft ponble_guard_recover(current) {
+    yield ponble_stamina_recover(current, 12)
+}
+
+export craft ponble_neutral_recover(current) {
+    yield ponble_stamina_recover(current, 4)
+}
+
+export craft ponble_parry_counter_damage(incoming_damage, is_ren) {
+    when not ponble_integer_between(incoming_damage, 0, 9007199254740991) or
+         kind(is_ren) != "boolean" {
+        yield 0
+    }
+    vary counter := 55
+    when incoming_damage // 5 > counter {
+        change counter := incoming_damage // 5
+    }
+    when is_ren {
+        change counter := counter * 130 // 100
+    }
+    yield counter
+}
+
+export craft ponble_perfect_guard_allowed(action, elapsed_ms, unblockable) {
+    when (action != "G" and action != "R") or
+         not ponble_integer_between(elapsed_ms, 0, PONBLE_CELL_DURATION_MS) or
+         kind(unblockable) != "boolean" or unblockable {
+        yield false
+    }
+    yield elapsed_ms >= PONBLE_PERFECT_GUARD_START_MS and
+        elapsed_ms <= PONBLE_CELL_DURATION_MS
+}
+
+export craft ponble_perfect_guard_counter(is_ren) {
+    when kind(is_ren) != "boolean" { yield 0 }
+    when is_ren { yield 156 }
+    yield 120
+}
+
+export craft ponble_damage_after_heat(base_damage, heat_points, is_akira) {
+    when not ponble_integer_between(base_damage, 0, 9007199254740991) or
+         not ponble_integer_between(heat_points, 0, 100) or
+         kind(is_akira) != "boolean" {
+        yield 0
+    }
+    vary penalty_per_point := 15
+    when is_akira {
+        change penalty_per_point := 10
+    }
+    vary retained_percent := 100 - heat_points * penalty_per_point
+    when retained_percent < 0 {
+        change retained_percent := 0
+    }
+    yield base_damage * retained_percent // 100
+}
+
+export craft ponble_overdrive_damage(base_damage, momentum) {
+    when not ponble_integer_between(base_damage, 0, 9007199254740991) or
+         not ponble_integer_between(momentum, 0, 100) {
+        yield 0
+    }
+    when momentum >= 100 {
+        yield base_damage * 125 // 100
+    }
+    yield base_damage
+}
+
+export craft ponble_finisher_allowed(target_hp, maximum_hp, cell, move_code) {
+    when not ponble_integer_between(target_hp, 0, 9007199254740991) or
+         not ponble_integer_between(maximum_hp, 1, 9007199254740991) or
+         not ponble_integer_between(cell, 1, 8) {
+        yield false
+    }
+    when cell < 7 or cell > 8 or move_code != "PKPK" {
+        yield false
+    }
+    yield target_hp * 100 < maximum_hp * 15
+}
+
+export craft ponble_desperation_ready(current_hp, maximum_hp, route) {
+    when not ponble_integer_between(current_hp, 0, 9007199254740991) or
+         not ponble_integer_between(maximum_hp, 1, 9007199254740991) or
+         not ponble_plan_valid(route) or size(route) != 5 {
+        yield false
+    }
+    yield current_hp * 100 < maximum_hp * 35
+}
