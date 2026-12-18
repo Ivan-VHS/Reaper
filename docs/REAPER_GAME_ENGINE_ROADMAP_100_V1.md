@@ -61,7 +61,7 @@ The Reaper module exposes:
 - `game_engine_roadmap_100_count_maturity(rows, maturity)`
 - `game_engine_roadmap_100_validate()`
 
-The Reaper source fixture is `tests/game_engine_roadmap_100.rpr`. Run it with the repository's existing Reaper reference runner in tree-walk and VM modes; the business logic and fixture remain Reaper source. The fixture checks the 101-record index, stable endpoints, lookup, maturity counts and fail-closed duplicate detection. It does not prove GPU/audio/physics/network mechanisms or full native backend parity.
+The Reaper source fixture is `tests/game_engine_roadmap_100.rpr`. The executable pure-logic layer is `backend/game_engine_logic.rpr`, with a second fixture at `tests/game_engine_logic.rpr`. It adds bounded Reaper algorithms for fixed-step timing, 2D collision tests, motion suffix recognition, hit priority/hitstop, animation-frame advancement, render/audio intent validation, replay ordering, rollback policy, snapshot envelopes, script quotas, AI admission, achievements and telemetry. Run it with the repository's existing Reaper reference runner in tree-walk and VM modes; the business logic and fixture remain Reaper source. The fixture checks the 101-record index, stable endpoints, lookup, maturity counts and fail-closed duplicate detection. It does not prove GPU/audio/physics/network mechanisms or full native backend parity.
 
 ## Next implementation gates
 
