@@ -334,6 +334,7 @@ class RuntimeTests(unittest.TestCase):
 
     def test_typed_failure_constructors_have_distinct_semantics(self) -> None:
         cases = {
+            "error": ("RPR-R0100", "false", "inspect"),
             "bug": ("RPR-B0100", "false", "inspect-source"),
             "mistake": ("RPR-M0100", "false", "correct-input"),
             "fault": ("RPR-F0100", "true", "restore-resource-or-environment"),
@@ -380,10 +381,6 @@ class RuntimeTests(unittest.TestCase):
         for keyword in ("raise", "fail"):
             for engine in ("treewalk", "vm"):
                 output: list[str] = []
-                Interpreter(output=output.append).run(
-                    f'{keyword} "manual failure"\n',
-                    engine=engine,
-                ) if False else None
                 source = f'''
                 attempt {{ {keyword} "manual failure" }}
                 recover failure {{ emit error_kind(failure) }}
