@@ -7,6 +7,9 @@
 
 ## Purpose
 
+See the [portfolio alignment audit](ECOSYSTEM_ALIGNMENT_AUDIT_V1.md) for the inspected repository inventory, current integration maturity and remaining source-modernization work.
+
+
 This document defines how the ten currently connected Ivan-VHS repositories share language policy, code quality and integration contracts without collapsing their separate products into one codebase. It sits above the narrower [Reaper Backend Federation v1](REAPER_BACKEND_FEDERATION_V1.md): the backend federation covers only repositories with a real backend or adapter relationship; this portfolio registry also records source-contract, CI-conformance and documentation-governance relationships.
 
 ## Authority and ownership
