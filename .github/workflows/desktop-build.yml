@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: reaper-desktop-\${{ github.ref }}
+  group: reaper-desktop-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -72,7 +72,7 @@ jobs:
           retention-days: 90
 
   build-unix:
-    name: Reaper Studio / \${{ matrix.platform }}
+    name: Reaper Studio / ${{ matrix.platform }}
     strategy:
       fail-fast: false
       matrix:
@@ -81,7 +81,7 @@ jobs:
             platform: linux-x86_64
           - os: macos-14
             platform: macos-native
-    runs-on: \${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -113,18 +113,18 @@ jobs:
             "dist/Reaper-Studio.app/Contents/MacOS/Reaper-Studio" --smoke-test
             mkdir -p package
             ditto "dist/Reaper-Studio.app" "package/Reaper-Studio.app"
-            ditto -c -k --sequesterRsrc --keepParent package "Reaper-Studio-\${{ matrix.platform }}.zip"
+            ditto -c -k --sequesterRsrc --keepParent package "Reaper-Studio-${{ matrix.platform }}.zip"
           else
             "dist/Reaper-Studio" --smoke-test
             mkdir -p package
             cp "dist/Reaper-Studio" package/
             cp README.md LICENSE package/
-            (cd package && zip -qr "../Reaper-Studio-\${{ matrix.platform }}.zip" .)
+            (cd package && zip -qr "../Reaper-Studio-${{ matrix.platform }}.zip" .)
           fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: Reaper-Studio-\${{ matrix.platform }}
-          path: Reaper-Studio-\${{ matrix.platform }}.zip
+          name: Reaper-Studio-${{ matrix.platform }}
+          path: Reaper-Studio-${{ matrix.platform }}.zip
           if-no-files-found: error
           retention-days: 90
 
@@ -152,9 +152,9 @@ jobs:
           upload-artifact: false
       - name: Generate release manifest and SHA-256 checksums
         env:
-          SOURCE_COMMIT: \${{ github.sha }}
-          SOURCE_REF: \${{ github.ref }}
-          RELEASE_VERSION: \${{ github.ref_name }}
+          SOURCE_COMMIT: ${{ github.sha }}
+          SOURCE_REF: ${{ github.ref }}
+          RELEASE_VERSION: ${{ github.ref_name }}
         run: |
           python - <<'PY'
           import hashlib, json, os
