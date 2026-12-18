@@ -1,5 +1,5 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$schema": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/ecosystem-repository-registry.v1.schema.json",
   "schema": "ivan-vhs.ecosystem-repository-registry/v1",
   "version": 1,
   "owner": {
