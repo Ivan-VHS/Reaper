@@ -125,6 +125,15 @@ endif()
 add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
 target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+# Typed C17 preflight for explicit Reaper repository-rule host requests.
+add_library(reaper_repo_rule_host_contract STATIC src/repo_rule_host_contract.c)
+target_include_directories(reaper_repo_rule_host_contract PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_repo_rule_host_contract PRIVATE /W4)
+else()
+    target_compile_options(reaper_repo_rule_host_contract PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Strict, statically typed C17 representations for fixed domain contracts.
 add_library(reaper_strict_types_v1 STATIC src/strict_types_v1.c)
 target_include_directories(reaper_strict_types_v1 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -170,7 +179,7 @@ target_include_directories(reaper_architecture PUBLIC ${CMAKE_CURRENT_SOURCE_DIR
 set(_reaper_static_leaf_targets
     reaper_locale_tag reaper_capability_suite reaper_hardware
     reaper_system_features reaper_evolution reaper_lineage
-    reaper_architecture reaper_snapshot_audit
+    reaper_architecture reaper_snapshot_audit reaper_repo_rule_host_contract
 )
 set_target_properties(${_reaper_static_leaf_targets} PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
@@ -482,6 +491,11 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-snapshot-audit-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-snapshot-audit-tests)
  add_test(NAME native-snapshot-audit COMMAND reaper-snapshot-audit-tests)
+
+ add_executable(reaper-repo-rule-host-contract-tests tests/test_repo_rule_host_contract.c)
+ target_link_libraries(reaper-repo-rule-host-contract-tests PRIVATE reaper_repo_rule_host_contract)
+ reaper_enable_native_test_assertions(reaper-repo-rule-host-contract-tests)
+ add_test(NAME native-repo-rule-host-contract COMMAND reaper-repo-rule-host-contract-tests)
 
  add_executable(reaper-processor-control-tests tests/test_processor_control.c)
  target_link_libraries(reaper-processor-control-tests PRIVATE reaper_core)
