@@ -12,6 +12,8 @@ assert(not ponble["ponble_plan_valid"](too_long_plan), "more than ten raw inputs
 assert(ponble["ponble_action_cost"]("D") == 22, "Dodge costs 22 stamina")
 assert(ponble["ponble_action_cost"]("R") == 20, "Parry costs 20 stamina")
 assert(ponble["ponble_action_cost"]("F") == 14, "Fake-Out costs 14 stamina")
+assert(ponble["ponble_action_cost"]("G") == 0, "Guard does not consume stamina")
+assert(ponble["ponble_action_admissible"]("G", 0), "Guard remains available at zero stamina")
 assert(ponble["ponble_action_admissible"]("D", 22), "Dodge is admitted at exact cost")
 assert(not ponble["ponble_action_admissible"]("D", 21), "Dodge is denied below cost")
 assert(not ponble["ponble_action_admissible"]("X", 100), "unknown actions are denied")
