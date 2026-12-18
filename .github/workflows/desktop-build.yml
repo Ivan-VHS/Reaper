@@ -38,6 +38,22 @@ jobs:
         run: |
           python -m pip wheel . --no-deps --wheel-dir dist
           python -c "import glob, zipfile; wheels=glob.glob('dist/reaper_lang-*.whl'); assert len(wheels)==1, wheels; archive=zipfile.ZipFile(wheels[0]); names=set(archive.namelist()); assert 'reaper/__init__.py' in names; assert 'reaper/cli.py' in names; print(wheels[0])"
+      - name: Install and smoke-test packaged runtime wheel
+        shell: pwsh
+        run: |
+          $wheel = (Get-Item "dist/reaper_lang-*.whl").FullName
+          $envDir = Join-Path $env:RUNNER_TEMP "reaper-runtime-wheel"
+          python -m venv $envDir
+          $wheelPython = Join-Path $envDir "Scripts/python.exe"
+          $reaper = Join-Path $envDir "Scripts/reaper.exe"
+          & $wheelPython -m pip install --no-deps $wheel
+          if ($LASTEXITCODE -ne 0) { throw "Runtime wheel install failed." }
+          & $reaper --version
+          if ($LASTEXITCODE -ne 0) { throw "Installed Reaper CLI did not start." }
+          & $reaper --check (Join-Path $PWD "examples/flow.rpr")
+          if ($LASTEXITCODE -ne 0) { throw "Installed Reaper source check failed." }
+          & $reaper --engine vm (Join-Path $PWD "examples/flow.rpr")
+          if ($LASTEXITCODE -ne 0) { throw "Installed Reaper VM smoke test failed." }
       - name: Qualify the real Reaper Studio window, DPI and monitor transitions
         shell: pwsh
         run: |
