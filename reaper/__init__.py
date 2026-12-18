@@ -111,7 +111,7 @@ from .syntax_profiles import (
     get_syntax_profile, register_syntax_profile, resolve_syntax_profile,
 )
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "DivisionResult", "ExecutionLimitError", "ErrorValue", "RequestContext",
