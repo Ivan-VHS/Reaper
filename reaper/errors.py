@@ -17,6 +17,7 @@ FAILURE_KINDS: dict[str, dict[str, Any]] = {
     "flaw": {"code": "RPR-L0100", "retryable": False, "severity": "error", "action": "review-invariant-or-design"},
     "defect": {"code": "RPR-D0100", "retryable": False, "severity": "error", "action": "repair-component-contract"},
     "blunder": {"code": "RPR-U0100", "retryable": False, "severity": "error", "action": "correct-call-sequence"},
+    "screwup": {"code": "RPR-S0100", "retryable": False, "severity": "error", "action": "correct-procedure"},
     "issue": {"code": "RPR-I0100", "retryable": False, "severity": "warning", "action": "triage-condition"},
 }
 
