@@ -85,6 +85,36 @@ BUILTIN_RETURN: dict[str, str] = {
     "maza_refresh": "Map", "maza_detach": "Bool",
 }
 
+SUPPORTED_EFFECTS = frozenset({
+    "console",
+    "file.read",
+    "file.write",
+    "process",
+    "clock",
+    "network",
+    "device.read",
+    "device.write",
+    "randomness",
+})
+
+BUILTIN_EFFECTS: dict[str, str] = {
+    "say": "console",
+    "ask": "console",
+    "file_open": "file.read",
+    "file_read": "file.read",
+    "file_write": "file.write",
+    "file_close": "file.write",
+    "with_file": "file.write",
+    "read_json": "file.read",
+    "write_json": "file.write",
+    "app_run": "process",
+    "ffi_open": "device.read",
+    "ffi_bind": "device.read",
+    "ffi_close": "device.write",
+    "pytyliki_open": "device.read",
+    "maza_refresh": "network",
+}
+
 
 @dataclass(frozen=True, slots=True)
 class TypeDiagnostic:
