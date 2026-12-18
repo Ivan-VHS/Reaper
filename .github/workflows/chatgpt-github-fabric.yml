@@ -72,19 +72,34 @@ jobs:
             (.repository | type == "string") and
             (.domain | type == "string") and
             (.modules | type == "array" and length > 0) and
+            (.triggers | type == "array") and
             (.allowed_actions | type == "array") and
             (.denied_actions | type == "array") and
             (.domain_guidance | type == "string")
           ' "$RUNNER_TEMP/cghf-profile.json" >/dev/null
 
-          profile="$(jq -c '{repository,domain,modules,allowed_actions,denied_actions,domain_guidance}' "$RUNNER_TEMP/cghf-profile.json")"
+          require_action() {
+            jq -e --arg action "$1" '
+              (.allowed_actions | index($action)) != null and
+              (.denied_actions | index($action)) == null
+            ' "$RUNNER_TEMP/cghf-profile.json" >/dev/null
+          }
+
           event="$GITHUB_EVENT_NAME"
+          if ! jq -e --arg event "$event" '.triggers | index($event) != null' "$RUNNER_TEMP/cghf-profile.json" >/dev/null; then
+            echo "Profile does not admit event: $event"
+            exit 0
+          fi
+          require_action "read.repository"
+          profile="$(jq -c '{repository,domain,modules,allowed_actions,denied_actions,domain_guidance}' "$RUNNER_TEMP/cghf-profile.json")"
           event_data="$(cat "$GITHUB_EVENT_PATH")"
           issue_number=""
           context=""
 
           case "$event" in
             pull_request)
+              require_action "read.pull_requests"
+              require_action "read.pull_request_files"
               issue_number="$(jq -r '.pull_request.number' <<< "$event_data")"
               pr="$(api "$API_ROOT/repos/$GITHUB_REPOSITORY/pulls/$issue_number")"
               files="$(api "$API_ROOT/repos/$GITHUB_REPOSITORY/pulls/$issue_number/files?per_page=40")"
@@ -95,12 +110,14 @@ jobs:
               }')"
               ;;
             issues)
+              require_action "read.issues"
               issue_number="$(jq -r '.issue.number' <<< "$event_data")"
               context="$(jq -n --argjson issue "$(jq '.issue' <<< "$event_data")" --arg action "$(jq -r '.action' <<< "$event_data")" '{
                 event:"issues",action:$action,issue:{number:$issue.number,title:$issue.title,state:$issue.state,labels:[$issue.labels[].name],body:($issue.body // "")}
               }')"
               ;;
             issue_comment)
+              require_action "read.issues"
               comment="$(jq -r '.comment.body // ""' <<< "$event_data")"
               if [[ ! "$comment" =~ ^/ai([[:space:]]|$) ]]; then
                 echo "No /ai command; event intentionally ignored."
@@ -109,10 +126,16 @@ jobs:
               issue_number="$(jq -r '.issue.number' <<< "$event_data")"
               issue="$(api "$API_ROOT/repos/$GITHUB_REPOSITORY/issues/$issue_number")"
               context="$(jq -n --argjson issue "$issue" --arg comment "$comment" '{
-                event:"issue_comment",command:$comment,issue:{number:$issue.number,title:$issue.title,state:$issue.state,body:($issue.body // ""),pull_request:has("pull_request")}
+                event:"issue_comment",command:$comment,issue:{number:$issue.number,title:$issue.title,state:$issue.state,body:($issue.body // ""),pull_request:($issue | has("pull_request"))}
               }')"
               ;;
             workflow_run)
+              require_action "read.workflow_runs"
+              run_name="$(jq -r '.workflow_run.name // ""' <<< "$event_data")"
+              if [[ "$run_name" == "ChatGPT x GitHub Fabric"* ]]; then
+                echo "Assistant workflow run ignored to prevent recursive dispatch."
+                exit 0
+              fi
               conclusion="$(jq -r '.workflow_run.conclusion // "unknown"' <<< "$event_data")"
               if [[ "$conclusion" != "failure" ]]; then
                 echo "Only failed workflow runs are sent for diagnosis."
@@ -127,6 +150,8 @@ jobs:
               }')"
               ;;
             schedule|workflow_dispatch)
+              require_action "read.pull_requests"
+              require_action "read.issues"
               pulls="$(api "$API_ROOT/repos/$GITHUB_REPOSITORY/pulls?state=open&sort=updated&direction=desc&per_page=15")"
               issues="$(api "$API_ROOT/repos/$GITHUB_REPOSITORY/issues?state=open&sort=updated&direction=desc&per_page=15")"
               context="$(jq -n --arg event "$event" --argjson pulls "$pulls" --argjson issues "$issues" '{
@@ -154,7 +179,6 @@ jobs:
           request="$(jq -n --arg model "$OPENAI_MODEL" --arg system "$system_prompt" --arg context "$context" '{
             model:$model,
             messages:[{role:"system",content:$system},{role:"user",content:("Analyze this GitHub event using the repository profile. Return a concise Markdown report with findings first, then evidence and next steps. Event payload:\n" + $context)}],
-            temperature:0.2,
             max_completion_tokens:1600,
             stream:false
           }')"
@@ -169,7 +193,10 @@ jobs:
           marker="<!-- chatgpt-github-fabric:v1 -->"
           report="$marker"$'\n'"## ChatGPT × GitHub Fabric"$'\n\n'"$answer"$'\n\n'"_Read-only advisory. No source files, branches, merge settings, or secrets were changed._"
 
-          if [[ -n "$issue_number" ]]; then
+          if [[ -n "$issue_number" ]] && jq -e --arg action "write.issue_comment" '
+            (.allowed_actions | index($action)) != null and
+            (.denied_actions | index($action)) == null
+          ' "$RUNNER_TEMP/cghf-profile.json" >/dev/null; then
             comments="$(api "$API_ROOT/repos/$GITHUB_REPOSITORY/issues/$issue_number/comments?per_page=100")"
             comment_id="$(jq -r --arg marker "$marker" '[.[] | select((.body // "") | contains($marker))][0].id // empty' <<< "$comments")"
             body="$(jq -n --arg body "$report" '{body:$body}')"
