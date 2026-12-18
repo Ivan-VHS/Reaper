@@ -8,7 +8,9 @@ The application logic is written in **Reaper** (`.rpr`). The former Python CLI, 
 - `src/core/` — modes, slash commands and session state.
 - `src/context/` — bounded workspace file reads, ignore rules and line-preserving context chunks.
 - `src/prompt/` — prompt assembly and fail-closed credential marker detection.
-- `src/provider/` — Reaper FFI bindings to a narrow native host adapter.
+- `src/provider/` — Reaper request contracts, stream-state reducer and the current temporary host bridge.
+- `src/platform/` — the versioned native capability contract and strict self-host readiness gate.
+- `src/ui/` — Reaper-authored UI state model and event reducer; a native Studio renderer is still missing.
 - `src/cache/` — exact request-key and one-entry TTL cache using Reaper JSON effects.
 - `src/patch/` — unified-diff parsing, path validation, preview, dry-run and confirmed patch application.
 - `native/` — C17/libcurl bridge for HTTPS Responses API requests and atomic workspace writes.
@@ -90,3 +92,9 @@ The C test suite exercises Responses API JSON decoding, Unicode escapes, malform
 - Credential scanning is a conservative marker check, not a complete secret detector. Do not attach secret-bearing files.
 - `--allow-native-ffi` loads trusted native executable code into the Reaper host process. Use only the library you built and reviewed.
 - The native library has been tested locally at the C boundary; a real OpenAI request requires a valid key and was not part of the automated tests.
+
+## Native Reaper migration status
+
+The current application source of truth is Reaper. The old Python application CLI, Python OpenAI SDK bridge and EEL2 UI are not retained in this package. However, this is **not yet a standalone native Reaper executable**: the repository's current Reaper launcher still starts the Python reference runtime, and HTTPS/TLS plus atomic workspace writes still use the temporary C17 host bridge. The new native gate tests make this status explicit; they must remain blocked until the Reaper self-hosted compiler, shared verified IR, native VM/machine backend, console/filesystem/clock/secret/JSON/TLS/HTTPS/SSE effects, native Studio renderer and deterministic bootstrap chain are implemented and tested.
+
+The exact exit criteria and component-by-component removal plan are in `docs/NATIVE_REAPER_MIGRATION.md`. The native capability contracts and state reducers are Reaper source, but a contract is not counted as a working runtime builtin until its implementation and integration fixtures pass.
