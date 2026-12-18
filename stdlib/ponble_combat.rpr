@@ -39,6 +39,7 @@ export craft ponble_action_cost(action) {
     when action == "D" { yield PONBLE_DODGE_COST }
     when action == "R" { yield PONBLE_PARRY_COST }
     when action == "F" { yield PONBLE_FAKE_OUT_COST }
+    when action == "G" { yield 0 }
     # P/K costs are move-size dependent; this helper does not guess them.
     yield -1
 }
