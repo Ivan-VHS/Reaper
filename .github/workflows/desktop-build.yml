@@ -34,6 +34,10 @@ jobs:
           python -m reaper examples/flow.rpr
       - name: Build standalone desktop application
         run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Reaper-Studio reaper_desktop.py
+      - name: Build installable Python runtime wheel
+        run: |
+          python -m pip wheel . --no-deps --wheel-dir dist
+          python -c "import glob, zipfile; wheels=glob.glob('dist/reaper_lang-*.whl'); assert len(wheels)==1, wheels; archive=zipfile.ZipFile(wheels[0]); names=set(archive.namelist()); assert 'reaper/__init__.py' in names; assert 'reaper/cli.py' in names; print(wheels[0])"
       - name: Qualify the real Reaper Studio window, DPI and monitor transitions
         shell: pwsh
         run: |
@@ -52,6 +56,13 @@ jobs:
           path: Reaper-Studio-windows-x64.zip
           if-no-files-found: error
           retention-days: 30
+      - name: Upload installable runtime wheel
+        uses: actions/upload-artifact@v7
+        with:
+          name: Reaper-runtime-wheel
+          path: dist/reaper_lang-*.whl
+          if-no-files-found: error
+          retention-days: 30
   publish-release:
     if: startsWith(github.ref, 'refs/tags/')
     needs: build-windows
@@ -63,7 +74,11 @@ jobs:
         with:
           name: Reaper-Studio-windows-x64
           path: release-assets
+      - uses: actions/download-artifact@v8
+        with:
+          name: Reaper-runtime-wheel
+          path: release-assets/runtime
       - uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
-          files: release-assets/Reaper-Studio-windows-x64.zip
+          files: |\n            release-assets/Reaper-Studio-windows-x64.zip\n            release-assets/runtime/*.whl
