@@ -47,6 +47,10 @@ The standard requires readable idiomatic code, clear ownership, cohesive functio
 - **SAM** uses Reaper as its canonical readable policy source and CI conformance runtime. `contracts/merge_gate.v1.json` remains the machine-readable execution contract; the production GitHub actuator requests auto-merge and never bypasses host review/check policy.
 - **Kungen** is a handbook, not a Reaper application. Apply the shared code standard to its scripts and technical assets while preserving its curriculum, provenance, editorial and training-safety rules. No artificial Reaper runtime dependency is allowed.
 
+## Formatting and editor defaults
+
+The portfolio uses a shared minimum editor baseline: UTF-8, LF line endings, final newline, two-space indentation for structured text and four-space indentation for Reaper/C-family/Python source; Go and Makefiles retain their tab-based conventions. `.editorconfig` describes editor behavior only. The repository's native formatter remains authoritative (for example, clang-format, Ruff, rustfmt, gofmt or the project-specific formatter). Platform-specific exceptions and established module conventions remain explicit. No repository-wide formatter pass is implied by this baseline.
+
 ## Integration maturity
 
 Use the exact maturity labels from the registry:
