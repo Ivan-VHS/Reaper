@@ -37,7 +37,7 @@ Every public game operation must declare the effect and capability it requires. 
 | `partial` | A restricted declarative contract exists; it does not perform the host action. |
 | `planned` | The existing Reaper game-domain contracts do not yet cover this exact requirement. |
 
-Current mapping of the 101 roadmap records: **31 specified**, **43 delegated**, **3 reference-policy**, **24 planned**, **0 partial**. These are contract-maturity counts, not a game-engine completion percentage.
+Current mapping of the 101 roadmap records: **31 specified**, **41 delegated**, **3 reference-policy**, **24 planned**, **2 partial**. The two partial records are ENG-040 (fixed-point 2D OBB solver implemented; broader 2D/3D coverage remains) and ENG-042 (OBB SAT narrow phase implemented; other shapes and CCD remain). These are contract-maturity counts, not a game-engine completion percentage. These are contract-maturity counts, not a game-engine completion percentage.
 
 ## Domain mapping
 
@@ -45,7 +45,7 @@ Current mapping of the 101 roadmap records: **31 specified**, **43 delegated**, 
 - **Platform/input:** Reaper input timeline and fixed-tick policy; actual OS and controller polling remains a platform-host adapter.
 - **Math/ECS:** Reaper world identity, entity/component contracts and deterministic scheduling; low-level memory/layout mechanisms require qualification.
 - **Rendering:** Reaper render-intent and resource contracts; GPU command submission and presentation are delegated.
-- **Physics/combat:** Reaper owns collision/step semantics and acceptance criteria; solver implementation and determinism qualification are delegated.
+- **Physics/combat:** Reaper owns collision/step semantics and acceptance criteria; Reaper now has a fixed-point OBB solver with deterministic source-level fixtures; broad-phase, more shape types, CCD, 3D and target lockstep qualification remain open.
 - **Animation:** Reaper owns graph/state and frame-event semantics; GPU skinning and presentation require a qualified mechanism.
 - **Audio:** Reaper owns graph, event and routing contracts; real-time device callbacks and codecs are delegated.
 - **Assets/UI:** Reaper owns resource and presentation policy; durable storage, native UI and OS dialogs require host adapters.
