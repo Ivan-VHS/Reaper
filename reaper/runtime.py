@@ -981,6 +981,82 @@ class Interpreter:
                     return to_integer(fallback)
                 raise
 
+        def is_finite_value(value: Any) -> bool:
+            return (
+                isinstance(value, (int, float))
+                and not isinstance(value, bool)
+                and (not isinstance(value, float) or math.isfinite(value))
+            )
+
+        def to_int_value(value: Any) -> int:
+            if isinstance(value, bool):
+                raise TypeError("to_int() does not accept booleans")
+            if isinstance(value, int):
+                return value
+            if isinstance(value, float):
+                if not math.isfinite(value):
+                    raise ValueError("to_int() requires a finite number")
+                if not value.is_integer():
+                    raise ValueError("to_int() requires a whole number")
+                return int(value)
+            if isinstance(value, str):
+                source = value.strip()
+                digits = source[1:] if source[:1] in {"+", "-"} else source
+                if not digits or not digits.isascii() or not digits.isdigit():
+                    raise ValueError("expected ASCII decimal digits")
+                return int(source, 10)
+            raise TypeError("to_int() expects a whole number or decimal integer text")
+
+        def to_float_value(value: Any) -> float:
+            if isinstance(value, bool):
+                raise TypeError("to_float() does not accept booleans")
+            if isinstance(value, (int, float)):
+                try:
+                    result = float(value)
+                except OverflowError as error:
+                    raise ValueError("to_float() requires a finite number") from error
+            elif isinstance(value, str):
+                source = value.strip()
+                if not re.fullmatch(
+                    r"[+-]?(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?",
+                    source,
+                    flags=re.ASCII,
+                ):
+                    raise ValueError("expected ASCII decimal number")
+                result = float(source)
+            else:
+                raise TypeError("to_float() expects a number or decimal number text")
+            if not math.isfinite(result):
+                raise ValueError("to_float() requires a finite number")
+            return result
+
+        def parse_rfc3339_value(value: Any) -> datetime:
+            if not isinstance(value, str):
+                raise TypeError("parse_rfc3339() expects timestamp text")
+            source = value.strip()
+            if not re.fullmatch(
+                r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})",
+                source,
+                flags=re.ASCII,
+            ):
+                raise ValueError(
+                    "expected RFC3339 timestamp with an explicit timezone and up to 6 fractional digits"
+                )
+            normalized = source[:-1] + "+00:00" if source.endswith("Z") else source
+            try:
+                parsed = datetime.fromisoformat(normalized)
+            except ValueError as error:
+                raise ValueError("invalid RFC3339 timestamp") from error
+            if parsed.tzinfo is None or parsed.utcoffset() is None:
+                raise ValueError("RFC3339 timestamp must include an explicit timezone")
+            return parsed
+
+        def parse_result(converter: Callable[[Any], Any], value: Any) -> ResultValue:
+            try:
+                return ResultValue.ok(converter(value))
+            except (TypeError, ValueError, OverflowError) as error:
+                return ResultValue.err(str(error))
+
         def integer(value: Any, label: str) -> int:
             if isinstance(value, bool) or not isinstance(value, int):
                 raise TypeError(f"{label} must be a whole number")
