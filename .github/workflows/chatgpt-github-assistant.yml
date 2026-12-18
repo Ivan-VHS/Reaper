@@ -1,21 +1,6 @@
 name: ChatGPT GitHub Assistant
 
 on:
-  workflow_call:
-    inputs:
-      target_number:
-        description: "Issue or pull request number for a manual analysis"
-        required: false
-        type: number
-        default: 0
-      model:
-        description: "OpenAI Responses API model"
-        required: false
-        type: string
-        default: "gpt-6.3-astra"
-    secrets:
-      OPENAI_API_KEY:
-        required: false
   issues:
     types: [opened, reopened]
   pull_request:
@@ -31,7 +16,7 @@ on:
         default: 0
 
 concurrency:
-  group: chatgpt-reusable-${{ github.repository }}-${{ github.event.issue.number || github.event.pull_request.number || github.run_id }}
+  group: chatgpt-assistant-${{ github.repository }}-${{ github.event.issue.number || github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 permissions:
@@ -169,7 +154,7 @@ jobs:
         shell: bash
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          OPENAI_MODEL: ${{ inputs.model || vars.OPENAI_MODEL || 'gpt-6.3-astra' }}
+          OPENAI_MODEL: ${{ vars.OPENAI_MODEL || 'gpt-6.3-astra' }}
           TARGET_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number || inputs.target_number || 0 }}
         run: |
           if [ "$TARGET_NUMBER" = "0" ] || [ -z "$TARGET_NUMBER" ]; then
