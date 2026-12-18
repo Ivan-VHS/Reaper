@@ -2013,6 +2013,10 @@ class Interpreter:
         *,
         span: Span | None = None,
     ) -> ReaperRuntimeError:
+        if not isinstance(token, Token):
+            candidate = getattr(token, "token", None)
+            if isinstance(candidate, Token):
+                token = candidate
         selected_span = span
         if selected_span is None:
             selected_span = token.span if token.kind != "BUILTIN" else self._active_span
