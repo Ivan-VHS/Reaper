@@ -89,7 +89,18 @@ class Environment:
             if binding.register and not _is_register_number(value):
                 location = f"{filename}:{token.line}:{token.column}: " if token is not None else ""
                 raise ReaperRuntimeError(f"{location}register '{name}' only accepts finite numeric values")
-            binding.value = value
+            if isinstance(binding.value, FixedInteger):
+                try:
+                    if isinstance(value, FixedInteger) and value.type_name != binding.value.type_name:
+                        raise ValueError(
+                            f"cannot assign {value.type_name} to {binding.value.type_name} binding"
+                        )
+                    binding.value = FixedInteger(value, binding.value.type_name)
+                except (TypeError, ValueError) as error:
+                    location = f"{filename}:{token.line}:{token.column}: " if token is not None else ""
+                    raise ReaperRuntimeError(f"{location}{error}") from error
+            else:
+                binding.value = value
             return
         if self.parent is not None:
             self.parent.change(name, value, token, filename)
@@ -387,8 +398,12 @@ class Interpreter:
                 raise self._error(node.token, f"cannot export undefined local name '{name}'")
             environment.exports.add(name)
         elif node.kind == "declare":
-            name, mutable = node.value
-            environment.define(name, self._evaluate(children[0], environment), mutable)
+            name, mutable = node.value[:2]
+            declared_type = node.value[2] if len(node.value) > 2 else None
+            value = self._evaluate(children[0], environment)
+            if declared_type is not None:
+                value = self._fixed_integer(value, declared_type, node.token)
+            environment.define(name, value, mutable)
         elif node.kind == "register":
             value = self._evaluate(children[0], environment)
             if not _is_register_number(value):
@@ -1736,6 +1751,19 @@ class Interpreter:
         register("octa8_digest", _octa8.octa8_digest, 1, 1)
         register("octa8_assert_kind", _octa8.octa8_assert_kind, 2, 2)
         register("octa8_map", octa8_map_language, 2, 2)
+
+    def _fixed_integer(self, value: Any, type_name: str, token: Token) -> FixedInteger:
+        if not is_fixed_integer_type(type_name):
+            raise self._error(token, f"unsupported fixed-width integer type '{type_name}'")
+        if isinstance(value, FixedInteger) and value.type_name != type_name:
+            raise self._error(
+                token,
+                f"cannot initialize {type_name} with {value.type_name}; use a value of the same fixed-width type",
+            )
+        try:
+            return FixedInteger(value, type_name)
+        except (TypeError, ValueError) as error:
+            raise self._error(token, str(error)) from error
 
     @staticmethod
     def _require_pytyliki(value: Any) -> PytylikiBridge:
