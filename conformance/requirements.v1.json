@@ -135,7 +135,9 @@
         "reaper/ir.py"
       ],
       "positive_cases": [
-        "short-circuit-operands"
+        "short-circuit-operands",
+        "short-circuit-loop-condition",
+        "short-circuit-fixed-width"
       ],
       "negative_cases": [],
       "negative_required": false,
@@ -378,6 +380,32 @@
       ],
       "status": "partial",
       "limitation": "The module implements bounded deterministic calculations and envelope validators in Reaper. It is not a complete game engine: platform input, native memory, GPU/audio execution, durable persistence, network cryptography and device mechanisms remain external and unqualified."
+    },
+    {
+      "id": "RPR-UNC-001",
+      "title": "Bounded interval arithmetic and unit-aware interval operations",
+      "spec": {
+        "file": "docs/PROBABILISTIC_COMPUTATION_SEMANTICS_V1.md",
+        "section": "## 3. Executable interval API"
+      },
+      "implementation": [
+        "stdlib/uncertainty.rpr",
+        "docs/PROBABILISTIC_COMPUTATION_SEMANTICS_V1.md",
+        "conformance/manifest.v1.json"
+      ],
+      "positive_cases": [
+        "uncertainty-interval-arithmetic"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
+        }
+      ],
+      "status": "partial",
+      "limitation": "Closed interval arithmetic is implemented in Reaper stdlib; probability distributions, Monte Carlo, unit conversion, certified outward rounding and native numeric backend remain unimplemented."
     }
   ]
 }
