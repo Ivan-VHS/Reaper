@@ -75,7 +75,7 @@ export craft game_net_replay_window_accept(seen_sequences, highest_sequence, nex
         yield [false, seen_sequences, highest_sequence]
     }
     vary next_seen := push(seen_sequences, next_sequence)
-    make next_highest := highest_sequence
+    vary next_highest := highest_sequence
     when next_sequence > highest_sequence { change next_highest := next_sequence }
     vary bounded := []
     each sequence in next_seen {
