@@ -607,8 +607,43 @@ if(REAPER_BUILD_TESTS)
     add_test(NAME native-ui-extent-geometry COMMAND reaper-ui-extent-tests)
 endif()
 
+
+# HopeYouRise is an independently buildable engine; Reaper owns language-level
+# combat policy and the deterministic application adapters.
+add_subdirectory(hyr)
+
+add_library(reaper_hope_you_rise_combat STATIC src/hope_you_rise_combat.c)
+target_include_directories(reaper_hope_you_rise_combat PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_hope_you_rise_combat PUBLIC hyr)
+if(MSVC)
+    target_compile_options(reaper_hope_you_rise_combat PRIVATE /W4 /UNDEBUG)
+else()
+    target_compile_options(reaper_hope_you_rise_combat PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+add_library(reaper_hope_you_rise_presentation STATIC src/hope_you_rise_presentation.c)
+target_include_directories(reaper_hope_you_rise_presentation PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_hope_you_rise_presentation PUBLIC reaper_hope_you_rise_combat hyr)
+if(MSVC)
+    target_compile_options(reaper_hope_you_rise_presentation PRIVATE /W4 /UNDEBUG)
+else()
+    target_compile_options(reaper_hope_you_rise_presentation PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+if(REAPER_BUILD_TESTS)
+    add_executable(reaper-hyr-combat-tests tests/test_hope_you_rise_combat.c)
+    target_link_libraries(reaper-hyr-combat-tests PRIVATE reaper_hope_you_rise_combat)
+    reaper_enable_native_test_assertions(reaper-hyr-combat-tests)
+    add_test(NAME hope-you-rise-combat-policy COMMAND reaper-hyr-combat-tests)
+
+    add_executable(reaper-hyr-presentation-tests tests/test_hope_you_rise_presentation.c)
+    target_link_libraries(reaper-hyr-presentation-tests PRIVATE reaper_hope_you_rise_presentation)
+    reaper_enable_native_test_assertions(reaper-hyr-presentation-tests)
+    add_test(NAME hope-you-rise-sprite-presentation COMMAND reaper-hyr-presentation-tests)
+endif()
+
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
-install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics ARCHIVE DESTINATION lib)
+install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics hyr reaper_hope_you_rise_combat reaper_hope_you_rise_presentation ARCHIVE DESTINATION lib)
 install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
 install(TARGETS reaper_strict_types_v1 ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi ARCHIVE DESTINATION lib)
@@ -620,4 +655,4 @@ install(TARGETS reaper_ffi_shared
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
-install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h DESTINATION include/reaper)
+install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/hope_you_rise_combat.h include/reaper/hope_you_rise_presentation.h DESTINATION include/reaper)

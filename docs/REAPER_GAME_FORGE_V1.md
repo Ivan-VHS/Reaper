@@ -10,7 +10,7 @@
 
 Game Forge gives Reaper a coherent, verifiable game-development domain without turning the language repository into an unqualified game engine. Reaper owns domain meaning, bounded policy, lifecycle contracts, dependency ordering, effect declarations and conformance. Pytyliki owns target-specific native mechanisms. A trusted platform host owns operating-system, device, process, durable-storage and network authority.
 
-The registry contains 24 stable subsystem records. Each record describes a domain contract, its mechanism owner, maturity, dependencies, effects and evidence. The Reaper source module also verifies catalog structure and validates runtime-profile, fixed-tick budget and monotonic sequence limits.
+The registry contains 25 stable subsystem records. Each record describes a domain contract, its mechanism owner, maturity, dependencies, effects and evidence. The Reaper source module also verifies catalog structure and validates runtime-profile, fixed-tick budget and monotonic sequence limits.
 
 ## 2. Scope and non-goals
 
@@ -36,7 +36,7 @@ Each row has eleven fields:
 | 9 | effects | Effects a future executable binding must declare |
 | 10 | evidence | Existing evidence or this specification |
 
-The 24 modules cover world identity, entity lifecycle, component storage, fixed-step simulation, input timelines, physics, AI scheduling, rendering, audio, resource lifecycle, save snapshots, deterministic replay, network sessions, script sandboxing, procedural generation, navigation, animation, UI presentation, mod admission, telemetry, achievements, leaderboards, performance policy and external launch-task description.
+The 25 modules cover world identity, entity lifecycle, component storage, fixed-step simulation, input timelines, physics, AI scheduling, rendering, audio, resource lifecycle, save snapshots, deterministic replay, network sessions, script sandboxing, procedural generation, navigation, animation, UI presentation, mod admission, telemetry, achievements, leaderboards, performance policy and external launch-task description and fighting-game combat rules.
 
 The registry exposes:
 
@@ -44,7 +44,7 @@ The registry exposes:
 - game_forge_find_in(rows, key) — lookup by ID or module name;
 - game_forge_dependency_order(rows) — stable dependency-first ordering; an empty list signals an invalid or cyclic graph;
 - game_forge_validate_catalog(rows) — record, uniqueness, ownership, effect, evidence, dependency and cycle checks;
-- game_forge_validate() — validates the canonical 24-record registry;
+- game_forge_validate() — validates the canonical 25-record registry;
 - game_forge_profile_valid(...) — validates bounded runtime profile capacities;
 - game_forge_tick_budget_valid(hz, budget_us) — ensures the integer microsecond budget fits inside one fixed tick;
 - game_forge_sequence_accept(previous, next) — accepts only strictly increasing, nonnegative sequence values within the portable safe-integer policy range.
@@ -131,3 +131,8 @@ The game-domain conformance fixture is not native-supported because the current 
 6. Add native backend support only after positive, negative, boundary and differential conformance cases exist for the exact supported slice.
 
 No catalog record or effect string is an executable capability. A future subsystem binding must have a versioned API, explicit ownership, stable diagnostics, resource bounds, a trusted mechanism and conformance evidence before its status changes.
+
+
+## RPR-GF-025 — HopeYouRise combat rules
+
+The HopeYouRise integration adds a partial, versioned fighting-game policy module. Reaper owns move/decision/contact policy and sprite-presentation contracts; HYR owns the standalone C17 world runtime and software fallback renderer; Duck remains the user-space host for input, session rights and surface presentation. Native contact evidence and host providers remain separate implementation obligations.

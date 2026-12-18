@@ -183,3 +183,23 @@ jobs:
         run: |
           python -m reaper federation/ivan-vhs-six-repo.v1.rpr | tee federation-report.txt
           grep -qx "IVAN_VHS_FEDERATION_V1:PASS" federation-report.txt
+
+
+  hyr-native:
+    name: HYR native engine and Reaper adapters
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Configure HYR and Reaper native policy tests
+        run: cmake -S . -B build-hyr -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON
+      - name: Build the standalone engine and integration libraries
+        run: >
+          cmake --build build-hyr --parallel 2 --target
+          hyr hyr-tests
+          reaper_hope_you_rise_combat reaper_hope_you_rise_presentation
+          reaper-hyr-combat-tests reaper-hyr-presentation-tests
+      - name: Run HYR and HopeYouRise native tests
+        run: >
+          ctest --test-dir build-hyr --output-on-failure
+          -R '^(hyr-core|hope-you-rise-combat-policy|hope-you-rise-sprite-presentation)$'
