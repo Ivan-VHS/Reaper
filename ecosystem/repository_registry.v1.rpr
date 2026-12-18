@@ -40,114 +40,6 @@ export craft ecosystem_repository_catalog() {
     ]
 }
 
-export craft ecosystem_repository_validate() {
-    make rows := ecosystem_repository_catalog()
-    vary ids := []
-    vary repositories := []
-    vary valid := size(rows) == ECOSYSTEM_REPOSITORY_COUNT
-
-    each row in rows {
-        when kind(row) != "list" {
-            change valid := false
-        }
-        when kind(row) == "list" {
-            when size(row) != 4 {
-                change valid := false
-            }
-            when size(row) == 4 {
-                each index in range(0, 4) {
-                    when kind(row[index]) != "text" or size(row[index]) == 0 {
-                        change valid := false
-                    }
-                }
-                when not contains(ECOSYSTEM_INTEGRATION_MODES, row[2]) {
-                    change valid := false
-                }
-                when not contains(ECOSYSTEM_MATURITY_STATES, row[3]) {
-                    change valid := false
-                }
-                change ids := push(ids, row[0])
-                change repositories := push(repositories, row[1])
-            }
-        }
-    }
-
-    when size(unique(ids)) != size(ids) {
-        change valid := false
-    }
-    when size(unique(repositories)) != size(repositories) {
-        change valid := false
-    }
-    when ecosystem_repository_find("reaper")[2] != "canonical_owner" {
-        change valid := false
-    }
-    when ecosystem_repository_find("kaskad")[3] != "optional_not_enabled" {
-        change valid := false
-    }
-    when ecosystem_repository_find("kungen")[3] != "documentation_only" {
-        change valid := false
-    }
-    when ecosystem_repository_find("unknown-project") != nothing {
-        change valid := false
-    }
-    yield valid
-}
-
-
-
-export craft ecosystem_repository_validate() {
-    make rows := ecosystem_repository_catalog()
-    vary ids := []
-    vary repositories := []
-    vary valid := size(rows) == ECOSYSTEM_REPOSITORY_COUNT
-
-    each row in rows {
-        when kind(row) != "list" {
-            change valid := false
-        }
-        when kind(row) == "list" {
-            when size(row) != 4 {
-                change valid := false
-            }
-            when size(row) == 4 {
-                each index in range(0, 4) {
-                    when kind(row[index]) != "text" or size(row[index]) == 0 {
-                        change valid := false
-                    }
-                }
-                when not contains(ECOSYSTEM_INTEGRATION_MODES, row[2]) {
-                    change valid := false
-                }
-                when not contains(ECOSYSTEM_MATURITY_STATES, row[3]) {
-                    change valid := false
-                }
-                change ids := push(ids, row[0])
-                change repositories := push(repositories, row[1])
-            }
-        }
-    }
-
-    when size(unique(ids)) != size(ids) {
-        change valid := false
-    }
-    when size(unique(repositories)) != size(repositories) {
-        change valid := false
-    }
-    when ecosystem_repository_find("reaper")[2] != "canonical_owner" {
-        change valid := false
-    }
-    when ecosystem_repository_find("kaskad")[3] != "optional_not_enabled" {
-        change valid := false
-    }
-    when ecosystem_repository_find("kungen")[3] != "documentation_only" {
-        change valid := false
-    }
-    when ecosystem_repository_find("unknown-project") != nothing {
-        change valid := false
-    }
-    yield valid
-}
-
 export craft ecosystem_repository_find(key) {
     each row in ecosystem_repository_catalog() {
         when row[0] == key or row[1] == key {
@@ -155,6 +47,59 @@ export craft ecosystem_repository_find(key) {
         }
     }
     yield nothing
+}
+
+export craft ecosystem_repository_validate() {
+    make rows := ecosystem_repository_catalog()
+    vary ids := []
+    vary repositories := []
+    vary valid := size(rows) == ECOSYSTEM_REPOSITORY_COUNT
+
+    each row in rows {
+        when kind(row) != "list" {
+            change valid := false
+        }
+        when kind(row) == "list" {
+            when size(row) != 4 {
+                change valid := false
+            }
+            when size(row) == 4 {
+                each index in range(0, 4) {
+                    when kind(row[index]) != "text" or size(row[index]) == 0 {
+                        change valid := false
+                    }
+                }
+                when not contains(ECOSYSTEM_INTEGRATION_MODES, row[2]) {
+                    change valid := false
+                }
+                when not contains(ECOSYSTEM_MATURITY_STATES, row[3]) {
+                    change valid := false
+                }
+                change ids := push(ids, row[0])
+                change repositories := push(repositories, row[1])
+            }
+        }
+    }
+
+    when size(unique(ids)) != size(ids) {
+        change valid := false
+    }
+    when size(unique(repositories)) != size(repositories) {
+        change valid := false
+    }
+    when ecosystem_repository_find("reaper")[2] != "canonical_owner" {
+        change valid := false
+    }
+    when ecosystem_repository_find("kaskad")[3] != "optional_not_enabled" {
+        change valid := false
+    }
+    when ecosystem_repository_find("kungen")[3] != "documentation_only" {
+        change valid := false
+    }
+    when ecosystem_repository_find("unknown-project") != nothing {
+        change valid := false
+    }
+    yield valid
 }
 
 assert(ecosystem_repository_validate(), "ecosystem registry must contain ten unique, valid repository relationships")
