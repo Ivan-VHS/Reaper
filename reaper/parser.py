@@ -173,7 +173,12 @@ class Parser:
                 declared_type = self._consume("IDENT", "expected a fixed-width type after ':'").value
             self._consume(":=", "expected ':=' after the name or type annotation")
             value = self._expression()
-            return Node("declare", declaration, value=(name.value, declaration.kind == "VARY"), children=[value])
+            return Node(
+                "declare",
+                declaration,
+                value=(name.value, declaration.kind == "VARY", declared_type),
+                children=[value],
+            )
         if self._match("REG"):
             declaration = self._previous()
             name = self._consume("IDENT", "expected a register name after 'reg'")
