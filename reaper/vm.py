@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .debugger import DebuggerStopped
-from .errors import ExecutionLimitError, ReaperRuntimeError
+from .errors import ExecutionLimitError, FailureContext, ReaperRuntimeError
 from .ir import CanonicalIR, IRFunction, IRInstruction, verify
 from .runtime import Builtin, Environment, _is_register_number
 from .lexer import Token
@@ -18,7 +18,7 @@ _OPCODES = {
         "CONST", "LOAD", "DEFINE", "DEFINE_REGISTER", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
         "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
         "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
-        "CALL", "PIPE_CALL", "BINARY", "BUILD_MAP", "AND_JUMP", "OR_JUMP", "IMPORT", "EXPORT", "MAZA", "ATTEMPT",
+        "CALL", "PIPE_CALL", "BINARY", "BUILD_MAP", "AND_JUMP", "OR_JUMP", "IMPORT", "EXPORT", "MAZA", "ATTEMPT", "THROW",
     ), start=1)
 }
 _OPCODE_NAMES = {value: key for key, value in _OPCODES.items()}
@@ -174,6 +174,16 @@ class VirtualMachine:
                 raise _VMReturn(self.interpreter.memory.track(value))
             elif name == "THROW":
                 value = stack.pop()
+                if isinstance(value, FailureContext):
+                    raise self.interpreter._error(
+                        token,
+                        str(value),
+                        kind=value.kind,
+                        code=value.code,
+                        retryable=value.retryable,
+                        severity=value.severity,
+                        action=value.action,
+                    )
                 raise self.interpreter._error(token, f"thrown: {self.interpreter._display(value)}")
             elif name == "MAKE_FUNCTION":
                 function_name, parameters, function_code = instruction.argument
