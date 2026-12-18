@@ -1018,7 +1018,7 @@ class Interpreter:
             elif isinstance(value, str):
                 source = value.strip()
                 if not re.fullmatch(
-                    r"[+-]?(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?",
+                    r"[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?",
                     source,
                     flags=re.ASCII,
                 ):
@@ -1035,7 +1035,7 @@ class Interpreter:
                 raise TypeError("parse_rfc3339() expects timestamp text")
             source = value.strip()
             if not re.fullmatch(
-                r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})",
+                r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})",
                 source,
                 flags=re.ASCII,
             ):
