@@ -44,11 +44,13 @@ enum {
     REAPER_GITHUB_FORGE_BLOCK_ROLLBACK_UNAVAILABLE         = UINT32_C(1) << 13,
     REAPER_GITHUB_FORGE_BLOCK_BASE_REVISION                = UINT32_C(1) << 14,
     REAPER_GITHUB_FORGE_BLOCK_FINAL_REVISION               = UINT32_C(1) << 15,
-    REAPER_GITHUB_FORGE_BLOCK_HUMAN_APPROVAL_INVALID       = UINT32_C(1) << 16
+    REAPER_GITHUB_FORGE_BLOCK_HUMAN_APPROVAL_INVALID       = UINT32_C(1) << 16,
+    REAPER_GITHUB_FORGE_BLOCK_NO_REQUIRED_CHECKS           = UINT32_C(1) << 17
 };
 
 typedef struct {
     size_t total;
+    size_t required;
     size_t passed;
     size_t failed;
     size_t skipped_optional;
