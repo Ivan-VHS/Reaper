@@ -46,6 +46,15 @@ To activate the environment manually:
 
 For a consumer repository, pin the Reaper source archive to an immutable commit SHA in CI rather than following a floating branch. The exact pin belongs in that consumer workflow and should be updated together with its Reaper source conformance results.
 
+## Install from a versioned runtime release
+
+Version-tagged GitHub Releases publish a universal Python wheel alongside the Reaper Studio desktop archive. After downloading the wheel that matches the release tag, install it into an activated virtual environment:
+
+    python -m pip install --no-deps ./reaper_lang-0.2.0-py3-none-any.whl
+    reaper --version
+    reaper --check path/to/program.rpr
+
+The wheel is a pure-Python package for the reference runtime, CLI, VM and declared language services. It is not a native machine-code runtime and does not bundle a C compiler, system libraries or privileged host capabilities.
 ## Build and verify native components
 
     cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON
