@@ -32,14 +32,20 @@ jobs:
           python -m reaper --check applications/chatgpt_code_helper/main.rpr
           python -m reaper --check applications/chatgpt_code_helper/tests/conformance.rpr
           python -m reaper --check applications/chatgpt_code_helper/tests/patch_conformance.rpr
+          python -m reaper --check applications/chatgpt_code_helper/tests/native_runtime_contract.rpr
+          python -m reaper --check applications/chatgpt_code_helper/tests/native_ui_stream.rpr
       - name: Run tree-walk conformance
         run: |
           python -m reaper applications/chatgpt_code_helper/tests/conformance.rpr
           python -m reaper applications/chatgpt_code_helper/tests/patch_conformance.rpr
+          python -m reaper applications/chatgpt_code_helper/tests/native_runtime_contract.rpr
+          python -m reaper applications/chatgpt_code_helper/tests/native_ui_stream.rpr
       - name: Run bytecode VM conformance
         run: |
           python -m reaper --engine vm applications/chatgpt_code_helper/tests/conformance.rpr
           python -m reaper --engine vm applications/chatgpt_code_helper/tests/patch_conformance.rpr
+          python -m reaper --engine vm applications/chatgpt_code_helper/tests/native_runtime_contract.rpr
+          python -m reaper --engine vm applications/chatgpt_code_helper/tests/native_ui_stream.rpr
 
   native-host:
     name: C17 HTTPS adapter tests
