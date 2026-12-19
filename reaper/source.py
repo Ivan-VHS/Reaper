@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Iterable
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,6 +38,16 @@ class SourceSpan:
             raise ValueError("source span columns must be one-based")
         if self.end_line == self.line and self.end_column < self.column:
             raise ValueError("source span end column precedes its start column")
+
+    @property
+    def start_offset(self) -> int:
+        """UTF-8 byte offset of the start of this half-open span."""
+        return self.byte_start
+
+    @property
+    def end_offset(self) -> int:
+        """UTF-8 byte offset of the end of this half-open span."""
+        return self.byte_end
 
     @property
     def length_bytes(self) -> int:
@@ -106,6 +117,61 @@ class LineIndex:
                 break
             column += 1
         return line_index + 1, column
+
+    def lsp_position(self, offset: int) -> tuple[int, int]:
+        """Project a UTF-8 byte offset to zero-based LSP UTF-16 coordinates."""
+        line, column = self.byte_position(offset)
+        line_text = self.line_text(line)
+        prefix = line_text[:column - 1]
+        utf16_column = len(prefix.encode("utf-16-le")) // 2
+        return line - 1, utf16_column
+
+
+@dataclass(frozen=True, slots=True)
+class SourceBuffer:
+    """Immutable source snapshot shared by parser, module loader and language services."""
+
+    source_id: str
+    text: str
+    line_index: LineIndex
+
+    @classmethod
+    def from_text(cls, text: str, source_id: str = "<memory>") -> "SourceBuffer":
+        if not isinstance(text, str):
+            raise TypeError("source buffer text must be text")
+        if not isinstance(source_id, str) or not source_id:
+            raise ValueError("source buffer identity must be non-empty text")
+        return cls(source_id, text, LineIndex(text))
+
+    @property
+    def byte_length(self) -> int:
+        return len(self.text.encode("utf-8"))
+
+
+class SourceMap:
+    """Small source-identity registry used by imported module trees."""
+
+    __slots__ = ("_buffers",)
+
+    def __init__(self, buffers: Iterable[SourceBuffer] = ()) -> None:
+        self._buffers: dict[str, SourceBuffer] = {}
+        for buffer in buffers:
+            self.add(buffer)
+
+    @classmethod
+    def from_buffers(cls, buffers: Iterable[SourceBuffer]) -> "SourceMap":
+        return cls(buffers)
+
+    def add(self, buffer: SourceBuffer) -> None:
+        if not isinstance(buffer, SourceBuffer):
+            raise TypeError("source map entries must be SourceBuffer values")
+        self._buffers[buffer.source_id] = buffer
+
+    def get(self, source_id: str) -> SourceBuffer | None:
+        return self._buffers.get(source_id)
+
+    def __len__(self) -> int:
+        return len(self._buffers)
 
 
 def span_to_data(span: SourceSpan | None) -> dict[str, int] | None:

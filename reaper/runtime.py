@@ -39,6 +39,7 @@ from .capsule import CapsuleStore
 from .modules import ModuleError, ModuleLoader
 from .maza import MazaManager
 from .resources import ResourceError, ResourceHandle, ResourceManager
+from .source import SourceMap
 from .token_catalog import token_catalog, token_info, token_is_reserved
 from .streaming import ResultValue, StreamValue
 from .system_functions import OverrideAuthority, ReaperSystemFunctions, WorkerBudgetExceeded
