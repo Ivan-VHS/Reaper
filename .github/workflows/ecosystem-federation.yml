@@ -1,22 +1,22 @@
-name: Reaper ecosystem federation
+name: Reaper ecosystem federation v3
 
 on:
   push:
     branches: ["main", "feat/**", "integration/**"]
     paths:
       - "ecosystem/**"
-      - "backend/repository_federation.v2.rpr"
+      - "backend/repository_federation.v3.rpr"
       - "examples/ecosystem_federation_smoke.rpr"
       - "tests/test_repository_federation.py"
-      - "docs/REAPER_ECOSYSTEM_FEDERATION_V1.md"
+      - "docs/REAPER_ECOSYSTEM_FEDERATION_V3.md"
       - ".github/workflows/ecosystem-federation.yml"
   pull_request:
     paths:
       - "ecosystem/**"
-      - "backend/repository_federation.v2.rpr"
+      - "backend/repository_federation.v3.rpr"
       - "examples/ecosystem_federation_smoke.rpr"
       - "tests/test_repository_federation.py"
-      - "docs/REAPER_ECOSYSTEM_FEDERATION_V1.md"
+      - "docs/REAPER_ECOSYSTEM_FEDERATION_V3.md"
       - ".github/workflows/ecosystem-federation.yml"
 
 permissions:
@@ -24,9 +24,9 @@ permissions:
 
 jobs:
   reference-runtime:
-    name: Validate and execute 45 Reaper systems
+    name: Compile-check and execute 774 Reaper systems
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,13 +34,24 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install Reaper package and test dependencies
+      - name: Install Reaper package
         run: python -m pip install -e .
-      - name: Validate the ecosystem smoke source
-        run: python -m reaper --check examples/ecosystem_federation_smoke.rpr
-      - name: Execute all 45 systems on the reference runtime
+      - name: Run the parser and static type checker on every peer module
         run: |
-          python -m reaper examples/ecosystem_federation_smoke.rpr | tee ecosystem-smoke.txt
-          grep -qx "REAPER_ECOSYSTEM_FEDERATION_SMOKE:PASS" ecosystem-smoke.txt
-      - name: Test repository and source contracts
+          set -euo pipefail
+          for source in \
+            ecosystem/pytyliki.rpr ecosystem/oplague.rpr ecosystem/ventusample.rpr \
+            ecosystem/duck.rpr ecosystem/kaskad.rpr ecosystem/ynifed.rpr \
+            ecosystem/memento.rpr ecosystem/sam.rpr ecosystem/kungen.rpr \
+            backend/repository_federation.v3.rpr \
+            examples/ecosystem_federation_smoke.rpr; do
+            echo "Checking $source"
+            python -m reaper --check "$source"
+          done
+      - name: Execute positive and negative fixtures for all 774 systems
+        run: |
+          set -euo pipefail
+          python -m reaper examples/ecosystem_federation_smoke.rpr | tee ecosystem-v3-smoke.txt
+          grep -qx "REAPER_ECOSYSTEM_FEDERATION_V3_774_SYSTEMS:PASS" ecosystem-v3-smoke.txt
+      - name: Verify all manifest rows and direct function calls
         run: python -m unittest tests.test_repository_federation -v
