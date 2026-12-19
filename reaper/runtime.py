@@ -1213,7 +1213,7 @@ class Interpreter:
             result = require_result(value)
             if not result.succeeded:
                 assert result.error is not None
-                raise ReaperRuntimeError(f"{result.error.code}: {result.error.message}")
+                raise ReaperRuntimeError(f"cannot unwrap Err ({result.error.code}: {result.error.message})")
             return result.value
 
         def result_error(value: Any) -> Any:

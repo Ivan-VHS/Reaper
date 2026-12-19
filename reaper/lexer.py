@@ -144,6 +144,14 @@ class Lexer:
                 self._token("NEWLINE", "\n")
             elif char == "#":
                 self._skip_comment()
+            elif char == "_" and (
+                self._peek(1) == "_"
+                or (self._peek(1).isascii() and self._peek(1).isalnum())
+                or (self.profile.unicode_identifiers and self._peek(1).isalpha())
+            ):
+                # A leading underscore followed by identifier characters is a
+                # name, even though underscore also belongs to the glyph alphabet.
+                self._identifier()
             elif char in self._GLYPH_CHARS:
                 self._glyph_operator()
             elif char == '"':
