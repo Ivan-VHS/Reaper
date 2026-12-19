@@ -1,0 +1,51 @@
+name: One-shot cleanup of old Actions artifacts
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/cleanup-old-actions-artifacts-once.yml
+
+permissions:
+  actions: write
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Delete artifacts older than 28 days
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cutoff_epoch="$(date -u -d '28 days ago' +%s)"
+          deleted=0
+          freed=0
+          while IFS=$'\t' read -r artifact_id created_at size name; do
+            [[ -n "$artifact_id" ]] || continue
+            created_epoch="$(date -u -d "$created_at" +%s)"
+            if (( created_epoch < cutoff_epoch )); then
+              gh api --silent --method DELETE "repos/$GH_REPO/actions/artifacts/$artifact_id"
+              deleted=$((deleted + 1))
+              freed=$((freed + size))
+              echo "Deleted artifact $artifact_id ($name, $size bytes, $created_at)"
+            fi
+          done < <(gh api --paginate "repos/$GH_REPO/actions/artifacts?per_page=100" --jq '.artifacts[] | select(.expired == false) | [.id, .created_at, .size_in_bytes, .name] | @tsv')
+          echo "Deleted $deleted artifacts; reclaimed $freed bytes."
+      - name: Remove this one-shot workflow
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          path=".github/workflows/cleanup-old-actions-artifacts-once.yml"
+          sha="$(gh api "repos/$GH_REPO/contents/$path" --jq .sha)"
+          gh api --silent --method DELETE "repos/$GH_REPO/contents/$path" \
+            -f message="chore: remove one-shot artifact cleanup workflow" \
+            -f sha="$sha" -f branch=main
