@@ -1,0 +1,108 @@
+# OPlague adapter: read-only hardware and driver-package evidence.
+# No operation in this module installs, loads, enables or modifies a driver.
+
+export make REPOSITORY_ID := "oplague"
+export make REPOSITORY_SCHEMA := "reaper.peer.oplague.v1"
+export make SYSTEMS := [
+    ["OPL-01", "Device fact validator", "Validate source-attributed Plug-and-Play facts", "oplague.device-fact.v1"],
+    ["OPL-02", "Package manifest validator", "Validate bounded package metadata and digest shape", "oplague.udrv-manifest.v1"],
+    ["OPL-03", "Hardware ID matcher", "Compare already-normalized identifiers exactly", "oplague.hardware-id-match.v1"],
+    ["OPL-04", "Signature metadata inspector", "Validate signer and timestamp metadata without doing cryptography", "oplague.signature-metadata.v1"],
+    ["OPL-05", "Read-only inspection planner", "Plan inventory, inspection, comparison or evidence export", "oplague.inspection-plan.v1"]
+]
+
+export craft systems() {
+    yield SYSTEMS
+}
+
+export craft device_fact_valid(fact) {
+    when kind(fact) != "list" or size(fact) != 5 {
+        yield [false, "OPL-E1001"]
+    }
+    when fact[0] != "oplague.device-fact.v1" {
+        yield [false, "OPL-E1002"]
+    }
+    when kind(fact[1]) != "text" or size(fact[1]) == 0 {
+        yield [false, "OPL-E1003"]
+    }
+    when kind(fact[2]) != "list" or size(fact[2]) == 0 {
+        yield [false, "OPL-E1004"]
+    }
+    when kind(fact[3]) != "text" or not contains(["present", "unknown", "disabled"], fact[3]) {
+        yield [false, "OPL-E1005"]
+    }
+    when kind(fact[4]) != "text" or size(fact[4]) == 0 {
+        yield [false, "OPL-E1006"]
+    }
+    yield [true, "read-only device fact"]
+}
+
+export craft package_manifest_valid(manifest) {
+    when kind(manifest) != "list" or size(manifest) != 5 {
+        yield [false, "OPL-E1101"]
+    }
+    when manifest[0] != "oplague.udrv-manifest.v1" {
+        yield [false, "OPL-E1102"]
+    }
+    when kind(manifest[1]) != "text" or size(manifest[1]) == 0 {
+        yield [false, "OPL-E1103"]
+    }
+    when kind(manifest[2]) != "number" or manifest[2] < 1 or manifest[2] % 1 != 0 {
+        yield [false, "OPL-E1104"]
+    }
+    when kind(manifest[3]) != "number" or manifest[3] < 1 {
+        yield [false, "OPL-E1105"]
+    }
+    when kind(manifest[4]) != "text" or size(manifest[4]) != 64 {
+        yield [false, "OPL-E1106"]
+    }
+    yield [true, "manifest shape valid; digest authenticity not inferred"]
+}
+
+export craft hardware_id_relation(left_id, right_id) {
+    when kind(left_id) != "text" or size(left_id) == 0 {
+        yield ["invalid", false]
+    }
+    when kind(right_id) != "text" or size(right_id) == 0 {
+        yield ["invalid", false]
+    }
+    when left_id == right_id {
+        yield ["exact", true]
+    }
+    yield ["different", false]
+}
+
+export craft signature_metadata_valid(record) {
+    when kind(record) != "list" or size(record) != 5 {
+        yield [false, "OPL-E1201"]
+    }
+    when record[0] != "oplague.signature-metadata.v1" {
+        yield [false, "OPL-E1202"]
+    }
+    when kind(record[1]) != "text" or size(record[1]) == 0 {
+        yield [false, "OPL-E1203"]
+    }
+    when not contains(["present", "missing", "invalid", "unknown"], record[2]) {
+        yield [false, "OPL-E1204"]
+    }
+    when not contains(["present", "missing", "unknown"], record[3]) {
+        yield [false, "OPL-E1205"]
+    }
+    when kind(record[4]) != "text" or size(record[4]) == 0 {
+        yield [false, "OPL-E1206"]
+    }
+    yield [true, "metadata validated; signature verification remains host-owned"]
+}
+
+export craft inspection_plan(target_id, action, byte_limit) {
+    when kind(target_id) != "text" or size(target_id) == 0 {
+        yield [false, "OPL-E1301"]
+    }
+    when not contains(["inventory", "inspect", "compare", "export_evidence"], action) {
+        yield [false, "OPL-E1302"]
+    }
+    when kind(byte_limit) != "number" or byte_limit < 1 or byte_limit > 134217728 or byte_limit % 1 != 0 {
+        yield [false, "OPL-E1303"]
+    }
+    yield [true, ["oplague.inspection-plan.v1", target_id, action, byte_limit, "read_only"]]
+}
