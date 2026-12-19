@@ -15,14 +15,16 @@ Kontexa is an independent application distributed alongside the Reaper toolchain
 | Languages | 30 common language presets plus a custom language name |
 | Translation engine | User-configured OpenAI-compatible Chat Completions endpoint |
 | Provider transport | HTTPS for remote endpoints; HTTP only for loopback services |
-| Runtime | Python 3.10+ standard library; browser UI uses local HTML/CSS/JavaScript assets |
+| Runtime | Python 3.10+ standard library; native Tk/ttk desktop UI; HTML/CSS/JavaScript workspace retained as an optional web edition |
 | Dependencies | No third-party Python runtime dependencies |
 
 The document limit is a local input contract, not a guarantee that one provider request accepts 60,000 characters. Kontexa splits documents into bounded semantic segments and submits them sequentially with shared context.
 
 ## Capabilities
 
-- Desktop-first local web workspace with file import, drag-and-drop, text paste, Markdown/text export and a live translation editor.
+- Native Tk/ttk desktop Workbench with UTF-8 file import, dual-pane editing, Markdown/text export, language/style/domain controls and background translation jobs.
+- Native glossary editor, document map, quality report, session history, provider settings and local cache controls.
+- Separate optional local web edition with drag-and-drop, rich report rendering, browser history and contextual translation alternatives.
 - Markdown-aware segmentation with exact source reconstruction and heading paths.
 - Reversible Structural Shield for fenced and indented code, multi-backtick code spans, HTML comments/tags and raw code/script/style/preformatted regions, templates, placeholders, URLs, link destinations, table separators and structural Markdown markers.
 - Whole-document context graph, per-segment context passport and rolling memory across the previous five translated segments.
@@ -42,30 +44,36 @@ Install the standalone application from the repository root:
 
 ```bash
 python -m pip install ./kontexa
-kontexa
 ```
 
-Or run it directly from the source checkout:
+Launch the **native desktop application**:
 
 ```bash
+kontexa
+# or
 python -m kontexa
 ```
 
-The application opens at `http://127.0.0.1:8765`. Stop it with `Ctrl+C`.
+The main window is a Tk/ttk native application. It calls the translation engine, provider and job manager directly; it does not start an HTTP server, open a browser or embed WebView. On Linux, install the operating system's Tk package (for example, `python3-tk`) if it is not included with Python.
 
-Optional arguments:
+### Optional browser edition
+
+The loopback web edition is retained separately:
 
 ```bash
-kontexa --port 9000
-kontexa --no-browser
-kontexa --help
+kontexa-web
+# optional arguments
+kontexa-web --port 9000
+kontexa-web --no-browser
 ```
+
+It listens only on `127.0.0.1`. This mode is optional and is not the default desktop entry point.
 
 When installing the complete Reaper toolchain from the repository root, Kontexa is also included and exposed as the `kontexa` console command. Its runtime remains independent of Reaper.
 
 ## Configure a provider
 
-Open **Настройки движка** and configure:
+Open **Настройки движка** in the native Workbench (or the equivalent browser-edition dialog) and configure:
 
 - **API Base URL** — for example `https://api.example.com/v1`, or a loopback local server such as `http://127.0.0.1:11434/v1`.
 - **Model ID** — the exact model identifier accepted by that server.
@@ -80,10 +88,11 @@ Kontexa sends document segments only to the provider configured by the user. The
 
 - Configuration: `%APPDATA%/Kontexa/config.json` on Windows, or `$XDG_CONFIG_HOME/kontexa/config.json` (default `~/.config/kontexa/config.json`) on other platforms.
 - Translation cache: `%LOCALAPPDATA%/Kontexa/translation-cache.sqlite3` on Windows, or `$XDG_DATA_HOME/kontexa/translation-cache.sqlite3` (default `~/.local/share/kontexa/translation-cache.sqlite3`) on other platforms.
-- Draft and browser history: the current browser profile's local storage. Clear history there or use the in-app history control.
+- Native translation history: the current application session only. It is not silently persisted; explicitly export documents that need to be retained.
+- Optional browser-edition draft/history data: the current browser profile's local storage.
 - Provider credentials: memory-only unless the user explicitly enables local persistence.
 
-The cache can be disabled or cleared in settings. Clearing the translation cache does not clear the browser's local document history.
+The cache can be disabled or cleared in settings. Clearing the translation cache does not affect browser-edition local storage or exported files.
 
 ## Quality and review contract
 
@@ -115,7 +124,7 @@ The dedicated **Kontexa release contract** workflow runs the test suite and stan
 - Python distribution: `kontexa`
 - Slug: `kontexa`
 - Local API: loopback HTTP v1
-- Product implementation: Python standard-library service + HTML/CSS/JavaScript workspace
+- Product implementation: Python standard-library translation engine + native Tk/ttk Workbench; optional loopback HTTP service + HTML/CSS/JavaScript workspace
 
 
 ## Cognitive translation layer (0.2.0)
