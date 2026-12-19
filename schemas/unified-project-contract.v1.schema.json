@@ -193,7 +193,9 @@
         ],
         "properties": {
           "project": {
+            "description": "Use dak for the DAK operating system. Legacy duckos is accepted for v1 compatibility.",
             "enum": [
+              "dak",
               "reaper",
               "pytyliki",
               "oplague",
