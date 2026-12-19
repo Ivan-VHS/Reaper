@@ -61,12 +61,12 @@ Status labels:
 | # | Construct | Status | Reaper behavior |
 |---:|---|---|---|
 | 34 | Algebraic data types | Partial | Built-in tagged variants \`Ok(value)\`, \`Err(error)\`, \`Some(value)\`; user-defined product/sum type declarations are not active |
-| 35 | Tagged unions | Implemented | Built-in variants carry a stable tag and fields and can be matched by constructor pattern |
+| 35 | Tagged unions | Partial | Built-in runtime variants have tags/payloads; user-defined union declarations and an executable exhaustive match path are not complete |
 | 36 | Destructuring | Implemented | Match and let-else destructure fixed list, map and variant patterns |
 | 37 | Spread / rest operators | Planned | No general \`...\` expansion |
 | 38 | Immutable updates | Partial | \`make\` bindings are immutable and functional helpers return new collections; there is no persistent immutable collection type |
 | 39 | Newtype / opaque types | Planned | No distinct nominal wrapper type declarations |
-| 40 | Generics / traits / typeclasses | Planned | No reference-runtime static type checker |
+| 40 | Generics / traits / typeclasses | Partial | Generic function parameters/bounds are partially parsed and recorded; `selfhost/generics.rpr` has unification helpers, but end-to-end constraints, Typed AST/IR and monomorphization are not integrated |
 | 41 | Extension methods | Planned | No extension-method declaration syntax |
 | 42 | Literal / phantom types | Planned | No compile-time literal or phantom type system |
 | 43 | Typestate builder API | Planned | No compiler-enforced typestate protocol |
