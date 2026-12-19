@@ -153,6 +153,7 @@ Use python -m reaper --help for the complete option list. Native FFI loading is 
 
 - [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
 - [Feature matrix](docs/FEATURES.md)
+- [300-component language surface](docs/LANGUAGE_SURFACE_300_V1.md)
 - [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Conformance corpus](conformance/README.md)

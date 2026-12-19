@@ -215,6 +215,7 @@ else
   run_stage "markdown-inventory-tests" "$PYTHON" -m unittest discover -s tests -p test_markdown_inventory.py -v
   run_stage "visual-canon" "$PYTHON" tools/validate_visual_canon.py reaper/ui_theme.py
   run_stage "most-function-contracts" "$PYTHON" tools/validate_most_functions.py
+  run_stage "language-surface-registry" "$PYTHON" tools/validate_features.py language/features.json --summary
   run_stage "engineering-evolution-contract" "$PYTHON" tools/validate_engineering_evolution.py
   run_stage "python-source-compile" "$PYTHON" -m compileall -q reaper tests
 
