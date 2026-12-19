@@ -1,0 +1,141 @@
+# Duck platform adapter for the DAK repository.
+# Reaper validates plans; the Duck host owns kernel, driver and privileged effects.
+
+export make REPOSITORY_ID := "duck"
+export make REPOSITORY_SCHEMA := "reaper.peer.duck.v1"
+export make SOURCE_REPOSITORY := "Ivan-VHS/DAK"
+export make SYSTEMS := [
+    ["DUCK-01", "Boot contract", "Validate an x86_64 boot handoff and bounded audit capacity", "duck.boot-info.v1"],
+    ["DUCK-02", "Service graph", "Validate service nodes and return a deterministic dependency order", "duck.service-graph.v1"],
+    ["DUCK-03", "Capability request", "Validate a narrowly scoped host capability request", "duck.capability-request.v1"],
+    ["DUCK-04", "Update admission", "Gate an update on integrity, snapshot and rollback evidence", "duck.update-gate.v1"],
+    ["DUCK-05", "Hardware evidence", "Validate a read-only host inventory envelope", "duck.hardware-snapshot.v1"]
+]
+
+export craft systems() {
+    yield SYSTEMS
+}
+
+export craft boot_contract_valid(boot) {
+    when kind(boot) != "list" or size(boot) != 5 {
+        yield [false, "DUCK-E1001"]
+    }
+    when boot[0] != "duck.boot-info.v1" or boot[1] != "x86_64" {
+        yield [false, "DUCK-E1002"]
+    }
+    when kind(boot[2]) != "text" or size(boot[2]) == 0 {
+        yield [false, "DUCK-E1003"]
+    }
+    when kind(boot[3]) != "number" or boot[3] <= 0 {
+        yield [false, "DUCK-E1004"]
+    }
+    when kind(boot[4]) != "number" or boot[4] < 1 or boot[4] % 1 != 0 {
+        yield [false, "DUCK-E1005"]
+    }
+    yield [true, "boot handoff metadata"]
+}
+
+export craft service_graph_valid(services, edges) {
+    when kind(services) != "list" or size(services) == 0 or size(services) != size(unique(services)) {
+        yield [false, []]
+    }
+    when kind(edges) != "list" {
+        yield [false, []]
+    }
+    each service in services {
+        when kind(service) != "text" or size(service) == 0 {
+            yield [false, []]
+        }
+    }
+    each edge in edges {
+        when kind(edge) != "list" or size(edge) != 2 {
+            yield [false, []]
+        }
+        when not contains(services, edge[0]) or not contains(services, edge[1]) or edge[0] == edge[1] {
+            yield [false, []]
+        }
+    }
+    vary remaining := services
+    vary ordered := []
+    loop while size(remaining) > 0 {
+        vary selected := nothing
+        each service in remaining {
+            vary ready := true
+            each edge in edges {
+                when edge[0] == service and not contains(ordered, edge[1]) {
+                    change ready := false
+                }
+            }
+            when ready and selected == nothing {
+                change selected := service
+            }
+        }
+        when selected == nothing {
+            yield [false, ordered]
+        }
+        change ordered := push(ordered, selected)
+        vary next_remaining := []
+        each service in remaining {
+            when service != selected {
+                change next_remaining := push(next_remaining, service)
+            }
+        }
+        change remaining := next_remaining
+    }
+    yield [true, ordered]
+}
+
+export craft capability_request_valid(request) {
+    when kind(request) != "list" or size(request) != 6 {
+        yield [false, "DUCK-E1101"]
+    }
+    when request[0] != "duck.capability-request.v1" {
+        yield [false, "DUCK-E1102"]
+    }
+    each index in [1, 2, 3, 4] {
+        when kind(request[index]) != "text" or size(request[index]) == 0 {
+            yield [false, "DUCK-E1103"]
+        }
+    }
+    when kind(request[5]) != "number" or request[5] <= 0 {
+        yield [false, "DUCK-E1104"]
+    }
+    yield [true, "request is scoped; host authorization still required"]
+}
+
+export craft update_gate(conditions) {
+    when kind(conditions) != "list" or size(conditions) != 5 {
+        yield [false, "DUCK-E1201"]
+    }
+    each condition in conditions {
+        when kind(condition) != "boolean" {
+            yield [false, "DUCK-E1202"]
+        }
+        when not condition {
+            yield [false, "required update evidence is absent"]
+        }
+    }
+    yield [true, "update plan admitted; no update executed"]
+}
+
+export craft hardware_snapshot_valid(snapshot) {
+    when kind(snapshot) != "list" or size(snapshot) != 5 {
+        yield [false, "DUCK-E1301"]
+    }
+    when snapshot[0] != "duck.hardware-snapshot.v1" {
+        yield [false, "DUCK-E1302"]
+    }
+    when kind(snapshot[1]) != "text" or size(snapshot[1]) == 0 {
+        yield [false, "DUCK-E1303"]
+    }
+    when kind(snapshot[2]) != "list" {
+        yield [false, "DUCK-E1304"]
+    }
+    when kind(snapshot[3]) != "number" or snapshot[3] < 0 {
+        yield [false, "DUCK-E1305"]
+    }
+    when snapshot[4] != true {
+        yield [false, "DUCK-E1306"]
+    }
+    yield [true, "read-only hardware evidence"]
+}
