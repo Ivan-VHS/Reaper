@@ -4,10 +4,10 @@
 export make REPOSITORY_ID := "kungen"
 export make REPOSITORY_SCHEMA := "reaper.peer.kungen.v2"
 export make SYSTEMS := [
-    ["KUN-01", "Technique catalogue", "Validate neutral technique metadata and supervision class", "kungen.technique.v1"],,
-    ["KUN-02", "Catalogue integrity", "Reject duplicate IDs and malformed entries", "kungen.catalog.v1"],,
-    ["KUN-03", "Practice journal", "Validate bounded, reflective practice-session records", "kungen.practice-session.v1"],,
-    ["KUN-04", "Safeguarding gate", "Require consent, space and qualified supervision for partner/high-risk work", "kungen.safety-gate.v1"],,
+    ["KUN-01", "Technique catalogue", "Validate neutral technique metadata and supervision class", "kungen.technique.v1", "technique_record_valid", "reference_runtime_contract"],
+    ["KUN-02", "Catalogue integrity", "Reject duplicate IDs and malformed entries", "kungen.catalog.v1", "catalog_valid", "reference_runtime_contract"],
+    ["KUN-03", "Practice journal", "Validate bounded, reflective practice-session records", "kungen.practice-session.v1", "practice_session_valid", "reference_runtime_contract"],
+    ["KUN-04", "Safeguarding gate", "Require consent, space and qualified supervision for partner/high-risk work", "kungen.safety-gate.v1", "safety_gate", "reference_runtime_contract"],
     ["KUN-05", "Source register", "Validate publication attribution and editorial review state", "kungen.source-reference.v1", "source_reference_valid", "reference_runtime_contract"],
     ["KUN-006", "Kihon Identity", "Validate the versioned Kihon / Kihon Identity handoff record; peer execution remains authoritative.", "kungen.system.006.v2", "system_006_kihon_identity", "reference_runtime_contract"],
     ["KUN-007", "Kihon Category", "Validate the versioned Kihon / Kihon Category handoff record; peer execution remains authoritative.", "kungen.system.007.v2", "system_007_kihon_category", "reference_runtime_contract"],
