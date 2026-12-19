@@ -27,7 +27,7 @@ The `::` composition operator and the `.rpr` source profile remain central langu
 
 - **Reaper owns** the language grammar, type system, standard library, IR, diagnostics, compiler, debugger protocols and language package formats.
 - **Pytyliki owns** live host characterization. Reaper may consume a validated `hardware-profile.v1` as optional compilation input; it must not duplicate processor probing or benchmark collection.
-- **Duck owns** kernel and OS policy. Reaper owns the Duck target backend and DABI64 code-generation contract, but not the kernel implementation.
+- **DAK owns** kernel and OS policy. Reaper owns the DAK target backend and DABI64 code-generation contract, but not the kernel implementation.
 - **VentuSample owns** DSP and audio runtime. Reaper may provide an expression or automation language integration; it must not grow a second audio engine.
 - **Ynifed owns** decision/archive semantics and domain query meaning. Reaper may compile its declared language profile, but Ynifed-specific business rules stay in Ynifed.
 
