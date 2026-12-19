@@ -4,10 +4,10 @@
 export make REPOSITORY_ID := "ynifed"
 export make REPOSITORY_SCHEMA := "reaper.peer.ynifed.v2"
 export make SYSTEMS := [
-    ["YNF-01", "Decision archive", "Validate versioned decisions and their source references", "ynifed.decision.v1"],,
-    ["YNF-02", "YNI graph", "Validate typed repository nodes and explicit relationships", "ynifed.y-ni-graph.v1"],,
-    ["YNF-03", "Nexus query plan", "Validate bounded read-oriented NQL application plans", "ynifed.nql-plan.v1"],,
-    ["YNF-04", "YNQ record checker", "Check typed record values against a declared field schema", "ynifed.ynq-record.v1"],,
+    ["YNF-01", "Decision archive", "Validate versioned decisions and their source references", "ynifed.decision.v1", "decision_record_valid", "reference_runtime_contract"],
+    ["YNF-02", "YNI graph", "Validate typed repository nodes and explicit relationships", "ynifed.y-ni-graph.v1", "yni_graph_valid", "reference_runtime_contract"],
+    ["YNF-03", "Nexus query plan", "Validate bounded read-oriented NQL application plans", "ynifed.nql-plan.v1", "nql_plan_valid", "reference_runtime_contract"],
+    ["YNF-04", "YNQ record checker", "Check typed record values against a declared field schema", "ynifed.ynq-record.v1", "ynq_record_valid", "reference_runtime_contract"],
     ["YNF-05", "Proof admission", "Require source/config-bound PROVEN status for strict release gates", "ynifed.proof-result.v1", "proof_admit", "reference_runtime_contract"],
     ["YNF-006", "Decision Identity", "Validate the versioned Decision / Decision Identity handoff record; peer execution remains authoritative.", "ynifed.system.006.v2", "system_006_decision_identity", "reference_runtime_contract"],
     ["YNF-007", "Decision Context", "Validate the versioned Decision / Decision Context handoff record; peer execution remains authoritative.", "ynifed.system.007.v2", "system_007_decision_context", "reference_runtime_contract"],
