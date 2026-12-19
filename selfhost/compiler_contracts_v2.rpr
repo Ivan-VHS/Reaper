@@ -104,7 +104,7 @@ craft contract_type_valid(type_value, depth) {
 
     when type_kind == "slice" {
         when not has_key(type_value, "element") or not has_key(type_value, "mutable") { yield false }
-        when kind(type_value["mutable"]) != "boolean" { yield false }
+        when type_value["mutable"] != true and type_value["mutable"] != false { yield false }
         yield contract_type_valid(type_value["element"], depth + 1)
     }
 
@@ -230,6 +230,9 @@ craft contract_ir_terminator_valid(terminator) {
     when not has_key(terminator, "kind") or not (terminator["kind"] in ["jump", "branch", "return", "raise", "suspend", "unreachable"]) { yield false }
     when not has_key(terminator, "operands") or kind(terminator["operands"]) != "list" { yield false }
     when not has_key(terminator, "successors") or kind(terminator["successors"]) != "list" { yield false }
+    when not has_key(terminator, "span") or kind(terminator["span"]) != "map" { yield false }
+    when not has_key(terminator["span"], "source_id") or not contract_nonempty_text(terminator["span"]["source_id"]) { yield false }
+    when not contract_span_valid(terminator["span"], 9223372036854775807) { yield false }
     when terminator["kind"] == "jump" and size(terminator["successors"]) != 1 { yield false }
     when terminator["kind"] == "branch" and size(terminator["successors"]) != 2 { yield false }
     when (terminator["kind"] == "return" or terminator["kind"] == "raise" or terminator["kind"] == "unreachable") and size(terminator["successors"]) != 0 { yield false }
@@ -247,6 +250,7 @@ craft contract_ir_block_valid(block) {
         when not contract_ir_value_valid(block["parameters"][index]) { yield false }
         change index := index + 1
     }
+    change index := 0
     loop while index < size(block["instructions"]) {
         make instruction := block["instructions"][index]
         when kind(instruction) != "map" { yield false }
@@ -256,6 +260,8 @@ craft contract_ir_block_valid(block) {
         when not has_key(instruction, "operands") or kind(instruction["operands"]) != "list" { yield false }
         when not has_key(instruction, "effects") or not contract_unique_texts(instruction["effects"]) { yield false }
         when not has_key(instruction, "span") or kind(instruction["span"]) != "map" { yield false }
+        when not has_key(instruction["span"], "source_id") or not contract_nonempty_text(instruction["span"]["source_id"]) { yield false }
+        when not contract_span_valid(instruction["span"], 9223372036854775807) { yield false }
         change index := index + 1
     }
     yield true
