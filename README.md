@@ -152,6 +152,7 @@ Use python -m reaper --help for the complete option list. Native FFI loading is 
 ## Documentation and contribution
 
 - [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
+- [Language Experience Profile](docs/REAPER_LANGUAGE_EXPERIENCE_PROFILE_V1_RU.md) — the unified quality bar for simplicity, learnability, expressiveness, flow, and evidence-based maturity.
 - [Feature matrix](docs/FEATURES.md)
 - [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
 - [Architecture](docs/ARCHITECTURE.md)
