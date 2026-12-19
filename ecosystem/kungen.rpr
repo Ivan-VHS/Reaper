@@ -1,0 +1,115 @@
+# KUNGEN adapter: karate learning materials, practice records and safeguarding.
+# The module organizes evidence and safety metadata; it does not teach contact techniques.
+
+export make REPOSITORY_ID := "kungen"
+export make REPOSITORY_SCHEMA := "reaper.peer.kungen.v1"
+export make SYSTEMS := [
+    ["KUN-01", "Technique catalogue", "Validate neutral technique metadata and supervision class", "kungen.technique.v1"],
+    ["KUN-02", "Catalogue integrity", "Reject duplicate IDs and malformed entries", "kungen.catalog.v1"],
+    ["KUN-03", "Practice journal", "Validate bounded, reflective practice-session records", "kungen.practice-session.v1"],
+    ["KUN-04", "Safeguarding gate", "Require consent, space and qualified supervision for partner/high-risk work", "kungen.safety-gate.v1"],
+    ["KUN-05", "Source register", "Validate publication attribution and editorial review state", "kungen.source-reference.v1"]
+]
+
+export craft systems() {
+    yield SYSTEMS
+}
+
+export craft technique_record_valid(record) {
+    when kind(record) != "list" or size(record) != 7 {
+        yield [false, "KUN-E1001"]
+    }
+    when record[0] != "kungen.technique.v1" {
+        yield [false, "KUN-E1002"]
+    }
+    when kind(record[1]) != "text" or size(record[1]) == 0 or kind(record[2]) != "text" or size(record[2]) == 0 {
+        yield [false, "KUN-E1003"]
+    }
+    when not contains(["kihon", "kata", "bunkai", "kumite", "mobility", "study"], record[3]) {
+        yield [false, "KUN-E1004"]
+    }
+    when kind(record[4]) != "number" or record[4] < 0 or record[4] > 10 or record[4] % 1 != 0 {
+        yield [false, "KUN-E1005"]
+    }
+    when not contains(["solo-basics", "supervised-partner", "reference-only"], record[5]) {
+        yield [false, "KUN-E1006"]
+    }
+    when kind(record[6]) != "text" or size(record[6]) == 0 {
+        yield [false, "KUN-E1007"]
+    }
+    yield [true, "technique metadata"]
+}
+
+export craft catalog_valid(entries) {
+    when kind(entries) != "list" or size(entries) == 0 {
+        yield [false, "KUN-E1101"]
+    }
+    vary ids := []
+    each entry in entries {
+        make checked := technique_record_valid(entry)
+        when not checked[0] {
+            yield [false, checked[1]]
+        }
+        change ids := push(ids, entry[1])
+    }
+    when size(ids) != size(unique(ids)) {
+        yield [false, "KUN-E1102"]
+    }
+    yield [true, "catalogue identifiers are unique"]
+}
+
+export craft practice_session_valid(session) {
+    when kind(session) != "list" or size(session) != 8 {
+        yield [false, "KUN-E1201"]
+    }
+    when session[0] != "kungen.practice-session.v1" {
+        yield [false, "KUN-E1202"]
+    }
+    when kind(session[1]) != "text" or size(session[1]) == 0 or kind(session[2]) != "text" or size(session[2]) == 0 {
+        yield [false, "KUN-E1203"]
+    }
+    when kind(session[3]) != "number" or session[3] < 1 or session[3] > 240 {
+        yield [false, "KUN-E1204"]
+    }
+    when kind(session[4]) != "text" or kind(session[5]) != "boolean" or kind(session[6]) != "boolean" or kind(session[7]) != "boolean" {
+        yield [false, "KUN-E1205"]
+    }
+    when session[5] and (not session[6] or not session[7]) {
+        yield [false, "KUN-E1206"]
+    }
+    yield [true, "practice journal record"]
+}
+
+export craft safety_gate(activity) {
+    when kind(activity) != "list" or size(activity) != 5 {
+        yield [false, "KUN-E1301"]
+    }
+    each flag in activity {
+        when kind(flag) != "boolean" {
+            yield [false, "KUN-E1302"]
+        }
+    }
+    when (activity[0] or activity[1]) and (not activity[2] or not activity[3] or not activity[4]) {
+        yield [false, "partner/high-risk practice requires supervision, consent and a safe space"]
+    }
+    yield [true, "safeguarding gate passed"]
+}
+
+export craft source_reference_valid(reference) {
+    when kind(reference) != "list" or size(reference) != 6 {
+        yield [false, "KUN-E1401"]
+    }
+    when reference[0] != "kungen.source-reference.v1" {
+        yield [false, "KUN-E1402"]
+    }
+    when kind(reference[1]) != "text" or size(reference[1]) == 0 or kind(reference[2]) != "text" or size(reference[2]) == 0 {
+        yield [false, "KUN-E1403"]
+    }
+    when kind(reference[3]) != "text" or size(reference[3]) == 0 or kind(reference[4]) != "text" or size(reference[4]) == 0 {
+        yield [false, "KUN-E1404"]
+    }
+    when not contains(["verified", "needs_review", "unverified"], reference[5]) {
+        yield [false, "KUN-E1405"]
+    }
+    yield [true, "source attribution record; editorial status remains explicit"]
+}
