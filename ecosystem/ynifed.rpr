@@ -5,7 +5,7 @@ export make REPOSITORY_ID := "ynifed"
 export make REPOSITORY_SCHEMA := "reaper.peer.ynifed.v1"
 export make SYSTEMS := [
     ["YNF-01", "Decision archive", "Validate versioned decisions and their source references", "ynifed.decision.v1"],
-    ["YNF-02", "YNI graph", "Validate typed repository nodes and explicit relationships", "ynifed.y ni-graph.v1"],
+    ["YNF-02", "YNI graph", "Validate typed repository nodes and explicit relationships", "ynifed.y-ni-graph.v1"],
     ["YNF-03", "Nexus query plan", "Validate bounded read-oriented NQL application plans", "ynifed.nql-plan.v1"],
     ["YNF-04", "YNQ record checker", "Check typed record values against a declared field schema", "ynifed.ynq-record.v1"],
     ["YNF-05", "Proof admission", "Require source/config-bound PROVEN status for strict release gates", "ynifed.proof-result.v1"]
