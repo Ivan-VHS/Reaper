@@ -72,6 +72,7 @@ function pathUrl(path) {
 function setPage(nextPage, updateHash = true) {
   if (!PAGE_META[nextPage]) return;
   page = nextPage;
+  closeDialog();
   if (updateHash && location.hash !== "#" + nextPage) history.replaceState(null, "", "#" + nextPage);
   $("#sidebar").classList.remove("open");
   $("#workspace-popover").hidden = true;
@@ -124,6 +125,8 @@ function render() {
     saved: renderSaved,
     settings: renderSettings
   }[page] || renderHome)();
+  if (page === "workspace") renderWorkspaceResults();
+  if (page === "inventory") renderInventoryRows();
 }
 function sectionHeading(eyebrow, title, text, extra = "") {
   return '<div class="page-heading"><div><p class="eyebrow">' + escapeHTML(eyebrow) +
@@ -482,9 +485,7 @@ function handleAction(action, element) {
   }
   if (action === "view-grid" || action === "view-list") {
     viewMode = action === "view-grid" ? "grid" : "list";
-    renderWorkspace();
-    $("#screen").innerHTML = renderWorkspace();
-    renderWorkspaceResults();
+    render();
     return;
   }
   if (action === "clear-workspace-search") { workspaceQuery = ""; groupFilter = "all"; render(); return; }
