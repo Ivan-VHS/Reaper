@@ -70,5 +70,65 @@ class SelfHostedControlFlowC17Tests(unittest.TestCase):
             self.assertEqual(executed.stdout, "5\n")
 
 
+    def test_reaper_compiler_emits_and_executes_native_text(self) -> None:
+        smoke = ROOT / "selfhost" / "compiler_c17_text_smoke.rpr"
+        interpreted = subprocess.run(
+            [sys.executable, "-m", "reaper", str(smoke.relative_to(ROOT))],
+            cwd=ROOT,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        self.assertEqual(
+            interpreted.returncode,
+            0,
+            msg=f"Reaper-authored text compiler failed:\n{interpreted.stdout}\n{interpreted.stderr}",
+        )
+        generated_c = interpreted.stdout
+        self.assertIn("const char *", generated_c)
+        self.assertIn("fputs(", generated_c)
+        self.assertIn("putchar('\\n')", generated_c)
+
+        c_compiler = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
+        self.assertIsNotNone(c_compiler, "a host C17 compiler is required for this conformance test")
+
+        with tempfile.TemporaryDirectory(prefix="reaper-c17-text-") as directory:
+            executable = Path(directory) / ("reaper-cfg-text-smoke.exe" if os.name == "nt" else "reaper-cfg-text-smoke")
+            compiled = subprocess.run(
+                [
+                    c_compiler,
+                    "-std=c17",
+                    "-Wall",
+                    "-Wextra",
+                    "-Werror",
+                    "-x",
+                    "c",
+                    "-",
+                    "-o",
+                    str(executable),
+                ],
+                input=generated_c,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(
+                compiled.returncode,
+                0,
+                msg=f"Generated C17 text program failed to compile:\n{compiled.stdout}\n{compiled.stderr}\n{generated_c}",
+            )
+            executed = subprocess.run(
+                [str(executable)],
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(executed.returncode, 0, msg=executed.stderr)
+            self.assertEqual(
+                executed.stdout,
+                'Hello, Reaper!\nquote: "safe"\npath: C:\\tools\ntwo\nlines\n',
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
