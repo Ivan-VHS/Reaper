@@ -4,10 +4,10 @@
 export make REPOSITORY_ID := "memento"
 export make REPOSITORY_SCHEMA := "reaper.peer.memento.v2"
 export make SYSTEMS := [
-    ["MEM-01", "RIFT sticker validator", "Validate typed task, memo and alert records", "memento.rift.sticker.v1"],,
-    ["MEM-02", "Lifecycle gate", "Enforce the four supported RIFT state transitions", "memento.rift.lifecycle.v1"],,
-    ["MEM-03", "Notification projection", "Project due records from explicit time and horizon inputs", "rift.notification.v1"],,
-    ["MEM-04", "Workspace validator", "Validate bounded stickers, links, outbox and history", "memento.rift.state.v2"],,
+    ["MEM-01", "RIFT sticker validator", "Validate typed task, memo and alert records", "memento.rift.sticker.v1", "sticker_valid", "reference_runtime_contract"],
+    ["MEM-02", "Lifecycle gate", "Enforce the four supported RIFT state transitions", "memento.rift.lifecycle.v1", "transition_allowed", "reference_runtime_contract"],
+    ["MEM-03", "Notification projection", "Project due records from explicit time and horizon inputs", "rift.notification.v1", "notification_projection", "reference_runtime_contract"],
+    ["MEM-04", "Workspace validator", "Validate bounded stickers, links, outbox and history", "memento.rift.state.v2", "workspace_valid", "reference_runtime_contract"],
     ["MEM-05", "Restore guard", "Reject stale undo/restore requests by revision comparison", "memento.rift.restore-guard.v1", "restore_guard", "reference_runtime_contract"],
     ["MEM-006", "Sticker Identity", "Validate the versioned Sticker / Sticker Identity handoff record; peer execution remains authoritative.", "memento.system.006.v2", "system_006_sticker_identity", "reference_runtime_contract"],
     ["MEM-007", "Sticker Type", "Validate the versioned Sticker / Sticker Type handoff record; peer execution remains authoritative.", "memento.system.007.v2", "system_007_sticker_type", "reference_runtime_contract"],
