@@ -753,11 +753,11 @@ class ReaperStudio(tk.Tk):
 
     def _offer_recovery(self) -> None:
         snapshot = self._recovery_store.load()
-        if snapshot is None or not snapshot.content:
+        if snapshot is None:
             return
         answer = messagebox.askyesno(
             "Восстановление Reaper Studio",
-            "Найден локальный черновик после предыдущего сеанса.\\n\\n"
+            "Найден локальный черновик после предыдущего сеанса.\n\n"
             "Восстановить его в редактор? Исходный файл не будет изменён.",
             parent=self,
         )
@@ -766,14 +766,13 @@ class ReaperStudio(tk.Tk):
             return
 
         recovered_path = Path(snapshot.source_path) if snapshot.source_path else None
-        if recovered_path and recovered_path.is_file() and snapshot.baseline_digest:
-            current_digest = file_digest(recovered_path)
-            if current_digest != snapshot.baseline_digest:
+        external_conflict = False
+        if recovered_path and recovered_path.exists():
+            current_digest = file_digest(recovered_path) if recovered_path.is_file() else None
+            if not snapshot.baseline_digest or current_digest != snapshot.baseline_digest:
                 recovered_path = None
+                external_conflict = True
                 self._saved_disk_digest = None
-                self.status.set(
-                    "Черновик восстановлен отдельно: исходный файл изменился вне Reaper."
-                )
             else:
                 self._saved_disk_digest = snapshot.baseline_digest
         else:
@@ -787,8 +786,10 @@ class ReaperStudio(tk.Tk):
         self._refresh_title()
         if recovered_path:
             self.status.set(f"Восстановлен локальный черновик: {recovered_path}")
-        elif not snapshot.source_path or self.status.get() == "":
-            self.status.set("Восстановлен локальный черновик без перезаписи исходного файла")
+        elif external_conflict:
+            self.status.set("Черновик восстановлен отдельно: исходный файл изменился или его версию нельзя проверить.")
+        else:
+            self.status.set("Восстановлен локальный черновик как новый файл.")
         self._schedule_highlight()
 
     def _schedule_recovery_checkpoint(self) -> None:
@@ -801,7 +802,7 @@ class ReaperStudio(tk.Tk):
         if self._closing:
             return
         content = self._source()
-        if self._dirty and content:
+        if self._dirty:
             saved = self._recovery_store.save(
                 content,
                 self.current_file,
