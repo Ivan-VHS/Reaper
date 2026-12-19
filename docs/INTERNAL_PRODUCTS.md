@@ -9,7 +9,7 @@ All products are modules inside the existing `reaper` package. They share the ho
 | Product | Responsibility | Initial executable service |
 |---|---|---|
 | Operandu | Data and logic | Bounded value/type inspection |
-| **Dropaul** | Actions and workflows | Deterministic DAG validation and dry-run ordering |
+| **Dropaul** | Actions and workflows | Deterministic DAG planning plus approval-gated execution of registered Reaper product operations |
 | Zdoro | Integrity and diagnostics | Workspace baseline inspection |
 | Pyemont | Development | Source/project inventory |
 | Dilly | Interface and experience | Design-token consistency lint |
@@ -53,7 +53,7 @@ plan = run_product(
 
 ## Safety and implementation boundaries
 
-- Dropaul validates a declarative dependency graph only. It does not execute commands, scripts, shell strings or arbitrary callbacks.
+- Dropaul defaults to deterministic dependency planning. With an exact approval record it can execute registered Reaper product operations serially, stops on first failure and reports skipped downstream steps. It never executes commands, scripts, shell strings or arbitrary callbacks.
 - Product services inspect data or produce plans. They do not silently edit source files, install dependencies, access networks or launch subprocesses.
 - Kali is a static pattern scanner and must not be represented as a complete security audit.
 - Vorof, Vprof and Liur perform static/repository measurements; they do not claim runtime behavior or live process telemetry.
