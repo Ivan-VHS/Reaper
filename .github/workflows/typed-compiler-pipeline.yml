@@ -13,6 +13,11 @@ on:
       - "src/compiler_runtime.c"
       - "include/reaper/compiler_runtime.h"
       - "reaper/selfhost_compiler.py"
+      - "reaper/runtime.py"
+      - "reaper/__init__.py"
+      - "reaper/system_functions.py"
+      - "tests/test_streaming_runtime.py"
+      - "tests/test_system_functions.py"
       - "CMakeLists.txt"
       - "pyproject.toml"
       - "selfhost/typed_ir.rpr"
@@ -34,6 +39,11 @@ on:
       - "src/compiler_runtime.c"
       - "include/reaper/compiler_runtime.h"
       - "reaper/selfhost_compiler.py"
+      - "reaper/runtime.py"
+      - "reaper/__init__.py"
+      - "reaper/system_functions.py"
+      - "tests/test_streaming_runtime.py"
+      - "tests/test_system_functions.py"
       - "CMakeLists.txt"
       - "pyproject.toml"
       - "selfhost/typed_ir.rpr"
@@ -64,6 +74,10 @@ jobs:
         run: python -m reaper selfhost/compiler_pipeline.rpr
       - name: Exercise the public self-host compiler CLI end to end
         run: python -m unittest discover -s tests -p test_selfhost_compiler_cli.py
+      - name: Verify reference runtime system function services
+        run: python -m unittest discover -s tests -p test_system_functions.py
+      - name: Verify strict numeric, result and timestamp builtins
+        run: python -m unittest discover -s tests -p test_streaming_runtime.py
       - name: Compile and execute the generated C17 control-flow program
         run: python -m unittest discover -s tests -p test_selfhost_c17_codegen.py
       - name: Execute generic, constraint and interface checks
