@@ -4,10 +4,10 @@
 export make REPOSITORY_ID := "kaskad"
 export make REPOSITORY_SCHEMA := "reaper.peer.kaskad.v2"
 export make SYSTEMS := [
-    ["K3-01", "K3 group validator", "Validate canonical finite radix-1000 coefficients", "kaskad.k3-groups.v1"],,
-    ["K3-02", "K3 addition", "Perform bounded exact radix-1000 addition on least-significant-first groups", "kaskad.k3-sum.v1"],,
-    ["K3-03", "Claim ledger", "Validate claims and their supporting/refuting evidence links", "kaskad.claim.v1"],,
-    ["K3-04", "Experiment record", "Validate reproducible finite computational experiments", "kaskad.experiment.v1"],,
+    ["K3-01", "K3 group validator", "Validate canonical finite radix-1000 coefficients", "kaskad.k3-groups.v1", "k3_groups_valid", "reference_runtime_contract"],
+    ["K3-02", "K3 addition", "Perform bounded exact radix-1000 addition on least-significant-first groups", "kaskad.k3-sum.v1", "k3_add", "reference_runtime_contract"],
+    ["K3-03", "Claim ledger", "Validate claims and their supporting/refuting evidence links", "kaskad.claim.v1", "claim_record_valid", "reference_runtime_contract"],
+    ["K3-04", "Experiment record", "Validate reproducible finite computational experiments", "kaskad.experiment.v1", "experiment_record_valid", "reference_runtime_contract"],
     ["K3-05", "Proof-result gate", "Accept only source/config-bound PROVEN results at strict gates", "kaskad.proof-result.v1", "proof_result_gate", "reference_runtime_contract"],
     ["K3-006", "K3 Parse", "Validate the versioned K3 / K3 Parse handoff record; peer execution remains authoritative.", "kaskad.system.006.v2", "system_006_k3_parse", "reference_runtime_contract"],
     ["K3-007", "K3 Format", "Validate the versioned K3 / K3 Format handoff record; peer execution remains authoritative.", "kaskad.system.007.v2", "system_007_k3_format", "reference_runtime_contract"],
