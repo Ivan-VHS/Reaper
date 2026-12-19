@@ -31,15 +31,15 @@ export craft k3_add(left_groups, right_groups) {
     when not k3_groups_valid(left_groups) or not k3_groups_valid(right_groups) {
         yield [false, "K3-E1001", []]
     }
-    make width := size(left_groups)
+    vary width := size(left_groups)
     when size(right_groups) > width {
         change width := size(right_groups)
     }
     vary result := []
     vary carry := 0
     each index in range(0, width) {
-        make left_value := 0
-        make right_value := 0
+        vary left_value := 0
+        vary right_value := 0
         when index < size(left_groups) {
             change left_value := left_groups[index]
         }
