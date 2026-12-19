@@ -34,7 +34,7 @@ from reaper.codex66 import export_json as export_codex66_json
 from reaper.codex66_ui import Codex66Window
 from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences
 from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
-from reaper.recovery import RecoveryStore, file_digest
+from reaper.recovery import RecoveryStore, file_digest, text_digest
 
 APP_TITLE = "Reaper Studio · Ivan-VHS"
 EDITOR_FONT_MIN = 9
@@ -879,7 +879,7 @@ class ReaperStudio(tk.Tk):
             messagebox.showerror("Не удалось открыть файл", str(error), parent=self)
             return
         self.current_file = path
-        self._saved_disk_digest = file_digest(path)
+        self._saved_disk_digest = text_digest(content)
         self._recovery_store.clear()
         self.editor.delete("1.0", "end")
         self.editor.insert("1.0", content)
@@ -917,7 +917,7 @@ class ReaperStudio(tk.Tk):
             return False
         self._dirty = False
         self.editor.edit_modified(False)
-        self._saved_disk_digest = file_digest(path)
+        self._saved_disk_digest = text_digest(self._source())
         self._recovery_store.clear()
         self._refresh_title()
         self.status.set(f"Сохранено: {path}")
