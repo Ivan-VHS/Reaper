@@ -5,6 +5,7 @@ on:
     branches: ["main", "feat/**", "integration/**"]
     paths:
       - "ecosystem/**"
+      - "backend/repository_federation.v2.rpr"
       - "backend/repository_federation.v3.rpr"
       - "examples/ecosystem_federation_smoke.rpr"
       - "tests/test_repository_federation.py"
@@ -13,6 +14,7 @@ on:
   pull_request:
     paths:
       - "ecosystem/**"
+      - "backend/repository_federation.v2.rpr"
       - "backend/repository_federation.v3.rpr"
       - "examples/ecosystem_federation_smoke.rpr"
       - "tests/test_repository_federation.py"
