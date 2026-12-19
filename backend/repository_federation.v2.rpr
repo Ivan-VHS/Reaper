@@ -1,13 +1,11 @@
 # Reaper Repository Federation v2 — immutable 45-system compatibility snapshot.
-# New work belongs to repository federation v3; this file intentionally does not
-# import the live v3 peer modules whose catalogs have grown to 86 entries.
+# New work belongs to repository federation v3. This source does not import live v3 peer modules.
 
 export make REPOSITORY_FEDERATION_SCHEMA := "reaper.repository-federation.v2"
 export make REPOSITORY_COUNT := 9
 export make SYSTEMS_PER_REPOSITORY := 5
 export make TOTAL_SYSTEMS := 45
 
-# [repository_id, full_name, role, historical_module_path, pinned_revision, maturity, system_count]
 export craft repository_catalog() {
     yield [
         ["pytyliki", "Ivan-VHS/Pytyliki", "native_processor_provider", "ecosystem/pytyliki.rpr", "fcde9441e51712c1fd6b19fbdfb3712de50c75cb", "reciprocal_native_abi_partial", 5],
@@ -31,21 +29,27 @@ export craft find_repository(identifier) {
     yield nothing
 }
 
-export craft repository_system_ids(identifier) {
-    when identifier == "pytyliki" { yield ["PYT-01", "PYT-02", "PYT-03", "PYT-04", "PYT-05"] }
-    when identifier == "oplague" { yield ["OPL-01", "OPL-02", "OPL-03", "OPL-04", "OPL-05"] }
-    when identifier == "ventusample" { yield ["VS-01", "VS-02", "VS-03", "VS-04", "VS-05"] }
-    when identifier == "duck" { yield ["DUCK-01", "DUCK-02", "DUCK-03", "DUCK-04", "DUCK-05"] }
-    when identifier == "kaskad" { yield ["K3-01", "K3-02", "K3-03", "K3-04", "K3-05"] }
-    when identifier == "ynifed" { yield ["YNF-01", "YNF-02", "YNF-03", "YNF-04", "YNF-05"] }
-    when identifier == "memento" { yield ["MEM-01", "MEM-02", "MEM-03", "MEM-04", "MEM-05"] }
-    when identifier == "sam" { yield ["SAM-01", "SAM-02", "SAM-03", "SAM-04", "SAM-05"] }
-    when identifier == "kungen" { yield ["KUN-01", "KUN-02", "KUN-03", "KUN-04", "KUN-05"] }
+# Retain the v2 four-field row shape for existing consumers.
+export craft repository_systems(identifier) {
+    when identifier == "pytyliki" { yield [["PYT-01", "PYT-01", "historical v2 system catalogue entry", "legacy.v2"], ["PYT-02", "PYT-02", "historical v2 system catalogue entry", "legacy.v2"], ["PYT-03", "PYT-03", "historical v2 system catalogue entry", "legacy.v2"], ["PYT-04", "PYT-04", "historical v2 system catalogue entry", "legacy.v2"], ["PYT-05", "PYT-05", "historical v2 system catalogue entry", "legacy.v2"]] }
+    when identifier == "oplague" { yield [["OPL-01", "OPL-01", "historical v2 system catalogue entry", "legacy.v2"], ["OPL-02", "OPL-02", "historical v2 system catalogue entry", "legacy.v2"], ["OPL-03", "OPL-03", "historical v2 system catalogue entry", "legacy.v2"], ["OPL-04", "OPL-04", "historical v2 system catalogue entry", "legacy.v2"], ["OPL-05", "OPL-05", "historical v2 system catalogue entry", "legacy.v2"]] }
+    when identifier == "ventusample" { yield [["VS-01", "VS-01", "historical v2 system catalogue entry", "legacy.v2"], ["VS-02", "VS-02", "historical v2 system catalogue entry", "legacy.v2"], ["VS-03", "VS-03", "historical v2 system catalogue entry", "legacy.v2"], ["VS-04", "VS-04", "historical v2 system catalogue entry", "legacy.v2"], ["VS-05", "VS-05", "historical v2 system catalogue entry", "legacy.v2"]] }
+    when identifier == "duck" { yield [["DUCK-01", "DUCK-01", "historical v2 system catalogue entry", "legacy.v2"], ["DUCK-02", "DUCK-02", "historical v2 system catalogue entry", "legacy.v2"], ["DUCK-03", "DUCK-03", "historical v2 system catalogue entry", "legacy.v2"], ["DUCK-04", "DUCK-04", "historical v2 system catalogue entry", "legacy.v2"], ["DUCK-05", "DUCK-05", "historical v2 system catalogue entry", "legacy.v2"]] }
+    when identifier == "kaskad" { yield [["K3-01", "K3-01", "historical v2 system catalogue entry", "legacy.v2"], ["K3-02", "K3-02", "historical v2 system catalogue entry", "legacy.v2"], ["K3-03", "K3-03", "historical v2 system catalogue entry", "legacy.v2"], ["K3-04", "K3-04", "historical v2 system catalogue entry", "legacy.v2"], ["K3-05", "K3-05", "historical v2 system catalogue entry", "legacy.v2"]] }
+    when identifier == "ynifed" { yield [["YNF-01", "YNF-01", "historical v2 system catalogue entry", "legacy.v2"], ["YNF-02", "YNF-02", "historical v2 system catalogue entry", "legacy.v2"], ["YNF-03", "YNF-03", "historical v2 system catalogue entry", "legacy.v2"], ["YNF-04", "YNF-04", "historical v2 system catalogue entry", "legacy.v2"], ["YNF-05", "YNF-05", "historical v2 system catalogue entry", "legacy.v2"]] }
+    when identifier == "memento" { yield [["MEM-01", "MEM-01", "historical v2 system catalogue entry", "legacy.v2"], ["MEM-02", "MEM-02", "historical v2 system catalogue entry", "legacy.v2"], ["MEM-03", "MEM-03", "historical v2 system catalogue entry", "legacy.v2"], ["MEM-04", "MEM-04", "historical v2 system catalogue entry", "legacy.v2"], ["MEM-05", "MEM-05", "historical v2 system catalogue entry", "legacy.v2"]] }
+    when identifier == "sam" { yield [["SAM-01", "SAM-01", "historical v2 system catalogue entry", "legacy.v2"], ["SAM-02", "SAM-02", "historical v2 system catalogue entry", "legacy.v2"], ["SAM-03", "SAM-03", "historical v2 system catalogue entry", "legacy.v2"], ["SAM-04", "SAM-04", "historical v2 system catalogue entry", "legacy.v2"], ["SAM-05", "SAM-05", "historical v2 system catalogue entry", "legacy.v2"]] }
+    when identifier == "kungen" { yield [["KUN-01", "KUN-01", "historical v2 system catalogue entry", "legacy.v2"], ["KUN-02", "KUN-02", "historical v2 system catalogue entry", "legacy.v2"], ["KUN-03", "KUN-03", "historical v2 system catalogue entry", "legacy.v2"], ["KUN-04", "KUN-04", "historical v2 system catalogue entry", "legacy.v2"], ["KUN-05", "KUN-05", "historical v2 system catalogue entry", "legacy.v2"]] }
     yield []
 }
 
-export craft repository_systems(identifier) {
-    yield repository_system_ids(identifier)
+export craft repository_system_ids(identifier) {
+    make systems := repository_systems(identifier)
+    vary ids := []
+    each system in systems {
+        change ids := push(ids, system[0])
+    }
+    yield ids
 }
 
 export craft total_system_count() {
@@ -64,7 +68,7 @@ export craft validate_repository_federation() {
     vary ids := []
     vary names := []
     each repository in repositories {
-        when repository[6] != SYSTEMS_PER_REPOSITORY or size(repository_system_ids(repository[0])) != SYSTEMS_PER_REPOSITORY {
+        when repository[6] != SYSTEMS_PER_REPOSITORY or size(repository_systems(repository[0])) != SYSTEMS_PER_REPOSITORY {
             yield false
         }
         change ids := push(ids, repository[0])
