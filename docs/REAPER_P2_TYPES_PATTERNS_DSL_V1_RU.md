@@ -8,12 +8,12 @@
 
 - runtime варианты `Ok`, `Err`, `Some` и `nothing`;
 - helpers `ok/err`, map/zip operations для Result и bounded stream APIs;
-- pattern matching с literal, binding, wildcard, fixed-list, map и tagged-variant patterns;
-- guards и destructuring для поддержанных вариантов;
-- Reaper-native generic unification helpers в `selfhost/generics.rpr`;
+- `ResultValue` / `OptionValue` и Result helper APIs в reference runtime с тестами;
+- helper-метод `_match_statement` и разбор patterns в parser.py существуют, но `MATCH` не подключён в `_statement`; исполняемый путь pattern matching не подтверждён;
+- parser частично сохраняет generic parameters/bounds в метаданных, а `selfhost/generics.rpr` содержит отдельные unification helpers; общего source-to-IR generic pipeline пока нет;
 - syntax-profile registry, canonical parser и shared AST path.
 
-Это не означает, что все конструкции входят в frozen Grammar v1 или проверяются полным compile-time type system. Смотри `docs/EXPRESSIVE_CONSTRUCTS_66.md`, `docs/STREAMING_RUNTIME.md` и `docs/REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md`.
+Это не означает, что все конструкции входят в frozen Grammar v1 или проверяются полным compile-time type system. В частности, старую строку `Pattern matching — Implemented` в карте выразительных конструкций исправлено: разбор patterns имеет заготовку, но основной parser dispatcher её не вызывает. Смотри `docs/EXPRESSIVE_CONSTRUCTS_66.md`, `docs/STREAMING_RUNTIME.md` и `docs/REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md`.
 
 ## 2. Hollow — объяснимое отсутствие
 
@@ -61,7 +61,7 @@ Result<T, E>    = Ok(T) | Err(E)
 
 ## 4. Pattern matching
 
-Уже поддерживаемый reference-runtime синтаксис должен сохранять текущую семантику. Следующие расширения проходят через Typed AST:
+Целевая реализация должна подключить match statement к основному parser dispatcher, затем обеспечить interpreter/VM execution и только после этого маркировать синтаксис исполняемым. Следующие требования проходят через Typed AST:
 
 - исчерпывающие варианты tagged union;
 - проверка unreachable arms;
