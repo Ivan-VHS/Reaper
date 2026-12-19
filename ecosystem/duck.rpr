@@ -5,10 +5,10 @@ export make REPOSITORY_ID := "duck"
 export make REPOSITORY_SCHEMA := "reaper.peer.duck.v2"
 export make SOURCE_REPOSITORY := "Ivan-VHS/DAK"
 export make SYSTEMS := [
-    ["DUCK-01", "Boot contract", "Validate an x86_64 boot handoff and bounded audit capacity", "duck.boot-info.v1"],,
-    ["DUCK-02", "Service graph", "Validate service nodes and return a deterministic dependency order", "duck.service-graph.v1"],,
-    ["DUCK-03", "Capability request", "Validate a narrowly scoped host capability request", "duck.capability-request.v1"],,
-    ["DUCK-04", "Update admission", "Gate an update on integrity, snapshot and rollback evidence", "duck.update-gate.v1"],,
+    ["DUCK-01", "Boot contract", "Validate an x86_64 boot handoff and bounded audit capacity", "duck.boot-info.v1", "boot_contract_valid", "reference_runtime_contract"],
+    ["DUCK-02", "Service graph", "Validate service nodes and return a deterministic dependency order", "duck.service-graph.v1", "service_graph_valid", "reference_runtime_contract"],
+    ["DUCK-03", "Capability request", "Validate a narrowly scoped host capability request", "duck.capability-request.v1", "capability_request_valid", "reference_runtime_contract"],
+    ["DUCK-04", "Update admission", "Gate an update on integrity, snapshot and rollback evidence", "duck.update-gate.v1", "update_gate", "reference_runtime_contract"],
     ["DUCK-05", "Hardware evidence", "Validate a read-only host inventory envelope", "duck.hardware-snapshot.v1", "hardware_snapshot_valid", "reference_runtime_contract"],
     ["DUCK-006", "Boot Stage", "Validate the versioned Boot / Boot Stage handoff record; peer execution remains authoritative.", "duck.system.006.v2", "system_006_boot_stage", "reference_runtime_contract"],
     ["DUCK-007", "Boot Handoff", "Validate the versioned Boot / Boot Handoff handoff record; peer execution remains authoritative.", "duck.system.007.v2", "system_007_boot_handoff", "reference_runtime_contract"],
