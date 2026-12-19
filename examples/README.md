@@ -24,6 +24,13 @@ These examples are small, runnable language programs. Each source file starts wi
 
 The design rationale and per-line mapping live in [Five line concepts expansion v1](../docs/LINE_CONCEPTS_EXPANSION_V1_RU.md).
 
+## 29-example concept gallery
+
+The independent concept gallery contains 29 runnable programs across Failure Flow, Error Envelope, Hollow Concept, Scene Flow and Calculation Flow. It includes retry decisions, structured error context, state transitions, scene branches, calculation traces and invalid-input guards.
+
+- [Gallery catalogue](../docs/CONCEPT_GALLERY_29_V1_RU.md)
+- Run the full gallery: `python -m unittest tests.test_concept_gallery -v`
+
 ## Existing focused examples
 
 The root of this directory also contains focused programs for the flow operator, mathematical invariants, orthogonal metrics, typed registries, neural-system contracts, native scalar lowering, platform evidence and the read-only device audit. Their CI coverage is kept explicit in [the Reaper workflow](../.github/workflows/ci.yml).
