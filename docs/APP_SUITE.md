@@ -111,3 +111,20 @@ Run `python -m reaper examples/apps/application_forge.rpr` and provide `examples
 
 
 Application Forge's source catalog is included as package data. It contains 50 distinct tool profiles and 200 capability statements extracted from the supplied Autarky encyclopedia, distributed across `publish`, `visual`, `audio`, `motion` and `foundry`. Use `task: decompose` with a project domain to expand all profiles in that domain, or pass `source_tool_ids` to select a narrower scope. The result contains stable source-tool/feature IDs and a follow-on `analyze` request.
+
+## Writable outputs for every first-party application service
+
+The application suite has no app-wide read-only mode. Every registered service returns a domain result that the CLI can commit atomically with the user-selected --output path. The service's inputs may be inspected without mutation; its result is a writable artifact that can be saved, versioned, compared or used by the next workflow.
+
+| Service group | Writable result |
+|---|---|
+| Telemetry, logs, latency and source indexing | Validation reports, grouped log reports, percentile reports and source indexes |
+| Game tuning, physics and moderation | Saved profile recommendations, calculation results and assessment reports |
+| Tables, ledger and API routing | Normalized tables, reconciliation reports and route/idempotency manifests |
+| Secret and driver inspection | Redacted findings and driver-update candidate manifests for a separately approved host adapter |
+| DAG Runner and MOST Build | Dependency manifests and artifact preflight reports; task execution and compilation remain separate capabilities |
+| Brainfuck VM | Bounded program output and execution receipt |
+| Content Foundry | Generated asset payloads and manifests, saved by the caller to the selected output location |
+| Application Forge | Project scaffolds; workspace_apply writes approved files, and workspace_verify saves bounded verification reports |
+
+The workspace_apply service is the explicit file-materialization path for approved scaffolds. Other services do not silently write outside a caller-selected output path. If an output adapter is missing for a particular frontend, that adapter is a capability-level implementation gap; it must not be used to classify the application as read-only.
