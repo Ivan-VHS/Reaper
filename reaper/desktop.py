@@ -34,6 +34,7 @@ from reaper.codex66 import export_json as export_codex66_json
 from reaper.codex66_ui import Codex66Window
 from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences
 from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
+from reaper.recovery import RecoveryStore, file_digest
 
 APP_TITLE = "Reaper Studio · Ivan-VHS"
 EDITOR_FONT_MIN = 9
@@ -91,6 +92,9 @@ class ReaperStudio(tk.Tk):
         self._closing = False
         self._dirty = False
         self._highlight_job: str | None = None
+        self._recovery_store = RecoveryStore()
+        self._recovery_job: str | None = None
+        self._saved_disk_digest: str | None = None
 
         self._configure_styles()
         self._build_brand_strip()
@@ -105,6 +109,8 @@ class ReaperStudio(tk.Tk):
         self.bind_all("<Control-k>", self._command_palette_shortcut, add="+")
         self.editor.bind("<Control-k>", self._command_palette_shortcut, add="+")
         self._insert_starter()
+        self._offer_recovery()
+        self._schedule_recovery_checkpoint()
         self.after(50, self._drain_run_queue)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
@@ -744,6 +750,71 @@ class ReaperStudio(tk.Tk):
         self._theme_mode.set(self._theme_name)
         self._apply_editor_visuals()
 
+
+    def _offer_recovery(self) -> None:
+        snapshot = self._recovery_store.load()
+        if snapshot is None or not snapshot.content:
+            return
+        answer = messagebox.askyesno(
+            "Восстановление Reaper Studio",
+            "Найден локальный черновик после предыдущего сеанса.\\n\\n"
+            "Восстановить его в редактор? Исходный файл не будет изменён.",
+            parent=self,
+        )
+        if not answer:
+            self._recovery_store.clear()
+            return
+
+        recovered_path = Path(snapshot.source_path) if snapshot.source_path else None
+        if recovered_path and recovered_path.is_file() and snapshot.baseline_digest:
+            current_digest = file_digest(recovered_path)
+            if current_digest != snapshot.baseline_digest:
+                recovered_path = None
+                self._saved_disk_digest = None
+                self.status.set(
+                    "Черновик восстановлен отдельно: исходный файл изменился вне Reaper."
+                )
+            else:
+                self._saved_disk_digest = snapshot.baseline_digest
+        else:
+            self._saved_disk_digest = snapshot.baseline_digest
+
+        self.current_file = recovered_path
+        self.editor.delete("1.0", "end")
+        self.editor.insert("1.0", snapshot.content)
+        self.editor.edit_modified(False)
+        self._dirty = True
+        self._refresh_title()
+        if recovered_path:
+            self.status.set(f"Восстановлен локальный черновик: {recovered_path}")
+        elif not snapshot.source_path or self.status.get() == "":
+            self.status.set("Восстановлен локальный черновик без перезаписи исходного файла")
+        self._schedule_highlight()
+
+    def _schedule_recovery_checkpoint(self) -> None:
+        if self._closing:
+            return
+        self._recovery_job = self.after(2000, self._checkpoint_recovery)
+
+    def _checkpoint_recovery(self) -> None:
+        self._recovery_job = None
+        if self._closing:
+            return
+        content = self._source()
+        if self._dirty and content:
+            saved = self._recovery_store.save(
+                content,
+                self.current_file,
+                self._saved_disk_digest,
+            )
+            if not saved:
+                self.status.set(
+                    "Локальное восстановление не обновлено: черновик слишком велик или хранилище недоступно."
+                )
+        else:
+            self._recovery_store.clear()
+        self._schedule_recovery_checkpoint()
+
     def _source_name(self) -> str:
         return str(self.current_file) if self.current_file else "<editor>"
 
@@ -773,12 +844,17 @@ class ReaperStudio(tk.Tk):
         answer = messagebox.askyesnocancel("Несохранённые изменения", "Сохранить изменения перед продолжением?", parent=self)
         if answer is None:
             return False
-        return self.save_file() if answer else True
+        if answer:
+            return self.save_file()
+        self._recovery_store.clear()
+        return True
 
     def new_file(self) -> None:
         if not self._confirm_discard():
             return
         self.current_file = None
+        self._saved_disk_digest = None
+        self._recovery_store.clear()
         self.editor.delete("1.0", "end")
         self._dirty = False
         self._refresh_title()
@@ -802,6 +878,8 @@ class ReaperStudio(tk.Tk):
             messagebox.showerror("Не удалось открыть файл", str(error), parent=self)
             return
         self.current_file = path
+        self._saved_disk_digest = file_digest(path)
+        self._recovery_store.clear()
         self.editor.delete("1.0", "end")
         self.editor.insert("1.0", content)
         self.editor.edit_modified(False)
@@ -838,6 +916,8 @@ class ReaperStudio(tk.Tk):
             return False
         self._dirty = False
         self.editor.edit_modified(False)
+        self._saved_disk_digest = file_digest(path)
+        self._recovery_store.clear()
         self._refresh_title()
         self.status.set(f"Сохранено: {path}")
         return True
@@ -1487,6 +1567,13 @@ class ReaperStudio(tk.Tk):
         if self._node_process and self._node_process.poll() is None:
             self._node_process.terminate()
         self._closing = True
+        if self._recovery_job is not None:
+            try:
+                self.after_cancel(self._recovery_job)
+            except tk.TclError:
+                pass
+            self._recovery_job = None
+        self._recovery_store.clear()
         self.destroy()
 
 
