@@ -12,9 +12,6 @@ _RECURSIVE_HANDLERS = {"dag_runner", "api_gateway"}
 
 def run(payload: dict[str, Any]) -> dict[str, Any]:
     raw_tasks = require_array(payload, "tasks")
-    if len(raw_tasks) > _MAX_TASKS:
-        raise ApplicationInputError(f"tasks exceeds the {_MAX_TASKS}-task execution limit")
-
     tasks: dict[str, dict[str, Any]] = {}
     dependencies: dict[str, list[str]] = {}
     for index, item in enumerate(raw_tasks):
@@ -79,6 +76,8 @@ def run(payload: dict[str, Any]) -> dict[str, Any]:
     }
     if not execute:
         return result
+    if len(raw_tasks) > _MAX_TASKS:
+        raise ApplicationInputError(f"execution exceeds the {_MAX_TASKS}-task limit")
 
     approval = require_object(payload.get("approval"), "approval")
     if set(approval) != {"approved", "scope", "acknowledged_risks"}:
