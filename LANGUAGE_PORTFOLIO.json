@@ -62,7 +62,7 @@
         "src/codegen_x86_64.c"
       ],
       "test_evidence": [
-        "tests/test_backend.c",
+        "tests/test_backend_arithmetic.c",
         "tests/test_codegen.c",
         "tests/native_codegen_smoke.py"
       ],
