@@ -31,3 +31,7 @@ Use the shared Ivan-VHS black / white / yellow design tokens. Studio owns projec
 ## Boundaries and completion
 
 DAK owns OS/kernel policy; Pytyliki owns hardware characterization; VentuSample owns audio/DSP; OPlague owns supported driver lifecycle. Integrate through versioned contracts. A feature is complete only with API/grammar, implementation, positive and negative tests, diagnostics, docs, target compatibility and reproducible build evidence. The exact language spelling is **Reaper**.
+
+## Application access and writable development
+
+Reaper Studio and every first-party Reaper application are **read/write applications**. Users MUST be able to create, edit and save projects, source files, workspace settings, run configurations, build/test profiles, debugger state, notes and generated artifacts within a selected workspace. Compiler diagnostics and static inspection remain read-only operations over their inputs; Studio's editing, refactoring, save and build-output workflows make the product writable. Host process execution and filesystem access remain scoped and explicit, not globally disabled.
