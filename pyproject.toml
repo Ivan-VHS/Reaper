@@ -56,3 +56,15 @@ packages = ["reaper", "reaper.apps", "reaper.kora", "reaper.harvest_bundle", "ko
 "reaper.kora" = ["manifest.json"]
 "reaper.harvest_bundle" = ["chunk-*.b64"]
 "kontexa" = ["README.md", "jora.manifest.json", "web/*.html", "web/*.css", "web/*.js"]
+
+[tool.setuptools.data-files]
+"share/reaper/selfhost" = [
+    "selfhost/compiler.rpr",
+    "selfhost/lexer_core.rpr",
+    "selfhost/program_parser_core.rpr",
+    "selfhost/typed_ast_core.rpr",
+    "selfhost/ir_core.rpr",
+    "selfhost/optimizer_core.rpr",
+]
+"share/reaper/src" = ["src/compiler_runtime.c"]
+"share/reaper/include/reaper" = ["include/reaper/compiler_runtime.h"]

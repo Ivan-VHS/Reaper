@@ -1,5 +1,17 @@
 # Native compiler: complete front end and DAK scalar backend
 
+## Reaper-authored host C17 compiler command
+
+The Reaper-authored CFG compiler is available through the package CLI:
+
+~~~sh
+reaper compile examples/native_target_runtime_smoke.rpr --emit-c build/program.c
+reaper compile examples/native_target_runtime_smoke.rpr --native build/program
+~~~
+
+This command invokes selfhost/compiler.rpr in the Reaper reference runtime. The host-side Python module only parses command-line options, runs the source compiler with bounded runtime limits, and publishes completed artifacts atomically. Reaper retains source analysis, Typed AST, CFG/IR verification, optimization and C17 emission. Generated C17 imports include/reaper/compiler_runtime.h and links src/compiler_runtime.c for checked i64 arithmetic and floor division/remainder.
+
+This is a working host-executable route for the compiler.rpr scalar/control-flow subset. It is not the DABI64 LIR compiler path below, does not emit DAK ELF objects, and does not establish whole-language parity or a self-hosted bootstrap. Unsupported source forms fail with the compiler's structured diagnostic instead of silently falling back to another backend.
 ## Implemented source path
 
 The C17 compiler now has a connected whole-program path for a deliberately bounded scalar subset:

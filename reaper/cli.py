@@ -159,6 +159,9 @@ def main(argv: list[str] | None = None) -> int:
     if arguments and arguments[0] == "polyglot-code":
         from .polyglot_code import main as polyglot_code_main
         return polyglot_code_main(arguments[1:])
+    if arguments and arguments[0] == "compile":
+        from .selfhost_compiler import main as selfhost_compile_main
+        return selfhost_compile_main(arguments[1:])
     if arguments and arguments[0] == "build":
         from .build_cli import main as build_main
         return build_main(arguments[1:])
