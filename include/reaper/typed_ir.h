@@ -114,7 +114,8 @@ typedef enum {
     REAPER_TIR_OP_ADD_U32,
     REAPER_TIR_OP_SUB_U32,
     REAPER_TIR_OP_MUL_U32,
-    REAPER_TIR_OP_DIV_U32
+    REAPER_TIR_OP_DIV_U32,
+    REAPER_TIR_OP_PARAMETER
 } ReaperTypedIrOpcode;
 
 typedef struct {
