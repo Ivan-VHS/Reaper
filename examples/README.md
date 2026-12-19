@@ -12,6 +12,18 @@ These examples are small, runnable language programs. Each source file starts wi
 | [04-resources/read_fixture.rpr](04-resources/read_fixture.rpr) | UTF-8 file reading and deterministic resource closure with `with_file` | `python -m reaper examples/04-resources/read_fixture.rpr` |
 | [modules/main.rpr](modules/main.rpr) | Import aliases, exported functions and exported values | `python -m reaper examples/modules/main.rpr` |
 
+## Advanced line-concept examples
+
+| Example | What it demonstrates | Run |
+|---|---|---|
+| [advanced/failure_policy.rpr](advanced/failure_policy.rpr) | Typed failure records, retryability and bounded retry policy | `python -m reaper examples/advanced/failure_policy.rpr` |
+| [advanced/error_envelope.rpr](advanced/error_envelope.rpr) | Versioned error envelope, immutable context enrichment and rendering | `python -m reaper examples/advanced/error_envelope.rpr` |
+| [advanced/hollow_concept.rpr](advanced/hollow_concept.rpr) | Hollow state construction, bounded transitions and return to zero | `python -m reaper examples/advanced/hollow_concept.rpr` |
+| [advanced/scene_navigation.rpr](advanced/scene_navigation.rpr) | Validated scene graph, cursor navigation and bounded history | `python -m reaper examples/advanced/scene_navigation.rpr` |
+| [advanced/calculation_flow.rpr](advanced/calculation_flow.rpr) | Checked calculation, canonical pipeline composition and trace | `python -m reaper examples/advanced/calculation_flow.rpr` |
+
+The design rationale and per-line mapping live in [Five line concepts expansion v1](../docs/LINE_CONCEPTS_EXPANSION_V1_RU.md).
+
 ## Existing focused examples
 
 The root of this directory also contains focused programs for the flow operator, mathematical invariants, orthogonal metrics, typed registries, neural-system contracts, native scalar lowering, platform evidence and the read-only device audit. Their CI coverage is kept explicit in [the Reaper workflow](../.github/workflows/ci.yml).
