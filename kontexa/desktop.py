@@ -15,6 +15,11 @@ from typing import Any
 
 from . import server as backend
 from .engine import DEFAULT_CHUNK_CHARS, MAX_DOCUMENT_CHARS, analyze_document, _normalize_glossary
+from .desktop_contract import (
+    build_translation_request,
+    document_character_count,
+    validate_document_for_translation,
+)
 from .provider import OpenAICompatibleProvider, ProviderError, TranslationCache
 
 
@@ -36,58 +41,6 @@ _DOMAINS = (
 )
 _GLOSSARY_MODES = ("suggested", "hard_lock", "allowed", "do_not_translate")
 _TERMINAL_STATES = {"complete", "needs_review", "cancelled", "failed"}
-
-
-def document_character_count(value: str) -> int:
-    """Count Unicode code points, matching the engine's document contract."""
-    return len(value)
-
-
-def validate_document_for_translation(value: str) -> None:
-    if not isinstance(value, str):
-        raise ValueError("Документ должен быть текстом UTF-8.")
-    if "\x00" in value:
-        raise ValueError("Документ содержит неподдерживаемый NUL-символ.")
-    if len(value) > MAX_DOCUMENT_CHARS:
-        raise ValueError(f"Лимит Kontexa — {MAX_DOCUMENT_CHARS:,} символов.")
-
-
-def build_translation_request(
-    source: str,
-    *,
-    source_lang: str,
-    target_lang: str,
-    style: str,
-    domain: str,
-    glossary: list[dict[str, str]],
-    chunk_chars: int,
-    semantic_audit: bool,
-) -> dict[str, Any]:
-    """Validate and normalize all user-controlled inputs before queuing a job."""
-    validate_document_for_translation(source)
-    if not source.strip():
-        raise ValueError("Добавь текст документа перед переводом.")
-    if not source_lang.strip() or not target_lang.strip():
-        raise ValueError("Выбери исходный и целевой языки.")
-    if source_lang.casefold() == target_lang.casefold():
-        raise ValueError("Исходный и целевой языки должны различаться.")
-    if target_lang.casefold() in {"auto-detect", "auto-detection"}:
-        raise ValueError("Автоопределение доступно только для исходного языка.")
-    if isinstance(chunk_chars, bool) or not 800 <= chunk_chars <= 8000:
-        raise ValueError("Размер сегмента должен быть от 800 до 8000 символов.")
-    if not isinstance(semantic_audit, bool):
-        raise ValueError("Параметр аудита должен быть логическим значением.")
-    normalized_glossary = _normalize_glossary(glossary)
-    return {
-        "text": source,
-        "source_lang": source_lang,
-        "target_lang": target_lang,
-        "style": style,
-        "domain": domain,
-        "glossary": normalized_glossary,
-        "chunk_chars": chunk_chars,
-        "semantic_audit": semantic_audit,
-    }
 
 
 class KontexaDesktop:
