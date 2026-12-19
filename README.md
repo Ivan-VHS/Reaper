@@ -151,6 +151,8 @@ Use python -m reaper --help for the complete option list. Native FFI loading is 
 
 ## Documentation and contribution
 
+- [Reaper 2027 Language Quality Standard](docs/REAPER_2027_LANGUAGE_STANDARD.md) — 300 evidence-tracked qualities and six acceptance gates.
+
 - [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
 - [Feature matrix](docs/FEATURES.md)
 - [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
