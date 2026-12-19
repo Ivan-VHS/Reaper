@@ -12,8 +12,8 @@ Status labels:
 
 | # | Construct | Status | Reaper behavior |
 |---:|---|---|---|
-| 1 | Pattern matching | Implemented | \`match value { case pattern { ... } }\`; supports literals, bindings, wildcard, fixed lists, maps and tagged variants |
-| 2 | Guard clauses | Implemented | \`case pattern if condition { ... }\`; rejected guards fall through to the next arm |
+| 1 | Pattern matching | Planned / parser helper only | `_match_statement` and `_pattern` helpers exist in `reaper/parser.py`, but `MATCH` is not dispatched from `_statement`; no accepted executable path is claimed |
+| 2 | Guard clauses | Planned | Match-case guard parsing depends on wiring the currently unreachable match parser helper and runtime path |
 | 3 | Ternary operator | Implemented | \`condition ? yes : no\`; branches are lazy |
 | 4 | Null coalescing | Implemented | \`value ?? fallback\`; fallback is evaluated only when value is \`nothing\` |
 | 5 | Null-coalescing assignment | Implemented | \`value ??= fallback\`; requires a mutable binding only when assignment is needed |
@@ -60,7 +60,7 @@ Status labels:
 
 | # | Construct | Status | Reaper behavior |
 |---:|---|---|---|
-| 34 | Algebraic data types | Partial | Built-in tagged variants \`Ok(value)\`, \`Err(error)\`, \`Some(value)\`; user-defined product/sum type declarations are not active |
+| 34 | Algebraic data types | Partial | Runtime `Ok`/`Err`/`Some` and `OptionValue`/`ResultValue` exist; user-defined product/sum type declarations and complete static checking are not active |
 | 35 | Tagged unions | Partial | Built-in runtime variants have tags/payloads; user-defined union declarations and an executable exhaustive match path are not complete |
 | 36 | Destructuring | Implemented | Match and let-else destructure fixed list, map and variant patterns |
 | 37 | Spread / rest operators | Planned | No general \`...\` expansion |
