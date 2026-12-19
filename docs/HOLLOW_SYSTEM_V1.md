@@ -19,7 +19,7 @@ The visible `+++` is a notation marker in the concept sketch, **not a new Reaper
 
 ## 2. Subsystem map
 
-The system contains 16 named subsystems. Eleven operational concerns are implemented in the reference module; vocabulary and subsystem registries remain declarative catalogues rather than parser keywords.
+The system contains 16 named subsystems. Fifteen API-focused subsystems have reference implementations; the LexiconAtlas and subsystem registries are catalogues, not parser keywords.
 
 | Subsystem | Responsibility | Core API |
 |---|---|---|
