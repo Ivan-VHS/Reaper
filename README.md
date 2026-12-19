@@ -165,11 +165,9 @@ Use python -m reaper --help for the complete option list. Native FFI loading is 
 
 Preserve syntax, semantic, IR, runtime and backend contracts when changing the language. Reaper is distributed under [Apache-2.0](LICENSE).
 
-## Shared visual system
+## Commercial 66 visual system
 
-This repository follows the [IVHS Triad 22 color system](design-system/IVHS_COLOR_SYSTEM_V1.md). Validate the canonical 22-color token contract with `python design-system/validate_palette.py`.
-
-
+This repository uses the shared [COMMERCIAL 66 palette](design-system/COMMERCIAL_66_COLOR_SYSTEM_V1.md) with [machine-readable tokens](design-system/commercial-66.json). Visual balance target: **60% neutral surfaces / 25% structural contrast / 10% primary accent / 5% supporting and status accents**. Reaper identity accent: **Orchid** (`#8E73C4`). Domain data, compiler diagnostics and user media retain their semantic colors.
 ## New contributor resources
 
 - [Getting started](GETTING_STARTED.md) — build, run, and verify the first supported workflow.
