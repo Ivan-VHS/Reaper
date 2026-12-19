@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import tkinter as tk
 from collections.abc import Mapping
-from typing import Callable
+from typing import Any, Callable
 
 Palette = Mapping[str, str]
 
@@ -248,7 +248,7 @@ class TactilePanel(tk.Frame):
         kind: str = "metal",
         inset: int = PANEL_INSET,
         content_background: str | None = None,
-        **kwargs: object,
+        **kwargs: Any,
     ) -> None:
         if kind not in {"metal", "glass", "recessed"}:
             raise ValueError("panel kind must be metal, glass or recessed")
