@@ -51,13 +51,29 @@ make values := [1, 2, 3, 4]
 emit values :: map(double)
 """
 
+
+def _fit_window_16_9(window: tk.Tk) -> None:
+    """Center the IDE in a DPI-aware 16:9 workspace, capped for UHD."""
+    window.update_idletasks()
+    screen_width = max(640, int(window.winfo_screenwidth()))
+    screen_height = max(480, int(window.winfo_screenheight()))
+    height_limit = min(int(screen_height * 0.82), 1440)
+    width = min(int(screen_width * 0.82), 2560, int(height_limit * 16 / 9))
+    width = max(640, width)
+    height = max(360, min(height_limit, int(width * 9 / 16)))
+    width = int(height * 16 / 9)
+    x = max(0, (screen_width - width) // 2)
+    y = max(0, (screen_height - height) // 2)
+    window.geometry(f"{width}x{height}+{x}+{y}")
+
+
 class ReaperStudio(tk.Tk):
     def __init__(self) -> None:
         set_dpi_awareness()
         super().__init__()
         self.title(APP_TITLE)
-        self.geometry("1320x860")
         self.minsize(920, 640)
+        _fit_window_16_9(self)
         self._theme_name = apply_theme(self, "reaper-studio")
         self._editor_font_size = 11
         self._editor_font = tkfont.Font(self, family="Cascadia Code", size=self._editor_font_size)
