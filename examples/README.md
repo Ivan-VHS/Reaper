@@ -10,6 +10,7 @@ These examples are small, runnable language programs. Each source file starts wi
 | [02-collections/functional_pipeline.rpr](02-collections/functional_pipeline.rpr) | Lists, higher-order functions, flow composition and reduction | `python -m reaper examples/02-collections/functional_pipeline.rpr` |
 | [03-text/text_processing.rpr](03-text/text_processing.rpr) | Trimming, Unicode-aware case conversion, replacement and predicates | `python -m reaper examples/03-text/text_processing.rpr` |
 | [04-resources/read_fixture.rpr](04-resources/read_fixture.rpr) | UTF-8 file reading and deterministic resource closure with `with_file` | `python -m reaper examples/04-resources/read_fixture.rpr` |
+| [hollow_flow.rpr](hollow_flow.rpr) | Option and Result pipelines, short-circuiting, recovery and cleanup | `python -m reaper examples/hollow_flow.rpr` |
 | [modules/main.rpr](modules/main.rpr) | Import aliases, exported functions and exported values | `python -m reaper examples/modules/main.rpr` |
 
 ## Existing focused examples
