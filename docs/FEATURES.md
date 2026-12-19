@@ -5,7 +5,7 @@
 | Python runtime | lexer, parser, interpreter, CLI, REPL, modules | available |
 | Reaper Pattern System (RPS) | pattern values, transactional captures, scans, text transformations and bounded tables | design proposal; not implemented |
 | Static type analysis | conservative AST inference, numeric/operator checks, collection/index checks, mutability and call-arity diagnostics | partial; built into `reaper --check`, Studio and LSP; static-only, no source execution |
-| Compiler contract schemas v2 | canonical types, UTF-8 SourceMap, Diagnostic v2, Typed AST v2 and SSA-style Canonical IR v2 | specified; producers, shared verifier and backend consumers are not yet integrated |
+| Compiler contract v2 | canonical type/source-map/diagnostic/Typed AST/IR schemas plus Reaper-native structural validators and shape tests | structural validation added; CI pending; semantic producers, SSA verifier and backend consumers are not yet integrated |
 | Hollow v1 | reason-carrying absence record helpers, validation, explicit lossy Option conversion | Reaper standard-library module and example added; static `Hollow<T>` and CI qualification pending |
 | Result / Option values | `Ok`/`Err`, `Some`/`None`, mapping and bounded composition | reference runtime/VM-tested; generic static enforcement and native parity remain partial |
 | Pattern matching | literal/binding/list/map/variant pattern parser helper | planned; `_match_statement` is not wired into the main parser dispatcher |
