@@ -23,8 +23,9 @@ The document limit is a local input contract, not a guarantee that one provider 
 ## Capabilities
 
 - Native Tk/ttk desktop Workbench with UTF-8 file import, dual-pane editing, Markdown/text export, language/style/domain controls and background translation jobs.
-- Native glossary editor, document map, quality report, session history, provider settings and local cache controls.
-- Separate optional local web edition with drag-and-drop, rich report rendering, browser history and contextual translation alternatives.
+- Native glossary editor, document map, cognitive analysis, quality report, session history, provider settings and local cache controls.
+- Native review tools: explicitly approved editorial-resonance rules, four counterfactual strategies for a selected excerpt, and 2–3 contextual alternatives for detected ambiguity. Model suggestions never auto-replace document text.
+- Separate optional local web edition with drag-and-drop, rich report rendering, persistent browser-profile history, full editorial decision snapshots and replacement workflows.
 - Markdown-aware segmentation with exact source reconstruction and heading paths.
 - Reversible Structural Shield for fenced and indented code, multi-backtick code spans, HTML comments/tags and raw code/script/style/preformatted regions, templates, placeholders, URLs, link destinations, table separators and structural Markdown markers.
 - Whole-document context graph, per-segment context passport and rolling memory across the previous five translated segments.
@@ -33,7 +34,7 @@ The document limit is a local input contract, not a guarantee that one provider 
 - SQLite delta cache keyed by segment, neighboring context, document context, language pair, glossary, style, domain, model and provider endpoint.
 - Deterministic checks for protected-token multiplicity, numeric/unit markers and glossary locks. Heuristic checks flag negation, references and likely ambiguities for review.
 - Optional back-translation/tone audit and 2–3 contextual alternatives for selected ambiguous phrases.
-- Local browser history, document map, progress/cancellation controls and machine-readable quality report.
+- Local document map, progress/cancellation controls, session-only native history and machine-readable quality report.
 - Strict input validation, loopback-only API, same-origin checks, Content Security Policy and no-follow provider HTTP transport.
 
 ## Install and run
@@ -69,7 +70,7 @@ kontexa-web --no-browser
 
 It listens only on `127.0.0.1`. This mode is optional and is not the default desktop entry point.
 
-When installing the complete Reaper toolchain from the repository root, Kontexa is also included and exposed as the `kontexa` console command. Its runtime remains independent of Reaper.
+When installing the complete Reaper toolchain from the repository root, Kontexa is included as a GUI application. The `kontexa` command starts the native window; `kontexa-desktop` is a console entrypoint for scripted launches and `kontexa-web` starts the optional browser edition. Its runtime remains independent of the Reaper language runtime.
 
 ## Configure a provider
 
@@ -123,7 +124,7 @@ The dedicated **Kontexa release contract** workflow runs the test suite and stan
 - Package ID: `jora.app.kontexa`
 - Python distribution: `kontexa`
 - Slug: `kontexa`
-- Local API: loopback HTTP v1
+- Local API: loopback HTTP v1, optional browser edition only
 - Product implementation: Python standard-library translation engine + native Tk/ttk Workbench; optional loopback HTTP service + HTML/CSS/JavaScript workspace
 
 
@@ -131,6 +132,6 @@ The dedicated **Kontexa release contract** workflow runs the test suite and stan
 
 Kontexa now adds counterpoint chronology for recurring lexical motifs across sections, a heuristic score layer for sentence rhythm and acoustic density, and a tension map for polysemy, contrast and figurative signals. These are inspectable evidence signals—not proof of authorial intent or exact phonetic scansion.
 
-A configured provider can generate four counterfactual translation branches (literal, idiomatic, subtext, terminological), each with explicit gains, losses and adjacent-text effects. Branches are review-only and never auto-applied. The editor must select the target range and confirm replacement.
+A configured provider can generate four counterfactual translation branches (literal, idiomatic, subtext, terminological), each with explicit gains, losses and adjacent-text effects. The native Workbench displays them in a comparison panel for a selected excerpt; the user explicitly copies a branch. The optional web edition also supports explicit target-range replacement. No branch is ever auto-applied.
 
-Approved voice, motif, rhythm, compensation, gap and register decisions form a local resonance contract. They are passed into translation context and cache identity. The local decision log supports revocation and restoring the previous snapshot. See [Cognitive Layer v1](../docs/KONTEXA_COGNITIVE_LAYER_V1.md) for the contract and evidence boundaries.
+Approved voice, motif, rhythm, compensation, gap and register decisions form a local resonance contract. Native decisions are explicitly approved before entering a request and can be removed from the active contract. The optional web edition additionally keeps revision snapshots and restoration. See [Cognitive Layer v1](../docs/KONTEXA_COGNITIVE_LAYER_V1.md) for the contract and evidence boundaries.
