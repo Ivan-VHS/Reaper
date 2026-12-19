@@ -54,6 +54,28 @@ class HollowSystemTests(unittest.TestCase):
         self.assertEqual(len(vocabulary["terms"]), 16)
         self.assertEqual(len(subsystems["subsystems"]), 16)
 
+    def test_all_128_synonyms_resolve_through_lexicon_atlas(self) -> None:
+        vocabulary_path = ROOT / "language" / "hollow_vocabulary.v1.json"
+        vocabulary = json.loads(vocabulary_path.read_text(encoding="utf-8"))
+        source_path = HOLLOW_DIR / "system.rpr"
+        source = source_path.read_text(encoding="utf-8")
+        aliases = [
+            (term["id"], item["alias"])
+            for term in vocabulary["terms"]
+            for item in term["synonyms"]
+        ]
+        source += "\\n" + "\\n".join(
+            f'emit hollow_resolve_term("{alias}")'
+            for _term_id, alias in aliases
+        ) + "\\n"
+        output: list[str] = []
+        Interpreter(output=output.append).run(source, str(source_path))
+        resolved = output[-len(aliases):]
+        self.assertEqual(len(resolved), 128)
+        for rendered, (term_id, _alias) in zip(resolved, aliases):
+            self.assertIn(term_id, rendered)
+            self.assertIn("HOLLOW_TERM_RESOLVED", rendered)
+
     def test_invalid_concept_is_a_structured_failure(self) -> None:
         path = HOLLOW_DIR / "system.rpr"
         source = path.read_text(encoding="utf-8")
