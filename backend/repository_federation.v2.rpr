@@ -1,0 +1,140 @@
+# Reaper Repository Federation v2.
+# Nine peer repositories, five executable reference-runtime systems per peer.
+# This is a contract and planning layer, not a network client or privileged executor.
+
+import "../ecosystem/pytyliki.rpr" as pytyliki
+import "../ecosystem/oplague.rpr" as oplague
+import "../ecosystem/ventusample.rpr" as ventusample
+import "../ecosystem/duck.rpr" as duck
+import "../ecosystem/kaskad.rpr" as kaskad
+import "../ecosystem/ynifed.rpr" as ynifed
+import "../ecosystem/memento.rpr" as memento
+import "../ecosystem/sam.rpr" as sam
+import "../ecosystem/kungen.rpr" as kungen
+
+export make REPOSITORY_FEDERATION_SCHEMA := "reaper.repository-federation.v2"
+export make REPOSITORY_COUNT := 9
+export make SYSTEMS_PER_REPOSITORY := 5
+export make TOTAL_SYSTEMS := 45
+
+# [repository_id, full_name, role, adapter_path, pinned_peer_revision, maturity, system_count]
+export craft repository_catalog() {
+    yield [
+        ["pytyliki", "Ivan-VHS/Pytyliki", "native_processor_provider", "ecosystem/pytyliki.rpr", "fcde9441e51712c1fd6b19fbdfb3712de50c75cb", "reciprocal_native_abi_partial", 5],
+        ["oplague", "Ivan-VHS/OPlague", "read_only_device_evidence", "ecosystem/oplague.rpr", "59c00b62442d184d03657326ff2a33257c0aa2cb", "read_only_evidence_contract_partial", 5],
+        ["ventusample", "Ivan-VHS/VentuSample", "offline_audio_workstation", "ecosystem/ventusample.rpr", "5b2088d4476ac1fb07d41bb351ba4c369610f1bc", "pack_and_analysis_contract_partial", 5],
+        ["duck", "Ivan-VHS/DAK", "duck_platform_runtime", "ecosystem/duck.rpr", "c4151c61760093f71040a6702823329ec35997dc", "host_and_policy_contract_partial", 5],
+        ["kaskad", "Ivan-VHS/Kaskad", "mathematical_research", "ecosystem/kaskad.rpr", "22ff1e99b824ee259623a056a28cb166ccc363d9", "finite_research_evidence", 5],
+        ["ynifed", "Ivan-VHS/Ynifed", "decision_graph_and_proof", "ecosystem/ynifed.rpr", "d686c020757b23ce6f5939dd860a659e3e8724808c3b12ecaef1a1dc68d6204d", "nexus_and_contract_integration", 5],
+        ["memento", "Ivan-VHS/MEMENTO", "local_first_context_records", "ecosystem/memento.rpr", "957d59c85b7f37e9e829e64f647c08d3551139721d8dd28a66414c70e29f7829", "reference_contract_integration", 5],
+        ["sam", "Ivan-VHS/SAM", "repository_fleet_control_plane", "ecosystem/sam.rpr", "e2e97af6583e44bb7062f29da1f1db4b65d6858256017b30b4bb93636c19933a", "policy_and_queue_contract", 5],
+        ["kungen", "Ivan-VHS/Kungen", "karate_knowledge_and_safeguarding", "ecosystem/kungen.rpr", "1b4d0c0b510ad09e89664b7529cd2f438de63b7fa6deed599f88fe43a7f94f7e", "knowledge_metadata_contract", 5]
+    ]
+}
+
+export craft find_repository(identifier) {
+    each row in repository_catalog() {
+        when row[0] == identifier or row[1] == identifier {
+            yield row
+        }
+    }
+    yield nothing
+}
+
+export craft repository_systems(identifier) {
+    when identifier == "pytyliki" { yield pytyliki["systems"]() }
+    when identifier == "oplague" { yield oplague["systems"]() }
+    when identifier == "ventusample" { yield ventusample["systems"]() }
+    when identifier == "duck" { yield duck["systems"]() }
+    when identifier == "kaskad" { yield kaskad["systems"]() }
+    when identifier == "ynifed" { yield ynifed["systems"]() }
+    when identifier == "memento" { yield memento["systems"]() }
+    when identifier == "sam" { yield sam["systems"]() }
+    when identifier == "kungen" { yield kungen["systems"]() }
+    yield []
+}
+
+export craft repository_system_ids(identifier) {
+    make systems := repository_systems(identifier)
+    vary identifiers := []
+    each system in systems {
+        when kind(system) == "list" and size(system) == 4 {
+            change identifiers := push(identifiers, system[0])
+        }
+    }
+    yield identifiers
+}
+
+export craft total_system_count() {
+    vary total := 0
+    each repository in repository_catalog() {
+        change total := total + size(repository_systems(repository[0]))
+    }
+    yield total
+}
+
+export craft validate_repository_federation() {
+    make repositories := repository_catalog()
+    when size(repositories) != REPOSITORY_COUNT {
+        yield [false, "RPF-E0001"]
+    }
+    vary repository_ids := []
+    vary full_names := []
+    vary system_ids := []
+    each repository in repositories {
+        when kind(repository) != "list" or size(repository) != 7 {
+            yield [false, "RPF-E0002"]
+        }
+        when kind(repository[0]) != "text" or kind(repository[1]) != "text" or kind(repository[2]) != "text" {
+            yield [false, "RPF-E0003"]
+        }
+        when kind(repository[4]) != "text" or (size(repository[4]) != 40 and size(repository[4]) != 64) {
+            yield [false, "RPF-E0004"]
+        }
+        when repository[6] != SYSTEMS_PER_REPOSITORY {
+            yield [false, "RPF-E0005"]
+        }
+        make systems := repository_systems(repository[0])
+        when size(systems) != SYSTEMS_PER_REPOSITORY {
+            yield [false, "RPF-E0006"]
+        }
+        each system in systems {
+            when kind(system) != "list" or size(system) != 4 {
+                yield [false, "RPF-E0007"]
+            }
+            change system_ids := push(system_ids, system[0])
+        }
+        change repository_ids := push(repository_ids, repository[0])
+        change full_names := push(full_names, repository[1])
+    }
+    when size(unique(repository_ids)) != REPOSITORY_COUNT or size(unique(full_names)) != REPOSITORY_COUNT {
+        yield [false, "RPF-E0008"]
+    }
+    when size(unique(system_ids)) != TOTAL_SYSTEMS or total_system_count() != TOTAL_SYSTEMS {
+        yield [false, "RPF-E0009"]
+    }
+    when find_repository("unknown-project") != nothing {
+        yield [false, "RPF-E0010"]
+    }
+    yield [true, "nine peer repositories and forty-five Reaper systems"]
+}
+
+export craft integration_plan(repository_id, requested_system_ids) {
+    make repository := find_repository(repository_id)
+    when repository == nothing {
+        yield [false, "RPF-E0101", []]
+    }
+    when kind(requested_system_ids) != "list" or size(requested_system_ids) == 0 or size(requested_system_ids) > SYSTEMS_PER_REPOSITORY {
+        yield [false, "RPF-E0102", []]
+    }
+    make available := repository_system_ids(repository_id)
+    each identifier in requested_system_ids {
+        when not contains(available, identifier) {
+            yield [false, "RPF-E0103", []]
+        }
+    }
+    when size(unique(requested_system_ids)) != size(requested_system_ids) {
+        yield [false, "RPF-E0104", []]
+    }
+    yield [true, "plan_only", [REPOSITORY_FEDERATION_SCHEMA, repository_id, requested_system_ids, repository[4], "peer-owned execution"]]
+}
