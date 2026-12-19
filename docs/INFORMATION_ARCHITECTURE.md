@@ -65,7 +65,7 @@ Every maintained Markdown file under `docs/` is listed below. Topic hubs supply 
 - [DIVISION ENGINE](DIVISION_ENGINE.md)
 - [DOCUMENTATION CONTROL](DOCUMENTATION_CONTROL.md)
 - [DAK HARDWARE AUDIT](DAK_HARDWARE_AUDIT.md)
-- [DAK SOVEREIGN CANON](DUCK_SOVEREIGN_CANON.md)
+- [DAK Sovereign Canon](DAK_SOVEREIGN_CANON.md)
 
 ### E
 
