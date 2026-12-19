@@ -2,14 +2,16 @@
 
 This directory contains six independent Reaper-language application foundations. They are starter projects with deterministic domain functions and local demonstrations, not completed or installable applications.
 
+**Application access policy:** no product is assigned a blanket `read-only` mode. Applications are intended to create and update their own managed state and outputs through declared host capabilities. Inspection operations may remain read-only; device, driver, process, network and privileged system changes use separate typed, user-approved host actions and remain unavailable until their adapters are implemented and qualified.
+
 | Product | Responsibility |
 |---|---|
 | Omni | Unified workspace, registry and service overview |
 | Pomni | Notes, tasks, reminders and personal knowledge |
 | LoLo | Local communication and consent-aware message queue |
 | PePe | File and digital-asset organization |
-| Hyper-kinetic Charge | Read-only telemetry and safe performance recommendations |
-| Judo | Permission review and security-posture reporting |
+| Hyper-kinetic Charge | Telemetry, performance recommendations and approved profile controls |
+| Judo | Permission review, capability-change requests and security-posture reporting |
 
 ## Layout and ownership
 
