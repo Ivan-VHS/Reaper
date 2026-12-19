@@ -1,0 +1,78 @@
+from __future__ import annotations
+
+import json
+import unittest
+from pathlib import Path
+
+from reaper import Interpreter
+
+
+ROOT = Path(__file__).resolve().parents[1]
+HOLLOW_DIR = ROOT / "examples" / "concepts" / "hollow"
+
+
+def run_reaper_file(name: str) -> list[str]:
+    output: list[str] = []
+    path = HOLLOW_DIR / name
+    Interpreter(output=output.append).run(path.read_text(encoding="utf-8"), str(path))
+    return output
+
+
+class HollowSystemTests(unittest.TestCase):
+    def test_runtime_boots_scene_and_runs_growth_calculation(self) -> None:
+        self.assertEqual(
+            run_reaper_file("system.rpr"),
+            [
+                "Hollow = active",
+                "Scene = scene_01 / running",
+                "Calculate +++ g(5) = 25",
+                "Events = 1",
+                "Traces = 1",
+            ],
+        )
+
+    def test_all_96_pseudocode_patterns_execute(self) -> None:
+        self.assertEqual(
+            run_reaper_file("variants.rpr"),
+            ["Hollow variant patterns = 96"],
+        )
+
+    def test_catalogues_have_exact_declared_sizes(self) -> None:
+        vocabulary_path = ROOT / "language" / "hollow_vocabulary.v1.json"
+        subsystems_path = ROOT / "language" / "hollow_subsystems.v1.json"
+        vocabulary = json.loads(vocabulary_path.read_text(encoding="utf-8"))
+        subsystems = json.loads(subsystems_path.read_text(encoding="utf-8"))
+
+        aliases = [
+            item["alias"]
+            for term in vocabulary["terms"]
+            for item in term["synonyms"]
+        ]
+        self.assertEqual(vocabulary["synonym_count"], 128)
+        self.assertEqual(len(aliases), 128)
+        self.assertEqual(len(set(aliases)), 128)
+        self.assertEqual(len(vocabulary["terms"]), 16)
+        self.assertEqual(len(subsystems["subsystems"]), 16)
+
+    def test_invalid_concept_is_a_structured_failure(self) -> None:
+        path = HOLLOW_DIR / "system.rpr"
+        source = path.read_text(encoding="utf-8")
+        source += '\nemit hollow_concept_create("", "dust", "zero", 0)\n'
+        output: list[str] = []
+        Interpreter(output=output.append).run(source, str(path))
+        self.assertEqual(
+            output[-1],
+            "[false, error, HOLLOW_BAD_CONCEPT_ID, concept id must be non-empty text, ConceptForge]",
+        )
+
+    def test_disallowed_scene_transition_is_rejected(self) -> None:
+        path = HOLLOW_DIR / "system.rpr"
+        source = path.read_text(encoding="utf-8")
+        source += '\nemit hollow_scene_transition(["scene_01", "dormant", "origin", 0], "closed")\n'
+        output: list[str] = []
+        Interpreter(output=output.append).run(source, str(path))
+        self.assertIn("HOLLOW_TRANSITION_DENIED", output[-1])
+
+
+if __name__ == "__main__":
+    unittest.main()
