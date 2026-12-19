@@ -2,13 +2,94 @@
 # All provider actions are plans; GitHub remains the authority for writes and merges.
 
 export make REPOSITORY_ID := "sam"
-export make REPOSITORY_SCHEMA := "reaper.peer.sam.v1"
+export make REPOSITORY_SCHEMA := "reaper.peer.sam.v2"
 export make SYSTEMS := [
-    ["SAM-01", "Repository manifest", "Validate an allow-listed repository identity and pinned revision", "sam.repository.v1"],
-    ["SAM-02", "Check-run gate", "Require a non-empty set of successful checks", "sam.check-set.v1"],
-    ["SAM-03", "Pull-request gate", "Check exact-head approval, reviews, checks and branch rules", "sam.pull-request-gate.v1"],
-    ["SAM-04", "Dependency impact", "Validate a stable repository dependency graph and order", "sam.dependency-graph.v1"],
-    ["SAM-05", "Auto-merge planner", "Produce an explicit squash auto-merge request plan only", "sam.auto-merge-plan.v1"]
+    ["SAM-01", "Repository manifest", "Validate an allow-listed repository identity and pinned revision", "sam.repository.v1"],,
+    ["SAM-02", "Check-run gate", "Require a non-empty set of successful checks", "sam.check-set.v1"],,
+    ["SAM-03", "Pull-request gate", "Check exact-head approval, reviews, checks and branch rules", "sam.pull-request-gate.v1"],,
+    ["SAM-04", "Dependency impact", "Validate a stable repository dependency graph and order", "sam.dependency-graph.v1"],,
+    ["SAM-05", "Auto-merge planner", "Produce an explicit squash auto-merge request plan only", "sam.auto-merge-plan.v1"],
+    ["SAM-006", "Repository Identity", "Validate the versioned Repository / Repository Identity handoff record; peer execution remains authoritative.", "sam.system.006.v2"],
+    ["SAM-007", "Repository Allowlist", "Validate the versioned Repository / Repository Allowlist handoff record; peer execution remains authoritative.", "sam.system.007.v2"],
+    ["SAM-008", "Repository Revision", "Validate the versioned Repository / Repository Revision handoff record; peer execution remains authoritative.", "sam.system.008.v2"],
+    ["SAM-009", "Repository Owner", "Validate the versioned Repository / Repository Owner handoff record; peer execution remains authoritative.", "sam.system.009.v2"],
+    ["SAM-010", "Repository Policy", "Validate the versioned Repository / Repository Policy handoff record; peer execution remains authoritative.", "sam.system.010.v2"],
+    ["SAM-011", "Repository Inventory", "Validate the versioned Repository / Repository Inventory handoff record; peer execution remains authoritative.", "sam.system.011.v2"],
+    ["SAM-012", "Repository Dependency", "Validate the versioned Repository / Repository Dependency handoff record; peer execution remains authoritative.", "sam.system.012.v2"],
+    ["SAM-013", "Repository Status", "Validate the versioned Repository / Repository Status handoff record; peer execution remains authoritative.", "sam.system.013.v2"],
+    ["SAM-014", "Repository Report", "Validate the versioned Repository / Repository Report handoff record; peer execution remains authoritative.", "sam.system.014.v2"],
+    ["SAM-015", "Branch Identity", "Validate the versioned Branch / Branch Identity handoff record; peer execution remains authoritative.", "sam.system.015.v2"],
+    ["SAM-016", "Branch Protection", "Validate the versioned Branch / Branch Protection handoff record; peer execution remains authoritative.", "sam.system.016.v2"],
+    ["SAM-017", "Branch Rule", "Validate the versioned Branch / Branch Rule handoff record; peer execution remains authoritative.", "sam.system.017.v2"],
+    ["SAM-018", "Branch Required Check", "Validate the versioned Branch / Branch Required Check handoff record; peer execution remains authoritative.", "sam.system.018.v2"],
+    ["SAM-019", "Branch Required Review", "Validate the versioned Branch / Branch Required Review handoff record; peer execution remains authoritative.", "sam.system.019.v2"],
+    ["SAM-020", "Branch Merge Method", "Validate the versioned Branch / Branch Merge Method handoff record; peer execution remains authoritative.", "sam.system.020.v2"],
+    ["SAM-021", "Branch Bypass Policy", "Validate the versioned Branch / Branch Bypass Policy handoff record; peer execution remains authoritative.", "sam.system.021.v2"],
+    ["SAM-022", "Branch Staleness", "Validate the versioned Branch / Branch Staleness handoff record; peer execution remains authoritative.", "sam.system.022.v2"],
+    ["SAM-023", "Branch Report", "Validate the versioned Branch / Branch Report handoff record; peer execution remains authoritative.", "sam.system.023.v2"],
+    ["SAM-024", "Pull Request Identity", "Validate the versioned Pull / Pull Request Identity handoff record; peer execution remains authoritative.", "sam.system.024.v2"],
+    ["SAM-025", "Pull Request Head", "Validate the versioned Pull / Pull Request Head handoff record; peer execution remains authoritative.", "sam.system.025.v2"],
+    ["SAM-026", "Pull Request Base", "Validate the versioned Pull / Pull Request Base handoff record; peer execution remains authoritative.", "sam.system.026.v2"],
+    ["SAM-027", "Pull Request Label", "Validate the versioned Pull / Pull Request Label handoff record; peer execution remains authoritative.", "sam.system.027.v2"],
+    ["SAM-028", "Pull Request Review", "Validate the versioned Pull / Pull Request Review handoff record; peer execution remains authoritative.", "sam.system.028.v2"],
+    ["SAM-029", "Pull Request Thread", "Validate the versioned Pull / Pull Request Thread handoff record; peer execution remains authoritative.", "sam.system.029.v2"],
+    ["SAM-030", "Pull Request Check", "Validate the versioned Pull / Pull Request Check handoff record; peer execution remains authoritative.", "sam.system.030.v2"],
+    ["SAM-031", "Pull Request Merge State", "Validate the versioned Pull / Pull Request Merge State handoff record; peer execution remains authoritative.", "sam.system.031.v2"],
+    ["SAM-032", "Pull Request Gate", "Validate the versioned Pull / Pull Request Gate handoff record; peer execution remains authoritative.", "sam.system.032.v2"],
+    ["SAM-033", "Review Identity", "Validate the versioned Review / Review Identity handoff record; peer execution remains authoritative.", "sam.system.033.v2"],
+    ["SAM-034", "Review Approval", "Validate the versioned Review / Review Approval handoff record; peer execution remains authoritative.", "sam.system.034.v2"],
+    ["SAM-035", "Review Change Request", "Validate the versioned Review / Review Change Request handoff record; peer execution remains authoritative.", "sam.system.035.v2"],
+    ["SAM-036", "Review Dismissal", "Validate the versioned Review / Review Dismissal handoff record; peer execution remains authoritative.", "sam.system.036.v2"],
+    ["SAM-037", "Review Thread", "Validate the versioned Review / Review Thread handoff record; peer execution remains authoritative.", "sam.system.037.v2"],
+    ["SAM-038", "Review Resolution", "Validate the versioned Review / Review Resolution handoff record; peer execution remains authoritative.", "sam.system.038.v2"],
+    ["SAM-039", "Review Freshness", "Validate the versioned Review / Review Freshness handoff record; peer execution remains authoritative.", "sam.system.039.v2"],
+    ["SAM-040", "Review Policy", "Validate the versioned Review / Review Policy handoff record; peer execution remains authoritative.", "sam.system.040.v2"],
+    ["SAM-041", "Review Report", "Validate the versioned Review / Review Report handoff record; peer execution remains authoritative.", "sam.system.041.v2"],
+    ["SAM-042", "Check Run Identity", "Validate the versioned Check / Check Run Identity handoff record; peer execution remains authoritative.", "sam.system.042.v2"],
+    ["SAM-043", "Check Run Status", "Validate the versioned Check / Check Run Status handoff record; peer execution remains authoritative.", "sam.system.043.v2"],
+    ["SAM-044", "Check Run Conclusion", "Validate the versioned Check / Check Run Conclusion handoff record; peer execution remains authoritative.", "sam.system.044.v2"],
+    ["SAM-045", "Check Run Matrix", "Validate the versioned Check / Check Run Matrix handoff record; peer execution remains authoritative.", "sam.system.045.v2"],
+    ["SAM-046", "Check Run Artifact", "Validate the versioned Check / Check Run Artifact handoff record; peer execution remains authoritative.", "sam.system.046.v2"],
+    ["SAM-047", "Check Run Provenance", "Validate the versioned Check / Check Run Provenance handoff record; peer execution remains authoritative.", "sam.system.047.v2"],
+    ["SAM-048", "Check Run Freshness", "Validate the versioned Check / Check Run Freshness handoff record; peer execution remains authoritative.", "sam.system.048.v2"],
+    ["SAM-049", "Check Run Coverage", "Validate the versioned Check / Check Run Coverage handoff record; peer execution remains authoritative.", "sam.system.049.v2"],
+    ["SAM-050", "Check Run Gate", "Validate the versioned Check / Check Run Gate handoff record; peer execution remains authoritative.", "sam.system.050.v2"],
+    ["SAM-051", "Dependency Node", "Validate the versioned Dependency / Dependency Node handoff record; peer execution remains authoritative.", "sam.system.051.v2"],
+    ["SAM-052", "Dependency Edge", "Validate the versioned Dependency / Dependency Edge handoff record; peer execution remains authoritative.", "sam.system.052.v2"],
+    ["SAM-053", "Dependency Closure", "Validate the versioned Dependency / Dependency Closure handoff record; peer execution remains authoritative.", "sam.system.053.v2"],
+    ["SAM-054", "Dependency Order", "Validate the versioned Dependency / Dependency Order handoff record; peer execution remains authoritative.", "sam.system.054.v2"],
+    ["SAM-055", "Dependency Cycle", "Validate the versioned Dependency / Dependency Cycle handoff record; peer execution remains authoritative.", "sam.system.055.v2"],
+    ["SAM-056", "Dependency Impact", "Validate the versioned Dependency / Dependency Impact handoff record; peer execution remains authoritative.", "sam.system.056.v2"],
+    ["SAM-057", "Dependency Version", "Validate the versioned Dependency / Dependency Version handoff record; peer execution remains authoritative.", "sam.system.057.v2"],
+    ["SAM-058", "Dependency Conflict", "Validate the versioned Dependency / Dependency Conflict handoff record; peer execution remains authoritative.", "sam.system.058.v2"],
+    ["SAM-059", "Dependency Report", "Validate the versioned Dependency / Dependency Report handoff record; peer execution remains authoritative.", "sam.system.059.v2"],
+    ["SAM-060", "Merge Queue Entry", "Validate the versioned Merge / Merge Queue Entry handoff record; peer execution remains authoritative.", "sam.system.060.v2"],
+    ["SAM-061", "Merge Queue Order", "Validate the versioned Merge / Merge Queue Order handoff record; peer execution remains authoritative.", "sam.system.061.v2"],
+    ["SAM-062", "Merge Queue Gate", "Validate the versioned Merge / Merge Queue Gate handoff record; peer execution remains authoritative.", "sam.system.062.v2"],
+    ["SAM-063", "Merge Queue Conflict", "Validate the versioned Merge / Merge Queue Conflict handoff record; peer execution remains authoritative.", "sam.system.063.v2"],
+    ["SAM-064", "Merge Queue Retry", "Validate the versioned Merge / Merge Queue Retry handoff record; peer execution remains authoritative.", "sam.system.064.v2"],
+    ["SAM-065", "Merge Queue Receipt", "Validate the versioned Merge / Merge Queue Receipt handoff record; peer execution remains authoritative.", "sam.system.065.v2"],
+    ["SAM-066", "Merge Queue Policy", "Validate the versioned Merge / Merge Queue Policy handoff record; peer execution remains authoritative.", "sam.system.066.v2"],
+    ["SAM-067", "Merge Queue Capacity", "Validate the versioned Merge / Merge Queue Capacity handoff record; peer execution remains authoritative.", "sam.system.067.v2"],
+    ["SAM-068", "Merge Queue Report", "Validate the versioned Merge / Merge Queue Report handoff record; peer execution remains authoritative.", "sam.system.068.v2"],
+    ["SAM-069", "Workflow Identity", "Validate the versioned Workflow / Workflow Identity handoff record; peer execution remains authoritative.", "sam.system.069.v2"],
+    ["SAM-070", "Workflow Trigger", "Validate the versioned Workflow / Workflow Trigger handoff record; peer execution remains authoritative.", "sam.system.070.v2"],
+    ["SAM-071", "Workflow Permission", "Validate the versioned Workflow / Workflow Permission handoff record; peer execution remains authoritative.", "sam.system.071.v2"],
+    ["SAM-072", "Workflow Path Filter", "Validate the versioned Workflow / Workflow Path Filter handoff record; peer execution remains authoritative.", "sam.system.072.v2"],
+    ["SAM-073", "Workflow Job", "Validate the versioned Workflow / Workflow Job handoff record; peer execution remains authoritative.", "sam.system.073.v2"],
+    ["SAM-074", "Workflow Step", "Validate the versioned Workflow / Workflow Step handoff record; peer execution remains authoritative.", "sam.system.074.v2"],
+    ["SAM-075", "Workflow Artifact", "Validate the versioned Workflow / Workflow Artifact handoff record; peer execution remains authoritative.", "sam.system.075.v2"],
+    ["SAM-076", "Workflow Result", "Validate the versioned Workflow / Workflow Result handoff record; peer execution remains authoritative.", "sam.system.076.v2"],
+    ["SAM-077", "Workflow Audit", "Validate the versioned Workflow / Workflow Audit handoff record; peer execution remains authoritative.", "sam.system.077.v2"],
+    ["SAM-078", "Automation Request", "Validate the versioned Automation / Automation Request handoff record; peer execution remains authoritative.", "sam.system.078.v2"],
+    ["SAM-079", "Automation Approval", "Validate the versioned Automation / Automation Approval handoff record; peer execution remains authoritative.", "sam.system.079.v2"],
+    ["SAM-080", "Automation Denial", "Validate the versioned Automation / Automation Denial handoff record; peer execution remains authoritative.", "sam.system.080.v2"],
+    ["SAM-081", "Automation Idempotency", "Validate the versioned Automation / Automation Idempotency handoff record; peer execution remains authoritative.", "sam.system.081.v2"],
+    ["SAM-082", "Automation Receipt", "Validate the versioned Automation / Automation Receipt handoff record; peer execution remains authoritative.", "sam.system.082.v2"],
+    ["SAM-083", "Automation Replay", "Validate the versioned Automation / Automation Replay handoff record; peer execution remains authoritative.", "sam.system.083.v2"],
+    ["SAM-084", "Automation Failure", "Validate the versioned Automation / Automation Failure handoff record; peer execution remains authoritative.", "sam.system.084.v2"],
+    ["SAM-085", "Automation Policy", "Validate the versioned Automation / Automation Policy handoff record; peer execution remains authoritative.", "sam.system.085.v2"],
+    ["SAM-086", "Automation Summary", "Validate the versioned Automation / Automation Summary handoff record; peer execution remains authoritative.", "sam.system.086.v2"]
 ]
 
 export craft systems() {
@@ -117,4 +198,356 @@ export craft auto_merge_plan(pr) {
         yield [false, gate[1], []]
     }
     yield [true, "plan_only", ["request_auto_merge", "squash", pr[3], pr[4], "GitHub final gate"]]
+}
+
+
+# Every additional federation entry has its own versioned record contract.
+# This bounded envelope validator is intentionally separate from peer execution.
+craft system_record_valid(record, expected_schema, error_code) {
+    when kind(record) != "list" {
+        yield [false, error_code]
+    }
+    when size(record) != 5 {
+        yield [false, error_code]
+    }
+    when record[0] != expected_schema {
+        yield [false, error_code]
+    }
+    when record[1] != REPOSITORY_ID {
+        yield [false, error_code]
+    }
+    when kind(record[2]) != "number" or record[2] < 1 or record[2] % 1 != 0 {
+        yield [false, error_code]
+    }
+    when kind(record[3]) != "list" or size(record[3]) > 10000 {
+        yield [false, error_code]
+    }
+    when kind(record[4]) != "text" or size(record[4]) == 0 {
+        yield [false, error_code]
+    }
+    yield [true, expected_schema]
+}
+
+export craft system_006_repository_identity(record) {
+    yield system_record_valid(record, "sam.system.006.v2", "SAM-E0006")
+}
+
+export craft system_007_repository_allowlist(record) {
+    yield system_record_valid(record, "sam.system.007.v2", "SAM-E0007")
+}
+
+export craft system_008_repository_revision(record) {
+    yield system_record_valid(record, "sam.system.008.v2", "SAM-E0008")
+}
+
+export craft system_009_repository_owner(record) {
+    yield system_record_valid(record, "sam.system.009.v2", "SAM-E0009")
+}
+
+export craft system_010_repository_policy(record) {
+    yield system_record_valid(record, "sam.system.010.v2", "SAM-E0010")
+}
+
+export craft system_011_repository_inventory(record) {
+    yield system_record_valid(record, "sam.system.011.v2", "SAM-E0011")
+}
+
+export craft system_012_repository_dependency(record) {
+    yield system_record_valid(record, "sam.system.012.v2", "SAM-E0012")
+}
+
+export craft system_013_repository_status(record) {
+    yield system_record_valid(record, "sam.system.013.v2", "SAM-E0013")
+}
+
+export craft system_014_repository_report(record) {
+    yield system_record_valid(record, "sam.system.014.v2", "SAM-E0014")
+}
+
+export craft system_015_branch_identity(record) {
+    yield system_record_valid(record, "sam.system.015.v2", "SAM-E0015")
+}
+
+export craft system_016_branch_protection(record) {
+    yield system_record_valid(record, "sam.system.016.v2", "SAM-E0016")
+}
+
+export craft system_017_branch_rule(record) {
+    yield system_record_valid(record, "sam.system.017.v2", "SAM-E0017")
+}
+
+export craft system_018_branch_required_check(record) {
+    yield system_record_valid(record, "sam.system.018.v2", "SAM-E0018")
+}
+
+export craft system_019_branch_required_review(record) {
+    yield system_record_valid(record, "sam.system.019.v2", "SAM-E0019")
+}
+
+export craft system_020_branch_merge_method(record) {
+    yield system_record_valid(record, "sam.system.020.v2", "SAM-E0020")
+}
+
+export craft system_021_branch_bypass_policy(record) {
+    yield system_record_valid(record, "sam.system.021.v2", "SAM-E0021")
+}
+
+export craft system_022_branch_staleness(record) {
+    yield system_record_valid(record, "sam.system.022.v2", "SAM-E0022")
+}
+
+export craft system_023_branch_report(record) {
+    yield system_record_valid(record, "sam.system.023.v2", "SAM-E0023")
+}
+
+export craft system_024_pull_request_identity(record) {
+    yield system_record_valid(record, "sam.system.024.v2", "SAM-E0024")
+}
+
+export craft system_025_pull_request_head(record) {
+    yield system_record_valid(record, "sam.system.025.v2", "SAM-E0025")
+}
+
+export craft system_026_pull_request_base(record) {
+    yield system_record_valid(record, "sam.system.026.v2", "SAM-E0026")
+}
+
+export craft system_027_pull_request_label(record) {
+    yield system_record_valid(record, "sam.system.027.v2", "SAM-E0027")
+}
+
+export craft system_028_pull_request_review(record) {
+    yield system_record_valid(record, "sam.system.028.v2", "SAM-E0028")
+}
+
+export craft system_029_pull_request_thread(record) {
+    yield system_record_valid(record, "sam.system.029.v2", "SAM-E0029")
+}
+
+export craft system_030_pull_request_check(record) {
+    yield system_record_valid(record, "sam.system.030.v2", "SAM-E0030")
+}
+
+export craft system_031_pull_request_merge_state(record) {
+    yield system_record_valid(record, "sam.system.031.v2", "SAM-E0031")
+}
+
+export craft system_032_pull_request_gate(record) {
+    yield system_record_valid(record, "sam.system.032.v2", "SAM-E0032")
+}
+
+export craft system_033_review_identity(record) {
+    yield system_record_valid(record, "sam.system.033.v2", "SAM-E0033")
+}
+
+export craft system_034_review_approval(record) {
+    yield system_record_valid(record, "sam.system.034.v2", "SAM-E0034")
+}
+
+export craft system_035_review_change_request(record) {
+    yield system_record_valid(record, "sam.system.035.v2", "SAM-E0035")
+}
+
+export craft system_036_review_dismissal(record) {
+    yield system_record_valid(record, "sam.system.036.v2", "SAM-E0036")
+}
+
+export craft system_037_review_thread(record) {
+    yield system_record_valid(record, "sam.system.037.v2", "SAM-E0037")
+}
+
+export craft system_038_review_resolution(record) {
+    yield system_record_valid(record, "sam.system.038.v2", "SAM-E0038")
+}
+
+export craft system_039_review_freshness(record) {
+    yield system_record_valid(record, "sam.system.039.v2", "SAM-E0039")
+}
+
+export craft system_040_review_policy(record) {
+    yield system_record_valid(record, "sam.system.040.v2", "SAM-E0040")
+}
+
+export craft system_041_review_report(record) {
+    yield system_record_valid(record, "sam.system.041.v2", "SAM-E0041")
+}
+
+export craft system_042_check_run_identity(record) {
+    yield system_record_valid(record, "sam.system.042.v2", "SAM-E0042")
+}
+
+export craft system_043_check_run_status(record) {
+    yield system_record_valid(record, "sam.system.043.v2", "SAM-E0043")
+}
+
+export craft system_044_check_run_conclusion(record) {
+    yield system_record_valid(record, "sam.system.044.v2", "SAM-E0044")
+}
+
+export craft system_045_check_run_matrix(record) {
+    yield system_record_valid(record, "sam.system.045.v2", "SAM-E0045")
+}
+
+export craft system_046_check_run_artifact(record) {
+    yield system_record_valid(record, "sam.system.046.v2", "SAM-E0046")
+}
+
+export craft system_047_check_run_provenance(record) {
+    yield system_record_valid(record, "sam.system.047.v2", "SAM-E0047")
+}
+
+export craft system_048_check_run_freshness(record) {
+    yield system_record_valid(record, "sam.system.048.v2", "SAM-E0048")
+}
+
+export craft system_049_check_run_coverage(record) {
+    yield system_record_valid(record, "sam.system.049.v2", "SAM-E0049")
+}
+
+export craft system_050_check_run_gate(record) {
+    yield system_record_valid(record, "sam.system.050.v2", "SAM-E0050")
+}
+
+export craft system_051_dependency_node(record) {
+    yield system_record_valid(record, "sam.system.051.v2", "SAM-E0051")
+}
+
+export craft system_052_dependency_edge(record) {
+    yield system_record_valid(record, "sam.system.052.v2", "SAM-E0052")
+}
+
+export craft system_053_dependency_closure(record) {
+    yield system_record_valid(record, "sam.system.053.v2", "SAM-E0053")
+}
+
+export craft system_054_dependency_order(record) {
+    yield system_record_valid(record, "sam.system.054.v2", "SAM-E0054")
+}
+
+export craft system_055_dependency_cycle(record) {
+    yield system_record_valid(record, "sam.system.055.v2", "SAM-E0055")
+}
+
+export craft system_056_dependency_impact(record) {
+    yield system_record_valid(record, "sam.system.056.v2", "SAM-E0056")
+}
+
+export craft system_057_dependency_version(record) {
+    yield system_record_valid(record, "sam.system.057.v2", "SAM-E0057")
+}
+
+export craft system_058_dependency_conflict(record) {
+    yield system_record_valid(record, "sam.system.058.v2", "SAM-E0058")
+}
+
+export craft system_059_dependency_report(record) {
+    yield system_record_valid(record, "sam.system.059.v2", "SAM-E0059")
+}
+
+export craft system_060_merge_queue_entry(record) {
+    yield system_record_valid(record, "sam.system.060.v2", "SAM-E0060")
+}
+
+export craft system_061_merge_queue_order(record) {
+    yield system_record_valid(record, "sam.system.061.v2", "SAM-E0061")
+}
+
+export craft system_062_merge_queue_gate(record) {
+    yield system_record_valid(record, "sam.system.062.v2", "SAM-E0062")
+}
+
+export craft system_063_merge_queue_conflict(record) {
+    yield system_record_valid(record, "sam.system.063.v2", "SAM-E0063")
+}
+
+export craft system_064_merge_queue_retry(record) {
+    yield system_record_valid(record, "sam.system.064.v2", "SAM-E0064")
+}
+
+export craft system_065_merge_queue_receipt(record) {
+    yield system_record_valid(record, "sam.system.065.v2", "SAM-E0065")
+}
+
+export craft system_066_merge_queue_policy(record) {
+    yield system_record_valid(record, "sam.system.066.v2", "SAM-E0066")
+}
+
+export craft system_067_merge_queue_capacity(record) {
+    yield system_record_valid(record, "sam.system.067.v2", "SAM-E0067")
+}
+
+export craft system_068_merge_queue_report(record) {
+    yield system_record_valid(record, "sam.system.068.v2", "SAM-E0068")
+}
+
+export craft system_069_workflow_identity(record) {
+    yield system_record_valid(record, "sam.system.069.v2", "SAM-E0069")
+}
+
+export craft system_070_workflow_trigger(record) {
+    yield system_record_valid(record, "sam.system.070.v2", "SAM-E0070")
+}
+
+export craft system_071_workflow_permission(record) {
+    yield system_record_valid(record, "sam.system.071.v2", "SAM-E0071")
+}
+
+export craft system_072_workflow_path_filter(record) {
+    yield system_record_valid(record, "sam.system.072.v2", "SAM-E0072")
+}
+
+export craft system_073_workflow_job(record) {
+    yield system_record_valid(record, "sam.system.073.v2", "SAM-E0073")
+}
+
+export craft system_074_workflow_step(record) {
+    yield system_record_valid(record, "sam.system.074.v2", "SAM-E0074")
+}
+
+export craft system_075_workflow_artifact(record) {
+    yield system_record_valid(record, "sam.system.075.v2", "SAM-E0075")
+}
+
+export craft system_076_workflow_result(record) {
+    yield system_record_valid(record, "sam.system.076.v2", "SAM-E0076")
+}
+
+export craft system_077_workflow_audit(record) {
+    yield system_record_valid(record, "sam.system.077.v2", "SAM-E0077")
+}
+
+export craft system_078_automation_request(record) {
+    yield system_record_valid(record, "sam.system.078.v2", "SAM-E0078")
+}
+
+export craft system_079_automation_approval(record) {
+    yield system_record_valid(record, "sam.system.079.v2", "SAM-E0079")
+}
+
+export craft system_080_automation_denial(record) {
+    yield system_record_valid(record, "sam.system.080.v2", "SAM-E0080")
+}
+
+export craft system_081_automation_idempotency(record) {
+    yield system_record_valid(record, "sam.system.081.v2", "SAM-E0081")
+}
+
+export craft system_082_automation_receipt(record) {
+    yield system_record_valid(record, "sam.system.082.v2", "SAM-E0082")
+}
+
+export craft system_083_automation_replay(record) {
+    yield system_record_valid(record, "sam.system.083.v2", "SAM-E0083")
+}
+
+export craft system_084_automation_failure(record) {
+    yield system_record_valid(record, "sam.system.084.v2", "SAM-E0084")
+}
+
+export craft system_085_automation_policy(record) {
+    yield system_record_valid(record, "sam.system.085.v2", "SAM-E0085")
+}
+
+export craft system_086_automation_summary(record) {
+    yield system_record_valid(record, "sam.system.086.v2", "SAM-E0086")
 }
