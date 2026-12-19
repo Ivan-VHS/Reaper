@@ -16,6 +16,7 @@ def run(payload: dict[str, Any]) -> dict[str, Any]:
         raise ApplicationInputError(f"tasks exceeds the {_MAX_TASKS}-task execution limit")
 
     tasks: dict[str, dict[str, Any]] = {}
+    dependencies: dict[str, list[str]] = {}
     for index, item in enumerate(raw_tasks):
         task = require_object(item, f"tasks[{index}]")
         task_id = require_text(task.get("id"), f"tasks[{index}].id")
@@ -30,17 +31,17 @@ def run(payload: dict[str, Any]) -> dict[str, Any]:
         if len(set(deps)) != len(deps):
             raise ApplicationInputError(f"tasks[{index}].deps contains duplicates")
         tasks[task_id] = task
-        task["_validated_deps"] = deps
+        dependencies[task_id] = deps
 
-    for task_id, task in tasks.items():
-        missing = sorted(set(task["_validated_deps"]) - tasks.keys())
+    for task_id, deps in dependencies.items():
+        missing = sorted(set(deps) - tasks.keys())
         if missing:
             raise ApplicationInputError(f"task {task_id} depends on unknown task(s): {', '.join(missing)}")
 
-    indegree = {task_id: len(task["_validated_deps"]) for task_id, task in tasks.items()}
+    indegree = {task_id: len(deps) for task_id, deps in dependencies.items()}
     dependents: dict[str, list[str]] = {task_id: [] for task_id in tasks}
-    for task_id, task in tasks.items():
-        for dependency in task["_validated_deps"]:
+    for task_id, deps in dependencies.items():
+        for dependency in deps:
             dependents[dependency].append(task_id)
     ready = [task_id for task_id, degree in indegree.items() if degree == 0]
     heapq.heapify(ready)
@@ -102,33 +103,24 @@ def run(payload: dict[str, Any]) -> dict[str, Any]:
             app_result = run_app(app_id, task_payload)
         except Exception as error:
             steps.append({
-                "task_id": task_id,
-                "app_id": app_id,
-                "status": "failed",
-                "error_type": type(error).__name__,
-                "error": str(error)[:1024],
+                "task_id": task_id, "app_id": app_id, "status": "failed",
+                "error_type": type(error).__name__, "error": str(error)[:1024],
             })
             steps.extend(
                 {"task_id": pending, "status": "skipped", "reason": "prior_task_failed"}
                 for pending in order[position + 1:]
             )
             result.update({
-                "status": "failed",
-                "execution_performed": True,
-                "completed_count": len(results),
-                "steps": steps,
-                "results": results,
+                "status": "failed", "execution_performed": True,
+                "completed_count": len(results), "steps": steps, "results": results,
             })
             return result
         results[task_id] = app_result
         steps.append({"task_id": task_id, "app_id": app_id, "status": "passed", "result": app_result})
 
     result.update({
-        "status": "passed",
-        "execution_performed": True,
-        "completed_count": len(results),
-        "steps": steps,
-        "results": results,
+        "status": "passed", "execution_performed": True,
+        "completed_count": len(results), "steps": steps, "results": results,
         "execution_policy": {
             "dispatch": "registered-first-party-app-handlers-only",
             "arbitrary_shell_commands": False,
