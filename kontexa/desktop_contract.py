@@ -19,6 +19,10 @@ def validate_document_for_translation(value: str) -> None:
         raise ValueError("Документ содержит неподдерживаемый NUL-символ.")
     if len(value) > MAX_DOCUMENT_CHARS:
         raise ValueError(f"Лимит Kontexa — {MAX_DOCUMENT_CHARS:,} символов.")
+    try:
+        value.encode("utf-8", errors="strict")
+    except UnicodeEncodeError as exc:
+        raise ValueError("Документ содержит некорректный Unicode-суррогат.") from exc
 
 
 def build_translation_request(
@@ -37,8 +41,16 @@ def build_translation_request(
     validate_document_for_translation(source)
     if not source.strip():
         raise ValueError("Добавь текст документа перед переводом.")
-    if not source_lang.strip() or not target_lang.strip():
-        raise ValueError("Выбери исходный и целевой языки.")
+    for label, value, limit in (
+        ("Исходный язык", source_lang, 80),
+        ("Целевой язык", target_lang, 80),
+        ("Стиль", style, 160),
+        ("Домен", domain, 120),
+    ):
+        if not isinstance(value, str) or not value.strip() or len(value) > limit:
+            raise ValueError(f"{label}: недопустимое значение или превышен лимит {limit} символов.")
+        if any(ord(char) < 32 for char in value):
+            raise ValueError(f"{label}: управляющие символы недопустимы.")
     if source_lang.casefold() == target_lang.casefold():
         raise ValueError("Исходный и целевой языки должны различаться.")
     if target_lang.casefold() in {"auto-detect", "auto-detection"}:
