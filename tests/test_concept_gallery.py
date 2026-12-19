@@ -8,7 +8,7 @@ from reaper import Interpreter
 
 ROOT = Path(__file__).resolve().parents[1]
 GALLERY = ROOT / "examples" / "advanced" / "concept_gallery"
-EXPECTED_EXAMPLE_COUNT = 29
+EXPECTED_EXAMPLE_COUNT = 30
 
 
 def run_gallery_example(path: Path) -> list[str]:
