@@ -46,6 +46,9 @@ The `checks.rpr` files define smoke-check scenarios, but those scenarios have no
 
 A descriptor, payload validator or smoke scenario is not proof of an operational DAK application.
 
+
+**Additional workbench:** VHS Foundry (`applications/vhs_foundry/`) must save user-owned project manifests, workspace drafts and adapter configuration. Its imported-source inspection remains an operation-level boundary; the persistent adapter store and project-editing GUI remain explicitly pending.
+
 ## Writable workflows required for every Reaper application
 
 Each of these six application foundations MUST own useful writable state. The following are required product workflows, not a claim that their persistence adapters are already implemented; the current contracts list local storage adapters as pending.
