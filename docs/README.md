@@ -16,6 +16,8 @@ The root [README](../README.md) describes the language, current implementation m
 
 - [Five line concepts expansion v1](LINE_CONCEPTS_EXPANSION_V1_RU.md) — separate failure policy, structured errors, Hollow concept state, explicit scene navigation and checked calculation pipeline modules.
 
+- [29-example concept gallery](CONCEPT_GALLERY_29_V1_RU.md) — 29 standalone executable examples expanding Failure, Error, Hollow, Scene and Calculation flows.
+
 ## Domain workflow profiles
 
 - [Digital Necropolis domain contract v2](DIGITAL_NECROPOLIS_DOMAIN_V2.md) — typed workflows for post-mortem digital estate, consent directives, archive provenance, derived persona manifests, scoped agent capabilities and erasure/revocation.
