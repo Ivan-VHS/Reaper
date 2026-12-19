@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from reaper.recovery import CONTRACT, RecoveryStore, file_digest
+from reaper.recovery import CONTRACT, RecoveryStore, file_digest, text_digest
 
 
 def test_recovery_snapshot_round_trips_atomically(tmp_path):
@@ -63,3 +63,4 @@ def test_file_digest_detects_external_changes(tmp_path):
     path.write_text("version two", encoding="utf-8")
     assert original is not None
     assert file_digest(path) != original
+    assert text_digest("version one") == original
