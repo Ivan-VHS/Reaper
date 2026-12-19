@@ -1,0 +1,125 @@
+# MEMENTO adapter: local-first RIFT task, memo and alert records.
+# Time is injected by the host; this module never reads a wall clock or sends alerts.
+
+export make REPOSITORY_ID := "memento"
+export make REPOSITORY_SCHEMA := "reaper.peer.memento.v1"
+export make SYSTEMS := [
+    ["MEM-01", "RIFT sticker validator", "Validate typed task, memo and alert records", "memento.rift.sticker.v1"],
+    ["MEM-02", "Lifecycle gate", "Enforce the four supported RIFT state transitions", "memento.rift.lifecycle.v1"],
+    ["MEM-03", "Notification projection", "Project due records from explicit time and horizon inputs", "rift.notification.v1"],
+    ["MEM-04", "Workspace validator", "Validate bounded stickers, links, outbox and history", "memento.rift.state.v2"],
+    ["MEM-05", "Restore guard", "Reject stale undo/restore requests by revision comparison", "memento.rift.restore-guard.v1"]
+]
+
+export craft systems() {
+    yield SYSTEMS
+}
+
+export craft sticker_valid(sticker) {
+    when kind(sticker) != "list" or size(sticker) != 11 {
+        yield [false, "MEM-E1001"]
+    }
+    when kind(sticker[0]) != "text" or size(sticker[0]) == 0 {
+        yield [false, "MEM-E1002"]
+    }
+    when not contains(["task", "memo", "alert"], sticker[1]) {
+        yield [false, "MEM-E1003"]
+    }
+    when kind(sticker[2]) != "text" or size(sticker[2]) == 0 or kind(sticker[3]) != "text" {
+        yield [false, "MEM-E1004"]
+    }
+    when kind(sticker[4]) != "number" or sticker[4] < 0 or sticker[4] > 10 or sticker[4] % 1 != 0 {
+        yield [false, "MEM-E1005"]
+    }
+    when kind(sticker[5]) != "number" or sticker[5] < 0 or kind(sticker[6]) != "number" or sticker[6] < sticker[5] {
+        yield [false, "MEM-E1006"]
+    }
+    when kind(sticker[7]) != "number" or sticker[7] < 0 {
+        yield [false, "MEM-E1007"]
+    }
+    when kind(sticker[8]) != "list" or size(sticker[8]) > 32 or size(sticker[8]) != size(unique(sticker[8])) {
+        yield [false, "MEM-E1008"]
+    }
+    when not contains(["active", "archived", "crystallized"], sticker[9]) {
+        yield [false, "MEM-E1009"]
+    }
+    when kind(sticker[10]) != "number" or sticker[10] < 1 or sticker[10] % 1 != 0 {
+        yield [false, "MEM-E1010"]
+    }
+    yield [true, "RIFT sticker v1"]
+}
+
+export craft transition_allowed(from_state, to_state) {
+    when from_state == "active" and to_state == "archived" {
+        yield true
+    }
+    when from_state == "archived" and to_state == "active" {
+        yield true
+    }
+    when from_state == "active" and to_state == "crystallized" {
+        yield true
+    }
+    when from_state == "archived" and to_state == "crystallized" {
+        yield true
+    }
+    yield false
+}
+
+export craft notification_projection(stickers, now_ms, horizon_ms) {
+    when kind(stickers) != "list" or kind(now_ms) != "number" or now_ms < 0 or kind(horizon_ms) != "number" or horizon_ms < 0 {
+        yield [false, []]
+    }
+    vary due_ids := []
+    each sticker in stickers {
+        make checked := sticker_valid(sticker)
+        when not checked[0] {
+            yield [false, []]
+        }
+        when sticker[9] == "active" and sticker[7] > 0 and sticker[7] >= now_ms and sticker[7] <= now_ms + horizon_ms {
+            change due_ids := push(due_ids, sticker[0])
+        }
+    }
+    yield [true, ["rift.notification.v1", due_ids, now_ms, horizon_ms]]
+}
+
+export craft workspace_valid(workspace) {
+    when kind(workspace) != "list" or size(workspace) != 6 or workspace[0] != "memento.rift.state.v2" {
+        yield [false, "MEM-E1201"]
+    }
+    when kind(workspace[1]) != "list" or kind(workspace[2]) != "list" or kind(workspace[3]) != "list" {
+        yield [false, "MEM-E1202"]
+    }
+    when kind(workspace[4]) != "number" or workspace[4] < 1 or kind(workspace[5]) != "list" or size(workspace[5]) > 32 {
+        yield [false, "MEM-E1203"]
+    }
+    vary sticker_ids := []
+    each sticker in workspace[1] {
+        make checked := sticker_valid(sticker)
+        when not checked[0] {
+            yield [false, "MEM-E1204"]
+        }
+        change sticker_ids := push(sticker_ids, sticker[0])
+    }
+    when size(sticker_ids) != size(unique(sticker_ids)) {
+        yield [false, "MEM-E1205"]
+    }
+    each link in workspace[2] {
+        when kind(link) != "list" or size(link) != 2 or not contains(sticker_ids, link[0]) or not contains(sticker_ids, link[1]) {
+            yield [false, "MEM-E1206"]
+        }
+    }
+    yield [true, "bounded local workspace"]
+}
+
+export craft restore_guard(current_revision, expected_revision, snapshot_revision) {
+    when kind(current_revision) != "number" or kind(expected_revision) != "number" or kind(snapshot_revision) != "number" {
+        yield [false, "MEM-E1301"]
+    }
+    when current_revision != expected_revision {
+        yield [false, "stale workspace revision"]
+    }
+    when snapshot_revision < 1 or snapshot_revision > current_revision {
+        yield [false, "invalid snapshot ancestry"]
+    }
+    yield [true, current_revision + 1]
+}
