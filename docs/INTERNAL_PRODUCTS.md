@@ -54,7 +54,7 @@ plan = run_product(
 ## Safety and implementation boundaries
 
 - Dropaul defaults to deterministic dependency planning. With an exact approval record it can execute registered Reaper product operations serially, stops on first failure and reports skipped downstream steps. It never executes commands, scripts, shell strings or arbitrary callbacks.
-- Product services inspect data or produce plans. They do not silently edit source files, install dependencies, access networks or launch subprocesses.
+- Product services are bounded in-process operations. Dropaul can orchestrate only explicitly registered operations after a scoped approval; those operations do not silently edit source files, install dependencies, access networks or launch subprocesses.
 - Kali is a static pattern scanner and must not be represented as a complete security audit.
 - Vorof, Vprof and Liur perform static/repository measurements; they do not claim runtime behavior or live process telemetry.
 - Registry metadata describes product ownership and entry points; it is not proof that every roadmap capability is complete.
