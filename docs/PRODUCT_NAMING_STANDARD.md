@@ -86,6 +86,11 @@ Choose names that communicate the actual domain role, state, unit or operation. 
 
 ## 5. Compatibility and migration
 
+Established technical uses of the word `duck` are not alternative OS names. Preserve the standard term **duck typing**, the Reaper structural-inspection profile and its `duck_*` built-ins. Preserve the existing `ReaperDuck*` C ABI symbol family until a separately versioned ABI migration is designed; these public symbols are compatibility identifiers, not the DAK product spelling.
+
+The machine identifier `duckos` is retained as a legacy value where a versioned schema already accepts it. New cross-repository records should use `dak`; consumers must continue to read legacy `duckos` records during the compatibility period.
+
+
 This is a presentation and naming correction, not authorization for destructive renames.
 
 Do not rename a GitHub repository, default branch, source path, package, executable, public symbol, ABI entry, CLI flag, environment variable, diagnostic code, JSON key, database field, schema property, protocol identifier or persisted value solely to achieve visual consistency.
