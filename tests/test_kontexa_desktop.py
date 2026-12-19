@@ -91,7 +91,7 @@ class NativeDesktopContractTests(unittest.TestCase):
             job = manager.get(job_id)
         self.assertIsNotNone(job)
         self.assertEqual(job["status"], "failed")
-        self.assertIn("Configure a translation provider", job["error"])
+        self.assertIn("Configure a provider model", job["error"])
 
 
 if __name__ == "__main__":
