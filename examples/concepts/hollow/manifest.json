@@ -1,0 +1,42 @@
+{
+  "schema": "reaper.hollow.manifest.v1",
+  "language": "Reaper",
+  "version": "1.0.0",
+  "entry": "system.rpr",
+  "files": [
+    {
+      "path": "system.rpr",
+      "role": "executable reference runtime",
+      "status": "implemented_reference"
+    },
+    {
+      "path": "variants.rpr",
+      "role": "96 executable pseudocode patterns",
+      "status": "implemented_reference"
+    },
+    {
+      "path": "../../../../language/hollow_vocabulary.v1.json",
+      "role": "128 exact semantic synonyms",
+      "status": "catalogued"
+    },
+    {
+      "path": "../../../../language/hollow_subsystems.v1.json",
+      "role": "16 subsystem contracts",
+      "status": "catalogued"
+    }
+  ],
+  "contracts": {
+    "result_envelope": "[ok, kind, code, message, payload_or_subsystem]",
+    "concept": "[concept_id, material_id, initial_state, seed]",
+    "scene": "[scene_id, phase, concept_id, revision]",
+    "event": "[event_id, scene_id, event_kind, payload]",
+    "trace": "[sequence, subsystem, status, detail]"
+  },
+  "limits": {
+    "scenes": 64,
+    "events": 128,
+    "traces": 256,
+    "steps": 100000
+  },
+  "compatibility": "Uses the implemented Reaper grammar and existing runtime; no new keywords or operators are introduced."
+}
