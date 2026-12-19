@@ -8,3 +8,47 @@
 .ambiguity-card{border-top:1px solid #2d333b;padding-bottom:10px}.ambiguity-card:first-of-type{border-top:0}.ambiguity-action{margin:0 12px 8px 70px;height:28px}.ambiguity-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:0 12px 8px 70px}.alternative-option{background:#20262c;border:1px solid #39434a;border-radius:8px;padding:11px}.alternative-number{font:10px var(--mono);letter-spacing:2px;color:var(--accent);margin-bottom:7px}.alternative-option strong{font-size:11px;line-height:1.5;display:block}.alternative-option p{font-size:10px;line-height:1.5;color:#a7b1ba;margin:7px 0}.alternative-option small{font-size:10px;color:#7f8a94;line-height:1.5;display:block}.alternative-option .subtle-button{margin-top:9px;height:25px;font-size:12px}@media(max-width:600px){.ambiguity-options{grid-template-columns:1fr;padding-left:12px}.ambiguity-action{margin-left:12px}}
 
 .editor-panel.drag-active{outline:2px dashed var(--accent);outline-offset:-7px;background:rgba(157,178,132,.06)}
+
+/* 16:9 desktop workspace: preserve a stable viewport and keep every tool reachable. */
+@media (min-width: 801px) and (min-height: 600px) {
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .shell {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .sidebar {
+    height: 100%;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+
+  .main {
+    height: 100%;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    padding-bottom: 28px;
+  }
+
+  .modal-backdrop {
+    overflow-y: auto;
+    align-items: start;
+  }
+
+  .modal {
+    max-height: calc(100dvh - 40px);
+    overflow-y: auto;
+  }
+}
