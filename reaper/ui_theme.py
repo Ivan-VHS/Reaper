@@ -396,8 +396,8 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     style.configure("Section.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 11, "bold"), padding=(4, 5))
     style.configure("PaneTitle.TLabel", background=palette["elevated"], foreground=palette["secondary"], font=("Segoe UI", 9, "bold"), padding=(8, 6))
     style.configure("Muted.TLabel", background=palette["bg"], foreground=palette["muted"], font=("Segoe UI", 9))
-    style.configure("Status.TLabel", background=palette["elevated"], foreground=palette["secondary"], font=("Cascadia Mono", 9))
-    style.configure("Instrument.TLabel", background=palette["elevated"], foreground=palette["brand"], font=("Cascadia Mono", 9, "bold"))
+    style.configure("Status.TLabel", background=palette.get("editor_bg", palette["surface"]), foreground=palette["secondary"], font=("Cascadia Mono", 9))
+    style.configure("Instrument.TLabel", background=palette.get("editor_bg", palette["surface"]), foreground=palette["brand"], font=("Cascadia Mono", 9, "bold"))
 
     style.configure(
         "TButton", background=palette["surface"], foreground=palette["fg"],
@@ -456,6 +456,16 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
         "Treeview", background=palette["surface"], fieldbackground=palette["surface"],
         foreground=palette["fg"], rowheight=30, bordercolor=palette["border"], relief="flat",
         font=("Cascadia Mono", 9),
+    )
+    style.configure(
+        "Project.Treeview",
+        background=glass, fieldbackground=glass, foreground=palette["fg"],
+        rowheight=32, borderwidth=0, relief="flat", font=("Segoe UI", 9),
+    )
+    style.map(
+        "Project.Treeview",
+        background=[("selected", palette["selection"])],
+        foreground=[("selected", palette["selection_fg"])],
     )
     style.configure("Treeview.Heading", background=palette["elevated"], foreground=palette["fg"], font=("Segoe UI", 9, "bold"), padding=(8, 6))
     style.map("Treeview", background=[("selected", palette["selection"])], foreground=[("selected", palette["selection_fg"])])
