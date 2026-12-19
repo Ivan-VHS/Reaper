@@ -44,7 +44,7 @@ def missing_checklist_items(body: str) -> list[str]:
     missing = []
     for item_id in REQUIRED_IDS:
         checked = re.search(
-            rf"(?mi)^-\\s*\\[x\\]\\s*\\*\\*{re.escape(item_id)}\\b",
+            rf"(?mi)^-\s*\[x\]\s*\*\*{re.escape(item_id)}\b",
             block,
         )
         if not checked:
@@ -54,7 +54,7 @@ def missing_checklist_items(body: str) -> list[str]:
 
 def requires_design_review(paths: list[str], body: str) -> bool:
     explicit_ui = re.search(
-        r"(?mi)^\\*\\*Design impact:\\*\\*\\s*UI\\b", body
+        r"(?mi)^\*\*Design impact:\*\*\s*UI\b", body
     )
     return bool(explicit_ui) or any(is_ui_path(path) for path in paths)
 
@@ -77,7 +77,8 @@ def self_test() -> None:
     )
     assert requires_design_review(["src/panel.qml"], body)
     assert missing_checklist_items(body) == []
-    assert missing_checklist_items(body.replace("- [x] **DR-04**", "- [ ] **DR-04**")) == ["DR-04"]
+    unchecked = body.replace("- [x] **DR-04**", "- [ ] **DR-04**")
+    assert missing_checklist_items(unchecked) == ["DR-04"]
     assert not requires_design_review(["src/lexer.c"], "**Design impact:** None")
     print("design-review-gate self-test: PASS")
 
