@@ -49,6 +49,10 @@ def _is_register_number(value: Any) -> bool:
         and (not isinstance(value, float) or math.isfinite(value))
     )
 
+def is_finite_value(value: Any) -> bool:
+    """Return whether value is a finite integer or floating-point number."""
+    return _is_register_number(value)
+
 
 @dataclass(slots=True)
 class Binding:
