@@ -492,7 +492,7 @@ class Handler(BaseHTTPRequestHandler):
 def _main(port: int, *, open_browser: bool = True) -> None:
     cache_path = data_dir() / "translation-cache.sqlite3"
     cache = TranslationCache(cache_path)
-    jobs = JobManager(cache)
+    jobs = JobManager(cache, config_loader=lambda: load_config())
     class AppServer(KontexaServer):
         pass
     server = AppServer(("127.0.0.1", port), Handler)
