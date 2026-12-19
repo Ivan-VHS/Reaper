@@ -16,6 +16,14 @@ on:
       - "reaper/runtime.py"
       - "reaper/__init__.py"
       - "reaper/system_functions.py"
+      - "reaper/modules.py"
+      - "reaper/lexer.py"
+      - "reaper/parser.py"
+      - "reaper/ir.py"
+      - "reaper/vm.py"
+      - "reaper/memory.py"
+      - "tests/test_language_v2.py"
+      - "tests/test_resources.py"
       - "tests/test_streaming_runtime.py"
       - "tests/test_system_functions.py"
       - "CMakeLists.txt"
@@ -42,6 +50,14 @@ on:
       - "reaper/runtime.py"
       - "reaper/__init__.py"
       - "reaper/system_functions.py"
+      - "reaper/modules.py"
+      - "reaper/lexer.py"
+      - "reaper/parser.py"
+      - "reaper/ir.py"
+      - "reaper/vm.py"
+      - "reaper/memory.py"
+      - "tests/test_language_v2.py"
+      - "tests/test_resources.py"
       - "tests/test_streaming_runtime.py"
       - "tests/test_system_functions.py"
       - "CMakeLists.txt"
@@ -78,6 +94,10 @@ jobs:
         run: python -m unittest discover -s tests -p test_system_functions.py
       - name: Verify strict numeric, result and timestamp builtins
         run: python -m unittest discover -s tests -p test_streaming_runtime.py
+      - name: Verify loop control-flow and bytecode parity
+        run: python -m unittest discover -s tests -p test_language_v2.py
+      - name: Verify memory regions and resource lifecycle
+        run: python -m unittest discover -s tests -p test_resources.py
       - name: Compile and execute the generated C17 control-flow program
         run: python -m unittest discover -s tests -p test_selfhost_c17_codegen.py
       - name: Execute generic, constraint and interface checks
