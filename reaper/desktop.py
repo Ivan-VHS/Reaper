@@ -391,6 +391,33 @@ class ReaperStudio(tk.Tk):
         menu.add_cascade(label="Справка и система", menu=help_menu)
 
         self.configure(menu=menu)
+        self._style_menu_tree(menu)
+
+    def _style_menu_tree(self, menu: tk.Menu) -> None:
+        """Apply the dark machined menu surface to the entire native menu tree."""
+        palette = getattr(self, "_dak_palette", {})
+        menu.configure(
+            background=palette.get("metal_bottom", palette.get("surface", "#17191C")),
+            foreground=palette.get("fg", "#F5F2EB"),
+            activebackground=palette.get("selection", "#2E2E2E"),
+            activeforeground=palette.get("selection_fg", "#FFFFFF"),
+            disabledforeground=palette.get("muted", "#AAB4BA"),
+            selectcolor=palette.get("brand", "#FFE600"),
+            borderwidth=0,
+            relief="flat",
+        )
+        last = menu.index("end")
+        if last is None:
+            return
+        for index in range(last + 1):
+            try:
+                child_path = menu.entrycget(index, "menu")
+                if child_path:
+                    child = self.nametowidget(child_path)
+                    if isinstance(child, tk.Menu):
+                        self._style_menu_tree(child)
+            except (tk.TclError, KeyError):
+                continue
 
     def _command_palette_shortcut(self, _event: tk.Event | None = None) -> str:
         self.show_command_palette()
@@ -670,7 +697,10 @@ class ReaperStudio(tk.Tk):
 
         project_body = project.content
         ttk.Label(project_body, text="PROJECT / FILE SYSTEM", style="PaneTitle.TLabel", padding=(7, 7)).pack(anchor="w", fill="x")
-        self.project_tree = ttk.Treeview(project_body, show="tree", selectmode="browse")
+        self.project_tree = ttk.Treeview(
+            project_body, show="tree", selectmode="browse",
+            style="Project.Treeview",
+        )
         self.project_tree.pack(fill="both", expand=True, padx=2, pady=(3, 2))
         self.project_tree.bind("<Double-1>", self._open_tree_selection)
         self.project_tree.bind("<Return>", self._open_tree_selection)
