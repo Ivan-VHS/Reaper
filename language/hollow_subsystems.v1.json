@@ -20,9 +20,9 @@
       "name": "LexiconAtlas",
       "role": "Stores 128 exact terminology aliases without changing Reaper lexical rules.",
       "api": [
-        "language/hollow_vocabulary.v1.json"
+        "hollow_resolve_term"
       ],
-      "status": "catalogued"
+      "status": "implemented_reference"
     },
     {
       "id": "hollow.concept_forge",
