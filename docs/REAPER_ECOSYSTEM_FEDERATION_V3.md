@@ -78,6 +78,7 @@ python -m reaper --check ecosystem/ynifed.rpr
 python -m reaper --check ecosystem/memento.rpr
 python -m reaper --check ecosystem/sam.rpr
 python -m reaper --check ecosystem/kungen.rpr
+python -m reaper --check backend/repository_federation.v2.rpr
 python -m reaper --check backend/repository_federation.v3.rpr
 python -m reaper --check examples/ecosystem_federation_smoke.rpr
 python -m reaper examples/ecosystem_federation_smoke.rpr
