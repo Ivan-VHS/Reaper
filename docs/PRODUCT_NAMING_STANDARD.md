@@ -1,0 +1,121 @@
+# Ivan-VHS Product Naming Standard
+
+**Status:** normative cross-repository naming standard  
+**Version:** 1.0  
+**Owner:** Ivan-VHS ecosystem  
+**Scope:** product and application names, repository presentation, documentation, UI labels, module names, file and directory naming, cross-repository references.
+
+This document is the single source of truth for first-party product spellings. It standardizes identity and presentation; it does not claim that a concept is implemented merely because it appears in this catalog.
+
+## 1. Canonical product registry
+
+Use these exact display names and spellings in titles, prose, UI, release notes and cross-repository documentation.
+
+| Canonical name | Product area | Repository / compatibility note |
+|---|---|---|
+| **Duck** | Operating system, kernel, platform services and desktop environment | Existing GitHub repository slug `DAK` remains a locator, not the product name |
+| **Reaper** | Programming language, compiler and developer toolchain | `Ivan-VHS/Reaper` |
+| **Pytyliki** | Native processor diagnostics and repeatable measurement toolkit | `Ivan-VHS/Pytyliki` |
+| **OPlague** | Hardware inventory, driver intelligence and controlled lifecycle workbench | `Ivan-VHS/OPlague`; `OPL` remains a distinct technical language/format identifier |
+| **VentuSample** | Audio and sample-generation workstation | `Ivan-VHS/VentuSample` |
+| **Kaskad** | Mathematical and formal research system | `Ivan-VHS/Kaskad` |
+| **Ynifed** | Decision archive, federation language and contract tooling | `Ivan-VHS/Ynifed` |
+| **Memento** | Local-first task and context workspace built around RIFT | Existing repository slug `MEMENTO` remains unchanged |
+| **SAM** | Safe Auto-Merge and repository-fleet control plane | `Ivan-VHS/SAM`; acronym spelling is intentional |
+| **Kungen** | Karate learning, reference and practice archive | `Ivan-VHS/Kungen` |
+
+### 1.1 Duck-owned application identities
+
+These names are registered as first-party product/application identities. Their inclusion does not assert a particular implementation or release state.
+
+| Canonical name | Role |
+|---|---|
+| **Mora** | Duck desktop shell and desktop environment |
+| **Potreby** | Fighting game for Duck |
+| **Klipot** | Unified security center and security product family |
+| **Illidia** | Game launcher |
+| **Kavun** | Photo gallery |
+| **Ka-bon** | Finance and expense application |
+| **Gloverty** | Automation and gesture system |
+
+Use the name as written. Do not split, respell, translate or change the capitalization of a registered brand.
+
+## 2. Mandatory spelling rules
+
+- The operating system is **Duck**. Never use `DAK OS`, `Dak OS`, `Dak`, `Dac` or other variants as its user-facing product name.
+- **DAK** may remain only where it is an established technical or compatibility identifier: the GitHub repository slug, legacy paths, branch names, ABI symbols, schema fields, package identifiers, source filenames or serialized values. Such identifiers are not alternative product names.
+- The programming language and toolchain are **Reaper**. Never spell the language name `RIPER` or `REAPER` in user-facing product copy.
+- The hardware product is **OPlague**. Do not normalize it to `Oplague` or `OPLAGUE`. The separate identifier `OPL` is not a spelling of the product name.
+- The local workspace is **Memento** in user-facing text. `MEMENTO` remains valid as the existing repository slug and in established machine identifiers.
+- The karate product is **Kungen**, not `KUNGEN` in user-facing headings or prose.
+- **SAM** remains uppercase because it is an acronym and established product identity.
+- Preserve the exact internal capitals of **Pytyliki**, **VentuSample**, **Kaskad**, **Ynifed**, **Mora**, **Potreby**, **Klipot**, **Illidia**, **Kavun**, **Ka-bon** and **Gloverty**.
+
+## 3. Product names and descriptive labels
+
+Keep the brand separate from its category or application surface. Use clear descriptions such as:
+
+- Reaper programming language; Reaper Studio.
+- Pytyliki Workbench.
+- OPlague Workbench.
+- VentuSample workstation.
+- Duck desktop; Mora desktop shell.
+- Klipot Security Center.
+- Potreby fighting game.
+
+Use **Studio** for an editing or creative production surface, **Workbench** for a technical inspection/configuration surface, and **Control Center** for a product's central navigation or status surface. These suffixes describe an application surface; they do not silently rename the underlying product.
+
+Do not prepend Duck to independent product names. Reaper, Pytyliki, OPlague, VentuSample, Kaskad, Ynifed, Memento, SAM and Kungen remain independent identities.
+
+## 4. Identifier conventions
+
+Follow the idioms of the implementation language rather than imposing one spelling on every language.
+
+| Surface | Preferred convention |
+|---|---|
+| C functions, variables and source-level modules | `snake_case` |
+| C constants and macros | `UPPER_SNAKE_CASE` |
+| Python modules, functions and variables | `snake_case` |
+| Python classes and public types | `PascalCase` |
+| JavaScript / TypeScript functions and variables | `camelCase` |
+| JavaScript / TypeScript types and classes | `PascalCase` |
+| CLI commands and new CLI flags | `kebab-case` |
+| New documentation filenames | `kebab-case.md` |
+| JSON keys and wire fields | Preserve the owning schema's established convention |
+| Acronyms and protocol names | Preserve their registered technical spelling |
+
+Choose names that communicate the actual domain role, state, unit or operation. Do not add ornamental prefixes, invented synonyms or brand words to ordinary technical identifiers. A name must not promise a capability or guarantee that the implementation does not provide.
+
+## 5. Compatibility and migration
+
+This is a presentation and naming correction, not authorization for destructive renames.
+
+Do not rename a GitHub repository, default branch, source path, package, executable, public symbol, ABI entry, CLI flag, environment variable, diagnostic code, JSON key, database field, schema property, protocol identifier or persisted value solely to achieve visual consistency.
+
+For the current cleanup, correct user-facing titles, headings, prose, product labels and new documentation references. Preserve legacy identifiers when they are part of a live contract. When a technical identifier genuinely needs migration:
+
+1. inventory its owner, callers, generated sources and downstream repositories;
+2. record the existing name and A/B/C alternatives;
+3. select the most precise name and document the rationale;
+4. introduce a versioned alias or migration where compatibility requires it;
+5. update producers, consumers, fixtures and tests together;
+6. run relevant tests and stale-reference searches before claiming completion.
+
+The detailed source-identifier review procedure in [Infernal Style](INFERNAL_NAMING_STANDARD.md) remains in force. This document governs product identity and cross-repository display names.
+
+## 6. Shared presentation vocabulary
+
+Optional mascot, onboarding or decorative vocabulary may exist as a secondary presentation layer. It must never replace a registered product name, real action label, technical noun, error, security finding, consent decision, evidence field or serialized value. The ordinary interface must remain clear with decorative vocabulary disabled.
+
+Every repository retains its domain vocabulary and visual identity. A shared naming standard does not force identical layouts, palettes, terminology or application architecture.
+
+## 7. Acceptance checklist
+
+- [ ] Product names match the canonical registry exactly.
+- [ ] Duck is the only user-facing name for the operating system.
+- [ ] Reaper, OPlague, Memento and Kungen use their canonical casing.
+- [ ] Repository slugs and technical compatibility identifiers are not mistaken for product names.
+- [ ] Independent products are not prefixed with Duck.
+- [ ] New identifiers follow their implementation language's idioms.
+- [ ] No public or persisted contract was silently renamed.
+- [ ] Any actual identifier migration has an owner, compatibility plan and verification evidence.
