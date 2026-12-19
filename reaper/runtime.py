@@ -195,6 +195,10 @@ class _ReturnSignal(Exception):
         self.value = value
 
 
+class _BreakSignal(Exception):
+    """Internal control-flow signal consumed by the nearest loop."""
+
+
 class _ContinueSignal(Exception):
     """Internal control-flow signal consumed by the nearest loop."""
 
@@ -567,6 +571,14 @@ class Interpreter:
         raise self._error(token, "unary '-' expects a number")
 
     def _binary(self, operator: str, left: Any, right: Any, token: Token) -> Any:
+        fixed_type = left.type_name if isinstance(left, FixedInteger) else None
+        if isinstance(right, FixedInteger):
+            if fixed_type is not None and fixed_type != right.type_name:
+                raise self._error(
+                    token,
+                    f"cannot mix fixed-width integers {fixed_type} and {right.type_name}",
+                )
+            fixed_type = right.type_name
         if operator == "..":
             if type(left) is not int or type(right) is not int:
                 raise self._error(token, "'...' inclusive ranges require whole-number bounds")
@@ -1205,7 +1217,15 @@ class Interpreter:
             return result.value
 
         def result_error(value: Any) -> Any:
-            return result_profile.result_error(require_result(value))
+            result = require_result(value)
+            error = result_profile.result_error(result)
+            if error is None:
+                return None
+            # Preserve the historical message-only Err form used by the
+            # evolution pack and strict conversion helpers.
+            if error.code in {"RPR-EVO-0001", "RPR-PARSE-0001"}:
+                return error.message
+            return error.as_dict()
 
         def result_context(value: Any) -> Any:
             return result_profile.result_context(require_result(value))
@@ -2022,6 +2042,8 @@ class Interpreter:
             return "list"
         if isinstance(value, range):
             return "range"
+        if isinstance(value, datetime):
+            return "datetime"
         if isinstance(value, dict):
             return "map"
         if isinstance(value, ResultValue):
@@ -2111,7 +2133,7 @@ class Interpreter:
         selected_span = span
         if selected_span is None:
             selected_span = token.span if token.kind != "BUILTIN" else self._active_span
-        mode = selected_span.syntax_mode if selected_span is not None else self.syntax_mode
+        mode = getattr(selected_span, "syntax_mode", self.syntax_mode) if selected_span is not None else self.syntax_mode
         return ReaperRuntimeError(
             f"{self.filename}:{token.line}:{token.column}: {message}",
             code="RPR-R0001",
