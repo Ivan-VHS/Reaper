@@ -38,7 +38,7 @@ assert(oplague["device_fact_valid"](["oplague.device-fact.v1", "device-1", ["PCI
 assert(oplague["package_manifest_valid"](["oplague.udrv-manifest.v1", "pkg-1", 2, 4096, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"])[0], "package manifest")
 assert(oplague["hardware_id_relation"]("pci:1234:5678", "pci:1234:5678")[1], "exact hardware ID")
 assert(oplague["signature_metadata_valid"](["oplague.signature-metadata.v1", "Example Signer", "present", "present", "local-catalog"])[0], "signature metadata")
-assert(oplage["inspection_plan"]("pkg-1", "inspect", 1048576)[0], "read-only inspection plan")
+assert(oplague["inspection_plan"]("pkg-1", "inspect", 1048576)[0], "read-only inspection plan")
 assert(not oplague["inspection_plan"]("pkg-1", "install", 1048576)[0], "driver installation is not exposed")
 
 # VentuSample: session, timebase, pack, four-slice plan and analysis envelope.
