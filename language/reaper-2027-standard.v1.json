@@ -84,7 +84,7 @@
       ],
       "verification_evidence": [
         "tests/test_codegen.c",
-        "tests/test_backend.c",
+        "tests/test_backend_arithmetic.c",
         "tests/test_fixed_width.py",
         "tests/test_concurrency.py",
         "tests/native_codegen_smoke.py"
