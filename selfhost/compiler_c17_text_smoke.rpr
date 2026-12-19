@@ -1,7 +1,7 @@
 # Native C17 text-emission conformance fixture.
 import "compiler.rpr" as compiler
 
-make source := "vary greeting := \"Hello, Reaper!\"\nwhen true {\n change greeting := \"Hi, Reaper!\"\n}\nemit greeting\nemit \"quote: \\\"safe\\\"\"\nemit \"path: C:\\\\tools\"\nemit \"two\\nlines\"\n"
+make source := "vary greeting := \"Hello, Reaper!\"\nwhen true {\n change greeting := \"Hi, Reaper!\"\n} otherwise {\n change greeting := \"Hello, Reaper!\"\n}\nemit greeting\nemit \"quote: \\\"safe\\\"\"\nemit \"path: C:\\\\tools\"\nemit \"two\\nlines\"\n"
 make artifact := compiler["compile_c17"](
     source,
     "memory:compiler-native-text"
