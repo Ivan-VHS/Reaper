@@ -152,7 +152,13 @@ Optimizer получает только проверенный IR и повто�
 - Адаптер v1 → v2 должен быть явным и обязан отмечать потерянные spans, binding IDs, types или effects.
 - Нельзя объявлять v2 shipped, пока producer, verifier, serializer, CLI/LSP adapters и conformance corpus не объединены на одном пути.
 
-## 8. P0 acceptance gates
+## 8. Текущий структурный валидатор
+
+В этой ветке добавлен Reaper-native модуль `selfhost/compiler_contracts_v2.rpr`. Он проверяет базовую форму Type Model v2, SourceMap v1, Diagnostic v2, Typed AST v2 и Canonical IR v2, включая обязательные поля, допустимые варианты, recursive type shape, byte-span bounds, unique effect names, entry block и форму terminator.
+
+Для этого модуля добавлен `tests/test_compiler_contracts_v2.py` с положительными и отрицательными векторами. Это первый executable structural slice, а не подключение v2 к основному compiler pipeline. Он пока не проверяет SSA dominance, все use-def связи, полное сопоставление operand/result типов, effect inference, ownership/lifetime и source-origin parity. GitHub Actions для нового набора ещё должны подтвердить прохождение.
+
+## 9. P0 acceptance gates
 
 | Gate | Что должно быть проверено |
 |---|---|
