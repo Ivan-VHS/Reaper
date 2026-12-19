@@ -1,6 +1,6 @@
-# RIPER Catalytic Language Pack
+# Reaper Catalytic Extension Pack
 
-This pack extends the Python reference runtime with bounded functional,
+This legacy-named extension pack documents bounded experimental additions to the Reaper Python reference runtime. Its filename remains unchanged for path compatibility. It does not redefine the canonical Reaper grammar.\n\nThe documented `|>` and `??` forms are extension-profile entries, not aliases for Reaper's canonical `::` operator or a change to the language contract. The pack records bounded functional,
 data, result/option, snapshot, numeric and text constructions. It does not
 claim full C17-native parity.
 
@@ -59,7 +59,7 @@ make transformed := data
     |> reflash(double, double)
 
 emit transformed
-emit some_value(some("RIPER"))
+emit some_value(some("Reaper"))
 emit 0 ?? 99
 emit 7 in [2, 5, 7]
 ~~~
