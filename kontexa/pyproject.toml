@@ -13,7 +13,8 @@ authors = [{ name = "Ivan-VHS" }]
 keywords = ["translation", "markdown", "documents", "terminology", "local-first"]
 classifiers = [
   "Development Status :: 3 - Alpha",
-  "Environment :: Web Environment",
+  "Environment :: X11 Applications",
+  "Intended Audience :: End Users/Desktop",
   "Intended Audience :: End Users/Desktop",
   "License :: OSI Approved :: Apache Software License",
   "Programming Language :: Python :: 3",
@@ -27,7 +28,11 @@ classifiers = [
 dependencies = []
 
 [project.scripts]
-kontexa = "kontexa.server:main"
+kontexa-desktop = "kontexa.desktop:main"
+kontexa-web = "kontexa.server:main"
+
+[project.gui-scripts]
+kontexa = "kontexa.desktop:main"
 
 [tool.setuptools]
 packages = ["kontexa"]
