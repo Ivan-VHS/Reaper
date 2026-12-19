@@ -16,7 +16,8 @@
     "language-pack metadata and provenance model",
     "polyglot project contract and VHS-IR boundary",
     "local demonstration entry point with editable workspace target",
-    "Reaper-level smoke-check scenarios"
+    "Reaper-level smoke-check scenarios",
+    "user-owned project manifests, workspace drafts and adapter configuration workflows; persistence backend pending"
   ],
   "pending": [
     "atomic persistent adapter installation and registry recovery",
@@ -35,7 +36,7 @@
     "ambient_process_launch": false,
     "ambient_privilege_changes": false,
     "hardware_control": false,
-    "default_mode": "inspect",
+    "default_mode": "local-first-read-write",
     "imported_code_executes_on_ingest": false,
     "unknown_adapter": "deny_execution",
     "network_default": "deny",
