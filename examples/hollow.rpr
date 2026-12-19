@@ -1,0 +1,13 @@
+import "../stdlib/hollow.rpr" as hollow
+
+make zero := hollow.hollow_present(0, "counter.read")
+make empty_text := hollow.hollow_present("", "config.title")
+make unavailable := hollow.hollow_vacant("unavailable", "device.temperature")
+make filtered := hollow.hollow_vacant("filtered", "query.result")
+
+emit hollow.hollow_is_present(zero)
+emit hollow.hollow_value_or(zero, 99)
+emit hollow.hollow_is_present(empty_text)
+emit hollow.hollow_reason(unavailable)
+emit hollow.hollow_read(filtered)
+emit hollow.hollow_to_option(unavailable)
