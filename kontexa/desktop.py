@@ -9,7 +9,7 @@ import json
 import threading
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, messagebox, simpledialog, ttk
+from tkinter import filedialog, messagebox, ttk
 from tkinter.scrolledtext import ScrolledText
 from typing import Any
 
@@ -53,6 +53,8 @@ class KontexaDesktop:
         self.cache = TranslationCache(backend.data_dir() / "translation-cache.sqlite3")
         self.jobs = backend.JobManager(self.cache, config_loader=self._runtime_config)
         self.active_job_id: str | None = None
+        self.active_request: dict[str, Any] | None = None
+        self.active_document_name: str | None = None
         self.active_document_path: Path | None = None
         self.latest_analysis: dict[str, Any] | None = None
         self.latest_report: dict[str, Any] | None = None
@@ -333,6 +335,8 @@ class KontexaDesktop:
         return self.target_text.get("1.0", "end-1c")
 
     def _on_source_modified(self, _event: tk.Event | None = None) -> None:
+        self.latest_analysis = None
+        self.latest_report = None
         try:
             self._update_source_metrics()
         finally:
@@ -356,6 +360,9 @@ class KontexaDesktop:
         self.quality_text.configure(state="disabled")
 
     def open_document(self) -> None:
+        if self.active_job_id:
+            messagebox.showinfo("Kontexa", "Дождись завершения перевода или отмени текущую задачу перед заменой документа.", parent=self.root)
+            return
         path = filedialog.askopenfilename(
             parent=self.root,
             title="Открыть документ Kontexa",
@@ -518,6 +525,8 @@ class KontexaDesktop:
             messagebox.showerror("Kontexa · Translation", str(exc), parent=self.root)
             return
         self.active_job_id = job_id
+        self.active_request = dict(request)
+        self.active_document_name = self.document_name.get()
         self.translate_button.configure(state="disabled")
         self.cancel_button.configure(state="normal")
         self.progress.configure(mode="indeterminate")
@@ -546,7 +555,12 @@ class KontexaDesktop:
                 self.target_text.insert("1.0", translation)
                 self.latest_report = job.get("report")
                 self._display_report(self.latest_report, status)
-                self._remember_session(job, translation)
+                self._remember_session(
+                    job,
+                    translation,
+                    request=self.active_request or {},
+                    document_name=self.active_document_name or self.document_name.get(),
+                )
                 self.notebook.select(self.quality_tab)
                 self._set_status(f"Готово: {status}. Проверь предупреждения перед использованием перевода.")
             elif status == "cancelled":
@@ -559,6 +573,8 @@ class KontexaDesktop:
                 self._finish_job_error(str(job.get("error") or "Ошибка перевода."))
                 return
             self.active_job_id = None
+            self.active_request = None
+            self.active_document_name = None
             self.cancel_button.configure(state="disabled")
             self.translate_button.configure(state="normal")
             self._update_source_metrics()
@@ -581,14 +597,21 @@ class KontexaDesktop:
         self.quality_summary.set(summary)
         self._set_quality_text(json.dumps(report, ensure_ascii=False, indent=2))
 
-    def _remember_session(self, job: dict[str, Any], translation: str) -> None:
+    def _remember_session(
+        self,
+        job: dict[str, Any],
+        translation: str,
+        *,
+        request: dict[str, Any],
+        document_name: str,
+    ) -> None:
         report = job.get("report") if isinstance(job.get("report"), dict) else {}
         record = {
-            "name": self.document_name.get(),
-            "source": self._source_value(),
+            "name": document_name,
+            "source": str(request.get("text", "")),
             "translation": translation,
-            "source_lang": self.source_lang.get(),
-            "target_lang": self.target_lang.get(),
+            "source_lang": str(request.get("source_lang", "Auto-detect")),
+            "target_lang": str(request.get("target_lang", "Ukrainian")),
             "status": job.get("status", "needs_review"),
             "chunks": report.get("chunk_count", 0),
             "report": report,
@@ -634,6 +657,8 @@ class KontexaDesktop:
         self.progress.stop()
         self.progress.configure(mode="determinate", maximum=100, value=0)
         self.active_job_id = None
+        self.active_request = None
+        self.active_document_name = None
         self.cancel_button.configure(state="disabled")
         self.translate_button.configure(state="normal")
         self._update_source_metrics()
@@ -759,6 +784,9 @@ class KontexaDesktop:
         ttk.Button(buttons, text="Отмена", command=dialog.destroy).pack(side="right", padx=(0, 8))
 
     def clear_cache(self) -> None:
+        if self.active_job_id:
+            messagebox.showinfo("Kontexa · Cache", "Не очищай кеш во время активного перевода.", parent=self.root)
+            return
         if not messagebox.askyesno("Kontexa · Cache", "Удалить все записи локального SQLite-кеша перевода?", parent=self.root):
             return
         try:
