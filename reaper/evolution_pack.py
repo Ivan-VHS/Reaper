@@ -6,6 +6,7 @@ import statistics
 from typing import Any, Callable
 
 from .errors import ReaperRuntimeError
+from . import result as result_profile
 from .lexer import Token
 
 BUILTIN_NAMES = frozenset({
@@ -64,15 +65,30 @@ def install_evolution_builtins(interpreter: Any, register: Callable[..., None]) 
         return value
 
     def tagged(value: Any, name: str) -> bool:
-        return isinstance(value, dict) and value.get("tag") == name
+        if isinstance(value, result_profile.ResultValue):
+            if name == "ok":
+                return value.succeeded
+            if name == "err":
+                return not value.succeeded
+            return False
+        if isinstance(value, dict):
+            return value.get("tag") == name
+        if hasattr(value, "is_some"):
+            if name == "some":
+                return bool(value.is_some)
+            if name == "none":
+                return not bool(value.is_some)
+        return False
 
-    def ok(value: Any) -> dict[str, Any]:
-        return {"tag": "ok", "value": value}
+    def ok(value: Any) -> result_profile.ResultValue:
+        return result_profile.ok(value)
 
-    def err(message: Any) -> dict[str, Any]:
-        return {"tag": "err", "error": interpreter._display(message)}
+    def err(message: Any) -> result_profile.ResultValue:
+        return result_profile.err("RPR-EVO-0001", interpreter._display(message))
 
     def unwrap(value: Any) -> Any:
+        if isinstance(value, result_profile.ResultValue):
+            return result_profile.result_value(value)
         if tagged(value, "ok"):
             return value["value"]
         if tagged(value, "err"):
@@ -80,6 +96,8 @@ def install_evolution_builtins(interpreter: Any, register: Callable[..., None]) 
         raise TypeError("unwrap() expects an ok() or err() result")
 
     def unwrap_or(value: Any, fallback: Any) -> Any:
+        if isinstance(value, result_profile.ResultValue):
+            return result_profile.result_or(value, fallback)
         if tagged(value, "ok"):
             return value["value"]
         if tagged(value, "err"):
@@ -87,6 +105,10 @@ def install_evolution_builtins(interpreter: Any, register: Callable[..., None]) 
         raise TypeError("unwrap_or() expects an ok() or err() result")
 
     def result_map(value: Any, fn: Any) -> Any:
+        if isinstance(value, result_profile.ResultValue):
+            return result_profile.result_map(
+                value, fn, lambda callback_fn, args: call(callback_fn, *args)
+            )
         if tagged(value, "err"):
             return value
         if not tagged(value, "ok"):
@@ -94,6 +116,10 @@ def install_evolution_builtins(interpreter: Any, register: Callable[..., None]) 
         return ok(call(fn, value["value"]))
 
     def result_bind(value: Any, fn: Any) -> Any:
+        if isinstance(value, result_profile.ResultValue):
+            return result_profile.result_and_then(
+                value, fn, lambda callback_fn, args: call(callback_fn, *args)
+            )
         if tagged(value, "err"):
             return value
         if not tagged(value, "ok"):
@@ -103,13 +129,15 @@ def install_evolution_builtins(interpreter: Any, register: Callable[..., None]) 
             raise TypeError("result_bind() callback must return ok() or err()")
         return result
 
-    def try_call(fn: Any, *args: Any) -> dict[str, Any]:
+    def try_call(fn: Any, *args: Any) -> result_profile.ResultValue:
         try:
             return ok(call(fn, *args))
         except (ReaperRuntimeError, TypeError, ValueError, OverflowError) as failure:
             return err(str(failure))
 
     def recover(value: Any, fallback: Any) -> Any:
+        if isinstance(value, result_profile.ResultValue):
+            return result_profile.result_or(value, fallback)
         if tagged(value, "ok"):
             return value["value"]
         if tagged(value, "err"):
@@ -441,8 +469,8 @@ def install_evolution_builtins(interpreter: Any, register: Callable[..., None]) 
         ("result_map", result_map, 2, 2), ("result_bind", result_bind, 2, 2),
         ("try_call", try_call, 1, 9), ("recover", recover, 2, 2),
         ("some", lambda v: {"tag": "some", "value": v}, 1, 1),
-        ("is_some", lambda v: tagged(v, "some"), 1, 1), ("is_none", lambda v: v is None, 1, 1),
-        ("some_value", lambda v: v["value"] if tagged(v, "some") else (_raise("some_value() expects some(value)")), 1, 1),
+        ("is_some", lambda v: tagged(v, "some"), 1, 1), ("is_none", lambda v: tagged(v, "none") or v is None, 1, 1),
+        ("some_value", lambda v: v.value if getattr(v, "is_some", False) else (v["value"] if tagged(v, "some") else (_raise("some_value() expects some(value)"))), 1, 1),
         ("coalesce", lambda v, fallback: fallback if v is None else v, 2, 2),
         ("snapshot", snapshot, 1, 1), ("clone", snapshot, 1, 1), ("reflash", reflash, 1, 257),
         ("rebind", rebind, 2, 2), ("map_of", map_of, 0, 64),
