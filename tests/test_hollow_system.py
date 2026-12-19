@@ -76,6 +76,41 @@ class HollowSystemTests(unittest.TestCase):
             self.assertIn(term_id, rendered)
             self.assertIn("HOLLOW_TERM_RESOLVED", rendered)
 
+    def test_unknown_term_is_not_guessed(self) -> None:
+        path = HOLLOW_DIR / "system.rpr"
+        source = path.read_text(encoding="utf-8")
+        source += '\n' + 'emit hollow_resolve_term("calculation-ish")' + '\n'
+        output: list[str] = []
+        Interpreter(output=output.append).run(source, str(path))
+        self.assertIn("HOLLOW_TERM_UNKNOWN", output[-1])
+
+    def test_division_by_zero_returns_a_failure_envelope(self) -> None:
+        path = HOLLOW_DIR / "system.rpr"
+        source = path.read_text(encoding="utf-8")
+        source += '\n' + 'emit hollow_calculate(12, 0, "divide")' + '\n'
+        output: list[str] = []
+        Interpreter(output=output.append).run(source, str(path))
+        self.assertIn("HOLLOW_CALC_DIV_ZERO", output[-1])
+        self.assertIn("CalcCore", output[-1])
+
+    def test_event_queue_rejects_append_at_capacity(self) -> None:
+        path = HOLLOW_DIR / "system.rpr"
+        source = path.read_text(encoding="utf-8")
+        source += '\n' + 'make event_probe := hollow_event_create("overflow", "scene_01", "scene.enter", "payload")' + '\n'
+        source += 'emit hollow_event_append([["occupied"]], event_probe, 1)' + '\n'
+        output: list[str] = []
+        Interpreter(output=output.append).run(source, str(path))
+        self.assertIn("HOLLOW_EVENT_LIMIT", output[-1])
+        self.assertIn("ResourceGovernor", output[-1])
+
+    def test_state_machine_rejects_skipped_phase(self) -> None:
+        path = HOLLOW_DIR / "system.rpr"
+        source = path.read_text(encoding="utf-8")
+        source += '\n' + 'emit hollow_state_advance(["zero", 0, "baseline"], "active")' + '\n'
+        output: list[str] = []
+        Interpreter(output=output.append).run(source, str(path))
+        self.assertIn("HOLLOW_STATE_TRANSITION_DENIED", output[-1])
+
     def test_invalid_concept_is_a_structured_failure(self) -> None:
         path = HOLLOW_DIR / "system.rpr"
         source = path.read_text(encoding="utf-8")
