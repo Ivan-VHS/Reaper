@@ -94,3 +94,7 @@ Canonical Reaper source uses lower-case English ASCII keywords and ASCII identif
 The Ivan-VHS repositories share **one canonical Reaper grammar** for new general-purpose logic and orchestration. Domain capabilities are exposed through typed, versioned adapters rather than promoted to new keywords. The first eight-repository inventory and its maturity labels are in [Cross-Repository Language Unification v1](docs/ECOSYSTEM_LANGUAGE_UNIFICATION_V1.md) and [the machine-readable domain map](language/ecosystem-domain-map.v1.json).
 
 The `std.*` names in that map are contract identifiers, not a claim that all namespaces can already be imported. Current executable slices remain limited to the implementations and ABI bridges explicitly marked implemented or partial. OPL/OPLAG, YNI/YNF and RIFT keep their owner-specific formats; Reaper adapters normalize their data into canonical Reaper types and IR.
+
+## Hollow System v1 — domain runtime
+
+Hollow is an executable Reaper domain system with 16 named subsystems, 128 exact semantic vocabulary entries and 96 runnable pseudocode patterns. It uses the implemented Reaper grammar and does not add implicit keywords or operators. See [Hollow System v1](docs/HOLLOW_SYSTEM_V1.md), the [runtime example](examples/concepts/hollow/system.rpr), the [vocabulary registry](language/hollow_vocabulary.v1.json) and the [subsystem registry](language/hollow_subsystems.v1.json).
