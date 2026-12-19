@@ -45,10 +45,18 @@ class NativeDesktopContractTests(unittest.TestCase):
             ],
             chunk_chars=4_200,
             semantic_audit=True,
+            editorial_decisions=[{
+                "scope": "voice",
+                "source_anchor": "concise wording",
+                "target_anchor": "Ukrainian register",
+                "rule": "Keep a concise technical register.",
+                "approved": True,
+            }],
         )
         self.assertEqual(request["target_lang"], "Ukrainian")
         self.assertEqual(request["glossary"][0]["mode"], "do_not_translate")
         self.assertTrue(request["semantic_audit"])
+        self.assertTrue(request["editorial_decisions"][0]["approved"])
 
     def test_request_rejects_same_languages_and_invalid_segment_size(self) -> None:
         arguments = dict(
@@ -67,6 +75,20 @@ class NativeDesktopContractTests(unittest.TestCase):
         arguments["chunk_chars"] = 799
         with self.assertRaisesRegex(ValueError, "800"):
             build_translation_request(**arguments)
+
+    def test_request_rejects_unapproved_editorial_decisions(self) -> None:
+        with self.assertRaisesRegex(ValueError, "explicitly approved"):
+            build_translation_request(
+                "text",
+                source_lang="Auto-detect",
+                target_lang="Ukrainian",
+                style="Faithful",
+                domain="General",
+                glossary=[],
+                chunk_chars=4_200,
+                semantic_audit=False,
+                editorial_decisions=[{"scope": "voice", "rule": "Keep the voice."}],
+            )
 
     def test_request_rejects_invalid_hard_lock(self) -> None:
         with self.assertRaises(ValueError):
