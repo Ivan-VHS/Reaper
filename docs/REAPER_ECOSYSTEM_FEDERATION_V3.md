@@ -8,7 +8,7 @@
 
 ## Architecture
 
-The v3 federation supersedes the 45-system v2 integration while retaining the v2 registry as an immutable historical snapshot. Every new system has a unique ID, a versioned handoff schema, a named Reaper craft function and positive/negative fixtures. The 81 added entries in each module are contract-boundary validators: they validate versioned records and provenance before a peer-owned runtime accepts an operation. They do not duplicate specialist engines.
+The v3 federation supersedes the 45-system v2 integration while retaining both the v2 JSON registry and its static Reaper entry point as an immutable historical snapshot. The v3 smoke fixture executes the v2 compatibility functions and ensures that its 45-system count and four-field row shape remain stable. Every new system has a unique ID, a versioned handoff schema, a named Reaper craft function and positive/negative fixtures. The 81 added entries in each module are contract-boundary validators: they validate versioned records and provenance before a peer-owned runtime accepts an operation. They do not duplicate specialist engines.
 
 | Peer | Repository | Reaper module | Systems |
 |---|---|---|---:|
