@@ -72,7 +72,6 @@ class KontexaDesktop:
         self._configure_style()
         self._build_menu()
         self._build_ui()
-        self._restore_config_to_controls()
         self._update_source_metrics()
         self._refresh_provider_status()
         self.root.protocol("WM_DELETE_WINDOW", self.close)
@@ -395,11 +394,6 @@ class KontexaDesktop:
         self.branches_tree.bind("<<TreeviewSelect>>", self._show_selected_branch)
         self.branches: list[dict[str, str]] = []
 
-    def _restore_config_to_controls(self) -> None:
-        # Settings are applied by open_settings; keep a validated process-local
-        # key until the user explicitly chooses persistent storage.
-        pass
-
     def _refresh_provider_status(self) -> None:
         model = str(self.config.get("model", "")).strip()
         state = f"ПРОВАЙДЕР: {model}" if model else "ПРОВАЙДЕР НЕ НАСТРОЕН"
@@ -708,7 +702,7 @@ class KontexaDesktop:
             f'{analysis["source_chars"]:,} символов · {analysis["chunk_count"]} сегм. · '
             f'{analysis["graph_nodes"]} узлов контекста · {analysis["graph_edges"]} связей · '
             f'{analysis["protected_count"]} защищённых элементов · '
-            f'{len(cognitive.get("motifs", []))} лексических мотивов'
+            f'{cognitive.get("pulse", {}).get("motifs", 0)} лексических мотивов'
         )
         self._set_quality_text(json.dumps({
             "analysis": analysis,
