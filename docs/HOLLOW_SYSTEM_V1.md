@@ -19,7 +19,7 @@ The visible `+++` is a notation marker in the concept sketch, **not a new Reaper
 
 ## 2. Subsystem map
 
-The system contains 16 named subsystems. Fifteen API-focused subsystems have reference implementations; the LexiconAtlas and subsystem registries are catalogues, not parser keywords.
+The system contains 16 named subsystems with reference APIs. LexiconAtlas resolves exact catalogued terms at runtime; the vocabulary and subsystem registries remain data, not parser keywords.
 
 | Subsystem | Responsibility | Core API |
 |---|---|---|
@@ -62,9 +62,9 @@ All records are fixed-position lists. The current Reaper grammar does not suppor
 
 ## 4. The 128 exact synonyms
 
-The vocabulary file `language/hollow_vocabulary.v1.json` defines 16 semantic terms with eight synonyms each (128 total). English and Russian forms are stored with explicit term IDs and subsystem ownership.
+The vocabulary file `language/hollow_vocabulary.v1.json` defines 16 semantic terms with eight synonyms each (128 total). English and Russian forms are stored with explicit term IDs and subsystem ownership. `hollow_resolve_term(text)` performs exact, case-sensitive lookup for both the primary term labels and the 128 synonyms.
 
-These are **catalogue synonyms**, not automatic parser aliases. A synonym can be shown in documentation, IDE metadata or a future explicit resolver, but it does not become a keyword or silently rewrite a program. Reaper continues to use exact registered syntax aliases only.
+These are **domain vocabulary aliases**, not parser aliases. They can be resolved explicitly through `hollow_resolve_term`, but they do not become keywords, alter tokenization or silently rewrite source. Reaper continues to use its exact registered syntax aliases only.
 
 ### Failure — `hollow.error_mesh`
 `failure`, `error`, `fault`, `exception`, `ошибка`, `сбой`, `отказ`, `неисправность`
