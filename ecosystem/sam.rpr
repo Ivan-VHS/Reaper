@@ -1,0 +1,120 @@
+# SAM adapter: repository-fleet evidence and merge-queue policy.
+# All provider actions are plans; GitHub remains the authority for writes and merges.
+
+export make REPOSITORY_ID := "sam"
+export make REPOSITORY_SCHEMA := "reaper.peer.sam.v1"
+export make SYSTEMS := [
+    ["SAM-01", "Repository manifest", "Validate an allow-listed repository identity and pinned revision", "sam.repository.v1"],
+    ["SAM-02", "Check-run gate", "Require a non-empty set of successful checks", "sam.check-set.v1"],
+    ["SAM-03", "Pull-request gate", "Check exact-head approval, reviews, checks and branch rules", "sam.pull-request-gate.v1"],
+    ["SAM-04", "Dependency impact", "Validate a stable repository dependency graph and order", "sam.dependency-graph.v1"],
+    ["SAM-05", "Auto-merge planner", "Produce an explicit squash auto-merge request plan only", "sam.auto-merge-plan.v1"]
+]
+
+export craft systems() {
+    yield SYSTEMS
+}
+
+export craft repository_manifest_valid(repository) {
+    when kind(repository) != "list" or size(repository) != 5 {
+        yield [false, "SAM-E1001"]
+    }
+    when repository[0] != "sam.repository.v1" {
+        yield [false, "SAM-E1002"]
+    }
+    when kind(repository[1]) != "text" or size(repository[1]) == 0 or kind(repository[2]) != "text" or size(repository[2]) == 0 {
+        yield [false, "SAM-E1003"]
+    }
+    when kind(repository[3]) != "text" or (size(repository[3]) != 40 and size(repository[3]) != 64) {
+        yield [false, "SAM-E1004"]
+    }
+    when kind(repository[4]) != "boolean" or not repository[4] {
+        yield [false, "SAM-E1005"]
+    }
+    yield [true, "allow-listed pinned repository"]
+}
+
+export craft checks_gate(checks) {
+    when kind(checks) != "list" or size(checks) == 0 {
+        yield [false, "SAM-E1101"]
+    }
+    each check in checks {
+        when kind(check) != "list" or size(check) != 2 {
+            yield [false, "SAM-E1102"]
+        }
+        when kind(check[0]) != "text" or size(check[0]) == 0 or check[1] != "success" {
+            yield [false, "SAM-E1103"]
+        }
+    }
+    yield [true, "all supplied checks passed"]
+}
+
+export craft pull_request_gate(pr) {
+    when kind(pr) != "list" or size(pr) != 12 {
+        yield [false, "SAM-E1201"]
+    }
+    when pr[0] != "sam.pull-request-gate.v1" {
+        yield [false, "SAM-E1202"]
+    }
+    when pr[1] != "open" or pr[2] != false or pr[3] != "main" {
+        yield [false, "SAM-E1203"]
+    }
+    when kind(pr[4]) != "text" or size(pr[4]) != 40 or pr[5] != pr[4] {
+        yield [false, "SAM-E1204"]
+    }
+    when pr[6] != true or pr[8] != "automerge" or pr[9] != true or pr[10] != true or pr[11] != false {
+        yield [false, "SAM-E1205"]
+    }
+    make checked := checks_gate(pr[7])
+    when not checked[0] {
+        yield [false, checked[1]]
+    }
+    yield [true, "eligible to request auto-merge; GitHub rules still decide"]
+}
+
+export craft dependency_graph_valid(nodes, edges) {
+    when kind(nodes) != "list" or size(nodes) == 0 or size(nodes) != size(unique(nodes)) or kind(edges) != "list" {
+        yield [false, []]
+    }
+    each edge in edges {
+        when kind(edge) != "list" or size(edge) != 2 or not contains(nodes, edge[0]) or not contains(nodes, edge[1]) or edge[0] == edge[1] {
+            yield [false, []]
+        }
+    }
+    vary remaining := nodes
+    vary ordered := []
+    loop while size(remaining) > 0 {
+        vary selected := nothing
+        each node in remaining {
+            vary ready := true
+            each edge in edges {
+                when edge[0] == node and not contains(ordered, edge[1]) {
+                    change ready := false
+                }
+            }
+            when ready and selected == nothing {
+                change selected := node
+            }
+        }
+        when selected == nothing {
+            yield [false, ordered]
+        }
+        change ordered := push(ordered, selected)
+        vary next_remaining := []
+        each node in remaining {
+            when node != selected {
+                change next_remaining := push(next_remaining, node)
+            }
+        }
+        change remaining := next_remaining
+    }
+    yield [true, ordered]
+}
+
+export craft auto_merge_plan(pr) {
+    make gate := pull_request_gate(pr)
+    when not gate[0] {
+        yield [false, gate[1], []]
+    }
+    yield [true, "plan_only", ["request_auto_merge", "squash", pr[3], pr[4], "GitHub final gate"]]
+}
