@@ -1,0 +1,107 @@
+# PytyRe / Pytyliki repository adapter.
+# Reaper owns these contracts; Pytyliki remains authoritative for native CPU work.
+
+export make REPOSITORY_ID := "pytyliki"
+export make REPOSITORY_SCHEMA := "reaper.peer.pytyliki.v1"
+export make SYSTEMS := [
+    ["PYT-01", "Processor profile", "Validate read-only CPU, memory and target metadata", "pytyliki.profile.v1"],
+    ["PYT-02", "Measurement planner", "Plan bounded CPU, memory or numerical measurement runs", "pytyliki.measurement-plan.v1"],
+    ["PYT-03", "Measurement evidence", "Validate a host-bound measurement result envelope", "pytyliki.report.v1"],
+    ["PYT-04", "Memory admission", "Admit a bounded workload against reported memory", "pytyliki.memory-budget.v1"],
+    ["PYT-05", "Native ABI compatibility", "Check explicit provider/consumer ABI version compatibility", "pytyliki.c-abi.v1"]
+]
+
+export craft systems() {
+    yield SYSTEMS
+}
+
+export craft validate_profile(profile) {
+    when kind(profile) != "list" or size(profile) != 5 {
+        yield [false, "PYT-E1001"]
+    }
+    when profile[0] != "pytyliki.profile.v1" {
+        yield [false, "PYT-E1002"]
+    }
+    when kind(profile[1]) != "number" or profile[1] < 1 or profile[1] % 1 != 0 {
+        yield [false, "PYT-E1003"]
+    }
+    when kind(profile[2]) != "number" or profile[2] < 1 or profile[2] % 1 != 0 {
+        yield [false, "PYT-E1004"]
+    }
+    when kind(profile[3]) != "list" or size(profile[3]) != size(unique(profile[3])) {
+        yield [false, "PYT-E1005"]
+    }
+    when kind(profile[4]) != "text" or size(profile[4]) == 0 {
+        yield [false, "PYT-E1006"]
+    }
+    yield [true, "ok"]
+}
+
+export craft measurement_plan(profile, suite, repeat_count) {
+    make checked := validate_profile(profile)
+    when not checked[0] {
+        yield [false, checked[1]]
+    }
+    when not contains(["cpu", "memory", "numerical"], suite) {
+        yield [false, "PYT-E1101"]
+    }
+    when kind(repeat_count) != "number" or repeat_count < 1 or repeat_count > 10 or repeat_count % 1 != 0 {
+        yield [false, "PYT-E1102"]
+    }
+    yield [true, ["pytyliki.measurement-plan.v1", suite, repeat_count, profile[4], profile[2]]]
+}
+
+export craft validate_measurement(report) {
+    when kind(report) != "list" or size(report) != 6 {
+        yield [false, "PYT-E1201"]
+    }
+    when report[0] != "pytyliki.report.v1" or not contains(["cpu", "memory", "numerical"], report[1]) {
+        yield [false, "PYT-E1202"]
+    }
+    when kind(report[2]) != "number" or report[2] < 1 or report[2] > 10 or report[2] % 1 != 0 {
+        yield [false, "PYT-E1203"]
+    }
+    when kind(report[3]) != "text" or size(report[3]) == 0 {
+        yield [false, "PYT-E1204"]
+    }
+    when kind(report[4]) != "number" or report[4] < 0 {
+        yield [false, "PYT-E1205"]
+    }
+    when kind(report[5]) != "text" or size(report[5]) == 0 {
+        yield [false, "PYT-E1206"]
+    }
+    yield [true, "host-bound measurement evidence"]
+}
+
+export craft memory_budget_admit(profile, requested_mb) {
+    make checked := validate_profile(profile)
+    when not checked[0] {
+        yield [false, "invalid processor profile"]
+    }
+    when kind(requested_mb) != "number" or requested_mb <= 0 or requested_mb % 1 != 0 {
+        yield [false, "invalid memory request"]
+    }
+    when requested_mb > profile[2] {
+        yield [false, "memory budget exceeded"]
+    }
+    yield [true, "admitted within reported memory"]
+}
+
+export craft abi_compatible(provider, consumer) {
+    when kind(provider) != "list" or size(provider) != 3 {
+        yield false
+    }
+    when kind(consumer) != "list" or size(consumer) != 3 {
+        yield false
+    }
+    when provider[0] != "pytyliki.c-abi.v1" or consumer[0] != "pytyliki.c-abi.v1" {
+        yield false
+    }
+    when kind(provider[1]) != "number" or kind(consumer[1]) != "number" {
+        yield false
+    }
+    when kind(provider[2]) != "number" or kind(consumer[2]) != "number" {
+        yield false
+    }
+    yield provider[1] == consumer[1] and provider[2] >= consumer[2]
+}
