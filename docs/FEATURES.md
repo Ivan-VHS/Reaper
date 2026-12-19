@@ -5,6 +5,15 @@
 | Python runtime | lexer, parser, interpreter, CLI, REPL, modules | available |
 | Reaper Pattern System (RPS) | pattern values, transactional captures, scans, text transformations and bounded tables | design proposal; not implemented |
 | Static type analysis | conservative AST inference, numeric/operator checks, collection/index checks, mutability and call-arity diagnostics | partial; built into `reaper --check`, Studio and LSP; static-only, no source execution |
+| Compiler contract schemas v2 | canonical types, UTF-8 SourceMap, Diagnostic v2, Typed AST v2 and SSA-style Canonical IR v2 | specified; producers, shared verifier and backend consumers are not yet integrated |
+| Hollow v1 | reason-carrying absence record helpers, validation, explicit lossy Option conversion | Reaper standard-library module and example added; static `Hollow<T>` and CI qualification pending |
+| Result / Option values | `Ok`/`Err`, `Some`/`None`, mapping and bounded composition | reference runtime/VM-tested; generic static enforcement and native parity remain partial |
+| Pattern matching | literal/binding/list/map/variant pattern parser helper | planned; `_match_statement` is not wired into the main parser dispatcher |
+| Generics | generic function signature parsing and unification helpers | partial; end-to-end constraint checking, Typed AST/IR and monomorphization pending |
+| Live stream scheduler | bounded stream graph, channels, backpressure, cancellation and structured Task scopes | specified; current fused single-pass stream is not a live async/concurrent scheduler |
+| Async / structured concurrency | Task scopes, cooperative cancellation, bounded channels and worker-pool target contract | specified; no general language-level async executor is shipped |
+| Macro expansion | hygienic AST expansion provenance, expansion budgets and deterministic output | specified; expansion stage is not implemented |
+| Incremental module compiler | content-addressed stage graph and dependency invalidation | specified; existing native cache remains single-source |
 | Engine Foundry | twenty Reaper engine profile operations, bounded caller-owned registry, lifecycle gates and cooperative reference dispatch | reference-runtime partial; native/privileged backends pending |
 | Quotas/resources | steps, calls, collections, text, heap, open handles | reference runtime |
 | Execution Trace v1 | bounded source-mapped C17 event ledger for compiler/runtime stages | implemented native API; frontend/VM/backend emission hooks pending |
