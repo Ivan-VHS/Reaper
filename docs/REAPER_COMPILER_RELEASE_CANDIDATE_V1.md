@@ -2,7 +2,7 @@
 
 **State:** pre-release candidate increment; not a stable compiler release.
 **Implementation:** Reaper-authored compiler in selfhost/compiler.rpr.
-**Conformance:** selfhost/compiler_pipeline.rpr, selfhost/compiler_c17_smoke.rpr, and tests/test_selfhost_c17_codegen.py.
+**Conformance:** selfhost/compiler_pipeline.rpr, selfhost/compiler_c17_smoke.rpr, selfhost/compiler_c17_text_smoke.rpr, and tests/test_selfhost_c17_codegen.py.
 
 ## Release profile
 
