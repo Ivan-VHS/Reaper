@@ -102,6 +102,7 @@ class KontexaDesktop:
         menu = tk.Menu(self.root)
         file_menu = tk.Menu(menu, tearoff=False)
         file_menu.add_command(label="Открыть документ…", command=self.open_document, accelerator="Ctrl+O")
+        file_menu.add_command(label="Сохранить исходник как…", command=self.save_source)
         file_menu.add_command(label="Сохранить перевод как…", command=self.export_translation, accelerator="Ctrl+Shift+S")
         file_menu.add_separator()
         file_menu.add_command(label="Выход", command=self.close)
@@ -164,6 +165,7 @@ class KontexaDesktop:
         self.document_name = tk.StringVar(value="Новый документ")
         ttk.Label(top, textvariable=self.document_name, style="Title.TLabel").pack(side="left")
         ttk.Button(top, text="Открыть файл", command=self.open_document).pack(side="right")
+        ttk.Button(top, text="Сохранить исходник", command=self.save_source).pack(side="right", padx=(0, 8))
         ttk.Button(top, text="Экспорт перевода", command=self.export_translation).pack(side="right", padx=(0, 8))
 
         controls = ttk.LabelFrame(self.translate_tab, text="ПАРАМЕТРЫ ПЕРЕВОДА", padding=10)
@@ -385,6 +387,31 @@ class KontexaDesktop:
         self.latest_report = None
         self._set_status(f"Загружен локальный файл: {self.active_document_path.name}")
         self._update_source_metrics()
+
+    def save_source(self) -> None:
+        source = self._source_value()
+        if not source:
+            messagebox.showinfo("Kontexa · Export", "Исходный документ пуст.", parent=self.root)
+            return
+        initial = self.active_document_path.name if self.active_document_path else "kontexa-document.md"
+        path = filedialog.asksaveasfilename(
+            parent=self.root,
+            title="Сохранить исходный документ",
+            initialfile=initial,
+            defaultextension=".md",
+            filetypes=(("Markdown", "*.md"), ("Text", "*.txt"), ("All files", "*.*")),
+        )
+        if not path:
+            return
+        target = Path(path)
+        try:
+            target.write_text(source, encoding="utf-8", newline="")
+        except OSError as exc:
+            messagebox.showerror("Kontexa · Export", str(exc), parent=self.root)
+            return
+        self.active_document_path = target
+        self.document_name.set(target.name)
+        self._set_status(f"Исходный документ сохранён: {target}")
 
     def export_translation(self) -> None:
         translated = self._target_value()
