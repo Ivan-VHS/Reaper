@@ -12,6 +12,8 @@ Machine-readable schemas for the staged P0–P4 compiler and language work.
 | `stream_graph.v1.schema.json` | `reaper.stream-graph.v1` | bounded typed flow graph | specified |
 | `macro_expansion.v1.schema.json` | `reaper.macro-expansion.v1` | macro expansion provenance and hygiene | specified |
 | `incremental_build.v1.schema.json` | `reaper.incremental-build.v1` | content-addressed build dependency graph | specified |
+| `hollow_value.v1.schema.json` | `reaper.hollow-value.v1` | reason-carrying absence value | specified; reference library module added |
+| `task_scope.v1.schema.json` | `reaper.task-scope.v1` | structured task scope and bounded channel descriptors | specified; scheduler not implemented |
 
 ## Contract discipline
 
