@@ -1,4 +1,5 @@
 # Positive/negative conformance smoke for all nine repository adapters.
+import "../backend/repository_federation.v2.rpr" as legacy_federation
 import "../backend/repository_federation.v3.rpr" as federation
 import "../ecosystem/pytyliki.rpr" as pytyliki
 import "../ecosystem/oplague.rpr" as oplague
@@ -10,7 +11,10 @@ import "../ecosystem/memento.rpr" as memento
 import "../ecosystem/sam.rpr" as sam
 import "../ecosystem/kungen.rpr" as kungen
 
-assert(federation["validate_repository_federation"]()[0], "portfolio has nine repositories and 45 systems")
+assert(legacy_federation["validate_repository_federation"](), "v2 historical federation remains valid")
+assert(legacy_federation["total_system_count"]() == 45, "v2 snapshot remains at 45 systems")
+assert(size(legacy_federation["repository_systems"]("pytyliki")) == 5, "v2 row contract remains stable")
+assert(federation["validate_repository_federation"]()[0], "portfolio has nine repositories and 774 systems")
 assert(federation["total_system_count"]() == 774, "system count is stable")
 assert(size(federation["repository_system_ids"]("pytyliki")) == 86, "Pytyliki has 86 systems")
 assert(size(federation["repository_system_ids"]("oplague")) == 86, "OPlague has 86 systems")
