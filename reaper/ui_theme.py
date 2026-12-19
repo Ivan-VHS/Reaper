@@ -331,9 +331,9 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
 
     style.configure(".", font=("Segoe UI", 10), background=palette["bg"], foreground=palette["fg"])
     style.configure("TFrame", background=palette["bg"])
-    style.configure("Pane.TFrame", background=palette["surface"], borderwidth=1, relief="flat")
-    style.configure("Workbench.TFrame", background=palette.get("surface_low", palette["surface"]), borderwidth=1, relief="sunken")
-    style.configure("Inset.TFrame", background=palette["surface"], borderwidth=1, relief="sunken")
+    style.configure("Pane.TFrame", background=palette["surface"], borderwidth=1, bordercolor=palette["border"], lightcolor=edge_light, darkcolor=edge_shadow, relief="raised")
+    style.configure("Workbench.TFrame", background=palette.get("surface_low", palette["surface"]), borderwidth=2, bordercolor=palette["border"], lightcolor=edge_light, darkcolor=edge_shadow, relief="sunken")
+    style.configure("Inset.TFrame", background=palette["surface"], borderwidth=1, bordercolor=palette["border"], lightcolor=edge_shadow, darkcolor=edge_light, relief="sunken")
     style.configure("Toolbar.TFrame", background=palette["elevated"], borderwidth=1, relief="raised")
     style.configure("Status.TFrame", background=palette["elevated"], borderwidth=1, relief="sunken")
     style.configure("Glass.TFrame", background=glass, borderwidth=1, bordercolor=glass_edge, lightcolor=palette.get("gold_glint", edge_light), darkcolor=edge_shadow, relief="raised")
@@ -403,10 +403,10 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
         foreground=palette["fg"], rowheight=30, bordercolor=palette["border"], relief="flat",
         font=("Cascadia Mono", 9),
     )
-    style.configure("Treeview.Heading", background=palette["elevated"], foreground=palette["fg"], font=("Segoe UI", 9, "bold"), padding=(8, 6))
+    style.configure("Treeview.Heading", background=palette["elevated"], foreground=palette["fg"], borderwidth=1, bordercolor=palette["border"], lightcolor=edge_light, darkcolor=edge_shadow, relief="raised", font=("Segoe UI", 9, "bold"), padding=(8, 7))
     style.map("Treeview", background=[("selected", palette["selection"])], foreground=[("selected", palette["selection_fg"])])
-    style.configure("TLabelFrame", background=palette["bg"], foreground=palette["fg"], bordercolor=palette["border"])
-    style.configure("TLabelFrame.Label", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 9, "bold"))
+    style.configure("TLabelframe", background=palette["surface"], foreground=palette["fg"], bordercolor=palette["border"], lightcolor=edge_light, darkcolor=edge_shadow, borderwidth=1, relief="raised", padding=8)
+    style.configure("TLabelframe.Label", background=palette["surface"], foreground=palette["heading"], font=("Segoe UI", 9, "bold"))
     style.configure("TSeparator", background=palette["border"])
     style.configure("Horizontal.TProgressbar", background=palette["brand"], troughcolor=palette["progress_track"])
     _paint_native_widgets(root, palette)
