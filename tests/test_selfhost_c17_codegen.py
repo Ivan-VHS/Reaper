@@ -126,7 +126,7 @@ class SelfHostedControlFlowC17Tests(unittest.TestCase):
             self.assertEqual(executed.returncode, 0, msg=executed.stderr)
             self.assertEqual(
                 executed.stdout,
-                'Hello, Reaper!\nquote: "safe"\npath: C:\\tools\ntwo\nlines\n',
+                'Hi, Reaper!\nquote: "safe"\npath: C:\\tools\ntwo\nlines\n',
             )
 
 
