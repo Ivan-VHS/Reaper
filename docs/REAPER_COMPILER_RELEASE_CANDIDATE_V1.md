@@ -43,9 +43,9 @@ Multi-block optimization is deliberately an identity pass until CFG dataflow and
 A candidate build must:
 
 1. execute the Reaper-authored compiler conformance fixture;
-2. reject unsupported text-native emission and malformed conditions with stable diagnostics;
+2. reject unsupported dynamic text operations and malformed conditions with stable diagnostics;
 3. compile the generated C17 source under a host compiler with strict warnings;
-4. execute the generated loop/conditional program and produce the expected output;
+4. execute the generated loop/conditional integer program and generated escaped-text/branch program with their exact expected output;
 5. pass the dedicated Linux/macOS/Windows host workflow;
 6. pass required repository gates, release-readiness traceability and a clean-checkout repeatability run.
 
