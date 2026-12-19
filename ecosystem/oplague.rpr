@@ -4,10 +4,10 @@
 export make REPOSITORY_ID := "oplague"
 export make REPOSITORY_SCHEMA := "reaper.peer.oplague.v2"
 export make SYSTEMS := [
-    ["OPL-01", "Device fact validator", "Validate source-attributed Plug-and-Play facts", "oplague.device-fact.v1"],,
-    ["OPL-02", "Package manifest validator", "Validate bounded package metadata and digest shape", "oplague.udrv-manifest.v1"],,
-    ["OPL-03", "Hardware ID matcher", "Compare already-normalized identifiers exactly", "oplague.hardware-id-match.v1"],,
-    ["OPL-04", "Signature metadata inspector", "Validate signer and timestamp metadata without doing cryptography", "oplague.signature-metadata.v1"],,
+    ["OPL-01", "Device fact validator", "Validate source-attributed Plug-and-Play facts", "oplague.device-fact.v1", "device_fact_valid", "reference_runtime_contract"],
+    ["OPL-02", "Package manifest validator", "Validate bounded package metadata and digest shape", "oplague.udrv-manifest.v1", "package_manifest_valid", "reference_runtime_contract"],
+    ["OPL-03", "Hardware ID matcher", "Compare already-normalized identifiers exactly", "oplague.hardware-id-match.v1", "hardware_id_relation", "reference_runtime_contract"],
+    ["OPL-04", "Signature metadata inspector", "Validate signer and timestamp metadata without doing cryptography", "oplague.signature-metadata.v1", "signature_metadata_valid", "reference_runtime_contract"],
     ["OPL-05", "Read-only inspection planner", "Plan inventory, inspection, comparison or evidence export", "oplague.inspection-plan.v1", "inspection_plan", "reference_runtime_contract"],
     ["OPL-006", "Device Identity", "Validate the versioned Device / Device Identity handoff record; peer execution remains authoritative.", "oplague.system.006.v2", "system_006_device_identity", "reference_runtime_contract"],
     ["OPL-007", "Pnp Instance", "Validate the versioned Device / Pnp Instance handoff record; peer execution remains authoritative.", "oplague.system.007.v2", "system_007_pnp_instance", "reference_runtime_contract"],
