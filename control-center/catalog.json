@@ -17,6 +17,12 @@
       "title": "Системные приложения",
       "items": [
         {
+          "name": "Kontexa Native Workbench",
+          "path": "kontexa/desktop.py",
+          "detail": "Нативное Tk/ttk приложение-переводчик; напрямую использует локальный движок, глоссарий, SQLite-кеш и контроль качества. Web edition — отдельный optional режим.",
+          "status": "host"
+        },
+        {
           "name": "Studio Experience",
           "path": "applications/studio_experience/main.rpr",
           "detail": "Сценарии IDE-среды.",
