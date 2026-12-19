@@ -64,10 +64,10 @@ class HollowSystemTests(unittest.TestCase):
             for term in vocabulary["terms"]
             for item in term["synonyms"]
         ]
-        source += "\\n" + "\\n".join(
+        source += "\n" + "\n".join(
             f'emit hollow_resolve_term("{alias}")'
             for _term_id, alias in aliases
-        ) + "\\n"
+        ) + "\n"
         output: list[str] = []
         Interpreter(output=output.append).run(source, str(source_path))
         resolved = output[-len(aliases):]
