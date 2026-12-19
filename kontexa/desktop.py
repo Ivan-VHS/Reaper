@@ -1,0 +1,847 @@
+"""Native Tk/ttk desktop application for Kontexa.
+
+This UI calls the existing translation engine and provider directly. It does not
+start the loopback HTTP server, open a browser, or embed the HTML workspace.
+"""
+from __future__ import annotations
+
+import json
+import threading
+import tkinter as tk
+from pathlib import Path
+from tkinter import filedialog, messagebox, simpledialog, ttk
+from tkinter.scrolledtext import ScrolledText
+from typing import Any
+
+from . import server as backend
+from .engine import DEFAULT_CHUNK_CHARS, MAX_DOCUMENT_CHARS, analyze_document, _normalize_glossary
+from .provider import OpenAICompatibleProvider, ProviderError, TranslationCache
+
+
+_LANGUAGES = (
+    "Auto-detect", "English", "Ukrainian", "Russian", "German", "French",
+    "Spanish", "Chinese (Simplified)", "Japanese", "Polish", "Italian",
+    "Portuguese", "Arabic", "Bulgarian", "Hungarian", "Vietnamese",
+    "Greek", "Danish", "Hebrew", "Indonesian", "Korean", "Dutch",
+    "Norwegian", "Romanian", "Serbian", "Slovak", "Thai", "Turkish",
+    "Finnish", "Czech", "Swedish",
+)
+_STYLES = (
+    "Faithful, clear, professional", "Strict technical", "Legal and normative",
+    "Academic", "Business neutral", "Natural literary", "Friendly product copy",
+)
+_DOMAINS = (
+    "General", "Software engineering", "Law and contracts", "Engineering",
+    "Science", "Medicine", "Marketing", "Finance",
+)
+_GLOSSARY_MODES = ("suggested", "hard_lock", "allowed", "do_not_translate")
+_TERMINAL_STATES = {"complete", "needs_review", "cancelled", "failed"}
+
+
+def document_character_count(value: str) -> int:
+    """Count Unicode code points, matching the engine's document contract."""
+    return len(value)
+
+
+def validate_document_for_translation(value: str) -> None:
+    if not isinstance(value, str):
+        raise ValueError("Документ должен быть текстом UTF-8.")
+    if "\x00" in value:
+        raise ValueError("Документ содержит неподдерживаемый NUL-символ.")
+    if len(value) > MAX_DOCUMENT_CHARS:
+        raise ValueError(f"Лимит Kontexa — {MAX_DOCUMENT_CHARS:,} символов.")
+
+
+def build_translation_request(
+    source: str,
+    *,
+    source_lang: str,
+    target_lang: str,
+    style: str,
+    domain: str,
+    glossary: list[dict[str, str]],
+    chunk_chars: int,
+    semantic_audit: bool,
+) -> dict[str, Any]:
+    """Validate and normalize all user-controlled inputs before queuing a job."""
+    validate_document_for_translation(source)
+    if not source.strip():
+        raise ValueError("Добавь текст документа перед переводом.")
+    if not source_lang.strip() or not target_lang.strip():
+        raise ValueError("Выбери исходный и целевой языки.")
+    if source_lang.casefold() == target_lang.casefold():
+        raise ValueError("Исходный и целевой языки должны различаться.")
+    if target_lang.casefold() in {"auto-detect", "auto-detection"}:
+        raise ValueError("Автоопределение доступно только для исходного языка.")
+    if isinstance(chunk_chars, bool) or not 800 <= chunk_chars <= 8000:
+        raise ValueError("Размер сегмента должен быть от 800 до 8000 символов.")
+    if not isinstance(semantic_audit, bool):
+        raise ValueError("Параметр аудита должен быть логическим значением.")
+    normalized_glossary = _normalize_glossary(glossary)
+    return {
+        "text": source,
+        "source_lang": source_lang,
+        "target_lang": target_lang,
+        "style": style,
+        "domain": domain,
+        "glossary": normalized_glossary,
+        "chunk_chars": chunk_chars,
+        "semantic_audit": semantic_audit,
+    }
+
+
+class KontexaDesktop:
+    """Native desktop controller. All Tk work stays on the UI thread."""
+
+    def __init__(self, root: tk.Tk) -> None:
+        self.root = root
+        self.config = backend.load_config()
+        self.session_api_key = str(self.config.get("api_key", ""))
+        self.cache = TranslationCache(backend.data_dir() / "translation-cache.sqlite3")
+        self.jobs = backend.JobManager(self.cache, config_loader=self._runtime_config)
+        self.active_job_id: str | None = None
+        self.active_document_path: Path | None = None
+        self.latest_analysis: dict[str, Any] | None = None
+        self.latest_report: dict[str, Any] | None = None
+        self.session_history: list[dict[str, Any]] = []
+        self.glossary: list[dict[str, str]] = []
+        self.closing = False
+        self._closed = False
+
+        self.root.title("Kontexa · Native Translation Workbench")
+        self.root.geometry("1420x900")
+        self.root.minsize(1040, 680)
+        self._configure_style()
+        self._build_menu()
+        self._build_ui()
+        self._restore_config_to_controls()
+        self._update_source_metrics()
+        self._refresh_provider_status()
+        self.root.protocol("WM_DELETE_WINDOW", self.close)
+
+    def _runtime_config(self) -> dict[str, Any]:
+        config = backend.load_config()
+        config["api_key"] = self.session_api_key
+        return config
+
+    def _configure_style(self) -> None:
+        style = ttk.Style(self.root)
+        try:
+            style.theme_use("clam")
+        except tk.TclError:
+            pass
+        style.configure("TFrame", background="#111316")
+        style.configure("TLabel", background="#111316", foreground="#F0F2F4")
+        style.configure("Title.TLabel", font=("Segoe UI", 17, "bold"), foreground="#D6F6A2")
+        style.configure("Subtle.TLabel", foreground="#AAB1BB")
+        style.configure("TButton", padding=(10, 6))
+        style.configure("Accent.TButton", padding=(12, 7), foreground="#111316", background="#B8ED62")
+        style.map("Accent.TButton", background=[("active", "#D6F6A2"), ("disabled", "#626B58")])
+        style.configure("Treeview", background="#171A1F", fieldbackground="#171A1F", foreground="#F0F2F4", rowheight=25)
+        style.configure("Treeview.Heading", background="#222832", foreground="#D6F6A2", font=("Segoe UI", 9, "bold"))
+        style.configure("TNotebook", background="#111316", borderwidth=0)
+        style.configure("TNotebook.Tab", padding=(14, 8))
+        self.root.configure(background="#111316")
+
+    def _build_menu(self) -> None:
+        menu = tk.Menu(self.root)
+        file_menu = tk.Menu(menu, tearoff=False)
+        file_menu.add_command(label="Открыть документ…", command=self.open_document, accelerator="Ctrl+O")
+        file_menu.add_command(label="Сохранить перевод как…", command=self.export_translation, accelerator="Ctrl+Shift+S")
+        file_menu.add_separator()
+        file_menu.add_command(label="Выход", command=self.close)
+        menu.add_cascade(label="Файл", menu=file_menu)
+
+        tools_menu = tk.Menu(menu, tearoff=False)
+        tools_menu.add_command(label="Настройки провайдера…", command=self.open_settings)
+        tools_menu.add_command(label="Очистить локальный кеш…", command=self.clear_cache)
+        menu.add_cascade(label="Инструменты", menu=tools_menu)
+        self.root.configure(menu=menu)
+
+        self.root.bind_all("<Control-o>", lambda _event: self.open_document())
+        self.root.bind_all("<Control-Shift-S>", lambda _event: self.export_translation())
+
+    def _build_ui(self) -> None:
+        outer = ttk.Frame(self.root, padding=16)
+        outer.pack(fill="both", expand=True)
+
+        header = ttk.Frame(outer)
+        header.pack(fill="x", pady=(0, 12))
+        ttk.Label(header, text="KONTEXA", style="Title.TLabel").pack(side="left")
+        ttk.Label(
+            header,
+            text="NATIVE DOCUMENT TRANSLATION WORKSPACE",
+            style="Subtle.TLabel",
+        ).pack(side="left", padx=(14, 0))
+        self.provider_status = ttk.Label(header, text="", style="Subtle.TLabel")
+        self.provider_status.pack(side="right")
+        ttk.Button(header, text="Настройки движка", command=self.open_settings).pack(side="right", padx=(0, 12))
+
+        self.notebook = ttk.Notebook(outer)
+        self.notebook.pack(fill="both", expand=True)
+        self.translate_tab = ttk.Frame(self.notebook, padding=12)
+        self.glossary_tab = ttk.Frame(self.notebook, padding=12)
+        self.map_tab = ttk.Frame(self.notebook, padding=12)
+        self.quality_tab = ttk.Frame(self.notebook, padding=12)
+        self.history_tab = ttk.Frame(self.notebook, padding=12)
+        self.notebook.add(self.translate_tab, text="Перевод")
+        self.notebook.add(self.glossary_tab, text="Глоссарий")
+        self.notebook.add(self.map_tab, text="Карта документа")
+        self.notebook.add(self.quality_tab, text="Контроль качества")
+        self.notebook.add(self.history_tab, text="История")
+
+        self._build_translate_tab()
+        self._build_glossary_tab()
+        self._build_map_tab()
+        self._build_quality_tab()
+        self._build_history_tab()
+
+        footer = ttk.Frame(outer)
+        footer.pack(fill="x", pady=(10, 0))
+        self.status_text = tk.StringVar(value="Локальная рабочая станция · документы обрабатываются на этом устройстве до отправки выбранному провайдеру.")
+        ttk.Label(footer, textvariable=self.status_text, style="Subtle.TLabel").pack(side="left", fill="x", expand=True)
+        self.progress = ttk.Progressbar(footer, mode="determinate", maximum=100, length=220)
+        self.progress.pack(side="right", padx=(12, 0))
+
+    def _build_translate_tab(self) -> None:
+        top = ttk.Frame(self.translate_tab)
+        top.pack(fill="x", pady=(0, 10))
+        self.document_name = tk.StringVar(value="Новый документ")
+        ttk.Label(top, textvariable=self.document_name, style="Title.TLabel").pack(side="left")
+        ttk.Button(top, text="Открыть файл", command=self.open_document).pack(side="right")
+        ttk.Button(top, text="Экспорт перевода", command=self.export_translation).pack(side="right", padx=(0, 8))
+
+        controls = ttk.LabelFrame(self.translate_tab, text="ПАРАМЕТРЫ ПЕРЕВОДА", padding=10)
+        controls.pack(fill="x", pady=(0, 10))
+        row = ttk.Frame(controls)
+        row.pack(fill="x")
+        self.source_lang = tk.StringVar(value="Auto-detect")
+        self.target_lang = tk.StringVar(value="Ukrainian")
+        self.style = tk.StringVar(value="Faithful, clear, professional")
+        self.domain = tk.StringVar(value="General")
+        self.chunk_chars = tk.IntVar(value=DEFAULT_CHUNK_CHARS)
+        self.semantic_audit = tk.BooleanVar(value=False)
+
+        self._combo(row, "Исходный язык", self.source_lang, _LANGUAGES, 20)
+        self._combo(row, "Целевой язык", self.target_lang, _LANGUAGES[1:], 20)
+        self._combo(row, "Стиль", self.style, _STYLES, 25)
+        self._combo(row, "Домен", self.domain, _DOMAINS, 18)
+        chunk_box = ttk.Frame(row)
+        chunk_box.pack(side="left", padx=(10, 0))
+        ttk.Label(chunk_box, text="Сегмент, символов").pack(anchor="w")
+        ttk.Spinbox(chunk_box, from_=800, to=8000, increment=200, width=9, textvariable=self.chunk_chars).pack(anchor="w")
+
+        ttk.Checkbutton(
+            controls,
+            text="Дополнительный семантический аудит (дополнительные запросы к выбранному провайдеру)",
+            variable=self.semantic_audit,
+        ).pack(anchor="w", pady=(8, 0))
+
+        panes = ttk.Panedwindow(self.translate_tab, orient="horizontal")
+        panes.pack(fill="both", expand=True)
+        source_frame = ttk.LabelFrame(panes, text="ИСХОДНЫЙ ДОКУМЕНТ", padding=8)
+        target_frame = ttk.LabelFrame(panes, text="ПЕРЕВОД", padding=8)
+        panes.add(source_frame, weight=1)
+        panes.add(target_frame, weight=1)
+
+        self.source_text = ScrolledText(
+            source_frame, wrap="word", undo=True, maxundo=100,
+            background="#171A1F", foreground="#F0F2F4", insertbackground="#D6F6A2",
+            selectbackground="#35432A", relief="flat", borderwidth=0,
+            font=("Cascadia Code", 10), padx=10, pady=10,
+        )
+        self.source_text.pack(fill="both", expand=True)
+        self.target_text = ScrolledText(
+            target_frame, wrap="word", undo=True,
+            background="#171A1F", foreground="#F0F2F4", insertbackground="#D6F6A2",
+            selectbackground="#35432A", relief="flat", borderwidth=0,
+            font=("Cascadia Code", 10), padx=10, pady=10,
+        )
+        self.target_text.pack(fill="both", expand=True)
+        self.source_text.bind("<<Modified>>", self._on_source_modified)
+
+        actions = ttk.Frame(self.translate_tab)
+        actions.pack(fill="x", pady=(10, 0))
+        self.source_metrics = tk.StringVar(value="0 / 60 000 символов")
+        ttk.Label(actions, textvariable=self.source_metrics, style="Subtle.TLabel").pack(side="left")
+        self.analyze_button = ttk.Button(actions, text="Анализ документа", command=self.analyze_current)
+        self.analyze_button.pack(side="right")
+        self.cancel_button = ttk.Button(actions, text="Отменить", command=self.cancel_translation, state="disabled")
+        self.cancel_button.pack(side="right", padx=(8, 0))
+        self.translate_button = ttk.Button(actions, text="Перевести документ", style="Accent.TButton", command=self.translate_current)
+        self.translate_button.pack(side="right", padx=(8, 0))
+
+    @staticmethod
+    def _combo(parent: ttk.Frame, label: str, variable: tk.StringVar, values: tuple[str, ...], width: int) -> None:
+        frame = ttk.Frame(parent)
+        frame.pack(side="left", padx=(0, 10))
+        ttk.Label(frame, text=label).pack(anchor="w")
+        combo = ttk.Combobox(frame, textvariable=variable, values=values, width=width)
+        combo.pack(anchor="w")
+        combo.bind("<FocusOut>", lambda _event, field=variable: field.set(field.get().strip()))
+
+    def _build_glossary_tab(self) -> None:
+        ttk.Label(self.glossary_tab, text="ТЕРМИНОЛОГИЧЕСКИЙ КОНТРАКТ", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(
+            self.glossary_tab,
+            text="Hard Lock фиксирует утверждённый перевод. Do Not Translate сохраняет термин. Preferred передаёт предпочтительную пару в контекст.",
+            style="Subtle.TLabel",
+        ).pack(anchor="w", pady=(4, 10))
+        columns = ("source", "target", "mode")
+        self.glossary_tree = ttk.Treeview(self.glossary_tab, columns=columns, show="headings", height=16)
+        self.glossary_tree.heading("source", text="ИСХОДНЫЙ ТЕРМИН")
+        self.glossary_tree.heading("target", text="ЦЕЛЕВОЙ ТЕРМИН")
+        self.glossary_tree.heading("mode", text="ПРАВИЛО")
+        self.glossary_tree.column("source", width=360)
+        self.glossary_tree.column("target", width=360)
+        self.glossary_tree.column("mode", width=180)
+        self.glossary_tree.pack(fill="both", expand=True)
+        fields = ttk.Frame(self.glossary_tab)
+        fields.pack(fill="x", pady=(10, 0))
+        self.glossary_source = tk.StringVar()
+        self.glossary_target = tk.StringVar()
+        self.glossary_mode = tk.StringVar(value="suggested")
+        for label, variable, width in (
+            ("Source", self.glossary_source, 34),
+            ("Target", self.glossary_target, 34),
+        ):
+            group = ttk.Frame(fields)
+            group.pack(side="left", padx=(0, 10))
+            ttk.Label(group, text=label).pack(anchor="w")
+            ttk.Entry(group, textvariable=variable, width=width).pack(anchor="w")
+        mode_group = ttk.Frame(fields)
+        mode_group.pack(side="left", padx=(0, 10))
+        ttk.Label(mode_group, text="Режим").pack(anchor="w")
+        ttk.Combobox(mode_group, textvariable=self.glossary_mode, values=_GLOSSARY_MODES, state="readonly", width=22).pack(anchor="w")
+        ttk.Button(fields, text="Добавить", command=self.add_glossary_item).pack(side="left", pady=(18, 0))
+        ttk.Button(fields, text="Удалить выбранное", command=self.remove_glossary_item).pack(side="left", padx=(8, 0), pady=(18, 0))
+        ttk.Button(fields, text="Импортировать кандидатов", command=self.import_glossary_candidates).pack(side="right", pady=(18, 0))
+
+    def _build_map_tab(self) -> None:
+        ttk.Label(self.map_tab, text="КАРТА ДОКУМЕНТА", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(self.map_tab, text="Сегменты, заголовки и связанная терминология из локального анализа.", style="Subtle.TLabel").pack(anchor="w", pady=(4, 10))
+        columns = ("section", "range", "chars", "hash")
+        self.map_tree = ttk.Treeview(self.map_tab, columns=columns, show="headings")
+        for key, label, width in (
+            ("section", "РАЗДЕЛ", 480), ("range", "ДИАПАЗОН", 160),
+            ("chars", "СИМВОЛЫ", 100), ("hash", "SHA-256", 140),
+        ):
+            self.map_tree.heading(key, text=label)
+            self.map_tree.column(key, width=width)
+        self.map_tree.pack(fill="both", expand=True)
+        self.map_summary = tk.StringVar(value="Нажми «Анализ документа», чтобы построить карту.")
+        ttk.Label(self.map_tab, textvariable=self.map_summary, style="Subtle.TLabel").pack(anchor="w", pady=(8, 0))
+
+    def _build_quality_tab(self) -> None:
+        ttk.Label(self.quality_tab, text="КОНТРОЛЬ КАЧЕСТВА", style="Title.TLabel").pack(anchor="w")
+        self.quality_summary = tk.StringVar(value="Отчёт появится после анализа или перевода.")
+        ttk.Label(self.quality_tab, textvariable=self.quality_summary, style="Subtle.TLabel", wraplength=1100).pack(anchor="w", pady=(5, 10))
+        self.quality_text = ScrolledText(
+            self.quality_tab, wrap="word", background="#171A1F", foreground="#F0F2F4",
+            insertbackground="#D6F6A2", relief="flat", borderwidth=0,
+            font=("Cascadia Code", 9), padx=10, pady=10,
+        )
+        self.quality_text.pack(fill="both", expand=True)
+        self.quality_text.configure(state="disabled")
+
+    def _build_history_tab(self) -> None:
+        ttk.Label(self.history_tab, text="ИСТОРИЯ СЕАНСА", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(self.history_tab, text="История остаётся в памяти текущего сеанса. Экспортируй документы явно; скрытого сохранения содержимого нет.", style="Subtle.TLabel").pack(anchor="w", pady=(4, 10))
+        columns = ("name", "pair", "status", "chunks")
+        self.history_tree = ttk.Treeview(self.history_tab, columns=columns, show="headings")
+        for key, label, width in (
+            ("name", "ДОКУМЕНТ", 360), ("pair", "ЯЗЫКИ", 200),
+            ("status", "СТАТУС", 160), ("chunks", "СЕГМЕНТЫ", 100),
+        ):
+            self.history_tree.heading(key, text=label)
+            self.history_tree.column(key, width=width)
+        self.history_tree.pack(fill="both", expand=True)
+        buttons = ttk.Frame(self.history_tab)
+        buttons.pack(fill="x", pady=(8, 0))
+        ttk.Button(buttons, text="Открыть запись", command=self.restore_history_item).pack(side="left")
+        ttk.Button(buttons, text="Очистить историю сеанса", command=self.clear_session_history).pack(side="left", padx=(8, 0))
+
+    def _restore_config_to_controls(self) -> None:
+        # Settings are applied by open_settings; keep a validated process-local
+        # key until the user explicitly chooses persistent storage.
+        pass
+
+    def _refresh_provider_status(self) -> None:
+        model = str(self.config.get("model", "")).strip()
+        state = f"ПРОВАЙДЕР: {model}" if model else "ПРОВАЙДЕР НЕ НАСТРОЕН"
+        self.provider_status.configure(text=state)
+        if not model:
+            self.status_text.set("Настрой провайдера в «Настройки движка» перед первым переводом.")
+
+    def _source_value(self) -> str:
+        return self.source_text.get("1.0", "end-1c")
+
+    def _target_value(self) -> str:
+        return self.target_text.get("1.0", "end-1c")
+
+    def _on_source_modified(self, _event: tk.Event | None = None) -> None:
+        try:
+            self._update_source_metrics()
+        finally:
+            self.source_text.edit_modified(False)
+
+    def _update_source_metrics(self) -> None:
+        count = document_character_count(self._source_value())
+        remaining = MAX_DOCUMENT_CHARS - count
+        self.source_metrics.set(f"{count:,} / {MAX_DOCUMENT_CHARS:,} символов · осталось {remaining:,}")
+        too_large = count > MAX_DOCUMENT_CHARS
+        self.translate_button.configure(state="disabled" if too_large or self.active_job_id else "normal")
+        self.analyze_button.configure(state="disabled" if too_large else "normal")
+
+    def _set_status(self, message: str) -> None:
+        self.status_text.set(message)
+
+    def _set_quality_text(self, value: str) -> None:
+        self.quality_text.configure(state="normal")
+        self.quality_text.delete("1.0", "end")
+        self.quality_text.insert("1.0", value)
+        self.quality_text.configure(state="disabled")
+
+    def open_document(self) -> None:
+        path = filedialog.askopenfilename(
+            parent=self.root,
+            title="Открыть документ Kontexa",
+            filetypes=(("Текст и Markdown", "*.md *.markdown *.txt *.rst *.html *.htm"), ("Все файлы", "*.*")),
+        )
+        if not path:
+            return
+        try:
+            source = Path(path).read_text(encoding="utf-8-sig")
+            validate_document_for_translation(source)
+        except (OSError, UnicodeError, ValueError) as exc:
+            messagebox.showerror("Kontexa · Open", str(exc), parent=self.root)
+            return
+        self.source_text.delete("1.0", "end")
+        self.source_text.insert("1.0", source)
+        self.active_document_path = Path(path)
+        self.document_name.set(self.active_document_path.name)
+        self.target_text.delete("1.0", "end")
+        self.latest_analysis = None
+        self.latest_report = None
+        self._set_status(f"Загружен локальный файл: {self.active_document_path.name}")
+        self._update_source_metrics()
+
+    def export_translation(self) -> None:
+        translated = self._target_value()
+        if not translated:
+            messagebox.showinfo("Kontexa · Export", "Сначала выполни перевод.", parent=self.root)
+            return
+        initial = self.active_document_path.stem if self.active_document_path else "kontexa-translation"
+        path = filedialog.asksaveasfilename(
+            parent=self.root, title="Экспортировать перевод",
+            initialfile=f"{initial}.translated.md",
+            defaultextension=".md",
+            filetypes=(("Markdown", "*.md"), ("Text", "*.txt"), ("JSON quality report", "*.json")),
+        )
+        if not path:
+            return
+        target = Path(path)
+        try:
+            if target.suffix.casefold() == ".json":
+                data = {
+                    "schema": "kontexa.translation-export.v1",
+                    "document": self.document_name.get(),
+                    "source_language": self.source_lang.get(),
+                    "target_language": self.target_lang.get(),
+                    "translation": translated,
+                    "quality_report": self.latest_report,
+                }
+                target.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            else:
+                target.write_text(translated, encoding="utf-8", newline="")
+        except OSError as exc:
+            messagebox.showerror("Kontexa · Export", str(exc), parent=self.root)
+            return
+        self._set_status(f"Экспортировано: {target}")
+
+    def _current_glossary(self) -> list[dict[str, str]]:
+        return [dict(item) for item in self.glossary]
+
+    def add_glossary_item(self) -> None:
+        candidate = {
+            "source": self.glossary_source.get().strip(),
+            "target": self.glossary_target.get().strip(),
+            "mode": self.glossary_mode.get(),
+        }
+        try:
+            normalized = _normalize_glossary(self.glossary + [candidate])
+        except ValueError as exc:
+            messagebox.showerror("Kontexa · Glossary", str(exc), parent=self.root)
+            return
+        self.glossary = normalized
+        self.glossary_source.set("")
+        self.glossary_target.set("")
+        self._render_glossary()
+
+    def remove_glossary_item(self) -> None:
+        selection = self.glossary_tree.selection()
+        if not selection:
+            return
+        index = int(selection[0])
+        if 0 <= index < len(self.glossary):
+            self.glossary.pop(index)
+        self._render_glossary()
+
+    def _render_glossary(self) -> None:
+        self.glossary_tree.delete(*self.glossary_tree.get_children())
+        for index, item in enumerate(self.glossary):
+            self.glossary_tree.insert(
+                "", "end", iid=str(index),
+                values=(item["source"], item["target"], item["mode"]),
+            )
+
+    def import_glossary_candidates(self) -> None:
+        if self.latest_analysis is None:
+            self.analyze_current()
+        if self.latest_analysis is None:
+            return
+        existing = {item["source"].casefold() for item in self.glossary}
+        added = 0
+        for candidate in self.latest_analysis.get("glossary_candidates", []):
+            source = str(candidate.get("source", "")).strip()
+            if not source or source.casefold() in existing:
+                continue
+            self.glossary.append({"source": source, "target": "", "mode": "suggested"})
+            existing.add(source.casefold())
+            added += 1
+        self._render_glossary()
+        self.notebook.select(self.glossary_tab)
+        self._set_status(f"Добавлено кандидатов в глоссарий: {added}")
+
+    def analyze_current(self) -> None:
+        source = self._source_value()
+        try:
+            validate_document_for_translation(source)
+            analysis = analyze_document(source, chunk_chars=int(self.chunk_chars.get()))
+        except (ValueError, TypeError) as exc:
+            messagebox.showerror("Kontexa · Analysis", str(exc), parent=self.root)
+            return
+        self.latest_analysis = analysis
+        self.map_tree.delete(*self.map_tree.get_children())
+        for chunk in analysis["chunks"]:
+            heading = " / ".join(chunk["heading_path"]) or "Начало документа"
+            self.map_tree.insert(
+                "", "end",
+                values=(heading, f'{chunk["start"]}–{chunk["end"]}', chunk["chars"], chunk["sha256"]),
+            )
+        self.map_summary.set(
+            f'{analysis["source_chars"]:,} символов · {analysis["chunk_count"]} сегм. · '
+            f'{analysis["graph_nodes"]} узлов контекста · {analysis["graph_edges"]} связей · '
+            f'{analysis["protected_count"]} защищённых элементов'
+        )
+        self._set_quality_text(json.dumps({
+            "analysis": analysis,
+            "quality_contract": "Структура и числа проверяются детерминированно; лексические сигналы требуют человеческой проверки.",
+        }, ensure_ascii=False, indent=2))
+        self.quality_summary.set("Локальный анализ завершён. Перевод ещё не выполнялся.")
+        self.notebook.select(self.map_tab)
+        self._set_status("Карта документа построена локально, без отправки текста провайдеру.")
+
+    def translate_current(self) -> None:
+        if self.active_job_id:
+            return
+        if not self.config.get("model"):
+            messagebox.showinfo("Kontexa · Provider", "Сначала настрой провайдера и модель.", parent=self.root)
+            self.open_settings()
+            return
+        try:
+            request = build_translation_request(
+                self._source_value(),
+                source_lang=self.source_lang.get(),
+                target_lang=self.target_lang.get(),
+                style=self.style.get(),
+                domain=self.domain.get(),
+                glossary=self._current_glossary(),
+                chunk_chars=int(self.chunk_chars.get()),
+                semantic_audit=bool(self.semantic_audit.get()),
+            )
+            job_id = self.jobs.create(request)
+        except (ValueError, TypeError, ProviderError) as exc:
+            messagebox.showerror("Kontexa · Translation", str(exc), parent=self.root)
+            return
+        self.active_job_id = job_id
+        self.translate_button.configure(state="disabled")
+        self.cancel_button.configure(state="normal")
+        self.progress.configure(mode="indeterminate")
+        self.progress.start(12)
+        self._set_status("Перевод запущен. Движок работает в фоновом потоке; интерфейс остаётся доступным.")
+        self.root.after(180, self._poll_job)
+
+    def _poll_job(self) -> None:
+        if self.closing or not self.active_job_id:
+            return
+        job = self.jobs.get(self.active_job_id)
+        if job is None:
+            self._finish_job_error("Задача перевода потеряна из локальной очереди.")
+            return
+        if job.get("total", 0):
+            self.progress.stop()
+            self.progress.configure(mode="determinate", maximum=job["total"], value=job.get("progress", 0))
+        self._set_status(str(job.get("message", "Перевод выполняется…")))
+        if job.get("status") in _TERMINAL_STATES:
+            self.progress.stop()
+            self.progress.configure(mode="determinate", maximum=100, value=100)
+            status = str(job["status"])
+            if status in {"complete", "needs_review"}:
+                translation = str(job.get("translation", ""))
+                self.target_text.delete("1.0", "end")
+                self.target_text.insert("1.0", translation)
+                self.latest_report = job.get("report")
+                self._display_report(self.latest_report, status)
+                self._remember_session(job, translation)
+                self.notebook.select(self.quality_tab)
+                self._set_status(f"Готово: {status}. Проверь предупреждения перед использованием перевода.")
+            elif status == "cancelled":
+                self._set_status("Перевод отменён. Частичный результат показан, если он был сформирован.")
+                partial = str(job.get("translation", ""))
+                if partial:
+                    self.target_text.delete("1.0", "end")
+                    self.target_text.insert("1.0", partial)
+            else:
+                self._finish_job_error(str(job.get("error") or "Ошибка перевода."))
+                return
+            self.active_job_id = None
+            self.cancel_button.configure(state="disabled")
+            self.translate_button.configure(state="normal")
+            self._update_source_metrics()
+            return
+        self.root.after(250, self._poll_job)
+
+    def _display_report(self, report: dict[str, Any] | None, status: str) -> None:
+        if not isinstance(report, dict):
+            self._set_quality_text("Отчёт отсутствует.")
+            self.quality_summary.set(f"Статус: {status}")
+            return
+        warnings = report.get("warnings", [])
+        summary = (
+            f"СТАТУС: {status.upper()} · сегментов: {report.get('chunk_count', 0)} · "
+            f"попаданий в кеш: {report.get('cache_hits', 0)} · "
+            f"защищённых элементов: {report.get('protected_tokens', 0)} · "
+            f"структура: {'OK' if report.get('protected_integrity') else 'REVIEW'} · "
+            f"числа: {'OK' if report.get('numeric_markers_preserved') else 'REVIEW'}"
+        )
+        self.quality_summary.set(summary)
+        self._set_quality_text(json.dumps(report, ensure_ascii=False, indent=2))
+
+    def _remember_session(self, job: dict[str, Any], translation: str) -> None:
+        report = job.get("report") if isinstance(job.get("report"), dict) else {}
+        record = {
+            "name": self.document_name.get(),
+            "source": self._source_value(),
+            "translation": translation,
+            "source_lang": self.source_lang.get(),
+            "target_lang": self.target_lang.get(),
+            "status": job.get("status", "needs_review"),
+            "chunks": report.get("chunk_count", 0),
+            "report": report,
+        }
+        self.session_history.append(record)
+        self.session_history = self.session_history[-30:]
+        self.history_tree.insert(
+            "", "end",
+            values=(record["name"], f'{record["source_lang"]} → {record["target_lang"]}', record["status"], record["chunks"]),
+        )
+
+    def restore_history_item(self) -> None:
+        selection = self.history_tree.selection()
+        if not selection:
+            return
+        index = self.history_tree.index(selection[0])
+        if not 0 <= index < len(self.session_history):
+            return
+        record = self.session_history[index]
+        self.source_text.delete("1.0", "end")
+        self.source_text.insert("1.0", record["source"])
+        self.target_text.delete("1.0", "end")
+        self.target_text.insert("1.0", record["translation"])
+        self.source_lang.set(record["source_lang"])
+        self.target_lang.set(record["target_lang"])
+        self.document_name.set(record["name"])
+        self.latest_report = record["report"]
+        self._display_report(record["report"], record["status"])
+        self.notebook.select(self.translate_tab)
+
+    def clear_session_history(self) -> None:
+        self.session_history.clear()
+        self.history_tree.delete(*self.history_tree.get_children())
+        self._set_status("История текущего сеанса очищена.")
+
+    def cancel_translation(self) -> None:
+        if self.active_job_id:
+            self.jobs.cancel(self.active_job_id)
+            self.cancel_button.configure(state="disabled")
+            self._set_status("Запрошена отмена. Текущий сетевой запрос завершается по таймауту провайдера.")
+
+    def _finish_job_error(self, message: str) -> None:
+        self.progress.stop()
+        self.progress.configure(mode="determinate", maximum=100, value=0)
+        self.active_job_id = None
+        self.cancel_button.configure(state="disabled")
+        self.translate_button.configure(state="normal")
+        self._update_source_metrics()
+        self._set_status(message)
+        messagebox.showerror("Kontexa · Translation", message, parent=self.root)
+
+    def open_settings(self) -> None:
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Kontexa · Настройки провайдера")
+        dialog.transient(self.root)
+        dialog.grab_set()
+        dialog.resizable(False, False)
+        frame = ttk.Frame(dialog, padding=16)
+        frame.pack(fill="both", expand=True)
+
+        base_url = tk.StringVar(value=str(self.config.get("base_url", "")))
+        model = tk.StringVar(value=str(self.config.get("model", "")))
+        api_key = tk.StringVar(value=self.session_api_key)
+        timeout = tk.IntVar(value=int(self.config.get("timeout", 150)))
+        remember = tk.BooleanVar(value=bool(self.config.get("remember_api_key", False)))
+        cache_enabled = tk.BooleanVar(value=bool(self.config.get("cache_enabled", True)))
+
+        def field(label: str, variable: tk.StringVar, width: int = 54, secret: bool = False) -> None:
+            ttk.Label(frame, text=label).pack(anchor="w", pady=(7, 2))
+            ttk.Entry(frame, textvariable=variable, width=width, show="•" if secret else "").pack(fill="x")
+
+        field("API Base URL (HTTPS или loopback HTTP)", base_url)
+        field("Model ID", model)
+        field("API key (по умолчанию остаётся только в памяти)", api_key, secret=True)
+        ttk.Label(frame, text="Timeout, секунд (15–300)").pack(anchor="w", pady=(7, 2))
+        ttk.Spinbox(frame, from_=15, to=300, textvariable=timeout, width=10).pack(anchor="w")
+        ttk.Checkbutton(frame, text="Сохранить API-ключ на этом устройстве", variable=remember).pack(anchor="w", pady=(10, 2))
+        ttk.Checkbutton(frame, text="Использовать локальный SQLite-кеш", variable=cache_enabled).pack(anchor="w")
+
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill="x", pady=(14, 0))
+
+        def collect_config() -> dict[str, Any]:
+            config = dict(self.config)
+            config.update({
+                "base_url": base_url.get().strip(),
+                "model": model.get().strip(),
+                "api_key": api_key.get(),
+                "remember_api_key": bool(remember.get()),
+                "timeout": int(timeout.get()),
+                "cache_enabled": bool(cache_enabled.get()),
+            })
+            OpenAICompatibleProvider(
+                base_url=config["base_url"],
+                model=config["model"] or "configuration-check",
+                api_key=config["api_key"],
+                timeout=config["timeout"],
+            )
+            return config
+
+        def save() -> None:
+            try:
+                config = collect_config()
+            except (ValueError, ProviderError, tk.TclError) as exc:
+                messagebox.showerror("Kontexa · Settings", str(exc), parent=dialog)
+                return
+            self.config = config
+            self.session_api_key = str(config["api_key"])
+            persisted = dict(config)
+            if not config["remember_api_key"]:
+                persisted["api_key"] = ""
+            try:
+                backend.save_config(persisted)
+            except OSError as exc:
+                messagebox.showerror("Kontexa · Settings", f"Не удалось сохранить настройки: {exc}", parent=dialog)
+                return
+            self._refresh_provider_status()
+            self._set_status("Настройки провайдера сохранены. Ключ хранится в памяти до закрытия приложения." if not config["remember_api_key"] else "Настройки и API-ключ сохранены локально.")
+            dialog.destroy()
+
+        def test_connection() -> None:
+            try:
+                config = collect_config()
+            except (ValueError, ProviderError, tk.TclError) as exc:
+                messagebox.showerror("Kontexa · Settings", str(exc), parent=dialog)
+                return
+            test_button.configure(state="disabled")
+            save_button.configure(state="disabled")
+            ttk.Label(buttons, text="Проверка соединения…").pack(side="left", padx=(8, 0))
+
+            def worker() -> None:
+                error: str | None = None
+                try:
+                    provider = OpenAICompatibleProvider(
+                        base_url=config["base_url"],
+                        model=config["model"],
+                        api_key=config["api_key"],
+                        timeout=config["timeout"],
+                    )
+                    provider.translate([
+                        {"role": "system", "content": "Reply with exactly: KONtexa connection verified."},
+                        {"role": "user", "content": "Connection test. Do not add any other text."},
+                    ])
+                except (ProviderError, ValueError) as exc:
+                    error = str(exc)
+
+                def complete() -> None:
+                    if not dialog.winfo_exists():
+                        return
+                    test_button.configure(state="normal")
+                    save_button.configure(state="normal")
+                    if error:
+                        messagebox.showerror("Kontexa · Provider", error, parent=dialog)
+                    else:
+                        messagebox.showinfo("Kontexa · Provider", "Подключение успешно.", parent=dialog)
+
+                try:
+                    self.root.after(0, complete)
+                except tk.TclError:
+                    pass
+
+            threading.Thread(target=worker, name="kontexa-provider-test", daemon=True).start()
+
+        test_button = ttk.Button(buttons, text="Проверить соединение", command=test_connection)
+        test_button.pack(side="left")
+        save_button = ttk.Button(buttons, text="Сохранить", command=save)
+        save_button.pack(side="right")
+        ttk.Button(buttons, text="Отмена", command=dialog.destroy).pack(side="right", padx=(0, 8))
+
+    def clear_cache(self) -> None:
+        if not messagebox.askyesno("Kontexa · Cache", "Удалить все записи локального SQLite-кеша перевода?", parent=self.root):
+            return
+        try:
+            self.cache.clear()
+        except Exception as exc:
+            messagebox.showerror("Kontexa · Cache", str(exc), parent=self.root)
+            return
+        self._set_status("Локальный кеш перевода очищен.")
+
+    def close(self) -> None:
+        if self.closing:
+            return
+        self.closing = True
+        self.translate_button.configure(state="disabled")
+        self.cancel_button.configure(state="disabled")
+        self._set_status("Закрытие Kontexa: ожидаем завершения или таймаута фонового запроса провайдера…")
+        self.jobs.stop_all(timeout=0.0)
+        self.root.after(100, self._finish_close_when_idle)
+
+    def _finish_close_when_idle(self) -> None:
+        active = any(worker.is_alive() for worker in self.jobs.workers.values())
+        if active:
+            self.root.after(250, self._finish_close_when_idle)
+            return
+        if not self._closed:
+            self.cache.close()
+            self._closed = True
+        self.root.destroy()
+
+
+def main() -> int:
+    root = tk.Tk()
+    KontexaDesktop(root)
+    root.mainloop()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
