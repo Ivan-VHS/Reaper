@@ -15,6 +15,418 @@ export craft hollow_failure(code, message, subsystem) {
     yield [false, "error", code, message, subsystem]
 }
 
+export craft hollow_resolve_term(term) {
+    when kind(term) != "text" {
+        yield hollow_failure("HOLLOW_TERM_TYPE", "term lookup accepts exact text", "LexiconAtlas")
+    }
+    when term == "Failure" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.failure")
+    }
+    when term == "failure" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.failure")
+    }
+    when term == "error" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.failure")
+    }
+    when term == "fault" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.failure")
+    }
+    when term == "exception" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.failure")
+    }
+    when term == "ошибка" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.failure")
+    }
+    when term == "сбой" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.failure")
+    }
+    when term == "отказ" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.failure")
+    }
+    when term == "неисправность" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.failure")
+    }
+    when term == "Concept" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.concept")
+    }
+    when term == "concept" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.concept")
+    }
+    when term == "idea" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.concept")
+    }
+    when term == "model" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.concept")
+    }
+    when term == "construct" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.concept")
+    }
+    when term == "концепция" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.concept")
+    }
+    when term == "идея" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.concept")
+    }
+    when term == "модель" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.concept")
+    }
+    when term == "построение" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.concept")
+    }
+    when term == "Hollow" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.hollow")
+    }
+    when term == "hollow" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.hollow")
+    }
+    when term == "void" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.hollow")
+    }
+    when term == "cavity" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.hollow")
+    }
+    when term == "husk" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.hollow")
+    }
+    when term == "пустота" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.hollow")
+    }
+    when term == "полость" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.hollow")
+    }
+    when term == "впадина" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.hollow")
+    }
+    when term == "оболочка" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.hollow")
+    }
+    when term == "dust" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.dust")
+    }
+    when term == "ash" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.dust")
+    }
+    when term == "powder" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.dust")
+    }
+    when term == "residue" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.dust")
+    }
+    when term == "пыль" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.dust")
+    }
+    when term == "пепел" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.dust")
+    }
+    when term == "порошок" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.dust")
+    }
+    when term == "осадок" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.dust")
+    }
+    when term == "zero" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.zero")
+    }
+    when term == "null" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.zero")
+    }
+    when term == "origin" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.zero")
+    }
+    when term == "baseline" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.zero")
+    }
+    when term == "ноль" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.zero")
+    }
+    when term == "исток" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.zero")
+    }
+    when term == "исходное" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.zero")
+    }
+    when term == "начало" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.zero")
+    }
+    when term == "scene" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.scene")
+    }
+    when term == "stage" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.scene")
+    }
+    when term == "chamber" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.scene")
+    }
+    when term == "environment" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.scene")
+    }
+    when term == "сцена" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.scene")
+    }
+    when term == "этап" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.scene")
+    }
+    when term == "пространство" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.scene")
+    }
+    when term == "окружение" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.scene")
+    }
+    when term == "Go to" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.go_to")
+    }
+    when term == "enter" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.go_to")
+    }
+    when term == "navigate" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.go_to")
+    }
+    when term == "route" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.go_to")
+    }
+    when term == "dispatch" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.go_to")
+    }
+    when term == "войти" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.go_to")
+    }
+    when term == "перейти" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.go_to")
+    }
+    when term == "направить" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.go_to")
+    }
+    when term == "маршрут" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.go_to")
+    }
+    when term == "Calling" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.calling")
+    }
+    when term == "call" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.calling")
+    }
+    when term == "invoke" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.calling")
+    }
+    when term == "request" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.calling")
+    }
+    when term == "execute" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.calling")
+    }
+    when term == "вызов" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.calling")
+    }
+    when term == "запуск" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.calling")
+    }
+    when term == "обращение" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.calling")
+    }
+    when term == "исполнение" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.calling")
+    }
+    when term == "Calculate" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.calculate")
+    }
+    when term == "calculate" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.calculate")
+    }
+    when term == "compute" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.calculate")
+    }
+    when term == "evaluate" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.calculate")
+    }
+    when term == "derive" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.calculate")
+    }
+    when term == "вычислить" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.calculate")
+    }
+    when term == "рассчитать" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.calculate")
+    }
+    when term == "оценить" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.calculate")
+    }
+    when term == "получить" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.calculate")
+    }
+    when term == "g" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.g")
+    }
+    when term == "growth" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.g")
+    }
+    when term == "gain" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.g")
+    }
+    when term == "scale" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.g")
+    }
+    when term == "amplify" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.g")
+    }
+    when term == "рост" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.g")
+    }
+    when term == "прирост" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.g")
+    }
+    when term == "масштаб" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.g")
+    }
+    when term == "усиление" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.g")
+    }
+    when term == "event" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.event")
+    }
+    when term == "occurrence" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.event")
+    }
+    when term == "notification" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.event")
+    }
+    when term == "message" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.event")
+    }
+    when term == "событие" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.event")
+    }
+    when term == "случай" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.event")
+    }
+    when term == "уведомление" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.event")
+    }
+    when term == "сообщение" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.event")
+    }
+    when term == "state" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.state")
+    }
+    when term == "phase" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.state")
+    }
+    when term == "status" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.state")
+    }
+    when term == "mode" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.state")
+    }
+    when term == "состояние" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.state")
+    }
+    when term == "фаза" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.state")
+    }
+    when term == "статус" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.state")
+    }
+    when term == "режим" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.state")
+    }
+    when term == "transition" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.transition")
+    }
+    when term == "shift" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.transition")
+    }
+    when term == "handoff" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.transition")
+    }
+    when term == "passage" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.transition")
+    }
+    when term == "переход" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.transition")
+    }
+    when term == "смена" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.transition")
+    }
+    when term == "передача" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.transition")
+    }
+    when term == "перевод" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.transition")
+    }
+    when term == "observe" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.observe")
+    }
+    when term == "inspect" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.observe")
+    }
+    when term == "trace" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.observe")
+    }
+    when term == "monitor" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.observe")
+    }
+    when term == "наблюдать" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.observe")
+    }
+    when term == "проверить" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.observe")
+    }
+    when term == "отследить" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.observe")
+    }
+    when term == "контролировать" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.observe")
+    }
+    when term == "recover" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.recover")
+    }
+    when term == "restore" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.recover")
+    }
+    when term == "retry" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.recover")
+    }
+    when term == "resume" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.recover")
+    }
+    when term == "восстановить" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.recover")
+    }
+    when term == "вернуть" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.recover")
+    }
+    when term == "повторить" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.recover")
+    }
+    when term == "продолжить" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.recover")
+    }
+    when term == "emit" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.emit")
+    }
+    when term == "output" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.emit")
+    }
+    when term == "send" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.emit")
+    }
+    when term == "publish" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.emit")
+    }
+    when term == "вывести" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.emit")
+    }
+    when term == "отправить" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.emit")
+    }
+    when term == "показать" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.emit")
+    }
+    when term == "опубликовать" {
+        yield hollow_success("HOLLOW_TERM_RESOLVED", "exact alias resolved", "hollow.term.emit")
+    }
+    yield hollow_failure("HOLLOW_TERM_UNKNOWN", "term is not registered", "LexiconAtlas")
+}
+
 export craft hollow_known_materials() {
     yield ["dust", "ash", "glass", "stone", "void"]
 }
