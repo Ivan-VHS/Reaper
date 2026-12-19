@@ -4,10 +4,10 @@
 export make REPOSITORY_ID := "sam"
 export make REPOSITORY_SCHEMA := "reaper.peer.sam.v2"
 export make SYSTEMS := [
-    ["SAM-01", "Repository manifest", "Validate an allow-listed repository identity and pinned revision", "sam.repository.v1"],,
-    ["SAM-02", "Check-run gate", "Require a non-empty set of successful checks", "sam.check-set.v1"],,
-    ["SAM-03", "Pull-request gate", "Check exact-head approval, reviews, checks and branch rules", "sam.pull-request-gate.v1"],,
-    ["SAM-04", "Dependency impact", "Validate a stable repository dependency graph and order", "sam.dependency-graph.v1"],,
+    ["SAM-01", "Repository manifest", "Validate an allow-listed repository identity and pinned revision", "sam.repository.v1", "repository_manifest_valid", "reference_runtime_contract"],
+    ["SAM-02", "Check-run gate", "Require a non-empty set of successful checks", "sam.check-set.v1", "checks_gate", "reference_runtime_contract"],
+    ["SAM-03", "Pull-request gate", "Check exact-head approval, reviews, checks and branch rules", "sam.pull-request-gate.v1", "pull_request_gate", "reference_runtime_contract"],
+    ["SAM-04", "Dependency impact", "Validate a stable repository dependency graph and order", "sam.dependency-graph.v1", "dependency_graph_valid", "reference_runtime_contract"],
     ["SAM-05", "Auto-merge planner", "Produce an explicit squash auto-merge request plan only", "sam.auto-merge-plan.v1", "auto_merge_plan", "reference_runtime_contract"],
     ["SAM-006", "Repository Identity", "Validate the versioned Repository / Repository Identity handoff record; peer execution remains authoritative.", "sam.system.006.v2", "system_006_repository_identity", "reference_runtime_contract"],
     ["SAM-007", "Repository Allowlist", "Validate the versioned Repository / Repository Allowlist handoff record; peer execution remains authoritative.", "sam.system.007.v2", "system_007_repository_allowlist", "reference_runtime_contract"],
