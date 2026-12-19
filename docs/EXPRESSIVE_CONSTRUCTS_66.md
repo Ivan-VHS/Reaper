@@ -62,7 +62,7 @@ Status labels:
 |---:|---|---|---|
 | 34 | Algebraic data types | Partial | Runtime `Ok`/`Err`/`Some` and `OptionValue`/`ResultValue` exist; user-defined product/sum type declarations and complete static checking are not active |
 | 35 | Tagged unions | Partial | Built-in runtime variants have tags/payloads; user-defined union declarations and an executable exhaustive match path are not complete |
-| 36 | Destructuring | Implemented | Match and let-else destructure fixed list, map and variant patterns |
+| 36 | Destructuring | Partial | Let-else destructuring exists in the reference parser/runtime; match-based destructuring is not an executable path until `MATCH` is wired into the dispatcher |
 | 37 | Spread / rest operators | Planned | No general \`...\` expansion |
 | 38 | Immutable updates | Partial | \`make\` bindings are immutable and functional helpers return new collections; there is no persistent immutable collection type |
 | 39 | Newtype / opaque types | Planned | No distinct nominal wrapper type declarations |
