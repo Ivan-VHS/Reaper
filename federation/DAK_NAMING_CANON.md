@@ -1,9 +1,17 @@
-# Dak Naming Canon — shared product identity
+# Duck Naming Canon — shared operating-system identity
 
-Dak is the operating-system name and the canonical system identity. Use `Dak` for user-facing references and `dak` / `dakos` only where a lowercase technical namespace is required by the owning contract.
+**Canonical product name:** **Duck**  
+**Repository locator:** `Ivan-VHS/DAK` (legacy GitHub slug; not the product name)  
+**Normative portfolio rule:** [Ivan-VHS Product Naming Standard](../docs/PRODUCT_NAMING_STANDARD.md)
 
-Reaper, Pytyliki, OPlague and VentuSample remain independent product identities with their own responsibilities. Do not prepend `Dak` to their product names, package IDs or executable names unless a specific cross-system contract requires it.
+The operating system is named **Duck**. Use `Duck` in every user-facing title, interface, release note, diagram, product description and cross-repository document.
 
-Do not use animal, waterfowl, pond, quack or feather metaphors as product identity, technical terminology or interface decoration. Prefer clear functional names and explicit domain language.
+Do not use `DAK OS`, `Dak OS`, `Dak`, `Dac` or any other spelling as the operating-system product name.
 
-The shared identity must never override accessibility, native platform behavior, security boundaries or each product's established information architecture.
+The strings `DAK`, `dak` and `dakos` may remain only as established technical or compatibility identifiers: the GitHub repository slug, legacy file and directory names, branch names, ABI symbols, schema fields, package identifiers, source filenames or serialized values. Do not promote them to user-facing brand names, and do not rewrite a live contract without a versioned migration.
+
+Reaper, Pytyliki, OPlague, VentuSample, Kaskad, Ynifed, Memento, SAM and Kungen remain independent product identities. Do not prepend Duck to their product names, package IDs or executable names unless a specific, versioned cross-system contract requires it.
+
+Optional mascot or onboarding language is presentation-only. It must not replace Duck, a technical term, a real action label, a security finding, a consent decision or an evidence field.
+
+This canon standardizes the operating-system name. It does not claim that an application, driver, service, desktop feature or hardware capability is implemented merely because it is named here.
