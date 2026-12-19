@@ -38,13 +38,13 @@ def evaluate_reaper_policy(report: dict[str, Any]) -> tuple[str, int, int]:
         with tempfile.TemporaryDirectory(prefix="reaper-bav-policy-") as temporary:
             evidence_path = Path(temporary) / "report.json"
             evidence_path.write_text(
-                json.dumps(report, ensure_ascii=False, separators=(",", ":")) + "\\n",
+                json.dumps(report, ensure_ascii=False, separators=(",", ":")) + "\n",
                 encoding="utf-8",
             )
             runner_source = (
-                f"import {json.dumps(str(core_path))} as bav_core\\n"
-                f"make evidence := read_json({json.dumps(str(evidence_path))})\\n"
-                'make decision := bav_core["evaluate"](evidence)\\n'
+                f"import {json.dumps(str(core_path))} as bav_core\n"
+                f"make evidence := read_json({json.dumps(str(evidence_path))})\n"
+                'make decision := bav_core["evaluate"](evidence)\n'
             )
             interpreter = Interpreter(
                 output=lambda _line: None,
