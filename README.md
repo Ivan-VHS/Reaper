@@ -2,7 +2,7 @@
 
 > **Product system:** [PRODUCT_SYSTEM.md](PRODUCT_SYSTEM.md)
 
-**Главный центр приложения:** [Control Center](control-center/) · [Карта системы](CONTROL_CENTER.md).
+**Нативные приложения:** [Reaper Studio](reaper_desktop.py) · [Kontexa Native Workbench](kontexa/README.md) · [System Control Center](CONTROL_CENTER.md).
 
 
 ![Reaper — Flow Foundry](docs/uiux/hero.svg)
