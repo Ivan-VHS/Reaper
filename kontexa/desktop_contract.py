@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from .engine import MAX_DOCUMENT_CHARS, _normalize_glossary
+from .cognition import normalize_editorial_decisions
 
 
 def document_character_count(value: str) -> int:
@@ -30,6 +31,7 @@ def build_translation_request(
     glossary: list[dict[str, str]],
     chunk_chars: int,
     semantic_audit: bool,
+    editorial_decisions: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Validate and normalize user-controlled settings before queuing a job."""
     validate_document_for_translation(source)
@@ -46,6 +48,7 @@ def build_translation_request(
     if not isinstance(semantic_audit, bool):
         raise ValueError("Параметр аудита должен быть логическим значением.")
     normalized_glossary = _normalize_glossary(glossary)
+    approved_decisions = normalize_editorial_decisions(editorial_decisions)
     return {
         "text": source,
         "source_lang": source_lang,
@@ -55,4 +58,5 @@ def build_translation_request(
         "glossary": normalized_glossary,
         "chunk_chars": chunk_chars,
         "semantic_audit": semantic_audit,
+        "editorial_decisions": approved_decisions,
     }
