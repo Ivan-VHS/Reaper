@@ -1,70 +1,82 @@
 from __future__ import annotations
 
 import json
+import re
 import unittest
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
-MANIFEST_PATH = ROOT / "ecosystem" / "repository_federation.v2.json"
-
+MANIFEST_PATH = ROOT / "ecosystem" / "repository_federation.v3.json"
 EXPECTED_MODULES = {
-    "pytyliki": ("ecosystem/pytyliki.rpr", 5),
-    "oplague": ("ecosystem/oplague.rpr", 5),
-    "ventusample": ("ecosystem/ventusample.rpr", 5),
-    "duck": ("ecosystem/duck.rpr", 5),
-    "kaskad": ("ecosystem/kaskad.rpr", 5),
-    "ynifed": ("ecosystem/ynifed.rpr", 5),
-    "memento": ("ecosystem/memento.rpr", 5),
-    "sam": ("ecosystem/sam.rpr", 5),
-    "kungen": ("ecosystem/kungen.rpr", 5),
+    "pytyliki": "ecosystem/pytyliki.rpr",
+    "oplague": "ecosystem/oplague.rpr",
+    "ventusample": "ecosystem/ventusample.rpr",
+    "duck": "ecosystem/duck.rpr",
+    "kaskad": "ecosystem/kaskad.rpr",
+    "ynifed": "ecosystem/ynifed.rpr",
+    "memento": "ecosystem/memento.rpr",
+    "sam": "ecosystem/sam.rpr",
+    "kungen": "ecosystem/kungen.rpr",
 }
+
+ROW_RE = re.compile(
+    r'^\s+\["([^"]+)", "([^"]+)", "(.+)", "([^"]+)", "([^"]+)", "([^"]+)"\],?$',
+    re.MULTILINE,
+)
 
 
 class RepositoryFederationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+        cls.smoke = (ROOT / "examples" / "ecosystem_federation_smoke.rpr").read_text(encoding="utf-8")
 
-    def test_manifest_has_nine_peers_and_forty_five_systems(self) -> None:
-        self.assertEqual(self.manifest["schema"], "reaper.repository-federation.v2")
+    def test_manifest_has_nine_peers_and_774_systems(self) -> None:
+        self.assertEqual(self.manifest["schema"], "reaper.repository-federation.v3")
         self.assertEqual(self.manifest["repository_count"], 9)
-        self.assertEqual(self.manifest["systems_per_repository"], 5)
-        self.assertEqual(self.manifest["total_systems"], 45)
+        self.assertEqual(self.manifest["systems_per_repository"], 86)
+        self.assertEqual(self.manifest["total_systems"], 774)
         self.assertEqual(len(self.manifest["repositories"]), 9)
 
-    def test_every_peer_has_a_pinned_revision_and_five_unique_systems(self) -> None:
-        seen_systems: set[str] = set()
+    def test_all_774_catalog_entries_bind_unique_reaper_functions(self) -> None:
+        all_ids: set[str] = set()
+        all_functions: set[str] = set()
         for entry in self.manifest["repositories"]:
             self.assertIn(entry["id"], EXPECTED_MODULES)
-            self.assertEqual(entry["module"], EXPECTED_MODULES[entry["id"]][0])
-            self.assertEqual(len(entry["systems"]), EXPECTED_MODULES[entry["id"]][1])
-            self.assertGreaterEqual(len(entry["baseline_revision"]), 40)
+            self.assertEqual(entry["module"], EXPECTED_MODULES[entry["id"]])
+            self.assertEqual(entry["system_count"], 86)
+            self.assertEqual(len(entry["systems"]), 86)
+            self.assertEqual(len(entry["system_details"]), 86)
             self.assertIn(len(entry["baseline_revision"]), (40, 64))
-            self.assertFalse(seen_systems.intersection(entry["systems"]))
-            seen_systems.update(entry["systems"])
             module_path = ROOT / entry["module"]
-            self.assertTrue(module_path.is_file(), f"missing Reaper module: {entry['module']}")
-        self.assertEqual(len(seen_systems), 45)
+            source = module_path.read_text(encoding="utf-8")
+            rows = ROW_RE.findall(source)
+            self.assertEqual(len(rows), 86, entry["id"])
+            self.assertIn('export craft systems()', source)
+            for system_id, name, description, contract, function, implementation in rows:
+                self.assertEqual(implementation, "reference_runtime_contract")
+                self.assertRegex(contract, r"^[a-z0-9.-]+$")
+                self.assertRegex(function, r"^[a-z][a-z0-9_]+$")
+                self.assertIn(f"export craft {function}(", source, f"{entry['id']} {system_id}")
+                self.assertIn(f'{entry["id"]}["{function}"]', self.smoke, f"missing smoke call {system_id}")
+                self.assertEqual(self.smoke.count(f'{entry["id"]}["{function}"]'), 2, f"{system_id} needs positive+negative calls")
+                self.assertNotIn(system_id, all_ids)
+                self.assertNotIn(function, all_functions)
+                all_ids.add(system_id)
+                all_functions.add(function)
+        self.assertEqual(len(all_ids), 774)
+        self.assertEqual(len(all_functions), 774)
 
-    def test_module_surface_exports_five_system_catalog(self) -> None:
-        expected_api = {
-            "pytyliki": ("validate_profile", "measurement_plan", "validate_measurement", "memory_budget_admit", "abi_compatible"),
-            "oplague": ("device_fact_valid", "package_manifest_valid", "hardware_id_relation", "signature_metadata_valid", "inspection_plan"),
-            "ventusample": ("session_valid", "timebase_valid", "pack_manifest_valid", "chop_plan", "analysis_valid"),
-            "duck": ("boot_contract_valid", "service_graph_valid", "capability_request_valid", "update_gate", "hardware_snapshot_valid"),
-            "kaskad": ("k3_groups_valid", "k3_add", "claim_record_valid", "experiment_record_valid", "proof_result_gate"),
-            "ynifed": ("decision_record_valid", "yni_graph_valid", "nql_plan_valid", "ynq_record_valid", "proof_admit"),
-            "memento": ("sticker_valid", "transition_allowed", "notification_projection", "workspace_valid", "restore_guard"),
-            "sam": ("repository_manifest_valid", "checks_gate", "pull_request_gate", "dependency_graph_valid", "auto_merge_plan"),
-            "kungen": ("technique_record_valid", "catalog_valid", "practice_session_valid", "safety_gate", "source_reference_valid"),
-        }
-        for repo_id, api_names in expected_api.items():
-            module = ROOT / EXPECTED_MODULES[repo_id][0]
-            source = module.read_text(encoding="utf-8")
-            self.assertIn("export craft systems()", source)
-            for name in api_names:
-                self.assertIn(f"export craft {name}(", source, f"{repo_id}: missing {name}")
+    def test_compiler_support_is_scoped_and_explicit(self) -> None:
+        support = self.manifest["support_confirmation"]
+        self.assertEqual(support["source_parser"], "ci_required_for_all_nine_modules")
+        self.assertEqual(support["static_type_checker"], "ci_required_for_all_nine_modules")
+        self.assertEqual(support["reference_runtime"], "positive_and_negative_fixture_required_for_each_system")
+        self.assertIn("unsupported", support["native_c17"])
+        self.assertEqual(support["bytecode_vm"], "not_claimed_until_independent_vm_conformance_is_added")
+        self.assertTrue(all(system["native_c17"] == "unsupported"
+                            for repo in self.manifest["repositories"]
+                            for system in repo["system_details"]))
 
     def test_effect_boundaries_are_explicit(self) -> None:
         boundaries = self.manifest["effect_boundaries"]
@@ -74,12 +86,18 @@ class RepositoryFederationTests(unittest.TestCase):
         self.assertTrue(any("audio renderer" in item for item in boundaries))
         self.assertTrue(any("wall clock" in item for item in boundaries))
         self.assertTrue(any("qualified supervision" in item for item in boundaries))
+        self.assertTrue(any("Native C17 parity is not inferred" in item for item in boundaries))
 
-    def test_reference_smoke_covers_all_peer_modules(self) -> None:
-        source = (ROOT / "examples" / "ecosystem_federation_smoke.rpr").read_text(encoding="utf-8")
+    def test_v3_runtime_smoke_reaches_all_nine_modules(self) -> None:
         for repo_id in EXPECTED_MODULES:
-            self.assertIn(f'../ecosystem/{repo_id}.rpr', source)
-        self.assertIn("REAPER_ECOSYSTEM_FEDERATION_SMOKE:PASS", source)
+            self.assertIn(f'../ecosystem/{repo_id}.rpr', self.smoke)
+        self.assertIn("REAPER_ECOSYSTEM_FEDERATION_V3_774_SYSTEMS:PASS", self.smoke)
+        self.assertEqual(self.smoke.count("assert(not "), 9 + 81 * 9 + 4)
+
+    def test_legacy_v2_registry_remains_immutable(self) -> None:
+        legacy = json.loads((ROOT / "ecosystem" / "repository_federation.v2.json").read_text(encoding="utf-8"))
+        self.assertEqual(legacy["total_systems"], 45)
+        self.assertEqual(legacy["schema"], "reaper.repository-federation.v2")
 
 
 if __name__ == "__main__":
