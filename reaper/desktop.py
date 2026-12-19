@@ -92,6 +92,29 @@ class ReaperStudio(tk.Tk):
         self.after(50, self._drain_run_queue)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
+    def set_appearance(self, theme_name: str) -> None:
+        """Apply one of the repository's supported semantic Studio palettes."""
+        available = {"mora", "dawn", "sunset", "night", "dark", "light"}
+        if theme_name not in available:
+            messagebox.showerror("Unknown appearance", "The selected appearance is not supported.", parent=self)
+            return
+        try:
+            self._theme_name = apply_theme(self, "reaper-studio", theme_name)
+        except (tk.TclError, OSError, ValueError) as exc:
+            messagebox.showerror("Cannot apply appearance", str(exc), parent=self)
+            self._theme_mode.set(self._theme_name)
+            return
+        self._theme_mode.set(self._theme_name)
+        self._configure_styles()
+        self._apply_editor_visuals()
+        if hasattr(self, "status_text"):
+            self.status_text.set(f"Appearance · {self._theme_name}")
+        elif hasattr(self, "status"):
+            try:
+                self.status.configure(text=f"Appearance · {self._theme_name}")
+            except tk.TclError:
+                pass
+
     def _configure_styles(self) -> None:
         style = ttk.Style(self)
         try:
@@ -162,6 +185,22 @@ class ReaperStudio(tk.Tk):
             command=self.reset_editor_font,
             accelerator="Ctrl+0",
         )
+        appearance_menu = tk.Menu(view_menu, tearoff=False)
+        for theme_name, label in (
+            ("mora", "Mora 2027 · графит / жёлтый"),
+            ("dawn", "Dawn · светлая бумага"),
+            ("sunset", "Sunset · тёплая бумага"),
+            ("night", "Night · глубокий синий"),
+            ("dark", "Dark · нейтральная тёмная"),
+            ("light", "Light · нейтральная светлая"),
+        ):
+            appearance_menu.add_radiobutton(
+                label=label,
+                variable=self._theme_mode,
+                value=theme_name,
+                command=lambda selected=theme_name: self.set_appearance(selected),
+            )
+        view_menu.add_cascade(label="Оформление", menu=appearance_menu)
         menu.add_cascade(label="Вид и навигация", menu=view_menu)
 
         profile_menu = tk.Menu(menu, tearoff=False)
