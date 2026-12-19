@@ -168,6 +168,60 @@ def palette_contrast_issues(palette: dict[str, str]) -> list[str]:
 
 _install_semantic_status_tokens()
 
+def _install_material_tokens() -> None:
+    """Add explicit opaque metal, glass and inset-editor materials to every theme."""
+    for theme_name, palette in PALETTES.items():
+        light = theme_name in {"light", "dawn", "sunset"}
+        if light:
+            palette.update({
+                "metal_shadow": "#A8A59B",
+                "metal_edge": "#AAA99F",
+                "metal_top": "#F2F0E8",
+                "metal_bottom": "#C9C8C0",
+                "metal_highlight": "#FFFFFF",
+                "metal_lowlight": "#9C9A91",
+                "metal_lamp": "#777E82",
+                "glass": "#E3EBEE",
+                "glass_top": "#F8FCFD",
+                "glass_bottom": "#CBD9DE",
+                "glass_border": "#9BAEB5",
+                "glass_glint": "#FFFFFF",
+                "editor_bg": "#F4F4F0",
+                "editor_rim": "#B8B9B2",
+                "editor_gutter": "#E4E4DE",
+                "signal_top": "#FFF5C8",
+                "signal_bottom": "#E4B52F",
+                "signal_ink": "#17150E",
+                "danger_top": "#F3C6C0",
+                "danger_bottom": "#BC4E45",
+            })
+        else:
+            palette.update({
+                "metal_shadow": "#030405",
+                "metal_edge": "#58636B",
+                "metal_top": "#3B444B",
+                "metal_bottom": "#1A2025",
+                "metal_highlight": "#82909A",
+                "metal_lowlight": "#090D10",
+                "metal_lamp": "#8EA2AC",
+                "glass": "#26343D",
+                "glass_top": "#40545F",
+                "glass_bottom": "#1A2932",
+                "glass_border": "#657985",
+                "glass_glint": "#9FC5D2",
+                "editor_bg": "#101519",
+                "editor_rim": "#34414A",
+                "editor_gutter": "#1B242A",
+                "signal_top": "#FFF1B5",
+                "signal_bottom": "#DDAF28",
+                "signal_ink": "#17140A",
+                "danger_top": "#F0A39A",
+                "danger_bottom": "#B9433B",
+            })
+
+
+_install_material_tokens()
+
 
 def set_dpi_awareness() -> None:
     """Request per-monitor DPI awareness on Windows before creating Tk."""
