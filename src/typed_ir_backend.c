@@ -307,13 +307,18 @@ ReaperImportStatus reaper_backend_host_c17_emit_typed_ir(
             size_t parameter_index = (size_t)value->immediate;
             if (parameter_index >= function->parameter_count ||
                 module->parameters[function->first_parameter + parameter_index].type_id !=
-                    value->type_id ||
-                !append_format(output, output_capacity, &used,
-                               "    %s v%zu = arg%zu;\n",
-                               c_type, i, parameter_index)) {
+                    value->type_id) {
                 return typed_backend_fail(error, REAPER_IMPORT_VERIFICATION_ERROR,
                                           i,
                                           "Typed IR parameter value could not be mapped to its declared argument",
+                                          output, output_capacity);
+            }
+            if (!append_format(output, output_capacity, &used,
+                               "    %s v%zu = arg%zu;\n",
+                               c_type, i, parameter_index)) {
+                return typed_backend_fail(error, REAPER_IMPORT_CAPACITY_EXCEEDED,
+                                          i,
+                                          "typed C17 output buffer is too small",
                                           output, output_capacity);
             }
         } else if (value->opcode == REAPER_TIR_OP_CONST_I64) {
