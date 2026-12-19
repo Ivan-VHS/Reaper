@@ -1,0 +1,100 @@
+# Hollow / scene_01
+# Executable interpretation of the supplied concept fragment:
+#   Failure (error;)
+#   Concept > Hollow(0, dust, zero)
+#   Go to#scene_01
+#   Calling(Calculate) +++ g(5)
+#
+# Record contracts:
+#   result  = [ok, kind, code, message, value]
+#   concept = [ok, name, seed, material, state]
+#   scene   = [ok, scene_id, phase, value, growth]
+#
+# The source fragment is treated as a small deterministic state machine.
+# "dust" is a material label; "zero" is the initial state; g(n) is a
+# deliberately explicit growth transform (n * 5). No hidden side effects.
+
+craft failure(code, message) {
+    yield [false, "error", code, message, 0]
+}
+
+craft hollow(seed, material, state) {
+    when seed < 0 {
+        yield failure("HOLLOW_NEGATIVE_SEED", "seed must not be negative")
+    }
+    when material == "" {
+        yield failure("HOLLOW_MISSING_MATERIAL", "material is required")
+    }
+    when state == "" {
+        yield failure("HOLLOW_MISSING_STATE", "state is required")
+    }
+    yield [true, "Hollow", "ok", material, seed, state]
+}
+
+craft g(value) {
+    when value < 0 {
+        yield failure("CALCULATE_NEGATIVE_INPUT", "g expects a non-negative value")
+    }
+    yield value * 5
+}
+
+craft calculate(base, growth_input) {
+    when base < 0 {
+        yield failure("CALCULATE_NEGATIVE_BASE", "base must not be negative")
+    }
+    make growth := g(growth_input)
+    when growth[0] == false {
+        yield growth
+    }
+    yield [true, "calculation", "ok", base + growth, growth]
+}
+
+craft enter_scene(scene_id, concept, calculation) {
+    when concept[0] == false {
+        yield concept
+    }
+    when calculation[0] == false {
+        yield calculation
+    }
+    when scene_id != "scene_01" {
+        yield failure("SCENE_NOT_FOUND", "requested scene is not registered")
+    }
+    yield [true, scene_id, "entered", calculation[3], calculation[4]]
+}
+
+craft run_hollow_scene() {
+    make concept := hollow(0, "dust", "zero")
+    make calculation := calculate(0, 5)
+    make scene := enter_scene("scene_01", concept, calculation)
+
+    when scene[0] == false {
+        yield scene
+    }
+
+    yield [
+        true,
+        "Hollow",
+        scene[1],
+        concept[3],
+        concept[5],
+        scene[2],
+        scene[3],
+        scene[4]
+    ]
+}
+
+make outcome := run_hollow_scene()
+
+when outcome[0] == false {
+    emit "Failure(error)"
+    emit outcome
+}
+otherwise {
+    emit "Concept: Hollow"
+    emit "Scene: " ++ outcome[2]
+    emit "Material: " ++ outcome[3]
+    emit "Initial state: " ++ outcome[4]
+    emit "Phase: " ++ outcome[5]
+    emit "Calculate +++ g(5) = " ++ text(outcome[6])
+    emit "Growth contribution: " ++ text(outcome[7])
+}
