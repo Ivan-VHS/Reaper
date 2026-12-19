@@ -41,12 +41,8 @@ def run(payload: dict[str, Any]) -> dict[str, Any]:
         if "response" not in entry:
             raise ApplicationInputError("cached idempotency entry has no response")
         return {
-            "decision": "replay",
-            "request_id": request_id,
-            "response": entry["response"],
-            "fingerprint": fingerprint,
-            "cache_hit": True,
-            "dispatch_performed": False,
+            "decision": "replay", "request_id": request_id, "response": entry["response"],
+            "fingerprint": fingerprint, "cache_hit": True, "dispatch_performed": False,
         }
 
     route_id = None
@@ -83,12 +79,8 @@ def run(payload: dict[str, Any]) -> dict[str, Any]:
         dispatch_performed = True
 
     return {
-        "decision": decision,
-        "request_id": request_id,
-        "route_id": route_id,
-        "response": response,
-        "fingerprint": fingerprint,
-        "cache_hit": False,
+        "decision": decision, "request_id": request_id, "route_id": route_id,
+        "response": response, "fingerprint": fingerprint, "cache_hit": False,
         "dispatch_performed": dispatch_performed,
         "next_cache_entry": {"fingerprint": fingerprint, "response": response},
     }
