@@ -1,5 +1,7 @@
 #include "reaper/compass.h"
 
+#include <stddef.h>
+
 #include <math.h>
 
 #define REAPER_COMPASS_MAX_INPUT 1000000000.0
