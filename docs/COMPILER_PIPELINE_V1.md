@@ -45,7 +45,7 @@ The current end-to-end compiler accepts:
 
 Names resolve in declaration order. Declarations inside a conditional or loop block are local to that block and do not escape it; shadowing an existing name is currently rejected. Binding types are inferred from their initializer. Assignment requires a mutable binding and an exact type match; there are no implicit numeric conversions in this slice.
 
-The parser recognizes a wider grammar than this compiler backend. Syntax such as functions, calls, lists, conditionals, loops, imports and exports is rejected by semantic lowering with an explicit unsupported-feature diagnostic. `yield` is rejected at module scope because the language only permits it inside `craft` functions, and function lowering is not part of this pipeline slice. Decimal literals are also rejected for this backend. A recognized token or parsed AST node does not imply executable compiler support.
+The parser recognizes a wider grammar than this compiler backend. Syntax such as functions, calls, lists, `each`, imports and exports is rejected by semantic lowering with an explicit unsupported-feature diagnostic. `when` / `otherwise` and `loop while` are supported control-flow forms in this slice. `yield` is rejected at module scope because the language only permits it inside `craft` functions, and function lowering is not part of this pipeline slice. Decimal literals are also rejected for this backend. A recognized token or parsed AST node does not imply executable compiler support.
 
 ## Stage contracts
 
