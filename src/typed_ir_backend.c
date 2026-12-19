@@ -21,7 +21,8 @@ static const ReaperTypedIrBackendManifest typed_ir_host_manifest = {
     REAPER_TIR_BACKEND_OP_BIT(REAPER_TIR_OP_ADD_U32) |
     REAPER_TIR_BACKEND_OP_BIT(REAPER_TIR_OP_SUB_U32) |
     REAPER_TIR_BACKEND_OP_BIT(REAPER_TIR_OP_MUL_U32) |
-    REAPER_TIR_BACKEND_OP_BIT(REAPER_TIR_OP_DIV_U32),
+    REAPER_TIR_BACKEND_OP_BIT(REAPER_TIR_OP_DIV_U32) |
+    REAPER_TIR_BACKEND_OP_BIT(REAPER_TIR_OP_PARAMETER),
     REAPER_BACKEND_TIR_TERM_RETURN,
     1u
 };
@@ -109,10 +110,9 @@ const ReaperTypedIrBackendManifest *reaper_backend_host_c17_typed_ir_manifest(vo
 
 /*
  * This is a deliberately bounded v1 lowering boundary:
- * one parameter-free function and one basic block, returning i64 or u32.
- * The verified value subset is i64 CONST/ADD/SUB/MUL/COPY plus u32
- * CONST/ADD/SUB/MUL/DIV/COPY. Machine code and the process ABI remain the
- * responsibility of the selected host C compiler.
+ * one function and one basic block, returning i64 or u32. Typed i64/u32
+ * parameters are lowered to explicit C parameters and PARAMETER SSA values.
+ * The process ABI remains the responsibility of the selected host C compiler.
  */
 ReaperImportStatus reaper_backend_host_c17_emit_typed_ir(
     const ReaperTypedIrModule *module,
@@ -146,13 +146,12 @@ ReaperImportStatus reaper_backend_host_c17_emit_typed_ir(
         );
     }
 
-    if (module->function_count != 1u || module->block_count != 1u ||
-        module->parameter_count != 0u) {
+    if (module->function_count != 1u || module->block_count != 1u) {
         return typed_backend_fail(
             error,
             REAPER_IMPORT_UNSUPPORTED,
             0u,
-            "host C17 Typed IR backend requires one parameter-free function and one block",
+            "host C17 Typed IR backend requires one function and one basic block",
             output,
             output_capacity
         );
@@ -162,6 +161,38 @@ ReaperImportStatus reaper_backend_host_c17_emit_typed_ir(
     const ReaperTypedIrBlock *block = &module->blocks[0];
     const ReaperTypedIrType *return_type =
         typed_ir_find_type(module, function->return_type_id);
+
+    if (function->first_parameter != 0u ||
+        function->parameter_count != module->parameter_count) {
+        return typed_backend_fail(
+            error,
+            REAPER_IMPORT_UNSUPPORTED,
+            0u,
+            "host C17 Typed IR backend requires a contiguous parameter table owned by its only function",
+            output,
+            output_capacity
+        );
+    }
+    for (size_t parameter_index = 0u;
+         parameter_index < function->parameter_count;
+         ++parameter_index) {
+        const ReaperTypedIrParameter *parameter =
+            &module->parameters[function->first_parameter + parameter_index];
+        const ReaperTypedIrType *parameter_type =
+            typed_ir_find_type(module, parameter->type_id);
+        if (parameter_type == NULL ||
+            (parameter_type->kind != REAPER_TIR_TYPE_I64 &&
+             parameter_type->kind != REAPER_TIR_TYPE_U32)) {
+            return typed_backend_fail(
+                error,
+                REAPER_IMPORT_UNSUPPORTED,
+                parameter_index,
+                "host C17 Typed IR backend supports only i64 and u32 parameters",
+                output,
+                output_capacity
+            );
+        }
+    }
     if (function->block_count != 1u || function->entry_block_id != block->id ||
         block->terminator != REAPER_TIR_TERM_RETURN ||
         return_type == NULL ||
@@ -227,9 +258,33 @@ ReaperImportStatus reaper_backend_host_c17_emit_typed_ir(
         "    if (b == 0u) return 0;\n"
         "    *out = a / b; return 1;\n"
         "}\n\n"
-        "int reaper_generated_typed_ir_entry(int64_t *result) {\n"
-        "    if (result == 0) return 0;\n")) {
+        "int reaper_generated_typed_ir_entry(int64_t *result")) {
         return typed_backend_fail(error, REAPER_IMPORT_CAPACITY_EXCEEDED, 0u,
+                                  "typed C17 output buffer is too small",
+                                  output, output_capacity);
+    }
+
+    for (size_t parameter_index = 0u;
+         parameter_index < function->parameter_count;
+         ++parameter_index) {
+        const ReaperTypedIrParameter *parameter =
+            &module->parameters[function->first_parameter + parameter_index];
+        const ReaperTypedIrType *parameter_type =
+            typed_ir_find_type(module, parameter->type_id);
+        const char *parameter_c_type =
+            parameter_type->kind == REAPER_TIR_TYPE_U32 ? "uint32_t" : "int64_t";
+        if (!append_format(output, output_capacity, &used,
+                           ", %s arg%zu", parameter_c_type, parameter_index)) {
+            return typed_backend_fail(error, REAPER_IMPORT_CAPACITY_EXCEEDED,
+                                      parameter_index,
+                                      "typed C17 output buffer is too small",
+                                      output, output_capacity);
+        }
+    }
+    if (!append_text(output, output_capacity, &used,
+                     ") {\n    if (result == 0) return 0;\n")) {
+        return typed_backend_fail(error, REAPER_IMPORT_CAPACITY_EXCEEDED,
+                                  function->parameter_count,
                                   "typed C17 output buffer is too small",
                                   output, output_capacity);
     }
@@ -248,7 +303,20 @@ ReaperImportStatus reaper_backend_host_c17_emit_typed_ir(
         }
         c_type = value_type->kind == REAPER_TIR_TYPE_U32 ? "uint32_t" : "int64_t";
 
-        if (value->opcode == REAPER_TIR_OP_CONST_I64) {
+        if (value->opcode == REAPER_TIR_OP_PARAMETER) {
+            size_t parameter_index = (size_t)value->immediate;
+            if (parameter_index >= function->parameter_count ||
+                module->parameters[function->first_parameter + parameter_index].type_id !=
+                    value->type_id ||
+                !append_format(output, output_capacity, &used,
+                               "    %s v%zu = arg%zu;\n",
+                               c_type, i, parameter_index)) {
+                return typed_backend_fail(error, REAPER_IMPORT_VERIFICATION_ERROR,
+                                          i,
+                                          "Typed IR parameter value could not be mapped to its declared argument",
+                                          output, output_capacity);
+            }
+        } else if (value->opcode == REAPER_TIR_OP_CONST_I64) {
             char literal[64];
             if (!format_i64(value->immediate, literal, sizeof(literal)) ||
                 !append_format(output, output_capacity, &used,
