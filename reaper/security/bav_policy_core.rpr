@@ -7,7 +7,7 @@ craft component_verdict(component) {
 }
 
 craft component_risk(component) {
-    yield to_int(get(component, "risk_score", -1), -1)
+    yield to_int(get(component, "risk_score", -1))
 }
 
 craft invalid_component(component) {
@@ -76,7 +76,7 @@ export craft evaluate(report) {
         yield [false, "BAV-R006", "findings collection is invalid"]
     }
     make findings_count := len(findings)
-    when to_int(get(report, "findings_count", -1), -1) != findings_count {
+    when to_int(get(report, "findings_count", -1)) != findings_count {
         yield [false, "BAV-R007", "finding count does not match the report"]
     }
 
@@ -84,7 +84,7 @@ export craft evaluate(report) {
     when expected_risk < 0 or expected_risk > 100 {
         yield [false, "BAV-R008", "component risk score is outside 0..100"]
     }
-    when to_int(get(report, "risk_score", -1), -1) != expected_risk {
+    when to_int(get(report, "risk_score", -1)) != expected_risk {
         yield [false, "BAV-R009", "aggregate risk score does not match component scores"]
     }
 
