@@ -985,6 +985,17 @@ class Interpreter:
                     return to_integer(fallback)
                 raise
 
+        def to_float_value(value: Any) -> float:
+            if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+                raise TypeError("expected a number or decimal numeric text")
+            try:
+                result = float(value.strip()) if isinstance(value, str) else float(value)
+            except (ValueError, OverflowError) as error:
+                raise ValueError("value must be valid numeric text") from error
+            if not math.isfinite(result):
+                raise ValueError("number must be finite")
+            return result
+
         def integer(value: Any, label: str) -> int:
             if isinstance(value, bool) or not isinstance(value, int):
                 raise TypeError(f"{label} must be a whole number")
@@ -1231,9 +1242,8 @@ class Interpreter:
         register("map_values", map_values_transform, 2, 2)
         register("split_limit", split_limit, 3, 3)
         register("is_finite", is_finite_value, 1, 1)
-        register("to_int", to_int_value, 1, 1)
         register("to_float", to_float_value, 1, 1)
-        register("try_int", lambda value: parse_result(to_int_value, value), 1, 1)
+        register("try_int", lambda value: parse_result(to_integer, value), 1, 1)
         register("try_float", lambda value: parse_result(to_float_value, value), 1, 1)
         register("parse_rfc3339", parse_rfc3339_value, 1, 1)
         register("try_rfc3339", lambda value: parse_result(parse_rfc3339_value, value), 1, 1)
