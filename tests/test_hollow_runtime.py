@@ -35,23 +35,26 @@ emit hollow_reason(absent)
         output = self.run_hollow("""
 make value := hollow_vacant("expired", "cache.entry")
 make inspected := hollow_read(value)
+make optional := hollow_to_option(value)
 emit inspected[0]
 emit inspected[1]
 emit hollow_origin(value)
-emit hollow_to_option(value)
+emit option_is_none(optional)
 """)
-        self.assertEqual(output, ["false", "expired", "cache.entry", "nothing"])
+        self.assertEqual(output, ["false", "expired", "cache.entry", "true"])
 
     def test_present_value_round_trips_without_truthiness_coercion(self) -> None:
         output = self.run_hollow("""
 make value := hollow_present(false, nothing)
 make inspected := hollow_read(value)
+make optional := hollow_to_option(value)
 emit hollow_valid(value)
 emit inspected[0]
 emit inspected[1]
-emit hollow_to_option(value)
+emit option_is_some(optional)
+emit option_value(optional)
 """)
-        self.assertEqual(output, ["true", "true", "false", "false"])
+        self.assertEqual(output, ["true", "true", "false", "true", "false"])
 
     def test_unknown_vacancy_reason_is_rejected(self) -> None:
         with self.assertRaisesRegex(ReaperRuntimeError, "Hollow reason is not registered"):
