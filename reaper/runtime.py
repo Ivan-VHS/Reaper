@@ -397,6 +397,8 @@ class Interpreter:
             environment.define(node.value, value, mutable=True, register=True)
         elif node.kind == "change":
             environment.change(node.value, self._evaluate(children[0], environment), node.token, self.filename)
+        elif node.kind == "break":
+            raise _BreakSignal()
         elif node.kind == "continue":
             raise _ContinueSignal()
         elif node.kind == "emit":
@@ -456,6 +458,8 @@ class Interpreter:
                     result = self._execute_block(children[1], scope)
                 except _ContinueSignal:
                     continue
+                except _BreakSignal:
+                    break
             return result
         elif node.kind == "while":
             result = None
@@ -465,6 +469,8 @@ class Interpreter:
                     result = self._execute_block(children[1], environment)
                 except _ContinueSignal:
                     continue
+                except _BreakSignal:
+                    break
             return result
         elif node.kind == "expression":
             return self._evaluate(children[0], environment)

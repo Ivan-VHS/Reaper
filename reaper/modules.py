@@ -83,11 +83,12 @@ class ModuleLoader:
         try:
             self.interpreter.filename = target_name
             tree = parse(source, target_name)
-            if tree.source_buffer is not None:
+            source_buffer = getattr(tree, "source_buffer", None)
+            if source_buffer is not None:
                 if self.interpreter.source_map is None:
-                    self.interpreter.source_map = SourceMap.from_buffers([tree.source_buffer])
+                    self.interpreter.source_map = SourceMap.from_buffers([source_buffer])
                 else:
-                    self.interpreter.source_map.add(tree.source_buffer)
+                    self.interpreter.source_map.add(source_buffer)
             self.interpreter._execute_block(tree, module_env, create_scope=False)
             missing = sorted(name for name in module_env.exports if name not in module_env.values)
             if missing:

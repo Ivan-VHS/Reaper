@@ -198,6 +198,11 @@ class Parser:
             return Node("yield", token, children=[self._expression()])
         if self._match("CRAFT", "SCENARIO"):
             return self._function_declaration(self._previous())
+        if self._match("BREAK"):
+            token = self._previous()
+            if self.loop_depth == 0:
+                raise self._error(token, "'break' can only be used inside a loop")
+            return Node("break", token)
         if self._match("CONTINUE"):
             token = self._previous()
             if self.loop_depth == 0:
