@@ -1125,6 +1125,52 @@ class Interpreter:
             option = require_option(value)
             return option.value if option.is_some else fallback
 
+        def option_map(value: Any, function: Any) -> OptionValue:
+            """Transform a present value without evaluating the callback for None."""
+            option = require_option(value)
+            callback(function)
+            if not option.is_some:
+                return option
+            token = Token("BUILTIN", "option_map", 1, 1)
+            mapped = self._call(function, [option.value], token)
+            return OptionValue.some(mapped)
+
+        def option_and_then(value: Any, function: Any) -> OptionValue:
+            """Chain an Option-returning function and stop at the first None."""
+            option = require_option(value)
+            callback(function)
+            if not option.is_some:
+                return option
+            token = Token("BUILTIN", "option_and_then", 1, 1)
+            return require_option(self._call(function, [option.value], token))
+
+        def option_or_else(value: Any, fallback: Any) -> OptionValue:
+            """Create a fallback Option only when the original value is None."""
+            option = require_option(value)
+            callback(fallback)
+            if option.is_some:
+                return option
+            token = Token("BUILTIN", "option_or_else", 1, 1)
+            return require_option(self._call(fallback, [], token))
+
+        def result_and_then(value: Any, function: Any) -> ResultValue:
+            """Chain a Result-returning function and preserve an earlier Err."""
+            result = require_result(value)
+            callback(function)
+            if not result.is_ok:
+                return result
+            token = Token("BUILTIN", "result_and_then", 1, 1)
+            return require_result(self._call(function, [result.value], token))
+
+        def result_recover(value: Any, recover: Any) -> ResultValue:
+            """Recover an Err with a function that must return another Result."""
+            result = require_result(value)
+            callback(recover)
+            if result.is_ok:
+                return result
+            token = Token("BUILTIN", "result_recover", 1, 1)
+            return require_result(self._call(recover, [result.error], token))
+
         def map_ok(value: Any, function: Any) -> ResultValue:
             result = require_result(value)
             callback(function)
@@ -1175,6 +1221,11 @@ class Interpreter:
         register("option_is_none", lambda value: not require_option(value).is_some, 1, 1)
         register("option_value", option_value, 1, 1)
         register("option_or", option_or, 2, 2)
+        register("option_map", option_map, 2, 2)
+        register("option_and_then", option_and_then, 2, 2)
+        register("option_or_else", option_or_else, 2, 2)
+        register("result_and_then", result_and_then, 2, 2)
+        register("result_recover", result_recover, 2, 2)
         register("map_ok", map_ok, 2, 2)
         register("map_err", map_err, 2, 2)
         register("zip_ok", lambda left, right: zip_results([left, right]), 2, 2)
