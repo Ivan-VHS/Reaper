@@ -37,6 +37,29 @@ class ProductRegistryTests(unittest.TestCase):
         self.assertEqual(result["execution_order"], ["compile", "test", "package"])
         self.assertTrue(result["dry_run"])
 
+    def test_dropaul_executes_registered_product_operations_after_approval(self):
+        result = run_product("Dropaul", "plan_workflow", execute=True,
+            approval={"approved": True, "scope": "registered-product-operations", "acknowledged_risks": True},
+            steps=[
+                {"id": "inspect", "depends_on": [], "product": "Operandu",
+                 "operation": "inspect_value", "payload": {"value": {"answer": 42}}},
+                {"id": "lint", "depends_on": ["inspect"], "product": "Dilly",
+                 "operation": "lint_design_tokens", "payload": {"tokens": {"surface": "#000000"}}},
+            ])
+        self.assertFalse(result["dry_run"])
+        self.assertTrue(result["execution_performed"])
+        self.assertEqual(result["execution_order"], ["inspect", "lint"])
+        self.assertEqual(result["results"]["inspect"]["type"], "mapping")
+        self.assertEqual(result["completed_count"], 2)
+
+    def test_dropaul_execution_requires_approval_and_registered_operations(self):
+        with self.assertRaisesRegex(ProductError, "approval"):
+            run_product("Dropaul", "plan_workflow", execute=True, steps=[])
+        with self.assertRaisesRegex(ProductError, "unsupported operation"):
+            run_product("Dropaul", "plan_workflow", execute=True,
+                approval={"approved": True, "scope": "registered-product-operations", "acknowledged_risks": True},
+                steps=[{"id": "bad", "product": "Operandu", "operation": "eval", "payload": {}}])
+
     def test_cli_lists_products(self):
         from contextlib import redirect_stdout
         from io import StringIO
