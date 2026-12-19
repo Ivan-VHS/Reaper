@@ -18,6 +18,7 @@ class SourceSpan:
     byte_start: int = 0
     byte_end: int = 0
     source_id: str = "<memory>"
+    syntax_mode: str = "classic"
 
     def __post_init__(self) -> None:
         values = (
@@ -28,6 +29,8 @@ class SourceSpan:
             raise TypeError("source span coordinates must be integers")
         if not isinstance(self.source_id, str) or not self.source_id:
             raise ValueError("source_id must be non-empty text")
+        if not isinstance(self.syntax_mode, str) or not self.syntax_mode:
+            raise ValueError("syntax_mode must be non-empty text")
         if self.start < 0 or self.end < self.start:
             raise ValueError("source span character offsets must be a valid half-open range")
         if self.byte_start < 0 or self.byte_end < self.byte_start:
@@ -88,6 +91,11 @@ class LineIndex:
                 self._line_start_chars.append(char_index + 1)
                 self._line_start_bytes.append(byte_offset)
 
+    @property
+    def line_starts(self) -> tuple[int, ...]:
+        """Zero-based Python character offsets of each line start."""
+        return tuple(self._line_start_chars)
+
     def line_text(self, line: int) -> str:
         if line < 1 or line > len(self._lines):
             return ""
@@ -134,14 +142,49 @@ class SourceBuffer:
     source_id: str
     text: str
     line_index: LineIndex
+    syntax_mode: str = "classic"
 
     @classmethod
-    def from_text(cls, text: str, source_id: str = "<memory>") -> "SourceBuffer":
+    def from_text(
+        cls,
+        text: str,
+        source_id: str = "<memory>",
+        syntax_mode: str = "classic",
+    ) -> "SourceBuffer":
         if not isinstance(text, str):
             raise TypeError("source buffer text must be text")
         if not isinstance(source_id, str) or not source_id:
             raise ValueError("source buffer identity must be non-empty text")
-        return cls(source_id, text, LineIndex(text))
+        if not isinstance(syntax_mode, str) or not syntax_mode:
+            raise ValueError("source buffer syntax mode must be non-empty text")
+        return cls(source_id, text, LineIndex(text), syntax_mode)
+
+    def span(self, start: int, end: int) -> SourceSpan:
+        """Create a source span from zero-based Python character offsets."""
+        if type(start) is not int or type(end) is not int:
+            raise TypeError("source span offsets must be integers")
+        if start < 0 or end < start or end > len(self.text):
+            raise ValueError("source span offsets lie outside the source buffer")
+
+        def coordinates(offset: int) -> tuple[int, int]:
+            line_index = 0
+            for index, line_start in enumerate(self.line_index._line_start_chars):
+                if line_start > offset:
+                    break
+                line_index = index
+            return (
+                line_index + 1,
+                offset - self.line_index._line_start_chars[line_index] + 1,
+            )
+
+        line, column = coordinates(start)
+        end_line, end_column = coordinates(end)
+        byte_start = len(self.text[:start].encode("utf-8"))
+        byte_end = len(self.text[:end].encode("utf-8"))
+        return SourceSpan(
+            start, end, line, column, end_line, end_column,
+            byte_start, byte_end, self.source_id, self.syntax_mode,
+        )
 
     @property
     def byte_length(self) -> int:

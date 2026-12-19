@@ -1,5 +1,5 @@
 import unittest
-from reaper.language_service import LanguageService, LanguagePluginRegistry
+from reaper.language_service import LanguageService, LanguagePluginRegistry, _offset
 from reaper.lsp import LspServer
 
 class WorkbenchTests(unittest.TestCase):
@@ -63,10 +63,10 @@ reg total := 1
             self.service.workspace_symbols("", limit=501)
 
     def test_navigation_references_and_rename_validation(self):
-        uri="file:///x.rpr"; self.s.open(uri,"make total := 1\nemit total"); self.s.analyze(uri)
-        self.assertEqual(len(self.s.references(uri,"total")),2)
-        self.assertEqual(len(self.s.rename(uri,"total","sum")),2)
-        with self.assertRaises(ValueError): self.s.rename(uri,"total","when")
+        uri="file:///x.rpr"; self.service.open(uri,"make total := 1\nemit total"); self.service.analyze(uri)
+        self.assertEqual(len(self.service.references(uri,"total")),2)
+        self.assertEqual(len(self.service.rename(uri,"total","sum")),2)
+        with self.assertRaises(ValueError): self.service.rename(uri,"total","when")
     def test_incremental_change_rejects_stale_version(self):
         uri = "file:///x.rpr"
         self.service.open(uri, "emit 1", 1)

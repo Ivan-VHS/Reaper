@@ -165,7 +165,7 @@ def _scan(snapshot):
                 (explain_diagnostic(item.code, profile.locale) or {}).get("help"),
                 source_span,
                 "typecheck",
-                source_span.syntax_mode if source_span is not None else buffer.syntax_mode,
+                getattr(source_span, "syntax_mode", buffer.syntax_mode),
             ))
     except (ReaperError, ValueError) as error:
         raw = str(error)

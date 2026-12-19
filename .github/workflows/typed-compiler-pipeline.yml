@@ -23,6 +23,8 @@ on:
       - "reaper/vm.py"
       - "reaper/memory.py"
       - "reaper/source.py"
+      - "reaper/language_service.py"
+      - "tests/test_language_service.py"
       - "tests/test_language_service.py"
       - "tests/test_source_buffer.py"
       - "tests/test_language_v2.py"
@@ -60,6 +62,8 @@ on:
       - "reaper/vm.py"
       - "reaper/memory.py"
       - "reaper/source.py"
+      - "reaper/language_service.py"
+      - "tests/test_language_service.py"
       - "tests/test_language_service.py"
       - "tests/test_source_buffer.py"
       - "tests/test_language_v2.py"
@@ -106,6 +110,8 @@ jobs:
         run: python -m unittest discover -s tests -p test_resources.py
       - name: Verify source buffers, byte spans and UTF-16 LSP projection
         run: python -m unittest discover -s tests -p test_source_buffer.py
+      - name: Verify language service and LSP integration
+        run: python -m unittest discover -s tests -p test_language_service.py
       - name: Verify language service and LSP integration
         run: python -m unittest discover -s tests -p test_language_service.py
       - name: Compile and execute the generated C17 control-flow program
