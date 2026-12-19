@@ -1,13 +1,13 @@
-# DAK target: boot-info v1 contract
+# Duck target: boot-info v1 contract
 
 **Status:** executable scalar specification and reference/AOT conformance fixtures  
 **Runtime:** Reaper reference interpreter and experimental C17 AOT subset  
-**Target OS:** DAK  
+**Target OS:** Duck  
 **Source:** `targets/dak/boot_contract_v1.rpr`
 
 ## Purpose
 
-This target brings a bounded part of DAK's boot handoff contract into Reaper source. It models the fixed-width unsigned address arithmetic used by `foundation/boot_info.c` without relying on Reaper's signed i64 arithmetic: each u64 value is represented as a pair of validated u32 words.
+This target brings a bounded part of Duck's boot handoff contract into Reaper source. It models the fixed-width unsigned address arithmetic used by `foundation/boot_info.c` without relying on Reaper's signed i64 arithmetic: each u64 value is represented as a pair of validated u32 words.
 
 The source covers:
 
@@ -18,7 +18,7 @@ The source covers:
 - exact 32-by-32-bit multiplication into a u64 pair for framebuffer-size validation;
 - framebuffer completeness, pitch, pixel format and backing-size checks;
 - the v1 handoff header version, fixed structure-size and memory-region-count checks;
-- a two-region fixture validator whose status values match the existing DAK C contract.
+- a two-region fixture validator whose status values match the existing Duck C contract.
 
 ## Verification
 
@@ -30,7 +30,7 @@ python -m reaper --check --syntax-only targets/dak/boot_contract_v1.rpr
 python -m reaper targets/dak/boot_contract_v1.rpr
 ```
 
-The DAK superproject runs the same fixture matrix beside the C implementation. Its CTest bridge compares the exact status stream from the Reaper reference runtime, the Reaper native executable and a C harness linked to `dak_boot_contract`.
+The Duck repository runs the same fixture matrix beside the C implementation. Its CTest bridge compares the exact status stream from the Reaper reference runtime, the Reaper native executable and a C harness linked to `dak_boot_contract`.
 
 ## Deliberate boundary
 
@@ -38,4 +38,4 @@ This is not yet a replacement for `foundation/boot_info.c` and is not a freestan
 
 The fixture validator currently models two memory regions because the checked scalar subset has no array/record representation. The reusable region helpers operate on full split-u64 values, while the C implementation remains authoritative for arbitrary maps up to `DAK_BOOT_MAX_MEMORY_REGIONS`.
 
-The next safe expansion gate is to add typed records and bounded collections to Reaper, expose a versioned DAK boot ABI declaration, and then extend differential tests to arbitrary 1–256 entry maps before considering a freestanding backend. Until those gates pass, DAK keeps its tested C boot contract and Reaper provides a second, independently executable specification.
+The next safe expansion gate is to add typed records and bounded collections to Reaper, expose a versioned Duck boot ABI declaration, and then extend differential tests to arbitrary 1–256 entry maps before considering a freestanding backend. Until those gates pass, Duck keeps its tested C boot contract and Reaper provides a second, independently executable specification.
