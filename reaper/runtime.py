@@ -212,11 +212,11 @@ class Interpreter:
         max_open_resources: int = 64,
         debugger: RuntimeDebugger | None = None,
         consent_authority: ConsentAuthority | None = None,
-        override_authority: OverrideAuthority | None = None,
         maza_poll_interval_ms: int = 1_000,
         capsule_root: str | None = None,
         max_capsule_bytes: int = 8 * 1024 * 1024,
         max_capsule_snapshots: int = 16,
+        override_authority: OverrideAuthority | None = None,
     ) -> None:
         if (
             max_steps < 1
