@@ -1,3 +1,6 @@
+- [Product naming standard](PRODUCT_NAMING_STANDARD.md) — canonical product spellings, capitalization and compatibility rules.
+- [Product naming audit — 2026-12](PRODUCT_NAMING_AUDIT_2026-12.md) — reviewed portfolio identities, corrections, exceptions and verification scope.
+
 # Reaper documentation
 
 ## Documentation governance
