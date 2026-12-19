@@ -35,3 +35,5 @@ DAK owns OS/kernel policy; Pytyliki owns hardware characterization; VentuSample 
 ## Application access and writable development
 
 Reaper Studio and every first-party Reaper application are **read/write applications**. Users MUST be able to create, edit and save projects, source files, workspace settings, run configurations, build/test profiles, debugger state, notes and generated artifacts within a selected workspace. Compiler diagnostics and static inspection remain read-only operations over their inputs; Studio's editing, refactoring, save and build-output workflows make the product writable. Host process execution and filesystem access remain scoped and explicit, not globally disabled.
+
+Normative access rule: [Universal Application Access Policy v1](https://github.com/Ivan-VHS/DAK/blob/main/docs/APPLICATION_ACCESS_POLICY_V1.md) applies to this product and every application across the Ivan-VHS ecosystem. Every application must have meaningful writable application-owned state; `read-only` is operation-level only.
