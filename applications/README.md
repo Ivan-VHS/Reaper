@@ -45,3 +45,18 @@ The `checks.rpr` files define smoke-check scenarios, but those scenarios have no
 - `DEPRECATED` — superseded.
 
 A descriptor, payload validator or smoke scenario is not proof of an operational DAK application.
+
+## Writable workflows required for every Reaper application
+
+Each of these six application foundations MUST own useful writable state. The following are required product workflows, not a claim that their persistence adapters are already implemented; the current contracts list local storage adapters as pending.
+
+| Application | Required writable state |
+|---|---|
+| Omni | Workspaces, registry annotations, saved routing profiles, user preferences and recovery snapshots. |
+| Pomni | Notes, tasks, reminders, calendar entries, tags, collections and personal knowledge records. |
+| LoLo | Contact profiles, conversation drafts, local outbox entries, sharing decisions and archived threads. |
+| PePe | Asset collections, tags, metadata annotations, saved searches, organization rules and export manifests. |
+| Hyper-kinetic Charge | User-owned performance profiles, benchmark history, saved comparisons and operator notes; host telemetry remains read-only input. |
+| Judo | Security review cases, permission annotations, capability-change proposals, incident notes and exported reports; proposals do not grant privileges by themselves. |
+
+A product's host-facing or diagnostic input may be read-only while its own workspace remains writable. The missing persistence adapters are capability-level implementation gaps, not permission to ship a globally read-only app.
