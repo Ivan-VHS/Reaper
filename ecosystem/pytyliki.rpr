@@ -4,10 +4,10 @@
 export make REPOSITORY_ID := "pytyliki"
 export make REPOSITORY_SCHEMA := "reaper.peer.pytyliki.v2"
 export make SYSTEMS := [
-    ["PYT-01", "Processor profile", "Validate read-only CPU, memory and target metadata", "pytyliki.profile.v1"],,
-    ["PYT-02", "Measurement planner", "Plan bounded CPU, memory or numerical measurement runs", "pytyliki.measurement-plan.v1"],,
-    ["PYT-03", "Measurement evidence", "Validate a host-bound measurement result envelope", "pytyliki.report.v1"],,
-    ["PYT-04", "Memory admission", "Admit a bounded workload against reported memory", "pytyliki.memory-budget.v1"],,
+    ["PYT-01", "Processor profile", "Validate read-only CPU, memory and target metadata", "pytyliki.profile.v1", "validate_profile", "reference_runtime_contract"],
+    ["PYT-02", "Measurement planner", "Plan bounded CPU, memory or numerical measurement runs", "pytyliki.measurement-plan.v1", "measurement_plan", "reference_runtime_contract"],
+    ["PYT-03", "Measurement evidence", "Validate a host-bound measurement result envelope", "pytyliki.report.v1", "validate_measurement", "reference_runtime_contract"],
+    ["PYT-04", "Memory admission", "Admit a bounded workload against reported memory", "pytyliki.memory-budget.v1", "memory_budget_admit", "reference_runtime_contract"],
     ["PYT-05", "Native ABI compatibility", "Check explicit provider/consumer ABI version compatibility", "pytyliki.c-abi.v1", "abi_compatible", "reference_runtime_contract"],
     ["PYT-006", "Processor Profile", "Validate the versioned Processor / Processor Profile handoff record; peer execution remains authoritative.", "pytyliki.system.006.v2", "system_006_processor_profile", "reference_runtime_contract"],
     ["PYT-007", "Core Count", "Validate the versioned Processor / Core Count handoff record; peer execution remains authoritative.", "pytyliki.system.007.v2", "system_007_core_count", "reference_runtime_contract"],
