@@ -29,6 +29,11 @@ def default_recovery_path() -> Path:
     return root / "ReaperStudio" / "recovery.json"
 
 
+def text_digest(content: str) -> str:
+    """Hash the exact text held by the editor or written to disk."""
+    return hashlib.sha256(content.encode("utf-8")).hexdigest()
+
+
 def file_digest(path: Path) -> str | None:
     """Hash a file incrementally; return None when it cannot be read."""
     digest = hashlib.sha256()
@@ -66,6 +71,7 @@ class RecoveryStore:
         except UnicodeError:
             return False
         if len(encoded) > MAX_SNAPSHOT_BYTES:
+            self.clear()
             return False
         if baseline_digest is not None and (
             len(baseline_digest) != 64
