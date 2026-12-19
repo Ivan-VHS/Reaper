@@ -1,0 +1,98 @@
+# BAV policy core v1 — executed by the Reaper reference runtime.
+# This module validates the merged engine report and independently derives
+# the final verdict. It never reads files, runs commands or performs actions.
+
+craft component_verdict(component) {
+    yield get(component, "verdict", "unknown")
+}
+
+craft component_risk(component) {
+    yield to_int(get(component, "risk_score", -1), -1)
+}
+
+craft invalid_component(component) {
+    when kind(component) != "map" {
+        yield true
+    }
+    make verdict := component_verdict(component)
+    when verdict != "clear" and verdict != "review" and verdict != "blocked" {
+        yield true
+    }
+    make risk := component_risk(component)
+    when risk < 0 or risk > 100 {
+        yield true
+    }
+    yield false
+}
+
+craft has_verdict(components, target) {
+    make found := false
+    each component in values(components) {
+        when component_verdict(component) == target {
+            change found := true
+        }
+    }
+    yield found
+}
+
+craft maximum_risk(components) {
+    make maximum := 0
+    each component in values(components) {
+        make risk := component_risk(component)
+        when risk < 0 or risk > 100 {
+            yield -1
+        }
+        when risk > maximum {
+            change maximum := risk
+        }
+    }
+    yield maximum
+}
+
+export craft evaluate(report) {
+    when kind(report) != "map" {
+        yield [false, "BAV-R001", "report must be a map"]
+    }
+    when get(report, "schema", "") != "bav.security.report.v1" {
+        yield [false, "BAV-R002", "unsupported report schema"]
+    }
+
+    make components := get(report, "components", nothing)
+    when kind(components) != "map" {
+        yield [false, "BAV-R003", "component report is missing or invalid"]
+    }
+    when not has_key(components, "beelzebul") or not has_key(components, "java_guard") {
+        yield [false, "BAV-R004", "required security engine report is missing"]
+    }
+
+    make component_rows := values(components)
+    make invalid_rows := component_rows :: filter(invalid_component)
+    when len(invalid_rows) > 0 {
+        yield [false, "BAV-R005", "component verdict or risk score is invalid"]
+    }
+
+    make findings := get(report, "findings", nothing)
+    when kind(findings) != "list" {
+        yield [false, "BAV-R006", "findings collection is invalid"]
+    }
+    make findings_count := len(findings)
+    when to_int(get(report, "findings_count", -1), -1) != findings_count {
+        yield [false, "BAV-R007", "finding count does not match the report"]
+    }
+
+    make expected_risk := maximum_risk(components)
+    when expected_risk < 0 or expected_risk > 100 {
+        yield [false, "BAV-R008", "component risk score is outside 0..100"]
+    }
+    when to_int(get(report, "risk_score", -1), -1) != expected_risk {
+        yield [false, "BAV-R009", "aggregate risk score does not match component scores"]
+    }
+
+    when has_verdict(components, "blocked") {
+        yield [true, "blocked", expected_risk, findings_count]
+    }
+    when has_verdict(components, "review") or findings_count > 0 {
+        yield [true, "review", expected_risk, findings_count]
+    }
+    yield [true, "clear", expected_risk, findings_count]
+}
