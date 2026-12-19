@@ -15,12 +15,12 @@
       "status": "implemented_reference"
     },
     {
-      "path": "../../../../language/hollow_vocabulary.v1.json",
+      "path": "language/hollow_vocabulary.v1.json",
       "role": "128 exact semantic synonyms",
       "status": "catalogued"
     },
     {
-      "path": "../../../../language/hollow_subsystems.v1.json",
+      "path": "language/hollow_subsystems.v1.json",
       "role": "16 subsystem contracts",
       "status": "catalogued"
     }
