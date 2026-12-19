@@ -105,6 +105,10 @@ class RepositoryFederationTests(unittest.TestCase):
         legacy = json.loads((ROOT / "ecosystem" / "repository_federation.v2.json").read_text(encoding="utf-8"))
         self.assertEqual(legacy["total_systems"], 45)
         self.assertEqual(legacy["schema"], "reaper.repository-federation.v2")
+        legacy_source = (ROOT / "backend" / "repository_federation.v2.rpr").read_text(encoding="utf-8")
+        self.assertNotIn('import "../ecosystem/', legacy_source)
+        self.assertIn('REPOSITORY_FEDERATION_SCHEMA := "reaper.repository-federation.v2"', legacy_source)
+        self.assertIn('legacy_federation["validate_repository_federation"]()', self.smoke)
 
 
 if __name__ == "__main__":
