@@ -26,6 +26,13 @@ The root [README](../README.md) describes the language, current implementation m
 ## Language authority
 
 - [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md) — normative behavior for the currently supported `.rpr` language slice.
+- [Единые compiler contracts v2](REAPER_COMPILER_CONTRACTS_V2_RU.md) — Type Model, Diagnostic v2, UTF-8 SourceMap, Typed AST v2 и Canonical IR v2.
+- [P1 Developer Experience](REAPER_P1_DEVELOPER_EXPERIENCE_V1_RU.md) — formatter, IntelliSense, semantic editor services и учебная траектория.
+- [Первые 30 минут с Reaper](REAPER_GETTING_STARTED_RU.md) — короткий исполняемый маршрут для новичка.
+- [P2 Types, Hollow, Result/Option, matching, generics и DSL](REAPER_P2_TYPES_PATTERNS_DSL_V1_RU.md) — языковые типы и честная карта зрелости.
+- [P3 Streaming, async и concurrency](REAPER_P3_STREAM_ASYNC_CONCURRENCY_V1_RU.md) — bounded streams, backpressure, task scopes и scheduler.
+- [P4 Macros, incremental build и self-hosting](REAPER_P4_MACROS_INCREMENTAL_SELFHOST_V1_RU.md) — hygiene, cache invalidation и bootstrap gates.
+- [Machine-readable language contracts](../spec/language/README.md) — JSON Schemas для P0–P4.
 - [Reaper Language Experience Profile v1](REAPER_LANGUAGE_EXPERIENCE_PROFILE_V1_RU.md) — единый инженерный стандарт восьми качеств языка: простота, обучаемость, выразительность, потоковость, свобода синтаксиса и доказуемая зрелость.
 - [Universal language expansion v1](REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md) — target design for a general-purpose `.rpr` language, native systems programming, kernel/firmware, hosted applications, runtime profiles and complete backend gates; specification only.
 - [Language grammar v1](REAPER_LANGUAGE_GRAMMAR_V1.md) — lexer profile and accepted grammar.
