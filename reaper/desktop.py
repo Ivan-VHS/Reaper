@@ -107,14 +107,6 @@ class ReaperStudio(tk.Tk):
         self._theme_mode.set(self._theme_name)
         self._configure_styles()
         self._apply_editor_visuals()
-        if hasattr(self, "status_text"):
-            self.status_text.set(f"Appearance · {self._theme_name}")
-        elif hasattr(self, "status"):
-            try:
-                self.status.configure(text=f"Appearance · {self._theme_name}")
-            except tk.TclError:
-                pass
-
     def _configure_styles(self) -> None:
         style = ttk.Style(self)
         try:
