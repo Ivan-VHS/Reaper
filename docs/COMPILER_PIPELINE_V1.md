@@ -37,6 +37,7 @@ The current end-to-end compiler accepts:
 - `emit expression` observable output operations;
 - signed-64-bit integer literals in the positive literal range;
 - text, boolean and unit literals as values;
+- native C17 emission of text constants, immutable/mutable text bindings and `emit` with C-literal escaping (runtime concatenation/indexing remain unsupported);
 - integer +, -, *, // and % expressions;
 - scalar comparisons ==, !=, <, <=, >, >= over same-type i64 or bool operands;
 - when/otherwise and loop while control flow;
@@ -103,6 +104,6 @@ compile_source constructs and verifies IR. compile_c17 returns the versioned rea
 
 ## Explicitly not implemented
 
-This increment adds no instruction selection, target machine IR, register allocation, spilling, x86_64/ARM64/RISC-V encoding, ELF/PE/Mach-O/COFF writers, relocations, symbol resolution, static/dynamic linking, executable loading or target runtime ABI. Generated C17 is compiled by a host toolchain; that is not Reaper-native machine-code generation or proof of cross-target ABI conformance. The C17 emitter currently accepts only i64/bool constants, scalar arithmetic/comparisons, slots, branches, loops and integer/bool emit; text emission and aggregates fail closed.
+This increment adds no instruction selection, target machine IR, register allocation, spilling, x86_64/ARM64/RISC-V encoding, ELF/PE/Mach-O/COFF writers, relocations, symbol resolution, static/dynamic linking, executable loading or target runtime ABI. Generated C17 is compiled by a host toolchain; that is not Reaper-native machine-code generation or proof of cross-target ABI conformance. The C17 emitter accepts i64/bool/text constants, scalar arithmetic/comparisons, typed slots, branches, loops, integer/bool emit and bounded text emit. Text literals and bindings are represented as C string pointers; runtime text concatenation/indexing and aggregates still fail closed.
 
 The next compiler gates are: canonical UTF-8 byte spans and source maps; functions, parameters, calls and broader lexical scopes; dominance and branch-sensitive SSA/phi; effect-aware CFG optimization; typed target-independent machine IR; and native object emission/linking/loading behind independently qualified ABI contracts.
