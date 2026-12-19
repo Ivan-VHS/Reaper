@@ -1706,6 +1706,14 @@ class Interpreter:
         from .native import pytyliki_norm, pytyliki_dot, pytyliki_distance, pytyliki_orthogonal
         register("read_json", read_json, 1, 1)
         register("write_json", write_json, 2, 2)
+
+        def run_application(app_id: Any, payload: Any) -> dict[str, Any]:
+            """Dispatch only the registered first-party JSON application handlers."""
+            if not isinstance(app_id, str) or not app_id:
+                raise TypeError("app_run expects a non-empty application id")
+            from .apps import run_app
+            return run_app(app_id, payload)
+
         register("app_run", run_application, 2, 2)
         register("oplage_metrics", oplage_metrics, 1, 1)
         register("oplage_compare", compare_oplage_snapshots, 2, 3)
