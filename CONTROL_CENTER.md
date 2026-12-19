@@ -1,19 +1,27 @@
 # Reaper — System Control Center
 
-**Главное приложение-навигатор:** control-center/index.html
+**Основная desktop-точка входа:** [Reaper Studio](reaper_desktop.py).
 
-Единая точка входа в Reaper Studio, Flow Frontend, FlowIR, Verifier, backend-пакеты, фреймворки и приложения на .rpr. Семантика языка остаётся единой нормативной системой.
+[System Control Center](control-center/index.html) — необязательная браузерная карта репозитория. Она не является desktop runtime и не требуется для работы нативных приложений.
 
-## Запуск
-Из корня репозитория: python -m http.server 8080 --directory control-center
-Откройте http://localhost:8080.
+## Запуск нативных приложений
+- **Reaper Studio:** `python reaper_desktop.py`
+- **Kontexa Native Workbench:** `python -m kontexa` (изолированное приложение; прямой вызов движка без HTTP-сервера)
+- **Kontexa Web Edition (optional):** `kontexa-web` — отдельный loopback-only режим.
+
+## Необязательный HTML preview
+Из корня репозитория: `python -m http.server 8080 --directory control-center`.
+Открой `http://localhost:8080`.
 
 ## Проверка
 python control-center/validate.py
 
 ## Главное приложение
-**Reaper Studio** — reaper_desktop.py
+**Reaper Studio** — `reaper_desktop.py`
 Основная desktop-точка входа к editor и compiler services.
+
+## Нативные приложения
+- **Kontexa Native Workbench** — `kontexa/desktop.py`: отдельный Tk/ttk переводчик с прямым вызовом сегментации, Structural Shield, глоссария, провайдера и SQLite-кеша. HTTP server/WebView не используются.
 
 ## Слои проекта
 ### Системные приложения
