@@ -2,13 +2,94 @@
 # Ynifed's own languages and archive remain independently owned.
 
 export make REPOSITORY_ID := "ynifed"
-export make REPOSITORY_SCHEMA := "reaper.peer.ynifed.v1"
+export make REPOSITORY_SCHEMA := "reaper.peer.ynifed.v2"
 export make SYSTEMS := [
-    ["YNF-01", "Decision archive", "Validate versioned decisions and their source references", "ynifed.decision.v1"],
-    ["YNF-02", "YNI graph", "Validate typed repository nodes and explicit relationships", "ynifed.y-ni-graph.v1"],
-    ["YNF-03", "Nexus query plan", "Validate bounded read-oriented NQL application plans", "ynifed.nql-plan.v1"],
-    ["YNF-04", "YNQ record checker", "Check typed record values against a declared field schema", "ynifed.ynq-record.v1"],
-    ["YNF-05", "Proof admission", "Require source/config-bound PROVEN status for strict release gates", "ynifed.proof-result.v1"]
+    ["YNF-01", "Decision archive", "Validate versioned decisions and their source references", "ynifed.decision.v1"],,
+    ["YNF-02", "YNI graph", "Validate typed repository nodes and explicit relationships", "ynifed.y-ni-graph.v1"],,
+    ["YNF-03", "Nexus query plan", "Validate bounded read-oriented NQL application plans", "ynifed.nql-plan.v1"],,
+    ["YNF-04", "YNQ record checker", "Check typed record values against a declared field schema", "ynifed.ynq-record.v1"],,
+    ["YNF-05", "Proof admission", "Require source/config-bound PROVEN status for strict release gates", "ynifed.proof-result.v1"],
+    ["YNF-006", "Decision Identity", "Validate the versioned Decision / Decision Identity handoff record; peer execution remains authoritative.", "ynifed.system.006.v2"],
+    ["YNF-007", "Decision Context", "Validate the versioned Decision / Decision Context handoff record; peer execution remains authoritative.", "ynifed.system.007.v2"],
+    ["YNF-008", "Decision Alternative", "Validate the versioned Decision / Decision Alternative handoff record; peer execution remains authoritative.", "ynifed.system.008.v2"],
+    ["YNF-009", "Decision Constraint", "Validate the versioned Decision / Decision Constraint handoff record; peer execution remains authoritative.", "ynifed.system.009.v2"],
+    ["YNF-010", "Decision Status", "Validate the versioned Decision / Decision Status handoff record; peer execution remains authoritative.", "ynifed.system.010.v2"],
+    ["YNF-011", "Decision Revision", "Validate the versioned Decision / Decision Revision handoff record; peer execution remains authoritative.", "ynifed.system.011.v2"],
+    ["YNF-012", "Decision Reference", "Validate the versioned Decision / Decision Reference handoff record; peer execution remains authoritative.", "ynifed.system.012.v2"],
+    ["YNF-013", "Decision Timeline", "Validate the versioned Decision / Decision Timeline handoff record; peer execution remains authoritative.", "ynifed.system.013.v2"],
+    ["YNF-014", "Decision Export", "Validate the versioned Decision / Decision Export handoff record; peer execution remains authoritative.", "ynifed.system.014.v2"],
+    ["YNF-015", "Yni Node", "Validate the versioned Yni / Yni Node handoff record; peer execution remains authoritative.", "ynifed.system.015.v2"],
+    ["YNF-016", "Yni Edge", "Validate the versioned Yni / Yni Edge handoff record; peer execution remains authoritative.", "ynifed.system.016.v2"],
+    ["YNF-017", "Yni Relation", "Validate the versioned Yni / Yni Relation handoff record; peer execution remains authoritative.", "ynifed.system.017.v2"],
+    ["YNF-018", "Yni Type", "Validate the versioned Yni / Yni Type handoff record; peer execution remains authoritative.", "ynifed.system.018.v2"],
+    ["YNF-019", "Yni Manifest", "Validate the versioned Yni / Yni Manifest handoff record; peer execution remains authoritative.", "ynifed.system.019.v2"],
+    ["YNF-020", "Yni Path", "Validate the versioned Yni / Yni Path handoff record; peer execution remains authoritative.", "ynifed.system.020.v2"],
+    ["YNF-021", "Yni Subgraph", "Validate the versioned Yni / Yni Subgraph handoff record; peer execution remains authoritative.", "ynifed.system.021.v2"],
+    ["YNF-022", "Yni Dependency", "Validate the versioned Yni / Yni Dependency handoff record; peer execution remains authoritative.", "ynifed.system.022.v2"],
+    ["YNF-023", "Yni Validation", "Validate the versioned Yni / Yni Validation handoff record; peer execution remains authoritative.", "ynifed.system.023.v2"],
+    ["YNF-024", "Ynq Entity", "Validate the versioned Ynq / Ynq Entity handoff record; peer execution remains authoritative.", "ynifed.system.024.v2"],
+    ["YNF-025", "Ynq Field", "Validate the versioned Ynq / Ynq Field handoff record; peer execution remains authoritative.", "ynifed.system.025.v2"],
+    ["YNF-026", "Ynq Type", "Validate the versioned Ynq / Ynq Type handoff record; peer execution remains authoritative.", "ynifed.system.026.v2"],
+    ["YNF-027", "Ynq Unit", "Validate the versioned Ynq / Ynq Unit handoff record; peer execution remains authoritative.", "ynifed.system.027.v2"],
+    ["YNF-028", "Ynq Record", "Validate the versioned Ynq / Ynq Record handoff record; peer execution remains authoritative.", "ynifed.system.028.v2"],
+    ["YNF-029", "Ynq Invariant", "Validate the versioned Ynq / Ynq Invariant handoff record; peer execution remains authoritative.", "ynifed.system.029.v2"],
+    ["YNF-030", "Ynq Predicate", "Validate the versioned Ynq / Ynq Predicate handoff record; peer execution remains authoritative.", "ynifed.system.030.v2"],
+    ["YNF-031", "Ynq Probe", "Validate the versioned Ynq / Ynq Probe handoff record; peer execution remains authoritative.", "ynifed.system.031.v2"],
+    ["YNF-032", "Ynq Explain", "Validate the versioned Ynq / Ynq Explain handoff record; peer execution remains authoritative.", "ynifed.system.032.v2"],
+    ["YNF-033", "Nql Query", "Validate the versioned Nql / Nql Query handoff record; peer execution remains authoritative.", "ynifed.system.033.v2"],
+    ["YNF-034", "Nql Projection", "Validate the versioned Nql / Nql Projection handoff record; peer execution remains authoritative.", "ynifed.system.034.v2"],
+    ["YNF-035", "Nql Filter", "Validate the versioned Nql / Nql Filter handoff record; peer execution remains authoritative.", "ynifed.system.035.v2"],
+    ["YNF-036", "Nql Order", "Validate the versioned Nql / Nql Order handoff record; peer execution remains authoritative.", "ynifed.system.036.v2"],
+    ["YNF-037", "Nql Limit", "Validate the versioned Nql / Nql Limit handoff record; peer execution remains authoritative.", "ynifed.system.037.v2"],
+    ["YNF-038", "Nql Plan", "Validate the versioned Nql / Nql Plan handoff record; peer execution remains authoritative.", "ynifed.system.038.v2"],
+    ["YNF-039", "Nql Dependency", "Validate the versioned Nql / Nql Dependency handoff record; peer execution remains authoritative.", "ynifed.system.039.v2"],
+    ["YNF-040", "Nql Cost", "Validate the versioned Nql / Nql Cost handoff record; peer execution remains authoritative.", "ynifed.system.040.v2"],
+    ["YNF-041", "Nql Result", "Validate the versioned Nql / Nql Result handoff record; peer execution remains authoritative.", "ynifed.system.041.v2"],
+    ["YNF-042", "Proof Module", "Validate the versioned Proof / Proof Module handoff record; peer execution remains authoritative.", "ynifed.system.042.v2"],
+    ["YNF-043", "Proof Function", "Validate the versioned Proof / Proof Function handoff record; peer execution remains authoritative.", "ynifed.system.043.v2"],
+    ["YNF-044", "Proof Contract", "Validate the versioned Proof / Proof Contract handoff record; peer execution remains authoritative.", "ynifed.system.044.v2"],
+    ["YNF-045", "Proof Precondition", "Validate the versioned Proof / Proof Precondition handoff record; peer execution remains authoritative.", "ynifed.system.045.v2"],
+    ["YNF-046", "Proof Postcondition", "Validate the versioned Proof / Proof Postcondition handoff record; peer execution remains authoritative.", "ynifed.system.046.v2"],
+    ["YNF-047", "Proof Assertion", "Validate the versioned Proof / Proof Assertion handoff record; peer execution remains authoritative.", "ynifed.system.047.v2"],
+    ["YNF-048", "Proof Return", "Validate the versioned Proof / Proof Return handoff record; peer execution remains authoritative.", "ynifed.system.048.v2"],
+    ["YNF-049", "Proof Result", "Validate the versioned Proof / Proof Result handoff record; peer execution remains authoritative.", "ynifed.system.049.v2"],
+    ["YNF-050", "Proof Report", "Validate the versioned Proof / Proof Report handoff record; peer execution remains authoritative.", "ynifed.system.050.v2"],
+    ["YNF-051", "Archive Event", "Validate the versioned Archive / Archive Event handoff record; peer execution remains authoritative.", "ynifed.system.051.v2"],
+    ["YNF-052", "Archive Revision", "Validate the versioned Archive / Archive Revision handoff record; peer execution remains authoritative.", "ynifed.system.052.v2"],
+    ["YNF-053", "Archive Checkpoint", "Validate the versioned Archive / Archive Checkpoint handoff record; peer execution remains authoritative.", "ynifed.system.053.v2"],
+    ["YNF-054", "Archive Export", "Validate the versioned Archive / Archive Export handoff record; peer execution remains authoritative.", "ynifed.system.054.v2"],
+    ["YNF-055", "Archive Import", "Validate the versioned Archive / Archive Import handoff record; peer execution remains authoritative.", "ynifed.system.055.v2"],
+    ["YNF-056", "Archive Migration", "Validate the versioned Archive / Archive Migration handoff record; peer execution remains authoritative.", "ynifed.system.056.v2"],
+    ["YNF-057", "Archive Conflict", "Validate the versioned Archive / Archive Conflict handoff record; peer execution remains authoritative.", "ynifed.system.057.v2"],
+    ["YNF-058", "Archive Merge", "Validate the versioned Archive / Archive Merge handoff record; peer execution remains authoritative.", "ynifed.system.058.v2"],
+    ["YNF-059", "Archive Audit", "Validate the versioned Archive / Archive Audit handoff record; peer execution remains authoritative.", "ynifed.system.059.v2"],
+    ["YNF-060", "Relationship Identity", "Validate the versioned Relationship / Relationship Identity handoff record; peer execution remains authoritative.", "ynifed.system.060.v2"],
+    ["YNF-061", "Relationship Type", "Validate the versioned Relationship / Relationship Type handoff record; peer execution remains authoritative.", "ynifed.system.061.v2"],
+    ["YNF-062", "Relationship Direction", "Validate the versioned Relationship / Relationship Direction handoff record; peer execution remains authoritative.", "ynifed.system.062.v2"],
+    ["YNF-063", "Relationship Scope", "Validate the versioned Relationship / Relationship Scope handoff record; peer execution remains authoritative.", "ynifed.system.063.v2"],
+    ["YNF-064", "Relationship Constraint", "Validate the versioned Relationship / Relationship Constraint handoff record; peer execution remains authoritative.", "ynifed.system.064.v2"],
+    ["YNF-065", "Relationship Path", "Validate the versioned Relationship / Relationship Path handoff record; peer execution remains authoritative.", "ynifed.system.065.v2"],
+    ["YNF-066", "Relationship Closure", "Validate the versioned Relationship / Relationship Closure handoff record; peer execution remains authoritative.", "ynifed.system.066.v2"],
+    ["YNF-067", "Relationship Conflict", "Validate the versioned Relationship / Relationship Conflict handoff record; peer execution remains authoritative.", "ynifed.system.067.v2"],
+    ["YNF-068", "Relationship Report", "Validate the versioned Relationship / Relationship Report handoff record; peer execution remains authoritative.", "ynifed.system.068.v2"],
+    ["YNF-069", "Provider Contract", "Validate the versioned Provider / Provider Contract handoff record; peer execution remains authoritative.", "ynifed.system.069.v2"],
+    ["YNF-070", "Consumer Contract", "Validate the versioned Provider / Consumer Contract handoff record; peer execution remains authoritative.", "ynifed.system.070.v2"],
+    ["YNF-071", "Interface Version", "Validate the versioned Provider / Interface Version handoff record; peer execution remains authoritative.", "ynifed.system.071.v2"],
+    ["YNF-072", "Compatibility Range", "Validate the versioned Provider / Compatibility Range handoff record; peer execution remains authoritative.", "ynifed.system.072.v2"],
+    ["YNF-073", "Schema Evolution", "Validate the versioned Provider / Schema Evolution handoff record; peer execution remains authoritative.", "ynifed.system.073.v2"],
+    ["YNF-074", "Migration Step", "Validate the versioned Provider / Migration Step handoff record; peer execution remains authoritative.", "ynifed.system.074.v2"],
+    ["YNF-075", "Conformance Case", "Validate the versioned Provider / Conformance Case handoff record; peer execution remains authoritative.", "ynifed.system.075.v2"],
+    ["YNF-076", "Integration Receipt", "Validate the versioned Provider / Integration Receipt handoff record; peer execution remains authoritative.", "ynifed.system.076.v2"],
+    ["YNF-077", "Federation Summary", "Validate the versioned Provider / Federation Summary handoff record; peer execution remains authoritative.", "ynifed.system.077.v2"],
+    ["YNF-078", "Evidence Identity", "Validate the versioned Evidence / Evidence Identity handoff record; peer execution remains authoritative.", "ynifed.system.078.v2"],
+    ["YNF-079", "Evidence Source", "Validate the versioned Evidence / Evidence Source handoff record; peer execution remains authoritative.", "ynifed.system.079.v2"],
+    ["YNF-080", "Evidence Digest", "Validate the versioned Evidence / Evidence Digest handoff record; peer execution remains authoritative.", "ynifed.system.080.v2"],
+    ["YNF-081", "Evidence Status", "Validate the versioned Evidence / Evidence Status handoff record; peer execution remains authoritative.", "ynifed.system.081.v2"],
+    ["YNF-082", "Evidence Link", "Validate the versioned Evidence / Evidence Link handoff record; peer execution remains authoritative.", "ynifed.system.082.v2"],
+    ["YNF-083", "Evidence Bundle", "Validate the versioned Evidence / Evidence Bundle handoff record; peer execution remains authoritative.", "ynifed.system.083.v2"],
+    ["YNF-084", "Evidence Review", "Validate the versioned Evidence / Evidence Review handoff record; peer execution remains authoritative.", "ynifed.system.084.v2"],
+    ["YNF-085", "Evidence Provenance", "Validate the versioned Evidence / Evidence Provenance handoff record; peer execution remains authoritative.", "ynifed.system.085.v2"],
+    ["YNF-086", "Evidence Summary", "Validate the versioned Evidence / Evidence Summary handoff record; peer execution remains authoritative.", "ynifed.system.086.v2"]
 ]
 
 export craft systems() {
@@ -147,4 +228,356 @@ export craft proof_admit(proof) {
         yield [false, "YNF-E1404"]
     }
     yield [proof[1] == "PROVEN", "strict gate accepts only PROVEN"]
+}
+
+
+# Every additional federation entry has its own versioned record contract.
+# This bounded envelope validator is intentionally separate from peer execution.
+craft system_record_valid(record, expected_schema, error_code) {
+    when kind(record) != "list" {
+        yield [false, error_code]
+    }
+    when size(record) != 5 {
+        yield [false, error_code]
+    }
+    when record[0] != expected_schema {
+        yield [false, error_code]
+    }
+    when record[1] != REPOSITORY_ID {
+        yield [false, error_code]
+    }
+    when kind(record[2]) != "number" or record[2] < 1 or record[2] % 1 != 0 {
+        yield [false, error_code]
+    }
+    when kind(record[3]) != "list" or size(record[3]) > 10000 {
+        yield [false, error_code]
+    }
+    when kind(record[4]) != "text" or size(record[4]) == 0 {
+        yield [false, error_code]
+    }
+    yield [true, expected_schema]
+}
+
+export craft system_006_decision_identity(record) {
+    yield system_record_valid(record, "ynifed.system.006.v2", "YNF-E0006")
+}
+
+export craft system_007_decision_context(record) {
+    yield system_record_valid(record, "ynifed.system.007.v2", "YNF-E0007")
+}
+
+export craft system_008_decision_alternative(record) {
+    yield system_record_valid(record, "ynifed.system.008.v2", "YNF-E0008")
+}
+
+export craft system_009_decision_constraint(record) {
+    yield system_record_valid(record, "ynifed.system.009.v2", "YNF-E0009")
+}
+
+export craft system_010_decision_status(record) {
+    yield system_record_valid(record, "ynifed.system.010.v2", "YNF-E0010")
+}
+
+export craft system_011_decision_revision(record) {
+    yield system_record_valid(record, "ynifed.system.011.v2", "YNF-E0011")
+}
+
+export craft system_012_decision_reference(record) {
+    yield system_record_valid(record, "ynifed.system.012.v2", "YNF-E0012")
+}
+
+export craft system_013_decision_timeline(record) {
+    yield system_record_valid(record, "ynifed.system.013.v2", "YNF-E0013")
+}
+
+export craft system_014_decision_export(record) {
+    yield system_record_valid(record, "ynifed.system.014.v2", "YNF-E0014")
+}
+
+export craft system_015_yni_node(record) {
+    yield system_record_valid(record, "ynifed.system.015.v2", "YNF-E0015")
+}
+
+export craft system_016_yni_edge(record) {
+    yield system_record_valid(record, "ynifed.system.016.v2", "YNF-E0016")
+}
+
+export craft system_017_yni_relation(record) {
+    yield system_record_valid(record, "ynifed.system.017.v2", "YNF-E0017")
+}
+
+export craft system_018_yni_type(record) {
+    yield system_record_valid(record, "ynifed.system.018.v2", "YNF-E0018")
+}
+
+export craft system_019_yni_manifest(record) {
+    yield system_record_valid(record, "ynifed.system.019.v2", "YNF-E0019")
+}
+
+export craft system_020_yni_path(record) {
+    yield system_record_valid(record, "ynifed.system.020.v2", "YNF-E0020")
+}
+
+export craft system_021_yni_subgraph(record) {
+    yield system_record_valid(record, "ynifed.system.021.v2", "YNF-E0021")
+}
+
+export craft system_022_yni_dependency(record) {
+    yield system_record_valid(record, "ynifed.system.022.v2", "YNF-E0022")
+}
+
+export craft system_023_yni_validation(record) {
+    yield system_record_valid(record, "ynifed.system.023.v2", "YNF-E0023")
+}
+
+export craft system_024_ynq_entity(record) {
+    yield system_record_valid(record, "ynifed.system.024.v2", "YNF-E0024")
+}
+
+export craft system_025_ynq_field(record) {
+    yield system_record_valid(record, "ynifed.system.025.v2", "YNF-E0025")
+}
+
+export craft system_026_ynq_type(record) {
+    yield system_record_valid(record, "ynifed.system.026.v2", "YNF-E0026")
+}
+
+export craft system_027_ynq_unit(record) {
+    yield system_record_valid(record, "ynifed.system.027.v2", "YNF-E0027")
+}
+
+export craft system_028_ynq_record(record) {
+    yield system_record_valid(record, "ynifed.system.028.v2", "YNF-E0028")
+}
+
+export craft system_029_ynq_invariant(record) {
+    yield system_record_valid(record, "ynifed.system.029.v2", "YNF-E0029")
+}
+
+export craft system_030_ynq_predicate(record) {
+    yield system_record_valid(record, "ynifed.system.030.v2", "YNF-E0030")
+}
+
+export craft system_031_ynq_probe(record) {
+    yield system_record_valid(record, "ynifed.system.031.v2", "YNF-E0031")
+}
+
+export craft system_032_ynq_explain(record) {
+    yield system_record_valid(record, "ynifed.system.032.v2", "YNF-E0032")
+}
+
+export craft system_033_nql_query(record) {
+    yield system_record_valid(record, "ynifed.system.033.v2", "YNF-E0033")
+}
+
+export craft system_034_nql_projection(record) {
+    yield system_record_valid(record, "ynifed.system.034.v2", "YNF-E0034")
+}
+
+export craft system_035_nql_filter(record) {
+    yield system_record_valid(record, "ynifed.system.035.v2", "YNF-E0035")
+}
+
+export craft system_036_nql_order(record) {
+    yield system_record_valid(record, "ynifed.system.036.v2", "YNF-E0036")
+}
+
+export craft system_037_nql_limit(record) {
+    yield system_record_valid(record, "ynifed.system.037.v2", "YNF-E0037")
+}
+
+export craft system_038_nql_plan(record) {
+    yield system_record_valid(record, "ynifed.system.038.v2", "YNF-E0038")
+}
+
+export craft system_039_nql_dependency(record) {
+    yield system_record_valid(record, "ynifed.system.039.v2", "YNF-E0039")
+}
+
+export craft system_040_nql_cost(record) {
+    yield system_record_valid(record, "ynifed.system.040.v2", "YNF-E0040")
+}
+
+export craft system_041_nql_result(record) {
+    yield system_record_valid(record, "ynifed.system.041.v2", "YNF-E0041")
+}
+
+export craft system_042_proof_module(record) {
+    yield system_record_valid(record, "ynifed.system.042.v2", "YNF-E0042")
+}
+
+export craft system_043_proof_function(record) {
+    yield system_record_valid(record, "ynifed.system.043.v2", "YNF-E0043")
+}
+
+export craft system_044_proof_contract(record) {
+    yield system_record_valid(record, "ynifed.system.044.v2", "YNF-E0044")
+}
+
+export craft system_045_proof_precondition(record) {
+    yield system_record_valid(record, "ynifed.system.045.v2", "YNF-E0045")
+}
+
+export craft system_046_proof_postcondition(record) {
+    yield system_record_valid(record, "ynifed.system.046.v2", "YNF-E0046")
+}
+
+export craft system_047_proof_assertion(record) {
+    yield system_record_valid(record, "ynifed.system.047.v2", "YNF-E0047")
+}
+
+export craft system_048_proof_return(record) {
+    yield system_record_valid(record, "ynifed.system.048.v2", "YNF-E0048")
+}
+
+export craft system_049_proof_result(record) {
+    yield system_record_valid(record, "ynifed.system.049.v2", "YNF-E0049")
+}
+
+export craft system_050_proof_report(record) {
+    yield system_record_valid(record, "ynifed.system.050.v2", "YNF-E0050")
+}
+
+export craft system_051_archive_event(record) {
+    yield system_record_valid(record, "ynifed.system.051.v2", "YNF-E0051")
+}
+
+export craft system_052_archive_revision(record) {
+    yield system_record_valid(record, "ynifed.system.052.v2", "YNF-E0052")
+}
+
+export craft system_053_archive_checkpoint(record) {
+    yield system_record_valid(record, "ynifed.system.053.v2", "YNF-E0053")
+}
+
+export craft system_054_archive_export(record) {
+    yield system_record_valid(record, "ynifed.system.054.v2", "YNF-E0054")
+}
+
+export craft system_055_archive_import(record) {
+    yield system_record_valid(record, "ynifed.system.055.v2", "YNF-E0055")
+}
+
+export craft system_056_archive_migration(record) {
+    yield system_record_valid(record, "ynifed.system.056.v2", "YNF-E0056")
+}
+
+export craft system_057_archive_conflict(record) {
+    yield system_record_valid(record, "ynifed.system.057.v2", "YNF-E0057")
+}
+
+export craft system_058_archive_merge(record) {
+    yield system_record_valid(record, "ynifed.system.058.v2", "YNF-E0058")
+}
+
+export craft system_059_archive_audit(record) {
+    yield system_record_valid(record, "ynifed.system.059.v2", "YNF-E0059")
+}
+
+export craft system_060_relationship_identity(record) {
+    yield system_record_valid(record, "ynifed.system.060.v2", "YNF-E0060")
+}
+
+export craft system_061_relationship_type(record) {
+    yield system_record_valid(record, "ynifed.system.061.v2", "YNF-E0061")
+}
+
+export craft system_062_relationship_direction(record) {
+    yield system_record_valid(record, "ynifed.system.062.v2", "YNF-E0062")
+}
+
+export craft system_063_relationship_scope(record) {
+    yield system_record_valid(record, "ynifed.system.063.v2", "YNF-E0063")
+}
+
+export craft system_064_relationship_constraint(record) {
+    yield system_record_valid(record, "ynifed.system.064.v2", "YNF-E0064")
+}
+
+export craft system_065_relationship_path(record) {
+    yield system_record_valid(record, "ynifed.system.065.v2", "YNF-E0065")
+}
+
+export craft system_066_relationship_closure(record) {
+    yield system_record_valid(record, "ynifed.system.066.v2", "YNF-E0066")
+}
+
+export craft system_067_relationship_conflict(record) {
+    yield system_record_valid(record, "ynifed.system.067.v2", "YNF-E0067")
+}
+
+export craft system_068_relationship_report(record) {
+    yield system_record_valid(record, "ynifed.system.068.v2", "YNF-E0068")
+}
+
+export craft system_069_provider_contract(record) {
+    yield system_record_valid(record, "ynifed.system.069.v2", "YNF-E0069")
+}
+
+export craft system_070_consumer_contract(record) {
+    yield system_record_valid(record, "ynifed.system.070.v2", "YNF-E0070")
+}
+
+export craft system_071_interface_version(record) {
+    yield system_record_valid(record, "ynifed.system.071.v2", "YNF-E0071")
+}
+
+export craft system_072_compatibility_range(record) {
+    yield system_record_valid(record, "ynifed.system.072.v2", "YNF-E0072")
+}
+
+export craft system_073_schema_evolution(record) {
+    yield system_record_valid(record, "ynifed.system.073.v2", "YNF-E0073")
+}
+
+export craft system_074_migration_step(record) {
+    yield system_record_valid(record, "ynifed.system.074.v2", "YNF-E0074")
+}
+
+export craft system_075_conformance_case(record) {
+    yield system_record_valid(record, "ynifed.system.075.v2", "YNF-E0075")
+}
+
+export craft system_076_integration_receipt(record) {
+    yield system_record_valid(record, "ynifed.system.076.v2", "YNF-E0076")
+}
+
+export craft system_077_federation_summary(record) {
+    yield system_record_valid(record, "ynifed.system.077.v2", "YNF-E0077")
+}
+
+export craft system_078_evidence_identity(record) {
+    yield system_record_valid(record, "ynifed.system.078.v2", "YNF-E0078")
+}
+
+export craft system_079_evidence_source(record) {
+    yield system_record_valid(record, "ynifed.system.079.v2", "YNF-E0079")
+}
+
+export craft system_080_evidence_digest(record) {
+    yield system_record_valid(record, "ynifed.system.080.v2", "YNF-E0080")
+}
+
+export craft system_081_evidence_status(record) {
+    yield system_record_valid(record, "ynifed.system.081.v2", "YNF-E0081")
+}
+
+export craft system_082_evidence_link(record) {
+    yield system_record_valid(record, "ynifed.system.082.v2", "YNF-E0082")
+}
+
+export craft system_083_evidence_bundle(record) {
+    yield system_record_valid(record, "ynifed.system.083.v2", "YNF-E0083")
+}
+
+export craft system_084_evidence_review(record) {
+    yield system_record_valid(record, "ynifed.system.084.v2", "YNF-E0084")
+}
+
+export craft system_085_evidence_provenance(record) {
+    yield system_record_valid(record, "ynifed.system.085.v2", "YNF-E0085")
+}
+
+export craft system_086_evidence_summary(record) {
+    yield system_record_valid(record, "ynifed.system.086.v2", "YNF-E0086")
 }
