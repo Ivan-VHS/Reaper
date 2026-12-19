@@ -37,9 +37,18 @@ def test_every_palette_meets_stage_0_1_text_contrast():
 
 def test_mora_glass_material_tokens_are_stable():
     palette = PALETTES["mora"]
-    assert palette["glass"] == "#111315"
-    assert palette["glass_elevated"] == "#1A1C20"
-    assert palette["glass_border"] == "#34373D"
+    assert palette["glass"] == "#26343D"
+    assert palette["glass_top"] == "#40545F"
+    assert palette["glass_bottom"] == "#1A2932"
+    assert palette["glass_border"] == "#657985"
+    assert palette["glass_glint"] == "#9FC5D2"
+    assert palette["metal_top"] == "#3B444B"
+    assert palette["metal_bottom"] == "#1A2025"
+    assert palette["metal_highlight"] == "#82909A"
+    assert palette["editor_bg"] == "#101519"
+    assert palette["editor_gutter"] == "#1B242A"
+    assert palette["signal_top"] == "#FFF1B5"
+    assert palette["signal_bottom"] == "#DDAF28"
     assert palette["gold_glint"] == "#FFD700"
     assert palette["progress_track"] == "#292B2F"
     assert palette["progress_fill"] == "#FFE600"
@@ -54,3 +63,15 @@ def test_native_backdrop_uses_windows_mica_with_portable_fallback():
     assert native_backdrop_policy("darwin") == "opaque"
     if __import__("sys").platform != "win32":
         assert apply_native_backdrop(object()) is False
+
+
+
+def test_all_theme_profiles_have_complete_tactile_material_tokens():
+    required = {
+        "metal_shadow", "metal_edge", "metal_top", "metal_bottom",
+        "metal_highlight", "metal_lowlight", "glass", "glass_top",
+        "glass_bottom", "glass_border", "glass_glint", "editor_bg",
+        "editor_rim", "editor_gutter", "signal_top", "signal_bottom",
+    }
+    for name, palette in PALETTES.items():
+        assert required.issubset(palette), name
