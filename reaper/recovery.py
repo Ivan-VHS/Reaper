@@ -61,7 +61,10 @@ class RecoveryStore:
         source_path: Path | str | None,
         baseline_digest: str | None,
     ) -> bool:
-        encoded = content.encode("utf-8")
+        try:
+            encoded = content.encode("utf-8")
+        except UnicodeError:
+            return False
         if len(encoded) > MAX_SNAPSHOT_BYTES:
             return False
         if baseline_digest is not None and (
