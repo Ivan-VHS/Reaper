@@ -14,6 +14,7 @@ from tkinter.scrolledtext import ScrolledText
 from typing import Any
 
 from . import server as backend
+from .cognition import analyze_cognition, normalize_editorial_decisions
 from .engine import DEFAULT_CHUNK_CHARS, MAX_DOCUMENT_CHARS, analyze_document, _normalize_glossary
 from .desktop_contract import (
     build_translation_request,
@@ -60,6 +61,7 @@ class KontexaDesktop:
         self.latest_report: dict[str, Any] | None = None
         self.session_history: list[dict[str, Any]] = []
         self.glossary: list[dict[str, str]] = []
+        self.editorial_decisions: list[dict[str, Any]] = []
         self.closing = False
         self._closed = False
 
@@ -274,6 +276,16 @@ class KontexaDesktop:
         ttk.Button(fields, text="Удалить выбранное", command=self.remove_glossary_item).pack(side="left", padx=(8, 0), pady=(18, 0))
         ttk.Button(fields, text="Импортировать кандидатов", command=self.import_glossary_candidates).pack(side="right", pady=(18, 0))
 
+        decision_bar = ttk.Frame(self.glossary_tab)
+        decision_bar.pack(fill="x", pady=(12, 0))
+        self.editorial_count = tk.StringVar(value="Утверждённых редакционных правил: 0")
+        ttk.Label(decision_bar, textvariable=self.editorial_count, style="Subtle.TLabel").pack(side="left")
+        ttk.Button(
+            decision_bar,
+            text="Редакционные правила…",
+            command=self.manage_editorial_decisions,
+        ).pack(side="right")
+
     def _build_map_tab(self) -> None:
         ttk.Label(self.map_tab, text="КАРТА ДОКУМЕНТА", style="Title.TLabel").pack(anchor="w")
         ttk.Label(self.map_tab, text="Сегменты, заголовки и связанная терминология из локального анализа.", style="Subtle.TLabel").pack(anchor="w", pady=(4, 10))
@@ -482,6 +494,114 @@ class KontexaDesktop:
                 values=(item["source"], item["target"], item["mode"]),
             )
 
+    def manage_editorial_decisions(self) -> None:
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Kontexa · Утверждённые редакционные правила")
+        dialog.transient(self.root)
+        dialog.grab_set()
+        dialog.geometry("900x560")
+        frame = ttk.Frame(dialog, padding=14)
+        frame.pack(fill="both", expand=True)
+
+        ttk.Label(frame, text="EDITORIAL RESONANCE CONTRACT", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(
+            frame,
+            text="Правило попадёт в контекст перевода только после явного утверждения. "
+                 "Сигналы модели и лексические мотивы сами по себе не считаются авторским замыслом.",
+            style="Subtle.TLabel",
+            wraplength=850,
+        ).pack(anchor="w", pady=(4, 10))
+
+        tree = ttk.Treeview(frame, columns=("scope", "anchors", "rule"), show="headings", height=9)
+        tree.heading("scope", text="ОБЛАСТЬ")
+        tree.heading("anchors", text="ЯКОРЯ")
+        tree.heading("rule", text="УТВЕРЖДЁННОЕ ПРАВИЛО")
+        tree.column("scope", width=130)
+        tree.column("anchors", width=260)
+        tree.column("rule", width=440)
+        tree.pack(fill="both", expand=True)
+
+        def render() -> None:
+            tree.delete(*tree.get_children())
+            for index, item in enumerate(self.editorial_decisions):
+                anchors = " → ".join(
+                    value for value in (item.get("source_anchor", ""), item.get("target_anchor", "")) if value
+                )
+                tree.insert("", "end", iid=str(index), values=(item["scope"], anchors, item["rule"][:180]))
+
+        form = ttk.LabelFrame(frame, text="НОВОЕ ПРАВИЛО", padding=10)
+        form.pack(fill="x", pady=(12, 0))
+        scope = tk.StringVar(value="voice")
+        source_anchor = tk.StringVar()
+        target_anchor = tk.StringVar()
+        rule = tk.StringVar()
+        approved = tk.BooleanVar(value=False)
+
+        scope_box = ttk.Frame(form)
+        scope_box.pack(side="left", padx=(0, 8))
+        ttk.Label(scope_box, text="Область").pack(anchor="w")
+        ttk.Combobox(
+            scope_box,
+            textvariable=scope,
+            values=("voice", "motif", "rhythm", "compensation", "gap", "register"),
+            state="readonly",
+            width=16,
+        ).pack(anchor="w")
+        for label, variable, width in (
+            ("Якорь источника", source_anchor, 25),
+            ("Якорь перевода", target_anchor, 25),
+            ("Правило", rule, 42),
+        ):
+            group = ttk.Frame(form)
+            group.pack(side="left", padx=(0, 8))
+            ttk.Label(group, text=label).pack(anchor="w")
+            ttk.Entry(group, textvariable=variable, width=width).pack(anchor="w")
+
+        ttk.Checkbutton(
+            form,
+            text="Я явно утверждаю это редакционное правило",
+            variable=approved,
+        ).pack(anchor="w", pady=(9, 0))
+
+        actions = ttk.Frame(frame)
+        actions.pack(fill="x", pady=(10, 0))
+
+        def add() -> None:
+            candidate = {
+                "scope": scope.get(),
+                "source_anchor": source_anchor.get(),
+                "target_anchor": target_anchor.get(),
+                "rule": rule.get(),
+                "approved": approved.get(),
+            }
+            try:
+                updated = normalize_editorial_decisions(self.editorial_decisions + [candidate])
+            except ValueError as exc:
+                messagebox.showerror("Kontexa · Editorial contract", str(exc), parent=dialog)
+                return
+            self.editorial_decisions = updated
+            source_anchor.set("")
+            target_anchor.set("")
+            rule.set("")
+            approved.set(False)
+            self.editorial_count.set(f"Утверждённых редакционных правил: {len(updated)}")
+            render()
+
+        def remove() -> None:
+            selection = tree.selection()
+            if not selection:
+                return
+            index = int(selection[0])
+            if 0 <= index < len(self.editorial_decisions):
+                del self.editorial_decisions[index]
+            self.editorial_count.set(f"Утверждённых редакционных правил: {len(self.editorial_decisions)}")
+            render()
+
+        ttk.Button(actions, text="Добавить утверждённое правило", command=add).pack(side="left")
+        ttk.Button(actions, text="Удалить выбранное", command=remove).pack(side="left", padx=(8, 0))
+        ttk.Button(actions, text="Готово", command=dialog.destroy).pack(side="right")
+        render()
+
     def import_glossary_candidates(self) -> None:
         if self.latest_analysis is None:
             self.analyze_current()
@@ -508,6 +628,8 @@ class KontexaDesktop:
         except (ValueError, TypeError) as exc:
             messagebox.showerror("Kontexa · Analysis", str(exc), parent=self.root)
             return
+        cognitive = analyze_cognition(source)
+        analysis["cognitive"] = cognitive
         self.latest_analysis = analysis
         self.map_tree.delete(*self.map_tree.get_children())
         for chunk in analysis["chunks"]:
@@ -519,10 +641,13 @@ class KontexaDesktop:
         self.map_summary.set(
             f'{analysis["source_chars"]:,} символов · {analysis["chunk_count"]} сегм. · '
             f'{analysis["graph_nodes"]} узлов контекста · {analysis["graph_edges"]} связей · '
-            f'{analysis["protected_count"]} защищённых элементов'
+            f'{analysis["protected_count"]} защищённых элементов · '
+            f'{len(cognitive.get("motifs", []))} лексических мотивов'
         )
         self._set_quality_text(json.dumps({
             "analysis": analysis,
+            "cognitive_analysis": cognitive,
+            "approved_editorial_decisions": self.editorial_decisions,
             "quality_contract": "Структура и числа проверяются детерминированно; лексические сигналы требуют человеческой проверки.",
         }, ensure_ascii=False, indent=2))
         self.quality_summary.set("Локальный анализ завершён. Перевод ещё не выполнялся.")
@@ -546,6 +671,7 @@ class KontexaDesktop:
                 glossary=self._current_glossary(),
                 chunk_chars=int(self.chunk_chars.get()),
                 semantic_audit=bool(self.semantic_audit.get()),
+                editorial_decisions=self.editorial_decisions,
             )
             job_id = self.jobs.create(request)
         except (ValueError, TypeError, ProviderError) as exc:
