@@ -409,6 +409,58 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     style.configure("TLabelFrame.Label", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 9, "bold"))
     style.configure("TSeparator", background=palette["border"])
     style.configure("Horizontal.TProgressbar", background=palette["brand"], troughcolor=palette["progress_track"])
+    # Complete the tactile control family so every native widget shares the same
+    # keyboard, focus, disabled and pressed grammar as the editor chrome.
+    style.configure(
+        "TCombobox",
+        fieldbackground=palette["surface"], background=palette["elevated"],
+        foreground=palette["fg"], arrowcolor=palette["brand"],
+        bordercolor=palette["border"], lightcolor=palette.get("edge_light", palette["surface"]),
+        darkcolor=palette.get("edge_shadow", palette["border"]),
+        padding=(10, 7), relief="sunken",
+    )
+    style.map(
+        "TCombobox",
+        fieldbackground=[("readonly", palette["surface"]), ("disabled", palette["elevated"])],
+        foreground=[("disabled", palette["disabled"]), ("readonly", palette["fg"])],
+        bordercolor=[("focus", palette["focus"]), ("!focus", palette["border"])],
+    )
+    style.configure(
+        "TSpinbox",
+        fieldbackground=palette["surface"], background=palette["elevated"],
+        foreground=palette["fg"], arrowcolor=palette["brand"],
+        bordercolor=palette["border"], padding=(9, 6), relief="sunken",
+    )
+    style.map(
+        "TSpinbox",
+        fieldbackground=[("disabled", palette["elevated"]), ("focus", palette["surface"])],
+        bordercolor=[("focus", palette["focus"]), ("!focus", palette["border"])],
+        foreground=[("disabled", palette["disabled"])],
+    )
+    for control in ("TCheckbutton", "TRadiobutton"):
+        style.configure(
+            control, background=palette["bg"], foreground=palette["fg"],
+            padding=(5, 5), focuscolor=palette["focus"], font=("Segoe UI", 9),
+        )
+        style.map(
+            control,
+            background=[("active", palette["selection"]), ("!active", palette["bg"])],
+            foreground=[("disabled", palette["disabled"]), ("active", palette["fg"])],
+        )
+    style.configure(
+        "TScale", background=palette["bg"], troughcolor=palette["progress_track"],
+        sliderlength=20, bordercolor=palette["border"],
+    )
+    style.configure(
+        "Vertical.TScrollbar", background=palette["elevated"],
+        troughcolor=palette["bg"], bordercolor=palette["border"],
+        arrowcolor=palette["muted"], gripcount=0, width=12,
+    )
+    style.configure(
+        "Horizontal.TScrollbar", background=palette["elevated"],
+        troughcolor=palette["bg"], bordercolor=palette["border"],
+        arrowcolor=palette["muted"], gripcount=0, width=12,
+    )
     _paint_native_widgets(root, palette)
     root._anatidae_native_backdrop = apply_native_backdrop(root)  # type: ignore[attr-defined]
     _save_theme(app_key, selected)
