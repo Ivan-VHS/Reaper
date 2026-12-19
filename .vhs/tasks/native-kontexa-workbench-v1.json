@@ -1,0 +1,26 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "native-kontexa-workbench-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "native-desktop-application",
+  "primary_workstream": "domain-integration-engineering",
+  "primary_language": "python",
+  "selected_languages": [
+    "python",
+    "tkinter/ttk"
+  ],
+  "rationale": "Kontexa is an existing Python application and its translation engine, Structural Shield, provider layer, terminology contracts and SQLite cache are Python-native. The correct native host adapter is Tk/ttk, not a Reaper transpilation or an HTML WebView. Reaper remains the repository's policy/orchestration language and this change preserves the existing package boundary.",
+  "native_runtime": {
+    "default_entrypoint": "python -m kontexa",
+    "console_script": "kontexa-desktop",
+    "gui_script": "kontexa",
+    "optional_web_entrypoint": "kontexa-web"
+  },
+  "boundaries": {
+    "translation_engine": "reuse existing translate_document and JobManager",
+    "network": "provider calls only after explicit user action; no HTTP server for native desktop",
+    "secrets": "API key remains process-local unless Save API key is explicitly selected",
+    "local_storage": "SQLite translation cache; translation history is session-only and documents are not silently persisted",
+    "browser": "existing web edition retained as optional feature-parity fallback"
+  }
+}
