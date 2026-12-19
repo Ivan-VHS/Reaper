@@ -20,7 +20,7 @@ The 300 descriptors are not 300 marketing claims. Each descriptor is an individu
 | `planned` | Not yet demonstrated | A proposal, parser token, design note or catalogue entry alone is not implementation. |
 | `non-goal` | Literal guarantee rejected | Absolute promises such as “zero bugs”, “unbreakable” or “forever current” are replaced by measurable SLOs and explicit support boundaries. |
 
-The first baseline deliberately creates **no `verified` adjective-level claims**. Existing subsystems do have tests and CI, but they do not prove each adjective across every Reaper feature, runtime and backend. A narrower feature may be verified by its own test suite without upgrading its entire quality adjective.
+The initial classification is **204 partial, 88 planned, 8 non-goal and 0 verified** out of 300. The first baseline deliberately creates **no `verified` adjective-level claims**. Existing subsystems do have tests and CI, but they do not prove each adjective across every Reaper feature, runtime and backend. A narrower feature may be verified by its own test suite without upgrading its entire quality adjective.
 
 ## 3. Six acceptance gates
 
