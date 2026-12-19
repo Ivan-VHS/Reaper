@@ -4,10 +4,10 @@
 export make REPOSITORY_ID := "ventusample"
 export make REPOSITORY_SCHEMA := "reaper.peer.ventusample.v2"
 export make SYSTEMS := [
-    ["VS-01", "Session contract", "Validate deterministic seed, tempo and musical coordinates", "ventusample.session.v1"],,
-    ["VS-02", "Tempo-map validator", "Validate ordered tempo and meter changes", "ventusample.timebase.v1"],,
-    ["VS-03", "Pack manifest validator", "Validate exported PCM pack metadata", "ventusample.pack.v1"],,
-    ["VS-04", "Four-slice planner", "Produce deterministic frame boundaries for four slices", "ventusample.chop-plan.v1"],,
+    ["VS-01", "Session contract", "Validate deterministic seed, tempo and musical coordinates", "ventusample.session.v1", "session_valid", "reference_runtime_contract"],
+    ["VS-02", "Tempo-map validator", "Validate ordered tempo and meter changes", "ventusample.timebase.v1", "timebase_valid", "reference_runtime_contract"],
+    ["VS-03", "Pack manifest validator", "Validate exported PCM pack metadata", "ventusample.pack.v1", "pack_manifest_valid", "reference_runtime_contract"],
+    ["VS-04", "Four-slice planner", "Produce deterministic frame boundaries for four slices", "ventusample.chop-plan.v1", "chop_plan", "reference_runtime_contract"],
     ["VS-05", "Analysis envelope", "Validate peak, RMS, crest, LUFS and frame evidence", "ventusample.analysis.v1", "analysis_valid", "reference_runtime_contract"],
     ["VS-006", "Creative Session", "Validate the versioned Creative / Creative Session handoff record; peer execution remains authoritative.", "ventusample.system.006.v2", "system_006_creative_session", "reference_runtime_contract"],
     ["VS-007", "Seed Record", "Validate the versioned Creative / Seed Record handoff record; peer execution remains authoritative.", "ventusample.system.007.v2", "system_007_seed_record", "reference_runtime_contract"],
