@@ -95,15 +95,15 @@ export craft hollow_value_or(record, fallback) {
 export craft hollow_to_option(record) {
     assert(hollow_valid(record), "Invalid Hollow record")
     when record["state"] == "present" {
-        yield record["value"]
+        yield some(record["value"])
     }
-    yield nothing
+    yield none()
 }
 
 export craft hollow_or(primary, fallback) {
     assert(hollow_valid(primary), "Invalid primary Hollow record")
     assert(hollow_valid(fallback), "Invalid fallback Hollow record")
-    when primary.state == "present" {
+    when primary["state"] == "present" {
         yield primary
     }
     yield fallback
