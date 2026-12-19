@@ -69,6 +69,39 @@ int reaper_ui_extent_overflow(double viewport_width, double viewport_height, dou
     return 1;
 }
 
+int reaper_ui_aspect_fit(double viewport_width, double viewport_height,
+                         double aspect_width, double aspect_height,
+                         double minimum_width, double minimum_height,
+                         ReaperUiRect *fitted) {
+    double scale;
+    double width;
+    double height;
+    ReaperUiRect result;
+
+    if (fitted == NULL ||
+        !finite_between(viewport_width, 0.000001, REAPER_UI_GEOMETRY_MAX) ||
+        !finite_between(viewport_height, 0.000001, REAPER_UI_GEOMETRY_MAX) ||
+        !finite_between(aspect_width, 0.000001, REAPER_UI_GEOMETRY_MAX) ||
+        !finite_between(aspect_height, 0.000001, REAPER_UI_GEOMETRY_MAX) ||
+        !finite_between(minimum_width, 0.0, REAPER_UI_GEOMETRY_MAX) ||
+        !finite_between(minimum_height, 0.0, REAPER_UI_GEOMETRY_MAX)) return 0;
+
+    scale = fmin(viewport_width / aspect_width, viewport_height / aspect_height);
+    if (!isfinite(scale) || scale <= 0.0) return 0;
+
+    width = aspect_width * scale;
+    height = aspect_height * scale;
+    if (!isfinite(width) || !isfinite(height) ||
+        width < minimum_width || height < minimum_height) return 0;
+
+    result.x = (viewport_width - width) * 0.5;
+    result.y = (viewport_height - height) * 0.5;
+    result.width = width;
+    result.height = height;
+    *fitted = result;
+    return 1;
+}
+
 int reaper_ui_rect_contains(const ReaperUiRect *rect, double x, double y, int *contains) {
     double right;
     double bottom;
