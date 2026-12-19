@@ -155,6 +155,7 @@ Use python -m reaper --help for the complete option list. Native FFI loading is 
 - [Feature matrix](docs/FEATURES.md)
 - [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
 - [Architecture](docs/ARCHITECTURE.md)
+- [Compass Navigation System v1](docs/COMPASS_NAVIGATION_SYSTEM_V1.md) — 45 component host model, navigation contracts and bounded C17 bearing primitives.
 - [Conformance corpus](conformance/README.md)
 - [KA source profile](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md)
 - [Studio guide](docs/REAPER_IDE.md)
