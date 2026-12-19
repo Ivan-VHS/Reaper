@@ -1,0 +1,46 @@
+name: Reaper ecosystem federation
+
+on:
+  push:
+    branches: ["main", "feat/**", "integration/**"]
+    paths:
+      - "ecosystem/**"
+      - "backend/repository_federation.v2.rpr"
+      - "examples/ecosystem_federation_smoke.rpr"
+      - "tests/test_repository_federation.py"
+      - "docs/REAPER_ECOSYSTEM_FEDERATION_V1.md"
+      - ".github/workflows/ecosystem-federation.yml"
+  pull_request:
+    paths:
+      - "ecosystem/**"
+      - "backend/repository_federation.v2.rpr"
+      - "examples/ecosystem_federation_smoke.rpr"
+      - "tests/test_repository_federation.py"
+      - "docs/REAPER_ECOSYSTEM_FEDERATION_V1.md"
+      - ".github/workflows/ecosystem-federation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  reference-runtime:
+    name: Validate and execute 45 Reaper systems
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Reaper package and test dependencies
+        run: python -m pip install -e .
+      - name: Validate the ecosystem smoke source
+        run: python -m reaper --check examples/ecosystem_federation_smoke.rpr
+      - name: Execute all 45 systems on the reference runtime
+        run: |
+          python -m reaper examples/ecosystem_federation_smoke.rpr | tee ecosystem-smoke.txt
+          grep -qx "REAPER_ECOSYSTEM_FEDERATION_SMOKE:PASS" ecosystem-smoke.txt
+      - name: Test repository and source contracts
+        run: python -m unittest tests.test_repository_federation -v
