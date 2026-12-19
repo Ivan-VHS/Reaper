@@ -1095,16 +1095,19 @@ craft compiler_c_i64(value) {
     yield "INT64_C(" ++ compiler_int_text(value) ++ ")"
 }
 
+craft compiler_ir_value_producer(opcode) {
+    when opcode == "const" or opcode == "copy" { yield true }
+    when opcode == "load" or opcode == "add" { yield true }
+    when opcode == "sub" or opcode == "mul" { yield true }
+    when opcode == "div" or opcode == "mod" { yield true }
+    when opcode == "compare" { yield true }
+    yield false
+}
+
 craft compiler_ir_value_type(module, value_name) {
     each block in module[3] {
         each instruction in block[1] {
-            when instruction[1] == value_name and (
-                instruction[0] == "const" or instruction[0] == "copy" or
-                instruction[0] == "load" or instruction[0] == "add" or
-                instruction[0] == "sub" or instruction[0] == "mul" or
-                instruction[0] == "div" or instruction[0] == "mod" or
-                instruction[0] == "compare"
-            ) {
+            when instruction[1] == value_name and compiler_ir_value_producer(instruction[0]) {
                 yield ["OK", instruction[3]]
             }
         }
