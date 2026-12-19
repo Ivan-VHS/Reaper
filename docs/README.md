@@ -14,6 +14,8 @@
 
 The root [README](../README.md) describes the language, current implementation maturity, build entry point and engineering boundaries. The [Reaper Studio screenshot](../assets/screenshots/reaper-studio.png) shows the editor/workbench UI; terminal and toolchain illustrations remain supplementary previews, not proof of backend completeness.
 
+- [Five line concepts expansion v1](LINE_CONCEPTS_EXPANSION_V1_RU.md) — separate failure policy, structured errors, Hollow concept state, explicit scene navigation and checked calculation pipeline modules.
+
 ## Domain workflow profiles
 
 - [Digital Necropolis domain contract v2](DIGITAL_NECROPOLIS_DOMAIN_V2.md) — typed workflows for post-mortem digital estate, consent directives, archive provenance, derived persona manifests, scoped agent capabilities and erasure/revocation.
