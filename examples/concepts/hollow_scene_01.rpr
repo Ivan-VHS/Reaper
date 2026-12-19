@@ -6,13 +6,14 @@
 #   Calling(Calculate) +++ g(5)
 #
 # Record contracts:
-#   result  = [ok, kind, code, message, value]
-#   concept = [ok, name, seed, material, state]
-#   scene   = [ok, scene_id, phase, value, growth]
+#   failure     = [false, "error", code, message, 0]
+#   concept     = [ok, name, status, material, seed, state]
+#   growth      = [ok, kind, status, value, input]
+#   calculation = [ok, kind, status, total, growth]
+#   scene       = [ok, scene_id, phase, total, growth]
 #
-# The source fragment is treated as a small deterministic state machine.
-# "dust" is a material label; "zero" is the initial state; g(n) is a
-# deliberately explicit growth transform (n * 5). No hidden side effects.
+# "dust" is a material label; "zero" is the initial state.
+# g(n) is an explicit deterministic transform (n * 5).
 
 craft failure(code, message) {
     yield [false, "error", code, message, 0]
@@ -35,7 +36,7 @@ craft g(value) {
     when value < 0 {
         yield failure("CALCULATE_NEGATIVE_INPUT", "g expects a non-negative value")
     }
-    yield value * 5
+    yield [true, "growth", "ok", value * 5, value]
 }
 
 craft calculate(base, growth_input) {
@@ -46,7 +47,7 @@ craft calculate(base, growth_input) {
     when growth[0] == false {
         yield growth
     }
-    yield [true, "calculation", "ok", base + growth, growth]
+    yield [true, "calculation", "ok", base + growth[3], growth[3]]
 }
 
 craft enter_scene(scene_id, concept, calculation) {
