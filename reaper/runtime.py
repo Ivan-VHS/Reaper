@@ -40,6 +40,7 @@ from .maza import MazaManager
 from .resources import ResourceError, ResourceHandle, ResourceManager
 from .token_catalog import token_catalog, token_info, token_is_reserved
 from .streaming import ResultValue, StreamValue
+from .system_functions import OverrideAuthority, ReaperSystemFunctions, WorkerBudgetExceeded
 
 
 def _is_register_number(value: Any) -> bool:
@@ -210,6 +211,7 @@ class Interpreter:
         max_open_resources: int = 64,
         debugger: RuntimeDebugger | None = None,
         consent_authority: ConsentAuthority | None = None,
+        override_authority: OverrideAuthority | None = None,
         maza_poll_interval_ms: int = 1_000,
         capsule_root: str | None = None,
         max_capsule_bytes: int = 8 * 1024 * 1024,
@@ -240,6 +242,9 @@ class Interpreter:
         self.maza = MazaManager(self, maza_poll_interval_ms)
         self.debugger = debugger
         self.consent_authority = consent_authority
+        self.override_authority = override_authority
+        self._worker_budgets: list[dict[str, int]] = []
+        self.system_functions = ReaperSystemFunctions(self, override_authority)
         self.capsules = (
             CapsuleStore(
                 capsule_root,
