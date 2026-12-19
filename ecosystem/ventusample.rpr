@@ -1,0 +1,128 @@
+# VentuSample adapter: offline generation metadata and production planning.
+# Audio rendering, DSP and file I/O stay in VentuSample.
+
+export make REPOSITORY_ID := "ventusample"
+export make REPOSITORY_SCHEMA := "reaper.peer.ventusample.v1"
+export make SYSTEMS := [
+    ["VS-01", "Session contract", "Validate deterministic seed, tempo and musical coordinates", "ventusample.session.v1"],
+    ["VS-02", "Tempo-map validator", "Validate ordered tempo and meter changes", "ventusample.timebase.v1"],
+    ["VS-03", "Pack manifest validator", "Validate exported PCM pack metadata", "ventusample.pack.v1"],
+    ["VS-04", "Four-slice planner", "Produce deterministic frame boundaries for four slices", "ventusample.chop-plan.v1"],
+    ["VS-05", "Analysis envelope", "Validate peak, RMS, crest, LUFS and frame evidence", "ventusample.analysis.v1"]
+]
+
+export craft systems() {
+    yield SYSTEMS
+}
+
+export craft session_valid(session) {
+    when kind(session) != "list" or size(session) != 6 {
+        yield [false, "VS-E1001"]
+    }
+    when session[0] != "ventusample.session.v1" {
+        yield [false, "VS-E1002"]
+    }
+    when kind(session[1]) != "number" or session[1] < 0 or session[1] % 1 != 0 {
+        yield [false, "VS-E1003"]
+    }
+    when kind(session[2]) != "number" or session[2] < 30 or session[2] > 300 {
+        yield [false, "VS-E1004"]
+    }
+    when kind(session[3]) != "number" or session[3] < 1 or session[3] > 32 or session[3] % 1 != 0 {
+        yield [false, "VS-E1005"]
+    }
+    when not contains([1, 2, 4, 8, 16], session[4]) {
+        yield [false, "VS-E1006"]
+    }
+    when session[5] != 960 {
+        yield [false, "VS-E1007"]
+    }
+    yield [true, "deterministic session contract"]
+}
+
+export craft timebase_valid(timebase) {
+    when kind(timebase) != "list" or size(timebase) != 2 or timebase[0] != "ventusample.timebase.v1" {
+        yield [false, "VS-E1101"]
+    }
+    when kind(timebase[1]) != "list" or size(timebase[1]) == 0 {
+        yield [false, "VS-E1102"]
+    }
+    vary previous_tick := -1
+    each row in timebase[1] {
+        when kind(row) != "list" or size(row) != 4 {
+            yield [false, "VS-E1103"]
+        }
+        when kind(row[0]) != "number" or row[0] <= previous_tick {
+            yield [false, "VS-E1104"]
+        }
+        when kind(row[1]) != "number" or row[1] < 30 or row[1] > 300 {
+            yield [false, "VS-E1105"]
+        }
+        when kind(row[2]) != "number" or row[2] < 1 or row[2] > 32 {
+            yield [false, "VS-E1106"]
+        }
+        when not contains([1, 2, 4, 8, 16], row[3]) {
+            yield [false, "VS-E1107"]
+        }
+        change previous_tick := row[0]
+    }
+    yield [true, "ordered musical timebase"]
+}
+
+export craft pack_manifest_valid(pack) {
+    when kind(pack) != "list" or size(pack) != 7 {
+        yield [false, "VS-E1201"]
+    }
+    when pack[0] != "ventusample.pack.v1" {
+        yield [false, "VS-E1202"]
+    }
+    when kind(pack[1]) != "text" or size(pack[1]) == 0 {
+        yield [false, "VS-E1203"]
+    }
+    when kind(pack[2]) != "number" or pack[2] < 1 or pack[2] % 1 != 0 {
+        yield [false, "VS-E1204"]
+    }
+    when not contains([8000, 16000, 22050, 32000, 44100, 48000, 88200, 96000, 192000], pack[3]) {
+        yield [false, "VS-E1205"]
+    }
+    when not contains([1, 2], pack[4]) or pack[5] != 16 {
+        yield [false, "VS-E1206"]
+    }
+    when kind(pack[6]) != "number" or pack[6] < 0 {
+        yield [false, "VS-E1207"]
+    }
+    yield [true, "PCM16 pack metadata"]
+}
+
+export craft chop_plan(frame_count, slice_count) {
+    when kind(frame_count) != "number" or frame_count < 4 or frame_count % 1 != 0 {
+        yield [false, "VS-E1301"]
+    }
+    when slice_count != 4 {
+        yield [false, "VS-E1302"]
+    }
+    make unit := frame_count // 4
+    yield [true, [0, unit, unit * 2, unit * 3, frame_count]]
+}
+
+export craft analysis_valid(report) {
+    when kind(report) != "list" or size(report) != 6 {
+        yield [false, "VS-E1401"]
+    }
+    when report[0] != "ventusample.analysis.v1" {
+        yield [false, "VS-E1402"]
+    }
+    when kind(report[1]) != "number" or report[1] < 1 {
+        yield [false, "VS-E1403"]
+    }
+    when kind(report[2]) != "number" or report[2] < 0 or report[2] > 1 {
+        yield [false, "VS-E1404"]
+    }
+    when kind(report[3]) != "number" or report[3] < 0 or report[3] > report[2] {
+        yield [false, "VS-E1405"]
+    }
+    when kind(report[4]) != "number" or kind(report[5]) != "number" or report[5] < 0 {
+        yield [false, "VS-E1406"]
+    }
+    yield [true, "audio analysis evidence; no loudness target implied"]
+}
