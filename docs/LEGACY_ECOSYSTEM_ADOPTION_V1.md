@@ -43,4 +43,4 @@ The historical E2K work becomes an optional target profile, not a replacement fo
 - VentuSample owns all audio, DSP, sample and plugin implementation. Reaper may define language or metadata contracts but does not own duplicate audio modules.
 - SAM owns merge policy and queue decisions; Reaper policy contracts may be consumed by SAM but must not become a second merge authority.
 
-The machine-readable crosswalk is [`../ecosystem/legacy-work-adoption.v1.json`](../ecosystem/legacy-work-adoption.v1.json).
+The machine-readable crosswalk is `ecosystem/legacy-work-adoption.v1.json`.
