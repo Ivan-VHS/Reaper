@@ -395,11 +395,12 @@ class Lexer:
                 )
             self._advance()
             self._advance()
-            if pair == "->" and not (mode == "flow" and is_line_step):
-                # Return-type arrows are structural tokens in every syntax profile.
-                # Expression parsing still rejects them as flow operators unless enabled.
+            if pair == "->" and mode != "flow":
+                # In non-flow profiles this token belongs to function return annotations.
+                # Expression parsing still rejects it as a flow operator.
                 kind, value = "->", "->"
             else:
+                # Preserve the original flow-profile behavior for both arrow spellings.
                 kind = "PIPE" if is_line_step else "::"
                 value = pair if is_line_step else "::"
             self._append_token(Token(
