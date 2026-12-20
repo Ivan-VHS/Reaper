@@ -25,10 +25,8 @@ from .multisyntax import (
 )
 from .parser import parse
 from .syntax_profiles import (
-    SyntaxProfile,
     SyntaxProfileError,
     available_syntax_profiles,
-    get_syntax_profile,
     resolve_syntax_profile,
 )
 
