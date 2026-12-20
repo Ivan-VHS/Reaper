@@ -26,7 +26,8 @@ typedef struct {
     const char *sha256_hex;
 } ReaperPackageFileDigest;
 
-/* Accepts canonical portable relative ASCII paths; rejects traversal and links. */
+/* Accepts canonical portable relative ASCII paths; rejects traversal and reserved paths.
+ * The filesystem-owning caller must separately reject symlink components. */
 int reaper_package_path_is_safe(const char *path);
 
 /*
