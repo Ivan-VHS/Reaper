@@ -14,6 +14,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Callable
 
+from .errors import ReaperError
 from .multisyntax import (
     MultiSyntaxError,
     list_syntaxes,
@@ -256,7 +257,13 @@ def check_facet(
         }
 
     if spec.kind == "composition":
-        return validate_polyglot(source, filename=name)
+        report = validate_polyglot(source, filename=name)
+        return {
+            **report,
+            "facet": spec.facet_id,
+            "kind": spec.kind,
+            "semantic_contract": spec.semantic_contract,
+        }
 
     assert spec.frontend_id is not None
     report = validate_frontend(spec.frontend_id, source, filename=name)
@@ -391,7 +398,7 @@ def main(argv: list[str] | None = None) -> int:
                 f"({result.get('steps', 0)} steps)"
             )
         return 0
-    except (OSError, UnicodeError, FacetError, SyntaxProfileError, MultiSyntaxError, ValueError) as error:
+    except (OSError, UnicodeError, ReaperError, FacetError, SyntaxProfileError, MultiSyntaxError, ValueError) as error:
         print(f"reaper-facets: {error}", file=sys.stderr)
         return 1
 
