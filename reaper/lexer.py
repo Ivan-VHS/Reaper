@@ -387,16 +387,21 @@ class Lexer:
         pair = self._peek() + self._peek(1)
         if pair in {"->", "|>"}:
             mode, _locale = self._profile_at(self.index)
-            if mode != "flow":
+            line_start = self.source.rfind("\n", 0, self.index) + 1
+            is_line_step = not self.source[line_start:self.index].strip(" \t")
+            if pair == "|>" and mode != "flow":
                 self._raise_lex_error(
                     f"'{pair}' requires @mode flow", start, start + len(pair)
                 )
-            line_start = self.source.rfind("\n", 0, self.index) + 1
-            is_line_step = not self.source[line_start:self.index].strip(" \t")
             self._advance()
             self._advance()
-            kind = "PIPE" if is_line_step else "::"
-            value = pair if is_line_step else "::"
+            if pair == "->" and not (mode == "flow" and is_line_step):
+                # Return-type arrows are structural tokens in every syntax profile.
+                # Expression parsing still rejects them as flow operators unless enabled.
+                kind, value = "->", "->"
+            else:
+                kind = "PIPE" if is_line_step else "::"
+                value = pair if is_line_step else "::"
             self._append_token(Token(
                 kind, value, start_line, start_column,
                 self._span(start, byte_start, start_line, start_column),
