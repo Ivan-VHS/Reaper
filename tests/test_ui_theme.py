@@ -42,7 +42,11 @@ def test_mora_glass_material_tokens_are_stable():
     assert palette["glass_border"] == "#34373D"
     assert palette["gold_glint"] == "#FFD700"
     assert palette["progress_track"] == "#292B2F"
-    assert palette["progress_fill"] == "#FFD700"
+    assert palette["progress_fill"] == "#FFE600"
+    assert palette["surface_low"] == "#0D0E0F"
+    assert palette["surface_high"] == "#262626"
+    assert palette["edge_light"] == "#34373D"
+    assert palette["edge_shadow"] == "#080808"
 
 def test_native_backdrop_uses_windows_mica_with_portable_fallback():
     assert native_backdrop_policy("win32") == "mica"
