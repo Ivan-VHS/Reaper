@@ -26,14 +26,19 @@
       "historical_name": "Reaper R7-R14",
       "owner": "Reaper",
       "destination": "diagnostic registry, language service, quick-fix and native backend workstreams",
-      "state": "reconcile_against_current_source",
+      "state": "adapted_stage_map_with_lsp_quickfix_source_and_tests",
       "evidence_paths": [
         "reaper/diagnostic_catalog.py",
         "reaper/diagnostics.py",
+        "reaper/source.py",
         "reaper/language_service.py",
+        "reaper/lsp.py",
+        "reaper/dap.py",
+        "reaper/debugger.py",
         "tests/test_diagnostics.py",
         "tests/test_language_service.py",
-        "docs/errors/DIAGNOSTICS.md"
+        "tests/test_dap.py",
+        "docs/REAPER_R7_R14_RECONCILIATION_V1.md"
       ],
       "known_contracts": [
         "stable diagnostic IDs",
@@ -42,7 +47,50 @@
         "LSP diagnostic data",
         "regression tests"
       ],
-      "example_diagnostic": "RPR-E0013"
+      "example_diagnostic": "RPR-E0013",
+      "adapted_stages": [
+        {
+          "stage": "R7",
+          "id": "stable_diagnostics",
+          "maturity": "implemented"
+        },
+        {
+          "stage": "R8",
+          "id": "source_coordinate_contract",
+          "maturity": "implemented"
+        },
+        {
+          "stage": "R9",
+          "id": "live_editor_diagnostics",
+          "maturity": "implemented"
+        },
+        {
+          "stage": "R10",
+          "id": "navigation_and_workspace_editing",
+          "maturity": "implemented_open_buffer_scope"
+        },
+        {
+          "stage": "R11",
+          "id": "bounded_code_actions",
+          "maturity": "partial_branch_implementation"
+        },
+        {
+          "stage": "R12",
+          "id": "interactive_debugging",
+          "maturity": "partial"
+        },
+        {
+          "stage": "R13",
+          "id": "native_compiler_handoff",
+          "maturity": "partial"
+        },
+        {
+          "stage": "R14",
+          "id": "release_conformance",
+          "maturity": "continuous_gate"
+        }
+      ],
+      "note": "This eight-stage sequence is adapted from current source and the surviving broad roadmap goals; it is not a verbatim recovery of original per-stage definitions. LSP quick fixes are limited to unambiguous delimiter edits. DAP/native compiler/conformance remain partial where documented."
     },
     {
       "id": "reaper-native-compiler",
