@@ -29,7 +29,7 @@ MAX_NUMERIC_LITERAL_CHARS = 256
 
 
 KEYWORDS = {
-    "make", "vary", "reg", "change", "craft", "scenario", "yield", "emit", "when",
+    "make", "vary", "morph", "reg", "change", "craft", "scenario", "yield", "emit", "when",
     "otherwise", "each", "in", "loop", "while", "continue", "true", "false",
     "nothing", "and", "or", "not", "import", "export", "as",
 }

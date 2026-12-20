@@ -163,6 +163,7 @@ class TypeChecker:
         self.filename = filename
         self.scopes: list[dict[str, Binding]] = [{}]
         self.functions: dict[str, FunctionInfo] = {}
+        self.morphs: dict[str, dict[str, tuple[str, Any]]] = {}
         self.diagnostics: list[TypeDiagnostic] = []
         self.return_types: list[list[str]] = []
         self.function_stack: list[FunctionInfo] = []
@@ -172,6 +173,8 @@ class TypeChecker:
         for statement in tree.children or []:
             if statement.kind == "function":
                 self._check_function(statement)
+            elif statement.kind == "morph":
+                self._check_morph(statement)
         self._visit_block_contents(tree)
         return TypeCheckResult(self.filename, tuple(self.diagnostics))
 
@@ -201,6 +204,34 @@ class TypeChecker:
                     if declared_type is not None:
                         self._validate_type_expression(declared_type, child)
 
+        for child in node.children or []:
+            if child.kind != "morph":
+                continue
+            roles: dict[str, tuple[str, Any]] = {}
+            for role_node in child.children or []:
+                metadata = role_node.metadata or {}
+                if metadata.get("role_kind") == "value":
+                    roles[role_node.value] = ("value", ANY)
+                    continue
+                parameters = tuple(metadata.get("parameters", ()))
+                parameter_types = tuple(metadata.get("parameter_types", ()))
+                effects_value = metadata.get("effects")
+                effects = None if effects_value is None else frozenset(effects_value)
+                info = FunctionInfo(
+                    arity=len(parameters), return_type=metadata.get("return_type") or ANY,
+                    parameter_types=parameter_types, type_parameters=(), trait_bounds={},
+                    declared_return_type=metadata.get("return_type"), effects=effects,
+                )
+                if len(parameter_types) != len(parameters):
+                    self._report(role_node, "RPR-M004", "morph role parameter metadata does not match its arity")
+                for effect in effects or ():
+                    if effect not in SUPPORTED_EFFECTS:
+                        self._report(role_node, "RPR-EFF0001", f"unknown effect '{effect}'")
+                for declared_type in [*parameter_types, metadata.get("return_type")]:
+                    if declared_type is not None:
+                        self._validate_type_expression(declared_type, role_node)
+                roles[role_node.value] = ("function", info)
+            self.morphs[child.value] = roles
     def _validate_type_expression(self, type_name: str, node: Node) -> None:
         parts = self._generic_parts(type_name)
         if parts is None:
@@ -238,12 +269,60 @@ class TypeChecker:
         self.function_stack.pop()
         self.scopes = previous_scope
 
+    def _check_morph(self, node: Node) -> None:
+        """Check callable role bodies and infer the concept value-role types."""
+        roles = self.morphs.get(node.value, {})
+        previous_scope = self.scopes
+        self.scopes = [{node.value: Binding(f"Morph<{node.value}>", False)}]
+        try:
+            for role_node in node.children or []:
+                if (role_node.metadata or {}).get("role_kind") == "value":
+                    roles[role_node.value] = ("value", self._expression(role_node.children[0]))
+            for role_node in node.children or []:
+                metadata = role_node.metadata or {}
+                if metadata.get("role_kind") == "value":
+                    continue
+                entry = roles.get(role_node.value)
+                if entry is None or entry[0] != "function":
+                    continue
+                info: FunctionInfo = entry[1]
+                params = tuple(metadata.get("parameters", ()))
+                parameter_scope = {}
+                for index, parameter in enumerate(params):
+                    annotation = info.parameter_types[index] if index < len(info.parameter_types) else None
+                    parameter_scope[parameter] = Binding(annotation or ANY, False)
+                self.scopes.append(parameter_scope)
+                self.function_stack.append(info)
+                self.return_types.append([])
+                self._visit_block_contents(role_node.children[0])
+                returned = self.return_types.pop()
+                inferred = self._unify_all(returned) if returned else NOTHING
+                if info.declared_return_type is not None:
+                    for actual in returned:
+                        if not self._assignable(info.declared_return_type, actual):
+                            self._report(role_node, "RPR-T0013", f"morph role '{role_node.value}' declares {info.declared_return_type} but returns {actual}")
+                    info.return_type = info.declared_return_type
+                else:
+                    info.return_type = inferred
+                self.function_stack.pop()
+                self.scopes.pop()
+            self.morphs[node.value] = roles
+        finally:
+            self.scopes = previous_scope
     def _visit_block_contents(self, block: Node) -> None:
         for statement in block.children or []:
             self._statement(statement)
 
     def _statement(self, node: Node) -> None:
         children = node.children or []
+        if node.kind == "morph":
+            self.scopes[-1][node.value] = Binding(f"Morph<{node.value}>", False)
+            roles = self.morphs.get(node.value, {})
+            for role_node in children:
+                if (role_node.metadata or {}).get("role_kind") == "value":
+                    roles[role_node.value] = ("value", self._expression(role_node.children[0]))
+            self.morphs[node.value] = roles
+            return
         if node.kind == "function":
             return
         if node.kind == "declare":
@@ -391,6 +470,9 @@ class TypeChecker:
                 right = self._expression(children[1])
                 return self._unify(left, right)
             if operator == "::":
+                if left.startswith("Morph<") and left.endswith(">"):
+                    concept_name = left[len("Morph<"):-1]
+                    return self._morph_role_type(node, children[1], concept_name)
                 return self._flow_type(children[0], children[1], left)
             right = self._expression(children[1])
             if operator == "..":
@@ -446,6 +528,56 @@ class TypeChecker:
                 return "Bool"
         return ANY
 
+    def _morph_role_type(self, node: Node, role_expression: Node, concept_name: str) -> str:
+        roles = self.morphs.get(concept_name)
+        if roles is None:
+            self._report(node, "RPR-M001", f"unknown morph concept '{concept_name}'")
+            return ANY
+        if role_expression.kind == "call":
+            items = role_expression.children or []
+            if not items or items[0].kind != "name":
+                self._report(role_expression, "RPR-M001", "morph role call needs a role name")
+                return ANY
+            role_name, arguments = items[0].value, items[1:]
+        elif role_expression.kind == "name":
+            role_name, arguments = role_expression.value, None
+        else:
+            self._report(role_expression, "RPR-M001", "morph selector needs a role name")
+            return ANY
+        entry = roles.get(role_name)
+        if entry is None:
+            self._report(role_expression, "RPR-M001", f"concept '{concept_name}' does not declare role '{role_name}'")
+            return ANY
+        role_kind, role_value = entry
+        if role_kind == "value":
+            if arguments is not None:
+                for argument in arguments:
+                    self._expression(argument)
+                self._report(role_expression, "RPR-M005", f"value role '{role_name}' is not callable")
+                return ANY
+            return role_value
+        info: FunctionInfo = role_value
+        if arguments is None:
+            return "Function"
+        actual_types = [self._expression(argument) for argument in arguments]
+        if len(arguments) != info.arity:
+            self._report(role_expression, "RPR-M003", f"{concept_name}::{role_name} expects {info.arity} arguments, got {len(arguments)}")
+        for index, actual in enumerate(actual_types):
+            if index >= len(info.parameter_types):
+                break
+            expected = info.parameter_types[index]
+            if expected is not None and not self._assignable(expected, actual):
+                self._report(role_expression, "RPR-M004", f"argument {index + 1} to {concept_name}::{role_name} expects {expected}, got {actual}")
+        if self.function_stack and self.function_stack[-1].effects is not None:
+            caller_effects = self.function_stack[-1].effects
+            if info.effects is None:
+                self._report(role_expression, "RPR-EFF0003", f"call to {concept_name}::{role_name} has no declared effect contract")
+            else:
+                missing = info.effects - caller_effects
+                if missing:
+                    joined = ", ".join(sorted(missing))
+                    self._report(role_expression, "RPR-EFF0002", f"call to {concept_name}::{role_name} requires undeclared effects: {joined}")
+        return info.return_type
     def _call(self, node: Node) -> str:
         children = node.children or []
         callee = children[0]

@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .errors import ParseError
+from .morph import MORPH_ROLES
 from .lexer import Token, tokenize
 from .source import SourceSpan
 from .source_profile import localize_parse_message, span_for_token
@@ -134,6 +135,8 @@ class Parser:
             statement.end_token = target.end_token
 
     def _statement(self) -> Node:
+        if self._match("MORPH"):
+            return self._morph_declaration(self._previous())
         if self._match("MAZA"):
             token = self._previous()
             specifier = self._consume("STRING", "expected a quoted .rpr foundation path after 'maza'")
@@ -377,16 +380,16 @@ class Parser:
         return Node("function", token, value=(name.value, params), children=[body], metadata=metadata)
 
     def _type_expression(self) -> str:
+        """Parse a type expression, including generic and reference types."""
         borrowed = self._match("&")
         mutable_borrow = False
         if borrowed and self._check("IDENT") and self._peek().value == "mut":
             self._advance()
             mutable_borrow = True
-
         name = self._consume("IDENT", "expected a type name")
         type_name = name.value
-        arguments: list[str] = []
         if self._match("<"):
+            arguments: list[str] = []
             self._skip_newlines()
             if self._check(">"):
                 raise self._error(self._peek(), "generic type arguments cannot be empty")
@@ -396,15 +399,86 @@ class Parser:
                 if not self._match(",", ";"):
                     break
                 self._skip_newlines()
-        self._consume(")", "expected ')' after parameters")
-        previous_loop_depth = self.loop_depth
-        self.loop_depth = 0
-        try:
-            body = self._block()
-        finally:
-            self.loop_depth = previous_loop_depth
-        return Node("function", token, value=(name.value, params), children=[body])
+            self._consume(">", "expected '>' after generic type arguments")
+            type_name += "<" + ", ".join(arguments) + ">"
+        if borrowed:
+            type_name = ("&mut " if mutable_borrow else "&") + type_name
+        return type_name
 
+    def _morph_declaration(self, token: Token) -> Node:
+        """Parse a module-level concept with explicitly declared grammatical roles."""
+        if self._block_depth:
+            raise self._error(token, "'morph' declarations are only allowed at module scope")
+        name = self._consume("IDENT", "expected a concept name after 'morph'")
+        opening = self._consume("{", "expected '{' after morph concept name")
+        roles: list[Node] = []
+        seen: set[str] = set()
+        self._skip_newlines()
+        while not self._check("}") and not self._check("EOF"):
+            role_token = self._consume("IDENT", "expected a grammatical role name")
+            role_name = role_token.value
+            if role_name not in MORPH_ROLES:
+                supported = ", ".join(sorted(MORPH_ROLES))
+                raise self._error(role_token, f"unknown morph role '{role_name}'; supported roles: {supported}")
+            if role_name in seen:
+                raise self._error(role_token, f"duplicate morph role '{role_name}'")
+            seen.add(role_name)
+            if self._match(":="):
+                value = self._expression()
+                roles.append(Node("morph_role", role_token, value=role_name, children=[value], metadata={
+                    "role_kind": "value", "parameters": (), "parameter_types": (),
+                    "return_type": None, "effects": None,
+                }))
+            else:
+                self._consume("(", f"expected ':=' or '(' after morph role '{role_name}'")
+                parameters: list[str] = []
+                parameter_types: list[str | None] = []
+                self._skip_newlines()
+                if not self._check(")"):
+                    while True:
+                        parameter = self._consume("IDENT", "expected a morph role parameter")
+                        if parameter.value in parameters:
+                            raise self._error(parameter, f"duplicate parameter '{parameter.value}' in morph role '{role_name}'")
+                        parameters.append(parameter.value)
+                        parameter_types.append(self._type_expression() if self._match(":") else None)
+                        self._skip_newlines()
+                        if not self._match(","):
+                            break
+                        self._skip_newlines()
+                self._consume(")", "expected ')' after morph role parameters")
+                return_type = self._type_expression() if self._match("->") else None
+                effects: tuple[str, ...] | None = None
+                if self._check("IDENT") and self._peek().value == "effects":
+                    self._advance()
+                    self._consume("(", "expected '(' after effects")
+                    declared_effects: list[str] = []
+                    self._skip_newlines()
+                    if not self._check(")"):
+                        while True:
+                            effect = self._consume("IDENT", "expected an effect name")
+                            if effect.value in declared_effects:
+                                raise self._error(effect, f"duplicate effect '{effect.value}'")
+                            declared_effects.append(effect.value)
+                            self._skip_newlines()
+                            if not self._match(","):
+                                break
+                            self._skip_newlines()
+                    self._consume(")", "expected ')' after effects")
+                    effects = tuple(declared_effects)
+                body = self._block()
+                roles.append(Node("morph_role", role_token, value=role_name, children=[body], metadata={
+                    "role_kind": "function", "parameters": tuple(parameters),
+                    "parameter_types": tuple(parameter_types), "return_type": return_type,
+                    "effects": effects,
+                }))
+            self._skip_newlines()
+            self._match(";")
+            self._skip_newlines()
+        closing = self._consume("}", "expected '}' after morph concept")
+        if not roles:
+            raise self._error(closing, "a morph concept must declare at least one role")
+        return Node("morph", token, value=name.value, children=roles,
+                    metadata={"role_names": tuple(sorted(seen))}, start_token=token, end_token=closing)
     def _when(self, token: Token) -> Node:
         condition = self._expression()
         then_branch = self._block()

@@ -22,6 +22,7 @@ statement-separator = NEWLINE, { NEWLINE } ;
 
 statement           = import-statement
                     | export-statement
+                    | morph-declaration
                     | declaration
                     | reassignment
                     | emit-statement
@@ -44,6 +45,14 @@ yield-statement     = "yield", [ expression ] ;
 
 function-declaration
                     = "craft", IDENT, "(", [ parameters ], ")", block ;
+
+morph-declaration  = "morph", IDENT, "{", { morph-role }, "}" ;
+morph-role         = ROLE, (":=", expression
+                    | "(", [ typed-parameters ], ")", [ "->", type ],
+                      [ "effects", "(", [ IDENT, { ",", IDENT } ], ")" ], block) ;
+typed-parameters   = IDENT, [ ":", type ], { ",", IDENT, [ ":", type ] } ;
+ROLE               = "noun" | "adjective" | "verb" | "adverb"
+                    | "participle" | "gerund" | "pronoun" | "numeral" ;
 parameters          = IDENT, { ",", IDENT } ;
 
 when-statement      = "when", expression, block, [ "otherwise", block ] ;
@@ -190,3 +199,28 @@ The following extension is documented separately in [Backend Structural Markers 
 - `--` is a dedicated future prefix for an ordered, statically resolved class-composition stack; it is not two unary-minus tokens.
 
 These rules have status `specified`, not `implemented`. They are not productions of `reaper.syntax/implemented-v1`; the current lexer/parser and reference runtime do not accept them as executable constructs. A future versioned profile must add the grammar, source-span diagnostics, canonical typed-IR nodes, verifier and backend conformance tests together.
+
+## 8. MORPH role declarations
+
+A module-level `morph` declaration creates one concept with explicit grammatical
+roles. A role is either a value (`noun := expression`) or a callable role
+(`verb(agent: Person) -> Result { ... }`). Callable roles use the ordinary
+parameter, block, return and effect conventions.
+
+Supported roles are `noun`, `adjective`, `verb`, `adverb`, `participle`,
+`gerund`, `pronoun` and `numeral`. Duplicate roles and unknown role names
+are parse errors. A concept must declare at least one role.
+
+When the left operand of `::` evaluates to a MorphConcept, the right operand
+selects a declared role: `Lucifer::noun`, `Lucifer::adjective("luciferian")`,
+or `Lucifer::verb("I", "everyone")`. For every other left operand, `::` keeps
+its existing pipeline meaning.
+
+Role selection is explicit. The compiler does not invent semantic behavior
+from a concept name or silently derive an absent role. The static checker
+validates role existence, call arity, argument types and declared return types.
+
+Implemented: Python reference parser, tree-walk runtime and static type checker.
+Bytecode VM, native C17 parser, Typed IR lowering and self-hosted compiler support
+are not claimed here. Those paths must pass equivalent conformance before
+advertising MORPH support. See [the MORPH contract](REAPER_MORPH_ROLE_SYSTEM_V1.md).

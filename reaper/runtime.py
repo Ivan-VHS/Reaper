@@ -27,6 +27,7 @@ class FixedInteger(int):
 from .governance import ConsentAuthority
 from .lexer import Token
 from .parser import Node, parse
+from .morph import MorphConcept, MorphRoleError
 from .impact import catalog as impact_catalog, find_profile as impact_profile, rank_profiles as impact_rank, search_profiles as impact_search
 from . import arithmetic, duck as duck_profile, metric_space, native as pytyliki_native, result as result_profile
 from pathlib import Path
@@ -385,6 +386,20 @@ class Interpreter:
             if not _is_register_number(value):
                 raise self._error(node.token, "'reg' requires a finite numeric value")
             environment.define(node.value, value, mutable=True, register=True)
+        elif node.kind == "morph":
+            concept = MorphConcept(node.value)
+            environment.define(node.value, concept)
+            for role_node in children:
+                metadata = role_node.metadata or {}
+                if metadata.get("role_kind") == "value":
+                    role_value = self._evaluate(role_node.children[0], environment)
+                else:
+                    role_value = UserFunction(
+                        f"{node.value}::{role_node.value}",
+                        list(metadata.get("parameters", ())),
+                        role_node.children[0], environment,
+                    )
+                concept.roles[role_node.value] = role_value
         elif node.kind == "change":
             environment.change(node.value, self._evaluate(children[0], environment), node.token, self.filename)
         elif node.kind == "continue":
@@ -536,6 +551,21 @@ class Interpreter:
                 return left if left is not None else self._evaluate(children[1], environment)
             if operator == "::":
                 right = children[1]
+                if isinstance(left, MorphConcept):
+                    if right.kind == "name":
+                        try:
+                            return left.resolve(right.value)
+                        except MorphRoleError as error:
+                            raise self._error(node.token, str(error)) from error
+                    if right.kind == "call" and right.children and right.children[0].kind == "name":
+                        role_name = right.children[0].value
+                        try:
+                            role_value = left.resolve(role_name)
+                        except MorphRoleError as error:
+                            raise self._error(node.token, str(error)) from error
+                        arguments = [self._evaluate(arg, environment) for arg in right.children[1:]]
+                        return self._call(role_value, arguments, node.token)
+                    raise self._error(node.token, "a morph role must be selected by name or called by role name")
                 if right.kind == "call":
                     callee = self._evaluate(right.children[0], environment)
                     arguments = [self._evaluate(arg, environment) for arg in right.children[1:]]

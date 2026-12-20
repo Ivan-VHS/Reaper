@@ -38,7 +38,7 @@ REAPER_KEYWORD_ALIASES = {
     "цикл": "loop", "пока": "while", "истина": "true", "ложь": "false",
     "ничего": "nothing", "и": "and", "или": "or", "не": "not",
     "импорт": "import", "экспорт": "export", "как": "as",
-    "модуль": "module", "публичный": "pub", "процедура": "fn",
+    "морф": "morph", "модуль": "module", "публичный": "pub", "процедура": "fn",
     "структура": "struct", "перечисление": "enum", "типаж": "trait",
     "реализация": "impl", "тип": "type", "константа": "const",
     "связать": "let", "изменяемый": "mut", "возврат": "return",
@@ -82,14 +82,14 @@ KA_KEYWORD_ALIASES = {
     "і": "and", "або": "or", "не": "not",
     "імпорт": "import", "імпортувати": "import",
     "експорт": "export", "експортувати": "export", "як": "as",
-    "продовжити": "continue",
+    "продовжити": "continue", "морф": "morph",
 }
 
 CORE_KEYWORDS = frozenset({
     "make", "vary", "change", "craft", "yield", "emit", "when",
     "otherwise", "each", "in", "loop", "while", "true", "false",
     "nothing", "and", "or", "not", "import", "export", "as",
-    "module", "pub", "fn", "struct", "enum", "trait", "impl", "type",
+    "morph", "module", "pub", "fn", "struct", "enum", "trait", "impl", "type",
     "const", "let", "mut", "return", "if", "else", "match", "region",
     "raw", "arena", "signal", "async", "await", "test", "comptime",
     "requires", "ensures", "unsafe", "extern", "drop", "where", "for",
