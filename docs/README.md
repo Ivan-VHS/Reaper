@@ -23,6 +23,11 @@ The root [README](../README.md) describes the language, current implementation m
 - [Life Continuity Observatory domain contract v1](LIFE_CONTINUITY_DOMAIN_V1.md) — read-only typed workflow profile for synchronized climate, thermal, water, sensor and biological research observations; no new language syntax or device-control effects are implied.
 - [RVoid — Hymn to the Silicon Void](../domains/rvoid/README.md) — Reaper-native AI assistant architecture, deterministic model routing and the staged Transformer implementation roadmap.
 
+## Recovered legacy work
+
+- [Legacy ecosystem adoption v1](LEGACY_ECOSYSTEM_ADOPTION_V1.md) — ReaperCripple lineage, R7–R14 diagnostics/IDE work, compiler parity and optional Elbrus E2K target.
+- [Machine-readable adoption map](../ecosystem/legacy-work-adoption.v1.json) — current source paths, states and ownership.
+
 ## Language authority
 
 - [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md) — normative behavior for the currently supported `.rpr` language slice.
