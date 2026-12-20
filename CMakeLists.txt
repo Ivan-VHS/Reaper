@@ -42,6 +42,15 @@ target_include_directories(reaper_locale_tag PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/
 add_library(reaper_evolution STATIC src/evolution.c)
 target_include_directories(reaper_evolution PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+# Immutable native discovery metadata for the Reaper Next10 source framework family.
+add_library(reaper_next10_frameworks STATIC src/framework_next10.c)
+target_include_directories(reaper_next10_frameworks PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_next10_frameworks PRIVATE /W4)
+else()
+    target_compile_options(reaper_next10_frameworks PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 add_library(reaper_token_catalog STATIC src/token_catalog.c)
 target_include_directories(reaper_token_catalog PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
@@ -366,6 +375,9 @@ if(REAPER_BUILD_TESTS)
  add_executable(reaper-framework-tests tests/test_frameworks.c)
  target_link_libraries(reaper-framework-tests PRIVATE reaper_core)
  add_test(NAME native-framework-family COMMAND reaper-framework-tests)
+ add_executable(reaper-next10-framework-tests tests/test_framework_next10.c)
+ target_link_libraries(reaper-next10-framework-tests PRIVATE reaper_next10_frameworks)
+ add_test(NAME native-next10-framework-registry COMMAND reaper-next10-framework-tests)
  add_executable(reaper-division-tests tests/test_division.c)
  target_link_libraries(reaper-division-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-division-tests)

@@ -1,0 +1,96 @@
+# Treath — dependency-aware cooperative task batch planning.
+# Task: [task_id, dependencies, resource_cost, isolation_key].
+# Plans are metadata only; the host scheduler owns actual execution.
+
+export craft validate_tasks(tasks, resource_budget) {
+    when kind(tasks) != "list" or size(tasks) == 0 or size(tasks) > 128 {
+        yield [false, ["tasks-must-be-a-bounded-nonempty-list"]]
+    }
+    when kind(resource_budget) != "number" or resource_budget < 1 {
+        yield [false, ["resource-budget-must-be-positive"]]
+    }
+
+    vary known := []
+    vary errors := []
+    each task in tasks {
+        when kind(task) != "list" or size(task) != 4 {
+            change errors := push(errors, "invalid-task-record")
+        } otherwise {
+            make task_id := task[0]
+            make dependencies := task[1]
+            make cost := task[2]
+            make isolation_key := task[3]
+
+            when kind(task_id) != "text" or size(task_id) == 0 {
+                change errors := push(errors, "invalid-task-id")
+            } otherwise {
+                when contains(known, task_id) {
+                    change errors := push(errors, "duplicate-task:" ++ task_id)
+                }
+            }
+            when kind(dependencies) != "list" {
+                change errors := push(errors, "task-dependencies-must-be-list")
+            } otherwise {
+                vary seen_dependencies := []
+                each dependency in dependencies {
+                    when kind(dependency) != "text" or size(dependency) == 0 {
+                        change errors := push(errors, "invalid-task-dependency")
+                    } otherwise {
+                        when contains(seen_dependencies, dependency) {
+                            change errors := push(errors, "duplicate-task-dependency:" ++ task_id)
+                        }
+                        change seen_dependencies := push(seen_dependencies, dependency)
+                        when dependency == task_id or not contains(known, dependency) {
+                            change errors := push(errors, "dependency-not-earlier:" ++ task_id)
+                        }
+                    }
+                }
+            }
+            when kind(cost) != "number" or cost < 1 or cost > resource_budget {
+                change errors := push(errors, "task-cost-out-of-range:" ++ task_id)
+            }
+            when kind(isolation_key) != "text" or size(isolation_key) == 0 {
+                change errors := push(errors, "task-isolation-key-required")
+            }
+            when kind(task_id) == "text" and size(task_id) > 0 and not contains(known, task_id) {
+                change known := push(known, task_id)
+            }
+        }
+    }
+    yield [size(errors) == 0, errors]
+}
+
+export craft ready_batch(tasks, completed, resource_budget, locked_keys) {
+    make checked := validate_tasks(tasks, resource_budget)
+    when not checked[0] { yield [false, [], checked[1]] }
+    when kind(completed) != "list" or kind(locked_keys) != "list" {
+        yield [false, [], ["completion-and-lock-sets-must-be-lists"]]
+    }
+
+    vary selected := []
+    vary selected_keys := []
+    vary remaining := resource_budget
+
+    each task in tasks {
+        make task_id := task[0]
+        make dependencies := task[1]
+        make cost := task[2]
+        make isolation_key := task[3]
+        vary dependencies_complete := true
+
+        each dependency in dependencies {
+            when not contains(completed, dependency) {
+                change dependencies_complete := false
+            }
+        }
+
+        when not contains(completed, task_id) and dependencies_complete and
+            cost <= remaining and not contains(locked_keys, isolation_key) and
+            not contains(selected_keys, isolation_key) {
+            change selected := push(selected, task)
+            change selected_keys := push(selected_keys, isolation_key)
+            change remaining := remaining - cost
+        }
+    }
+    yield [true, selected, []]
+}

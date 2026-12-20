@@ -1,0 +1,56 @@
+# RepRep — bounded repetition plans and stable de-duplication.
+# Planning only: this module does not clone files, processes or external resources.
+
+export craft validate_replication(template_id, copies, keys, max_copies) {
+    vary errors := []
+
+    when kind(template_id) != "text" or size(template_id) == 0 {
+        change errors := push(errors, "template-id-must-be-nonempty-text")
+    }
+    when kind(copies) != "number" or copies < 1 or copies > max_copies {
+        change errors := push(errors, "copy-count-out-of-range")
+    }
+    when kind(max_copies) != "number" or max_copies < 1 {
+        change errors := push(errors, "invalid-copy-limit")
+    }
+    when kind(keys) != "list" {
+        change errors := push(errors, "replica-keys-must-be-list")
+    } otherwise {
+        when size(keys) != 0 and size(keys) != copies {
+            change errors := push(errors, "replica-key-count-mismatch")
+        }
+        vary seen := []
+        each key in keys {
+            when kind(key) != "text" or size(key) == 0 {
+                change errors := push(errors, "replica-key-must-be-nonempty-text")
+            } otherwise {
+                when contains(seen, key) {
+                    change errors := push(errors, "duplicate-replica-key:" ++ key)
+                } otherwise {
+                    change seen := push(seen, key)
+                }
+            }
+        }
+    }
+
+    yield [size(errors) == 0, errors]
+}
+
+export craft replication_plan(template_id, copies, keys, max_copies) {
+    make checked := validate_replication(template_id, copies, keys, max_copies)
+    when not checked[0] { yield [false, nothing, checked[1]] }
+    yield [true, [template_id, copies, keys], []]
+}
+
+export craft stable_unique(values) {
+    when kind(values) != "list" { yield [false, [], ["values-must-be-list"]] }
+    when size(values) > 4096 { yield [false, [], ["input-limit-exceeded"]] }
+
+    vary result := []
+    each value in values {
+        when not contains(result, value) {
+            change result := push(result, value)
+        }
+    }
+    yield [true, result, []]
+}
