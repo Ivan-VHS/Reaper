@@ -64,6 +64,10 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 - [Kontexa](../kontexa/README.md) — documentation translation subsystem.
 - [PLAGUE](PLAGUE.md) — repository evolution framework and bounded automation policy.
 
+## Language and toolchain continuity
+
+- [VHS Language Society v1](VHS_LANGUAGE_SOCIETY_V1.md) — shared task memory and evidence-led evolution across Reaper, Pytyliki, VENTU and OPLAG.
+
 ## Verification and governance
 
 - [Conformance suite](../conformance/README.md) — the compatibility gate for every backend claim.
