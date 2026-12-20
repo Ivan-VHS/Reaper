@@ -595,6 +595,8 @@ def verify_archive(path: str | Path) -> dict[str, Any]:
         if manifest_path not in payload:
             raise PackageError(f"package bundle is missing dependency manifest: {name}")
         dependency_manifest = _normalize_manifest(_load_json(payload[manifest_path], manifest_path))
+        if payload[manifest_path] != _canonical(dependency_manifest):
+            raise PackageError(f"dependency manifest is not in canonical v1 encoding: {name}")
         if dependency_manifest["name"] != name or dependency_manifest["version"] != version:
             raise PackageError(f"dependency identity mismatch: {name}")
         if hashlib.sha256(payload[manifest_path]).hexdigest() != record.get("manifest_sha256"):
@@ -711,7 +713,7 @@ def install_archive(path: str | Path, cache_dir: str | Path) -> dict[str, Any]:
         raise
     try:
         _verify_installed_tree(destination, verified)
-    except PackageError:
+    except (PackageError, OSError):
         shutil.rmtree(destination, ignore_errors=True)
         raise
     return {"installed": True, "reused": False, "path": str(destination),
