@@ -40,6 +40,12 @@ int reaper_ui_clamp_range(double minimum, double maximum, double value, double s
 int reaper_ui_scale_value(double value, double factor, double minimum, double maximum, double *resolved);
 int reaper_ui_extent_overflow(double viewport_width, double viewport_height, double content_width, double content_height, ReaperUiOverflow *overflow);
 
+/* Center an aspect-constrained surface inside a viewport; preserve output on failure. */
+int reaper_ui_aspect_fit(double viewport_width, double viewport_height,
+                         double aspect_width, double aspect_height,
+                         double minimum_width, double minimum_height,
+                         ReaperUiRect *fitted);
+
 /* Rectangles use a half-open right/bottom edge: [x, x + width) x [y, y + height). */
 int reaper_ui_rect_contains(const ReaperUiRect *rect, double x, double y, int *contains);
 
