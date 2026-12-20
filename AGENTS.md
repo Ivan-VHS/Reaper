@@ -110,3 +110,19 @@ Before changing code, data, documentation, automation, CI or release behavior, r
 - Do not use names, characters, factions, places, slogans, symbols, distinctive iconography or copied text from another fictional setting. Keep all terminology original and neutral.
 - Do not claim implementation or production readiness from a policy, roadmap, mock, manifest, catalog or unrun check. Report exact evidence and remaining gaps.
 - For every change, preserve contracts, use bounded resources, test failure paths, keep rollback possible and update the evidence ledger.
+
+
+## VHS Language Society — task learning loop
+
+The Reaper-coordinated Society of Living Languages adds shared memory to the existing VHS Language Fabric and Four-Language Federation. It does not merge grammars or change repository ownership. Reaper coordinates; Pytyliki, VENTU and OPLAG retain their declared domains.
+
+For every substantial code task:
+1. Route the task using the existing language profile, workstream map and federation registry. Keep exactly one primary owner and record only languages that the implementation, tests or build boundary actually uses.
+2. After running the checks, write one reaper.task-result.v1 JSON result with the real outcome (passed, failed, partial or blocked), verified revision, stable check IDs/statuses and concise observations. Never report a check that was not run.
+3. Record the result in the canonical .vhs/language-society/journal.v1.json using reaper-task-evolve record --manifest .vhs/tasks/<task-id>.json --result <result-file>. Documentation-only work may use a non-code observation manifest and remains exempt from the C anchor rule.
+4. Run reaper-task-evolve verify and reaper-task-evolve summary; carry recurring failures and stable observations into the next task forecast. Record failed/blocked tasks too.
+5. Never put credentials, tokens, private data, secrets or sensitive machine-specific paths in the result or journal. The journal is tracked project history.
+6. A repeated failure creates an investigation suggestion. A stable history can justify a conformance RFC only. Do not automatically alter grammars, compiler behavior, adapter trust, maturity labels, branches or releases.
+7. Core-language evolution still requires the existing C17 Evolution Gate, complete compatibility/security/rollback evidence and explicit maintainer approval. No journal entry substitutes for those gates.
+
+The canonical schema is schemas/reaper.language-society-journal.v1.schema.json; task results use schemas/reaper.task-result.v1.schema.json. The CLI implementation is reaper/task_evolution.py, with C17 trend assessment in include/reaper/evolution.h and src/evolution.c.
