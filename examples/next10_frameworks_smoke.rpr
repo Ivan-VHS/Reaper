@@ -11,11 +11,13 @@ make flow := next10["flow123"]
 make stages := [["load", []], ["parse", ["load"]], ["emit", ["parse"]]]
 assert(flow["validate_flow"](stages)[0], "Flow123 accepts ordered dependencies")
 assert(not flow["validate_flow"]([["parse", ["missing"]]])[0], "Flow123 rejects unresolved dependencies")
+assert(not flow["validate_flow"]([[42, []]])[0], "Flow123 rejects non-text stage identifiers")
 assert(flow["ready_stages"](stages, ["load"])[1] == ["parse"], "Flow123 selects ready stages")
 
 make rep := next10["reprep"]
 assert(rep["replication_plan"]("theme", 3, ["one", "two", "three"], 8)[0], "RepRep accepts bounded unique replicas")
 assert(not rep["replication_plan"]("theme", 3, ["same", "same", "three"], 8)[0], "RepRep rejects duplicate keys")
+assert(not rep["replication_plan"]("theme", 1, [], "many")[0], "RepRep rejects malformed copy limits")
 assert(rep["stable_unique"]([1, 2, 1, 3])[1] == [1, 2, 3], "RepRep preserves first occurrence order")
 
 make beppo := next10["beppo_grillo"]
@@ -32,6 +34,8 @@ assert(silican["validate_schema"](schema)[0], "Silican accepts supported typed f
 assert(silican["validate_record"](schema, record)[0], "Silican accepts a well-typed record")
 assert(not silican["validate_record"](schema, [["active", true]])[0], "Silican enforces required fields")
 assert(not silican["validate_record"](schema, [["name", 42]])[0], "Silican rejects type mismatches")
+assert(not silican["validate_record"](schema, [[42, "Ada"]])[0], "Silican rejects malformed field names")
+assert(not silican["project_fields"](schema, record, [42])[0], "Silican rejects malformed projection fields")
 
 make sweetie := next10["so_sweetie"]
 make collected := sweetie["collect"]([sweetie["success"](1), sweetie["success"](2)])
@@ -76,5 +80,6 @@ assert(treath["validate_tasks"](tasks, 3)[0], "Treath accepts a bounded task DAG
 make first_batch := treath["ready_batch"](tasks, [], 4, [])
 assert(first_batch[0] and size(first_batch[1]) == 2, "Treath selects independent ready tasks")
 assert(not treath["validate_tasks"]([["cycle", ["cycle"], 1, "cpu"]], 2)[0], "Treath rejects self-dependencies")
+assert(not treath["validate_tasks"]([[42, [], 1, "cpu"]], 2)[0], "Treath rejects non-text task identifiers")
 
 emit "Next10 source framework checks passed"

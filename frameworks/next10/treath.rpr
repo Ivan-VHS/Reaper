@@ -27,33 +27,35 @@ export craft validate_tasks(tasks, resource_budget) {
                 when contains(known, task_id) {
                     change errors := push(errors, "duplicate-task:" ++ task_id)
                 }
-            }
-            when kind(dependencies) != "list" {
-                change errors := push(errors, "task-dependencies-must-be-list")
-            } otherwise {
-                vary seen_dependencies := []
-                each dependency in dependencies {
-                    when kind(dependency) != "text" or size(dependency) == 0 {
-                        change errors := push(errors, "invalid-task-dependency")
-                    } otherwise {
-                        when contains(seen_dependencies, dependency) {
-                            change errors := push(errors, "duplicate-task-dependency:" ++ task_id)
-                        }
-                        change seen_dependencies := push(seen_dependencies, dependency)
-                        when dependency == task_id or not contains(known, dependency) {
-                            change errors := push(errors, "dependency-not-earlier:" ++ task_id)
+
+                when kind(dependencies) != "list" {
+                    change errors := push(errors, "task-dependencies-must-be-list")
+                } otherwise {
+                    vary seen_dependencies := []
+                    each dependency in dependencies {
+                        when kind(dependency) != "text" or size(dependency) == 0 {
+                            change errors := push(errors, "invalid-task-dependency")
+                        } otherwise {
+                            when contains(seen_dependencies, dependency) {
+                                change errors := push(errors, "duplicate-task-dependency:" ++ task_id)
+                            }
+                            change seen_dependencies := push(seen_dependencies, dependency)
+                            when dependency == task_id or not contains(known, dependency) {
+                                change errors := push(errors, "dependency-not-earlier:" ++ task_id)
+                            }
                         }
                     }
                 }
-            }
-            when kind(cost) != "number" or cost < 1 or cost > resource_budget {
-                change errors := push(errors, "task-cost-out-of-range:" ++ task_id)
-            }
-            when kind(isolation_key) != "text" or size(isolation_key) == 0 {
-                change errors := push(errors, "task-isolation-key-required")
-            }
-            when kind(task_id) == "text" and size(task_id) > 0 and not contains(known, task_id) {
-                change known := push(known, task_id)
+
+                when kind(cost) != "number" or cost < 1 or cost > resource_budget {
+                    change errors := push(errors, "task-cost-out-of-range:" ++ task_id)
+                }
+                when kind(isolation_key) != "text" or size(isolation_key) == 0 {
+                    change errors := push(errors, "task-isolation-key-required")
+                }
+                when not contains(known, task_id) {
+                    change known := push(known, task_id)
+                }
             }
         }
     }

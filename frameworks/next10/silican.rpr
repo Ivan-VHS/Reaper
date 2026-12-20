@@ -59,22 +59,22 @@ export craft validate_record(schema, record) {
         } otherwise {
             make field_name := entry[0]
             make field_value := entry[1]
-            make field := schema_field(schema, field_name)
 
             when kind(field_name) != "text" or size(field_name) == 0 {
                 change errors := push(errors, "invalid-record-field-name")
             } otherwise {
+                make field := schema_field(schema, field_name)
                 when contains(seen, field_name) {
                     change errors := push(errors, "duplicate-record-field:" ++ field_name)
                 }
                 change seen := push(seen, field_name)
-            }
 
-            when field == nothing {
-                change errors := push(errors, "unknown-record-field:" ++ field_name)
-            } otherwise {
-                when kind(field_value) != field[1] {
-                    change errors := push(errors, "field-type-mismatch:" ++ field_name)
+                when field == nothing {
+                    change errors := push(errors, "unknown-record-field:" ++ field_name)
+                } otherwise {
+                    when kind(field_value) != field[1] {
+                        change errors := push(errors, "field-type-mismatch:" ++ field_name)
+                    }
                 }
             }
         }
@@ -97,14 +97,18 @@ export craft project_fields(schema, record, requested_fields) {
     vary projected := []
     vary errors := []
     each requested in requested_fields {
-        make matched := nothing
-        each entry in record {
-            when entry[0] == requested { change matched := entry }
-        }
-        when matched == nothing {
-            change errors := push(errors, "projection-field-missing:" ++ requested)
+        when kind(requested) != "text" or size(requested) == 0 {
+            change errors := push(errors, "projection-field-name-invalid")
         } otherwise {
-            change projected := push(projected, matched)
+            vary matched := nothing
+            each entry in record {
+                when entry[0] == requested { change matched := entry }
+            }
+            when matched == nothing {
+                change errors := push(errors, "projection-field-missing:" ++ requested)
+            } otherwise {
+                change projected := push(projected, matched)
+            }
         }
     }
     yield [size(errors) == 0, projected, errors]

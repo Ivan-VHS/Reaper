@@ -7,16 +7,23 @@ export craft validate_replication(template_id, copies, keys, max_copies) {
     when kind(template_id) != "text" or size(template_id) == 0 {
         change errors := push(errors, "template-id-must-be-nonempty-text")
     }
-    when kind(copies) != "number" or copies < 1 or copies > max_copies {
-        change errors := push(errors, "copy-count-out-of-range")
-    }
+
     when kind(max_copies) != "number" or max_copies < 1 {
         change errors := push(errors, "invalid-copy-limit")
+    } otherwise {
+        when kind(copies) != "number" {
+            change errors := push(errors, "copy-count-must-be-number")
+        } otherwise {
+            when copies < 1 or copies > max_copies {
+                change errors := push(errors, "copy-count-out-of-range")
+            }
+        }
     }
+
     when kind(keys) != "list" {
         change errors := push(errors, "replica-keys-must-be-list")
     } otherwise {
-        when size(keys) != 0 and size(keys) != copies {
+        when kind(copies) == "number" and size(keys) != 0 and size(keys) != copies {
             change errors := push(errors, "replica-key-count-mismatch")
         }
         vary seen := []
