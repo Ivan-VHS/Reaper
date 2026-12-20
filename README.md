@@ -131,6 +131,7 @@ make test
 | --emit-c PATH | Emit the supported native C17 subset |
 | --native PATH | Compile the supported native subset to a host executable |
 | --capsule-root PATH | Opt in to local Capsule snapshots |
+| reaper-package validate / lock / verify / pack / install | Validate, lock, distribute and install offline-first source packages |
 
 Use python -m reaper --help for the complete option list. Native FFI loading is opt-in through --allow-native-ffi; load only trusted libraries.
 
@@ -152,6 +153,7 @@ Use python -m reaper --help for the complete option list. Native FFI loading is 
 ## Documentation and contribution
 
 - [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
+- [Package Manager v1](docs/PACKAGE_MANAGER_V1.md)
 - [Feature matrix](docs/FEATURES.md)
 - [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
 - [Architecture](docs/ARCHITECTURE.md)

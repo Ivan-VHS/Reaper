@@ -11,7 +11,8 @@
 | Division | Euclidean divmod, quotient/remainder, divisibility | implemented |
 | Allocation | partition/split, distribute, weighted allocation | implemented |
 | Audit/governance | explicit grants, HMAC scope, TTL/revocation | reference runtime |
-| Rivet composition | Reaper-native catalogue, dependency closure, deterministic ordering, profile/capability/conflict checks and permission inventory | partial; planning only, no project source emission or package backend |
+| Rivet composition | Reaper-native catalogue, dependency closure, deterministic ordering, profile/capability/conflict checks and permission inventory | partial; planning only, no generated project source |
+| Package Manager v1 | strict manifest and file allowlist, local dependency graph, deterministic SHA-256 lockfile, reproducible `.rpk` source bundles, atomic content-addressed cache installation | partial; offline/local only; runtime import resolution, registry trust, signatures and native build integration remain open |
 | Studio | Windows editor/debugger, command palette, MCU profile and hardware-boundary overview | desktop app; no live device inspector |
 | Studio Adaptive Experience v1 | 25 Reaper-native policy contracts for ephemeral/context UI, intent previews, semantic/spatial state, agent transparency, multimodal gating, privacy, snapshots, eco budgets and WAL-gated rollback | reference-runtime policy implemented; native renderer, sensors, device transport, durable store and rollback executor remain host-adapter work |
 | CODEX-66 | searchable 66-item native feature catalogue with JSON export and maturity labels | implemented metadata/UI; feature statuses remain evidence-based |

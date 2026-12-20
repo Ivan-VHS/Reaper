@@ -5,7 +5,8 @@ Notable changes to Reaper are recorded here. This file records delivered behavio
 ## [Unreleased]
 
 ### Added
-- No release entries yet.
+- Offline-first Reaper package tooling v1: strict source manifests, local dependency resolution, deterministic lockfiles, reproducible `.rpk` bundles and atomic content-addressed cache installation.
+- Shared C17/Python package-tree SHA-256 contract with native and Python regression tests.
 
 ### Changed
 - No release entries yet.
