@@ -78,13 +78,19 @@ make missing := Lucifer::adverb("quietly")
         self.assertIn("RPR-M001", [item.code for item in result.diagnostics])
 
     def test_duplicate_roles_are_rejected(self) -> None:
-        with self.assertRaises(ParseError):
+        with self.assertRaises(ParseError) as captured:
             parse("""
 morph Repeated {
     noun := "first"
     noun := "second"
 }
 """)
+        self.assertEqual(captured.exception.code, "RPR-M002")
+
+    def test_unknown_role_has_stable_parser_code(self) -> None:
+        with self.assertRaises(ParseError) as captured:
+            parse("morph Broken { adjective := 1 unknown := 2 }")
+        self.assertEqual(captured.exception.code, "RPR-M001")
 
     def test_nested_morph_is_rejected(self) -> None:
         with self.assertRaises(ParseError):
@@ -103,8 +109,10 @@ emit result[1]
         self.assertEqual(output, ["4"])
 
     def test_localized_morph_keyword_uses_the_same_ast(self) -> None:
-        tree = parse("морф Concept {\n noun := \"concept\"\n}", syntax="ka")
-        self.assertEqual(tree.children[0].kind, "morph")
+        source = "морф Concept {\n noun := \"concept\"\n}"
+        for profile in ("most-ru", "most-uk", "ka"):
+            tree = parse(source, syntax=profile)
+            self.assertEqual(tree.children[0].kind, "morph")
 
 if __name__ == "__main__":
     unittest.main()

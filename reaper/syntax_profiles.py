@@ -81,7 +81,7 @@ KA_KEYWORD_ALIASES = {
     "істина": "true", "хиба": "false", "нічого": "nothing",
     "і": "and", "або": "or", "не": "not",
     "імпорт": "import", "імпортувати": "import",
-    "експорт": "export", "експортувати": "export", "як": "as",
+    "експорт": "export", "експортувати": "export", "як": "as", "морф": "morph",
     "продовжити": "continue", "морф": "morph",
 }
 
@@ -203,11 +203,12 @@ register_syntax_profile(SyntaxProfile(
 register_syntax_profile(SyntaxProfile(
     "most-ru", "0.2.0", (".most",), REAPER_KEYWORD_ALIASES,
     "Russian MOST surface vocabulary mapped to canonical Reaper tokens.",
+    locale="ru", unicode_identifiers=True,
 ))
 register_syntax_profile(SyntaxProfile(
     "most-uk", "0.1.0", (".most-uk",), MOST_UK_KEYWORD_ALIASES,
     "Ukrainian MOST surface vocabulary mapped to canonical Reaper tokens.",
-    locale="uk",
+    locale="uk", unicode_identifiers=True,
 ))
 register_syntax_profile(SyntaxProfile(
     "ka", "1.0.0", (".ka",), KA_KEYWORD_ALIASES,

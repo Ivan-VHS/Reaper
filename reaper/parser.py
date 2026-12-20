@@ -405,6 +405,12 @@ class Parser:
             type_name = ("&mut " if mutable_borrow else "&") + type_name
         return type_name
 
+    def _morph_error(self, token: Token, code: str, message: str) -> ParseError:
+        error = self._error(token, message)
+        error.code = code
+        error.stage = "parse"
+        return error
+
     def _morph_declaration(self, token: Token) -> Node:
         """Parse a module-level concept with explicitly declared grammatical roles."""
         if self._block_depth:
@@ -419,9 +425,9 @@ class Parser:
             role_name = role_token.value
             if role_name not in MORPH_ROLES:
                 supported = ", ".join(sorted(MORPH_ROLES))
-                raise self._error(role_token, f"unknown morph role '{role_name}'; supported roles: {supported}")
+                raise self._morph_error(role_token, "RPR-M001", f"unknown morph role '{role_name}'; supported roles: {supported}")
             if role_name in seen:
-                raise self._error(role_token, f"duplicate morph role '{role_name}'")
+                raise self._morph_error(role_token, "RPR-M002", f"duplicate morph role '{role_name}'")
             seen.add(role_name)
             if self._match(":="):
                 value = self._expression()
@@ -476,7 +482,7 @@ class Parser:
             self._skip_newlines()
         closing = self._consume("}", "expected '}' after morph concept")
         if not roles:
-            raise self._error(closing, "a morph concept must declare at least one role")
+            raise self._morph_error(closing, "RPR-M001", "a morph concept must declare at least one role")
         return Node("morph", token, value=name.value, children=roles,
                     metadata={"role_names": tuple(sorted(seen))}, start_token=token, end_token=closing)
     def _when(self, token: Token) -> Node:
