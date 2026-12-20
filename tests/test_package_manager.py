@@ -19,6 +19,7 @@ from reaper.package_manager import (
     pack_project,
     verify_archive,
     verify_project,
+    _tree_digest,
 )
 
 
@@ -119,6 +120,15 @@ class ReaperPackageManagerTests(unittest.TestCase):
         self.assertTrue((destination / ".reaper/packages/text-kit/3.0.0/src/main.rpr").is_file())
         self.assertEqual(inspect_project(destination).tree_sha256, first["tree_sha256"])
 
+    def test_package_tree_hash_matches_the_c17_golden_vector(self) -> None:
+        self.assertEqual(
+            _tree_digest([
+                ("README.md", "a74cd37a09f1e5448ff36545b6456326d30677a982dec9ee346eda3e4bcd82c1"),
+                ("src/main.rpr", "1e8234df7fabdf9c2655443d415f5ee5378774d42c253ecabd901142d581d256"),
+            ]),
+            "9ddb1c663588a6b2962a4ca3632d2ca139365662d674e293329f89c3a291845c",
+        )
+
     def test_source_change_invalidates_existing_lock(self) -> None:
         lock_project(self.root)
         (self.root / "README.md").write_text("changed\n", encoding="utf-8")
@@ -131,7 +141,7 @@ class ReaperPackageManagerTests(unittest.TestCase):
             dependencies={"demo-app": "../app"},
         )
         with self.assertRaisesRegex(PackageError, "dependency cycle"):
-            verify_project(self.root)
+            lock_project(self.root)
 
     def test_missing_dependency_and_name_mismatch_are_rejected(self) -> None:
         write_package(self.root, "demo-app", "1.0.0", dependencies={"missing": "../missing"})

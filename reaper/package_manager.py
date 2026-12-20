@@ -608,6 +608,8 @@ def verify_archive(path: str | Path) -> dict[str, Any]:
         extra = sorted(actual_paths - expected_paths)
         missing = sorted(expected_paths - actual_paths)
         raise PackageError(f"package archive entry set mismatch; extra={extra}, missing={missing}")
+    if payload[LOCK_NAME] != _canonical(lock) + b"\n":
+        raise PackageError("package lockfile is not in canonical v1 encoding")
     if sorted(manifest["dependencies"]) != root_record.get("dependencies"):
         raise PackageError("root dependency list differs from the lockfile")
     edge_pairs: set[tuple[str, str, str]] = set()
@@ -627,12 +629,36 @@ def verify_archive(path: str | Path) -> dict[str, Any]:
         raise PackageError("package lock dependency edges do not match packaged manifests")
     if any(child not in records for _parent, child, _path in edge_pairs):
         raise PackageError("package lock references a dependency that is not bundled")
+    graph: dict[str, list[str]] = {manifest["name"]: []}
+    for name in records:
+        graph[name] = []
+    for parent, child, _path in edge_pairs:
+        graph.setdefault(parent, []).append(child)
+    visiting: set[str] = set()
+    visited: set[str] = set()
+    def visit_package(name: str) -> None:
+        if name in visiting:
+            raise PackageError(f"package bundle dependency cycle detected at {name}")
+        if name in visited:
+            return
+        visiting.add(name)
+        for child in graph.get(name, []):
+            visit_package(child)
+        visiting.remove(name)
+        visited.add(name)
+    visit_package(manifest["name"])
+    if visited != set(graph):
+        raise PackageError("package bundle contains unreachable dependency records")
     return {"manifest": manifest, "lock": lock, "payload": payload,
             "tree_sha256": root_record["tree_sha256"],
             "archive_sha256": _file_sha256(archive_path)}
 
 
 def _verify_installed_tree(root: Path, verified: dict[str, Any]) -> None:
+    vendor_root = root / ".reaper"
+    packages_root = vendor_root / "packages"
+    if vendor_root.is_symlink() or packages_root.is_symlink():
+        raise PackageError("installed dependency directories may not be symlinks")
     project = inspect_project(root)
     if project.tree_sha256 != verified["tree_sha256"]:
         raise PackageError("installed package failed its root content hash")
@@ -640,7 +666,9 @@ def _verify_installed_tree(root: Path, verified: dict[str, Any]) -> None:
     if stored_lock != verified["lock"]:
         raise PackageError("installed package lockfile differs from the verified bundle")
     for record in stored_lock["packages"]:
-        dependency_root = root / ".reaper" / "packages" / record["name"] / record["version"]
+        dependency_root = packages_root / record["name"] / record["version"]
+        if (packages_root / record["name"]).is_symlink() or dependency_root.is_symlink():
+            raise PackageError(f"installed dependency path may not be a symlink: {record['name']}")
         dependency = inspect_project(dependency_root)
         if dependency.tree_sha256 != record["tree_sha256"] or dependency.manifest_sha256 != record["manifest_sha256"]:
             raise PackageError(f"installed dependency failed its content hash: {record['name']}")
