@@ -27,6 +27,7 @@ The root [README](../README.md) describes the language, current implementation m
 
 - [Legacy ecosystem adoption v1](LEGACY_ECOSYSTEM_ADOPTION_V1.md) — ReaperCripple lineage, R7–R14 diagnostics/IDE work, compiler parity and optional Elbrus E2K target.
 - [Machine-readable adoption map](../ecosystem/legacy-work-adoption.v1.json) — current source paths, states and ownership.
+- [Reaper developer-workbench reconciliation](REAPER_R7_R14_RECONCILIATION_V1.md) — R7–R14 mapped to current diagnostics, LSP/DAP, native compiler and conformance gates.
 
 ## Language authority
 
