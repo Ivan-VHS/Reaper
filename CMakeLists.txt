@@ -145,6 +145,7 @@ reaper_add_source_module(reaper_language_services_objects
     src/godra.c
     src/music_genre.c
     src/linguistic_system.c
+    src/style_fabric.c
 )
 
 reaper_add_source_module(reaper_architecture_services_objects
@@ -320,6 +321,11 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-parser-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-parser-tests)
  add_test(NAME native-parser COMMAND reaper-parser-tests)
+
+ add_executable(reaper-style-fabric-tests tests/test_style_fabric.c)
+ target_link_libraries(reaper-style-fabric-tests PRIVATE reaper_core)
+ reaper_enable_native_test_assertions(reaper-style-fabric-tests)
+ add_test(NAME native-style-fabric COMMAND reaper-style-fabric-tests)
 
  add_executable(reaper-harw-tests tests/test_harw.c)
  target_link_libraries(reaper-harw-tests PRIVATE reaper_core)
