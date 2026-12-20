@@ -1,6 +1,68 @@
 {
+  "events": [
+    {
+      "checks": [
+        {
+          "command": "python -m unittest tests.test_task_evolution -v",
+          "id": "task-evolution-python-tests",
+          "status": "passed"
+        },
+        {
+          "command": "cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG; run native evolution test binary",
+          "id": "native-evolution-c17-tests",
+          "status": "passed"
+        },
+        {
+          "command": "python -m reaper.task_evolution record; verify; summary (temporary journal)",
+          "id": "task-journal-cli-roundtrip",
+          "status": "passed"
+        },
+        {
+          "command": "jsonschema Draft202012Validator.check_schema and validate",
+          "id": "json-schema-validation",
+          "status": "passed"
+        },
+        {
+          "command": "make verify-all not run; repository checkout/toolchain not available in this session",
+          "id": "full-reaper-verify-all",
+          "status": "skipped"
+        },
+        {
+          "command": "No workflow runs or commit status checks were returned for the draft PR head",
+          "id": "github-actions",
+          "status": "unknown"
+        }
+      ],
+      "event_hash": "938be3b01fc017e2625dc86bc5214b3a711ad6d1e8189a5b87bd65160ff02cac",
+      "insights": [
+        "No repeated pattern is established yet; preserve the observation and collect more verified task evidence."
+      ],
+      "manifest_sha256": "d4ebc488d346ad574278027cf5024b9ff1f710e807d465d63c86a7314d3b2e69",
+      "observations": [
+        "Focused tests and a temporary journal round-trip passed; this is not a full repository build.",
+        "The C17 evolution test used a local stub for the existing framework-catalog count dependency.",
+        "The canonical journal is initialized with no synthetic success event; this first real task is recorded as partial until repository CI and packaging are verified."
+      ],
+      "outcome": "partial",
+      "previous_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "primary_language": "reaper",
+      "primary_workstream": "language-engineering",
+      "recorded_at": "2026-12-20T19:57:31+00:00",
+      "repository": "Ivan-VHS/Reaper",
+      "result_sha256": "d540c10de0a1895e45f0c374ea5fce9e87ddfe3f27ce99395492ede92c1b7d35",
+      "revision": "1882f45cc7bff3935805dc50b6f9d3cdaa0d3c56",
+      "schema": "reaper.language-society-event.v1",
+      "selected_languages": [
+        "c",
+        "python",
+        "reaper"
+      ],
+      "sequence": 1,
+      "task_id": "language-society-task-loop-v1",
+      "task_kind": "code"
+    }
+  ],
+  "head_hash": "938be3b01fc017e2625dc86bc5214b3a711ad6d1e8189a5b87bd65160ff02cac",
   "schema": "reaper.language-society-journal.v1",
-  "version": 1,
-  "events": [],
-  "head_hash": "0000000000000000000000000000000000000000000000000000000000000000"
+  "version": 1
 }
