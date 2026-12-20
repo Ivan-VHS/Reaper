@@ -63,7 +63,7 @@ def _read_json(path: Path, limit: int = MAX_INPUT_BYTES) -> tuple[dict[str, Any]
         raise TaskEvolutionError(f"input exceeds {limit} bytes: {candidate}")
     try:
         value = json.loads(raw.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as error:
         raise TaskEvolutionError(f"invalid UTF-8 JSON in {candidate}: {error}") from error
     if not isinstance(value, dict):
         raise TaskEvolutionError(f"expected a JSON object: {candidate}")
@@ -201,7 +201,7 @@ def _empty_journal() -> dict[str, Any]:
 def _verify_journal_data(data: dict[str, Any]) -> str:
     if set(data) != {"schema", "version", "events", "head_hash"}:
         raise TaskEvolutionError("journal envelope fields mismatch")
-    if data["schema"] != JOURNAL_SCHEMA or data["version"] != 1:
+    if data["schema"] != JOURNAL_SCHEMA or type(data["version"]) is not int or data["version"] != 1:
         raise TaskEvolutionError("unsupported journal schema or version")
     events = data["events"]
     if not isinstance(events, list) or len(events) > MAX_EVENTS:
@@ -216,7 +216,7 @@ def _verify_journal_data(data: dict[str, Any]) -> str:
     for index, event in enumerate(events, start=1):
         if not isinstance(event, dict) or set(event) != event_fields or event.get("schema") != EVENT_SCHEMA:
             raise TaskEvolutionError(f"invalid event at sequence {index}")
-        if event.get("sequence") != index or event.get("previous_hash") != previous:
+        if type(event.get("sequence")) is not int or event.get("sequence") != index or event.get("previous_hash") != previous:
             raise TaskEvolutionError(f"broken journal sequence at event {index}")
         if not isinstance(event.get("task_id"), str) or not TASK_ID.fullmatch(event["task_id"]):
             raise TaskEvolutionError(f"invalid task id at event {index}")
@@ -229,12 +229,13 @@ def _verify_journal_data(data: dict[str, Any]) -> str:
         if not isinstance(workstream, str) or workstream not in WORKSTREAMS:
             raise TaskEvolutionError(f"invalid primary workstream at event {index}")
         selected = event.get("selected_languages")
-        if not isinstance(selected, list) or not selected or any(
+        if not isinstance(selected, list) or not selected or len(selected) > 64 or any(
             not isinstance(item, str) or not LANGUAGE_ID.fullmatch(item) for item in selected
         ) or len(set(selected)) != len(selected):
             raise TaskEvolutionError(f"invalid language set at event {index}")
-        if event.get("primary_language") not in selected:
-            raise TaskEvolutionError(f"primary language missing from event {index}")
+        primary_language = event.get("primary_language")
+        if not isinstance(primary_language, str) or not LANGUAGE_ID.fullmatch(primary_language) or primary_language not in selected:
+            raise TaskEvolutionError(f"primary language missing or invalid at event {index}")
         event_outcome = event.get("outcome")
         if not isinstance(event_outcome, str) or event_outcome not in OUTCOMES:
             raise TaskEvolutionError(f"invalid outcome at event {index}")
@@ -244,17 +245,23 @@ def _verify_journal_data(data: dict[str, Any]) -> str:
         checks = event.get("checks")
         observations = event.get("observations")
         insights = event.get("insights")
-        if not isinstance(checks, list) or not isinstance(observations, list) or not isinstance(insights, list):
+        if not isinstance(checks, list) or len(checks) > 500 or not isinstance(observations, list) or len(observations) > 100 or not isinstance(insights, list) or len(insights) > 20):
             raise TaskEvolutionError(f"invalid evidence arrays at event {index}")
         for check in checks:
             if not isinstance(check, dict) or set(check) != {"id", "status", "command"}:
                 raise TaskEvolutionError(f"invalid check record at event {index}")
             if not isinstance(check["id"], str) or not isinstance(check["status"], str) or check["status"] not in CHECK_STATES or not isinstance(check["command"], str):
                 raise TaskEvolutionError(f"invalid check fields at event {index}")
-        if any(not isinstance(item, str) for item in observations + insights):
+        if any(not isinstance(item, str) or len(item) > 2000 for item in observations) or any(not isinstance(item, str) for item in insights):
             raise TaskEvolutionError(f"invalid observation text at event {index}")
-        if not isinstance(event.get("recorded_at"), str) or not isinstance(event.get("revision"), str):
+        recorded_at = event.get("recorded_at")
+        revision = event.get("revision")
+        if not isinstance(recorded_at, str) or not isinstance(revision, str) or len(revision) > 128:
             raise TaskEvolutionError(f"invalid event metadata at event {index}")
+        try:
+            datetime.fromisoformat(recorded_at)
+        except ValueError as error:
+            raise TaskEvolutionError(f"invalid event timestamp at event {index}") from error
         event_hash = event.get("event_hash")
         if not isinstance(event_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", event_hash):
             raise TaskEvolutionError(f"invalid event hash at sequence {index}")
