@@ -161,8 +161,8 @@ class LspServer:
                     }]}},
                 })
             elif item.code == "RPR-W0001" and len(unfinished) == 1:
-                line = snapshot.text.count("\\n")
-                last_line = snapshot.text.rsplit("\\n", 1)[-1]
+                line = snapshot.text.count("\n")
+                last_line = snapshot.text.rsplit("\n", 1)[-1]
                 end_position = {
                     "line": line,
                     "character": len(last_line.encode("utf-16-le")) // 2,
