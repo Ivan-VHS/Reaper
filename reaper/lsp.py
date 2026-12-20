@@ -122,6 +122,79 @@ class LspServer:
         previous = [m for m in re.finditer(r"[\wА-Яа-яЁё]+|~>|::", line) if m.end() <= column]
         return previous[-1].group(0) if previous else ""
 
+    def _code_actions(self, uri, context):
+        """Return only source-local repairs whose effect is unambiguous."""
+        snapshot = self.service._docs.get(uri)
+        if snapshot is None:
+            raise ValueError(f"document is not open: {uri}")
+
+        analysis = self.service.analyze(uri)
+        buffer = SourceBuffer.from_text(snapshot.text, uri)
+        actions = []
+        unfinished = [
+            item for item in analysis.diagnostics if item.code == "RPR-W0001"
+        ]
+
+        for item in analysis.diagnostics:
+            if item.code == "RPR-E0014":
+                line = item.span.line
+                if line < 0 or line >= len(buffer.line_index.line_starts):
+                    continue
+                offset = buffer.line_index.line_starts[line] + item.span.start
+                if offset < 0 or offset >= len(snapshot.text):
+                    continue
+                if snapshot.text[offset] not in ")]}":
+                    continue
+                actions.append({
+                    "title": "Remove unmatched closing delimiter",
+                    "kind": "quickfix",
+                    "isPreferred": True,
+                    "diagnostics": [{
+                        "range": self._range(snapshot.text, item.span),
+                        "message": item.message,
+                        "code": item.code,
+                        "source": "reaper",
+                    }],
+                    "edit": {"changes": {uri: [{
+                        "range": self._range(snapshot.text, item.span),
+                        "newText": "",
+                    }]}},
+                })
+            elif item.code == "RPR-W0001" and len(unfinished) == 1:
+                line = snapshot.text.count("\\n")
+                last_line = snapshot.text.rsplit("\\n", 1)[-1]
+                end_position = {
+                    "line": line,
+                    "character": len(last_line.encode("utf-16-le")) // 2,
+                }
+                open_line = item.span.line
+                if open_line < 0 or open_line >= len(buffer.line_index.line_starts):
+                    continue
+                open_offset = buffer.line_index.line_starts[open_line] + item.span.start
+                if open_offset < 0 or open_offset >= len(snapshot.text):
+                    continue
+                closer = {"(": ")", "[": "]", "{": "}"}.get(snapshot.text[open_offset])
+                if closer is None:
+                    continue
+                insertion = {"start": end_position, "end": end_position}
+                actions.append({
+                    "title": f"Close unfinished delimiter with {closer}",
+                    "kind": "quickfix",
+                    "isPreferred": True,
+                    "diagnostics": [{
+                        "range": self._range(snapshot.text, item.span),
+                        "message": item.message,
+                        "code": item.code,
+                        "source": "reaper",
+                    }],
+                    "edit": {"changes": {uri: [{
+                        "range": insertion,
+                        "newText": closer,
+                    }]}},
+                })
+
+        return actions
+
     def dispatch(self, message):
         method, params, request_id = message.get("method"), message.get("params") or {}, message.get("id")
         result = None
@@ -138,6 +211,7 @@ class LspServer:
                         "documentSymbolProvider": True,
                         "documentFormattingProvider": True,
                         "workspaceSymbolProvider": True,
+                        "codeActionProvider": {"codeActionKinds": ["quickfix"], "resolveProvider": False},
                     },
                     "serverInfo": {"name": "reaper-language-server", "version": "0.2.0"},
                 }
@@ -185,6 +259,9 @@ class LspServer:
                         {"range": self._range(snapshot.text, span), "newText": replacement}
                         for span, replacement in edits
                     ]}}
+            elif method == "textDocument/codeAction":
+                uri = params["textDocument"]["uri"]
+                result = self._code_actions(uri, params.get("context", {}))
             elif method == "textDocument/documentSymbol":
                 uri = params["textDocument"]["uri"]
                 analysis = self.service.result(uri) or self.service.analyze(uri)
