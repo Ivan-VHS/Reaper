@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass
+import heapq
 import json
 from pathlib import Path
 from typing import Iterable, Sequence
@@ -37,7 +38,7 @@ class ByteBPETokenizer:
     def train(
         cls,
         texts: Iterable[str],
-        vocab_size: int = 4096,
+        vocab_size: int = 1024,
         min_pair_frequency: int = 2,
     ) -> "ByteBPETokenizer":
         if not 257 <= vocab_size <= 65536:
@@ -82,18 +83,48 @@ class ByteBPETokenizer:
         if not isinstance(text, str):
             raise TypeError("text must be str")
         tokens = list(text.encode("utf-8"))
-        for merge_index, pair in enumerate(self.merges):
-            replacement = BASE_VOCAB_SIZE + merge_index
-            merged: list[int] = []
+        if tokens and self.merges:
+            ranks = {pair: rank for rank, pair in enumerate(self.merges)}
+            previous = [index - 1 for index in range(len(tokens))]
+            following = [index + 1 if index + 1 < len(tokens) else -1 for index in range(len(tokens))]
+            active = [True] * len(tokens)
+            heap: list[tuple[int, int, int]] = []
+
+            def push_pair(left: int, right: int) -> None:
+                rank = ranks.get((tokens[left], tokens[right]))
+                if rank is not None:
+                    heapq.heappush(heap, (rank, left, right))
+
+            for index in range(len(tokens) - 1):
+                push_pair(index, index + 1)
+
+            while heap:
+                rank, left, right = heapq.heappop(heap)
+                if not active[left] or not active[right] or following[left] != right:
+                    continue
+                if ranks.get((tokens[left], tokens[right])) != rank:
+                    continue
+
+                tokens[left] = BASE_VOCAB_SIZE + rank
+                active[right] = False
+                following[left] = following[right]
+                if following[right] != -1:
+                    previous[following[right]] = left
+
+                before = previous[left]
+                after = following[left]
+                if before != -1:
+                    push_pair(before, left)
+                if after != -1:
+                    push_pair(left, after)
+
+            encoded: list[int] = []
             cursor = 0
-            while cursor < len(tokens):
-                if cursor + 1 < len(tokens) and (tokens[cursor], tokens[cursor + 1]) == pair:
-                    merged.append(replacement)
-                    cursor += 2
-                else:
-                    merged.append(tokens[cursor])
-                    cursor += 1
-            tokens = merged
+            while cursor != -1:
+                encoded.append(tokens[cursor])
+                cursor = following[cursor]
+            tokens = encoded
+
         if add_eos:
             tokens.append(self.eos_id)
         return tokens
