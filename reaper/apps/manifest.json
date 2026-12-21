@@ -87,9 +87,9 @@
       "id": "driver_manifest",
       "title": "Driver Manifest",
       "category": "hardware-tools",
-      "description": "Build a read-only semantic-version driver update candidate list.",
+      "description": "Build semantic-version driver update candidates and a structured hand-off for an approved host lifecycle action.",
       "input": "devices[]: hw_id, name, enabled, driver_version, latest_version",
-      "scope": "read-only-plan-no-install"
+      "scope": "candidate-plan-host-managed-apply"
     },
     {
       "id": "most_build",

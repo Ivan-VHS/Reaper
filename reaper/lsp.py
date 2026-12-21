@@ -46,6 +46,10 @@ HOVER = {
     "наконец": "Выполнить очистку после успеха, ошибки или раннего возврата.",
     "бросить": "Создать перехватываемую ошибку языка из значения.",
     "~>": "Flow operator: pass the left value to the next operation.",
+    "+-": "ZDMO Zero Balance: requires two equal finite numeric operands and returns zero; unequal values are a runtime error.",
+    "--": "ZDMO Double Dash: checked paired debit, defined as left - (2 * right). This is the infix form; the reserved prefix composition marker is unchanged.",
+    "=+": "ZDMO Medal Assignment: wraps the left value in an immutable medal record. Specification fields: rank, reason, optional id.",
+    "=$=": "ZDMO Obscura Accretion: reserves a bounded scratch allocation with a finite TTL and a release receipt; it is not a memory leak.",
 }
 
 class LspServer:
@@ -64,8 +68,8 @@ class LspServer:
     def _range(self, text, span: Span | SourceSpan):
         if isinstance(span, SourceSpan):
             buffer = SourceBuffer.from_text(text)
-            start_line, start_character = buffer.line_index.lsp_position(span.start_offset)
-            end_line, end_character = buffer.line_index.lsp_position(span.end_offset)
+            start_line, start_character = buffer.line_index.lsp_position(span.start)
+            end_line, end_character = buffer.line_index.lsp_position(span.end)
             return {
                 "start": {"line": start_line, "character": start_character},
                 "end": {"line": end_line, "character": end_character},
@@ -116,10 +120,10 @@ class LspServer:
         line_start = _offset(snapshot.text, {"line": row, "character": 0})
         column = max(0, absolute - line_start)
         line = lines[row]
-        for match in re.finditer(r"[\wА-Яа-яЁё]+|~>|::", line):
+        for match in re.finditer(r"=\$=|\+\-|--|=\+|[\wА-Яа-яЁё]+|~>|::", line):
             if match.start() <= column <= match.end():
                 return match.group(0)
-        previous = [m for m in re.finditer(r"[\wА-Яа-яЁё]+|~>|::", line) if m.end() <= column]
+        previous = [m for m in re.finditer(r"=\$=|\+\-|--|=\+|[\wА-Яа-яЁё]+|~>|::", line) if m.end() <= column]
         return previous[-1].group(0) if previous else ""
 
     def dispatch(self, message):
@@ -130,7 +134,7 @@ class LspServer:
                 result = {
                     "capabilities": {
                         "textDocumentSync": {"openClose": True, "change": 2},
-                        "completionProvider": {"triggerCharacters": [".", ":", "~"]},
+                        "completionProvider": {"triggerCharacters": [".", ":", "~", "+", "-", "="]},
                         "hoverProvider": True,
                         "definitionProvider": True,
                         "referencesProvider": True,
@@ -170,21 +174,58 @@ class LspServer:
                     result = {"contents": {"kind": "markdown", "value": f"REAPER symbol `{word}`."}}
             elif method in {"textDocument/definition", "textDocument/references", "textDocument/rename"}:
                 uri = params["textDocument"]["uri"]
-                snapshot = self.service._docs[uri]
+                snapshot = self.service.snapshot(uri)
+                if snapshot is None:
+                    raise ValueError(f"document is not open: {uri}")
                 word = self._word_at(uri, params["position"])
                 if method == "textDocument/definition":
-                    symbol = self.service.definition(uri, word)
-                    result = ({"uri": uri, "range": self._range(snapshot.text, symbol.span)}
-                              if symbol else None)
+                    definitions = self.service.workspace_definitions(word) if word else []
+                    locations = []
+                    for symbol in definitions:
+                        target = self.service.snapshot(symbol.uri)
+                        if target is not None:
+                            locations.append({
+                                "uri": symbol.uri,
+                                "range": self._range(target.text, symbol.span),
+                            })
+                    result = locations[0] if len(locations) == 1 else locations or None
                 elif method == "textDocument/references":
-                    result = [{"uri": uri, "range": self._range(snapshot.text, span)}
-                              for span in self.service.references(uri, word)]
+                    matches = self.service.workspace_references(word) if word else []
+                    result = []
+                    include_declaration = (params.get("context") or {}).get("includeDeclaration", True)
+                    declarations = {
+                        (symbol.uri, symbol.span.line, symbol.span.start, symbol.span.end)
+                        for symbol in self.service.workspace_definitions(word)
+                    } if word else set()
+                    for target_uri, span in matches:
+                        if not include_declaration and (
+                            target_uri, span.line, span.start, span.end
+                        ) in declarations:
+                            continue
+                        target = self.service.snapshot(target_uri)
+                        if target is not None:
+                            result.append({
+                                "uri": target_uri,
+                                "range": self._range(target.text, span),
+                            })
                 else:
                     edits = self.service.rename(uri, word, params["newName"])
                     result = {"changes": {uri: [
                         {"range": self._range(snapshot.text, span), "newText": replacement}
                         for span, replacement in edits
                     ]}}
+            elif method == "workspace/symbol":
+                query = params.get("query", "")
+                result = []
+                for snapshot, symbol in self.service.workspace_symbols(query, limit=500):
+                    result.append({
+                        "name": symbol.name,
+                        "kind": 12 if symbol.kind == "function" else 13,
+                        "location": {
+                            "uri": snapshot.uri,
+                            "range": self._range(snapshot.text, symbol.span),
+                        },
+                    })
             elif method == "textDocument/documentSymbol":
                 uri = params["textDocument"]["uri"]
                 analysis = self.service.result(uri) or self.service.analyze(uri)
@@ -203,7 +244,11 @@ class LspServer:
                 tab_size = options.get("tabSize", 4) if isinstance(options, dict) else 4
                 if isinstance(tab_size, bool) or not isinstance(tab_size, int):
                     tab_size = 4
-                formatted = format_document(snapshot.text, indent_width=tab_size)
+                style_profile = options.get("reaperStyleProfile") if isinstance(options, dict) else None
+                if style_profile is not None:
+                    formatted = format_document(snapshot.text, style=style_profile)
+                else:
+                    formatted = format_document(snapshot.text, indent_width=tab_size)
                 if formatted != snapshot.text:
                     end_line = snapshot.text.count("\n")
                     last_line = snapshot.text.rsplit("\n", 1)[-1]

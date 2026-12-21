@@ -1,7 +1,13 @@
 # Pomni domain smoke checks. Expected output: four PASS lines.
 import "domain.rpr" as pomni
+import "experience.rpr" as flow
 
 when pomni["remaining_effort"](60, 80) == 0 { emit "PASS pomni.remaining_effort" } otherwise { emit "FAIL pomni.remaining_effort" }
 when pomni["progress_percent"](2, 4) == 50 { emit "PASS pomni.progress_percent" } otherwise { emit "FAIL pomni.progress_percent" }
 when pomni["task_state"](true, false) == "COMPLETE" { emit "PASS pomni.task_state" } otherwise { emit "FAIL pomni.task_state" }
 when pomni["reminder_decision"](true, false, true, true) == "DEFER_UNTIL_ALLOWED_WINDOW" { emit "PASS pomni.quiet_hours" } otherwise { emit "FAIL pomni.quiet_hours" }
+
+when flow["capture_decision"](true, true, true) == "OFFER_MERGE_REVIEW" { emit "PASS pomni.duplicate_capture" } otherwise { emit "FAIL pomni.duplicate_capture" }
+when flow["dependency_gate"](true, false, false) == "BLOCKED_BY_DEPENDENCY" { emit "PASS pomni.dependency_gate" } otherwise { emit "FAIL pomni.dependency_gate" }
+when flow["due_bucket"](true, true, false, false, false) == "OVERDUE" { emit "PASS pomni.overdue_bucket" } otherwise { emit "FAIL pomni.overdue_bucket" }
+when flow["recurrence_decision"](true, true, true, false) == "RECURRENCE_LIMIT_REACHED" { emit "PASS pomni.recurrence_limit" } otherwise { emit "FAIL pomni.recurrence_limit" }
