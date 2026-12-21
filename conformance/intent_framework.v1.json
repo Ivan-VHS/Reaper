@@ -1,0 +1,57 @@
+{
+  "schema": "reaper.intent-framework-conformance/v1",
+  "contract": "reaper.intent-framework/v1",
+  "cases": [
+    {
+      "id": "get-zero-is-an-index",
+      "operation": "get_at",
+      "input": {"values": [{"i64": 0}], "index": 0},
+      "expect": {"status": "found", "value": {"i64": 0}}
+    },
+    {
+      "id": "get-explicit-null-is-not-dereferenced",
+      "operation": "get_at",
+      "input": {"values": [{"null": true}], "index": 0},
+      "expect": {"status": "explicit-null"}
+    },
+    {
+      "id": "get-out-of-range",
+      "operation": "get_at",
+      "input": {"values": [], "index": 0},
+      "expect": {"status": "missing"}
+    },
+    {
+      "id": "decart-rightmost-fastest",
+      "operation": "decart_l",
+      "input": {"dimensions": [[1, 2], ["a", "b"]], "limit": 4},
+      "expect": {"tuples": [[1, "a"], [1, "b"], [2, "a"], [2, "b"]]}
+    },
+    {
+      "id": "decart-limit-rejects-before-write",
+      "operation": "decart_l",
+      "input": {"dimensions": [[1, 2, 3]], "limit": 2},
+      "expect": {"status": "limit-error", "partial_output": false}
+    },
+    {
+      "id": "complete-reports-both-sets",
+      "operation": "complete_all",
+      "input": {
+        "required_operations": ["get", "stream"],
+        "available_operations": ["get"],
+        "required_includes": ["core", "null-guard"],
+        "available_includes": ["core"]
+      },
+      "expect": {
+        "complete": false,
+        "missing_operations": ["stream"],
+        "missing_includes": ["null-guard"]
+      }
+    },
+    {
+      "id": "sanctuary-requires-zero-effects",
+      "operation": "function_sanctuary",
+      "input": {"effects": ["io"]},
+      "expect": {"sanctuary": false}
+    }
+  ]
+}

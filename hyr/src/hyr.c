@@ -1,0 +1,114 @@
+#include "hyr/hyr.h"
+#include <limits.h>
+#include <string.h>
+#define F_TRANSFORM 1u
+#define F_VELOCITY 2u
+#define F_BODY 4u
+#define F_SPRITE 8u
+#define TICK_UNITS UINT64_C(1000000000)
+static HyrEntity *resolve(HyrWorld *w, HyrHandle h) {
+    if (!w || h.world_id != w->world_id || h.index >= HYR_MAX_ENTITIES || !h.generation) return NULL;
+    HyrEntity *e = &w->entities[h.index];
+    return e->active == 1u && e->generation == h.generation ? e : NULL;
+}
+HyrStatus hyr_world_init(HyrWorld *w, uint64_t world_id, uint32_t hz) {
+    if (!w || !world_id || !hz || hz > 1000u) return HYR_INVALID;
+    memset(w, 0, sizeof(*w));
+    w->world_id = world_id; w->tick_hz = hz;
+    for (size_t i=0; i<HYR_MAX_ENTITIES; ++i) w->entities[i].generation=1u;
+    return HYR_OK;
+}
+HyrStatus hyr_entity_create(HyrWorld *w, HyrHandle *out) {
+    if (!w || !w->tick_hz || !out) return HYR_INVALID;
+    for (uint32_t i=0; i<HYR_MAX_ENTITIES; ++i) {
+        HyrEntity *e=&w->entities[i];
+        if (!e->active && e->generation != UINT32_MAX) {
+            e->active=1u; e->flags=0u;
+            memset(&e->transform,0,sizeof(e->transform));
+            memset(&e->velocity,0,sizeof(e->velocity));
+            *out=(HyrHandle){w->world_id,i,e->generation};
+            return HYR_OK;
+        }
+    }
+    return HYR_CAPACITY;
+}
+HyrStatus hyr_entity_destroy(HyrWorld *w, HyrHandle h) {
+    HyrEntity *e=resolve(w,h); if (!e) return HYR_STALE;
+    uint32_t next=e->generation+1u; memset(e,0,sizeof(*e));
+    if (!next) { e->generation=UINT32_MAX; e->active=2u; }
+    else e->generation=next;
+    return HYR_OK;
+}
+HyrStatus hyr_transform_set(HyrWorld *w,HyrHandle h,HyrTransform t) {
+    HyrEntity *e=resolve(w,h); if (!e) return HYR_STALE;
+    if (t.sx<0 || t.sy<0) return HYR_INVALID;
+    e->transform=t; e->flags|=F_TRANSFORM; return HYR_OK;
+}
+HyrStatus hyr_velocity_set(HyrWorld *w,HyrHandle h,int32_t vx,int32_t vy) {
+    HyrEntity *e=resolve(w,h); if (!e) return HYR_STALE;
+    e->velocity=(HyrVelocity){vx,vy,0,0}; e->flags|=F_VELOCITY; return HYR_OK;
+}
+HyrStatus hyr_body_set(HyrWorld *w,HyrHandle h,HyrBody b) {
+    HyrEntity *e=resolve(w,h); if (!e) return HYR_STALE;
+    if (b.half_w<0 || b.half_h<0 || !b.layer_mask) return HYR_INVALID;
+    e->body=b; e->flags|=F_BODY; return HYR_OK;
+}
+HyrStatus hyr_sprite_set(HyrWorld *w,HyrHandle h,HyrSprite s) {
+    HyrEntity *e=resolve(w,h); if (!e) return HYR_STALE;
+    if (s.width<=0 || s.height<=0 || s.width>16384 || s.height>16384) return HYR_INVALID;
+    e->sprite=s; e->flags|=F_SPRITE; return HYR_OK;
+}
+static HyrStatus tick(HyrWorld *w) {
+    if (w->tick == UINT64_MAX) return HYR_OVERFLOW;
+    int64_t nx[HYR_MAX_ENTITIES], ny[HYR_MAX_ENTITIES];
+    for (size_t i=0;i<HYR_MAX_ENTITIES;++i) {
+        HyrEntity *e=&w->entities[i]; nx[i]=e->transform.x; ny[i]=e->transform.y;
+        if (e->active != 1u || (e->flags&(F_TRANSFORM|F_VELOCITY))!=(F_TRANSFORM|F_VELOCITY)) continue;
+        int64_t dx=(int64_t)e->velocity.x_per_sec+e->velocity.rx;
+        int64_t dy=(int64_t)e->velocity.y_per_sec+e->velocity.ry;
+        nx[i] += dx/(int64_t)w->tick_hz; ny[i] += dy/(int64_t)w->tick_hz;
+        if (nx[i]<INT32_MIN || nx[i]>INT32_MAX || ny[i]<INT32_MIN || ny[i]>INT32_MAX) return HYR_OVERFLOW;
+    }
+    for(size_t i=0;i<HYR_MAX_ENTITIES;++i) {
+        HyrEntity *e=&w->entities[i];
+        if(e->active != 1u || (e->flags&(F_TRANSFORM|F_VELOCITY))!=(F_TRANSFORM|F_VELOCITY)) continue;
+        int64_t dx=(int64_t)e->velocity.x_per_sec+e->velocity.rx;
+        int64_t dy=(int64_t)e->velocity.y_per_sec+e->velocity.ry;
+        e->transform.x=(int32_t)nx[i]; e->transform.y=(int32_t)ny[i];
+        e->velocity.rx=dx%(int64_t)w->tick_hz; e->velocity.ry=dy%(int64_t)w->tick_hz;
+    }
+    ++w->tick; return HYR_OK;
+}
+HyrStatus hyr_advance(HyrWorld *w,uint64_t ns,uint32_t max_steps,HyrReport *out) {
+    if(!w || !w->tick_hz || !out || !max_steps || max_steps>64u || ns>UINT64_C(250000000)) return HYR_INVALID;
+    if(ns>UINT64_MAX/w->tick_hz) return HYR_OVERFLOW;
+    uint64_t add=ns*w->tick_hz, max=(uint64_t)64u*TICK_UNITS;
+    if(w->accumulator>max || add>max-w->accumulator) return HYR_CAPACITY;
+    w->accumulator+=add; uint32_t steps=0;
+    while(w->accumulator>=TICK_UNITS && steps<max_steps) {
+        HyrStatus s=tick(w); if(s!=HYR_OK) return s;
+        w->accumulator-=TICK_UNITS; ++steps;
+    }
+    *out=(HyrReport){steps,w->tick,w->accumulator/TICK_UNITS};
+    return HYR_OK;
+}
+HyrStatus hyr_collide_aabb(const HyrWorld *w,HyrPair *pairs,size_t cap,size_t *required) {
+    if(!w || !required || (!pairs && cap)) return HYR_INVALID;
+    size_t n=0;
+    for(uint32_t a=0;a<HYR_MAX_ENTITIES;++a) {
+        const HyrEntity *x=&w->entities[a];
+        if(x->active!=1u || (x->flags&(F_TRANSFORM|F_BODY))!=(F_TRANSFORM|F_BODY)) continue;
+        int64_t ax=x->transform.x, ay=x->transform.y, aw=x->body.half_w, ah=x->body.half_h;
+        for(uint32_t b=a+1;b<HYR_MAX_ENTITIES;++b) {
+            const HyrEntity *y=&w->entities[b];
+            if(y->active!=1u || (y->flags&(F_TRANSFORM|F_BODY))!=(F_TRANSFORM|F_BODY)) continue;
+            if(!(x->body.collide_mask&y->body.layer_mask) || !(y->body.collide_mask&x->body.layer_mask)) continue;
+            if(ax-aw < (int64_t)y->transform.x+y->body.half_w && ax+aw > (int64_t)y->transform.x-y->body.half_w &&
+               ay-ah < (int64_t)y->transform.y+y->body.half_h && ay+ah > (int64_t)y->transform.y-y->body.half_h) {
+                if(n<cap && pairs) pairs[n]=(HyrPair){a,b};
+                ++n;
+            }
+        }
+    }
+    *required=n; return n>cap?HYR_BUFFER_SMALL:HYR_OK;
+}

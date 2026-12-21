@@ -1489,6 +1489,37 @@ def _restore_cached_executable(cached: Path, destination: Path, expected_sha256:
         staged.replace(destination)
 
 
+def _normalize_link_directories(values: tuple[str | Path, ...], label: str) -> tuple[Path, ...]:
+    resolved: list[Path] = []
+    for raw in values:
+        path = Path(raw).expanduser()
+        if path.is_symlink():
+            raise ValueError(f"{label} must not be a symbolic link: {path}")
+        try:
+            target = path.resolve(strict=True)
+        except OSError as error:
+            raise ValueError(f"{label} does not exist: {path}") from error
+        if not target.is_dir():
+            raise ValueError(f"{label} must be a directory: {path}")
+        resolved.append(target)
+    return tuple(resolved)
+
+
+def _normalize_link_libraries(values: tuple[str, ...]) -> tuple[str, ...]:
+    libraries: list[str] = []
+    for name in values:
+        if (
+            not isinstance(name, str)
+            or not name
+            or name.startswith("-")
+            or name in {".", ".."}
+            or not all(char.isascii() and (char.isalnum() or char in "_.+-") for char in name)
+        ):
+            raise ValueError(f"invalid link library name: {name!r}")
+        libraries.append(name)
+    return tuple(libraries)
+
+
 def build_executable(
     source: str,
     output: str | Path,
@@ -1498,8 +1529,9 @@ def build_executable(
     optimization: str = "2",
     timeout: float = 120.0,
     cache_dir: str | Path | None = None,
-    target: str = "host",
-    syntax: str | None = None,
+    include_dirs: tuple[str | Path, ...] = (),
+    library_dirs: tuple[str | Path, ...] = (),
+    link_libraries: tuple[str, ...] = (),
 ) -> Path:
     """Build a host executable or a verified Windows x64 PE32+ executable.
 
@@ -1512,9 +1544,17 @@ def build_executable(
         raise ValueError("optimization must be one of 0, 1, 2, 3, or s")
     if not isinstance(timeout, (int, float)) or timeout <= 0:
         raise ValueError("timeout must be a positive number of seconds")
-    if target not in {"host", "windows-x64"}:
-        raise ValueError("target must be 'host' or 'windows-x64'")
-
+    normalized_includes = _normalize_link_directories(include_dirs, "include directory")
+    normalized_library_dirs = _normalize_link_directories(library_dirs, "library directory")
+    normalized_libraries = _normalize_link_libraries(link_libraries)
+    has_external_dependencies = bool(
+        normalized_includes or normalized_library_dirs or normalized_libraries
+    )
+    cc = find_c_compiler(compiler)
+    compiler_location = shutil.which(cc)
+    if not compiler_location:
+        raise NativeToolchainError("resolved C compiler disappeared from PATH")
+    compiler_path = Path(compiler_location).resolve()
     destination = Path(output).expanduser().resolve()
     if filename != "<memory>" and destination == Path(filename).expanduser().resolve():
         raise ValueError("native output must not overwrite its Reaper source file")
@@ -1541,7 +1581,7 @@ def build_executable(
     link_flags = ["-static", "-static-libgcc"] if target == "windows-x64" else []
     cache_root: Path | None = None
     cache_entry: Path | None = None
-    if cache_dir is not None:
+    if cache_dir is not None and not has_external_dependencies:
         raw_cache_root = Path(cache_dir).expanduser()
         if raw_cache_root.is_symlink():
             raise ValueError("native build cache directory must not be a symbolic link")
@@ -1610,9 +1650,13 @@ def build_executable(
         temporary_executable = temporary_root / executable_name
         c_file.write_text(generated, encoding="utf-8", newline="\n")
         command = [
-            cc, *compiler_target_flags,
-            "-std=c17", f"-O{optimization}", "-Wall", "-Wextra",
-            "-Wpedantic", *link_flags, str(c_file), "-o", str(temporary_executable),
+            cc, "-std=c17", f"-O{optimization}", "-Wall", "-Wextra",
+            "-Wpedantic",
+            *(f"-I{directory}" for directory in normalized_includes),
+            str(c_file),
+            *(f"-L{directory}" for directory in normalized_library_dirs),
+            *(f"-l{library}" for library in normalized_libraries),
+            "-o", str(temporary_executable),
         ]
         try:
             result = subprocess.run(

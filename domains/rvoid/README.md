@@ -2,8 +2,8 @@
 
 **Project:** RVoid  
 **Language:** Reaper (.rpr)  
-**Initial milestone:** Control Plane + Transformer Contract v1  
-**Status:** Reaper-native routing and architecture contracts; no generative model weights, tensor runtime or inference adapter are shipped by this milestone.
+**Initial milestone:** Control Plane + Transformer Contract + Learning Governance v1  
+**Status:** Reaper-native routing, architecture and learning-governance contracts; no generative model weights, tensor training runtime or inference adapter are shipped by these milestones.
 
 RVoid is planned as an original multilingual, multimodal assistant and model family. The target product experience combines conversational assistance, reasoning, coding, document work, image/audio/video understanding, retrieval, and explicitly granted tools. Its identity is its own model, contracts, memory policy, evaluation system and deployment lifecycle—not a renamed chat window.
 
@@ -32,6 +32,23 @@ The Reaper modules provide two executable contract layers:
 - inference admission only for a bound model whose input and output fit its context window.
 
 The route planner returns `host_adapter_required`. The model contract calculates metadata; it does not allocate tensors. Neither module calls an LLM, loads weights, downloads artifacts, tokenizes text, opens a network connection, executes tools or claims a provider is installed. The fixtures use synthetic descriptors to test contract behavior.
+
+**Learning governance — `stdlib/rvoid_learning.rpr`**
+
+- versioned sample, dataset, policy and evaluation records;
+- mandatory redaction plus evidence references for consent, redaction, human review and candidate approval;
+- unique input digests and non-empty, separate train/validation/test partitions, with test samples never entering optimizer batches;
+- bounded training configuration with synthetic data disabled by default in every split;
+- candidate admission only after complete validation and sealed-test evaluation, improved validation loss, non-regressing validation/test accuracy and test loss, zero recorded safety regressions and explicit approval evidence;
+- no active-weight mutation: the host must provide artifact verification, atomic backup, canary and rollback.
+
+**Checked numeric primitive — `include/reaper/rvoid_fixed.h` / `src/rvoid_fixed.c`**
+
+- portable C17 signed Q16.16 add/subtract/multiply/divide/rational conversion/square root;
+- explicit overflow, divide-by-zero and domain errors; output is unchanged on failure;
+- no compiler-specific 128-bit integer extension.
+
+The learning module is a governance contract, not a trainer. It does not allocate tensors, perform backpropagation, run Adam, load checkpoints, modify weights or execute inference. See [Learning Governance v1](docs/LEARNING_GOVERNANCE_V1.md) for the data, numerical and promotion boundaries.
 
 ## Architecture: the Hymn becomes a system
 
@@ -151,6 +168,7 @@ Feature parity is a product target, not a claim that RVoid already matches the q
 |---|---|---|
 | 0.1 | Reaper request contracts and router | Routing fixture passes in reference runtime and VM |
 | 0.2 | Transformer architecture contract | Dimensions, parameter estimate, artifact binding and admission fixtures pass |
+| 0.25 | Learning governance and checked Q16.16 primitives | Dataset isolation, consent/review and candidate-gate fixtures pass; C17 arithmetic tests pass |
 | 0.3 | Host adapter ABI and local inference adapter | Real model loaded; prompt/response, cancellation, limits and failure tests pass |
 | 0.4 | Tokenizer, embeddings and Hymnal retrieval | Golden tokenization, retrieval and citation precision/recall tests pass |
 | 0.5 | RVoid Transformer inference | Reference tensor tests, native differential tests and memory/performance benchmarks pass |
@@ -171,8 +189,12 @@ python -m reaper --engine vm domains/rvoid/examples/rvoid_core.rpr
 python -m reaper --check domains/rvoid/examples/rvoid_model.rpr
 python -m reaper domains/rvoid/examples/rvoid_model.rpr
 python -m reaper --engine vm domains/rvoid/examples/rvoid_model.rpr
+
+python -m reaper --check domains/rvoid/examples/rvoid_learning.rpr
+python -m reaper domains/rvoid/examples/rvoid_learning.rpr
+python -m reaper --engine vm domains/rvoid/examples/rvoid_learning.rpr
 ```
 
-Expected markers: `REAPER_RVOID_CORE:PASS` and `REAPER_RVOID_TRANSFORMER:PASS`.
+Expected markers: `REAPER_RVOID_CORE:PASS`, `REAPER_RVOID_TRANSFORMER:PASS` and `REAPER_RVOID_LEARNING:PASS`.
 
 Passing fixtures proves the Reaper contracts and deterministic policy calculations only. They do not prove a model can generate text or that a provider is running.
