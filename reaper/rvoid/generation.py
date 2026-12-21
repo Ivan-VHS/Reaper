@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+import math
 from typing import Any
 
 try:
@@ -70,14 +71,16 @@ def generate(
 ) -> str:
     if not isinstance(prompt, str):
         raise TypeError("prompt must be str")
-    if not 0 <= max_new_tokens <= 8192:
+    if isinstance(max_new_tokens, bool) or not isinstance(max_new_tokens, int) or not 0 <= max_new_tokens <= 8192:
         raise ValueError("max_new_tokens must be between 0 and 8192")
-    if temperature < 0 or temperature > 5:
-        raise ValueError("temperature must be in [0, 5]")
-    if top_k < 0 or top_p <= 0 or top_p > 1:
-        raise ValueError("top_k must be non-negative and top_p must be in (0, 1]")
-    if repetition_penalty < 0.5 or repetition_penalty > 2:
-        raise ValueError("repetition_penalty must be in [0.5, 2]")
+    if not math.isfinite(temperature) or not 0 <= temperature <= 5:
+        raise ValueError("temperature must be finite and in [0, 5]")
+    if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 0:
+        raise ValueError("top_k must be a non-negative integer")
+    if not math.isfinite(top_p) or not 0 < top_p <= 1:
+        raise ValueError("top_p must be finite and in (0, 1]")
+    if not math.isfinite(repetition_penalty) or not 0.5 <= repetition_penalty <= 2:
+        raise ValueError("repetition_penalty must be finite and in [0.5, 2]")
     if max_new_tokens == 0:
         return ""
 
@@ -106,7 +109,9 @@ def generate(
             break
         generated.append(token_id)
         if on_token is not None:
-            on_token(token_id, tokenizer.decode([token_id]))
+            # The callback receives the cumulative valid UTF-8 prefix, avoiding
+            # replacement characters when a multi-byte code point spans tokens.
+            on_token(token_id, tokenizer.decode(generated))
         if len(prompt_ids) + len(generated) >= model.config.context_tokens:
             break
         next_id = torch.tensor([[token_id]], dtype=torch.long, device=device)
