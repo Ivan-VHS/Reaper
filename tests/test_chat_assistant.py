@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import os
+from unittest.mock import patch
 import tempfile
 import threading
 import unittest
@@ -99,6 +101,18 @@ class ReaperChatAssistantTests(unittest.TestCase):
             self.assertNotIn("api_key", stored)
             self.assertNotIn("session-only-secret", stored)
             self.assertEqual(load_assistant_settings(path).model, "local-model")
+
+    def test_invalid_saved_provider_url_falls_back_to_safe_defaults(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "assistant.json"
+            path.write_text(json.dumps({
+                "base_url": "http://example.com/v1",
+                "model": "broken-model",
+            }), encoding="utf-8")
+            with patch.dict(os.environ, {}, clear=True):
+                settings = load_assistant_settings(path)
+        self.assertEqual(settings.base_url, "https://api.openai.com/v1")
+        self.assertEqual(settings.model, "")
 
     def test_remote_plain_http_is_rejected(self):
         with self.assertRaises(ValueError):
