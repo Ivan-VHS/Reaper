@@ -1,0 +1,52 @@
+# GitHub Auto-Forge patch policy; inputs are normalized path segments from a trusted adapter.
+export make FORGE_PATCH_GUARD_SCHEMA := "reaper.github-auto-forge.patch-guard.v1"
+export make FORGE_MAX_PATCH_FILES := 64
+export make FORGE_MAX_PATCH_BYTES := 16777216
+export make FORGE_MAX_PATH_SEGMENTS := 32
+export make FORGE_MAX_SEGMENT_LENGTH := 255
+
+export craft forge_path_segments_safe(segments) {
+    when kind(segments) != "list" or size(segments) == 0 or size(segments) > FORGE_MAX_PATH_SEGMENTS {
+        yield false
+    }
+
+    vary safe := true
+    each segment in segments {
+        when kind(segment) != "text" { change safe := false }
+        when kind(segment) == "text" {
+            when size(segment) == 0 or size(segment) > FORGE_MAX_SEGMENT_LENGTH { change safe := false }
+            when segment == "." or segment == ".." or segment == ".git" { change safe := false }
+            when contains(segment, "/") or contains(segment, "\\") or contains(segment, ":") {
+                change safe := false
+            }
+        }
+    }
+    yield safe
+}
+
+# Risk states: allow, review-required, deny.
+export craft forge_path_risk(segments) {
+    when not forge_path_segments_safe(segments) { yield ["deny", "path-shape-traversal-or-git-metadata"] }
+    when contains(segments, ".github") or contains(segments, "AGENTS.md") or contains(segments, "SECURITY.md") or contains(segments, "CODEOWNERS") {
+        yield ["review-required", "workflow-or-repository-governance-file"]
+    }
+    yield ["allow", "ordinary-repository-path"]
+}
+
+export craft forge_patch_limits_valid(file_count, total_bytes) {
+    when kind(file_count) != "number" or kind(total_bytes) != "number" { yield false }
+    when file_count < 1 or file_count > FORGE_MAX_PATCH_FILES or file_count % 1 != 0 { yield false }
+    when total_bytes < 1 or total_bytes > FORGE_MAX_PATCH_BYTES or total_bytes % 1 != 0 { yield false }
+    yield true
+}
+
+export craft forge_patch_guard_result(segments, file_count, total_bytes, secret_scan_passed, diff_parser_passed, hunk_check_passed) {
+    make risk := forge_path_risk(segments)
+    when risk[0] == "deny" { yield [FORGE_PATCH_GUARD_SCHEMA, "blocked", [risk[1]]] }
+    when not forge_patch_limits_valid(file_count, total_bytes) { yield [FORGE_PATCH_GUARD_SCHEMA, "blocked", ["patch-size-or-file-count-limit"]] }
+    when not secret_scan_passed or not diff_parser_passed or not hunk_check_passed {
+        yield [FORGE_PATCH_GUARD_SCHEMA, "blocked", ["secret-diff-or-hunk-validation-failed"]]
+    }
+    when risk[0] == "review-required" { yield [FORGE_PATCH_GUARD_SCHEMA, "review-required", [risk[1]]] }
+    yield [FORGE_PATCH_GUARD_SCHEMA, "allow", []]
+}

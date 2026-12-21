@@ -1,0 +1,2567 @@
+{
+  "schema": "reaper.language-quality-standard.v1",
+  "version": "1.0.0",
+  "target_year": 2027,
+  "repository": "Ivan-VHS/Reaper",
+  "baseline_commit": "8cd83ced6f7f27aa7ddeff211c85e640c01871ff",
+  "baseline_date": "2026-12-19",
+  "scope": "Language engineering across Reaper source syntax, semantics, type/effect model, compiler, reference runtime, VM, native subsets, standard library, CLI, Studio, LSP/DAP, packaging and owned documentation. Cross-repository native mechanisms and OS/audio domains remain delegated behind versioned contracts.",
+  "maturity_model": [
+    {
+      "id": "verified",
+      "meaning": "The property is implemented for the stated scope and has fresh executable positive/negative/boundary evidence on every declared target. Evidence must identify commit, command and CI run."
+    },
+    {
+      "id": "partial",
+      "meaning": "A bounded implementation or specification exists, but parity, completeness, target coverage or operational evidence is missing. Limitations must be stated."
+    },
+    {
+      "id": "planned",
+      "meaning": "No adequate executable end-to-end evidence exists yet. Architecture notes or parsers alone do not count as support."
+    },
+    {
+      "id": "non-goal",
+      "meaning": "The literal absolute claim is not a valid engineering guarantee. Replace it with measurable reliability, security or freshness objectives."
+    }
+  ],
+  "domains": [
+    {
+      "id": "GATE-SEC",
+      "key": "security-reliability",
+      "title": "Безопасность, надёжность и предсказуемость",
+      "range": "1–50",
+      "baseline_maturity": "partial",
+      "interpretation": "Безопасность типов и эффектов, контролируемые ресурсы, устойчивые ошибки, воспроизводимость и проверяемые инварианты. Никаких абсолютных гарантий без формальной модели и границ поддержки.",
+      "acceptance_gate": "Положительные, отрицательные и граничные conformance-cases; стабильные диагностические коды и диапазоны исходника; проверка лимитов и отказа по умолчанию для запрещённых эффектов; повторяемый replay. Для memory-safe — доказуемая модель владения/заимствования либо эквивалентные проверяемые гарантии каждого backend.",
+      "source_evidence": [
+        "docs/REAPER_SEMANTIC_CORE_V1.md",
+        "docs/DEFENSIVE_SECURITY_DOCTRINE.md",
+        "reaper/errors.py",
+        "reaper/diagnostics.py",
+        "reaper/budget.py"
+      ],
+      "verification_evidence": [
+        "tests/test_conformance.py",
+        "tests/test_diagnostics.py",
+        "tests/test_budget.py",
+        "tests/test_careguard.py"
+      ]
+    },
+    {
+      "id": "GATE-ERG",
+      "key": "ergonomics-expression",
+      "title": "Эргономика, читаемость и выразительность",
+      "range": "51–100",
+      "baseline_maturity": "partial",
+      "interpretation": "Минимальная когнитивная стоимость синтаксиса, единая семантика, предсказуемый форматтер, небольшие понятные конструкции, выразительные композиции и доступность для обучения.",
+      "acceptance_gate": "Форматтер идемпотентен; parser/AST golden-тесты фиксируют смысл; примеры проходят check и execution; диагностика предлагает конкретное исправление; новые сокращения не вводят скрытые эффекты, контекстную неоднозначность или лишний boilerplate.",
+      "source_evidence": [
+        "docs/LANGUAGE_CANON.md",
+        "docs/FORMATTER_AND_TOOLCHAIN.md",
+        "reaper/formatter.py",
+        "reaper/parser.py"
+      ],
+      "verification_evidence": [
+        "tests/test_formatter.py",
+        "tests/test_compiler.py",
+        "tests/test_desktop_ergonomics.py"
+      ]
+    },
+    {
+      "id": "GATE-PERF",
+      "key": "performance-hardware-scale",
+      "title": "Производительность, железо и масштабирование",
+      "range": "101–150",
+      "baseline_maturity": "partial",
+      "interpretation": "Измеримая производительность и энергозатраты, компактные данные, корректные конкурентные модели, переносимая оптимизация и честная граница target-specific возможностей.",
+      "acceptance_gate": "Benchmark по фиксированным входам и версиям toolchain; отдельно измерять latency/throughput/allocations/RSS/energy и хвосты p95/p99; проверять race freedom и bounded-resource поведение. GPU/NPU/SIMD/cluster/real-time считаются поддержанными только после target-runner или проверяемого аппаратного контракта, не по наличию декларации.",
+      "source_evidence": [
+        "docs/TYPED_COMPILER_PIPELINE_V1.md",
+        "docs/ELBRUS_E2K.md",
+        "docs/PROCESSOR_FABRIC_TYPED_IR.md",
+        "reaper/concurrency.py",
+        "reaper/native_compiler.py"
+      ],
+      "verification_evidence": [
+        "tests/test_codegen.c",
+        "tests/test_backend_arithmetic.c",
+        "tests/test_fixed_width.py",
+        "tests/test_concurrency.py",
+        "tests/native_codegen_smoke.py"
+      ]
+    },
+    {
+      "id": "GATE-AI",
+      "key": "ai-native-tooling",
+      "title": "ИИ-нативность, синтез и инструменты",
+      "range": "151–200",
+      "baseline_maturity": "partial",
+      "interpretation": "Структурированная семантика для машинных инструментов: AST/IR и source maps, стабильная диагностика, LSP/DAP, безопасный рефакторинг, воспроизводимая сборка и явные ограничения генерации.",
+      "acceptance_gate": "Все внешние инструменты потребляют версионированные структурированные контракты; code actions применяются только при валидном диапазоне и повторной проверке; source-map сохраняется до диагностики; AI-generated changes проходят те же parse/type/conformance/security gates, что и ручной код.",
+      "source_evidence": [
+        "docs/AST_DIFF.md",
+        "docs/LSP_SEMANTIC_TOKENS.md",
+        "docs/REAPER_IDE.md",
+        "reaper/lsp.py",
+        "reaper/dap.py",
+        "reaper/compiler.py"
+      ],
+      "verification_evidence": [
+        "tests/test_dap.py",
+        "tests/test_formatter.py",
+        "tests/test_compiler_cli.py",
+        "tests/test_diagnostics.py"
+      ]
+    },
+    {
+      "id": "GATE-ECO",
+      "key": "ecosystem-team-lifecycle",
+      "title": "Экосистема, командная работа и жизненный цикл",
+      "range": "201–250",
+      "baseline_maturity": "partial",
+      "interpretation": "Устойчивые публичные контракты, документация, локализация, совместимость, воспроизводимое распространение, командное ревью и локально-первый рабочий цикл.",
+      "acceptance_gate": "Чистая установка и сборка пакета; documented compatibility matrix; версионируемые ABI/API и migration notes; локализованные точки входа синхронизированы; зависимости проверяемы; основные check/build/test сценарии доступны офлайн после получения зависимостей.",
+      "source_evidence": [
+        "CONTRIBUTING.md",
+        "SECURITY.md",
+        "docs/INTERNATIONALIZATION_STANDARD.md",
+        "docs/LANGUAGE_FABRIC_V1.md",
+        "pyproject.toml"
+      ],
+      "verification_evidence": [
+        "tools/check_i18n.mjs",
+        "tests/test_conformance.py",
+        "tests/test_compiler_cli.py"
+      ]
+    },
+    {
+      "id": "GATE-FUT",
+      "key": "future-concepts-human-trust",
+      "title": "Футуристичные, концептуальные и образные",
+      "range": "251–300",
+      "baseline_maturity": "planned",
+      "interpretation": "Спецификационное развитие вероятностных, распределённых, приватных и explainable-моделей при сохранении человеческой понятности, ограничений и честного описания неизвестного.",
+      "acceptance_gate": "Каждая новая модель получает формальную семантику, explicit unknown/error cases, модель угроз и privacy review, simulation/property-based tests и версионированный runtime contract. Quantum support, абсолютная self-healing и вечная актуальность не заявляются без работающего target/runtime и воспроизводимой демонстрации.",
+      "source_evidence": [
+        "docs/PROBABILISTIC_COMPUTATION_SEMANTICS_V1.md",
+        "docs/DISTRIBUTED_SYSTEMS_ENGINEERING_STANDARD.md",
+        "docs/MENTAL_WELLBEING_CODE_SAFETY_V1.md",
+        "language/uncertainty.v1.json"
+      ],
+      "verification_evidence": [
+        "tests/test_conformance.py",
+        "tests/test_audit.py",
+        "tests/test_federation.py"
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "R27-SEC-001",
+      "trait": "безопасный",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-002",
+      "trait": "типобезопасный",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-003",
+      "trait": "памяти-безопасный",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-SEC-004",
+      "trait": "детерминированный",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-005",
+      "trait": "предсказуемый",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-006",
+      "trait": "надёжный",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-007",
+      "trait": "отказоустойчивый",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-008",
+      "trait": "верифицируемый",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-009",
+      "trait": "доказуемый",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-SEC-010",
+      "trait": "иммутабельный",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-011",
+      "trait": "строгий",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-012",
+      "trait": "контрактный",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-013",
+      "trait": "инвариантный",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-014",
+      "trait": "воспроизводимый",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-015",
+      "trait": "регрессионно-устойчивый",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-016",
+      "trait": "защищённый",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-017",
+      "trait": "криптостойкий",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-SEC-018",
+      "trait": "изолированный",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-019",
+      "trait": "изолируемый",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-SEC-020",
+      "trait": "неломаемый",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "non-goal",
+      "maturity_note": "Абсолютная гарантия не является корректным инженерным обещанием; заменяется измеримым SLO, пределом дефектов и явным описанием области поддержки."
+    },
+    {
+      "id": "R27-SEC-021",
+      "trait": "устойчивый",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-022",
+      "trait": "проверяемый",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-023",
+      "trait": "формальный",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-SEC-024",
+      "trait": "точный",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-025",
+      "trait": "непротиворечивый",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-026",
+      "trait": "честный",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-027",
+      "trait": "прозрачный",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-028",
+      "trait": "аудит-дружественный",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-029",
+      "trait": "трассируемый",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-030",
+      "trait": "наблюдаемый",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-031",
+      "trait": "диагностируемый",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-032",
+      "trait": "самопроверяемый",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-033",
+      "trait": "безбаговый",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "non-goal",
+      "maturity_note": "Абсолютная гарантия не является корректным инженерным обещанием; заменяется измеримым SLO, пределом дефектов и явным описанием области поддержки."
+    },
+    {
+      "id": "R27-SEC-034",
+      "trait": "нулево-ошибочный",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "non-goal",
+      "maturity_note": "Абсолютная гарантия не является корректным инженерным обещанием; заменяется измеримым SLO, пределом дефектов и явным описанием области поддержки."
+    },
+    {
+      "id": "R27-SEC-035",
+      "trait": "защитный",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-036",
+      "trait": "стабильный",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-037",
+      "trait": "зрелый",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-038",
+      "trait": "закалённый",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-039",
+      "trait": "безаварийный",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "non-goal",
+      "maturity_note": "Абсолютная гарантия не является корректным инженерным обещанием; заменяется измеримым SLO, пределом дефектов и явным описанием области поддержки."
+    },
+    {
+      "id": "R27-SEC-040",
+      "trait": "контролируемый",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-041",
+      "trait": "явный",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-042",
+      "trait": "однозначный",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-043",
+      "trait": "недвусмысленный",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-044",
+      "trait": "консистентный",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-045",
+      "trait": "согласованный",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-046",
+      "trait": "целостный",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-047",
+      "trait": "корректный",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-048",
+      "trait": "безупречный",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "non-goal",
+      "maturity_note": "Абсолютная гарантия не является корректным инженерным обещанием; заменяется измеримым SLO, пределом дефектов и явным описанием области поддержки."
+    },
+    {
+      "id": "R27-SEC-049",
+      "trait": "выверенный",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-SEC-050",
+      "trait": "нерушимый",
+      "category": "security-reliability",
+      "gate_id": "GATE-SEC",
+      "maturity": "non-goal",
+      "maturity_note": "Абсолютная гарантия не является корректным инженерным обещанием; заменяется измеримым SLO, пределом дефектов и явным описанием области поддержки."
+    },
+    {
+      "id": "R27-ERG-001",
+      "trait": "читаемый",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-002",
+      "trait": "лаконичный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-003",
+      "trait": "выразительный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-004",
+      "trait": "интуитивный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-005",
+      "trait": "эргономичный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-006",
+      "trait": "дружелюбный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-007",
+      "trait": "понятный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-008",
+      "trait": "элегантный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-009",
+      "trait": "чистый",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-010",
+      "trait": "минималистичный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-011",
+      "trait": "нешумный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-012",
+      "trait": "безбойлерплейтный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-013",
+      "trait": "декларативный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-014",
+      "trait": "композируемый",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-015",
+      "trait": "модульный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-016",
+      "trait": "идиоматичный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-017",
+      "trait": "естественный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-018",
+      "trait": "человекоцентричный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-019",
+      "trait": "гармоничный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-020",
+      "trait": "изящный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-021",
+      "trait": "сбалансированный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-022",
+      "trait": "осмысленный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-023",
+      "trait": "наглядный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-024",
+      "trait": "самодокументируемый",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-025",
+      "trait": "живой",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-026",
+      "trait": "гибкий",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-027",
+      "trait": "пластичный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-028",
+      "trait": "адаптивный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-029",
+      "trait": "вариативный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-030",
+      "trait": "многопарадигменный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-031",
+      "trait": "функциональный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-032",
+      "trait": "объектно-ориентированный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-033",
+      "trait": "реактивный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-034",
+      "trait": "потоковый",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-035",
+      "trait": "ленивый",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-036",
+      "trait": "строгий-по-умолчанию",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-037",
+      "trait": "аккуратный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-038",
+      "trait": "компактный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-039",
+      "trait": "ёмкий",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-040",
+      "trait": "чёткий",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-041",
+      "trait": "острый",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-042",
+      "trait": "внятный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-043",
+      "trait": "приятный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-044",
+      "trait": "комфортный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-045",
+      "trait": "бережный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-046",
+      "trait": "щадящий",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-047",
+      "trait": "прощающий-мелочи",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-048",
+      "trait": "последовательный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-049",
+      "trait": "логичный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ERG-050",
+      "trait": "стройный",
+      "category": "ergonomics-expression",
+      "gate_id": "GATE-ERG",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-001",
+      "trait": "быстрый",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-002",
+      "trait": "сверхбыстрый",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-PERF-003",
+      "trait": "производительный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-004",
+      "trait": "эффективный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-005",
+      "trait": "энергоэффективный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-PERF-006",
+      "trait": "зелёный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-PERF-007",
+      "trait": "экономный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-008",
+      "trait": "легковесный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-009",
+      "trait": "компактный-в-памяти",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-010",
+      "trait": "нулево-копирующий",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-PERF-011",
+      "trait": "безалокационный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-PERF-012",
+      "trait": "конкурентный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-013",
+      "trait": "параллельный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-014",
+      "trait": "асинхронный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-015",
+      "trait": "неблокирующий",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-016",
+      "trait": "масштабируемый",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-017",
+      "trait": "горизонтальный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-018",
+      "trait": "распределённый",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-019",
+      "trait": "кластер-нативный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-PERF-020",
+      "trait": "облачно-нативный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-PERF-021",
+      "trait": "edge-готовый",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-PERF-022",
+      "trait": "низколатентный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-PERF-023",
+      "trait": "реалтаймовый",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-PERF-024",
+      "trait": "векторизуемый",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-PERF-025",
+      "trait": "SIMD-дружественный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-PERF-026",
+      "trait": "GPU-дружественный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-PERF-027",
+      "trait": "тензор-нативный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-PERF-028",
+      "trait": "NPU-ориентированный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-PERF-029",
+      "trait": "гетерогенный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-030",
+      "trait": "аппаратно-осознанный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-PERF-031",
+      "trait": "кэш-дружественный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-032",
+      "trait": "локальный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-033",
+      "trait": "WASM-нативный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-PERF-034",
+      "trait": "кросс-архитектурный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-035",
+      "trait": "переносимый",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-036",
+      "trait": "универсальный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-037",
+      "trait": "высоконагруженный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-038",
+      "trait": "пропускной",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-039",
+      "trait": "отзывчивый",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-040",
+      "trait": "мгновенный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-041",
+      "trait": "экономичный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-042",
+      "trait": "оптимизируемый",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-043",
+      "trait": "профилируемый",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-044",
+      "trait": "предсказуемо-быстрый",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-PERF-045",
+      "trait": "бесшовно-параллельный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-PERF-046",
+      "trait": "многоядерный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-047",
+      "trait": "безгоночный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-PERF-048",
+      "trait": "малозатратный",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-049",
+      "trait": "устойчивый-к-пикам",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-PERF-050",
+      "trait": "выносливый",
+      "category": "performance-hardware-scale",
+      "gate_id": "GATE-PERF",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-001",
+      "trait": "ИИ-нативный",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-002",
+      "trait": "агент-дружественный",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-003",
+      "trait": "LLM-читаемый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-004",
+      "trait": "дифференцируемый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-AI-005",
+      "trait": "автодополняемый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-006",
+      "trait": "синтезируемый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-007",
+      "trait": "верифицируемо-генерируемый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-AI-008",
+      "trait": "галлюцинационно-устойчивый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-AI-009",
+      "trait": "контекстно-осознанный",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-010",
+      "trait": "семантически-богатый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-011",
+      "trait": "AST-дружественный",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-012",
+      "trait": "рефакторинг-безопасный",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-013",
+      "trait": "машиночитаемый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-014",
+      "trait": "спекулятивно-исполняемый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-AI-015",
+      "trait": "промпт-совместимый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-AI-016",
+      "trait": "графово-ориентированный",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-017",
+      "trait": "интроспективный",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-018",
+      "trait": "рефлексивный",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-019",
+      "trait": "метапрограммируемый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-020",
+      "trait": "кодогенеративный",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-021",
+      "trait": "LSP-первоклассный",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-022",
+      "trait": "инструментально-богатый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-023",
+      "trait": "отлаживаемый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-024",
+      "trait": "пошагово-обратимый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-AI-025",
+      "trait": "тайм-тревел-дружественный",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-AI-026",
+      "trait": "телеметричный",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-027",
+      "trait": "профилируемый-на-лету",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-AI-028",
+      "trait": "горяче-перезагружаемый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-AI-029",
+      "trait": "инкрементальный",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-030",
+      "trait": "мгновенно-компилируемый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-AI-031",
+      "trait": "лениво-собираемый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-AI-032",
+      "trait": "кэшируемый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-033",
+      "trait": "детерминированно-собираемый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-034",
+      "trait": "воспроизводимо-упаковываемый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-035",
+      "trait": "пакетно-здоровый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-036",
+      "trait": "supply-chain-безопасный",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-037",
+      "trait": "подписываемый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-038",
+      "trait": "проверяемо-зависимый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-AI-039",
+      "trait": "бесконфликтный",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-040",
+      "trait": "совместимый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-041",
+      "trait": "обратно-совместимый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-042",
+      "trait": "вперёд-совместимый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-043",
+      "trait": "миграционно-лёгкий",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-044",
+      "trait": "эволюционный",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-045",
+      "trait": "безболезненный",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-046",
+      "trait": "автоматизируемый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-047",
+      "trait": "тестируемый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-048",
+      "trait": "мокируемый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-049",
+      "trait": "фаззинг-дружественный",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-AI-050",
+      "trait": "символьно-анализируемый",
+      "category": "ai-native-tooling",
+      "gate_id": "GATE-AI",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-001",
+      "trait": "доступный",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-002",
+      "trait": "осваиваемый",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-003",
+      "trait": "новичко-дружественный",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-004",
+      "trait": "командный",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-005",
+      "trait": "коллаборативный",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-006",
+      "trait": "стандартизированный",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-007",
+      "trait": "открытый",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-008",
+      "trait": "независимый",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-009",
+      "trait": "свободный",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-010",
+      "trait": "долгоживущий",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-011",
+      "trait": "актуальный",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-012",
+      "trait": "современный",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-013",
+      "trait": "зрело-экосистемный",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-014",
+      "trait": "батарейки-в-коробке",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-015",
+      "trait": "документированный",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-016",
+      "trait": "обучаемый",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-017",
+      "trait": "наставнический",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-018",
+      "trait": "дифф-дружественный",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-019",
+      "trait": "ревью-удобный",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-020",
+      "trait": "читаемый-в-PR",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-021",
+      "trait": "мерж-безопасный",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-022",
+      "trait": "конфликтно-устойчивый",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-023",
+      "trait": "интернациональный",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-024",
+      "trait": "юникод-нативный",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-025",
+      "trait": "локализуемый",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-026",
+      "trait": "доступный-для-людей-с-ограничениями",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-ECO-027",
+      "trait": "межъязыковой",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-028",
+      "trait": "полиглотный",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-029",
+      "trait": "FFI-дружественный",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-030",
+      "trait": "бесшовно-интегрируемый",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-031",
+      "trait": "расширяемый",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-032",
+      "trait": "плагинный",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-033",
+      "trait": "кастомизируемый",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-034",
+      "trait": "управляемый",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-035",
+      "trait": "предсказуемо-версионируемый",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-036",
+      "trait": "без-вендор-лока",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-ECO-037",
+      "trait": "суверенный",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-038",
+      "trait": "этичный",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-039",
+      "trait": "инклюзивный",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-040",
+      "trait": "устойчивый-к-устареванию",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-041",
+      "trait": "поддерживаемый",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-042",
+      "trait": "ремонтопригодный",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-043",
+      "trait": "разборчивый",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-044",
+      "trait": "согласованно-форматируемый",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-045",
+      "trait": "неспорный-в-стиле",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-046",
+      "trait": "дисциплинированный",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-047",
+      "trait": "зрело-инструментальный",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-048",
+      "trait": "облачно-независимый",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-ECO-049",
+      "trait": "локально-первый",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-ECO-050",
+      "trait": "оффлайн-готовый",
+      "category": "ecosystem-team-lifecycle",
+      "gate_id": "GATE-ECO",
+      "maturity": "partial",
+      "maturity_note": "Частичная реализация или связанные контракты существуют; полное соответствие не доказано."
+    },
+    {
+      "id": "R27-FUT-001",
+      "trait": "футуристичный",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-002",
+      "trait": "визионерский",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-003",
+      "trait": "смелый",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-004",
+      "trait": "радикально-простой",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-005",
+      "trait": "кристальный",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-006",
+      "trait": "невесомый",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-007",
+      "trait": "упругий",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-008",
+      "trait": "самоисцеляющийся",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-FUT-009",
+      "trait": "эволюционирующий",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-010",
+      "trait": "когнитивно-лёгкий",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-011",
+      "trait": "потоково-сознательный",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-012",
+      "trait": "намеренно-ориентированный",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-013",
+      "trait": "целевой",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-014",
+      "trait": "спецификационный",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-015",
+      "trait": "контрактно-живой",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-016",
+      "trait": "симуляционный",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-017",
+      "trait": "вероятностный",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-018",
+      "trait": "байесовский",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-019",
+      "trait": "квантово-готовый",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-FUT-020",
+      "trait": "нейро-символический",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-FUT-021",
+      "trait": "транзакционный",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-022",
+      "trait": "CRDT-нативный",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-FUT-023",
+      "trait": "локально-согласованный",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-024",
+      "trait": "геораспределённый",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-FUT-025",
+      "trait": "нулево-доверительный",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-FUT-026",
+      "trait": "приватный-по-дизайну",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-027",
+      "trait": "дифференциально-приватный",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-FUT-028",
+      "trait": "анонимизируемый",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-029",
+      "trait": "объяснимый",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-030",
+      "trait": "интерпретируемый",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-031",
+      "trait": "прозрачно-причинный",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-032",
+      "trait": "контрфактический",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-FUT-033",
+      "trait": "вечно-актуальный",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "non-goal",
+      "maturity_note": "Абсолютная гарантия не является корректным инженерным обещанием; заменяется измеримым SLO, пределом дефектов и явным описанием области поддержки."
+    },
+    {
+      "id": "R27-FUT-034",
+      "trait": "тихий",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-035",
+      "trait": "спокойный",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-036",
+      "trait": "уверенный",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-037",
+      "trait": "зрело-спокойный",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-038",
+      "trait": "нераздражающий",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-039",
+      "trait": "вдохновляющий",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-040",
+      "trait": "цельный",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-041",
+      "trait": "совершенный-в-мелочах",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "non-goal",
+      "maturity_note": "Абсолютная гарантия не является корректным инженерным обещанием; заменяется измеримым SLO, пределом дефектов и явным описанием области поддержки."
+    },
+    {
+      "id": "R27-FUT-042",
+      "trait": "выносливый-к-хаосу",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-043",
+      "trait": "антихрупкий",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "В текущем baseline нет подтверждённого end-to-end исполнения этой возможности на поддерживаемых target/runtime."
+    },
+    {
+      "id": "R27-FUT-044",
+      "trait": "способный-к-росту",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-045",
+      "trait": "нетеряющий-смысл",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-046",
+      "trait": "связный",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-047",
+      "trait": "ясный",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-048",
+      "trait": "честный-к-железу",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-049",
+      "trait": "честный-к-человеку",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    },
+    {
+      "id": "R27-FUT-050",
+      "trait": "готовый-к-завтра",
+      "category": "future-concepts-human-trust",
+      "gate_id": "GATE-FUT",
+      "maturity": "planned",
+      "maturity_note": "Концептуальная цель; требуется отдельная семантика, реализация и независимое conformance-доказательство."
+    }
+  ],
+  "claim_policy": [
+    "A documentation entry, keyword, syntax parser, registry row or design proposal is not proof of executable support.",
+    "A verified record must include a commit SHA, exact command, target matrix and CI run URL; no verified record is created by this initial baseline.",
+    "Never infer full language/native/backend parity from a successful subset or from another implementation engine.",
+    "Performance, power, memory, latency and availability claims require reproducible measurements and named hardware/software conditions.",
+    "A delegated mechanism is considered integrated only when its versioned contract and real adapter are tested end to end."
+  ]
+}

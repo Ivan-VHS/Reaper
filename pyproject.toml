@@ -33,12 +33,16 @@ classifiers = [
 [project.scripts]
 reaper-compatibility = "reaper.compatibility:main"
 reaper = "reaper.cli:main"
+reaper2 = "reaper.reaper2:main"
 reaper-os = "reaper.os_toolchain:main"
 reaper-lsp = "reaper.lsp:serve"
 reaper-dap = "reaper.dap:serve"
+reaper-uiux = "reaper.uiux_cli:main"
 reaper-qcs = "reaper.qcs:main"
 reaper-polyglot = "reaper.polyglot:main"
+reaper-polyglot-studio = "reaper.polyglot_studio:main"
 reaper-polyglot-code = "reaper.polyglot_code:main"
+reaper-style-fabric = "reaper.style_fabric:main"
 reaper-embedded = "reaper.embedded:main"
 reaper-noo-tah = "reaper.noo_tah:main"
 reaper-toolchain = "reaper.toolchain_inventory:main"
@@ -47,12 +51,13 @@ reaper-oplage-gpu-audit = "reaper.gpu_telemetry:main"
 kontexa = "kontexa.server:main"
 [project.gui-scripts]
 reaper-studio = "reaper.desktop:main"
+reaper2-launcher = "reaper.reaper2_ui:main"
 
 [tool.setuptools]
-packages = ["reaper", "reaper.apps", "reaper.kora", "reaper.harvest_bundle", "kontexa"]
+packages = ["reaper", "reaper.compass", "reaper.apps", "reaper.kora", "reaper.harvest_bundle", "kontexa"]
 [tool.setuptools.package-data]
-"reaper" = ["systems_architectures.json", "systems_languages.json", "token_catalog.json", "atomic_quantum_catalogue.v1.json", "mathematical_research.v1.json"]
+"reaper" = ["systems_architectures.json", "systems_languages.json", "token_catalog.json", "atomic_quantum_catalogue.v1.json", "mathematical_research.v1.json", "style_fabric.v1.json"]
 "reaper.apps" = ["manifest.json", "offline_content_catalog.v1.json"]
 "reaper.kora" = ["manifest.json"]
 "reaper.harvest_bundle" = ["chunk-*.b64"]
-"kontexa" = ["README.md", "jora.manifest.json", "web/*.html", "web/*.css", "web/*.js"]
+"kontexa" = ["README.md", "jora.manifest.json", "features.v1.json", "reaper/*.rpr", "web/*.html", "web/*.css", "web/*.js"]

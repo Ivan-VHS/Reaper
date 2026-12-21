@@ -1,0 +1,16 @@
+# BUA runtime domain: lifecycle and application execution contracts.
+import "../../frameworks/Porteo/src/lifecycle.rpr" as lifecycle
+import "../../frameworks/ScoHOPE/src/application.rpr" as application
+import "../../dom/core/runtime.rpr" as dom_runtime
+
+export lifecycle
+export application
+export dom_runtime
+
+export craft runtime_transition_allowed(from_state, to_state) {
+    yield lifecycle["lifecycle_transition_allowed"](from_state, to_state)
+}
+
+export craft runtime_application_valid(descriptor) {
+    yield application["application_valid"](descriptor)
+}

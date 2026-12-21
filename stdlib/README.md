@@ -1,3 +1,29 @@
+# Reaper standard-library entry points
+
+## BUA — the unified language/runtime base
+
+New general-purpose Reaper code should import BUA once and select the domain it needs:
+
+```reaper
+import "stdlib/bua.rpr" as bua
+
+make value := bua["language"]["language_checked_add"](120, 10, 8, false)
+make quota_ok := bua["memory"]["memory_quota_valid"]([100, 8, 1024, 4096])
+make queue_ok := bua["concurrency"]["concurrency_queue_admit"](3, 1, 4)
+
+emit value
+emit quota_ok
+emit queue_ok
+```
+
+BUA exposes twelve domain modules, all 66 sequential foundation profiles, a canonical Result shape,
+checked fixed-width arithmetic and facades over the existing package, graph, lifecycle, resource,
+locale, target, effect, diagnostic and release providers. Importing BUA does not grant filesystem,
+network, process, clock or device capabilities. Legacy provider modules remain available during
+migration; use domain_module or legacy_domain_module to resolve older names.
+
+See docs/BUA_UNIFIED_ARCHITECTURE_V1.md for the source map, C17 umbrella header and retirement gates.
+
 # Reaper framework standard-library facade
 
 Import the original framework suite from a Reaper program with:
@@ -31,11 +57,15 @@ The Next10 facade is independent from `stdlib/frameworks.rpr`; it does not chang
 
 ## SaaS Common v1
 
-Import reusable pure-policy helpers from an application domain with:
+make candidate := saas["normalize_email"](" Alice@Example.COM ")
+when result_is_ok(candidate) {
+    emit result_value(candidate)
+} otherwise {
+    emit result_error(candidate)
+}
+```
 
-    import "../../stdlib/saas_common.rpr" as saas
-    make normalized := saas["normalize_email"]("USER@example.com")
-    emit result_is_ok(normalized)
+`saas_common.rpr` exports fifty bounded helpers covering validation, authorization and tenancy, billing, rate limits and queues, pagination and search, feature flags and configuration, audit records, webhooks and telemetry. Its exact runtime boundary and complete API are specified in [`SAAS_COMMON_LIBRARY_V1.md`](../docs/SAAS_COMMON_LIBRARY_V1.md) and [`saas_common.v1.json`](saas_common.v1.json).
 
 The module provides validation, RBAC/tenant policy, billing arithmetic, quota calculations,
 in-memory queue helpers, pagination, feature flags, audit data shapes and webhook envelopes.
@@ -51,3 +81,14 @@ Import bounded game-command and simulation-profile validators with:
     emit valid
 
 The module validates Reaper-side intent for a DAK user-space runtime. It does not implement simulation, renderer, physics, device access or OS authority. See docs/REAPER_GAME_ENGINE_POLICY_V1.md.
+
+
+## HopeYouRise Fighter Core v1
+
+Import the deterministic fighting-game policy with:
+
+    import "games/hope_you_rise/fighter_core.rpr" as fight
+    make move_phase := fight["hy_fighter_attack_phase"](5, move)
+    emit move_phase
+
+The module validates move windows, hitbox geometry, guard rules, combo scaling, meter, input buffers and round outcomes. Presentation metadata lives in `games/hope_you_rise/presentation.rpr`; native rendering and physics remain backend responsibilities. See `docs/HOPE_YOU_RISE_FIGHTER_V1.md`.

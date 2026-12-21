@@ -106,7 +106,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          REQUIRED_WORKFLOWS: '["CodeQL","Beelzebul security gate"]'
+          REQUIRED_WORKFLOWS: '["CodeQL Security Analysis","Unified BAV security gate"]'
         shell: bash
         run: |
           set -euo pipefail

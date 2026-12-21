@@ -1,0 +1,189 @@
+# Reaper Web Backend v1.
+# Reaper owns route meaning, capability admission and feature maturity.
+# Native host transports may consume this contract; the registry grants no authority.
+
+export make REAPER_WEB_BACKEND_SCHEMA := "reaper.web-backend/v1"
+export make REAPER_WEB_BACKEND_VERSION := 1
+export make REAPER_WEB_BACKEND_ROUTE_COUNT := 6
+export make REAPER_WEB_BACKEND_FEATURE_COUNT := 19
+export make REAPER_WEB_BACKEND_NETWORK_BIND_POLICY := "numeric_loopback_only"
+export make REAPER_WEB_BACKEND_PUBLIC_LISTENER := false
+export make REAPER_WEB_BACKEND_EXECUTION_ENABLED_BY_DEFAULT := false
+export make REAPER_WEB_BACKEND_STATUSES := [
+    "native_c17",
+    "reaper_contract",
+    "compatibility",
+    "specified",
+    "delegated"
+]
+
+# [method, path, handler, authentication, required_capability, max_body_bytes]
+export craft backend_web_route_catalog() {
+    yield [
+        ["GET", "/healthz", "health.liveness", "none", "none", 0],
+        ["GET", "/readyz", "health.readiness", "none", "none", 0],
+        ["GET", "/v1/info", "backend.info", "bearer", "backend.inspect", 0],
+        ["GET", "/v1/metrics", "backend.metrics", "bearer", "backend.inspect", 0],
+        ["POST", "/v1/check", "compiler.check", "bearer", "compiler.check", 2105344],
+        ["POST", "/v1/run", "runtime.run", "bearer", "backend.execute", 2105344]
+    ]
+}
+
+# [stable_id, module, maturity, contract_owner, mechanism_owner, responsibility]
+export craft backend_web_feature_catalog() {
+    yield [
+        ["RPR-WEB-001", "http.request_line", "native_c17", "reaper", "reaper", "Allocation-free bounded HTTP/1.1 request-line parser."],
+        ["RPR-WEB-002", "http.transport", "compatibility", "reaper", "python-compatibility", "Existing explicitly started loopback transport."],
+        ["RPR-WEB-003", "http.route_registry", "reaper_contract", "reaper", "reaper", "Versioned method, path, handler and body-budget registry."],
+        ["RPR-WEB-004", "http.middleware", "specified", "reaper", "reaper", "Composable request middleware and ordered admission."],
+        ["RPR-WEB-005", "http.body_decoder", "specified", "reaper", "reaper", "Bounded streaming body and strict content decoding."],
+        ["RPR-WEB-006", "security.bearer", "compatibility", "reaper", "python-compatibility", "Local bearer-token authentication in the compatibility host."],
+        ["RPR-WEB-007", "security.jwt_oauth", "specified", "reaper", "platform-host", "JWT, OAuth and identity-provider adapters."],
+        ["RPR-WEB-008", "security.capability", "reaper_contract", "reaper", "reaper", "Capability names and fail-closed admission policy."],
+        ["RPR-WEB-009", "storage.sqlite_idempotency", "compatibility", "reaper", "python-compatibility", "Local SQLite idempotency and response replay."],
+        ["RPR-WEB-010", "storage.sql_prepared", "specified", "reaper", "platform-host", "Typed prepared statements and transaction adapters."],
+        ["RPR-WEB-011", "cache.content_addressed", "specified", "reaper", "reaper", "Versioned content-addressed cache with bounded eviction."],
+        ["RPR-WEB-012", "jobs.bounded_workers", "compatibility", "reaper", "python-compatibility", "Bounded worker pool and admission queue in the local host."],
+        ["RPR-WEB-013", "jobs.scheduler", "specified", "reaper", "reaper", "Native task scheduler, deadlines and cancellation."],
+        ["RPR-WEB-014", "stream.websocket", "specified", "reaper", "platform-host", "WebSocket framing and backpressure adapter."],
+        ["RPR-WEB-015", "integrations.webhooks", "specified", "reaper", "reaper", "Signed inbound and outbound webhook contracts."],
+        ["RPR-WEB-016", "observability.metrics", "compatibility", "reaper", "python-compatibility", "Bounded counters and rolling latency samples."],
+        ["RPR-WEB-017", "api.openapi", "reaper_contract", "reaper", "reaper", "OpenAPI 3.1 description of the existing local API."],
+        ["RPR-WEB-018", "files.safe_upload", "specified", "reaper", "platform-host", "Bounded upload, path admission and staged file writes."],
+        ["RPR-WEB-019", "deployment.local_profile", "reaper_contract", "reaper", "reaper", "Loopback-only local profile and explicit startup policy."]
+    ]
+}
+
+export craft backend_web_route_find(key) {
+    each row in backend_web_route_catalog() {
+        when row[1] == key or row[2] == key {
+            yield row
+        }
+    }
+    yield nothing
+}
+
+export craft backend_web_feature_find(key) {
+    each row in backend_web_feature_catalog() {
+        when row[0] == key or row[1] == key {
+            yield row
+        }
+    }
+    yield nothing
+}
+
+export craft backend_web_contract_validate() {
+    make routes := backend_web_route_catalog()
+    make features := backend_web_feature_catalog()
+    vary route_paths := []
+    vary feature_ids := []
+    vary feature_modules := []
+    vary valid := size(routes) == REAPER_WEB_BACKEND_ROUTE_COUNT and size(features) == REAPER_WEB_BACKEND_FEATURE_COUNT
+
+    each row in routes {
+        when kind(row) != "list" {
+            change valid := false
+        }
+        when kind(row) == "list" {
+            when size(row) != 6 {
+                change valid := false
+            }
+            when size(row) == 6 {
+                when not contains(["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"], row[0]) {
+                    change valid := false
+                }
+                when kind(row[1]) != "text" or size(row[1]) == 0 {
+                    change valid := false
+                }
+                when not contains(["none", "bearer"], row[3]) {
+                    change valid := false
+                }
+                when row[3] == "none" and row[4] != "none" {
+                    change valid := false
+                }
+                when row[3] == "bearer" and row[4] == "none" {
+                    change valid := false
+                }
+                when row[5] < 0 or row[5] > 16777216 {
+                    change valid := false
+                }
+                when row[1] == "/healthz" or row[1] == "/readyz" {
+                    when row[0] != "GET" or row[3] != "none" {
+                        change valid := false
+                    }
+                } otherwise {
+                    when row[3] != "bearer" {
+                        change valid := false
+                    }
+                }
+                when row[1] == "/v1/info" or row[1] == "/v1/metrics" {
+                    when row[0] != "GET" or row[4] != "backend.inspect" {
+                        change valid := false
+                    }
+                }
+                when row[1] == "/v1/run" {
+                    when row[0] != "POST" or row[4] != "backend.execute" {
+                        change valid := false
+                    }
+                }
+                when row[1] == "/v1/check" {
+                    when row[0] != "POST" or row[4] != "compiler.check" {
+                        change valid := false
+                    }
+                }
+                change route_paths := push(route_paths, row[1])
+            }
+        }
+    }
+
+    when size(unique(route_paths)) != size(route_paths) {
+        change valid := false
+    }
+
+    each row in features {
+        when kind(row) != "list" {
+            change valid := false
+        }
+        when kind(row) == "list" {
+            when size(row) != 6 {
+                change valid := false
+            }
+            when size(row) == 6 {
+                when kind(row[0]) != "text" or size(row[0]) == 0 or kind(row[1]) != "text" or size(row[1]) == 0 or kind(row[5]) != "text" or size(row[5]) == 0 {
+                    change valid := false
+                }
+                when not contains(REAPER_WEB_BACKEND_STATUSES, row[2]) {
+                    change valid := false
+                }
+                when row[3] != "reaper" {
+                    change valid := false
+                }
+                when not contains(["reaper", "pytyliki", "platform-host", "python-compatibility"], row[4]) {
+                    change valid := false
+                }
+                change feature_ids := push(feature_ids, row[0])
+                change feature_modules := push(feature_modules, row[1])
+            }
+        }
+    }
+
+    when size(unique(feature_ids)) != size(feature_ids) or size(unique(feature_modules)) != size(feature_modules) {
+        change valid := false
+    }
+    when backend_web_route_find("/v1/run") == nothing or backend_web_feature_find("http.request_line") == nothing {
+        change valid := false
+    }
+    when backend_web_route_find("/public") != nothing or backend_web_feature_find("unknown.feature") != nothing {
+        change valid := false
+    }
+    yield valid
+}
+
+assert(backend_web_contract_validate(), "Reaper web backend contract must be unique, bounded and capability-gated")
+assert(REAPER_WEB_BACKEND_NETWORK_BIND_POLICY == "numeric_loopback_only", "web backend transport must remain loopback-only")
+assert(not REAPER_WEB_BACKEND_PUBLIC_LISTENER, "public listeners are not part of this local service profile")
+assert(not REAPER_WEB_BACKEND_EXECUTION_ENABLED_BY_DEFAULT, "source execution remains opt-in")
+assert(backend_web_route_find("/healthz")[3] == "none", "liveness must remain unauthenticated")
+assert(backend_web_route_find("/v1/run")[4] == "backend.execute", "runtime execution requires explicit authority")
+assert(backend_web_feature_find("http.transport")[2] == "compatibility", "the current transport remains a compatibility implementation")
+emit "REAPER_WEB_BACKEND_V1:PASS"
