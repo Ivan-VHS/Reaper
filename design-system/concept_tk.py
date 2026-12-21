@@ -35,7 +35,19 @@ def apply_concept_tk(root: tk.Misc, style: ttk.Style, family: str) -> None:
     except tk.TclError:
         pass
 
-    # Custom named styles let a future UI adopt the material language gradually.
+    # Apply the material geometry to existing controls immediately. Colour
+    # roles are deliberately untouched, so each product keeps its own identity.
+    try:
+        style.configure("TButton", borderwidth=1, relief=raised, padding=padding)
+        style.map("TButton", relief=[("pressed", "sunken"), ("!pressed", raised)])
+        style.configure("TLabelFrame", borderwidth=1, relief=relief, padding=padding)
+        style.configure("TNotebook.Tab", padding=padding)
+        style.configure("Treeview", rowheight=rowheight, relief="sunken", borderwidth=1)
+        style.configure("Treeview.Heading", relief=raised, padding=(9, 7))
+    except tk.TclError:
+        pass
+
+    # Custom named styles let new surfaces opt into the same material language.
     try:
         style.configure(
             "CV.Card.TFrame",
