@@ -17,7 +17,7 @@ class StudioExperienceContractTests(unittest.TestCase):
             str(program),
         )
 
-        self.assertEqual(output, ["REAPER_STUDIO_EXPERIENCE_OK"])
+        self.assertEqual(output, ["REAPER_STUDIO_EXPERIENCE_OK", "REAPER_STUDIO_BACKEND_OK"])
 
 
 if __name__ == "__main__":

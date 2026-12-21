@@ -1,10 +1,10 @@
-"""Build a read-only driver update plan using strict semantic-version comparison."""
+"""Build driver update candidates for a qualified host lifecycle hand-off."""
 from __future__ import annotations
 
 import re
 from typing import Any
 
-from .common import ApplicationInputError, require_array, require_object, require_text
+from .application_input import ApplicationInputError, require_array, require_object, require_text
 
 _VERSION = re.compile(r"^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:[-+][0-9A-Za-z.-]+)?$")
 

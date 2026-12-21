@@ -1,0 +1,22 @@
+# Debt is a reviewed state, not a production fault-injection switch.
+export craft module_gate(open_severity, dependency_open) {
+    when open_severity < 0 or open_severity > 4 {
+        yield "invalid"
+    }
+    when dependency_open or open_severity >= 3 {
+        yield "blocked"
+    }
+    yield "ready"
+}
+
+export craft resolution_admitted(tests_passed, regression_test_passed,
+    contract_updated) {
+    yield tests_passed and regression_test_passed and contract_updated
+}
+
+export craft deployment_gate(critical_open) {
+    when critical_open {
+        yield "blocked"
+    }
+    yield "ready"
+}

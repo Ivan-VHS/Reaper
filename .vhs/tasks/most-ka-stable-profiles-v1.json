@@ -1,0 +1,14 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "most-ka-stable-profiles-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "c",
+  "selected_languages": [
+    "c",
+    "python",
+    "reaper"
+  ],
+  "rationale": "C17 profile routing, Python source profiles and Reaper conformance tests align the Russian and Ukrainian surfaces on one semantic core."
+}

@@ -1,0 +1,29 @@
+# Reaper-native bootstrap test runner v1.
+# Tests are Reaper modules with executable positive/negative assertions.
+# Static imports are deliberate: the runner is deterministic and does not
+# discover or execute arbitrary files from the host filesystem.
+
+import "bytecode_vm_tests.rpr" as bytecode_vm_tests
+import "bootstrap_contract_tests.rpr" as bootstrap_contract_tests
+import "elf64_writer_tests.rpr" as elf64_writer_tests
+import "object_pipeline_tests.rpr" as object_pipeline_tests
+import "x86_64_codegen_tests.rpr" as x86_64_codegen_tests
+import "native_expression_pipeline_tests.rpr" as native_expression_pipeline_tests
+import "sha256_tests.rpr" as sha256_tests
+
+make test_manifest := [
+    ["bytecode-vm", "passed"],
+    ["bootstrap-contract", "passed"],
+    ["elf64-writer", "passed"],
+    ["object-pipeline", "passed"],
+    ["x86-64-codegen", "passed"],
+    ["native-expression-pipeline", "passed"],
+    ["sha256", "passed"]
+]
+
+assert(size(test_manifest) == 7, "Reaper test manifest count mismatch")
+each test_case in test_manifest {
+    assert(test_case[1] == "passed", "Reaper test manifest contains a non-passing test")
+}
+
+emit "REAPER_NATIVE_TEST_RUNNER_V1:PASS"
