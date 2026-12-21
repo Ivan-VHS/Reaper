@@ -1,0 +1,130 @@
+# RVoid Code Runtime Contract v1.
+# The Python reference host implements local training and token inference.
+# This module owns the Reaper-native metadata, admission and budget contract.
+# It contains no file, network, process, device or implicit execution effects.
+
+export make RVOID_CODE_RUNTIME_SCHEMA := "rvoid.code-runtime.v1"
+export make RVOID_CODE_TOKENIZER_SCHEMA := "rvoid.lexical-tokenizer.v1"
+export make RVOID_CODE_MAX_CONTEXT_ORDER := 8
+export make RVOID_CODE_MAX_VOCABULARY := 100000
+export make RVOID_CODE_MAX_CONTEXTS := 1000000
+export make RVOID_CODE_MAX_DOCUMENTS := 20000
+export make RVOID_CODE_MAX_TOKENS := 4000000
+export make RVOID_CODE_MAX_CORPUS_BYTES := 67108864
+export make RVOID_CODE_MAX_ARTIFACT_BYTES := 100663296
+export make RVOID_CODE_MAX_PROMPT_TOKENS := 8192
+export make RVOID_CODE_MAX_GENERATION_TOKENS := 1024
+
+# Code model descriptor:
+# [schema, model_id, tokenizer_id, model_kind, context_order, vocabulary_size,
+#  context_count, training_documents, training_tokens, artifact_sha256,
+#  lifecycle, local_only]
+export craft code_model(model_id, tokenizer_id, model_kind, context_order,
+                        vocabulary_size, context_count, training_documents,
+                        training_tokens, artifact_sha256, lifecycle, local_only) {
+    yield [
+        RVOID_CODE_RUNTIME_SCHEMA, model_id, tokenizer_id, model_kind,
+        context_order, vocabulary_size, context_count, training_documents,
+        training_tokens, artifact_sha256, lifecycle, local_only
+    ]
+}
+
+craft _rvoid_code_text(value, maximum) {
+    yield kind(value) == "text" and size(value) > 0 and size(value) <= maximum
+}
+
+craft _rvoid_code_integer(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and
+        value >= minimum and value <= maximum
+}
+
+craft _rvoid_code_digest(value) {
+    # This validates shape only. The trusted runtime verifies SHA-256 bytes.
+    yield kind(value) == "text" and size(value) == 64
+}
+
+export craft validate_code_model(config) {
+    when kind(config) != "list" or size(config) != 12 {
+        yield "RVOID-CODE-0001: model descriptor must contain 12 fields"
+    }
+    when config[0] != RVOID_CODE_RUNTIME_SCHEMA {
+        yield "RVOID-CODE-0002: unsupported code model schema"
+    }
+    when not _rvoid_code_text(config[1], 128) or
+        not _rvoid_code_text(config[2], 128) {
+        yield "RVOID-CODE-0003: model and tokenizer identity are required"
+    }
+    when config[2] != RVOID_CODE_TOKENIZER_SCHEMA {
+        yield "RVOID-CODE-0004: tokenizer identity is incompatible"
+    }
+    when config[3] != "lexical_ngram" {
+        yield "RVOID-CODE-0005: model kind is not supported by runtime v1"
+    }
+    when not _rvoid_code_integer(config[4], 1, RVOID_CODE_MAX_CONTEXT_ORDER) {
+        yield "RVOID-CODE-0006: context order is outside 1..8"
+    }
+    when not _rvoid_code_integer(config[5], 1, RVOID_CODE_MAX_VOCABULARY) or
+        not _rvoid_code_integer(config[6], 1, RVOID_CODE_MAX_CONTEXTS) {
+        yield "RVOID-CODE-0007: vocabulary or context count exceeds the runtime bounds"
+    }
+    when not _rvoid_code_integer(config[7], 1, RVOID_CODE_MAX_DOCUMENTS) or
+        not _rvoid_code_integer(config[8], 1, RVOID_CODE_MAX_TOKENS) {
+        yield "RVOID-CODE-0008: model training statistics exceed the runtime bounds"
+    }
+    when not contains(["seeded", "trained", "bound", "disabled"], config[10]) {
+        yield "RVOID-CODE-0009: model lifecycle state is invalid"
+    }
+    when kind(config[11]) != "boolean" or not config[11] {
+        yield "RVOID-CODE-0010: RVoid Code v1 must be local-only"
+    }
+    when config[10] == "bound" and not _rvoid_code_digest(config[9]) {
+        yield "RVOID-CODE-0011: bound model requires a SHA-256 artifact digest"
+    }
+    when config[10] != "bound" and config[9] != "" and not _rvoid_code_digest(config[9]) {
+        yield "RVOID-CODE-0012: optional artifact digest has an invalid shape"
+    }
+    yield ""
+}
+
+export craft code_model_admit(config, input_tokens, output_tokens) {
+    make problem := validate_code_model(config)
+    when problem != "" {
+        yield ["deny", problem]
+    }
+    when config[10] == "disabled" {
+        yield ["deny", "RVOID-CODE-0013: model is disabled"]
+    }
+    when not _rvoid_code_integer(input_tokens, 1, RVOID_CODE_MAX_PROMPT_TOKENS) or
+        not _rvoid_code_integer(output_tokens, 1, RVOID_CODE_MAX_GENERATION_TOKENS) {
+        yield ["deny", "RVOID-CODE-0014: request token budget is outside the runtime bounds"]
+    }
+    when input_tokens + output_tokens > RVOID_CODE_MAX_PROMPT_TOKENS {
+        yield ["deny", "RVOID-CODE-0015: prompt and generation budget exceed the 8192-token window"]
+    }
+    yield ["admit", config[1], input_tokens, output_tokens, config[4], "local_only"]
+}
+
+export craft code_training_admit(local_only, file_count, corpus_bytes, token_budget) {
+    when kind(local_only) != "boolean" or not local_only {
+        yield ["deny", "RVOID-CODE-0016: training must read a local-only corpus"]
+    }
+    when not _rvoid_code_integer(file_count, 1, RVOID_CODE_MAX_DOCUMENTS) or
+        not _rvoid_code_integer(corpus_bytes, 1, RVOID_CODE_MAX_CORPUS_BYTES) or
+        not _rvoid_code_integer(token_budget, 1, RVOID_CODE_MAX_TOKENS) {
+        yield ["deny", "RVOID-CODE-0017: training corpus exceeds the declared bounds"]
+    }
+    yield ["admit", file_count, corpus_bytes, token_budget, "no_network"]
+}
+
+export craft code_artifact_admit(artifact_bytes, sha256_valid, tokenizer_valid) {
+    when not _rvoid_code_integer(artifact_bytes, 1, RVOID_CODE_MAX_ARTIFACT_BYTES) {
+        yield ["deny", "RVOID-CODE-0018: model artifact is too large"]
+    }
+    when kind(sha256_valid) != "boolean" or not sha256_valid {
+        yield ["deny", "RVOID-CODE-0019: model artifact integrity check failed"]
+    }
+    when kind(tokenizer_valid) != "boolean" or not tokenizer_valid {
+        yield ["deny", "RVOID-CODE-0020: model tokenizer identity check failed"]
+    }
+    yield ["admit", artifact_bytes, "verified_local_artifact"]
+}
