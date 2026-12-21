@@ -186,9 +186,9 @@ See [AETHER-2X power policy ABI](docs/AETHER_2X_POWER_CONTROL.md).
 
 Preserve syntax, semantic, IR, runtime and backend contracts when changing the language. Reaper is distributed under [Apache-2.0](LICENSE).
 
-## UI/UX Application Foundry
+## Internal frontend migration
 
-Reaper UI/UX Foundry provides a versioned `.rpr`-governed application contract, native Tk/ttk renderer, script-free HTML preview, responsive C17 flex layout and a 233-entry tool catalogue. Only the Tk/ttk renderer is qualified in v1; other catalogue entries remain explicit references until their adapters and tests exist. See [Foundry documentation](docs/REAPER_UI_UX_FOUNDRY_V1.md).
+The target architecture and current compatibility surfaces are tracked in [Internal Frontend Migration v1](docs/INTERNAL_FRONTEND_MIGRATION_V1.md) and `.vhs/frontend-migration.v1.json`. Reaper is the intended source language for UI semantics; Pytyliki owns the future bounded native renderer. The current browser and Tk surfaces remain compatibility implementations until the typed UI IR, renderer and behavioural parity gates are complete.
 
 ## Shared visual system
 
