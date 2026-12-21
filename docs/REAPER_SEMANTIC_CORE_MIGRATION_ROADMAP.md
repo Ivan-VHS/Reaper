@@ -17,19 +17,14 @@ This ledger maps the fifteen architecture steps to the actual repository state f
 | 5 | Self-hosting | **Partial, end-to-end v2 slice added**: Reaper-authored `each`/`match`/`defer`/`craft` frontend and semantic checks lower to verified shared IR, then execute in the Reaper VM and emit x86-64 System V assembly | Extend lexical scopes, function values/closures, richer types/effects and canonical source maps; prove bootstrap with clean multi-stage builds |
 | 6 | Bootstrap compiler | **Preflight only**: `scripts/bootstrap_check.py` exists; not a self-hosting bootstrap chain | Reaper 0 → Reaper 1 → Reaper 2 clean, deterministic rebuild and stage agreement |
 | 7 | Reaper VM | **Partial**: bytecode assembler and stack VM exist | Remove Python runtime-host dependency; own execution, memory, error, resource and scheduling contracts |
-| 8 | Type system | **Partial**: conservative typechecker, partial Typed AST producer, generic/trait metadata and v1 source effect inference over known builtins, functions, selected callbacks and pipeline calls | Extend Typed AST/resolution over the grammar; close imports, dynamic dispatch, source ownership/lifetimes and effect/backend parity with conformance evidence |
-| 8a | Resource ownership / borrowing | **Partial**: flow checker for registered resource handles and runtime Region/RegionReference scopes; move/release/leak/branch/loop diagnostics | Extend borrow/lifetime analysis through all expressions, calls, imports, exceptional exits, IR and native backends; add proof of resource/backend parity |
-| 8b | Refinement / dependent-style contracts | **Partial**: bounded refinement evaluator and value-bound witnesses; no arbitrary dependent type syntax | Version a restricted refinement grammar, normalize predicates, link witnesses to Typed AST/IR and prove bounds through each supported backend; unrestricted dependent types remain out of scope |
-| 8c | Dynamic calls | **Partial**: registered symbol/signature/type/result/ownership/effect contracts and fail-closed host registry | Route every host/plugin/FFI entry through a single admission API; resolve imported signatures and prove adapter parity |
-| 8d | Imported effect closure | **Partial**: resolved module graph, exported signatures, per-module diagnostics and transitive effect closure | Integrate resolver/cache identities and imported type/effect contracts in Semantic Core, VM and native backend |
-| 8e | Native effect enforcement | **Partial**: source-level inference plus DAK kernel operation/right ledger and Pytyliki resource handle ABI | Route every privileged operation on every target through host capability admission; no source annotation may grant authority |
-| 9 | Package system | **Not started**: no `reaper.toml`, lockfile or package-manager module found | Deterministic dependency resolution, lockfile, local cache, registry protocol, signature/provenance and offline mode |
+| 8 | Type system | **Partial**: existing conservative typechecker plus a Reaper-authored Typed AST producer for the straight-line subset, with binding IDs, inferred primitive types, effects and spans | Extend declared/generic/function types, lexical scope rules, effect inference and soundness/conformance vectors across the grammar |
+| 9 | Package system | **Partial, v1 delivered on this branch**: strict `reaper.package.json`, explicit file allowlist, local path dependency graph, deterministic `reaper.lock.json`, reproducible `.rpk` bundles, SHA-256 tree identity and atomic content-addressed cache install | Integrate installed packages into runtime import/module search; add registry trust, signatures/provenance and native build artifacts |
 | 10 | LSP | **Present, partial**: stdio LSP and language service exist | Semantic Core-backed resolution/types, incremental document model, robust completion/rename/definition and UTF-16/byte-span parity |
 | 11 | Pass invariants | **Partial**: the Python stack-IR verifier checks structural constraints | Typed-IR verifier contracts and invariants for every lowering/optimization/backend pass |
 | 12 | Multi-backend compiler | **Experimental shared-IR consumers expanded**: C17 source emission, Reaper-authored VM v2 and x86-64 System V GAS source emission share verified `reaper.ir.v1`; assembly still requires a host assembler/linker and is not an object writer | Generalize target-independent machine IR, native object/relocation/link contracts, target ABIs and explicit per-feature conformance; add architectures only after qualification |
 | 13 | Formal specification | **Initial v1 added**: Semantic Core plus exact implemented .rpr grammar/lexer profile | Complete normative type/effect, module, memory and concurrency chapters; standardize ASCII-only source identifiers, UTF-8 string/comment handling and integer overflow |
 | 14 | Conformance suite | **Seed added**: current tree-walk, VM and native fixture runners are wired into CI | Large feature-complete suite, source-map/diagnostic/side-effect checks and independent implementation certification |
-| 15 | Mature ecosystem | **Partial infrastructure exists**: VM, LSP, DAP, formatter, Studio, native AOT | Package manager, stable debugger/profiler, incremental builds, docs and Reaper-native tooling |
+| 15 | Mature ecosystem | **Partial infrastructure exists**: VM, LSP, DAP, formatter, Studio, native AOT and offline-first source package tooling v1 | Runtime package import integration, signed publishing, stable profiler, incremental builds and Reaper-native tooling |
 
 ## 2. Execution order
 
@@ -50,9 +45,9 @@ This ledger maps the fifteen architecture steps to the actual repository state f
 2. Move the first native execution contract to Reaper + Pytyliki behind a versioned DABI64 boundary.
 3. Separate the VM's execution core from Python-owned host services; define allocator, stack/frame, resource, error and scheduler interfaces before implementing a new GC or scheduler.
 4. Integrate Semantic Core resolver/type diagnostics into the existing LSP and DAP; preserve current formatter and editor protocols.
-5. Add the package manager: `reaper.toml`, deterministic lockfile, content-addressed cache, offline-first resolver, explicit registry trust and package integrity checks.
+5. Extend package v1 with installed-package import resolution, then add trusted registries, signed provenance and native build artifacts. v1 currently uses strict JSON manifests and offline local path dependencies.
 
-**Exit gate:** clean checkout can resolve locked packages offline, typecheck and run through the declared backend; LSP and CLI agree on spans and diagnostics; Python is not required for the target path.
+**Exit gate:** clean checkout can resolve and lock local packages offline, verify a reproducible bundle and install it to a content-addressed cache. Runtime import-path integration, backend parity and Python independence remain separate gates.
 
 ### P2 — self-hosting and additional backends
 

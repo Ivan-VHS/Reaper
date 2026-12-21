@@ -7,9 +7,8 @@ Notable changes to Reaper are recorded here. This file records delivered behavio
 - Added the local knowledge graph, project-specific learning paths, glossary and offline knowledge CLI; the repository-completeness workflow now validates these contracts.
 
 ### Added
-- Evidence-driven Product Portfolio Backend v1 in Reaper, with numbered project decomposition, quality/execution/commercial maturity scoring, actionable gaps, audience segments, and proposed Core/Professional/Enterprise packaging.
-- Local loopback-only portfolio HTTP API and `reaper portfolio` / `reaper-portfolio` commands for report, project lookup, cost-derived target pricing and unit-economics scenarios.
-- Versioned portfolio-report and unit-economics response schemas plus regression tests.
+- Offline-first Reaper package tooling v1: strict source manifests, local dependency resolution, deterministic lockfiles, reproducible `.rpk` bundles and atomic content-addressed cache installation.
+- Shared C17/Python package-tree SHA-256 contract with native and Python regression tests.
 
 ### Changed
 - No compatibility changes to the Reaper language or runtime contracts.

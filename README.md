@@ -166,6 +166,7 @@ Reaper exposes an evidence-backed capability inventory that maps language qualit
 | --emit-c PATH | Emit the supported native C17 subset |
 | --native PATH | Compile the supported native subset to a host executable |
 | --capsule-root PATH | Opt in to local Capsule snapshots |
+| reaper-package validate / lock / verify / pack / install | Validate, lock, distribute and install offline-first source packages |
 
 Use python -m reaper --help for the complete option list. Native FFI loading is opt-in through --allow-native-ffi; load only trusted libraries.
 
@@ -204,7 +205,7 @@ See [AETHER-2X power policy ABI](docs/AETHER_2X_POWER_CONTROL.md).
 - [Reaper 2027 Language Quality Standard](docs/REAPER_2027_LANGUAGE_STANDARD.md) — 300 evidence-tracked qualities and six acceptance gates.
 
 - [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
-- [Reaper Facets v1](docs/REAPER_FACETS_V1.md) — one language, native surfaces, bounded foreign frontends and explicit polyglot composition.
+- [Package Manager v1](docs/PACKAGE_MANAGER_V1.md)
 - [Feature matrix](docs/FEATURES.md)
 - [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
 - [Multi-level extensions and neurofunction synthesis](docs/MULTI_LEVEL_EXTENSIONS_AND_NEURO_SYNTHESIS_V1.md)
