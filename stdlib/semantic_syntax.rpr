@@ -1,0 +1,123 @@
+# Reaper Semantic Syntax Bridge v1.
+# Provides explicit syntax-to-semantics and semantics-to-syntax projections.
+# This is a versioned source-level contract, not a replacement parser.
+
+export make SS_NODE_SCHEMA := "reaper.semantic-syntax-node.v1"
+export make SS_SEMANTIC_SCHEMA := "reaper.semantic-node.v1"
+export make SS_STATE_SCHEMA := "reaper.semantic-syntax-state.v1"
+
+export craft ss_node_valid(node) {
+    when kind(node) != "list" or size(node) != 9 { yield false }
+    when node[0] != SS_NODE_SCHEMA { yield false }
+    when kind(node[1]) != "text" or size(node[1]) == 0 { yield false }
+    when not contains(["literal", "name", "call", "binary", "pipeline", "declaration", "function", "branch", "loop", "return", "emit", "block"], node[2]) { yield false }
+    when not contains(["constant", "resolve", "invoke", "operate", "compose", "bind", "define", "branch", "iterate", "return", "output", "block"], node[3]) { yield false }
+    when kind(node[4]) != "text" or size(node[4]) == 0 { yield false }
+    when kind(node[5]) != "list" or kind(node[6]) != "list" or size(node[6]) != 2 or kind(node[8]) != "list" { yield false }
+    when kind(node[6][0]) != "number" or kind(node[6][1]) != "number" or node[6][0] < 0 or node[6][1] < node[6][0] { yield false }
+    vary effects := []
+    each effect in node[5] {
+        when kind(effect) != "text" or size(effect) == 0 or contains(effects, effect) { yield false }
+        change effects := push(effects, effect)
+    }
+    yield true
+}
+
+export craft ss_node_make(identifier, syntax_kind, semantic_op, result_type, effects, span, payload, children) {
+    make node := [SS_NODE_SCHEMA, identifier, syntax_kind, semantic_op, result_type, effects, span, payload, children]
+    when not ss_node_valid(node) { yield nothing }
+    yield node
+}
+
+export craft ss_syntax_to_semantic(node) {
+    when not ss_node_valid(node) { yield nothing }
+    yield [SS_SEMANTIC_SCHEMA, node[1], node[3], node[4], node[5], node[7], node[8]]
+}
+
+export craft ss_semantic_valid(node) {
+    when kind(node) != "list" or size(node) != 7 { yield false }
+    when node[0] != SS_SEMANTIC_SCHEMA { yield false }
+    when kind(node[1]) != "text" or size(node[1]) == 0 { yield false }
+    when not contains(["constant", "resolve", "invoke", "operate", "compose", "bind", "define", "branch", "iterate", "return", "output", "block"], node[2]) { yield false }
+    when kind(node[3]) != "text" or size(node[3]) == 0 or kind(node[4]) != "list" or kind(node[6]) != "list" { yield false }
+    yield true
+}
+
+craft ss_semantic_syntax_kind(operation) {
+    when operation == "constant" { yield "literal" }
+    when operation == "resolve" { yield "name" }
+    when operation == "invoke" { yield "call" }
+    when operation == "operate" { yield "binary" }
+    when operation == "compose" { yield "pipeline" }
+    when operation == "bind" or operation == "define" { yield "declaration" }
+    when operation == "branch" { yield "branch" }
+    when operation == "iterate" { yield "loop" }
+    when operation == "return" { yield "return" }
+    when operation == "output" { yield "emit" }
+    when operation == "block" { yield "block" }
+    yield nothing
+}
+
+export craft ss_semantic_to_syntax(node, span) {
+    when not ss_semantic_valid(node) { yield nothing }
+    when kind(span) != "list" or size(span) != 2 or kind(span[0]) != "number" or kind(span[1]) != "number" or span[0] < 0 or span[1] < span[0] { yield nothing }
+    make syntax_kind := ss_semantic_syntax_kind(node[2])
+    when syntax_kind == nothing { yield nothing }
+    yield [SS_NODE_SCHEMA, node[1], syntax_kind, node[2], node[3], node[4], span, node[5], node[6]]
+}
+
+export craft ss_state_valid(state) {
+    when kind(state) != "list" or size(state) != 6 { yield false }
+    when state[0] != SS_STATE_SCHEMA or kind(state[1]) != "text" or size(state[1]) == 0 { yield false }
+    when kind(state[2]) != "text" or kind(state[3]) != "text" or kind(state[4]) != "list" or kind(state[5]) != "list" { yield false }
+    when not contains(["parsed", "syntax-validated", "semantically-resolved", "typed", "verified"], state[3]) { yield false }
+    each node in state[4] {
+        when not ss_node_valid(node) { yield false }
+    }
+    each diagnostic in state[5] {
+        when kind(diagnostic) != "list" or size(diagnostic) != 3 { yield false }
+        when not contains(["error", "warning", "info"], diagnostic[0]) { yield false }
+        when kind(diagnostic[1]) != "text" or size(diagnostic[1]) == 0 or kind(diagnostic[2]) != "text" { yield false }
+    }
+    yield true
+}
+
+craft ss_stage_rank(stage) {
+    when stage == "parsed" { yield 0 }
+    when stage == "syntax-validated" { yield 1 }
+    when stage == "semantically-resolved" { yield 2 }
+    when stage == "typed" { yield 3 }
+    when stage == "verified" { yield 4 }
+    yield -1
+}
+
+export craft ss_state_make(source_id, revision, nodes) {
+    make state := [SS_STATE_SCHEMA, source_id, revision, "parsed", nodes, []]
+    when not ss_state_valid(state) { yield nothing }
+    yield state
+}
+
+export craft ss_state_advance(state, next_stage, new_diagnostics) {
+    when not ss_state_valid(state) or kind(new_diagnostics) != "list" { yield nothing }
+    when ss_stage_rank(next_stage) != ss_stage_rank(state[3]) + 1 { yield nothing }
+    each diagnostic in new_diagnostics {
+        when kind(diagnostic) != "list" or size(diagnostic) != 3 { yield nothing }
+        when not contains(["error", "warning", "info"], diagnostic[0]) { yield nothing }
+        when diagnostic[0] == "error" { yield nothing }
+        when kind(diagnostic[1]) != "text" or size(diagnostic[1]) == 0 or kind(diagnostic[2]) != "text" { yield nothing }
+    }
+    make advanced := [SS_STATE_SCHEMA, state[1], state[2], next_stage, state[4], concat(state[5], new_diagnostics)]
+    when not ss_state_valid(advanced) { yield nothing }
+    yield advanced
+}
+
+export craft ss_state_semantics(state) {
+    when not ss_state_valid(state) { yield nothing }
+    vary semantics := []
+    each node in state[4] {
+        make semantic := ss_syntax_to_semantic(node)
+        when semantic == nothing { yield nothing }
+        change semantics := push(semantics, semantic)
+    }
+    yield semantics
+}

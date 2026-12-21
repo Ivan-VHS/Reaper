@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/reaper.application-forge-evidence.v1.schema.json",
+  "title": "Reaper Application Forge workspace evidence map v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "version", "artifacts", "checks"],
+  "properties": {
+    "schema": {"const": "reaper.application-forge.evidence.v1"},
+    "version": {"const": 1},
+    "artifacts": {
+      "type": "array",
+      "maxItems": 8192,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "kind", "requirement_ids"],
+        "properties": {
+          "path": {"type": "string", "minLength": 1, "maxLength": 512},
+          "kind": {"enum": ["contract", "source", "test", "docs", "ci", "build", "package"]},
+          "requirement_ids": {"type": "array", "maxItems": 512, "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z][a-z0-9._-]{0,63}$"}}
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "maxItems": 8192,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "outcome", "targets", "requirement_ids"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1, "maxLength": 96},
+          "kind": {"enum": ["test", "build", "security", "performance", "accessibility", "offline", "package", "static-analysis"]},
+          "outcome": {"enum": ["passed", "failed", "skipped", "unknown"]},
+          "commit_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+          "targets": {"type": "array", "maxItems": 32, "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 128}},
+          "requirement_ids": {"type": "array", "maxItems": 512, "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z][a-z0-9._-]{0,63}$"}}
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,153 @@
+# Bounded unified-diff parser. It accepts updates to existing files only.
+import "hunk_check.rpr" as hunk_check
+
+craft parse_range(spec) {
+    vary clean := trim(spec)
+    when starts_with(clean, "-") or starts_with(clean, "+") {
+        when starts_with(spec, "-") { change clean := replace(clean, "-", "", 1) }
+        when starts_with(spec, "+") { change clean := replace(trim(spec), "+", "", 1) }
+    }
+    when contains(clean, ",") {
+        make pieces := split_limit(clean, ",", 2)
+        when size(pieces) != 2 { yield ["error", "Неверный диапазон в заголовке hunk."] }
+        make start := to_int(trim(pieces[0]))
+        make count := to_int(trim(pieces[1]))
+        when start < 0 or count < 0 { yield ["error", "Отрицательный диапазон hunk запрещён."] }
+        yield ["ok", start, count]
+    }
+    make start := to_int(clean)
+    when start < 0 { yield ["error", "Отрицательная позиция hunk запрещена."] }
+    yield ["ok", start, 1]
+}
+
+craft parse_hunk_header(line) {
+    when not starts_with(line, "@@ ") { yield ["error", "Ожидался заголовок @@ hunk."] }
+    make inner := trim(replace(line, "@@", "", 2))
+    make sides := split_limit(inner, " ", 2)
+    when size(sides) < 2 { yield ["error", "В заголовке hunk отсутствуют диапазоны."] }
+    make right_parts := split_limit(trim(sides[1]), " ", 2)
+    make old_range := parse_range(sides[0])
+    make new_range := parse_range(right_parts[0])
+    when old_range[0] != "ok" or new_range[0] != "ok" {
+        yield ["error", "Не удалось разобрать диапазоны hunk."]
+    }
+    yield ["ok", {
+        "old_start": old_range[1],
+        "old_count": old_range[2],
+        "new_start": new_range[1],
+        "new_count": new_range[2],
+        "lines": []
+    }]
+}
+
+craft extract_target_path(line) {
+    make raw := trim(replace(line, "+++ ", "", 1))
+    make fields := split_limit(raw, "\t", 2)
+    make candidate := trim(fields[0])
+    when candidate == "/dev/null" { yield ["error", "Добавление и удаление файлов этим помощником запрещено."] }
+    when not starts_with(candidate, "b/") { yield ["error", "Ожидался путь вида b/relative/path."] }
+    make relative := replace(candidate, "b/", "", 1)
+    when size(relative) == 0 { yield ["error", "Пустой путь в заголовке diff."] }
+    yield ["ok", relative]
+}
+
+craft append_hunk(hunks, hunk, has_hunk) {
+    when not has_hunk { yield ["ok", hunks] }
+    make checked := hunk_check.validate_hunk(hunk)
+    when checked[0] != "ok" { yield checked }
+    yield ["ok", push(hunks, hunk)]
+}
+
+export craft parse_unified_diff(diff_text) {
+    when kind(diff_text) != "text" or size(trim(diff_text)) == 0 {
+        yield ["error", "Пустой unified diff."]
+    }
+    make lines := split(replace(diff_text, "\r", ""), "\n")
+    vary patches := []
+    vary current_path := ""
+    vary current_hunks := []
+    vary current_hunk := map_new()
+    vary has_hunk := false
+    vary previous_start := 0
+    vary has_previous := false
+    vary old_header_seen := false
+    vary expect_next_file := false
+
+    each line in lines {
+        when starts_with(line, "diff --git ") {
+            change expect_next_file := true
+        } otherwise {
+        when expect_next_file and not starts_with(line, "--- ") {
+            # Ignore git metadata (index, file mode, similarity) before ---/+++.
+        } otherwise {
+        when starts_with(line, "--- ") and (expect_next_file or current_path == "") {
+            when current_path != "" {
+                make flushed := append_hunk(current_hunks, current_hunk, has_hunk)
+                when flushed[0] != "ok" { yield flushed }
+                when size(flushed[1]) == 0 { yield ["error", "Файл diff не содержит hunks."] }
+                change patches := push(patches, {"path": current_path, "hunks": flushed[1]})
+            }
+            change current_path := ""
+            change current_hunks := []
+            change current_hunk := map_new()
+            change has_hunk := false
+            change has_previous := false
+            change old_header_seen := true
+            change expect_next_file := false
+        } otherwise {
+            when starts_with(line, "+++ ") and old_header_seen {
+                make target := extract_target_path(line)
+                when target[0] != "ok" { yield target }
+                change current_path := target[1]
+                change old_header_seen := false
+            } otherwise {
+                when starts_with(line, "@@ ") {
+                    when size(current_path) == 0 { yield ["error", "Hunk не привязан к файлу."] }
+                    make flushed := append_hunk(current_hunks, current_hunk, has_hunk)
+                    when flushed[0] != "ok" { yield flushed }
+                    change current_hunks := flushed[1]
+                    make parsed := parse_hunk_header(line)
+                    when parsed[0] != "ok" { yield parsed }
+                    change current_hunk := parsed[1]
+                    when has_previous and current_hunk["old_start"] < previous_start {
+                        yield ["error", "Hunk расположены не по возрастанию исходных строк."]
+                    }
+                    change previous_start := current_hunk["old_start"]
+                    change has_previous := true
+                    change has_hunk := true
+                } otherwise {
+                    when has_hunk {
+                        when starts_with(line, "\\ No newline at end of file") {
+                            yield ["error", "Явное изменение завершающего перевода строки пока не поддерживается."]
+                        } otherwise {
+                            when starts_with(line, " ") {
+                                change current_hunk := map_alter(current_hunk, "lines", push(current_hunk["lines"], [" ", replace(line, " ", "", 1)]))
+                            } otherwise {
+                                when starts_with(line, "+") {
+                                    change current_hunk := map_alter(current_hunk, "lines", push(current_hunk["lines"], ["+", replace(line, "+", "", 1)]))
+                                } otherwise {
+                                    when starts_with(line, "-") {
+                                        change current_hunk := map_alter(current_hunk, "lines", push(current_hunk["lines"], ["-", replace(line, "-", "", 1)]))
+                                    } otherwise {
+                                        yield ["error", "Недопустимая строка внутри unified diff hunk."]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        }
+        }
+    }
+
+    when current_path != "" {
+        make flushed := append_hunk(current_hunks, current_hunk, has_hunk)
+        when flushed[0] != "ok" { yield flushed }
+        when size(flushed[1]) == 0 { yield ["error", "Файл diff не содержит hunks."] }
+        change patches := push(patches, {"path": current_path, "hunks": flushed[1]})
+    }
+    when size(patches) == 0 { yield ["error", "Unified diff не содержит поддерживаемых изменений."] }
+    yield ["ok", patches]
+}
