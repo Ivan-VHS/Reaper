@@ -167,7 +167,24 @@ else()
     target_compile_options(reaper_volt15 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
-add_library(reaper_intrinsics STATIC src/intrinsics.c src/intrinsic_host_dispatch.c src/volt15_intrinsic.c)
+
+# Bounded native adapters for structured data, safe markup, read-only SQL plans,
+# and the explicitly isolated Malbolge reference VM.
+add_library(reaper_format_fabric STATIC src/format_fabric.c)
+target_include_directories(reaper_format_fabric PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_format_fabric PROPERTIES
+    C_STANDARD 17
+    C_STANDARD_REQUIRED ON
+    C_EXTENSIONS OFF
+    POSITION_INDEPENDENT_CODE ON
+)
+if(MSVC)
+    target_compile_options(reaper_format_fabric PRIVATE /W4)
+else()
+    target_compile_options(reaper_format_fabric PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+add_library(reaper_intrinsics STATIC src/intrinsics.c src/volt15_intrinsic.c)
 target_include_directories(reaper_intrinsics PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(reaper_intrinsics PUBLIC reaper_volt15 reaper_system)
 set_target_properties(reaper_intrinsics PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -358,7 +375,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_typed_registry reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
+target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_format_fabric)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -799,6 +816,12 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-system-tests)
  add_test(NAME native-system-abi COMMAND reaper-system-tests)
 
+
+ add_executable(reaper-format-fabric-tests tests/test_format_fabric.c)
+ target_link_libraries(reaper-format-fabric-tests PRIVATE reaper_format_fabric)
+ reaper_enable_native_test_assertions(reaper-format-fabric-tests)
+ add_test(NAME native-format-fabric-v1 COMMAND reaper-format-fabric-tests)
+
  add_executable(reaper-volt15-backend-tests tests/test_volt15_native.c)
  target_link_libraries(reaper-volt15-backend-tests PRIVATE reaper_intrinsics)
  reaper_enable_native_test_assertions(reaper-volt15-backend-tests)
@@ -1036,4 +1059,7 @@ install(TARGETS reaper_dabi64_runtime reaper_dabi64_module_abi reaper_native_bac
     ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
-install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/typed_registry.h include/reaper/saturation.h DESTINATION include/reaper)
+install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h DESTINATION include/reaper)
+
+install(TARGETS reaper_format_fabric ARCHIVE DESTINATION lib)
+install(FILES include/reaper/format_fabric.h DESTINATION include/reaper)
