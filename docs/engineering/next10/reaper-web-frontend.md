@@ -3,7 +3,7 @@
 **Task:** reaper-web-frontend-foundation-v1  
 **Repository:** Ivan-VHS/Reaper  
 **Primary stream:** Language Engineering  
-**Branch:** feature/reaper-web-frontend-foundation  
+**Branch:** feature/reaper-web-render-plan-2026-12-21  
 **Status:** foundation implemented in source; integration verification and compiler/browser stages remain open.
 
 ## Outcome
@@ -19,7 +19,7 @@ Let Reaper .rpr own the full application frontend: semantic components, styles, 
 | 3 | Add Reaper-native descriptor model and example | dom/web/frontend.rpr; positive and negative cases in examples/web_frontend_smoke.rpr and Python harness | Reference runtime may expose unsupported edge syntax; fix to current grammar | Medium | Implemented; harness execution pending |
 | 4 | Add native browser event boundary | C17 mailbox + header + regression fixture; strict compile and execution | Queue is intentionally single-owner; threaded delivery needs a separate synchronization contract | High | Verified locally; CMake CI pending |
 | 5 | Register feature, task, docs and build targets | Feature registry, project contract, task manifest, CMake install/test and this contract | Keep status partial until renderer and WASM exist | High | Implemented; CI pending |
-| 6 | Lower Reaper descriptors into typed UI IR | UI node IDs, types, properties, event signatures, signal references and source spans verified before codegen | Existing general compiler pipeline is bounded; implement only a verified slice | Medium | Predicted |
+| 6 | Lower Reaper descriptors into typed UI IR | UI node IDs, types, properties, event signatures, signal references and source spans verified before codegen | Existing general compiler pipeline is bounded; implement only a verified slice | Medium | Partial: bounded C17 host-neutral render-plan ABI is implemented; .rpr adapter, typed UI IR and compiler lowering remain open |
 | 7 | Define typed browser host ABI and WASM import profile | Versioned browser host functions, memory ownership, payload layout, capability IDs and error mapping | DOM is not directly callable from WASM; retain a narrow generated host adapter | Medium | Predicted |
 | 8 | Generate the browser host bootstrap and semantic-style output | Deterministic build output; generated host handles DOM, events, styles and teardown | Do not require application-owned JavaScript or npm frameworks | Medium | Predicted |
 | 9 | Add browser end-to-end and accessibility conformance | Real browser execution, keyboard/focus/ARIA, resizing, routes, event ordering and failures | Browser matrix may be unavailable in local CI; separate portable unit and browser suites | Medium | Predicted |
@@ -33,6 +33,8 @@ Let Reaper .rpr own the full application frontend: semantic components, styles, 
 - Current .rpr grammar already has functions, imports, lists, conditionals and loops; this increment does not add grammar keywords.
 - The existing compiler pipeline is a bounded slice and does not yet provide Reaper-to-WASM application code generation.
 - The new C17 event mailbox compiled locally with -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror and its regression executable passed.
+- The C17 host-neutral render-plan API emits deterministic node/text/property/style/event/child operations from pre-order typed input records; its isolated regression executable passed with AddressSanitizer and UndefinedBehaviorSanitizer.
+- Root CMake now declares the `reaper_web_frontend` target and a `native-web-render-plan` CTest entry; a clean repository-wide configure/build and CI result are still pending.
 - CMake integration and the reference-runtime source harness have been added to the feature branch.
 
 ### Inferred
@@ -42,7 +44,7 @@ Let Reaper .rpr own the full application frontend: semantic components, styles, 
 
 ### Unknown
 
-- Full Reaper-authored typed UI IR emission and compiler integration.
+- Reaper `.rpr` descriptor-to-C plan adapter, typed UI IR emission and compiler integration.
 - A production WASM backend and target-runtime parity.
 - The exact browser-host ABI and generated bootstrap shape.
 - Cross-browser renderer behavior, accessibility completeness and performance under real applications.
