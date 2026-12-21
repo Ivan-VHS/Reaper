@@ -160,9 +160,9 @@ The repository includes a captured view of Reaper Studio. The terminal and toolc
 
 ![Reaper toolchain preview](assets/reaper-toolchain-preview.svg)
 
-## MEMENTO — Living Stickers
+## Український профіль вихідного коду
 
-MEMENTO is a local-first desktop/mobile PWA for evolving notes. Stickers carry lifecycle state, scheduled return moments, typed relationships, recurrence and a per-card event trail. The Reaper application layer exposes it as `reaper-memento`; the SQLite store uses WAL and full synchronous commits. See [MEMENTO v1](docs/MEMENTO_LIVING_STICKERS_V1.md) for launch instructions, release identity, security and notification boundaries.
+Профіль `ka` додає точні українські ключові слова до Reaper. Файли `.ka` автоматично отримують українські діагностики та використовують спільні парсер і runtime Reaper. Документація: [специфікація KA](docs/KA_UKRAINIAN_PROFILE_V1.md), [реєстр псевдонімів](language/ka_keyword_aliases.json), [виконуваний приклад](examples/ka/hello.ka).
 
 ## Architecture map
 

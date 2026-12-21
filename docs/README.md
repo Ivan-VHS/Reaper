@@ -50,8 +50,7 @@ The root [README](../README.md) describes the language, current implementation m
 
 ## Language authority
 
-- [REPO-LANG-SYMBIOSIS v1](REPO_LANGUAGE_SYMBIOSIS_V1.md) — ten-repository portfolio contracts, staged language extension and explicit integration graph.
-
+- [KA Ukrainian profile v1](KA_UKRAINIAN_PROFILE_V1.md) — український синтаксис `.ka`, точні keyword aliases, локалізація діагностик, IDE/CLI межі та C17 lexical adapter.
 - [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md) — normative behavior for the currently supported `.rpr` language slice.
 - [Единые compiler contracts v2](REAPER_COMPILER_CONTRACTS_V2_RU.md) — Type Model, Diagnostic v2, UTF-8 SourceMap, Typed AST v2 и Canonical IR v2.
 - [P1 Developer Experience](REAPER_P1_DEVELOPER_EXPERIENCE_V1_RU.md) — formatter, IntelliSense, semantic editor services и учебная траектория.

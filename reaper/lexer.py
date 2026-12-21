@@ -94,7 +94,7 @@ class Lexer:
         self.filename = filename
         self.profile = resolve_syntax_profile(syntax, filename)
         self.prepared = prepare_source(
-            source, filename, default_locale=self.profile.locale
+            source, filename, default_locale=self.profile.default_locale
         )
         self.source = self.prepared.text
         self.index = 0

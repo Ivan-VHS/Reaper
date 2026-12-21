@@ -31,9 +31,18 @@ class Node:
     span: SourceSpan | None = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
-        if self.span is None:
-            self.span = getattr(self.token, "span", None)
-
+        if self.span is not None:
+            return
+        spans: list[SourceSpan | None] = [
+            getattr(self.start_token or self.token, "span", None)
+        ]
+        if self.children:
+            spans.extend(
+                child.span for child in self.children
+                if isinstance(child, Node)
+            )
+        spans.append(getattr(self.end_token, "span", None))
+        self.span = Span.cover(*spans)
 
 def _cover_spans(*spans: SourceSpan | None) -> SourceSpan | None:
     """Return a half-open source span covering the supplied source locations."""
@@ -81,6 +90,10 @@ _PRECEDENCE = {
     "**": 8,
 }
 
+# Bound recursive parsing before it can exhaust the host-language call stack.
+MAX_EXPRESSION_DEPTH = 128
+MAX_BLOCK_DEPTH = 128
+
 
 class Parser:
     def __init__(
@@ -89,7 +102,7 @@ class Parser:
         filename: str = "<memory>",
         *,
         flow_arrows: bool = False,
-        source_buffer: SourceBuffer | None = None,
+        source_buffer: Any | None = None,
     ) -> None:
         self.tokens = tokens
         self.filename = filename
@@ -609,21 +622,19 @@ class Parser:
         handlers: list[tuple[str | None, str, Node]] = []
         boundary = self.current
 
-        while True:
-            self._skip_newlines()
-            if not self._match("RECOVER"):
-                self.current = boundary
-                break
+    def _attempt(self, token: Token) -> Node:
+        body = self._block()
+        boundary = self.current
+        recover_name: str | None = None
+        recover: Node | None = None
+        final_block: Node | None = None
 
-            first = self._consume("IDENT", "expected an error name or failure kind after 'recover'")
-            kind: str | None = None
-            name = first
-            if first.value in FAILURE_KINDS and self._check("IDENT"):
-                kind = first.value
-                name = self._consume("IDENT", "expected a binding name after the failure kind")
-
-            handler = self._block()
-            handlers.append((kind, name.value, handler))
+        self._skip_newlines()
+        if self._match("RECOVER"):
+            recover_name = self._consume(
+                "IDENT", "expected an error binding after 'recover'"
+            ).value
+            recover = self._block()
             boundary = self.current
 
         self._skip_newlines()
@@ -653,28 +664,13 @@ class Parser:
             children=children,
         )
 
-    def _block(self) -> Node:
-        if self._block_depth >= MAX_BLOCK_DEPTH:
-            raise self._error(self._peek(), f"block nesting limit ({MAX_BLOCK_DEPTH}) exceeded")
-        self._block_depth += 1
-        try:
-            self._consume("{", "expected '{' to start a block")
-            statements = self._parse_statements("}")
-            closing = self._consume("}", "expected '}' after block")
-            return Node("block", closing, children=statements, end_token=closing)
-        finally:
-            self._block_depth -= 1
-
     def _block_inner(self) -> Node:
         opening = self._consume("{", "expected '{' to start a block")
         statements = self._parse_statements("}")
         closing = self._consume("}", "expected '}' after block")
         return Node(
-            "block",
-            closing,
-            children=statements,
-            end_token=closing,
-            start_token=opening,
+            "block", closing, children=statements,
+            end_token=closing, start_token=opening,
         )
 
     def _expression(self, minimum: int = 1) -> Node:
