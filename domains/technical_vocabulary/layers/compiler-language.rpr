@@ -1,0 +1,70 @@
+# Layer contract: Compiler & Language Frontend.
+# Layer membership is metadata; implementation maturity is tracked separately.
+
+export craft technical_vocabulary_layer_manifest() {
+    yield [
+        "reaper.technical-vocabulary.layer.v1",
+        "compiler-language",
+        "Compiler & Language Frontend",
+        "Compiler stages, language semantics, syntax, typing, IR, virtual execution and optimization.",
+        "domains/technical_vocabulary/layers/compiler-language.rpr",
+        "metadata_only",
+        [
+            "RPR-TVT-0001",
+            "RPR-TVT-0002",
+            "RPR-TVT-0004",
+            "RPR-TVT-0005",
+            "RPR-TVT-0006",
+            "RPR-TVT-0019",
+            "RPR-TVT-0020",
+            "RPR-TVT-0021",
+            "RPR-TVT-0022",
+            "RPR-TVT-0023",
+            "RPR-TVT-0024",
+            "RPR-TVT-0025",
+            "RPR-TVT-0026",
+            "RPR-TVT-0027",
+            "RPR-TVT-0028",
+            "RPR-TVT-0029",
+            "RPR-TVT-0030",
+            "RPR-TVT-0032",
+            "RPR-TVT-0033",
+            "RPR-TVT-0034",
+            "RPR-TVT-0035",
+            "RPR-TVT-0036",
+            "RPR-TVT-0037",
+            "RPR-TVT-0038",
+            "RPR-TVT-0039",
+            "RPR-TVT-0076",
+            "RPR-TVT-0077",
+            "RPR-TVT-0078",
+            "RPR-TVT-0079",
+            "RPR-TVT-0080",
+            "RPR-TVT-0081",
+            "RPR-TVT-0082",
+            "RPR-TVT-0083",
+            "RPR-TVT-0084",
+            "RPR-TVT-0085",
+            "RPR-TVT-0086",
+            "RPR-TVT-0087"
+        ]
+    ]
+}
+
+export craft technical_vocabulary_layer_valid() {
+    make layer := technical_vocabulary_layer_manifest()
+    when kind(layer) != "list" or size(layer) != 7 or kind(layer[6]) != "list" {
+        yield false
+    }
+    when layer[0] != "reaper.technical-vocabulary.layer.v1" or layer[1] != "compiler-language" or layer[5] != "metadata_only" or size(layer[6]) != 37 {
+        yield false
+    }
+    vary seen := []
+    each term_id in layer[6] {
+        when kind(term_id) != "text" or size(term_id) == 0 or contains(seen, term_id) {
+            yield false
+        }
+        change seen := push(seen, term_id)
+    }
+    yield true
+}
