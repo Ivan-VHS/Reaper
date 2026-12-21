@@ -23,7 +23,7 @@ The operation is deliberately deterministic. Equal pixel inputs, options and imp
 - Keep output transparent outside the fitted image.
 - Validate the complete batch before writing the first output, so a bad descriptor or output size cannot leave a half-written batch.
 
-The C interface consumes decoded, straight-alpha RGBA8 buffers. It is image-codec independent; PNG, JPEG, WebP, GIF and file I/O are not decoded by this library. A trusted asset host must decode the original files, own buffer allocation and pass width, height, stride and pixel memory to the API.
+The C interface consumes decoded, straight-alpha RGBA8 buffers. It does not own file I/O or general image-codec decoding. HYR Engine v2 contains a separate, deliberately narrow 24/32-bit uncompressed BMP importer that outputs ARGB8888; it is not a general-purpose decoder and does not change Sprite Forge's RGBA8 input contract. A host may use a vetted decoder for PNG, JPEG, WebP or other formats and adapt decoded pixels to the Forge contract.
 
 ## One-operation workflow
 
