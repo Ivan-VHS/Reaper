@@ -40,6 +40,11 @@ The root [README](../README.md) describes the language, current implementation m
 - [RVoid — Hymn to the Silicon Void](../domains/rvoid/README.md) — Reaper-native AI assistant architecture, deterministic model routing and the staged Transformer implementation roadmap.
 - [AI Primitives v1](AI_PRIMITIVES_V1.md) — bounded Reaper-native numerical, activation, tensor, attention, learning, vision, retrieval and evaluation functions.
 
+## Reaper developer workbench
+
+- [Developer-workbench reconciliation](REAPER_R7_R14_RECONCILIATION_V1.md) — current diagnostic, source-coordinate, LSP, DAP, native compiler and conformance stages.
+- [Machine-readable source adoption map](../ecosystem/legacy-work-adoption.v1.json) — internal source provenance, current owner and maturity only.
+
 ## Language authority
 
 - [REPO-LANG-SYMBIOSIS v1](REPO_LANGUAGE_SYMBIOSIS_V1.md) — ten-repository portfolio contracts, staged language extension and explicit integration graph.

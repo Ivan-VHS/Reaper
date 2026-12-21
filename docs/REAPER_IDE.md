@@ -4,7 +4,7 @@
 
 Two dependency-free stdio services are included:
 
-- **LSP:** initialize/shutdown, UTF-16 incremental document changes, version checks, parser and tolerant-structure diagnostics, background symbol indexing, fuzzy completion, hover, definition/reference lookup, rename edits and document symbols.
+- **LSP:** initialize/shutdown, UTF-16 incremental document changes, version checks, parser and tolerant-structure diagnostics, background symbol indexing, fuzzy completion, hover, definition/reference lookup, rename edits, document symbols and bounded delimiter quick fixes. Quick fixes only remove one unmatched closing delimiter or close one unambiguous unfinished opener; ambiguous edits are not offered.
 - **DAP:** launch a trusted local .rpr file, line breakpoints, continue/next/step-in, stack frame, local-variable inspection and termination. It reuses the existing RuntimeDebugger statement-boundary hook.
 
 Run from the repository root:
