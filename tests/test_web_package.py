@@ -56,7 +56,9 @@ class WebPackageTests(unittest.TestCase):
             )
             self.assertFalse(manifest["render_plan"]["native_aot"])
             self.assertIn("host", manifest)
+            self.assertIn("bootstrap", manifest)
             self.assertIn("styles", manifest)
+            self.assertEqual(manifest["bootstrap"]["path"], "reaper_web_bootstrap.js")
 
     def test_generated_browser_package_uses_runtime_sources_only(self) -> None:
         with tempfile.TemporaryDirectory(prefix="reaper-web-host-") as temporary:
@@ -65,6 +67,7 @@ class WebPackageTests(unittest.TestCase):
 
             self.assertTrue((output_dir / "index.html").is_file())
             self.assertTrue((output_dir / "reaper_web_host.js").is_file())
+            self.assertTrue((output_dir / "reaper_web_bootstrap.js").is_file())
             self.assertTrue((output_dir / "reaper_web_host.css").is_file())
             self.assertEqual(manifest["render_plan_schema"], "reaper.web.render-plan.v1")
 
@@ -74,8 +77,15 @@ class WebPackageTests(unittest.TestCase):
             self.assertNotIn("innerHTML", host)
             self.assertNotIn("eval(", host)
 
+            bootstrap = (output_dir / "reaper_web_bootstrap.js").read_text(encoding="utf-8")
+            self.assertIn("reaper.web.render-plan.v1", bootstrap)
+            self.assertIn("reaper:action", bootstrap)
+            self.assertNotIn("innerHTML", bootstrap)
+            self.assertNotIn("eval(", bootstrap)
+
             index = (output_dir / "index.html").read_text(encoding="utf-8")
             self.assertIn("reaper_web_host.js", index)
+            self.assertIn("reaper_web_bootstrap.js", index)
             self.assertIn("reaper_web_host.css", index)
 
 
