@@ -1,0 +1,71 @@
+# Reaper-native reducer for already-decoded Responses API stream events.
+# A future Reaper-native network runtime must decode bounded SSE/JSON frames
+# and call reduce_event; this module itself has no socket or TLS authority.
+
+export craft new_stream_state() {
+    yield {
+        "response_id": "",
+        "output_text": "",
+        "completed": false,
+        "failed": false,
+        "error": ""
+    }
+}
+
+export craft reduce_event(state, event) {
+    when kind(state) != "map" or kind(event) != "map" {
+        yield ["error", "Invalid stream state or event."]
+    }
+    when state["completed"] or state["failed"] {
+        yield ["error", "Stream is already terminal."]
+    }
+    when not contains(event, "type") or kind(event["type"]) != "text" {
+        yield ["error", "Stream event has no type."]
+    }
+
+    when event["type"] == "response.created" {
+        when not contains(event, "response_id") or kind(event["response_id"]) != "text" {
+            yield ["error", "response.created has no response id."]
+        }
+        yield ["ok", map_alter(state, "response_id", event["response_id"])]
+    }
+
+    when event["type"] == "response.output_text.delta" {
+        when not contains(event, "delta") or kind(event["delta"]) != "text" {
+            yield ["error", "Text delta is not text."]
+        }
+        make next_text := state["output_text"] ++ event["delta"]
+        when size(next_text) > 1048576 {
+            yield ["error", "Stream output exceeds the one-megabyte text bound."]
+        }
+        yield ["ok", map_alter(state, "output_text", next_text)]
+    }
+
+    when event["type"] == "response.completed" {
+        yield ["ok", map_alter(state, "completed", true)]
+    }
+
+    when event["type"] == "response.failed" {
+        vary next := map_alter(state, "failed", true)
+        when contains(event, "message") and kind(event["message"]) == "text" {
+            change next := map_alter(next, "error", event["message"])
+        } otherwise {
+            change next := map_alter(next, "error", "Provider reported a failed response.")
+        }
+        yield ["ok", next]
+    }
+
+    when event["type"] == "error" {
+        vary next := map_alter(state, "failed", true)
+        when contains(event, "message") and kind(event["message"]) == "text" {
+            change next := map_alter(next, "error", event["message"])
+        } otherwise {
+            change next := map_alter(next, "error", "Provider stream error.")
+        }
+        yield ["ok", next]
+    }
+
+    # Unknown event types are ignored for forward compatibility, but never
+    # mutate the current response or synthesize output.
+    yield ["ok", state]
+}

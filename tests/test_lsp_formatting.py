@@ -3,6 +3,7 @@ from __future__ import annotations
 import unittest
 
 from reaper.lsp import LspServer
+from reaper.formatter import format_document
 
 
 class LspFormattingTests(unittest.TestCase):
@@ -26,6 +27,18 @@ class LspFormattingTests(unittest.TestCase):
         self.assertEqual(edit["newText"], 'craft greet() {\n    emit "😀"\n}\n')
         self.assertEqual(edit["range"]["start"], {"line": 0, "character": 0})
         self.assertEqual(edit["range"]["end"], {"line": 3, "character": 0})
+
+    def test_zdmo_operators_survive_formatting(self):
+        source = """make zero := 24 +- 24
+make adjusted := 17 -- 5
+make award := adjusted =+ {rank: "gold", reason: "verified"}
+make hidden := award =$= {bytes: 8, ttl: 32, tag: "shadow"}
+"""
+        formatted = format_document(source)
+        self.assertIn("24 +- 24", formatted)
+        self.assertIn("17 -- 5", formatted)
+        self.assertIn("adjusted =+ {", formatted)
+        self.assertIn("award =$= {", formatted)
 
     def test_closed_document_is_rejected(self):
         response = self.server.dispatch({"jsonrpc": "2.0", "id": 3,
