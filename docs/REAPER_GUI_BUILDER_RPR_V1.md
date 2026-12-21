@@ -52,7 +52,7 @@ Each node row contains 20 fields in this order: id, parent id, component, child 
 
 These examples are intentionally static interface compositions. They preserve the source's product catalog, visual hierarchy, grid, category labels, explorer/detail split and architecture notes, but the current RGUI v1 Win32 host does not yet provide the source prototype's dynamic search, category filtering, live repository selection, modal tab state, clipboard actions, progress simulation or per-product executable workflows.
 
-The RGUI host currently renders the validated component tree and supports its existing allowlisted action contract. The visible search and category regions in this specimen are presentation placeholders, not live controls. Do not advertise them as interactive until an explicit state/event model, keyboard/accessibility behavior and host parity tests have been added.
+The RGUI host currently renders the validated component tree, converts UTF-8 node captions to UTF-16 before Win32 drawing, and supports its existing allowlisted action contract. The visible search and category regions in this specimen are presentation placeholders, not live controls. Do not advertise them as interactive until an explicit state/event model, keyboard/accessibility behavior and host parity tests have been added.
 
 The next native vertical slice should add typed state bindings and a small, allowlisted event set (search text, category selection, selected repository, tab selection and dialog open/close), then connect the inspector and collage to that shared state model. Domain operations remain behind each product's own API and are not moved into Reaper.
 
