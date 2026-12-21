@@ -53,6 +53,19 @@ static uint32_t crc32_bytes(const uint8_t *bytes, size_t length) {
     return ~crc;
 }
 
+static int scene_ranges_overlap(
+    const void *left,
+    size_t left_size,
+    const void *right,
+    size_t right_size) {
+    uintptr_t left_begin = (uintptr_t)left;
+    uintptr_t right_begin = (uintptr_t)right;
+    if (left_size > UINTPTR_MAX - left_begin ||
+        right_size > UINTPTR_MAX - right_begin) return 1;
+    return left_begin < right_begin + right_size &&
+        right_begin < left_begin + left_size;
+}
+
 static uint64_t texture_hash_for_sprite(const HyrWorld *world, const HyrSprite *sprite) {
     const HyrTextureSlot *slot;
     if (sprite->texture_generation == 0u) return 0u;
@@ -77,6 +90,13 @@ HyrStatus hyr_scene_save(
     (void)hash;
     *required_bytes = required;
     if (output == NULL || output_capacity < required) return HYR_BUFFER_SMALL;
+    if (scene_ranges_overlap(world, sizeof(*world), output, required) ||
+        scene_ranges_overlap(world, sizeof(*world), required_bytes,
+                             sizeof(*required_bytes)) ||
+        scene_ranges_overlap(output, required, required_bytes,
+                             sizeof(*required_bytes))) {
+        return HYR_INVALID;
+    }
 
     cursor = output;
     memcpy(cursor, "HYRSCN1\0", 8u);

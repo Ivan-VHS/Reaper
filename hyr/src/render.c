@@ -7,6 +7,19 @@
 #define F_TRANSFORM UINT32_C(1)
 #define F_SPRITE UINT32_C(8)
 
+static int draw_ranges_overlap(
+    const void *left,
+    size_t left_size,
+    const void *right,
+    size_t right_size) {
+    uintptr_t left_begin = (uintptr_t)left;
+    uintptr_t right_begin = (uintptr_t)right;
+    if (left_size > UINTPTR_MAX - left_begin ||
+        right_size > UINTPTR_MAX - right_begin) return 1;
+    return left_begin < right_begin + right_size &&
+        right_begin < left_begin + left_size;
+}
+
 static const HyrTextureSlot *resolve_texture(
     const HyrWorld *world,
     const HyrSprite *sprite) {
@@ -40,7 +53,16 @@ HyrStatus hyr_build_draw_list(
 
     if (world == NULL || world->world_id == 0u || world->tick_hz == 0u ||
         required == NULL || (commands == NULL && capacity != 0u) ||
+        capacity > SIZE_MAX / sizeof(*commands) ||
         camera.zoom <= 0 || camera.zoom > 16 * HYR_Q16_ONE) {
+        return HYR_INVALID;
+    }
+    if (draw_ranges_overlap(world, sizeof(*world), required, sizeof(*required)) ||
+        (commands != NULL &&
+         (draw_ranges_overlap(world, sizeof(*world), commands,
+                              capacity * sizeof(*commands)) ||
+          draw_ranges_overlap(required, sizeof(*required), commands,
+                              capacity * sizeof(*commands))))) {
         return HYR_INVALID;
     }
     zoom = camera.zoom;

@@ -198,6 +198,8 @@ HyrStatus hyr_world_state_hash(const HyrWorld *w, uint64_t *out_hash) {
              (w->rigid_bodies[i].inverse_mass != 0 ||
               w->rigid_bodies[i].restitution != 0 ||
               w->rigid_bodies[i].friction != 0)) ||
+            (w->rigid_bodies[i].type != HYR_RIGID_BODY_NONE &&
+             (e->active != 1u || (e->flags & F_BODY) == 0u)) ||
             w->rigid_bodies[i].type > HYR_RIGID_BODY_KINEMATIC ||
             (w->rigid_bodies[i].type == HYR_RIGID_BODY_STATIC &&
              (w->rigid_bodies[i].inverse_mass != 0 ||
