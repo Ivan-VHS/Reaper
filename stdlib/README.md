@@ -26,7 +26,7 @@ See docs/BUA_UNIFIED_ARCHITECTURE_V1.md for the source map, C17 umbrella header 
 
 # Reaper framework standard-library facade
 
-The `stdlib/` directory contains explicitly imported Reaper modules. These modules do not create a second runtime, grant host privileges or hide module loading. Each module reports only its implemented source-level operations; platform and compiler features continue to require their own explicit host/compiler contracts.
+Import the original framework suite from a Reaper program with:
 
 ```reaper
 import "stdlib/frameworks.rpr" as frameworks
@@ -36,23 +36,24 @@ make translated := locale["locale_plural_category"]("uk", 23)
 emit translated
 ```
 
-The facade re-exports the ten independent framework modules. Lifecycle and resource ownership remain in ДОМ.
+The facade re-exports the original ten independent framework modules. It does not create a second runtime, grant host privileges or hide module loading. Lifecycle and resource ownership remain in ДОМ. Each framework reports only its implemented source-level operations; platform and compiler features continue to require their own explicit host/compiler contracts.
 
-## SaaS common library v1
+## Next10 — second independent family
 
-## Discourse Semantics v1
+Import the second set of ten focused policy frameworks with:
 
-Import the seven composable speech-structure operations with:
+```reaper
+import "stdlib/next10.rpr" as next10
 
-    import "stdlib/discourse.rpr" as discourse
-    make statement := discourse["create"]("memo-01", "An initial statement")
-    make views := statement :: discourse["facetator"]([
-        ["wording", "form", "Inspect the wording."],
-        ["impact", "consequence", "Inspect the consequences."]
-    ])
+make flow := next10["get_framework"]("Flow123")
+make checked := flow["validate_flow"]([
+    ["load", []],
+    ["parse", ["load"]]
+])
+emit checked[0]
+```
 
-The module provides facetator, vetograph, amendment_walk, preambulator, jurisdictioner, sublanding and hum_regulator. Operations are pure, bounded and composable through the existing :: pipeline. The module models discourse metadata; it does not generate audio or grant host effects. See docs/DISCOURSE_SEMANTICS_V1.md for the versioned value shape, limits, diagnostics and conformance boundary.
-
+The Next10 facade is independent from `stdlib/frameworks.rpr`; it does not change the original suite's count, names or module behavior. See `frameworks/next10/README.md` for the ten domains and their capability boundaries.
 
 ## SaaS Common v1
 
@@ -71,12 +72,11 @@ in-memory queue helpers, pagination, feature flags, audit data shapes and webhoo
 It is not a network, storage, authentication or payment provider. See
 `docs/SAAS_COMMON_V1.md` for capability boundaries and conformance tests.
 
-
 ## Game Engine Policy v1
 
 Import bounded game-command and simulation-profile validators with:
 
-    import "stdlib/game_engine.rpr" as game
+    import "../../stdlib/game_engine.rpr" as game
     make valid := game["game_engine_profile_valid"](60, 4, 8, 250000000)
     emit valid
 
