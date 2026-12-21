@@ -329,6 +329,8 @@ static int append_token(
     int *limit_exceeded
 )
 {
+    (void)start_offset;
+    (void)end_offset;
     if (tokens->length >= REAPER_MAX_TOKENS) {
         if (limit_exceeded != NULL) {
             *limit_exceeded = 1;
@@ -868,6 +870,8 @@ int reaper_lex(
                     (size_t)(cursor - source) + operator_length,
                     line,
                     operator_column,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + operator_length,
                     &token_limit_exceeded)) {
                 goto out_of_memory;
             }
