@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .lexer import Span
+from .fixed_width import is_fixed_integer_type
 from .parser import Node
 from .source import SourceSpan, span_to_data
 from .mood import build_mood_profile

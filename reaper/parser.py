@@ -234,11 +234,11 @@ class Parser:
             declared_type = self._type_expression() if self._match(":") else None
             self._consume(":=", "expected ':=' after the name or type annotation")
             value = self._expression()
-            metadata = {"declared_type": declared_type} if declared_type is not None else None
             return Node(
-                "declare", declaration,
-                value=(name.value, declaration.kind == "VARY"),
-                children=[value], metadata=metadata,
+                "declare",
+                declaration,
+                value=(name.value, declaration.kind == "VARY", declared_type),
+                children=[value],
             )
         if self._match("REG"):
             declaration = self._previous()
@@ -450,7 +450,7 @@ class Parser:
 
         self._consume(")", "expected ')' after parameters")
 
-        return_type = self._type_expression() if self._match("->", "::") else None
+        return_type = self._type_expression() if self._match("::", "->") else None
         effects: tuple[str, ...] | None = None
         if self._check("IDENT") and self._peek().value == "effects":
             self._advance()
@@ -501,9 +501,10 @@ class Parser:
                     break
                 self._skip_newlines()
             self._consume(">", "expected '>' after generic type arguments")
-            type_name += "<" + ", ".join(arguments) + ">"
+            type_name = f"{type_name}<{', '.join(arguments)}>"
         if borrowed:
-            type_name = ("&mut " if mutable_borrow else "&") + type_name
+            prefix = "mut " if mutable_borrow else ""
+            return f"&{prefix}{type_name}"
         return type_name
 
     def _morph_error(self, token: Token, code: str, message: str) -> ParseError:

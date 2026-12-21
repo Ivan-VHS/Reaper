@@ -13,6 +13,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from .audit import AuditLog, AuditLogError, verify_audit_log
+from . import __version__
 from .errors import ReaperError
 from .diagnostic_catalog import diagnose_exception, explain_diagnostic
 from .evolution import EvolutionEngine
@@ -38,7 +39,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--steps", type=int, default=1_000_000, help="maximum execution steps (default: 1000000)")
     parser.add_argument("--items", type=int, default=100_000, help="maximum items in any collection (default: 100000)")
     parser.add_argument("--text-length", type=int, default=1_000_000, help="maximum text length in characters (default: 1000000)")
-    parser.add_argument("--version", action="version", version="Reaper 0.1.0")
+    parser.add_argument("--version", action="version", version=f"Reaper {__version__}")
     parser.add_argument(
         "--syntax", choices=tuple(item.profile_id for item in available_syntax_profiles()),
         help="explicit source syntax profile; by default the file extension selects it",

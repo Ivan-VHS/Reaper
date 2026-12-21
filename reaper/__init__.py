@@ -52,7 +52,12 @@ from .clife import (
     branch_awakening, handle_fault, transition_steps,
 )
 from .runtime import Interpreter, run
-from .system_functions import OverrideAuthority, ReaperSystemFunctions, SystemFunctionError, WorkerBudgetExceeded
+from .system_functions import (
+    OverrideAuthority,
+    ReaperSystemFunctions,
+    SystemFunctionError,
+    WorkerBudgetExceeded,
+)
 from .ir import CanonicalIR, IRVerificationError, SourceMapEntry, lower as lower_to_ir
 from .source import LineIndex, SourceSpan, Span, format_source_diagnostic
 from .semantic_ir import (
@@ -115,7 +120,7 @@ from .source_extensions import (
     sum_two_exts_into_four, tag_reaper_source_file,
 )
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "DivisionResult", "ExecutionLimitError", "ErrorValue", "RequestContext",

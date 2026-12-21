@@ -2,8 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-import hashlib
-import json
+from pathlib import PurePosixPath
 from typing import Any
 
 from .errors import ReaperRuntimeError
@@ -51,6 +50,12 @@ class ModuleLoader:
             raise ModuleError("import path must be non-empty text")
         base = Path(importer).resolve().parent if not importer.startswith("<") else Path.cwd()
         target = (base / specifier).resolve()
+        if not target.is_file():
+            logical_path = PurePosixPath(specifier.replace("\\", "/"))
+            if logical_path.parts and logical_path.parts[0] == "stdlib" and not logical_path.is_absolute() and ".." not in logical_path.parts:
+                packaged_target = Path(__file__).resolve().parent.joinpath(*logical_path.parts)
+                if packaged_target.is_file():
+                    target = packaged_target.resolve()
         if target.suffix.casefold() not in supported_source_extensions():
             supported = ", ".join(sorted(supported_source_extensions()))
             raise ModuleError(f"unsupported Reaper module extension for {target}; expected one of: {supported}")
@@ -65,7 +70,7 @@ class ModuleLoader:
             start = self.loading.index(target_name)
             chain = self.loading[start:] + [target_name]
             raise ModuleCycleError("cyclic Reaper module import: " + " -> ".join(chain))
-        if target_name in self.cache:
+        if not reload and target_name in self.cache:
             return dict(self.cache[target_name])
         if len(self.loading) >= self.max_depth:
             raise ModuleError(f"module import depth limit ({self.max_depth}) exceeded")
@@ -86,11 +91,6 @@ class ModuleLoader:
         try:
             self.interpreter.filename = target_name
             tree = parse(source, target_name)
-            if tree.source_buffer is not None:
-                if self.interpreter.source_map is None:
-                    self.interpreter.source_map = SourceMap.from_buffers([tree.source_buffer])
-                else:
-                    self.interpreter.source_map.add(tree.source_buffer)
             self.interpreter._execute_block(tree, module_env, create_scope=False)
             missing = sorted(name for name in module_env.exports if name not in module_env.values)
             if missing:
