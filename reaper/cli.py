@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .audit import AuditLog, AuditLogError, verify_audit_log
 from .errors import ReaperError
-from .diagnostic_catalog import diagnose_exception, explain_diagnostic
+from .diagnostic_catalog import diagnose_exception, explain_diagnostic, diagnostic_definitions
 from .evolution import EvolutionEngine
 from .runtime import Interpreter
 from .modules import ModuleLoader
@@ -145,6 +145,30 @@ def main(argv: list[str] | None = None) -> int:
         print(f"What happened\n  {definition['summary']}\n")
         print(f"Typical causes\n  {definition['causes']}\n")
         print(f"How to fix it\n  {definition['help']}")
+        return 0
+    if arguments and arguments[0] == "diagnostics":
+        registry_parser = argparse.ArgumentParser(
+            prog="reaper diagnostics",
+            description="List the stable Reaper diagnostic registry for IDE and CI integrations.",
+        )
+        registry_parser.add_argument("--locale", choices=("en", "uk"), default="en")
+        registry_parser.add_argument("--severity", choices=("error", "warning"))
+        registry_parser.add_argument("--json", action="store_true",
+                                     help="emit a machine-readable JSON registry")
+        options = registry_parser.parse_args(arguments[1:])
+        definitions = list(diagnostic_definitions(options.locale))
+        if options.severity is not None:
+            definitions = [item for item in definitions if item["severity"] == options.severity]
+        if options.json:
+            print(json.dumps({
+                "schema": "reaper.diagnostic-registry.v1",
+                "locale": options.locale,
+                "count": len(definitions),
+                "diagnostics": definitions,
+            }, ensure_ascii=False, sort_keys=True, indent=2))
+        else:
+            for item in definitions:
+                print(f"{item['code']} [{item['severity']}] {item['title']}")
         return 0
     if arguments and arguments[0] == "jora":
         from .jora import main as jora_main
