@@ -14,7 +14,6 @@ import json
 import mimetypes
 import os
 import re
-import secrets
 import socket
 import sys
 import threading
@@ -251,9 +250,12 @@ class ReaperWebApplication:
         self.max_body_bytes = max_body_bytes
         self.max_output_bytes = max_output_bytes
         self.bearer_token = bearer_token
-        self.capabilities = frozenset(capabilities)
-        if any(not isinstance(item, str) or not _IDENTIFIER.fullmatch(item.replace(".", "_")) for item in self.capabilities):
-            raise WebRuntimeError("capability names must be non-empty text")
+        try:
+            self.capabilities = frozenset(capabilities)
+        except TypeError as error:
+            raise WebRuntimeError("capabilities must be an iterable of names") from error
+        if any(not isinstance(item, str) or not item or len(item) > 128 for item in self.capabilities):
+            raise WebRuntimeError("capability names must be non-empty text of at most 128 characters")
 
         try:
             self.source = self.entry.read_text(encoding="utf-8")
@@ -310,6 +312,10 @@ class ReaperWebApplication:
         )
         interpreter.globals.define("__reaper_web_json_encode", _json_encode)
         interpreter.globals.define(
+            "__reaper_web_escape_html",
+            lambda value: html.escape(str(value), quote=True),
+        )
+        interpreter.globals.define(
             "__reaper_web_render_template",
             lambda name, values: self.render_template(name, values),
         )
@@ -358,7 +364,7 @@ class ReaperWebApplication:
             authentication = raw[3] if len(raw) >= 4 else "none"
             capability = raw[4] if len(raw) >= 5 else None
             body_limit = raw[5] if len(raw) >= 6 else self.max_body_bytes
-            if authentication not in {"none", "bearer"}:
+            if not isinstance(authentication, str) or authentication not in {"none", "bearer"}:
                 raise WebRuntimeError(f"route {index} authentication must be 'none' or 'bearer'")
             if capability is not None and (
                 not isinstance(capability, str) or not capability or len(capability) > 128
@@ -373,7 +379,7 @@ class ReaperWebApplication:
         if not isinstance(name, str) or not name or len(name) > 128:
             raise WebRuntimeError("template name must be non-empty text")
         relative = Path(name)
-        if relative.is_absolute() or relative.suffix.casefold() not in {".html", ".txt"}:
+        if "\\" in name or relative.is_absolute() or relative.suffix.casefold() not in {".html", ".txt"}:
             raise WebRuntimeError("templates must be relative .html or .txt files")
         if any(part in {"", ".", ".."} for part in relative.parts):
             raise WebRuntimeError("template path traversal is not allowed")
@@ -381,6 +387,11 @@ class ReaperWebApplication:
         if template_root.is_symlink():
             raise WebRuntimeError("template directory must not be a symbolic link")
         target = template_root / relative
+        current = template_root
+        for part in relative.parts:
+            current = current / part
+            if current.is_symlink():
+                raise WebRuntimeError("template symlink traversal is not allowed")
         try:
             resolved = target.resolve(strict=True)
         except OSError as error:
@@ -582,7 +593,7 @@ class ReaperWebApplication:
                 if not self.bearer_token:
                     return self._error_response(503, "bearer_auth_not_configured")
                 authorization = request_headers.get("authorization", "")
-                supplied = authorization[7:] if authorization.startswith("Bearer ") else ""
+                supplied = authorization[7:] if authorization[:7].casefold() == "bearer " else ""
                 if not supplied or not hmac.compare_digest(supplied, self.bearer_token):
                     return WebResponse(
                         401,
@@ -771,6 +782,8 @@ def create_server(
         def _serve(self) -> None:
             self.close_connection = True
             try:
+                if self.request_version != "HTTP/1.1":
+                    raise WebRuntimeError("only HTTP/1.1 requests are supported")
                 headers = self._collect_headers()
                 if self.command is None or self.path is None:
                     raise WebRuntimeError("request line is incomplete")
