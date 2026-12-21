@@ -15,7 +15,7 @@ Application Forge is the requirement-to-evidence engineering service for Reaper-
 4. a repair DAG that distinguishes scaffoldable assets, registered bounded adapters, missing domain engines, runner work and independent review;
 5. a bounded project scaffold (manifest, normalized requirements, requirements documentation, acceptance matrix, repair plan and eligible adapter wrappers).
 
-The five domain identifiers `publish`, `visual`, `audio`, `motion` and `foundry` align with the Reaper offline content-suite taxonomy. The versioned `offline_content_catalog.v1.json` contains 50 source-tool profiles and 200 capability statements derived from the user-supplied Autarky encyclopedia, including separate Blender 3D and Grease Pencil profiles and an Audacity effects-stack profile. Application Forge records this catalog's SHA-256 in every decomposition result and preserves source-tool/feature IDs in downstream requirements.
+The five domain identifiers `publish`, `visual`, `audio`, `motion` and `foundry` align with the Reaper offline content-suite taxonomy. The `audio` row is an ownership/catalogue classification, not a Reaper implementation claim; VentuSample owns audio generation and DSP. The versioned `offline_content_catalog.v1.json` contains 50 source-tool profiles and 200 capability statements derived from the user-supplied Autarky encyclopedia, including separate Blender 3D and Grease Pencil profiles and an Audacity effects-stack profile. Application Forge records this catalog's SHA-256 in every decomposition result and preserves source-tool/feature IDs in downstream requirements.
 
 ## Request and operations
 
@@ -37,9 +37,9 @@ An inventory artifact is a caller-reported relative path, kind, requirement mapp
 
 ## Generation and repair behavior
 
-Scaffolding returns file contents and SHA-256 hashes in memory; it never writes files. The receiving host must validate paths under a user-selected workspace root, reject symlink/path traversal and reserved locations, show a review diff, and ask for explicit approval before any write.
+Scaffolding returns file contents and SHA-256 hashes in memory; it never writes files. Every new scaffold includes an initially empty `.reaper/application-forge-evidence.json` map defined by `schemas/reaper.application-forge-evidence.v1.schema.json`. As features are implemented, link each contract/source/test/docs artifact to its stable requirement ID. Add check records with exact commit SHA and every applicable target; DAK's local scanner recomputes the file digests but does not attest the claimed check outcomes. The receiving host must validate paths under a user-selected workspace root, reject symlink/path traversal and reserved locations, show a review diff, and ask for explicit approval before any write.
 
-The generator emits `.rpr` adapters only for task-level operations already implemented in Reaper Content Foundry: font CSS/coverage manifests, Markdown and CSV serialization, primitive SVG, procedural PNG, short PCM WAV signals, FFmpeg argument plans, read-only local-tool inventory and local neural invocation plans. These adapters do not replace FontForge, LibreOffice, Scribus, GIMP, Krita, Blender, CAD systems, a DAW, an NLE, local model inference, a password vault or an encrypted-volume implementation.
+The generator emits `.rpr` adapters only for task-level operations already implemented in Reaper Content Foundry: font CSS/coverage manifests, Markdown and CSV serialization, primitive SVG, procedural PNG, FFmpeg argument plans, read-only local-tool inventory and local neural invocation plans. Audio is recognized as a separate content domain whose canonical owner is VentuSample; Application Forge may preserve audio requirements in its plans, but it registers no local audio renderer or WAV-generation adapter. Its owner-aware route is metadata only and does not itself dispatch. A separate `RPR-FED-005 / ventusample.audio` backend path exists with specified maturity and a narrow tested path; it is governed independently and does not transfer audio implementation ownership to Reaper. These adapters do not replace FontForge, LibreOffice, Scribus, GIMP, Krita, Blender, CAD systems, a DAW, an NLE, local model inference, a password vault or an encrypted-volume implementation.
 
 If a feature has no registered executable recipe, the plan requests a real domain engine or a separately qualified generator. It does not create a fake success function, no-op source file, placeholder codec or untested stub. If its description or acceptance criteria are missing, implementation is explicitly deferred.
 
@@ -55,7 +55,7 @@ A Reaper manifest or `.rpr` program cannot grant DAK capabilities. OS, filesyste
 
 Implemented in this bounded increment: requirement validation, dependency-cycle detection, evidence-gap classification, current-commit/target check matching, deterministic repair DAG, bounded scaffold generation and adapters over existing Content Foundry tasks.
 
-Not implemented here: local repository scanning, hash recomputation, signed attestations, arbitrary domain-specific source generation, build/test execution, autonomous repair application, transactional DAK writes, a native DAK GUI or feature parity for the five content applications.
+Not implemented here: local repository scanning, hash recomputation, signed attestations, arbitrary domain-specific source generation, build/test execution, autonomous repair application, transactional DAK writes, a native DAK GUI or full feature parity across the content suite. The audio row remains VentuSample-owned and is not implemented by Reaper.
 
 Next increments:
 
@@ -64,7 +64,7 @@ Next increments:
 3. **PlanIR adapter:** bridge the repair DAG to existing `Prossee`/`Dropaul` planning without duplicating schedulers; retain preconditions, postconditions, budgets, cancellation and audit.
 4. **Generation providers:** connect approved local model/template providers behind deterministic interfaces, output sandboxing, policy checks and compiler/test gates; no remote API is assumed.
 5. **DAK workbench:** present requirements, gaps, repair plan, file diffs and approval gates in the native application shell; stage approved writes transactionally.
-6. **Five content-suite vertical slices:** implement and prove one feature at a time against documented reference workflows, formats and target-specific acceptance fixtures. No suite-wide parity claim before all required features pass.
+6. **Content-suite vertical slices:** route audio implementation to VentuSample; implement other features only within their named canonical owners and prove one feature at a time against documented workflows, formats and target-specific acceptance fixtures. No suite-wide parity claim before all required owner-specific features pass.
 
 ## Verification
 
@@ -98,3 +98,10 @@ To derive requirements for every visual tool profile in the supplied encyclopedi
 Set `source_tool_ids` to a unique subset to focus the request. When omitted, every profile in the selected domain is expanded. Each capability becomes one requirement with a stable `tool-id.feature-id`, acceptance starter set, source provenance, and a ready-to-submit follow-on `analyze` request. The initial acceptance statements are scaffolding: each feature still needs product-specific fixtures, file-format conformance tests, interaction tests and a parity decision before implementation can be certified.
 
 The catalog is a functional target map, not a dependency recommendation list. Licensing, edition availability, supported file formats and platform compatibility require independent review; no upstream code, assets, installers, model weights or proprietary content are copied. The JetBrains row intentionally preserves the source document's grouped entry while requiring edition/licensing verification for each IDE.
+
+
+## DAK local workspace scanning
+
+The DAK host can scan a project without network access using `dakos reaper forge --input request.json --workspace-root ./project`. It reads the local Git HEAD and the workspace evidence map, rejects symlinks and unsafe paths, and recomputes SHA-256 for every listed artifact before replacing any caller-provided inventory. The scanner returns an empty inventory when the evidence map is absent rather than inferring completeness from filenames.
+
+The scanner can verify file existence, paths and hashes. Check records remain caller-reported metadata; signed runner identity, GitHub Actions attestation verification and revocation are separate trust services. A successful inventory analysis is never release certification by itself.

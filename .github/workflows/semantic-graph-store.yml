@@ -1,0 +1,56 @@
+name: Semantic graph snapshot store v1
+
+on:
+  push:
+    branches: [main, "feat/**", "integration/**"]
+    paths:
+      - "reaper/semantic_graph.py"
+      - "reaper/semantic_impact.py"
+      - "reaper/semantic_store.py"
+      - "reaper/processor_fabric.py"
+      - "tests/test_processor_fabric.py"
+      - "tests/test_semantic_graph.py"
+      - "tests/test_semantic_impact.py"
+      - "tests/test_semantic_store.py"
+      - "selfhost/semantic_store_contract*.rpr"
+      - "docs/SEMANTIC_GRAPH_STORE_V1.md"
+      - ".github/workflows/semantic-graph-store.yml"
+  pull_request:
+    paths:
+      - "reaper/semantic_graph.py"
+      - "reaper/semantic_impact.py"
+      - "reaper/semantic_store.py"
+      - "reaper/processor_fabric.py"
+      - "tests/test_processor_fabric.py"
+      - "tests/test_semantic_graph.py"
+      - "tests/test_semantic_impact.py"
+      - "tests/test_semantic_store.py"
+      - "selfhost/semantic_store_contract*.rpr"
+      - "docs/SEMANTIC_GRAPH_STORE_V1.md"
+      - ".github/workflows/semantic-graph-store.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  semantic-graph-store:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Reaper
+        run: python -m pip install -e .
+      - name: Verify Reaper-native transaction admission
+        run: python -m reaper selfhost/semantic_store_contract_tests.rpr
+      - name: Verify semantic graph decoding
+        run: python -m unittest discover -s tests -p "test_semantic_graph.py" -v
+      - name: Verify dependency invalidation
+        run: python -m unittest discover -s tests -p "test_semantic_impact.py" -v
+      - name: Verify processor fabric snapshot integration
+        run: python -m unittest discover -s tests -p "test_processor_fabric.py" -v
+      - name: Verify transactional snapshot persistence
+        run: python -m unittest discover -s tests -p "test_semantic_store.py" -v

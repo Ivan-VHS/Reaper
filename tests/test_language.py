@@ -6,9 +6,21 @@ from reaper import ExecutionLimitError, Interpreter, LexError, ParseError, Reape
 from reaper.lexer import tokenize
 from reaper.parser import parse
 from reaper.operator_registry import OPERATOR_COUNT, operator_catalog, glyph_for_id, operator_by_glyph
+from reaper.diagnostic_catalog import diagnose_exception
 
 
 class LexerTests(unittest.TestCase):
+    def test_mood_vocabulary_stays_contextual_and_exact(self) -> None:
+        for modifier in MOOD_MODIFIERS:
+            with self.subTest(modifier=modifier):
+                tree = parse(f'{modifier} craft marked() {{ yield "ok" }}')
+                self.assertEqual(tree.children[0].metadata["mood_modifiers"], (modifier,))
+        self.assertEqual(mood_modifier_family("ultra"), "intensity")
+        self.assertEqual(mood_modifier_family("melancholic"), "negative")
+        self.assertEqual(mood_modifier_family("joyful"), "positive")
+        self.assertEqual(mood_modifier_family("superhappy"), "compound")
+        self.assertIsNone(mood_modifier_family("joyfull"))
+
     def test_russian_keyword_aliases(self) -> None:
         tokens = tokenize("""пусть число := истина
 переменная сумма := 0
@@ -117,6 +129,20 @@ class LexerTests(unittest.TestCase):
 
 
 class ParserTests(unittest.TestCase):
+    def test_mood_modifier_combinations_are_validated(self) -> None:
+        tree = parse("ultra happy craft ready() { yield true }")
+        declaration = tree.children[0]
+        self.assertEqual(declaration.metadata["mood_modifiers"], ("ultra", "happy"))
+        self.assertEqual(declaration.metadata["mood_profile"]["result_contract"], "truthy")
+        with self.assertRaisesRegex(ParseError, "positive and negative"):
+            parse("happy sad craft conflicted() { yield true }")
+        with self.assertRaisesRegex(ParseError, "only one intensity"):
+            parse("ultra hyper craft overloaded() { yield true }")
+
+    def test_mood_words_remain_valid_identifiers(self) -> None:
+        tree = parse("happy()")
+        self.assertEqual(tree.children[0].children[0].value, "happy")
+
     def test_malformed_declaration_has_location(self) -> None:
         with self.assertRaisesRegex(ParseError, r"<memory>:1:"):
             parse("make x = 2")
@@ -124,6 +150,29 @@ class ParserTests(unittest.TestCase):
     def test_attempt_requires_recover_or_finally(self) -> None:
         with self.assertRaisesRegex(ParseError, "needs a 'recover' or 'finally'"):
             parse('attempt { emit "body" }')
+
+    def test_list_and_map_literals_parse_into_distinct_nodes(self) -> None:
+        tree = parse(
+            'make values := [1, 2, 3]\n'
+            'make metadata := {"name": "Reaper", "version": 1}\n'
+        )
+        found: list[object] = []
+
+        def visit(node: object) -> None:
+            if getattr(node, "kind", None) in {"list", "map"}:
+                found.append(node)
+            for child in getattr(node, "children", None) or []:
+                visit(child)
+
+        visit(tree)
+        self.assertEqual([node.kind for node in found], ["list", "map"])
+        self.assertEqual(len(found[0].children or []), 3)
+        self.assertEqual(len(found[1].children or []), 4)
+
+    def test_nested_collection_literals_parse(self) -> None:
+        parse(
+            'make value := [1, {"inner": [2, 3]}, 4]\n'
+        )
 
 
 class OperatorRegistryTests(unittest.TestCase):
@@ -148,6 +197,44 @@ class OperatorRegistryTests(unittest.TestCase):
 
 
 class RuntimeTests(unittest.TestCase):
+    def test_mood_modifiers_work_in_treewalk_and_vm(self) -> None:
+        source = """
+        happy craft greeting() { yield "hello" }
+        sad craft empty_result() { yield nothing }
+        super craft boolean_result() { yield true }
+        superhappy craft ready() { yield true }
+        supersad craft blocked() { yield false }
+        ultra joyful craft energetic() { yield "bright" }
+        melancholic craft rainy() { yield "rain" }
+        emit mood_of(greeting)["valence"]
+        emit mood_of(energetic)["intensity"]
+        emit mood_of(rainy)["descriptors"][0]
+        emit mood_of(ready)["result_contract"]
+        """
+        expected = ["positive", "ultra", "melancholic", "true"]
+        for engine in ("treewalk", "vm"):
+            output: list[str] = []
+            Interpreter(output=output.append).run(source, engine=engine)
+            self.assertEqual(output, expected, engine)
+
+    def test_mood_result_contracts_are_enforced_in_both_engines(self) -> None:
+        invalid_sources = (
+            'happy craft not_happy() { yield "" }\nemit not_happy()',
+            'sad craft not_sad() { yield true }\nemit not_sad()',
+            'super craft not_boolean() { yield 1 }\nemit not_boolean()',
+            'superhappy craft not_true() { yield false }\nemit not_true()',
+            'supersad craft not_false() { yield true }\nemit not_false()',
+        )
+        for engine in ("treewalk", "vm"):
+            for source in invalid_sources:
+                with self.subTest(engine=engine, source=source):
+                    with self.assertRaisesRegex(ReaperRuntimeError, "mood contract"):
+                        Interpreter(output=lambda _line: None).run(source, engine=engine)
+
+    def test_descriptors_do_not_change_return_values(self) -> None:
+        source = 'melancholic craft text_value() { yield "still text" }\nemit text_value()'
+        self.assertEqual(self.capture(source), ["still text"])
+
     def capture(self, source: str, max_steps: int = 100_000) -> list[str]:
         output: list[str] = []
         Interpreter(output=output.append, max_steps=max_steps).run(source)
@@ -301,9 +388,128 @@ class RuntimeTests(unittest.TestCase):
             Interpreter(output=output.append).run(source, engine=engine)
             self.assertEqual(output, ["true"], engine)
 
+    def test_typed_recovery_matches_only_its_failure_kind_in_both_engines(self) -> None:
+        source = """
+        attempt {
+            glitch("temporary upstream timeout")
+        } recover bug bug_failure {
+            emit "wrong-handler"
+        } recover glitch failure {
+            emit error_kind(failure)
+            emit error_code(failure)
+            emit error_retryable(failure)
+            emit error_severity(failure)
+            emit error_action(failure)
+        } recover failure {
+            emit "catch-all"
+        } finally {
+            emit "cleanup"
+        }
+        """
+        expected = [
+            "glitch",
+            "RPR-G0100",
+            "true",
+            "warning",
+            "retry-with-bounded-backoff",
+            "cleanup",
+        ]
+        for engine in ("treewalk", "vm"):
+            output: list[str] = []
+            Interpreter(output=output.append).run(source, engine=engine)
+            self.assertEqual(output, expected, engine)
+
+    def test_typed_failure_constructors_have_distinct_semantics(self) -> None:
+        cases = {
+            "error": ("RPR-R0100", "false", "inspect"),
+            "bug": ("RPR-B0100", "false", "inspect-source"),
+            "mistake": ("RPR-M0100", "false", "correct-input"),
+            "fault": ("RPR-F0100", "true", "restore-resource-or-environment"),
+            "flaw": ("RPR-L0100", "false", "review-invariant-or-design"),
+            "defect": ("RPR-D0100", "false", "repair-component-contract"),
+            "blunder": ("RPR-U0100", "false", "correct-call-sequence"),
+            "screwup": ("RPR-S0100", "false", "correct-procedure"),
+            "issue": ("RPR-I0100", "false", "triage-condition"),
+        }
+        for kind, (code, retryable, action) in cases.items():
+            source = f'''
+            attempt {{ {kind}("sample {kind}") }}
+            recover {kind} failure {{
+                emit error_kind(failure)
+                emit error_code(failure)
+                emit error_retryable(failure)
+                emit error_action(failure)
+            }}
+            '''
+            for engine in ("treewalk", "vm"):
+                output: list[str] = []
+                Interpreter(output=output.append).run(source, engine=engine)
+                self.assertEqual(output, [kind, code, retryable, action], (kind, engine))
+
+    def test_typed_failure_codes_and_severities_reach_diagnostic_catalog(self) -> None:
+        expected = {
+            "error": ("RPR-R0100", "error"),
+            "bug": ("RPR-B0100", "error"),
+            "glitch": ("RPR-G0100", "warning"),
+            "mistake": ("RPR-M0100", "error"),
+            "fault": ("RPR-F0100", "error"),
+            "flaw": ("RPR-L0100", "error"),
+            "defect": ("RPR-D0100", "error"),
+            "blunder": ("RPR-U0100", "error"),
+            "screwup": ("RPR-S0100", "error"),
+            "issue": ("RPR-I0100", "warning"),
+        }
+        for kind, (code, severity) in expected.items():
+            with self.assertRaises(ReaperRuntimeError) as raised:
+                Interpreter().run(f'{kind}("diagnostic check")')
+            diagnostic = diagnose_exception(raised.exception)
+            self.assertEqual(diagnostic.code, code, kind)
+            self.assertEqual(diagnostic.severity, severity, kind)
+
+    def test_typed_recovery_does_not_swallow_other_failure_kinds(self) -> None:
+        for engine in ("treewalk", "vm"):
+            output: list[str] = []
+            with self.assertRaisesRegex(ReaperRuntimeError, "glitch: offline"):
+                Interpreter(output=output.append).run(
+                    'attempt { glitch("offline") } recover bug failure { emit "wrong" } '
+                    'finally { emit "cleanup" }',
+                    engine=engine,
+                )
+            self.assertEqual(output, ["cleanup"], engine)
+
+    def test_typed_recovery_catch_all_must_be_last(self) -> None:
+        with self.assertRaisesRegex(ParseError, "catch-all"):
+            parse(
+                'attempt { bug("x") } recover failure { emit "all" } '
+                'recover bug specific { emit "bug" }'
+            )
+
+    def test_raise_and_fail_are_english_aliases_for_throw(self) -> None:
+        for keyword in ("raise", "fail"):
+            for engine in ("treewalk", "vm"):
+                output: list[str] = []
+                source = f'''
+                attempt {{ {keyword} "manual failure" }}
+                recover failure {{ emit error_kind(failure) }}
+                '''
+                Interpreter(output=output.append).run(source, engine=engine)
+                self.assertEqual(output, ["error"], (keyword, engine))
+
     def test_throw_requires_a_value(self) -> None:
         with self.assertRaisesRegex(ParseError, "expected a value after 'throw'"):
             parse("throw")
+
+    def test_fixed_width_declarations_match_treewalk_and_vm(self) -> None:
+        source = """
+        make count: i8 := 127
+        emit count
+        """
+        self.assert_both_engines(source, ["127"])
+        for engine in ("treewalk", "vm"):
+            with self.subTest(engine=engine), self.assertRaisesRegex(
+                ReaperRuntimeError, "outside the i8 range"
+            ):
+                self.run_source("make count: i8 := 128", engine)
 
     def test_each_and_range(self) -> None:
         source = """
