@@ -41,7 +41,7 @@ The project is actively evolving. The distinctions below matter when choosing Re
 | Reaper Studio | Tk desktop IDE for .rpr and .ka | IDE availability does not imply backend parity |
 | LSP and DAP | Editor protocol services | Capabilities are tracked separately |
 | Native C17 compiler | Checked IR and limited lowering path | Partial; not full language, ABI or runtime parity |
-| Direct x86-64 Typed IR backend | Experimental verified Typed IR v1 to ELF64 ET_REL machine-code slice | One parameter-free function/one block with i64/u32 operations; no general source AOT or DAK DABI64 parity |
+| Typed IR v2 contracts | Additive native effect/capability and ownership/region verifier over Typed IR v1 | Partial; no source producer, move/borrow data-flow proof or v2 backend consumer yet |
 | VOLT//15 backend | Intrinsic-gated native subset | Not a general-purpose native backend |
 
 The Python tree-walk runtime is retained as a temporary compatibility implementation and differential reference. It is not the normative definition of Reaper and should not be mistaken for the final production runtime. Native implementations must establish compatibility with tests rather than inherit it by assertion.
@@ -110,7 +110,7 @@ See [AETHER-2X power policy ABI](docs/AETHER_2X_POWER_CONTROL.md).
 
 ## Documentation and contribution
 
-- [Four-Lens Improvement Guard](docs/NEURO_IMPROVEMENT_GUARD_V1.md)
+- [Multi-language native expansion](docs/REAPER_MULTILANGUAGE_NATIVE_EXPANSION_V1_RU.md)
 - [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
 - [Five-language convergence](docs/REAPER_FIVE_LANGUAGE_CONVERGENCE_V1_RU.md)
 - [Feature matrix](docs/FEATURES.md)

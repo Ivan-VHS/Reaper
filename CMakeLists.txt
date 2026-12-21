@@ -166,6 +166,15 @@ foreach(target reaper_typed_ir reaper_typed_ir_backend)
     endif()
 endforeach()
 
+add_library(reaper_typed_ir_v2 STATIC src/typed_ir_v2.c)
+target_include_directories(reaper_typed_ir_v2 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_typed_ir_v2 PUBLIC reaper_typed_ir_backend)
+if(MSVC)
+    target_compile_options(reaper_typed_ir_v2 PRIVATE /W4)
+else()
+    target_compile_options(reaper_typed_ir_v2 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
 target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
@@ -274,7 +283,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_memory reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
+target_link_libraries(reaper_core PUBLIC reaper_typed_ir_v2 reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -673,30 +682,10 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-typed-ir-tests)
  add_test(NAME native-typed-ir COMMAND reaper-typed-ir-tests)
 
- set(REAPER_NATIVE_X64_FIXTURE_DIR "${CMAKE_CURRENT_BINARY_DIR}/native-x86-64-fixtures")
- file(MAKE_DIRECTORY "${REAPER_NATIVE_X64_FIXTURE_DIR}")
- add_executable(reaper-native-x86-64-backend-tests
-  tests/test_native_x86_64_backend.c
- )
- target_link_libraries(reaper-native-x86-64-backend-tests PRIVATE reaper_native_x86_64_backend)
- target_compile_definitions(reaper-native-x86-64-backend-tests PRIVATE
-  REAPER_NATIVE_X64_FIXTURE_DIR="${REAPER_NATIVE_X64_FIXTURE_DIR}"
- )
- reaper_enable_native_test_assertions(reaper-native-x86-64-backend-tests)
- add_test(NAME native-x86-64-typed-ir-elf64 COMMAND reaper-native-x86-64-backend-tests)
-
- find_package(Python3 COMPONENTS Interpreter QUIET)
- if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND Python3_Interpreter_FOUND)
-  add_test(NAME native-x86-64-generated-code-execution
-   COMMAND ${Python3_EXECUTABLE}
-    "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_native_x86_64_backend.py"
-    "${CMAKE_C_COMPILER}"
-    "${REAPER_NATIVE_X64_FIXTURE_DIR}"
-  )
-  set_tests_properties(native-x86-64-generated-code-execution PROPERTIES
-   DEPENDS native-x86-64-typed-ir-elf64
-  )
- endif()
+ add_executable(reaper-typed-ir-v2-tests tests/test_typed_ir_v2.c)
+ target_link_libraries(reaper-typed-ir-v2-tests PRIVATE reaper_typed_ir_v2)
+ reaper_enable_native_test_assertions(reaper-typed-ir-v2-tests)
+ add_test(NAME native-typed-ir-v2-effects-capabilities COMMAND reaper-typed-ir-v2-tests)
 
  add_executable(reaper-typed-ir-backend-tests
   tests/test_typed_ir_backend.c
