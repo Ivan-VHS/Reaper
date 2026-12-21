@@ -1,16 +1,6 @@
-# Six Reaper application foundations for DAK
+# Reaper application shells and product foundations
 
-## 🧸 Kids’ Corner
-
-**What is this?** This folder contains six separate starter projects for Reaper-based applications. Think of them as six workbenches, each for a different job.
-
-**How do I use it?** Choose one application from the table, open its own directory, and read its own contract before trying anything.
-
-**Remember:** A starter project is not automatically a finished, installable app. Check each app’s own status and instructions.
-
-**Little dictionary:** application = a tool for one job; starter = a beginning; status = what is ready today.
-
-Six independent Reaper-language application foundations live here:
+This directory contains six core Reaper-language application foundations plus three separately scoped Reaper shell/policy workspaces. They are starter foundations with deterministic domain functions and local demonstrations, not completed or installable applications.
 
 | Product | Responsibility |
 |---|---|
@@ -18,12 +8,15 @@ Six independent Reaper-language application foundations live here:
 | Pomni | Notes, tasks, reminders and personal knowledge |
 | LoLo | Local communication, consent-aware drafts and branch-preserving thread archive |
 | PePe | File and digital-asset organization |
-| Hyper-kinetic Charge | Telemetry, performance recommendations and approved profile controls |
-| Judo | Permission review, capability-change requests and security-posture reporting |
+| Hyper-kinetic Charge | Read-only telemetry and safe performance recommendations |
+| Judo | Permission review and security-posture reporting |
+| Reaper Studio Experience | Design-system profiles, responsive constructors and evidence-governed evolution |
+| VHS Foundry | Language intake, adapter registry, provenance and sandbox-gated execution planning |
+| MEMENTO | Local-first reminder, digest and attention-policy workspace |
 
 ## Layout and ownership
 
-Each product owns its own directory and versioned application contract:
+Six core product foundations own their domain directories and versioned application contracts. The repository also contains Reaper Studio Experience, VHS Foundry and the MEMENTO policy workspace; these have separate shell contracts and remain at their declared foundation/partial maturity:
 
 - `domain.rpr` — pure, deterministic domain and policy functions;
 - `main.rpr` — local demonstration entry point;

@@ -301,20 +301,37 @@ int reaper_ui_grid_plan(size_t item_count, double minimum_item_width, double gap
     return 1;
 }
 
+int reaper_ui_resolve_shell_layout(double viewport_width, double viewport_height, int request_inspector, int reduce_motion, ReaperUiShellLayout *layout) {
+    ReaperUiShellLayout resolved;
+    if (layout == NULL ||
+        !finite_between(viewport_width, 320.0, 16384.0) ||
+        !finite_between(viewport_height, 240.0, 16384.0) ||
+        (request_inspector != 0 && request_inspector != 1) ||
+        (reduce_motion != 0 && reduce_motion != 1)) return 0;
 
-int reaper_ui_accessible_target_extent(double preferred_logical, double display_scale,
-                                       double minimum_physical_px, double *resolved_logical) {
-    double minimum_logical;
-    double result;
-    if (resolved_logical == NULL ||
-        !finite_between(preferred_logical, 0.0, REAPER_UI_GEOMETRY_MAX) ||
-        !finite_between(display_scale, 0.25, 8.0) ||
-        !finite_between(minimum_physical_px, 24.0, 128.0)) return 0;
+    if (!reaper_ui_breakpoint_for_width(viewport_width, &resolved.breakpoint)) return 0;
+    resolved.sidebar_width = 0.0;
+    resolved.inspector_width = 0.0;
+    resolved.compact_navigation = 0;
+    resolved.inspector_visible = 0;
+    resolved.motion_duration_ms = 120u;
 
-    minimum_logical = minimum_physical_px / display_scale;
-    if (!isfinite(minimum_logical)) return 0;
-    result = preferred_logical < minimum_logical ? minimum_logical : preferred_logical;
-    if (!finite_between(result, 0.0, REAPER_UI_GEOMETRY_MAX)) return 0;
-    *resolved_logical = result;
+    if (resolved.breakpoint == REAPER_UI_BREAKPOINT_NARROW) {
+        resolved.compact_navigation = 1;
+        resolved.motion_duration_ms = 80u;
+    } else {
+        resolved.sidebar_width = resolved.breakpoint == REAPER_UI_BREAKPOINT_MEDIUM ? 208.0 : 240.0;
+    }
+
+    if (request_inspector && resolved.breakpoint == REAPER_UI_BREAKPOINT_WIDE && viewport_width >= 1440.0) {
+        resolved.inspector_width = 300.0;
+        resolved.inspector_visible = 1;
+    }
+
+    resolved.content_width = viewport_width - resolved.sidebar_width - resolved.inspector_width;
+    if (resolved.content_width < 320.0) return 0;
+
+    if (reduce_motion) resolved.motion_duration_ms = 0u;
+    *layout = resolved;
     return 1;
 }
