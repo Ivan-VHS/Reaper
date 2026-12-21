@@ -21,6 +21,10 @@
 
 The root [README](../README.md) describes the language, current implementation maturity, build entry point and engineering boundaries. The [Reaper Studio screenshot](../assets/screenshots/reaper-studio.png) shows the editor/workbench UI; terminal and toolchain illustrations remain supplementary previews, not proof of backend completeness.
 
+- [Five line concepts expansion v1](LINE_CONCEPTS_EXPANSION_V1_RU.md) — separate failure policy, structured errors, Hollow concept state, explicit scene navigation and checked calculation pipeline modules.
+
+- [30-example concept gallery](CONCEPT_GALLERY_30_V1_RU.md) — 30 standalone executable examples expanding Failure, Error, Hollow, Scene and Calculation flows.
+
 ## Domain workflow profiles
 
 - [Akira World IR v1](AKIRA_WORLD_IR_V1_RU.md) — Reaper-domain policy, C17 JSON loader/verifier, stable-ID lookup API, CLI validator and continuity-aware Story IR for the manga and film.
