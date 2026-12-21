@@ -1,4 +1,5 @@
 name: Reaper Web Conformance
+# The three-browser matrix consumes only the CMake-generated package and its hashed WASM artifact.
 
 on:
   pull_request:
