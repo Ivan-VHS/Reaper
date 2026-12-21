@@ -70,6 +70,48 @@ static int linear_range_valid(uint32_t offset, uint64_t size) {
     return memory_size != 0u && offset != 0u && end >= offset && end <= memory_size;
 }
 
+static int linear_span_valid(const void *pointer, size_t length) {
+    const uint64_t memory_size = linear_memory_bytes();
+    const uint64_t start = (uint64_t)(uintptr_t)pointer;
+    const uint64_t end = start + (uint64_t)length;
+    if (length == 0u) return pointer == NULL || (memory_size != 0u && start <= memory_size);
+    return pointer != NULL && memory_size != 0u && end >= start && end <= memory_size;
+}
+
+static int document_pointer_ranges_valid(const ReaperWebDocument *document) {
+    size_t node_index;
+    if (document->nodes == NULL || document->node_count == 0u ||
+        document->node_count > REAPER_WEB_PLAN_MAX_NODES ||
+        !linear_span_valid(document->nodes, document->node_count * sizeof(*document->nodes))) {
+        return 0;
+    }
+
+    for (node_index = 0u; node_index < document->node_count; ++node_index) {
+        const ReaperWebNode *node = &document->nodes[node_index];
+        size_t property_index;
+        if (node->property_count > REAPER_WEB_PLAN_MAX_PROPERTIES ||
+            node->style_count > REAPER_WEB_PLAN_MAX_STYLES ||
+            node->handler_count > REAPER_WEB_PLAN_MAX_EVENTS ||
+            !linear_span_valid(node->text.data, node->text.length) ||
+            (node->property_count != 0u &&
+             !linear_span_valid(node->properties, node->property_count * sizeof(*node->properties))) ||
+            (node->style_count != 0u &&
+             !linear_span_valid(node->styles, node->style_count * sizeof(*node->styles))) ||
+            (node->handler_count != 0u &&
+             !linear_span_valid(node->handlers, node->handler_count * sizeof(*node->handlers)))) {
+            return 0;
+        }
+        for (property_index = 0u; property_index < node->property_count; ++property_index) {
+            const ReaperWebProperty *property = &node->properties[property_index];
+            if (property->value_kind == REAPER_WEB_VALUE_TEXT &&
+                !linear_span_valid(property->value.text.data, property->value.text.length)) {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
 uint32_t reaper_web_wasm_abi_version(void) {
     return REAPER_WEB_WASM_ABI_VERSION;
 }
@@ -101,6 +143,11 @@ uint32_t reaper_web_wasm_plan_build(
         !linear_range_valid(scratch_offset, scratch_bytes) ||
         !linear_range_valid(plan_offset, sizeof(ReaperWebRenderPlan)) ||
         !linear_range_valid(diagnostic_offset, sizeof(ReaperWebPlanDiagnostic))) {
+        return (uint32_t)REAPER_WEB_PLAN_INVALID_ARGUMENT;
+    }
+    if (instruction_capacity > REAPER_WEB_PLAN_MAX_INSTRUCTIONS ||
+        scratch_capacity > REAPER_WEB_PLAN_MAX_NODES * 2u + 1u ||
+        !document_pointer_ranges_valid((const ReaperWebDocument *)(uintptr_t)document_offset)) {
         return (uint32_t)REAPER_WEB_PLAN_INVALID_ARGUMENT;
     }
 
