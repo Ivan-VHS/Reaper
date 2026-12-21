@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "semantic-pragmatics-response-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "domain-integration-engineering",
+  "primary_language": "reaper",
+  "selected_languages": ["c", "cmake", "reaper"],
+  "rationale": "Reaper owns product policy and strict source contracts; C17 supplies bounded UTF-8 analysis and exact fixed-width integer checks."
+}

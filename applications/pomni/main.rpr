@@ -16,5 +16,7 @@ emit "[" ++ state ++ "] " ++ title
 emit "Remaining effort: " ++ text(remaining) ++ " minutes"
 emit "Project progress: " ++ text(progress) ++ "%"
 emit "Reminder: " ++ reminder
-emit "Planning: " ++ due ++ " | dependency: " ++ dependency
-emit "Capture intake: " ++ capture
+make task_gate := pomni["task_candidate_decision"]("POLITE_NEGATIVE_EXPECTATION", false)
+emit "Task extraction gate: " ++ task_gate
+make commitment_gate := pomni["task_commitment_review"]("POLITE_NEGATIVE_EXPECTATION", false, false)
+emit "Commitment review: " ++ commitment_gate

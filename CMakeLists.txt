@@ -369,7 +369,7 @@ reaper_add_source_module(reaper_language_services_objects
     src/ka_profile.c
     src/godra.c
     src/linguistic_system.c
-    src/style_fabric.c
+    src/linguistic_pragmatics.c
 )
 
 reaper_add_source_module(reaper_architecture_services_objects
@@ -799,10 +799,13 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-linguistic-system-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-linguistic-system-tests)
  add_test(NAME native-linguistic-system COMMAND reaper-linguistic-system-tests)
- add_executable(reaper-discourse-tests tests/test_discourse.c)
- target_link_libraries(reaper-discourse-tests PRIVATE reaper_discourse)
- reaper_enable_native_test_assertions(reaper-discourse-tests)
- add_test(NAME native-discourse-boundary-v1 COMMAND reaper-discourse-tests)
+ add_executable(reaper-linguistic-pragmatics-tests
+     tests/test_linguistic_pragmatics.c
+     src/linguistic_pragmatics.c
+ )
+ target_include_directories(reaper-linguistic-pragmatics-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+ reaper_enable_native_test_assertions(reaper-linguistic-pragmatics-tests)
+ add_test(NAME native-linguistic-pragmatics COMMAND reaper-linguistic-pragmatics-tests)
  add_executable(reaper-project-quality-tests tests/test_project_quality.c)
  target_link_libraries(reaper-project-quality-tests PRIVATE reaper_core)
  add_test(NAME native-project-quality COMMAND reaper-project-quality-tests)

@@ -18,3 +18,7 @@ emit "Omni launch state: " ++ launch_state
 emit "Workspace: " ++ workspace ++ " | health: " ++ health
 emit "Recovery: " ++ recovery
 emit "Mode: local-first; host effects require explicit grants"
+make message_gate := omni["message_action_gate"]("POLITE_NEGATIVE_EXPECTATION", false, true)
+emit "Message action gate: " ++ message_gate
+make risk_gate := omni["message_host_effect_gate"]("COMMAND", true, true, "high")
+emit "Host effect risk gate: " ++ risk_gate
