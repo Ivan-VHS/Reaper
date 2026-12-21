@@ -42,7 +42,7 @@ from .maza import MazaManager
 from .resources import ResourceError, ResourceHandle, ResourceManager
 from .token_catalog import token_catalog, token_info, token_is_reserved
 from .streaming import ResultValue, StreamValue
-from .functionalitet import FunctionalitetRegistry, build_functionalitet, functionalitet_kinds
+from . import diptera_runtime
 
 
 def _is_register_number(value: Any) -> bool:
@@ -835,17 +835,39 @@ class Interpreter:
         register("maza_refresh", self.maza.refresh, 1, 1)
         register("maza_detach", self.maza.detach, 1, 1)
 
-        # Functionalitet is a declarative capability model. Registering or enabling
-        # descriptors never executes host code or mutates the parser/compiler.
-        register("functionalitet", build_functionalitet, 1, 1)
-        register("functionalitet_register", self.functionalitet.register, 1, 1)
-        register("functionalitet_enable", self.functionalitet.enable, 1, 1)
-        register("functionalitet_disable", self.functionalitet.disable, 1, 1)
-        register("functionalitet_get", self.functionalitet.get, 1, 1)
-        register("functionalitet_list", self.functionalitet.list, 0, 0)
-        register("functionalitet_supports", self.functionalitet.supports, 2, 2)
-        register("functionalitet_extend", self.functionalitet.extend, 2, 2)
-        register("functionalitet_kinds", functionalitet_kinds, 0, 0)
+        register(
+            "ommatidator",
+            lambda value, facets: diptera_runtime.ommatidator(
+                value, facets, self.max_collection_items
+            ),
+            2,
+            2,
+        )
+        register(
+            "saccadator",
+            lambda current, candidate, reason: diptera_runtime.saccadator(
+                current, candidate, reason, self.max_text_length
+            ),
+            3,
+            3,
+        )
+        register(
+            "tarsator",
+            lambda value: diptera_runtime.tarsator(value, self.max_text_length),
+            1,
+            1,
+        )
+        register("halterator", diptera_runtime.halterator, 3, 3)
+        register("proboscidator", diptera_runtime.proboscidator, 2, 3)
+        register("refluxator", diptera_runtime.refluxator, 3, 3)
+        register(
+            "dipteral_pool",
+            lambda values, workers: diptera_runtime.dipteral_pool(
+                values, workers, self.max_collection_items
+            ),
+            2,
+            2,
+        )
 
         def sequence(value: Any) -> Any:
             if not isinstance(value, (list, tuple, str, range)):
