@@ -1,0 +1,676 @@
+{
+  "schema": "ivhs.ecosystem-contract-matrix.v1",
+  "version": "1.0.0",
+  "observed_at": "2026-12-15T21:12:00+02:00",
+  "coordinator": {
+    "project_id": "reaper",
+    "repository": "Ivan-VHS/Reaper",
+    "role": "language semantics, compiler compatibility and cross-project contract coordination"
+  },
+  "policy": {
+    "source_pins": "Every peer checkout is pinned to an immutable commit SHA and checked against the recorded Git object format.",
+    "abi": "ABI identity includes owner, major version, layout, calling convention, byte order and ownership rules. Similar names do not establish binary compatibility.",
+    "compatibility": "Breaking changes require a new major contract version or an explicitly reviewed adapter. Unknown versions fail closed.",
+    "reaper": "The Reaper reference runtime and VM must run the same normative conformance fixtures. Native lowering is a separate capability and must not be inferred from reference-runtime success.",
+    "hardware": "Separate ISA limits, ABI limits, address-domain limits and bounded implementation workspaces. Never label an implementation cap as a hardware maximum.",
+    "dependencies": "No floating branch or tag may serve as a reproducibility pin. Update source pins only through a reviewed lock refresh.",
+    "security": "Each project retains an independent security gate. The federation coordinator cannot convert a missing peer security gate into a pass.",
+    "promotion": "No automatic merge or branch-protection bypass. ABI, kernel, compiler, security, dependency-lock and release-provenance changes require independent human review."
+  },
+  "repositories": [
+    {
+      "id": "reaper",
+      "repository": "Ivan-VHS/Reaper",
+      "default_branch": "main",
+      "source_revision": "ef0065b84062bb38951ab9e34719b909c3793769",
+      "object_format": "sha1",
+      "role": "language-and-toolchain",
+      "authority": [
+        "Reaper language semantics",
+        "compiler and VM conformance",
+        "backend selection",
+        "cross-project contract coordination"
+      ],
+      "contract_artifacts": [
+        "federation/language-federation.v1.json",
+        ".architecture/backend-federation.v1.json",
+        "include/reaper/dabi64.h",
+        "docs/DABI64_ABI.md",
+        "docs/DAK_DABI64_HOST.md",
+        "docs/QUALITY_REPEATABILITY_NATIVE.md",
+        "scripts/dependency_audit.py"
+      ],
+      "independent_gates": [
+        ".github/workflows/codeql.yml",
+        ".github/workflows/secret-scan.yml",
+        ".github/workflows/security-assurance.yml",
+        ".github/workflows/workflow-static-analysis.yml"
+      ],
+      "security_coverage": "independent"
+    },
+    {
+      "id": "pytyliki",
+      "repository": "Ivan-VHS/Pytyliki",
+      "default_branch": "main",
+      "source_revision": "764db495163154cc022d73d529ef5ffc4d1d7f60",
+      "object_format": "sha1",
+      "role": "native-mechanisms-and-hardware-abi",
+      "authority": [
+        "C11 native mechanisms",
+        "fixed-width ABI layouts",
+        "target and memory-domain validation",
+        "CPU and SIMD primitives"
+      ],
+      "contract_artifacts": [
+        "src/interop.h",
+        "src/interop.c",
+        "src/kremniy_frontend.c",
+        "src/layout_contract.h",
+        "contracts/pytyliki-layout.v1.json",
+        "spec/abi-layout.v1.schema.json",
+        "spec/targets/x86_64-sysv64-freestanding-noalloc.v1.json",
+        "tools/check_elf64_conformance.sh",
+        ".github/workflows/abi-conformance-v1.yml"
+      ],
+      "independent_gates": [
+        ".github/workflows/codeql.yml",
+        ".github/workflows/secret-scan.yml",
+        ".github/workflows/security-assurance.yml",
+        ".github/workflows/abi-conformance-v1.yml"
+      ],
+      "security_coverage": "independent"
+    },
+    {
+      "id": "dak",
+      "repository": "Ivan-VHS/DAK",
+      "default_branch": "main",
+      "source_revision": "ff4d3a24e573c0a84ce168a0d69450a2d8853f19",
+      "object_format": "sha1",
+      "role": "operating-system-and-runtime",
+      "authority": [
+        "kernel and user-space boundary",
+        "DAK entry ABI",
+        "process and memory contracts",
+        "OS service and boot contracts"
+      ],
+      "contract_artifacts": [
+        "include/duckos/abi/dabi64.h",
+        "docs/abi/DABI64.md",
+        "contracts/targets/dak-kernel.v1.json",
+        ".github/workflows/reaper-contracts.yml",
+        ".github/workflows/dabi64.yml"
+      ],
+      "independent_gates": [
+        ".github/workflows/codeql.yml",
+        ".github/workflows/secret-scan.yml",
+        ".github/workflows/beelzebul.yml"
+      ],
+      "security_coverage": "independent"
+    },
+    {
+      "id": "oplague",
+      "repository": "Ivan-VHS/OPlague",
+      "default_branch": "main",
+      "source_revision": "2caabaeb9d882cb0d693f91e44dd514055ff1c3c",
+      "object_format": "sha1",
+      "role": "device-evidence-and-diagnostics",
+      "authority": [
+        "read-only device evidence",
+        "driver and package inspection",
+        "diagnostics adapters",
+        "SBOM inventory"
+      ],
+      "contract_artifacts": [
+        "crates/pytyliki-diagnostics-abi/src/diagnostics.rs",
+        "docs/PYTYLIKI_DIAGNOSTICS_ABI.md",
+        "tools/sbom_inventory.py",
+        "tests/test_sbom_inventory.py"
+      ],
+      "independent_gates": [
+        ".github/workflows/codeql.yml",
+        ".github/workflows/secret-scan.yml",
+        ".github/workflows/security-assurance.yml"
+      ],
+      "security_coverage": "independent"
+    },
+    {
+      "id": "ventusample",
+      "repository": "Ivan-VHS/VentuSample",
+      "default_branch": "main",
+      "source_revision": "7c67c73eb101a1556567732734646bd0665fd7cd",
+      "object_format": "sha1",
+      "role": "audio-and-dsp",
+      "authority": [
+        "audio-domain semantics",
+        "DSP algorithms",
+        "offline rendering",
+        "sample-pack formats and provenance"
+      ],
+      "contract_artifacts": [
+        "integrations/reaper/audio_contract.rpr",
+        "schemas/ventusample.pack.v1.schema.json",
+        ".github/workflows/native-audio-evidence.yml"
+      ],
+      "independent_gates": [
+        ".github/workflows/codeql.yml",
+        ".github/workflows/secret-scan.yml",
+        ".github/workflows/security-assurance.yml",
+        ".github/workflows/quality-repeatability-native.yml"
+      ],
+      "security_coverage": "independent"
+    },
+    {
+      "id": "kaskad",
+      "repository": "Ivan-VHS/Kaskad",
+      "default_branch": "main",
+      "source_revision": "c2b6f2f52fa170b1719874d976e4a4e80e4280ef",
+      "object_format": "sha1",
+      "role": "formal-mathematics-and-evidence",
+      "authority": [
+        "mathematical models",
+        "integer multiplicity evidence",
+        "formal conformance records"
+      ],
+      "contract_artifacts": [
+        "scripts/validate-k3-contract.mjs",
+        "docs/K3_INTEGER_MULTIPLICITY_EVIDENCE_STANDARD.md",
+        "schemas/k3-integer-multiplicity-evidence.v1.schema.json"
+      ],
+      "independent_gates": [
+        ".github/workflows/secret-scan.yml",
+        ".github/workflows/scientific-review-gate.yml"
+      ],
+      "security_coverage": "partial"
+    },
+    {
+      "id": "ynifed",
+      "repository": "Ivan-VHS/Ynifed",
+      "default_branch": "main",
+      "source_revision": "38d073ef4a03c401c074f3d17fe3849a4672ccc181bfd744d2388613245c9507",
+      "object_format": "sha256",
+      "role": "native-workstream-and-reaper-integration",
+      "authority": [
+        "native C11 workstreams",
+        "Reaper Nexus conformance",
+        "project-level integration maps"
+      ],
+      "contract_artifacts": [
+        "tests/reaper_contracts.rpr",
+        "tests/reaper_nexus_contracts.rpr",
+        ".github/workflows/reaper-nexus-conformance.yml"
+      ],
+      "independent_gates": [],
+      "security_coverage": "gap",
+      "security_gap": "No dedicated repository-level secret-history gate is present on the pinned main revision. A separate security-baseline pull request is open."
+    },
+    {
+      "id": "memento",
+      "repository": "Ivan-VHS/MEMENTO",
+      "default_branch": "main",
+      "source_revision": "930e2f0a558c12ebd388d3c403fe9225abb19320bd149b6f16e28594a7502e5f",
+      "object_format": "sha256",
+      "role": "memory-and-rift-artifacts",
+      "authority": [
+        "RIFT verification",
+        "memory artifact contracts",
+        "read-only project history and capsule records"
+      ],
+      "contract_artifacts": [
+        "tests/rift_contract_checks.rpr",
+        ".github/workflows/rift.yml"
+      ],
+      "independent_gates": [],
+      "security_coverage": "gap",
+      "security_gap": "No dedicated repository-level secret-history gate is present on the pinned main revision. A separate security-baseline pull request is open."
+    },
+    {
+      "id": "sam",
+      "repository": "Ivan-VHS/SAM",
+      "default_branch": "main",
+      "source_revision": "88aa318fcd6d8df1758b7b125d7d8fe57b23c7a255fcd45d48688d924f485810",
+      "object_format": "sha256",
+      "role": "ecosystem-governance-and-polyglot-contracts",
+      "authority": [
+        "cross-project governance",
+        "polyglot contract checks",
+        "agent proposal and merge policy"
+      ],
+      "contract_artifacts": [
+        "contracts/merge_gate.v1.json",
+        "scripts/validate_neuro_contracts.py",
+        ".github/workflows/polyglot-contracts.yml"
+      ],
+      "independent_gates": [],
+      "security_coverage": "gap",
+      "security_gap": "No dedicated repository-level secret-history gate is present on the pinned main revision. A separate security-baseline pull request is open."
+    },
+    {
+      "id": "kungen",
+      "repository": "Ivan-VHS/Kungen",
+      "default_branch": "main",
+      "source_revision": "d4e66f8efa20eda9db6f0375bb491036b5bc08a6bc48678915f55e7f3faa9da7",
+      "object_format": "sha256",
+      "role": "methodology-and-conformance-evidence",
+      "authority": [
+        "karate methodology",
+        "training and safety doctrine",
+        "documented conformance and recognition evidence"
+      ],
+      "contract_artifacts": [
+        "CONFORMANCE.md",
+        ".github/workflows/validate-docs.yml"
+      ],
+      "independent_gates": [],
+      "security_coverage": "gap",
+      "security_gap": "No dedicated repository-level secret-history gate is present on the pinned main revision. A separate security-baseline pull request is open."
+    },
+    {
+      "id": "ponble",
+      "repository": "Ivan-VHS/Ponble",
+      "default_branch": "main",
+      "source_revision": "024a9246e5c3e53fbb63453b639cd183004efd7b",
+      "object_format": "sha1",
+      "role": "minimal-project-bootstrap",
+      "authority": [
+        "repository identity and future project-specific contracts"
+      ],
+      "contract_artifacts": [
+        "README.md"
+      ],
+      "independent_gates": [],
+      "security_coverage": "gap",
+      "security_gap": "The pinned revision is a minimal README-only bootstrap. Do not assume a language, build system or runtime. A separate security-baseline pull request is open."
+    }
+  ],
+  "abi_profiles": [
+    {
+      "id": "reaper.module-c-abi.v1",
+      "owner": "reaper",
+      "contract_path": "include/reaper/dabi64.h",
+      "target": "64-bit process",
+      "calling_convention": "platform C ABI",
+      "value_layout": {
+        "name": "ReaperDabi64Value",
+        "size_bytes": 24,
+        "fields": [
+          {
+            "name": "kind",
+            "offset_bytes": 0,
+            "width_bits": 32
+          },
+          {
+            "name": "flags",
+            "offset_bytes": 4,
+            "width_bits": 32
+          },
+          {
+            "name": "payload",
+            "offset_bytes": 8,
+            "width_bits": 64
+          },
+          {
+            "name": "length",
+            "offset_bytes": 16,
+            "width_bits": 64
+          }
+        ]
+      },
+      "bounds": {
+        "arguments": 4096,
+        "value_bytes": 1048576,
+        "array_elements": 100000
+      },
+      "status": "implemented"
+    },
+    {
+      "id": "dak.entry-dabi64.v1",
+      "owner": "dak",
+      "contract_path": "include/duckos/abi/dabi64.h",
+      "target": "x86_64 ELF64 little-endian",
+      "calling_convention": "custom DAK entry: R10=frame, R11=result, RAX=status; RSP aligned to 32 bytes before CALL",
+      "value_layout": {
+        "name": "DuckValue",
+        "size_bytes": 16,
+        "fields": [
+          {
+            "name": "payload",
+            "offset_bytes": 0,
+            "width_bits": 64
+          },
+          {
+            "name": "kind",
+            "offset_bytes": 8,
+            "width_bits": 32
+          },
+          {
+            "name": "flags",
+            "offset_bytes": 12,
+            "width_bits": 32
+          }
+        ]
+      },
+      "frame_layout": {
+        "name": "DuckCallFrame",
+        "size_bytes": 48,
+        "pointer_alignment_bytes": 16
+      },
+      "result_layout": {
+        "name": "DuckCallResult",
+        "size_bytes": 16
+      },
+      "bounds": {
+        "scalar_arguments": 64,
+        "captures": 0
+      },
+      "status": "implemented_reference_validator"
+    },
+    {
+      "id": "pytyliki.x86_64-sysv64-lp64.v1",
+      "owner": "pytyliki",
+      "contract_path": "spec/targets/x86_64-sysv64-freestanding-noalloc.v1.json",
+      "target": "x86_64 LP64, little-endian, SysV64, ELF64, freestanding, no allocator",
+      "pointer_width_bits": 64,
+      "integer_domain": "uint64",
+      "status": "implemented_subset"
+    }
+  ],
+  "compatibility_rules": [
+    {
+      "left": "reaper.module-c-abi.v1",
+      "right": "dak.entry-dabi64.v1",
+      "direct_binary_compatibility": false,
+      "adapter_required": true,
+      "reason": "The value records are 24 and 16 bytes respectively, and the entry conventions differ. A checked adapter must translate values, ownership, errors and call frames."
+    }
+  ],
+  "capacity_audit": {
+    "profile": "pytyliki.kremniy.x86_64.v1",
+    "source_artifacts": [
+      {
+        "repository": "pytyliki",
+        "path": "src/kremniy_frontend.c"
+      },
+      {
+        "repository": "pytyliki",
+        "path": "src/kremniy_frontend.h"
+      },
+      {
+        "repository": "pytyliki",
+        "path": "src/layout_contract.h"
+      },
+      {
+        "repository": "pytyliki",
+        "path": "contracts/pytyliki-layout.v1.json"
+      }
+    ],
+    "hardware_and_abi_facts": [
+      {
+        "id": "pointer-width",
+        "value": 64,
+        "unit": "bits",
+        "meaning": "LP64 pointer width"
+      },
+      {
+        "id": "integer-domain",
+        "value": "uint64",
+        "meaning": "checked unsigned layout arithmetic domain"
+      },
+      {
+        "id": "port-address-width",
+        "value": 16,
+        "unit": "bits",
+        "meaning": "x86 I/O port address field width"
+      },
+      {
+        "id": "port-access-width",
+        "value": 32,
+        "unit": "bits",
+        "meaning": "maximum declared port access width in the current target profile"
+      },
+      {
+        "id": "usable-x86-vector-range",
+        "minimum": 32,
+        "maximum": 255,
+        "count": 224,
+        "meaning": "architectural interrupt-vector range after reserved processor exception vectors"
+      }
+    ],
+    "implementation_limits_on_pinned_main": [
+      {
+        "id": "source-bytes",
+        "maximum": 65536,
+        "unit": "bytes",
+        "kind": "bounded-input",
+        "is_isa_limit": false,
+        "expansion_gate": "caller-owned input and parser budget tests"
+      },
+      {
+        "id": "declared-types",
+        "maximum": 16,
+        "unit": "declarations",
+        "kind": "fixed-workspace",
+        "is_isa_limit": false,
+        "expansion_gate": "caller-owned parser workspace and stack-budget tests"
+      },
+      {
+        "id": "fields-per-type",
+        "maximum": 64,
+        "unit": "fields",
+        "kind": "fixed-workspace",
+        "is_isa_limit": false,
+        "expansion_gate": "align frontend workspace with the 256-field descriptor API without unbounded stack growth"
+      },
+      {
+        "id": "memory-regions",
+        "maximum": 32,
+        "unit": "regions",
+        "kind": "fixed-workspace",
+        "is_isa_limit": false,
+        "expansion_gate": "bounded stress test and checked address-range overflow"
+      },
+      {
+        "id": "irq-declarations",
+        "maximum": 32,
+        "unit": "declarations",
+        "kind": "fixed-workspace",
+        "is_isa_limit": false,
+        "expansion_gate": "cover all 224 usable vectors with duplicate and reserved-vector rejection"
+      },
+      {
+        "id": "barrier-declarations",
+        "maximum": 16,
+        "unit": "declarations",
+        "kind": "fixed-workspace",
+        "is_isa_limit": false,
+        "expansion_gate": "workspace accounting and declaration-stress tests"
+      }
+    ],
+    "descriptor_api": {
+      "max_fields": 256,
+      "source": "src/layout_contract.h",
+      "relationship": "The generic descriptor API capacity is separate from the KREMNIY frontend per-type workspace limit."
+    },
+    "pending_expansion": {
+      "repository": "pytyliki",
+      "branch": "hardening/hardware-capacity-audit-2026-12",
+      "planned": {
+        "memory_regions": 256,
+        "irq_declarations": 224
+      },
+      "status": "proposed_not_yet_merged"
+    }
+  },
+  "reproducibility_profiles": [
+    {
+      "id": "reaper-runtime-repeatability",
+      "repository": "reaper",
+      "fixture": "domains/genreflow/conformance.rpr",
+      "engines": [
+        "reference",
+        "vm"
+      ],
+      "method": "Run each engine twice with identical pinned source and compare byte-for-byte stdout; require the canonical PASS marker.",
+      "status": "enforced_by_federation_workflow"
+    },
+    {
+      "id": "pytyliki-elf64-repeatability",
+      "repository": "pytyliki",
+      "fixture": "tools/check_elf64_conformance.sh",
+      "method": "Run ABI layout conformance and deterministic freestanding ELF64 object/hash checks from the pinned source revision.",
+      "status": "enforced_by_federation_workflow"
+    },
+    {
+      "id": "peer-source-snapshot",
+      "repository": "reaper",
+      "fixture": "federation/ecosystem-contract-matrix.v1.json",
+      "method": "Checkout every peer by immutable main revision, verify Git object format and exact HEAD, then validate all referenced contract artifacts.",
+      "status": "enforced_by-federation-workflow"
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "pytyliki-reaper-native-bridge",
+      "producer": "pytyliki",
+      "consumer": "reaper",
+      "contract": "pytyliki.c-abi.v1",
+      "version": "1.0.0",
+      "transport": "explicit native C ABI",
+      "status": "implemented_interop",
+      "artifacts": [
+        {
+          "repository": "pytyliki",
+          "path": "src/interop.h"
+        },
+        {
+          "repository": "pytyliki",
+          "path": "src/interop.c"
+        },
+        {
+          "repository": "reaper",
+          "path": "reaper/native.py"
+        }
+      ],
+      "boundary": "Reaper loads only an explicitly selected trusted library, validates the ABI version, uses fixed-width values and caller-owned bounded buffers. No ambient library discovery."
+    },
+    {
+      "id": "dak-reaper-system-host",
+      "producer": "dak",
+      "consumer": "reaper",
+      "contract": "reaper.dak-host.v1",
+      "version": "1.0.0",
+      "transport": "versioned C ABI adapter",
+      "status": "partial_host_stub",
+      "artifacts": [
+        {
+          "repository": "dak",
+          "path": "include/duckos/reaper_host_v1.h"
+        },
+        {
+          "repository": "reaper",
+          "path": "include/reaper/dak_abi.h"
+        },
+        {
+          "repository": "reaper",
+          "path": "docs/DAK_DABI64_HOST.md"
+        }
+      ],
+      "boundary": "The mock-host adapter contract is not evidence of real kernel syscalls. User-pointer validation, dispatcher, process address space and VFS integration remain separate DAK gates."
+    },
+    {
+      "id": "dak-reaper-entry-abi-separation",
+      "producer": "dak",
+      "consumer": "reaper",
+      "contract": "dak.entry-dabi64.v1 + reaper.module-c-abi.v1",
+      "version": "1.0.0",
+      "transport": "adapter-only; no direct structure cast",
+      "status": "adapter_required",
+      "artifacts": [
+        {
+          "repository": "dak",
+          "path": "include/duckos/abi/dabi64.h"
+        },
+        {
+          "repository": "dak",
+          "path": "docs/abi/DABI64.md"
+        },
+        {
+          "repository": "reaper",
+          "path": "include/reaper/dabi64.h"
+        },
+        {
+          "repository": "reaper",
+          "path": "docs/DABI64_ABI.md"
+        }
+      ],
+      "boundary": "These are distinct ABI identities despite sharing the DABI64 name. Reaper's 24-byte module value and C calling convention are not the DAK 16-byte value and custom R10/R11/RAX entry frame."
+    },
+    {
+      "id": "oplage-reaper-device-snapshot",
+      "producer": "oplague",
+      "consumer": "reaper",
+      "contract": "oplage.device-snapshot.v1",
+      "version": "1.0.0",
+      "transport": "bounded read-only JSON artifact",
+      "status": "implemented_interop",
+      "artifacts": [
+        {
+          "repository": "oplague",
+          "path": "schemas/oplage.device-snapshot.v1.schema.json"
+        },
+        {
+          "repository": "reaper",
+          "path": "schemas/oplage.device-snapshot.v1.schema.json"
+        },
+        {
+          "repository": "reaper",
+          "path": "reaper/federation.py"
+        }
+      ],
+      "boundary": "The consumer validates fields, source mode, bounds and canonical digest. A digest is integrity evidence, not a publisher signature."
+    },
+    {
+      "id": "ventusample-reaper-audio-contract",
+      "producer": "ventusample",
+      "consumer": "reaper",
+      "contract": "ventusample.quantum-audio-chain.v1",
+      "version": "1.0.0",
+      "transport": "offline versioned source/JSON contract",
+      "status": "specified_only",
+      "artifacts": [
+        {
+          "repository": "ventusample",
+          "path": "integrations/reaper/audio_contract.rpr"
+        },
+        {
+          "repository": "reaper",
+          "path": "federation/language-federation.v1.json"
+        }
+      ],
+      "boundary": "The schema/contract is not proof of a complete frontend, automatic renderer invocation or real-time audio bridge."
+    },
+    {
+      "id": "kaskad-reaper-formal-evidence",
+      "producer": "kaskad",
+      "consumer": "reaper",
+      "contract": "kaskad.integer-multiplicity-evidence.v1",
+      "version": "1.0.0",
+      "transport": "versioned evidence artifact",
+      "status": "evidence_only",
+      "artifacts": [
+        {
+          "repository": "kaskad",
+          "path": "schemas/k3-integer-multiplicity-evidence.v1.schema.json"
+        },
+        {
+          "repository": "kaskad",
+          "path": "docs/K3_INTEGER_MULTIPLICITY_EVIDENCE_STANDARD.md"
+        },
+        {
+          "repository": "reaper",
+          "path": "docs/KASKAD_DERIVED_CAPABILITIES.md"
+        }
+      ],
+      "boundary": "Formal evidence is read and traced as evidence; a generated record cannot promote a mathematical claim to proved without independent proof review."
+    }
+  ]
+}

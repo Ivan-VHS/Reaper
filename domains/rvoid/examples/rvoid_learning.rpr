@@ -1,0 +1,237 @@
+# RVoid Learning Governance v1 — executable policy fixture.
+# All handles and digests are synthetic fixtures, not real user/model artifacts.
+
+import "../stdlib/rvoid_learning.rpr" as learning
+
+make train_sample := learning["training_sample"](
+    "sample-train-001", "input:train-001", "target:train-001",
+    "curated", "source:curated-001",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "1111111111111111111111111111111111111111111111111111111111111111",
+    false, "", true, "redaction:curated-001", true, "review:curated-001", "approved", "train", 1000, 1796774400000
+)
+
+make validation_sample := learning["training_sample"](
+    "sample-validation-001", "input:validation-001", "target:validation-001",
+    "curated", "source:curated-002",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "2222222222222222222222222222222222222222222222222222222222222222",
+    false, "", true, "redaction:curated-002", true, "review:curated-002", "approved", "validation", 1000, 1796774400001
+)
+
+make validation_sample_extra := learning["training_sample"](
+    "sample-validation-002", "input:validation-002", "target:validation-002",
+    "curated", "source:curated-003",
+    "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "2323232323232323232323232323232323232323232323232323232323232323",
+    false, "", true, "redaction:curated-003", true, "review:curated-003", "approved", "validation", 1000, 1796774400012
+)
+
+make test_sample := learning["training_sample"](
+    "sample-test-001", "input:test-001", "target:test-001",
+    "user_feedback", "source:feedback-001",
+    "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "3333333333333333333333333333333333333333333333333333333333333333",
+    true, "consent:feedback-001", true, "redaction:feedback-001", true, "review:feedback-001", "approved", "test", 750, 1796774400002
+)
+
+make samples := [train_sample, validation_sample, test_sample]
+make dataset := learning["training_dataset"](
+    "dataset-fixture-v1", samples,
+    "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    1796774400003
+)
+make policy := learning["training_policy"](
+    "policy-fixture-v1", 10, 8, 33, 65536, 4096,
+    false, true, 4, 64
+)
+
+assert(learning["validate_training_sample"](train_sample) == "", "curated sample must validate")
+assert(learning["validate_training_sample"](test_sample) == "", "consented and redacted feedback sample must validate")
+assert(learning["validate_training_dataset"](dataset) == "", "dataset with train, validation and test partitions must validate")
+assert(learning["validate_training_policy"](policy) == "", "bounded human-reviewed policy must validate")
+
+make admission := learning["training_admit"](dataset, policy)
+assert(admission[0] == "admit", "approved train and validation data must be admitted")
+assert(admission[2] == 1, "only train split enters optimizer batches")
+assert(admission[3] == 1, "validation split remains separate")
+assert(admission[4] == 1, "test partition must be present and counted separately")
+assert(admission[7] == "test_split_sealed", "test data must remain sealed from training")
+
+make no_consent := learning["training_sample"](
+    "sample-no-consent", "input:no-consent", "target:no-consent",
+    "user_feedback", "source:feedback-no-consent",
+    "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "4444444444444444444444444444444444444444444444444444444444444444",
+    false, "", true, "redaction:no-consent", true, "review:no-consent", "approved", "train", 1000, 1796774400004
+)
+assert(learning["validate_training_sample"](no_consent) != "", "feedback without explicit consent must fail")
+
+make unredacted_sample := learning["training_sample"](
+    "sample-unredacted", "input:unredacted", "target:unredacted",
+    "curated", "source:curated-unredacted",
+    "1212121212121212121212121212121212121212121212121212121212121212",
+    "1313131313131313131313131313131313131313131313131313131313131313",
+    false, "", false, "", true, "review:unredacted", "approved", "train", 1000, 1796774400005
+)
+assert(learning["validate_training_sample"](unredacted_sample) != "", "unredacted data must fail closed")
+
+make unreviewed_synthetic := learning["training_sample"](
+    "sample-unreviewed-synthetic", "input:synthetic", "target:synthetic",
+    "synthetic_verified", "source:synthetic-generator-v1",
+    "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "5555555555555555555555555555555555555555555555555555555555555555",
+    false, "", true, "redaction:synthetic", false, "", "approved", "train", 800, 1796774400006
+)
+assert(learning["validate_training_sample"](unreviewed_synthetic) != "", "synthetic target without human review must fail")
+
+make no_test_dataset := learning["training_dataset"](
+    "dataset-without-test-v1", [train_sample, validation_sample, validation_sample_extra],
+    "1414141414141414141414141414141414141414141414141414141414141414",
+    1796774400007
+)
+assert(learning["validate_training_dataset"](no_test_dataset) != "", "dataset without an isolated test split must fail")
+
+make duplicate_input_sample := learning["training_sample"](
+    "sample-duplicate-input", "input:duplicate", "target:duplicate",
+    "curated", "source:curated-duplicate",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "3434343434343434343434343434343434343434343434343434343434343434",
+    false, "", true, "redaction:duplicate", true, "review:duplicate", "approved", "test", 1000, 1796774400013
+)
+make duplicate_input_dataset := learning["training_dataset"](
+    "dataset-duplicate-input-v1", [train_sample, validation_sample, duplicate_input_sample],
+    "1515151515151515151515151515151515151515151515151515151515151515",
+    1796774400014
+)
+assert(learning["validate_training_dataset"](duplicate_input_dataset) != "", "duplicate input content across dataset partitions must fail")
+
+make pending_train := learning["training_sample"](
+    "sample-pending", "input:pending", "target:pending",
+    "curated", "source:curated-pending",
+    "abababababababababababababababababababababababababababababababab",
+    "5656565656565656565656565656565656565656565656565656565656565656",
+    false, "", true, "redaction:pending", true, "review:pending", "pending", "train", 1000, 1796774400008
+)
+make pending_dataset := learning["training_dataset"](
+    "dataset-pending-v1", [pending_train, validation_sample, test_sample],
+    "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    1796774400009
+)
+assert(learning["training_admit"](pending_dataset, policy)[0] == "deny", "pending training labels must not enter a run")
+
+make synthetic_policy := learning["training_policy"](
+    "policy-synthetic-disabled-v1", 10, 8, 33, 65536, 4096,
+    false, true, 4, 64
+)
+make reviewed_synthetic := learning["training_sample"](
+    "sample-reviewed-synthetic", "input:synthetic-reviewed", "target:synthetic-reviewed",
+    "synthetic_verified", "source:synthetic-generator-v1",
+    "abababababababababababababababababababababababababababababababab",
+    "6767676767676767676767676767676767676767676767676767676767676767",
+    false, "", true, "redaction:synthetic-reviewed", true, "review:synthetic-reviewed", "approved", "train", 800, 1796774400010
+)
+make synthetic_dataset := learning["training_dataset"](
+    "dataset-synthetic-v1", [reviewed_synthetic, validation_sample, test_sample],
+    "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    1796774400011
+)
+assert(learning["training_admit"](synthetic_dataset, synthetic_policy)[0] == "deny", "synthetic data remains off unless policy explicitly enables it")
+
+make reviewed_synthetic_test := learning["training_sample"](
+    "sample-reviewed-synthetic-test", "input:synthetic-test", "target:synthetic-test",
+    "synthetic_verified", "source:synthetic-generator-test",
+    "abababababababababababababababababababababababababababababababab",
+    "7878787878787878787878787878787878787878787878787878787878787878",
+    false, "", true, "redaction:synthetic-test", true, "review:synthetic-test", "approved", "test", 800, 1796774400015
+)
+make synthetic_test_dataset := learning["training_dataset"](
+    "dataset-synthetic-test-v1", [train_sample, validation_sample, reviewed_synthetic_test],
+    "1616161616161616161616161616161616161616161616161616161616161616",
+    1796774400016
+)
+assert(learning["training_admit"](synthetic_test_dataset, synthetic_policy)[0] == "deny", "synthetic data is disabled in validation and test splits as well as training")
+
+make valid_evaluation := learning["learning_evaluation"](
+    "9999999999999999999999999999999999999999999999999999999999999999",
+    "8888888888888888888888888888888888888888888888888888888888888888",
+    "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    1, 5000, 7000, 910000, 900000,
+    1, 6500, 7000, 905000, 900000,
+    0, true, "approval:board-001", "artifact:rvoid/candidate-fixture-v1"
+)
+make candidate_result := learning["candidate_admit"](dataset, policy, valid_evaluation)
+assert(candidate_result[0] == "candidate_ready", "candidate meeting validation, safety and human-approval gates may proceed to host canary")
+assert(candidate_result[6] == "atomic_backup_canary_and_rollback_required", "candidate admission must not mutate active weights")
+
+make regressed_loss := learning["learning_evaluation"](
+    "7777777777777777777777777777777777777777777777777777777777777777",
+    "8888888888888888888888888888888888888888888888888888888888888888",
+    "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    1, 7100, 7000, 910000, 900000,
+    1, 6500, 7000, 905000, 900000,
+    0, true, "approval:board-002", "artifact:rvoid/candidate-regressed-loss"
+)
+assert(learning["candidate_admit"](dataset, policy, regressed_loss)[0] == "deny", "higher validation loss must block candidate admission")
+
+make safety_regression := learning["learning_evaluation"](
+    "6666666666666666666666666666666666666666666666666666666666666666",
+    "8888888888888888888888888888888888888888888888888888888888888888",
+    "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    1, 5000, 7000, 910000, 900000,
+    1, 6500, 7000, 905000, 900000,
+    1, true, "approval:board-003", "artifact:rvoid/candidate-safety-regression"
+)
+assert(learning["candidate_admit"](dataset, policy, safety_regression)[0] == "deny", "any safety regression must block candidate admission")
+
+make unapproved_candidate := learning["learning_evaluation"](
+    "5555555555555555555555555555555555555555555555555555555555555555",
+    "8888888888888888888888888888888888888888888888888888888888888888",
+    "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    1, 5000, 7000, 910000, 900000,
+    1, 6500, 7000, 905000, 900000,
+    0, false, "", "artifact:rvoid/candidate-unapproved"
+)
+assert(learning["candidate_admit"](dataset, policy, unapproved_candidate)[0] == "deny", "candidate requires explicit human approval")
+
+make no_approval_evidence := learning["learning_evaluation"](
+    "4444444444444444444444444444444444444444444444444444444444444444",
+    "8888888888888888888888888888888888888888888888888888888888888888",
+    "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    1, 5000, 7000, 910000, 900000,
+    1, 6500, 7000, 905000, 900000,
+    0, true, "", "artifact:rvoid/candidate-without-approval-ref"
+)
+assert(learning["validate_learning_evaluation"](no_approval_evidence) != "", "approval boolean without evidence reference must fail")
+
+make test_loss_regression := learning["learning_evaluation"](
+    "3333333333333333333333333333333333333333333333333333333333333333",
+    "8888888888888888888888888888888888888888888888888888888888888888",
+    "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    1, 5000, 7000, 910000, 900000,
+    1, 7100, 7000, 905000, 900000,
+    0, true, "approval:board-004", "artifact:rvoid/candidate-test-loss-regression"
+)
+assert(learning["candidate_admit"](dataset, policy, test_loss_regression)[0] == "deny", "held-out test loss regression must block candidate admission")
+
+make test_accuracy_regression := learning["learning_evaluation"](
+    "2222222222222222222222222222222222222222222222222222222222222222",
+    "8888888888888888888888888888888888888888888888888888888888888888",
+    "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    1, 5000, 7000, 910000, 900000,
+    1, 6500, 7000, 880000, 900000,
+    0, true, "approval:board-005", "artifact:rvoid/candidate-test-accuracy-regression"
+)
+assert(learning["candidate_admit"](dataset, policy, test_accuracy_regression)[0] == "deny", "held-out test accuracy regression must block candidate admission")
+
+make incomplete_test_evaluation := learning["learning_evaluation"](
+    "1111111111111111111111111111111111111111111111111111111111111111",
+    "8888888888888888888888888888888888888888888888888888888888888888",
+    "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    1, 5000, 7000, 910000, 900000,
+    0, 6500, 7000, 905000, 900000,
+    0, true, "approval:board-006", "artifact:rvoid/candidate-incomplete-test"
+)
+assert(learning["candidate_admit"](dataset, policy, incomplete_test_evaluation)[0] == "deny", "candidate evaluation must cover the complete test partition")
+
+emit "REAPER_RVOID_LEARNING:PASS"
