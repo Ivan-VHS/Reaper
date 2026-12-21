@@ -1,0 +1,100 @@
+import "../backend/game_physics_solver.rpr" as physics
+import "../backend/game_gpu.rpr" as gpu
+import "../backend/game_audio_device.rpr" as audio
+import "../backend/game_input_service.rpr" as input
+import "../backend/game_network_stack.rpr" as network
+import "../backend/game_crypto_auth.rpr" as crypto
+import "../backend/game_durable_store.rpr" as store
+
+make Q := 65536
+make moving := [1, 1, 0, 0, 131072, 0, 0, 0, 0, 0, Q, Q, Q, 32768, Q, 0, 0, 16384, 0]
+make wall := [2, 1, 98304, 0, 0, 0, 0, 0, 0, 0, 0, 0, Q, 32768, Q, 0, 0, 16384, 1]
+assert(physics["game_physics_body_valid"](moving), "dynamic rigid body must pass Q16.16 validation")
+assert(physics["game_physics_body_valid"](wall), "static rigid body must pass validation")
+assert(physics["game_physics_integer_sqrt"](144) == 12, "bounded integer square root must be exact")
+assert(physics["game_physics_contact"](moving, wall)[2] > 0, "overlapping oriented boxes must produce an SAT contact")
+make solved_world := physics["game_physics_step"]([moving, wall], 0, 0)
+assert(solved_world[0] == "OK", "valid rigid body world must advance")
+assert(size(solved_world[2]) > 0, "solver must emit contact evidence")
+assert(solved_world[1][0][4] == 0, "inelastic collision must remove inward velocity against a static wall")
+assert(solved_world[1][0][2] < 0, "positional correction must separate the moving body")
+make moving_with_tangent := [5, 1, 0, 0, 131072, 65536, 0, 0, 0, 0, Q, Q, Q, 32768, Q, 0, 0, Q, 0]
+make friction_world := physics["game_physics_step"]([moving_with_tangent, wall], 0, 0)
+assert(friction_world[0] == "OK", "friction test world must solve")
+assert(friction_world[1][0][5] == 0, "Coulomb friction must remove tangential slip within its impulse limit")
+make impulse_body := [6, 1, 0, 0, 0, 0, 0, 0, 0, 0, Q, Q, Q, Q, Q, 0, 0, Q, 0]
+make off_center := physics["game_physics_apply_impulse"](impulse_body, 0, Q, Q, 0, 1)
+assert(off_center[4] == Q and off_center[6] == -Q, "off-centre impulse must change linear and angular velocity")
+make moving_body := [3, 1, 0, 0, Q, 0, 0, 0, 0, 0, Q, Q, 32768, 32768, Q, 0, 0, 0, 0]
+make integrated_world := physics["game_physics_step"]([moving_body], 0, 0)
+assert(integrated_world[0] == "OK" and integrated_world[1][0][2] == Q, "fixed-step integration must advance position by velocity")
+assert(not physics["game_physics_body_valid"]([4, 1, 0, 0, 0, 0, 0, 0, 0, 0, Q, Q, Q, Q, 0, 0, 0, 0, 0]), "zero orientation axis must be rejected")
+assert(physics["game_physics_step"]([moving, moving], 0, 0)[0] == "ERR", "duplicate body IDs must fail closed")
+
+make gpu_device := ["reaper.game-gpu/v1", [0, 1], "ready", "host-vulkan", 4096, 4096, 268435456, 4, ["graphics", "compute", "present"]]
+make gpu_pipeline := ["reaper.gpu-resource/v1", "pipeline", 7, 1, 65536, 1, 1, "rgba8", ["render"], "ready"]
+make gpu_frame := ["reaper.gpu-frame/v1", 0, 1, 1, 3, 1, 1920, 1080, "rgba8", 1, 4096, "fifo", 16]
+make gpu_command := ["reaper.gpu-command/v1", 1, 1, "bind_pipeline", 7, 1, 0, 0, 256, 0]
+assert(gpu["game_gpu_device_valid"](gpu_device), "host GPU descriptor must be valid")
+assert(gpu["game_gpu_resource_valid"](gpu_pipeline, gpu_device), "pipeline resource descriptor must be valid")
+assert(gpu["game_gpu_submission_valid"](gpu_frame, [gpu_command], gpu_device, [gpu_pipeline]), "bounded frame command stream must pass")
+assert(not gpu["game_gpu_submission_valid"](gpu_frame, [["reaper.gpu-command/v1", 1, 2, "draw", 7, 1, 0, 3, 256, 0]], gpu_device, [gpu_pipeline]), "wrong frame generation must fail")
+assert(gpu["game_gpu_fence_transition_valid"]("submitted", "signalled"), "submitted fence may signal")
+assert(not gpu["game_gpu_fence_transition_valid"]("created", "retired"), "unsubmitted fence cannot retire")
+
+make audio_device := ["reaper.game-audio-device/v1", [2, 1], "Built-in", 48000, 2, "f32", 128, 4, 20, "available", "host-wasapi"]
+make audio_config := ["reaper.audio-stream/v1", 2, 1, 4, 48000, 2, "f32", 128]
+make audio_period := ["reaper.audio-period/v1", 2, 1, 128, 1, 2048]
+make audio_state := ["reaper.audio-stream-state/v1", 2, 1, "running", 9]
+assert(audio["game_audio_device_valid"](audio_device), "audio device capability descriptor must be valid")
+assert(audio["game_audio_stream_config_valid"](audio_config, audio_device), "audio stream format must match the device")
+assert(audio["game_audio_buffer_valid"](audio_period, audio_device), "bounded PCM period must fit its buffer")
+assert(audio["game_audio_submit_admissible"](audio_state, audio_period, audio_device, 8, 2), "running stream may accept the next bounded period")
+assert(not audio["game_audio_submit_admissible"](audio_state, audio_period, audio_device, 9, 2), "duplicate period sequence must be rejected")
+assert(audio["game_audio_stream_transition_valid"]("running", "paused"), "running stream may pause")
+assert(not audio["game_audio_stream_transition_valid"]("closed", "running"), "closed stream cannot start without opening")
+
+make focus := [2, 4]
+make key_down := ["reaper.system-input/v1", 1, 1000, "key_down", 65, 1, 0, 2, 4]
+make input_state := ["reaper.input-state/v1", 2, 4, 0, [], []]
+assert(input["game_input_event_valid"](key_down, focus), "focused key event must validate")
+assert(input["game_input_batch_valid"]([key_down], focus, 0, 999), "monotonic focused input batch must validate")
+make next_input_state := input["game_input_apply_event"](input_state, key_down, focus)
+assert(next_input_state[4] == [65], "key-down must update the deterministic input state")
+make focus_lost := ["reaper.system-input/v1", 2, 1001, "focus_lost", 0, 0, 0, 2, 4]
+make cleared_input_state := input["game_input_apply_event"](next_input_state, focus_lost, focus)
+assert(cleared_input_state[4] == [] and cleared_input_state[5] == [], "focus loss must clear held input")
+make wrong_focus := ["reaper.system-input/v1", 3, 1002, "key_down", 66, 1, 0, 9, 9]
+assert(not input["game_input_event_valid"](wrong_focus, focus), "input from a different surface must be rejected")
+
+make net_session := ["reaper.game-network/v1", "udp", "match.example", 27015, 1200, 1000, 1000, 64, 3, "established"]
+make net_tag := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+make net_packet := ["reaper.game-packet/v1", "session-1", "peer-1", 1, 0, 10, "input", 48, net_tag]
+assert(network["game_net_session_valid"](net_session), "bounded network session profile must validate")
+assert(network["game_net_packet_valid"](net_packet, net_session), "bounded authenticated packet envelope must validate")
+make replay_one := network["game_net_replay_window_accept"]([], 0, 1, 32)
+assert(replay_one[0] and replay_one[2] == 1, "first session sequence must pass")
+assert(not network["game_net_replay_window_accept"](replay_one[1], 1, 1, 32)[0], "duplicate sequence must fail replay policy")
+assert(not network["game_net_replay_window_accept"]([], 100, 1, 32)[0], "sequence older than replay window must fail")
+assert(network["game_net_retry_delay_ms"](3, 100, 800) == 800, "network retry delay must be bounded")
+
+make crypto_tag := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+make auth_request := ["reaper.game-crypto-auth/v1", "HMAC-SHA256", [4, 2], "session-1", "peer-1", 1, 128, crypto_tag, 2]
+make auth_result := ["reaper.crypto-host-result/v1", "crypto.hmac_sha256", "verified", 4, 2, "session-1", "peer-1", 1, "trusted-keystore"]
+assert(crypto["game_crypto_auth_request_valid"](auth_request), "HMAC request with opaque key handle must validate")
+assert(crypto["game_crypto_auth_result_valid"](auth_result, auth_request), "trusted host authentication result must bind to the exact session peer and sequence")
+assert(not crypto["game_crypto_auth_result_valid"](["reaper.crypto-host-result/v1", "crypto.hmac_sha256", "verified", 4, 2, "session-2", "peer-1", 1, "trusted-keystore"], auth_request), "authentication result from a different session must fail")
+assert(crypto["game_crypto_nonce_valid"](crypto_tag, net_tag), "fresh nonce must differ from previous nonce")
+assert(not crypto["game_crypto_auth_request_valid"](["reaper.game-crypto-auth/v1", "SHA1", [4, 2], "session-1", "peer-1", 1, 128, crypto_tag, 2]), "weak or unknown digest algorithm must fail")
+
+make store_digest := "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+make transaction := ["reaper.game-durable-store/v1", "txn-1", "project-1", 4, 5, 4, 1024, store_digest, "idempotency-token-001", "directory_synced", "staging/txn-1.tmp"]
+assert(store["game_store_transaction_valid"](transaction), "snapshot transaction must validate")
+assert(store["game_store_transition_valid"]("written", "data_synced"), "written snapshot may be synced")
+assert(not store["game_store_transition_valid"]("written", "committed"), "snapshot cannot commit before durable sync and replacement")
+assert(store["game_store_commit_admissible"](transaction, "committed", true, true, true), "fully synced atomic snapshot may publish")
+assert(not store["game_store_commit_admissible"](transaction, "committed", true, true, false), "directory sync is required before durable publication")
+assert(store["game_store_recovery_decision"](transaction, 5, 5, 0) == "accept_committed", "durable target generation is recovered")
+assert(store["game_store_recovery_decision"](transaction, 4, 4, 5) == "resume_or_discard_staging", "staged replacement must not overwrite the previous durable generation")
+
+emit "game-native-mechanisms-v1:PASS"

@@ -1,0 +1,213 @@
+# Reaper Toolforge — domain registry and migration provenance.
+# The old tools directory is treated as historical input, never as a runtime dependency.
+export make TOOLFORGE_REGISTRY_SCHEMA := "reaper.toolforge.registry.v1"
+export make TOOLFORGE_REGISTRY_VERSION := 1
+export make TOOLFORGE_DOMAIN_COUNT := 12
+export make TOOLFORGE_MIGRATION_SOURCE_COUNT := 66
+
+craft toolforge_domain(id, domain_name, description, path, owner, state) {
+    make row := []
+    change row := push(row, id)
+    change row := push(row, domain_name)
+    change row := push(row, description)
+    change row := push(row, path)
+    change row := push(row, owner)
+    change row := push(row, state)
+    yield row
+}
+
+export craft toolforge_domain_catalog() {
+    vary rows := []
+    change rows := push(rows, toolforge_domain("TF-CORE-01", "workflow.graph", "Deterministic DAG planning, readiness layers and change-impact propagation", "workflow.rpr", "reaper", "implemented"))
+    change rows := push(rows, toolforge_domain("TF-CORE-02", "authority.broker", "Least-authority capability scopes and trusted approval receipts", "authority.rpr", "reaper", "implemented"))
+    change rows := push(rows, toolforge_domain("TF-CORE-03", "transaction.guard", "Prepare, stage, verify, commit and compensating rollback", "transaction.rpr", "reaper", "implemented"))
+    change rows := push(rows, toolforge_domain("TF-PKG-01", "package.resolver", "Versioned packages, dependency solving and admission policy", "packages.rpr", "reaper", "implemented"))
+    change rows := push(rows, toolforge_domain("TF-COMPAT-01", "compat.windows", "PE metadata, runtime negotiation and game compatibility decisions", "compatibility.rpr", "reaper", "implemented"))
+    change rows := push(rows, toolforge_domain("TF-PLATFORM-01", "platform.inventory", "Trusted hardware snapshots and target capability matching", "compatibility.rpr", "platform-host", "contract"))
+    change rows := push(rows, toolforge_domain("TF-IMAGE-01", "image.composer", "Partition geometry, image bounds and atomic deployment plans", "compatibility.rpr", "reaper", "implemented"))
+    change rows := push(rows, toolforge_domain("TF-DESK-01", "desktop.workspace", "Workspace tiling, window models and safe command routing", "workspace.rpr", "reaper", "implemented"))
+    change rows := push(rows, toolforge_domain("TF-FLEET-01", "repository.federation", "Repository graphs, change impact and release coordination", "registry.rpr", "reaper", "implemented"))
+    change rows := push(rows, toolforge_domain("TF-QUALITY-01", "quality.gates", "Evidence-bound validation profiles and completion criteria", "evidence.rpr", "reaper", "implemented"))
+    change rows := push(rows, toolforge_domain("TF-EVIDENCE-01", "evidence.ledger", "Ordered evidence envelopes, provenance and hash-chain admission", "evidence.rpr", "reaper", "implemented"))
+    change rows := push(rows, toolforge_domain("TF-HOST-01", "system.host", "Bounded C17 dispatch into the existing Reaper System Host ABI", "include/reaper/toolforge_host.h", "platform-host", "adapter"))
+    yield rows
+}
+
+export craft toolforge_domain_catalog_valid(rows) {
+    when kind(rows) != "list" or size(rows) != TOOLFORGE_DOMAIN_COUNT {
+        yield false
+    }
+    vary ids := []
+    vary names := []
+    each row in rows {
+        when kind(row) != "list" or size(row) != 6 {
+            yield false
+        }
+        when kind(row[0]) != "text" or size(row[0]) == 0 or
+             kind(row[1]) != "text" or size(row[1]) == 0 or
+             kind(row[2]) != "text" or size(row[2]) == 0 or
+             kind(row[3]) != "text" or size(row[3]) == 0 {
+            yield false
+        }
+        when row[4] != "reaper" and row[4] != "platform-host" {
+            yield false
+        }
+        when row[5] != "implemented" and row[5] != "contract" and row[5] != "adapter" {
+            yield false
+        }
+        change ids := push(ids, row[0])
+        change names := push(names, row[1])
+    }
+    yield size(unique(ids)) == size(ids) and size(unique(names)) == size(names)
+}
+
+export craft toolforge_domain_find(name) {
+    each row in toolforge_domain_catalog() {
+        when row[1] == name or row[0] == name {
+            yield row
+        }
+    }
+    yield nothing
+}
+
+# [source_id, former_path, Toolforge domain, replacement API]
+craft toolforge_migration(source_id, former_path, domain, replacement_api) {
+    make row := []
+    change row := push(row, source_id)
+    change row := push(row, former_path)
+    change row := push(row, domain)
+    change row := push(row, replacement_api)
+    yield row
+}
+
+export craft toolforge_migration_map() {
+    vary rows := []
+    change rows := push(rows, toolforge_migration("M001", "tools/__init__.py", "workflow.graph", "toolforge_plan_check"))
+    change rows := push(rows, toolforge_migration("M002", "tools/beelzebul.py", "quality.gates", "toolforge_quality_profile_check"))
+    change rows := push(rows, toolforge_migration("M003", "tools/build-live-image.sh", "image.composer", "toolforge_image_layout_check"))
+    change rows := push(rows, toolforge_migration("M004", "tools/catalog.py", "workflow.graph", "toolforge_operation_catalog"))
+    change rows := push(rows, toolforge_migration("M005", "tools/check_i18n.mjs", "quality.gates", "toolforge_quality_profile_check"))
+    change rows := push(rows, toolforge_migration("M006", "tools/check_prose_quality.py", "quality.gates", "toolforge_quality_profile_check"))
+    change rows := push(rows, toolforge_migration("M007", "tools/check_reaper_boot_contract.py", "quality.gates", "toolforge_quality_profile_check"))
+    change rows := push(rows, toolforge_migration("M008", "tools/compat/duckos/__init__.py", "compat.windows", "toolforge_runtime_profile_check"))
+    change rows := push(rows, toolforge_migration("M009", "tools/compat/duckos/__main__.py", "desktop.workspace", "toolforge_command_resolve"))
+    change rows := push(rows, toolforge_migration("M010", "tools/compat/duckos/cli.py", "desktop.workspace", "toolforge_command_resolve"))
+    change rows := push(rows, toolforge_migration("M011", "tools/compat/duckos/compat/__init__.py", "compat.windows", "toolforge_pe_header_check"))
+    change rows := push(rows, toolforge_migration("M012", "tools/compat/duckos/compat/bridge.py", "system.host", "reaper_toolforge_host_operation_find"))
+    change rows := push(rows, toolforge_migration("M013", "tools/compat/duckos/compat/game_profile.py", "compat.windows", "toolforge_game_decision"))
+    change rows := push(rows, toolforge_migration("M014", "tools/compat/duckos/compat/pe.py", "compat.windows", "toolforge_pe_header_check"))
+    change rows := push(rows, toolforge_migration("M015", "tools/compat/duckos/compat/prefix.py", "compat.windows", "toolforge_prefix_check"))
+    change rows := push(rows, toolforge_migration("M016", "tools/compat/duckos/compat/runtime.py", "compat.windows", "toolforge_runtime_profile_check"))
+    change rows := push(rows, toolforge_migration("M017", "tools/compat/duckos/deployment.py", "transaction.guard", "toolforge_transaction_transition"))
+    change rows := push(rows, toolforge_migration("M018", "tools/compat/duckos/desktop/__init__.py", "desktop.workspace", "toolforge_app_catalog_check"))
+    change rows := push(rows, toolforge_migration("M019", "tools/compat/duckos/desktop/native_ui.py", "desktop.workspace", "toolforge_workspace_tile"))
+    change rows := push(rows, toolforge_migration("M020", "tools/compat/duckos/desktop/reaper.py", "desktop.workspace", "toolforge_workspace_check"))
+    change rows := push(rows, toolforge_migration("M021", "tools/compat/duckos/desktop/service.py", "desktop.workspace", "toolforge_window_check"))
+    change rows := push(rows, toolforge_migration("M022", "tools/compat/duckos/education/early_math_pack.v1.json", "package.resolver", "toolforge_package_manifest_check"))
+    change rows := push(rows, toolforge_migration("M023", "tools/compat/duckos/gaming/__init__.py", "compat.windows", "toolforge_game_decision"))
+    change rows := push(rows, toolforge_migration("M024", "tools/compat/duckos/gaming/detection.py", "compat.windows", "toolforge_game_decision"))
+    change rows := push(rows, toolforge_migration("M025", "tools/compat/duckos/gaming/game-performance-rules.v1.json", "compat.windows", "toolforge_runtime_profile_check"))
+    change rows := push(rows, toolforge_migration("M026", "tools/compat/duckos/gaming/policy.py", "compat.windows", "toolforge_game_decision"))
+    change rows := push(rows, toolforge_migration("M027", "tools/compat/duckos/hardware_inventory.py", "platform.inventory", "toolforge_hardware_snapshot_check"))
+    change rows := push(rows, toolforge_migration("M028", "tools/compat/duckos/image_layout.py", "image.composer", "toolforge_image_layout_check"))
+    change rows := push(rows, toolforge_migration("M029", "tools/compat/duckos/manifest.py", "package.resolver", "toolforge_package_manifest_check"))
+    change rows := push(rows, toolforge_migration("M030", "tools/compat/duckos/module_abi.py", "package.resolver", "toolforge_module_abi_check"))
+    change rows := push(rows, toolforge_migration("M031", "tools/compat/duckos/terminal/__init__.py", "desktop.workspace", "toolforge_command_resolve"))
+    change rows := push(rows, toolforge_migration("M032", "tools/compat/duckos/terminal/service.py", "desktop.workspace", "toolforge_command_resolve"))
+    change rows := push(rows, toolforge_migration("M033", "tools/create_delivery_manifest.py", "transaction.guard", "toolforge_delivery_manifest_check"))
+    change rows := push(rows, toolforge_migration("M034", "tools/delivery_tests/test_create_delivery_manifest.py", "quality.gates", "toolforge_quality_profile_check"))
+    change rows := push(rows, toolforge_migration("M035", "tools/desktop-host/data/apps.json", "desktop.workspace", "toolforge_app_catalog_check"))
+    change rows := push(rows, toolforge_migration("M036", "tools/desktop-host/data/theme.json", "desktop.workspace", "toolforge_theme_check"))
+    change rows := push(rows, toolforge_migration("M037", "tools/desktop-host/src/main.cpp", "system.host", "reaper_toolforge_host_operation_find"))
+    change rows := push(rows, toolforge_migration("M038", "tools/desktop-qa/Invoke-WindowQualification.ps1", "desktop.workspace", "toolforge_window_check"))
+    change rows := push(rows, toolforge_migration("M039", "tools/federate_repositories.py", "repository.federation", "toolforge_repository_graph_check"))
+    change rows := push(rows, toolforge_migration("M040", "tools/ivhs_release_orchestrator.py", "transaction.guard", "toolforge_transaction_transition"))
+    change rows := push(rows, toolforge_migration("M041", "tools/open_migration_receipts.py", "evidence.ledger", "toolforge_evidence_chain_check"))
+    change rows := push(rows, toolforge_migration("M042", "tools/pyproject.toml", "workflow.graph", "toolforge_plan_check"))
+    change rows := push(rows, toolforge_migration("M043", "tools/reaper/dak_assemble.py", "system.host", "reaper_toolforge_host_operation_find"))
+    change rows := push(rows, toolforge_migration("M044", "tools/src/duckos_tools/__init__.py", "workflow.graph", "toolforge_operation_catalog"))
+    change rows := push(rows, toolforge_migration("M045", "tools/src/duckos_tools/cli.py", "desktop.workspace", "toolforge_command_resolve"))
+    change rows := push(rows, toolforge_migration("M046", "tools/src/duckos_tools/filesystem.py", "system.host", "reaper_toolforge_host_operation_find"))
+    change rows := push(rows, toolforge_migration("M047", "tools/src/duckos_tools/system.py", "platform.inventory", "toolforge_hardware_snapshot_check"))
+    change rows := push(rows, toolforge_migration("M048", "tools/tests/test_tools.py", "quality.gates", "toolforge_quality_profile_check"))
+    change rows := push(rows, toolforge_migration("M049", "tools/validate_app_catalog.py", "package.resolver", "toolforge_package_set_check"))
+    change rows := push(rows, toolforge_migration("M050", "tools/validate_backend_engineering.py", "quality.gates", "toolforge_quality_profile_check"))
+    change rows := push(rows, toolforge_migration("M051", "tools/validate_ecosystem.mjs", "repository.federation", "toolforge_repository_graph_check"))
+    change rows := push(rows, toolforge_migration("M052", "tools/validate_ecosystem.py", "repository.federation", "toolforge_repository_graph_check"))
+    change rows := push(rows, toolforge_migration("M053", "tools/validate_engineering_evolution.py", "quality.gates", "toolforge_quality_profile_check"))
+    change rows := push(rows, toolforge_migration("M054", "tools/validate_full_system_roadmap.mjs", "workflow.graph", "toolforge_plan_check"))
+    change rows := push(rows, toolforge_migration("M055", "tools/validate_markdown_inventory.py", "quality.gates", "toolforge_quality_profile_check"))
+    change rows := push(rows, toolforge_migration("M056", "tools/validate_migration_flow.py", "transaction.guard", "toolforge_transaction_transition"))
+    change rows := push(rows, toolforge_migration("M057", "tools/validate_program_adoption.py", "repository.federation", "toolforge_repository_graph_check"))
+    change rows := push(rows, toolforge_migration("M058", "tools/validate_project_ladder.mjs", "workflow.graph", "toolforge_plan_check"))
+    change rows := push(rows, toolforge_migration("M059", "tools/validate_reaper_target.py", "compat.windows", "toolforge_runtime_profile_check"))
+    change rows := push(rows, toolforge_migration("M060", "tools/validate_repository_layout.mjs", "repository.federation", "toolforge_repository_graph_check"))
+    change rows := push(rows, toolforge_migration("M061", "tools/validate_repository_os.mjs", "repository.federation", "toolforge_repository_graph_check"))
+    change rows := push(rows, toolforge_migration("M062", "tools/validate_software_taxonomy.mjs", "package.resolver", "toolforge_package_set_check"))
+    change rows := push(rows, toolforge_migration("M063", "tools/validate_system_apps.py", "desktop.workspace", "toolforge_app_catalog_check"))
+    change rows := push(rows, toolforge_migration("M064", "tools/validate_system_capability_profile.py", "authority.broker", "toolforge_approval_check"))
+    change rows := push(rows, toolforge_migration("M065", "tools/validate_toolchain_conformance.mjs", "quality.gates", "toolforge_quality_profile_check"))
+    change rows := push(rows, toolforge_migration("M066", "tools/validate_traceability.mjs", "evidence.ledger", "toolforge_evidence_chain_check"))
+    yield rows
+}
+
+export craft toolforge_replacement_api_catalog() {
+    yield [
+        "toolforge_plan_check",
+        "toolforge_quality_profile_check",
+        "toolforge_image_layout_check",
+        "toolforge_operation_catalog",
+        "toolforge_runtime_profile_check",
+        "toolforge_game_decision",
+        "toolforge_pe_header_check",
+        "toolforge_prefix_check",
+        "toolforge_app_catalog_check",
+        "toolforge_workspace_tile",
+        "toolforge_workspace_check",
+        "toolforge_window_check",
+        "toolforge_package_manifest_check",
+        "toolforge_module_abi_check",
+        "toolforge_delivery_manifest_check",
+        "toolforge_command_resolve",
+        "toolforge_repository_graph_check",
+        "toolforge_transaction_transition",
+        "toolforge_transaction_check",
+        "toolforge_evidence_chain_check",
+        "toolforge_hardware_snapshot_check",
+        "toolforge_package_set_check",
+        "toolforge_approval_check",
+        "toolforge_theme_check",
+        "reaper_toolforge_host_operation_find"
+    ]
+}
+
+export craft toolforge_migration_map_valid(rows) {
+    when kind(rows) != "list" or size(rows) != TOOLFORGE_MIGRATION_SOURCE_COUNT {
+        yield false
+    }
+    vary ids := []
+    vary paths := []
+    each row in rows {
+        when kind(row) != "list" or size(row) != 4 {
+            yield false
+        }
+        when kind(row[0]) != "text" or size(row[0]) == 0 or
+             kind(row[1]) != "text" or size(row[1]) == 0 or
+             toolforge_domain_find(row[2]) == nothing or
+             not contains(toolforge_replacement_api_catalog(), row[3]) {
+            yield false
+        }
+        change ids := push(ids, row[0])
+        change paths := push(paths, row[1])
+    }
+    yield size(unique(ids)) == size(ids) and size(unique(paths)) == size(paths)
+}
+
+export craft toolforge_migration_find(path) {
+    each row in toolforge_migration_map() {
+        when row[1] == path {
+            yield row
+        }
+    }
+    yield nothing
+}

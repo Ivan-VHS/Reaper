@@ -1,0 +1,24 @@
+# Positive, negative and boundary fixtures for ChatGPT x GitHub Fabric policy.
+import "../integrations/chatgpt_github_fabric.rpr" as fabric
+
+assert(fabric["cghf_module_known"]("repo_sentinel"), "repository sentinel is registered")
+assert(fabric["cghf_module_known"]("pull_request_reviewer"), "PR reviewer is registered")
+assert(not fabric["cghf_module_known"]("arbitrary_shell"), "unknown modules are rejected")
+assert(not fabric["cghf_module_known"](nothing), "non-text module IDs are rejected")
+
+assert(fabric["cghf_trigger_allowed"]("pull_request"), "PR event is admitted")
+assert(fabric["cghf_trigger_allowed"]("workflow_run"), "workflow event is admitted")
+assert(not fabric["cghf_trigger_allowed"]("push"), "push is not a trigger")
+assert(not fabric["cghf_trigger_allowed"](nothing), "non-text triggers are rejected")
+
+assert(fabric["cghf_action_allowed"]("read.repository"), "repository read is allowed")
+assert(fabric["cghf_action_allowed"]("write.issue_comment"), "advisory comment is allowed")
+assert(not fabric["cghf_action_allowed"]("write.repository_content"), "source writes are denied")
+assert(not fabric["cghf_action_allowed"]("merge.pull_request"), "model-driven merge is denied")
+assert(not fabric["cghf_action_allowed"]("bypass.branch_protection"), "branch protection bypass is denied")
+assert(not fabric["cghf_action_allowed"](nothing), "non-text actions are rejected")
+
+assert(fabric["cghf_action_requires_human"]("merge.pull_request"), "merge requires a human gate")
+assert(not fabric["cghf_action_requires_human"]("read.repository"), "read-only inspection needs no extra human gate")
+
+emit "CHATGPT_GITHUB_FABRIC_POLICY:PASS"
