@@ -1,5 +1,9 @@
 # Reaper
 
+![Reaper — Ivan-VHS portfolio hero](docs/uiux/hero.svg)
+
+**IVAN-VHS / IMPERIAL NOIR & GLASS.** 本项目属于采用统一视觉外壳的工程作品集；Reaper 语言自身的身份、技术边界与实际成熟度仍为首要准则。[作品集品牌规范](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_PORTFOLIO_BRAND_STANDARD_V1.md)。
+
 **具有数据流组合、语义核心和多层工具链的编程语言。**
 
 Reaper 用于表达有序数据转换、类型化契约和显式副作用边界。主要源文件扩展名为 .rpr。乌克兰语 KA 源代码配置使用 .ka，并共享相同的规范语义。
@@ -126,3 +130,11 @@ make test
 - [贡献指南](CONTRIBUTING.md) · [安全策略](SECURITY.md)
 
 修改语言时请维护语法、语义、IR、runtime 和 backend 契约。许可证：[Apache-2.0](LICENSE)。
+
+## 新手资源
+
+- [入门指南](GETTING_STARTED.zh-CN.md)
+- [常见问题](FAQ.zh-CN.md)
+
+## 仓库工程完整性
+项目 0→100 验收地图见[工程完整性配置](docs/REPOSITORY_ENGINEERING_COMPLETENESS_V1.md)。路径与工作流机器契约见[repository-completeness.v1.json](repository-completeness.v1.json)。运行 `python tools/verify_repository_completeness.py` 进行检查。

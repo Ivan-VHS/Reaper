@@ -1,5 +1,5 @@
 import "../../stdlib/saas_common.rpr" as saas
-# Hyper-kinetic Charge — read-only telemetry interpretation.
+# Hyper-kinetic Charge — telemetry interpretation and writable profile planning.
 export craft temperature_band(celsius) {
     when celsius < 0 { yield "SENSOR_INVALID" } otherwise {
         when celsius < 65 { yield "COOL" } otherwise {

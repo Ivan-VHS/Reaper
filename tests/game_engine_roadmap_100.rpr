@@ -1,0 +1,15 @@
+import "../backend/game_engine_roadmap_100.rpr" as roadmap
+
+make rows := roadmap["game_engine_roadmap_100_catalog"]()
+assert(roadmap["game_engine_roadmap_100_validate"](), "canonical roadmap catalog must validate")
+assert(size(rows) == 101, "the 0–100 roadmap contains 101 stage records")
+assert(rows[0][0] == "ENG-000" and rows[100][0] == "ENG-100", "roadmap endpoints must be stable")
+assert(roadmap["game_engine_roadmap_100_find_in"](rows, "ENG-040") != nothing, "physics stage must be discoverable")
+assert(roadmap["game_engine_roadmap_100_find_in"](rows, "ENG-100") != nothing, "release stage must be discoverable")
+assert(roadmap["game_engine_roadmap_100_count_maturity"](rows, "specified") == 31, "specified contracts must match the evidence map")
+assert(roadmap["game_engine_roadmap_100_count_maturity"](rows, "delegated") == 43, "delegated mechanisms must match the evidence map")
+assert(roadmap["game_engine_roadmap_100_count_maturity"](rows, "reference_policy") == 3, "read-only policies must match the evidence map")
+assert(roadmap["game_engine_roadmap_100_count_maturity"](rows, "planned") == 24, "unmapped requirements must match the evidence map")
+make duplicated := push(rows, rows[0])
+assert(not roadmap["game_engine_roadmap_100_validate_catalog"](duplicated), "duplicate stage identifiers must fail closed")
+emit "game-engine-roadmap-100:PASS"

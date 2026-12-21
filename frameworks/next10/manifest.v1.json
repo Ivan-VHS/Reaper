@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schema": "reaper.next10-framework-family.v1",
+  "version": "1.0.0",
+  "family": "Reaper Next10",
+  "entrypoint": "frameworks/family_next10.rpr",
+  "stdlib_facade": "stdlib/next10.rpr",
+  "execution_model": "pure deterministic reference-runtime contracts; no ambient host effects",
+  "frameworks": [
+    {
+      "id": "flow123",
+      "name": "Flow123",
+      "module": "frameworks/next10/flow123.rpr",
+      "domain": "workflow",
+      "responsibility": "validate ordered stages and compute dependency-ready work",
+      "api": [
+        "validate_flow",
+        "ready_stages"
+      ]
+    },
+    {
+      "id": "reprep",
+      "name": "RepRep",
+      "module": "frameworks/next10/reprep.rpr",
+      "domain": "replication",
+      "responsibility": "validate bounded repetition plans and preserve first-seen unique values",
+      "api": [
+        "validate_replication",
+        "replication_plan",
+        "stable_unique"
+      ]
+    },
+    {
+      "id": "beppo-grillo",
+      "name": "Beppo Grillo",
+      "module": "frameworks/next10/beppo_grillo.rpr",
+      "domain": "events",
+      "responsibility": "validate local event streams and build bounded subscription delivery plans",
+      "api": [
+        "validate_stream",
+        "validate_subscriptions",
+        "dispatch_plan"
+      ]
+    },
+    {
+      "id": "silican",
+      "name": "Silican",
+      "module": "frameworks/next10/silican.rpr",
+      "domain": "typed-data",
+      "responsibility": "validate typed schemas and records, then project requested fields",
+      "api": [
+        "validate_schema",
+        "validate_record",
+        "project_fields"
+      ]
+    },
+    {
+      "id": "so-sweetie",
+      "name": "So Sweetie",
+      "module": "frameworks/next10/so_sweetie.rpr",
+      "domain": "results",
+      "responsibility": "compose explicit success/failure values and accumulate errors deterministically",
+      "api": [
+        "success",
+        "failure",
+        "result_valid",
+        "is_success",
+        "unwrap_or",
+        "map_value",
+        "collect"
+      ]
+    },
+    {
+      "id": "pacific-planet",
+      "name": "Pacific Planet",
+      "module": "frameworks/next10/pacific_planet.rpr",
+      "domain": "distributed-policy",
+      "responsibility": "validate topology and plan region-diverse replicas and majority quorums",
+      "api": [
+        "validate_nodes",
+        "validate_links",
+        "choose_replicas",
+        "quorum_valid",
+        "quorum_decision"
+      ]
+    },
+    {
+      "id": "jui-fennemen",
+      "name": "JUI-fennemen",
+      "module": "frameworks/next10/jui-fennemen.rpr",
+      "domain": "ui-state",
+      "responsibility": "validate declarative UI state machines and apply named event transitions",
+      "api": [
+        "validate_states",
+        "validate_model",
+        "apply_action"
+      ]
+    },
+    {
+      "id": "hlopchinso",
+      "name": "HlopCHINSO",
+      "module": "frameworks/next10/hlopchinso.rpr",
+      "domain": "bulk-data",
+      "responsibility": "validate contiguous bounded chunk manifests and backpressure decisions",
+      "api": [
+        "validate_chunks",
+        "chunk_at",
+        "can_accept"
+      ]
+    },
+    {
+      "id": "barre",
+      "name": "BARRE",
+      "module": "frameworks/next10/barre.rpr",
+      "domain": "api-boundaries",
+      "responsibility": "validate API route tables, resolve routes and admit requests within declared quotas",
+      "api": [
+        "validate_routes",
+        "resolve_route",
+        "admit_request"
+      ]
+    },
+    {
+      "id": "treath",
+      "name": "Treath",
+      "module": "frameworks/next10/treath.rpr",
+      "domain": "cooperative-concurrency",
+      "responsibility": "validate task DAGs and produce resource/isolation-bounded ready batches",
+      "api": [
+        "validate_tasks",
+        "ready_batch"
+      ]
+    }
+  ]
+}
