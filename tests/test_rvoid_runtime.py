@@ -80,6 +80,10 @@ class RVoidTrainingAndInferenceTests(unittest.TestCase):
                 loaded.complete("craft double(value) {\n", max_tokens=12).text,
                 model.complete("craft double(value) {\n", max_tokens=12).text,
             )
+            self.assertEqual(
+                loaded.classify_intent("Продолжи код после функции"),
+                model.classify_intent("Продолжи код после функции"),
+            )
 
     def test_tampered_artifact_is_rejected(self):
         model = RVoidCodeRuntime.bootstrap()
