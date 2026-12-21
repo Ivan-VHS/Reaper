@@ -187,7 +187,7 @@ ctest --test-dir build/hyr --output-on-failure
 
 For SDL2 accelerated 2D presentation and PNG/JPEG/WebP import, install the system development libraries and configure with `-DHYR_ENABLE_SDL2_HOST=ON -DHYR_ENABLE_IMAGE_CODECS=ON`. The optional targets are `hyr-sdl` and `hyr-codecs`; they are not silently substituted when dependencies are absent.
 
-HYR now has an AABB impulse solver and a real PCM mixer, but it is not a general-purpose 3D physics engine or a DAW-grade audio graph. The SDL2 path is accelerated 2D presentation, not a direct Vulkan/D3D12/Metal renderer. The scene editor API is the model/undo layer, not a finished graphical editor. Rollback is snapshot and input-timeline infrastructure, not a secure network transport or ready-made online-match protocol. These boundaries are documented in [HYR Engine v3](docs/HYR_ENGINE_V3.md); [v2](docs/HYR_ENGINE_V2.md) and [v1](docs/HYR_ENGINE_V1.md) remain historical specifications.
+HYR now has an AABB impulse solver and a real PCM mixer, but it is not a general-purpose 3D physics engine or a DAW-grade audio graph. The SDL2 path is accelerated 2D presentation, not a direct Vulkan/D3D12/Metal renderer. It includes keyboard/mouse/gamepad providers and an interactive scene viewport with selection, transform movement and undo/redo, but not yet a full outliner/inspector authoring suite. Rollback includes snapshots, ordered input frames and versioned packet framing, not a secure network transport or ready-made online-match protocol. These boundaries are documented in [HYR Engine v3](docs/HYR_ENGINE_V3.md); [v2](docs/HYR_ENGINE_V2.md) and [v1](docs/HYR_ENGINE_V1.md) remain historical specifications.
 
 ## Documentation and contribution
 
