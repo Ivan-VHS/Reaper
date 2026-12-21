@@ -210,3 +210,8 @@ python -m reaper --engine vm domains/rvoid/examples/rvoid_learning.rpr
 Expected markers: `REAPER_RVOID_CORE:PASS`, `REAPER_RVOID_TRANSFORMER:PASS` and `REAPER_RVOID_LEARNING:PASS`.
 
 Passing fixtures proves the Reaper contracts and deterministic policy calculations only. They do not prove a model can generate text or that a provider is running.
+
+
+## Decoder-only Transformer
+
+See [RVoid Transformer v1](docs/RVOID_TRANSFORMER_V1.md) for the offline decoder, local training, checkpoint format, Reaper Chat integration, and CLI.
