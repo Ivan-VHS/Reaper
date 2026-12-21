@@ -118,6 +118,10 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 - [PLAGUE](PLAGUE.md) — repository evolution framework and bounded automation policy.
 - [Prism / Base / Delocator Plan v1](PLAGUE_PRISM_DELOCATOR_V1.md) — Reaper-native descriptor validation, lazy saturation closure, deterministic dependency planning and bounded Base lifecycle transitions.
 
+## Language and toolchain continuity
+
+- [VHS Language Society v1](VHS_LANGUAGE_SOCIETY_V1.md) — shared task memory and evidence-led evolution across Reaper, Pytyliki, VENTU and OPLAG.
+
 ## Verification and governance
 
 - [Ivan-VHS ecosystem architecture v1](IVAN_VHS_ECOSYSTEM_ARCHITECTURE_V1.md) — eight-repository ownership, module boundaries, contract exchange, compatibility, CI and documentation standards.

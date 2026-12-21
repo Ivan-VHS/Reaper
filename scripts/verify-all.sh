@@ -242,6 +242,7 @@ else
   run_stage "visual-canon" "$PYTHON" tools/validate_visual_canon.py reaper/ui_theme.py
   run_stage "most-function-contracts" "$PYTHON" tools/validate_most_functions.py
   run_stage "engineering-evolution-contract" "$PYTHON" tools/validate_engineering_evolution.py
+  run_stage "language-society-journal" "$PYTHON" -m reaper.task_evolution verify --journal "$ROOT/.vhs/language-society/journal.v1.json"
   run_stage "python-source-compile" "$PYTHON" -m compileall -q reaper tests
   run_stage "ecosystem-reaper-adapters" "$PYTHON" -m unittest tests.test_ecosystem -v
 
