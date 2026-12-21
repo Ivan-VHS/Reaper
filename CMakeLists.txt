@@ -45,19 +45,16 @@ endif()
 add_library(reaper_hardware STATIC src/hardware.c)
 target_include_directories(reaper_hardware PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_library(reaper_hardware_uio STATIC src/hardware_uio.c)
+    target_include_directories(reaper_hardware_uio PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(reaper_hardware_uio PUBLIC reaper_hardware)
+    set_target_properties(reaper_hardware_uio PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    target_compile_options(reaper_hardware_uio PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 add_library(reaper_locale_tag STATIC src/locale_tag.c)
 target_include_directories(reaper_locale_tag PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-
-add_library(reaper_evolution STATIC src/evolution.c)
-target_include_directories(reaper_evolution PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-
-add_library(reaper_realization STATIC
-    src/realization.c
-    src/realization_evolution_gate.c
-    src/sha256.c
-)
-target_include_directories(reaper_realization PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_realization PUBLIC reaper_evolution reaper_frameworks)
 
 add_library(reaper_token_catalog STATIC src/token_catalog.c)
 target_include_directories(reaper_token_catalog PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -121,54 +118,6 @@ reaper_add_source_module(reaper_frontend_objects
     src/ast_json.c
 )
 
-reaper_add_source_module(reaper_ir_objects
-    src/ir.c
-    src/optimizer.c
-    src/lower.c
-)
-
-# Native typed expression compiler: AST -> HIR -> MIR -> LIR.
-# Kept separate from the legacy stack IR while both are in active use.
-reaper_add_source_module(reaper_compiler_ir_objects
-    src/compiler_frontend.c
-    src/compiler_ir.c
-    src/compiler_pipeline.c
-)
-
-# Independently buildable Canonical Typed IR verifier and bounded C17 source emitter.
-add_library(reaper_typed_ir_backend STATIC
-    src/typed_ir.c
-    src/typed_ir_backend.c
-)
-target_include_directories(reaper_typed_ir_backend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-if(MSVC)
-    target_compile_options(reaper_typed_ir_backend PRIVATE /W4)
-else()
-    target_compile_options(reaper_typed_ir_backend PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
-target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-
-# Strict, statically typed C17 representations for fixed domain contracts.
-add_library(reaper_strict_types_v1 STATIC src/strict_types_v1.c)
-target_include_directories(reaper_strict_types_v1 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-set_target_properties(reaper_strict_types_v1 PROPERTIES POSITION_INDEPENDENT_CODE ON)
-if(MSVC)
-    target_compile_options(reaper_strict_types_v1 PRIVATE /W4)
-else()
-    target_compile_options(reaper_strict_types_v1 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-# Bounded language grammar, variance, effects and ownership analysis.
-add_library(reaper_language_foundations STATIC src/language_foundations.c)
-target_include_directories(reaper_language_foundations PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-if(MSVC)
-    target_compile_options(reaper_language_foundations PRIVATE /W4)
-else()
-    target_compile_options(reaper_language_foundations PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
 reaper_add_source_module(reaper_data_objects
     src/harw.c
     src/harw_value.c
@@ -191,7 +140,6 @@ reaper_add_source_module(reaper_architecture_services_objects
 # dependency verification.
 # Static leaves extracted from the broader object groups after verifying their
 # public-header and symbol dependencies. The aggregate remains a compatibility target.
-# Existing shared leaves are declared above. Declare only the remaining extracted leaves here.
 add_library(reaper_system_features STATIC src/system_features.c)
 target_include_directories(reaper_system_features PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
@@ -232,7 +180,10 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_intent)
+target_link_libraries(reaper_core PUBLIC reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(reaper_core PUBLIC reaper_hardware_uio)
+endif()
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -576,6 +527,15 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-hardware-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-hardware-tests)
  add_test(NAME native-hardware COMMAND reaper-hardware-tests)
+ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  add_executable(reaper-hardware-uio-tests tests/test_hardware_uio.c src/hardware_uio.c)
+  target_include_directories(reaper-hardware-uio-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+  target_compile_definitions(reaper-hardware-uio-tests PRIVATE REAPER_HW_UIO_TESTING=1)
+  target_link_libraries(reaper-hardware-uio-tests PRIVATE reaper_hardware)
+  target_compile_options(reaper-hardware-uio-tests PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+  reaper_enable_native_test_assertions(reaper-hardware-uio-tests)
+  add_test(NAME native-hardware-uio COMMAND reaper-hardware-uio-tests)
+ endif()
  add_executable(reaper-hw-graph-tests tests/test_hw_graph.c)
  target_link_libraries(reaper-hw-graph-tests PRIVATE reaper_core)
  add_test(NAME native-hardware-graph COMMAND reaper-hw-graph-tests)
@@ -782,8 +742,10 @@ install(TARGETS reaper_ffi_shared
  RUNTIME DESTINATION bin
  ARCHIVE DESTINATION lib
 )
-install(TARGETS reaper_platform_runtime ARCHIVE DESTINATION lib)
+install(TARGETS reaper_hardware ARCHIVE DESTINATION lib)
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+ install(TARGETS reaper_hardware_uio ARCHIVE DESTINATION lib)
+endif()
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
-install(TARGETS reaper_intent ARCHIVE DESTINATION lib)
-install(FILES include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/intent.h DESTINATION include/reaper)
+install(FILES include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/hardware.h include/reaper/hardware_uio.h DESTINATION include/reaper)
