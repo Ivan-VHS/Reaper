@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "native-language-support-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": ["c", "assembly", "swift", "reaper"],
+  "rationale": "Reaper owns language semantics and compiler policy; C17 anchors native ABI checks, Assembly is optional, and Swift is a tested host adapter."
+}

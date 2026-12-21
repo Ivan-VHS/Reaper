@@ -1,0 +1,43 @@
+name: HopeYouRise graphics core
+
+on:
+  pull_request:
+    paths:
+      - "reaper/hope_you_rise.py"
+      - "tests/test_hope_you_rise.py"
+      - "docs/HOPE_YOU_RISE_GRAPHICS_V1.md"
+      - ".github/workflows/hope-you-rise-graphics.yml"
+  push:
+    branches: ["**"]
+    paths:
+      - "reaper/hope_you_rise.py"
+      - "tests/test_hope_you_rise.py"
+      - "docs/HOPE_YOU_RISE_GRAPHICS_V1.md"
+      - ".github/workflows/hope-you-rise-graphics.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hope-you-rise-graphics-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  reference-renderer:
+    name: Deterministic 2D reference renderer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile renderer and tests
+        run: python -m py_compile reaper/hope_you_rise.py tests/test_hope_you_rise.py
+      - name: Run graphics conformance suite
+        run: python -m unittest tests.test_hope_you_rise -v
