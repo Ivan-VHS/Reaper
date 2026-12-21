@@ -1,5 +1,4 @@
 #include "reaper/lexer.h"
-#include "unicode_xid_ranges.h"
 #include "reaper/token_catalog.h"
 #include <ctype.h>
 #include <stdint.h>
@@ -168,259 +167,8 @@ static const char *const keywords[] = {
     "функція", "повернути", "вивести", "якщо", "інакше", "кожен",
     "у", "істина", "хиба", "нічого", "і", "або", "імпорт",
     "імпортувати", "експортувати", "експорт", "як", "продовжити", "надрукувати", "поки"
-    "публічний",
-    "перелік",
-    "ознака",
-    "реалізація",
-    "визначити",
-    "змінюваний",
-    "повернення",
-    "умова",
-    "вибір",
-    "сирий",
-    "очікувати",
-    "обчислити_під_час_компіляції",
-    "потребує",
-    "гарантує",
-    "небезпечний",
-    "зовнішній",
-    "де",
-    "знищити",
-    "для_кожного",
-    "перервати",
-    "відкласти",
-    "оголосити",
-    "присвоїти",
-    "показати",
-    "коли",
-    "повторювати",
-    "вірно",
-    "неправда",
-    "порожнеча",
-    "чи",
-    "під_іменем",
-    "пакунок",
-    "відкритий",
-    "підпрограма",
-    "варіант",
-    "втілення",
-    "оголошення_типу",
-    "незмінна",
-    "визначення",
-    "змінювана",
-    "повернути_з",
-    "зіставлення",
-    "необроблений",
-    "аренне_сховище",
-    "сигнальний_потік",
-    "асинхронний",
-    "дочекатися",
-    "випробування",
-    "під_час_збирання",
-    "передумова",
-    "постумова",
-    "небезпечна_операція",
-    "зовнішній_модуль",
-    "обмеження",
-    "звільнити",
-    "для_кожного_елемента",
-    "вийти_з_циклу",
-    "наступний_елемент",
-    "відкладена_дія",
 };
 static int is_keyword(const char *s){for(size_t i=0;i<sizeof keywords/sizeof keywords[0];++i)if(strcmp(s,keywords[i])==0)return 1;return 0;}
-
-static int mood_word_in(const char *word, const char *const *items, size_t count)
-{
-    if (word == NULL) {
-        return 0;
-    }
-    for (size_t index = 0u; index < count; ++index) {
-        if (strcmp(word, items[index]) == 0) {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-ReaperMoodModifierFamily reaper_mood_modifier_family(const char *word)
-{
-    static const char *const intensity[] = {
-    "super",
-    "ultra",
-    "hyper",
-    "mega",
-    "supreme",
-    "overdrive",
-    "hypersonic",
-    "colossal",
-    "mammoth",
-    "titan",
-    "titanic",
-    "monumental",
-    "gargantuan",
-    "cosmic",
-    "astral",
-    "celestial",
-    "transcendent",
-    "godlike",
-    "mythic",
-    "legendary",
-    "epic",
-    "heroic",
-    "unstoppable",
-    "invincible",
-    "relentless",
-    "ferocious",
-    "furious",
-    "blazing",
-    "scorching",
-    "volcanic",
-    "seismic",
-    "thunderous",
-    "booming",
-    "crushing",
-    "heavyweight",
-    "maximum",
-    "maxed",
-    "peak",
-    "apex",
-    "zenith",
-    "prime",
-    "sovereign",
-    "alpha",
-    "omega",
-    "supercharged",
-    "turbocharged",
-    "amplified",
-    "magnified",
-    "high-voltage",
-    "electric",
-    "untamed"
-    };
-    static const char *const positive[] = {
-    "happy",
-    "joyful",
-    "joyous",
-    "cheerful",
-    "merry",
-    "jovial",
-    "gleeful",
-    "elated",
-    "euphoric",
-    "ecstatic",
-    "blissful",
-    "radiant",
-    "sunny",
-    "sunlit",
-    "bright",
-    "luminous",
-    "beaming",
-    "bubbly",
-    "buoyant",
-    "upbeat",
-    "uplifting",
-    "exuberant",
-    "vibrant",
-    "lively",
-    "sprightly",
-    "playful",
-    "carefree",
-    "lighthearted",
-    "breezy",
-    "warm",
-    "golden",
-    "festive",
-    "celebratory",
-    "jubilant",
-    "triumphant",
-    "hopeful",
-    "optimistic",
-    "grateful",
-    "serene",
-    "content",
-    "tranquil",
-    "peppy",
-    "perky",
-    "zesty",
-    "sparkling",
-    "shimmering",
-    "feel-good",
-    "heartwarming",
-    "spirited",
-    "vivacious",
-    "sun-drenched"
-    };
-    static const char *const negative[] = {
-    "sad",
-    "melancholic",
-    "melancholy",
-    "sorrowful",
-    "mournful",
-    "woeful",
-    "gloomy",
-    "somber",
-    "bleak",
-    "dismal",
-    "dreary",
-    "forlorn",
-    "desolate",
-    "lonely",
-    "lonesome",
-    "isolated",
-    "hollow",
-    "empty",
-    "numb",
-    "heartbroken",
-    "anguished",
-    "grief-stricken",
-    "tearful",
-    "weeping",
-    "wistful",
-    "nostalgic",
-    "regretful",
-    "remorseful",
-    "heavy-hearted",
-    "downcast",
-    "dejected",
-    "despondent",
-    "hopeless",
-    "melancholia",
-    "dirge-like",
-    "elegiac",
-    "lamenting",
-    "plaintive",
-    "bittersweet",
-    "fading",
-    "dim",
-    "shadowed",
-    "ashy",
-    "cold",
-    "frostbitten",
-    "rain-soaked",
-    "midnight",
-    "brooding",
-    "sullen",
-    "morose",
-    "tragic"
-    };
-    static const char *const compound[] = {"superhappy", "supersad"};
-
-    if (mood_word_in(word, compound, sizeof compound / sizeof compound[0])) {
-        return REAPER_MOOD_COMPOUND;
-    }
-    if (mood_word_in(word, intensity, sizeof intensity / sizeof intensity[0])) {
-        return REAPER_MOOD_INTENSITY;
-    }
-    if (mood_word_in(word, positive, sizeof positive / sizeof positive[0])) {
-        return REAPER_MOOD_POSITIVE;
-    }
-    if (mood_word_in(word, negative, sizeof negative / sizeof negative[0])) {
-        return REAPER_MOOD_NEGATIVE;
-    }
-    return REAPER_MOOD_NONE;
-}
-
 /* Count UTF-8 code points, not bytes, in the public 1-based source column. */
 static void advance_column(size_t *column,unsigned char byte){if((byte&0xC0u)!=0x80u)++*column;}
 
@@ -531,15 +279,20 @@ static const ReaperKeywordAlias russian_aliases[] = {
 };
 static const ReaperKeywordAlias ukrainian_aliases[] = {
     {"нехай", "make"},
+    {"створити", "make"},
     {"змінна", "vary"},
     {"змінити", "change"},
+    {"оновити", "change"},
     {"функція", "craft"},
     {"повернути", "yield"},
     {"вивести", "emit"},
+    {"надрукувати", "emit"},
     {"якщо", "when"},
     {"інакше", "otherwise"},
+    {"кожен", "each"},
     {"для", "each"},
     {"у", "in"},
+    {"в", "in"},
     {"цикл", "loop"},
     {"поки", "while"},
     {"істина", "true"},
@@ -549,119 +302,12 @@ static const ReaperKeywordAlias ukrainian_aliases[] = {
     {"або", "or"},
     {"не", "not"},
     {"імпорт", "import"},
-    {"експорт", "export"},
-    {"як", "as"},
-    {"модуль", "module"},
-    {"публічний", "pub"},
-    {"процедура", "fn"},
-    {"структура", "struct"},
-    {"перелік", "enum"},
-    {"ознака", "trait"},
-    {"реалізація", "impl"},
-    {"тип", "type"},
-    {"константа", "const"},
-    {"визначити", "let"},
-    {"змінюваний", "mut"},
-    {"повернення", "return"},
-    {"умова", "if"},
-    {"альтернатива", "else"},
-    {"вибір", "match"},
-    {"область", "region"},
-    {"сирий", "raw"},
-    {"арена", "arena"},
-    {"сигнал", "signal"},
-    {"асинхронно", "async"},
-    {"очікувати", "await"},
-    {"тест", "test"},
-    {"обчислити_під_час_компіляції", "comptime"},
-    {"потребує", "requires"},
-    {"гарантує", "ensures"},
-    {"небезпечний", "unsafe"},
-    {"зовнішній", "extern"},
-    {"де", "where"},
-    {"знищити", "drop"},
-    {"для_кожного", "for"},
-    {"перервати", "break"},
-    {"продовжити", "continue"},
-    {"відкласти", "defer"},
-    {"оголосити", "make"},
-    {"створити", "make"},
-    {"присвоїти", "change"},
-    {"оновити", "change"},
-    {"надрукувати", "emit"},
-    {"показати", "emit"},
-    {"коли", "when"},
-    {"кожен", "each"},
-    {"в", "in"},
-    {"повторювати", "loop"},
-    {"вірно", "true"},
-    {"неправда", "false"},
-    {"порожнеча", "nothing"},
-    {"чи", "or"},
     {"імпортувати", "import"},
+    {"експорт", "export"},
     {"експортувати", "export"},
-    {"під_іменем", "as"},
-    {"пакунок", "module"},
-    {"відкритий", "pub"},
-    {"підпрограма", "fn"},
-    {"каркас", "struct"},
-    {"варіант", "enum"},
-    {"контракт", "trait"},
-    {"втілення", "impl"},
-    {"оголошення_типу", "type"},
-    {"незмінна", "const"},
-    {"визначення", "let"},
-    {"змінювана", "mut"},
-    {"повернути_з", "return"},
-    {"зіставлення", "match"},
-    {"контур", "region"},
-    {"необроблений", "raw"},
-    {"аренне_сховище", "arena"},
-    {"сигнальний_потік", "signal"},
-    {"асинхронний", "async"},
-    {"дочекатися", "await"},
-    {"випробування", "test"},
-    {"під_час_збирання", "comptime"},
-    {"передумова", "requires"},
-    {"постумова", "ensures"},
-    {"небезпечна_операція", "unsafe"},
-    {"зовнішній_модуль", "extern"},
-    {"обмеження", "where"},
-    {"звільнити", "drop"},
-    {"для_кожного_елемента", "for"},
-    {"вийти_з_циклу", "break"},
-    {"наступний_елемент", "continue"},
-    {"відкладена_дія", "defer"},
+    {"як", "as"},
+    {"продовжити", "continue"}
 };
-
-static int alias_in_table(const char *word, const ReaperKeywordAlias *aliases, size_t count)
-{
-    for (size_t index = 0u; index < count; ++index) {
-        if (strcmp(word, aliases[index].alias) == 0) return 1;
-    }
-    return 0;
-}
-
-static int is_canonical_keyword(const char *word)
-{
-    return is_keyword(word) &&
-        !alias_in_table(word, russian_aliases, sizeof russian_aliases / sizeof russian_aliases[0]) &&
-        !alias_in_table(word, ukrainian_aliases, sizeof ukrainian_aliases / sizeof ukrainian_aliases[0]);
-}
-
-static int is_keyword_for_profile(const char *word, ReaperLexProfile profile)
-{
-    if (profile == REAPER_LEX_PROFILE_LEGACY_UNION) return is_keyword(word);
-    if (is_canonical_keyword(word)) return 1;
-    if (profile == REAPER_LEX_PROFILE_MOST_RU) {
-        return alias_in_table(word, russian_aliases, sizeof russian_aliases / sizeof russian_aliases[0]);
-    }
-    if (profile == REAPER_LEX_PROFILE_KA) {
-        return alias_in_table(word, ukrainian_aliases, sizeof ukrainian_aliases / sizeof ukrainian_aliases[0]);
-    }
-    return 0;
-}
-
 const char *reaper_token_canonical_text(const ReaperToken *token){
  if(!token||!token->text)return "";
  if(token->kind!=REAPER_TOK_KEYWORD)return token->text;
@@ -680,11 +326,14 @@ static int append_token(
     size_t byte_end,
     size_t line,
     size_t column,
+    size_t start_offset,
+    size_t end_offset,
     int *limit_exceeded
 )
 {
     (void)start_offset;
     (void)end_offset;
+
     if (tokens->length >= REAPER_MAX_TOKENS) {
         if (limit_exceeded != NULL) {
             *limit_exceeded = 1;
@@ -825,45 +474,14 @@ invalid:
     return 0;
 }
 
-static int ident_more_byte(unsigned char byte)
+static int ident_start(unsigned char byte)
+{
+    return isalpha(byte) || byte == '_' || byte >= 0x80u;
+}
+
+static int ident_more(unsigned char byte)
 {
     return isalnum(byte) || byte == '_' || byte >= 0x80u;
-}
-
-static int ident_start_at(
-    const unsigned char *source,
-    ReaperLexProfile profile,
-    size_t *width
-)
-{
-    if (source == NULL || source[0] == 0u || width == NULL) return 0;
-    if (source[0] < 0x80u) {
-        *width = 1u;
-        return source[0] == '_' || isalpha(source[0]) != 0;
-    }
-    if (profile == REAPER_LEX_PROFILE_LEGACY_UNION) {
-        uint32_t ignored = 0u;
-        return reaper_utf8_decode_scalar(source, &ignored, width);
-    }
-    return reaper_unicode_xid_start(source, width);
-}
-
-static int ident_more_at(
-    const unsigned char *source,
-    ReaperLexProfile profile,
-    size_t *width
-)
-{
-    if (source == NULL || source[0] == 0u || width == NULL) return 0;
-    if (source[0] < 0x80u) {
-        *width = 1u;
-        return source[0] == '_' || isalnum(source[0]) != 0;
-    }
-    if (profile == REAPER_LEX_PROFILE_LEGACY_UNION) {
-        uint32_t ignored = 0u;
-        return reaper_utf8_decode_scalar(source, &ignored, width);
-    }
-    return reaper_unicode_xid_continue(source, width);
 }
 
 
@@ -881,7 +499,7 @@ static int matches_rfs_word_operator(
     }
 
     return source[operator_length] == '\0' ||
-           !ident_more_byte((unsigned char)source[operator_length]);
+           !ident_more((unsigned char)source[operator_length]);
 }
 
 static int one_op(char character)
@@ -919,8 +537,7 @@ static int is_pair_operator(const char *source)
         "<<",
         ">>",
         "&=",
-        "|=",
-        "+-", "--", "=+"
+        "|="
     };
     const size_t operator_count = sizeof operators / sizeof operators[0];
 
@@ -934,20 +551,14 @@ static int is_pair_operator(const char *source)
     return 0;
 }
 
-int reaper_lex_with_profile(
+int reaper_lex(
     const char *source,
-    ReaperLexProfile profile,
     ReaperTokenArray *out,
     ReaperLexError *error
 )
 {
     if (source == NULL || out == NULL) {
         return fail(error, 1u, 1u, "source and output are required");
-    }
-    if (profile != REAPER_LEX_PROFILE_MOST_RU &&
-        profile != REAPER_LEX_PROFILE_KA &&
-        profile != REAPER_LEX_PROFILE_LEGACY_UNION) {
-        return fail(error, 1u, 1u, "unsupported syntax profile");
     }
 
     memset(out, 0, sizeof *out);
@@ -1002,16 +613,17 @@ int reaper_lex_with_profile(
 
         if (byte == '\n') {
             if (!append_token(
-                out,
-                REAPER_TOK_NEWLINE,
-                cursor,
-                1u,
-                (size_t)(cursor - source),
-                (size_t)(cursor - source) + 1u,
-                line,
-                column,
-                &token_limit_exceeded
-            )) {
+                    out,
+                    REAPER_TOK_NEWLINE,
+                    cursor,
+                    1u,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + 1u,
+                    line,
+                    column,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + 1u,
+                    &token_limit_exceeded)) {
                 goto out_of_memory;
             }
 
@@ -1033,6 +645,7 @@ int reaper_lex_with_profile(
             const char *string_start = cursor;
             const size_t string_line = line;
             const size_t string_column = column;
+            const size_t string_start_offset = (size_t)(cursor - source);
             char *decoded;
             size_t decoded_length = 0u;
             int closed = 0;
@@ -1118,19 +731,22 @@ int reaper_lex_with_profile(
                     "unterminated string literal"
                 );
             }
+
+            const size_t string_end_offset = (size_t)(cursor - source);
             decoded[decoded_length] = '\0';
 
             if (!append_token(
-                out,
-                REAPER_TOK_STRING,
-                decoded,
-                decoded_length,
-                (size_t)(string_start - source),
-                (size_t)(cursor - source),
-                string_line,
-                string_column,
-                &token_limit_exceeded
-            )) {
+                    out,
+                    REAPER_TOK_STRING,
+                    decoded,
+                    decoded_length,
+                    (size_t)(string_start - source),
+                    (size_t)(cursor - source),
+                    string_line,
+                    string_column,
+                    string_start_offset,
+                    string_end_offset,
+                    &token_limit_exceeded)) {
                 free(decoded);
                 goto out_of_memory;
             }
@@ -1160,67 +776,61 @@ int reaper_lex_with_profile(
             }
 
             if (!append_token(
-                out,
-                REAPER_TOK_NUMBER,
-                number_start,
-                (size_t)(cursor - number_start),
-                (size_t)(number_start - source),
-                (size_t)(cursor - source),
-                line,
-                number_column,
-                &token_limit_exceeded
-            )) {
+                    out,
+                    REAPER_TOK_NUMBER,
+                    number_start,
+                    (size_t)(cursor - number_start),
+                    (size_t)(number_start - source),
+                    (size_t)(cursor - source),
+                    line,
+                    number_column,
+                    (size_t)(number_start - source),
+                    (size_t)(cursor - source),
+                    &token_limit_exceeded)) {
                 goto out_of_memory;
             }
 
             continue;
         }
 
-        {
-            size_t identifier_width = 0u;
-            if (ident_start_at((const unsigned char *)cursor, profile, &identifier_width)) {
-                const char *identifier_start = cursor;
-                const size_t identifier_column = column;
-                char *word;
-                size_t identifier_length;
-                ReaperTokenKind kind;
+        if (ident_start(byte)) {
+            const char *identifier_start = cursor;
+            const size_t identifier_column = column;
+            char *word;
+            size_t identifier_length;
+            ReaperTokenKind kind;
 
-                for (size_t index = 0u; index < identifier_width; ++index) {
-                    advance_column(&column, (unsigned char)*cursor);
-                    ++cursor;
-                }
-                while (ident_more_at((const unsigned char *)cursor, profile, &identifier_width)) {
-                    for (size_t index = 0u; index < identifier_width; ++index) {
-                        advance_column(&column, (unsigned char)*cursor);
-                        ++cursor;
-                    }
-                }
+            while (ident_more((unsigned char)*cursor)) {
+                advance_column(&column, (unsigned char)*cursor);
+                ++cursor;
+            }
 
-                identifier_length = (size_t)(cursor - identifier_start);
-                word = malloc(identifier_length + 1u);
-                if (word == NULL) {
-                    goto out_of_memory;
-                }
+            identifier_length = (size_t)(cursor - identifier_start);
+            word = malloc(identifier_length + 1u);
+            if (word == NULL) {
+                goto out_of_memory;
+            }
 
-                memcpy(word, identifier_start, identifier_length);
-                word[identifier_length] = '\0';
+            memcpy(word, identifier_start, identifier_length);
+            word[identifier_length] = '\0';
 
-                kind = is_keyword_for_profile(word, profile)
-                    ? REAPER_TOK_KEYWORD
-                    : REAPER_TOK_IDENTIFIER;
-                free(word);
+            kind = is_keyword(word)
+                ? REAPER_TOK_KEYWORD
+                : REAPER_TOK_IDENTIFIER;
+            free(word);
 
             if (!append_token(
-                out,
-                kind,
-                identifier_start,
-                identifier_length,
-                (size_t)(identifier_start - source),
-                (size_t)(cursor - source),
-                line,
-                identifier_column,
-                &token_limit_exceeded
-            )) {
+                    out,
+                    kind,
+                    identifier_start,
+                    identifier_length,
+                    (size_t)(identifier_start - source),
+                    (size_t)(cursor - source),
+                    line,
+                    identifier_column,
+                    (size_t)(identifier_start - source),
+                    (size_t)(cursor - source),
+                    &token_limit_exceeded)) {
                 goto out_of_memory;
             }
 
@@ -1242,78 +852,42 @@ int reaper_lex_with_profile(
             if (!starts_structural_punctuation(cursor[0]) &&
                 reaper_token_catalog_lookup(candidate) != NULL) {
                 if (!append_token(
-                    out,
-                    REAPER_TOK_CATALOG_OPERATOR,
-                    cursor,
-                    3u,
-                    (size_t)(cursor - source),
-                    (size_t)(cursor - source) + 3u,
-                    line,
-                    operator_column,
-                    &token_limit_exceeded
-                )) {
+                        out,
+                        REAPER_TOK_CATALOG_OPERATOR,
+                        cursor,
+                        3u,
+                        (size_t)(cursor - source),
+                        (size_t)(cursor - source) + 3u,
+                        line,
+                        operator_column,
+                        (size_t)(cursor - source),
+                        (size_t)(cursor - source) + 3u,
+                        &token_limit_exceeded)) {
                     goto out_of_memory;
                 }
 
-                continue;
-            }
-        }
-
-        const size_t operator_column = column;
-
-        /* The three-byte Obscura sigil is executable syntax, not a catalog-only glyph. */
-        if (cursor[0] == '=' && cursor[1] == 36 && cursor[2] == '=') {
-            if (!append_token(
-                    out, REAPER_TOK_OPERATOR, cursor, 3u,
-                    (size_t)(cursor - source), (size_t)(cursor - source) + 3u,
-                    line, operator_column,
-                    (size_t)(cursor - source), (size_t)(cursor - source) + 3u,
-                    &token_limit_exceeded)) {
-                goto out_of_memory;
-            }
-            cursor += 3;
-            column += 3u;
-            continue;
-        }
-
-        if (cursor[0] != '\\0' && cursor[1] != '\\0' && cursor[2] != '\\0') {
-            const char candidate[] = { cursor[0], cursor[1], cursor[2], '\\0' };
-            if (!starts_structural_punctuation(cursor[0]) &&
-                reaper_token_catalog_lookup(candidate) != NULL) {
-                if (!append_token(
-                    out,
-                    REAPER_TOK_CATALOG_OPERATOR,
-                    cursor,
-                    3u,
-                    (size_t)(cursor - source),
-                    (size_t)(cursor - source) + 3u,
-                    line,
-                    operator_column,
-                    &token_limit_exceeded
-                )) {
-                    goto out_of_memory;
-                }
                 cursor += 3;
                 column += 3u;
                 continue;
             }
         }
+
         if (matches_rfs_word_operator(cursor, "<-root", 6u) ||
             matches_rfs_word_operator(cursor, "^core", 5u)) {
             const size_t operator_length = cursor[0] == '<' ? 6u : 5u;
 
-            const size_t operator_start_offset = (size_t)(cursor - source);
             if (!append_token(
-                out,
-                REAPER_TOK_OPERATOR,
-                cursor,
-                operator_length,
-                (size_t)(cursor - source),
-                (size_t)(cursor - source) + operator_length,
-                line,
-                operator_column,
-                &token_limit_exceeded
-            )) {
+                    out,
+                    REAPER_TOK_OPERATOR,
+                    cursor,
+                    operator_length,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + operator_length,
+                    line,
+                    operator_column,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + operator_length,
+                    &token_limit_exceeded)) {
                 goto out_of_memory;
             }
 
@@ -1324,16 +898,17 @@ int reaper_lex_with_profile(
 
         if (cursor[1] != '\0' && is_pair_operator(cursor)) {
             if (!append_token(
-                out,
-                REAPER_TOK_OPERATOR,
-                cursor,
-                2u,
-                (size_t)(cursor - source),
-                (size_t)(cursor - source) + 2u,
-                line,
-                operator_column,
-                &token_limit_exceeded
-            )) {
+                    out,
+                    REAPER_TOK_OPERATOR,
+                    cursor,
+                    2u,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + 2u,
+                    line,
+                    operator_column,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + 2u,
+                    &token_limit_exceeded)) {
                 goto out_of_memory;
             }
 
@@ -1349,16 +924,17 @@ int reaper_lex_with_profile(
                     : REAPER_TOK_OPERATOR;
 
             if (!append_token(
-                out,
-                kind,
-                cursor,
-                1u,
-                (size_t)(cursor - source),
-                (size_t)(cursor - source) + 1u,
-                line,
-                operator_column,
-                &token_limit_exceeded
-            )) {
+                    out,
+                    kind,
+                    cursor,
+                    1u,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + 1u,
+                    line,
+                    operator_column,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + 1u,
+                    &token_limit_exceeded)) {
                 goto out_of_memory;
             }
 
@@ -1372,16 +948,17 @@ int reaper_lex_with_profile(
     }
 
     if (!append_token(
-        out,
-        REAPER_TOK_EOF,
-        "",
-        0u,
-        source_bytes,
-        source_bytes,
-        line,
-        column,
-        &token_limit_exceeded
-    )) {
+            out,
+            REAPER_TOK_EOF,
+            "",
+            0u,
+            source_bytes,
+            source_bytes,
+            line,
+            column,
+            source_bytes,
+            source_bytes,
+            &token_limit_exceeded)) {
         goto out_of_memory;
     }
 
@@ -1405,36 +982,6 @@ out_of_memory:
         column,
         "out of memory while tokenizing source"
     );
-}
-
-
-static int extension_equals(const char *left, const char *right)
-{
-    if (left == NULL || right == NULL) return 0;
-    while (*left != '\0' && *right != '\0') {
-        if (tolower((unsigned char)*left) != tolower((unsigned char)*right)) return 0;
-        ++left;
-        ++right;
-    }
-    return *left == '\0' && *right == '\0';
-}
-
-int reaper_lex_for_extension(
-    const char *source, const char *extension,
-    ReaperTokenArray *out, ReaperLexError *error
-)
-{
-    ReaperLexProfile profile;
-    if (extension_equals(extension, ".most")) profile = REAPER_LEX_PROFILE_MOST_RU;
-    else if (extension_equals(extension, ".ka")) profile = REAPER_LEX_PROFILE_KA;
-    else if (extension_equals(extension, ".rpr")) profile = REAPER_LEX_PROFILE_LEGACY_UNION;
-    else return fail(error, 1u, 1u, "unsupported source extension");
-    return reaper_lex_with_profile(source, profile, out, error);
-}
-
-int reaper_lex(const char *source, ReaperTokenArray *out, ReaperLexError *error)
-{
-    return reaper_lex_with_profile(source, REAPER_LEX_PROFILE_LEGACY_UNION, out, error);
 }
 
 void reaper_tokens_free(ReaperTokenArray *tokens)

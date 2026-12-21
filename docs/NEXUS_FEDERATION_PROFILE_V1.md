@@ -34,7 +34,7 @@ Do not create a second message bus, duplicate report envelope or implicit servic
 
 ## Implemented read-only adapters
 
-- `ventusample_metrics(pack)` and `ventusample_compare(reference, candidate)` consume the v1 manifest contract. Comparison is deterministic, metadata-only and reports descriptor deltas plus a canonical SHA-256 report digest. V2 remains a separate contract and is not silently treated as v1.
+- `ventusample_metrics(pack)` and `ventusample_compare(reference, candidate)` consume the versioned v1 and v2 manifest contracts. Comparison is deterministic and metadata-only: v1 keeps its original 22 descriptors, while v2 validates seed streams, loudness/mastering and stochastic metadata separately and reports descriptor deltas plus a canonical SHA-256 report digest. Versions are never silently coerced.
 - `oplage_gpu_normalize(snapshot)` and `oplage_gpu_load(path)` validate OPlague GPU telemetry v1 and preserve unavailable sensor values as `unknown`. The digest detects payload changes but does not authenticate a publisher or build.
 - The Reaper reference runtime exposes these adapters to both tree-walk and VM execution. They remain user-space host tools; DAK kernel services do not import or execute peer Python modules.
 

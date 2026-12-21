@@ -4,8 +4,6 @@ on:
   pull_request:
   push:
     branches: [main, "feat/**", "feature/**", "rewrite/**", "architecture/**"]
-  schedule:
-    - cron: "7 05 * * 0"
   workflow_dispatch:
 
 permissions:
@@ -17,7 +15,6 @@ concurrency:
 
 jobs:
   changed-file-quality:
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     name: Changed-file lint and policy
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -45,6 +42,8 @@ jobs:
         uses: super-linter/super-linter@2da136927bd4a73596db63044b504547c62cb854 # v9.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LINTER_RULES_PATH: .
+          YAML_CONFIG_FILE: .yamllint.yml
           VALIDATE_ALL_CODEBASE: false
           VALIDATE_BASH: true
           VALIDATE_CPP: true
