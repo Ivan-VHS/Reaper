@@ -1,0 +1,108 @@
+# The abstract study is a semantic hypothesis derived from the drawing's topology,
+# not a plaintext recovery and not a glyph/string decoding.
+
+import "../stdlib/polyflow.rpr" as polyflow
+
+make abstract_study := {
+    "schema": "reaper.polyflow.v1",
+    "version": 1,
+    "nodes": [
+        "origin",
+        "horizontal",
+        "vertical",
+        "diagonal_down",
+        "diagonal_up",
+        "central_weave",
+        "continuation"
+    ],
+    "edges": [
+        ["origin", "horizontal", "dataflow", 0.258792],
+        ["origin", "vertical", "dataflow", 0.254493],
+        ["origin", "diagonal_down", "dataflow", 0.242437],
+        ["origin", "diagonal_up", "dataflow", 0.244278],
+        ["horizontal", "central_weave", "merge", 1.0],
+        ["vertical", "central_weave", "merge", 1.0],
+        ["diagonal_down", "central_weave", "merge", 1.0],
+        ["diagonal_up", "central_weave", "merge", 1.0],
+        ["horizontal", "vertical", "crossing", 1.0],
+        ["horizontal", "diagonal_down", "crossing", 1.0],
+        ["horizontal", "diagonal_up", "crossing", 1.0],
+        ["vertical", "diagonal_down", "crossing", 1.0],
+        ["vertical", "diagonal_up", "crossing", 1.0],
+        ["diagonal_down", "diagonal_up", "crossing", 1.0],
+        ["central_weave", "continuation", "dataflow", 1.0]
+    ]
+}
+
+assert(polyflow.polyflow_graph_valid(abstract_study, [7, 15]), "abstract weave must validate")
+make report := polyflow.polyflow_analyze(abstract_study, [7, 15])
+assert(report[0] == "OK", "abstract weave analysis must succeed")
+assert(report[1][1] == 7 and report[1][2] == 15, "node and edge counts mismatch")
+assert(report[1][3] == 9, "dependency edges must exclude crossings")
+assert(report[1][4] == 1, "one origin must branch into four streams")
+assert(report[1][5] == 1, "four streams must converge at one central node")
+assert(report[1][6] == 6, "six pairwise crossings must remain explicit")
+assert(report[1][10] == "woven", "abstract drawing should map to woven topology")
+assert(report[1][11] == ["origin", "horizontal", "vertical", "diagonal_down", "diagonal_up", "central_weave", "continuation"], "topological order must be stable")
+
+make compacted := polyflow.polyflow_compact(abstract_study, [7, 15])
+assert(compacted[0] == "OK" and compacted[1][0] == "reaper.polyflow.v1", "canonical compaction failed")
+assert(size(compacted[1][3]) == 15, "compaction must preserve every typed relationship")
+
+make explicit_feedback := {
+    "schema": "reaper.polyflow.v1",
+    "version": 1,
+    "nodes": ["loop_head", "loop_body"],
+    "edges": [
+        ["loop_head", "loop_body", "dataflow", 1.0],
+        ["loop_body", "loop_head", "feedback", 1.0]
+    ]
+}
+assert(polyflow.polyflow_topological_order(explicit_feedback, [2, 2])[0] == "OK", "typed feedback must not corrupt DAG ordering")
+assert(polyflow.polyflow_analyze(explicit_feedback, [2, 2])[1][7] == 1, "feedback edge must remain visible")
+
+make ambiguous_crossing := {
+    "schema": "reaper.polyflow.v1",
+    "version": 1,
+    "nodes": ["line_a", "line_b"],
+    "edges": [
+        ["line_a", "line_b", "crossing", 1.0],
+        ["line_b", "line_a", "crossing", 1.0]
+    ]
+}
+assert(polyflow.polyflow_topological_order(ambiguous_crossing, [2, 2])[0] == "OK", "crossings alone must not imply a dependency cycle")
+
+make dependency_cycle := {
+    "schema": "reaper.polyflow.v1",
+    "version": 1,
+    "nodes": ["a", "b"],
+    "edges": [
+        ["a", "b", "dataflow", 1.0],
+        ["b", "a", "merge", 1.0]
+    ]
+}
+assert(polyflow.polyflow_topological_order(dependency_cycle, [2, 2])[0] == "ERR", "dependency cycle must be rejected")
+
+assert(not polyflow.polyflow_graph_valid(abstract_study, [6, 15]), "caller node budget must be enforced")
+assert(not polyflow.polyflow_graph_valid(abstract_study, [7, 14]), "caller edge budget must be enforced")
+
+make missing_endpoint := {
+    "schema": "reaper.polyflow.v1",
+    "version": 1,
+    "nodes": ["a", "b"],
+    "edges": [["a", "missing", "dataflow", 1.0]]
+}
+assert(not polyflow.polyflow_graph_valid(missing_endpoint, [2, 2]), "missing endpoint must fail")
+
+make duplicate_relationship := {
+    "schema": "reaper.polyflow.v1",
+    "version": 1,
+    "nodes": ["a", "b"],
+    "edges": [
+        ["a", "b", "crossing", 0.5],
+        ["a", "b", "crossing", 1.0]
+    ]
+}
+assert(not polyflow.polyflow_graph_valid(duplicate_relationship, [2, 2]), "duplicate relation identity must fail")
+
+emit "REAPER_POLYFLOW_ABSTRACT_STUDY_V1:PASS"

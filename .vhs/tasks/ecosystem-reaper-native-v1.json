@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "ecosystem-reaper-native-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": ["c", "python", "reaper"],
+  "rationale": "Reaper owns the canonical source contracts and executable adapter modules; C17 implements the bounded native inventory-path helper, and Python provides the catalog verifier and reference-runtime integration tests."
+}

@@ -1,0 +1,10 @@
+# Purpose: Error Envelope concept gallery — error warning context.
+# Run: python -m reaper examples/advanced/concept_gallery/error_warning_context.rpr
+# Expected marker: REAPER_CONCEPT_ERROR_WARNING_CONTEXT:PASS
+
+import "../../../stdlib/error_envelope.rpr" as errors
+make warning := errors["error_make"]("CACHE_STALE", "cached value is old", "cache", "warning", [])
+assert(warning[0] == "ok", "warning must be a supported severity")
+make enriched := errors["error_add_context"](warning[1], "cache_key=profile")
+assert(enriched[0] == "ok" and enriched[1][4] == "warning", "context must preserve severity")
+emit "REAPER_CONCEPT_ERROR_WARNING_CONTEXT:PASS"

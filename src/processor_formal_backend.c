@@ -1,5 +1,7 @@
 #include "reaper/processor_backends.h"
 
+#include <string.h>
+
 static uint8_t evaluate_net(const ReaperLogicNet *net, uint32_t input_value) {
     uint8_t wires[REAPER_LOGIC_MAX_WIRES] = {0};
     uint32_t i;
