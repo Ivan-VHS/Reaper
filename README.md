@@ -201,8 +201,7 @@ See [AETHER-2X power policy ABI](docs/AETHER_2X_POWER_CONTROL.md).
 
 - [Executable ecosystem adapters v1](docs/ECOSYSTEM_EXECUTABLE_ADAPTERS_V1.md)
 - [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
-- [Seadlow — bit-parallel execution and abstract image bitplanes](docs/SEADLOW.md)
-- [Reaper Polyflow v1](docs/REAPER_POLYFLOW_V1.md)
+- [Language Experience Profile](docs/REAPER_LANGUAGE_EXPERIENCE_PROFILE_V1_RU.md) — the unified quality bar for simplicity, learnability, expressiveness, flow, and evidence-based maturity.
 - [Feature matrix](docs/FEATURES.md)
 - [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
 - [Multi-level extensions and neurofunction synthesis](docs/MULTI_LEVEL_EXTENSIONS_AND_NEURO_SYNTHESIS_V1.md)
