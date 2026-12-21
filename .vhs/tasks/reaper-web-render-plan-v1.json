@@ -1,0 +1,15 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-web-render-plan-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "reaper",
+    "c",
+    "json",
+    "markdown"
+  ],
+  "rationale": "Adds a bounded C17 host-neutral render-plan ABI and regression tests. Reaper remains the canonical application language; the browser bridge and compiler lowering remain separate gated stages."
+}
