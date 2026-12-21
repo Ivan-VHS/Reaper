@@ -109,7 +109,11 @@ def load_assistant_settings(path: str | Path | None = None) -> AssistantSettings
         timeout = int(data.get("timeout", 150))
     except (TypeError, ValueError):
         timeout = 150
-    return AssistantSettings(base_url, model, timeout).validated()
+    try:
+        return AssistantSettings(base_url, model, timeout).validated()
+    except (TypeError, ValueError):
+        # A malformed local/env value must not prevent Studio from opening the settings UI.
+        return AssistantSettings().validated()
 
 
 def save_assistant_settings(
