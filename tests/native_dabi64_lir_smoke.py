@@ -20,7 +20,7 @@ int dak_fn_2(void);
 int dak_fn_3(void);
 int dak_fn_4(void);
 
-static int invoke_program(const DuckCallFrame *frame, DAKCallResult *result) {
+static int invoke_program(const DAKCallFrame *frame, DAKCallResult *result) {
     long status;
     __asm__ volatile(
         "movq %%rsp, %%rbx\n\t"
@@ -37,7 +37,7 @@ static int invoke_program(const DuckCallFrame *frame, DAKCallResult *result) {
     return (int)status;
 }
 
-static int invoke_calculate(const DuckCallFrame *frame, DAKCallResult *result) {
+static int invoke_calculate(const DAKCallFrame *frame, DAKCallResult *result) {
     long status;
     __asm__ volatile(
         "movq %%rsp, %%rbx\n\t"
@@ -54,7 +54,7 @@ static int invoke_calculate(const DuckCallFrame *frame, DAKCallResult *result) {
     return (int)status;
 }
 
-static int invoke_overflow(const DuckCallFrame *frame, DAKCallResult *result) {
+static int invoke_overflow(const DAKCallFrame *frame, DAKCallResult *result) {
     long status;
     __asm__ volatile(
         "movq %%rsp, %%rbx\n\t"
@@ -71,7 +71,7 @@ static int invoke_overflow(const DuckCallFrame *frame, DAKCallResult *result) {
     return (int)status;
 }
 
-static int invoke_divide(const DuckCallFrame *frame, DAKCallResult *result) {
+static int invoke_divide(const DAKCallFrame *frame, DAKCallResult *result) {
     long status;
     __asm__ volatile(
         "movq %%rsp, %%rbx\n\t"
@@ -109,7 +109,7 @@ static void init_result(DAKCallResult *result) {
 }
 
 int main(void) {
-    DuckCallFrame frame __attribute__((aligned(16)));
+    DAKCallFrame frame __attribute__((aligned(16)));
     DAKCallResult result __attribute__((aligned(16)));
     DAKValue argument __attribute__((aligned(16))) = {3, DAK_VALUE_I64, 0};
 

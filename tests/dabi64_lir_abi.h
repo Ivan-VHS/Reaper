@@ -27,7 +27,7 @@ typedef ReaperDAKValueKind DAKValueKind;
 typedef ReaperDAKValue DAKValue;
 typedef ReaperDAKCallFrame DAKCallFrame;
 typedef ReaperDAKCallResult DAKCallResult;
-typedef ReaperDAKAbiStatus DuckAbiStatus;
+typedef ReaperDAKAbiStatus DAKAbiStatus;
 
 #define DAK_VALUE_UNIT REAPER_DAK_VALUE_UNIT
 #define DAK_VALUE_I64 REAPER_DAK_VALUE_I64

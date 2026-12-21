@@ -35,11 +35,11 @@ typedef struct {
     uint32_t reserved1;
     const DAKValue *arguments;
     const DAKValue *captures;
-} DuckCallFrame;
+} DAKCallFrame;
 
 int dak_program(void);
 
-static int invoke(const DuckCallFrame *frame, DAKCallResult *result) {
+static int invoke(const DAKCallFrame *frame, DAKCallResult *result) {
     long status;
     __asm__ volatile(
         "movq %%rsp, %%rbx\n\t"
