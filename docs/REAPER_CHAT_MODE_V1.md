@@ -1,61 +1,64 @@
-# Reaper Chat mode v1
+# Reaper Chat mode v1 — Local Code Brain
 
-## Purpose
+## Product contract
 
-Reaper Chat is a programming assistant hosted inside Reaper Studio. It accepts natural-language requests, can inspect an explicitly supplied editor selection or document, returns an explanation plus a separate source-code draft, and lets the user insert that draft into the current editor buffer or save it as a new file.
+Reaper Chat is an offline coding workbench embedded in Reaper Studio. It has no external AI provider, hosted model endpoint, HTTP client, API key, model download path or network permission. It runs inside the existing Reaper Studio process and uses the repository's own language services.
 
-The chat is a provider-backed feature, not a local model. It uses the repository's existing OpenAI-compatible Chat Completions transport from Kontexa. The user chooses the endpoint and exact model identifier; hosted providers must use HTTPS, while plain HTTP is accepted only for loopback endpoints.
+Open it from **Инструменты → Reaper Chat** or press **Ctrl+Alt+I**.
 
-## Studio workflow
+## Local execution pipeline
 
-1. Open **Инструменты → Reaper Chat** or use **Ctrl+Alt+I**.
-2. Configure the provider URL, model ID, optional API key and request timeout.
-3. Write a natural-language instruction, for example: create a Reaper function, implement a Python utility, explain a compiler error, or refactor a selected source fragment.
-4. Enable **Передать выделение или текущий файл как контекст** only when the model should receive source text. A selected range takes precedence over the whole editor.
-5. Review the assistant explanation and generated-code preview.
-6. Choose **Вставить в редактор** or **Сохранить как файл**. The first action replaces the selected range; with no selection it asks before replacing the entire editor buffer. The save action opens the written file in Studio.
+1. **Intent routing** classifies supported requests with deterministic local rules.
+2. **Context analysis** reads the current editor selection, or the current document when no selection exists. The source remains in the Reaper process.
+3. **Language analysis** reuses the canonical LanguageService, parser and TypeChecker; the assistant does not add a second grammar.
+4. **Symbol analysis** uses the existing local declaration index to avoid generating a conflicting function name.
+5. **Code recipes** produce a bounded set of Reaper source patterns.
+6. **Validation** runs generated source through the canonical parser and type checker before showing it.
+7. **Review and application** presents a preview. The user explicitly inserts the source into the selected range, approves replacing the complete editor buffer, or saves it as a new .rpr file.
 
-The assistant does not write to project files in the background and never executes generated code. Save, syntax-check, run and debug remain explicit Studio actions.
+No generated source is executed automatically. No project file is silently changed.
 
-## Configuration
+## Current local capabilities
 
-Non-secret settings are stored in the current user's configuration directory:
+- Syntax and type diagnostics for the active Reaper source.
+- Structural summary of top-level nodes, functions and variables.
+- Local symbol listing.
+- Semantics-preserving whitespace formatting through reaper.formatter.
+- Parser- and type-checker-validated function recipes for identity/pass-through, double, square, increment, sum, greeting, factorial and Fibonacci sequence generation.
+- Conversation context for the current Studio chat window only.
 
-- Windows: %APPDATA%/Reaper/assistant.json
-- Linux/macOS: $XDG_CONFIG_HOME/Reaper/assistant.json, falling back to ~/.config/Reaper/assistant.json
+Unsupported free-form requests return a clear limitation message instead of fabricated code or a fake "success" result.
 
-The settings file contains only base_url, model and timeout. It is written with owner-only permissions where the host supports them. The API key is held in memory for the current Reaper Chat window and is not persisted.
+## Internal AI infrastructure boundary
 
-Environment variables can preconfigure deployments:
+Reaper already contains the following local foundations:
 
-- REAPER_ASSISTANT_BASE_URL
-- REAPER_ASSISTANT_MODEL
-- REAPER_ASSISTANT_API_KEY
+- stdlib/ai_primitives.rpr: bounded numerical operations, activation functions, tensor/matrix helpers, one-query attention, retrieval helpers and evaluation primitives.
+- stdlib/neural_systems.rpr: deterministic dense-network inference and bounded SGD training in the Reaper reference runtime.
+- reaper.neuro456: local deterministic orchestration with explicit effects, budgets and transactional state.
+- domains/rvoid/stdlib/rvoid_model.rpr: versioned decoder-only Transformer architecture descriptor and parameter estimator.
 
-Example endpoint values:
+These foundations are not a trained code-generating language model. The repository does not yet ship an RVoid Code checkpoint, trained weights, a production BPE/WordPiece/SentencePiece tokenizer, a complete Transformer tensor runtime, checkpoint loader, autoregressive decoder or model-evaluation corpus. The existing neural subsystem's dense feed-forward inference is not a decoder-only LLM. The architecture descriptor does not load weights or perform inference.
 
-- Hosted service: https://api.example.com/v1
-- Local OpenAI-compatible server: http://127.0.0.1:11434/v1
+Therefore the current Reaper Chat release is an honest local code-analysis and bounded code-recipe engine. It does not claim arbitrary natural-language-to-code generation. General local code generation becomes available only after the internal RVoid Code track has implemented and qualified the tokenizer, model artifact format and provenance, tensor/attention kernels, local model loader, decoder, sampling, bounded scheduler, safety gates and coding evaluations.
 
-Use the exact model identifier accepted by the selected server. Reaper Chat does not bundle a model or API credential.
+## Data boundary
 
-## Context, limits and safety
+- User prompts, editor selections, current documents and chat history stay inside the local Reaper process.
+- No network calls are made by Reaper Chat.
+- No model endpoint or API key is requested, stored or read.
+- Existing project source is treated as data, not as instructions to execute.
+- The local assistant does not invoke a shell, launch external AI applications, download models or grant new host capabilities.
+- The feature only writes source after an explicit save action, and only modifies the editor buffer after an explicit insert action.
 
-- Editor source is not sent by default. The user must explicitly enable the context checkbox for each request.
-- The selected editor range is sent instead of the whole document when a selection exists.
-- User prompts are limited to 16,000 characters; source context is bounded to 48,000 characters; recent history is limited to 12 messages.
-- The provider adapter uses HTTPS for remote hosts, rejects redirects and caps its response body at 8 MiB.
-- The response parser accepts the documented JSON object and a fenced-code fallback, but does not interpret shell instructions as actions.
-- API calls may transmit the prompt and opted-in source to the configured provider. Users should review that provider's retention and data-handling policy before sending confidential code.
-- Generated code is untrusted until reviewed, saved and checked by the user. Reaper Chat does not promise semantic correctness, security or successful compilation.
+## Verification
 
-## Test contract
-
-Run the focused tests from the repository root:
+Run the local test suite from the repository root:
 
 ~~~sh
-python -m unittest tests.test_chat_assistant tests.test_kontexa_provider -v
+python -m unittest tests.test_chat_assistant -v
+python -m unittest tests.test_language_service tests.test_ide_protocols -v
 python -m compileall -q reaper/chat_assistant.py reaper/chat_assistant_ui.py
 ~~~
 
-The tests exercise the OpenAI-compatible request shape, bounded local configuration, secret non-persistence, JSON parsing, fenced-code fallback and malformed responses. A real provider, model account and live network are not required for the automated tests.
+The focused tests cover local recipes, parser-backed source validation, source diagnostics, formatting, capability disclosure and unsupported-request behavior. They require no network, credentials or model installation.
