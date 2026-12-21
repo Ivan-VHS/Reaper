@@ -4,7 +4,7 @@
 **Repository:** Ivan-VHS/Reaper  
 **Primary stream:** Language Engineering  
 **Branch:** feature/reaper-web-render-plan-2026-12-21  
-**Status:** foundation implemented in source; integration verification and compiler/browser stages remain open.
+**Status:** partial end-to-end browser path added on this branch; the generated package, reference-runtime plan export, DOM renderer, WASI C backend and Playwright matrix await clean CI evidence. Reaper-native AOT and in-browser handler execution remain open.
 
 ## Outcome
 
@@ -19,10 +19,10 @@ Let Reaper .rpr own the full application frontend: semantic components, styles, 
 | 3 | Add Reaper-native descriptor model and example | dom/web/frontend.rpr; positive and negative cases in examples/web_frontend_smoke.rpr and Python harness | Reference runtime may expose unsupported edge syntax; fix to current grammar | Medium | Implemented; harness execution pending |
 | 4 | Add native browser event boundary | C17 mailbox + header + regression fixture; strict compile and execution | Queue is intentionally single-owner; threaded delivery needs a separate synchronization contract | High | Verified locally; CMake CI pending |
 | 5 | Register feature, task, docs and build targets | Feature registry, project contract, task manifest, CMake install/test and this contract | Keep status partial until renderer and WASM exist | High | Implemented; CI pending |
-| 6 | Lower Reaper descriptors into typed UI IR | UI node IDs, types, properties, event signatures, signal references and source spans verified before codegen | Existing general compiler pipeline is bounded; implement only a verified slice | Medium | Partial: bounded C17 host-neutral render-plan ABI is implemented; .rpr adapter, typed UI IR and compiler lowering remain open |
-| 7 | Define typed browser host ABI and WASM import profile | Versioned browser host functions, memory ownership, payload layout, capability IDs and error mapping | DOM is not directly callable from WASM; retain a narrow generated host adapter | Medium | Predicted |
-| 8 | Generate the browser host bootstrap and semantic-style output | Deterministic build output; generated host handles DOM, events, styles and teardown | Do not require application-owned JavaScript or npm frameworks | Medium | Predicted |
-| 9 | Add browser end-to-end and accessibility conformance | Real browser execution, keyboard/focus/ARIA, resizing, routes, event ordering and failures | Browser matrix may be unavailable in local CI; separate portable unit and browser suites | Medium | Predicted |
+| 6 | Lower Reaper descriptors into typed UI IR | UI node IDs, types, properties, event signatures, signal references and source spans verified before codegen | Existing general compiler pipeline is bounded; implement only a verified slice | Medium | Partial: dom/web/frontend.rpr emits a versioned render plan; tools/compile_web_app.py exports it using the reference tree-walk runtime. Native typed UI IR and compiler lowering remain open |
+| 7 | Define typed browser host ABI and WASM import profile | Versioned browser host functions, memory ownership, payload layout, capability IDs and error mapping | DOM is not directly callable from WASM; retain a narrow generated host adapter | Medium | Partial: C17 WASI plan backend exports ABI/layout metadata and bounded linear-memory validation; it is not an .rpr-to-WASM compiler |
+| 8 | Generate the browser host bootstrap and semantic-style output | Deterministic build output; generated host handles DOM, events, styles and teardown | Do not require application-owned JavaScript or npm frameworks | Medium | Partial: generated package, safe DOM mount, events, signals, routes, responsive CSS and unmount added; Reaper function dispatch is still an injected host callback |
+| 9 | Add browser end-to-end and accessibility conformance | Real browser execution, keyboard/focus/ARIA, resizing, routes, event ordering and failures | Browser matrix may be unavailable in local CI; separate portable unit and browser suites | Medium | CI configured: Playwright runner targets Chromium, Firefox and WebKit; actual results are pending |
 | 10 | Prove frontend replacement and publish maturity evidence | Build at least one useful app from .rpr only; no authored HTML/CSS/JS; backend parity and clean build report | Keep legacy web code only as a migration fixture; never claim completion on descriptor validation alone | Medium | Predicted |
 
 ## Known / inferred / unknown
@@ -35,6 +35,10 @@ Let Reaper .rpr own the full application frontend: semantic components, styles, 
 - The new C17 event mailbox compiled locally with -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror and its regression executable passed.
 - The C17 host-neutral render-plan API emits deterministic node/text/property/style/event/child operations from pre-order typed input records; its isolated regression executable passed with AddressSanitizer and UndefinedBehaviorSanitizer.
 - Root CMake now declares the `reaper_web_frontend` target and a `native-web-render-plan` CTest entry; a clean repository-wide configure/build and CI result are still pending.
+- The Reaper source module now exports `render_plan`; the package compiler runs the existing tree-walk reference runtime with bounded resources and serializes its JSON-compatible plan. The manifest marks this output as reference-runtime output, not native AOT.
+- The generated browser host validates plans before mounting, uses textContent and DOM element/property APIs, rejects unsafe URLs, applies a fixed semantic style vocabulary and implements signal updates, route switching, event callbacks and unmount.
+- A WASI build tool and C exports were added for the bounded C render-plan validator, with a versioned memory-layout table and nested linear-memory range checks. It does not yet compile Reaper source into WASM or execute Reaper application functions.
+- A Playwright runner and GitHub Actions workflow are configured for Chromium, Firefox and WebKit, but no passing run has yet been observed.
 - CMake integration and the reference-runtime source harness have been added to the feature branch.
 
 ### Inferred
@@ -44,8 +48,8 @@ Let Reaper .rpr own the full application frontend: semantic components, styles, 
 
 ### Unknown
 
-- Reaper `.rpr` descriptor-to-C plan adapter, typed UI IR emission and compiler integration.
-- A production WASM backend and target-runtime parity.
-- The exact browser-host ABI and generated bootstrap shape.
-- Cross-browser renderer behavior, accessibility completeness and performance under real applications.
-- The Reaper .rpr smoke fixture has not yet been run against a clean checkout in this environment; the CI result is required before marking that stage verified.
+- Reaper `.rpr` descriptor-to-typed-IR lowering and native AOT pipeline; the current JSON plan export uses the tree-walk compatibility runtime.
+- Lowering the serialized `.rpr` render plan into the WASM C record ABI and executing Reaper handler functions inside the browser.
+- A capability-secure event bridge with signature/effect verification and cancellation semantics.
+- Actual Chromium, Firefox and WebKit test results, visual/accessibility parity and performance under real applications.
+- Clean CMake and WASI SDK build results for the new targets.
