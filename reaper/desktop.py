@@ -36,8 +36,8 @@ from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences,
 from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, set_persona_accent, syntax_palette_for, toggle_theme
 
 APP_TITLE = "Reaper Studio · Ivan-VHS"
-EDITOR_FONT_MIN = 9
-EDITOR_FONT_MAX = 24
+EDITOR_FONT_MIN = 10
+EDITOR_FONT_MAX = 28
 
 
 def bounded_editor_font_size(current: int, delta: int) -> int:
@@ -90,7 +90,7 @@ class ReaperStudio(tk.Tk):
         self.minsize(640, 360)
         _fit_window_16_9(self)
         self._theme_name = apply_theme(self, "reaper-studio")
-        self._editor_font_size = 11
+        self._editor_font_size = 14
         self._editor_font = tkfont.Font(self, family="Cascadia Code", size=self._editor_font_size)
         self.plugin_manager = PluginManager()
         self._theme_mode = tk.StringVar(value=self._theme_name)
@@ -146,6 +146,7 @@ class ReaperStudio(tk.Tk):
             "PaneTitle.TLabel", font=(heading_font, 24),
             foreground=palette.get("persona_accent", palette.get("heading", "#A78BFA")),
         )
+        style.configure("PaneTitle.TLabel", font=(heading_font, 16))
         style.configure("Toolbar.TButton", padding=(12, 9), focusthickness=3)
 
     def _build_brand_strip(self) -> None:
@@ -590,7 +591,7 @@ class ReaperStudio(tk.Tk):
         self.editor.tag_configure("keyword", foreground="#7c3aed")
         self.editor.tag_configure("string", foreground="#0f766e")
         self.editor.tag_configure("number", foreground="#b45309")
-        self.editor.tag_configure("comment", foreground="#64748b", font=("Cascadia Code", 10, "italic"))
+        self.editor.tag_configure("comment", foreground="#64748b", font=("Cascadia Code", 13, "italic"))
         self.editor.bind("<<Modified>>", self._on_modified)
         self.editor.bind("<KeyRelease>", self._on_editor_key)
         self.editor.bind("<MouseWheel>", self._redraw_line_numbers)
@@ -619,7 +620,7 @@ class ReaperStudio(tk.Tk):
         tabs.add(stack_page, text="Стек вызовов")
         tabs.add(types_page, text="Типы / Диагностика")
         self.output_tabs = tabs
-        self.output = ScrolledText(output_page, height=9, wrap="word", font=("Cascadia Code", 10), state="disabled")
+        self.output = ScrolledText(output_page, height=9, wrap="word", font=("Cascadia Code", 12), state="disabled")
         self.output.pack(fill="both", expand=True)
         self.type_view = ttk.Treeview(
             types_page,
@@ -649,7 +650,7 @@ class ReaperStudio(tk.Tk):
         self.variables_view.column("#0", width=220, stretch=True)
         self.variables_view.column("value", width=520, stretch=True)
         self.variables_view.pack(fill="both", expand=True)
-        self.stack_view = tk.Listbox(stack_page, font=("Cascadia Code", 10))
+        self.stack_view = tk.Listbox(stack_page, font=("Cascadia Code", 12))
         self.stack_view.pack(fill="both", expand=True)
 
     def _build_statusbar(self) -> None:
