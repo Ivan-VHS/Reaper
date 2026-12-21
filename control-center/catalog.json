@@ -1,0 +1,186 @@
+{
+  "schema": "ivhs.control-center.v1",
+  "repo": "Ivan-VHS/Reaper",
+  "product": "Reaper",
+  "center": "Flow Compiler Control Center",
+  "tagline": "Главный центр языка, компилятора, IDE и прикладных продуктов.",
+  "description": "Единая точка входа в Reaper Studio, Flow Frontend, FlowIR, Verifier, backend-пакеты, фреймворки и приложения на .rpr. Семантика языка остаётся единой нормативной системой.",
+  "mainApplication": {
+    "name": "Reaper Studio",
+    "path": "reaper_desktop.py",
+    "role": "Основная desktop-точка входа к editor и compiler services.",
+    "status": "host"
+  },
+  "groups": [
+    {
+      "id": "apps",
+      "title": "Системные приложения",
+      "items": [
+        {
+          "name": "Studio Experience",
+          "path": "applications/studio_experience/main.rpr",
+          "detail": "Сценарии IDE-среды.",
+          "status": "partial"
+        },
+        {
+          "name": "VHS Foundry",
+          "path": "applications/vhs_foundry/main.rpr",
+          "detail": "Прикладная среда и продуктовые конвейеры.",
+          "status": "partial"
+        },
+        {
+          "name": "OMNI",
+          "path": "applications/omni/main.rpr",
+          "detail": "Отдельное Reaper-приложение.",
+          "status": "partial"
+        }
+      ]
+    },
+    {
+      "id": "helpers",
+      "title": "Вспомогательные приложения",
+      "items": [
+        {
+          "name": "Repository Verify",
+          "path": "scripts/verify-all.sh",
+          "detail": "Общая точка инженерных проверок.",
+          "status": "tool"
+        },
+        {
+          "name": "Applications Catalogue",
+          "path": "applications/README.md",
+          "detail": "Навигация по прикладному слою.",
+          "status": "docs"
+        },
+        {
+          "name": "Framework Catalogue",
+          "path": "frameworks/catalog.rpr",
+          "detail": "Каталог фреймворков.",
+          "status": "partial"
+        }
+      ]
+    },
+    {
+      "id": "systems",
+      "title": "Системы и подсистемы",
+      "items": [
+        {
+          "name": "Applications Layer",
+          "path": "applications",
+          "detail": "Каталог приложений и контрактов.",
+          "status": "partial"
+        },
+        {
+          "name": "Framework Layer",
+          "path": "frameworks",
+          "detail": "Доменные и инфраструктурные фреймворки.",
+          "status": "partial"
+        },
+        {
+          "name": "Backend Layer",
+          "path": "backend",
+          "detail": "Целевые backend-поверхности.",
+          "status": "partial"
+        },
+        {
+          "name": "Architecture Contracts",
+          "path": ".architecture",
+          "detail": "Границы модулей и native boundaries.",
+          "status": "docs"
+        }
+      ]
+    },
+    {
+      "id": "frameworks",
+      "title": "Фреймворки и контракты",
+      "items": [
+        {
+          "name": "Framework Catalog",
+          "path": "frameworks/catalog.v1.json",
+          "detail": "Машиночитаемый реестр фреймворков.",
+          "status": "docs"
+        },
+        {
+          "name": "Banka Framework",
+          "path": "frameworks/banka/manifest.v1.json",
+          "detail": "Фреймворк с manifest-контрактом.",
+          "status": "partial"
+        },
+        {
+          "name": "Aesthetic Framework",
+          "path": "frameworks/aesthetic/manifest.v1.json",
+          "detail": "Визуально-ориентированная библиотечная система.",
+          "status": "partial"
+        },
+        {
+          "name": "Language Specification",
+          "path": "LANGUAGE.md",
+          "detail": "Нормативное описание языка.",
+          "status": "docs"
+        }
+      ]
+    },
+    {
+      "id": "design",
+      "title": "Графика и дизайн",
+      "items": [
+        {
+          "name": "IVHS Color System",
+          "path": "design-system/ivhs-color-system-v1.css",
+          "detail": "Общие визуальные токены.",
+          "status": "primary"
+        },
+        {
+          "name": "Identity Tokens",
+          "path": "assets/identity/tokens.css",
+          "detail": "Токены бренда и UI.",
+          "status": "docs"
+        },
+        {
+          "name": "Reaper Architecture",
+          "path": "assets/reaper-architecture.svg",
+          "detail": "Векторная карта компилятора.",
+          "status": "docs"
+        }
+      ]
+    },
+    {
+      "id": "layers",
+      "title": "Остальные программные слои",
+      "items": [
+        {
+          "name": "Source Tree",
+          "path": "src",
+          "detail": "Основная реализация языка и инструментов.",
+          "status": "partial"
+        },
+        {
+          "name": "Conformance",
+          "path": "conformance",
+          "detail": "Проверки семантики и совместимости.",
+          "status": "partial"
+        },
+        {
+          "name": "Tests",
+          "path": "tests",
+          "detail": "Автоматические тесты.",
+          "status": "partial"
+        },
+        {
+          "name": "CI Workflows",
+          "path": ".github/workflows",
+          "detail": "Сборки, контракты и релизные проверки.",
+          "status": "tool"
+        }
+      ]
+    }
+  ],
+  "links": {
+    "repo": "https://github.com/Ivan-VHS/Reaper",
+    "readme": "https://github.com/Ivan-VHS/Reaper/blob/main/README.md",
+    "architecture": "https://github.com/Ivan-VHS/Reaper/blob/main/ARCHITECTURE.md",
+    "actions": "https://github.com/Ivan-VHS/Reaper/actions",
+    "releases": "https://github.com/Ivan-VHS/Reaper/releases",
+    "security": "https://github.com/Ivan-VHS/Reaper/security"
+  }
+}
