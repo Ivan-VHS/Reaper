@@ -60,7 +60,9 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 
 ## Compiler and runtime
 
-- [IVHS Cloud Platform Host v1](CLOUD_PLATFORM_HOST_V1.md) — Reaper-owned cloud routes, capabilities/effects, migration invariants and C11 host boundary.
+- [HopeYouRise Engine v1](HOPE_YOU_RISE_ENGINE_V1.md) — Reaper-native 3D graphics mathematics, camera/projection, scene bounds, asset descriptors, PBR material contracts and deterministic render packets; native GPU presentation remains a separately qualified backend.
+- [HopeYouRise Technology Roadmap v1](HOPE_YOU_RISE_TECHNOLOGY_ROADMAP_V1.md) — SoA hybrid scenes, versioned GPU-pipeline lifecycle, hot reload policy, KTX2/Basis streaming, Gaussian splatting, local neural passes, deterministic replay and staged backend qualification.
+- [HopeYouRise Delivery, Procedural and Replay Contracts v1](HOPE_YOU_RISE_DELIVERY_V1.md) — offline release targets, feature-pack dependency closure, byte budgets, deterministic world seeds and bounded replay journals; validation contracts, not a completed packager.
 
 - [Reaper Game Engine Policy v1](REAPER_GAME_ENGINE_POLICY_V1.md) — pure validation for DAK game-runtime commands, Q16.16 values, bounded batches, world generations and fixed-step admission; native simulation remains DAK-owned.
 
