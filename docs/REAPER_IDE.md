@@ -112,8 +112,14 @@ The executable v1 contracts live in [HARDWARE_WORKSPACE_V1.md](HARDWARE_WORKSPAC
 The implementation is intentionally not a privileged adapter: it does not map physical addresses, execute QEMU, connect to a debug probe, flash a board, or enforce OS-level authorization. The compiler inspector consumes an explicit inspection interchange rather than claiming that the current native backend emits all typed ownership/effect data. See the contract document for exact data shapes and verification boundaries.
 
 
-## Linux UIO physical MMIO transport
+## Cross-platform desktop windowing
 
-The checked native C MMIO descriptors now have a Linux UIO transport in `include/reaper/hardware_uio.h` and `src/hardware_uio.c`. It opens one explicitly named `/dev/uioN`, verifies the character-device identity and selected sysfs map, derives the granted physical range from `addr + offset` and `size - offset`, and maps only the pages needed for that grant. Writes require an explicit `REAPER_HW_CAP_MMIO_WRITE` grant and writable device-node permissions; there is no `/dev/mem` fallback.
+Reaper Studio keeps the existing Python/Tkinter desktop shell. The UI layer does not depend on Win32, SWELL or a second native window toolkit.
 
-This is a native host transport, not a Reaper-language built-in and not a generic MCU programmer. The selected kernel driver must be reviewed to confirm it registers a `UIO_MEM_PHYS` map; UIO sysfs does not expose the memory type. The transport does not add SWD/JTAG, CMSIS-DAP, ST-Link/J-Link, flashing, interrupts or DMA. CI uses a file-backed mapping and does not claim hardware-in-the-loop qualification. See [Linux UIO physical MMIO backend](LINUX_UIO_HARDWARE_BACKEND.md).
+- Popup placement is computed by the pure geometry contract in `reaper/windowing.py`; it flips and clamps windows against Tk's virtual desktop bounds, including negative monitor origins.
+- The command palette uses that contract and restores editor focus after releasing only its own modal grab.
+- Windows requests per-monitor DPI awareness before Tk is initialized through `reaper.ui_theme.set_dpi_awareness`. On macOS and Linux, Tk and the active window system remain responsible for native scale handling; the application does not apply a second manual scale factor.
+- The C17 `reaper_ui_place_popup` primitive exposes the same bounded placement behavior to native UI hosts without coupling it to a platform API.
+- Virtual-root bounds are a portable fallback, not a promise of exact per-monitor work-area insets on every window manager. Platform release qualification still requires smoke tests on actual Windows, macOS and Linux desktop environments.
+
+The implementation deliberately preserves Tkinter as the current UI technology while leaving a narrow geometry contract for future UI adapters.
