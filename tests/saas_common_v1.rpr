@@ -1,0 +1,103 @@
+# SaaS Common Library v1 conformance fixture.
+import "../stdlib/saas_common.rpr" as saas
+
+# Input validation, normalization and safe display.
+make email := saas["normalize_email"](" USER@Example.COM ")
+assert(result_is_ok(email), "email normalization accepts a basic valid address")
+assert(result_value(email) == "user@example.com", "email is trimmed and lowercased")
+assert(not result_is_ok(saas["normalize_email"]("bad-address")), "malformed email is rejected")
+assert(saas["is_valid_slug"]("tenant-2026"), "lowercase URL-safe slug is accepted")
+assert(not saas["is_valid_slug"]("Bad_Slug"), "non URL-safe slug is rejected")
+assert(saas["sanitize_text"]("<b>&hello</b>") == "&lt;b&gt;&amp;hello&lt;/b&gt;", "HTML delimiters and ampersands are escaped")
+assert(saas["is_strong_password"]("StrongPass2026"), "minimum password heuristic accepts mixed-case digits")
+assert(not saas["is_strong_password"]("alllowercase"), "weak password is rejected")
+make required := saas["validate_required_fields"]({email: "a@example.com"}, ["email", "tenant_id"])
+assert(result_is_err(required), "required-field validation rejects missing fields")
+assert(saas["clamp_number"](12, 0, 10) == 10, "number clamp honors upper bound")
+assert(saas["normalize_phone"]("+1 (234) 567-8900") == "+12345678900", "phone formatting is normalized")
+assert(saas["is_valid_uuid_shape"]("123e4567-e89b-12d3-a456-426614174000"), "hex UUID shape is accepted")
+assert(not saas["is_valid_uuid_shape"]("zzze4567-e89b-12d3-a456-426614174000"), "non-hex UUID characters are rejected")
+
+# Authentication and tenant policy. These are decisions over verified inputs, not identity proof.
+make role_permissions := {owner: ["*"], reader: ["artifact.read"]}
+assert(saas["has_permission"](["reader"], role_permissions, "artifact.read"), "permission lookup accepts a declared grant")
+assert(not result_is_ok(saas["require_tenant_access"]("tenant-a", "tenant-b", false)), "cross-tenant access is denied")
+assert(result_is_ok(saas["require_tenant_access"]("tenant-a", "tenant-a", false)), "same-tenant access is accepted")
+make session := saas["build_session_record"]("s-1", "u-1", "tenant-a", 100, 60)
+assert(saas["is_session_active"](session, 120), "unexpired session is active")
+assert(not saas["is_session_active"](session, 160), "expired session is inactive")
+assert(saas["mask_api_key"]("abcdefghijklmnop") == "abcd****mnop", "API key is masked")
+assert(not saas["is_ip_allowed"]("192.0.2.1", []), "empty IP allowlist fails closed")
+assert(saas["is_ip_allowed"]("192.0.2.1", ["192.0.2.1"]), "exact allowlisted IP passes")
+assert(size(saas["merge_user_permissions"](["reader", "reader"], role_permissions)) == 1, "role grants are deduplicated")
+assert(not saas["can_impersonate"]({id:"same", is_support_admin:true}, {id:"same"}), "self impersonation is denied")
+
+# Billing arithmetic uses integer minor units and caller-validated inputs.
+assert(saas["calculate_prorated_amount"](3000, 15, 30) == 1500, "proration uses integer cents")
+assert(saas["apply_discount_cents"](2000, 10) == 1800, "discount calculation is deterministic")
+assert(saas["calculate_tax_cents"](1800, 2000) == 360, "tax uses basis points")
+make invoice := saas["calculate_invoice_totals"]([{qty:2, unit_cents:1200}, {qty:1, unit_cents:300}], 10, 2000)
+assert(invoice.total_cents == 2916, "invoice totals compose subtotal, discount and tax")
+assert(saas["is_subscription_billable"]({status:"active", cancel_at_period_end:false}), "active subscription can renew")
+assert(saas["check_quota_usage"](5, 10).allowed, "usage below quota is allowed")
+assert(not saas["check_quota_usage"](11, 10).allowed, "usage above quota is denied")
+assert(saas["calculate_seat_upgrade_cost"](3, 5, 1500, 10, 30) == 1000, "seat upgrade proration is exact")
+make shares := saas["split_revenue_share"](100, [1, 1])
+assert(shares[0] + shares[1] == 100, "revenue shares preserve total cents")
+assert(saas["format_currency_cents"](12345, "usd") == "123.45 USD", "currency format uses integer cents")
+
+# Rate limits, retry policy, bounded in-memory jobs and idempotency.
+make first_limit := saas["check_rate_limit"](nothing, 100, 2, 60)
+make second_limit := saas["check_rate_limit"](first_limit.next_bucket, 101, 2, 60)
+make third_limit := saas["check_rate_limit"](second_limit.next_bucket, 102, 2, 60)
+assert(first_limit.allowed and second_limit.allowed and not third_limit.allowed, "fixed-window rate limit blocks the third request")
+assert(saas["compute_backoff_ms"](3, 100, 1000) == 800, "exponential retry delay is capped")
+assert(saas["should_retry_status"](503, 1, 4), "server errors are retryable within budget")
+make queue := saas["enqueue_job"]([], "job-1", "email", {to:"a@example.com"}, 1, 100)
+make queue := saas["enqueue_job"](queue, "job-2", "audit", {}, 4, 101)
+make queued := saas["dequeue_next_job"]([{id:"done", status:"done", priority:99}, {id:"job-1", status:"pending", priority:1}, {id:"job-2", status:"pending", priority:4}])
+assert(queued.job.id == "job-2", "dequeue chooses highest-priority pending job only")
+make failed := saas["mark_job_failed"]({attempts:0, status:"pending"}, "temporary", 110, 3)
+assert(failed.attempts == 1 and failed.status == "retrying", "job failure updates retry state")
+make dedup := saas["deduplicate_events"]([{id:"a"}, {id:"a"}, {id:"b"}], ["a"])
+assert(size(dedup.events) == 1 and dedup.events[0].id == "b", "event idempotency removes seen IDs")
+
+# Search, pagination, field projection and stable config policy.
+make page := saas["paginate_items"]([1, 2, 3, 4, 5], 2, 2)
+assert(page.items[0] == 3 and page.has_next, "offset pagination returns expected page")
+make cursor_page := saas["build_cursor_page"]([1, 2, 3], 1, 1)
+assert(cursor_page.items[0] == 2 and cursor_page.has_more, "cursor pagination returns expected window")
+make records := [{id:1, title:"Alpha", status:"open"}, {id:2, title:"Beta", status:"closed", archived:true}, {id:3, title:"Alpha two", status:"open"}]
+assert(size(saas["filter_active_records"](records)) == 2, "archived records are removed")
+assert(size(saas["search_records_by_query"](records, "title", "ALPHA")) == 2, "text search is case insensitive")
+make counts := saas["count_records_by_status"](records)
+assert(counts["open"] == 2 and counts["closed"] == 1, "status counts use map_alter callbacks")
+make public_record := saas["pick_public_fields"]({id:1, title:"Alpha", secret:"no"}, ["id", "title"])
+assert(has_key(public_record, "id") and not has_key(public_record, "secret"), "public projection is allowlist-only")
+make sorted := saas["sort_records_by_field"](records, "id", true)
+assert(sorted[0].id == 3, "record sort honors descending order")
+make flags := {enabled:true, allowed_tenants:["tenant-a"], allowed_plans:[]}
+assert(saas["is_feature_enabled"](flags, "tenant-a", "free"), "allowlisted tenant receives feature")
+assert(not saas["is_feature_enabled"](flags, "tenant-b", "free"), "tenant allowlist is enforced")
+assert(saas["assign_experiment_bucket"](5, ["a", "b"]) == "b", "experiment bucket is deterministic")
+make merged := saas["merge_tenant_config"]({theme:"dark", quota:10}, {quota:20}, ["quota"])
+assert(merged.quota == 20 and merged.theme == "dark", "tenant config only overrides approved keys")
+assert(saas["get_config_int"]({count:"42"}, "count", 7) == 42, "integer config unwraps ResultValue")
+assert(saas["get_config_int"]({count:"NaN"}, "count", 7) == 7, "invalid integer config uses fallback")
+assert(saas["is_maintenance_active"]({enabled:true, start_at:10, end_at:20}, 15), "maintenance is active inside window")
+assert(not saas["is_maintenance_active"]({enabled:true, start_at:10, end_at:20}, 20), "maintenance end is exclusive")
+
+# Audit, webhook data contracts and telemetry summaries; no transport or persistence is performed.
+make audit := saas["build_audit_entry"]("u-1", "tenant-a", "artifact.read", "artifact", "a-1", 120)
+assert(saas["format_audit_summary"](audit) == "[120] u-1 -> artifact.read (artifact:a-1)", "audit summary is stable")
+make envelope := saas["build_webhook_envelope"]("evt-1", "artifact.created", "tenant-a", {id:"a-1"}, 120)
+assert(envelope.event == "artifact.created" and envelope.tenant_id == "tenant-a", "webhook envelope is structured only")
+make subscriptions := saas["filter_webhook_subscriptions"]([{active:true, events:["artifact.created"]}, {active:false, events:["*"]}], "artifact.created")
+assert(size(subscriptions) == 1, "only active subscribed endpoints are selected")
+assert(saas["compute_sla_bps"](100, 1) == 9900, "SLA is measured in basis points")
+assert(saas["compute_sla_bps"](0, 0) == -1, "missing SLA samples are unavailable, not perfect")
+make health := saas["summarize_tenant_health"]([{requests:100, errors:1}])
+assert(health.healthy and health.telemetry_valid, "valid low-error service telemetry is healthy")
+assert(not saas["summarize_tenant_health"]([]).healthy, "missing telemetry is not marked healthy")
+
+emit "SAAS_COMMON_V1:PASS"

@@ -1,8 +1,14 @@
-"""Opt-in C ABI bridge and the Pytyliki memory/core ABI adapter."""
+"""Opt-in C ABI bindings and the versioned Pytyliki native adapter.
+
+Native libraries are trusted executable code. Callers must select an explicit
+path and opt in to FFI before a Reaper program can open one.
+"""
 
 from __future__ import annotations
 
 import ctypes
+import math
+import re
 from pathlib import Path
 from typing import Any
 
@@ -26,12 +32,73 @@ ABI_TYPES: dict[str, Any] = {
     "cstr": ctypes.c_char_p,
 }
 
+_INTEGER_BOUNDS = {
+    "i8": (-(1 << 7), (1 << 7) - 1),
+    "u8": (0, (1 << 8) - 1),
+    "i16": (-(1 << 15), (1 << 15) - 1),
+    "u16": (0, (1 << 16) - 1),
+    "i32": (-(1 << 31), (1 << 31) - 1),
+    "u32": (0, (1 << 32) - 1),
+    "i64": (-(1 << 63), (1 << 63) - 1),
+    "u64": (0, (1 << 64) - 1),
+    "size_t": (0, (1 << (ctypes.sizeof(ctypes.c_size_t) * 8)) - 1),
+}
+_C_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
 
 class FfiError(ReaperRuntimeError):
     """Raised when a native binding cannot be loaded or called safely."""
 
 
+def _marshal_argument(value: Any, kind: str, symbol: str) -> Any:
+    if kind in _INTEGER_BOUNDS:
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise FfiError(f"{symbol}: {kind} argument must be an integer (not bool)")
+        minimum, maximum = _INTEGER_BOUNDS[kind]
+        if not minimum <= value <= maximum:
+            raise FfiError(
+                f"{symbol}: {kind} argument is outside [{minimum}, {maximum}]"
+            )
+        return value
+
+    if kind == "bool":
+        if not isinstance(value, bool):
+            raise FfiError(f"{symbol}: bool argument must be bool")
+        return value
+
+    if kind in {"f32", "f64"}:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise FfiError(f"{symbol}: {kind} argument must be a real number")
+        try:
+            number = float(value)
+            if not math.isfinite(number):
+                raise FfiError(f"{symbol}: {kind} argument must be finite")
+            if kind == "f32":
+                number = ctypes.c_float(number).value
+                if not math.isfinite(number):
+                    raise FfiError(f"{symbol}: f32 argument is outside the finite range")
+        except OverflowError as error:
+            raise FfiError(f"{symbol}: {kind} argument is outside the finite range") from error
+        return number
+
+    if kind == "cstr":
+        if isinstance(value, str):
+            try:
+                value = value.encode("utf-8")
+            except UnicodeEncodeError as error:
+                raise FfiError(f"{symbol}: cstr argument is not valid UTF-8 text") from error
+        elif not isinstance(value, bytes):
+            raise FfiError(f"{symbol}: cstr argument must be str or bytes")
+        if b"\0" in value:
+            raise FfiError(f"{symbol}: cstr argument must not contain NUL")
+        return value
+
+    raise FfiError(f"{symbol}: unsupported C ABI argument type: {kind}")
+
+
 class NativeFunction:
+    """A checked, fixed-signature native function binding."""
+
     __reaper_native__ = True
 
     def __init__(
@@ -48,14 +115,14 @@ class NativeFunction:
 
         try:
             self.function = getattr(library.handle, symbol)
+            self.function.restype = ABI_TYPES[result_type]
+            self.function.argtypes = [
+                ABI_TYPES[argument_type] for argument_type in argument_types
+            ]
         except AttributeError as error:
-            raise FfiError(f"native symbol not found: {symbol}") from error
-
-        self.function.restype = ABI_TYPES[result_type]
-        self.function.argtypes = [
-            ABI_TYPES[argument_type]
-            for argument_type in argument_types
-        ]
+            raise FfiError(f"native symbol not found or unavailable: {symbol}") from error
+        except (TypeError, ValueError) as error:
+            raise FfiError(f"cannot configure native symbol {symbol}: {error}") from error
 
     def __call__(self, *arguments: Any) -> Any:
         if self.library.closed:
@@ -65,31 +132,39 @@ class NativeFunction:
             expected = len(self.argument_types)
             raise FfiError(f"{self.symbol} expects {expected} argument(s)")
 
-        converted = []
-        for value, kind in zip(arguments, self.argument_types):
-            if kind == "cstr":
-                if not isinstance(value, (str, bytes)):
-                    raise FfiError("cstr arguments must be text")
-
-                if isinstance(value, str):
-                    value = value.encode("utf-8")
-
-            converted.append(value)
+        converted = [
+            _marshal_argument(value, kind, self.symbol)
+            for value, kind in zip(arguments, self.argument_types)
+        ]
 
         try:
             result = self.function(*converted)
-        except (TypeError, ValueError, OSError) as error:
+        except (ctypes.ArgumentError, OverflowError, TypeError, ValueError, OSError) as error:
             raise FfiError(f"native call {self.symbol} failed: {error}") from error
 
         if self.result_type == "cstr" and result is not None:
-            return result.decode("utf-8", errors="replace")
+            if not isinstance(result, bytes):
+                raise FfiError(f"native symbol {self.symbol} returned a non-bytes cstr")
+            try:
+                return result.decode("utf-8")
+            except UnicodeDecodeError as error:
+                raise FfiError(
+                    f"native symbol {self.symbol} returned invalid UTF-8"
+                ) from error
 
         return result
 
 
 class CAbiLibrary:
-    def __init__(self, path: str) -> None:
-        target = Path(path).expanduser().resolve()
+    """An explicitly selected native library with checked scalar bindings."""
+
+    def __init__(self, path: str | Path) -> None:
+        if not isinstance(path, (str, Path)):
+            raise FfiError("native library path must be text or a Path")
+        try:
+            target = Path(path).expanduser().resolve(strict=True)
+        except (OSError, RuntimeError, ValueError) as error:
+            raise FfiError(f"native library path cannot be resolved: {path}") from error
         if not target.is_file():
             raise FfiError(f"native library does not exist: {target}")
 
@@ -109,84 +184,56 @@ class CAbiLibrary:
     ) -> NativeFunction:
         if self.closed:
             raise FfiError("native library handle is closed")
+        if not isinstance(symbol, str) or not _C_IDENTIFIER.fullmatch(symbol):
+            raise FfiError("native symbol must be an ASCII C identifier")
+        if not isinstance(result_type, str):
+            raise FfiError("C ABI return type must be text")
+        if not isinstance(argument_types, str):
+            raise FfiError("C ABI argument types must be text")
 
         result_type = result_type.strip().lower()
         if result_type not in ABI_TYPES:
             raise FfiError(f"unsupported C ABI return type: {result_type}")
 
-        arguments = [
-            part.strip().lower()
-            for part in argument_types.split(",")
-            if part.strip()
-        ]
-        if any(
-            argument not in ABI_TYPES or argument == "void"
-            for argument in arguments
-        ):
-            raise FfiError("unsupported C ABI argument type")
+        argument_text = argument_types.strip()
+        if argument_text:
+            arguments = [part.strip().lower() for part in argument_text.split(",")]
+            if any(not part for part in arguments):
+                raise FfiError("C ABI argument type list contains an empty entry")
+        else:
+            arguments = []
 
-        if not symbol or not symbol.isidentifier():
-            raise FfiError("native symbol must be a C identifier")
+        if any(argument not in ABI_TYPES or argument == "void" for argument in arguments):
+            raise FfiError("unsupported C ABI argument type")
 
         return NativeFunction(self, symbol, result_type, arguments)
 
     def close(self) -> None:
-        # ctypes has no portable dlclose/FreeLibrary contract.
-        # Closing invalidates Reaper bindings; the OS unloads at process exit.
+        # ctypes has no portable dlclose/FreeLibrary contract. Logical close
+        # prevents new calls; the OS releases the handle at process teardown.
         self.closed = True
 
 
-class _PlCpuInfo(ctypes.Structure):
-    _fields_ = [
-        ("vendor", ctypes.c_char * 32),
-        ("model", ctypes.c_char * 96),
-        ("logical_cpus", ctypes.c_uint),
-        ("family", ctypes.c_uint),
-        ("model_id", ctypes.c_uint),
-    ]
-
-
-class _PlBenchmark(ctypes.Structure):
-    _fields_ = [
-        ("iterations", ctypes.c_uint64),
-        ("elapsed_ms", ctypes.c_double),
-        ("score", ctypes.c_double),
-    ]
-
-
-class _PlAnalysis(ctypes.Structure):
-    _fields_ = [
-        ("files_scanned", ctypes.c_uint),
-        ("findings", ctypes.c_uint),
-        ("read_errors", ctypes.c_uint),
-    ]
-
-
-def _decode(value: bytes) -> str:
-    return value.split(b"\0", 1)[0].decode("utf-8", errors="replace")
-
-
 class PytylikiBridge:
-    """Typed adapter for Pytyliki's pl_* C ABI; no symbol guessing."""
-    def __init__(self, path: str) -> None:
+    """Typed adapter for the public Pytyliki C ABI v1."""
+
+    def __init__(self, path: str | Path) -> None:
+        if not isinstance(path, (str, Path)):
+            raise FfiError("Pytyliki library path must be text or a Path")
         target = Path(path).expanduser()
         if not target.is_absolute():
             raise FfiError("Pytyliki library path must be absolute and explicit")
-
         try:
-            self.handle = ctypes.CDLL(str(target))
-        except OSError as error:
-            raise FfiError(
-                f"Pytyliki native library does not exist: {target}"
-            ) from error
-
+            resolved = target.resolve(strict=True)
+        except (OSError, RuntimeError, ValueError) as error:
+            raise FfiError(f"Pytyliki native library does not exist: {target}") from error
         if not resolved.is_file():
             raise FfiError(f"Pytyliki native library path is not a file: {resolved}")
 
         try:
             from .native import _load_library
 
-            _load_library(str(resolved))
+            self.handle = _load_library(str(resolved))
         except (OSError, TypeError, ValueError) as error:
             raise FfiError(
                 f"cannot validate Pytyliki C ABI v1 library: {error}"
@@ -194,10 +241,6 @@ class PytylikiBridge:
 
         self.path = str(resolved)
         self.closed = False
-        self._cpu: _PlCpuInfo | None = None
-        self._bench: _PlBenchmark | None = None
-        self._analysis: _PlAnalysis | None = None
-        self._configure()
 
     def _ensure_open(self) -> None:
         if self.closed:
@@ -250,81 +293,3 @@ class PytylikiBridge:
         # Keep the ctypes handle alive until process teardown; logical close
         # prevents new calls without relying on platform-specific dlclose.
         self.closed = True
-
-    def _configure(self) -> None:
-        try:
-            self.handle.pl_cpu_profile.argtypes = [ctypes.POINTER(_PlCpuInfo)]
-            self.handle.pl_cpu_profile.restype = ctypes.c_int
-            self.handle.pl_run_benchmark.argtypes = [ctypes.c_uint64, ctypes.POINTER(_PlBenchmark)]
-            self.handle.pl_run_benchmark.restype = ctypes.c_int
-            self.handle.pl_analyze_file.argtypes = [
-                ctypes.c_char_p, ctypes.POINTER(_PlAnalysis), ctypes.c_char_p, ctypes.c_size_t,
-            ]
-            self.handle.pl_analyze_file.restype = ctypes.c_int
-            self.handle.pl_write_json.argtypes = [
-                ctypes.c_char_p, ctypes.POINTER(_PlCpuInfo),
-                ctypes.POINTER(_PlBenchmark), ctypes.POINTER(_PlAnalysis),
-            ]
-            self.handle.pl_write_json.restype = ctypes.c_int
-        except AttributeError as error:
-            raise FfiError(f"Pytyliki library is missing an expected pl_* symbol: {error}") from error
-
-    @staticmethod
-    def _check(status: int, operation: str) -> None:
-        if status != 0:
-            raise FfiError(f"Pytyliki {operation} failed with status {status}")
-
-    def cpu_profile(self) -> dict[str, Any]:
-        self._ensure_open()
-        value = _PlCpuInfo()
-        self._check(self.handle.pl_cpu_profile(ctypes.byref(value)), "pl_cpu_profile")
-        self._cpu = value
-        return {
-            "vendor": _decode(value.vendor), "model": _decode(value.model),
-            "logical_cpus": int(value.logical_cpus), "family": int(value.family),
-            "model_id": int(value.model_id),
-        }
-
-    def benchmark(self, iterations: int) -> dict[str, Any]:
-        self._ensure_open()
-        if isinstance(iterations, bool) or not isinstance(iterations, int) or iterations < 1:
-            raise FfiError("benchmark iterations must be a positive integer")
-        value = _PlBenchmark()
-        self._check(self.handle.pl_run_benchmark(iterations, ctypes.byref(value)), "pl_run_benchmark")
-        self._bench = value
-        return {
-            "iterations": int(value.iterations),
-            "elapsed_ms": float(value.elapsed_ms),
-            "score": float(value.score),
-        }
-
-    def analyze_file(self, path: str) -> dict[str, Any]:
-        self._ensure_open()
-        value = _PlAnalysis()
-        details = ctypes.create_string_buffer(16_384)
-        self._check(
-            self.handle.pl_analyze_file(
-                str(Path(path).resolve()).encode("utf-8"),
-                ctypes.byref(value), details, ctypes.sizeof(details),
-            ),
-            "pl_analyze_file",
-        )
-        self._analysis = value
-        return {
-            "files_scanned": int(value.files_scanned),
-            "findings": int(value.findings),
-            "read_errors": int(value.read_errors),
-            "details": _decode(details.value),
-        }
-
-    def write_json(self, path: str) -> None:
-        self._ensure_open()
-        if self._cpu is None or self._bench is None or self._analysis is None:
-            raise FfiError("call cpu_profile(), benchmark(), and analyze_file() before write_json()")
-        self._check(
-            self.handle.pl_write_json(
-                str(Path(path).resolve()).encode("utf-8"),
-                ctypes.byref(self._cpu), ctypes.byref(self._bench), ctypes.byref(self._analysis),
-            ),
-            "pl_write_json",
-        )

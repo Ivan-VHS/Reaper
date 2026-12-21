@@ -1,4 +1,4 @@
-# Native compiler: complete front end and DuckOS scalar backend
+# Native compiler: complete front end and DAK scalar backend
 
 ## Implemented source path
 
@@ -12,8 +12,8 @@ The C17 compiler now has a connected whole-program path for a deliberately bound
   -> HIR name, scope, mutability and type checks
   -> MIR functions and control-flow graph
   -> LIR virtual registers and local stack slots
-  -> DuckOS DABI64 v1 GNU assembly
-  -> ELF64 relocatable object with DuckOS ABI identity
+  -> DAK DABI64 v1 GNU assembly
+  -> ELF64 relocatable object with DAK ABI identity
 ~~~
 
 The AST accepts declarations, immutable and mutable bindings, reassignment, craft functions and parameters, blocks, yield/emit, when/otherwise, loop while, each, lists, calls, indexes and the :: pipeline. HIR resolves names and checks lexical scopes, mutability, function arity and basic types. MIR builds function and control-flow representations. LIR assigns virtual registers, parameter maps and local slots.
@@ -33,43 +33,51 @@ The current full-program target compiles:
 A full source program is compiled with:
 
 ~~~sh
-./build/reaper-c --emit-asm --target duckos-dabi64-v1 \
+./build/reaper-c --emit-asm --target dak-dabi64-v1 \
     examples/native/program.rpr -o build/program.s
 ~~~
 
 A separate end-to-end test assembles and links the result with a test caller. It executes the top-level program and generated craft functions, including nested calls, local variables, the pipeline operator, conditional branches, a while loop, arithmetic overflow and division-by-zero propagation.
 
-The following constructs are parsed and represented by earlier IR stages but are deliberately rejected by the current machine-code backend: emit, each, list/index operations, dynamic calls, captures, strings and collection built-ins. They require a real DuckOS I/O, string and collection runtime. Parsing or LIR representation is not claimed as executable support.
+The following constructs are parsed and represented by earlier IR stages but are deliberately rejected by the current machine-code backend: emit, each, list/index operations, dynamic calls, captures, strings and collection built-ins. They require a real DAK I/O, string and collection runtime. Parsing or LIR representation is not claimed as executable support.
 
-## DuckOS DABI64 v1 contract
+## DAK DABI64 v1 contract
 
-DABI64 is a custom x86-64 DuckOS calling convention, not System V.
+DABI64 is a custom x86-64 DAK calling convention, not System V.
 
 | Register / property | Contract |
 |---|---|
-| R10 | pointer to a read-only DuckCallFrame |
-| R11 | pointer to a writable DuckCallResult |
-| RAX | DuckAbiStatus return value |
+| R10 | pointer to a read-only DAKCallFrame |
+| R11 | pointer to a writable DAKCallResult |
+| RAX | DAKAbiStatus return value |
 | RSP | 32-byte aligned by the caller immediately before CALL |
 | Frame/result/argument addresses | 16-byte aligned |
 
-The frame is 48 bytes and carries the magic, major/minor ABI version, byte size, argument count, capture count, flags, reserved fields and argument/capture pointers. DuckValue and DuckCallResult are 16 bytes. V1 supports up to 64 scalar i64 arguments, no captures and zero flags. A generated function writes a typed result only on success.
+The frame is 48 bytes and carries the magic, major/minor ABI version, byte size, argument count, capture count, flags, reserved fields and argument/capture pointers. DAKValue and DAKCallResult are 16 bytes. V1 supports up to 64 scalar i64 arguments, no captures and zero flags. A generated function writes a typed result only on success.
 
-The ABI header and host-side reference validator live in the separate DuckOS repository:
-[DuckOS DABI64 header](https://github.com/Ivan-VHS/DuckOS/blob/feat/dabi64-abi-runtime/include/duckos/abi/dabi64.h) · [DABI64 contract](https://github.com/Ivan-VHS/DuckOS/blob/feat/dabi64-abi-runtime/docs/abi/DABI64.md).
+The ABI header and host-side reference validator live in the separate DAK repository:
+[DAK DABI64 header](https://github.com/Ivan-VHS/DAK/blob/feat/dabi64-abi-runtime/include/dak/abi/dabi64.h) · [DABI64 contract](https://github.com/Ivan-VHS/DAK/blob/feat/dabi64-abi-runtime/docs/abi/DABI64.md).
 
-## Produce a DuckOS-marked ELF object
+## Produce a DAK-marked ELF object
 
-The compiler emits assembly. The host assembler currently creates the relocatable object; the finalizer verifies ELF64/x86-64, checks for the .note.duckos.abi section and sets the DuckOS EI_OSABI marker (0xD5):
+The compiler emits assembly. The host assembler currently creates the relocatable object; the finalizer verifies ELF64/x86-64, checks for the .note.DAK.abi section and sets the DAK EI_OSABI marker (0xD5):
 
 ~~~sh
-python scripts/duckos_assemble.py \
+python scripts/dak_assemble.py \
     --cc cc \
     --assembly build/program.s \
     --object build/program.o
 ~~~
 
-This produces an ELF64 ET_REL object carrying a DuckOS OSABI marker and ABI note. It is not a native ELF object writer or static linker. Relocation policy, linker scripts, kernel loading and executable startup still need to be implemented.
+This produces an ELF64 ET_REL object carrying a DAK OSABI marker and ABI note. It is not a native ELF object writer or static linker. Relocation policy, linker scripts, kernel loading and executable startup still need to be implemented.
+
+## Native C17 memory policy
+
+The native C17 build rejects variable-length automatic arrays. On GCC, Clang and AppleClang, `-Wvla -Werror=vla` is applied at directory scope so project targets and native test targets inherit the same rule. A CTest negative probe compiles a deliberately invalid fixture and requires the compiler to reject it with the VLA diagnostic.
+
+Use a compile-time-sized array when its bound is part of the contract. When storage size is known only at runtime, use an explicit bounded allocator/arena or a separately owned heap allocation with a checked size and lifetime. Do not make stack consumption depend on untrusted or runtime input.
+
+This is a native build policy, not a change to the Reaper source-language grammar or ABI. Compilers outside the GNU/Clang family do not receive unsupported warning flags; their existing C17 mode remains in force.
 
 ## Build and test
 
@@ -99,3 +107,48 @@ The fixed-width contract now travels through the source AST, Canonical IR declar
 The scalar C17 AOT backend lowers the same annotated bindings to fixed-width C types. Unsigned arithmetic checks overflow, underflow, division by zero and exponentiation at each step. Narrow signed arithmetic checks its declared minimum/maximum before returning a value. Generated C includes source `#line` directives, while Canonical IR and the VM retain explicit source-map entries.
 
 **Current boundary:** this is scalar binding and expression support. Function parameters and return types remain the existing integer subset; records/struct layout, bounded aggregate types, ownership/borrow checking, regions, ABI lowering for aggregates, freestanding startup/runtime, target-specific object writing and direct ELF emission are not part of this change. Host AOT still uses the installed C compiler and linker.
+
+
+## Canonical Typed IR host C17 backend — checked u32 scalar subset
+
+The isolated Canonical Typed IR v1 host C17 emitter now accepts these additional value operations:
+
+- `const.u32` with an immediate in the inclusive `0..UINT32_MAX` range;
+- `add.u32`, `sub.u32`, `mul.u32` and `div.u32`, each requiring two earlier values of the same `u32` type;
+- `copy` for values of the same verified scalar type.
+
+The verifier rejects out-of-range constants, wrong operand types, missing or forward operands, and values outside the backend's declared scalar subset. Generated C17 checks addition overflow, subtraction underflow, multiplication overflow and division by zero before producing a result. The existing checked i64 operations remain supported.
+
+The dedicated `native-typed-ir-u32-c17-backend` test compares generated output with a checked-in golden fixture, executes the generated fixture through the host C test harness, and exercises the checked helpers at overflow, underflow and divide-by-zero boundaries.
+
+**Boundary:** this remains a deliberately narrow backend slice: one parameter-free function, one basic block, and an i64 or u32 return. The test harness transports the u32 result through its existing `int64_t *` result carrier; this does not define a public Reaper function ABI. The emitter produces C17 source for a host compiler, not machine code or an object file. It does not add source-level `u32` expressions to the canonical `.rpr` parser, general CFG/phi lowering, MMIO, inline assembly, interrupt handling, privileged execution or physical device access.
+
+
+## Backend structural markers — specified, not yet executable
+
+[Backend Structural Markers v1](BACKEND_STRUCTURAL_MARKERS_V1.md) defines three future source-level contracts that will affect native lowering:
+
+- `-` binds a logical function to a registered target-specific implementation. The native compiler must resolve the target, verify signature/effect/ownership/ABI parity and reject duplicate or missing bindings before emission.
+- `:` introduces a typed aggregate or named cluster. Lowering requires verified element/field types, size arithmetic, alignment, field offsets, ownership and lifetime. Runtime-sized storage must use an explicit bounded allocator/arena; it must not lower to a variable-length automatic array.
+- `--` introduces a statically resolved class-composition stack. Lowering requires compatible layouts, deterministic composition order and a verified dispatch table; dynamic class injection is not implied.
+
+All three remain `specified`. They are not accepted by the current reference parser or the native C17 compiler, and they do not extend the currently implemented AOT subset. The native backend must not infer executable support from this design document or from token recognition alone.
+
+
+## Windows x64 executable builds
+
+The C17 AOT path can now create a real Windows x64 console executable from the supported Reaper source subset. Use the explicit target so the compiler selects a Windows toolchain and verifies the resulting binary instead of trusting the filename:
+
+~~~sh
+python -m reaper build examples/native_target_runtime_smoke.rpr \
+    --target windows-x64 \
+    --output build/native-target-smoke.exe
+~~~
+
+The default cross-compiler is `x86_64-w64-mingw32-gcc`. Set `REAPER_WINDOWS_CC` or pass `--cc` to select another GCC/Clang-compatible MinGW-w64 driver. On Ubuntu/Debian, install the `gcc-mingw-w64-x86-64` package. The linker receives static MinGW runtime flags so the produced console executable does not depend on separate MinGW runtime DLLs.
+
+The shorter `reaper build source.rpr` command builds for the host and chooses the usual host executable suffix. `reaper build source.rpr --target windows-x64` defaults to `source.exe`. The existing `source.rpr --native output.exe --target windows-x64` form remains available.
+
+Before publishing the output, Reaper verifies the DOS `MZ` signature, PE signature, AMD64 machine identifier (`0x8664`), PE32+ optional-header magic (`0x20B`), executable-image flag and section-table bounds. An ELF/Mach-O file merely named `.exe` is rejected. The target is a Windows x86-64 console PE32+ executable; it is not a GUI-subsystem binary.
+
+**Implementation boundary:** Reaper still emits the checked C17 AOT subset for this route. MinGW-w64 performs machine-code generation, COFF/PE emission, CRT integration and linking. This does not claim that Reaper's planned direct PE/COFF writer, general-purpose native backend, complete language parity or self-hosted Windows ABI lowering is implemented. Unsupported source constructs continue to fail closed.

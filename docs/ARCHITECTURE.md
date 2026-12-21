@@ -43,6 +43,10 @@ The Repository OS integration is a Reaper-owned semantic layer over versioned re
 - **Verification:** deterministic architecture ordering, contract/evidence validation, artifact provenance references, snapshot ancestry, lifecycle transitions and automatic approval policy gates.
 - **Ownership:** Pytyliki supplies bounded local repository inventory and evidence collection; DAK owns package storage, channels, publication, installation, updates and recovery execution.
 
+## Studio Adaptive Experience v1
+
+The Reaper-native policy module `frameworks/studio_adaptive_experience.rpr` defines 25 bounded interaction contracts and is consumed by `applications/studio_experience`. It covers transient/contextual surfaces, intent previews, visual/semantic projection, interaction telemetry policies, privacy-flow descriptors, whole-workspace restore previews, eco budgets and durable-WAL rollback preflight. The module is reference-runtime policy code: native rendering, physical sensors, haptics, device handoff, persistent snapshot/WAL storage and privileged inverse operations remain explicit host-adapter responsibilities. See [Studio Adaptive Experience v1](STUDIO_ADAPTIVE_EXPERIENCE_V1.md).
+
 ## Backend foundations v1
 
 The executable Reaper module `backend/foundations.rpr` owns the canonical registry for twelve backend foundations: `memory.arena`, `memory.lifetime`, `target.simd`, `hardware.interrupt`, `hardware.dma`, `hardware.mmio`, `abi.dabi64`, `execution.replay`, `format.write_into`, `target.dispatch`, `runtime.panic` and `security.capability`. It validates stable IDs, contract/mechanism ownership, maturity states, effects, dependency references and deterministic dependency order.
