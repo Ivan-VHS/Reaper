@@ -42,16 +42,14 @@ else()
     target_compile_options(reaper_ui_extent PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
-# Pure C17 visual math and material descriptors; host renderers remain capability-gated.
-add_library(reaper_visual_shell STATIC src/visual_shell.c)
-target_include_directories(reaper_visual_shell PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-if(UNIX)
-    target_link_libraries(reaper_visual_shell PUBLIC m)
-endif()
+
+# Bounded C17 scoring primitives used by the Reaper Semantic Novelty Engine.
+add_library(reaper_semantic_features STATIC src/semantic_features.c)
+target_include_directories(reaper_semantic_features PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(MSVC)
-    target_compile_options(reaper_visual_shell PRIVATE /W4)
+    target_compile_options(reaper_semantic_features PRIVATE /W4)
 else()
-    target_compile_options(reaper_visual_shell PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    target_compile_options(reaper_semantic_features PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
 # Independent C17 leaf modules with explicit public ownership boundaries.
@@ -281,7 +279,7 @@ endif()
 set(_reaper_static_leaf_targets
     reaper_locale_tag reaper_source_extension reaper_capability_suite reaper_hardware
     reaper_system_features reaper_evolution reaper_lineage
-    reaper_architecture reaper_snapshot_audit reaper_global_builder_neuro
+    reaper_architecture reaper_snapshot_audit reaper_semantic_features
 )
 set_target_properties(${_reaper_static_leaf_targets} PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
@@ -316,7 +314,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_global_builder_neuro)
+target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_semantic_features)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -482,7 +480,7 @@ endif()
 set(_reaper_native_leaf_targets
  reaper_hardware reaper_locale_tag reaper_evolution reaper_prism_plan reaper_token_catalog
  reaper_capability_suite reaper_lineage reaper_architecture
- reaper_snapshot_audit reaper_system_features reaper_volt15 reaper_intrinsics reaper_global_builder_neuro reaper_core
+ reaper_snapshot_audit reaper_system_features reaper_volt15 reaper_intrinsics reaper_semantic_features reaper_core
 )
 if(MSVC)
  foreach(target IN LISTS _reaper_native_leaf_targets)
@@ -519,10 +517,10 @@ if(REAPER_BUILD_TESTS)
    target_compile_options(${target} PRIVATE -UNDEBUG)
   endif()
  endfunction()
- add_executable(reaper-file-composition-tests tests/test_file_composition.c)
- target_link_libraries(reaper-file-composition-tests PRIVATE reaper_file_composition)
- reaper_enable_native_test_assertions(reaper-file-composition-tests)
- add_test(NAME native-file-composition COMMAND reaper-file-composition-tests)
+ add_executable(reaper-semantic-features-tests tests/test_semantic_features.c)
+ target_link_libraries(reaper-semantic-features-tests PRIVATE reaper_semantic_features)
+ reaper_enable_native_test_assertions(reaper-semantic-features-tests)
+ add_test(NAME native-semantic-novelty-core COMMAND reaper-semantic-features-tests)
 
  add_executable(reaper-resource-runtime-abi-tests tests/test_resource_runtime_abi.c)
  target_include_directories(reaper-resource-runtime-abi-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -966,10 +964,7 @@ if(REAPER_BUILD_TESTS)
 endif()
 
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
-install(TARGETS reaper-python-exit-audit RUNTIME DESTINATION bin)
-install(TARGETS reaper_python_exit_audit ARCHIVE DESTINATION lib)
-install(FILES tools/python_exit_audit/audit.h DESTINATION include/reaper)
-install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics ARCHIVE DESTINATION lib)
+install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics reaper_semantic_features ARCHIVE DESTINATION lib)
 install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
 install(TARGETS reaper_strict_types_v1 ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi ARCHIVE DESTINATION lib)
@@ -984,5 +979,4 @@ install(TARGETS reaper_dabi64_runtime reaper_dabi64_module_abi reaper_native_bac
     ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
-install(TARGETS reaper_visual_shell ARCHIVE DESTINATION lib)
-install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/visual_shell.h DESTINATION include/reaper)
+install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/semantic_features.h DESTINATION include/reaper)

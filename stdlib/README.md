@@ -56,17 +56,17 @@ Import bounded game-command and simulation-profile validators with:
 
 The module validates Reaper-side intent for a DAK user-space runtime. It does not implement simulation, renderer, physics, device access or OS authority. See docs/REAPER_GAME_ENGINE_POLICY_V1.md.
 
-## Veg Ecological Core v1
 
-Import the pure Reaper domain functions for cultivation metrics and produce traceability:
+## Semantic Novelty Engine SNE-12 v1
 
-```rpr
-import "stdlib/veg_core.rpr" as veg
-make yield := veg["veg_yield"](1200, 2)
-make irrigation := veg["veg_irrigation_eff"](75, 100)
-emit yield
-emit irrigation
-```
+Import the bounded semantic feature contracts with:
 
-The module computes caller-supplied measurements and builds draft reports. It does not collect sensor data, choose external emissions factors, certify sustainability claims or perform farm-device operations. See docs/VEG_V1.md.
+    import "stdlib/semantic_novelty.rpr" as sne
+    make pain := sne["pain_score"](8000, 5000, 3000)
+    make hypothesis := sne["concept_prediction"](9000, 1500, 8, 5, 7000)
+    emit pain
+    emit hypothesis[3]
 
+SNE-12 includes Workframe delegation, native-window and service lifecycle contracts, pain scoring, typed zero, evidence-adjusted concept prediction, predicates, stable duplicate removal, the Suslik result cache, explicit presentation-profile grooming, weighted taste and price-durability stress tests.
+
+The Reaper module is reference-runtime source. The C17 library provides bounded native counterparts for the algorithms and lifecycle validators; it does not open OS windows or spawn processes. Those effects require DAK host capabilities. See docs/SEMANTIC_NOVELTY_ENGINE_V1.md.
