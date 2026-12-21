@@ -1,0 +1,79 @@
+# Layer contract: Native Code & Machine Architecture.
+# Layer membership is metadata; implementation maturity is tracked separately.
+
+export craft technical_vocabulary_layer_manifest() {
+    yield [
+        "reaper.technical-vocabulary.layer.v1",
+        "native-machine",
+        "Native Code & Machine Architecture",
+        "Instruction sets, machine representation, executable formats, linking and processor execution.",
+        "domains/technical_vocabulary/layers/native-machine.rpr",
+        "metadata_only",
+        [
+            "RPR-TVT-0003",
+            "RPR-TVT-0041",
+            "RPR-TVT-0042",
+            "RPR-TVT-0043",
+            "RPR-TVT-0045",
+            "RPR-TVT-0046",
+            "RPR-TVT-0047",
+            "RPR-TVT-0048",
+            "RPR-TVT-0049",
+            "RPR-TVT-0050",
+            "RPR-TVT-0051",
+            "RPR-TVT-0052",
+            "RPR-TVT-0053",
+            "RPR-TVT-0054",
+            "RPR-TVT-0057",
+            "RPR-TVT-0059",
+            "RPR-TVT-0060",
+            "RPR-TVT-0061",
+            "RPR-TVT-0062",
+            "RPR-TVT-0063",
+            "RPR-TVT-0064",
+            "RPR-TVT-0065",
+            "RPR-TVT-0066",
+            "RPR-TVT-0067",
+            "RPR-TVT-0068",
+            "RPR-TVT-0069",
+            "RPR-TVT-0070",
+            "RPR-TVT-0071",
+            "RPR-TVT-0072",
+            "RPR-TVT-0073",
+            "RPR-TVT-0074",
+            "RPR-TVT-0075",
+            "RPR-TVT-0088",
+            "RPR-TVT-0089",
+            "RPR-TVT-0090",
+            "RPR-TVT-0091",
+            "RPR-TVT-0092",
+            "RPR-TVT-0093",
+            "RPR-TVT-0094",
+            "RPR-TVT-0095",
+            "RPR-TVT-0096",
+            "RPR-TVT-0097",
+            "RPR-TVT-0098",
+            "RPR-TVT-0099",
+            "RPR-TVT-0304",
+            "RPR-TVT-0377"
+        ]
+    ]
+}
+
+export craft technical_vocabulary_layer_valid() {
+    make layer := technical_vocabulary_layer_manifest()
+    when kind(layer) != "list" or size(layer) != 7 or kind(layer[6]) != "list" {
+        yield false
+    }
+    when layer[0] != "reaper.technical-vocabulary.layer.v1" or layer[1] != "native-machine" or layer[5] != "metadata_only" or size(layer[6]) != 46 {
+        yield false
+    }
+    vary seen := []
+    each term_id in layer[6] {
+        when kind(term_id) != "text" or size(term_id) == 0 or contains(seen, term_id) {
+            yield false
+        }
+        change seen := push(seen, term_id)
+    }
+    yield true
+}

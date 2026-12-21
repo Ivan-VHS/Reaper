@@ -1,0 +1,37 @@
+{
+  "schema": "reaper2.source-catalog.v1",
+  "version": 1,
+  "provenance": "Commit-pinned public Git repositories. These entries are source previews, not binary releases.",
+  "sources": [
+    {
+      "id": "pytyliki",
+      "title": "Pytyliki",
+      "category": "Native systems",
+      "description": "Native mechanisms, host services and ABI implementation. Reaper2 installs a pinned source checkout; building and running it remain the responsibility of its own toolchain.",
+      "repository": "Ivan-VHS/Pytyliki",
+      "commit": "764db495163154cc022d73d529ef5ffc4d1d7f60",
+      "version": "preview-2026-12-04",
+      "maturity": "source-preview"
+    },
+    {
+      "id": "oplage",
+      "title": "OPlague",
+      "category": "Device intelligence",
+      "description": "Read-only device evidence and hardware diagnostics. Reaper2 installs the pinned source tree; it does not grant device access or enable hardware writes.",
+      "repository": "Ivan-VHS/OPlague",
+      "commit": "2caabaeb9d882cb0d693f91e44dd514055ff1c3c",
+      "version": "preview-2026-12-04",
+      "maturity": "source-preview"
+    },
+    {
+      "id": "ventusample",
+      "title": "VentuSample",
+      "category": "Audio production",
+      "description": "Audio sample and DSP workbench. Reaper2 installs the pinned source tree; no prebuilt desktop binary is currently advertised.",
+      "repository": "Ivan-VHS/VentuSample",
+      "commit": "7c67c73eb101a1556567732734646bd0665fd7cd",
+      "version": "preview-2026-12-04",
+      "maturity": "source-preview"
+    }
+  ]
+}

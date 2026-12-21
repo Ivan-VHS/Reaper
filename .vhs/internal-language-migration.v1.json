@@ -1,0 +1,349 @@
+{
+  "schema": "vhs.internal-language-migration.v1",
+  "version": "1.0.0",
+  "effective_date": "2026-12-15",
+  "status": "target_and_baseline",
+  "coordinator": "Ivan-VHS/Reaper",
+  "authority": "docs/INTERNAL_LANGUAGE_MIGRATION_V1.md",
+  "baseline": {
+    "branch": "main",
+    "inventory_method": "GitHub recursive tree by file extension",
+    "repository_count": 10,
+    "note": "Counts are source-extension discovery data and include tests, CI helpers, bootstrap code, examples and compatibility modules. They are not semantic classification or production-code totals.",
+    "selected_source_counts": {
+      "python": 1473,
+      "c_and_headers": 1117,
+      "cpp_and_headers": 221,
+      "rust": 24,
+      "javascript_typescript_family": 149,
+      "shell_powershell_batch_family": 61
+    },
+    "repositories": [
+      {
+        "name": "Pytyliki",
+        "python": 111,
+        "c_and_headers": 388,
+        "cpp_and_headers": 0,
+        "rust": 2,
+        "javascript_typescript_family": 13,
+        "shell_powershell_batch_family": 6,
+        "owned_internal": 39
+      },
+      {
+        "name": "Reaper",
+        "python": 459,
+        "c_and_headers": 252,
+        "cpp_and_headers": 0,
+        "rust": 0,
+        "javascript_typescript_family": 21,
+        "shell_powershell_batch_family": 5,
+        "owned_internal": 766
+      },
+      {
+        "name": "OPlague",
+        "python": 219,
+        "c_and_headers": 7,
+        "cpp_and_headers": 0,
+        "rust": 20,
+        "javascript_typescript_family": 7,
+        "shell_powershell_batch_family": 4,
+        "owned_internal": 14
+      },
+      {
+        "name": "VentuSample",
+        "python": 81,
+        "c_and_headers": 35,
+        "cpp_and_headers": 123,
+        "rust": 0,
+        "javascript_typescript_family": 7,
+        "shell_powershell_batch_family": 4,
+        "owned_internal": 10
+      },
+      {
+        "name": "DAK",
+        "python": 524,
+        "c_and_headers": 359,
+        "cpp_and_headers": 97,
+        "rust": 0,
+        "javascript_typescript_family": 71,
+        "shell_powershell_batch_family": 27,
+        "owned_internal": 234
+      },
+      {
+        "name": "Kaskad",
+        "python": 32,
+        "c_and_headers": 22,
+        "cpp_and_headers": 0,
+        "rust": 0,
+        "javascript_typescript_family": 21,
+        "shell_powershell_batch_family": 3,
+        "owned_internal": 12
+      },
+      {
+        "name": "Ynifed",
+        "python": 29,
+        "c_and_headers": 25,
+        "cpp_and_headers": 0,
+        "rust": 0,
+        "javascript_typescript_family": 1,
+        "shell_powershell_batch_family": 4,
+        "owned_internal": 29
+      },
+      {
+        "name": "MEMENTO",
+        "python": 5,
+        "c_and_headers": 19,
+        "cpp_and_headers": 1,
+        "rust": 0,
+        "javascript_typescript_family": 1,
+        "shell_powershell_batch_family": 1,
+        "owned_internal": 9
+      },
+      {
+        "name": "SAM",
+        "python": 10,
+        "c_and_headers": 10,
+        "cpp_and_headers": 0,
+        "rust": 2,
+        "javascript_typescript_family": 6,
+        "shell_powershell_batch_family": 6,
+        "owned_internal": 18
+      },
+      {
+        "name": "Kungen",
+        "python": 3,
+        "c_and_headers": 0,
+        "cpp_and_headers": 0,
+        "rust": 0,
+        "javascript_typescript_family": 1,
+        "shell_powershell_batch_family": 1,
+        "owned_internal": 0
+      }
+    ]
+  },
+  "internal_languages": [
+    {
+      "id": "reaper",
+      "extensions": [
+        ".rpr"
+      ],
+      "owns": [
+        "application_logic",
+        "domain_policy",
+        "workflow_orchestration",
+        "typed_contracts",
+        "general_algorithms"
+      ]
+    },
+    {
+      "id": "pytyliki",
+      "extensions": [
+        ".ptl"
+      ],
+      "owns": [
+        "native_mechanisms",
+        "cpu_isa_simd",
+        "memory",
+        "abi",
+        "bounded_host_device_operations"
+      ]
+    },
+    {
+      "id": "ventu",
+      "extensions": [
+        ".vnt",
+        ".vas"
+      ],
+      "owns": [
+        "audio_domain",
+        "dsp_graphs",
+        "musical_timebase",
+        "offline_rendering"
+      ]
+    },
+    {
+      "id": "opl",
+      "extensions": [
+        ".opl"
+      ],
+      "owns": [
+        "device_package_inspection_rules",
+        "bounded_inspection_workflows"
+      ]
+    },
+    {
+      "id": "oplag",
+      "extensions": [
+        ".oplag"
+      ],
+      "owns": [
+        "platform_device_driver_package_declarations"
+      ]
+    }
+  ],
+  "repository_routes": [
+    {
+      "repository": "Ivan-VHS/Reaper",
+      "targets": [
+        "reaper",
+        "pytyliki"
+      ],
+      "product_logic": "reaper",
+      "native_mechanisms": "pytyliki",
+      "note": "Keep only verified compiler/bootstrap and target backend boundaries."
+    },
+    {
+      "repository": "Ivan-VHS/Pytyliki",
+      "targets": [
+        "reaper",
+        "pytyliki"
+      ],
+      "product_logic": "reaper",
+      "native_mechanisms": "pytyliki",
+      "note": "C11 core is bootstrap until a verified self-hosted path replaces it."
+    },
+    {
+      "repository": "Ivan-VHS/DAK",
+      "targets": [
+        "reaper",
+        "pytyliki"
+      ],
+      "product_logic": "reaper",
+      "native_mechanisms": "pytyliki",
+      "note": "DAK owns OS-specific integration, boot, drivers and ABI contracts."
+    },
+    {
+      "repository": "Ivan-VHS/VentuSample",
+      "targets": [
+        "reaper",
+        "ventu",
+        "pytyliki"
+      ],
+      "product_logic": "reaper",
+      "domain_logic": "ventu",
+      "native_mechanisms": "pytyliki",
+      "note": "C++20/C11 renderer remains until VENTU parity."
+    },
+    {
+      "repository": "Ivan-VHS/OPlague",
+      "targets": [
+        "reaper",
+        "opl",
+        "oplag",
+        "pytyliki"
+      ],
+      "product_logic": "reaper",
+      "declarations": "opl/oplag",
+      "native_mechanisms": "pytyliki",
+      "note": "Inspection remains read-only unless a separately approved transaction is explicitly requested."
+    },
+    {
+      "repository": "Ivan-VHS/Kaskad",
+      "targets": [
+        "reaper",
+        "pytyliki"
+      ],
+      "workflow_logic": "reaper",
+      "exact_computation": "pytyliki",
+      "note": "Do not rewrite proofs, axioms, research notation or citations."
+    },
+    {
+      "repository": "Ivan-VHS/Ynifed",
+      "targets": [
+        "reaper",
+        "pytyliki"
+      ],
+      "workflow_logic": "reaper",
+      "native_adapters": "pytyliki",
+      "note": "Not a fifth general-purpose language/runtime."
+    },
+    {
+      "repository": "Ivan-VHS/MEMENTO",
+      "targets": [
+        "reaper",
+        "pytyliki"
+      ],
+      "domain_logic": "reaper",
+      "native_adapters": "pytyliki",
+      "note": "Preserve RIFT contracts and local-first semantics."
+    },
+    {
+      "repository": "Ivan-VHS/SAM",
+      "targets": [
+        "reaper",
+        "pytyliki"
+      ],
+      "policy_and_graph_logic": "reaper",
+      "native_mechanisms": "pytyliki",
+      "note": "GitHub remains an external service boundary; do not bypass host protections."
+    },
+    {
+      "repository": "Ivan-VHS/Kungen",
+      "targets": [
+        "reaper",
+        "pytyliki"
+      ],
+      "support_tools": "reaper",
+      "native_utilities": "pytyliki",
+      "note": "Documentation and scientific content are not executable code."
+    }
+  ],
+  "phases": [
+    {
+      "id": "wave-0",
+      "name": "complete semantic inventory",
+      "exit": "Every executable source file has a role, owner, call sites, tests, build targets and internal destination."
+    },
+    {
+      "id": "wave-1",
+      "name": "product logic and policy",
+      "exit": "Internal source is executable and differential tests pass; production path uses it."
+    },
+    {
+      "id": "wave-2",
+      "name": "native mechanisms",
+      "exit": "Pytyliki/VENTU target backend, fixed-width semantics, resource model and ABI evidence are verified."
+    },
+    {
+      "id": "wave-3",
+      "name": "runtime and host boundaries",
+      "exit": "Internal runtime performs required I/O/UI/process/audio/device operations through explicit capabilities."
+    },
+    {
+      "id": "wave-4",
+      "name": "compiler and bootstrap reduction",
+      "exit": "Self-hosted or internally built toolchain covers the replaced bootstrap surface from a clean checkout."
+    },
+    {
+      "id": "wave-5",
+      "name": "retirement and convergence",
+      "exit": "Old implementation removed only after production integration, full parity, CI and rollback evidence."
+    }
+  ],
+  "retirement_gates": [
+    "one canonical owner",
+    "versioned semantic and ABI contract",
+    "positive negative malformed boundary and deterministic replay tests",
+    "differential parity on identical fixtures",
+    "real target runtime/backend execution",
+    "production integration using the internal implementation",
+    "documented rollback and source provenance"
+  ],
+  "exceptions": {
+    "allowed": [
+      "minimal compiler bootstrap",
+      "platform ABI and OS entry shims",
+      "third-party/vendor/generated source with provenance",
+      "declarative build/CI formats",
+      "research/documentation/serialized data that are not executable product logic"
+    ],
+    "required_fields": [
+      "owner",
+      "reason",
+      "dependent_target",
+      "removal_gate",
+      "review_date"
+    ],
+    "default_for_unknown": "do_not_delete; classify_and_keep_compatibility_only"
+  }
+}
