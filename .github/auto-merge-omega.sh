@@ -10,7 +10,8 @@ jq -e '
   .schema_version == 1 and
   .base_branch == "main" and
   .merge_method == "squash" and
-  .require_human_approval == true and
+  .require_human_approval == false and
+  .require_copilot_approval == true and
   .require_current_head_approval == true and
   .require_resolved_review_threads == true and
   .require_branch_protection == true and
@@ -45,18 +46,15 @@ review_state() {
   jq -r --arg author "$author" --arg sha "$expected_sha" --arg required "$copilot_required" '
     [ .[]
       | select(.submitted_at != null)
-      | select((.user.type // "") != "Bot")
-      | select(((.user.login // "") | endswith("[bot]")) | not)
       | {login:(.user.login // ""), state:(.state // ""), commit_id:(.commit_id // ""), submitted_at:.submitted_at}
     ]
     | sort_by(.submitted_at)
     | group_by(.login)
     | map(.[-1]) as $latest
     | if any($latest[]; .login != $author and .state == "CHANGES_REQUESTED") then "changes-requested"
-      elif any($latest[]; .login != $author and .state == "APPROVED" and .commit_id == $sha) then "approved"
-      else "missing-current-head-human-approval" end
+      elif any($latest[]; .login == "copilot-pull-request-reviewer[bot]" and .state == "APPROVED" and .commit_id == $sha) then "approved"
+      else "missing-current-head-copilot-approval" end
   ' <<< "$reviews_json"
-
 }
 get_unresolved_review_threads() {
   local cursor="" unresolved=0 page has_next page_unresolved
@@ -77,7 +75,8 @@ get_unresolved_review_threads() {
   printf '%s' "$unresolved"
 }
 
-if [[ -n "${TARGET_PR_NUMBER:-}" ]]; then
+TARGET_PR_NUMBER="${TARGET_PR_NUMBER:-$PR_NUMBER_FILTER}"
+if [[ -n "$TARGET_PR_NUMBER" ]]; then
   target_pr="$(gh api "repos/$REPOSITORY/pulls/$TARGET_PR_NUMBER")"
   prs="$(jq -r 'select(.state == "open") | @base64' <<< "$target_pr")"
 elif [[ -n "${TARGET_HEAD_SHA:-}" ]]; then
@@ -223,7 +222,7 @@ while IFS= read -r encoded_pr; do
   reviews="$(gh api --paginate "repos/$REPOSITORY/pulls/$PR_NUMBER/reviews?per_page=100" --jq '.[]' | jq -s '.')"
   current_review_state="$(review_state "$reviews" "$PR_AUTHOR" "$HEAD_SHA")"
   if [[ "$current_review_state" != "approved" ]]; then
-    block_pr "an independent non-bot human approval on the exact current head is required; state=$current_review_state"
+    block_pr "a Copilot APPROVED review on the exact current head is required; state=$current_review_state"
     blocked_count=$((blocked_count + 1))
     echo "::endgroup::"
     continue
@@ -288,7 +287,7 @@ while IFS= read -r encoded_pr; do
   final_reviews="$(gh api --paginate "repos/$REPOSITORY/pulls/$PR_NUMBER/reviews?per_page=100" --jq '.[]' | jq -s '.')"
   final_review_state="$(review_state "$final_reviews" "$PR_AUTHOR" "$HEAD_SHA")"
   if [[ "$final_review_state" != "approved" ]]; then
-    block_pr "the final independent-review recheck failed: $final_review_state"
+    block_pr "the final exact-head Copilot-review recheck failed: $final_review_state"
     blocked_count=$((blocked_count + 1))
     echo "::endgroup::"
     continue

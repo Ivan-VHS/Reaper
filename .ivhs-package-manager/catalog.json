@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "repository": {
+    "name": "Reaper",
+    "url": "https://github.com/Ivan-VHS/Reaper"
+  },
+  "packages": [
+    {
+      "id": "reaper-runtime",
+      "name": "Reaper Runtime Package",
+      "type": "component",
+      "description": "Installs the Python reference package into an isolated target folder.",
+      "build": {
+        "system": "python-project",
+        "source_dir": "."
+      }
+    },
+    {
+      "id": "reaper-cli",
+      "name": "Reaper CLI / REPL",
+      "type": "application",
+      "description": "Command-line language toolchain.",
+      "sources": [
+        "reaper/__main__.py"
+      ],
+      "requires": [
+        "reaper-runtime"
+      ],
+      "entrypoint": "python -m reaper"
+    },
+    {
+      "id": "reaper-studio",
+      "name": "Reaper Studio",
+      "type": "application",
+      "description": "Desktop IDE entry point and desktop host module.",
+      "sources": [
+        "reaper_desktop.py",
+        "reaper/desktop.py"
+      ],
+      "requires": [
+        "reaper-runtime"
+      ],
+      "entrypoint": "reaper_desktop.py"
+    },
+    {
+      "id": "studio-experience",
+      "name": "Studio Experience Contracts",
+      "type": "component",
+      "description": "Separately selectable Reaper Studio interaction and view-model source bundle.",
+      "sources": [
+        "applications/studio_experience",
+        "frameworks/studio_experience.rpr",
+        "frameworks/studio_evolution.rpr",
+        "frameworks/studio_view_model.rpr"
+      ]
+    },
+    {
+      "id": "lsp-dap",
+      "name": "LSP / DAP Services",
+      "type": "component",
+      "description": "Language and debug protocol services are part of the shared Reaper runtime.",
+      "installable": false,
+      "reason": "The protocol services are currently delivered as integrated runtime modules, not separate package artifacts."
+    },
+    {
+      "id": "formatter",
+      "name": "Formatter and Refactoring Tools",
+      "type": "component",
+      "description": "Shared Studio/CLI compiler services.",
+      "installable": false,
+      "reason": "Formatter and refactoring services are not yet published as independent artifacts."
+    }
+  ]
+}

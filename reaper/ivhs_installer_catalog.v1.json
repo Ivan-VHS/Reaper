@@ -1,0 +1,231 @@
+{
+  "schema": "ivhs.installer.catalog.v1",
+  "version": "1.0.0",
+  "publisher": "Ivan-VHS",
+  "platforms": {
+    "dak": {
+      "repository": "Ivan-VHS/DAK",
+      "role": "native-package-trust-approval-install-and-recovery-adapter",
+      "status": "adapter-contract-pending"
+    }
+  },
+  "projects": [
+    {
+      "id": "reaper-studio",
+      "name": "Reaper Studio",
+      "repository": "Ivan-VHS/Reaper",
+      "release_api": "https://api.github.com/repos/Ivan-VHS/Reaper/releases",
+      "dependencies": [],
+      "artifacts": [
+        {
+          "target": "windows-x86_64",
+          "pattern": "^Reaper-Studio-windows-x64\\.zip$",
+          "format": "zip",
+          "entrypoint": "Reaper-Studio.exe",
+          "arguments": []
+        },
+        {
+          "target": "linux-x86_64",
+          "pattern": "^Reaper-Studio-linux-x86_64\\.tar\\.gz$",
+          "format": "tar.gz",
+          "entrypoint": "Reaper-Studio",
+          "arguments": []
+        },
+        {
+          "target": "macos-aarch64",
+          "pattern": "^Reaper-Studio-macos-arm64\\.zip$",
+          "format": "zip",
+          "entrypoint": "Reaper-Studio.app/Contents/MacOS/Reaper-Studio",
+          "arguments": []
+        }
+      ],
+      "security_epoch": 1
+    },
+    {
+      "id": "pytyliki-workbench",
+      "name": "Pytyliki Workbench",
+      "repository": "Ivan-VHS/Pytyliki",
+      "release_api": "https://api.github.com/repos/Ivan-VHS/Pytyliki/releases",
+      "dependencies": [],
+      "artifacts": [
+        {
+          "target": "windows-x86_64",
+          "pattern": "^Pytyliki-Workbench-windows-x64\\.zip$",
+          "format": "zip",
+          "entrypoint": "Pytyliki-Workbench.exe",
+          "arguments": []
+        },
+        {
+          "target": "linux-x86_64",
+          "pattern": "^Pytyliki-Workbench-linux-x86_64\\.tar\\.gz$",
+          "format": "tar.gz",
+          "entrypoint": "Pytyliki-Workbench",
+          "arguments": []
+        },
+        {
+          "target": "macos-aarch64",
+          "pattern": "^Pytyliki-Workbench-macos-arm64\\.zip$",
+          "format": "zip",
+          "entrypoint": "Pytyliki-Workbench.app/Contents/MacOS/Pytyliki-Workbench",
+          "arguments": []
+        }
+      ],
+      "security_epoch": 1
+    },
+    {
+      "id": "oplague-workbench",
+      "name": "OPlague Workbench",
+      "repository": "Ivan-VHS/OPlague",
+      "release_api": "https://api.github.com/repos/Ivan-VHS/OPlague/releases",
+      "dependencies": [],
+      "artifacts": [
+        {
+          "target": "windows-x86_64",
+          "pattern": "^OPlague-windows-x64\\.zip$",
+          "format": "zip",
+          "entrypoint": "OPlague.exe",
+          "arguments": []
+        },
+        {
+          "target": "linux-x86_64",
+          "pattern": "^OPlague-linux-x86_64\\.tar\\.gz$",
+          "format": "tar.gz",
+          "entrypoint": "OPlague",
+          "arguments": []
+        },
+        {
+          "target": "macos-aarch64",
+          "pattern": "^OPlague-macos-arm64\\.zip$",
+          "format": "zip",
+          "entrypoint": "OPlague.app/Contents/MacOS/OPlague",
+          "arguments": []
+        }
+      ],
+      "security_epoch": 1
+    },
+    {
+      "id": "ventusample",
+      "name": "VentuSample",
+      "repository": "Ivan-VHS/VentuSample",
+      "release_api": "https://api.github.com/repos/Ivan-VHS/VentuSample/releases",
+      "dependencies": [],
+      "artifacts": [
+        {
+          "target": "windows-x86_64",
+          "pattern": "^VentuSample-windows-x64\\.zip$",
+          "format": "zip",
+          "entrypoint": "VentuSample.exe",
+          "arguments": []
+        },
+        {
+          "target": "linux-x86_64",
+          "pattern": "^VentuSample-linux-x86_64\\.tar\\.gz$",
+          "format": "tar.gz",
+          "entrypoint": "AppRun",
+          "arguments": []
+        },
+        {
+          "target": "macos-aarch64",
+          "pattern": "^VentuSample-macos-arm64\\.zip$",
+          "format": "zip",
+          "entrypoint": "VentuSample.app/Contents/MacOS/VentuSample",
+          "arguments": []
+        }
+      ],
+      "security_epoch": 1
+    },
+    {
+      "id": "kaskad-workbench",
+      "name": "Kaskad Workbench",
+      "repository": "Ivan-VHS/Kaskad",
+      "release_api": "https://api.github.com/repos/Ivan-VHS/Kaskad/releases",
+      "dependencies": [],
+      "artifacts": [
+        {
+          "target": "windows-x86_64",
+          "pattern": "^Kaskad-Workbench-windows-x64\\.zip$",
+          "format": "zip",
+          "entrypoint": "Kaskad-Workbench.exe",
+          "arguments": []
+        },
+        {
+          "target": "linux-x86_64",
+          "pattern": "^Kaskad-Workbench-linux-x86_64\\.tar\\.gz$",
+          "format": "tar.gz",
+          "entrypoint": "Kaskad-Workbench",
+          "arguments": []
+        },
+        {
+          "target": "macos-aarch64",
+          "pattern": "^Kaskad-Workbench-macos-arm64\\.zip$",
+          "format": "zip",
+          "entrypoint": "Kaskad-Workbench.app/Contents/MacOS/Kaskad-Workbench",
+          "arguments": []
+        }
+      ],
+      "security_epoch": 1
+    },
+    {
+      "id": "ynifed-workbench",
+      "name": "Ynifed Workbench",
+      "repository": "Ivan-VHS/Ynifed",
+      "release_api": "https://api.github.com/repos/Ivan-VHS/Ynifed/releases",
+      "dependencies": [],
+      "artifacts": [
+        {
+          "target": "windows-x86_64",
+          "pattern": "^Ynifed-Workbench-windows-x64\\.zip$",
+          "format": "zip",
+          "entrypoint": "Ynifed-Workbench.exe",
+          "arguments": []
+        },
+        {
+          "target": "linux-x86_64",
+          "pattern": "^Ynifed-Workbench-linux-x86_64\\.tar\\.gz$",
+          "format": "tar.gz",
+          "entrypoint": "Ynifed-Workbench",
+          "arguments": []
+        },
+        {
+          "target": "macos-aarch64",
+          "pattern": "^Ynifed-Workbench-macos-arm64\\.zip$",
+          "format": "zip",
+          "entrypoint": "Ynifed-Workbench.app/Contents/MacOS/Ynifed-Workbench",
+          "arguments": []
+        }
+      ],
+      "security_epoch": 1
+    },
+    {
+      "id": "memento-rift-workbench",
+      "name": "MEMENTO RIFT Workbench",
+      "repository": "Ivan-VHS/MEMENTO",
+      "release_api": "https://api.github.com/repos/Ivan-VHS/MEMENTO/releases",
+      "dependencies": [],
+      "artifacts": [
+        {
+          "target": "windows-x86_64",
+          "pattern": "^MEMENTO-Desktop-windows-x64\\.zip$",
+          "format": "zip",
+          "entrypoint": "memento-desktop.exe",
+          "arguments": []
+        },
+        {
+          "target": "linux-x86_64",
+          "pattern": "^MEMENTO-Desktop-linux-x86_64\\.tar\\.gz$",
+          "format": "tar.gz",
+          "entrypoint": "AppRun",
+          "arguments": []
+        },
+        {
+          "target": "macos-aarch64",
+          "pattern": "^MEMENTO-Desktop-macos-arm64\\.zip$",
+          "format": "zip",
+          "entrypoint": "memento-desktop.app/Contents/MacOS/memento-desktop",
+          "arguments": []
+        }
+      ],
+      "security_epoch": 1
+    }
+  ]
+}

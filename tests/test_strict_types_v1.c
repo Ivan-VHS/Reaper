@@ -218,6 +218,77 @@ static void test_feature_flags_windows_and_webhooks(void) {
     assert(!accepts);
 }
 
+
+static rpr_integer_value signed_integer(rpr_i64 value) {
+    return (rpr_integer_value){
+        .tag = RPR_INTEGER_VALUE_SIGNED,
+        .as.signed_value = value
+    };
+}
+
+static rpr_integer_value unsigned_integer(rpr_u64 value) {
+    return (rpr_integer_value){
+        .tag = RPR_INTEGER_VALUE_UNSIGNED,
+        .as.unsigned_value = value
+    };
+}
+
+static void test_fixed_width_integer_contracts(void) {
+    rpr_integer_bounds bounds = {0};
+    rpr_integer_value converted = {0};
+    rpr_status status;
+
+    assert_ok(rpr_integer_type_bounds(RPR_INTEGER_TYPE_I8, &bounds));
+    assert(bounds.bit_width == UINT8_C(8) && bounds.is_signed);
+    assert(bounds.signed_minimum == INT64_C(-128));
+    assert(bounds.signed_maximum == INT64_C(127));
+
+    assert_ok(rpr_integer_type_bounds(RPR_INTEGER_TYPE_U64, &bounds));
+    assert(bounds.bit_width == UINT8_C(64) && !bounds.is_signed);
+    assert(bounds.unsigned_maximum == UINT64_MAX);
+
+    assert_ok(rpr_integer_cast_checked(RPR_INTEGER_TYPE_I8, signed_integer(-128), &converted));
+    assert(converted.tag == RPR_INTEGER_VALUE_SIGNED && converted.as.signed_value == -128);
+    assert_ok(rpr_integer_cast_checked(RPR_INTEGER_TYPE_I8, signed_integer(127), &converted));
+    assert(converted.as.signed_value == 127);
+    assert(rpr_integer_cast_checked(RPR_INTEGER_TYPE_I8, signed_integer(-129), &converted).code ==
+           RPR_ERR_INTEGER_RANGE);
+    assert(rpr_integer_cast_checked(RPR_INTEGER_TYPE_I8, signed_integer(128), &converted).code ==
+           RPR_ERR_INTEGER_RANGE);
+
+    assert_ok(rpr_integer_cast_checked(RPR_INTEGER_TYPE_U8, signed_integer(0), &converted));
+    assert(converted.tag == RPR_INTEGER_VALUE_UNSIGNED && converted.as.unsigned_value == UINT64_C(0));
+    assert_ok(rpr_integer_cast_checked(RPR_INTEGER_TYPE_U8, unsigned_integer(UINT64_C(255)), &converted));
+    assert(converted.as.unsigned_value == UINT64_C(255));
+    assert(rpr_integer_cast_checked(RPR_INTEGER_TYPE_U8, signed_integer(-1), &converted).code ==
+           RPR_ERR_INTEGER_RANGE);
+    assert(rpr_integer_cast_checked(RPR_INTEGER_TYPE_U8, unsigned_integer(UINT64_C(256)), &converted).code ==
+           RPR_ERR_INTEGER_RANGE);
+
+    assert_ok(rpr_integer_cast_checked(RPR_INTEGER_TYPE_I32, unsigned_integer(UINT64_C(2147483647)), &converted));
+    assert(converted.tag == RPR_INTEGER_VALUE_SIGNED && converted.as.signed_value == INT64_C(2147483647));
+    assert(rpr_integer_cast_checked(RPR_INTEGER_TYPE_I32, unsigned_integer(UINT64_C(2147483648)), &converted).code ==
+           RPR_ERR_INTEGER_RANGE);
+
+    assert_ok(rpr_integer_cast_checked(RPR_INTEGER_TYPE_U64, signed_integer(INT64_MAX), &converted));
+    assert(converted.tag == RPR_INTEGER_VALUE_UNSIGNED &&
+           converted.as.unsigned_value == (rpr_u64)INT64_MAX);
+    assert(rpr_integer_cast_checked(RPR_INTEGER_TYPE_U64, signed_integer(INT64_MIN), &converted).code ==
+           RPR_ERR_INTEGER_RANGE);
+
+    assert_ok(rpr_integer_cast_checked(RPR_INTEGER_TYPE_I64, unsigned_integer((rpr_u64)INT64_MAX), &converted));
+    assert(converted.tag == RPR_INTEGER_VALUE_SIGNED && converted.as.signed_value == INT64_MAX);
+    assert(rpr_integer_cast_checked(RPR_INTEGER_TYPE_I64, unsigned_integer((rpr_u64)INT64_MAX + UINT64_C(1)), &converted).code ==
+           RPR_ERR_INTEGER_RANGE);
+
+    assert(rpr_integer_type_bounds((rpr_integer_type)99, &bounds).code == RPR_ERR_INVALID_ARGUMENT);
+    assert(rpr_integer_type_bounds(RPR_INTEGER_TYPE_I8, NULL).code == RPR_ERR_INVALID_ARGUMENT);
+    assert(rpr_integer_cast_checked(RPR_INTEGER_TYPE_I8, signed_integer(1), NULL).code ==
+           RPR_ERR_INVALID_ARGUMENT);
+    assert(rpr_integer_cast_checked(RPR_INTEGER_TYPE_I8, (rpr_integer_value){0}, &converted).code ==
+           RPR_ERR_TYPE_MISMATCH);
+}
+
 int main(void) {
     const rpr_option none = {.value = {.tag = RPR_VALUE_NONE}};
     const rpr_result result = {
@@ -230,6 +301,7 @@ int main(void) {
     assert(result.value.tag == RPR_VALUE_I64);
     assert(result.value.as.i64_value == INT64_C(7));
 
+    test_fixed_width_integer_contracts();
     test_string_views_and_email();
     test_uuid_tenant_and_session();
     test_checked_arithmetic_and_invoice();

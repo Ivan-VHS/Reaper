@@ -11,20 +11,18 @@ permissions:
 
 jobs:
   genreflow-bootstrap:
-    name: Verify (Python ${{ matrix.python-version }})
+    name: Verify GENREFLOW (Python 3.12)
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.10", "3.11", "3.12"]
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
       - name: Validate GENREFLOW domain contract
         run: python -m reaper --check domains/genreflow/conformance.rpr
       - name: Execute GENREFLOW contract on reference engine
@@ -63,15 +61,18 @@ jobs:
   test:
     name: Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         python-version: ["3.10", "3.11", "3.12"]
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
-          node-version: "22"
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
       - name: Validate conformance requirement traceability
         run: node tools/validate_conformance_traceability.mjs
       - name: Test conformance traceability validator
@@ -177,6 +178,29 @@ jobs:
           python -m reaper examples/device_audit.rpr
           python -c "import json; report=json.load(open('device-audit-report.json', encoding='utf-8')); assert report['schema'] == 'reaper.oplage-comparison.v1'; assert report['mode'] == 'read_only'"
 
+      - name: Validate and execute strict type and generic contract engine
+        run: |
+          python -m reaper --check selfhost/strict_contracts.rpr
+          python -m reaper --check selfhost/strict_contracts_tests.rpr
+          python -m reaper selfhost/strict_contracts_tests.rpr | tee strict-contracts.txt
+          grep -qx "REAPER_STRICT_CONTRACTS_V1_OK" strict-contracts.txt
+          python -m reaper selfhost/typed_signature_tests.rpr | tee typed-signatures.txt
+          grep -qx "SELFHOST_TYPED_SIGNATURES_OK" typed-signatures.txt
+          python -m reaper selfhost/generic_types_tests.rpr | tee generic-types.txt
+          grep -qx "REAPER_GENERIC_INTERFACE_CONFORMANCE_OK" generic-types.txt
+
+      - name: Validate and execute strict typed application decision gates
+        run: |
+          python -m reaper --check applications/lolo/checks.rpr
+          python -m reaper applications/lolo/checks.rpr | tee lolo-strict-gates.txt
+          grep -q "PASS lolo.resolved_preference_is_not_consent" lolo-strict-gates.txt
+          python -m reaper --check applications/pomni/checks.rpr
+          python -m reaper applications/pomni/checks.rpr | tee pomni-strict-gates.txt
+          grep -q "PASS pomni.preference_is_not_commitment" pomni-strict-gates.txt
+          python -m reaper --check applications/omni/checks.rpr
+          python -m reaper applications/omni/checks.rpr | tee omni-strict-gates.txt
+          grep -q "PASS omni.high_risk_second_confirmation" omni-strict-gates.txt
+
       - name: Validate SaaS Common v1 and all Reaper application integrations
         run: |
           python -m reaper --check tests/saas_common_v1.rpr
@@ -199,3 +223,23 @@ jobs:
         run: |
           python -m reaper federation/ivan-vhs-six-repo.v1.rpr | tee federation-report.txt
           grep -qx "IVAN_VHS_FEDERATION_V1:PASS" federation-report.txt
+
+  ivhs-installer-native:
+    name: IVHS installer C17 host profile
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Configure native host profile
+        run: cmake -S . -B build-ivhs-installer -DREAPER_BUILD_TESTS=ON
+      - name: Build IVHS host probe and regression tests
+        run: cmake --build build-ivhs-installer --target ivhs-installer-host reaper-ivhs-installer-host-tests --parallel 2
+      - name: Run native host profile regression test
+        run: ctest --test-dir build-ivhs-installer -R ivhs-installer-host --output-on-failure
+      - name: Build standalone IVHS Installer package
+        run: python tools/build_ivhs_installer_zipapp.py --output build-ivhs-installer/ivhs-installer.pyz
+      - name: Smoke test standalone package catalog
+        run: python build-ivhs-installer/ivhs-installer.pyz catalog --json

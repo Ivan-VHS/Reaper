@@ -48,6 +48,7 @@ Implemented bounded primitives:
 - `reaper_system_tensor_matmul_validate`: checks dimensions, supported element format, overflow-safe storage sizes and output capacity. It does not perform matrix multiplication or DMA.
 - `reaper_system_container_policy_validate`: requires user/mount/PID isolation, read-only root, no-new-privileges, seccomp and nonzero memory/CPU/process quotas; network access requires a network namespace.
 - `reaper_system_vm_profile_validate`: validates the declared guest architecture, host virtualization availability, vCPU/memory bounds against an explicit 4–64 KiB power-of-two host base page size, and the IOMMU requirement for device passthrough.
+- `reaper_system_package_selection_plan`: computes transitive package dependency closure and a deterministic dependency-first installation order into caller-owned buffers; it performs no installation or process execution.
 - `reaper_system_package_manifest_validate`: checks package identifier, numeric `major.minor.patch` version, 64-hex image digest, manifest-size bound, rollback/isolation policy and an external signature-verifier callback.
 - `reaper_system_target_validate`: validates a bounded target triple from x86_64, AArch64, RISC-V 64, e2k, ARMv7 or WASM32 families plus safe toolchain/sysroot identifiers. It does not launch a compiler.
 
@@ -59,7 +60,7 @@ Implemented bounded primitives:
 - CPU/GPU/NPU execution backends have separate capability and memory-coherency contracts. DMA mapping and completion are not inferred from a device address.
 - Containers need kernel-enforced namespaces, cgroups/resource controls, mount policy, seccomp and capability isolation. `chroot` alone is not a sandbox.
 - VM creation needs a real hypervisor API, vCPU loop, exit handling, guest memory lifecycle and a separately verified device-passthrough/IOMMU path.
-- Package installation is not a shell command. Never interpolate package names into `system()`; use a package adapter with canonical manifests, signatures, atomic staging, rollback and downgrade policy.
+- Package installation is not a shell command. Never interpolate package names into `system()`; use a package adapter with canonical manifests, signatures, atomic staging, rollback and downgrade policy. Reaper2's source adapter uses allow-listed HTTPS Git origins, pinned commit IDs, staging and atomic per-package state updates; it does not execute checked-out source.
 - Cross compilation uses argument vectors and pinned toolchain identities. The API does not select GCC by default and does not call `make` through a shell.
 
 No Linux-specific path such as `/dev/kvm` or `/dev/npu0` is part of the language contract. Linux adapters may be implemented as optional backends, but DAK uses its own ABI and subsystem contracts.

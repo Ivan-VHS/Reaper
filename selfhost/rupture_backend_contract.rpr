@@ -1,0 +1,190 @@
+# Reaper-owned Rupture profile contract registry.
+# Structural validation only: this module is not a lexer, parser or runtime.
+
+export craft rupture_profile_id() {
+    yield "reaper.rupture.v1"
+}
+
+export craft rupture_prefix_registry() {
+    yield [
+        ["##", "RUP_PREFIX_ANCHOR"],
+        ["~~", "RUP_PREFIX_FOLD"],
+        ["@@", "RUP_PREFIX_WEAVE"],
+        ["%%", "RUP_PREFIX_PROJECT"],
+        ["^^", "RUP_PREFIX_TRACE"],
+        ["**", "RUP_PREFIX_SLICE"],
+        ["++", "RUP_PREFIX_COMPOSE"],
+        ["<<", "RUP_PREFIX_WIDE"],
+        [">>", "RUP_PREFIX_FAST"]
+    ]
+}
+
+export craft rupture_operator_registry() {
+    yield [
+        [":::", "RUP_ASSEMBLY"], ["->", "RUP_EDGE"],
+        ["=>", "RUP_TRANSFORM"], ["~>", "RUP_QUEUED_EDGE"],
+        ["::", "RUP_CORE_PIPELINE"], ["/", "RUP_PROJECT"],
+        ["\\", "RUP_INVERSE"], ["|", "RUP_BRANCH"],
+        ["!", "RUP_GUARD"], ["?", "RUP_CONDITIONAL"],
+        ["^", "RUP_LIFT"], ["&", "RUP_JOIN"],
+        ["%", "RUP_MODULAR"], ["$", "RUP_PORT_REFERENCE"],
+        ["#", "RUP_SELECTOR"], ["~", "RUP_MODULATE"],
+        ["=", "RUP_EQUAL"], ["+", "RUP_ADD"],
+        ["-", "RUP_SUBTRACT_OR_SEPARATOR"], ["*", "RUP_MULTIPLY"]
+    ]
+}
+
+export craft rupture_numeric_type_registry() {
+    yield [
+        ["i8", "signed", 8, "core"], ["i16", "signed", 16, "core"],
+        ["i32", "signed", 32, "core"], ["i64", "signed", 64, "core"],
+        ["i128", "signed", 128, "core"], ["u8", "unsigned", 8, "core"],
+        ["u16", "unsigned", 16, "core"], ["u32", "unsigned", 32, "core"],
+        ["u64", "unsigned", 64, "core"], ["u128", "unsigned", 128, "core"],
+        ["f32", "float", 32, "core"], ["f64", "float", 64, "core"],
+        ["isize", "target-signed", nothing, "target-qualified"],
+        ["usize", "target-unsigned", nothing, "target-qualified"],
+        ["q9", "fixed", 9, "descriptor-required"],
+        ["f166", "float", 166, "format-required"],
+        ["i888", "signed", 888, "layout-required"],
+        ["u8888", "unsigned", 8888, "layout-required"],
+        ["f64444", "float", 64444, "format-required"],
+        ["i646464", "signed", 646464, "layout-required"],
+        ["u3232323", "unsigned", 3232323, "width-limit"],
+        ["f256256", "float", 256256, "format-required"],
+        ["i512512512", "signed", 512512512, "width-text-limit"],
+        ["u1024102410241024", "unsigned", nothing, "width-text-limit"],
+        ["char16161616", "character", 16161616, "width-text-limit"]
+    ]
+}
+
+export craft rupture_math_namespace_registry() {
+    yield [
+        "Euclide", "Riemann", "Gauss", "Hilbert", "Fourier",
+        "Minkowski", "Lobachevsky", "Banach", "Cantor", "Galois",
+        "Tarski", "Noether", "Poincare", "Lebesgue", "Dirichlet",
+        "Radon", "Cauchy", "Euler", "Fermat", "Abel", "Arnoldi",
+        "Krylov", "Hardy", "Bessel", "Markov", "Wiener", "Laguerre",
+        "Jordan", "Chebyshev", "Laplace"
+    ]
+}
+
+export craft rupture_operation_family_registry() {
+    yield [
+        "apex-op", "grand-op", "stark-op", "raw-op",
+        "crown-fn", "iron-fn", "steel-fn", "glass-fn",
+        "brass-fn", "flint-fn", "bone-fn", "stone-fn",
+        "vast-method", "supremed-method", "prime-method",
+        "hard-method", "keen-method", "core-routine",
+        "deep-fn", "high-rule"
+    ]
+}
+
+export craft rupture_assembly_kind_registry() {
+    yield [
+        "framework", "matrix", "engine", "lattice", "schema",
+        "fabric", "domain", "vessel", "nexus", "vault", "prism",
+        "grid", "ring", "node", "tier", "zone", "pod", "loom",
+        "dome", "gate", "well", "cell", "tube", "rig", "bus",
+        "hub", "slot", "beam", "maze", "core"
+    ]
+}
+
+export craft rupture_lookup_first(rows, key) {
+    each row in rows {
+        when row[0] == key { yield row }
+    }
+    yield nothing
+}
+
+export craft rupture_member(values, key) {
+    each value in values {
+        when value == key { yield true }
+    }
+    yield false
+}
+
+export craft rupture_registry_validate() {
+    make prefixes := rupture_prefix_registry()
+    make operators := rupture_operator_registry()
+    make types := rupture_numeric_type_registry()
+    when size(prefixes) != 9 or size(operators) != 20 { yield false }
+    when not rupture_member(["##", "~~", "@@", "%%", "^^", "**", "++", "<<", ">>"], "<<") { yield false }
+    make assembly_operator := rupture_lookup_first(operators, ":::")
+    make pipeline_operator := rupture_lookup_first(operators, "::")
+    when assembly_operator == nothing or pipeline_operator == nothing { yield false }
+    when assembly_operator[1] != "RUP_ASSEMBLY" { yield false }
+    when pipeline_operator[1] != "RUP_CORE_PIPELINE" { yield false }
+    when size(types) < 20 { yield false }
+    yield true
+}
+
+export craft rupture_prefix_kind(prefix) {
+    make entry := rupture_lookup_first(rupture_prefix_registry(), prefix)
+    when entry == nothing { yield nothing }
+    yield entry[1]
+}
+
+export craft rupture_operator_kind(symbol) {
+    make entry := rupture_lookup_first(rupture_operator_registry(), symbol)
+    when entry == nothing { yield nothing }
+    yield entry[1]
+}
+
+export craft rupture_type_descriptor(name) {
+    yield rupture_lookup_first(rupture_numeric_type_registry(), name)
+}
+
+export craft rupture_math_namespace_known(namespace) {
+    yield rupture_member(rupture_math_namespace_registry(), namespace)
+}
+
+export craft rupture_operation_family_known(family) {
+    yield rupture_member(rupture_operation_family_registry(), family)
+}
+
+export craft rupture_assembly_kind_known(kind) {
+    yield rupture_member(rupture_assembly_kind_registry(), kind)
+}
+
+export craft rupture_span_valid(span, source_bytes, source_codepoints) {
+    when size(span) != 10 or span[0] != "RUPTURE_SPAN_V1" or span[1] == "" { yield false }
+    when span[2] < 0 or span[3] < span[2] or span[3] > source_bytes { yield false }
+    when span[4] < 0 or span[5] < span[4] or span[5] > source_codepoints { yield false }
+    when span[6] < 1 or span[7] < 1 or span[8] < span[6] or span[9] < 1 { yield false }
+    when span[8] == span[6] and span[9] < span[7] { yield false }
+    yield true
+}
+
+export craft rupture_action_chain_valid(steps) {
+    when size(steps) == 0 or size(steps) > 4096 { yield false }
+    each step in steps {
+        when size(step) != 4 or step[0] == "" or step[1] == "" or step[2] == "" or step[3] == "" { yield false }
+    }
+    vary index := 1
+    loop while index < size(steps) {
+        when steps[index - 1][2] != steps[index][1] { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft rupture_assembly_manifest_valid(manifest) {
+    when size(manifest) != 8 or manifest[0] != "RUPTURE_ASSEMBLY_V1" { yield false }
+    when manifest[1] == "" or manifest[2] == "" or manifest[3] == "" { yield false }
+    when not rupture_assembly_kind_known(manifest[2]) { yield false }
+    when size(manifest[4]) == 0 or size(manifest[4]) > 100000 { yield false }
+    when size(manifest[5]) > 100000 or size(manifest[6]) > 100000 { yield false }
+    when manifest[7] != "declared" and manifest[7] != "verified" and manifest[7] != "rejected" { yield false }
+    yield true
+}
+
+export craft rupture_lowering_policy(node_kind) {
+    when node_kind == "type-slot" or node_kind == "math-directive" { yield "metadata-only" }
+    when node_kind == "qualified-math-symbol" { yield "registry-reference-required" }
+    when node_kind == "geometric-relation" { yield "typed-operation-required" }
+    when node_kind == "operation-invocation" { yield "registered-call-required" }
+    when node_kind == "action-sequence" { yield "ordered-typed-chain-required" }
+    when node_kind == "assembly-declaration" { yield "manifest-only" }
+    yield nothing
+}

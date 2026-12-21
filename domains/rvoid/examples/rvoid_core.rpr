@@ -20,7 +20,7 @@ make local_provider := rv["provider"](
 make remote_provider := rv["provider"](
     "fixture.remote",
     "remote",
-    "openai_compatible",
+    "chat_completions",
     "fixture.remote.general.v1",
     ["text", "code"],
     ["chat", "reasoning", "coding", "tool_call", "streaming"],
@@ -122,7 +122,7 @@ assert(rv["route_request"]([local_provider], image_request)[0] == "deny", "provi
 make invalid_trust := rv["provider"](
     "fixture.bad-trust",
     "remote",
-    "openai_compatible",
+    "chat_completions",
     "fixture.bad.v1",
     ["text"],
     ["chat"],
