@@ -16,7 +16,8 @@
     "declarations": {
       "make": "immutable",
       "vary": "mutable",
-      "change": "reassign-nearest-visible-mutable-binding"
+      "change": "reassign-nearest-visible-mutable-binding",
+      "typed_binding": "make-or-vary-name-colon-fixed-width-type"
     },
     "function": "craft",
     "return": "yield",
@@ -44,6 +45,25 @@
       "modulo": "floor-based-sign-convention",
       "floating_result": "must-be-finite",
       "integer_overflow": "not-yet-standardized; treewalk uses arbitrary-precision host integers and native AOT uses checked signed i64"
+    },
+    "fixed_width_binding": {
+      "supported_types": [
+        "i8",
+        "u8",
+        "i16",
+        "u16",
+        "i32",
+        "u32",
+        "i64",
+        "u64"
+      ],
+      "initialization_and_reassignment": "checked-range-and-exact-type",
+      "arithmetic": "checked-overflow-and-matching-fixed-width-operands",
+      "reference_engines": [
+        "treewalk",
+        "bytecode_vm"
+      ],
+      "native_aot_parity": "not-claimed"
     }
   },
   "typing": {
@@ -61,6 +81,20 @@
         "children"
       ],
       "span_encoding": "half-open source codepoint offsets in bootstrap v1; UTF-8 byte spans and UTF-16 projection are pending"
+    },
+    "fixed_width_local_bindings": {
+      "status": "implemented-in-reference-typechecker",
+      "ast_value": [
+        "name",
+        "mutable",
+        "declared_type"
+      ],
+      "ir_operation": "DEFINE(name, mutable, fixed_type)",
+      "diagnostics": [
+        "RPR-T0010",
+        "RPR-T0011",
+        "RPR-T0012"
+      ]
     }
   },
   "ir": {

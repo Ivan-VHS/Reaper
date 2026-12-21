@@ -1,0 +1,13 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "mood-modifiers-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "reaper",
+    "c"
+  ],
+  "rationale": "Add contextual mood modifiers to the canonical Reaper parser and both reference execution engines, with a C17 vocabulary-classifier anchor and conformance tests."
+}

@@ -1,0 +1,75 @@
+# Layer contract: Cloud & Distributed Compute.
+# Layer membership is metadata; implementation maturity is tracked separately.
+
+export craft technical_vocabulary_layer_manifest() {
+    yield [
+        "reaper.technical-vocabulary.layer.v1",
+        "cloud-distributed",
+        "Cloud & Distributed Compute",
+        "Serverless compute, edge services, cloud data services, storage, replication and consistency.",
+        "domains/technical_vocabulary/layers/cloud-distributed.rpr",
+        "metadata_only",
+        [
+            "RPR-TVT-0015",
+            "RPR-TVT-0016",
+            "RPR-TVT-0017",
+            "RPR-TVT-0018",
+            "RPR-TVT-0258",
+            "RPR-TVT-0259",
+            "RPR-TVT-0260",
+            "RPR-TVT-0261",
+            "RPR-TVT-0262",
+            "RPR-TVT-0263",
+            "RPR-TVT-0264",
+            "RPR-TVT-0265",
+            "RPR-TVT-0266",
+            "RPR-TVT-0267",
+            "RPR-TVT-0268",
+            "RPR-TVT-0269",
+            "RPR-TVT-0270",
+            "RPR-TVT-0271",
+            "RPR-TVT-0272",
+            "RPR-TVT-0273",
+            "RPR-TVT-0274",
+            "RPR-TVT-0275",
+            "RPR-TVT-0276",
+            "RPR-TVT-0277",
+            "RPR-TVT-0278",
+            "RPR-TVT-0279",
+            "RPR-TVT-0280",
+            "RPR-TVT-0281",
+            "RPR-TVT-0282",
+            "RPR-TVT-0283",
+            "RPR-TVT-0284",
+            "RPR-TVT-0285",
+            "RPR-TVT-0286",
+            "RPR-TVT-0287",
+            "RPR-TVT-0288",
+            "RPR-TVT-0289",
+            "RPR-TVT-0290",
+            "RPR-TVT-0291",
+            "RPR-TVT-0292",
+            "RPR-TVT-0293",
+            "RPR-TVT-0312",
+            "RPR-TVT-0324"
+        ]
+    ]
+}
+
+export craft technical_vocabulary_layer_valid() {
+    make layer := technical_vocabulary_layer_manifest()
+    when kind(layer) != "list" or size(layer) != 7 or kind(layer[6]) != "list" {
+        yield false
+    }
+    when layer[0] != "reaper.technical-vocabulary.layer.v1" or layer[1] != "cloud-distributed" or layer[5] != "metadata_only" or size(layer[6]) != 42 {
+        yield false
+    }
+    vary seen := []
+    each term_id in layer[6] {
+        when kind(term_id) != "text" or size(term_id) == 0 or contains(seen, term_id) {
+            yield false
+        }
+        change seen := push(seen, term_id)
+    }
+    yield true
+}
