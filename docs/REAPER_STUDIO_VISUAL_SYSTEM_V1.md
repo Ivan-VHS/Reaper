@@ -1,7 +1,7 @@
-# Reaper Studio — Constructivist Visual System v1
+# Reaper Studio — Constructivist Visual System v1.1 / Warm Atelier
 
 Status: design contract / implementation blueprint  
-Source direction: AetherOS Mobile 2026 reference supplied for Reaper Studio  
+Source direction: user-supplied Warm Atelier photograph and shared Ivan-VHS visual contract  
 Scope: Studio shell, editor workspace, toolchain/IR inspection, diagnostics, debugger, projects, policies and telemetry
 
 ## Intent
@@ -15,7 +15,7 @@ The existing Studio command and capability contracts remain authoritative. The v
 1. **Constructive grid, not decoration.** Use a consistent 8 px spacing rhythm, 12-column desktop layout where practical, alignment rails, strong section rules and deliberate asymmetric headers. Avoid ornamental gradients that reduce code readability.
 2. **Editor is the primary surface.** Source text, diagnostics, navigation and build/debug state take precedence over dashboard cards. Home is a project/continuation view, not the permanent center of the IDE.
 3. **Evidence over synthetic metrics.** Never hard-code successful tests, cost per agent step, latency, clean security audits or green health indicators. Display actual result provenance, timestamp, target, revision and status—or “Not measured”.
-4. **One semantic color, one meaning.** Cyan = focus/selection/interactive; red = blocking error or destructive boundary; green = verified success; amber = warning/partial; violet = secondary analysis. Color is always paired with text/icon.
+4. **One semantic color, one meaning.** Champagne or burgundy = focus/selection and primary action; red/clay = blocking error or destructive boundary; green = verified success; amber = warning/partial; muted violet = secondary analysis. Color is always paired with text/icon.
 5. **Capability-aware actions.** Commands are rendered from Studio's capability/action contract. Disabled or absent service means disabled action with a reason, not a simulated success.
 6. **Native desktop first, adaptive compact layout second.** The phone-frame, fake status bar, fake 5G and Dynamic Island from the reference are not carried into the desktop IDE. Compact layouts collapse panels and preserve keyboard workflows.
 
@@ -25,17 +25,17 @@ Use CSS custom properties or the native UI theme equivalent. These values are st
 
 | Token | Dark | Light |
 |---|---|---|
-| Stage / window | #07090E | #E6EBF2 |
-| Main surface | #0C1018 | #F5F7FA |
-| Raised surface | #171D2B | #FFFFFF |
-| Card surface | #1F283B | #EEF2F7 |
-| Primary text | #F3F6FB | #0B0F17 |
-| Secondary text | #94A3B8 | #475569 |
-| Focus cyan | #38BDF8 | #0284C7 |
-| Reaper signal red | #FF2A2A | #E11D1D |
-| Verified green | #22C55E | #15803D |
-| Warning amber | #F59E0B | #B45309 |
-| Analysis violet | #A855F7 | #7E22CE |
+| Stage / window | #211A16 | #E5E7DD |
+| Main surface | #2D211B | #F4EFE7 |
+| Raised surface | #3B2C24 | #FBF8F1 |
+| Card surface | #5C4539 | #E1DAC8 |
+| Primary text | #F5EFE6 | #2D211B |
+| Secondary text | #BFA690 | #5C4539 |
+| Focus / selection | #E1DAC8 | #612D22 |
+| Blocking error / destructive | #D98176 | #96382F |
+| Verified green | #95B69A | #376247 |
+| Warning amber | #E2B67A | #815C2E |
+| Analysis violet | #B1947B | #786579 |
 
 - Border: low-contrast neutral, with a stronger border for keyboard focus and active panes.
 - Radius: 6–10 px for workbench controls, 12–16 px for grouped surfaces; avoid oversized phone-like rounding.

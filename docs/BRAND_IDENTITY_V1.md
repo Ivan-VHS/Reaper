@@ -68,6 +68,10 @@ Name the exact language phase, target and supported subset. Distinguish normativ
 - A specification or conformance fixture does not by itself prove a production implementation.
 - Presentation changes must not alter source syntax, diagnostics, compiler semantics or execution behaviour.
 
+## Portfolio identity layer
+
+The portfolio-wide visual and editorial layer is maintained in [Ivan-VHS Portfolio Brand Standard v1](IVAN_VHS_PORTFOLIO_BRAND_STANDARD_V1.md). Reaper retains its own chartreuse language/action accent, violet semantic/navigation accent and status colours; the parent black/chalk/gold frame does not replace those product semantics.
+
 ## Source of truth
 
 [Brand tokens](brand-system.v1.json) · [Design map](DESIGN_MAP_V1.md) · [Map data](design-map.v1.json) · [Vector map](../assets/identity/design-map.svg) · [CSS tokens](../assets/identity/tokens.css).

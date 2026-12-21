@@ -1,0 +1,32 @@
+# Native Reaper runtime readiness and ownership policy tests.
+import "../src/platform/capabilities.rpr" as capabilities
+import "../src/platform/runtime_gate.rpr" as runtime_gate
+import "../src/core/source_policy.rpr" as source_policy
+import "../src/provider/request_contract.rpr" as request_contract
+
+make missing := capabilities.missing_capabilities([])
+assert(size(missing) == size(capabilities.required_capabilities()), "all host capabilities must be missing from an empty grant set")
+assert(not capabilities.all_capabilities_granted([]), "empty grant set must not be admitted")
+assert(not capabilities.capability_list_valid(["network.https_post", "network.https_post"]), "duplicate capability grants must fail")
+assert(capabilities.capability_list_valid(["console.read_line", "console.write"]), "unique capability grants must be valid")
+
+make baseline := runtime_gate.native_gate_report()
+make readiness := runtime_gate.evaluate_native_readiness(baseline)
+assert(readiness[0] == "blocked", "current Reaper runtime must not be reported as native-ready")
+assert(size(readiness[1]) == size(runtime_gate.required_native_gates()), "all missing native exit gates must be reported")
+assert(not runtime_gate.may_remove_bootstrap(baseline), "Python/C bootstrap must not be removed before native gates pass")
+
+assert(source_policy.application_logic_path_allowed("main.rpr"), "Reaper source must be canonical")
+assert(not source_policy.application_logic_path_allowed("main.py"), "Python application source must be rejected")
+assert(not source_policy.application_logic_path_allowed("native/chatgpt_host.c"), "C host adapter is not application logic")
+assert(source_policy.platform_bootstrap_path_allowed("native/chatgpt_host.c"), "temporary platform adapter must be classified separately")
+assert(source_policy.classify_source("reaper_eel2/chatgpt_code_helper.eel") == "retired-ui-language", "EEL2 must remain retired")
+
+make built := request_contract.build_request("gpt-6.3-astra", "Be a precise coding assistant.", "Review this Reaper module.", "")
+assert(built[0] == "ok", "valid Responses request should be constructed")
+assert(request_contract.request_contract_valid(built[1]), "request should satisfy the native host contract")
+assert(not contains(built[1], "api_key"), "API key value must never enter Reaper request map")
+make unsafe := map_alter(built[1], "endpoint", "http://example.invalid")
+assert(not request_contract.request_contract_valid(unsafe), "non-fixed or non-HTTPS endpoint must fail")
+
+emit "CHATGPT_CODE_HELPER_NATIVE_RUNTIME_CONTRACT:PASS"

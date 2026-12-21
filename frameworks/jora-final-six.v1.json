@@ -1,0 +1,268 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schema": "reaper.jora.framework-catalog.v1",
+  "version": "1.0.0",
+  "repository": "Ivan-VHS/Reaper",
+  "public_framework_count": 6,
+  "families": [
+    {
+      "id": "jora.framework.kapsul.v1",
+      "slug": "kapsul",
+      "name": "Kapsul",
+      "version": "1.0.0",
+      "role": "application_composition",
+      "summary": "Application packaging, component contracts, dependency closure, manifests and reproducible project composition.",
+      "capabilities": [
+        "application.composition",
+        "component.registry",
+        "dependency.resolution",
+        "manifest.lock",
+        "reproducible.packaging"
+      ],
+      "depends_on": [],
+      "implementation_modules": [
+        "Allocate Purpose",
+        "Collillioi",
+        "Kloz",
+        "CO",
+        "CodexNo",
+        "ALLLLL"
+      ],
+      "maturity": "contract_only"
+    },
+    {
+      "id": "jora.framework.estromo.v1",
+      "slug": "estromo",
+      "name": "ESTROMO",
+      "version": "1.0.0",
+      "role": "workflow_orchestration",
+      "summary": "Workflow graphs, job scheduling, event routing, task coordination and bounded service orchestration.",
+      "capabilities": [
+        "workflow.graph",
+        "job.scheduler",
+        "event.routing",
+        "task.coordination",
+        "backpressure.policy"
+      ],
+      "depends_on": [
+        "jora.framework.kapsul.v1"
+      ],
+      "implementation_modules": [
+        "Aspdoi",
+        "CheeNow",
+        "Hub2",
+        "RippleCripple"
+      ],
+      "maturity": "contract_only"
+    },
+    {
+      "id": "jora.framework.pzero.v1",
+      "slug": "pzero",
+      "name": "PZERO",
+      "version": "1.0.0",
+      "role": "security_and_trust",
+      "summary": "Default-deny policy, capability grants, provenance, validation, fault containment and auditable release gates.",
+      "capabilities": [
+        "security.default_deny",
+        "capability.grants",
+        "provenance.audit",
+        "schema.validation",
+        "fault.containment",
+        "release.evidence"
+      ],
+      "depends_on": [
+        "jora.framework.kapsul.v1"
+      ],
+      "implementation_modules": [
+        "Correpse",
+        "Zabor",
+        "SupremeBoy",
+        "CrippleBO",
+        "Secator",
+        "PollATIA"
+      ],
+      "maturity": "contract_only"
+    },
+    {
+      "id": "jora.framework.odin-odin.v1",
+      "slug": "odin-odin",
+      "name": "Odin-Odin",
+      "version": "1.0.0",
+      "role": "neural_and_model_runtime",
+      "summary": "Neural model/provider contracts, prompt policy, modality routing, inference jobs, model provenance and multimodal composition.",
+      "capabilities": [
+        "neural.provider.registry",
+        "neural.model.contract",
+        "neural.prompt.policy",
+        "neural.inference.routing",
+        "neural.multimodal.jobs"
+      ],
+      "depends_on": [
+        "jora.framework.kapsul.v1",
+        "jora.framework.estromo.v1",
+        "jora.framework.pzero.v1"
+      ],
+      "implementation_modules": [
+        "Neural Systems",
+        "Neural Contract System",
+        "NeuroLink adapter contracts",
+        "reaper/apps/application_forge.py"
+      ],
+      "maturity": "contract_only"
+    },
+    {
+      "id": "jora.framework.hwgx.v1",
+      "slug": "hwgx",
+      "name": "HWGX",
+      "version": "1.0.0",
+      "role": "hardware_and_media_backends",
+      "summary": "Native, hardware, accelerator and media-provider boundaries with explicit device permissions and target qualification.",
+      "capabilities": [
+        "hardware.adapter.contract",
+        "accelerator.lifecycle",
+        "media.pipeline",
+        "device.capability.gates",
+        "native.backend.routing"
+      ],
+      "depends_on": [
+        "jora.framework.kapsul.v1",
+        "jora.framework.pzero.v1"
+      ],
+      "implementation_modules": [
+        "Joint Baby",
+        "ASJIOP",
+        "VOLT//15",
+        "System Runtime ABI",
+        "DABI64"
+      ],
+      "maturity": "contract_only"
+    },
+    {
+      "id": "jora.framework.zozo.v1",
+      "slug": "zozo",
+      "name": "Zozo",
+      "version": "1.0.0",
+      "role": "application_experience",
+      "summary": "Application surfaces, user interaction contracts, navigation, diagnostics presentation and accessibility-facing behavior.",
+      "capabilities": [
+        "application.surface",
+        "interaction.contract",
+        "navigation.model",
+        "diagnostics.presentation",
+        "accessibility.policy"
+      ],
+      "depends_on": [
+        "jora.framework.kapsul.v1",
+        "jora.framework.estromo.v1",
+        "jora.framework.pzero.v1"
+      ],
+      "implementation_modules": [
+        "Vjinz",
+        "HumbleBumble",
+        "MORA/DAK application surfaces"
+      ],
+      "maturity": "contract_only"
+    }
+  ],
+  "implementation_policy": "The six entries are the only public top-level Jora framework families. Existing framework modules and C ABI operation namespaces are retained as internal implementation modules grouped by family; they are not separately selectable public frameworks.",
+  "neural_modalities": [
+    "text",
+    "image",
+    "audio",
+    "video",
+    "code",
+    "multimodal"
+  ],
+  "legacy_ownership": {
+    "rule": "Every retained implementation module, legacy registry record, profile alias and operation namespace belongs to one of the six canonical public families. Counts below describe overlapping source inventories and must not be summed into a new public framework count.",
+    "sources": [
+      {
+        "id": "portfolio-implementation-modules",
+        "path": "frameworks/portfolio.v1.json",
+        "record_count": 60,
+        "classification": "internal_implementation_modules",
+        "ownership_field": "owner_framework_id"
+      },
+      {
+        "id": "foundation-governance-banka",
+        "path": "frameworks/catalog.rpr",
+        "record_count": 39,
+        "classification": "legacy_compatibility_catalog",
+        "ownership_function": "framework_registry_legacy_ownership"
+      },
+      {
+        "id": "rforge-profile-pairs",
+        "path": "frameworks/rforge/all.rpr",
+        "record_count": 20,
+        "classification": "legacy_profile_aliases",
+        "ownership_function": "legacy_profile_ownership",
+        "legacy_archive": "frameworks/rforge/legacy_all.v1.rpr"
+      },
+      {
+        "id": "c17-legacy-namespaces",
+        "path": "src/framework_suite.c",
+        "record_count": 20,
+        "classification": "legacy_c17_lookup_aliases",
+        "ownership_function": "legacy_framework_alias",
+        "public_registry_count": 6,
+        "preserved_operation_contracts": 120
+      },
+      {
+        "id": "ten-module-family-facade",
+        "path": "frameworks/family.rpr",
+        "record_count": 10,
+        "classification": "legacy_internal_module_facade",
+        "legacy_archive": "frameworks/legacy_family.v1.rpr"
+      },
+      {
+        "id": "framework-proposal-archive",
+        "path": "frameworks/catalog.v1.json",
+        "record_count": 15,
+        "classification": "historical_proposal_evidence_archive",
+        "publicly_selectable": false
+      }
+    ]
+  },
+  "neural_applications": [
+    {
+      "id": "content_foundry",
+      "component_id": "content.foundry",
+      "source": "reaper/apps/content_foundry.py",
+      "frameworks": [
+        "jora.framework.kapsul.v1",
+        "jora.framework.estromo.v1",
+        "jora.framework.pzero.v1",
+        "jora.framework.odin-odin.v1",
+        "jora.framework.hwgx.v1",
+        "jora.framework.zozo.v1"
+      ],
+      "maturity": "partial_provider_discovery_and_non_executable_plan"
+    },
+    {
+      "id": "kontexa",
+      "component_id": "kontexa.workspace",
+      "source": "kontexa",
+      "frameworks": [
+        "jora.framework.kapsul.v1",
+        "jora.framework.estromo.v1",
+        "jora.framework.pzero.v1",
+        "jora.framework.odin-odin.v1",
+        "jora.framework.zozo.v1"
+      ],
+      "maturity": "implemented_provider_dependent"
+    },
+    {
+      "id": "application_forge",
+      "component_id": "application.forge",
+      "source": "reaper/apps/application_forge.py",
+      "frameworks": [
+        "jora.framework.kapsul.v1",
+        "jora.framework.estromo.v1",
+        "jora.framework.pzero.v1",
+        "jora.framework.odin-odin.v1",
+        "jora.framework.zozo.v1"
+      ],
+      "maturity": "plan_only"
+    }
+  ]
+}

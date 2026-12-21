@@ -18,6 +18,12 @@ The canonical research model is [Kaskad LCO v1](https://github.com/Ivan-VHS/Kask
 - **Policy:** alert priority and human-review routing. Alerts are advisory, not autonomous medical or civil-status decisions.
 - **Output:** versioned evidence envelopes suitable for the DAK board and Kaskad research corpus.
 
+## Scientific evidence and language contract
+
+The shared scientific record model is extended by [Scientific Continuity Domain v1](SCIENTIFIC_CONTINUITY_DOMAIN_V1.md) and its JSON Schema and Reaper validators. It adds versioned claim, evidence, protocol, preservation-case and digital-representation records without replacing the LCO workflow objects above. DAK's LCO Observation v1 remains the operational non-identifying observation envelope; explicit adapters map its values to the richer research record while preserving observation IDs, event/ingest time, UCUM/SI units, uncertainty, calibration, quality and source provenance.
+
+Human participation and consent remain governed by the existing HC-CRG policy module under domains/human_continuity. The new digital-representation record references that governance record instead of creating a duplicate consent state machine.
+
 ## Effect boundary
 
 The first profile is read-only. Permitted conceptual operations are observe, validate, normalize, synchronize, aggregate, classify, explain and export. Sensor actuation, cryostat set-point changes, patient handling, identity resolution, movement restrictions and enrollment decisions are out of scope.

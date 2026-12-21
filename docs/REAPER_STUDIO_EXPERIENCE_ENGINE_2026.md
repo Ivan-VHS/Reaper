@@ -2,9 +2,15 @@
 
 **Schema:** reaper.studio-experience.v1  
 **Evolution schema:** reaper.studio-evolution.v1  
-**Executable source:** frameworks/studio_experience.rpr and frameworks/studio_evolution.rpr  
+**Executable source:** frameworks/studio_experience.rpr, frameworks/studio_evolution.rpr and applications/studio_experience/backend.rpr  
 **Runnable application:** applications/studio_experience  
-**Maturity:** executable Reaper reference contracts; native presentation and desktop host integration remain pending
+**Maturity:** executable Reaper reference contracts plus a local Python project/document compatibility adapter; native presentation and desktop host integration remain pending
+
+## Backend service boundary
+
+Reaper-native Studio operation, capability, session, job-transition, stale-result and evidence policies are implemented in applications/studio_experience/backend.rpr. A local Python reference host adapter in reaper/studio_backend.py currently provides bounded project/document storage and delegates language checking to the existing BackendService. The desktop Studio exposes explicit managed-project creation/opening, managed saves and asynchronous service-backed checks over the live editor buffer; stale worker results are rejected.
+
+This adapter is a transition host boundary, not the final native implementation. It has no remote listener, process launcher or hardware access; native DABI64 bindings, cross-process session coordination, compiler/build service, test discovery and unified debug sessions remain pending. See [Reaper Studio Backend v1](REAPER_STUDIO_BACKEND_V1.md) for the exact API, safety limits and verification scope.
 
 ## Purpose
 
@@ -45,7 +51,7 @@ The shared spacing scale is 4, 8, 12, 16, 24, 32 and 48 pixels. The preferred in
 
 ### Mora Revival and semantic colors
 
-Mora Revival is the shared Reaper shell surface: workspace #050505, primary surface #101010, elevated surface #171717, white primary text, muted metadata, quiet #343434 borders and gold #FFD700 actions. Reaper Studio keeps its own #A78BFA product accent and #55C9B5 syntax/secondary accent. The Reaper product accent does not replace Mora action tokens.
+Mora Revival is the shared Reaper Studio presentation-token profile, not the Duck OS MORA desktop shell, window manager, compositor or session service: workspace #050505, primary surface #101010, elevated surface #171717, white primary text, muted metadata, quiet #343434 borders and gold #FFD700 actions. Reaper Studio keeps its own #A78BFA product accent and #55C9B5 syntax/secondary accent. The Reaper product accent does not replace Mora action tokens.
 
 Success #6EDAA3, warning #FFD700, error #FF7777 and information #79B8FF are separate semantic states. Every state also has a text or icon cue; color alone is insufficient. Syntax highlighting remains owned by the language service.
 
@@ -73,6 +79,10 @@ The profile preserves product ownership. Pytyliki keeps its Win32/C11 boundary; 
 The Studio shell is represented by an executable Reaper view-model module. Each node records its stable ID, parent, component role, shell region, accessible name, action identifier, initial state and focus order. The model validator rejects duplicate IDs, unknown regions, missing parents, invalid focus order and unknown product profiles. It generates eleven semantic nodes for each of the six product profiles.
 
 This is the programmatic view contract the native renderer will consume. It is not a pixel renderer; input delivery, window creation, native painting and accessibility-tree export remain host responsibilities.
+
+## Studio UI constructors
+
+The [Studio UI Constructors v1](STUDIO_UI_V1.md) module adds twenty executable Reaper constructors for range, extent, stretch, duration, interval, scope, reach, breadth, width, distance, expanse, length, coverage, spread, scale, amplitude, sweep, expansion, traversal and extension surfaces. Each returns a validated semantic blueprint with declared constraints and a required host capability. The C17 `reaper_ui_extent` leaf library supplies shared geometry, snapping, interval/rectangle tests, responsive breakpoints, motion budgets and grid planning. Neither layer paints pixels nor dispatches host actions; those remain native adapter responsibilities.
 
 ## Evidence and graph truth
 
@@ -109,6 +119,10 @@ The main API is exposed by three Reaper framework modules:
 - studio_proposal_create(...), studio_proposal_valid(proposal), studio_proposal_advance(...)
 - studio_evolution_transition(...)
 - studio_promotion_gate(...), studio_learning_record_valid(record)
+- studio_adaptive_feature_catalog(), studio_adaptive_contract_valid()
+- ephemeral surfaces, contextual tool projections, editable intent plans, semantic gravity and temporal layers
+- agent takeover trails, privacy aura, cross-device handoff preflight, cognitive/accessibility profiles and eco render budgets
+- WAL durability gates and universal rollback preview
 
 Run the application and its deterministic checks from the repository root:
 

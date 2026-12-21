@@ -39,9 +39,9 @@
       "id": "api_gateway",
       "title": "API Gateway",
       "category": "integration",
-      "description": "Create a route and idempotency decision for an HTTP/IPC request envelope.",
+      "description": "Dispatch request envelopes to exact registered first-party Reaper app handlers with in-process idempotency.",
       "input": "request, routes[], cache?",
-      "scope": "routing-plan-only"
+      "scope": "registered-app-handler-dispatch-no-network-listener"
     },
     {
       "id": "secret_patrol",
@@ -63,9 +63,9 @@
       "id": "dag_runner",
       "title": "DAG Runner",
       "category": "build-tools",
-      "description": "Resolve task dependencies into a stable topological execution plan.",
+      "description": "Validate dependencies and optionally execute registered Reaper app handlers in deterministic order.",
       "input": "tasks[]: id, deps[]",
-      "scope": "plan-only-no-task-execution"
+      "scope": "explicitly-approved-registered-handler-execution-no-shell"
     },
     {
       "id": "span_indexer",
@@ -87,9 +87,9 @@
       "id": "driver_manifest",
       "title": "Driver Manifest",
       "category": "hardware-tools",
-      "description": "Build a read-only semantic-version driver update candidate list.",
+      "description": "Build semantic-version driver update candidates and a structured hand-off for an approved host lifecycle action.",
       "input": "devices[]: hw_id, name, enabled, driver_version, latest_version",
-      "scope": "read-only-plan-no-install"
+      "scope": "candidate-plan-host-managed-apply"
     },
     {
       "id": "most_build",
@@ -127,9 +127,21 @@
       "id": "content_foundry",
       "title": "Content Foundry",
       "category": "creative-tools",
-      "description": "Offline-first typography, SVG, procedural PNG, PCM WAV, video recipes, local text/data generation and local toolchain routing.",
-      "input": "task: catalog|toolchain|route|font|svg|raster|audio|video|text|neural",
-      "scope": "bounded-local-generation-and-read-only-tool-discovery"
+      "description": "Unified creative workspace for deterministic assets and modality-aware local neural provider discovery across text, image, speech/audio, video, code and multimodal tasks.",
+      "input": "task: catalog|toolchain|route|font|svg|raster|audio|video|text|neural; neural capability: text|image|audio|video|code|multimodal",
+      "scope": "bounded-local-generation-and-read-only-tool-discovery",
+      "jora": {
+        "component_id": "content.foundry",
+        "framework_ids": [
+          "jora.framework.kapsul.v1",
+          "jora.framework.estromo.v1",
+          "jora.framework.pzero.v1",
+          "jora.framework.odin-odin.v1",
+          "jora.framework.hwgx.v1",
+          "jora.framework.zozo.v1"
+        ],
+        "integration_status": "partial_provider_discovery_and_invocation_plan_only"
+      }
     },
     {
       "id": "application_forge",
@@ -137,23 +149,18 @@
       "category": "developer-tools",
       "description": "Decompose 50 offline creative-tool profiles into feature requirements, analyze implementation and evidence gaps, produce deterministic repair plans and bounded scaffolds.",
       "input": "task: catalog|decompose|analyze|plan|scaffold; project, source_tool_ids? (decompose), requirements[], inventory?",
-      "scope": "offline-requirements-gap-analysis-and-plan-only-scaffold"
-    },
-    {
-      "id": "workspace_apply",
-      "title": "Workspace Apply",
-      "category": "build-tools",
-      "description": "Materialize a verified Application Forge scaffold into an existing workspace after explicit plan-bound approval; create-only, no process execution.",
-      "input": "workspace_root, scaffold, approval",
-      "scope": "explicit-create-only-file-materialization-no-process-execution"
-    },
-    {
-      "id": "workspace_verify",
-      "title": "Workspace Verify",
-      "category": "build-tools",
-      "description": "Run an explicit allow-listed Python, Rust, CMake/CTest or Node build/test preset in a trusted local workspace after plan-bound approval.",
-      "input": "workspace_root, scaffold, approval, preset",
-      "scope": "explicit-plan-bound-build-test-execution-not-sandboxed"
+      "scope": "offline-requirements-gap-analysis-and-plan-only-scaffold",
+      "jora": {
+        "component_id": "application.forge",
+        "framework_ids": [
+          "jora.framework.kapsul.v1",
+          "jora.framework.estromo.v1",
+          "jora.framework.pzero.v1",
+          "jora.framework.odin-odin.v1",
+          "jora.framework.zozo.v1"
+        ],
+        "integration_status": "offline_requirements_analysis_and_plan_only_neural_adapter"
+      }
     }
   ]
 }
