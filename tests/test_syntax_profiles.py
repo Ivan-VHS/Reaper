@@ -52,6 +52,7 @@ class SyntaxProfileTests(unittest.TestCase):
         sources = (
             ("main.rpr", "make total := 40 + 2"),
             ("main.most", "пусть total := 40 + 2"),
+            ("main.ka", "нехай total := 40 + 2"),
             ("main.rclass", "let total := 40 + 2"),
             ("main.ka", "нехай total := 40 + 2"),
         )
@@ -82,6 +83,26 @@ class SyntaxProfileTests(unittest.TestCase):
             Interpreter(output=output.append).run(source, str(entry))
             self.assertEqual(output, ["21"])
 
+    def test_ka_ukrainian_aliases_and_unicode_identifiers_execute(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            entry = Path(directory) / "main.ka"
+            source = (
+                "нехай число := 21\n"
+                "функція подвоїти(значення) { повернути значення * 2 }\n"
+                "вивести подвоїти(число)\n"
+            )
+            entry.write_text(source, encoding="utf-8")
+            output: list[str] = []
+            Interpreter(output=output.append).run(source, str(entry))
+            self.assertEqual(output, ["42"])
+
+        from reaper.lexer import tokenize
+        tokens = tokenize("нехай сума := 7", "sample.ka")
+        self.assertEqual(tokens[0].kind, "MAKE")
+        self.assertEqual(tokens[0].locale, "uk")
+        self.assertEqual(tokens[1].kind, "IDENT")
+        self.assertEqual(tokens[1].value, "сума")
+
     def test_classic_frontend_can_import_a_russian_most_module(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -106,8 +127,15 @@ class SyntaxProfileTests(unittest.TestCase):
         completions = {item["label"] for item in service.completion(uri, "pr")}
         self.assertIn("print", completions)
 
-        spans = highlight_spans("нехай value := 1", "file:///project/main.most-uk")
+        spans = highlight_spans("объявить value := 1", "file:///project/main.most")
         self.assertEqual(spans[0].kind, "keyword")
+        ukrainian_spans = highlight_spans("нехай сума := 1", "file:///project/main.most-uk")
+        self.assertEqual(ukrainian_spans[0].kind, "keyword")
+        ka_spans = highlight_spans("нехай сума := 1", "file:///project/main.ka")
+        self.assertEqual(ka_spans[0].kind, "keyword")
+        service.open("file:///project/main.ka", "}")
+        ka_diagnostics = service.analyze("file:///project/main.ka").diagnostics
+        self.assertEqual(ka_diagnostics[0].message, "неочікуваний закривальний роздільник")
 
     def test_ka_alias_registry_matches_the_reference_frontend(self) -> None:
         registry_path = Path(__file__).resolve().parents[1] / "language" / "ka_keyword_aliases.json"

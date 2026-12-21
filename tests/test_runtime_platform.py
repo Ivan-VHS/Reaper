@@ -153,6 +153,18 @@ class ManagedRuntimeTests(unittest.TestCase):
             Interpreter(output=lambda _line: None).run('ffi_open("missing.so")')
 
 
+class RuntimeSessionTests(unittest.TestCase):
+    def test_step_budget_resets_between_runs_and_preserves_globals(self) -> None:
+        output: list[str] = []
+        interpreter = Interpreter(output=output.append, max_steps=4)
+
+        interpreter.run("make stable := 41")
+        interpreter.run("emit stable + 1")
+
+        self.assertEqual(output, ["42"])
+        self.assertEqual(interpreter.steps, 4)
+
+
 class VirtualMachineTests(unittest.TestCase):
     SOURCE = """
 craft double(value) { yield value * 2 }

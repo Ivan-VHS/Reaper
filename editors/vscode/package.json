@@ -4,12 +4,8 @@
   "description": "Підсвічування синтаксису та налаштування редактора для Reaper, KA українською, MOST і GENREFLOW.",
   "version": "0.1.0",
   "publisher": "reaper-project",
-  "engines": {
-    "vscode": "^1.80.0"
-  },
-  "categories": [
-    "Programming Languages"
-  ],
+  "engines": { "vscode": "^1.80.0" },
+  "categories": ["Programming Languages", "Themes"],
   "contributes": {
     "languages": [
       {
@@ -52,8 +48,8 @@
     "grammars": [
       {
         "language": "most",
-        "scopeName": "source.most",
-        "path": "./syntaxes/most.tmLanguage.json"
+        "scopeName": "source.reaper",
+        "path": "./syntaxes/reaper.tmLanguage.json"
       },
       {
         "language": "ka",
@@ -64,6 +60,23 @@
         "language": "genreflow",
         "scopeName": "source.genreflow",
         "path": "./syntaxes/genreflow.tmLanguage.json"
+      }
+    ],
+    "themes": [
+      {
+        "label": "MORA Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/reaper-mora-dark-color-theme.json"
+      },
+      {
+        "label": "MORA Light",
+        "uiTheme": "vs",
+        "path": "./themes/reaper-mora-light-color-theme.json"
+      },
+      {
+        "label": "MOST White Red Blue",
+        "uiTheme": "vs",
+        "path": "./themes/most-white-red-blue-color-theme.json"
       }
     ]
   }

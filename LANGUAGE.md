@@ -2,16 +2,23 @@
 
 **Normative specification:** [Reaper Language Canon v1](docs/LANGUAGE_CANON.md)  
 **Machine-readable contract:** [language/language-canon.v1.json](language/language-canon.v1.json)
+**Evolution capability profile:** [Reaper Evolution Profile v1](docs/REAPER_EVOLUTION_PROFILE_V1.md) · [machine-readable inventory](reaper/evolution_profile.v1.json)
 
-Reaper is one language with one semantic core. The canonical source extension is `.rpr`; the canonical flow operator is `::`. The Russian МОСТ layer supplies exact aliases for the same Reaper tokens and does not create a second grammar.
+Inspect the versioned capability map with `python -m reaper --language-capabilities`; search a capability or Russian trait with `python -m reaper --language-capability QUERY`. Each entry states its maturity, implementation mechanism, evidence and scope limit.
+
+Reaper is one language with one semantic core. The canonical source extension is `.rpr`; the canonical flow operator is `::`. The Russian МОСТ (`.most`) and Ukrainian КА (`.ka`) profiles supply exact aliases for the same Reaper tokens and do not create separate grammars. Both use the same pinned Unicode XID identifier rules in the Python frontend and C17 lexer; see [Unicode identifier contract](docs/UNICODE_IDENTIFIERS.md).
 
 ## Core syntax
 
 | Syntax | Meaning |
 |---|---|
 | `craft name(args) { ... }` | function |
+| `happy craft name(args) { ... }` | function with a truthy-result contract |
+| `superhappy craft name(args) { ... }` | function with an exact-true result contract |
 | `make name := value` | immutable binding |
+| `make name: u32 := value` | immutable fixed-width integer binding (checked) |
 | `vary name := value` | mutable binding |
+| `vary name: i16 := value` | mutable fixed-width integer binding (checked) |
 | `change name := value` | reassignment |
 | `yield value` | function result |
 | `emit value` | explicit console output |
@@ -28,11 +35,25 @@ make total := [1, 2, 3] :: map(double) :: sum()
 emit "total = " ++ text(total)
 ```
 
-Rules: explicit effects; no implicit file/network/clock access in ordinary expressions; no silent coercion; bounded steps, call depth and collections. See [runtime limits](docs/RUNTIME_PLATFORM.md). The [Reaper Pattern System v1](docs/REAPER_PATTERN_SYSTEM_V1.md) specifies SNOBOL-inspired pattern values, transactional captures, scanning, text replacement and bounded tables; it is a design proposal, not a current runtime feature.\n\n## Static type analysis\n\nThe optional `reaper typecheck program.rpr` command runs conservative type inference over the existing AST. It checks supported numeric and text operators, collection indexes and iteration, mutable bindings, and known call arity. Unknown values at module and host boundaries remain `Any`. This is a first semantic-analysis slice, not yet a complete sound type system with source annotations, user generics, null-flow refinement or exhaustive pattern matching. See [Polyglot capability layer](docs/POLYGLOT_CAPABILITY_LAYER.md) for the capability map and implementation status.
+Rules: explicit effects; no implicit file/network/clock access in ordinary expressions; no silent coercion; bounded steps, call depth and collections. See [runtime limits](docs/RUNTIME_PLATFORM.md). The [Reaper Pattern System v1](docs/REAPER_PATTERN_SYSTEM_V1.md) specifies SNOBOL-inspired pattern values, transactional captures, scanning, text replacement and bounded tables; it is a design proposal, not a current runtime feature.
+
+## Static type analysis\n\nThe optional `reaper typecheck program.rpr` command runs conservative type inference over the existing AST. It checks supported numeric and text operators, collection indexes and iteration, mutable bindings, and known call arity. Unknown values at module and host boundaries remain `Any`. This is a first semantic-analysis slice, not yet a complete sound type system with source annotations, user generics, null-flow refinement or exhaustive pattern matching. See [Polyglot capability layer](docs/POLYGLOT_CAPABILITY_LAYER.md) for the capability map and implementation status.
 
 From lowest to highest: `::`, `or`, `and`, comparisons, `++`, `+ -`, `* / // %`, `**`. Exponentiation is right-associative; the other binary operators are left-associative. The word forms `and` and `or` are canonical.
 
 `|>` and `~>` are not pipeline aliases. `->` is not a pipeline operator. C17 lexer/parser recognition of additional spellings does not make those spellings part of the reference language.
+
+## Dual-anchor Prism runtime v1
+
+The reference runtime exposes the bounded two-anchor Prism API through ordinary
+built-ins: `osnova(...)`, `vtoraya(...)`, `prism(...)`, `saturate(...)`,
+`project_slice(...)`, `refract(...)`, `synthesize(...)`, `guard_step(...)`, and the binding,
+composition, inspection and rollback helpers. Both anchors are mandatory;
+secondary capabilities are explicit Reaper callables. The API is available
+through the common interpreter call path for tree-walk and VM execution. This
+does not add Prism grammar productions or imply native `.rpr` compiler
+lowering. See [Prism Dual-Anchor Runtime v1](docs/PRISM_DUAL_ANCHOR_RUNTIME_V1.md)
+and [the executable example](examples/prism_dual_anchor.rpr).
 
 ## Backend structural markers — specified
 
@@ -62,7 +83,7 @@ KA — україномовний профіль Reaper. Розширення `.
 
 ## МОСТ
 
-The alias registry contains 54 exact Russian mappings: 21 runtime-supported aliases and 33 lexically reserved aliases. Reserved aliases do not imply parser or runtime support. No stemming, inflection guessing or synonym resolution is performed. See [МОСТ implementation status](docs/MOST_IMPLEMENTATION_STATUS.md) and [alias registry](language/most_keyword_aliases.json).
+МОСТ v1.0 is the stable Russian source profile selected by `.most`: 102 exact aliases, of which 39 are accepted by the current reference grammar and 63 remain lexer-reserved. It supports Unicode identifiers and exact lexical matching only. KA v1.0 is the stable Ukrainian profile selected by `.ka`, with 29 exact executable aliases and Unicode identifiers. Both profiles share the same Reaper parser, AST, type rules, semantic IR and runtime. See [МОСТ status](docs/MOST_IMPLEMENTATION_STATUS.md), [МОСТ registry](language/most_keyword_aliases.json), and [KA profile](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md).
 
 ## Implementation boundary
 
