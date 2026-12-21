@@ -344,6 +344,8 @@ class RVoidCodeRuntime:
                 continue
             if self.token_count + len(tokens) + 1 > MAX_TOKENS:
                 raise RVoidError(f"training corpus exceeds {MAX_TOKENS} tokens")
+            if self.document_count + docs + 1 > MAX_DOCUMENTS:
+                raise RVoidError(f"cumulative model exceeds {MAX_DOCUMENTS} training documents")
 
             sequence = [BOS, *tokens, EOS]
             for index in range(1, len(sequence)):
@@ -400,39 +402,45 @@ class RVoidCodeRuntime:
         skipped = 0
         visited = 0
 
-        for path in sorted(resolved_root.rglob("*")):
-            try:
-                relative = path.relative_to(resolved_root)
-            except ValueError:
-                skipped += 1
-                continue
-            if any(part.casefold() in EXCLUDED_DIRECTORIES for part in relative.parts):
-                continue
-            if path.is_symlink() or not path.is_file() or path.suffix.casefold() not in MAX_SOURCE_EXTENSIONS:
-                continue
-            visited += 1
-            if visited > MAX_DOCUMENTS:
-                raise RVoidError(f"project contains more than {MAX_DOCUMENTS} candidate source files")
-            try:
-                size = path.stat().st_size
-                if size <= 0 or size > MAX_FILE_BYTES or total_bytes + size > MAX_CORPUS_BYTES:
+        for directory, dirnames, filenames in os.walk(resolved_root, followlinks=False):
+            current = Path(directory)
+            dirnames[:] = sorted(
+                name for name in dirnames
+                if name.casefold() not in EXCLUDED_DIRECTORIES
+                and not (current / name).is_symlink()
+            )
+            for name in sorted(filenames):
+                path = current / name
+                try:
+                    relative = path.relative_to(resolved_root)
+                except ValueError:
                     skipped += 1
                     continue
-                raw = path.read_bytes()
-                if len(raw) != size or len(raw) > MAX_FILE_BYTES:
+                if path.is_symlink() or not path.is_file() or path.suffix.casefold() not in MAX_SOURCE_EXTENSIONS:
+                    continue
+                visited += 1
+                if visited > MAX_DOCUMENTS:
+                    raise RVoidError(f"project contains more than {MAX_DOCUMENTS} candidate source files")
+                try:
+                    size = path.stat().st_size
+                    if size <= 0 or size > MAX_FILE_BYTES or total_bytes + size > MAX_CORPUS_BYTES:
+                        skipped += 1
+                        continue
+                    raw = path.read_bytes()
+                    if len(raw) != size or len(raw) > MAX_FILE_BYTES:
+                        skipped += 1
+                        continue
+                    source = raw.decode("utf-8")
+                except (OSError, UnicodeError):
                     skipped += 1
                     continue
-                source = raw.decode("utf-8")
-            except (OSError, UnicodeError):
-                skipped += 1
-                continue
-            if SECRET_PATTERN.search(source):
-                skipped += 1
-                continue
-            documents.append((relative.as_posix(), source))
-            total_bytes += len(raw)
-            if progress is not None and len(documents) % 100 == 0:
-                progress(len(documents), total_bytes)
+                if SECRET_PATTERN.search(source):
+                    skipped += 1
+                    continue
+                documents.append((relative.as_posix(), source))
+                total_bytes += len(raw)
+                if progress is not None and len(documents) % 100 == 0:
+                    progress(len(documents), total_bytes)
 
         if not documents:
             raise RVoidError("no eligible, non-secret UTF-8 source files were found")
@@ -604,11 +612,16 @@ class RVoidCodeRuntime:
         target = Path(path).expanduser()
         if target.is_symlink() or not target.is_file():
             raise RVoidError("model artifact must be an existing regular non-symlink file")
-        size = target.stat().st_size
-        if size <= 0 or size > MAX_MODEL_BYTES:
-            raise RVoidError(f"model artifact size must be in 1..{MAX_MODEL_BYTES} bytes")
         try:
-            payload = json.loads(target.read_text(encoding="utf-8"))
+            flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+            descriptor = os.open(target, flags)
+            with os.fdopen(descriptor, "rb") as handle:
+                raw = handle.read(MAX_MODEL_BYTES + 1)
+            if len(raw) <= 0 or len(raw) > MAX_MODEL_BYTES:
+                raise RVoidError(f"model artifact size must be in 1..{MAX_MODEL_BYTES} bytes")
+            payload = json.loads(raw.decode("utf-8"))
+        except RVoidError:
+            raise
         except (OSError, UnicodeError, json.JSONDecodeError, RecursionError) as error:
             raise RVoidError(f"invalid RVoid artifact: {error}") from error
         if not isinstance(payload, dict) or payload.get("schema") != MODEL_SCHEMA:
@@ -631,7 +644,7 @@ class RVoidCodeRuntime:
             raise RVoidError("RVoid vocabulary contains an invalid token")
         if not isinstance(contexts, list) or len(contexts) > MAX_CONTEXTS:
             raise RVoidError("RVoid context table is invalid or exceeds its limit")
-        if not isinstance(training, dict):
+        if not isinstance(training, dict) or not isinstance(training.get("sources"), list):
             raise RVoidError("RVoid training metadata is invalid")
 
         model = cls(model_id=model_id, order=order)
@@ -643,7 +656,12 @@ class RVoidCodeRuntime:
                 raise RVoidError("RVoid context entry is invalid")
             key = entry.get("context")
             rows = entry.get("next")
-            if not isinstance(key, list) or len(key) > order or any(not isinstance(x, str) for x in key):
+            if (
+                not isinstance(key, list)
+                or len(key) > order
+                or any(not isinstance(x, str) or len(x) > 4096 for x in key)
+                or any(x not in vocab_set and x != BOS for x in key)
+            ):
                 raise RVoidError("RVoid context key is invalid")
             if not isinstance(rows, list) or not rows or len(rows) > len(vocab_set):
                 raise RVoidError("RVoid next-token table is invalid")
@@ -710,6 +728,11 @@ class RVoidCodeRuntime:
             intent_model.token_totals[label] = count
         if set(intent_model.class_counts) != set(intent_model.token_totals):
             raise RVoidError("RVoid intent label totals do not match")
+        if any(
+            sum(intent_model.token_counts[label].values()) != intent_model.token_totals[label]
+            for label in intent_model.class_counts
+        ):
+            raise RVoidError("RVoid intent token totals do not match their frequency tables")
         model.intent_model = intent_model
         model.vocabulary = vocab_set
         model._trained = bool(model._counts)
