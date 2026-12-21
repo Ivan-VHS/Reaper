@@ -49,14 +49,27 @@ def _safe_identifier(value: str) -> str:
 
 
 def _function_name(prompt: str) -> str:
+    text = prompt.casefold()
+    stop_words = {"которая", "который", "которое", "которые", "that", "which", "to", "для"}
     patterns = (
         r"(?:функц\w*|function|craft)\s+([^\W\d]\w*)",
         r"(?:назв\w*\s+|name\s+)([^\W\d]\w*)",
     )
     for pattern in patterns:
         match = re.search(pattern, prompt, re.IGNORECASE | re.UNICODE)
-        if match:
+        if match and match.group(1).casefold() not in stop_words:
             return _safe_identifier(match.group(1))
+    for markers, name in (
+        (("factorial", "факториал"), "factorial"),
+        (("fibonacci", "фибонач"), "fibonacci"),
+        (("square", "квадрат"), "square"),
+        (("double", "удво"), "double"),
+        (("increment", "увелич", "прибав"), "increment"),
+        (("sum", "сумм"), "sum_values"),
+        (("greet", "привет"), "greet"),
+    ):
+        if _contains(text, *markers):
+            return name
     return "generated_function"
 
 
