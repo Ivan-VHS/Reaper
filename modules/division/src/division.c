@@ -57,15 +57,40 @@ int reaper_partition_plan_init(
 int reaper_partition_plan_range(
     const ReaperPartitionPlan *plan, size_t index, size_t *offset, size_t *count
 ) {
+    size_t range_offset;
+    size_t range_count;
+    size_t remainder_prefix;
+
     if (plan == NULL || offset == NULL || count == NULL ||
         plan->partition_count == 0U ||
         plan->partition_count > REAPER_DIVISION_MAX_PARTITIONS ||
-        index >= plan->partition_count) {
+        index >= plan->partition_count ||
+        plan->remainder_count >= plan->partition_count ||
+        plan->base_count != plan->item_count / plan->partition_count ||
+        plan->remainder_count != plan->item_count % plan->partition_count) {
         return -1;
     }
-    *count = plan->base_count + (index < plan->remainder_count ? 1U : 0U);
-    *offset = index * plan->base_count +
-        (index < plan->remainder_count ? index : plan->remainder_count);
+
+    range_count = plan->base_count +
+        (index < plan->remainder_count ? 1U : 0U);
+    remainder_prefix = index < plan->remainder_count
+        ? index : plan->remainder_count;
+
+    if (plan->base_count != 0U &&
+        index > SIZE_MAX / plan->base_count) {
+        return -1;
+    }
+    range_offset = index * plan->base_count;
+    if (remainder_prefix > SIZE_MAX - range_offset) return -1;
+    range_offset += remainder_prefix;
+
+    if (range_offset > plan->item_count ||
+        range_count > plan->item_count - range_offset) {
+        return -1;
+    }
+
+    *offset = range_offset;
+    *count = range_count;
     return 0;
 }
 
