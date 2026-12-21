@@ -134,7 +134,19 @@ Reaper exposes an evidence-backed capability inventory that maps language qualit
 | --capsule-root PATH | Opt in to local Capsule snapshots |
 | reaper-package validate / lock / verify / pack / install | Validate, lock, distribute and install offline-first source packages |
 
-Use python -m reaper --help for the complete option list. Native FFI loading is opt-in through --allow-native-ffi; load only trusted libraries.
+## Reaper Generative Studios
+
+The repository now contains five Reaper-native generator engines: [Glyphloom, Markforge, Surfacecraft, Diagramica and Kinetica](docs/GENERATIVE_STUDIOS_V1.md). Their `.rpr` sources and contracts are bundled under `reaper.generative`. The coverage ledger maps all 100 source ideas to an explicit maturity state; a module or metadata record is not treated as proof of a complete editor, renderer or media backend.
+
+Run the integrated reference-runtime workbench with:
+
+```sh
+python -m reaper applications/generative/workbench.rpr
+python -m unittest tests.test_generative_studios -v
+```
+
+
+## Engineering boundaries
 
 ## NOO TAH JavaScript runtime
 

@@ -115,7 +115,18 @@ make test
 | --native PATH | Сборка поддерживаемого native subset |
 | --capsule-root PATH | Локальное хранилище Capsule |
 
-Полный список: python -m reaper --help. Загрузка native FFI включается явно через --allow-native-ffi; подключайте только доверенные библиотеки.
+## Reaper Generative Studios
+
+В репозитории добавлены пять Reaper-native движков генерации: [Glyphloom, Markforge, Surfacecraft, Diagramica и Kinetica](docs/GENERATIVE_STUDIOS_V1.md). Их исходники `.rpr` и контракты включены в пакет `reaper.generative`. Матрица покрытия связывает все 100 исходных идей с реальным статусом зрелости: запись в каталоге или метаданные не считаются полноценным редактором, рендерером или медиадвижком.
+
+Запуск общего workbench на reference runtime:
+
+```sh
+python -m reaper applications/generative/workbench.rpr
+python -m unittest tests.test_generative_studios -v
+```
+
+## Инженерные границы
 
 ## Архитектура и документация
 
