@@ -1,9 +1,9 @@
 #include "hyr/hyr_codecs.h"
 
+#include <stdio.h>
 #include <jpeglib.h>
 #include <png.h>
 #include <setjmp.h>
-#include <stdio.h>
 #include <string.h>
 #include <webp/decode.h>
 
