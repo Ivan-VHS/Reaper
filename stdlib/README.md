@@ -1,17 +1,18 @@
 # Reaper framework standard-library facade
 
-Import the framework suite from a Reaper program with:
+The `stdlib/` directory contains explicitly imported Reaper modules. These modules do not create a second runtime, grant host privileges or hide module loading. Each module reports only its implemented source-level operations; platform and compiler features continue to require their own explicit host/compiler contracts.
 
-\`\`\`reaper
+```reaper
 import "stdlib/frameworks.rpr" as frameworks
 
 make locale := frameworks["get_framework"]("Lokaliza")
 make translated := locale["locale_plural_category"]("uk", 23)
 emit translated
-\`\`\`
+```
 
-The facade re-exports the ten independent framework modules. It does not create a second runtime, grant host privileges or hide module loading. Lifecycle and resource ownership remain in ДОМ. Each framework reports only its implemented source-level operations; platform and compiler features continue to require their own explicit host/compiler contracts.
+The facade re-exports the ten independent framework modules. Lifecycle and resource ownership remain in ДОМ.
 
+## SaaS common library v1
 
 ## Discourse Semantics v1
 
@@ -29,11 +30,15 @@ The module provides facetator, vetograph, amendment_walk, preambulator, jurisdic
 
 ## SaaS Common v1
 
-Import reusable pure-policy helpers from an application domain with:
+make candidate := saas["normalize_email"](" Alice@Example.COM ")
+when result_is_ok(candidate) {
+    emit result_value(candidate)
+} otherwise {
+    emit result_error(candidate)
+}
+```
 
-    import "../../stdlib/saas_common.rpr" as saas
-    make normalized := saas["normalize_email"]("USER@example.com")
-    emit result_is_ok(normalized)
+`saas_common.rpr` exports fifty bounded helpers covering validation, authorization and tenancy, billing, rate limits and queues, pagination and search, feature flags and configuration, audit records, webhooks and telemetry. Its exact runtime boundary and complete API are specified in [`SAAS_COMMON_LIBRARY_V1.md`](../docs/SAAS_COMMON_LIBRARY_V1.md) and [`saas_common.v1.json`](saas_common.v1.json).
 
 The module provides validation, RBAC/tenant policy, billing arithmetic, quota calculations,
 in-memory queue helpers, pagination, feature flags, audit data shapes and webhook envelopes.
@@ -50,3 +55,18 @@ Import bounded game-command and simulation-profile validators with:
     emit valid
 
 The module validates Reaper-side intent for a DAK user-space runtime. It does not implement simulation, renderer, physics, device access or OS authority. See docs/REAPER_GAME_ENGINE_POLICY_V1.md.
+
+## Veg Ecological Core v1
+
+Import the pure Reaper domain functions for cultivation metrics and produce traceability:
+
+```rpr
+import "stdlib/veg_core.rpr" as veg
+make yield := veg["veg_yield"](1200, 2)
+make irrigation := veg["veg_irrigation_eff"](75, 100)
+emit yield
+emit irrigation
+```
+
+The module computes caller-supplied measurements and builds draft reports. It does not collect sensor data, choose external emissions factors, certify sustainability claims or perform farm-device operations. See docs/VEG_V1.md.
+

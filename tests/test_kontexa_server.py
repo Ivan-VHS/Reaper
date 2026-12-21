@@ -88,7 +88,7 @@ class LocalServerTests(unittest.TestCase):
         with patch("kontexa.server.load_config", return_value={
             "base_url": "http://127.0.0.1:11434/v1", "model": "test-model",
             "api_key": "", "timeout": 15,
-        }), patch("kontexa.server.OpenAICompatibleProvider", FakeProvider):
+        }), patch("kontexa.server.VHSChatCompletionsProvider", FakeProvider):
             with urllib.request.urlopen(request, timeout=2) as response:
                 result = json.load(response)
         self.assertEqual(result["model"], "test-model")
