@@ -60,8 +60,8 @@ def fit_workspace_16_9(screen_width: int, screen_height: int) -> tuple[int, int,
     ):
         raise ValueError("screen dimensions must be positive integers")
 
-    available_width = min(int(screen_width * 0.82), 2560)
-    available_height = min(int(screen_height * 0.82), 1440)
+    available_width = min(int(screen_width * 0.94), 2560)
+    available_height = min(int(screen_height * 0.92), 1440)
     # Integer multiples preserve the exact 16:9 ratio instead of accumulating rounding drift.
     units = max(40, min(available_width // 16, available_height // 9))
     width = 16 * units
@@ -79,11 +79,7 @@ def _fit_window_16_9(window: tk.Tk) -> None:
         int(window.winfo_screenheight()),
     )
     window.geometry(f"{width}x{height}+{x}+{y}")
-    try:
-        window.aspect(16, 9, 16, 9)
-    except tk.TclError:
-        # Some window managers do not support aspect hints; initial geometry stays 16:9.
-        pass
+    # Keep 16:9 as the opening composition, but allow the editor to reflow when resized.
 
 
 class ReaperStudio(tk.Tk):
