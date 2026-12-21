@@ -15,10 +15,15 @@ const mimeTypes = new Map([
   [".wasm", "application/wasm"]
 ]);
 
-const planPath = resolve(packageRoot, "reaper_web_plan.v1.json");
+const manifestPath = resolve(packageRoot, "reaper_web_package.v1.json");
+const packageManifest = JSON.parse(await readFile(manifestPath, "utf-8"));
+const planPath = resolve(packageRoot, packageManifest.render_plan.path);
 const plan = JSON.parse(await readFile(planPath, "utf-8"));
+assert.equal(packageManifest.schema, "reaper.web.package.v1", "browser package manifest is versioned");
 assert.equal(plan[0], "reaper.web.render-plan.v1", "browser plan uses the canonical schema");
 assert.equal(plan[1], "browser.conformance", "browser plan came from the Reaper conformance source");
+assert.equal(packageManifest.render_plan.application_id, plan[1], "manifest identifies the Reaper application");
+assert.equal(packageManifest.wasm.abi, "reaper.web.wasm/1", "WASM artifact declares its ABI");
 
 
 async function servePackage() {
@@ -153,8 +158,8 @@ async function runBrowser(name, browserType, baseUrl) {
     assert.equal(invalidMount.rejected, true, name + ": unsafe URL is rejected");
     assert.equal(invalidMount.childCount, 0, name + ": failed validation does not partially mount DOM");
 
-    const wasm = await page.evaluate(async () => {
-      const runtime = await window.ReaperWeb.loadWasm("./reaper_web_plan.wasm");
+    const wasm = await page.evaluate(async expectedSha256 => {
+      const runtime = await window.ReaperWeb.loadWasm("./reaper_web_plan.wasm", {}, expectedSha256);
       return {
         abiVersion: runtime.abiVersion,
         layoutCount: runtime.layout.length,
@@ -169,7 +174,7 @@ async function runBrowser(name, browserType, baseUrl) {
           diagnostic: 0
         })
       };
-    });
+    }, packageManifest.wasm.sha256);
     assert.equal(wasm.abiVersion, 1, name + ": WebAssembly ABI version");
     assert.equal(wasm.layoutCount, 48, name + ": exported C memory layout table");
     assert.equal(wasm.smokeStatus, 0, name + ": WebAssembly backend executes its plan self-check");
@@ -188,7 +193,7 @@ async function main() {
   try {
     await stat(wasmPath);
   } catch {
-    throw new Error("Missing build/web/reaper_web_plan.wasm; run tools/build_web_wasm.py first.");
+    throw new Error("Missing reaper_web_plan.wasm in the generated Reaper browser package; build the CMake reaper-web-wasm target first.");
   }
   const server = await servePackage();
   const browsers = [
