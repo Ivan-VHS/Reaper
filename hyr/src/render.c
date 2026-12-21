@@ -97,10 +97,19 @@ HyrStatus hyr_render(
     for (index = 0u; index < HYR_MAX_ENTITIES; ++index) {
         const HyrEntity *entity = &world->entities[index];
         if (entity->active == 1u &&
-            (entity->flags & (F_TRANSFORM | F_SPRITE)) == (F_TRANSFORM | F_SPRITE) &&
-            entity->sprite.texture_generation != 0u &&
-            resolve_sprite_texture(world, &entity->sprite) == NULL) {
-            return HYR_STALE;
+            (entity->flags & (F_TRANSFORM | F_SPRITE)) == (F_TRANSFORM | F_SPRITE)) {
+            if (entity->transform.sx < 0 || entity->transform.sy < 0 ||
+                entity->transform.sx > INT32_C(64) * HYR_Q16_ONE ||
+                entity->transform.sy > INT32_C(64) * HYR_Q16_ONE ||
+                entity->sprite.width <= 0 || entity->sprite.height <= 0 ||
+                entity->sprite.width > (int32_t)HYR_MAX_TEXTURE_DIMENSION ||
+                entity->sprite.height > (int32_t)HYR_MAX_TEXTURE_DIMENSION) {
+                return HYR_INVALID;
+            }
+            if (entity->sprite.texture_generation != 0u &&
+                resolve_sprite_texture(world, &entity->sprite) == NULL) {
+                return HYR_STALE;
+            }
         }
     }
 
