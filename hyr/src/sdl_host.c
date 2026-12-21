@@ -40,6 +40,16 @@ static void open_controller(HyrSdlHost *host, int device_index) {
         SDL_GameControllerClose(controller);
         return;
     }
+    {
+        uint32_t existing;
+        for (existing = 0u; existing < HYR_SDL_MAX_CONTROLLERS; ++existing) {
+            if (host->controllers[existing] != NULL &&
+                host->controller_ids[existing] == instance_id) {
+                SDL_GameControllerClose(controller);
+                return;
+            }
+        }
+    }
     host->controllers[slot] = controller;
     host->controller_ids[slot] = instance_id;
 }
@@ -94,6 +104,12 @@ HyrSdlStatus hyr_sdl_host_open(
     if (host == NULL || title == NULL || width < 64 || height < 64 ||
         width > 16384 || height > 16384) return HYR_SDL_INVALID;
     memset(host, 0, sizeof(*host));
+    {
+        uint32_t slot;
+        for (slot = 0u; slot < HYR_SDL_MAX_CONTROLLERS; ++slot) {
+            host->controller_ids[slot] = -1;
+        }
+    }
 
     if (SDL_InitSubSystem(
             SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_GAMECONTROLLER) != 0) {
@@ -132,6 +148,8 @@ HyrSdlStatus hyr_sdl_host_poll(HyrSdlHost *host, HyrSdlInputState *out_state) {
     if (host == NULL || out_state == NULL || host->initialized != 1u) {
         return HYR_SDL_INVALID;
     }
+    memcpy(host->previous_keys, host->input.keys, sizeof(host->previous_keys));
+    host->previous_mouse_buttons = host->input.mouse_buttons;
     host->input.wheel_x = 0;
     host->input.wheel_y = 0;
     while (SDL_PollEvent(&event) != 0) {
@@ -216,11 +234,13 @@ static HyrSdlStatus ensure_texture(
     return HYR_SDL_OK;
 }
 
-HyrSdlStatus hyr_sdl_host_present(
+static HyrSdlStatus sdl_present_internal(
     HyrSdlHost *host,
     const HyrWorld *world,
     HyrCamera camera,
-    uint32_t clear_argb) {
+    uint32_t clear_argb,
+    uint32_t selected_index,
+    uint32_t selected_generation) {
     HyrDrawCommand commands[HYR_MAX_ENTITIES];
     size_t command_count = 0u;
     size_t command_index;
@@ -302,8 +322,185 @@ HyrSdlStatus hyr_sdl_host_present(
         }
     }
 
+    if (selected_generation != 0u && selected_index < HYR_MAX_ENTITIES) {
+        for (command_index = 0u; command_index < command_count; ++command_index) {
+            const HyrDrawCommand *command = &commands[command_index];
+            if (command->entity_index == selected_index &&
+                command->entity_generation == selected_generation) {
+                SDL_Rect outline = {
+                    (int)command->x - 2,
+                    (int)command->y - 2,
+                    (int)command->width + 4,
+                    (int)command->height + 4
+                };
+                int center_x = (int)command->x + (int)command->width / 2;
+                int center_y = (int)command->y + (int)command->height / 2;
+                (void)SDL_SetRenderDrawColor(host->renderer, 255u, 196u, 0u, 255u);
+                if (SDL_RenderDrawRect(host->renderer, &outline) != 0 ||
+                    SDL_RenderDrawLine(host->renderer, center_x - 5, center_y,
+                                       center_x + 5, center_y) != 0 ||
+                    SDL_RenderDrawLine(host->renderer, center_x, center_y - 5,
+                                       center_x, center_y + 5) != 0) {
+                    return sdl_failure();
+                }
+                break;
+            }
+        }
+    }
+
     SDL_RenderPresent(host->renderer);
     return HYR_SDL_OK;
+}
+
+HyrSdlStatus hyr_sdl_host_present(
+    HyrSdlHost *host,
+    const HyrWorld *world,
+    HyrCamera camera,
+    uint32_t clear_argb) {
+    return sdl_present_internal(host, world, camera, clear_argb, 0u, 0u);
+}
+
+static int key_just_pressed(const HyrSdlHost *host, SDL_Scancode code) {
+    return host->input.keys[code] != 0u && host->previous_keys[code] == 0u;
+}
+
+HyrSdlStatus hyr_sdl_scene_editor_update(
+    HyrSdlHost *host,
+    HyrSceneEditor *editor,
+    HyrCamera camera,
+    int32_t snap_step_q16) {
+    HyrWorld *world;
+    uint32_t left_button = SDL_BUTTON(SDL_BUTTON_LEFT);
+    int ctrl_down;
+    int shift_down;
+    int64_t step;
+    int64_t move_x = 0;
+    int64_t move_y = 0;
+
+    if (host == NULL || editor == NULL || editor->world == NULL ||
+        host->initialized != 1u || snap_step_q16 < 0 ||
+        snap_step_q16 > INT32_C(64) * HYR_Q16_ONE) {
+        return HYR_SDL_INVALID;
+    }
+    world = editor->world;
+
+    ctrl_down = host->input.keys[SDL_SCANCODE_LCTRL] != 0u ||
+        host->input.keys[SDL_SCANCODE_RCTRL] != 0u;
+    shift_down = host->input.keys[SDL_SCANCODE_LSHIFT] != 0u ||
+        host->input.keys[SDL_SCANCODE_RSHIFT] != 0u;
+
+    if (ctrl_down != 0 && key_just_pressed(host, SDL_SCANCODE_Z)) {
+        HyrStatus status = hyr_scene_editor_undo(editor);
+        if (status != HYR_OK && status != HYR_STALE) return HYR_SDL_INVALID;
+    } else if (ctrl_down != 0 && key_just_pressed(host, SDL_SCANCODE_Y)) {
+        HyrStatus status = hyr_scene_editor_redo(editor);
+        if (status != HYR_OK && status != HYR_STALE) return HYR_SDL_INVALID;
+    } else if (key_just_pressed(host, SDL_SCANCODE_ESCAPE)) {
+        editor->selected = (HyrHandle){0u, 0u, 0u};
+    }
+
+    if ((host->input.mouse_buttons & left_button) != 0u &&
+        (host->previous_mouse_buttons & left_button) == 0u) {
+        HyrDrawCommand commands[HYR_MAX_ENTITIES];
+        size_t command_count = 0u;
+        size_t index;
+        int selected = 0;
+        HyrStatus status = hyr_build_draw_list(
+            world, camera, commands, HYR_MAX_ENTITIES, &command_count);
+        if (status != HYR_OK) return HYR_SDL_INVALID;
+
+        /* Search from the last draw command so the topmost sprite wins. */
+        for (index = command_count; index > 0u; --index) {
+            const HyrDrawCommand *command = &commands[index - 1u];
+            int64_t right = (int64_t)command->x + command->width;
+            int64_t bottom = (int64_t)command->y + command->height;
+            if ((int64_t)host->input.mouse_x >= command->x &&
+                (int64_t)host->input.mouse_x < right &&
+                (int64_t)host->input.mouse_y >= command->y &&
+                (int64_t)host->input.mouse_y < bottom) {
+                HyrHandle handle = {
+                    world->world_id,
+                    command->entity_index,
+                    command->entity_generation
+                };
+                status = hyr_scene_editor_select(editor, handle);
+                if (status != HYR_OK) return HYR_SDL_INVALID;
+                selected = 1;
+                break;
+            }
+        }
+        if (selected == 0) editor->selected = (HyrHandle){0u, 0u, 0u};
+    }
+
+    step = snap_step_q16 == 0 ? HYR_Q16_ONE / 4 : snap_step_q16;
+    if (shift_down != 0) step *= 4;
+    if (host->input.keys[SDL_SCANCODE_LEFT] != 0u ||
+        host->input.keys[SDL_SCANCODE_A] != 0u) move_x -= step;
+    if (host->input.keys[SDL_SCANCODE_RIGHT] != 0u ||
+        host->input.keys[SDL_SCANCODE_D] != 0u) move_x += step;
+    if (host->input.keys[SDL_SCANCODE_UP] != 0u ||
+        host->input.keys[SDL_SCANCODE_W] != 0u) move_y -= step;
+    if (host->input.keys[SDL_SCANCODE_DOWN] != 0u ||
+        host->input.keys[SDL_SCANCODE_S] != 0u) move_y += step;
+
+    if (move_x == 0 && move_y == 0) {
+        uint32_t slot;
+        for (slot = 0u; slot < HYR_SDL_MAX_CONTROLLERS; ++slot) {
+            const HyrSdlControllerState *controller = &host->input.controllers[slot];
+            int32_t axis_x;
+            int32_t axis_y;
+            if (controller->connected == 0u) continue;
+            axis_x = controller->axes[SDL_CONTROLLER_AXIS_LEFTX];
+            axis_y = controller->axes[SDL_CONTROLLER_AXIS_LEFTY];
+            if (axis_x > 6000 || axis_x < -6000) {
+                move_x = (int64_t)axis_x * step / 32767;
+            }
+            if (axis_y > 6000 || axis_y < -6000) {
+                move_y = (int64_t)axis_y * step / 32767;
+            }
+            break;
+        }
+    }
+
+    if ((move_x != 0 || move_y != 0) &&
+        editor->selected.generation != 0u &&
+        editor->selected.world_id == world->world_id &&
+        editor->selected.index < HYR_MAX_ENTITIES) {
+        HyrEntity *entity = &world->entities[editor->selected.index];
+        HyrTransform transform;
+        HyrStatus status;
+        int64_t new_x;
+        int64_t new_y;
+
+        if (entity->active != 1u ||
+            entity->generation != editor->selected.generation) {
+            editor->selected = (HyrHandle){0u, 0u, 0u};
+            return HYR_SDL_OK;
+        }
+        transform = entity->transform;
+        new_x = (int64_t)transform.x + move_x;
+        new_y = (int64_t)transform.y + move_y;
+        if (new_x < INT32_MIN || new_x > INT32_MAX ||
+            new_y < INT32_MIN || new_y > INT32_MAX) {
+            return HYR_SDL_INVALID;
+        }
+        transform.x = (int32_t)new_x;
+        transform.y = (int32_t)new_y;
+        status = hyr_scene_editor_transform(editor, transform);
+        if (status != HYR_OK) return HYR_SDL_INVALID;
+    }
+    return HYR_SDL_OK;
+}
+
+HyrSdlStatus hyr_sdl_scene_editor_present(
+    HyrSdlHost *host,
+    HyrSceneEditor *editor,
+    HyrCamera camera,
+    uint32_t clear_argb) {
+    if (editor == NULL || editor->world == NULL) return HYR_SDL_INVALID;
+    return sdl_present_internal(
+        host, editor->world, camera, clear_argb,
+        editor->selected.index, editor->selected.generation);
 }
 
 HyrSdlStatus hyr_sdl_audio_start(HyrSdlHost *host, HyrAudioMixer *mixer) {
