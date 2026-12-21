@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -77,6 +79,28 @@ def build(compiler: Path, output_dir: Path) -> Path:
     module = output.read_bytes()
     if len(module) < 8 or module[:4] != b"\x00asm" or module[4:8] != b"\x01\x00\x00\x00":
         raise RuntimeError("compiler output is not a valid WebAssembly 1.0 module")
+
+    manifest_path = output_dir / "reaper_web_package.v1.json"
+    if manifest_path.is_file():
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    else:
+        manifest = {
+            "schema": "reaper.web.package.v1",
+            "version": "1.0.0",
+            "render_plan_schema": "reaper.web.render-plan.v1",
+            "entry": "index.html",
+        }
+    manifest["wasm"] = {
+        "path": output.name,
+        "sha256": hashlib.sha256(module).hexdigest(),
+        "target": "wasm32-wasip1",
+        "abi": "reaper.web.wasm/1",
+    }
+    manifest_path.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
     return output
 
 
