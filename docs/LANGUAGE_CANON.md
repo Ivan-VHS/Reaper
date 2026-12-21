@@ -101,6 +101,14 @@ Reaper defines a versioned design contract for three context-sensitive backend m
 
 **Maturity:** specified only. The implemented grammar profile v1 does not accept these productions, and no runtime or native-backend support is claimed. Existing subtraction/unary negation, type annotations, generic bounds, map separators, collection literals and the canonical `::` flow operator retain their current meanings. Adoption requires a versioned profile and complete lexer/parser, typed-IR, diagnostics and backend conformance evidence.
 
+
+### 3.5 Semantic declaration modifiers — specified extension
+
+Reaper defines the **Sanctity** and **Departure** semantic modifier families in [Semantic Declaration Modifiers v1](REAPER_SEMANTIC_MODIFIERS_V1.md), with their canonical contracts in `language/semantic_modifiers.v1.json`. A modifier prefix contributes typed purity, determinism, capability, ABI, ownership, task, cancellation or teardown constraints to a declaration. Modifier words remain contextual identifiers outside declaration-prefix position.
+
+**Maturity:** specified only. The current implemented grammar does not accept modifier prefixes, and class declarations are not part of the current reference grammar. No runtime or backend support is claimed until the parser, canonical modifier descriptor, semantic/effect/lifecycle verifier, tree-walk/VM/native conformance, formatter and LSP gates pass.
+
+
 ## 4. One semantic core, not competing dialects
 
 Reaper has one semantic core:

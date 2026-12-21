@@ -1,0 +1,44 @@
+{
+  "schema": "vhs.polyglot-profile.v1",
+  "version": "1.0.0",
+  "repository": "Ivan-VHS/Reaper",
+  "contract": "VHS Polyglot ABI v1",
+  "module_id_prefix": "ivan-vhs.reaper",
+  "supported_module_languages": {
+    "c": {
+      "standard": "C11",
+      "boundary": "C ABI v1"
+    },
+    "cpp": {
+      "standard": "C++17 or repository-declared newer standard",
+      "boundary": "C ABI v1"
+    },
+    "csharp": {
+      "framework": ".NET 8+",
+      "boundary": "P/Invoke or verified NativeAOT C ABI exports"
+    }
+  },
+  "policy": {
+    "existing_language_ownership": "preserved",
+    "migration": "opt-in; no automatic source rewrite",
+    "unknown_module": "deny_execution",
+    "unknown_capability": "deny",
+    "managed_runtime_loading": "explicit_and_host_controlled",
+    "cross_language_exception_unwinding": "forbidden",
+    "memory_ownership": "allocation_and_release_stay_with_the_owning_module"
+  },
+  "conformance": {
+    "required_boundary": "C ABI v1",
+    "smoke_tests": [
+      "c",
+      "cpp",
+      "csharp"
+    ],
+    "platform_matrix": [
+      "windows",
+      "linux",
+      "macos"
+    ],
+    "test_evidence_required_for_support_claim": true
+  }
+}
