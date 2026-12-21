@@ -10,6 +10,25 @@
   },
   "static_libraries": [
     {
+      "target": "reaper_typed_ir",
+      "source": "src/typed_ir.c",
+      "tests": [
+        "tests/test_typed_ir.c"
+      ],
+      "dependency": []
+    },
+    {
+      "target": "reaper_typed_ir_backend",
+      "source": "src/typed_ir_backend.c",
+      "tests": [
+        "tests/test_typed_ir_backend.c",
+        "tests/test_typed_ir_u32_backend.c"
+      ],
+      "dependency": [
+        "reaper_typed_ir"
+      ]
+    },
+    {
       "target": "reaper_division",
       "source": "modules/division/src/division.c",
       "tests": [
@@ -144,7 +163,8 @@
     "reaper_evolution",
     "reaper_lineage",
     "reaper_architecture",
-    "reaper_snapshot_audit"
+    "reaper_snapshot_audit",
+    "reaper_typed_ir_backend"
   ],
   "integration_tests": [
     "tests/test_token_catalog.c (frontend integration: token catalogue + lexer)",
@@ -165,7 +185,7 @@
   ],
   "remaining_hotspots": [
     "frontend token/source-map and canonical AST stage boundary",
-    "IR serialization and shared verifier",
+    "IR serialization, schema evolution and cross-runtime compatibility vectors",
     "compiler optimization/lowering integration",
     "Python reference runtime replacement and Pytyliki backend parity"
   ]
