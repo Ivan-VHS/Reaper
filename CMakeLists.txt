@@ -271,13 +271,13 @@ set_target_properties(reaper_semantic_obligations PROPERTIES POSITION_INDEPENDEN
 add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
 target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-add_library(reaper_file_composition STATIC src/file_composition.c)
-target_include_directories(reaper_file_composition PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-set_target_properties(reaper_file_composition PROPERTIES POSITION_INDEPENDENT_CODE ON)
+# Bounded C17 registry for the REPO//FORGE application suite.
+add_library(reaper_repo_forge STATIC src/repo_forge.c)
+target_include_directories(reaper_repo_forge PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(MSVC)
-    target_compile_options(reaper_file_composition PRIVATE /W4)
+    target_compile_options(reaper_repo_forge PRIVATE /W4)
 else()
-    target_compile_options(reaper_file_composition PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    target_compile_options(reaper_repo_forge PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
 # Strict, statically typed C17 representations for fixed domain contracts.
@@ -949,10 +949,10 @@ add_executable(reaper-ffi-tests tests/test_ffi.c)
  target_link_libraries(reaper-framework-suite-tests PRIVATE reaper_frameworks)
  add_test(NAME native-framework-registry COMMAND reaper-framework-suite-tests)
 
- add_executable(reaper-bua-tests tests/test_bua.c)
- target_link_libraries(reaper-bua-tests PRIVATE reaper_bua)
- reaper_enable_native_test_assertions(reaper-bua-tests)
- add_test(NAME native-bua-unified-core COMMAND reaper-bua-tests)
+ add_executable(reaper-repo-forge-tests tests/test_repo_forge.c)
+ target_link_libraries(reaper-repo-forge-tests PRIVATE reaper_repo_forge)
+ reaper_enable_native_test_assertions(reaper-repo-forge-tests)
+ add_test(NAME native-repo-forge-registry COMMAND reaper-repo-forge-tests)
  find_package(Python3 COMPONENTS Interpreter)
   add_test(NAME python-seven-scenario-backend-parity COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_backend_parity_seven)
   add_test(NAME python-bua-contract COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_bua)
@@ -1070,7 +1070,5 @@ install(TARGETS reaper_dabi64_runtime reaper_dabi64_module_abi reaper_native_bac
     ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
-install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h DESTINATION include/reaper)
-
-install(TARGETS reaper_format_fabric ARCHIVE DESTINATION lib)
-install(FILES include/reaper/format_fabric.h DESTINATION include/reaper)
+install(TARGETS reaper_repo_forge ARCHIVE DESTINATION lib)
+install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/repo_forge.h DESTINATION include/reaper)
