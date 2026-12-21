@@ -6,6 +6,7 @@ import threading
 from pathlib import Path
 from .debugger import DebuggerStopped, DebugSnapshot, RuntimeDebugger
 from .runtime import Interpreter
+from .pipeline_trace import PipelineTraceBuffer
 
 class DebugSession:
     def __init__(self, output):
@@ -19,6 +20,7 @@ class DebugSession:
         self.terminated = False
         self.worker = None
         self.debugger = None
+        self.pipeline_trace = PipelineTraceBuffer()
         self.program = ""
 
     def send(self, payload):
@@ -108,6 +110,14 @@ class DebugSession:
                 {"name": name, "value": repr(value), "type": type(value).__name__, "variablesReference": 0}
                 for name, value in sorted(values.items())
             ]})
+        elif command == "reaper/pipelineTrace":
+            try:
+                after_sequence = args.get("afterSequence", 0)
+                limit = args.get("limit", 100)
+                result = self.pipeline_trace.snapshot(after_sequence=after_sequence, limit=limit)
+                self.response(request, result)
+            except (TypeError, ValueError) as error:
+                self.response(request, success=False, message=str(error))
         elif command in {"continue", "next", "stepIn"}:
             if not self.debugger:
                 self.response(request, success=False, message="no active debug session")
@@ -122,6 +132,7 @@ class DebugSession:
             self.response(request, success=False, message="pause is available only at statement boundaries")
         elif command in {"terminate", "disconnect"}:
             self.terminated = True
+            self.pipeline_trace.clear()
             if self.debugger:
                 self.debugger.stop()
             with self.condition:
@@ -139,12 +150,13 @@ class DebugSession:
         if self.worker and self.worker.is_alive():
             return
         self.terminated = False
+        self.pipeline_trace.clear()
         self.debugger = RuntimeDebugger(self.breakpoints, self.pause_hook)
 
         def execute():
             try:
                 source = Path(self.program).read_text(encoding="utf-8")
-                Interpreter(debugger=self.debugger).run(source, self.program)
+                Interpreter(debugger=self.debugger, pipeline_observer=self.pipeline_trace.observe).run(source, self.program)
                 self.event("exited", {"exitCode": 0})
             except DebuggerStopped:
                 self.event("exited", {"exitCode": 0})
