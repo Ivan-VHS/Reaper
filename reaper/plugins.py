@@ -152,6 +152,9 @@ class PluginManager:
             raise PluginError("plugin capability TTL must be within 1..86400 seconds")
         if authority is not None and not isinstance(authority, CapabilityAuthority):
             raise PluginError("authority must be a CapabilityAuthority")
+        if policy is not None and not isinstance(policy, PluginExecutionPolicy):
+            raise PluginError("policy must be a PluginExecutionPolicy")
+        self.policy = policy or PluginExecutionPolicy()
         self._authority = authority or CapabilityAuthority(max_ttl_seconds=capability_ttl_seconds)
         self._owns_authority = authority is None
         if capability_ttl_seconds > self._authority.max_ttl_seconds:
@@ -168,6 +171,11 @@ class PluginManager:
             for spec in PLUGIN_SPECS
         }
         self._lock = threading.RLock()
+        self._stats = {spec.plugin_id: _PluginRunStats() for spec in PLUGIN_SPECS}
+        self._semaphores = {
+            spec.plugin_id: threading.BoundedSemaphore(self.policy.max_concurrent_per_plugin)
+            for spec in PLUGIN_SPECS
+        }
         names = (spec.name for spec in PLUGIN_SPECS) if enabled is None else enabled
         try:
             for name in names:
@@ -336,10 +344,13 @@ class PluginManager:
 
         with self._lock:
             if spec.plugin_id not in self._enabled:
+                semaphore.release()
                 raise PluginError(f"plugin {spec.name} is disabled")
             token = self._grants.get(spec.plugin_id)
-            if token is None:
+            if token is None or not self._grant_is_active(spec):
                 self._enabled.discard(spec.plugin_id)
+                self._grants.pop(spec.plugin_id, None)
+                semaphore.release()
                 raise PluginError(f"plugin {spec.name} has no active capability grant")
             semaphore = self._semaphores[spec.plugin_id]
             if not semaphore.acquire(blocking=False):
