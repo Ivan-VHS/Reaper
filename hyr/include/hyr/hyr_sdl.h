@@ -78,7 +78,7 @@ HyrSdlStatus hyr_sdl_audio_start(HyrSdlHost *host, HyrAudioMixer *mixer);
 void hyr_sdl_audio_lock(HyrSdlHost *host);
 void hyr_sdl_audio_unlock(HyrSdlHost *host);
 /* Interactive viewport: click selects the topmost sprite, arrows/controller
- * translate it, Ctrl+Z/Y undo/redo. snap_step_q16==0 selects a quarter unit. */
+ * translate it, Ctrl+Z/Y undo/redo. snap_step_q16==0 uses a quarter-unit movement step. */
 HyrSdlStatus hyr_sdl_scene_editor_update(
     HyrSdlHost *host,
     HyrSceneEditor *editor,

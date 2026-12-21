@@ -196,7 +196,9 @@ HyrStatus hyr_rgba8_to_argb8888(
         height == 0u || width > HYR_MAX_TEXTURE_DIMENSION ||
         height > HYR_MAX_TEXTURE_DIMENSION ||
         (uint64_t)width * height > HYR_MAX_TEXTURE_PIXELS ||
-        output_pitch_pixels < width) {
+        output_pitch_pixels < width ||
+        output_pitch_pixels > HYR_MAX_TEXTURE_DIMENSION ||
+        input_stride_bytes > HYR_MAX_TEXTURE_DIMENSION * 4u) {
         return HYR_INVALID;
     }
     minimum_stride = (uint64_t)width * 4u;

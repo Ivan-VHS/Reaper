@@ -81,7 +81,7 @@ HyrStatus hyr_texture_register_argb8888(
     if (world == NULL || world->world_id == 0u || world->tick_hz == 0u ||
         pixels == NULL || out_handle == NULL || width == 0u || height == 0u ||
         width > HYR_MAX_TEXTURE_DIMENSION || height > HYR_MAX_TEXTURE_DIMENSION ||
-        pitch_pixels < width ||
+        pitch_pixels < width || pitch_pixels > HYR_MAX_TEXTURE_DIMENSION ||
         (uint64_t)width * (uint64_t)height > HYR_MAX_TEXTURE_PIXELS ||
         (size_t)pitch_pixels > SIZE_MAX / (size_t)height) {
         return HYR_INVALID;

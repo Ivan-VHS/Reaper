@@ -498,6 +498,10 @@ HyrSdlStatus hyr_sdl_scene_editor_present(
     HyrCamera camera,
     uint32_t clear_argb) {
     if (editor == NULL || editor->world == NULL) return HYR_SDL_INVALID;
+    if (editor->selected.world_id != editor->world->world_id) {
+        return sdl_present_internal(
+            host, editor->world, camera, clear_argb, 0u, 0u);
+    }
     return sdl_present_internal(
         host, editor->world, camera, clear_argb,
         editor->selected.index, editor->selected.generation);
@@ -508,9 +512,15 @@ HyrSdlStatus hyr_sdl_audio_start(HyrSdlHost *host, HyrAudioMixer *mixer) {
     SDL_AudioSpec obtained;
     if (host == NULL || mixer == NULL || host->initialized != 1u ||
         mixer->sample_rate == 0u || mixer->sample_rate > INT32_MAX) return HYR_SDL_INVALID;
-    if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) return HYR_SDL_UNAVAILABLE;
-    host->audio_initialized = 1u;
-    if (host->audio_device != 0u) SDL_CloseAudioDevice(host->audio_device);
+    if (host->audio_initialized == 0u) {
+        if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) return HYR_SDL_UNAVAILABLE;
+        host->audio_initialized = 1u;
+    }
+    if (host->audio_device != 0u) {
+        SDL_PauseAudioDevice(host->audio_device, 1);
+        SDL_CloseAudioDevice(host->audio_device);
+        host->audio_device = 0u;
+    }
     SDL_zero(wanted);
     wanted.freq = (int)mixer->sample_rate;
     wanted.format = AUDIO_S16SYS;
