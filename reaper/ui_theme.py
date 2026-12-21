@@ -596,57 +596,74 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     style.configure("TLabelframe.Label", background=palette["surface"], foreground=palette["heading"], font=("Segoe UI", 9, "bold"))
     style.configure("TSeparator", background=palette["border"])
     style.configure("Horizontal.TProgressbar", background=palette["brand"], troughcolor=palette["progress_track"])
-    # Complete the tactile control family so every native widget shares the same
-    # keyboard, focus, disabled and pressed grammar as the editor chrome.
+    
+    # Product-level surfaces used by Studio panes and future inspectors.
     style.configure(
-        "TCombobox",
-        fieldbackground=palette["surface"], background=palette["elevated"],
-        foreground=palette["fg"], arrowcolor=palette["brand"],
-        bordercolor=palette["border"], lightcolor=palette.get("edge_light", palette["surface"]),
-        darkcolor=palette.get("edge_shadow", palette["border"]),
-        padding=(10, 7), relief="sunken",
+        "Hero.TFrame", background=palette["surface"], borderwidth=1,
+        bordercolor=palette["border"], relief="raised", padding=(18, 14),
+    )
+    style.configure(
+        "Card.TFrame", background=palette["elevated"], borderwidth=1,
+        bordercolor=palette["border"], relief="raised", padding=(14, 12),
+    )
+    style.configure(
+        "Inspector.TFrame", background=palette["surface"], borderwidth=1,
+        bordercolor=palette["border"], relief="sunken", padding=(12, 10),
+    )
+    style.configure(
+        "HeroTitle.TLabel", background=palette["surface"],
+        foreground=palette["heading"], font=("Segoe UI", 20, "bold"),
+    )
+    style.configure(
+        "Eyebrow.TLabel", background=palette["surface"],
+        foreground=palette["brand"], font=("Cascadia Mono", 8, "bold"),
+        padding=(0, 2),
+    )
+    style.configure(
+        "Metric.TLabel", background=palette["elevated"],
+        foreground=palette["brand"], font=("Cascadia Mono", 17, "bold"),
+    )
+    style.configure(
+        "CardTitle.TLabel", background=palette["elevated"],
+        foreground=palette["heading"], font=("Segoe UI", 10, "bold"),
+        padding=(2, 4),
+    )
+    style.configure(
+        "Readout.TLabel", background=palette["elevated"],
+        foreground=palette["secondary"], font=("Cascadia Mono", 9),
+        padding=(8, 6),
+    )
+    style.configure(
+        "Quiet.TButton", background=palette["surface"],
+        foreground=palette["secondary"], bordercolor=palette["border"],
+        lightcolor=edge_light, darkcolor=edge_shadow, borderwidth=1,
+        relief="raised", padding=(10, 7), font=("Segoe UI", 9, "bold"),
     )
     style.map(
-        "TCombobox",
-        fieldbackground=[("readonly", palette["surface"]), ("disabled", palette["elevated"])],
-        foreground=[("disabled", palette["disabled"]), ("readonly", palette["fg"])],
-        bordercolor=[("focus", palette["focus"]), ("!focus", palette["border"])],
+        "Quiet.TButton",
+        background=[("disabled", palette["elevated"]), ("pressed", palette["selection"]), ("active", palette["elevated"])],
+        foreground=[("disabled", palette["disabled"]), ("active", palette["fg"])],
+        relief=[("pressed", "sunken"), ("!pressed", "raised")],
     )
     style.configure(
-        "TSpinbox",
-        fieldbackground=palette["surface"], background=palette["elevated"],
-        foreground=palette["fg"], arrowcolor=palette["brand"],
-        bordercolor=palette["border"], padding=(9, 6), relief="sunken",
+        "Treeview", background=palette["surface"], fieldbackground=palette["surface"],
+        foreground=palette["fg"], rowheight=34, bordercolor=palette["border"],
+        relief="flat", font=("Cascadia Mono", 9),
+    )
+    style.configure(
+        "Treeview.Heading", background=palette["elevated"],
+        foreground=palette["secondary"], font=("Segoe UI", 9, "bold"),
+        padding=(10, 8), relief="flat",
     )
     style.map(
-        "TSpinbox",
-        fieldbackground=[("disabled", palette["elevated"]), ("focus", palette["surface"])],
-        bordercolor=[("focus", palette["focus"]), ("!focus", palette["border"])],
-        foreground=[("disabled", palette["disabled"])],
-    )
-    for control in ("TCheckbutton", "TRadiobutton"):
-        style.configure(
-            control, background=palette["bg"], foreground=palette["fg"],
-            padding=(5, 5), focuscolor=palette["focus"], font=("Segoe UI", 9),
-        )
-        style.map(
-            control,
-            background=[("active", palette["selection"]), ("!active", palette["bg"])],
-            foreground=[("disabled", palette["disabled"]), ("active", palette["fg"])],
-        )
-    style.configure(
-        "TScale", background=palette["bg"], troughcolor=palette["progress_track"],
-        sliderlength=20, bordercolor=palette["border"],
+        "Treeview",
+        background=[("selected", palette["selection"])],
+        foreground=[("selected", palette["selection_fg"])],
     )
     style.configure(
         "Vertical.TScrollbar", background=palette["elevated"],
         troughcolor=palette["bg"], bordercolor=palette["border"],
-        arrowcolor=palette["muted"], gripcount=0, width=12,
-    )
-    style.configure(
-        "Horizontal.TScrollbar", background=palette["elevated"],
-        troughcolor=palette["bg"], bordercolor=palette["border"],
-        arrowcolor=palette["muted"], gripcount=0, width=12,
+        arrowcolor=palette["secondary"], gripcount=0,
     )
     _paint_native_widgets(root, palette)
     root._anatidae_native_backdrop = apply_native_backdrop(root)  # type: ignore[attr-defined]
