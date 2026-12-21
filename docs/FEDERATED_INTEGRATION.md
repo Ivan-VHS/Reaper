@@ -2,8 +2,8 @@
 
 Reaper participates in two deliberately separate integration layers:
 
-1. **OCTA-8 specialist peer mesh** — Reaper, Pytyliki, OPlague and VentuSample remain four independently versioned projects. The four-project topology in `federation/octa-pyramid.v1.json` is unchanged; DuckOS is not a fifth peer, mesh gateway or shared runtime.
-2. **DuckOS host integration** — DuckOS may launch Reaper's developer tooling as a separate user-space process and may pass an explicit read-only hardware inventory artifact to Reaper for validation.
+1. **OCTA-8 specialist peer mesh** — Reaper, Pytyliki, OPlague and VentuSample remain four independently versioned projects. The four-project topology in `federation/octa-pyramid.v1.json` is unchanged; DAK is not a fifth peer, mesh gateway or shared runtime.
+2. **DAK host integration** — DAK may launch Reaper's developer tooling as a separate user-space process and may pass an explicit read-only hardware inventory artifact to Reaper for validation.
 
 ## Specialist peer contracts
 

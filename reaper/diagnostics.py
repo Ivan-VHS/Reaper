@@ -11,7 +11,7 @@ from .errors import (
     ReaperError,
     ReaperRuntimeError,
 )
-from .source import SourceMap, Span
+from .source import Span
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,9 +30,9 @@ class Diagnostic:
         if self.severity not in {"error", "warning", "information", "hint"}:
             raise ValueError("unsupported diagnostic severity")
         if self.syntax_mode is None and self.span is not None:
-            object.__setattr__(self, "syntax_mode", self.span.syntax_mode)
+            object.__setattr__(self, "syntax_mode", getattr(self.span, "syntax_mode", None))
 
-    def to_dict(self, source_map: SourceMap | None = None) -> dict[str, Any]:
+    def to_dict(self, source_map: Any | None = None) -> dict[str, Any]:
         result: dict[str, Any] = {
             "stage": self.stage,
             "code": self.code,
@@ -89,7 +89,7 @@ def diagnostic_from_error(
     span = getattr(error, "span", None)
     mode = syntax_mode or getattr(error, "syntax_mode", None)
     if mode is None and span is not None:
-        mode = span.syntax_mode
+        mode = getattr(span, "syntax_mode", None)
     details = getattr(error, "details", None) or {}
     diagnostic = Diagnostic(
         stage=stage,

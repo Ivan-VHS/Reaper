@@ -84,15 +84,17 @@ class Lexer:
     """Convert source text into a profile-aware, position-aware token stream."""
 
     _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", ".."}
-    _ONE_CHAR = set("+-*/%<>(){}[],;")
+    _ONE_CHAR = set("+-*/%<>(){}[],;>")
     _GLYPH_CHARS = frozenset(GLYPH_ALPHABET)
 
     def __init__(self, source: str, filename: str = "<memory>", syntax: str | None = None) -> None:
         self.original_source = source
-        self.prepared = prepare_source(source, filename)
-        self.source = self.prepared.text
         self.filename = filename
         self.profile = resolve_syntax_profile(syntax, filename)
+        self.prepared = prepare_source(
+            source, filename, default_locale=self.profile.locale
+        )
+        self.source = self.prepared.text
         self.index = 0
         self.byte_index = 0
         self.line = 1
@@ -148,7 +150,9 @@ class Lexer:
                 self._string()
             elif char.isascii() and char.isdigit():
                 self._number()
-            elif char.isascii() and (char.isalpha() or char == "_"):
+            elif (char.isascii() and (char.isalpha() or char == "_")) or (
+                self.profile.unicode_identifiers and char.isalpha()
+            ):
                 self._identifier()
             else:
                 self._operator_or_punctuation()
@@ -325,7 +329,11 @@ class Lexer:
     def _identifier(self) -> None:
         start_line, start_column = self.line, self.column
         start, byte_start = self.index, self.byte_index
-        while self._peek().isalnum() or self._peek() == "_":
+        while (
+            self._peek() == "_"
+            or (self._peek().isascii() and self._peek().isalnum())
+            or (self.profile.unicode_identifiers and self._peek().isalnum())
+        ):
             self._advance()
         if self.index - start > MAX_IDENTIFIER_CHARS:
             raise LexError(
@@ -334,7 +342,9 @@ class Lexer:
             )
         value = self.source[start:self.index]
         _mode, locale = self._profile_at(start)
-        aliases = MOST_UK_KEYWORD_ALIASES if locale == "uk" else self.profile.keyword_aliases
+        aliases = self.profile.keyword_aliases
+        if locale == "uk" and self.profile.locale != "uk":
+            aliases = MOST_UK_KEYWORD_ALIASES
         canonical = aliases.get(value)
         kind = canonical.upper() if canonical is not None else (
             value.upper() if value in KEYWORDS else "IDENT"
@@ -345,6 +355,17 @@ class Lexer:
         ))
 
     def _glyph_operator(self) -> None:
+        triplet = self.source[self.index:self.index + 3]
+        if token_is_reserved(triplet) and self._triplet_is_balanced_delimiters(triplet):
+            start_line, start_column = self.line, self.column
+            start, byte_start = self.index, self.byte_index
+            for _ in range(3):
+                self._advance()
+            self._append_token(Token(
+                "CATALOG_OPERATOR", triplet, start_line, start_column,
+                self._span(start, byte_start, start_line, start_column),
+            ))
+            return
         glyph = match_glyph(self.source, self.index)
         if glyph is None or not self._triplet_is_balanced_delimiters(glyph):
             self._operator_or_punctuation()
