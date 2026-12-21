@@ -1,4 +1,4 @@
-# VHS Foundry — read-only application foundation.
+# VHS Foundry — editable workspace application foundation.
 # The backend is not implemented in this version; no source is executed.
 
 import "domain.rpr" as foundry
@@ -14,4 +14,4 @@ emit "Registry: " ++ registry_version
 emit "Default mode: " ++ default_mode
 emit "Language state: " ++ current_state
 emit "Execution backend: NOT IMPLEMENTED"
-emit "Imported source: INSPECT ONLY"
+emit "Imported source operation: INSPECT ONLY"

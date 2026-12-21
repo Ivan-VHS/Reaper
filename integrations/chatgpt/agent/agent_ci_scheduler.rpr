@@ -1,0 +1,16 @@
+# Hourly reconciliation is bounded and only handles agent-owned open PRs.
+craft chatgpt_agent_schedule() {
+    yield "hourly"
+}
+
+craft chatgpt_agent_schedule_candidates() {
+    yield ["chatgpt/agent/*", "feat/chatgpt-github-bridge-v1"]
+}
+
+craft chatgpt_agent_schedule_actionable_states() {
+    yield ["completed_check_failure", "draft_pr_with_all_checks_success"]
+}
+
+craft chatgpt_agent_schedule_skip_states() {
+    yield ["no_candidate", "checks_pending", "ready_pr_waiting_for_human_review", "all_checks_success_and_not_draft"]
+}

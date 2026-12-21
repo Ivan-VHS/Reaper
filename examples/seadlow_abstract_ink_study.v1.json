@@ -1,0 +1,65 @@
+{
+  "schema": "reaper.seadlow-abstract-image.v1",
+  "source": {
+    "kind": "grayscale-raster",
+    "width": 815,
+    "height": 688,
+    "luma_threshold": 127,
+    "ink_rule": "luma <= threshold",
+    "sha256": "0e758152a920e5fca882c1dcbf36f4f90bd4acf2384be9301ecb619d493ea6bf",
+    "retained": false
+  },
+  "grid": {
+    "width": 24,
+    "height": 20,
+    "cell_count": 480,
+    "partition": "even integer partition; remainder assigned to earliest cells"
+  },
+  "planes": {
+    "bit_order": "least-significant-bit first",
+    "layout_order": [
+      "occupancy",
+      "direction_valid",
+      "interference",
+      "density_2bit",
+      "direction_2bit"
+    ],
+    "bytes_total": 420,
+    "hex": {
+      "occupancy": "000000061e009cff04f0cf07e0ff05e8ff07f8ff07f0ff07f8ff07fcff0ffcff7ffcff7ffcff67f8ff03f8ff01fcff0ffcff0fc8fb01cc0900000000",
+      "direction_valid": "000000061e009cff04f0cf07e0ff05e8ff07f8ff07f0ff07f8ff07fcff0ffcff7ffcff7ff8ff67f8ff03f8ff01fcff0ffcff0fc8fb01cc0900000000",
+      "interference": "000000061e009cff04f0cf07e0ff05e8ff07f8ff07f0ff07f8ff07fcff0ffcff7ffcff7ff8ff67f8ff03f8ff01fcff0ffcff0fc8fb01cc0900000000",
+      "density_2bit": "0000000000001400a401000050419a69100000699d50170000e4ae9a120040d8f9eb1a0040eeaf7f190000ffafb7190040bf6fef2f0090defeff69005095eafe6a25d0aabdf96f2690fe7eeb1f1480fbffbb070080bfffaf0200906bfddf56005075aafd650080e046590100505041000000000000000000",
+      "direction_2bit": "000000000000000004000000004050080000000050401000001400401100400404001000801504001000004100010000004141001100d04105402000505410000001104405000030800254011014000e40010000800440010000d014000000001069c3000000c01040100100501000000000000000000000"
+    }
+  },
+  "metrics": {
+    "ink_pixels": 120699,
+    "ink_coverage_percent": 21.5257,
+    "occupied_cells": 268,
+    "direction_valid_cells": 267,
+    "interference_cells": 267,
+    "density_cells": {
+      "empty": 212,
+      "low": 87,
+      "medium": 87,
+      "high": 94
+    },
+    "directional_energy": {
+      "horizontal": 111296,
+      "vertical": 109447,
+      "diagonal_down": 104262,
+      "diagonal_up": 105054
+    }
+  },
+  "interpretation": {
+    "description": "High-occupancy, high-interference abstract field with near-balanced directional energy.",
+    "not_performed": [
+      "OCR",
+      "glyph extraction",
+      "character recognition",
+      "symbol classification",
+      "stroke-to-letter mapping"
+    ]
+  }
+}
