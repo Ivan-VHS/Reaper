@@ -2,6 +2,8 @@ import os
 import tempfile
 import unittest
 
+from reaper.ui_motion import build_motion_preferences
+
 from reaper.ui_motion import (
     DURATIONS_MS, MotionPreferences, Spring1D, PADDLE_EASING, WATER_EASING,
     drapery_fold_offset, duration_for, ease_out,
@@ -28,6 +30,26 @@ class MotionTests(unittest.TestCase):
         self.assertEqual(drapery_fold_offset(1.0, 2.0, -1.0), 0.0)
         with self.assertRaises(ValueError):
             drapery_fold_offset(float("nan"), 0.0, 1.0)
+
+    def test_reaper_studio_motion_settings_build_a_complete_bounded_record(self):
+        preferences = build_motion_preferences(
+            True, False, "expressive", 999, 2, 400
+        )
+        self.assertEqual(preferences, MotionPreferences(
+            reduce_motion=True,
+            eco_visuals=False,
+            sync_to_bpm=False,
+            motion_mode="expressive",
+            stiffness=520,
+            damping=6,
+            stagger_ms=180,
+        ))
+
+    def test_unknown_motion_mode_falls_back_to_normal(self):
+        preferences = build_motion_preferences(
+            False, False, "unsupported", 240, 22, 55
+        )
+        self.assertEqual(preferences.motion_mode, "normal")
 
     def test_duration_tokens_follow_motion_budget(self):
         self.assertEqual(DURATIONS_MS["instant"], 0)

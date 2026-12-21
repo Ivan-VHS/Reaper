@@ -11,7 +11,7 @@ This increment registers the twenty requested framework namespaces under one ver
 
 | Framework | Domain | Feature key |
 |---|---|---|
-| CodexNo (`codex-no`) | Compiler and language feature catalog | `RPR-FWK-001` |
+| VHS Forge (`codex-no`) | Compiler and language feature catalog | `RPR-FWK-001` |
 | Joint Baby (`joint-baby`) | Cross-language composition and ABI binding | `RPR-FWK-002` |
 | Correpse (`correpse`) | Contracts, consistency and reconciliation | `RPR-FWK-003` |
 | Allocate Purpose (`allocate-purpose`) | Memory, allocation and resource budgets | `RPR-FWK-004` |
