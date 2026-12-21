@@ -66,6 +66,27 @@ endif()
 
 add_library(reaper_ui_extent STATIC src/ui_extent.c)
 
+# Typed, bounded host-neutral web render plan and browser event mailbox.
+add_library(reaper_web_frontend STATIC
+    src/web_frontend.c
+    src/web_render_plan.c
+)
+target_include_directories(reaper_web_frontend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_web_frontend PROPERTIES
+    C_STANDARD 17
+    C_STANDARD_REQUIRED ON
+    C_EXTENSIONS OFF
+    POSITION_INDEPENDENT_CODE ON
+)
+if(UNIX)
+    target_link_libraries(reaper_web_frontend PUBLIC m)
+endif()
+if(MSVC)
+    target_compile_options(reaper_web_frontend PRIVATE /W4)
+else()
+    target_compile_options(reaper_web_frontend PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Bounded, allocation-free HTTP/1.1 request-line parsing for native adapters.
 add_library(reaper_http_request STATIC src/http_request.c)
 target_include_directories(reaper_http_request PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -1206,6 +1227,11 @@ if(REAPER_BUILD_TESTS)
     target_link_libraries(reaper-web-frontend-tests PRIVATE reaper_web_frontend)
     reaper_enable_native_test_assertions(reaper-web-frontend-tests)
     add_test(NAME native-web-frontend-event-queue COMMAND reaper-web-frontend-tests)
+
+    add_executable(reaper-web-render-plan-tests tests/test_web_plan.c)
+    target_link_libraries(reaper-web-render-plan-tests PRIVATE reaper_web_frontend)
+    reaper_enable_native_test_assertions(reaper-web-render-plan-tests)
+    add_test(NAME native-web-render-plan COMMAND reaper-web-render-plan-tests)
 endif()
 
 if(REAPER_BUILD_TESTS)
