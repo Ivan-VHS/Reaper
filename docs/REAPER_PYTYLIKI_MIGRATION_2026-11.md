@@ -1,5 +1,7 @@
 # Reaper and Pytyliki migration
 
+> **Policy update (11 December 2026):** this earlier migration specification is superseded on source-language ownership by [Reaper-only source migration v1](REAPER_ONLY_SOURCE_MIGRATION_V1.md). Pytyliki remains a repository/domain and ABI compatibility boundary during transition; it is not a permanent second implementation language. All repository-owned logic, including low-level/system behavior, is targeted for Reaper source. Existing C11 and Python implementations are retained only until verified parity and clean-host gates pass.
+
 **Status:** migration specification; source conversion is not yet complete.
 
 ## Target ownership

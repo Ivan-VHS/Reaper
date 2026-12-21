@@ -1,0 +1,236 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/reaper.language-functions.v1.schema.json",
+  "title": "Reaper Language Function Profiles v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "title",
+    "classification",
+    "language",
+    "source_model",
+    "source_contract",
+    "analysis_limits",
+    "categories",
+    "difference_contract",
+    "maturity"
+  ],
+  "properties": {
+    "schema": {
+      "const": "reaper.language-functions/v1"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "classification": {
+      "const": "speculative_metaphorical_analysis"
+    },
+    "language": {
+      "const": "Reaper"
+    },
+    "source_model": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "input",
+        "output",
+        "grammar_changes",
+        "new_source_keywords",
+        "runtime_intrinsics_added",
+        "natural_language_understanding_claimed",
+        "host_execution",
+        "source_locations_are_semantics"
+      ],
+      "properties": {
+        "input": {
+          "const": "verified reaper.semantic_ir.SemanticIR v1"
+        },
+        "output": {
+          "type": "string",
+          "minLength": 1
+        },
+        "grammar_changes": {
+          "const": false
+        },
+        "new_source_keywords": {
+          "const": false
+        },
+        "runtime_intrinsics_added": {
+          "const": false
+        },
+        "natural_language_understanding_claimed": {
+          "const": false
+        },
+        "host_execution": {
+          "const": false
+        },
+        "source_locations_are_semantics": {
+          "const": false
+        }
+      }
+    },
+    "analysis_limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_ir_nodes",
+        "max_ir_depth",
+        "max_profile_observations",
+        "max_barrage_observations",
+        "max_distinct_symbols"
+      ],
+      "properties": {
+        "max_ir_nodes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_ir_depth": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_profile_observations": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_barrage_observations": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_distinct_symbols": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "categories": {
+      "type": "array",
+      "minItems": 7,
+      "maxItems": 7,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "label_ru",
+          "label_en",
+          "focus",
+          "measures"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "mechanics",
+              "muhanica",
+              "functionalator",
+              "aplyukator",
+              "delocator",
+              "conversioner",
+              "barrage"
+            ]
+          },
+          "label_ru": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label_en": {
+            "type": "string",
+            "minLength": 1
+          },
+          "focus": {
+            "type": "string",
+            "minLength": 1
+          },
+          "measures": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          },
+          "qualification": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "difference_contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "compares",
+        "ignores",
+        "exact_symbol_comparison",
+        "symbol_limit",
+        "fail_on_symbol_truncation"
+      ],
+      "properties": {
+        "schema": {
+          "const": "reaper.language-function-diff/v1"
+        },
+        "compares": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ignores": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "exact_symbol_comparison": {
+          "const": true
+        },
+        "symbol_limit": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "fail_on_symbol_truncation": {
+          "const": true
+        }
+      }
+    },
+    "maturity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "python_reference_api",
+        "reaper_source_keywords",
+        "vm_intrinsics",
+        "native_c17_backend",
+        "natural_language_nlp"
+      ],
+      "properties": {
+        "python_reference_api": {
+          "const": "implemented"
+        },
+        "reaper_source_keywords": {
+          "const": "not_added"
+        },
+        "vm_intrinsics": {
+          "const": "not_added"
+        },
+        "native_c17_backend": {
+          "const": "not_claimed"
+        },
+        "natural_language_nlp": {
+          "const": "not_implemented"
+        }
+      }
+    }
+  }
+}

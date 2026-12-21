@@ -1,0 +1,13 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "hope-you-rise-sprite-animation-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "domain-integration-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "reaper",
+    "c"
+  ],
+  "rationale": "Reaper owns combat-to-motion policy and application orchestration; C17 owns the bounded sprite-atlas rasterizer and deterministic frame-clip execution. The presentation layer consumes combat snapshots and does not duplicate world state. Python is excluded from implementation, tests, generators and build steps."
+}
