@@ -2,20 +2,44 @@
 
 | Component | Current scope | Status |
 |---|---|---|
+| Static resource ownership | source-flow checking for known file/FFI/Pytyliki/region owners: copy, move, use-after-release, leak, overwrite, branch and loop diagnostics | partial; only tracked builtins and implemented AST flow forms; not arbitrary pointer or whole-program proof |
+| Borrow/lifetime contracts | existing Region/RegionReference runtime scopes plus tracked-owner flow and explicit lease APIs in dynamic/native boundaries | partial; runtime and restricted static checks; full source borrow checker across every expression/backend is not complete |
+| Refinement / indexed contracts | bounded predicate validation and value-bound slice witnesses; indexed `Fin n`/`Vec n` vectors in Haskell conformance | partial; not unrestricted dependent types or a theorem prover |
+| Imported module contracts | non-executing import graph scan with export signatures, per-module diagnostics, source hashes and transitive effect closure | partial; handles resolved source graph; dynamic code loading and all runtime reflection are outside the graph |
+| Dynamic call registry | registered symbol/signature, parameter/result type validators, explicit ownership modes, effect list and fail-closed dispatch | partial; host/runtime registry; unknown targets fail closed only where calls use the registry |
+| Native effect enforcement | DAK operation→resource/right map and capability-ledger reservation/commit; Pytyliki generation-checked resource handles | partial; protected native call paths must route through DAK/adapter; source declaration is never authority |
 | Python runtime | lexer, parser, interpreter, CLI, REPL, modules | available |
+| Diptera syntax runtime v1 | Seven bounded source builtins plus allocation-free C17 companion helpers | reference runtime + C17 companion; native source lowering not implemented |
 | Reaper Pattern System (RPS) | pattern values, transactional captures, scans, text transformations and bounded tables | design proposal; not implemented |
 | Static type analysis | conservative AST inference, numeric/operator checks, collection/index checks, mutability and call-arity diagnostics | partial; built into `reaper --check`, Studio and LSP; static-only, no source execution |
+| Compiler contract v2 | canonical type/source-map/diagnostic/Typed AST/IR schemas plus Reaper-native structural validators and shape tests | structural validation added; CI pending; semantic producers, SSA verifier and backend consumers are not yet integrated |
+| Hollow v1 | reason-carrying absence record helpers, validation, explicit lossy Option conversion | Reaper standard-library module and example added; static `Hollow<T>` and CI qualification pending |
+| Result / Option values | `Ok`/`Err`, `Some`/`None`, mapping and bounded composition | reference runtime/VM-tested; generic static enforcement and native parity remain partial |
+| Pattern matching | literal/binding/list/map/variant pattern parser helper | planned; `_match_statement` is not wired into the main parser dispatcher |
+| Generics | generic function signature parsing and unification helpers | partial; end-to-end constraint checking, Typed AST/IR and monomorphization pending |
+| Live stream scheduler | bounded stream graph, channels, backpressure, cancellation and structured Task scopes | specified; current fused single-pass stream is not a live async/concurrent scheduler |
+| Async / structured concurrency | Task scopes, cooperative cancellation, bounded channels and worker-pool target contract | specified; no general language-level async executor is shipped |
+| Macro expansion | hygienic AST expansion provenance, expansion budgets and deterministic output | specified; expansion stage is not implemented |
+| Incremental module compiler | content-addressed stage graph and dependency invalidation | specified; existing native cache remains single-source |
 | Engine Foundry | twenty Reaper engine profile operations, bounded caller-owned registry, lifecycle gates and cooperative reference dispatch | reference-runtime partial; native/privileged backends pending |
+| Reaper Game Engine Roadmap 0–100 | 101 Reaper-authored work-item contracts, stable IDs, dependency validation and maturity inventory | catalog/policy only; not a game-engine runtime |
+| Reaper Game Engine Logic v1 | 25 Reaper functions for bounded fixed-step, collision, input, hitstop, animation, render/audio intents, replay, rollback, snapshots, scripts, AI, progression and telemetry | executable pure logic/validation; host device and privileged mechanisms remain external |
+| Reaper Game Native Mechanisms v1 | Fixed-point OBB rigid-body solver plus Reaper GPU, audio, focused input, network, HMAC and durable-store contracts; C17 host ABI adds capability-gated GPU/audio/sync operations | Reaper solver executable in the reference tree-walk/VM; native device and OS adapters are not yet qualified |
 | Quotas/resources | steps, calls, collections, text, heap, open handles | reference runtime |
 | Execution Trace v1 | bounded source-mapped C17 event ledger for compiler/runtime stages | implemented native API; frontend/VM/backend emission hooks pending |
 | Division | Euclidean divmod, quotient/remainder, divisibility | implemented |
+| Seadlow Abstract Image Field v1 | decoded grayscale raster to occupancy, density, dominant-direction and interference bitplanes; aggregate counters validated with popcount | native C17 API integrated into core; no OCR, no source-language builtin, no image decoder |
+| Polyflow v1 | Reaper-native typed flow graph with branch/merge dependencies, non-causal crossings, explicit feedback, stable topological order and topology-preserving compaction | semantic module and conformance fixture implemented; new source-level graph syntax and backend IR integration remain gated |
+| Fixed-width bit-plane type contracts | BitPlane<T>, BitSet<T>, BitGrid<T> plus Bitwise, Shiftable, PopCount and UnsignedBitWord traits | Reaper-native type descriptor validation; executable source operators and native generic lowering remain gated |
 | Allocation | partition/split, distribute, weighted allocation | implemented |
 | Audit/governance | explicit grants, HMAC scope, TTL/revocation | reference runtime |
-| Rivet composition | Reaper-native catalogue, dependency closure, deterministic ordering, profile/capability/conflict checks and permission inventory | partial; planning only, no project source emission or package backend |
+| Rivet composition | Reaper-native catalogue, dependency closure, deterministic ordering, profile/capability/conflict checks and permission inventory | partial; planning only, no generated project source |
+| Package Manager v1 | strict manifest and file allowlist, local dependency graph, deterministic SHA-256 lockfile, reproducible `.rpk` source bundles, atomic content-addressed cache installation | partial; offline/local only; runtime import resolution, registry trust, signatures and native build integration remain open |
 | Studio | Windows editor/debugger, command palette, MCU profile and hardware-boundary overview | desktop app; no live device inspector |
 | Studio Adaptive Experience v1 | 25 Reaper-native policy contracts for ephemeral/context UI, intent previews, semantic/spatial state, agent transparency, multimodal gating, privacy, snapshots, eco budgets and WAL-gated rollback | reference-runtime policy implemented; native renderer, sensors, device transport, durable store and rollback executor remain host-adapter work |
+| Reaper UI Runtime v1 | Bounded retained scene graph, primitive renderer ABI, absolute/row/column/grid layout, SVG reference output, paint-order hit testing, focus traversal, accessibility metadata and semantic themes | C17 scene core and SVG renderer implemented; clipping, text shaping, input/event services, GPU and native platform hosts pending |
 | CODEX-66 | searchable 66-item native feature catalogue with JSON export and maturity labels | implemented metadata/UI; feature statuses remain evidence-based |
-| Native C17 | lexer, expression Pratt parser, owned AST, checked integer IR v2 with i8/u8/i16/u16/i32/u32/u64 scalar descriptors, constant folding, limited AOT lowering and operand-valued lazy `and`/`or` for matching scalar integer/boolean types | partial |
+| Native C17 | lexer, expression Pratt parser, owned AST, checked integer IR v2 with i8/u8/i16/u16/i32/u32/u64 scalar descriptors, constant folding, limited AOT lowering, operand-valued lazy `and`/`or`, and a bounded host C17 Typed IR slice with one single-block i64/u32 function and typed i64/u32 parameters | partial |
 | Native Store intrinsics v1 | Twelve bounded host operations, StoreHost ABI, payload, handle and transaction contract | specification only; no native source lowering or SQLite adapter |
 | VOLT//15 native backend | fifteen C17 handlers, immutable registry, versioned context/result ABI, intrinsic-gated dispatch, bounded JSON/HTML serializers | native backend slice; source-language lowering not yet implemented |
 | Programming Code Engine | PCE-001…PCE-020 capability registry, shared compiler-stage vocabulary and cross-repo ownership map | registry implemented; compiler/backend parity remains partial; no general machine-code backend |
