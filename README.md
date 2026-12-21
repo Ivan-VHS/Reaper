@@ -70,6 +70,7 @@ A construct not implemented by a particular backend must not be assumed to work 
 |---|---|---|
 | Lexer, parser and semantic checks | Frontend for the supported language slice | Defined by semantic tests and conformance cases |
 | Python runtime | Reference execution semantics | Primary behavioral reference |
+| Neural learning v1 | Offline CPU reference engine with eight trainable/self-organizing model families | Partial; no GPU, native backend or `.rpr`/Studio integration |
 | CLI and REPL | Check, run, inspect and report | Python package entry points |
 | Reaper Studio | Tk desktop IDE for .rpr and .ka | IDE availability does not imply backend parity |
 | LSP and DAP | Editor protocol services | Capabilities are tracked separately |
@@ -140,6 +141,15 @@ The Makefile also exposes the standard CMake flow:
 make build
 make test
 ~~~
+
+## First-party neural learning
+
+Reaper includes an offline CPU neural-learning engine with eight model families: Balam, Chinch Sopio-M, JJUUy, Bell AMI, U men YART, Soni Spros, Pbravanchio and EVANJELLY. It provides local automatic differentiation, mini-batch training, Adam/SGD and JSON checkpoints without external AI services. See [Neural Frameworks v1](docs/NEURAL_FRAMEWORKS_V1.md).
+
+```sh
+reaper-neural catalog
+reaper-neural self-test
+```
 
 ## CLI reference
 
