@@ -27,6 +27,26 @@ The objective is not to replace every grammar with Reaper syntax. It is to remov
 
 A repository cannot silently select a third language for new general product logic. A domain-specific native implementation already established in a repository may remain as a declared, isolated exception until a verified migration exists. Existing C/C++/Python/JavaScript support tools are compatibility/bootstrap material where the repository's own agreement says so; a manifest does not make them production-ready.
 
+## 2.1 Five canonical language tracks
+
+The five product-level language identities are defined by the [VHS Language Work Router v1.1](LANGUAGE_WORK_ROUTER_V1.md). This catalog is deliberately separate from the four-project compiler/interchange federation below: a catalog entry identifies ownership and design intent; it does not claim that a parser, runtime or backend is shipped.
+
+| Language | Canonical identity | Repository | Current implementation boundary |
+|---|---|---|---|
+| **Pytyliki** | Low-level systems language | Pytyliki | Native C11 core and bounded structural hardware syntax exist; complete language semantics, typed lowering and physical backend remain incomplete |
+| **Oplag** | Cloud-oriented language | OPlague | OPLAG .oplag v1 compiles static platform declarations to JSON; no live cloud provider, network control plane or deployment backend |
+| **Ventu** | Syntax-oriented language | VentuSample | VENTU .vnt is specified as a typed audio-graph language; its parser/runtime are not shipped |
+| **Reaper** | General-purpose systems language | Reaper | Bounded reference parser and bytecode VM exist; native AOT and some semantic/tooling parity remain partial |
+| **Ynifed** | Decision-context language | Ynifed | Archive/domain model and host CLI exist; no dedicated Ynifed grammar/parser/runtime is shipped |
+
+### Separate companion and inspection surfaces
+
+- OPlague's **OPL (.opl)** is a read-only inspection DSL. It is not **Oplag (.oplag)**, the cloud-oriented language track.
+- VentuSample's **Ventu Audio Script (.vas)** is a bounded offline-DSP companion DSL. It is not the VENTU **.vnt** grammar. Sonic Language is descriptive metadata, not an executable parser.
+- Iron Syntax and PFL are Pytyliki-owned syntax/API surfaces, not extra general-purpose language tracks.
+- Reaper .rpr source contracts stored in Ynifed remain Reaper artifacts. Their static checks do not establish execution by a Reaper parser/runtime or by Ynifed.
+
+The four-project federation below continues to describe the current compiler/interchange edges and their evidence maturity. It is not a count of every language identity in the broader work catalog.
 ## 3. Repository ownership map
 
 | Repository | Reaper owns | Pytyliki owns | Preservation boundary |
