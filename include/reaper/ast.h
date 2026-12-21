@@ -5,6 +5,7 @@
 #define REAPER_PARSE_MAX_DEPTH 256u
 
 #include "reaper/lexer.h"
+#include "reaper/memory.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -61,16 +62,16 @@ typedef struct ReaperAst {
     uint32_t root;
     size_t source_bytes;
 } ReaperAst;
-
-typedef struct ReaperParseError {
-    char message[256];
-    size_t line;
-    size_t column;
-} ReaperParseError;
-
-/* Parse one expression; AST text and nodes are owned by the returned AST. */
-int reaper_parse_expression(
+typedef struct { char message[256]; size_t line; size_t column; } ReaperParseError;
+int reaper_parse_expression(const ReaperTokenArray *tokens, ReaperAst *out, ReaperParseError *error);
+/*
+ * Arena-backed result: nodes/text belong to the caller's arena. Do not pass
+ * the returned AST to reaper_ast_free(); reset/destroy the arena instead.
+ * A failed parse rewinds the arena to its entry mark.
+ */
+int reaper_parse_expression_in_arena(
     const ReaperTokenArray *tokens,
+    ReaperArena *arena,
     ReaperAst *out,
     ReaperParseError *error
 );

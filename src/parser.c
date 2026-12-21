@@ -5,50 +5,164 @@
 #include <stdlib.h>
 #include <string.h>
 
-typedef struct Parser {
+typedef struct {
     const ReaperTokenArray *tokens;
     size_t pos;
     unsigned depth;
     ReaperAst *ast;
     ReaperParseError *error;
+    ReaperArena *arena;
 } Parser;
 
-static const ReaperToken *peek(const Parser *parser) {
-    if (parser == NULL || parser->tokens == NULL ||
-        parser->pos >= parser->tokens->length) return NULL;
-    return &parser->tokens->items[parser->pos];
-}
-
-static int token_is(const Parser *parser, const char *text) {
-    const ReaperToken *token = peek(parser);
-    return token != NULL && text != NULL && strcmp(token->text, text) == 0;
-}
-
-static int set_error(Parser *parser, const char *message) {
-    if (parser != NULL && parser->error != NULL &&
-        parser->error->message[0] == '\0') {
-        const ReaperToken *token = peek(parser);
-        if (token == NULL && parser->tokens != NULL &&
-            parser->tokens->length != 0U)
-            token = &parser->tokens->items[parser->tokens->length - 1U];
-        (void)snprintf(parser->error->message,
-            sizeof parser->error->message, "%s",
-            message != NULL ? message : "parser error");
-        parser->error->line = token != NULL ? token->line : 1U;
-        parser->error->column = token != NULL ? token->column : 1U;
+static void clear_ast(ReaperAst *ast)
+{
+    if (ast == NULL) {
+        return;
     }
+
+    memset(ast, 0, sizeof(*ast));
+    ast->root = REAPER_AST_NO_NODE;
+}
+
+static int set_error(Parser *parser, const char *message)
+{
+    if (parser->error != NULL) {
+        size_t index = parser->pos < parser->tokens->length
+            ? parser->pos
+            : parser->tokens->length - 1u;
+        const ReaperToken *token = &parser->tokens->items[index];
+
+        (void)snprintf(
+            parser->error->message,
+            sizeof(parser->error->message),
+            "%s",
+            message
+        );
+        parser->error->line = token->line;
+        parser->error->column = token->column;
+    }
+
     return 0;
 }
 
-static char *copy_text(const char *text) {
-    size_t length;
+static void set_external_error(
+    ReaperParseError *error,
+    const char *message)
+{
+    if (error == NULL) {
+        return;
+    }
+
+    (void)snprintf(error->message, sizeof(error->message), "%s", message);
+    error->line = 1u;
+    error->column = 1u;
+}
+
+static const ReaperToken *peek(Parser *parser)
+{
+    return parser->pos < parser->tokens->length
+        ? &parser->tokens->items[parser->pos]
+        : NULL;
+}
+
+static int token_is(Parser *parser, const char *text)
+{
+    const ReaperToken *token = peek(parser);
+    return token != NULL && strcmp(token->text, text) == 0;
+}
+
+static int reserve_nodes(Parser *parser)
+{
+    size_t new_capacity;
+    size_t bytes;
+    ReaperAstNode *new_items;
+
+    if (parser->ast->length < parser->ast->capacity) {
+        return 1;
+    }
+
+    if (parser->ast->capacity == 0u) {
+        new_capacity = 16u;
+    } else {
+        if (parser->ast->capacity > SIZE_MAX / 2u) {
+            return 0;
+        }
+        new_capacity = parser->ast->capacity * 2u;
+    }
+
+    if (new_capacity > SIZE_MAX / sizeof(*parser->ast->items)) {
+        return 0;
+    }
+    bytes = new_capacity * sizeof(*parser->ast->items);
+
+    if (parser->arena != NULL) {
+        void *allocation = NULL;
+        ReaperMemoryStatus status = reaper_arena_alloc(
+            parser->arena,
+            bytes,
+            _Alignof(ReaperAstNode),
+            &allocation
+        );
+
+        if (status != REAPER_MEMORY_OK) {
+            return 0;
+        }
+        new_items = (ReaperAstNode *)allocation;
+        if (parser->ast->length > 0u) {
+            memcpy(
+                new_items,
+                parser->ast->items,
+                parser->ast->length * sizeof(*new_items)
+            );
+        }
+    } else {
+        new_items = (ReaperAstNode *)realloc(
+            parser->ast->items,
+            bytes
+        );
+        if (new_items == NULL) {
+            return 0;
+        }
+    }
+
+    parser->ast->items = new_items;
+    parser->ast->capacity = new_capacity;
+    return 1;
+}
+
+static char *copy_node_text(Parser *parser, const char *text)
+{
+    size_t length = text != NULL ? strlen(text) : 0u;
     char *copy;
-    if (text == NULL) text = "";
-    length = strlen(text);
-    if (length == SIZE_MAX) return NULL;
-    copy = malloc(length + 1U);
-    if (copy == NULL) return NULL;
-    memcpy(copy, text, length + 1U);
+
+    if (length == SIZE_MAX) {
+        return NULL;
+    }
+
+    if (parser->arena != NULL) {
+        void *allocation = NULL;
+        ReaperMemoryStatus status = reaper_arena_alloc(
+            parser->arena,
+            length + 1u,
+            1u,
+            &allocation
+        );
+
+        if (status != REAPER_MEMORY_OK) {
+            return NULL;
+        }
+        copy = (char *)allocation;
+    } else {
+        copy = (char *)malloc(length + 1u);
+        if (copy == NULL) {
+            return NULL;
+        }
+    }
+
+    if (length > 0u) {
+        memcpy(copy, text, length);
+    }
+    copy[length] = '\0';
     return copy;
 }
 
@@ -61,50 +175,37 @@ static uint32_t add_node(
     size_t line,
     size_t column,
     size_t byte_start,
-    size_t byte_end
-) {
-    size_t next_capacity;
-    ReaperAstNode *next_items;
-    char *owned_text;
+    size_t byte_end)
+{
+    char *copy;
+    uint32_t identifier;
 
-    if (parser == NULL || parser->ast == NULL ||
-        parser->ast->length >= UINT32_MAX ||
-        byte_start > byte_end || byte_end > parser->ast->source_bytes)
+    if (parser->ast->length >= (size_t)UINT32_MAX ||
+        !reserve_nodes(parser)) {
         return REAPER_AST_NO_NODE;
-
-    if (parser->ast->length == parser->ast->capacity) {
-        next_capacity = parser->ast->capacity == 0U
-            ? 16U : parser->ast->capacity * 2U;
-        if (next_capacity < parser->ast->capacity ||
-            next_capacity > SIZE_MAX / sizeof *parser->ast->items)
-            return REAPER_AST_NO_NODE;
-        next_items = realloc(parser->ast->items,
-            next_capacity * sizeof *parser->ast->items);
-        if (next_items == NULL) return REAPER_AST_NO_NODE;
-        parser->ast->items = next_items;
-        parser->ast->capacity = next_capacity;
     }
 
-    owned_text = copy_text(text);
-    if (owned_text == NULL) return REAPER_AST_NO_NODE;
-
-    {
-        const uint32_t id = (uint32_t)parser->ast->length;
-        parser->ast->items[parser->ast->length++] = (ReaperAstNode){
-            .kind = kind,
-            .left = left,
-            .right = right,
-            .text = owned_text,
-            .line = line,
-            .column = column,
-            .byte_start = byte_start,
-            .byte_end = byte_end
-        };
-        return id;
+    copy = copy_node_text(parser, text);
+    if (copy == NULL) {
+        return REAPER_AST_NO_NODE;
     }
+
+    identifier = (uint32_t)parser->ast->length;
+    parser->ast->items[parser->ast->length++] = (ReaperAstNode){
+        .kind = kind,
+        .left = left,
+        .right = right,
+        .text = copy,
+        .line = line,
+        .column = column,
+        .byte_start = byte_start,
+        .byte_end = byte_end
+    };
+    return identifier;
 }
 
-static int precedence(const char *text) {
+static int precedence(const char *text)
+{
     if (strcmp(text, "::") == 0) return 1;
     if (strcmp(text, "??") == 0) return 2;
     if (strcmp(text, "or") == 0 || strcmp(text, "||") == 0) return 3;
@@ -119,420 +220,347 @@ static int precedence(const char *text) {
     if (strcmp(text, "+") == 0 || strcmp(text, "-") == 0 ||
         strcmp(text, "+%") == 0 || strcmp(text, "+|") == 0) return 11;
     if (strcmp(text, "*") == 0 || strcmp(text, "/") == 0 ||
-        strcmp(text, "%") == 0 || strcmp(text, "//") == 0) return 12;
+        strcmp(text, "%") == 0) return 12;
     if (strcmp(text, "**") == 0) return 13;
     return 0;
 }
 
 static uint32_t parse_bp(Parser *parser, int min_binding_power);
 
-static int reserve_ids(uint32_t **items, size_t *capacity, size_t count) {
-    size_t next_capacity;
-    uint32_t *next_items;
-    if (items == NULL || capacity == NULL) return 0;
-    if (count < *capacity) return 1;
-    next_capacity = *capacity == 0U ? 8U : *capacity * 2U;
-    if (next_capacity < *capacity ||
-        next_capacity > SIZE_MAX / sizeof **items) return 0;
-    next_items = realloc(*items, next_capacity * sizeof **items);
-    if (next_items == NULL) return 0;
-    *items = next_items;
-    *capacity = next_capacity;
-    return 1;
-}
-
-static uint32_t build_sequence(
-    Parser *parser,
-    const uint32_t *items,
-    size_t count
-) {
-    uint32_t next = REAPER_AST_NO_NODE;
-    for (size_t i = count; i > 0U; --i) {
-        const uint32_t child_id = items[i - 1U];
-        const ReaperAstNode *child;
-        size_t byte_end;
-        size_t line;
-        size_t column;
-        if (child_id >= parser->ast->length) return REAPER_AST_NO_NODE;
-        child = &parser->ast->items[child_id];
-        byte_end = next == REAPER_AST_NO_NODE
-            ? child->byte_end : parser->ast->items[next].byte_end;
-        line = child->line;
-        column = child->column;
-        next = add_node(parser, REAPER_AST_SEQUENCE, "",
-            child_id, next, line, column, child->byte_start, byte_end);
-        if (next == REAPER_AST_NO_NODE) {
-            (void)set_error(parser, "out of memory building AST sequence");
-            return next;
-        }
-    }
-    return next;
-}
-
-static uint32_t parse_delimited_values(Parser *parser, const char *closing) {
-    uint32_t *values = NULL;
-    size_t count = 0U;
-    size_t capacity = 0U;
-    uint32_t sequence;
-    size_t start_byte = 0U;
-
-    if (token_is(parser, closing)) return REAPER_AST_NO_NODE;
-    for (;;) {
-        uint32_t value = parse_bp(parser, 1);
-        if (value == REAPER_AST_NO_NODE) {
-            free(values);
-            return value;
-        }
-        if (!reserve_ids(&values, &capacity, count)) {
-            free(values);
-            (void)set_error(parser, "out of memory collecting expression values");
-            return REAPER_AST_NO_NODE;
-        }
-        values[count++] = value;
-        if (token_is(parser, ",")) {
-            ++parser->pos;
-            if (token_is(parser, closing)) break;
-            continue;
-        }
-        break;
-    }
-
-    sequence = build_sequence(parser, values, count);
-    free(values);
-    if (sequence == REAPER_AST_NO_NODE && count != 0U) return sequence;
-    (void)start_byte;
-    return sequence;
-}
-
-static uint32_t parse_primary(Parser *parser) {
+static uint32_t parse_primary(Parser *parser)
+{
     const ReaperToken *token = peek(parser);
     ReaperAstKind kind;
-    uint32_t id;
 
     if (token == NULL) {
-        (void)set_error(parser, "expected an expression");
+        return REAPER_AST_NO_NODE;
+    }
+
+    if (token_is(parser, "-") || token_is(parser, "+") ||
+        token_is(parser, "!") || token_is(parser, "not") ||
+        token_is(parser, "~")) {
+        char operation[16];
+        size_t operation_length = strlen(token->text);
+        size_t line = token->line;
+        size_t column = token->column;
+        uint32_t right;
+        uint32_t identifier;
+
+        if (operation_length >= sizeof(operation)) {
+            return REAPER_AST_NO_NODE;
+        }
+
+        memcpy(operation, token->text, operation_length + 1u);
+        ++parser->pos;
+        right = parse_bp(parser, 10);
+        if (right == REAPER_AST_NO_NODE) {
+            return right;
+        }
+
+        identifier = add_node(
+            parser,
+            REAPER_AST_UNARY,
+            operation,
+            right,
+            REAPER_AST_NO_NODE,
+            line,
+            column,
+            token->byte_start,
+            parser->ast->items[right].byte_end
+        );
+        if (identifier == REAPER_AST_NO_NODE) {
+            set_error(parser, "out of memory building AST");
+        }
+        return identifier;
+    }
+
+    if (token_is(parser, "(")) {
+        const ReaperToken *opening = token;
+        size_t byte_start = opening->byte_start;
+        size_t line = opening->line;
+        size_t column = opening->column;
+        uint32_t identifier;
+
+        ++parser->pos;
+        identifier = parse_bp(parser, 1);
+        if (identifier == REAPER_AST_NO_NODE) {
+            return identifier;
+        }
+
+        if (!token_is(parser, ")")) {
+            set_error(parser, "expected ')' to close expression");
+            return REAPER_AST_NO_NODE;
+        }
+
+        token = peek(parser);
+        parser->ast->items[identifier].byte_start = byte_start;
+        parser->ast->items[identifier].byte_end = token->byte_end;
+        parser->ast->items[identifier].line = line;
+        parser->ast->items[identifier].column = column;
+        ++parser->pos;
+        return identifier;
+    }
+
+    if (token->kind == REAPER_TOK_CATALOG_OPERATOR) {
+        set_error(
+            parser,
+            "catalogue operator is reserved; executable semantics are not registered"
+        );
+        return REAPER_AST_NO_NODE;
+    }
+
+    if (token->kind == REAPER_TOK_NUMBER) {
+        kind = strchr(token->text, '.') != NULL
+            ? REAPER_AST_DECIMAL
+            : REAPER_AST_INTEGER;
+    } else if (token->kind == REAPER_TOK_STRING) {
+        kind = REAPER_AST_STRING;
+    } else if (token->kind == REAPER_TOK_IDENTIFIER) {
+        kind = REAPER_AST_IDENTIFIER;
+    } else if (token->kind == REAPER_TOK_KEYWORD &&
+               (strcmp(reaper_token_canonical_text(token), "true") == 0 ||
+                strcmp(reaper_token_canonical_text(token), "false") == 0)) {
+        kind = REAPER_AST_BOOLEAN;
+    } else if (token->kind == REAPER_TOK_KEYWORD &&
+               strcmp(reaper_token_canonical_text(token), "nothing") == 0) {
+        kind = REAPER_AST_NULL;
+    } else {
+        set_error(
+            parser,
+            "expected a literal, identifier, or parenthesized expression"
+        );
         return REAPER_AST_NO_NODE;
     }
 
     {
-        const char *canonical = reaper_token_canonical_text(token);
-        const int is_unary_operator =
-            strcmp(token->text, "-") == 0 ||
-            strcmp(token->text, "+") == 0 ||
-            strcmp(token->text, "!") == 0 ||
-            strcmp(token->text, "~") == 0 ||
-            (token->kind == REAPER_TOK_KEYWORD &&
-             strcmp(canonical, "not") == 0);
-        if (is_unary_operator) {
-        char *operator_text = copy_text(canonical);
-        const size_t line = token->line;
-        const size_t column = token->column;
-        const size_t byte_start = token->byte_start;
-        uint32_t operand;
-        if (operator_text == NULL) {
-            (void)set_error(parser, "out of memory copying unary operator");
-            return REAPER_AST_NO_NODE;
-        }
-        ++parser->pos;
-        operand = parse_bp(parser, 10);
-        if (operand == REAPER_AST_NO_NODE) {
-            free(operator_text);
-            return operand;
-        }
-        id = add_node(parser, REAPER_AST_UNARY, operator_text, operand,
-            REAPER_AST_NO_NODE, line, column, byte_start,
-            parser->ast->items[operand].byte_end);
-        free(operator_text);
-        if (id == REAPER_AST_NO_NODE)
-            (void)set_error(parser, "out of memory building unary expression");
-        return id;
-        }
-    }
+        uint32_t identifier = add_node(
+            parser,
+            kind,
+            token->text,
+            REAPER_AST_NO_NODE,
+            REAPER_AST_NO_NODE,
+            token->line,
+            token->column,
+            token->byte_start,
+            token->byte_end
+        );
 
-    if (token_is(parser, "(")) {
-        const size_t byte_start = token->byte_start;
-        const size_t line = token->line;
-        const size_t column = token->column;
-        uint32_t expression;
-        ++parser->pos;
-        expression = parse_bp(parser, 1);
-        if (expression == REAPER_AST_NO_NODE) return expression;
-        if (!token_is(parser, ")")) {
-            (void)set_error(parser, "expected ')' to close expression");
-            return REAPER_AST_NO_NODE;
+        if (identifier == REAPER_AST_NO_NODE) {
+            set_error(parser, "out of memory building AST");
+            return identifier;
         }
-        token = peek(parser);
-        parser->ast->items[expression].byte_start = byte_start;
-        parser->ast->items[expression].byte_end = token->byte_end;
-        parser->ast->items[expression].line = line;
-        parser->ast->items[expression].column = column;
-        ++parser->pos;
-        return expression;
-    }
 
-    if (token_is(parser, "[")) {
-        const size_t byte_start = token->byte_start;
-        const size_t line = token->line;
-        const size_t column = token->column;
-        uint32_t sequence;
-        size_t byte_end;
         ++parser->pos;
-        sequence = parse_delimited_values(parser, "]");
-        if (parser->error != NULL && parser->error->message[0] != '\0')
-            return REAPER_AST_NO_NODE;
-        if (!token_is(parser, "]")) {
-            (void)set_error(parser, "expected ']' to close list literal");
-            return REAPER_AST_NO_NODE;
-        }
-        token = peek(parser);
-        byte_end = token->byte_end;
-        ++parser->pos;
-        id = add_node(parser, REAPER_AST_LIST, "", sequence,
-            REAPER_AST_NO_NODE, line, column, byte_start, byte_end);
-        if (id == REAPER_AST_NO_NODE)
-            (void)set_error(parser, "out of memory building list literal");
-        return id;
+        return identifier;
     }
-
-    if (token->kind == REAPER_TOK_CATALOG_OPERATOR) {
-        (void)set_error(parser,
-            "catalogue operator is reserved; executable semantics are not registered");
-        return REAPER_AST_NO_NODE;
-    }
-    if (token->kind == REAPER_TOK_NUMBER)
-        kind = strchr(token->text, '.') != NULL
-            ? REAPER_AST_DECIMAL : REAPER_AST_INTEGER;
-    else if (token->kind == REAPER_TOK_STRING)
-        kind = REAPER_AST_STRING;
-    else if (token->kind == REAPER_TOK_IDENTIFIER)
-        kind = REAPER_AST_IDENTIFIER;
-    else if (token->kind == REAPER_TOK_KEYWORD &&
-        (strcmp(reaper_token_canonical_text(token), "true") == 0 ||
-         strcmp(reaper_token_canonical_text(token), "false") == 0))
-        kind = REAPER_AST_BOOLEAN;
-    else if (token->kind == REAPER_TOK_KEYWORD &&
-        strcmp(reaper_token_canonical_text(token), "nothing") == 0)
-        kind = REAPER_AST_NULL;
-    else {
-        (void)set_error(parser,
-            "expected a literal, identifier, list, or parenthesized expression");
-        return REAPER_AST_NO_NODE;
-    }
-
-    id = add_node(parser, kind,
-        token->kind == REAPER_TOK_KEYWORD
-            ? reaper_token_canonical_text(token) : token->text,
-        REAPER_AST_NO_NODE, REAPER_AST_NO_NODE,
-        token->line, token->column, token->byte_start, token->byte_end);
-    if (id == REAPER_AST_NO_NODE) {
-        (void)set_error(parser, "out of memory building AST");
-        return id;
-    }
-    ++parser->pos;
-    return id;
 }
 
-static uint32_t parse_bp(Parser *parser, int min_binding_power) {
-    uint32_t lhs;
+static uint32_t parse_bp(Parser *parser, int min_binding_power)
+{
+    uint32_t left;
+
     if (++parser->depth > REAPER_PARSE_MAX_DEPTH) {
         --parser->depth;
-        (void)set_error(parser, "expression nesting limit exceeded");
+        set_error(parser, "expression nesting limit exceeded");
         return REAPER_AST_NO_NODE;
     }
 
-    lhs = parse_primary(parser);
-    if (lhs == REAPER_AST_NO_NODE) {
+    left = parse_primary(parser);
+    if (left == REAPER_AST_NO_NODE) {
         --parser->depth;
-        return lhs;
+        return left;
     }
 
     for (;;) {
-        const ReaperToken *token = peek(parser);
-        if (token == NULL) break;
+        const ReaperToken *operation = peek(parser);
+        const char *name;
+        size_t line;
+        size_t column;
+        int binding_power;
+        int next_binding_power;
+        uint32_t right;
+        uint32_t combined;
 
-        /* Postfix calls and indexing bind more tightly than every infix op. */
-        if (strcmp(token->text, "(") == 0) {
-            const size_t line = parser->ast->items[lhs].line;
-            const size_t column = parser->ast->items[lhs].column;
-            const size_t byte_start = parser->ast->items[lhs].byte_start;
-            uint32_t arguments;
-            size_t byte_end;
-            ++parser->pos;
-            arguments = parse_delimited_values(parser, ")");
-            if (parser->error != NULL && parser->error->message[0] != '\0') {
-                --parser->depth;
-                return REAPER_AST_NO_NODE;
-            }
-            if (!token_is(parser, ")")) {
-                --parser->depth;
-                (void)set_error(parser, "expected ')' after call arguments");
-                return REAPER_AST_NO_NODE;
-            }
-            token = peek(parser);
-            byte_end = token->byte_end;
-            ++parser->pos;
-            lhs = add_node(parser, REAPER_AST_CALL, "", lhs, arguments,
-                line, column, byte_start, byte_end);
-            if (lhs == REAPER_AST_NO_NODE) {
-                --parser->depth;
-                (void)set_error(parser, "out of memory building call expression");
-                return lhs;
-            }
-            continue;
+        if (operation == NULL) {
+            break;
         }
-
-        if (strcmp(token->text, "[") == 0) {
-            const size_t line = parser->ast->items[lhs].line;
-            const size_t column = parser->ast->items[lhs].column;
-            const size_t byte_start = parser->ast->items[lhs].byte_start;
-            uint32_t index;
-            size_t byte_end;
-            ++parser->pos;
-            index = parse_bp(parser, 1);
-            if (index == REAPER_AST_NO_NODE) {
-                --parser->depth;
-                return index;
-            }
-            if (!token_is(parser, "]")) {
-                --parser->depth;
-                (void)set_error(parser, "expected ']' after index expression");
-                return REAPER_AST_NO_NODE;
-            }
-            token = peek(parser);
-            byte_end = token->byte_end;
-            ++parser->pos;
-            lhs = add_node(parser, REAPER_AST_INDEX, "", lhs, index,
-                line, column, byte_start, byte_end);
-            if (lhs == REAPER_AST_NO_NODE) {
-                --parser->depth;
-                (void)set_error(parser, "out of memory building index expression");
-                return lhs;
-            }
-            continue;
-        }
-
-        if (token->kind == REAPER_TOK_CATALOG_OPERATOR) {
+        if (operation->kind == REAPER_TOK_CATALOG_OPERATOR) {
+            set_error(
+                parser,
+                "catalogue operator is reserved; executable semantics are not registered"
+            );
             --parser->depth;
-            (void)set_error(parser,
-                "catalogue operator is reserved; executable semantics are not registered");
             return REAPER_AST_NO_NODE;
         }
-        /* Keep |> distinct from bitwise OR in this expression frontend. */
-        if (strcmp(token->text, "|") == 0 &&
-            parser->pos + 1U < parser->tokens->length &&
-            strcmp(parser->tokens->items[parser->pos + 1U].text, ">") == 0)
+
+        /* Keep the flow token |> distinct from bitwise OR in this frontend. */
+        if (strcmp(operation->text, "|") == 0 &&
+            parser->pos + 1u < parser->tokens->length &&
+            strcmp(parser->tokens->items[parser->pos + 1u].text, ">") == 0) {
             break;
-
-        {
-            const char *canonical_operator =
-                token->kind == REAPER_TOK_KEYWORD
-                    ? reaper_token_canonical_text(token) : token->text;
-            const int binding_power = precedence(canonical_operator);
-            char *operator_text;
-            uint32_t rhs;
-            uint32_t combined;
-            size_t line;
-            size_t column;
-            size_t byte_start;
-            size_t byte_end;
-            if (binding_power < min_binding_power || binding_power == 0) break;
-
-            operator_text = copy_text(canonical_operator);
-            if (operator_text == NULL) {
-                --parser->depth;
-                (void)set_error(parser, "out of memory copying binary operator");
-                return REAPER_AST_NO_NODE;
-            }
-            line = token->line;
-            column = token->column;
-            byte_start = parser->ast->items[lhs].byte_start;
-            ++parser->pos;
-            rhs = parse_bp(parser,
-                binding_power + (strcmp(canonical_operator, "**") == 0 ? 0 : 1));
-            if (rhs == REAPER_AST_NO_NODE) {
-                free(operator_text);
-                --parser->depth;
-                return rhs;
-            }
-            byte_end = parser->ast->items[rhs].byte_end;
-            combined = add_node(parser, REAPER_AST_BINARY, operator_text,
-                lhs, rhs, line, column, byte_start, byte_end);
-            free(operator_text);
-            if (combined == REAPER_AST_NO_NODE) {
-                --parser->depth;
-                (void)set_error(parser, "out of memory building binary expression");
-                return combined;
-            }
-            lhs = combined;
         }
+
+        binding_power = precedence(operation->text);
+        if (binding_power < min_binding_power || binding_power == 0) {
+            break;
+        }
+
+        name = operation->text;
+        line = operation->line;
+        column = operation->column;
+        ++parser->pos;
+
+        next_binding_power = binding_power +
+            (strcmp(name, "**") == 0 ? 0 : 1);
+        right = parse_bp(parser, next_binding_power);
+        if (right == REAPER_AST_NO_NODE) {
+            --parser->depth;
+            return right;
+        }
+
+        combined = add_node(
+            parser,
+            REAPER_AST_BINARY,
+            name,
+            left,
+            right,
+            line,
+            column,
+            parser->ast->items[left].byte_start,
+            parser->ast->items[right].byte_end
+        );
+        if (combined == REAPER_AST_NO_NODE) {
+            set_error(parser, "out of memory building AST");
+            --parser->depth;
+            return combined;
+        }
+
+        left = combined;
     }
 
     --parser->depth;
-    return lhs;
+    return left;
+}
+
+static int parse_expression_internal(
+    const ReaperTokenArray *tokens,
+    uint32_t source_id,
+    ReaperArena *arena,
+    ReaperAst *out,
+    ReaperParseError *error)
+{
+    ReaperArenaMark arena_mark;
+    Parser parser;
+
+    (void)source_id;
+
+    if (out == NULL || tokens == NULL || tokens->items == NULL ||
+        tokens->length == 0u) {
+        clear_ast(out);
+        set_external_error(error, "tokens and output are required");
+        return 0;
+    }
+
+    if (arena != NULL) {
+        ReaperMemoryStatus status = reaper_arena_mark(arena, &arena_mark);
+        if (status != REAPER_MEMORY_OK) {
+            clear_ast(out);
+            set_external_error(error, reaper_memory_status_string(status));
+            return 0;
+        }
+    }
+
+    clear_ast(out);
+    out->source_bytes = tokens->items[tokens->length - 1u].byte_end;
+    if (error != NULL) {
+        memset(error, 0, sizeof(*error));
+    }
+
+    parser.tokens = tokens;
+    parser.pos = 0u;
+    parser.depth = 0u;
+    parser.ast = out;
+    parser.error = error;
+    parser.arena = arena;
+
+    out->root = parse_bp(&parser, 1);
+    if (out->root == REAPER_AST_NO_NODE) {
+        if (arena != NULL) {
+            (void)reaper_arena_rewind(arena, arena_mark, 0);
+            clear_ast(out);
+        } else {
+            reaper_ast_free(out);
+        }
+        return 0;
+    }
+
+    while (parser.pos < tokens->length &&
+           tokens->items[parser.pos].kind == REAPER_TOK_NEWLINE) {
+        ++parser.pos;
+    }
+
+    if (parser.pos >= tokens->length ||
+        tokens->items[parser.pos].kind != REAPER_TOK_EOF) {
+        set_error(&parser, "unexpected token after expression");
+        if (arena != NULL) {
+            (void)reaper_arena_rewind(arena, arena_mark, 0);
+            clear_ast(out);
+        } else {
+            reaper_ast_free(out);
+        }
+        return 0;
+    }
+
+    return 1;
 }
 
 int reaper_parse_expression_with_source(
     const ReaperTokenArray *tokens,
     uint32_t source_id,
     ReaperAst *out,
-    ReaperParseError *error
-) {
-    Parser parser;
-    (void)source_id;
-
-    if (out != NULL) {
-        memset(out, 0, sizeof *out);
-        out->root = REAPER_AST_NO_NODE;
-    }
-    if (error != NULL) memset(error, 0, sizeof *error);
-    if (out == NULL || tokens == NULL || tokens->items == NULL ||
-        tokens->length == 0U) {
-        if (error != NULL) {
-            (void)snprintf(error->message, sizeof error->message,
-                "tokens and output are required");
-            error->line = 1U;
-            error->column = 1U;
-        }
-        return 0;
-    }
-
-    out->source_bytes = tokens->items[tokens->length - 1U].byte_end;
-    parser = (Parser){tokens, 0U, 0U, out, error};
-    out->root = parse_bp(&parser, 1);
-    if (out->root == REAPER_AST_NO_NODE) {
-        reaper_ast_free(out);
-        return 0;
-    }
-
-    while (parser.pos < tokens->length &&
-        tokens->items[parser.pos].kind == REAPER_TOK_NEWLINE)
-        ++parser.pos;
-    if (parser.pos >= tokens->length ||
-        tokens->items[parser.pos].kind != REAPER_TOK_EOF) {
-        (void)set_error(&parser, "unexpected token after expression");
-        reaper_ast_free(out);
-        return 0;
-    }
-    return 1;
+    ReaperParseError *error)
+{
+    return parse_expression_internal(tokens, source_id, NULL, out, error);
 }
 
 int reaper_parse_expression(
     const ReaperTokenArray *tokens,
     ReaperAst *out,
-    ReaperParseError *error
-) {
-    return reaper_parse_expression_with_source(tokens, 0U, out, error);
+    ReaperParseError *error)
+{
+    return reaper_parse_expression_with_source(tokens, 0u, out, error);
 }
 
-void reaper_ast_free(ReaperAst *ast) {
-    if (ast == NULL) return;
-    for (size_t i = 0U; i < ast->length; ++i) free(ast->items[i].text);
+int reaper_parse_expression_in_arena(
+    const ReaperTokenArray *tokens,
+    ReaperArena *arena,
+    ReaperAst *out,
+    ReaperParseError *error)
+{
+    if (arena == NULL) {
+        clear_ast(out);
+        set_external_error(error, "a valid memory arena is required");
+        return 0;
+    }
+
+    return parse_expression_internal(tokens, 0u, arena, out, error);
+}
+
+void reaper_ast_free(ReaperAst *ast)
+{
+    if (ast == NULL) {
+        return;
+    }
+
+    for (size_t index = 0u; index < ast->length; ++index) {
+        free(ast->items[index].text);
+    }
     free(ast->items);
-    memset(ast, 0, sizeof *ast);
-    ast->root = REAPER_AST_NO_NODE;
+    clear_ast(ast);
 }
 
-const char *reaper_ast_kind_name(ReaperAstKind kind) {
+const char *reaper_ast_kind_name(ReaperAstKind kind)
+{
     switch (kind) {
     case REAPER_AST_INTEGER: return "integer";
     case REAPER_AST_DECIMAL: return "decimal";
@@ -542,22 +570,6 @@ const char *reaper_ast_kind_name(ReaperAstKind kind) {
     case REAPER_AST_IDENTIFIER: return "identifier";
     case REAPER_AST_UNARY: return "unary";
     case REAPER_AST_BINARY: return "binary";
-    case REAPER_AST_CALL: return "call";
-    case REAPER_AST_LIST: return "list";
-    case REAPER_AST_INDEX: return "index";
-    case REAPER_AST_SEQUENCE: return "sequence";
-    case REAPER_AST_PROGRAM: return "program";
-    case REAPER_AST_BLOCK: return "block";
-    case REAPER_AST_DECLARE_IMMUTABLE: return "declare-immutable";
-    case REAPER_AST_DECLARE_MUTABLE: return "declare-mutable";
-    case REAPER_AST_CHANGE: return "change";
-    case REAPER_AST_FUNCTION: return "function";
-    case REAPER_AST_EMIT: return "emit";
-    case REAPER_AST_YIELD: return "yield";
-    case REAPER_AST_WHEN: return "when";
-    case REAPER_AST_EACH: return "each";
-    case REAPER_AST_WHILE: return "while";
-    case REAPER_AST_EXPRESSION_STATEMENT: return "expression-statement";
     default: return "invalid";
     }
 }
