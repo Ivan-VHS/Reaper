@@ -266,6 +266,7 @@ class RVoidCodeRuntime:
         self.source_bytes = 0
         self.token_count = 0
         self.training_sources: list[str] = []
+        self.document_digests: set[str] = set()
         self._trained = False
         self.intent_model = RVoidIntentClassifier()
 
@@ -320,6 +321,7 @@ class RVoidCodeRuntime:
             self.source_bytes = 0
             self.token_count = 0
             self.training_sources.clear()
+            self.document_digests.clear()
 
         contexts_seen: set[tuple[str, ...]] = set(self._counts)
         docs = 0
@@ -337,6 +339,9 @@ class RVoidCodeRuntime:
             encoded = source.encode("utf-8")
             if len(encoded) > MAX_FILE_BYTES:
                 skipped_bytes += len(encoded)
+                continue
+            document_digest = _sha256(encoded)
+            if document_digest in self.document_digests:
                 continue
             if self.source_bytes + len(encoded) > MAX_CORPUS_BYTES:
                 raise RVoidError(f"training corpus exceeds {MAX_CORPUS_BYTES} bytes")
@@ -370,6 +375,7 @@ class RVoidCodeRuntime:
             self.document_count += 1
             self.source_bytes += len(encoded)
             self.token_count += len(tokens)
+            self.document_digests.add(document_digest)
             if len(self.training_sources) < 256 and label not in self.training_sources:
                 self.training_sources.append(label)
 
@@ -549,6 +555,7 @@ class RVoidCodeRuntime:
                 "source_bytes": self.source_bytes,
                 "tokens": self.token_count,
                 "sources": list(self.training_sources),
+                "document_sha256": sorted(self.document_digests),
             },
             "vocabulary": sorted(self.vocabulary),
             "contexts": contexts,
@@ -645,8 +652,24 @@ class RVoidCodeRuntime:
             raise RVoidError("RVoid vocabulary contains an invalid token")
         if not isinstance(contexts, list) or len(contexts) > MAX_CONTEXTS:
             raise RVoidError("RVoid context table is invalid or exceeds its limit")
-        if not isinstance(training, dict) or not isinstance(training.get("sources"), list):
+        if (
+            not isinstance(training, dict)
+            or not isinstance(training.get("sources"), list)
+            or not isinstance(training.get("document_sha256"), list)
+        ):
             raise RVoidError("RVoid training metadata is invalid")
+        digests = training["document_sha256"]
+        if (
+            len(digests) > MAX_DOCUMENTS
+            or any(
+                not isinstance(value, str)
+                or len(value) != 64
+                or any(character not in "0123456789abcdef" for character in value)
+                for value in digests
+            )
+            or len(set(digests)) != len(digests)
+        ):
+            raise RVoidError("RVoid training document digests are invalid")
 
         model = cls(model_id=model_id, order=order)
         vocab_set = set(vocabulary)
@@ -696,6 +719,9 @@ class RVoidCodeRuntime:
                 and 0 <= model.source_bytes <= MAX_CORPUS_BYTES
                 and 0 <= model.token_count <= MAX_TOKENS):
             raise RVoidError("RVoid training statistics exceed their bounds")
+        if model.document_count != len(digests):
+            raise RVoidError("RVoid document count does not match training provenance")
+        model.document_digests = set(digests)
         intent = payload.get("intent_classifier")
         if not isinstance(intent, dict):
             raise RVoidError("RVoid intent classifier data is missing")
