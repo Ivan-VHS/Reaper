@@ -4,6 +4,16 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#if defined(IVHS_NATIVE_SHARED) && defined(_WIN32)
+#  if defined(IVHS_NATIVE_BUILD)
+#    define IVHS_NATIVE_API __declspec(dllexport)
+#  else
+#    define IVHS_NATIVE_API __declspec(dllimport)
+#  endif
+#else
+#  define IVHS_NATIVE_API
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif

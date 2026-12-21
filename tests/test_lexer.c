@@ -478,10 +478,25 @@ static void test_rfs01_operator_lexing(void)
     reaper_tokens_free(&tokens);
 }
 
+static void test_zdmo_operators(void)
+{
+    const char *source = "24 +- 24 17 -- 5 8 =+ 2 7 =$= 1\n";
+    ReaperTokenArray tokens = {0};
+    ReaperLexError error = {{0}, 0u, 0u};
+    assert(reaper_lex(source, &tokens, &error));
+    assert(has(&tokens, "+-", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "--", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "=+", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "=$=", REAPER_TOK_OPERATOR));
+    reaper_tokens_free(&tokens);
+}
+
 int main(void)
 {
+    test_mood_modifier_families();
     test_nested_brackets_precede_catalogue_operators();
     test_program();
+    test_zdmo_operators();
     test_token_byte_spans();
     test_escape();
     test_bad_escape();

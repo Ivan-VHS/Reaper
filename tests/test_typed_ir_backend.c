@@ -88,7 +88,8 @@ static void test_manifest_and_verified_typed_ir_emission(void) {
         REAPER_BACKEND_TIR_OP_ADD_U32 |
         REAPER_BACKEND_TIR_OP_SUB_U32 |
         REAPER_BACKEND_TIR_OP_MUL_U32 |
-        REAPER_BACKEND_TIR_OP_DIV_U32;
+        REAPER_BACKEND_TIR_OP_DIV_U32 |
+        REAPER_BACKEND_TIR_OP_PARAMETER;
     ReaperImportError error;
     char generated[8192];
     size_t generated_bytes = 0u;
@@ -135,19 +136,27 @@ static void test_malformed_ir_fails_closed(void) {
     assert(error.instruction_index == 2u);
 }
 
-static void test_unsupported_function_signature_fails_closed(void) {
-    ReaperTypedIrParameter parameter = { 9u, "input", 1u, 3u };
+static void test_unsupported_parameter_type_fails_closed(void) {
+    ReaperTypedIrType extended_types[3];
+    memcpy(extended_types, types, sizeof types);
+    extended_types[2] = (ReaperTypedIrType){
+        2u, REAPER_TIR_TYPE_F64, REAPER_TIR_TYPE_FLAG_NONE, REAPER_TIR_NO_ID,
+        0u, 8u, 8u, 0u, 0u, 3u, "f64"
+    };
+    ReaperTypedIrParameter parameter = { 9u, "input", 2u, 3u };
     ReaperTypedIrFunction function = functions[0];
     ReaperTypedIrModule parameterized = module;
     ReaperImportError error;
-    char output[128];
+    char output[128] = "dirty";
+    size_t output_bytes = 1u;
 
     function.parameter_count = 1u;
+    parameterized.types = extended_types;
+    parameterized.type_count = 3u;
     parameterized.functions = &function;
     parameterized.parameters = &parameter;
     parameterized.parameter_count = 1u;
     assert(reaper_typed_ir_verify(&parameterized, NULL));
-    size_t output_bytes = 0u;
     assert(reaper_backend_host_c17_emit_typed_ir(
         &parameterized, output, sizeof output, &output_bytes, &error
     ) == REAPER_IMPORT_UNSUPPORTED);
@@ -171,7 +180,7 @@ static void test_output_capacity_is_bounded_and_atomic(void) {
 int main(void) {
     test_manifest_and_verified_typed_ir_emission();
     test_malformed_ir_fails_closed();
-    test_unsupported_function_signature_fails_closed();
+    test_unsupported_parameter_type_fails_closed();
     test_output_capacity_is_bounded_and_atomic();
     puts("typed IR host C17 backend tests: 4 groups passed");
     return 0;

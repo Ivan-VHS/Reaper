@@ -22,3 +22,7 @@ htmlcov/
 .DS_Store
 .vscode/
 .idea/
+
+# Ephemeral results supplied to the tracked language-society journal
+.reaper/task-results/
+.vhs/language-society/*.lock
