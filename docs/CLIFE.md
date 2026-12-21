@@ -20,8 +20,10 @@ distributed coordinator, or an automatic code-rewriting agent.
   creates a checkpoint, and rolls back files already written if a later write
   fails. File replacement is atomic per file, not a global filesystem
   transaction; do not edit the same working tree concurrently during apply.
-- Repository registration and audit are local and read-only. Propagation
-  requires an explicit list of paths and produces an ordinary reflash plan.
+- Repository registration, inventory and fingerprinting are local operations. Propagation
+  accepts an explicit list of paths, builds a guarded reflash plan and uses the
+  existing apply transaction for selected-file writes, including stale-base
+  rejection, a pre-apply checkpoint and rollback after a later write failure.
   There is no background synchronization and no execution of repository code.
 
 Default limits are 100,000 files, 16 MiB per file, 512 MiB per checkpoint and
@@ -103,8 +105,9 @@ files. It does not automatically copy or apply that plan.
 | Restore to a new or empty directory | implemented in Python |
 | Reflash plan generation and JSON round-trip | implemented in Python |
 | Stale-base rejection and rollback after a write failure | implemented in Python |
-| Read-only local repository registry and fingerprints | implemented in Python |
-| Selected-file propagation as a reviewable plan | implemented in Python |
+| Local repository registry, inventory and fingerprints | implemented in Python |
+| Selected-file propagation planning | implemented in Python |
+| Single-repository reflash apply with checkpoint and rollback | implemented in Python |
 | New Reaper source-language statements such as `checkpoint {}` or `reflash {}` | not implemented |
 | Native C17 parity | not implemented |
 | Remote synchronization, automatic patch approval, background repair | intentionally not implemented |

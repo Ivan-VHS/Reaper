@@ -130,3 +130,63 @@ def inspect(value: Any, kind: str, item_limit: int, text_limit: int) -> dict[str
         summary["size"] = len(value)
 
     return summary
+
+
+def contract(
+    action: Any,
+    value: Any,
+    *options: Any,
+    item_limit: int,
+    text_limit: int,
+) -> Any:
+    """Dispatch structural inspection, preflight, adaptation and capability queries.
+
+    This is the single high-level entry point for the former small helpers.
+    The focused helpers remain module-private implementation primitives.
+    """
+    if not isinstance(action, str):
+        raise TypeError("map_contract action must be text")
+
+    if action == "capabilities":
+        if options:
+            raise TypeError("capabilities expects two arguments")
+        if not isinstance(value, str):
+            raise TypeError("capabilities expects a value-kind name")
+        return capabilities(value)
+
+    if action == "supports":
+        if len(options) != 1:
+            raise TypeError("supports expects three arguments")
+        return supports(value, options[0])
+
+    if action == "has":
+        if len(options) != 1:
+            raise TypeError("has expects three arguments")
+        return has(value, options[0])
+
+    if action == "probe":
+        if len(options) not in {1, 2}:
+            raise TypeError("probe expects three or four arguments")
+        kind = options[1] if len(options) == 2 else "map"
+        if not isinstance(kind, str):
+            raise TypeError("probe kind must be text")
+        return probe(value, options[0], kind, item_limit)
+
+    if action == "require":
+        if len(options) != 1:
+            raise TypeError("require expects three arguments")
+        return require(value, options[0], item_limit)
+
+    if action == "adapt":
+        if len(options) != 1:
+            raise TypeError("adapt expects three arguments")
+        return adapt(value, options[0], item_limit)
+
+    if action == "inspect":
+        if len(options) != 1:
+            raise TypeError("inspect expects three arguments")
+        if not isinstance(options[0], str):
+            raise TypeError("inspect kind must be text")
+        return inspect(value, options[0], item_limit, text_limit)
+
+    raise ValueError(f"unknown map_contract action: {action}")

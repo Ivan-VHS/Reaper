@@ -1,5 +1,5 @@
 # Reaper processor-control contracts v1.
-# These functions validate policy and evidence. They do not execute privileged CPU writes.
+# These functions validate policy and evidence. The host adapter owns effects and requires a reversible capability lease.
 
 export make PROCESSOR_CONTROL_SCHEMA := "reaper.processor-control.v1"
 export make PROCESSOR_SNAPSHOT_SCHEMA := "reaper.processor-snapshot.v1"
@@ -7,27 +7,28 @@ export make PROCESSOR_CONTROL_VERSION := 1
 
 export craft processor_control_surfaces() {
     yield [
-        ["processor.inventory", "Processor identity and capabilities", "read-only-adapter"],
+        ["processor.inventory", "Processor identity and capabilities", "inventory-adapter"],
         ["processor.topology", "Packages, dies, clusters, cores and logical CPUs", "read-only-adapter"],
         ["processor.core.lifecycle", "Core online, draining, offline and quarantine lifecycle", "kernel-backend"],
         ["processor.core.blocks", "Execution units, pipelines, decode, vector and cache blocks", "architecture-adapter"],
         ["processor.thread.lifecycle", "Thread creation, blocking, wake and exit policy", "kernel-backend"],
         ["processor.smt", "SMT sibling discovery and isolation policy", "kernel-backend"],
         ["processor.affinity", "Hard and soft CPU affinity", "kernel-backend"],
+        ["processor.affinity.current-thread", "Lease-backed affinity for the calling host thread", "reversible-host-adapter"],
         ["processor.scheduler", "Priority, deadline, fairness and load balancing", "kernel-backend"],
         ["processor.preemption", "Preemption points and bounded critical sections", "kernel-backend"],
         ["processor.interrupts", "Local APIC, interrupt routing and interrupt-core policy", "architecture-adapter"],
         ["processor.timers", "TSC, invariant clock and deadline timer policy", "architecture-adapter"],
-        ["processor.cache", "Cache geometry, sharing and locality", "read-only-adapter"],
-        ["processor.numa", "NUMA nodes, locality and memory placement", "read-only-adapter"],
+        ["processor.cache", "Cache geometry, sharing and locality", "inventory-adapter"],
+        ["processor.numa", "NUMA nodes, locality and memory placement", "inventory-adapter"],
         ["processor.frequency", "P-state, boost and frequency-cap policy", "privileged-adapter"],
         ["processor.power", "Power states and package/core idle policy", "privileged-adapter"],
         ["processor.thermal", "Thermal limits, throttling and emergency response", "privileged-adapter"],
         ["processor.performance-counters", "PMU event selection and counter multiplexing", "privileged-adapter"],
-        ["processor.isa", "ISA, extensions and instruction availability", "read-only-adapter"],
+        ["processor.isa", "ISA, extensions and instruction availability", "inventory-adapter"],
         ["processor.vector-state", "OS-managed vector register state and context preservation", "kernel-backend"],
         ["processor.virtualization", "VMX, SVM and nested-virtualization capability policy", "privileged-adapter"],
-        ["processor.security", "Speculation, crypto and mitigation capability inventory", "read-only-adapter"],
+        ["processor.security", "Speculation, crypto and mitigation capability inventory", "inventory-adapter"],
         ["processor.microcode", "Microcode revision and vendor update provenance", "firmware-adapter"],
         ["processor.hotplug", "CPU online/offline and topology generation changes", "kernel-backend"],
         ["processor.debug", "Core inspection, trace, breakpoint and bounded stepping", "debug-backend"],
@@ -35,7 +36,7 @@ export craft processor_control_surfaces() {
         ["processor.revisions", "Versioned core, policy, ABI and microcode records", "version-control"],
         ["processor.live-update", "Quiescent staged update with rollback", "kernel-backend"],
         ["processor.rollback", "Known-good revision recovery and audit", "kernel-backend"],
-        ["processor.telemetry", "Local bounded counters and thermal/performance samples", "read-only-adapter"],
+        ["processor.telemetry", "Local bounded counters and thermal/performance samples", "telemetry-adapter"],
         ["processor.replay", "Deterministic scheduler and event replay", "verification"]
     ]
 }
