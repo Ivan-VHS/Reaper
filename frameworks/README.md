@@ -20,6 +20,7 @@ Ten independent Reaper-source frameworks with a single family entry point and an
 - `frameworks/family.rpr`: exports all ten framework namespaces.
 - `stdlib/frameworks.rpr`: Reaper-source facade for applications that want to discover and import a framework by name.
 - `frameworks/smoke.rpr`: positive and negative source-level integration checks; CI invokes it with the current reference runtime.
+- `frameworks/environment_modifier_plus.rpr`: task-driven execution-environment planning; exposed through `stdlib/frameworks.rpr` and kept separate from the ten-framework family catalog.
 - `language/framework-adoption.v1.json`: traceability for all 666 API contracts in the existing registry and the current 22 language feature records.
 
 ## Source budget
