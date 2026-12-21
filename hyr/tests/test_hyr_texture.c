@@ -212,12 +212,53 @@ static void test_advance_commits_all_fixed_ticks_atomically(void) {
     assert(report.steps == 99u && report.tick == 99u && report.backlog == 99u);
 }
 
+
+static void test_shared_draw_list_is_stable_and_capacity_safe(void) {
+    HyrWorld world;
+    HyrHandle back;
+    HyrHandle front;
+    HyrDrawCommand commands[HYR_MAX_ENTITIES];
+    HyrDrawCommand untouched = {99, 99, 99, 99, 99, 99u, 99u, 99u, 99u, 99u, 99u, 99u};
+    size_t required = 0u;
+
+    assert(hyr_world_init(&world, UINT64_C(80), 60u) == HYR_OK);
+    assert(hyr_entity_create(&world, &back) == HYR_OK);
+    assert(hyr_entity_create(&world, &front) == HYR_OK);
+    assert(hyr_transform_set(&world, back, (HyrTransform){
+        8 * HYR_Q16_ONE, 8 * HYR_Q16_ONE, HYR_Q16_ONE, HYR_Q16_ONE
+    }) == HYR_OK);
+    assert(hyr_transform_set(&world, front, (HyrTransform){
+        4 * HYR_Q16_ONE, 4 * HYR_Q16_ONE, 2 * HYR_Q16_ONE, 2 * HYR_Q16_ONE
+    }) == HYR_OK);
+    assert(hyr_sprite_set(&world, back, (HyrSprite){
+        UINT32_C(0xff00ff00), 4, 4, 5, 0u, 0u, 0u, 0u, 0u, 0u
+    }) == HYR_OK);
+    assert(hyr_sprite_set(&world, front, (HyrSprite){
+        UINT32_C(0xffff0000), 2, 2, -2, 0u, 0u, 0u, 0u, 0u, 0u
+    }) == HYR_OK);
+
+    assert(hyr_build_draw_list(
+        &world, (HyrCamera){0, 0, HYR_Q16_ONE},
+        &untouched, 1u, &required) == HYR_BUFFER_SMALL);
+    assert(required == 2u && untouched.x == 99 && untouched.layer == 99);
+
+    assert(hyr_build_draw_list(
+        &world, (HyrCamera){0, 0, HYR_Q16_ONE},
+        commands, HYR_MAX_ENTITIES, &required) == HYR_OK);
+    assert(required == 2u);
+    assert(commands[0].layer == -2 && commands[0].x == 3 && commands[0].y == 3);
+    assert(commands[0].width == 4 && commands[0].height == 4);
+    assert(commands[1].layer == 5 && commands[1].x == 6 && commands[1].y == 6);
+    assert(commands[1].width == 4 && commands[1].height == 4);
+}
+
 int main(void) {
     test_bmp_24_bit_row_orientation_and_bounds();
     test_bmp_32_bit_alpha_policy_and_bad_offset();
     test_texture_registry_render_lifetime_and_hash();
     test_texture_capacity_and_invalid_crop();
     test_advance_commits_all_fixed_ticks_atomically();
+    test_shared_draw_list_is_stable_and_capacity_safe();
     puts("HYR texture pipeline and atomic simulation tests: PASS");
     return 0;
 }
