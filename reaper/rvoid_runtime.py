@@ -32,6 +32,7 @@ MAX_VOCABULARY = 100_000
 MAX_CONTEXTS = 1_000_000
 MAX_MODEL_BYTES = 96 * 1024 * 1024
 MAX_PROMPT_CHARS = 64_000
+MAX_PROMPT_TOKENS = 8_192
 MAX_GENERATED_TOKENS = 1_024
 MAX_SOURCE_EXTENSIONS = frozenset({
     ".rpr", ".most", ".py", ".c", ".h", ".cc", ".cpp", ".hpp",
@@ -492,7 +493,7 @@ class RVoidCodeRuntime:
         if isinstance(top_k, bool) or not isinstance(top_k, int) or not 1 <= top_k <= 256:
             raise RVoidError("top_k must be in 1..256")
 
-        context = self.tokenizer.encode(prompt)
+        context = self.tokenizer.encode(prompt, max_tokens=MAX_PROMPT_TOKENS)
         original_count = len(context)
         if not context or context[0] != BOS:
             context = [BOS, *context]
