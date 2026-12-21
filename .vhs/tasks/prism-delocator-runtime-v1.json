@@ -1,0 +1,14 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "prism-delocator-runtime-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "c",
+    "reaper",
+    "python"
+  ],
+  "rationale": "Reaper owns Prism, Base and Delocator semantics; C17 supplies bounded native DAG ordering and Python runs the reference-runtime conformance test."
+}
