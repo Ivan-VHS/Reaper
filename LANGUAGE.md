@@ -10,6 +10,8 @@ Reaper is one language with one semantic core. The canonical source extension is
 | Syntax | Meaning |
 |---|---|
 | `craft name(args) { ... }` | function |
+| `happy craft name(args) { ... }` | function with a truthy-result contract |
+| `superhappy craft name(args) { ... }` | function with an exact-true result contract |
 | `make name := value` | immutable binding |
 | `vary name := value` | mutable binding |
 | `change name := value` | reassignment |
@@ -28,17 +30,39 @@ make total := [1, 2, 3] :: map(double) :: sum()
 emit "total = " ++ text(total)
 ```
 
+Mood modifiers add checked function result contracts and descriptive profiles. The exact vocabulary, `mood_of()` reflection API, composition rules and backend boundary are documented in [Mood Modifiers v1](docs/MOOD_MODIFIERS_V1.md).
+
 Rules: explicit effects; no implicit file/network/clock access in ordinary expressions; no silent coercion; bounded steps, call depth and collections. See [runtime limits](docs/RUNTIME_PLATFORM.md). The [Reaper Pattern System v1](docs/REAPER_PATTERN_SYSTEM_V1.md) specifies SNOBOL-inspired pattern values, transactional captures, scanning, text replacement and bounded tables; it is a design proposal, not a current runtime feature.\n\n## Static type analysis\n\nThe optional `reaper typecheck program.rpr` command runs conservative type inference over the existing AST. It checks supported numeric and text operators, collection indexes and iteration, mutable bindings, and known call arity. Unknown values at module and host boundaries remain `Any`. This is a first semantic-analysis slice, not yet a complete sound type system with source annotations, user generics, null-flow refinement or exhaustive pattern matching. See [Polyglot capability layer](docs/POLYGLOT_CAPABILITY_LAYER.md) for the capability map and implementation status.
 
 From lowest to highest: `::`, `or`, `and`, comparisons, `++`, `+ -`, `* / // %`, `**`. Exponentiation is right-associative; the other binary operators are left-associative. The word forms `and` and `or` are canonical.
 
 `|>` and `~>` are not pipeline aliases. `->` is not a pipeline operator. C17 lexer/parser recognition of additional spellings does not make those spellings part of the reference language.
 
+## Dual-anchor Prism runtime v1
+
+The reference runtime exposes the bounded two-anchor Prism API through ordinary
+built-ins: `osnova(...)`, `vtoraya(...)`, `prism(...)`, `saturate(...)`,
+`project_slice(...)`, `refract(...)`, `synthesize(...)`, `guard_step(...)`, and the binding,
+composition, inspection and rollback helpers. Both anchors are mandatory;
+secondary capabilities are explicit Reaper callables. The API is available
+through the common interpreter call path for tree-walk and VM execution. This
+does not add Prism grammar productions or imply native `.rpr` compiler
+lowering. See [Prism Dual-Anchor Runtime v1](docs/PRISM_DUAL_ANCHOR_RUNTIME_V1.md)
+and [the executable example](examples/prism_dual_anchor.rpr).
+
 ## Backend structural markers — specified
 
 The design contract defines three context-sensitive backend markers: `-` binds a function declaration to a backend target, `:` introduces a typed aggregate/cluster, and `--` prefixes a class-composition stack. Their exact contracts are in [Backend Structural Markers v1](docs/BACKEND_STRUCTURAL_MARKERS_V1.md).
 
 **These forms are design-only and are not accepted by the current parser.** Existing subtraction, type annotations, map separators, collection literals and `::` flow semantics remain unchanged until a versioned grammar and backend conformance release promotes the feature.
+
+
+## Semantic declaration modifiers — specified
+
+Reaper's modifier proposal defines two composable families: **Sanctity** (purity, determinism, capabilities, ABI and verification contracts) and **Departure** (single-use calls, async tasks, cancellation, ownership transfer, rollback, disposal and scope teardown). Canonical spellings include `holy`, `sacred`, `godly`, `journey`, `retreat`, `migration` and `taking_leave`.
+
+The modifier syntax and all 40 contracts are specified in [Semantic Declaration Modifiers v1](docs/REAPER_SEMANTIC_MODIFIERS_V1.md). **This is a design contract only:** current `.rpr` source does not yet accept modifier prefixes, and class declarations remain a separate implementation milestone.
+
 
 ## МОСТ
 
