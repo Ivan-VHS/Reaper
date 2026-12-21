@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import unittest
+from pathlib import Path
+import tempfile
 
 from reaper.chat_assistant import ReaperChatAssistant
 
@@ -49,10 +51,39 @@ class ReaperChatAssistantTests(unittest.TestCase):
         self.assertIn("    yield name", reply.code)
         self.assertEqual(reply.filename, "main.rpr")
 
+    def test_rvoid_continues_source_locally_and_validates_complete_program(self):
+        source = "craft greet(name) {\n"
+        reply = self.assistant.ask(
+            "Продолжи код после открытой функции",
+            source_context=source,
+            source_name="greet.rpr",
+        )
+        self.assertIn("craft greet(name)", reply.code)
+        self.assertIn("yield name", reply.code)
+        self.assertIn("TypeChecker", reply.reply)
+
+    def test_rvoid_project_training_persists_a_local_model_artifact(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "project"
+            root.mkdir()
+            (root / "sample.rpr").write_text(
+                "craft echo(value) {\n    yield value\n}\n",
+                encoding="utf-8",
+            )
+            target = Path(folder) / "models" / "rvoid-code.json"
+            report, artifact, info = self.assistant.train_project(
+                str(root),
+                output_path=str(target),
+            )
+            self.assertEqual(artifact, target)
+            self.assertTrue(target.is_file())
+            self.assertGreater(report.tokens, 0)
+            self.assertTrue(info["trained"])
+
     def test_unsupported_free_form_request_does_not_fake_generation(self):
         reply = self.assistant.ask("Создай полноценный движок произвольного поведения")
         self.assertEqual(reply.code, "")
-        self.assertIn("не поставляется", reply.reply)
+        self.assertIn("не реализован", reply.reply)
 
     def test_empty_request_is_rejected(self):
         with self.assertRaises(ValueError):
