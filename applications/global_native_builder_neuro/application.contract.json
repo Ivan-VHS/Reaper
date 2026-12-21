@@ -1,0 +1,51 @@
+{
+  "schema": "reaper.application.foundation.v1",
+  "id": "reaper.global-native-builder-neuroforge",
+  "name": "Reaper Global Native Builder — NeuroForge 456",
+  "purpose": "A deterministic, explainable intelligence and automation layer that helps the global native builder analyze projects, interpret requests, compose architecture and UI, plan builds, diagnose defects, generate test plans, optimize and prepare releases.",
+  "source_language": "Reaper",
+  "source_format": ".rpr",
+  "source_files": [
+    "main.rpr",
+    "domain.rpr",
+    "checks.rpr",
+    "../../modules/global_builder_neuro/functions.v1.rpr"
+  ],
+  "native_implementation": [
+    "include/reaper/global_builder_neuro.h",
+    "src/global_builder_neuro.c",
+    "src/global_builder_neuro_registry.inc"
+  ],
+  "catalog_source": "../../modules/global_builder_neuro/catalog.v1.json",
+  "maturity": "foundation",
+  "executable_scope": [
+    "456 individually callable Reaper functions across 24 subsystems",
+    "stable NFX-001 through NFX-456 identifiers",
+    "family discovery and catalog validation",
+    "deterministic bounded intent ranking in the C17 leaf library",
+    "typed preview envelopes for all 456 operations",
+    "workspace-change previews with explicit confirmation metadata",
+    "generator drift checks and Reaper-native conformance fixtures"
+  ],
+  "pending": [
+    "trusted native builder host adapter that consumes C recommendations and Reaper action envelopes",
+    "project-specific tool bindings and capability grants",
+    "reviewed host execution adapter for applying workspace changes",
+    "optional external neural-model adapter with explicit privacy, provenance and resource policies",
+    "native GUI wiring in Reaper Studio and end-to-end performance evidence"
+  ],
+  "safety": {
+    "ambient_filesystem_access": false,
+    "ambient_network_access": false,
+    "ambient_process_launch": false,
+    "ambient_privilege_changes": false,
+    "hardware_control": false,
+    "automatic_source_writes": false,
+    "automatic_package_installation": false,
+    "automatic_release": false,
+    "automatic_main_merge": false,
+    "external_model_adapter_default": "disabled",
+    "default_mode": "deterministic-local-analysis-and-preview",
+    "host_commit": "explicit approval and host policy required"
+  }
+}
