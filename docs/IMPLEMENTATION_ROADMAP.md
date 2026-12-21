@@ -151,6 +151,18 @@ Never move a row to Delivered because a registry, design, README, schema or gene
 
 **Acceptance:** Reaper-native examples and negative planner fixtures pass; graph order is deterministic; permissions remain ungranted; current output remains `plan_only` until the source-emission and package ABIs are implemented.
 
+### R11 — Neural AutoTeacher and model-stack curriculum
+
+**Status: Partial; Python reference supervisor is implemented.**
+
+- Diagnose explicitly supplied datasets, enforce bounded row/feature/epoch budgets and report constant or badly scaled features.
+- Route each v1 model to its valid learning mode: supervised, self-supervised reconstruction or unsupervised competitive learning.
+- Use explicit task selection for regression versus classification, deterministic holdout validation, early stopping and optional atomic JSON checkpoints.
+- Keep dataset content out of checkpoint metadata; persist a fingerprint and metrics only.
+- Keep resume-state/optimizer persistence, curriculum search, data-loader streaming, GPU/native execution, Reaper source syntax and Studio controls as future separately tested gates.
+
+**Acceptance:** the focused AutoTeacher test file and its stack self-test must pass; the self-test must train all eight model families; resource-limit and malformed-data tests must pass. Broader backend maturity remains Partial until independently qualified.
+
 ### R10 — Neural learning and local training
 
 **Status: Partial; Python CPU reference engine only.**
