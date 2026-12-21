@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { chromium, firefox, webkit } from "playwright";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const packageRoot = resolve(repositoryRoot, "build", "web");
+const packageRoot = resolve(process.env.REAPER_WEB_PACKAGE_DIR || resolve(repositoryRoot, "build", "web"));
 const mimeTypes = new Map([
   [".html", "text/html; charset=utf-8"],
   [".js", "text/javascript; charset=utf-8"],
