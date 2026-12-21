@@ -130,36 +130,47 @@ int main(void) {
     assert(columns == 1u && rows == 2u && flag == 1);
     assert(!reaper_ui_grid_plan(0u, 80.0, 8.0, 300.0, 1, &columns, &rows, &flag));
 
+
     {
-        ReaperUiShellLayout shell = {0.0, 0.0, 0.0, REAPER_UI_BREAKPOINT_NARROW, 0, 0, 999u};
-        assert(reaper_ui_resolve_shell_layout(760.0, 720.0, 1, 0, &shell));
-        assert(shell.breakpoint == REAPER_UI_BREAKPOINT_NARROW);
-        assert(shell.compact_navigation == 1 && shell.sidebar_width == 0.0);
-        assert(shell.inspector_visible == 0 && shell.inspector_width == 0.0);
-        assert(shell.motion_duration_ms == 80u && shell.content_width == 760.0);
+        ReaperUiShellLayout layout = {0};
+        ReaperUiShellLayout unchanged = {0};
+        assert(reaper_ui_shell_layout(1440.0, 900.0, 1, 1, 1, 180.0, &layout));
+        assert(layout.breakpoint == REAPER_UI_BREAKPOINT_WIDE);
+        assert(layout.navigation_rail.width == 64.0);
+        assert(layout.workspace_sidebar.width == 240.0);
+        assert(layout.inspector.width == 296.0);
+        assert(layout.primary.width >= 320.0);
+        assert(layout.bottom_drawer.height == 180.0);
+        assert(layout.sidebar_collapsed == 0 && layout.inspector_collapsed == 0);
+        assert(layout.bottom_drawer_collapsed == 0);
 
-        assert(reaper_ui_resolve_shell_layout(1024.0, 768.0, 1, 0, &shell));
-        assert(shell.breakpoint == REAPER_UI_BREAKPOINT_MEDIUM);
-        assert(shell.sidebar_width == 208.0 && shell.inspector_visible == 0);
-        assert(shell.content_width == 816.0);
+        assert(reaper_ui_shell_layout(1100.0, 760.0, 1, 1, 1, 200.0, &layout));
+        assert(layout.breakpoint == REAPER_UI_BREAKPOINT_MEDIUM);
+        assert(layout.navigation_rail.width == 56.0);
+        assert(layout.workspace_sidebar.width == 216.0);
+        assert(layout.inspector_collapsed == 1);
+        assert(layout.primary.width >= 280.0);
 
-        assert(reaper_ui_resolve_shell_layout(1600.0, 900.0, 1, 0, &shell));
-        assert(shell.breakpoint == REAPER_UI_BREAKPOINT_WIDE);
-        assert(shell.sidebar_width == 240.0 && shell.inspector_width == 300.0);
-        assert(shell.inspector_visible == 1 && shell.content_width == 1060.0);
+        assert(reaper_ui_shell_layout(900.0, 760.0, 1, 1, 1, 200.0, &layout));
+        assert(layout.workspace_sidebar.width == 0.0);
+        assert(layout.sidebar_collapsed == 1);
+        assert(layout.inspector_collapsed == 1);
+        assert(layout.primary.width == 844.0);
 
-        assert(reaper_ui_resolve_shell_layout(1600.0, 900.0, 0, 1, &shell));
-        assert(shell.inspector_visible == 0 && shell.inspector_width == 0.0);
-        assert(shell.motion_duration_ms == 0u);
+        assert(reaper_ui_shell_layout(800.0, 480.0, 1, 1, 1, 180.0, &layout));
+        assert(layout.breakpoint == REAPER_UI_BREAKPOINT_NARROW);
+        assert(layout.navigation_rail.width == 0.0);
+        assert(layout.workspace_sidebar.width == 0.0);
+        assert(layout.inspector.width == 0.0);
+        assert(layout.bottom_drawer_collapsed == 1);
+        assert(layout.primary.width == 800.0);
 
-        {
-            const ReaperUiShellLayout previous = shell;
-            assert(!reaper_ui_resolve_shell_layout(319.0, 900.0, 0, 0, &shell));
-            assert(shell.content_width == previous.content_width);
-            assert(!reaper_ui_resolve_shell_layout(1600.0, 900.0, 2, 0, &shell));
-            assert(shell.content_width == previous.content_width);
-            assert(!reaper_ui_resolve_shell_layout(1600.0, 900.0, 0, 0, NULL));
-        }
+        unchanged.primary.width = 123.0;
+        assert(!reaper_ui_shell_layout(319.0, 480.0, 1, 1, 1, 180.0, &unchanged));
+        assert(unchanged.primary.width == 123.0);
+        assert(!reaper_ui_shell_layout(800.0, 480.0, 2, 1, 1, 180.0, &unchanged));
+        assert(!reaper_ui_shell_layout(800.0, 480.0, 1, 1, 1, NAN, &unchanged));
+        assert(!reaper_ui_shell_layout(800.0, 480.0, 1, 1, 1, 180.0, NULL));
     }
 
     puts("Reaper UI extent tests passed.");
