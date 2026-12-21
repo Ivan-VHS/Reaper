@@ -1,5 +1,7 @@
 # Reaper Framework Federation v1
 
+> **Historical specification.** This describes the retired twenty-namespace v1 public registry. The current canonical registry contains six final families and is specified in [Framework Federation v2](REAPER_FRAMEWORK_FEDERATION_V2.md). The v1 operation keys were retained and grouped by v2; the v1 cardinality and ABI version are no longer current.
+
 **Schema:** `reaper.framework-registry/v1`  
 **C ABI:** `reaper.framework-cabi.v1`  
 **Implementation:** C17 registry plus twenty Reaper source modules  
@@ -11,7 +13,7 @@ This increment registers the twenty requested framework namespaces under one ver
 
 | Framework | Domain | Feature key |
 |---|---|---|
-| CodexNo (`codex-no`) | Compiler and language feature catalog | `RPR-FWK-001` |
+| VHS Forge (`codex-no`) | Compiler and language feature catalog | `RPR-FWK-001` |
 | Joint Baby (`joint-baby`) | Cross-language composition and ABI binding | `RPR-FWK-002` |
 | Correpse (`correpse`) | Contracts, consistency and reconciliation | `RPR-FWK-003` |
 | Allocate Purpose (`allocate-purpose`) | Memory, allocation and resource budgets | `RPR-FWK-004` |

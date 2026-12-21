@@ -1,0 +1,148 @@
+# Scene Flow v1 — pure graph navigation over explicit scene records.
+# A transition returns a new cursor; it does not mutate a hidden global scene.
+
+export make SCENE_SCHEMA := "reaper.scene.v1"
+export make SCENE_CURSOR_SCHEMA := "reaper.scene.cursor.v1"
+export make SCENE_MAX_COUNT := 256
+export make SCENE_MAX_HISTORY := 256
+
+craft scene_text_valid(value) {
+    yield kind(value) == "text" and size(value) > 0
+}
+
+craft scene_find(scenes, wanted_id) {
+    each scene in scenes {
+        when scene[1] == wanted_id {
+            yield scene
+        }
+    }
+    yield nothing
+}
+
+export craft scene_validate(scene) {
+    when kind(scene) != "list" or size(scene) != 4 {
+        yield ["err", "RPR-SCENE-0001", "scene record must contain four fields"]
+    }
+    when scene[0] != SCENE_SCHEMA {
+        yield ["err", "RPR-SCENE-0002", "unsupported scene schema"]
+    }
+    when not scene_text_valid(scene[1]) or not scene_text_valid(scene[2]) {
+        yield ["err", "RPR-SCENE-0003", "scene id and title must be non-empty text"]
+    }
+    when kind(scene[3]) != "list" or size(scene[3]) > SCENE_MAX_COUNT {
+        yield ["err", "RPR-SCENE-0004", "scene edges must be a bounded list"]
+    }
+    vary seen := []
+    each target_id in scene[3] {
+        when not scene_text_valid(target_id) {
+            yield ["err", "RPR-SCENE-0005", "scene target id must be non-empty text"]
+        }
+        when contains(seen, target_id) {
+            yield ["err", "RPR-SCENE-0006", "scene contains a duplicate edge"]
+        }
+        change seen := push(seen, target_id)
+    }
+    yield ["ok", scene]
+}
+
+export craft scene_make(scene_id, title, next_ids) {
+    make candidate := [SCENE_SCHEMA, scene_id, title, next_ids]
+    make checked := scene_validate(candidate)
+    when checked[0] != "ok" {
+        yield checked
+    }
+    yield ["ok", candidate]
+}
+
+export craft scene_graph_validate(scenes) {
+    when kind(scenes) != "list" or size(scenes) == 0 or size(scenes) > SCENE_MAX_COUNT {
+        yield ["err", "RPR-SCENE-0007", "scene graph must be a non-empty bounded list"]
+    }
+    vary seen_ids := []
+    each scene in scenes {
+        make checked := scene_validate(scene)
+        when checked[0] != "ok" {
+            yield checked
+        }
+        when contains(seen_ids, scene[1]) {
+            yield ["err", "RPR-SCENE-0008", "scene graph contains a duplicate scene id"]
+        }
+        change seen_ids := push(seen_ids, scene[1])
+    }
+    each scene in scenes {
+        each target_id in scene[3] {
+            when scene_find(scenes, target_id) == nothing {
+                yield ["err", "RPR-SCENE-0009", "scene edge points to an unknown destination"]
+            }
+        }
+    }
+    yield ["ok", scenes]
+}
+
+export craft scene_cursor_make(scenes, start_id) {
+    make checked := scene_graph_validate(scenes)
+    when checked[0] != "ok" {
+        yield checked
+    }
+    when scene_find(scenes, start_id) == nothing {
+        yield ["err", "RPR-SCENE-0010", "start scene does not exist"]
+    }
+    yield ["ok", [SCENE_CURSOR_SCHEMA, start_id, []]]
+}
+
+export craft scene_cursor_validate(cursor, scenes) {
+    make checked_graph := scene_graph_validate(scenes)
+    when checked_graph[0] != "ok" {
+        yield checked_graph
+    }
+    when kind(cursor) != "list" or size(cursor) != 3 or cursor[0] != SCENE_CURSOR_SCHEMA {
+        yield ["err", "RPR-SCENE-0011", "scene cursor has an invalid schema"]
+    }
+    when scene_find(scenes, cursor[1]) == nothing {
+        yield ["err", "RPR-SCENE-0012", "cursor points to an unknown current scene"]
+    }
+    when kind(cursor[2]) != "list" or size(cursor[2]) > SCENE_MAX_HISTORY {
+        yield ["err", "RPR-SCENE-0013", "scene history exceeds its bound"]
+    }
+    yield ["ok", cursor]
+}
+
+export craft scene_go_to(cursor, target_id, scenes) {
+    make checked := scene_cursor_validate(cursor, scenes)
+    when checked[0] != "ok" {
+        yield checked
+    }
+    make current := scene_find(scenes, cursor[1])
+    when scene_find(scenes, target_id) == nothing {
+        yield ["err", "RPR-SCENE-0014", "target scene does not exist"]
+    }
+    when not contains(current[3], target_id) {
+        yield ["err", "RPR-SCENE-0015", "target is not an allowed outgoing scene edge"]
+    }
+    when size(cursor[2]) >= SCENE_MAX_HISTORY {
+        yield ["err", "RPR-SCENE-0016", "scene history limit reached"]
+    }
+    yield ["ok", [
+        SCENE_CURSOR_SCHEMA, target_id, push(cursor[2], cursor[1])
+    ]]
+}
+
+export craft scene_back(cursor, scenes) {
+    make checked := scene_cursor_validate(cursor, scenes)
+    when checked[0] != "ok" {
+        yield checked
+    }
+    when size(cursor[2]) == 0 {
+        yield ["err", "RPR-SCENE-0017", "scene history is empty"]
+    }
+    make target_id := cursor[2][size(cursor[2]) - 1]
+    make previous_history := []
+    each item in cursor[2] {
+        when size(previous_history) < size(cursor[2]) - 1 {
+            change previous_history := push(previous_history, item)
+        }
+    }
+    yield ["ok", [
+        SCENE_CURSOR_SCHEMA, target_id, previous_history
+    ]]
+}

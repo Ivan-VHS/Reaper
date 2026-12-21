@@ -34,6 +34,27 @@ class MotionPreferences:
     stagger_ms: int = 55
 
 
+def build_motion_preferences(
+    reduce_motion: bool,
+    eco_visuals: bool,
+    motion_mode: str,
+    stiffness: int,
+    damping: int,
+    stagger_ms: int,
+) -> MotionPreferences:
+    """Build a complete, bounded preference record for Reaper Studio."""
+    mode = motion_mode if motion_mode in {"normal", "expressive", "reduced"} else "normal"
+    return MotionPreferences(
+        reduce_motion=bool(reduce_motion),
+        eco_visuals=bool(eco_visuals),
+        sync_to_bpm=False,
+        motion_mode=mode,
+        stiffness=max(80, min(520, int(stiffness))),
+        damping=max(6, min(50, int(damping))),
+        stagger_ms=max(0, min(180, int(stagger_ms))),
+    )
+
+
 def ease_out(progress: float) -> float:
     """Canonical fast-start/precise-stop cubic ease-out."""
     t = max(0.0, min(1.0, float(progress)))

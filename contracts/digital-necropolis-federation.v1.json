@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schema": "reaper.digital-necropolis-federation.v1",
+  "version": "1.0.0",
+  "policy_owner": "Ivan-VHS/Reaper",
+  "canonical_archive_schema": "schemas/digital-necropolis.archive.v1.schema.json",
+  "policy_module": "backend/digital_necropolis.v1.rpr",
+  "integrations": [
+    {
+      "id": "DN-FED-001",
+      "repository": "Ivan-VHS/Reaper",
+      "role": "control_plane",
+      "provider": "reaper.archive_policy",
+      "domain": "archive-lifecycle-lineage-and-worker-authorization",
+      "status": "policy_module_added_provider_wiring_pending"
+    },
+    {
+      "id": "DN-FED-002",
+      "repository": "Ivan-VHS/Pytyliki",
+      "role": "integrity_provider",
+      "provider": "pytyliki.snapshot_store",
+      "domain": "bounded-snapshots-trace-and-native-evidence",
+      "status": "existing_primitives_profile_added_adapter_pending"
+    },
+    {
+      "id": "DN-FED-003",
+      "repository": "Ivan-VHS/OPlague",
+      "role": "diagnostic_evidence_provider",
+      "provider": "oplague.evidence_store",
+      "domain": "device-snapshots-and-offline-driver-evidence",
+      "status": "existing_evidence_profile_added_adapter_pending"
+    },
+    {
+      "id": "DN-FED-004",
+      "repository": "Ivan-VHS/VentuSample",
+      "role": "creative_artifact_provider",
+      "provider": "ventusample.asset_store",
+      "domain": "offline-audio-assets-and-creative-session-provenance",
+      "status": "existing_session_manifest_profile_added_adapter_pending"
+    },
+    {
+      "id": "DN-FED-005",
+      "repository": "Ivan-VHS/DAK",
+      "role": "os_storage_provider",
+      "provider": "dak.archive_service",
+      "domain": "capability-gated-user-space-object-storage-and-maintenance",
+      "status": "service_contract_profile_added_implementation_pending"
+    },
+    {
+      "id": "DN-FED-006",
+      "repository": "Ivan-VHS/Kaskad",
+      "role": "research_evidence_provider",
+      "provider": "kaskad.evidence_registry",
+      "domain": "immutable-research-source-and-computational-evidence",
+      "status": "documentation_first_profile_added_adapter_pending"
+    }
+  ],
+  "invariants": [
+    "all_provider_payloads_are_revision_and_digest_bound",
+    "archive_lifecycle_status_is_separate_from_domain_or_epistemic_status",
+    "workers_are_bounded_non_person_replicas_without_root_capability",
+    "read_only_is_the_default",
+    "restore_creates_a_new_generation",
+    "retention_and_legal_hold_are_explicit",
+    "cryptographic_integrity_is_distinct_from_crc_error_detection",
+    "provider_specific_domain_models_remain_owned_by_their_repositories"
+  ],
+  "transport_policy": {
+    "default": "local_in_process_or_versioned_file",
+    "network": "disabled_until_an_explicit_authenticated_transport_contract_is_reviewed",
+    "kernel_boundary": "storage_io_and_archive_orchestration_remain_outside_the_freestanding_kernel"
+  },
+  "versioning": {
+    "major": "breaking_semantic_change",
+    "minor": "backward_compatible_contract_extension",
+    "patch": "clarification_or_non_semantic_correction"
+  }
+}
