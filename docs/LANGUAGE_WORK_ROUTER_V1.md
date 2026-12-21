@@ -39,9 +39,13 @@ Every non-trivial task receives exactly **one primary workstream**. A secondary 
 
 Classify by the **semantic responsibility of the change**, not by the folder where the file happens to live:
 
-- Editing a parser, grammar or type checker is Language Engineering even when the parser is for a hardware language.
-- Implementing memory allocation or a CPU-specific operation is Hardware & Native Engineering even when a general-purpose language calls it.
-- Changing audio rendering, cloud-resource policy, device-inspection workflow or decision-history behavior is Domain & Integration Engineering unless the requested artifact is specifically the language frontend or compiler.
+| Repository | Language surface | Primary responsibility | Hard boundary |
+|---|---|---|---|
+| [Pytyliki](https://github.com/Ivan-VHS/Pytyliki) | Pytyliki, Iron Syntax, PFL, System Array | Native systems mechanisms, CPU/SIMD, memory, ABI, bounded hardware/host operations | The C11 core and partial language surfaces do not prove a complete Pytyliki compiler or physical hardware backend |
+| [OPlague](https://github.com/Ivan-VHS/OPlague) | OPL `.opl`; separate OPLAG `.oplag` track | Device/driver/package evidence, reviewed transaction plans, Windows driver install/update and exact PnP device lifecycle | Keep OPL and OPLAG distinct; all host changes go through the managed executor with independent evidence, elevation and operator confirmation |
+| [VentuSample](https://github.com/Ivan-VHS/VentuSample) | VENTU `.vnt`; Ventu Audio Script `.vas` | Audio-domain semantics, DSP and deterministic offline rendering | Keep the existing C++20/C11 DSP implementation until a Pytyliki replacement passes parity; no real-time device-driver claims |
+| [Reaper](https://github.com/Ivan-VHS/Reaper) | Reaper `.rpr` | Canonical general-purpose language, compiler semantics, product policy and cross-domain orchestration | Native hardware mechanisms are delegated to Pytyliki through versioned contracts; compiler maturity is evidence-gated |
+| [Ynifed](https://github.com/Ivan-VHS/Ynifed) | Reaper source-level contracts plus a Python host-I/O compatibility adapter | Decision snapshots, alternatives, lifecycle, temporal graph, audit and durable archive | Not a separate language/runtime and not a hardware implementation target |
 
 Shared roots such as `src/`, `docs/`, `tests/` and `tools/` are not exclusive ownership zones. The local maps contain navigation hints; they do not authorize mass file moves or artificial directory replication.
 
@@ -93,14 +97,13 @@ Then refine from the concrete target:
 
 | Actual target | Primary owner | Supporting boundary |
 |---|---|---|
-| CPU, ISA, SIMD, topology, memory, allocator, native ABI or bounded native benchmarks | Pytyliki | Reaper owns shared policy/contracts |
-| DAK kernel, boot, OS device lifecycle or driver integration | DAK is the OS target | Pytyliki owns bounded native mechanisms; Reaper owns policy/contracts |
-| Cloud resources, service topology and provider-neutral platform declarations | Oplag in OPlague | Reaper owns shared orchestration; current Oplag emits static manifests only |
-| Read-only device inventory, INF/UDRV/PE metadata or hardware-ID evidence | OPlague / OPL | Pytyliki supplies generic native parsing only through an explicit contract |
-| Offline audio graph, DSP or render numerical behavior | VentuSample / Ventu | Preserve existing DSP until a Pytyliki replacement proves full parity |
-| Decision, alternative, approval context or hardware evidence history | Ynifed | Records rationale; does not implement hardware access |
+| CPU, ISA, SIMD, topology, memory, allocator, ABI, native benchmarks | Pytyliki | Reaper for policy/contracts |
+| OS kernel, boot, device lifecycle or driver integration | DAK is the OS target; Pytyliki owns bounded native mechanisms | Reaper owns system/application policy and contracts |
+| Device inventory, driver metadata, INF/UDRV/PE inspection, hardware-ID evidence and approved Windows lifecycle operations | OPlague / OPL or OPLAG by artifact | Pytyliki for bounded native parsers and native capability primitives; Reaper for admission policy and orchestration |
+| Offline audio DSP, audio graph and render numerical behavior | VentuSample / VENTU by artifact | Pytyliki only for generic primitives after explicit ABI and parity evidence |
+| Decision record, alternatives, rationale, temporal links and audit context | Ynifed | Reaper owns workflow semantics |
 
-The router does not route generic hardware work to OPlague just because the word “device” appears, nor to Ventu because audio uses hardware, nor to Ynifed because a hardware decision needs recording. The changed artifact and actual required capability decide.
+The phrase «улучшить железо» does **not** turn evidence collection into an implicit host mutation, audio rendering into a hardware driver, or a decision archive into a native implementation language. Approved device/driver lifecycle requests are routed to OPlague's managed operation boundary. A broad hardware request starts in Pytyliki and is refined from the concrete subsystem and repository evidence.
 
 ## 6. How repositories select the language stage to improve
 
@@ -122,7 +125,15 @@ For the requested capability:
 
 Do not add syntax just to increase feature counts. Do not treat a grammar document, AST schema, parser, static manifest, fake backend or passing metadata validation as proof of executable behavior.
 
-## 7. Repository ownership and handoff protocol
+1. Read this registry, the target repository's `AGENTS.md`, `.vhs/language-profile.v1.json`, local `.vhs/workstream-map.v1.json`, feature matrix, source and tests. Validate the local map against its mirrored `.vhs/workstream-map.v1.schema.json`.
+2. Identify the canonical artifact being changed. A filename extension or matching keyword is only a clue, never sufficient proof of ownership.
+3. Select one primary workstream and one primary repository. Name supporting repositories only when a concrete interface requires them.
+4. Check current maturity. A proposal, schema, catalog, parser, fake backend or contract is not automatically an executable language feature or physical hardware support.
+5. Preserve language independence and single-owner-per-module rules. Reuse must pass through an explicit, versioned source/IR/ABI/data contract with ownership, effects, budgets and conformance evidence.
+6. Keep discovery and evidence collection free of implicit side effects. Privileged host changes, physical writes, MMIO, DMA, firmware and driver mutation require separate capability design, authorization and recovery evidence.
+7. Preserve existing domain-owned implementations until replacement behavior, numerical results, malformed-input cases, resource bounds and compatibility pass their gates.
+8. If the selected artifact remains genuinely ambiguous after inspection, ask one focused question rather than modifying multiple repositories speculatively.
+9. Report the chosen language/repository, primary and supporting workstreams, changed files and exact checks actually run.
 
 | Repository | Language Engineering | Hardware & Native Engineering | Domain & Integration Engineering |
 |---|---|---|---|
@@ -132,7 +143,12 @@ Do not add syntax just to increase feature counts. Do not treat a grammar docume
 | Reaper | Primary: Reaper grammar, semantics, compiler and runtime | Hardware-facing contracts and capability policy; delegate native mechanisms | Primary: general application policy and cross-domain orchestration |
 | Ynifed | Proposed decision-context language specification; no standalone parser yet | Not an implementation target | Primary: snapshots, alternatives, temporal graph, archive and audit |
 
-Cross-repository reuse requires a versioned boundary that states data layout, ABI/transport, ownership/lifetime, effects/capabilities, resource bounds, errors, version negotiation and conformance evidence. No source module has two canonical owners.
+- Reaper coordinates; it does not absorb all domain implementations.
+- Pytyliki owns generic native mechanisms; it does not silently absorb Ventu's audio-domain algorithms.
+- OPlague is a managed device/driver workbench. OPL/OPLAG validation alone is not driver installation or compatibility certification; host changes require the executor's separate approval and recovery protocol.
+- VentuSample remains an offline audio product. No DAW, VST/AU host, live device driver or background capture is implied.
+- Ynifed remains a decision-context archive. Python is its documented host-I/O compatibility adapter; Reaper contracts are not evidence of a native Ynifed runtime.
+- DAK remains the OS/kernel/boot/device integration target when a task actually changes OS behavior; this routing contract does not move DAK ownership into the language repositories.
 
 ## 8. Safety, maturity and preservation
 

@@ -63,7 +63,7 @@ The wrapper is a Reaper program, while the domain handler is a standard-library 
 - Game Tuner returns a recommendation and does not alter scheduler, frame rate or device state.
 - API Gateway creates a route/idempotency plan and does not listen on sockets or dispatch handlers.
 - DAG Runner orders tasks but never executes task callbacks or shell commands.
-- Driver Manifest produces update candidates and a structured hand-off; the JSON handler itself does not install, enable, unload or sign drivers. Those changes belong to a separately approved and qualified host lifecycle adapter.
+- Driver Manifest creates a reviewed driver update candidate/operation plan; it does not elevate, invoke PnPUtil or apply host changes. OPlague's separate managed executor performs approved Windows driver/device operations.
 - MOST Build validates artifact metadata; it is not a MOST compiler or release signer.
 - Brainfuck VM has bounded tape memory, instruction steps and output.
 - `app_run` executes only the registered first-party handler selected by an exact application ID. It does not load plugins or arbitrary Python modules.
