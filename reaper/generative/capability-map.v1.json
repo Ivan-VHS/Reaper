@@ -1,0 +1,865 @@
+{
+  "schema": "reaper.generative-studios.capability-map.v1",
+  "source": "User-provided 100-generator catalogue (2026-12-04)",
+  "total_ideas": 100,
+  "suites": [
+    {
+      "id": "glyphloom",
+      "label": "Glyphloom",
+      "module": "reaper/generative/glyphloom.rpr",
+      "idea_range": [
+        1,
+        20
+      ],
+      "catalogued_capabilities": 20
+    },
+    {
+      "id": "markforge",
+      "label": "Markforge",
+      "module": "reaper/generative/markforge.rpr",
+      "idea_range": [
+        21,
+        40
+      ],
+      "catalogued_capabilities": 20
+    },
+    {
+      "id": "surfacecraft",
+      "label": "Surfacecraft",
+      "module": "reaper/generative/surfacecraft.rpr",
+      "idea_range": [
+        41,
+        60
+      ],
+      "catalogued_capabilities": 20
+    },
+    {
+      "id": "diagramica",
+      "label": "Diagramica",
+      "module": "reaper/generative/diagramica.rpr",
+      "idea_range": [
+        61,
+        80
+      ],
+      "catalogued_capabilities": 20
+    },
+    {
+      "id": "kinetica",
+      "label": "Kinetica",
+      "module": "reaper/generative/kinetica.rpr",
+      "idea_range": [
+        81,
+        100
+      ],
+      "catalogued_capabilities": 20
+    }
+  ],
+  "status_definitions": {
+    "implemented_core": "Runnable deterministic core operation exists and is covered by the Reaper-native smoke fixture.",
+    "partial": "A bounded primitive or descriptor exists; the full product capability needs additional implementation.",
+    "adapter_required": "Requires a real media, font, image, device or provider adapter that is not part of this increment.",
+    "not_implemented": "No executable implementation is included in this increment."
+  },
+  "capabilities": [
+    {
+      "idea_id": 1,
+      "name": "Variable font axes",
+      "studio": "glyphloom",
+      "module": "glyphloom.rpr",
+      "api": "glyphloom_variable_axes",
+      "status": "partial"
+    },
+    {
+      "idea_id": 2,
+      "name": "Handwriting font synthesis",
+      "studio": "glyphloom",
+      "module": "glyphloom.rpr",
+      "api": "glyphloom_handwriting_profile",
+      "status": "partial"
+    },
+    {
+      "idea_id": 3,
+      "name": "Bitmap and pixel glyphs",
+      "studio": "glyphloom",
+      "module": "glyphloom.rpr",
+      "api": "glyphloom_bitmap_svg",
+      "status": "implemented_core"
+    },
+    {
+      "idea_id": 4,
+      "name": "Display font effects",
+      "studio": "glyphloom",
+      "module": "glyphloom.rpr",
+      "api": "glyphloom_bitmap_svg",
+      "status": "partial"
+    },
+    {
+      "idea_id": 5,
+      "name": "Calligraphy stroke profile",
+      "studio": "glyphloom",
+      "module": "glyphloom.rpr",
+      "api": "glyphloom_handwriting_profile",
+      "status": "partial"
+    },
+    {
+      "idea_id": 6,
+      "name": "Modular glyph grid",
+      "studio": "glyphloom",
+      "module": "glyphloom.rpr",
+      "api": "glyphloom_modular_grid",
+      "status": "implemented_core"
+    },
+    {
+      "idea_id": 7,
+      "name": "Stencil bridges",
+      "studio": "glyphloom",
+      "module": "glyphloom.rpr",
+      "api": "glyphloom_stencil_validate",
+      "status": "partial"
+    },
+    {
+      "idea_id": 8,
+      "name": "Physics-based type",
+      "studio": "glyphloom",
+      "module": "glyphloom.rpr",
+      "api": null,
+      "status": "adapter_required"
+    },
+    {
+      "idea_id": 9,
+      "name": "Evolutionary font breeding",
+      "studio": "glyphloom",
+      "module": "glyphloom.rpr",
+      "api": null,
+      "status": "not_implemented"
+    },
+    {
+      "idea_id": 10,
+      "name": "Texture-to-glyph extraction",
+      "studio": "glyphloom",
+      "module": "glyphloom.rpr",
+      "api": null,
+      "status": "adapter_required"
+    },
+    {
+      "idea_id": 11,
+      "name": "Monospace and code font metrics",
+      "studio": "glyphloom",
+      "module": "glyphloom.rpr",
+      "api": "glyphloom_font_metrics",
+      "status": "partial"
+    },
+    {
+      "idea_id": 12,
+      "name": "Cyrillic and diacritic anchors",
+      "studio": "glyphloom",
+      "module": "glyphloom.rpr",
+      "api": "glyphloom_diacritic_anchor",
+      "status": "partial"
+    },
+    {
+      "idea_id": 13,
+      "name": "Braille and tactile glyphs",
+      "studio": "glyphloom",
+      "module": "glyphloom.rpr",
+      "api": null,
+      "status": "adapter_required"
+    },
+    {
+      "idea_id": 14,
+      "name": "Invented writing systems",
+      "studio": "glyphloom",
+      "module": "glyphloom.rpr",
+      "api": null,
+      "status": "not_implemented"
+    },
+    {
+      "idea_id": 15,
+      "name": "Audio-derived glyphs",
+      "studio": "glyphloom",
+      "module": "glyphloom.rpr",
+      "api": null,
+      "status": "adapter_required"
+    },
+    {
+      "idea_id": 16,
+      "name": "Live and reactive fonts",
+      "studio": "glyphloom",
+      "module": "glyphloom.rpr",
+      "api": null,
+      "status": "adapter_required"
+    },
+    {
+      "idea_id": 17,
+      "name": "Kerning pair calculation",
+      "studio": "glyphloom",
+      "module": "glyphloom.rpr",
+      "api": "glyphloom_text_advance",
+      "status": "partial"
+    },
+    {
+      "idea_id": 18,
+      "name": "Font pairing system",
+      "studio": "glyphloom",
+      "module": "glyphloom.rpr",
+      "api": null,
+      "status": "not_implemented"
+    },
+    {
+      "idea_id": 19,
+      "name": "Runes and symbolic glyph sets",
+      "studio": "glyphloom",
+      "module": "glyphloom.rpr",
+      "api": null,
+      "status": "not_implemented"
+    },
+    {
+      "idea_id": 20,
+      "name": "Vector illustration to font outlines",
+      "studio": "glyphloom",
+      "module": "glyphloom.rpr",
+      "api": null,
+      "status": "adapter_required"
+    },
+    {
+      "idea_id": 21,
+      "name": "Consistent icon sets",
+      "studio": "markforge",
+      "module": "markforge.rpr",
+      "api": "markforge_icon_set",
+      "status": "implemented_core"
+    },
+    {
+      "idea_id": 22,
+      "name": "UI pictograms",
+      "studio": "markforge",
+      "module": "markforge.rpr",
+      "api": "markforge_shape_svg",
+      "status": "partial"
+    },
+    {
+      "idea_id": 23,
+      "name": "Navigation and road signs",
+      "studio": "markforge",
+      "module": "markforge.rpr",
+      "api": "markforge_road_sign",
+      "status": "partial"
+    },
+    {
+      "idea_id": 24,
+      "name": "Heraldic shields",
+      "studio": "markforge",
+      "module": "markforge.rpr",
+      "api": "markforge_heraldic_shield",
+      "status": "implemented_core"
+    },
+    {
+      "idea_id": 25,
+      "name": "Abstract geometric marks",
+      "studio": "markforge",
+      "module": "markforge.rpr",
+      "api": "markforge_shape_svg",
+      "status": "partial"
+    },
+    {
+      "idea_id": 26,
+      "name": "Hash-seeded identicons",
+      "studio": "markforge",
+      "module": "markforge.rpr",
+      "api": "markforge_identicon",
+      "status": "implemented_core"
+    },
+    {
+      "idea_id": 27,
+      "name": "Emoji and reaction packs",
+      "studio": "markforge",
+      "module": "markforge.rpr",
+      "api": null,
+      "status": "not_implemented"
+    },
+    {
+      "idea_id": 28,
+      "name": "Technical schematic symbols",
+      "studio": "markforge",
+      "module": "markforge.rpr",
+      "api": "markforge_schematic_symbol",
+      "status": "partial"
+    },
+    {
+      "idea_id": 29,
+      "name": "Music notation symbols",
+      "studio": "markforge",
+      "module": "markforge.rpr",
+      "api": null,
+      "status": "not_implemented"
+    },
+    {
+      "idea_id": 30,
+      "name": "Map and cartographic markers",
+      "studio": "markforge",
+      "module": "markforge.rpr",
+      "api": "markforge_shape_svg",
+      "status": "partial"
+    },
+    {
+      "idea_id": 31,
+      "name": "QR and barcode generation",
+      "studio": "markforge",
+      "module": "markforge.rpr",
+      "api": null,
+      "status": "adapter_required"
+    },
+    {
+      "idea_id": 32,
+      "name": "Stamps and seals",
+      "studio": "markforge",
+      "module": "markforge.rpr",
+      "api": "markforge_stamp_record",
+      "status": "partial"
+    },
+    {
+      "idea_id": 33,
+      "name": "Fractal sigils",
+      "studio": "markforge",
+      "module": "markforge.rpr",
+      "api": null,
+      "status": "not_implemented"
+    },
+    {
+      "idea_id": 34,
+      "name": "Safety pictograms",
+      "studio": "markforge",
+      "module": "markforge.rpr",
+      "api": "markforge_road_sign",
+      "status": "partial"
+    },
+    {
+      "idea_id": 35,
+      "name": "Game inventory icons",
+      "studio": "markforge",
+      "module": "markforge.rpr",
+      "api": "markforge_icon_set",
+      "status": "partial"
+    },
+    {
+      "idea_id": 36,
+      "name": "Favicon and app-icon vectors",
+      "studio": "markforge",
+      "module": "markforge.rpr",
+      "api": "markforge_shape_svg",
+      "status": "partial"
+    },
+    {
+      "idea_id": 37,
+      "name": "Mathematical symbol sets",
+      "studio": "markforge",
+      "module": "markforge.rpr",
+      "api": null,
+      "status": "not_implemented"
+    },
+    {
+      "idea_id": 38,
+      "name": "Cursor geometry and hotspots",
+      "studio": "markforge",
+      "module": "markforge.rpr",
+      "api": "markforge_custom_cursor",
+      "status": "partial"
+    },
+    {
+      "idea_id": 39,
+      "name": "Watermark and microtext grids",
+      "studio": "markforge",
+      "module": "markforge.rpr",
+      "api": "markforge_watermark_grid",
+      "status": "partial"
+    },
+    {
+      "idea_id": 40,
+      "name": "Achievement badges",
+      "studio": "markforge",
+      "module": "markforge.rpr",
+      "api": "markforge_badge",
+      "status": "implemented_core"
+    },
+    {
+      "idea_id": 41,
+      "name": "Seamless repeat tiles",
+      "studio": "surfacecraft",
+      "module": "surfacecraft.rpr",
+      "api": "surfacecraft_pattern_svg",
+      "status": "implemented_core"
+    },
+    {
+      "idea_id": 42,
+      "name": "Geometric ornaments and mosaics",
+      "studio": "surfacecraft",
+      "module": "surfacecraft.rpr",
+      "api": "surfacecraft_pattern_svg",
+      "status": "partial"
+    },
+    {
+      "idea_id": 43,
+      "name": "Natural material textures",
+      "studio": "surfacecraft",
+      "module": "surfacecraft.rpr",
+      "api": null,
+      "status": "not_implemented"
+    },
+    {
+      "idea_id": 44,
+      "name": "Seeded noise fields",
+      "studio": "surfacecraft",
+      "module": "surfacecraft.rpr",
+      "api": "surfacecraft_noise_field",
+      "status": "implemented_core"
+    },
+    {
+      "idea_id": 45,
+      "name": "Camouflage fields",
+      "studio": "surfacecraft",
+      "module": "surfacecraft.rpr",
+      "api": "surfacecraft_noise_field",
+      "status": "partial"
+    },
+    {
+      "idea_id": 46,
+      "name": "Guilloche security lines",
+      "studio": "surfacecraft",
+      "module": "surfacecraft.rpr",
+      "api": null,
+      "status": "not_implemented"
+    },
+    {
+      "idea_id": 47,
+      "name": "Woven and knitted surfaces",
+      "studio": "surfacecraft",
+      "module": "surfacecraft.rpr",
+      "api": "surfacecraft_pattern_svg",
+      "status": "partial"
+    },
+    {
+      "idea_id": 48,
+      "name": "Halftone and dot matrices",
+      "studio": "surfacecraft",
+      "module": "surfacecraft.rpr",
+      "api": "surfacecraft_halftone_svg",
+      "status": "implemented_core"
+    },
+    {
+      "idea_id": 49,
+      "name": "Brush and ink textures",
+      "studio": "surfacecraft",
+      "module": "surfacecraft.rpr",
+      "api": null,
+      "status": "not_implemented"
+    },
+    {
+      "idea_id": 50,
+      "name": "Folk and historical ornaments",
+      "studio": "surfacecraft",
+      "module": "surfacecraft.rpr",
+      "api": null,
+      "status": "not_implemented"
+    },
+    {
+      "idea_id": 51,
+      "name": "Heightmap validation and preview",
+      "studio": "surfacecraft",
+      "module": "surfacecraft.rpr",
+      "api": "surfacecraft_heightmap_preview",
+      "status": "partial"
+    },
+    {
+      "idea_id": 52,
+      "name": "PBR channel contracts",
+      "studio": "surfacecraft",
+      "module": "surfacecraft.rpr",
+      "api": "surfacecraft_material_contract",
+      "status": "partial"
+    },
+    {
+      "idea_id": 53,
+      "name": "Screen wallpaper tiles",
+      "studio": "surfacecraft",
+      "module": "surfacecraft.rpr",
+      "api": "surfacecraft_pattern_svg",
+      "status": "partial"
+    },
+    {
+      "idea_id": 54,
+      "name": "Laser-cut vector path validation",
+      "studio": "surfacecraft",
+      "module": "surfacecraft.rpr",
+      "api": "surfacecraft_laser_path_validate",
+      "status": "partial"
+    },
+    {
+      "idea_id": 55,
+      "name": "Fabric print repeats",
+      "studio": "surfacecraft",
+      "module": "surfacecraft.rpr",
+      "api": "surfacecraft_pattern_svg",
+      "status": "partial"
+    },
+    {
+      "idea_id": 56,
+      "name": "Crack and wear profiles",
+      "studio": "surfacecraft",
+      "module": "surfacecraft.rpr",
+      "api": "surfacecraft_damage_profile",
+      "status": "partial"
+    },
+    {
+      "idea_id": 57,
+      "name": "Wave and interference profiles",
+      "studio": "surfacecraft",
+      "module": "surfacecraft.rpr",
+      "api": "surfacecraft_wave_profile",
+      "status": "partial"
+    },
+    {
+      "idea_id": 58,
+      "name": "Cellular and mesh structures",
+      "studio": "surfacecraft",
+      "module": "surfacecraft.rpr",
+      "api": "surfacecraft_noise_field",
+      "status": "partial"
+    },
+    {
+      "idea_id": 59,
+      "name": "Paper and cardboard textures",
+      "studio": "surfacecraft",
+      "module": "surfacecraft.rpr",
+      "api": null,
+      "status": "not_implemented"
+    },
+    {
+      "idea_id": 60,
+      "name": "Decorative frame SVG",
+      "studio": "surfacecraft",
+      "module": "surfacecraft.rpr",
+      "api": "surfacecraft_frame_svg",
+      "status": "implemented_core"
+    },
+    {
+      "idea_id": 61,
+      "name": "Visual code glyph sequences",
+      "studio": "diagramica",
+      "module": "diagramica.rpr",
+      "api": "diagramica_visual_password",
+      "status": "partial"
+    },
+    {
+      "idea_id": 62,
+      "name": "Directed graph validation and layout",
+      "studio": "diagramica",
+      "module": "diagramica.rpr",
+      "api": "diagramica_graph_svg",
+      "status": "implemented_core"
+    },
+    {
+      "idea_id": 63,
+      "name": "Metric chart primitives",
+      "studio": "diagramica",
+      "module": "diagramica.rpr",
+      "api": "diagramica_chart_svg",
+      "status": "partial"
+    },
+    {
+      "idea_id": 64,
+      "name": "Workflow graph diagrams",
+      "studio": "diagramica",
+      "module": "diagramica.rpr",
+      "api": "diagramica_graph_svg",
+      "status": "partial"
+    },
+    {
+      "idea_id": 65,
+      "name": "Mind-map data layout",
+      "studio": "diagramica",
+      "module": "diagramica.rpr",
+      "api": "diagramica_mindmap_layout",
+      "status": "partial"
+    },
+    {
+      "idea_id": 66,
+      "name": "Timeline event validation",
+      "studio": "diagramica",
+      "module": "diagramica.rpr",
+      "api": "diagramica_timeline_validate",
+      "status": "implemented_core"
+    },
+    {
+      "idea_id": 67,
+      "name": "Palette tokens",
+      "studio": "diagramica",
+      "module": "diagramica.rpr",
+      "api": "diagramica_palette_tokens",
+      "status": "partial"
+    },
+    {
+      "idea_id": 68,
+      "name": "Modular layout grids",
+      "studio": "diagramica",
+      "module": "diagramica.rpr",
+      "api": "diagramica_layout_grid",
+      "status": "implemented_core"
+    },
+    {
+      "idea_id": 69,
+      "name": "Typographic poster layout",
+      "studio": "diagramica",
+      "module": "diagramica.rpr",
+      "api": "diagramica_poster_layout",
+      "status": "partial"
+    },
+    {
+      "idea_id": 70,
+      "name": "Audio-reactive visualization data",
+      "studio": "diagramica",
+      "module": "diagramica.rpr",
+      "api": "diagramica_chart_svg",
+      "status": "partial"
+    },
+    {
+      "idea_id": 71,
+      "name": "Visual password patterns",
+      "studio": "diagramica",
+      "module": "diagramica.rpr",
+      "api": "diagramica_visual_password",
+      "status": "partial"
+    },
+    {
+      "idea_id": 72,
+      "name": "Cutting layouts and tool paths",
+      "studio": "diagramica",
+      "module": "diagramica.rpr",
+      "api": "surfacecraft_laser_path_validate",
+      "status": "partial"
+    },
+    {
+      "idea_id": 73,
+      "name": "Maze generation",
+      "studio": "diagramica",
+      "module": "diagramica.rpr",
+      "api": null,
+      "status": "not_implemented"
+    },
+    {
+      "idea_id": 74,
+      "name": "Fractal plants and trees",
+      "studio": "diagramica",
+      "module": "diagramica.rpr",
+      "api": null,
+      "status": "not_implemented"
+    },
+    {
+      "idea_id": 75,
+      "name": "Snowflake and crystal symmetry",
+      "studio": "diagramica",
+      "module": "diagramica.rpr",
+      "api": "diagramica_snowflake_svg",
+      "status": "implemented_core"
+    },
+    {
+      "idea_id": 76,
+      "name": "Constellation maps",
+      "studio": "diagramica",
+      "module": "diagramica.rpr",
+      "api": "diagramica_constellation_svg",
+      "status": "implemented_core"
+    },
+    {
+      "idea_id": 77,
+      "name": "Sketchnote composition",
+      "studio": "diagramica",
+      "module": "diagramica.rpr",
+      "api": "diagramica_mindmap_layout",
+      "status": "partial"
+    },
+    {
+      "idea_id": 78,
+      "name": "Comic storyboard panels",
+      "studio": "diagramica",
+      "module": "diagramica.rpr",
+      "api": "kinetica_storyboard_layout",
+      "status": "partial"
+    },
+    {
+      "idea_id": 79,
+      "name": "Music cover layouts",
+      "studio": "diagramica",
+      "module": "diagramica.rpr",
+      "api": "diagramica_poster_layout",
+      "status": "partial"
+    },
+    {
+      "idea_id": 80,
+      "name": "Design-system token foundations",
+      "studio": "diagramica",
+      "module": "diagramica.rpr",
+      "api": "diagramica_palette_tokens",
+      "status": "partial"
+    },
+    {
+      "idea_id": 81,
+      "name": "Procedural SFX parameter profiles",
+      "studio": "kinetica",
+      "module": "kinetica.rpr",
+      "api": "kinetica_sfx_profile",
+      "status": "partial"
+    },
+    {
+      "idea_id": 82,
+      "name": "Melody and MIDI event plans",
+      "studio": "kinetica",
+      "module": "kinetica.rpr",
+      "api": "kinetica_melody_events",
+      "status": "partial"
+    },
+    {
+      "idea_id": 83,
+      "name": "Voice synthesis profiles",
+      "studio": "kinetica",
+      "module": "kinetica.rpr",
+      "api": "kinetica_voice_profile",
+      "status": "partial"
+    },
+    {
+      "idea_id": 84,
+      "name": "Motion keyframes and easing",
+      "studio": "kinetica",
+      "module": "kinetica.rpr",
+      "api": "kinetica_motion_keyframes",
+      "status": "implemented_core"
+    },
+    {
+      "idea_id": 85,
+      "name": "Parametric cube mesh OBJ",
+      "studio": "kinetica",
+      "module": "kinetica.rpr",
+      "api": "kinetica_cube_obj",
+      "status": "implemented_core"
+    },
+    {
+      "idea_id": 86,
+      "name": "3D text extrusion",
+      "studio": "kinetica",
+      "module": "kinetica.rpr",
+      "api": null,
+      "status": "adapter_required"
+    },
+    {
+      "idea_id": 87,
+      "name": "Fixed shader source templates",
+      "studio": "kinetica",
+      "module": "kinetica.rpr",
+      "api": "kinetica_shader_source",
+      "status": "partial"
+    },
+    {
+      "idea_id": 88,
+      "name": "Seeded particle initialization",
+      "studio": "kinetica",
+      "module": "kinetica.rpr",
+      "api": "kinetica_particle_system",
+      "status": "partial"
+    },
+    {
+      "idea_id": 89,
+      "name": "Brush parameter profiles",
+      "studio": "kinetica",
+      "module": "kinetica.rpr",
+      "api": "kinetica_brush_profile",
+      "status": "partial"
+    },
+    {
+      "idea_id": 90,
+      "name": "Neon sign parameter profiles",
+      "studio": "kinetica",
+      "module": "kinetica.rpr",
+      "api": "kinetica_neon_sign_profile",
+      "status": "partial"
+    },
+    {
+      "idea_id": 91,
+      "name": "Decorative ASCII and Unicode text",
+      "studio": "kinetica",
+      "module": "kinetica.rpr",
+      "api": null,
+      "status": "not_implemented"
+    },
+    {
+      "idea_id": 92,
+      "name": "Monogram avatar code points",
+      "studio": "kinetica",
+      "module": "kinetica.rpr",
+      "api": "markforge_avatar_initials",
+      "status": "partial"
+    },
+    {
+      "idea_id": 93,
+      "name": "Chat emoji icons",
+      "studio": "kinetica",
+      "module": "kinetica.rpr",
+      "api": "markforge_icon_set",
+      "status": "partial"
+    },
+    {
+      "idea_id": 94,
+      "name": "Symbol tables",
+      "studio": "kinetica",
+      "module": "kinetica.rpr",
+      "api": "markforge_symbol_table",
+      "status": "partial"
+    },
+    {
+      "idea_id": 95,
+      "name": "Calligraphy practice profiles",
+      "studio": "kinetica",
+      "module": "kinetica.rpr",
+      "api": "glyphloom_handwriting_profile",
+      "status": "partial"
+    },
+    {
+      "idea_id": 96,
+      "name": "Card and badge panel layouts",
+      "studio": "kinetica",
+      "module": "kinetica.rpr",
+      "api": "kinetica_storyboard_layout",
+      "status": "partial"
+    },
+    {
+      "idea_id": 97,
+      "name": "City and team heraldic shields",
+      "studio": "kinetica",
+      "module": "kinetica.rpr",
+      "api": "markforge_heraldic_shield",
+      "status": "partial"
+    },
+    {
+      "idea_id": 98,
+      "name": "Room plans and seating",
+      "studio": "kinetica",
+      "module": "kinetica.rpr",
+      "api": null,
+      "status": "not_implemented"
+    },
+    {
+      "idea_id": 99,
+      "name": "Algorithmic geometric art",
+      "studio": "kinetica",
+      "module": "kinetica.rpr",
+      "api": "diagramica_snowflake_svg",
+      "status": "partial"
+    },
+    {
+      "idea_id": 100,
+      "name": "Object-photo alphabet extraction",
+      "studio": "kinetica",
+      "module": "kinetica.rpr",
+      "api": null,
+      "status": "adapter_required"
+    }
+  ]
+}

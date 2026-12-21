@@ -1,0 +1,12 @@
+# Purpose: Failure Flow concept gallery — failure error conversion.
+# Run: python -m reaper examples/advanced/concept_gallery/failure_error_conversion.rpr
+# Expected marker: REAPER_CONCEPT_FAILURE_ERROR_CONVERSION:PASS
+
+import "../../../stdlib/failure_flow.rpr" as failure
+import "../../../stdlib/error_envelope.rpr" as errors
+make item := failure["failure_make"]("FILE_MISSING", "input file is absent", "loader", false, 1)
+make outcome := failure["failure_to_outcome"](item[1])
+make envelope := errors["error_make"](outcome[1], outcome[2], outcome[3], "error", ["attempt=" ++ text(outcome[4])])
+assert(envelope[0] == "ok", "failure details must map into an error envelope")
+assert(envelope[1][1] == "FILE_MISSING", "stable code must survive conversion")
+emit "REAPER_CONCEPT_FAILURE_ERROR_CONVERSION:PASS"

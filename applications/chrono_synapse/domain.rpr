@@ -1,0 +1,42 @@
+# CHRONO-SYNAPSE policy surface. No platform effects are performed here.
+
+export craft sensor_session_admission(consent, app_scoped, metadata_only, local_only, bounded) {
+    when not consent { yield "DENY_NO_USER_CONSENT" }
+    when not app_scoped { yield "DENY_SYSTEM_WIDE_CAPTURE" }
+    when not metadata_only { yield "DENY_CONTENT_BEARING_INPUT" }
+    when not local_only { yield "DENY_NON_LOCAL_PROCESSING" }
+    when not bounded { yield "DENY_UNBOUNDED_SOURCE" }
+    yield "ALLOW_LOCAL_METADATA_SESSION"
+}
+
+export craft peer_session_admission(consent, paired, authenticated, encrypted, replay_protected, capability_granted) {
+    when not consent { yield "DENY_NO_USER_CONSENT" }
+    when not paired { yield "DENY_UNPAIRED_PEER" }
+    when not authenticated { yield "DENY_UNAUTHENTICATED_PEER" }
+    when not encrypted { yield "DENY_UNENCRYPTED_CHANNEL" }
+    when not replay_protected { yield "DENY_REPLAY_UNPROTECTED_CHANNEL" }
+    when not capability_granted { yield "DENY_MISSING_SESSION_CAPABILITY" }
+    yield "ALLOW_PAIRED_LOCAL_SESSION"
+}
+
+export craft output_context_admission(context, prepared, preallocated, lock_free, bounded) {
+    when context == "audio_rt" {
+        when not prepared { yield "DENY_UNPREPARED_GRAPH" }
+        when not preallocated { yield "DENY_REALTIME_ALLOCATION" }
+        when not lock_free { yield "DENY_NON_LOCK_FREE_TRANSPORT" }
+        when not bounded { yield "DENY_UNBOUNDED_REALTIME_WORK" }
+        yield "ALLOW_PREPARED_REALTIME_HANDOFF"
+    }
+    when context == "offline_worker" {
+        when not bounded { yield "DENY_UNBOUNDED_WORKER" }
+        yield "ALLOW_OFFLINE_WORKER"
+    }
+    yield "DENY_UNKNOWN_OUTPUT_CONTEXT"
+}
+
+export craft session_retention_decision(persist_requested, deletion_supported, explicit_retention_consent) {
+    when not persist_requested { yield "KEEP_EPHEMERAL" }
+    when not deletion_supported { yield "DENY_PERSISTENCE_WITHOUT_DELETION" }
+    when not explicit_retention_consent { yield "DENY_PERSISTENCE_WITHOUT_CONSENT" }
+    yield "ALLOW_USER_CONTROLLED_RETENTION"
+}
