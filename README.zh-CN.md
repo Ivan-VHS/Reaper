@@ -1,6 +1,8 @@
 # Reaper
 
-**具有数据流组合、语义核心和多层工具链的编程语言。**
+<p align="center"><img src="assets/ivan-vhs-brand.svg" alt="Ivan-VHS — Reaper" width="100%"></p>
+
+**让执行过程显式化。为每种 effect 定义契约。在信任 backend 之前先验证语义。**
 
 Reaper 用于表达有序数据转换、类型化契约和显式副作用边界。主要源文件扩展名为 .rpr。乌克兰语 KA 源代码配置使用 .ka，并共享相同的规范语义。
 

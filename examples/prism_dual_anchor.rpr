@@ -1,0 +1,37 @@
+craft add_one(value) {
+    yield value + 1
+}
+
+craft double(value) {
+    yield value * 2
+}
+
+make osnova_anchor := osnova({
+    invariants: [
+        "non_destructive",
+        "deterministic_order",
+        "traceable_steps",
+        "preserve_type"
+    ],
+    max_steps: 4,
+    checkpoint: "before_apply",
+    on_error: "rollback"
+})
+
+make vtoraya_anchor := vtoraya({
+    add_one: add_one,
+    double: double
+})
+
+make arithmetic_prism := prism(
+    "arithmetic",
+    osnova_anchor,
+    vtoraya_anchor,
+    ["add_one", "double"]
+)
+
+make saturated := saturate(3, arithmetic_prism)
+
+emit saturated.value
+emit saturated.status
+emit inspect_saturation(saturated).completed_steps
