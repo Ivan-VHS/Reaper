@@ -206,22 +206,22 @@ jobs:
       - name: Smoke test application bundle launch
         shell: bash
         run: |
-          set -euo pipefail
-          test -d dist/Reaper-Studio.app
-          open -n dist/Reaper-Studio.app
-          sleep 8
-          pgrep -f 'Reaper-Studio' >/dev/null
-          pkill -f 'Reaper-Studio' || true || true
-      - name: Create macOS application archive
-        run: ditto -c -k --sequesterRsrc --keepParent dist/Reaper-Studio.app Reaper-Studio-macos-arm64.zip
-      - name: Attest macOS application archive
-        uses: actions/attest@v4
-        with:
-          subject-path: Reaper-Studio-macos-arm64.zip
+          $exe = (Resolve-Path "dist/Reaper-Studio.exe").Path
+          & pwsh -NoProfile -File ".dak-qa/tools/desktop-qa/Invoke-WindowQualification.ps1" -FilePath $exe -WorkingDirectory (Resolve-Path ".").Path -StartupSeconds 45 -WindowTitlePattern '^Reaper Studio · Ivan-VHS$'
+          if ($LASTEXITCODE -ne 0) { throw "Reaper Studio live-window qualification failed." }
+      - name: Prepare IVHS v1 application package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/package | Out-Null
+          Copy-Item dist/Reaper-Studio.exe dist/package/
+          Copy-Item README.md dist/package/README.md
+          Copy-Item LICENSE dist/package/LICENSE
+          python scripts/ivhs_release.py package --source-dir dist/package --output-dir dist/release-assets --product-id reaper-studio --name "Reaper Studio" --version "$env:GITHUB_REF_NAME" --platform windows-x64 --repository Ivan-VHS/Reaper --source-ref "$env:GITHUB_REF" --commit "$env:GITHUB_SHA" --entrypoint Reaper-Studio.exe
+          if ($LASTEXITCODE -ne 0) { throw "IVHS application packaging failed." }
       - uses: actions/upload-artifact@v7
         with:
-          name: Reaper-Studio-macos-arm64
-          path: Reaper-Studio-macos-arm64.zip
+          name: ivhs-reaper-studio-windows-x64
+          path: dist/release-assets/ivhs-reaper-studio-windows-x64.zip
           if-no-files-found: error
           retention-days: 90
   publish-release:
@@ -233,18 +233,17 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          pattern: Reaper-Studio-*
-          path: release-assets
+          python-version: "3.12"
       - uses: actions/download-artifact@v8
         with:
-          name: Reaper-Studio-linux-x86_64
+          name: ivhs-reaper-studio-windows-x64
           path: release-assets
-      - uses: actions/download-artifact@v8
-        with:
-          name: Reaper-Studio-macos-arm64
-          path: release-assets
+      - name: Create IVHS release index and checksums
+        shell: bash
+        run: python scripts/ivhs_release.py finalize --asset-dir release-assets --repository Ivan-VHS/Reaper --version "$GITHUB_REF_NAME" --commit "$GITHUB_SHA"
       - uses: softprops/action-gh-release@v3
         with:
           path: release-assets

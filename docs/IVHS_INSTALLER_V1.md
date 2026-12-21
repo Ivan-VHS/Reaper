@@ -1,95 +1,85 @@
-# IVHS-Installer v1
+# IVHS-Installer v1 — architecture and operating contract
 
-**Owner:** Reaper coordination and package policy  
-**Native host profile:** C17  
-**Current host-I/O adapter:** Python 3.10+ compatibility surface  
-**OS installation ownership:** DAK native adapters
+## Purpose
 
-IVHS-Installer is the unified first-party application installer for the Ivan-VHS ecosystem. It separates cross-project package policy from operating-system-specific installation. The current increment supplies catalog validation, dependency ordering, release discovery, SHA-256 verification, bounded archive extraction, per-user install state, version history and rollback.
+IVHS-Installer is the shared distribution entry point for desktop applications published by Ivan-VHS. It discovers compatible release assets, downloads them, checks publisher-provided SHA-256 digests when present, and installs portable archives into a per-user directory. The product catalog is data-driven and can grow without changing the installer core.
 
-## Architecture
+The first catalog contains Reaper Studio, Pytyliki Workbench, OPlague Workbench, VentuSample, DAK Native Desktop, Kaskad Workbench, Ynifed Workbench and MEMENTO Desktop. It includes published application surfaces, not every library, language module, research document or repository tool.
 
-- Reaper owns the package catalog, version policy, dependency closure, release selection and orchestration.
-- Pytyliki is the owner for bounded native host mechanisms where a native service is needed.
-- DAK owns native package trust, approval, system integration and recovery adapters. The current DAK adapter status is pending; the portable installer does not bypass it.
-- C17 host probe emits the versioned ivhs.host.v1 OS/architecture profile. The Python fallback is an explicit compatibility adapter, not a claim that Reaper is already self-hosting this subsystem.
-- Application publishers own their own build and release assets. IVHS-Installer never fabricates a binary or treats a source checkout as an installable app.
+## Platform contract
 
-## Commands
+The installer detects the current OS and CPU architecture independently. v1 has explicit naming aliases for Windows, Linux and macOS, plus a generic portable-archive path for other Python-supported host OS names and machine architectures. A release asset is eligible only when its filename explicitly identifies both OS and architecture (or marks the architecture as universal). An arbitrary `app.zip` is never assumed to be portable. The generic path does not make a Windows-only executable portable; each project must publish a build for the exact host.
 
-Build the standalone IVHS coordinator (Python 3.10+):
+A project becomes installable on a platform only after its GitHub Release publishes a supported portable archive for that platform. IVHS v1 uses one canonical ZIP name: `ivhs-<product-id>-<platform-id>.zip`. Platform IDs are `windows-x64`, `linux-x64`, `macos-x64` and `macos-arm64`. The same archive contract applies to all eight catalog products.
 
-```sh
-python tools/build_ivhs_installer_zipapp.py --output dist/ivhs-installer.pyz
-python dist/ivhs-installer.pyz host --json
-python dist/ivhs-installer.pyz catalog --json
-python dist/ivhs-installer.pyz plan --all --json
+The release publication contract is documented in [IVHS_RELEASE_CONTRACT_V1.md](IVHS_RELEASE_CONTRACT_V1.md) and the manifest schema is in [ivhs.application-release.v1.schema.json](../schemas/ivhs.application-release.v1.schema.json). Each archive must contain `ivhs-app.json` identifying publisher, product, version, source commit, operating system, CPU architecture and entrypoint. The GitHub Release also attaches `IVHS-RELEASE-MANIFEST.json` and `SHA256SUMS.txt`. Standard IVHS assets are rejected when their application manifest is absent, mismatched or targeted at a different OS/architecture. Legacy non-IVHS archive names remain supported during migration.
+
+Native package formats such as MSI, PKG, DMG, DEB and RPM are intentionally not executed or installed in this first pass; they need dedicated, reviewed OS package-manager adapters.
+
+DAK is not treated as a Linux alias. Its native host adapter can be added after DAK exposes a stable userspace, filesystem, process and package-install contract. The portable-archive path can work on a future DAK userspace only when that runtime can execute the IVHS-Installer host program and the app release publishes a DAK-compatible archive.
+
+## Catalog and release selection
+
+`ivhs_installer/catalog.json` is the explicit allowlist. Each product points to an `Ivan-VHS/<repo>` repository; arbitrary repository or download URLs are rejected. Stable releases are preferred. Pre-releases are opt-in with `--include-prereleases`. Drafts are always ignored. If a newer release lacks a compatible asset, the newest older compatible release can be selected and the fallback is shown.
+
+## Integrity and extraction
+
+- GitHub API assets are retrieved over HTTPS from GitHub-controlled hosts only.
+- The GitHub Release API asset digest is checked first when available.
+- If the API omits the archive digest, IVHS-Installer downloads `SHA256SUMS.txt` and verifies the exact archive entry. If both signals exist, they must agree.
+- `--require-checksum` refuses installation unless one of those publisher-provided SHA-256 signals verifies the archive.
+- If neither publisher signal is available and strict mode is off, v1 computes and records a local SHA-256 while clearly reporting that publisher verification was unavailable.
+- Downloads, expanded byte counts and archive entry counts are bounded.
+- Absolute paths, `..` traversal, symlinks, hard links and special files are rejected during extraction.
+- Archives are extracted into a staging directory and moved into the versioned install location only after extraction succeeds.
+- Package scripts and application binaries are never run by the installer.
+
+## Install locations
+
+- Windows: `%LOCALAPPDATA%/Programs/IVHS`
+- macOS: `~/Applications/IVHS`
+- Linux: `~/.local/opt/ivhs`
+
+Each product and release tag has its own versioned directory. Existing versions are preserved; installation does not silently overwrite them.
+
+## Application manifest
+
+Every standard IVHS archive must contain an `ivhs-app.json` at its root. A Windows x64 package has this shape:
+
+```json
+{
+  "schema": "ivhs.application-release",
+  "schema_version": 1,
+  "publisher": "Ivan-VHS",
+  "product_id": "reaper-studio",
+  "product_name": "Reaper Studio",
+  "version": "v1.2.3",
+  "repository": "Ivan-VHS/Reaper",
+  "source": {"ref": "v1.2.3", "commit": "<40-character source commit>"},
+  "platform": {"os": "windows", "architecture": "x86_64", "id": "windows-x64"},
+  "entrypoints": {"windows": "Reaper-Studio.exe"}
+}
 ```
 
-Install the Reaper package instead:
+The installer validates the schema marker, publisher, product ID, repository, release tag, OS, architecture and declared entrypoint before moving the staged payload into its versioned installation directory. It records the validated entrypoint in `IVHS-INSTALL.json`; it does not execute it. Legacy archives without the IVHS filename prefix remain installable under the older, less strict compatibility path.
+
+## CLI
 
 ```sh
-python -m pip install .
-ivhs-installer plan --app reaper-studio --json
-ivhs-installer install --app reaper-studio
-ivhs-installer install --all
+ivhs-installer platform
+ivhs-installer catalog
+ivhs-installer list
+ivhs-installer list --include-prereleases
+ivhs-installer install reaper-studio
+ivhs-installer install-all
+ivhs-installer install-all --dry-run
+ivhs-installer install-all --include-prereleases --require-checksum
 ```
 
-**Installation now routes through the DAK host broker by default.** The target machine must have the DAK `dak-app` command and its C11 `dak_app_install_policy` library available. The broker also requires GitHub CLI (`gh`) for build-attestation verification and an interactive approval bound to the exact app/version/target. Non-interactive install is denied unless the host embeds its own explicit approval callback.
+`GH_TOKEN` or `GITHUB_TOKEN` may be set to avoid unauthenticated GitHub API rate limits. `--install-root` overrides the per-user target directory.
 
-DAK installs to a per-user application-data root without elevation. MORA reads the DAK installed-app registry and asks separately before launch. The optional `--backend portable` mode is a development-only Reaper file-store fallback; it is not the default and does not authenticate publishers.
+## Maturity and current limits
 
-## Package discovery and trust
+This integration standardizes publication for the eight catalog applications. The release workflow changes are being proposed in one PR per application; they do not rewrite existing published releases. At this stage the product workflows package Windows x64 desktop applications. DAK's existing Linux job produces a validated executable but not a complete deployed runtime archive, so it is not exposed as an installable Linux release. No macOS target is claimed yet. Each repository can add `linux-x64`, `macos-x64` or `macos-arm64` by building, bundling, smoke-testing and publishing that exact target with the same helper. IVHS-Installer automatically exposes only the assets actually published for the detected host.
 
-Catalog entries bind one package ID to an exact GitHub repository, release API, per-project security epoch and target-specific artifact filename, archive format and launch entrypoint. A release is selectable only when GitHub supplies a matching asset with a valid SHA-256 digest and a positive immutable release ID (used as a monotonic release sequence).
-
-IVHS-Installer prefers stable non-draft releases; preview releases require explicit opt-in. It accepts HTTPS assets from the declared repository's GitHub Releases endpoint only, with bounded download size and timeouts.
-
-DAK then enforces the host transaction:
-
-1. Recompute the downloaded archive SHA-256 and compare it with the release metadata.
-2. Verify GitHub build attestation for the exact archive and the exact publishing repository.
-3. Require a matching host target and C11 admission-policy approval of the package ID, version, repository, sequence, security epoch and payload bounds.
-4. Obtain explicit user consent for the exact app/version/target/digest.
-5. Extract to same-volume staging, reject traversal/absolute paths/hardlinks/devices/special files/duplicates/oversized entries, and allow only relative symlinks whose resolved targets remain within that package.
-6. Verify the declared entrypoint, atomically publish the immutable version and update the install registry.
-7. Keep previous versions for rollback; MORA validates the marker and every installed file hash before listing or launching.
-
-SHA-256 detects corruption but is not publisher authentication. GitHub artifact attestation is the publisher-build provenance gate. Neither catalog presence nor a generated source archive makes a project installable.
-
-## Application and platform matrix
-
-The initial catalog contains Reaper Studio, Pytyliki Workbench, OPlague Workbench, VentuSample, Kaskad Workbench, Ynifed Workbench and MEMENTO RIFT Workbench.
-
-| Host target | Package format | Maturity |
-|---|---|---|
-| Windows x86_64 | Project-specific ZIP | Release workflows being qualified |
-| Linux x86_64 | TAR.GZ with portable host files/AppDir where Qt is required | Release workflows being qualified |
-| macOS arm64 | ZIP containing a deployable `.app` bundle or app payload | Release workflows being qualified; Apple notarization not configured |
-
-Windows, Linux and macOS selectors are declared, but a target becomes supported only after its project's release build, native GUI smoke test, archive publication and GitHub attestation all succeed. Additional CPU architectures and OS families remain unavailable until independently built and tested. macOS GitHub build attestation is not Developer ID signing/notarization.
-## Verification
-
-Run the installer tests:
-
-```sh
-python -m unittest tests.test_ivhs_installer -v
-```
-
-Run the native host profile test:
-
-```sh
-cmake -S . -B build -DREAPER_BUILD_TESTS=ON
-cmake --build build --target ivhs-installer-host reaper-ivhs-installer-host-tests
-ctest --test-dir build -R ivhs-installer-host --output-on-failure
-```
-
-These checks cover the host profile ABI and the installer trust/install state behavior. They do not certify every OS/architecture combination or any application package that has not been published and tested.
-
-## Remaining integration steps
-
-1. Complete DAK adapter CI and merge its C11/host-broker/MORA changes after review.
-2. Run every application release matrix and fix platform-specific build or runtime failures before publishing a tag.
-3. Configure Apple Developer ID signing/notarization for public macOS distribution.
-4. Add further architectures only with matching builds, smoke tests and attested release assets.
-5. Add an authenticated catalog mirror and publisher key/attestation policy without weakening exact-repository verification.
+The installer executable itself is built for Windows, Linux and macOS by `.github/workflows/ivhs-installer.yml` on version tags. Other Python-supported OS targets can run the source package once Python 3.10+ is available; standalone binaries for those hosts still need dedicated CI runners/build jobs.
