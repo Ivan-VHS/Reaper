@@ -94,6 +94,7 @@ class WebPackageTests(unittest.TestCase):
             self.assertIn("reaper_web_host.css", index)
             self.assertIn("Content-Security-Policy", index)
             self.assertIn("script-src 'self'", index)
+            self.assertIn("style-src-attr 'unsafe-inline'", index)
 
             for filename in ("reaper_web_host.js", "reaper_web_bootstrap.js", "reaper_web_host.css"):
                 artifact = (output_dir / filename).read_bytes()
