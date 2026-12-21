@@ -101,6 +101,9 @@ from .syntax_profiles import (
     SyntaxProfile, SyntaxProfileError, available_syntax_profiles,
     get_syntax_profile, register_syntax_profile, resolve_syntax_profile,
 )
+from .qbaka import (
+    QbakaEngine, QbakaError, QbakaProposal, ensure_installed_profiles,
+)
 
 __version__ = "0.1.0"
 
@@ -148,9 +151,7 @@ __all__ = [
     "embedded_toolchain", "embedded_inspect", "embedded_build_plan", "SyntaxProfile",
     "SyntaxProfileError", "available_syntax_profiles", "get_syntax_profile",
     "register_syntax_profile", "resolve_syntax_profile",
-    "FUNCTIONALITET_SCHEMA", "FunctionalitetError", "FunctionalitetKind",
-    "FunctionalitetRegistry", "FunctionalitetSpec", "build_functionalitet",
-    "functionalitet_kinds", "normalize_functionalitet_kind",
+    "QbakaEngine", "QbakaError", "QbakaProposal", "ensure_installed_profiles",
     "CLifeError", "CLifeSnapshot", "FaultType", "AwakeningBranch",
     "FaultEvent", "RuntimeState", "save_snapshot", "load_snapshot",
     "restore_snapshot", "branch_awakening", "handle_fault", "transition_steps",
