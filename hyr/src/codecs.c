@@ -5,6 +5,7 @@
 #include <png.h>
 #include <setjmp.h>
 #include <string.h>
+#include <stdint.h>
 #include <webp/decode.h>
 
 struct HyrJpegError {
@@ -149,8 +150,16 @@ HyrStatus hyr_image_decode_rgba8(
     uint8_t *output_rgba,
     size_t output_capacity,
     HyrDecodedImageInfo *out_info) {
+    uintptr_t input_begin;
+    uintptr_t output_begin;
     if (encoded == NULL || encoded_bytes == 0u || output_rgba == NULL ||
         out_info == NULL || encoded_bytes > ULONG_MAX) return HYR_INVALID;
+    input_begin = (uintptr_t)encoded;
+    output_begin = (uintptr_t)output_rgba;
+    if (encoded_bytes > UINTPTR_MAX - input_begin ||
+        output_capacity > UINTPTR_MAX - output_begin) return HYR_INVALID;
+    if (input_begin < output_begin + output_capacity &&
+        output_begin < input_begin + encoded_bytes) return HYR_INVALID;
     switch (format) {
         case HYR_IMAGE_PNG:
             return decode_png(encoded, encoded_bytes, output_rgba, output_capacity, out_info);

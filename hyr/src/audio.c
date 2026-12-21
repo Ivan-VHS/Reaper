@@ -14,6 +14,12 @@ static int16_t sample_at(const HyrAudioClip *clip, uint64_t frame, uint32_t chan
     return clip->samples[(size_t)frame * clip->channels + source_channel];
 }
 
+static void deactivate_voice(HyrAudioVoice *voice) {
+    uint32_t next_generation = voice->generation + 1u;
+    memset(voice, 0, sizeof(*voice));
+    voice->generation = next_generation == 0u ? UINT32_MAX : next_generation;
+}
+
 HyrAudioStatus hyr_audio_mixer_init(HyrAudioMixer *mixer, uint32_t sample_rate) {
     uint32_t index;
     if (mixer == NULL || sample_rate < 8000u ||
@@ -132,7 +138,7 @@ HyrAudioStatus hyr_audio_mix_i16(
                     voice->phase_q32 %= clip->frame_count << 32;
                     source_frame = voice->phase_q32 >> 32;
                 } else {
-                    voice->active = 0u;
+                    deactivate_voice(voice);
                     continue;
                 }
             }
@@ -161,7 +167,7 @@ HyrAudioStatus hyr_audio_mix_i16(
             mix_right += right_sample;
 
             if (UINT64_MAX - voice->phase_q32 < voice->step_q32) {
-                voice->active = 0u;
+                deactivate_voice(voice);
             } else {
                 voice->phase_q32 += voice->step_q32;
             }

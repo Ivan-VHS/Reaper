@@ -39,7 +39,7 @@ HyrSdlStatus hyr_sdl_host_open(
         title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
         width, height, (Uint32)(window_flags | SDL_WINDOW_RESIZABLE));
     if (host->window == NULL) {
-        SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS);
+        hyr_sdl_host_close(host);
         return sdl_failure();
     }
     host->renderer = SDL_CreateRenderer(
@@ -74,6 +74,11 @@ HyrSdlStatus hyr_sdl_host_poll(HyrSdlHost *host, HyrSdlInputState *out_state) {
                     event.key.keysym.scancode < SDL_NUM_SCANCODES) {
                     host->input.keys[event.key.keysym.scancode] =
                         event.type == SDL_KEYDOWN ? 1u : 0u;
+                }
+                break;
+            case SDL_WINDOWEVENT:
+                if (event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
+                    memset(host->input.keys, 0, sizeof(host->input.keys));
                 }
                 break;
             case SDL_MOUSEWHEEL:
@@ -137,6 +142,29 @@ HyrSdlStatus hyr_sdl_host_present(
     if (host == NULL || world == NULL || host->initialized != 1u ||
         camera.zoom <= 0 || camera.zoom > 16 * HYR_Q16_ONE) return HYR_SDL_INVALID;
 
+    for (index = 0u; index < HYR_MAX_ENTITIES; ++index) {
+        const HyrEntity *entity = &world->entities[index];
+        if (entity->active == 1u &&
+            (entity->flags & (F_TRANSFORM | F_SPRITE)) == (F_TRANSFORM | F_SPRITE)) {
+            const HyrSprite *sprite = &entity->sprite;
+            if (entity->transform.sx < 0 || entity->transform.sy < 0 ||
+                entity->transform.sx > INT32_C(64) * HYR_Q16_ONE ||
+                entity->transform.sy > INT32_C(64) * HYR_Q16_ONE ||
+                sprite->width <= 0 || sprite->height <= 0 ||
+                sprite->width > (int32_t)HYR_MAX_TEXTURE_DIMENSION ||
+                sprite->height > (int32_t)HYR_MAX_TEXTURE_DIMENSION) return HYR_SDL_INVALID;
+            if (sprite->texture_generation != 0u) {
+                const HyrTextureSlot *slot;
+                if (sprite->texture_index >= HYR_MAX_TEXTURES) return HYR_SDL_INVALID;
+                slot = &world->textures[sprite->texture_index];
+                if (slot->active != 1u || slot->generation != sprite->texture_generation ||
+                    sprite->source_width == 0u || sprite->source_height == 0u ||
+                    sprite->source_x > slot->width || sprite->source_y > slot->height ||
+                    sprite->source_width > slot->width - sprite->source_x ||
+                    sprite->source_height > slot->height - sprite->source_y) return HYR_SDL_INVALID;
+            }
+        }
+    }
     for (index = 0u; index < HYR_MAX_TEXTURES; ++index) {
         HyrSdlStatus status = ensure_texture(host, &world->textures[index], index);
         if (status != HYR_SDL_OK) return status;
@@ -260,18 +288,6 @@ HyrSdlStatus hyr_sdl_audio_start(HyrSdlHost *host, HyrAudioMixer *mixer) {
     return HYR_SDL_OK;
 }
 
-
-void hyr_sdl_audio_lock(HyrSdlHost *host) {
-    if (host != NULL && host->audio_device != 0u) {
-        SDL_LockAudioDevice(host->audio_device);
-    }
-}
-
-void hyr_sdl_audio_unlock(HyrSdlHost *host) {
-    if (host != NULL && host->audio_device != 0u) {
-        SDL_UnlockAudioDevice(host->audio_device);
-    }
-}
 
 void hyr_sdl_audio_lock(HyrSdlHost *host) {
     if (host != NULL && host->audio_device != 0u) {
