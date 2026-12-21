@@ -169,7 +169,8 @@ See [AETHER-2X power policy ABI](docs/AETHER_2X_POWER_CONTROL.md).
 
 - [Executable ecosystem adapters v1](docs/ECOSYSTEM_EXECUTABLE_ADAPTERS_V1.md)
 - [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
-- [Five-language convergence](docs/REAPER_FIVE_LANGUAGE_CONVERGENCE_V1_RU.md)
+- [Seadlow — bit-parallel execution and abstract image bitplanes](docs/SEADLOW.md)
+- [Reaper Polyflow v1](docs/REAPER_POLYFLOW_V1.md)
 - [Feature matrix](docs/FEATURES.md)
 - [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
 - [Multi-level extensions and neurofunction synthesis](docs/MULTI_LEVEL_EXTENSIONS_AND_NEURO_SYNTHESIS_V1.md)
