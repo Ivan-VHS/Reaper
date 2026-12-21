@@ -104,24 +104,24 @@ static void init_frame(
 
 static void init_result(DAKCallResult *result) {
     result->value.payload = UINT64_C(0x123456789abcdef);
-    result->value.kind = DUCK_VALUE_UNIT;
+    result->value.kind = DAK_VALUE_UNIT;
     result->value.flags = 0;
 }
 
 int main(void) {
     DAKCallFrame frame __attribute__((aligned(16)));
     DAKCallResult result __attribute__((aligned(16)));
-    DAKValue argument __attribute__((aligned(16))) = {3, DUCK_VALUE_I64, 0};
+    DAKValue argument __attribute__((aligned(16))) = {3, DAK_VALUE_I64, 0};
 
     init_frame(&frame, 0, 0);
     init_result(&result);
     if (invoke_program(&frame, &result) != DAK_STATUS_OK) return 20;
-    if (result.value.kind != DUCK_VALUE_UNIT || result.value.flags != 0) return 21;
+    if (result.value.kind != DAK_VALUE_UNIT || result.value.flags != 0) return 21;
 
     init_frame(&frame, 1, &argument);
     init_result(&result);
     if (invoke_calculate(&frame, &result) != DAK_STATUS_OK) return 22;
-    if (result.value.payload != 50 || result.value.kind != DUCK_VALUE_I64 ||
+    if (result.value.payload != 50 || result.value.kind != DAK_VALUE_I64 ||
         result.value.flags != 0) return 23;
 
     argument.payload = INT64_MAX;

@@ -129,11 +129,27 @@ verify_examples() {
   if [[ -d "$ROOT/selfhost" ]]; then cp -a "$ROOT/selfhost/." selfhost/; fi
 
   # Parse/check every maintained end-to-end example used by the current CI flow.
-  for example in flow device_audit typed_registry framework_registry neural_systems mora_archive_contracts early_math mathematical_research theory_claim_dag_v1 semantic_vocabulary; do
+  for example in flow device_audit typed_registry framework_registry neural_systems mora_archive_contracts early_math mathematical_research theory_claim_dag_v1 semantic_vocabulary polyflow_abstract_study; do
     "$PYTHON" -m reaper --check "$ROOT/examples/$example.rpr"
   done
 
+  "$PYTHON" -m reaper "$ROOT/selfhost/type_system.rpr" | tee type-system.out
+  grep -qx 'SELFHOST_TYPE_SYSTEM_OK' type-system.out
+
   "$PYTHON" -m reaper --check "$ROOT/federation/ivan-vhs-six-repo.v1.rpr"
+  "$PYTHON" -m reaper --check "$ROOT/domains/akira/conformance.rpr"
+
+  "$PYTHON" -m reaper "$ROOT/domains/akira/conformance.rpr" | tee akira-world-treewalk.out
+  grep -qx 'AKIRA_WORLD_POLICY_V1:PASS' akira-world-treewalk.out
+  "$PYTHON" -m reaper --engine vm "$ROOT/domains/akira/conformance.rpr" | tee akira-world-vm.out
+  grep -qx 'AKIRA_WORLD_POLICY_V1:PASS' akira-world-vm.out
+
+  "$PYTHON" -m reaper "$ROOT/examples/quantum_semantic_runtime.rpr" | tee quantum-semantic-runtime.out
+  grep -qx 'REAPER_QUANTUM_SEMANTIC_RUNTIME_V1:PASS' quantum-semantic-runtime.out
+
+  "$PYTHON" -m reaper --check "$ROOT/tests/github_auto_forge_conformance.rpr"
+  "$PYTHON" -m reaper "$ROOT/tests/github_auto_forge_conformance.rpr" | tee github-auto-forge.out
+  grep -qx 'REAPER_GITHUB_AUTO_FORGE_V1:PASS' github-auto-forge.out
 
   "$PYTHON" -m reaper "$ROOT/examples/semantic_vocabulary.rpr" | tee semantic-vocabulary-treewalk.out
   grep -qx 'REAPER_SEMANTIC_VOCABULARY_V1:PASS' semantic-vocabulary-treewalk.out
@@ -148,12 +164,20 @@ verify_examples() {
   "$PYTHON" -m reaper "$ROOT/examples/neural_systems.rpr" | tee neural-systems.out
   grep -qx 'REAPER_NEURAL_SYSTEMS:PASS' neural-systems.out
 
+  "$PYTHON" -m reaper "$ROOT/examples/ai_primitives.rpr" | tee ai-primitives.out
+  grep -qx 'REAPER_AI_PRIMITIVES:PASS' ai-primitives.out
+  "$PYTHON" -m reaper --engine vm "$ROOT/examples/ai_primitives.rpr" | tee ai-primitives-vm.out
+  grep -qx 'REAPER_AI_PRIMITIVES:PASS' ai-primitives-vm.out
+
   "$PYTHON" -m reaper "$ROOT/examples/mora_archive_contracts.rpr" > mora-archive.out
   "$PYTHON" -m reaper "$ROOT/examples/early_math.rpr" > early-math.out
   "$PYTHON" -m reaper "$ROOT/examples/mathematical_research.rpr" > mathematical-research.out
 
   "$PYTHON" -m reaper "$ROOT/examples/theory_claim_dag_v1.rpr" | tee theory-claim-dag.out
   grep -qx 'REAPER_THEORY_CLAIM_DAG_V1:PASS' theory-claim-dag.out
+
+  "$PYTHON" -m reaper "$ROOT/examples/polyflow_abstract_study.rpr" | tee polyflow-abstract-study.out
+  grep -qx 'REAPER_POLYFLOW_ABSTRACT_STUDY_V1:PASS' polyflow-abstract-study.out
 
   "$PYTHON" -m reaper "$ROOT/examples/device_audit.rpr" > device-audit.out
   "$PYTHON" - "$EXAMPLES_DIR/device-audit-report.json" <<'PY'
@@ -213,11 +237,14 @@ else
   run_stage "markdown-links" "$PYTHON" .github/scripts/check_readme_links.py
   run_stage "markdown-inventory" "$PYTHON" tools/validate_markdown_inventory.py
   run_stage "markdown-inventory-tests" "$PYTHON" -m unittest discover -s tests -p test_markdown_inventory.py -v
+  run_stage "platform-capability-matrix" "$PYTHON" scripts/validate_platform_matrix.py
+  run_stage "platform-capability-matrix-tests" "$PYTHON" -m unittest tests.test_platform_matrix -v
   run_stage "visual-canon" "$PYTHON" tools/validate_visual_canon.py reaper/ui_theme.py
   run_stage "most-function-contracts" "$PYTHON" tools/validate_most_functions.py
   run_stage "engineering-evolution-contract" "$PYTHON" tools/validate_engineering_evolution.py
   run_stage "language-society-journal" "$PYTHON" -m reaper.task_evolution verify --journal "$ROOT/.vhs/language-society/journal.v1.json"
   run_stage "python-source-compile" "$PYTHON" -m compileall -q reaper tests
+  run_stage "ecosystem-reaper-adapters" "$PYTHON" -m unittest tests.test_ecosystem -v
 
   if run_stage "native-configure" "$CMAKE" -S "$ROOT" -B "$NATIVE_BUILD_DIR" -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON; then
     if run_stage "native-build" "$CMAKE" --build "$NATIVE_BUILD_DIR" --parallel; then
@@ -235,6 +262,7 @@ else
   fi
 
   run_stage "semantic-core-conformance" "$PYTHON" -m unittest tests.test_conformance -v
+  run_stage "typed-binding-conformance" "$PYTHON" -m unittest tests.test_typed_bindings tests.test_typecheck -v
   run_stage "lsp-dap-ide-protocols" "$PYTHON" -m unittest tests.test_ide_protocols tests.test_language_service tests.test_ide_support -v
   run_stage "complete-reference-test-suite" "$PYTHON" -m unittest discover -s tests -v
   run_function_stage "executable-examples" verify_examples

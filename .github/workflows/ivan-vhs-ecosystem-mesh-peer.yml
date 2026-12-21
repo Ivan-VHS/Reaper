@@ -1,0 +1,40 @@
+name: Ivan-VHS mesh peer contract
+
+on:
+  pull_request:
+    paths:
+      - "federation/ivan-vhs-ecosystem-mesh-peer.v1.json"
+      - "tools/validate_ivan_vhs_mesh_peer.mjs"
+      - "tests/ivan-vhs-ecosystem-mesh-peer.test.mjs"
+      - ".github/workflows/ivan-vhs-ecosystem-mesh-peer.yml"
+      - "docs/IVAN_VHS_EIGHT_REPOSITORY_MESH_V1.md"
+  push:
+    branches: [main]
+    paths:
+      - "federation/ivan-vhs-ecosystem-mesh-peer.v1.json"
+      - "tools/validate_ivan_vhs_mesh_peer.mjs"
+      - "tests/ivan-vhs-ecosystem-mesh-peer.test.mjs"
+      - ".github/workflows/ivan-vhs-ecosystem-mesh-peer.yml"
+      - "docs/IVAN_VHS_EIGHT_REPOSITORY_MESH_V1.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ivhs-mesh-peer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contract:
+    name: Validate reaper ownership and peer edges
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Validate local peer profile and exported references
+        run: node tools/validate_ivan_vhs_mesh_peer.mjs reaper
+      - name: Run positive, negative and boundary tests
+        run: node --test tests/ivan-vhs-ecosystem-mesh-peer.test.mjs
