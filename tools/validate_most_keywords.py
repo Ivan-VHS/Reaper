@@ -65,14 +65,15 @@ def validate(root: Path = ROOT) -> list[str]:
     most_manifest = _load_json(root / "language" / "most_keyword_aliases.json", "МОСТ alias registry", errors)
     ka_manifest = _load_json(root / "language" / "ka_keyword_aliases.json", "КА alias registry", errors)
     most_profile = _load_json(root / "language" / "most_russian_native_profile.json", "МОСТ native profile", errors)
-    grammar = _load_json(root / "editors" / "vscode" / "syntaxes" / "ka.tmLanguage.json", "КА TextMate grammar", errors)
+    most_grammar = _load_json(root / "editors" / "vscode" / "syntaxes" / "most.tmLanguage.json", "МОСТ TextMate grammar", errors)
+    ka_grammar = _load_json(root / "editors" / "vscode" / "syntaxes" / "ka.tmLanguage.json", "КА TextMate grammar", errors)
     try:
         c_source = (root / "src" / "lexer.c").read_text(encoding="utf-8")
     except OSError as exc:
         errors.append(f"cannot load C17 lexer: {exc}")
         c_source = ""
 
-    if any(item is None for item in (most_manifest, ka_manifest, most_profile, grammar)):
+    if any(item is None for item in (most_manifest, ka_manifest, most_profile, most_grammar, ka_grammar)):
         return errors
 
     most_map, most_entries = _manifest_map(most_manifest, "МОСТ", errors)
@@ -121,13 +122,17 @@ def validate(root: Path = ROOT) -> list[str]:
         if not required_words.issubset(native_keywords):
             errors.append("one or more paired aliases/canonical tokens are absent from C17 keyword table")
 
-    try:
-        ka_pattern = grammar["repository"]["keywords"]["patterns"][0]["match"]
-        missing_highlights = [word for word in ka_map if word not in ka_pattern]
-        if missing_highlights:
-            errors.append(f"КА TextMate grammar is missing {len(missing_highlights)} aliases: {missing_highlights[:5]}")
-    except (KeyError, IndexError, TypeError):
-        errors.append("КА TextMate keyword grammar has an invalid structure")
+    for label, editor_grammar, alias_map in (
+        ("МОСТ", most_grammar, most_map),
+        ("КА", ka_grammar, ka_map),
+    ):
+        try:
+            keyword_pattern = editor_grammar["repository"]["keywords"]["patterns"][0]["match"]
+            missing_highlights = [word for word in alias_map if word not in keyword_pattern]
+            if missing_highlights:
+                errors.append(f"{label} TextMate grammar is missing {len(missing_highlights)} aliases: {missing_highlights[:5]}")
+        except (KeyError, IndexError, TypeError):
+            errors.append(f"{label} TextMate keyword grammar has an invalid structure")
 
     principles = most_profile.get("principles")
     if most_profile.get("principle_count") != 20 or not isinstance(principles, list) or len(principles) != 20:
