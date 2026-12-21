@@ -122,19 +122,6 @@ The Ivan-VHS repositories share **one canonical Reaper grammar** for new general
 
 The `std.*` names in that map are contract identifiers, not a claim that all namespaces can already be imported. Current executable slices remain limited to the implementations and ABI bridges explicitly marked implemented or partial. OPL/OPLAG, YNI/YNF and RIFT keep their owner-specific formats; Reaper adapters normalize their data into canonical Reaper types and IR.
 
-## Language Platform v2
+## Hollow System v1 — domain runtime
 
-The additive Language Platform v2 integration connects the lexer/parser, typed declaration
-metadata, type analysis, transitive effect checks, typed-AST interchange and policy-driven
-workspace runtime. It retains the current .rpr grammar profile and treats new type/effect
-forms as supported only where parser and conformance fixtures exist. See
-[Reaper Language Platform v2](docs/REAPER_LANGUAGE_PLATFORM_V2.md), the
-[core-v2 EBNF](language/syntax.core-v2.ebnf) and the
-[Typed AST v2 schema](language/typed_ast.v2.schema.json).
-
-The bootstrap API is available through:
-
-    python -m reaper.platform_v2 check path/to/program.rpr
-    python -m reaper.platform_v2 run path/to/program.rpr
-    python -m reaper.platform_v2 project-check path/to/project
-
+Hollow is an executable Reaper domain system with 16 named subsystems, 128 exact semantic vocabulary entries and 96 runnable pseudocode patterns. It uses the implemented Reaper grammar and does not add implicit keywords or operators. See [Hollow System v1](docs/HOLLOW_SYSTEM_V1.md), the [runtime example](examples/concepts/hollow/system.rpr), the [vocabulary registry](language/hollow_vocabulary.v1.json) and the [subsystem registry](language/hollow_subsystems.v1.json).
