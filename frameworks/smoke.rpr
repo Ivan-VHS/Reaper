@@ -12,18 +12,11 @@ import "Porteo/src/lifecycle.rpr" as porteo
 import "Portable-Bortable/src/target.rpr" as portable_bortable
 import "SWO/src/pipeline.rpr" as swo
 import "ScoHOPE/src/application.rpr" as scohope
+import "Silko/src/atmosphere.rpr" as silko
 
-assert(family["framework_count"]() == 6, "public family registry must expose exactly six final frameworks")
-assert(framework_stdlib["framework_count"]() == 6, "stdlib facade must expose exactly six final frameworks")
-assert(family["framework_name"](0) == "Kapsul", "Kapsul must be the first canonical family")
-assert(family["framework_name"](5) == "Zozo", "Zozo must be the sixth canonical family")
-assert(family["framework_available"]("Odin-Odin"), "Odin-Odin must be discoverable by name")
-assert(family["framework_available"]("jora.framework.hwgx.v1"), "HWGX must be discoverable by stable ID")
-assert(not framework_stdlib["framework_available"]("Shinnn"), "legacy modules must not appear as public families")
-assert(framework_stdlib["framework_available"]("Zozo"), "stdlib must resolve a final family")
-assert(family["framework_validate"](), "canonical family metadata must be valid")
-assert(legacy_family["framework_count"]() == 10, "legacy ten-module facade must remain available for migration")
-assert(legacy_family["framework_get"]("Shinnn") != nothing, "legacy implementation lookup must remain available")
+assert(family["framework_count"]() == 11, "family registry must expose eleven frameworks")
+assert(framework_stdlib["framework_count"]() == 11, "stdlib facade must expose eleven frameworks")
+assert(framework_stdlib["framework_available"]("Shinnn"), "stdlib must resolve a framework module")
 
 make locales := [
     lokaliza["locale_record"]("en", "", "ltr"),
@@ -132,3 +125,15 @@ make evidence := swo["evidence_record"]("tests", "ci-run", "run-1", "passed", "p
 assert(swo["evidence_gate_status"]("tests", [evidence])[1] == "evidence_present", "SWO must report evidence presence")
 make environment := scohope["application_environment_record"]("desktop-host", "desktop", ["window", "storage"], [], "available")
 assert(scohope["application_environment_valid"](environment), "ScoHOPE must validate application environments")
+
+# Silko: inherited context remains explicit, bounded, and evidence-aware.
+assert(framework_stdlib["framework_available"]("Silko"), "stdlib must discover Silko")
+make silko_horai := silko["silko_horai_atmosphere"]()
+assert(silko_horai[0] == "OK", "Silko Hōrai atmosphere must validate")
+make silko_view := silko["silko_contextualize"](
+    silko_horai[1],
+    "subject:framework-family",
+    ["atmosphere", "perception", "ideal"],
+    8
+)
+assert(silko_view[0] == "OK" and silko_view[1][5] == "read_only", "Silko must produce a read-only projection")

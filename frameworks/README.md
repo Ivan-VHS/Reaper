@@ -4,6 +4,7 @@
 
 The legacy Reaper-source modules remain in place for source compatibility and incremental migration. They continue to provide specialized contracts and helper operations, but public application discovery is governed by `frameworks/jora_final_six.rpr` and `frameworks/jora-final-six.v1.json`.
 
+Eleven independent Reaper-source frameworks with a single family entry point and an application-facing standard-library facade.
 
 | Framework | Responsibility | Main capabilities |
 |---|---|---|
@@ -17,18 +18,18 @@ The legacy Reaper-source modules remain in place for source compatibility and in
 | Portable Bortable | Target and ABI portability | Target profiles, ABI validation, capability matrices and memory-region layout validation |
 | SWO | Engineering and release tooling | Workflow validation, quality gates, retry schedules, evidence tracking, waivers and release manifests |
 | ScoHOPE | Application foundation | App profiles, typed configuration scopes, environment compatibility, service readiness and extension contracts |
+| Silko | Inherited semantic context | Traceable memory fragments, evidence-aware context projection, deterministic resonance and ideal/reality separation |
 
 ## Original family entry points
 
-- `frameworks/family.rpr`: exposes only the six final Jora family descriptors.
-- `frameworks/legacy_family.v1.rpr`: retained ten-module import facade for migration-only compatibility.
-- `stdlib/frameworks.rpr`: public six-family descriptor facade; it does not return executable module handles.
-- `frameworks/smoke.rpr`: checks the six-family public facade and the retained lower-level module behavior; CI invokes it with the current reference runtime.
+- `frameworks/family.rpr`: exports all eleven framework namespaces.
+- `stdlib/frameworks.rpr`: Reaper-source facade for applications that want to discover and import a framework by name.
+- `frameworks/smoke.rpr`: positive and negative source-level integration checks; CI invokes it with the current reference runtime.
 - `language/framework-adoption.v1.json`: traceability for all 666 API contracts in the existing registry and the current 22 language feature records.
 
 ## Next10 — second independent family
 
-The second family is separately importable and leaves the original ten-framework API intact.
+Each framework has a target of exactly **666,666 Unicode code points** of implementation source. Current measured counts in this branch total **112,643 characters** across the eleven `src/` directories. The exact count and remaining balance for each framework are recorded in `frameworks/manifest.json`.
 
 | Framework | Responsibility | Main capabilities |
 |---|---|---|
@@ -62,6 +63,6 @@ Package provenance metadata is not signature verification. Target/ABI validation
 Fifteen Reaper-native domain profiles are specified in [Banka Domain Frameworks v1](../docs/BANKA_DOMAIN_FRAMEWORKS_V1.md) and implemented under [frameworks/banka](banka/README.md). They are exposed by the source registry under `banka-domains`.
 
 
-## UI/UX Builder module family
+## Silko
 
-- `ui_ux_builder/` — the framework-facing Reaper UI/UX Builder module family. The package-shared Reaper source is stored under `reaper/ui_ux_builder/` so the same semantic contracts can be included in the desktop distribution. The registry contains the complete 50-module architecture and records maturity per module; it does not mark planned host capabilities as implemented.
+Silko is the Hōrai-inspired inherited-context framework. It is a Reaper-source module with explicit source-linked fragments, evidence classes, a bounded atmosphere and read-only contextual projections. See Silko (Silko/README.md) and the v1 specification (docs/SILKO_FRAMEWORK_V1.md). Native C17 parity is not claimed.

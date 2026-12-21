@@ -1,0 +1,33 @@
+{
+  "schema": "reaper.framework.v1",
+  "id": "silko",
+  "name": "Silko",
+  "version": "1.0.0",
+  "language": "Reaper",
+  "status": "reference-runtime-source",
+  "maturity": "Genesis",
+  "entrypoint": "frameworks/Silko/src/atmosphere.rpr",
+  "specification": "docs/SILKO_FRAMEWORK_V1.md",
+  "conformance": "tests/silko_conformance.rpr",
+  "dependencies": [],
+  "runtime_owner": "DOM",
+  "native_aot": "not_claimed",
+  "limits": {
+    "atmosphere_fragments": 128,
+    "tags_per_fragment_or_query": 64,
+    "projection_entries": 32
+  },
+  "contracts": [
+    "explicit_context_only",
+    "traceable_memory_fragments",
+    "evidence_class_separation",
+    "read_only_context_projection",
+    "deterministic_source_order",
+    "bounded_tag_resonance"
+  ],
+  "host_requirements": [],
+  "notes": [
+    "Hōrai inspiration is an interpretation of the supplied literary chapter, not a claim about Japanese history or doctrine.",
+    "Evidence labels are caller assertions; Silko does not authenticate source material."
+  ]
+}
