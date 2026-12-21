@@ -191,6 +191,7 @@ For the currently supported `.rpr` slice, the normative sources are [Semantic Co
 - [Framework catalogue](../frameworks/catalog.v1.json) — central index of known Reaper framework families, source entry points, PR states and dependencies.
 - [Aesthetic & Architecture Evolution](AESTHETIC_EVOLUTION.md) — typed aesthetic profiles and controlled architecture/design/source evolution.
 - [Programming Code Engine v1](PROGRAMMING_CODE_ENGINE_V1.md) — shared 20-capability code lifecycle registry, ownership and backend maturity boundaries.
+- [IVHS Self-Evolving Ecosystem v1](IVHS_SELF_EVOLVING_ECOSYSTEM_V1.md) — 30 Reaper-native specialist profiles, deterministic routing, evidence/improvement ledgers, task lifecycle and gated handoff envelopes.
 - [Native evolution apply engine](REAPER_AUTONOMOUS_EVOLUTION.md) — signed grant, isolated workspace, topic-branch publication, audit and rollback contract.
 - [PLAGUE v1 bounded evolution policy](PLAGUE_FOUNDATION_V1.md)
 - [Mora archive contracts](MORA_ARCHIVE_CONTRACTS.md) — executable `.rpr` validators, record layouts, provenance rules and offline regression fixture.
