@@ -1,0 +1,39 @@
+# Reaper Global Native Builder NeuroForge domain.
+import "../../modules/global_builder_neuro/functions.v1.rpr" as neuro
+
+export craft function_count() {
+    yield size(neuro["neuro_catalog"]())
+}
+
+export craft family_count() {
+    yield size(neuro["neuro_families"]())
+}
+
+export craft catalog_valid() {
+    yield neuro["neuro_catalog_validate"]()
+}
+
+export craft function_find(identifier) {
+    yield neuro["neuro_find"](identifier)
+}
+
+export craft family_find(family_id) {
+    yield neuro["neuro_catalog_by_family"](family_id)
+}
+
+export craft prepare(identifier, request) {
+    yield neuro["neuro_prepare"](identifier, request)
+}
+
+export craft builder_neuro_report() {
+    yield [
+        ["schema", "reaper.global-native-builder-neuroforge.v1"],
+        ["functions", function_count()],
+        ["families", family_count()],
+        ["family_width", 19],
+        ["catalog_valid", catalog_valid()],
+        ["planner", "deterministic-token-ranking"],
+        ["execution", "preview-only; explicit host commit required"],
+        ["model_adapter", "disabled until an explicit trusted adapter is configured"]
+    ]
+}

@@ -1,0 +1,154 @@
+{
+  "schema_version": "1.0.0",
+  "contract": "ivhs.native-application.2026.v1",
+  "repository": "Ivan-VHS/Reaper",
+  "product": {
+    "name": "Reaper",
+    "role": "Programming language, semantic core, compiler toolchain and Reaper Studio IDE",
+    "kind": "native-developer-tool",
+    "primary_surface": "Reaper language core, reference runtime, compiler backends and Reaper Studio",
+    "implementation_stack": [
+      "C17/C11 native compiler and semantic modules",
+      "Python reference runtime and developer tooling",
+      "Reaper Studio desktop IDE",
+      "LSP/DAP and bounded native backend paths"
+    ]
+  },
+  "architecture": {
+    "domain_core": "Pure domain rules, validated state transitions and versioned contracts; no UI or network dependency.",
+    "platform_abstraction": "Small platform adapters owned by the product; OS-specific integrations are opt-in and independently fault-isolated.",
+    "persistence": "Local source of truth where the domain requires durable user state; no network round-trip on the UI thread.",
+    "privileged_host": "Separate least-privilege service only when the product genuinely needs privileged OS operations; inspection products remain read-only.",
+    "presentation": "Native host UI and shell adapters remain separate from domain state and worker/I/O execution.",
+    "concurrency": [
+      "UI thread performs input, layout and frame submission only.",
+      "Disk, network, parsing and indexing run on bounded workers or async I/O.",
+      "Publish immutable state snapshots to the UI; never block the UI on worker locks.",
+      "No periodic polling when event subscriptions or OS wait primitives are available."
+    ]
+  },
+  "maturity": {
+    "native_ui": {
+      "status": "PARTIAL",
+      "evidence": [
+        "README.md",
+        "src/command_palette.c",
+        "CMakeLists.txt",
+        "studio/"
+      ],
+      "note": "Reaper Studio exists; the repository documents distinct runtime, editor and backend maturity boundaries."
+    },
+    "local_first": {
+      "status": "PARTIAL",
+      "evidence": [
+        "README.md",
+        "src/command_palette.c",
+        "CMakeLists.txt",
+        "studio/"
+      ],
+      "note": "Source, workspace and configuration are local-first by default; no product cloud replication contract is evidenced."
+    },
+    "command_palette": {
+      "status": "PARTIAL",
+      "evidence": [
+        "README.md",
+        "src/command_palette.c",
+        "CMakeLists.txt",
+        "studio/"
+      ],
+      "note": "A bounded native fuzzy-ranking core exists in src/command_palette.c; full IDE command execution and accessibility integration require separate verification."
+    },
+    "shell_integration": {
+      "status": "MISSING",
+      "evidence": [
+        "README.md",
+        "src/command_palette.c",
+        "CMakeLists.txt",
+        "studio/"
+      ],
+      "note": "OS tray, file-manager context verbs, global overlay and URI handlers are not evidenced as shipped integrations."
+    },
+    "gpu_materials": {
+      "status": "PLANNED",
+      "evidence": [
+        "README.md",
+        "src/command_palette.c",
+        "CMakeLists.txt",
+        "studio/"
+      ],
+      "note": "The UI design contract is defined here; a dedicated GPU renderer is not asserted by this profile."
+    },
+    "accessibility": {
+      "status": "NOT_VERIFIED",
+      "evidence": [
+        "README.md",
+        "src/command_palette.c",
+        "CMakeLists.txt",
+        "studio/"
+      ],
+      "note": "Keyboard and protocol support do not alone prove a complete native accessibility tree."
+    }
+  },
+  "graphics": {
+    "tokens": "design-system/native-application-2026.tokens.json",
+    "illustration": "assets/native-2026/reaper-mark.svg",
+    "glass_policy": "Use glass only for non-content chrome; provide an opaque fallback and disable blur in high-contrast or reduced-transparency modes.",
+    "content_policy": "Logs, code, forms, scientific plots, measured waveforms and user data remain on high-contrast opaque surfaces."
+  },
+  "shell": {
+    "principles": [
+      "Each integration has an independent opt-in switch.",
+      "Quick overlays must restore the previous foreground focus.",
+      "Context actions are registered only for supported types and must not delay file-manager menus.",
+      "Notifications are actionable, grouped and suppressed by focus/full-screen policies.",
+      "Deep links validate object identity and require confirmation for destructive operations."
+    ],
+    "applicable_scope": "Implement only adapters justified by the product and current platform."
+  },
+  "performance_targets": {
+    "cold_start_first_usable_ms": 250,
+    "idle_average_cpu_percent_max": 0.1,
+    "search_p95_ms": 50,
+    "frame_pacing": "Follow active display refresh up to 240 Hz where the platform and renderer support it.",
+    "memory_idle_mb": null,
+    "measurement_status": "TARGET_ONLY_NOT_MEASURED",
+    "qualification": "Targets become release gates only after a reproducible reference-hardware fixture and baseline are checked in."
+  },
+  "security": {
+    "secret_storage": "Use OS credential stores; never commit tokens or write credentials to plain settings.",
+    "transport": "TLS 1.3 and strict certificate validation when network transport exists.",
+    "artifact_integrity": "Verify signed manifests and SHA-256 or BLAKE3 digests before use.",
+    "ipc": "Authenticate peer identity, validate bounded message schemas and enforce path confinement.",
+    "privacy": "No hidden telemetry; explain and opt in to any data leaving the device."
+  },
+  "accessibility": {
+    "contrast_body_min": 4.5,
+    "contrast_enhanced_target": 7,
+    "minimum_pointer_target_css_px": 44,
+    "text_scale_max_percent": 200,
+    "keyboard_complete": true,
+    "focus_visible": true,
+    "reduced_motion": "Honor OS setting; remove spatial motion rather than merely shortening it.",
+    "semantic_tree": "Expose role, name, value, state and actions through the native accessibility API."
+  },
+  "verification": {
+    "required": [
+      "Positive, negative, malformed-input and boundary tests for changed contracts.",
+      "Deterministic replay and persistence recovery tests where state is persisted.",
+      "Visual snapshots in light, dark, high-contrast and reduced-motion modes for GUI products.",
+      "Cold-start, idle CPU, search latency and frame-pacing measurements on a pinned reference machine before promoting targets to gates.",
+      "Offline, interrupted I/O, full-disk, permission-denied and rollback tests for applicable workflows."
+    ],
+    "evidence_paths": [
+      "README.md",
+      "src/command_palette.c",
+      "CMakeLists.txt",
+      "studio/"
+    ],
+    "non_goals": [
+      "Parsing must not be treated as proof that a backend executes a construct",
+      "No claims of complete native backend parity without conformance evidence",
+      "No implicit execution of privileged effects from editor actions"
+    ]
+  }
+}

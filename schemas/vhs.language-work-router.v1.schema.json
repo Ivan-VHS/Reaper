@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/vhs.language-work-router.v1.schema.json",
-  "title": "VHS Language Work Router v1",
+  "title": "VHS Five-Track Language Work Router v1.1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -11,8 +11,14 @@
     "language_federation",
     "note",
     "workstreams",
+    "language_tracks",
+    "embedded_language_surfaces",
     "repositories",
+    "routing_precedence",
+    "language_task_protocol",
+    "task_resolution_contract",
     "routes",
+    "acceptance_cases",
     "selection_policy"
   ],
   "properties": {
@@ -20,7 +26,7 @@
       "const": "vhs.language-work-router.v1"
     },
     "version": {
-      "const": "1.0.0"
+      "const": "1.1.0"
     },
     "authority": {
       "type": "string",
@@ -215,6 +221,7 @@
         "additionalProperties": false,
         "required": [
           "id",
+          "priority",
           "match",
           "primary_repository",
           "primary_language",
@@ -241,11 +248,15 @@
           },
           "primary_language": {
             "type": "string",
-            "minLength": 2
+            "minLength": 2,
+            "maxLength": 80
           },
           "primary_workstream": {
-            "type": "string",
-            "minLength": 3
+            "enum": [
+              "language-engineering",
+              "hardware-native-engineering",
+              "domain-integration-engineering"
+            ]
           },
           "supporting_repositories": {
             "type": "array",
@@ -268,6 +279,11 @@
               "type": "string",
               "minLength": 5
             }
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
           }
         }
       }
@@ -278,6 +294,369 @@
       "items": {
         "type": "string",
         "minLength": 10
+      }
+    },
+    "language_tracks": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "display_name",
+          "repository",
+          "identity",
+          "role",
+          "primary_workstream",
+          "source_surfaces",
+          "maturity",
+          "implementation_facts",
+          "next_gap",
+          "non_claims"
+        ],
+        "properties": {
+          "id": {
+            "enum": [
+              "pytyliki",
+              "oplag",
+              "ventu",
+              "reaper",
+              "ynifed"
+            ]
+          },
+          "display_name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80
+          },
+          "repository": {
+            "type": "string",
+            "pattern": "^Ivan-VHS/[A-Za-z0-9._-]+$"
+          },
+          "identity": {
+            "enum": [
+              "low_level_systems_language",
+              "cloud_oriented_language",
+              "syntax_oriented_language",
+              "general_purpose_systems_language",
+              "decision_context_language"
+            ]
+          },
+          "role": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 300
+          },
+          "primary_workstream": {
+            "enum": [
+              "language-engineering",
+              "hardware-native-engineering",
+              "domain-integration-engineering"
+            ]
+          },
+          "source_surfaces": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "extension",
+                "status"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 120
+                },
+                "extension": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^\\.[a-z0-9]{1,12}$"
+                },
+                "status": {
+                  "type": "string",
+                  "minLength": 5,
+                  "maxLength": 300
+                }
+              }
+            }
+          },
+          "maturity": {
+            "enum": [
+              "implemented",
+              "partial",
+              "specified_only",
+              "bootstrap",
+              "proposed"
+            ]
+          },
+          "implementation_facts": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 10,
+              "maxLength": 500
+            }
+          },
+          "next_gap": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500
+          },
+          "non_claims": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 10,
+              "maxLength": 400
+            }
+          }
+        }
+      }
+    },
+    "embedded_language_surfaces": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "display_name",
+          "repository",
+          "extension",
+          "parent_track",
+          "purpose",
+          "maturity",
+          "distinction"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80
+          },
+          "display_name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80
+          },
+          "repository": {
+            "type": "string",
+            "pattern": "^Ivan-VHS/[A-Za-z0-9._-]+$"
+          },
+          "extension": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\.[a-z0-9]{1,12}$"
+          },
+          "parent_track": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "pytyliki",
+              "oplag",
+              "ventu",
+              "reaper",
+              "ynifed",
+              null
+            ]
+          },
+          "purpose": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 300
+          },
+          "maturity": {
+            "enum": [
+              "implemented",
+              "partial",
+              "specified_only",
+              "bootstrap",
+              "proposed"
+            ]
+          },
+          "distinction": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 300
+          }
+        }
+      }
+    },
+    "routing_precedence": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "order",
+          "id",
+          "rule"
+        ],
+        "properties": {
+          "order": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "rule": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500
+          }
+        }
+      }
+    },
+    "language_task_protocol": {
+      "type": "array",
+      "minItems": 6,
+      "items": {
+        "type": "string",
+        "minLength": 10,
+        "maxLength": 500
+      }
+    },
+    "task_resolution_contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "exactly_one_primary_workstream",
+        "exactly_one_primary_repository",
+        "exactly_one_primary_language_track",
+        "secondary_repositories_require_versioned_boundary",
+        "language_selected_by_canonical_artifact_owner",
+        "generic_hardware_default_repository",
+        "generic_hardware_default_language",
+        "maturity_must_be_evidence_backed",
+        "hardware_access_read_only_by_default",
+        "required_result_fields"
+      ],
+      "properties": {
+        "exactly_one_primary_workstream": {
+          "const": true
+        },
+        "exactly_one_primary_repository": {
+          "const": true
+        },
+        "exactly_one_primary_language_track": {
+          "const": true
+        },
+        "secondary_repositories_require_versioned_boundary": {
+          "const": true
+        },
+        "language_selected_by_canonical_artifact_owner": {
+          "const": true
+        },
+        "generic_hardware_default_repository": {
+          "type": "string",
+          "pattern": "^Ivan-VHS/[A-Za-z0-9._-]+$"
+        },
+        "generic_hardware_default_language": {
+          "enum": [
+            "pytyliki",
+            "oplag",
+            "ventu",
+            "reaper",
+            "ynifed"
+          ]
+        },
+        "maturity_must_be_evidence_backed": {
+          "const": true
+        },
+        "hardware_access_read_only_by_default": {
+          "const": true
+        },
+        "required_result_fields": {
+          "type": "array",
+          "minItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 100
+          }
+        }
+      }
+    },
+    "acceptance_cases": {
+      "type": "array",
+      "minItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "request",
+          "expected_route",
+          "primary_repository",
+          "primary_language",
+          "primary_workstream",
+          "supporting_repositories",
+          "reason"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "request": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 200
+          },
+          "expected_route": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "primary_repository": {
+            "type": "string",
+            "pattern": "^Ivan-VHS/[A-Za-z0-9._-]+$"
+          },
+          "primary_language": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80
+          },
+          "primary_workstream": {
+            "enum": [
+              "language-engineering",
+              "hardware-native-engineering",
+              "domain-integration-engineering"
+            ]
+          },
+          "supporting_repositories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^Ivan-VHS/[A-Za-z0-9._-]+$"
+            }
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 300
+          }
+        }
       }
     }
   }
