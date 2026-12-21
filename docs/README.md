@@ -110,7 +110,7 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 - [Studio Portfolio Workspace v1](REAPER_STUDIO_PORTFOLIO_WORKSPACE_V1.md) — native Reaper control room for nine linked repositories, maturity-aware capabilities and explicit local host adapters.
 
 - [Studio and IDE](REAPER_IDE.md) — current LSP/DAP transport and supported protocol slice.
-- [Reaper Studio UI Builder v1](REAPER_UI_BUILDER_V1.md) — AST-backed declarative screen design stored in ordinary `.rpr` source; current v1 scope and explicit runtime/layout gaps.
+- [Reaper Studio Backend v1](REAPER_STUDIO_BACKEND_V1.md) — local-first project/document services, Reaper-owned operation policy, capability truth and native-host integration gates.
 - [Examples](../examples/README.md) — runnable and illustrative language examples with implementation boundaries.
 - [Applications](../applications/README.md) — application-layer source and build guidance.
 - [Frameworks](../frameworks/README.md) — framework catalogue and maturity.

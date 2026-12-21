@@ -55,11 +55,12 @@ reaper-studio = "reaper.desktop:main"
 reaper2-launcher = "reaper.reaper2_ui:main"
 
 [tool.setuptools]
-packages = ["reaper", "reaper.apps", "reaper.generative", "reaper.kora", "reaper.harvest_bundle", "kontexa"]
+packages = ["reaper", "reaper.apps", "reaper.kora", "reaper.harvest_bundle", "reaper.studio_policy", "kontexa"]
 [tool.setuptools.package-data]
 "reaper" = ["systems_architectures.json", "systems_languages.json", "token_catalog.json", "atomic_quantum_catalogue.v1.json", "mathematical_research.v1.json"]
 "reaper.generative" = ["*.rpr", "*.json"]
 "reaper.apps" = ["manifest.json"]
 "reaper.kora" = ["manifest.json"]
 "reaper.harvest_bundle" = ["chunk-*.b64"]
-"kontexa" = ["README.md", "jora.manifest.json", "features.v1.json", "reaper/*.rpr", "web/*.html", "web/*.css", "web/*.js"]
+"reaper.studio_policy" = ["applications/studio_experience/backend.rpr", "studio/experience_shell.rpr"]
+"kontexa" = ["README.md", "jora.manifest.json", "web/*.html", "web/*.css", "web/*.js"]
