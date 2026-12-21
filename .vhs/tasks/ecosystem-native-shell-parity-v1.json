@@ -1,0 +1,13 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "ecosystem-native-shell-parity-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "documentation",
+  "primary_workstream": "domain-integration-engineering",
+  "primary_language": "markdown",
+  "selected_languages": [
+    "markdown",
+    "json"
+  ],
+  "rationale": "Cross-repository ownership, UI-surface inventory, acceptance gates and native-shell parity horizon. This is a documentation-only coordination artifact; implementations remain in each owning repository."
+}

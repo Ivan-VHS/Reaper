@@ -58,7 +58,7 @@ jobs:
           file build/native-target-smoke.exe
           x86_64-w64-mingw32-objdump -f build/native-target-smoke.exe
           x86_64-w64-mingw32-objdump -f build/native-target-smoke.exe | grep -q "file format pei-x86-64"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: reaper-windows-x64-smoke
           path: build/native-target-smoke.exe
