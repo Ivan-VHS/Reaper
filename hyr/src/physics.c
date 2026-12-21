@@ -18,17 +18,6 @@ static int32_t q16_mul(int32_t left, int32_t right) {
     return clamp_i64_i32(((int64_t)left * right) / HYR_Q16_ONE);
 }
 
-static int32_t q16_div(int64_t numerator, int64_t denominator) {
-    int64_t scaled;
-    if (denominator <= 0) return 0;
-    if (numerator > INT64_MAX / HYR_Q16_ONE ||
-        numerator < INT64_MIN / HYR_Q16_ONE) {
-        return numerator < 0 ? INT32_MIN : INT32_MAX;
-    }
-    scaled = numerator * HYR_Q16_ONE / denominator;
-    return clamp_i64_i32(scaled);
-}
-
 static int valid_rigidbody(const HyrRigidBody *body) {
     if (body == NULL || body->restitution < 0 ||
         body->restitution > HYR_Q16_ONE ||
@@ -64,12 +53,12 @@ static int apply_axis_impulse(
 
     if (inverse_mass_sum <= 0) return 0;
     relative_normal = normal_x != 0
-        ? b->velocity.x_per_sec * normal_x - a->velocity.x_per_sec * normal_x
-        : b->velocity.y_per_sec * normal_y - a->velocity.y_per_sec * normal_y;
+        ? clamp_i64_i32(((int64_t)b->velocity.x_per_sec - a->velocity.x_per_sec) * normal_x)
+        : clamp_i64_i32(((int64_t)b->velocity.y_per_sec - a->velocity.y_per_sec) * normal_y);
     if (relative_normal >= 0) return 0;
 
-    normal_impulse = q16_div(
-        -((int64_t)relative_normal * (HYR_Q16_ONE + restitution)),
+    normal_impulse = clamp_i64_i32(
+        -((int64_t)relative_normal * (HYR_Q16_ONE + restitution)) /
         inverse_mass_sum);
     if (normal_impulse <= 0) return 0;
 
@@ -78,17 +67,17 @@ static int apply_axis_impulse(
             (int64_t)normal_x * q16_mul(normal_impulse, ra->inverse_mass));
         b->velocity.x_per_sec = clamp_i64_i32((int64_t)b->velocity.x_per_sec +
             (int64_t)normal_x * q16_mul(normal_impulse, rb->inverse_mass));
-        relative_tangent = b->velocity.y_per_sec - a->velocity.y_per_sec;
+        relative_tangent = clamp_i64_i32((int64_t)b->velocity.y_per_sec - a->velocity.y_per_sec);
     } else {
         a->velocity.y_per_sec = clamp_i64_i32((int64_t)a->velocity.y_per_sec -
             (int64_t)normal_y * q16_mul(normal_impulse, ra->inverse_mass));
         b->velocity.y_per_sec = clamp_i64_i32((int64_t)b->velocity.y_per_sec +
             (int64_t)normal_y * q16_mul(normal_impulse, rb->inverse_mass));
-        relative_tangent = b->velocity.x_per_sec - a->velocity.x_per_sec;
+        relative_tangent = clamp_i64_i32((int64_t)b->velocity.x_per_sec - a->velocity.x_per_sec);
     }
 
-    tangent_impulse = q16_div(-(int64_t)relative_tangent * HYR_Q16_ONE,
-                               inverse_mass_sum);
+    tangent_impulse = clamp_i64_i32(
+        -((int64_t)relative_tangent * HYR_Q16_ONE) / inverse_mass_sum);
     maximum_friction = q16_mul(friction, normal_impulse);
     if (tangent_impulse > maximum_friction) tangent_impulse = maximum_friction;
     if (tangent_impulse < -maximum_friction) tangent_impulse = -maximum_friction;
@@ -184,11 +173,10 @@ HyrStatus hyr_physics_solve(
                 report.maximum_penetration_q16 = clamp_i64_i32(penetration);
             }
 
-            correction = q16_div(
-                (penetration > penetration_slop_q16
+            correction = clamp_i64_i32(
+                ((penetration > penetration_slop_q16
                     ? penetration - penetration_slop_q16 : 0) *
-                    correction_percent_q16,
-                inverse_mass_sum * HYR_Q16_ONE);
+                    correction_percent_q16) / inverse_mass_sum);
             if (correction > 0) {
                 int32_t move_a = q16_mul(correction, ra->inverse_mass);
                 int32_t move_b = q16_mul(correction, rb->inverse_mass);

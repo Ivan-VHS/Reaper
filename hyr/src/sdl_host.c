@@ -256,6 +256,19 @@ HyrSdlStatus hyr_sdl_audio_start(HyrSdlHost *host, HyrAudioMixer *mixer) {
     return HYR_SDL_OK;
 }
 
+
+void hyr_sdl_audio_lock(HyrSdlHost *host) {
+    if (host != NULL && host->audio_device != 0u) {
+        SDL_LockAudioDevice(host->audio_device);
+    }
+}
+
+void hyr_sdl_audio_unlock(HyrSdlHost *host) {
+    if (host != NULL && host->audio_device != 0u) {
+        SDL_UnlockAudioDevice(host->audio_device);
+    }
+}
+
 void hyr_sdl_host_close(HyrSdlHost *host) {
     uint32_t index;
     if (host == NULL) return;

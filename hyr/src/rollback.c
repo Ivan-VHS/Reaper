@@ -94,7 +94,7 @@ HyrStatus hyr_input_timeline_submit(
     size_t insert_at;
     if (timeline == NULL || timeline->frames == NULL ||
         frame.player_id >= HYR_ROLLBACK_MAX_PLAYERS || frame.sequence == 0u ||
-        frame.axis_x < -32767 || frame.axis_y < -32767) return HYR_INVALID;
+        0) return HYR_INVALID;
 
     if (frame.sequence <= timeline->latest_sequence[frame.player_id]) return HYR_STALE;
     if (timeline->count >= timeline->capacity) return HYR_CAPACITY;

@@ -34,6 +34,7 @@ typedef struct HyrSdlHost {
     HyrSdlInputState input;
     char renderer_name[64];
     uint32_t initialized;
+    uint32_t audio_initialized;
 } HyrSdlHost;
 
 typedef enum HyrSdlStatus {
@@ -59,6 +60,9 @@ HyrSdlStatus hyr_sdl_host_present(
     HyrCamera camera,
     uint32_t clear_argb);
 HyrSdlStatus hyr_sdl_audio_start(HyrSdlHost *host, HyrAudioMixer *mixer);
+/* Use around mixer-control calls made while the SDL audio callback is active. */
+void hyr_sdl_audio_lock(HyrSdlHost *host);
+void hyr_sdl_audio_unlock(HyrSdlHost *host);
 void hyr_sdl_host_close(HyrSdlHost *host);
 
 #ifdef __cplusplus
