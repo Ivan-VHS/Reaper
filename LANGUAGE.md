@@ -128,4 +128,10 @@ The Void-Script bridge defines a staged, type-safe path for fixed-width bitwise 
 
 ## Mobile-keyboard source rule
 
-Canonical `.rpr` source uses lower-case English ASCII keywords and ASCII identifiers. The explicitly selected `.ka` profile is the documented Ukrainian-keyword exception; it does not reserve Ukrainian spellings in `.rpr` files. Prefer word operators such as `and`, `or`, `not`, `implies` and named calls such as `compose(a, b)` over symbolic glyphs. Source comments and strings may remain UTF-8. See [Mobile-Keyboard Source Standard v1](docs/MOBILE_KEYBOARD_SOURCE_STANDARD_V1.md).
+Canonical Reaper source uses lower-case English ASCII keywords and ASCII identifiers. Prefer word operators such as `and`, `or`, `not`, `implies` and named calls such as `compose(a, b)` over symbolic glyphs. Unicode is presentation-only for formulas; source comments and strings may remain UTF-8. See [Mobile-Keyboard Source Standard v1](docs/MOBILE_KEYBOARD_SOURCE_STANDARD_V1.md).
+
+## Cross-repository domain modules
+
+The Ivan-VHS repositories share **one canonical Reaper grammar** for new general-purpose logic and orchestration. Domain capabilities are exposed through typed, versioned adapters rather than promoted to new keywords. The first eight-repository inventory and its maturity labels are in [Cross-Repository Language Unification v1](docs/ECOSYSTEM_LANGUAGE_UNIFICATION_V1.md) and [the machine-readable domain map](language/ecosystem-domain-map.v1.json).
+
+The `std.*` names in that map are contract identifiers, not a claim that all namespaces can already be imported. Current executable slices remain limited to the implementations and ABI bridges explicitly marked implemented or partial. OPL/OPLAG, YNI/YNF and RIFT data formats remain versioned compatibility formats, but repository-owned executable logic and their domain-specific DSL programs are migration inputs for canonical Reaper `.rpr` modules. Reaper adapters normalize retained external data and ABI values into canonical Reaper types and IR. See [Reaper-only source migration v1](docs/REAPER_ONLY_SOURCE_MIGRATION_V1.md).
