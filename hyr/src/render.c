@@ -1,44 +1,192 @@
 #include "hyr/hyr.h"
-static uint32_t blend(uint32_t d, uint32_t s) {
-    uint32_t sa=s>>24, da=d>>24, inv=255u-sa;
-    uint32_t oa=sa+(da*inv+127u)/255u;
-    if (!oa) return 0u;
-    uint32_t rp=((s>>16)&255u)*sa+(((d>>16)&255u)*da*inv+127u)/255u;
-    uint32_t gp=((s>>8)&255u)*sa+(((d>>8)&255u)*da*inv+127u)/255u;
-    uint32_t bp=(s&255u)*sa+((d&255u)*da*inv+127u)/255u;
-    uint32_t r=(rp+oa/2u)/oa, g=(gp+oa/2u)/oa, b=(bp+oa/2u)/oa;
-    return (oa<<24)|(r<<16)|(g<<8)|b;
+
+#include <stdint.h>
+
+#define F_TRANSFORM UINT32_C(1)
+#define F_SPRITE UINT32_C(8)
+
+static uint32_t blend_argb8888(uint32_t destination, uint32_t source) {
+    uint32_t source_alpha = source >> 24;
+    uint32_t destination_alpha = destination >> 24;
+    uint32_t inverse_alpha = 255u - source_alpha;
+    uint32_t output_alpha = source_alpha +
+        (destination_alpha * inverse_alpha + 127u) / 255u;
+    uint32_t red_premultiplied;
+    uint32_t green_premultiplied;
+    uint32_t blue_premultiplied;
+    uint32_t red;
+    uint32_t green;
+    uint32_t blue;
+
+    if (output_alpha == 0u) {
+        return 0u;
+    }
+
+    red_premultiplied = ((source >> 16) & 255u) * source_alpha +
+        ((((destination >> 16) & 255u) * destination_alpha * inverse_alpha + 127u) / 255u);
+    green_premultiplied = ((source >> 8) & 255u) * source_alpha +
+        ((((destination >> 8) & 255u) * destination_alpha * inverse_alpha + 127u) / 255u);
+    blue_premultiplied = (source & 255u) * source_alpha +
+        (((destination & 255u) * destination_alpha * inverse_alpha + 127u) / 255u);
+
+    red = (red_premultiplied + output_alpha / 2u) / output_alpha;
+    green = (green_premultiplied + output_alpha / 2u) / output_alpha;
+    blue = (blue_premultiplied + output_alpha / 2u) / output_alpha;
+    return (output_alpha << 24) | (red << 16) | (green << 8) | blue;
 }
-HyrStatus hyr_render(const HyrWorld *w, HyrSurface d, HyrCamera c, uint32_t clear) {
-    uint32_t order[HYR_MAX_ENTITIES],n=0;
-    if(!w || !w->tick_hz || !d.pixels || !d.width || !d.height || d.width>16384u ||
-       d.height>16384u || d.pitch_pixels<d.width || c.zoom<=0 || c.zoom>16*HYR_Q16_ONE) return HYR_INVALID;
-    if((size_t)d.pitch_pixels>SIZE_MAX/(size_t)d.height ||
-       (size_t)d.pitch_pixels*(size_t)d.height>d.buffer_bytes/sizeof(uint32_t)) return HYR_INVALID;
-    for(uint32_t i=0;i<d.height;++i) for(uint32_t j=0;j<d.width;++j) d.pixels[(size_t)i*d.pitch_pixels+j]=clear;
-    for(uint32_t i=0;i<HYR_MAX_ENTITIES;++i) {
-        const HyrEntity *e=&w->entities[i];
-        if(e->active==1u && (e->flags&9u)==9u) {
-            uint32_t at=n;
-            while(at>0u && w->entities[order[at-1u]].sprite.layer>e->sprite.layer) {order[at]=order[at-1u];--at;}
-            order[at]=i; ++n;
+
+static uint32_t modulate_argb8888(uint32_t pixel, uint32_t tint) {
+    uint32_t alpha = ((pixel >> 24) * (tint >> 24) + 127u) / 255u;
+    uint32_t red = (((pixel >> 16) & 255u) * ((tint >> 16) & 255u) + 127u) / 255u;
+    uint32_t green = (((pixel >> 8) & 255u) * ((tint >> 8) & 255u) + 127u) / 255u;
+    uint32_t blue = ((pixel & 255u) * (tint & 255u) + 127u) / 255u;
+    return (alpha << 24) | (red << 16) | (green << 8) | blue;
+}
+
+static const HyrTextureSlot *resolve_sprite_texture(
+    const HyrWorld *world,
+    const HyrSprite *sprite) {
+    const HyrTextureSlot *texture;
+
+    if (sprite->texture_generation == 0u) {
+        return NULL;
+    }
+    if (sprite->texture_index >= HYR_MAX_TEXTURES) {
+        return NULL;
+    }
+
+    texture = &world->textures[sprite->texture_index];
+    if (texture->active != 1u || texture->generation != sprite->texture_generation ||
+        texture->pixels == NULL || sprite->source_width == 0u ||
+        sprite->source_height == 0u || sprite->source_x > texture->width ||
+        sprite->source_y > texture->height ||
+        sprite->source_width > texture->width - sprite->source_x ||
+        sprite->source_height > texture->height - sprite->source_y) {
+        return NULL;
+    }
+    return texture;
+}
+
+HyrStatus hyr_render(
+    const HyrWorld *world,
+    HyrSurface destination,
+    HyrCamera camera,
+    uint32_t clear_argb) {
+    uint32_t order[HYR_MAX_ENTITIES];
+    uint32_t count = 0u;
+    uint32_t index;
+    size_t required_pixels;
+
+    if (world == NULL || world->world_id == 0u || world->tick_hz == 0u ||
+        destination.pixels == NULL || destination.width == 0u ||
+        destination.height == 0u || destination.width > 16384u ||
+        destination.height > 16384u || destination.pitch_pixels < destination.width ||
+        camera.zoom <= 0 || camera.zoom > 16 * HYR_Q16_ONE) {
+        return HYR_INVALID;
+    }
+    if ((size_t)destination.pitch_pixels > SIZE_MAX / (size_t)destination.height) {
+        return HYR_INVALID;
+    }
+    required_pixels = (size_t)destination.pitch_pixels * destination.height;
+    if (required_pixels > SIZE_MAX / sizeof(uint32_t) ||
+        required_pixels * sizeof(uint32_t) > destination.buffer_bytes) {
+        return HYR_INVALID;
+    }
+
+    /* Reject corrupt texture bindings before clearing or drawing into the surface. */
+    for (index = 0u; index < HYR_MAX_ENTITIES; ++index) {
+        const HyrEntity *entity = &world->entities[index];
+        if (entity->active == 1u &&
+            (entity->flags & (F_TRANSFORM | F_SPRITE)) == (F_TRANSFORM | F_SPRITE) &&
+            entity->sprite.texture_generation != 0u &&
+            resolve_sprite_texture(world, &entity->sprite) == NULL) {
+            return HYR_STALE;
         }
     }
-    for(uint32_t k=0;k<n;++k) {
-        const HyrEntity *e=&w->entities[order[k]]; int64_t zoom=c.zoom;
-        int64_t sw=(int64_t)e->sprite.width*zoom/HYR_Q16_ONE, sh=(int64_t)e->sprite.height*zoom/HYR_Q16_ONE;
-        int64_t x=((int64_t)e->transform.x-c.x)*zoom/((int64_t)HYR_Q16_ONE*HYR_Q16_ONE)-sw/2;
-        int64_t y=((int64_t)e->transform.y-c.y)*zoom/((int64_t)HYR_Q16_ONE*HYR_Q16_ONE)-sh/2;
-        if(e->transform.sx>0) sw=sw*e->transform.sx/HYR_Q16_ONE;
-        if(e->transform.sy>0) sh=sh*e->transform.sy/HYR_Q16_ONE;
-        if(sw<1 || sh<1 || sw>32768 || sh>32768) continue;
-        int64_t x1=x+sw,y1=y+sh;
-        int64_t l=x<0?0:x,t=y<0?0:y,r=x1>(int64_t)d.width?d.width:x1,b=y1>(int64_t)d.height?d.height:y1;
-        if(l>=r || t>=b) continue;
-        for(int64_t py=t;py<b;++py) for(int64_t px=l;px<r;++px) {
-            size_t pos=(size_t)py*d.pitch_pixels+(size_t)px;
-            d.pixels[pos]=blend(d.pixels[pos],e->sprite.color);
+
+    for (index = 0u; index < destination.height; ++index) {
+        uint32_t x;
+        for (x = 0u; x < destination.width; ++x) {
+            destination.pixels[(size_t)index * destination.pitch_pixels + x] = clear_argb;
         }
     }
+
+    /* Insertion sort is bounded by the fixed entity capacity and stable for equal layers. */
+    for (index = 0u; index < HYR_MAX_ENTITIES; ++index) {
+        const HyrEntity *entity = &world->entities[index];
+        if (entity->active == 1u &&
+            (entity->flags & (F_TRANSFORM | F_SPRITE)) == (F_TRANSFORM | F_SPRITE)) {
+            uint32_t at = count;
+            while (at > 0u &&
+                world->entities[order[at - 1u]].sprite.layer > entity->sprite.layer) {
+                order[at] = order[at - 1u];
+                --at;
+            }
+            order[at] = index;
+            ++count;
+        }
+    }
+
+    for (index = 0u; index < count; ++index) {
+        const HyrEntity *entity = &world->entities[order[index]];
+        const HyrSprite *sprite = &entity->sprite;
+        const HyrTextureSlot *texture = resolve_sprite_texture(world, sprite);
+        int64_t zoom = camera.zoom;
+        int64_t width = (int64_t)sprite->width * zoom / HYR_Q16_ONE;
+        int64_t height = (int64_t)sprite->height * zoom / HYR_Q16_ONE;
+        int64_t x;
+        int64_t y;
+        int64_t right;
+        int64_t bottom;
+        int64_t left_clip;
+        int64_t top_clip;
+        int64_t right_clip;
+        int64_t bottom_clip;
+        int64_t py;
+
+        width = width * (entity->transform.sx > 0 ? entity->transform.sx : HYR_Q16_ONE) /
+            HYR_Q16_ONE;
+        height = height * (entity->transform.sy > 0 ? entity->transform.sy : HYR_Q16_ONE) /
+            HYR_Q16_ONE;
+        x = ((int64_t)entity->transform.x - camera.x) * zoom /
+            ((int64_t)HYR_Q16_ONE * HYR_Q16_ONE) - width / 2;
+        y = ((int64_t)entity->transform.y - camera.y) * zoom /
+            ((int64_t)HYR_Q16_ONE * HYR_Q16_ONE) - height / 2;
+        if (width < 1 || height < 1 || width > 32768 || height > 32768) {
+            continue;
+        }
+
+        right = x + width;
+        bottom = y + height;
+        left_clip = x < 0 ? 0 : x;
+        top_clip = y < 0 ? 0 : y;
+        right_clip = right > (int64_t)destination.width ? destination.width : right;
+        bottom_clip = bottom > (int64_t)destination.height ? destination.height : bottom;
+        if (left_clip >= right_clip || top_clip >= bottom_clip) {
+            continue;
+        }
+
+        for (py = top_clip; py < bottom_clip; ++py) {
+            int64_t px;
+            uint32_t source_y = texture == NULL ? 0u :
+                sprite->source_y + (uint32_t)(((py - y) * sprite->source_height) / height);
+            for (px = left_clip; px < right_clip; ++px) {
+                size_t destination_position =
+                    (size_t)py * destination.pitch_pixels + (size_t)px;
+                uint32_t source_pixel = sprite->color;
+
+                if (texture != NULL) {
+                    uint32_t source_x = sprite->source_x +
+                        (uint32_t)(((px - x) * sprite->source_width) / width);
+                    source_pixel = texture->pixels[(size_t)source_y *
+                        texture->pitch_pixels + source_x];
+                    source_pixel = modulate_argb8888(source_pixel, sprite->color);
+                }
+                destination.pixels[destination_position] =
+                    blend_argb8888(destination.pixels[destination_position], source_pixel);
+            }
+        }
+    }
+
     return HYR_OK;
 }
