@@ -121,7 +121,8 @@ See [AETHER-2X power policy ABI](docs/AETHER_2X_POWER_CONTROL.md).
 - [Q-baka syntax federation](docs/QBAKA_SYNTAX_FEDERATION.md) — compose and install compatible syntax profiles.
 - [KA source profile](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md)
 - [Studio guide](docs/REAPER_IDE.md)
-- [Visual UI Builder v1](docs/REAPER_UI_BUILDER_V1.md)
+- [Graphics Minimums v1](docs/GRAPHICS_MINIMUMS_V1.md) — portable Reaper-native visual atoms and scene packets.
+- [System Graphics Minimums v1](docs/SYSTEM_GRAPHICS_MINIMUMS_V1.md) — window, row, text-line and button contracts for native system interfaces.
 - [Documentation index](docs/README.md)
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
