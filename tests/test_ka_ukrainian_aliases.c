@@ -87,6 +87,7 @@ int main(void)
         assert(strcmp(tokens.items[1].text, "сума") == 0);
         reaper_tokens_free(&tokens);
     }
-    printf("native KA Ukrainian aliases: %zu cases passed\n", sizeof cases / sizeof cases[0]);
+    checks_strict_profile_routing();
+    printf("native KA Ukrainian aliases: %zu cases and profile routing passed\n", sizeof cases / sizeof cases[0]);
     return 0;
 }
