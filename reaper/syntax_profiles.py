@@ -142,6 +142,10 @@ CLASSIC_KEYWORD_ALIASES = {
     "raise": "throw", "fail": "throw",
 }
 
+# The Russian MOST profile uses the canonical Russian alias table shared by
+# the .rpr language profile; keep the explicit public name used by the lexer.
+MOST_RU_KEYWORD_ALIASES = REAPER_KEYWORD_ALIASES
+
 MOST_UK_KEYWORD_ALIASES = {
     "нехай": "make", "змінна": "vary", "змінити": "change",
     "функція": "craft", "повернути": "yield", "вивести": "emit",
