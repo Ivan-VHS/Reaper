@@ -14,7 +14,11 @@ static ReaperProcessorBackendStatus encode_instruction(
     if (instruction->symbol_id != 0u &&
         instruction->opcode != REAPER_RV32_JAL &&
         instruction->opcode != REAPER_RV32_BEQ &&
-        instruction->opcode != REAPER_RV32_BNE)
+        instruction->opcode != REAPER_RV32_BNE &&
+        instruction->opcode != REAPER_RV32_BLT &&
+        instruction->opcode != REAPER_RV32_BGE &&
+        instruction->opcode != REAPER_RV32_BLTU &&
+        instruction->opcode != REAPER_RV32_BGEU)
         return REAPER_BACKEND_INVALID_ARGUMENT;
     switch (instruction->opcode) {
     case REAPER_RV32_NOP:
@@ -40,6 +44,22 @@ static ReaperProcessorBackendStatus encode_instruction(
         if (!reaper_fits_signed(imm, 12u)) return REAPER_BACKEND_RELOCATION_RANGE;
         *word = reaper_encode_i(0x13u, 2u, rd, rs1, imm);
         return REAPER_BACKEND_OK;
+    case REAPER_RV32_SLTIU:
+        if (!reaper_fits_signed(imm, 12u)) return REAPER_BACKEND_RELOCATION_RANGE;
+        *word = reaper_encode_i(0x13u, 3u, rd, rs1, imm);
+        return REAPER_BACKEND_OK;
+    case REAPER_RV32_SLLI:
+    case REAPER_RV32_SRLI:
+    case REAPER_RV32_SRAI: {
+        uint32_t shift;
+        uint32_t funct3;
+        if (imm < 0 || imm > 31) return REAPER_BACKEND_RELOCATION_RANGE;
+        shift = (uint32_t)imm;
+        funct3 = instruction->opcode == REAPER_RV32_SLLI ? 1u : 5u;
+        if (instruction->opcode == REAPER_RV32_SRAI) shift |= UINT32_C(0x400);
+        *word = reaper_encode_i(0x13u, funct3, rd, rs1, (int32_t)shift);
+        return REAPER_BACKEND_OK;
+    }
     case REAPER_RV32_LUI:
         if (imm < -524288 || imm > 1048575) return REAPER_BACKEND_RELOCATION_RANGE;
         *word = (((uint32_t)imm & UINT32_C(0xFFFFF)) << 12u) |
@@ -55,35 +75,66 @@ static ReaperProcessorBackendStatus encode_instruction(
     case REAPER_RV32_AND:
     case REAPER_RV32_OR:
     case REAPER_RV32_XOR:
-    case REAPER_RV32_SLT: {
+    case REAPER_RV32_SLT:
+    case REAPER_RV32_SLTU:
+    case REAPER_RV32_SLL:
+    case REAPER_RV32_SRL:
+    case REAPER_RV32_SRA: {
         uint32_t funct3 = 0u;
         uint32_t funct7 = 0u;
-        if (instruction->opcode == REAPER_RV32_SUB) funct7 = 0x20u;
+        if (instruction->opcode == REAPER_RV32_SUB || instruction->opcode == REAPER_RV32_SRA)
+            funct7 = 0x20u;
         else if (instruction->opcode == REAPER_RV32_AND) funct3 = 7u;
         else if (instruction->opcode == REAPER_RV32_OR) funct3 = 6u;
         else if (instruction->opcode == REAPER_RV32_XOR) funct3 = 4u;
         else if (instruction->opcode == REAPER_RV32_SLT) funct3 = 2u;
+        else if (instruction->opcode == REAPER_RV32_SLTU) funct3 = 3u;
+        else if (instruction->opcode == REAPER_RV32_SLL) funct3 = 1u;
+        else if (instruction->opcode == REAPER_RV32_SRL || instruction->opcode == REAPER_RV32_SRA) funct3 = 5u;
         *word = (funct7 << 25u) | ((uint32_t)rs2 << 20u) |
                 ((uint32_t)rs1 << 15u) | (funct3 << 12u) |
                 ((uint32_t)rd << 7u) | UINT32_C(0x33);
         return REAPER_BACKEND_OK;
     }
+    case REAPER_RV32_LB:
+    case REAPER_RV32_LH:
     case REAPER_RV32_LW:
+    case REAPER_RV32_LBU:
+    case REAPER_RV32_LHU:
     case REAPER_RV32_JALR:
         if (!reaper_fits_signed(imm, 12u)) return REAPER_BACKEND_RELOCATION_RANGE;
-        *word = reaper_encode_i(instruction->opcode == REAPER_RV32_LW ? 0x03u : 0x67u,
-                                instruction->opcode == REAPER_RV32_LW ? 2u : 0u,
-                                rd, rs1, imm);
+        {
+            uint32_t funct3 = 0u;
+            uint32_t opcode = 0x03u;
+            if (instruction->opcode == REAPER_RV32_LH) funct3 = 1u;
+            else if (instruction->opcode == REAPER_RV32_LW) funct3 = 2u;
+            else if (instruction->opcode == REAPER_RV32_LBU) funct3 = 4u;
+            else if (instruction->opcode == REAPER_RV32_LHU) funct3 = 5u;
+            else if (instruction->opcode == REAPER_RV32_JALR) { opcode = 0x67u; funct3 = 0u; }
+            *word = reaper_encode_i(opcode, funct3, rd, rs1, imm);
+        }
         return REAPER_BACKEND_OK;
+    case REAPER_RV32_SB:
+    case REAPER_RV32_SH:
     case REAPER_RV32_SW:
         if (!reaper_fits_signed(imm, 12u)) return REAPER_BACKEND_RELOCATION_RANGE;
-        *word = reaper_encode_s(2u, rs1, rs2, imm);
+        *word = reaper_encode_s(instruction->opcode == REAPER_RV32_SB ? 0u :
+                                instruction->opcode == REAPER_RV32_SH ? 1u : 2u,
+                                rs1, rs2, imm);
         return REAPER_BACKEND_OK;
     case REAPER_RV32_BEQ:
     case REAPER_RV32_BNE:
+    case REAPER_RV32_BLT:
+    case REAPER_RV32_BGE:
+    case REAPER_RV32_BLTU:
+    case REAPER_RV32_BGEU: {
+        uint32_t funct3 = instruction->opcode == REAPER_RV32_BEQ ? 0u :
+                          instruction->opcode == REAPER_RV32_BNE ? 1u :
+                          instruction->opcode == REAPER_RV32_BLT ? 4u :
+                          instruction->opcode == REAPER_RV32_BGE ? 5u :
+                          instruction->opcode == REAPER_RV32_BLTU ? 6u : 7u;
         if (instruction->symbol_id != 0u) {
-            *word = reaper_encode_b(instruction->opcode == REAPER_RV32_BEQ ? 0u : 1u,
-                                    rs1, rs2, 0);
+            *word = reaper_encode_b(funct3, rs1, rs2, 0);
             relocation->word_index = word_index;
             relocation->symbol_id = instruction->symbol_id;
             relocation->addend = imm;
@@ -92,8 +143,28 @@ static ReaperProcessorBackendStatus encode_instruction(
         }
         if (!reaper_fits_signed(imm, 13u) || (imm & 1) != 0)
             return REAPER_BACKEND_RELOCATION_RANGE;
-        *word = reaper_encode_b(instruction->opcode == REAPER_RV32_BEQ ? 0u : 1u,
-                                rs1, rs2, imm);
+        *word = reaper_encode_b(funct3, rs1, rs2, imm);
+        return REAPER_BACKEND_OK;
+    }
+    case REAPER_RV32_FENCE:
+        if (rd != 0u || rs1 != 0u || rs2 != 0u || imm < 0 || imm > 4095)
+            return REAPER_BACKEND_INVALID_ARGUMENT;
+        *word = reaper_encode_i(0x0Fu, 0u, 0u, 0u, imm);
+        return REAPER_BACKEND_OK;
+    case REAPER_RV32_ECALL:
+        if (rd != 0u || rs1 != 0u || rs2 != 0u || imm != 0)
+            return REAPER_BACKEND_INVALID_ARGUMENT;
+        *word = UINT32_C(0x00000073);
+        return REAPER_BACKEND_OK;
+    case REAPER_RV32_EBREAK:
+        if (rd != 0u || rs1 != 0u || rs2 != 0u || imm != 0)
+            return REAPER_BACKEND_INVALID_ARGUMENT;
+        *word = UINT32_C(0x00100073);
+        return REAPER_BACKEND_OK;
+    case REAPER_RV32_FENCE_I:
+        if (rd != 0u || rs1 != 0u || rs2 != 0u || imm != 0)
+            return REAPER_BACKEND_INVALID_ARGUMENT;
+        *word = reaper_encode_i(0x0Fu, 1u, 0u, 0u, 0);
         return REAPER_BACKEND_OK;
     case REAPER_RV32_JAL:
         if (instruction->symbol_id != 0u) {

@@ -236,6 +236,25 @@ make status := is_ok(recovered)
 ''')
         self.assertTrue(checked.ok, checked.as_dict())
 
+    def test_static_checker_tracks_zip_result_types_and_arity(self):
+        valid = check_source("""
+make left := ok(1)
+make right := ok(2)
+make pair := zip_ok(left, right)
+make triple := zip3_ok(left, right, ok(3))
+make pair_values := result_value(pair)
+make triple_values := result_value(triple)
+""")
+        self.assertTrue(valid.ok, valid.as_dict())
+
+        wrong_arity = check_source("zip3_ok(ok(1), ok(2))")
+        self.assertFalse(wrong_arity.ok)
+        self.assertIn("RPR-T0007", [item.code for item in wrong_arity.diagnostics])
+
+        wrong_input = check_source("zip_ok(1, ok(2))")
+        self.assertFalse(wrong_input.ok)
+        self.assertIn("RPR-T0011", [item.code for item in wrong_input.diagnostics])
+
     def test_static_checker_rejects_non_result_input(self):
         checked = check_source("result_value(42)")
         self.assertFalse(checked.ok)

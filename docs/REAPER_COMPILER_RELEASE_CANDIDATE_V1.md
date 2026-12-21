@@ -2,13 +2,13 @@
 
 **State:** pre-release candidate increment; not a stable compiler release.
 **Implementation:** Reaper-authored compiler in selfhost/compiler.rpr.
-**Conformance:** selfhost/compiler_pipeline.rpr, selfhost/compiler_c17_smoke.rpr, and tests/test_selfhost_c17_codegen.py.
+**Conformance:** selfhost/compiler_pipeline.rpr, selfhost/compiler_c17_smoke.rpr, selfhost/compiler_c17_text_smoke.rpr, and tests/test_selfhost_c17_codegen.py.
 
 ## Release profile
 
 This candidate freezes a deliberately bounded scalar source subset:
 
-- immutable/mutable declarations, assignments, integer/bool literals and emit;
+- immutable/mutable declarations, assignments, integer/bool/text literals and typed emit;
 - signed i64 arithmetic and same-type scalar comparisons;
 - when/otherwise and loop while;
 - ordered name resolution, block-local declaration scope and explicit type/mutability diagnostics;
@@ -20,7 +20,7 @@ The compiler implementation—lexing, parsing, semantic checks, typed nodes, CFG
 
 ## Execution and arithmetic contract
 
-The Reaper-authored C17 emitter emits one translation unit with a main entry. It uses checked i64 add/subtract/multiply, checks division and modulo by zero, protects the INT64_MIN / -1 case, and implements floor division/modulo consistently with the reference semantics. Integer and boolean emit operations print decimal values. Runtime arithmetic failure returns a non-zero process status.
+The Reaper-authored C17 emitter emits one translation unit with a main entry. It uses checked i64 add/subtract/multiply, checks division and modulo by zero, protects the INT64_MIN / -1 case, and implements floor division/modulo consistently with the reference semantics. Integer and boolean emit operations print decimal values. Text constants are emitted as escaped C string literals; text bindings use const char pointers, and text emit writes the string followed by a newline. Runtime arithmetic or output failure returns a non-zero process status. Runtime text concatenation, indexing and owned/dynamic string storage remain outside this slice.
 
 The host C compiler is responsible for machine-code generation and the host process ABI. The artifact returned by compile_c17 is C17 source, not an ELF/PE/Mach-O object, a linked binary or cross-target machine code.
 
@@ -30,7 +30,7 @@ The release profile does not claim support for:
 
 - functions/craft bodies, parameters, calls, closures, imports/exports or module linking;
 - list/indexing/each, aggregates, generics, ownership or exception handling;
-- floating-point or text/string native emission;
+- floating-point native emission and runtime text operations such as concatenation or indexing;
 - dominance proof, branch-sensitive SSA, phi construction/elimination or optimization over multi-block CFG;
 - register allocation, target instruction encoding, object writers, relocation, linker, loader or a Reaper-native executable runtime;
 - canonical UTF-8 byte spans/source maps or full structured diagnostic related-location tuples;
@@ -43,9 +43,9 @@ Multi-block optimization is deliberately an identity pass until CFG dataflow and
 A candidate build must:
 
 1. execute the Reaper-authored compiler conformance fixture;
-2. reject unsupported text-native emission and malformed conditions with stable diagnostics;
+2. reject unsupported dynamic text operations and malformed conditions with stable diagnostics;
 3. compile the generated C17 source under a host compiler with strict warnings;
-4. execute the generated loop/conditional program and produce the expected output;
+4. execute the generated loop/conditional integer program and generated escaped-text/branch program with their exact expected output;
 5. pass the dedicated Linux/macOS/Windows host workflow;
 6. pass required repository gates, release-readiness traceability and a clean-checkout repeatability run.
 

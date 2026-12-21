@@ -1,0 +1,512 @@
+# Canonical registry for the supplied 400-term technical vocabulary.
+# Entries are catalog metadata, not a claim of implementation of the named technologies.
+
+export craft technical_vocabulary_layers() {
+    yield [
+        ["compiler-language", "Compiler & Language Frontend", "domains/technical_vocabulary/layers/compiler-language.rpr", 37],
+        ["native-machine", "Native Code & Machine Architecture", "domains/technical_vocabulary/layers/native-machine.rpr", 46],
+        ["memory-management", "Memory & Allocators", "domains/technical_vocabulary/layers/memory-management.rpr", 31],
+        ["os-concurrency", "OS Runtime & Concurrency", "domains/technical_vocabulary/layers/os-concurrency.rpr", 50],
+        ["data-structures", "Arrays & Data Structures", "domains/technical_vocabulary/layers/data-structures.rpr", 12],
+        ["network-protocols", "Network & Application Protocols", "domains/technical_vocabulary/layers/network-protocols.rpr", 33],
+        ["web-frontend", "Web Runtime & Frontend", "domains/technical_vocabulary/layers/web-frontend.rpr", 25],
+        ["application-architecture", "Application Architecture & Messaging", "domains/technical_vocabulary/layers/application-architecture.rpr", 10],
+        ["cloud-distributed", "Cloud & Distributed Compute", "domains/technical_vocabulary/layers/cloud-distributed.rpr", 42],
+        ["platform-infrastructure", "Infrastructure & Platform Services", "domains/technical_vocabulary/layers/platform-infrastructure.rpr", 51],
+        ["quality-observability", "Testing & Observability", "domains/technical_vocabulary/layers/quality-observability.rpr", 29],
+        ["delivery-governance", "Delivery & Engineering Governance", "domains/technical_vocabulary/layers/delivery-governance.rpr", 25],
+        ["desktop-system", "Desktop & System Experience", "domains/technical_vocabulary/layers/desktop-system.rpr", 9]
+    ]
+}
+
+export craft technical_vocabulary_catalog() {
+    yield [
+        ["RPR-TVT-0001", "Компилятор", "Компилятор", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0001.rpr"],
+        ["RPR-TVT-0002", "промежуточное представление", "промежуточное представление (IR)", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0002.rpr"],
+        ["RPR-TVT-0003", "нативный код", "нативный код (native code)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0003.rpr"],
+        ["RPR-TVT-0004", "бэкенд", "бэкенд (backend)", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0004.rpr"],
+        ["RPR-TVT-0005", "фронтенд компилятора", "фронтенд компилятора (frontend)", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0005.rpr"],
+        ["RPR-TVT-0006", "миддлэнд компилятора", "миддлэнд компилятора (middle-end)", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0006.rpr"],
+        ["RPR-TVT-0007", "системный массив", "системный массив (system array)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0007.rpr"],
+        ["RPR-TVT-0008", "система", "система (system)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0008.rpr"],
+        ["RPR-TVT-0009", "системный трей", "системный трей (system tray)", "desktop-system", "domains/technical_vocabulary/modules/desktop-system/rpr-tvt-0009.rpr"],
+        ["RPR-TVT-0010", "диспетчер задач", "диспетчер задач (task manager)", "desktop-system", "domains/technical_vocabulary/modules/desktop-system/rpr-tvt-0010.rpr"],
+        ["RPR-TVT-0011", "аллокатор памяти", "аллокатор памяти (memory allocator)", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0011.rpr"],
+        ["RPR-TVT-0012", "демонстрация", "демонстрация (demo / presentation)", "desktop-system", "domains/technical_vocabulary/modules/desktop-system/rpr-tvt-0012.rpr"],
+        ["RPR-TVT-0013", "код на стороне клиента", "код на стороне клиента (client-side code)", "web-frontend", "domains/technical_vocabulary/modules/web-frontend/rpr-tvt-0013.rpr"],
+        ["RPR-TVT-0014", "код на стороне сервера", "код на стороне сервера (server-side code)", "web-frontend", "domains/technical_vocabulary/modules/web-frontend/rpr-tvt-0014.rpr"],
+        ["RPR-TVT-0015", "облачная выгрузка", "облачная выгрузка (cloud upload / cloud offloading)", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0015.rpr"],
+        ["RPR-TVT-0016", "бессерверные вычисления", "бессерверные вычисления (Serverless)", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0016.rpr"],
+        ["RPR-TVT-0017", "функции как услуга", "функции как услуга (FaaS)", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0017.rpr"],
+        ["RPR-TVT-0018", "автоматические облачные серверы без IP", "автоматические облачные серверы без IP (IP-less / Serverless compute / Edge workers)", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0018.rpr"],
+        ["RPR-TVT-0019", "лексический анализатор", "лексический анализатор (lexer)", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0019.rpr"],
+        ["RPR-TVT-0020", "токенизатор компилятора", "токенизатор компилятора", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0020.rpr"],
+        ["RPR-TVT-0021", "синтаксический анализатор", "синтаксический анализатор (parser)", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0021.rpr"],
+        ["RPR-TVT-0022", "абстрактное синтаксическое дерево", "абстрактное синтаксическое дерево (AST)", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0022.rpr"],
+        ["RPR-TVT-0023", "семантический анализ", "семантический анализ", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0023.rpr"],
+        ["RPR-TVT-0024", "таблица символов", "таблица символов (symbol table)", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0024.rpr"],
+        ["RPR-TVT-0025", "проверка типов", "проверка типов (type checking)", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0025.rpr"],
+        ["RPR-TVT-0026", "вывод типов", "вывод типов (type inference)", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0026.rpr"],
+        ["RPR-TVT-0027", "статическая типизация", "статическая типизация", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0027.rpr"],
+        ["RPR-TVT-0028", "динамическая типизация", "динамическая типизация", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0028.rpr"],
+        ["RPR-TVT-0029", "строгая типизация", "строгая типизация", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0029.rpr"],
+        ["RPR-TVT-0030", "слабая типизация", "слабая типизация", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0030.rpr"],
+        ["RPR-TVT-0031", "генератор промежуточного кода", "генератор промежуточного кода", "delivery-governance", "domains/technical_vocabulary/modules/delivery-governance/rpr-tvt-0031.rpr"],
+        ["RPR-TVT-0032", "LLVM IR", "LLVM IR", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0032.rpr"],
+        ["RPR-TVT-0033", "bytecode", "bytecode (байт-код)", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0033.rpr"],
+        ["RPR-TVT-0034", "виртуальная машина", "виртуальная машина (VM)", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0034.rpr"],
+        ["RPR-TVT-0035", "JIT-компиляция", "JIT-компиляция (Just-In-Time)", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0035.rpr"],
+        ["RPR-TVT-0036", "AOT-компиляция", "AOT-компиляция (Ahead-Of-Time)", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0036.rpr"],
+        ["RPR-TVT-0037", "интерпретатор", "интерпретатор", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0037.rpr"],
+        ["RPR-TVT-0038", "транспилятор", "транспилятор (source-to-source compiler)", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0038.rpr"],
+        ["RPR-TVT-0039", "кросс-компиляция", "кросс-компиляция (cross-compilation)", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0039.rpr"],
+        ["RPR-TVT-0040", "целевая архитектура", "целевая архитектура (target architecture)", "delivery-governance", "domains/technical_vocabulary/modules/delivery-governance/rpr-tvt-0040.rpr"],
+        ["RPR-TVT-0041", "набор инструкций", "набор инструкций (ISA)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0041.rpr"],
+        ["RPR-TVT-0042", "x86", "x86", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0042.rpr"],
+        ["RPR-TVT-0043", "x86-64", "x86-64 (AMD64)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0043.rpr"],
+        ["RPR-TVT-0044", "ARM", "ARM", "delivery-governance", "domains/technical_vocabulary/modules/delivery-governance/rpr-tvt-0044.rpr"],
+        ["RPR-TVT-0045", "ARM64", "ARM64 (AArch64)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0045.rpr"],
+        ["RPR-TVT-0046", "RISC-V", "RISC-V", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0046.rpr"],
+        ["RPR-TVT-0047", "WebAssembly", "WebAssembly (Wasm)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0047.rpr"],
+        ["RPR-TVT-0048", "WASI", "WASI (WebAssembly System Interface)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0048.rpr"],
+        ["RPR-TVT-0049", "ассемблер", "ассемблер (assembler)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0049.rpr"],
+        ["RPR-TVT-0050", "дизассемблер", "дизассемблер", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0050.rpr"],
+        ["RPR-TVT-0051", "машинный код", "машинный код (machine code)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0051.rpr"],
+        ["RPR-TVT-0052", "опкод", "опкод (opcode)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0052.rpr"],
+        ["RPR-TVT-0053", "операнд", "операнд", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0053.rpr"],
+        ["RPR-TVT-0054", "регистры процессора", "регистры процессора", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0054.rpr"],
+        ["RPR-TVT-0055", "стек вызовов", "стек вызовов (call stack)", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0055.rpr"],
+        ["RPR-TVT-0056", "указатель стека", "указатель стека (stack pointer)", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0056.rpr"],
+        ["RPR-TVT-0057", "указатель инструкций", "указатель инструкций (instruction pointer)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0057.rpr"],
+        ["RPR-TVT-0058", "куча", "куча (heap)", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0058.rpr"],
+        ["RPR-TVT-0059", "сегмент данных", "сегмент данных (data segment)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0059.rpr"],
+        ["RPR-TVT-0060", "сегмент кода", "сегмент кода (text segment)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0060.rpr"],
+        ["RPR-TVT-0061", "сегмент BSS", "сегмент BSS", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0061.rpr"],
+        ["RPR-TVT-0062", "компоновщик", "компоновщик (linker)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0062.rpr"],
+        ["RPR-TVT-0063", "статическая компоновка", "статическая компоновка (static linking)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0063.rpr"],
+        ["RPR-TVT-0064", "динамическая компоновка", "динамическая компоновка (dynamic linking)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0064.rpr"],
+        ["RPR-TVT-0065", "разделяемые библиотеки", "разделяемые библиотеки (shared libraries / .so / .dll / .dylib)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0065.rpr"],
+        ["RPR-TVT-0066", "таблица глобальных смещений", "таблица глобальных смещений (GOT)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0066.rpr"],
+        ["RPR-TVT-0067", "таблица процедурных связей", "таблица процедурных связей (PLT)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0067.rpr"],
+        ["RPR-TVT-0068", "загрузчик программ", "загрузчик программ (program loader)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0068.rpr"],
+        ["RPR-TVT-0069", "исполняемый файл", "исполняемый файл", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0069.rpr"],
+        ["RPR-TVT-0070", "формат ELF", "формат ELF", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0070.rpr"],
+        ["RPR-TVT-0071", "формат PE", "формат PE (Portable Executable)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0071.rpr"],
+        ["RPR-TVT-0072", "формат Mach-O", "формат Mach-O", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0072.rpr"],
+        ["RPR-TVT-0073", "отладочная информация", "отладочная информация (debug symbols)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0073.rpr"],
+        ["RPR-TVT-0074", "формат DWARF", "формат DWARF", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0074.rpr"],
+        ["RPR-TVT-0075", "формат PDB", "формат PDB", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0075.rpr"],
+        ["RPR-TVT-0076", "оптимизация компилятора", "оптимизация компилятора", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0076.rpr"],
+        ["RPR-TVT-0077", "свертка констант", "свертка констант (constant folding)", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0077.rpr"],
+        ["RPR-TVT-0078", "распространение констант", "распространение констант (constant propagation)", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0078.rpr"],
+        ["RPR-TVT-0079", "удаление мертвого кода", "удаление мертвого кода (dead code elimination)", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0079.rpr"],
+        ["RPR-TVT-0080", "встраивание функций", "встраивание функций (function inlining)", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0080.rpr"],
+        ["RPR-TVT-0081", "развертка циклов", "развертка циклов (loop unrolling)", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0081.rpr"],
+        ["RPR-TVT-0082", "векторизация", "векторизация (SIMD)", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0082.rpr"],
+        ["RPR-TVT-0083", "автовекторизация", "автовекторизация", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0083.rpr"],
+        ["RPR-TVT-0084", "распределение регистров", "распределение регистров (register allocation)", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0084.rpr"],
+        ["RPR-TVT-0085", "граф потока управления", "граф потока управления (CFG)", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0085.rpr"],
+        ["RPR-TVT-0086", "форма статического однократного присваивания", "форма статического однократного присваивания (SSA)", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0086.rpr"],
+        ["RPR-TVT-0087", "анализ алиасов", "анализ алиасов (alias analysis)", "compiler-language", "domains/technical_vocabulary/modules/compiler-language/rpr-tvt-0087.rpr"],
+        ["RPR-TVT-0088", "спекулятивное выполнение", "спекулятивное выполнение", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0088.rpr"],
+        ["RPR-TVT-0089", "предсказание переходов", "предсказание переходов (branch prediction)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0089.rpr"],
+        ["RPR-TVT-0090", "кэш инструкций", "кэш инструкций", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0090.rpr"],
+        ["RPR-TVT-0091", "кэш данных", "кэш данных", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0091.rpr"],
+        ["RPR-TVT-0092", "когерентность кэша", "когерентность кэша", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0092.rpr"],
+        ["RPR-TVT-0093", "промах кэша", "промах кэша (cache miss)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0093.rpr"],
+        ["RPR-TVT-0094", "попадание в кэш", "попадание в кэш (cache hit)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0094.rpr"],
+        ["RPR-TVT-0095", "выравнивание данных в памяти", "выравнивание данных в памяти (memory alignment)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0095.rpr"],
+        ["RPR-TVT-0096", "дополнение структуры", "дополнение структуры (struct padding)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0096.rpr"],
+        ["RPR-TVT-0097", "порядок байтов", "порядок байтов (endianness)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0097.rpr"],
+        ["RPR-TVT-0098", "прямой порядок байтов", "прямой порядок байтов (Big-Endian)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0098.rpr"],
+        ["RPR-TVT-0099", "обратный порядок байтов", "обратный порядок байтов (Little-Endian)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0099.rpr"],
+        ["RPR-TVT-0100", "управление памятью", "управление памятью", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0100.rpr"],
+        ["RPR-TVT-0101", "ручное управление памятью", "ручное управление памятью", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0101.rpr"],
+        ["RPR-TVT-0102", "автоматическое управление памятью", "автоматическое управление памятью", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0102.rpr"],
+        ["RPR-TVT-0103", "сборщик мусора", "сборщик мусора (Garbage Collector / GC)", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0103.rpr"],
+        ["RPR-TVT-0104", "подсчет ссылок", "подсчет ссылок (reference counting)", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0104.rpr"],
+        ["RPR-TVT-0105", "трассирующий сборщик мусора", "трассирующий сборщик мусора", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0105.rpr"],
+        ["RPR-TVT-0106", "сборка мусора с поколениями", "сборка мусора с поколениями (generational GC)", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0106.rpr"],
+        ["RPR-TVT-0107", "пауза сборки мусора", "пауза сборки мусора (Stop-The-World)", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0107.rpr"],
+        ["RPR-TVT-0108", "утечка памяти", "утечка памяти (memory leak)", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0108.rpr"],
+        ["RPR-TVT-0109", "висячий указатель", "висячий указатель (dangling pointer)", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0109.rpr"],
+        ["RPR-TVT-0110", "разыменование нулевого указателя", "разыменование нулевого указателя (null pointer dereference)", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0110.rpr"],
+        ["RPR-TVT-0111", "переполнение буфера", "переполнение буфера (buffer overflow)", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0111.rpr"],
+        ["RPR-TVT-0112", "переполнение стека", "переполнение стека (stack overflow)", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0112.rpr"],
+        ["RPR-TVT-0113", "системный аллокатор", "системный аллокатор", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0113.rpr"],
+        ["RPR-TVT-0114", "арены памяти", "арены памяти (memory arenas)", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0114.rpr"],
+        ["RPR-TVT-0115", "пул объектов", "пул объектов (object pool)", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0115.rpr"],
+        ["RPR-TVT-0116", "стек-аллокатор", "стек-аллокатор (stack allocator)", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0116.rpr"],
+        ["RPR-TVT-0117", "линейный аллокатор", "линейный аллокатор (bump allocator)", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0117.rpr"],
+        ["RPR-TVT-0118", "jemalloc", "jemalloc", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0118.rpr"],
+        ["RPR-TVT-0119", "tcmalloc", "tcmalloc", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0119.rpr"],
+        ["RPR-TVT-0120", "mimalloc", "mimalloc", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0120.rpr"],
+        ["RPR-TVT-0121", "виртуальное адресное пространство", "виртуальное адресное пространство", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0121.rpr"],
+        ["RPR-TVT-0122", "физическая память", "физическая память", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0122.rpr"],
+        ["RPR-TVT-0123", "таблица страниц", "таблица страниц (page table)", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0123.rpr"],
+        ["RPR-TVT-0124", "буфер ассоциативной трансляции", "буфер ассоциативной трансляции (TLB)", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0124.rpr"],
+        ["RPR-TVT-0125", "ошибка страницы", "ошибка страницы (page fault)", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0125.rpr"],
+        ["RPR-TVT-0126", "отображение файлов в память", "отображение файлов в память (memory-mapped files / mmap)", "memory-management", "domains/technical_vocabulary/modules/memory-management/rpr-tvt-0126.rpr"],
+        ["RPR-TVT-0127", "системные вызовы", "системные вызовы (syscalls)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0127.rpr"],
+        ["RPR-TVT-0128", "прерывания", "прерывания (interrupts)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0128.rpr"],
+        ["RPR-TVT-0129", "переключение контекста", "переключение контекста (context switch)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0129.rpr"],
+        ["RPR-TVT-0130", "режим ядра", "режим ядра (kernel mode)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0130.rpr"],
+        ["RPR-TVT-0131", "пользовательский режим", "пользовательский режим (user mode)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0131.rpr"],
+        ["RPR-TVT-0132", "кольца защиты", "кольца защиты (protection rings)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0132.rpr"],
+        ["RPR-TVT-0133", "Ring 0", "Ring 0", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0133.rpr"],
+        ["RPR-TVT-0134", "Ring 3", "Ring 3", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0134.rpr"],
+        ["RPR-TVT-0135", "планировщик процессов", "планировщик процессов", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0135.rpr"],
+        ["RPR-TVT-0136", "вытесняющая многозадачность", "вытесняющая многозадачность", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0136.rpr"],
+        ["RPR-TVT-0137", "кооперативная многозадачность", "кооперативная многозадачность", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0137.rpr"],
+        ["RPR-TVT-0138", "поток выполнения", "поток выполнения (thread)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0138.rpr"],
+        ["RPR-TVT-0139", "процесс", "процесс (process)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0139.rpr"],
+        ["RPR-TVT-0140", "зеленые потоки", "зеленые потоки (green threads)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0140.rpr"],
+        ["RPR-TVT-0141", "корутины", "корутины (coroutines)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0141.rpr"],
+        ["RPR-TVT-0142", "файберы", "файберы (fibers)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0142.rpr"],
+        ["RPR-TVT-0143", "асинхронное программирование", "асинхронное программирование", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0143.rpr"],
+        ["RPR-TVT-0144", "цикл событий", "цикл событий (event loop)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0144.rpr"],
+        ["RPR-TVT-0145", "неблокирующий ввод-вывод", "неблокирующий ввод-вывод (non-blocking I/O)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0145.rpr"],
+        ["RPR-TVT-0146", "мультиплексирование ввода-вывода", "мультиплексирование ввода-вывода (epoll, kqueue, IOCP)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0146.rpr"],
+        ["RPR-TVT-0147", "io_uring", "io_uring", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0147.rpr"],
+        ["RPR-TVT-0148", "синхронизация потоков", "синхронизация потоков", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0148.rpr"],
+        ["RPR-TVT-0149", "мьютекс", "мьютекс (mutex)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0149.rpr"],
+        ["RPR-TVT-0150", "семафор", "семафор (semaphore)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0150.rpr"],
+        ["RPR-TVT-0151", "спинлок", "спинлок (spinlock)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0151.rpr"],
+        ["RPR-TVT-0152", "атомарные операции", "атомарные операции (atomic operations)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0152.rpr"],
+        ["RPR-TVT-0153", "барьеры памяти", "барьеры памяти (memory barriers)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0153.rpr"],
+        ["RPR-TVT-0154", "состояние гонки", "состояние гонки (race condition)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0154.rpr"],
+        ["RPR-TVT-0155", "взаимная блокировка", "взаимная блокировка (deadlock)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0155.rpr"],
+        ["RPR-TVT-0156", "активное ожидание", "активное ожидание (livelock)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0156.rpr"],
+        ["RPR-TVT-0157", "неблокирующие структуры данных", "неблокирующие структуры данных (lock-free)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0157.rpr"],
+        ["RPR-TVT-0158", "без ожидания", "без ожидания (wait-free)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0158.rpr"],
+        ["RPR-TVT-0159", "транзакционная память", "транзакционная память", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0159.rpr"],
+        ["RPR-TVT-0160", "передача сообщений", "передача сообщений (message passing)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0160.rpr"],
+        ["RPR-TVT-0161", "модель акторов", "модель акторов (Actor model)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0161.rpr"],
+        ["RPR-TVT-0162", "системный массив данных", "системный массив данных", "data-structures", "domains/technical_vocabulary/modules/data-structures/rpr-tvt-0162.rpr"],
+        ["RPR-TVT-0163", "непрерывный блок памяти", "непрерывный блок памяти", "data-structures", "domains/technical_vocabulary/modules/data-structures/rpr-tvt-0163.rpr"],
+        ["RPR-TVT-0164", "многомерные массивы", "многомерные массивы", "data-structures", "domains/technical_vocabulary/modules/data-structures/rpr-tvt-0164.rpr"],
+        ["RPR-TVT-0165", "строчный порядок", "строчный порядок (row-major)", "data-structures", "domains/technical_vocabulary/modules/data-structures/rpr-tvt-0165.rpr"],
+        ["RPR-TVT-0166", "столбцовый порядок", "столбцовый порядок (column-major)", "data-structures", "domains/technical_vocabulary/modules/data-structures/rpr-tvt-0166.rpr"],
+        ["RPR-TVT-0167", "срезы массивов", "срезы массивов (slices)", "data-structures", "domains/technical_vocabulary/modules/data-structures/rpr-tvt-0167.rpr"],
+        ["RPR-TVT-0168", "динамический массив", "динамический массив (vector)", "data-structures", "domains/technical_vocabulary/modules/data-structures/rpr-tvt-0168.rpr"],
+        ["RPR-TVT-0169", "кольцевой буфер", "кольцевой буфер (ring buffer)", "data-structures", "domains/technical_vocabulary/modules/data-structures/rpr-tvt-0169.rpr"],
+        ["RPR-TVT-0170", "хеш-таблица", "хеш-таблица (hash map)", "data-structures", "domains/technical_vocabulary/modules/data-structures/rpr-tvt-0170.rpr"],
+        ["RPR-TVT-0171", "сбалансированное дерево поиска", "сбалансированное дерево поиска (B-tree, Red-Black tree)", "data-structures", "domains/technical_vocabulary/modules/data-structures/rpr-tvt-0171.rpr"],
+        ["RPR-TVT-0172", "префиксное дерево", "префиксное дерево (trie)", "data-structures", "domains/technical_vocabulary/modules/data-structures/rpr-tvt-0172.rpr"],
+        ["RPR-TVT-0173", "граф зависимостей", "граф зависимостей", "data-structures", "domains/technical_vocabulary/modules/data-structures/rpr-tvt-0173.rpr"],
+        ["RPR-TVT-0174", "системное окружение", "системное окружение", "delivery-governance", "domains/technical_vocabulary/modules/delivery-governance/rpr-tvt-0174.rpr"],
+        ["RPR-TVT-0175", "системные службы", "системные службы", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0175.rpr"],
+        ["RPR-TVT-0176", "фоновые демоны", "фоновые демоны (daemons)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0176.rpr"],
+        ["RPR-TVT-0177", "системные уведомления", "системные уведомления", "desktop-system", "domains/technical_vocabulary/modules/desktop-system/rpr-tvt-0177.rpr"],
+        ["RPR-TVT-0178", "значки области уведомлений", "значки области уведомлений (system tray icons)", "desktop-system", "domains/technical_vocabulary/modules/desktop-system/rpr-tvt-0178.rpr"],
+        ["RPR-TVT-0179", "апплеты трея", "апплеты трея", "desktop-system", "domains/technical_vocabulary/modules/desktop-system/rpr-tvt-0179.rpr"],
+        ["RPR-TVT-0180", "индикаторы состояния системы", "индикаторы состояния системы", "desktop-system", "domains/technical_vocabulary/modules/desktop-system/rpr-tvt-0180.rpr"],
+        ["RPR-TVT-0181", "мониторинг ресурсов", "мониторинг ресурсов", "desktop-system", "domains/technical_vocabulary/modules/desktop-system/rpr-tvt-0181.rpr"],
+        ["RPR-TVT-0182", "дерево процессов", "дерево процессов", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0182.rpr"],
+        ["RPR-TVT-0183", "идентификатор процесса", "идентификатор процесса (PID)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0183.rpr"],
+        ["RPR-TVT-0184", "родительский процесс", "родительский процесс (PPID)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0184.rpr"],
+        ["RPR-TVT-0185", "процесс-зомби", "процесс-зомби (zombie process)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0185.rpr"],
+        ["RPR-TVT-0186", "процесс-сирота", "процесс-сирота (orphan process)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0186.rpr"],
+        ["RPR-TVT-0187", "сигналы операционной системы", "сигналы операционной системы", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0187.rpr"],
+        ["RPR-TVT-0188", "стандартный ввод", "стандартный ввод (stdin)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0188.rpr"],
+        ["RPR-TVT-0189", "стандартный вывод", "стандартный вывод (stdout)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0189.rpr"],
+        ["RPR-TVT-0190", "стандартный поток ошибок", "стандартный поток ошибок (stderr)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0190.rpr"],
+        ["RPR-TVT-0191", "каналы", "каналы (pipes)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0191.rpr"],
+        ["RPR-TVT-0192", "сокеты домена Unix", "сокеты домена Unix (Unix domain sockets)", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0192.rpr"],
+        ["RPR-TVT-0193", "разделяемая память", "разделяемая память (shared memory)", "os-concurrency", "domains/technical_vocabulary/modules/os-concurrency/rpr-tvt-0193.rpr"],
+        ["RPR-TVT-0194", "локальный хост", "локальный хост (localhost / 127.0.0.1)", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0194.rpr"],
+        ["RPR-TVT-0195", "петлевой интерфейс", "петлевой интерфейс (loopback)", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0195.rpr"],
+        ["RPR-TVT-0196", "сетевой стек", "сетевой стек", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0196.rpr"],
+        ["RPR-TVT-0197", "уровень приложения", "уровень приложения", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0197.rpr"],
+        ["RPR-TVT-0198", "транспортный уровень", "транспортный уровень", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0198.rpr"],
+        ["RPR-TVT-0199", "сетевой уровень", "сетевой уровень", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0199.rpr"],
+        ["RPR-TVT-0200", "канальный уровень", "канальный уровень", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0200.rpr"],
+        ["RPR-TVT-0201", "физический уровень", "физический уровень", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0201.rpr"],
+        ["RPR-TVT-0202", "протокол TCP", "протокол TCP", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0202.rpr"],
+        ["RPR-TVT-0203", "протокол UDP", "протокол UDP", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0203.rpr"],
+        ["RPR-TVT-0204", "протокол QUIC", "протокол QUIC", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0204.rpr"],
+        ["RPR-TVT-0205", "протокол HTTP/1.1", "протокол HTTP/1.1", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0205.rpr"],
+        ["RPR-TVT-0206", "протокол HTTP/2", "протокол HTTP/2", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0206.rpr"],
+        ["RPR-TVT-0207", "протокол HTTP/3", "протокол HTTP/3", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0207.rpr"],
+        ["RPR-TVT-0208", "защищенный протокол HTTPS", "защищенный протокол HTTPS", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0208.rpr"],
+        ["RPR-TVT-0209", "протокол TLS/SSL", "протокол TLS/SSL", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0209.rpr"],
+        ["RPR-TVT-0210", "рукопожатие TLS", "рукопожатие TLS (TLS handshake)", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0210.rpr"],
+        ["RPR-TVT-0211", "сертификаты безопасности", "сертификаты безопасности", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0211.rpr"],
+        ["RPR-TVT-0212", "WebSocket", "WebSocket", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0212.rpr"],
+        ["RPR-TVT-0213", "gRPC", "gRPC", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0213.rpr"],
+        ["RPR-TVT-0214", "Protocol Buffers", "Protocol Buffers (Protobuf)", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0214.rpr"],
+        ["RPR-TVT-0215", "GraphQL", "GraphQL", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0215.rpr"],
+        ["RPR-TVT-0216", "REST API", "REST API", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0216.rpr"],
+        ["RPR-TVT-0217", "конечная точка", "конечная точка (endpoint)", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0217.rpr"],
+        ["RPR-TVT-0218", "полезная нагрузка", "полезная нагрузка (payload)", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0218.rpr"],
+        ["RPR-TVT-0219", "заголовки запроса", "заголовки запроса (headers)", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0219.rpr"],
+        ["RPR-TVT-0220", "коды состояния HTTP", "коды состояния HTTP", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0220.rpr"],
+        ["RPR-TVT-0221", "сессии и куки", "сессии и куки (cookies)", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0221.rpr"],
+        ["RPR-TVT-0222", "токены авторизации", "токены авторизации (JWT, OAuth)", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0222.rpr"],
+        ["RPR-TVT-0223", "CORS", "CORS (Cross-Origin Resource Sharing)", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0223.rpr"],
+        ["RPR-TVT-0224", "CSP", "CSP (Content Security Policy)", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0224.rpr"],
+        ["RPR-TVT-0225", "рендеринг на стороне клиента", "рендеринг на стороне клиента (CSR)", "web-frontend", "domains/technical_vocabulary/modules/web-frontend/rpr-tvt-0225.rpr"],
+        ["RPR-TVT-0226", "рендеринг на стороне сервера", "рендеринг на стороне сервера (SSR)", "web-frontend", "domains/technical_vocabulary/modules/web-frontend/rpr-tvt-0226.rpr"],
+        ["RPR-TVT-0227", "статическая генерация сайтов", "статическая генерация сайтов (SSG)", "web-frontend", "domains/technical_vocabulary/modules/web-frontend/rpr-tvt-0227.rpr"],
+        ["RPR-TVT-0228", "инкрементальная статическая регенерация", "инкрементальная статическая регенерация (ISR)", "web-frontend", "domains/technical_vocabulary/modules/web-frontend/rpr-tvt-0228.rpr"],
+        ["RPR-TVT-0229", "гидратация", "гидратация (hydration)", "web-frontend", "domains/technical_vocabulary/modules/web-frontend/rpr-tvt-0229.rpr"],
+        ["RPR-TVT-0230", "островная архитектура", "островная архитектура (Islands Architecture)", "web-frontend", "domains/technical_vocabulary/modules/web-frontend/rpr-tvt-0230.rpr"],
+        ["RPR-TVT-0231", "единая страница приложения", "единая страница приложения (SPA)", "web-frontend", "domains/technical_vocabulary/modules/web-frontend/rpr-tvt-0231.rpr"],
+        ["RPR-TVT-0232", "прогрессивное веб-приложение", "прогрессивное веб-приложение (PWA)", "web-frontend", "domains/technical_vocabulary/modules/web-frontend/rpr-tvt-0232.rpr"],
+        ["RPR-TVT-0233", "сервис-воркеры", "сервис-воркеры (Service Workers)", "web-frontend", "domains/technical_vocabulary/modules/web-frontend/rpr-tvt-0233.rpr"],
+        ["RPR-TVT-0234", "веб-воркеры", "веб-воркеры (Web Workers)", "web-frontend", "domains/technical_vocabulary/modules/web-frontend/rpr-tvt-0234.rpr"],
+        ["RPR-TVT-0235", "локальное хранилище", "локальное хранилище (LocalStorage)", "web-frontend", "domains/technical_vocabulary/modules/web-frontend/rpr-tvt-0235.rpr"],
+        ["RPR-TVT-0236", "сессионное хранилище", "сессионное хранилище (SessionStorage)", "web-frontend", "domains/technical_vocabulary/modules/web-frontend/rpr-tvt-0236.rpr"],
+        ["RPR-TVT-0237", "IndexedDB", "IndexedDB", "web-frontend", "domains/technical_vocabulary/modules/web-frontend/rpr-tvt-0237.rpr"],
+        ["RPR-TVT-0238", "кэш браузера", "кэш браузера", "web-frontend", "domains/technical_vocabulary/modules/web-frontend/rpr-tvt-0238.rpr"],
+        ["RPR-TVT-0239", "объектная модель документа", "объектная модель документа (DOM)", "web-frontend", "domains/technical_vocabulary/modules/web-frontend/rpr-tvt-0239.rpr"],
+        ["RPR-TVT-0240", "виртуальный DOM", "виртуальный DOM (Virtual DOM)", "web-frontend", "domains/technical_vocabulary/modules/web-frontend/rpr-tvt-0240.rpr"],
+        ["RPR-TVT-0241", "теневой DOM", "теневой DOM (Shadow DOM)", "web-frontend", "domains/technical_vocabulary/modules/web-frontend/rpr-tvt-0241.rpr"],
+        ["RPR-TVT-0242", "каскадные таблицы стилей", "каскадные таблицы стилей (CSS)", "web-frontend", "domains/technical_vocabulary/modules/web-frontend/rpr-tvt-0242.rpr"],
+        ["RPR-TVT-0243", "движок JavaScript", "движок JavaScript (V8, SpiderMonkey, JavaScriptCore)", "web-frontend", "domains/technical_vocabulary/modules/web-frontend/rpr-tvt-0243.rpr"],
+        ["RPR-TVT-0244", "среда выполнения", "среда выполнения (Runtime)", "web-frontend", "domains/technical_vocabulary/modules/web-frontend/rpr-tvt-0244.rpr"],
+        ["RPR-TVT-0245", "Node.js", "Node.js", "web-frontend", "domains/technical_vocabulary/modules/web-frontend/rpr-tvt-0245.rpr"],
+        ["RPR-TVT-0246", "Deno", "Deno", "web-frontend", "domains/technical_vocabulary/modules/web-frontend/rpr-tvt-0246.rpr"],
+        ["RPR-TVT-0247", "Bun", "Bun", "web-frontend", "domains/technical_vocabulary/modules/web-frontend/rpr-tvt-0247.rpr"],
+        ["RPR-TVT-0248", "монолитная архитектура", "монолитная архитектура", "application-architecture", "domains/technical_vocabulary/modules/application-architecture/rpr-tvt-0248.rpr"],
+        ["RPR-TVT-0249", "микросервисная архитектура", "микросервисная архитектура", "application-architecture", "domains/technical_vocabulary/modules/application-architecture/rpr-tvt-0249.rpr"],
+        ["RPR-TVT-0250", "событийно-ориентированная архитектура", "событийно-ориентированная архитектура (EDA)", "application-architecture", "domains/technical_vocabulary/modules/application-architecture/rpr-tvt-0250.rpr"],
+        ["RPR-TVT-0251", "шина сообщений", "шина сообщений (message broker)", "application-architecture", "domains/technical_vocabulary/modules/application-architecture/rpr-tvt-0251.rpr"],
+        ["RPR-TVT-0252", "Apache Kafka", "Apache Kafka", "application-architecture", "domains/technical_vocabulary/modules/application-architecture/rpr-tvt-0252.rpr"],
+        ["RPR-TVT-0253", "RabbitMQ", "RabbitMQ", "application-architecture", "domains/technical_vocabulary/modules/application-architecture/rpr-tvt-0253.rpr"],
+        ["RPR-TVT-0254", "NATS", "NATS", "application-architecture", "domains/technical_vocabulary/modules/application-architecture/rpr-tvt-0254.rpr"],
+        ["RPR-TVT-0255", "Redis", "Redis", "application-architecture", "domains/technical_vocabulary/modules/application-architecture/rpr-tvt-0255.rpr"],
+        ["RPR-TVT-0256", "кэширование в памяти", "кэширование в памяти", "application-architecture", "domains/technical_vocabulary/modules/application-architecture/rpr-tvt-0256.rpr"],
+        ["RPR-TVT-0257", "распределенный кэш", "распределенный кэш", "application-architecture", "domains/technical_vocabulary/modules/application-architecture/rpr-tvt-0257.rpr"],
+        ["RPR-TVT-0258", "сеть доставки контента", "сеть доставки контента (CDN)", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0258.rpr"],
+        ["RPR-TVT-0259", "граничные вычисления", "граничные вычисления (Edge Computing)", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0259.rpr"],
+        ["RPR-TVT-0260", "граничные функции", "граничные функции (Edge Functions)", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0260.rpr"],
+        ["RPR-TVT-0261", "Cloudflare Workers", "Cloudflare Workers", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0261.rpr"],
+        ["RPR-TVT-0262", "AWS Lambda", "AWS Lambda", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0262.rpr"],
+        ["RPR-TVT-0263", "Google Cloud Functions", "Google Cloud Functions", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0263.rpr"],
+        ["RPR-TVT-0264", "Azure Functions", "Azure Functions", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0264.rpr"],
+        ["RPR-TVT-0265", "Vercel Functions", "Vercel Functions", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0265.rpr"],
+        ["RPR-TVT-0266", "Netlify Functions", "Netlify Functions", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0266.rpr"],
+        ["RPR-TVT-0267", "бессерверные контейнеры", "бессерверные контейнеры", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0267.rpr"],
+        ["RPR-TVT-0268", "AWS Fargate", "AWS Fargate", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0268.rpr"],
+        ["RPR-TVT-0269", "Google Cloud Run", "Google Cloud Run", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0269.rpr"],
+        ["RPR-TVT-0270", "Azure Container Apps", "Azure Container Apps", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0270.rpr"],
+        ["RPR-TVT-0271", "холодный старт", "холодный старт (cold start)", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0271.rpr"],
+        ["RPR-TVT-0272", "теплый старт", "теплый старт (warm start)", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0272.rpr"],
+        ["RPR-TVT-0273", "масштабирование до нуля", "масштабирование до нуля (scale to zero)", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0273.rpr"],
+        ["RPR-TVT-0274", "автоматическое горизонтальное масштабирование", "автоматическое горизонтальное масштабирование (autoscaling)", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0274.rpr"],
+        ["RPR-TVT-0275", "бессерверные базы данных", "бессерверные базы данных (Serverless DB)", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0275.rpr"],
+        ["RPR-TVT-0276", "Neon", "Neon", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0276.rpr"],
+        ["RPR-TVT-0277", "PlanetScale", "PlanetScale", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0277.rpr"],
+        ["RPR-TVT-0278", "Supabase", "Supabase", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0278.rpr"],
+        ["RPR-TVT-0279", "CockroachDB Serverless", "CockroachDB Serverless", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0279.rpr"],
+        ["RPR-TVT-0280", "DynamoDB", "DynamoDB", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0280.rpr"],
+        ["RPR-TVT-0281", "объектное хранилище", "объектное хранилище (Object Storage)", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0281.rpr"],
+        ["RPR-TVT-0282", "бакеты", "бакеты (buckets)", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0282.rpr"],
+        ["RPR-TVT-0283", "S3-совместимое хранилище", "S3-совместимое хранилище", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0283.rpr"],
+        ["RPR-TVT-0284", "потоковая загрузка файлов", "потоковая загрузка файлов (multipart upload)", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0284.rpr"],
+        ["RPR-TVT-0285", "подписанные URL-адреса", "подписанные URL-адреса (presigned URLs)", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0285.rpr"],
+        ["RPR-TVT-0286", "облачная синхронизация", "облачная синхронизация", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0286.rpr"],
+        ["RPR-TVT-0287", "резервное копирование в облако", "резервное копирование в облако", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0287.rpr"],
+        ["RPR-TVT-0288", "снимки состояния", "снимки состояния (snapshots)", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0288.rpr"],
+        ["RPR-TVT-0289", "репликация данных", "репликация данных", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0289.rpr"],
+        ["RPR-TVT-0290", "консистентность данных", "консистентность данных", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0290.rpr"],
+        ["RPR-TVT-0291", "теорема CAP", "теорема CAP", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0291.rpr"],
+        ["RPR-TVT-0292", "конечная согласованность", "конечная согласованность (eventual consistency)", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0292.rpr"],
+        ["RPR-TVT-0293", "строгая согласованность", "строгая согласованность", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0293.rpr"],
+        ["RPR-TVT-0294", "балансировщик нагрузки", "балансировщик нагрузки (Load Balancer)", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0294.rpr"],
+        ["RPR-TVT-0295", "обратный прокси-сервер", "обратный прокси-сервер (Reverse Proxy)", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0295.rpr"],
+        ["RPR-TVT-0296", "Nginx", "Nginx", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0296.rpr"],
+        ["RPR-TVT-0297", "Envoy", "Envoy", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0297.rpr"],
+        ["RPR-TVT-0298", "HAProxy", "HAProxy", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0298.rpr"],
+        ["RPR-TVT-0299", "Traefik", "Traefik", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0299.rpr"],
+        ["RPR-TVT-0300", "Caddy", "Caddy", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0300.rpr"],
+        ["RPR-TVT-0301", "API-шлюз", "API-шлюз (API Gateway)", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0301.rpr"],
+        ["RPR-TVT-0302", "сервисная сетка", "сервисная сетка (Service Mesh)", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0302.rpr"],
+        ["RPR-TVT-0303", "Istio", "Istio", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0303.rpr"],
+        ["RPR-TVT-0304", "Linkerd", "Linkerd", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0304.rpr"],
+        ["RPR-TVT-0305", "обнаружение сервисов", "обнаружение сервисов (Service Discovery)", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0305.rpr"],
+        ["RPR-TVT-0306", "реестр сервисов", "реестр сервисов", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0306.rpr"],
+        ["RPR-TVT-0307", "маршрутизация без статического IP", "маршрутизация без статического IP", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0307.rpr"],
+        ["RPR-TVT-0308", "виртуальные частные облака", "виртуальные частные облака (VPC)", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0308.rpr"],
+        ["RPR-TVT-0309", "программно-определяемые сети", "программно-определяемые сети (SDN)", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0309.rpr"],
+        ["RPR-TVT-0310", "туннелирование трафика", "туннелирование трафика", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0310.rpr"],
+        ["RPR-TVT-0311", "WireGuard", "WireGuard", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0311.rpr"],
+        ["RPR-TVT-0312", "Cloudflare Tunnel", "Cloudflare Tunnel", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0312.rpr"],
+        ["RPR-TVT-0313", "Tailscale", "Tailscale", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0313.rpr"],
+        ["RPR-TVT-0314", "Zero Trust архитектура", "Zero Trust архитектура", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0314.rpr"],
+        ["RPR-TVT-0315", "сквозное шифрование", "сквозное шифрование (E2EE)", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0315.rpr"],
+        ["RPR-TVT-0316", "управление секретами", "управление секретами (Secrets Management)", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0316.rpr"],
+        ["RPR-TVT-0317", "HashiCorp Vault", "HashiCorp Vault", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0317.rpr"],
+        ["RPR-TVT-0318", "переменные окружения в облаке", "переменные окружения в облаке", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0318.rpr"],
+        ["RPR-TVT-0319", "инфраструктура как код", "инфраструктура как код (IaC)", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0319.rpr"],
+        ["RPR-TVT-0320", "Terraform", "Terraform", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0320.rpr"],
+        ["RPR-TVT-0321", "OpenTofu", "OpenTofu", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0321.rpr"],
+        ["RPR-TVT-0322", "Pulumi", "Pulumi", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0322.rpr"],
+        ["RPR-TVT-0323", "Ansible", "Ansible", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0323.rpr"],
+        ["RPR-TVT-0324", "CloudFormation", "CloudFormation", "cloud-distributed", "domains/technical_vocabulary/modules/cloud-distributed/rpr-tvt-0324.rpr"],
+        ["RPR-TVT-0325", "декларативная конфигурация", "декларативная конфигурация", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0325.rpr"],
+        ["RPR-TVT-0326", "императивная конфигурация", "императивная конфигурация", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0326.rpr"],
+        ["RPR-TVT-0327", "идемпотентность", "идемпотентность", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0327.rpr"],
+        ["RPR-TVT-0328", "контейнеризация", "контейнеризация", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0328.rpr"],
+        ["RPR-TVT-0329", "Docker", "Docker", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0329.rpr"],
+        ["RPR-TVT-0330", "containerd", "containerd", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0330.rpr"],
+        ["RPR-TVT-0331", "Podman", "Podman", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0331.rpr"],
+        ["RPR-TVT-0332", "образ контейнера", "образ контейнера (container image)", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0332.rpr"],
+        ["RPR-TVT-0333", "слои образа", "слои образа", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0333.rpr"],
+        ["RPR-TVT-0334", "реестр контейнеров", "реестр контейнеров", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0334.rpr"],
+        ["RPR-TVT-0335", "оркестрация контейнеров", "оркестрация контейнеров", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0335.rpr"],
+        ["RPR-TVT-0336", "Kubernetes", "Kubernetes (K8s)", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0336.rpr"],
+        ["RPR-TVT-0337", "под", "под (Pod)", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0337.rpr"],
+        ["RPR-TVT-0338", "узел", "узел (Node)", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0338.rpr"],
+        ["RPR-TVT-0339", "кластер", "кластер (Cluster)", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0339.rpr"],
+        ["RPR-TVT-0340", "пространство имен", "пространство имен (Namespace)", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0340.rpr"],
+        ["RPR-TVT-0341", "развертывание", "развертывание (Deployment)", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0341.rpr"],
+        ["RPR-TVT-0342", "служба Kubernetes", "служба Kubernetes (Service)", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0342.rpr"],
+        ["RPR-TVT-0343", "контроллер входящего трафика", "контроллер входящего трафика (Ingress)", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0343.rpr"],
+        ["RPR-TVT-0344", "постоянный том", "постоянный том (Persistent Volume)", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0344.rpr"],
+        ["RPR-TVT-0345", "оператор Kubernetes", "оператор Kubernetes", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0345.rpr"],
+        ["RPR-TVT-0346", "Helm-чарты", "Helm-чарты", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0346.rpr"],
+        ["RPR-TVT-0347", "непрерывная интеграция", "непрерывная интеграция (CI)", "delivery-governance", "domains/technical_vocabulary/modules/delivery-governance/rpr-tvt-0347.rpr"],
+        ["RPR-TVT-0348", "непрерывное развертывание", "непрерывное развертывание (CD)", "delivery-governance", "domains/technical_vocabulary/modules/delivery-governance/rpr-tvt-0348.rpr"],
+        ["RPR-TVT-0349", "конвейер сборки", "конвейер сборки (build pipeline)", "delivery-governance", "domains/technical_vocabulary/modules/delivery-governance/rpr-tvt-0349.rpr"],
+        ["RPR-TVT-0350", "артефакты сборки", "артефакты сборки", "delivery-governance", "domains/technical_vocabulary/modules/delivery-governance/rpr-tvt-0350.rpr"],
+        ["RPR-TVT-0351", "тестирование программного обеспечения", "тестирование программного обеспечения", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0351.rpr"],
+        ["RPR-TVT-0352", "модульные тесты", "модульные тесты (unit tests)", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0352.rpr"],
+        ["RPR-TVT-0353", "интеграционные тесты", "интеграционные тесты", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0353.rpr"],
+        ["RPR-TVT-0354", "сквозное тестирование", "сквозное тестирование (E2E)", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0354.rpr"],
+        ["RPR-TVT-0355", "нагрузочное тестирование", "нагрузочное тестирование", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0355.rpr"],
+        ["RPR-TVT-0356", "фаззинг", "фаззинг (fuzzing)", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0356.rpr"],
+        ["RPR-TVT-0357", "статический анализ кода", "статический анализ кода (SAST)", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0357.rpr"],
+        ["RPR-TVT-0358", "динамический анализ кода", "динамический анализ кода (DAST)", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0358.rpr"],
+        ["RPR-TVT-0359", "профилирование производительности", "профилирование производительности (profiling)", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0359.rpr"],
+        ["RPR-TVT-0360", "флеймграф", "флеймграф (flamegraph)", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0360.rpr"],
+        ["RPR-TVT-0361", "трассировка", "трассировка (tracing)", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0361.rpr"],
+        ["RPR-TVT-0362", "распределенная трассировка", "распределенная трассировка (distributed tracing)", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0362.rpr"],
+        ["RPR-TVT-0363", "OpenTelemetry", "OpenTelemetry", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0363.rpr"],
+        ["RPR-TVT-0364", "метрики приложения", "метрики приложения", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0364.rpr"],
+        ["RPR-TVT-0365", "агрегация логов", "агрегация логов", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0365.rpr"],
+        ["RPR-TVT-0366", "наблюдаемость", "наблюдаемость (observability)", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0366.rpr"],
+        ["RPR-TVT-0367", "Prometheus", "Prometheus", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0367.rpr"],
+        ["RPR-TVT-0368", "Grafana", "Grafana", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0368.rpr"],
+        ["RPR-TVT-0369", "ELK Stack", "ELK Stack", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0369.rpr"],
+        ["RPR-TVT-0370", "Loki", "Loki", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0370.rpr"],
+        ["RPR-TVT-0371", "оповещения", "оповещения (alerting)", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0371.rpr"],
+        ["RPR-TVT-0372", "соглашение об уровне обслуживания", "соглашение об уровне обслуживания (SLA)", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0372.rpr"],
+        ["RPR-TVT-0373", "целевой уровень обслуживания", "целевой уровень обслуживания (SLO)", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0373.rpr"],
+        ["RPR-TVT-0374", "индикатор уровня обслуживания", "индикатор уровня обслуживания (SLI)", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0374.rpr"],
+        ["RPR-TVT-0375", "отказоустойчивость", "отказоустойчивость (fault tolerance)", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0375.rpr"],
+        ["RPR-TVT-0376", "высокая доступность", "высокая доступность (high availability)", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0376.rpr"],
+        ["RPR-TVT-0377", "аварийное восстановление", "аварийное восстановление (disaster recovery)", "native-machine", "domains/technical_vocabulary/modules/native-machine/rpr-tvt-0377.rpr"],
+        ["RPR-TVT-0378", "хаос-инжиниринг", "хаос-инжиниринг (chaos engineering)", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0378.rpr"],
+        ["RPR-TVT-0379", "сине-зеленое развертывание", "сине-зеленое развертывание (Blue-Green Deployment)", "platform-infrastructure", "domains/technical_vocabulary/modules/platform-infrastructure/rpr-tvt-0379.rpr"],
+        ["RPR-TVT-0380", "канареечное развертывание", "канареечное развертывание (Canary Release)", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0380.rpr"],
+        ["RPR-TVT-0381", "флаговые переключатели функций", "флаговые переключатели функций (Feature Flags)", "quality-observability", "domains/technical_vocabulary/modules/quality-observability/rpr-tvt-0381.rpr"],
+        ["RPR-TVT-0382", "демонстрационный стенд", "демонстрационный стенд (staging environment)", "delivery-governance", "domains/technical_vocabulary/modules/delivery-governance/rpr-tvt-0382.rpr"],
+        ["RPR-TVT-0383", "среда разработки", "среда разработки (dev environment)", "delivery-governance", "domains/technical_vocabulary/modules/delivery-governance/rpr-tvt-0383.rpr"],
+        ["RPR-TVT-0384", "продуктивная среда", "продуктивная среда (production environment)", "delivery-governance", "domains/technical_vocabulary/modules/delivery-governance/rpr-tvt-0384.rpr"],
+        ["RPR-TVT-0385", "песочница", "песочница (sandbox environment)", "delivery-governance", "domains/technical_vocabulary/modules/delivery-governance/rpr-tvt-0385.rpr"],
+        ["RPR-TVT-0386", "живая демонстрация", "живая демонстрация (live demo)", "desktop-system", "domains/technical_vocabulary/modules/desktop-system/rpr-tvt-0386.rpr"],
+        ["RPR-TVT-0387", "прототипирование", "прототипирование", "delivery-governance", "domains/technical_vocabulary/modules/delivery-governance/rpr-tvt-0387.rpr"],
+        ["RPR-TVT-0388", "минимально жизнеспособный продукт", "минимально жизнеспособный продукт (MVP)", "delivery-governance", "domains/technical_vocabulary/modules/delivery-governance/rpr-tvt-0388.rpr"],
+        ["RPR-TVT-0389", "ревью кода", "ревью кода (code review)", "delivery-governance", "domains/technical_vocabulary/modules/delivery-governance/rpr-tvt-0389.rpr"],
+        ["RPR-TVT-0390", "система контроля версий", "система контроля версий (Git)", "delivery-governance", "domains/technical_vocabulary/modules/delivery-governance/rpr-tvt-0390.rpr"],
+        ["RPR-TVT-0391", "ветвление", "ветвление (branching)", "delivery-governance", "domains/technical_vocabulary/modules/delivery-governance/rpr-tvt-0391.rpr"],
+        ["RPR-TVT-0392", "слияние", "слияние (merging)", "delivery-governance", "domains/technical_vocabulary/modules/delivery-governance/rpr-tvt-0392.rpr"],
+        ["RPR-TVT-0393", "разрешение конфликтов", "разрешение конфликтов", "delivery-governance", "domains/technical_vocabulary/modules/delivery-governance/rpr-tvt-0393.rpr"],
+        ["RPR-TVT-0394", "теги релиза", "теги релиза", "delivery-governance", "domains/technical_vocabulary/modules/delivery-governance/rpr-tvt-0394.rpr"],
+        ["RPR-TVT-0395", "семантическое версионирование", "семантическое версионирование (SemVer)", "delivery-governance", "domains/technical_vocabulary/modules/delivery-governance/rpr-tvt-0395.rpr"],
+        ["RPR-TVT-0396", "лицензирование ПО", "лицензирование ПО", "delivery-governance", "domains/technical_vocabulary/modules/delivery-governance/rpr-tvt-0396.rpr"],
+        ["RPR-TVT-0397", "открытый исходный код", "открытый исходный код (Open Source)", "delivery-governance", "domains/technical_vocabulary/modules/delivery-governance/rpr-tvt-0397.rpr"],
+        ["RPR-TVT-0398", "проприетарное ПО", "проприетарное ПО", "delivery-governance", "domains/technical_vocabulary/modules/delivery-governance/rpr-tvt-0398.rpr"],
+        ["RPR-TVT-0399", "системная документация", "системная документация", "delivery-governance", "domains/technical_vocabulary/modules/delivery-governance/rpr-tvt-0399.rpr"],
+        ["RPR-TVT-0400", "спецификация API", "спецификация API (OpenAPI / Swagger)", "network-protocols", "domains/technical_vocabulary/modules/network-protocols/rpr-tvt-0400.rpr"]
+    ]
+}
+
+export craft technical_vocabulary_layer_exists(layer_id) {
+    each layer in technical_vocabulary_layers() {
+        when layer[0] == layer_id {
+            yield true
+        }
+    }
+    yield false
+}
+
+export craft technical_vocabulary_find(term_id) {
+    each term in technical_vocabulary_catalog() {
+        when term[0] == term_id {
+            yield term
+        }
+    }
+    yield nothing
+}
+
+export craft technical_vocabulary_by_layer(layer_id) {
+    vary matches := []
+    each term in technical_vocabulary_catalog() {
+        when term[3] == layer_id {
+            change matches := push(matches, term)
+        }
+    }
+    yield matches
+}
+
+export craft technical_vocabulary_catalog_valid() {
+    make catalog := technical_vocabulary_catalog()
+    when size(catalog) != 400 {
+        yield false
+    }
+    vary seen := []
+    each term in catalog {
+        when kind(term) != "list" or size(term) != 5 {
+            yield false
+        }
+        when kind(term[0]) != "text" or kind(term[1]) != "text" or kind(term[2]) != "text" or kind(term[3]) != "text" or kind(term[4]) != "text" {
+            yield false
+        }
+        when contains(seen, term[0]) or not technical_vocabulary_layer_exists(term[3]) {
+            yield false
+        }
+        when not starts_with(term[4], "domains/technical_vocabulary/modules/") {
+            yield false
+        }
+        change seen := push(seen, term[0])
+    }
+    yield true
+}
+
+export craft technical_vocabulary_layers_valid() {
+    make items := technical_vocabulary_layers()
+    when size(items) != 13 {
+        yield false
+    }
+    vary seen := []
+    each layer in items {
+        when kind(layer) != "list" or size(layer) != 4 {
+            yield false
+        }
+        when contains(seen, layer[0]) or kind(layer[3]) != "number" or layer[3] < 1 {
+            yield false
+        }
+        change seen := push(seen, layer[0])
+    }
+    yield true
+}
+
+export craft technical_vocabulary_report() {
+    when not technical_vocabulary_catalog_valid() {
+        yield [false, "invalid_term_catalog", 0, size(technical_vocabulary_layers())]
+    }
+    when not technical_vocabulary_layers_valid() {
+        yield [false, "invalid_layer_catalog", size(technical_vocabulary_catalog()), 0]
+    }
+    yield [true, "ok", size(technical_vocabulary_catalog()), size(technical_vocabulary_layers())]
+}
+
+make report := technical_vocabulary_report()
+assert(report[0] == true, "technical vocabulary catalog must be internally valid")
+assert(report[2] == 400, "technical vocabulary catalog must contain 400 terms")
+emit "REAPER_TECHNICAL_VOCABULARY:PASS"
+emit "terms = " ++ text(report[2])
+emit "layers = " ++ text(report[3])

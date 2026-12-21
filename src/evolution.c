@@ -53,6 +53,58 @@ ReaperEvolutionDecision reaper_evolution_evaluate(
     return decision;
 }
 
+ReaperEvolutionHistoryAssessment reaper_evolution_assess_history(
+    const ReaperEvolutionHistory *history
+) {
+    ReaperEvolutionHistoryAssessment assessment = {
+        REAPER_EVOLUTION_TREND_INVALID,
+        REAPER_EVOLUTION_ACTION_KEEP_OBSERVING
+    };
+    uint64_t classified_runs;
+
+    if (history == NULL) return assessment;
+    classified_runs = (uint64_t)history->passed_runs +
+                      (uint64_t)history->failed_runs +
+                      (uint64_t)history->partial_runs;
+    if (classified_runs != (uint64_t)history->total_runs) return assessment;
+
+    if (history->regressions > 0U) {
+        assessment.trend = REAPER_EVOLUTION_TREND_REGRESSION;
+        assessment.recommended_actions =
+            REAPER_EVOLUTION_ACTION_REVIEW_REGRESSION |
+            REAPER_EVOLUTION_ACTION_INVESTIGATE_FAILURES;
+        return assessment;
+    }
+    if (history->repeated_check_failures > 0U || history->failed_runs >= 2U) {
+        assessment.trend = REAPER_EVOLUTION_TREND_REPEATED_FAILURE;
+        assessment.recommended_actions =
+            REAPER_EVOLUTION_ACTION_INVESTIGATE_FAILURES;
+        return assessment;
+    }
+    if (history->total_runs >= 3U &&
+        history->passed_runs == history->total_runs) {
+        assessment.trend = REAPER_EVOLUTION_TREND_STABLE;
+        assessment.recommended_actions =
+            REAPER_EVOLUTION_ACTION_CONSIDER_CONFORMANCE_RFC;
+        return assessment;
+    }
+
+    assessment.trend = REAPER_EVOLUTION_TREND_INSUFFICIENT;
+    assessment.recommended_actions = REAPER_EVOLUTION_ACTION_KEEP_OBSERVING;
+    return assessment;
+}
+
+const char *reaper_evolution_trend_name(ReaperEvolutionTrend trend) {
+    switch (trend) {
+    case REAPER_EVOLUTION_TREND_INVALID: return "invalid";
+    case REAPER_EVOLUTION_TREND_INSUFFICIENT: return "insufficient";
+    case REAPER_EVOLUTION_TREND_STABLE: return "stable-observation";
+    case REAPER_EVOLUTION_TREND_REPEATED_FAILURE: return "repeated-failure";
+    case REAPER_EVOLUTION_TREND_REGRESSION: return "regression";
+    default: return "invalid";
+    }
+}
+
 const char *reaper_evolution_state_name(ReaperEvolutionState state) {
     switch (state) {
     case REAPER_EVOLUTION_BLOCKED: return "blocked";
@@ -67,6 +119,7 @@ void reaper_evolution_print_status(void) {
     (void)printf("registered repository frameworks: %zu\n", reaper_framework_catalog_count());
     (void)printf("REAPER Autonomous Evolution / C17\n");
     (void)printf("mode: evidence-gated; source mutation: disabled\n");
+    (void)printf("task history: append-only observations; repeated failures require review\n");
     (void)printf("minimum evidence: positive=%u negative=%u fuzz=%u differential=%u\n",
         policy.minimum_positive_tests, policy.minimum_negative_tests,
         policy.minimum_fuzz_cases, policy.minimum_differential_cases);

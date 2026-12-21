@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "1.0.0",
+  "artifactId": "urn:ivanvhs:reaper:fixture-001",
+  "contractId": "org.ivanvhs.compiler-diagnostic/1.0",
+  "artifactType": "compiler.diagnostic.v1",
+  "createdAt": "2026-12-19T00:00:00Z",
+  "traceId": "ecc3ad4a-4c57-5f5f-a5c4-1b25e8ddff11",
+  "producer": {
+    "id": "reaper",
+    "version": "0.1.0-fixture"
+  },
+  "consumer": null,
+  "payload": {
+    "sourceProfile": "rpr",
+    "diagnosticCode": "RPR-E0001",
+    "severity": "error",
+    "phase": "semantic",
+    "message": "synthetic fixture; not a production compiler run",
+    "span": {
+      "startLine": 1,
+      "startColumn": 1,
+      "endLine": 1,
+      "endColumn": 2
+    },
+    "effectClass": "pure"
+  },
+  "integrity": {
+    "algorithm": "sha256",
+    "digest": "d4580f63d71d21d0e7ac7276e6c0b4a544319af4cf14afb217a8cc7f8d26e8da"
+  },
+  "provenance": {
+    "sourceRef": "synthetic-fixture",
+    "toolVersion": "nextgen-contract-validator/1.0.0",
+    "limitations": [
+      "fixture data only; not a production execution result"
+    ]
+  }
+}

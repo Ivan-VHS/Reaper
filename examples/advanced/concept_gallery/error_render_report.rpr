@@ -1,0 +1,9 @@
+# Purpose: Error Envelope concept gallery — error render report.
+# Run: python -m reaper examples/advanced/concept_gallery/error_render_report.rpr
+# Expected marker: REAPER_CONCEPT_ERROR_RENDER_REPORT:PASS
+
+import "../../../stdlib/error_envelope.rpr" as errors
+make item := errors["error_make"]("RPR-APP-022", "route is blocked", "scene_flow", "error", [])
+make report := errors["error_render"](item[1])
+assert(report == "RPR-APP-022 [error]: route is blocked", "rendered report must be stable")
+emit "REAPER_CONCEPT_ERROR_RENDER_REPORT:PASS"

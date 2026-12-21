@@ -1,0 +1,115 @@
+# Silican — explicit data-shape validation and safe record projection.
+# Schema field: [name, kind, required]. Record entry: [name, value].
+
+craft supported_kind(field_kind) {
+    yield field_kind == "text" or field_kind == "number" or
+        field_kind == "boolean" or field_kind == "list"
+}
+
+craft schema_field(schema, field_name) {
+    vary found := nothing
+    each field in schema {
+        when kind(field) == "list" and size(field) == 3 and field[0] == field_name {
+            change found := field
+        }
+    }
+    yield found
+}
+
+export craft validate_schema(schema) {
+    when kind(schema) != "list" or size(schema) == 0 {
+        yield [false, ["schema-must-be-nonempty-list"]]
+    }
+
+    vary names := []
+    vary errors := []
+    each field in schema {
+        when kind(field) != "list" or size(field) != 3 {
+            change errors := push(errors, "invalid-schema-field")
+        } otherwise {
+            when kind(field[0]) != "text" or size(field[0]) == 0 {
+                change errors := push(errors, "invalid-field-name")
+            } otherwise {
+                when contains(names, field[0]) {
+                    change errors := push(errors, "duplicate-field:" ++ field[0])
+                }
+                change names := push(names, field[0])
+            }
+            when kind(field[1]) != "text" or not supported_kind(field[1]) {
+                change errors := push(errors, "unsupported-field-kind")
+            }
+            when kind(field[2]) != "boolean" {
+                change errors := push(errors, "required-flag-must-be-boolean")
+            }
+        }
+    }
+    yield [size(errors) == 0, errors]
+}
+
+export craft validate_record(schema, record) {
+    make schema_check := validate_schema(schema)
+    when not schema_check[0] { yield [false, schema_check[1]] }
+    when kind(record) != "list" { yield [false, ["record-must-be-list"]] }
+
+    vary seen := []
+    vary errors := []
+    each entry in record {
+        when kind(entry) != "list" or size(entry) != 2 {
+            change errors := push(errors, "invalid-record-entry")
+        } otherwise {
+            make field_name := entry[0]
+            make field_value := entry[1]
+
+            when kind(field_name) != "text" or size(field_name) == 0 {
+                change errors := push(errors, "invalid-record-field-name")
+            } otherwise {
+                make field := schema_field(schema, field_name)
+                when contains(seen, field_name) {
+                    change errors := push(errors, "duplicate-record-field:" ++ field_name)
+                }
+                change seen := push(seen, field_name)
+
+                when field == nothing {
+                    change errors := push(errors, "unknown-record-field:" ++ field_name)
+                } otherwise {
+                    when kind(field_value) != field[1] {
+                        change errors := push(errors, "field-type-mismatch:" ++ field_name)
+                    }
+                }
+            }
+        }
+    }
+
+    each field in schema {
+        when field[2] and not contains(seen, field[0]) {
+            change errors := push(errors, "missing-required-field:" ++ field[0])
+        }
+    }
+
+    yield [size(errors) == 0, errors]
+}
+
+export craft project_fields(schema, record, requested_fields) {
+    make checked := validate_record(schema, record)
+    when not checked[0] { yield [false, [], checked[1]] }
+    when kind(requested_fields) != "list" { yield [false, [], ["projection-fields-must-be-list"]] }
+
+    vary projected := []
+    vary errors := []
+    each requested in requested_fields {
+        when kind(requested) != "text" or size(requested) == 0 {
+            change errors := push(errors, "projection-field-name-invalid")
+        } otherwise {
+            vary matched := nothing
+            each entry in record {
+                when entry[0] == requested { change matched := entry }
+            }
+            when matched == nothing {
+                change errors := push(errors, "projection-field-missing:" ++ requested)
+            } otherwise {
+                change projected := push(projected, matched)
+            }
+        }
+    }
+    yield [size(errors) == 0, projected, errors]
+}

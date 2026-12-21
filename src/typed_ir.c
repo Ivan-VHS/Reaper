@@ -750,6 +750,24 @@ static int verify_values(
                               "COPY requires one earlier local value of the same type");
             }
             break;
+        case REAPER_TIR_OP_PARAMETER: {
+            const ReaperTypedIrFunction *function =
+                find_function(module, block->function_id);
+            if (function == NULL || value->lhs != REAPER_TIR_NO_ID ||
+                value->rhs != REAPER_TIR_NO_ID || value->immediate < 0 ||
+                (uint64_t)value->immediate >= function->parameter_count) {
+                return reject(error, REAPER_TIR_ERROR_VALUE, i,
+                              "PARAMETER must reference an in-range function parameter without SSA operands");
+            }
+            size_t parameter_index =
+                (size_t)function->first_parameter + (size_t)value->immediate;
+            if (parameter_index >= module->parameter_count ||
+                module->parameters[parameter_index].type_id != value->type_id) {
+                return reject(error, REAPER_TIR_ERROR_VALUE, i,
+                              "PARAMETER result type must match its declared function parameter");
+            }
+            break;
+        }
         default:
             return reject(error, REAPER_TIR_ERROR_VALUE, i,
                           "unsupported typed IR value opcode");
@@ -910,6 +928,7 @@ const char *reaper_typed_ir_opcode_name(ReaperTypedIrOpcode opcode) {
     case REAPER_TIR_OP_SUB_U32: return "sub.u32";
     case REAPER_TIR_OP_MUL_U32: return "mul.u32";
     case REAPER_TIR_OP_DIV_U32: return "div.u32";
+    case REAPER_TIR_OP_PARAMETER: return "parameter";
     default: return "invalid";
     }
 }
