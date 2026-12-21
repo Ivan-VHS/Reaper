@@ -1,0 +1,12 @@
+name: Portfolio validation entry
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  product-ci:
+    name: Canonical product CI
+    uses: ./.github/workflows/ci.yml
