@@ -2,7 +2,7 @@
 from __future__ import annotations
 from dataclasses import asdict, dataclass
 import re
-from .errors import ExecutionLimitError, LexError, ParseError, ReaperError, ReaperRuntimeError
+from .errors import FAILURE_KINDS, ExecutionLimitError, LexError, ParseError, ReaperError, ReaperRuntimeError
 from .maza import MazaError
 
 _DEFINITIONS = {
@@ -13,9 +13,43 @@ _DEFINITIONS = {
     "RPR-E0100": {"code":"RPR-E0100","severity":"error","title":"Runtime operation rejected","summary":"The interpreter rejected an operation while evaluating the program.","causes":"Invalid operand types, division by zero, an unavailable value, or a violated runtime contract.","help":"Check the reported operation and its input values. Handle absent or invalid values explicitly before retrying."},
     "RPR-E0101": {"code":"RPR-E0101","severity":"error","title":"Execution budget exceeded","summary":"The program exceeded a configured instruction or resource limit.","causes":"An unexpectedly large workload, a non-terminating loop, or a limit that is too low for the intended input.","help":"Reduce the input or simplify the loop. Increase the specific budget only after reviewing the resource cost."},
     "RPR-E0110": {"code":"RPR-E0110","severity":"error","title":"MAZA foundation operation failed","summary":"A live foundation could not be attached, resolved, refreshed or detached safely.","causes":"The local source is missing, invalid, exceeds a boundary, conflicts with an alias, or fails while being refreshed.","help":"Check the .rpr source path and export contract. A failed refresh preserves the last known-good namespace; inspect maza_status() and repair the source before retrying."},
+    "RPR-EFF0001": {"code":"RPR-EFF0001","severity":"error","title":"Unknown effect name","summary":"A function declares an effect that is not part of the current Reaper effect vocabulary.","causes":"The name is misspelled or belongs to a later, unsupported effect vocabulary.","help":"Use one of the v1 effects: console, filesystem, network, clock, native, process, device, unsafe, allocate, or synchronize."},
+    "RPR-EFF0002": {"code":"RPR-EFF0002","severity":"error","title":"Effect contract is incomplete","summary":"A function body or a called function requires an effect omitted from the caller's declared contract.","causes":"The function performs an effectful builtin or calls another function whose declared effects are not covered.","help":"Add the missing effect to the enclosing function's effects(...) contract. This declares a requirement; the runtime host must still grant the corresponding capability."},
+    "RPR-EFF0003": {"code":"RPR-EFF0003","severity":"error","title":"Called function has no effect contract","summary":"A function with an explicit effect contract calls another function whose effect requirements are undeclared.","causes":"The callee omits effects(...), so callers cannot reason about its host interactions.","help":"Declare effects(...) on the callee. Use the inferred effect list in the diagnostic quick-fix, then review it as part of the function's public contract."},
+    "RPR-O0001": {"code":"RPR-O0001","severity":"warning","title":"Owned resource leaves scope live","summary":"A known resource owner reaches a scope exit without release or transfer.","causes":"The resource may leak or its cleanup contract is incomplete.","help":"Release the resource exactly once, transfer ownership explicitly, or keep it within a scope whose cleanup is enforced."},
+    "RPR-O0002": {"code":"RPR-O0002","severity":"error","title":"Linear resource copied","summary":"A resource owner is copied into another binding.","causes":"The handle represents unique ownership and cannot be aliased by assignment.","help":"Use a supported move into an uninitialized destination, or borrow the resource for the duration of a call."},
+    "RPR-O0003": {"code":"RPR-O0003","severity":"error","title":"Resource kind mismatch","summary":"A release operation does not match the resource kind owned by the binding.","causes":"The wrong close/release operation was selected.","help":"Use the release operation matching the registered resource kind."},
+    "RPR-O0004": {"code":"RPR-O0004","severity":"error","title":"Resource used after move or release","summary":"A resource binding is no longer a live owner.","causes":"The resource was moved, released, or has an ambiguous control-flow state.","help":"Use the new owner after a move, or do not use the resource after release."},
+    "RPR-O0005": {"code":"RPR-O0005","severity":"error","title":"Live owner overwritten","summary":"A binding that still owns a resource is overwritten.","causes":"The previous resource would lose its unique owner.","help":"Release or move the current resource before assigning a replacement."},
+    "RPR-O0006": {"code":"RPR-O0006","severity":"error","title":"Resource escapes an unverified call","summary":"A resource owner is passed to an unregistered or dynamically unresolved call.","causes":"The checker cannot establish whether the callee borrows, moves, or retains the handle.","help":"Register a typed dynamic-call contract with explicit ownership and effects, or use a known resource operation."},
+    "RPR-O0007": {"code":"RPR-O0007","severity":"error","title":"Inconsistent ownership across branches","summary":"A resource has different ownership states at a control-flow merge.","causes":"One branch moves/releases the resource while another keeps using it or leaves it live.","help":"Make every branch release or transfer the resource consistently before the merge."},
+    "RPR-O0008": {"code":"RPR-O0008","severity":"error","title":"Loop changes resource ownership","summary":"A loop body changes resource state across iterations.","causes":"A loop may move or release a resource on some iterations but not others.","help":"Move resource acquisition/release outside the loop or use an explicitly scoped resource per iteration."},
     "RPR-W0001": {"code":"RPR-W0001","severity":"warning","title":"Incomplete delimiter","summary":"The document contains an opening delimiter without a matching closer.","causes":"The user may still be typing, or the closing delimiter may have been omitted.","help":"Add the matching closing delimiter. This warning is intentionally non-fatal while editing an incomplete document."},
 
 }
+
+_FAILURE_TEXT = {
+    "error": ("Generic runtime failure", "A runtime operation failed without a more specific classification.", "The operation returned an invalid state or violated a runtime contract.", "Inspect the operation and its inputs before retrying."),
+    "bug": ("Program bug", "Program logic or implementation behaved incorrectly.", "An invalid assumption, incorrect branch, or implementation defect.", "Inspect the source and add a regression test before retrying."),
+    "glitch": ("Transient glitch", "A temporary interruption prevented the operation from completing.", "A short-lived dependency, service, or transport disruption.", "Retry only through a bounded retry policy after checking whether the operation is safe to repeat."),
+    "mistake": ("Input mistake", "The supplied input or requested operation is invalid.", "A malformed value, missing field, or incorrect user-supplied parameter.", "Correct the input; repeating the same operation will not resolve this failure."),
+    "fault": ("Environment or resource fault", "An environment, dependency, or resource prevented the operation from completing.", "An unavailable resource, exhausted handle, dependency failure, or host condition.", "Restore the resource or environment, then retry only when the operation is safe to repeat."),
+    "flaw": ("Design flaw", "A design assumption or invariant is not valid for this execution.", "A missing invariant, incomplete design constraint, or invalid model assumption.", "Review the design and strengthen the invariant before retrying."),
+    "defect": ("Component defect", "A component did not satisfy its documented contract.", "An inconsistent interface, broken precondition, or invalid component result.", "Repair the component contract and add a conformance test."),
+    "blunder": ("Usage blunder", "An API or operation was invoked in the wrong order or context.", "A call-order mistake, invalid lifecycle sequence, or API misuse.", "Correct the call sequence and verify the component lifecycle."),
+    "screwup": ("Operational screwup", "An operational or procedural step was performed incorrectly.", "An incorrect procedure, deployment step, or manual operation.", "Correct the procedure and verify the resulting state before continuing."),
+    "issue": ("Warning-level issue", "A condition requires triage but is classified as a warning.", "A degraded state or non-fatal condition that still needs attention.", "Triage the condition and decide whether it needs remediation."),
+}
+for _kind, _spec in FAILURE_KINDS.items():
+    _title, _summary, _causes, _help = _FAILURE_TEXT[_kind]
+    _DEFINITIONS[_spec["code"]] = {
+        "code": _spec["code"],
+        "severity": _spec["severity"],
+        "title": _title,
+        "summary": _summary,
+        "causes": _causes,
+        "help": _help,
+    }
 
 _UKRAINIAN_TEXT = {
     "RPR-E0000": (
@@ -59,6 +93,24 @@ _UKRAINIAN_TEXT = {
         "Не вдалося безпечно під'єднати, знайти, оновити або від'єднати основу MAZA.",
         "Локальне джерело відсутнє, некоректне, перевищує межі, конфліктує з псевдонімом або не оновлюється.",
         "Перевірте шлях до джерела .rpr та контракт експорту. Після невдалого оновлення зберігається останній справний простір імен; перевірте maza_status() і виправте джерело.",
+    ),
+    "RPR-EFF0001": (
+        "Невідомий ефект",
+        "Функція оголошує ефект, якого немає в поточному словнику Reaper.",
+        "Назву написано з помилкою або вона належить до пізнішої, ще не підтриманої версії словника.",
+        "Використовуйте один з ефектів v1: console, filesystem, network, clock, native, process, device, unsafe, allocate або synchronize.",
+    ),
+    "RPR-EFF0002": (
+        "Неповний контракт ефектів",
+        "Тіло функції або виклик іншої функції потребує ефекту, відсутнього в оголошеному контракті.",
+        "Функція викликає ефектний builtin або іншу функцію з ширшим контрактом.",
+        "Додайте відсутній ефект до effects(...) зовнішньої функції. Це оголошує вимогу; runtime host окремо має надати відповідну capability.",
+    ),
+    "RPR-EFF0003": (
+        "Викликана функція не має контракту ефектів",
+        "Функція з явним контрактом ефектів викликає функцію без оголошення effects(...).",
+        "Без контракту callee викликач не може перевірити потрібні взаємодії з host-середовищем.",
+        "Додайте effects(...) до callee. Швидке виправлення може підставити виведений список; перевірте його як частину публічного контракту функції.",
     ),
     "RPR-W0001": (
         "Незавершена дужка",
@@ -129,7 +181,8 @@ def diagnose_exception(
     elif isinstance(error, MazaError):
         code = "RPR-E0110"
     elif isinstance(error, ReaperRuntimeError):
-        code = "RPR-E0100"
+        candidate = getattr(error, "code", None)
+        code = candidate if candidate in _DEFINITIONS else "RPR-E0100"
     else:
         code = "RPR-E0000"
 
@@ -154,10 +207,10 @@ def diagnose_exception(
     else:
         end_column = column + 1
 
-    definition = _localized_definition(code, definition_locale) or _DEFINITIONS[code]
+    definition = _localized_definition(code, definition_locale) or _DEFINITIONS.get(code, _DEFINITIONS["RPR-E0100"])
     return StructuredDiagnostic(
         code=code,
-        severity=definition["severity"],
+        severity=getattr(error, "severity", definition["severity"]),
         message=message,
         file=filename,
         range={"start":{"line":line,"character":column},

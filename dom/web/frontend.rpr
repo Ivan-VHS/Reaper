@@ -1,0 +1,422 @@
+# Reaper Web Frontend v1 — canonical semantic UI descriptors.
+# Consumers author .rpr only. No HTML, CSS declarations or JavaScript source
+# are accepted in the public UI model.
+
+import "../Uu/core.rpr" as uu
+import "../JennyFlash/signals.rpr" as signal_core
+
+make WEB_NODE_SCHEMA := "reaper.web.node.v1"
+make WEB_STYLE_SCHEMA := "reaper.web.style.v1"
+make WEB_EVENT_SCHEMA := "reaper.web.event.v1"
+make WEB_BINDING_SCHEMA := "reaper.web.binding.v1"
+make WEB_ROUTE_SCHEMA := "reaper.web.route.v1"
+make WEB_APP_SCHEMA := "reaper.web.app.v1"
+
+# These limits bound validation work, not the number of features in the API.
+make WEB_MAX_TREE_DEPTH := 128
+make WEB_MAX_TREE_NODES := 16384
+
+craft includes(values, target) {
+    yield uu["contains"](values, target)
+}
+
+craft valid_role(role) {
+    make roles := [
+        "screen", "stack", "row", "grid", "text", "heading", "button",
+        "input", "form", "image", "link", "list", "list_item", "canvas",
+        "component", "slot", "divider", "modal", "menu", "menu_item",
+        "table", "table_row", "table_cell"
+    ]
+    yield includes(roles, role)
+}
+
+craft valid_property_name(name) {
+    make names := [
+        "text", "label", "value", "placeholder", "alt", "url", "name",
+        "input_type", "disabled", "checked", "required", "multiple",
+        "selected", "visible", "component", "accessible_name", "role", "min", "max",
+        "step", "tab_index", "busy", "expanded", "pressed", "visible"
+    ]
+    yield includes(names, name)
+}
+
+craft valid_style_name(name) {
+    make names := [
+        "layout", "direction", "align", "justify", "gap", "padding",
+        "width", "height", "min_width", "max_width", "surface", "ink",
+        "font_scale", "font_weight", "corner", "border", "overflow",
+        "motion", "opacity", "display", "position", "grid_columns",
+        "grid_rows", "z_index"
+    ]
+    yield includes(names, name)
+}
+
+craft valid_event_kind(event_kind) {
+    make names := [
+        "click", "input", "change", "submit", "focus", "blur",
+        "key_down", "key_up", "pointer_down", "pointer_up"
+    ]
+    yield includes(names, event_kind)
+}
+
+craft valid_handler_symbol(value) {
+    when kind(value) != "text" or size(value) == 0 { yield false }
+    make first := value[0]
+    when not (
+        first == "_" or
+        (first >= "A" and first <= "Z") or
+        (first >= "a" and first <= "z")
+    ) { yield false }
+    vary index := 1
+    loop while index < size(value) {
+        make character := value[index]
+        when not (
+            character == "_" or
+            (character >= "A" and character <= "Z") or
+            (character >= "a" and character <= "z") or
+            (character >= "0" and character <= "9")
+        ) { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft valid_boolean(value) {
+    yield value == true or value == false
+}
+
+craft valid_property_value(name, value) {
+    when includes([
+        "disabled", "checked", "required", "multiple", "selected",
+        "busy", "expanded", "pressed"
+    ], name) {
+        yield valid_boolean(value)
+    }
+    when includes(["min", "max", "step", "tab_index"], name) {
+        when kind(value) != "number" { yield false }
+        when name == "step" and value <= 0 { yield false }
+        yield true
+    }
+    when name == "value" {
+        yield kind(value) == "text" or kind(value) == "number"
+    }
+    yield kind(value) == "text"
+}
+
+craft valid_style_value(name, value) {
+    when includes([
+        "gap", "padding", "width", "height", "min_width", "max_width",
+        "font_scale", "font_weight", "corner", "opacity", "grid_columns",
+        "grid_rows", "z_index"
+    ], name) {
+        when kind(value) != "number" { yield false }
+        when value < 0 { yield false }
+        when name == "opacity" and value > 1 { yield false }
+        when includes(["grid_columns", "grid_rows"], name) and value < 1 {
+            yield false
+        }
+        yield true
+    }
+    yield kind(value) == "text" and size(trim(value)) > 0
+}
+
+export craft style(entries) {
+    when not uu["pair_list"](entries) {
+        yield [false, [], "invalid-style-pairs"]
+    }
+    vary names := []
+    each entry in entries {
+        when not valid_style_name(entry[0]) {
+            yield [false, [], "unknown-semantic-style"]
+        }
+        when not valid_style_value(entry[0], entry[1]) {
+            yield [false, [], "invalid-style-value"]
+        }
+        change names := push(names, entry[0])
+    }
+    when not uu["all_unique"](names) {
+        yield [false, [], "duplicate-style-property"]
+    }
+    yield [true, [WEB_STYLE_SCHEMA, entries], "ok"]
+}
+
+export craft properties(entries) {
+    when not uu["pair_list"](entries) {
+        yield [false, [], "invalid-property-pairs"]
+    }
+    vary names := []
+    each entry in entries {
+        when not valid_property_name(entry[0]) {
+            yield [false, [], "unknown-semantic-property"]
+        }
+        when not valid_property_value(entry[0], entry[1]) {
+            yield [false, [], "invalid-property-value"]
+        }
+        change names := push(names, entry[0])
+    }
+    when not uu["all_unique"](names) {
+        yield [false, [], "duplicate-property"]
+    }
+    yield [true, entries, "ok"]
+}
+
+export craft event(event_kind, handler_symbol) {
+    when not valid_event_kind(event_kind) {
+        yield [false, [], "unknown-event-kind"]
+    }
+    when not valid_handler_symbol(handler_symbol) {
+        yield [false, [], "invalid-handler-symbol"]
+    }
+    yield [true, [WEB_EVENT_SCHEMA, event_kind, handler_symbol], "ok"]
+}
+
+craft validate_events(events) {
+    when kind(events) != "list" { yield [false, ["events-must-be-list"]] }
+    vary kinds := []
+    vary errors := []
+    each descriptor in events {
+        when kind(descriptor) != "list" or size(descriptor) != 3 {
+            change errors := push(errors, ["event-shape"])
+        } otherwise {
+            when descriptor[0] != WEB_EVENT_SCHEMA {
+                change errors := push(errors, ["event-schema"])
+            }
+            when not valid_event_kind(descriptor[1]) {
+                change errors := push(errors, ["event-kind"])
+            }
+            when not valid_handler_symbol(descriptor[2]) {
+                change errors := push(errors, ["event-handler"])
+            }
+            change kinds := push(kinds, descriptor[1])
+        }
+    }
+    when not uu["all_unique"](kinds) {
+        change errors := push(errors, ["duplicate-event-kind"])
+    }
+    yield [size(errors) == 0, errors]
+}
+
+export craft node(role, node_id, property_entries, style_descriptor, events, children) {
+    make checked_properties := properties(property_entries)
+    when not valid_role(role) { yield [false, [], "unknown-node-role"] }
+    when not uu["nonempty_text"](node_id) { yield [false, [], "invalid-node-id"] }
+    when not checked_properties[0] { yield [false, [], checked_properties[2]] }
+    when kind(style_descriptor) != "list" or size(style_descriptor) != 2 or style_descriptor[0] != WEB_STYLE_SCHEMA {
+        yield [false, [], "invalid-style-descriptor"]
+    }
+    when kind(events) != "list" { yield [false, [], "invalid-event-list"] }
+    when kind(children) != "list" { yield [false, [], "invalid-children-list"] }
+    make checked_events := validate_events(events)
+    when not checked_events[0] { yield [false, [], checked_events[1]] }
+    when role == "text" and size(children) > 0 {
+        yield [false, [], "text-node-cannot-have-children"]
+    }
+    yield [true, [
+        WEB_NODE_SCHEMA, role, node_id, checked_properties[1],
+        style_descriptor, events, children
+    ], "ok"]
+}
+
+export craft text_node(node_id, value, style_descriptor) {
+    when kind(value) != "text" { yield [false, [], "text-node-requires-text"] }
+    yield node("text", node_id, [["text", value]], style_descriptor, [], [])
+}
+
+export craft create_signal(signal_id, initial_value, dependencies) {
+    yield signal_core["create"](signal_id, initial_value, dependencies)
+}
+
+export craft binding(signal_id, node_id, property_name) {
+    when not uu["nonempty_text"](signal_id) { yield [false, [], "invalid-binding-signal"] }
+    when not uu["nonempty_text"](node_id) { yield [false, [], "invalid-binding-node"] }
+    when not includes(["text", "value", "checked", "disabled", "selected", "visible"], property_name) {
+        yield [false, [], "unsupported-binding-property"]
+    }
+    yield [true, [WEB_BINDING_SCHEMA, signal_id, node_id, property_name], "ok"]
+}
+
+export craft route(path, node_id) {
+    when kind(path) != "text" or size(path) == 0 or path[0] != "/" {
+        yield [false, [], "route-must-be-absolute"]
+    }
+    when not uu["nonempty_text"](node_id) { yield [false, [], "invalid-route-node"] }
+    yield [true, [WEB_ROUTE_SCHEMA, path, node_id], "ok"]
+}
+
+craft validate_node(tree_node, seen_ids, node_count, depth) {
+    when depth >= WEB_MAX_TREE_DEPTH {
+        yield [false, seen_ids, node_count, [["tree-depth-limit"]]]
+    }
+    when kind(tree_node) != "list" or size(tree_node) != 7 {
+        yield [false, seen_ids, node_count, [["node-shape"]]]
+    }
+    when tree_node[0] != WEB_NODE_SCHEMA {
+        yield [false, seen_ids, node_count, [["node-schema"]]]
+    }
+    when not valid_role(tree_node[1]) {
+        yield [false, seen_ids, node_count, [["node-role"]]]
+    }
+    when not uu["nonempty_text"](tree_node[2]) {
+        yield [false, seen_ids, node_count, [["node-id"]]]
+    }
+    when includes(seen_ids, tree_node[2]) {
+        yield [false, seen_ids, node_count, [["duplicate-node-id", tree_node[2]]]]
+    }
+    when node_count >= WEB_MAX_TREE_NODES {
+        yield [false, seen_ids, node_count, [["tree-node-limit"]]]
+    }
+    make checked_properties := properties(tree_node[3])
+    when not checked_properties[0] {
+        yield [false, seen_ids, node_count, [["node-properties", checked_properties[2]]]]
+    }
+    when kind(tree_node[4]) != "list" or size(tree_node[4]) != 2 or tree_node[4][0] != WEB_STYLE_SCHEMA {
+        yield [false, seen_ids, node_count, [["node-style-schema"]]]
+    }
+    make checked_style := style(tree_node[4][1])
+    when not checked_style[0] {
+        yield [false, seen_ids, node_count, [["node-style", checked_style[2]]]]
+    }
+    make checked_events := validate_events(tree_node[5])
+    when not checked_events[0] {
+        yield [false, seen_ids, node_count, [["node-events", checked_events[1]]]]
+    }
+    when kind(tree_node[6]) != "list" {
+        yield [false, seen_ids, node_count, [["node-children"]]]
+    }
+    when tree_node[1] == "text" and size(tree_node[6]) > 0 {
+        yield [false, seen_ids, node_count, [["text-node-children"]]]
+    }
+
+    vary next_ids := push(seen_ids, tree_node[2])
+    vary next_count := node_count + 1
+    vary errors := []
+    each child in tree_node[6] {
+        make child_result := validate_node(child, next_ids, next_count, depth + 1)
+        when not child_result[0] {
+            change errors := push(errors, child_result[3])
+        } otherwise {
+            change next_ids := child_result[1]
+            change next_count := child_result[2]
+        }
+    }
+    when size(errors) > 0 {
+        yield [false, next_ids, next_count, errors]
+    }
+    yield [true, next_ids, next_count, []]
+}
+
+craft validate_signals(signals) {
+    when kind(signals) != "list" { yield [false, [], ["signals-must-be-list"]] }
+    vary ids := []
+    vary errors := []
+    each signal in signals {
+        when kind(signal) != "list" or size(signal) != 5 {
+            change errors := push(errors, ["signal-shape"])
+        } otherwise {
+            when not uu["nonempty_text"](signal[0]) {
+                change errors := push(errors, ["signal-id"])
+            }
+            when kind(signal[1]) != "number" or signal[1] < 0 or signal[1] % 1 != 0 {
+                change errors := push(errors, ["signal-version"])
+            }
+            when kind(signal[3]) != "list" or kind(signal[4]) != "list" {
+                change errors := push(errors, ["signal-subscriptions"])
+            } otherwise {
+                when not uu["all_unique"](signal[3]) {
+                    change errors := push(errors, ["duplicate-signal-dependency", signal[0]])
+                }
+                when not uu["all_unique"](signal[4]) {
+                    change errors := push(errors, ["duplicate-signal-subscriber", signal[0]])
+                }
+            }
+            change ids := push(ids, signal[0])
+        }
+    }
+    when not uu["all_unique"](ids) {
+        change errors := push(errors, ["duplicate-signal-id"])
+    }
+    yield [size(errors) == 0, ids, errors]
+}
+
+export craft application(app_id, root_node, global_style, signals, bindings, routes) {
+    when not uu["nonempty_text"](app_id) { yield [false, [], "invalid-app-id"] }
+    make tree_result := validate_node(root_node, [], 0, 0)
+    when not tree_result[0] { yield [false, [], ["invalid-ui-tree", tree_result[3]]] }
+    make style_result := style(global_style)
+    when not style_result[0] { yield [false, [], ["invalid-global-style", style_result[2]]] }
+    make signal_result := validate_signals(signals)
+    when not signal_result[0] { yield [false, [], ["invalid-signals", signal_result[2]]] }
+
+    when kind(bindings) != "list" or kind(routes) != "list" {
+        yield [false, [], "bindings-and-routes-must-be-lists"]
+    }
+
+    vary errors := []
+    vary binding_targets := []
+    each descriptor in bindings {
+        when kind(descriptor) != "list" or size(descriptor) != 4 {
+            change errors := push(errors, ["binding-shape"])
+        } otherwise {
+            when descriptor[0] != WEB_BINDING_SCHEMA {
+                change errors := push(errors, ["binding-schema"])
+            }
+            when not includes(signal_result[1], descriptor[1]) {
+                change errors := push(errors, ["binding-signal-missing", descriptor[1]])
+            }
+            when not includes(tree_result[1], descriptor[2]) {
+                change errors := push(errors, ["binding-node-missing", descriptor[2]])
+            }
+            when not includes(["text", "value", "checked", "disabled", "selected", "visible"], descriptor[3]) {
+                change errors := push(errors, ["binding-property"])
+            }
+            when kind(descriptor[2]) == "text" and kind(descriptor[3]) == "text" {
+                make binding_key := [descriptor[2], descriptor[3]]
+                when includes(binding_targets, binding_key) {
+                    change errors := push(errors, ["duplicate-binding-target", descriptor[2], descriptor[3]])
+                } otherwise {
+                    change binding_targets := push(binding_targets, binding_key)
+                }
+            }
+        }
+    }
+
+    vary route_paths := []
+    each descriptor in routes {
+        when kind(descriptor) != "list" or size(descriptor) != 3 {
+            change errors := push(errors, ["route-shape"])
+        } otherwise {
+            when descriptor[0] != WEB_ROUTE_SCHEMA or kind(descriptor[1]) != "text" or size(descriptor[1]) == 0 or descriptor[1][0] != "/" {
+                change errors := push(errors, ["route-path"])
+            }
+            when not includes(tree_result[1], descriptor[2]) {
+                change errors := push(errors, ["route-node-missing", descriptor[2]])
+            }
+            change route_paths := push(route_paths, descriptor[1])
+        }
+    }
+    when not uu["all_unique"](route_paths) {
+        change errors := push(errors, ["duplicate-route"])
+    }
+    when size(errors) > 0 { yield [false, [], errors] }
+
+    yield [true, [
+        WEB_APP_SCHEMA, app_id, root_node, style_result[1],
+        signals, bindings, routes
+    ], "validated"]
+}
+
+export craft inspect(application_descriptor) {
+    when kind(application_descriptor) != "list" or size(application_descriptor) != 7 {
+        yield [false, [], "invalid-web-application"]
+    }
+    when application_descriptor[0] != WEB_APP_SCHEMA {
+        yield [false, [], "invalid-web-application-schema"]
+    }
+    yield [true, [
+        ["application_id", application_descriptor[1]],
+        ["root_node_id", application_descriptor[2][2]],
+        ["signal_count", size(application_descriptor[4])],
+        ["binding_count", size(application_descriptor[5])],
+        ["route_count", size(application_descriptor[6])]
+    ], "inspected"]
+}
