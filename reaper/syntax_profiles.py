@@ -50,12 +50,16 @@ REAPER_KEYWORD_ALIASES = {
     "небезопасно": "unsafe", "внешний": "extern", "где": "where",
     "уничтожить": "drop", "для_каждого": "for", "прервать": "break",
     "продолжить": "continue", "отложить": "defer",
+    "попытка": "attempt", "обработать": "recover",
+    "наконец": "finally", "бросить": "throw",
+    "raise": "throw", "fail": "throw",
 }
 
 CLASSIC_KEYWORD_ALIASES = {
     "let": "make", "var": "vary", "set": "change",
     "fn": "craft", "return": "yield", "print": "emit",
     "if": "when", "else": "otherwise", "for": "each",
+    "raise": "throw", "fail": "throw",
 }
 
 MOST_UK_KEYWORD_ALIASES = {
@@ -83,6 +87,7 @@ KA_KEYWORD_ALIASES = {
     "імпорт": "import", "імпортувати": "import",
     "експорт": "export", "експортувати": "export", "як": "as",
     "продовжити": "continue",
+    "raise": "throw", "fail": "throw",
 }
 
 CORE_KEYWORDS = frozenset({
@@ -93,7 +98,7 @@ CORE_KEYWORDS = frozenset({
     "const", "let", "mut", "return", "if", "else", "match", "region",
     "raw", "arena", "signal", "async", "await", "test", "comptime",
     "requires", "ensures", "unsafe", "extern", "drop", "where", "for",
-    "break", "continue", "defer",
+    "break", "continue", "defer", "attempt", "recover", "finally", "throw",
 })
 
 _PROFILES: dict[str, SyntaxProfile] = {}
@@ -158,6 +163,8 @@ def resolve_syntax_profile(
     filename: str | None = None,
 ) -> SyntaxProfile:
     """Prefer explicit selection, then a registered extension; never inspect content."""
+    # Load installed Q-baka manifests before resolving IDs or extensions.
+    _ensure_qbaka_profiles_loaded()
     if isinstance(syntax, SyntaxProfile):
         return syntax
     if syntax is not None:
@@ -172,7 +179,18 @@ def resolve_syntax_profile(
     return get_syntax_profile("reaper")
 
 
+def _ensure_qbaka_profiles_loaded() -> None:
+    """Load safe, data-only Q-baka profiles without creating an import cycle."""
+    try:
+        from .qbaka import ensure_installed_profiles
+        ensure_installed_profiles()
+    except ImportError:
+        # The resolver remains usable in reduced bootstrap builds.
+        pass
+
+
 def available_syntax_profiles() -> tuple[SyntaxProfile, ...]:
+    _ensure_qbaka_profiles_loaded()
     with _LOCK:
         return tuple(_PROFILES[key] for key in sorted(_PROFILES))
 

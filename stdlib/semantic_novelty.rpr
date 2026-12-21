@@ -1,0 +1,379 @@
+# Reaper Semantic Novelty Engine SNE-12 v1.
+# Pure contracts and deterministic plans; OS effects remain host-capability gated.
+
+import "../frameworks/workframe_autoscaling.rpr" as workframe
+
+export make SNE_SCHEMA := "reaper.semantic-novelty.v1"
+export make SNE_MAX_ITEMS := 64
+export make SNE_BPS := 10000
+export make SNE_MAX_DIMENSIONS := 16
+
+export craft sne_catalog() {
+    yield [
+        ["SNE-01", "workframe", "reaper.workframe.autoscaling.v1", "existing planner; extend in place"],
+        ["SNE-02", "native_window", "reaper.native-window.v1", "host capability request and lifecycle"],
+        ["SNE-03", "service", "reaper.service-contract.v1", "managed service contract and lifecycle"],
+        ["SNE-04", "pain", "reaper.pain-score.v1", "weighted friction and repair priority"],
+        ["SNE-05", "zero", "reaper.zero.v1", "typed neutral value, distinct from nothing"],
+        ["SNE-06", "concept_prediction", "reaper.concept-prediction.v1", "evidence-adjusted hypothesis confidence"],
+        ["SNE-07", "predicate", "reaper.predicate.v1", "first-class deterministic boolean conditions"],
+        ["SNE-08", "duplicate", "reaper.duplicate.v1", "stable structural duplicate detection"],
+        ["SNE-09", "suslik", "reaper.suslik-cache.v1", "bounded speculative result cache"],
+        ["SNE-10", "persona_grooming", "reaper.persona-grooming.v1", "explicit presentation-profile blending"],
+        ["SNE-11", "taste_enhancer", "reaper.taste-enhancer.v1", "weighted preference scoring"],
+        ["SNE-12", "price_durability", "reaper.price-durability.v1", "discount and cost-shock margin stress test"]
+    ]
+}
+
+export craft sne_catalog_valid() {
+    make rows := sne_catalog()
+    vary ids := []
+    vary names := []
+    vary valid := size(rows) == 12
+    each row in rows {
+        when size(row) != 4 { change valid := false }
+        when sne_has(ids, row[0]) { change valid := false }
+        when sne_has(names, row[1]) { change valid := false }
+        change ids := push(ids, row[0])
+        change names := push(names, row[1])
+    }
+    yield valid
+}
+
+export craft sne_has(values, candidate) {
+    when kind(values) != "list" { yield false }
+    vary found := false
+    each value in values {
+        when value == candidate { change found := true }
+    }
+    yield found
+}
+
+export craft sne_integer(value) {
+    yield kind(value) == "number" and value % 1 == 0
+}
+
+export craft sne_bps(value) {
+    yield sne_integer(value) and value >= 0 and value <= SNE_BPS
+}
+
+export craft sne_text_list_valid(values, maximum) {
+    when kind(values) != "list" or size(values) > maximum { yield false }
+    vary seen := []
+    vary valid := true
+    each value in values {
+        when kind(value) != "text" or size(value) == 0 { change valid := false }
+        when sne_has(seen, value) { change valid := false }
+        change seen := push(seen, value)
+    }
+    yield valid
+}
+
+# SNE-01: the existing 60-kind Workframe autoscaling module remains authoritative.
+export craft sne_workframe_contract() {
+    yield ["reaper.workframe.autoscaling.v1", "frameworks/workframe_autoscaling.rpr", "reuse-existing"]
+}
+
+export craft workframe_autocreate_many(specs, budget) {
+    yield workframe["workframe_autocreate_many"](specs, budget)
+}
+
+export craft workframe_autoscale_many(specs, loads_bps, budget, max_step) {
+    yield workframe["workframe_autoscale_many"](specs, loads_bps, budget, max_step)
+}
+
+# SNE-02: produce a request; only a DAK desktop capability may create a real OS window.
+export craft native_window_create(spec) {
+    when kind(spec) != "list" or size(spec) != 7 { yield nothing }
+    when kind(spec[0]) != "text" or size(spec[0]) == 0 { yield nothing }
+    when kind(spec[1]) != "text" or size(spec[1]) == 0 { yield nothing }
+    when not sne_integer(spec[2]) or not sne_integer(spec[3]) { yield nothing }
+    when not sne_integer(spec[4]) or not sne_integer(spec[5]) { yield nothing }
+    when spec[4] < 64 or spec[5] < 64 or spec[2] < spec[4] or spec[3] < spec[5] { yield nothing }
+    when spec[2] > 16384 or spec[3] > 16384 { yield nothing }
+    when kind(spec[6]) != "list" or size(spec[6]) != 1 { yield nothing }
+    when not sne_text_list_valid(spec[6], 1) { yield nothing }
+    when spec[6][0] != "desktop.window.create" { yield nothing }
+    yield ["reaper.native-window.state.v1", spec[0], spec[1], 0, "created", spec[2], spec[3], spec[4], spec[5], spec[6]]
+}
+
+export craft native_window_transition(window, event, next_width, next_height) {
+    when kind(window) != "list" or size(window) != 10 { yield nothing }
+    when window[0] != "reaper.native-window.state.v1" { yield nothing }
+    when kind(window[1]) != "text" or size(window[1]) == 0 or kind(window[2]) != "text" or size(window[2]) == 0 { yield nothing }
+    when not sne_integer(window[3]) or window[3] < 0 or window[3] >= 4294967295 { yield nothing }
+    when not sne_integer(window[5]) or not sne_integer(window[6]) or not sne_integer(window[7]) or not sne_integer(window[8]) { yield nothing }
+    when window[7] < 64 or window[8] < 64 or window[5] < window[7] or window[6] < window[8] or window[5] > 16384 or window[6] > 16384 { yield nothing }
+    when kind(window[9]) != "list" or size(window[9]) != 1 or not sne_text_list_valid(window[9], 1) { yield nothing }
+    when window[9][0] != "desktop.window.create" { yield nothing }
+    when window[4] != "created" and window[4] != "visible" and window[4] != "hidden" and window[4] != "closed" { yield nothing }
+    when kind(event) != "text" { yield nothing }
+    when event == "close" and window[4] == "closed" { yield nothing }
+    make state := window[4]
+    make width := window[5]
+    make height := window[6]
+    when event == "show" and (state == "created" or state == "hidden") { change state := "visible" }
+    when event == "hide" and state == "visible" { change state := "hidden" }
+    when event == "resize" and state != "closed" {
+        when not sne_integer(next_width) or not sne_integer(next_height) { yield nothing }
+        when next_width < window[7] or next_height < window[8] or next_width > 16384 or next_height > 16384 { yield nothing }
+        change width := next_width
+        change height := next_height
+    }
+    when event == "close" and state != "closed" { change state := "closed" }
+    when state == window[4] and event != "resize" and event != "close" { yield nothing }
+    when event == "resize" and state == "closed" { yield nothing }
+    when event != "show" and event != "hide" and event != "resize" and event != "close" { yield nothing }
+    yield [window[0], window[1], window[2], window[3] + 1, state, width, height, window[7], window[8], window[9]]
+}
+
+# SNE-03: lifecycle is a contract; starting a process requires a host service-manager capability.
+export craft service_create(spec) {
+    when kind(spec) != "list" or size(spec) != 4 { yield nothing }
+    when kind(spec[0]) != "text" or size(spec[0]) == 0 { yield nothing }
+    when kind(spec[1]) != "text" or size(spec[1]) == 0 { yield nothing }
+    when kind(spec[2]) != "list" or size(spec[2]) != 1 { yield nothing }
+    when not sne_text_list_valid(spec[2], 1) { yield nothing }
+    when spec[2][0] != "service.manager.control" { yield nothing }
+    when not sne_text_list_valid(spec[3], 16) or sne_has(spec[3], spec[0]) { yield nothing }
+    yield ["reaper.service-contract.v1", spec[0], spec[1], spec[2], spec[3], "stopped", 0]
+}
+
+export craft service_transition(service, event) {
+    when kind(service) != "list" or size(service) != 7 { yield nothing }
+    when service[0] != "reaper.service-contract.v1" or kind(event) != "text" { yield nothing }
+    when kind(service[1]) != "text" or size(service[1]) == 0 or kind(service[2]) != "text" or size(service[2]) == 0 { yield nothing }
+    when kind(service[3]) != "list" or size(service[3]) != 1 or not sne_text_list_valid(service[3], 1) { yield nothing }
+    when service[3][0] != "service.manager.control" { yield nothing }
+    when not sne_text_list_valid(service[4], 16) or sne_has(service[4], service[1]) { yield nothing }
+    when not sne_integer(service[6]) or service[6] < 0 or service[6] >= 4294967295 { yield nothing }
+    when service[5] != "stopped" and service[5] != "starting" and service[5] != "running" and service[5] != "stopping" and service[5] != "failed" { yield nothing }
+    make state := service[5]
+    when event == "start" and (state == "stopped" or state == "failed") { change state := "starting" }
+    when event == "ready" and state == "starting" { change state := "running" }
+    when event == "stop" and (state == "running" or state == "starting" or state == "failed") { change state := "stopping" }
+    when event == "stopped" and state == "stopping" { change state := "stopped" }
+    when event == "fail" and state != "stopped" { change state := "failed" }
+    when state == service[5] { yield nothing }
+    yield [service[0], service[1], service[2], service[3], service[4], state, service[6] + 1]
+}
+
+# SNE-04: scores are prioritisation signals, not psychological or employee assessments.
+export craft pain_score(impact_bps, recurrence_bps, repair_cost_bps) {
+    when not sne_bps(impact_bps) or not sne_bps(recurrence_bps) or not sne_bps(repair_cost_bps) { yield nothing }
+    yield (impact_bps * 50 + recurrence_bps * 30 + repair_cost_bps * 20 + 50) // 100
+}
+
+# SNE-05: a typed additive identity is not absence, missing data or a null pointer.
+export craft zero_make(type_id) {
+    when kind(type_id) != "text" or size(type_id) == 0 { yield nothing }
+    yield ["reaper.zero.v1", type_id, 0]
+}
+
+export craft zero_matches(value, type_id) {
+    yield kind(value) == "list" and size(value) == 3 and value[0] == "reaper.zero.v1" and value[1] == type_id and value[2] == 0
+}
+
+export craft zero_add(value, zero_value) {
+    when kind(value) != "number" or not zero_matches(zero_value, "number") { yield nothing }
+    yield value
+}
+
+# SNE-06: a prediction remains a hypothesis, with evidence volume and confidence visible.
+export craft concept_prediction(support_bps, contradiction_bps, evidence_count, minimum_evidence, threshold_bps) {
+    when not sne_bps(support_bps) or not sne_bps(contradiction_bps) or not sne_bps(threshold_bps) { yield nothing }
+    when not sne_integer(evidence_count) or not sne_integer(minimum_evidence) or evidence_count < 0 or evidence_count > 4294967295 or minimum_evidence < 1 or minimum_evidence > 4294967295 { yield nothing }
+    make supported := (support_bps * (SNE_BPS - contradiction_bps) + 5000) // SNE_BPS
+    make usable := evidence_count
+    when usable > minimum_evidence { change usable := minimum_evidence }
+    make confidence := supported * usable // minimum_evidence
+    when evidence_count < minimum_evidence {
+        yield ["reaper.concept-prediction.v1", confidence, evidence_count, "insufficient-evidence", false]
+    }
+    when confidence >= threshold_bps {
+        yield ["reaper.concept-prediction.v1", confidence, evidence_count, "candidate", true]
+    }
+    yield ["reaper.concept-prediction.v1", confidence, evidence_count, "weak-candidate", false]
+}
+
+# SNE-07: predicates are explicit operators; unsupported combinations fail closed.
+export craft predicate_test(left, operator, right) {
+    when kind(operator) != "text" { yield nothing }
+    when operator == "eq" { yield left == right }
+    when operator == "ne" { yield left != right }
+    when kind(left) != "number" or kind(right) != "number" { yield nothing }
+    when operator == "gt" { yield left > right }
+    when operator == "gte" { yield left >= right }
+    when operator == "lt" { yield left < right }
+    when operator == "lte" { yield left <= right }
+    yield nothing
+}
+
+export craft predicate_all(values) {
+    when kind(values) != "list" { yield nothing }
+    vary result := true
+    each value in values {
+        when kind(value) != "boolean" { yield nothing }
+        when not value { change result := false }
+    }
+    yield result
+}
+
+export craft predicate_any(values) {
+    when kind(values) != "list" { yield nothing }
+    vary result := false
+    each value in values {
+        when kind(value) != "boolean" { yield nothing }
+        when value { change result := true }
+    }
+    yield result
+}
+
+export craft predicate_not(value) {
+    when kind(value) != "boolean" { yield nothing }
+    yield not value
+}
+
+# SNE-08: first occurrence wins; equality is structural and ordering is preserved.
+export craft duplicate_find_index(values, candidate) {
+    when kind(values) != "list" or size(values) > 256 { yield nothing }
+    vary found := -1
+    each index in range(0, size(values)) {
+        when found == -1 and values[index] == candidate { change found := index }
+    }
+    yield found
+}
+
+export craft duplicate_unique(values) {
+    when kind(values) != "list" or size(values) > 256 { yield nothing }
+    vary result := []
+    each value in values {
+        when not sne_has(result, value) { change result := push(result, value) }
+    }
+    yield result
+}
+
+export craft duplicate_count(values) {
+    make unique_values := duplicate_unique(values)
+    when unique_values == nothing { yield nothing }
+    yield size(values) - size(unique_values)
+}
+
+# SNE-09: Suslik stores submitted results only; it never executes speculative code.
+export craft suslik_cache_valid(cache) {
+    when kind(cache) != "list" or size(cache) > SNE_MAX_ITEMS { yield false }
+    vary valid := true
+    vary identities := []
+    each entry in cache {
+        when kind(entry) != "list" or size(entry) != 4 { change valid := false }
+        when size(entry) == 4 {
+            when kind(entry[0]) != "text" or size(entry[0]) == 0 { change valid := false }
+            when not sne_integer(entry[2]) or not sne_integer(entry[3]) or entry[2] < 0 or entry[3] < 1 { change valid := false }
+            when kind(entry[0]) == "text" and sne_integer(entry[2]) {
+                make identity := [entry[0], entry[2]]
+                when sne_has(identities, identity) { change valid := false }
+                change identities := push(identities, identity)
+            }
+        }
+    }
+    yield valid
+}
+
+export craft suslik_offer(cache, key, value, generation, expires_at) {
+    when not suslik_cache_valid(cache) { yield nothing }
+    when kind(key) != "text" or size(key) == 0 { yield nothing }
+    when not sne_integer(generation) or not sne_integer(expires_at) or generation < 0 or expires_at < 1 { yield nothing }
+    vary result := []
+    vary replaced := false
+    each entry in cache {
+        when entry[0] == key and entry[2] == generation {
+            change result := push(result, [key, value, generation, expires_at])
+            change replaced := true
+        }
+        when entry[0] != key or entry[2] != generation { change result := push(result, entry) }
+    }
+    when not replaced {
+        when size(cache) >= SNE_MAX_ITEMS { yield nothing }
+        change result := push(result, [key, value, generation, expires_at])
+    }
+    yield result
+}
+
+export craft suslik_take(cache, key, generation, now) {
+    when not suslik_cache_valid(cache) { yield nothing }
+    when kind(key) != "text" or size(key) == 0 or not sne_integer(generation) or not sne_integer(now) or generation < 0 or now < 0 { yield nothing }
+    vary found := nothing
+    each entry in cache {
+        when entry[0] == key and entry[2] == generation and entry[3] > now { change found := entry }
+    }
+    yield found
+}
+
+export craft suslik_prune(cache, generation, now) {
+    when not suslik_cache_valid(cache) or not sne_integer(generation) or not sne_integer(now) or generation < 0 or now < 0 { yield nothing }
+    vary result := []
+    each entry in cache {
+        when entry[2] == generation and entry[3] > now { change result := push(result, entry) }
+    }
+    yield result
+}
+
+# SNE-10: five explicit style dimensions; no identity or sensitive-trait inference.
+export craft persona_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 5 { yield false }
+    vary valid := true
+    each value in profile {
+        when not sne_bps(value) { change valid := false }
+    }
+    yield valid
+}
+
+export craft persona_groom(base_profile, explicit_preferences, blend_bps) {
+    when not persona_profile_valid(base_profile) or not persona_profile_valid(explicit_preferences) or not sne_bps(blend_bps) { yield nothing }
+    vary result := []
+    each index in range(0, 5) {
+        make value := (base_profile[index] * (SNE_BPS - blend_bps) + explicit_preferences[index] * blend_bps + 5000) // SNE_BPS
+        change result := push(result, value)
+    }
+    yield ["reaper.persona-grooming.v1", result]
+}
+
+# SNE-11: ranking is deterministic and explainable from supplied scores and weights.
+export craft taste_enhance(scores_bps, weights_bps) {
+    when kind(scores_bps) != "list" or kind(weights_bps) != "list" { yield nothing }
+    when size(scores_bps) == 0 or size(scores_bps) != size(weights_bps) or size(scores_bps) > SNE_MAX_DIMENSIONS { yield nothing }
+    vary weighted := 0
+    vary total_weight := 0
+    each index in range(0, size(scores_bps)) {
+        when not sne_bps(scores_bps[index]) or not sne_bps(weights_bps[index]) { yield nothing }
+        change weighted := weighted + scores_bps[index] * weights_bps[index]
+        change total_weight := total_weight + weights_bps[index]
+    }
+    when total_weight == 0 { yield nothing }
+    yield ["reaper.taste-enhancer.v1", (weighted + total_weight // 2) // total_weight, size(scores_bps)]
+}
+
+# SNE-12: conservative arithmetic stress test; amounts use the smallest currency unit.
+export craft price_durability(spec) {
+    when kind(spec) != "list" or size(spec) != 5 { yield nothing }
+    when not sne_integer(spec[0]) or not sne_integer(spec[1]) or spec[0] < 1 or spec[1] < 1 { yield nothing }
+    when spec[0] > 1000000000000 or spec[1] > 1000000000000 { yield nothing }
+    when not sne_bps(spec[2]) or spec[2] >= SNE_BPS { yield nothing }
+    when not sne_bps(spec[3]) or not sne_bps(spec[4]) or spec[4] >= SNE_BPS { yield nothing }
+    make net_price := spec[0] * (SNE_BPS - spec[2]) // SNE_BPS
+    make stressed_product := spec[1] * (SNE_BPS + spec[3])
+    make stressed_cost := stressed_product // SNE_BPS
+    when stressed_product % SNE_BPS != 0 { change stressed_cost := stressed_cost + 1 }
+    when net_price < 1 { yield nothing }
+    make margin := 0
+    when stressed_cost < net_price { change margin := (net_price - stressed_cost) * SNE_BPS // net_price }
+    when stressed_cost >= net_price {
+        make loss := stressed_cost - net_price
+        when loss >= net_price { change margin := -10000 }
+        when loss < net_price { change margin := -(loss * SNE_BPS // net_price) }
+    }
+    make resilient := margin >= spec[4]
+    make durability := 0
+    when resilient { change durability := (margin - spec[4]) * SNE_BPS // (SNE_BPS - spec[4]) }
+    yield ["reaper.price-durability.v1", margin, durability, resilient, net_price, stressed_cost]
+}

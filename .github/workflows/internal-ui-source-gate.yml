@@ -1,0 +1,58 @@
+name: Internal UI Source Gate
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "**/*.html"
+      - "**/*.htm"
+      - "**/*.xhtml"
+      - "**/*.css"
+      - "**/*.scss"
+      - "**/*.sass"
+      - "**/*.less"
+      - "**/*.slint"
+      - "**/*.qml"
+      - "**/*.xaml"
+      - "**/*.vue"
+      - "**/*.svelte"
+      - "**/*.astro"
+      - "**/*.js"
+      - "**/*.jsx"
+      - "**/*.mjs"
+      - "**/*.cjs"
+      - "**/*.ts"
+      - "**/*.tsx"
+      - "**/*.py"
+      - "**/*.rs"
+      - "**/Cargo.toml"
+      - "**/package.json"
+      - ".vhs/frontend-migration.v1.json"
+      - "tools/ui_migration_gate.py"
+      - "tests/test_ui_migration_gate.py"
+      - ".github/workflows/internal-ui-source-gate.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  internal-ui-source-gate:
+    name: Reject new foreign frontend sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout with history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch pull request base
+        run: git fetch --no-tags origin "${GITHUB_BASE_REF}"
+      - name: Test frontend ownership gate
+        run: python -m unittest discover -s tests -p "test_ui_migration_gate.py" -v
+      - name: Enforce internal frontend ownership
+        run: python tools/ui_migration_gate.py --base "origin/${GITHUB_BASE_REF}"
