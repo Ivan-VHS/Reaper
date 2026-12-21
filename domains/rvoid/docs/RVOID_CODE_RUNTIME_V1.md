@@ -15,6 +15,19 @@ The lexical tokenizer preserves source whitespace and punctuation exactly, so a 
 
 This v1 implementation is a compact statistical language model, not a decoder-only Transformer. The existing Transformer contract under rvoid_model.rpr remains an architecture/admission contract. RVoid Code v1 does not claim transformer attention, gradient-based neural training, long-range reasoning or arbitrary specification-to-program synthesis.
 
+## Reaper-native contract
+
+The Reaper source-of-truth contract is domains/rvoid/stdlib/rvoid_code_runtime.rpr and its executable fixture is domains/rvoid/examples/rvoid_code_runtime.rpr. The contract owns model/tokenizer identity, supported runtime kind, context/vocabulary/corpus limits, local-only admission, bounded training plans and artifact-integrity admission. The Python runtime performs the actual local token model operations; the Reaper source contract owns the language-level metadata and admission rules.
+
+Verify the fixture with:
+
+~~~sh
+python -m reaper --check domains/rvoid/examples/rvoid_code_runtime.rpr
+python -m reaper domains/rvoid/examples/rvoid_code_runtime.rpr
+~~~
+
+Expected marker: RVOID_CODE_RUNTIME:PASS.
+
 ## Runtime operations
 
 - Tokenize/decode source text with lossless lexical boundaries.
