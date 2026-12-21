@@ -87,9 +87,9 @@
       "id": "driver_manifest",
       "title": "Driver Manifest",
       "category": "hardware-tools",
-      "description": "Build a read-only semantic-version driver update candidate list.",
+      "description": "Build semantic-version driver update candidates and a structured hand-off for an approved host lifecycle action.",
       "input": "devices[]: hw_id, name, enabled, driver_version, latest_version",
-      "scope": "read-only-plan-no-install"
+      "scope": "candidate-plan-host-managed-apply"
     },
     {
       "id": "most_build",
@@ -127,8 +127,8 @@
       "id": "content_foundry",
       "title": "Content Foundry",
       "category": "creative-tools",
-      "description": "Offline-first typography, SVG, procedural PNG, PCM WAV, video recipes, local text/data generation and local toolchain routing.",
-      "input": "task: catalog|toolchain|route|font|svg|raster|audio|video|text|neural",
+      "description": "Offline-first typography, SVG, procedural PNG, video recipes, local text/data generation and owner-aware local toolchain routing; audio is routed to VentuSample.",
+      "input": "task: catalog|toolchain|route|font|svg|raster|video|text|neural",
       "scope": "bounded-local-generation-and-read-only-tool-discovery"
     },
     {

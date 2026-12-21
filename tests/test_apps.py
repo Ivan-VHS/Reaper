@@ -115,11 +115,30 @@ class ReaperApplicationSuiteTests(unittest.TestCase):
         self.assertNotIn("super-secret-value", json.dumps(result))
         self.assertIn("[REDACTED]", json.dumps(result))
 
-    def test_latency_probe_uses_nearest_rank_percentiles(self):
+    def test_latency_probe_uses_reaper_nearest_rank_and_rejects_bad_samples(self):
         result = run_app("latency_probe", {"samples_ms": [4, 1, 3, 2, 5]})["result"]
-        self.assertEqual(result["p50_ms"], 3)
-        self.assertEqual(result["p95_ms"], 5)
-        self.assertEqual(result["p99_ms"], 5)
+        self.assertEqual(result["count"], 5)
+        self.assertEqual(result["rejected"], 0)
+        self.assertEqual(result["min_ms"], 1.0)
+        self.assertEqual(result["p50_ms"], 3.0)
+        self.assertEqual(result["p95_ms"], 5.0)
+        self.assertEqual(result["p99_ms"], 5.0)
+        self.assertEqual(result["max_ms"], 5.0)
+        self.assertEqual(result["quantile_method"], "nearest_rank")
+
+        mixed = run_app("latency_probe", {
+            "samples_ms": [100, 0, 50, -1, True, 5, float("inf")],
+        })["result"]
+        self.assertEqual(mixed["count"], 4)
+        self.assertEqual(mixed["rejected"], 3)
+        self.assertEqual(mixed["min_ms"], 0.0)
+        self.assertEqual(mixed["p50_ms"], 5.0)
+        self.assertEqual(mixed["p95_ms"], 100.0)
+        self.assertEqual(mixed["p99_ms"], 100.0)
+        self.assertEqual(mixed["max_ms"], 100.0)
+
+        with self.assertRaisesRegex(ApplicationInputError, "empty_samples"):
+            run_app("latency_probe", {"samples_ms": [-1, True]})
 
     def test_dag_runner_returns_stable_dependency_order(self):
         result = run_app("dag_runner", {"tasks": [

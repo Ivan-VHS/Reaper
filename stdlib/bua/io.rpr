@@ -1,0 +1,18 @@
+# BUA host I/O domain: adapters are described here, never implicitly granted.
+import "../system.rpr" as host_services
+import "../../frameworks/Portable-Bortable/src/target.rpr" as targets
+
+export host_services
+export targets
+
+export craft io_local_only_validate(enabled, effects, imports) {
+    yield host_services["local_only_check"](enabled, effects, imports)
+}
+
+export craft io_target_validate(target) {
+    yield targets["target_valid"](target)
+}
+
+export craft io_target_compatible(left, right) {
+    yield targets["target_compatible"](left, right)
+}
