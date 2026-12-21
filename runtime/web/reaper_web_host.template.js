@@ -623,6 +623,10 @@
     const response = await global.fetch(url);
     if (!response.ok) fail("WebAssembly module request failed with HTTP " + response.status);
     const module = await global.WebAssembly.compile(await response.arrayBuffer());
+    const moduleImports = global.WebAssembly.Module.imports(module);
+    if (moduleImports.length !== 0) {
+      fail("render-plan WASM module must not request ambient host imports");
+    }
     const instance = await global.WebAssembly.instantiate(module, imports || {});
     const exports = instance.exports;
     if (typeof exports.reaper_web_wasm_abi_version !== "function" ||
@@ -660,8 +664,9 @@
           "scratch", "scratchCapacity", "plan", "diagnostic"
         ];
         for (const name of required) {
-          if (!Number.isInteger(offsets[name]) || offsets[name] < 0) {
-            fail("missing WebAssembly memory offset " + name);
+          if (!Number.isSafeInteger(offsets[name]) || offsets[name] < 0 ||
+              offsets[name] > 0xffffffff) {
+            fail("invalid WebAssembly memory offset/capacity " + name);
           }
         }
         return exports.reaper_web_wasm_plan_build(
