@@ -1,0 +1,93 @@
+{
+  "schema": "vhs.format-fabric.v1",
+  "version": "1.0.0",
+  "canonical_ir": "vhs.ir.v2",
+  "native_abi": "reaper.format-fabric.v1",
+  "policy_source": "selfhost/format_fabric_policy.rpr",
+  "maturity_rule": "Each entry declares an explicit subset. Parsing or a native VM does not imply complete standard or native-AOT parity.",
+  "formats": [
+    {
+      "id": "json",
+      "category": "structured-data",
+      "status": "partial",
+      "owner": "Ivan-VHS/Reaper",
+      "frontend": "bounded strict RFC 8259 UTF-8 validator",
+      "semantic_bridge": "typed values after downstream schema and type checking",
+      "native_target": "reaper_format_fabric",
+      "preserve": [
+        "string escapes",
+        "Unicode surrogate pairs",
+        "number grammar",
+        "token and nesting budgets"
+      ],
+      "not_provided": [
+        "DOM allocation",
+        "canonical JSON",
+        "JSON Schema"
+      ]
+    },
+    {
+      "id": "html",
+      "category": "document-markup",
+      "status": "partial",
+      "owner": "Ivan-VHS/Reaper",
+      "frontend": "allowlisted safe-fragment parser and escaping sanitizer",
+      "semantic_bridge": "renderable safe-markup value with rejected unknown elements and attributes",
+      "native_target": "reaper_format_fabric",
+      "preserve": [
+        "UTF-8 validation",
+        "balanced elements",
+        "attribute allowlist",
+        "https/mailto URL policy"
+      ],
+      "not_provided": [
+        "HTML5 tree construction",
+        "script execution",
+        "CSS",
+        "custom elements"
+      ]
+    },
+    {
+      "id": "sql",
+      "category": "relational-query",
+      "status": "partial",
+      "owner": "Ivan-VHS/Reaper",
+      "frontend": "single-table parameterized read-only SELECT parser",
+      "semantic_bridge": "relational query plan; storage execution remains a separate adapter",
+      "native_target": "reaper_format_fabric",
+      "preserve": [
+        "identifier/value separation",
+        "positional parameter",
+        "read-only statement shape",
+        "bounded LIMIT"
+      ],
+      "not_provided": [
+        "SQL execution",
+        "joins",
+        "aggregates",
+        "transactions",
+        "vendor dialects"
+      ]
+    },
+    {
+      "id": "malbolge",
+      "category": "esoteric-vm",
+      "status": "partial",
+      "owner": "Ivan-VHS/Reaper",
+      "frontend": "strict source loader and reference virtual machine",
+      "semantic_bridge": "opaque self-modifying machine state with explicit I/O effects",
+      "native_target": "reaper_format_fabric",
+      "preserve": [
+        "59049-cell ternary memory",
+        "instruction-position decoding",
+        "self-modifying cipher",
+        "crazy operation",
+        "step and output budgets"
+      ],
+      "not_provided": [
+        "host filesystem/process/network access",
+        "automatic lowering to scalar VHS-IR"
+      ]
+    }
+  ]
+}

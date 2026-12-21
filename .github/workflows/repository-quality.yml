@@ -3,7 +3,7 @@ name: Repository quality
 on:
   pull_request:
   push:
-    branches: [main, "feat/**", "feature/**", "rewrite/**", "architecture/**"]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
