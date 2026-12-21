@@ -289,14 +289,15 @@ class ReaperStudio(tk.Tk):
 
     def _make_menu(self, parent: tk.Misc, *, tearoff: bool = False) -> tk.Menu:
         """Create menus from the active semantic palette, including native popups."""
+        palette = getattr(self, "_dak_palette", {})
         menu = tk.Menu(
             parent,
             tearoff=tearoff,
-            background="#141414",
-            foreground="#FFFFFF",
-            activebackground="#2E2E2E",
-            activeforeground="#FFFFFF",
-            selectcolor="#FFE600",
+            background=palette.get("surface", "#141414"),
+            foreground=palette.get("fg", "#FFFFFF"),
+            activebackground=palette.get("selection", "#2E2E2E"),
+            activeforeground=palette.get("selection_fg", "#FFFFFF"),
+            selectcolor=palette.get("brand", "#FFE600"),
             relief="flat",
             borderwidth=0,
             activeborderwidth=0,
