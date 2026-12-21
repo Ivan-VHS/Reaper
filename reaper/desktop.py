@@ -32,9 +32,10 @@ from reaper.plugins import PluginError, PluginManager
 from reaper.ide_support import SOURCE_EXTENSIONS, highlight_spans, iter_project_entries, normalize_diagnostics
 from reaper.language_service import LanguageService
 from reaper.codex66 import export_json as export_codex66_json
-from reaper.codex66_ui import VHS66Window
-from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences, fade_in_window
-from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, set_persona_accent, syntax_palette_for, toggle_theme
+from reaper.codex66_ui import Codex66Window
+from reaper.studio_native import NativeStudioWorkbench
+from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences
+from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
 
 APP_TITLE = "Reaper Studio · Ivan-VHS"
 EDITOR_FONT_MIN = 10
@@ -322,6 +323,7 @@ class ReaperStudio(tk.Tk):
         view_menu.add_command(label="Сбросить размер текста", command=self.reset_editor_font, accelerator="Ctrl+0")
         view_menu.add_separator()
         view_menu.add_command(label="Настройки движения…", command=self.show_motion_settings)
+        view_menu.add_command(label="Нативная рабочая среда…", command=self.open_native_workbench, accelerator="Ctrl+Alt+W")
         menu.add_cascade(label="Вид", menu=view_menu)
         self.configure(menu=menu)
 
@@ -370,6 +372,7 @@ class ReaperStudio(tk.Tk):
             ("Менеджер плагинов", self.show_plugins),
             ("Настройки движения", self.show_motion_settings),
             ("Переключить атмосферу", self.toggle_ui_theme),
+            ("Нативная рабочая среда", self.open_native_workbench),
         ]
         visible: list[tuple[str, Any]] = []
 
@@ -434,7 +437,23 @@ class ReaperStudio(tk.Tk):
         window.grab_set()
         search.focus_set()
 
-    def show_motion_settings(self) -> None:
+    def open_native_workbench(self) -> None:
+        """Open the native source-driven workbench without replacing the editor."""
+        existing = getattr(self, "_native_workbench", None)
+        if existing is not None:
+            try:
+                if existing.window.winfo_exists():
+                    existing.window.deiconify()
+                    existing.window.lift()
+                    existing.refresh()
+                    return
+            except tk.TclError:
+                self._native_workbench = None
+        try:
+            self._native_workbench = NativeStudioWorkbench(self)
+        except (ImportError, tk.TclError, OSError) as error:
+            messagebox.showerror("Reaper Studio", f"Не удалось открыть нативную рабочую среду: {error}", parent=self)
+\n    def show_motion_settings(self) -> None:
         """Configure motion intensity, spring response and accessible fallbacks."""
         window = tk.Toplevel(self)
         window.title("Настройки движения интерфейса")
@@ -541,7 +560,8 @@ class ReaperStudio(tk.Tk):
         bar.pack(fill="x", padx=8, pady=(6, 4))
         for label, command in (
             ("Создать", self.new_file), ("Открыть", self.open_file),
-            ("Папка", self.open_folder), ("Kaskad", self.open_kaskad_workspace), ("Сохранить", self.save_file),
+            ("Папка", self.open_folder), ("Kaskad", self.open_kaskad_workspace),
+            ("Workbench", self.open_native_workbench), ("Сохранить", self.save_file),
         ):
             ttk.Button(bar, text=label, command=command, style="Toolbar.TButton").pack(side="left", padx=(0, 4))
         ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=7)
@@ -711,6 +731,7 @@ class ReaperStudio(tk.Tk):
             "<Control-minus>": lambda: self.adjust_editor_font(-1),
             "<Control-0>": self.reset_editor_font,
             "<Control-comma>": self.show_motion_settings,
+            "<Control-Alt-w>": self.open_native_workbench,
         }
         for sequence, callback in bindings.items():
             self.bind_all(sequence, lambda _event, fn=callback: (fn(), "break")[1])
