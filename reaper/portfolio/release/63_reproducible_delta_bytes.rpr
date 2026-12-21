@@ -1,0 +1,17 @@
+# Reaper / release / reproducible_delta_bytes
+# Pure Reaper reference contract for language frontend, semantic analysis, runtime and compiler conformance.
+# Accepted integer range: 0..0. Host adapters must supply verified values.
+export craft validate_reproducible_delta_bytes(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 0 or value > 0 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_reproducible_delta_bytes(0) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_reproducible_delta_bytes(0) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_reproducible_delta_bytes(-1) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_reproducible_delta_bytes(1) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_reproducible_delta_bytes("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_reproducible_delta_bytes(0.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "REAPER_RELEASE_REPRODUCIBLE_DELTA_BYTES:PASS"

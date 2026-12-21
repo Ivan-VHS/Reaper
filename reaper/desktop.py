@@ -33,11 +33,12 @@ from reaper.language_service import LanguageService
 from reaper.codex66 import export_json as export_codex66_json
 from reaper.codex66_ui import Codex66Window
 from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences
+from reaper.ui_ux_builder import UIUXBuilderWindow
 from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
 
 APP_TITLE = "Reaper Studio · Ivan-VHS"
-EDITOR_FONT_MIN = 9
-EDITOR_FONT_MAX = 24
+EDITOR_FONT_MIN = 10
+EDITOR_FONT_MAX = 22
 
 
 def bounded_editor_font_size(current: int, delta: int) -> int:
@@ -59,7 +60,7 @@ class ReaperStudio(tk.Tk):
         self.geometry("1320x860")
         self.minsize(920, 640)
         self._theme_name = apply_theme(self, "reaper-studio")
-        self._editor_font_size = 11
+        self._editor_font_size = 14
         self._editor_font = tkfont.Font(self, family="Cascadia Code", size=self._editor_font_size)
         self.plugin_manager = PluginManager()
         self._theme_mode = tk.StringVar(value=self._theme_name)
@@ -107,7 +108,7 @@ class ReaperStudio(tk.Tk):
             (installed[name.casefold()] for name in ("Caveat", "Marck Script", "Lobster") if name.casefold() in installed),
             "Segoe UI Semibold",
         )
-        style.configure("PaneTitle.TLabel", font=(heading_font, 12))
+        style.configure("PaneTitle.TLabel", font=(heading_font, 18))
         style.configure("Toolbar.TButton", padding=(12, 9), focusthickness=3)
 
     def _build_brand_strip(self) -> None:
@@ -170,6 +171,7 @@ class ReaperStudio(tk.Tk):
 
         product_menu = tk.Menu(menu, tearoff=False)
         product_menu.add_command(label="Показать зарегистрированные плагины…", command=self.show_plugins)
+        product_menu.add_command(label="UI/UX Builder…", command=self.show_uiux_builder)
         menu.add_cascade(label="Внутренние продукты", menu=product_menu)
 
         research_menu = tk.Menu(menu, tearoff=False)
@@ -236,6 +238,7 @@ class ReaperStudio(tk.Tk):
             ("Профили встроенной C", self.embedded_show_targets),
             ("Проверить профиль MCU", self.embedded_inspect_project),
             ("Менеджер плагинов", self.show_plugins),
+            ("UI/UX Builder", self.show_uiux_builder),
             ("Настройки движения", self.show_motion_settings),
             ("Переключить атмосферу", self.toggle_ui_theme),
         ]
@@ -379,6 +382,17 @@ class ReaperStudio(tk.Tk):
         window.update_idletasks()
         window.geometry(f"+{self.winfo_rootx() + 120}+{self.winfo_rooty() + 100}")
 
+    def show_uiux_builder(self) -> None:
+        """Open the Reaper-authored visual UI/UX project builder."""
+        try:
+            UIUXBuilderWindow(self)
+        except Exception as error:
+            messagebox.showerror(
+                "Reaper UI/UX Builder",
+                f"The builder could not be opened: {error}",
+                parent=self,
+            )
+
     def show_plugins(self) -> None:
         """Manage and run built-in plugins provided by the REAPER host."""
         window = tk.Toplevel(self)
@@ -462,7 +476,7 @@ class ReaperStudio(tk.Tk):
         self.editor.tag_configure("keyword", foreground="#7c3aed")
         self.editor.tag_configure("string", foreground="#0f766e")
         self.editor.tag_configure("number", foreground="#b45309")
-        self.editor.tag_configure("comment", foreground="#64748b", font=("Cascadia Code", 10, "italic"))
+        self.editor.tag_configure("comment", foreground="#64748b", font=("Cascadia Code", 12, "italic"))
         self.editor.bind("<<Modified>>", self._on_modified)
         self.editor.bind("<KeyRelease>", self._on_editor_key)
         self.editor.bind("<MouseWheel>", self._redraw_line_numbers)
@@ -491,7 +505,7 @@ class ReaperStudio(tk.Tk):
         tabs.add(stack_page, text="Стек вызовов")
         tabs.add(types_page, text="Типы / Диагностика")
         self.output_tabs = tabs
-        self.output = ScrolledText(output_page, height=9, wrap="word", font=("Cascadia Code", 10), state="disabled")
+        self.output = ScrolledText(output_page, height=9, wrap="word", font=("Cascadia Code", 12), state="disabled")
         self.output.pack(fill="both", expand=True)
         self.type_view = ttk.Treeview(
             types_page,
@@ -521,7 +535,7 @@ class ReaperStudio(tk.Tk):
         self.variables_view.column("#0", width=220, stretch=True)
         self.variables_view.column("value", width=520, stretch=True)
         self.variables_view.pack(fill="both", expand=True)
-        self.stack_view = tk.Listbox(stack_page, font=("Cascadia Code", 10))
+        self.stack_view = tk.Listbox(stack_page, font=("Cascadia Code", 12))
         self.stack_view.pack(fill="both", expand=True)
 
     def _build_statusbar(self) -> None:
@@ -556,7 +570,7 @@ class ReaperStudio(tk.Tk):
         self._redraw_line_numbers()
 
     def reset_editor_font(self) -> None:
-        self._editor_font_size = 11
+        self._editor_font_size = 22
         self._editor_font.configure(size=self._editor_font_size)
         self.status.set("Размер текста редактора сброшен: 11 pt")
         self._redraw_line_numbers()

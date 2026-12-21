@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "language-society-task-loop-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": ["c", "python", "reaper"],
+  "rationale": "Reaper owns federation policy; Python records host task outcomes and C17 assesses rolling evidence."
+}

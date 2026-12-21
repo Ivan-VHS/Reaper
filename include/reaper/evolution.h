@@ -62,11 +62,49 @@ typedef struct {
     uint32_t blockers;
 } ReaperEvolutionDecision;
 
+/*
+ * Rolling task history is advisory evidence, not an automatic promotion path.
+ * A stable observation may justify a conformance RFC; it never merges or
+ * changes a language profile.
+ */
+typedef enum {
+    REAPER_EVOLUTION_TREND_INVALID = -1,
+    REAPER_EVOLUTION_TREND_INSUFFICIENT = 0,
+    REAPER_EVOLUTION_TREND_STABLE = 1,
+    REAPER_EVOLUTION_TREND_REPEATED_FAILURE = 2,
+    REAPER_EVOLUTION_TREND_REGRESSION = 3
+} ReaperEvolutionTrend;
+
+enum {
+    REAPER_EVOLUTION_ACTION_KEEP_OBSERVING = UINT32_C(1) << 0,
+    REAPER_EVOLUTION_ACTION_INVESTIGATE_FAILURES = UINT32_C(1) << 1,
+    REAPER_EVOLUTION_ACTION_REVIEW_REGRESSION = UINT32_C(1) << 2,
+    REAPER_EVOLUTION_ACTION_CONSIDER_CONFORMANCE_RFC = UINT32_C(1) << 3
+};
+
+typedef struct {
+    uint32_t total_runs;
+    uint32_t passed_runs;
+    uint32_t failed_runs;
+    uint32_t partial_runs;
+    uint32_t repeated_check_failures;
+    uint32_t regressions;
+} ReaperEvolutionHistory;
+
+typedef struct {
+    ReaperEvolutionTrend trend;
+    uint32_t recommended_actions;
+} ReaperEvolutionHistoryAssessment;
+
 ReaperEvolutionPolicy reaper_evolution_default_policy(void);
 ReaperEvolutionDecision reaper_evolution_evaluate(
     const ReaperEvolutionEvidence *evidence,
     const ReaperEvolutionPolicy *policy
 );
+ReaperEvolutionHistoryAssessment reaper_evolution_assess_history(
+    const ReaperEvolutionHistory *history
+);
+const char *reaper_evolution_trend_name(ReaperEvolutionTrend trend);
 const char *reaper_evolution_state_name(ReaperEvolutionState state);
 void reaper_evolution_print_status(void);
 
