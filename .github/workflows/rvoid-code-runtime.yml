@@ -1,0 +1,71 @@
+name: RVoid Code Runtime
+
+on:
+  pull_request:
+    paths:
+      - "reaper/rvoid_runtime.py"
+      - "reaper/chat_assistant.py"
+      - "reaper/chat_assistant_ui.py"
+      - "tests/test_rvoid_runtime.py"
+      - "tests/test_chat_assistant.py"
+      - "domains/rvoid/**"
+  push:
+    branches:
+      - "feature/reaper-chat-mode-v1"
+    paths:
+      - "reaper/rvoid_runtime.py"
+      - "reaper/chat_assistant.py"
+      - "reaper/chat_assistant_ui.py"
+      - "tests/test_rvoid_runtime.py"
+      - "tests/test_chat_assistant.py"
+      - "domains/rvoid/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rvoid-code-runtime-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  local-model-contract:
+    name: Local tokenizer, training, inference and chat integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+
+      - name: Compile RVoid and Studio integration
+        run: |
+          python -m py_compile \
+            reaper/rvoid_runtime.py \
+            reaper/chat_assistant.py \
+            reaper/chat_assistant_ui.py \
+            tests/test_rvoid_runtime.py \
+            tests/test_chat_assistant.py
+
+      - name: Run local RVoid model tests
+        run: |
+          python -m unittest -v \
+            tests.test_rvoid_runtime \
+            tests.test_chat_assistant
+
+      - name: Verify the model runtime has no network transport imports
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          source = Path("reaper/rvoid_runtime.py").read_text(encoding="utf-8").casefold()
+          forbidden = ("urllib", "requests.", "httpx", "socket.", "openai")
+          present = [item for item in forbidden if item in source]
+          if present:
+              raise SystemExit("RVoid runtime must remain offline; found: " + ", ".join(present))
+          print("RVOID_OFFLINE_BOUNDARY:PASS")
+          PY
