@@ -52,6 +52,11 @@ class ReaperChatWindow:
         ttk.Label(header, text="Reaper Chat", style="PaneTitle.TLabel").pack(side="left")
         ttk.Button(
             header,
+            text="Обучить RVoid на проекте…",
+            command=self.train_on_project,
+        ).pack(side="right", padx=(0, 8))
+        ttk.Button(
+            header,
             text="Возможности ядра",
             command=self.show_capabilities,
         ).pack(side="right")
@@ -123,6 +128,10 @@ class ReaperChatWindow:
             footer, text="Обработать запрос", command=self.send, style="Primary.TButton"
         )
         self.send_button.pack(side="right")
+        self.train_button = ttk.Button(
+            footer, text="Обучить RVoid", command=self.train_on_project
+        )
+        self.train_button.pack(side="right", padx=(0, 6))
 
     def _append_message(self, speaker: str, message: str) -> None:
         self.conversation.configure(state="normal")
@@ -179,12 +188,69 @@ class ReaperChatWindow:
 
         threading.Thread(target=worker, name="reaper-local-chat", daemon=True).start()
 
+    def train_on_project(self) -> None:
+        """Train RVoid from a user-selected local workspace; never uploads source."""
+        if self.busy:
+            return
+        root = getattr(self.app, "project_root", None)
+        if root is None:
+            current_file = getattr(self.app, "current_file", None)
+            root = current_file.parent if current_file is not None else None
+        if root is None or not Path(root).is_dir():
+            selected = filedialog.askdirectory(
+                parent=self.window,
+                title="Выбрать локальный проект для обучения RVoid",
+            )
+            if not selected:
+                return
+            root = Path(selected)
+        else:
+            root = Path(root)
+        if not messagebox.askyesno(
+            "Обучение RVoid Code",
+            "RVoid локально проиндексирует исходники выбранной папки и сохранит веса "
+            "в пользовательскую папку Reaper. Данные не отправляются по сети. "
+            "Продолжить?\n\n" + str(root),
+            parent=self.window,
+        ):
+            return
+
+        self.busy = True
+        self.send_button.configure(state="disabled")
+        self.train_button.configure(state="disabled")
+        self.status_var.set("RVoid обучается на локальных исходниках…")
+
+        def worker() -> None:
+            try:
+                report, artifact, info = self.assistant.train_project(str(root))
+            except Exception as error:
+                self.results.put(("error", f"RVoid training: {type(error).__name__}: {error}"))
+            else:
+                self.results.put(("trained", (report, artifact, info, str(root))))
+
+        threading.Thread(target=worker, name="rvoid-local-training", daemon=True).start()
+
     def _drain_results(self) -> None:
         try:
             while True:
                 kind, payload = self.results.get_nowait()
                 self.busy = False
                 self.send_button.configure(state="normal")
+                self.train_button.configure(state="normal")
+                if kind == "trained":
+                    report, artifact, info, root = payload
+                    message = (
+                        "RVoid Code обновлён локальным корпусом проекта.\n"
+                        f"Проект: {root}\n"
+                        f"Документов: {report.documents}; токенов: {report.tokens}; "
+                        f"словарь: {report.vocabulary}; контекстов: {report.contexts}; "
+                        f"пропущено файлов: {report.skipped_files}\n"
+                        f"SHA-256: {report.model_sha256}\n"
+                        f"Артефакт: {artifact}"
+                    )
+                    self._append_message("RVOID · ОБУЧЕНИЕ ЗАВЕРШЕНО", message)
+                    self.status_var.set("Локальная модель RVoid обучена и сохранена.")
+                    continue
                 if kind == "error":
                     self.status_var.set("Локальная операция остановлена")
                     self._append_message("REAPER CHAT · ОШИБКА", str(payload))
