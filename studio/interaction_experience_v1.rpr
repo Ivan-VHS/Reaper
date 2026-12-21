@@ -1,0 +1,54 @@
+# Reaper Studio Interaction Experience v1 — pure editor and workflow policy.
+export craft command_catalog() { yield ["symbol.search", "diagnostic.explain", "diagnostic.quick_fix", "refactor.preview", "test.run", "debug.start", "history.compare", "help.open"] }
+export craft command_valid(command) {
+    when kind(command) != "text" { yield false }
+    yield command == "symbol.search" or command == "diagnostic.explain" or command == "diagnostic.quick_fix" or command == "refactor.preview" or command == "test.run" or command == "debug.start" or command == "history.compare" or command == "help.open"
+}
+export craft command_decision(command, capability, scope, confirmed) {
+    when not command_valid(command) { yield "deny-unknown-command" }
+    when kind(capability) != "text" or kind(scope) != "text" or kind(confirmed) != "boolean" { yield "deny-invalid-authority" }
+    when scope != "studio_session" { yield "deny-scope" }
+    when (command == "symbol.search" or command == "diagnostic.explain" or command == "history.compare" or command == "help.open") and capability != "studio.read" { yield "deny-capability" }
+    when command == "diagnostic.quick_fix" and capability != "editor.buffer.write" { yield "deny-capability" }
+    when command == "refactor.preview" and capability != "editor.refactor.preview" { yield "deny-capability" }
+    when command == "test.run" and capability != "test.run.local" { yield "deny-capability" }
+    when command == "debug.start" and capability != "debug.session.start" { yield "deny-capability" }
+    when (command == "diagnostic.quick_fix" or command == "test.run" or command == "debug.start") and confirmed != true { yield "deny-confirmation" }
+    yield "dispatch-studio-service"
+}
+export craft search_query_valid(query) { when kind(query) != "text" { yield false } yield size(trim(query)) >= 2 and size(query) <= 180 }
+export craft editor_preferences_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 5 { yield false }
+    when kind(profile[0]) != "number" or kind(profile[1]) != "boolean" or kind(profile[2]) != "boolean" or kind(profile[3]) != "boolean" or kind(profile[4]) != "number" { yield false }
+    when profile[0] < 80 or profile[0] > 180 or profile[4] < 80 or profile[4] > 160 { yield false }
+    yield true
+}
+export craft diagnostic_priority(code) {
+    when kind(code) != "text" { yield "invalid" }
+    when code == "RPR-E" or code == "RPR-FATAL" { yield "blocking" }
+    when code == "RPR-W" { yield "attention" }
+    when code == "RPR-HINT" { yield "informational" }
+    yield "normal"
+}
+export craft quick_fix_decision(buffer_kind, revision_matches, patch_reviewed) {
+    when kind(buffer_kind) != "text" or kind(revision_matches) != "boolean" or kind(patch_reviewed) != "boolean" { yield "deny-invalid-fix" }
+    when buffer_kind == "generated" or buffer_kind == "vendor" or buffer_kind == "readonly" { yield "deny-read-only-buffer" }
+    when revision_matches != true { yield "deny-stale-diagnostic" }
+    when patch_reviewed != true { yield "deny-unreviewed-patch" }
+    yield "allow-previewed-buffer-fix"
+}
+export craft motion_duration(base_ms, reduced_motion, low_power) {
+    when kind(base_ms) != "number" or kind(reduced_motion) != "boolean" or kind(low_power) != "boolean" { yield 0 }
+    when base_ms < 0 or base_ms > 1000 { yield 0 }
+    when reduced_motion { yield 0 }
+    when low_power and base_ms > 100 { yield 100 }
+    yield base_ms
+}
+export craft agent_capability_decision(action, capability, scope, owner_approved) {
+    when kind(action) != "text" or kind(capability) != "text" or kind(scope) != "text" or kind(owner_approved) != "boolean" { yield "deny-invalid-authority" }
+    when action == "read" and capability == "repository.read" and scope == "repository" { yield "allow-read" }
+    when action == "write" and capability == "repository.branch.write" and scope == "feature_branch" and owner_approved { yield "allow-feature-branch-write" }
+    when action == "open-pr" and capability == "repository.pull_request.create" and scope == "repository" and owner_approved { yield "allow-pull-request-create" }
+    when action == "read-secret" or action == "run-shell" or action == "force-push" or action == "merge" or action == "deploy" { yield "deny-owner-only" }
+    yield "deny-ungranted-capability"
+}
