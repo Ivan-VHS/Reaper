@@ -1,11 +1,11 @@
 # Reaper documentation
 
-## Documentation governance
+## Covenant Core
 
-- [Unified documentation standard](UNIFIED_DOCUMENTATION_STANDARD.md) — shared terminology, evidence and consolidation policy.
-- [Documentation control](DOCUMENTATION_CONTROL.md) — Reaper-specific language, ABI, runtime and publication gates.
-- [Compression and integrity](DOCUMENTATION_COMPRESSION_STANDARD.md) — lossless documentation editing.
-
+- [Covenant Core Vision](COVENANT_CORE_VISION.md) — five-subsystem architecture, shared entity/event model, zero-trust boundaries and staged acceptance gates.
+- [Covenant Core Stage 1 report](COVENANT_CORE_STAGE1.md) — delivered Reaper inventory model, verification commands and explicit non-implemented host services.
+- [Panopticon input schema v1](../schemas/covenant-panopticon-input.v1.schema.json) — versioned JSON boundary for a read-only GitHub snapshot.
+- [ADR-0001](decisions/ADR-0001-reaper-native-boundary.md) — Reaper application boundary and deferred host capabilities.
 
 ## Executable implementation
 
@@ -45,6 +45,9 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 - [Architecture](ARCHITECTURE.md) — ownership and dependency direction.
 - [Reaper IR v1](REAPER_IR_V1.md) — current basic-block representation and verifier boundary.
 - [Typed compiler IR](NATIVE_IR_EXECUTION.md) — HIR/MIR/LIR contracts and native-emission limits.
+- [Native AOT x86-64 encoder v1](NATIVE_AOT_X86_64_ENCODER_V1.md) — Reaper-authored instruction-byte encoder and exact instruction fixtures.
+- [Native AOT x86-64 LIR v1](NATIVE_AOT_X86_64_LIR_V1.md) — verified straight-line i64 LIR to machine bytes, with explicit effect and target gates.
+- [Native AOT static ELF64 v1](NATIVE_AOT_ELF64_V1.md) — Reaper-authored minimal static Linux x86-64 ET_EXEC image writer; not whole-language AOT parity.
 - [Execution Trace v1](REAPER_EXECUTION_TRACE_V1.md) — bounded source-mapped evidence stream; backend emission hooks remain incomplete.
 - [Reaper System Features](REAPER_SYSTEM_FEATURES_V1.md) — bounded systems-language contracts and maturity.
 - [DABI64 Desktop Host](DABI64_DESKTOP_HOST_V1.md) — desktop ABI and host-provider boundary.
@@ -61,7 +64,6 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 - [Examples](../examples/README.md) — runnable and illustrative language examples with implementation boundaries.
 - [Applications](../applications/README.md) — application-layer source and build guidance.
 - [Frameworks](../frameworks/README.md) — framework catalogue and maturity.
-- [Kontexa](../kontexa/README.md) — documentation translation subsystem.
 - [PLAGUE](PLAGUE.md) — repository evolution framework and bounded automation policy.
 
 ## Verification and governance
@@ -181,6 +183,10 @@ The Python reference runtime is the current behavioral baseline. Canonical IR an
 
 - [Engine Foundry v1](ENGINE_FOUNDRY_V1.md) — twenty Reaper-native engine entry points, bounded registry, lifecycle and cooperative dispatch.
 - [System Functions v1](SYSTEM_FUNCTIONS.md) — bounded runtime APIs, guarantees and implementation limits.
+
+## Repository-language symbiosis
+
+- [REPO-LANG-SYMBIOSIS v1](REPO_LANG_SYMBIOSIS_V1.md) — ten project-specific language/repository profiles, 23 directed interfaces, evolution evidence and safe build-time validation.
 
 ## Repository structure
 

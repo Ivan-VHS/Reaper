@@ -1,0 +1,42 @@
+# Reaper GUI Builder — File Manager behavior contract.
+# The .rpr module declares application policy. The visual tree is stored in
+# the companion .rgui.json document and laid out by the native RGUI core.
+
+export craft file_manager_view_valid(view_mode, show_hidden, multi_select) {
+    when kind(view_mode) != "text" or kind(show_hidden) != "boolean" or kind(multi_select) != "boolean" {
+        yield false
+    }
+    when view_mode != "grid" and view_mode != "table" and view_mode != "list" and view_mode != "columns" {
+        yield false
+    }
+    yield true
+}
+
+export craft file_manager_action_decision(action, filesystem_capability_granted, confirmed) {
+    when kind(action) != "text" or kind(filesystem_capability_granted) != "boolean" or kind(confirmed) != "boolean" {
+        yield "deny-invalid-request"
+    }
+    when action == "open" or action == "preview" or action == "refresh" or action == "search" {
+        yield "dispatch-read-only-filesystem-service"
+    }
+    when action == "copy" or action == "move" or action == "rename" or action == "delete" {
+        when filesystem_capability_granted != true {
+            yield "deny-filesystem-capability"
+        }
+        when confirmed != true {
+            yield "deny-explicit-confirmation"
+        }
+        yield "dispatch-filesystem-mutation"
+    }
+    yield "deny-unknown-action"
+}
+
+export craft file_manager_selection_valid(selected_count, maximum_count) {
+    when kind(selected_count) != "number" or kind(maximum_count) != "number" {
+        yield false
+    }
+    when selected_count < 0 or maximum_count < 1 or selected_count > maximum_count or maximum_count > 128 {
+        yield false
+    }
+    yield true
+}

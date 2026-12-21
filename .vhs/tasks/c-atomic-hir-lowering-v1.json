@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "c-atomic-hir-lowering-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "c",
+  "selected_languages": ["c"],
+  "rationale": "The native C17 HIR lowering boundary stages its bounded result and publishes caller-owned output only after complete semantic success."
+}

@@ -16,7 +16,8 @@
     "declarations": {
       "make": "immutable",
       "vary": "mutable",
-      "change": "reassign-nearest-visible-mutable-binding"
+      "change": "reassign-nearest-visible-mutable-binding",
+      "typed_binding": "make-or-vary-name-colon-fixed-width-type"
     },
     "function": "craft",
     "return": "yield",
@@ -27,7 +28,8 @@
       "each",
       "loop while"
     ],
-    "localized_aliases": "exact-token-mapping"
+    "localized_aliases": "exact-token-mapping",
+    "morph": "module-level multi-role concept declaration; explicit role selection with ::"
   },
   "semantics": {
     "evaluation_order": "left-to-right",
@@ -44,6 +46,25 @@
       "modulo": "floor-based-sign-convention",
       "floating_result": "must-be-finite",
       "integer_overflow": "not-yet-standardized; treewalk uses arbitrary-precision host integers and native AOT uses checked signed i64"
+    },
+    "fixed_width_binding": {
+      "supported_types": [
+        "i8",
+        "u8",
+        "i16",
+        "u16",
+        "i32",
+        "u32",
+        "i64",
+        "u64"
+      ],
+      "initialization_and_reassignment": "checked-range-and-exact-type",
+      "arithmetic": "checked-overflow-and-matching-fixed-width-operands",
+      "reference_engines": [
+        "treewalk",
+        "bytecode_vm"
+      ],
+      "native_aot_parity": "not-claimed"
     }
   },
   "typing": {
@@ -60,7 +81,7 @@
         "value",
         "children"
       ],
-      "span_encoding": "half-open source codepoint offsets in bootstrap v1; UTF-8 byte spans and UTF-16 projection are pending"
+      "span_encoding": "reference lexer stores half-open code-point start/end plus UTF-8 byte_start/byte_end; self-hosted bootstrap Span/SourceMap remain code-point-only; unified cross-backend SourceMap and LSP UTF-16 projection are pending"
     }
   },
   "ir": {
@@ -111,11 +132,40 @@
       "status": "planned"
     }
   },
+  "morph": {
+    "contract": "reaper.morph/v1",
+    "roles": ["noun", "adjective", "verb", "adverb", "participle", "gerund", "pronoun", "numeral"],
+    "value_role_syntax": "role := expression",
+    "callable_role_syntax": "role(parameters) [-> Type] [effects(...)] { ... }",
+    "selection": "MorphConcept::role",
+    "dispatch": "explicit-role-selection; no semantic guessing or implicit word-to-function conversion",
+    "pipeline_compatibility": ":: remains the pipeline operator unless its left operand is a MorphConcept",
+    "implemented": {
+      "parser": true, "treewalk_runtime": true, "static_typechecker": true,
+      "bytecode_vm": false, "native_c17_parser": false,
+      "typed_ir_lowering": false, "self_hosted_compiler": false
+    }
+  },
   "safety": {
     "implicit_filesystem_authority": false,
     "implicit_network_authority": false,
     "implicit_process_authority": false,
     "implicit_physical_hardware_authority": false,
     "native_ffi": "explicit-opt-in-and-versioned-abi"
+  },
+  "extensions": {
+    "zdmo": {
+      "contract": "reaper.zdmo-semantics/v1",
+      "source": "language/zdmo.v1.json",
+      "documentation": "docs/ZDMO_SEMANTIC_EXTENSION_V1.md",
+      "executable_operators": [
+        "+-",
+        "--",
+        "=+",
+        "=$="
+      ],
+      "compatibility": "additive-v1-extension",
+      "implementation_boundary": "treewalk-and-vm-full; native-aot-i64-for-plus-minus-and-double-dash; c17-core-contracts-for-all-four"
+    }
   }
 }

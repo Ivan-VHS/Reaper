@@ -1,0 +1,347 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/product-portfolio-report.v1.schema.json",
+  "title": "Reaper Product Portfolio Report v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "workspace",
+    "summary",
+    "projects",
+    "financial_assumptions"
+  ],
+  "properties": {
+    "schema": {
+      "const": "reaper.product-portfolio-report/v1"
+    },
+    "version": {
+      "const": 1
+    },
+    "workspace": {
+      "type": "string",
+      "minLength": 1
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project_count",
+        "average_maturity_score",
+        "average_market_readiness",
+        "stage_counts",
+        "projects_with_quality_profiles",
+        "projects_with_market_profiles",
+        "open_gap_count"
+      ],
+      "properties": {
+        "project_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "average_maturity_score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "average_market_readiness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "stage_counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "projects_with_quality_profiles": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "projects_with_market_profiles": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "open_gap_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "projects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "repository",
+          "domain",
+          "category",
+          "summary",
+          "scores",
+          "stage",
+          "gaps",
+          "sections",
+          "segments",
+          "proof_points",
+          "non_claims",
+          "proposed_offers",
+          "profiles",
+          "local_path"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "repository": {
+            "type": "string",
+            "minLength": 1
+          },
+          "domain": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "scores": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "quality",
+              "execution",
+              "commercial_controls",
+              "overall_maturity",
+              "market_readiness"
+            ],
+            "properties": {
+              "quality": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "execution": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "commercial_controls": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "overall_maturity": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "market_readiness": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "stage": {
+            "enum": [
+              "profile-incomplete",
+              "engineering-expansion",
+              "product-packaging",
+              "commercial-release-candidate"
+            ]
+          },
+          "gaps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "id",
+                "dimension_or_status",
+                "status",
+                "action"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "criterion",
+                    "commercial_gate"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "dimension_or_status": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "number",
+                "path",
+                "purpose"
+              ],
+              "properties": {
+                "number": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "purpose": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "segments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "audience",
+                "need",
+                "value"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "audience": {
+                  "type": "string"
+                },
+                "need": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "proof_points": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "non_claims": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "proposed_offers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "tier",
+                "eligibility",
+                "status",
+                "scope"
+              ],
+              "properties": {
+                "tier": {
+                  "enum": [
+                    "Core",
+                    "Professional",
+                    "Enterprise"
+                  ]
+                },
+                "eligibility": {
+                  "type": "string"
+                },
+                "status": {
+                  "const": "proposal"
+                },
+                "scope": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "profiles": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "market_development",
+              "quality_commercial"
+            ],
+            "properties": {
+              "market_development": {
+                "type": "boolean"
+              },
+              "quality_commercial": {
+                "type": "boolean"
+              }
+            }
+          },
+          "local_path": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "financial_assumptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "prices_published",
+        "revenue_claimed",
+        "market_demand_claimed",
+        "valuation_calculated",
+        "note"
+      ],
+      "properties": {
+        "prices_published": {
+          "const": false
+        },
+        "revenue_claimed": {
+          "const": false
+        },
+        "market_demand_claimed": {
+          "const": false
+        },
+        "valuation_calculated": {
+          "const": false
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}
