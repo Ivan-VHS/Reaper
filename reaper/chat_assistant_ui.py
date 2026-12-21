@@ -52,7 +52,7 @@ class ReaperChatWindow:
         ttk.Label(header, text="Reaper Chat", style="PaneTitle.TLabel").pack(side="left")
         self.train_button = ttk.Button(
             header,
-            text="Обучить RVoid на проекте…",
+            text="Обучить RVoid Transformer…",
             command=self.train_on_project,
         )
         self.train_button.pack(side="right", padx=(0, 8))
@@ -196,7 +196,7 @@ class ReaperChatWindow:
         if root is None or not Path(root).is_dir():
             selected = filedialog.askdirectory(
                 parent=self.window,
-                title="Выбрать локальный проект для обучения RVoid",
+                title="Выбрать локальный проект для обучения RVoid Transformer",
             )
             if not selected:
                 return
@@ -204,7 +204,7 @@ class ReaperChatWindow:
         else:
             root = Path(root)
         if not messagebox.askyesno(
-            "Обучение RVoid Code",
+            "Обучение RVoid Transformer",
             "RVoid локально проиндексирует исходники выбранной папки и сохранит веса "
             "в пользовательскую папку Reaper. Данные не отправляются по сети. "
             "Продолжить?\n\n" + str(root),
@@ -215,11 +215,11 @@ class ReaperChatWindow:
         self.busy = True
         self.send_button.configure(state="disabled")
         self.train_button.configure(state="disabled")
-        self.status_var.set("RVoid обучается на локальных исходниках…")
+        self.status_var.set("RVoid Transformer обучается на локальных исходниках…")
 
         def worker() -> None:
             try:
-                report, artifact, info = self.assistant.train_project(str(root))
+                report, artifact, info = self.assistant.train_transformer_project(str(root), steps=40)
             except Exception as error:
                 self.results.put(("error", f"RVoid training: {type(error).__name__}: {error}"))
             else:
@@ -237,16 +237,17 @@ class ReaperChatWindow:
                 if kind == "trained":
                     report, artifact, info, root = payload
                     message = (
-                        "RVoid Code обновлён локальным корпусом проекта.\n"
+                        "RVoid Transformer обучен на локальном корпусе проекта.\n"
                         f"Проект: {root}\n"
-                        f"Документов: {report.documents}; токенов: {report.tokens}; "
-                        f"словарь: {report.vocabulary}; контекстов: {report.contexts}; "
-                        f"пропущено файлов: {report.skipped_files}\n"
-                        f"SHA-256: {report.model_sha256}\n"
-                        f"Артефакт: {artifact}"
+                        f"Документов: {report.documents}; байт-токенов: {report.training_tokens}; "
+                        f"шагов AdamW: {report.steps}; начальный loss: {report.initial_loss:.4f}; "
+                        f"итоговый loss: {report.final_loss:.4f}; validation loss: {report.validation_loss:.4f}\n"
+                        f"Backend: {info.get('tensor_backend')}; параметры: {info.get('parameters')}\n"
+                        f"SHA-256: {report.checkpoint_sha256}\n"
+                        f"Checkpoint: {artifact}"
                     )
                     self._append_message("RVOID · ОБУЧЕНИЕ ЗАВЕРШЕНО", message)
-                    self.status_var.set("Локальная модель RVoid обучена и сохранена.")
+                    self.status_var.set("Локальный RVoid Transformer обучен и сохранён.")
                     continue
                 if kind == "error":
                     self.status_var.set("Локальная операция остановлена")
