@@ -1,0 +1,93 @@
+{
+  "schema": "covenant.panopticon-input.v1",
+  "source": "manual_fixture",
+  "captured_at": "2026-12-13T08:30:00Z",
+  "repositories": [
+    {
+      "provider": "github",
+      "owner": "Ivan-VHS",
+      "name": "Reaper",
+      "revision": "4cfb0a4bae6edd41d9e111eaa19ef5d23d251e5f",
+      "units": [
+        {
+          "path": "stdlib/covenant_core.rpr",
+          "kind": "Library",
+          "version": "0.1.0",
+          "lifecycle": "Alpha",
+          "contract_ref": "covenant.contract/panopticon-input/v1",
+          "dependencies": ["examples/applications/covenant_core.rpr"],
+          "language": "Reaper",
+          "license": "Apache-2.0",
+          "build_state": "not-run",
+          "docs_state": "present",
+          "required_env_names": []
+        },
+        {
+          "path": "examples/applications/covenant_core.rpr",
+          "kind": "Script",
+          "version": "0.1.0",
+          "lifecycle": "Beta",
+          "contract_ref": "",
+          "dependencies": ["stdlib/covenant_core.rpr"],
+          "language": "Reaper",
+          "license": "Apache-2.0",
+          "build_state": "not-run",
+          "docs_state": "present",
+          "required_env_names": ["GITHUB_TOKEN"]
+        },
+        {
+          "path": "tests/covenant_core_stage1.rpr",
+          "kind": "Script",
+          "version": "0.1.0",
+          "lifecycle": "Stable",
+          "contract_ref": "",
+          "dependencies": ["src/not-found.rpr"],
+          "language": "Reaper",
+          "license": "Apache-2.0",
+          "build_state": "not-run",
+          "docs_state": "present",
+          "required_env_names": []
+        },
+        {
+          "path": "stdlib/covenant_core.rpr",
+          "kind": "Library",
+          "version": "0.0.9",
+          "lifecycle": "Alpha",
+          "contract_ref": "",
+          "dependencies": [],
+          "language": "Reaper",
+          "license": "Apache-2.0",
+          "build_state": "not-run",
+          "docs_state": "present",
+          "required_env_names": []
+        },
+        {
+          "path": "examples/applications/secret_patrol.rpr",
+          "kind": "Script",
+          "version": "0.1.0",
+          "lifecycle": "Preview",
+          "contract_ref": "",
+          "dependencies": [],
+          "language": "Reaper",
+          "license": "Apache-2.0",
+          "build_state": "unknown",
+          "docs_state": "missing",
+          "required_env_names": []
+        },
+        {
+          "path": "docs/COVENANT_CORE_STAGE1.md",
+          "kind": "Documentation",
+          "version": "0.1.0",
+          "lifecycle": "Stable",
+          "contract_ref": "",
+          "dependencies": [],
+          "language": "Markdown",
+          "license": "Apache-2.0",
+          "build_state": "not-applicable",
+          "docs_state": "present",
+          "required_env_names": []
+        }
+      ]
+    }
+  ]
+}

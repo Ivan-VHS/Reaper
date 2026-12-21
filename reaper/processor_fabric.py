@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 
 from .semantic_graph import SemanticGraph, SemanticNode
+from .semantic_store import SemanticGraphStore, SemanticSnapshot
 
 
 class ProcessorFabricTypedIRError(ValueError):
@@ -396,3 +397,68 @@ def lower_processor_fabric(
             "hardware_access_performed": False
         }
     }
+
+
+def lower_and_persist_processor_fabric(
+    import_report: Mapping[str, Any],
+    source_bytes: bytes,
+    *,
+    semantic_bindings: Mapping[str, ProcessorSemanticBinding],
+    resource_bindings: Mapping[int, ProcessorResourceBinding],
+    snapshot_store: SemanticGraphStore,
+    source_id: str,
+    expected_revision: int,
+    granted_effects: Sequence[str] = (),
+) -> tuple[dict[str, Any], SemanticSnapshot]:
+    """Validate a Pytyliki PPF import, then explicitly persist its Reaper graph.
+
+    No storage write occurs until the ordinary lowering path has verified the
+    source digest, topology generation, resource bindings, effect grants,
+    typed input ports and final SemanticGraph. Revision conflicts propagate to
+    the caller so it can reload the current head instead of overwriting it.
+    """
+    if not isinstance(snapshot_store, SemanticGraphStore):
+        raise TypeError("snapshot_store must be a SemanticGraphStore")
+
+    lowered = lower_processor_fabric(
+        import_report,
+        source_bytes,
+        semantic_bindings=semantic_bindings,
+        resource_bindings=resource_bindings,
+        granted_effects=granted_effects,
+    )
+    verification = lowered["verification"]
+    required_evidence = (
+        "source_digest_verified",
+        "topology_generation_verified",
+        "fabric_graph_verified",
+        "types_verified",
+        "effects_verified",
+        "ownership_verified",
+        "semantic_graph_verified",
+        "typed_semantic_graph_emitted",
+    )
+    missing = [name for name in required_evidence if verification.get(name) is not True]
+    if missing:
+        _fail(
+            "RPR-PFT-0052",
+            "snapshot admission requires verified lowering evidence: " + ", ".join(missing),
+        )
+    if (
+        verification.get("execution_performed") is not False
+        or verification.get("hardware_access_performed") is not False
+    ):
+        _fail("RPR-PFT-0053", "snapshot admission cannot follow execution or hardware access")
+
+    try:
+        graph = SemanticGraph.from_dict(lowered["semantic_graph"])
+    except (TypeError, ValueError) as error:
+        _fail("RPR-PFT-0054", f"lowered graph failed snapshot revalidation: {error}")
+
+    snapshot = snapshot_store.commit(
+        source_id,
+        lowered["source"]["sha256"],
+        graph,
+        expected_revision=expected_revision,
+    )
+    return lowered, snapshot

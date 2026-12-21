@@ -1,0 +1,29 @@
+# Shared typed-result envelope for all ecosystem adapters.
+# Shape: [status, value, error_code, message].
+
+export craft result_ok(value) {
+    yield ["ok", value, "", ""]
+}
+
+export craft result_err(code, message) {
+    when kind(code) != "text" or size(trim(code)) == 0 {
+        yield ["error", nothing, "invalid_error_code", "error code must be non-empty text"]
+    }
+    when kind(message) != "text" {
+        yield ["error", nothing, "invalid_error_message", "error message must be text"]
+    }
+    yield ["error", nothing, code, message]
+}
+
+export craft result_is_valid(value) {
+    when kind(value) != "list" or size(value) != 4 {
+        yield false
+    }
+    when value[0] == "ok" {
+        yield value[2] == "" and value[3] == ""
+    }
+    when value[0] == "error" {
+        yield kind(value[2]) == "text" and size(trim(value[2])) > 0 and kind(value[3]) == "text"
+    }
+    yield false
+}

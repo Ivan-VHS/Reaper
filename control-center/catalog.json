@@ -17,6 +17,12 @@
       "title": "Системные приложения",
       "items": [
         {
+          "name": "Reaper Applet Deck",
+          "path": "mini-apps/index.html",
+          "detail": "Отдельная оболочка над 19 обработчиками Reaper Application Suite.",
+          "status": "host"
+        },
+        {
           "name": "Studio Experience",
           "path": "applications/studio_experience/main.rpr",
           "detail": "Сценарии IDE-среды.",

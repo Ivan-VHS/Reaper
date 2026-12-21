@@ -5,8 +5,9 @@ switch its input profile without creating a second language implementation.
 
 ## Directives
 
-The default profile is `classic` syntax with English diagnostics. Directives
-apply from their own line onward:
+The default syntax mode is `classic`. Diagnostic locale follows the selected
+file profile: `.rpr` defaults to English, while `.most-uk` and `.ka` default to
+Ukrainian. Directives apply from their own line onward:
 
 ```reaper
 @use mode=flow locale=en
@@ -23,12 +24,36 @@ The long form accepts `mode=classic|flow` and
 `most` selects the Russian-language MOST profile while retaining its own
 profile identity in token metadata and diagnostics.
 Existing Russian keyword aliases remain accepted for backward compatibility.
-New Ukrainian keyword aliases are enabled only under `locale=uk`, so common
-short identifiers such as `у` and `і` are not newly reserved elsewhere.
+The `.ka` profile (`profile_id=ka`, version `1.0.0`) enables the exact Ukrainian
+keyword aliases by extension and defaults diagnostics to `uk`, without requiring
+a directive. `.most-uk` also defaults to Ukrainian. An explicit `@locale` changes
+diagnostic language but does not replace the selected profile or its keyword map.
+Ukrainian short aliases such as `у` and `і` remain ordinary identifiers in
+non-Ukrainian files; no content-based guessing or implicit reservation is used.
 
 Invalid directives fail immediately with a source location. Directive lines
 are masked with same-length whitespace before normal parsing, so line,
 column and absolute offsets continue to refer to the user's original file.
+
+## KA — україномовний профіль
+
+Файл `.ka` автоматично вибирає профіль `ka` версії `1.0.0`. Він використовує той самий
+парсер Reaper, канонічний AST, перевірку типів, семантичний IR і runtime.
+Профіль змінює лише точні написання ключових слів і типову мову діагностики.
+
+```ka
+функція подвоїти(значення) {
+    повернути значення * 2
+}
+
+нехай результат := подвоїти(21)
+вивести результат
+```
+
+Повний перелік підтримуваних слів і межі реалізації наведено у
+[специфікації українського профілю KA v1](KA_UKRAINIAN_PROFILE_V1.md).
+Нативний C17-модуль виконує лише точну лексичну нормалізацію та не означає,
+що нативний C-парсер уже приймає повні програми `.ka`.
 
 ## Flow composition
 

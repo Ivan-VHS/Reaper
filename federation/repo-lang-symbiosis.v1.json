@@ -1,0 +1,986 @@
+{
+  "schema": "ivan-vhs.repo-lang-symbiosis.registry.v1",
+  "version": "1.0.0",
+  "authority": "Ivan-VHS/Reaper",
+  "policy": {
+    "model": "proposal-first-reviewed-build-time",
+    "live_grammar_mutation": false,
+    "automatic_apply": false,
+    "cross_repo_sync": "explicit-versioned-contracts-only",
+    "default_effects": [
+      "pure"
+    ],
+    "forbidden_effects": [
+      "live-runtime",
+      "network",
+      "privileged",
+      "unreviewed-filesystem-write"
+    ],
+    "extension_states": [
+      "proposed",
+      "reviewed",
+      "accepted",
+      "rejected"
+    ]
+  },
+  "profiles": [
+    {
+      "schema": "ivan-vhs.repo-lang-symbiosis.profile.v1",
+      "version": "1.0.0",
+      "repository": {
+        "id": "pytyliki",
+        "full_name": "Ivan-VHS/Pytyliki",
+        "project_name": "Pytyliki"
+      },
+      "role": "C11 processor diagnostics and repeatable measurement toolkit",
+      "language_surfaces": [
+        {
+          "name": "C11",
+          "kind": "native-language",
+          "maturity": "implemented",
+          "role": "Processor inventory, bounded workloads and measurement primitives"
+        },
+        {
+          "name": "Reaper policy input",
+          "kind": "policy-adapter",
+          "maturity": "partial",
+          "role": "CI-only policy checks over versioned records"
+        }
+      ],
+      "domain": {
+        "id": "processor-diagnostics",
+        "summary": "Read-only host processor profiling and bounded, repeatable CPU, memory and numerical measurement."
+      },
+      "language_to_repository": {
+        "status": "implemented",
+        "contracts": [
+          {
+            "id": "pytyliki.c11.processor-profile.v1",
+            "summary": "Expose processor identity, topology, memory and reported ISA facts through bounded C11 APIs.",
+            "binding": "native-c11-api",
+            "maturity": "implemented",
+            "evidence": [
+              "README.md"
+            ]
+          }
+        ]
+      },
+      "repository_to_language": {
+        "status": "partial",
+        "target_surfaces": [
+          "Reaper policy source"
+        ],
+        "exports": [
+          {
+            "id": "repo.processor.profile",
+            "summary": "Expose bounded processor and measurement records to Reaper policy checks; measurement execution stays native.",
+            "binding": "versioned-json-report",
+            "maturity": "partial",
+            "evidence": [
+              "README.md"
+            ]
+          }
+        ]
+      },
+      "task_evolution": {
+        "mode": "proposal-first",
+        "live_grammar_mutation": false,
+        "apply_stage": "reviewed-build-time",
+        "required_evidence": [
+          "base_revision",
+          "patch_sha256",
+          "conformance_test_ids",
+          "review_evidence_id"
+        ]
+      }
+    },
+    {
+      "schema": "ivan-vhs.repo-lang-symbiosis.profile.v1",
+      "version": "1.0.0",
+      "repository": {
+        "id": "reaper",
+        "full_name": "Ivan-VHS/Reaper",
+        "project_name": "Reaper"
+      },
+      "role": "Flow-first programming language, semantic core and compiler toolchain",
+      "language_surfaces": [
+        {
+          "name": "Reaper (.rpr)",
+          "kind": "programming-language",
+          "maturity": "implemented",
+          "role": "Canonical flow-first language and semantics"
+        },
+        {
+          "name": "Python 3.10+",
+          "kind": "reference-runtime",
+          "maturity": "implemented",
+          "role": "Current compatibility/reference host"
+        },
+        {
+          "name": "C17",
+          "kind": "native-backend",
+          "maturity": "partial",
+          "role": "Checked native subset; not complete backend parity"
+        }
+      ],
+      "domain": {
+        "id": "language-toolchain",
+        "summary": "Reaper grammar, canonical semantics, reference runtime, IR, compiler passes and bounded native backends."
+      },
+      "language_to_repository": {
+        "status": "implemented",
+        "contracts": [
+          {
+            "id": "reaper.repository-os.v1",
+            "summary": "Represent repository identities, contracts, evidence, KnowledgeIR, PlanIR and compatibility policy.",
+            "binding": "Reaper-native-policy-module",
+            "maturity": "implemented",
+            "evidence": [
+              "README.md"
+            ]
+          }
+        ]
+      },
+      "repository_to_language": {
+        "status": "partial",
+        "target_surfaces": [
+          "Reaper .rpr policy modules",
+          "Reaper typed contracts"
+        ],
+        "exports": [
+          {
+            "id": "repo.symbiosis.profile",
+            "summary": "Project repository APIs into versioned typed contracts; do not generate executable function bodies from strings.",
+            "binding": "Reaper-native-policy-module",
+            "maturity": "partial",
+            "evidence": [
+              "README.md"
+            ]
+          }
+        ]
+      },
+      "task_evolution": {
+        "mode": "proposal-first",
+        "live_grammar_mutation": false,
+        "apply_stage": "reviewed-build-time",
+        "required_evidence": [
+          "base_revision",
+          "patch_sha256",
+          "conformance_test_ids",
+          "review_evidence_id"
+        ]
+      }
+    },
+    {
+      "schema": "ivan-vhs.repo-lang-symbiosis.profile.v1",
+      "version": "1.0.0",
+      "repository": {
+        "id": "oplague",
+        "full_name": "Ivan-VHS/OPlague",
+        "project_name": "OPlague"
+      },
+      "role": "Read-only hardware inventory and driver-package evidence analysis",
+      "language_surfaces": [
+        {
+          "name": "OPL v1",
+          "kind": "inspection-language",
+          "maturity": "implemented",
+          "role": "Typed bounded inspection plans"
+        },
+        {
+          "name": "Rust / Slint",
+          "kind": "native-application",
+          "maturity": "implemented",
+          "role": "Desktop and inspection services"
+        },
+        {
+          "name": "C / C++",
+          "kind": "native-library",
+          "maturity": "partial",
+          "role": "Native helpers and focused APIs"
+        },
+        {
+          "name": "Python packaging",
+          "kind": "host-adapter",
+          "maturity": "partial",
+          "role": "Release and desktop packaging boundary"
+        }
+      ],
+      "domain": {
+        "id": "hardware-package-evidence",
+        "summary": "Bounded device inventory and driver-package inspection with source-attributed evidence."
+      },
+      "language_to_repository": {
+        "status": "partial",
+        "contracts": [
+          {
+            "id": "oplague.opl.inspection-plan.v1",
+            "summary": "Describe bounded read-only device and package inspection operations.",
+            "binding": "OPL-plan-and-evidence",
+            "maturity": "partial",
+            "evidence": [
+              "README.md"
+            ]
+          }
+        ]
+      },
+      "repository_to_language": {
+        "status": "partial",
+        "target_surfaces": [
+          "OPL v1",
+          "Reaper policy input"
+        ],
+        "exports": [
+          {
+            "id": "repo.device.snapshot",
+            "summary": "Expose normalized device/package evidence as bounded records; never install or load drivers.",
+            "binding": "bounded-json",
+            "maturity": "partial",
+            "evidence": [
+              "README.md"
+            ]
+          }
+        ]
+      },
+      "task_evolution": {
+        "mode": "proposal-first",
+        "live_grammar_mutation": false,
+        "apply_stage": "reviewed-build-time",
+        "required_evidence": [
+          "base_revision",
+          "patch_sha256",
+          "conformance_test_ids",
+          "review_evidence_id"
+        ]
+      }
+    },
+    {
+      "schema": "ivan-vhs.repo-lang-symbiosis.profile.v1",
+      "version": "1.0.0",
+      "repository": {
+        "id": "ventusample",
+        "full_name": "Ivan-VHS/VentuSample",
+        "project_name": "VentuSample"
+      },
+      "role": "Deterministic offline audio generation and production workstation",
+      "language_surfaces": [
+        {
+          "name": "C++20",
+          "kind": "native-language",
+          "maturity": "implemented",
+          "role": "Core generation and offline orchestration"
+        },
+        {
+          "name": "C11",
+          "kind": "native-language",
+          "maturity": "implemented",
+          "role": "DSP primitives and native components"
+        },
+        {
+          "name": "Reaper C17 ABI",
+          "kind": "optional-interop",
+          "maturity": "partial",
+          "role": "Optional deterministic control calculations"
+        }
+      ],
+      "domain": {
+        "id": "offline-audio-generation",
+        "summary": "Seeded offline rendering, sample processing, pack metadata and native DSP engines."
+      },
+      "language_to_repository": {
+        "status": "implemented",
+        "contracts": [
+          {
+            "id": "ventusample.offline-render.v1",
+            "summary": "Create deterministic offline loops, chops, beats and asset metadata from bounded profiles.",
+            "binding": "native-offline-engine",
+            "maturity": "implemented",
+            "evidence": [
+              "README.md"
+            ]
+          }
+        ]
+      },
+      "repository_to_language": {
+        "status": "partial",
+        "target_surfaces": [
+          "Reaper C17 expression ABI",
+          "bounded JSON pack input"
+        ],
+        "exports": [
+          {
+            "id": "repo.ventusample.pack",
+            "summary": "Expose deterministic pack and control metadata; keep the Reaper bridge out of real-time audio/DSP callbacks.",
+            "binding": "bounded-json",
+            "maturity": "partial",
+            "evidence": [
+              "README.md"
+            ]
+          }
+        ]
+      },
+      "task_evolution": {
+        "mode": "proposal-first",
+        "live_grammar_mutation": false,
+        "apply_stage": "reviewed-build-time",
+        "required_evidence": [
+          "base_revision",
+          "patch_sha256",
+          "conformance_test_ids",
+          "review_evidence_id"
+        ]
+      }
+    },
+    {
+      "schema": "ivan-vhs.repo-lang-symbiosis.profile.v1",
+      "version": "1.0.0",
+      "repository": {
+        "id": "duck",
+        "full_name": "Ivan-VHS/DAK",
+        "project_name": "Duck OS"
+      },
+      "role": "Experimental x86_64 operating-system foundation and host desktop surfaces",
+      "language_surfaces": [
+        {
+          "name": "C",
+          "kind": "native-language",
+          "maturity": "implemented",
+          "role": "Kernel and native platform foundations"
+        },
+        {
+          "name": "C++ / Qt",
+          "kind": "native-application",
+          "maturity": "implemented",
+          "role": "Host desktop and workbench"
+        },
+        {
+          "name": "HTML / CSS / JavaScript",
+          "kind": "host-ui",
+          "maturity": "implemented",
+          "role": "Browser and mobile shell surfaces"
+        },
+        {
+          "name": "Reaper policy",
+          "kind": "policy-source",
+          "maturity": "partial",
+          "role": "User-space source and contract checks"
+        }
+      ],
+      "domain": {
+        "id": "duck-os-platform",
+        "summary": "Kernel foundations, native platform contracts and MORA desktop/mobile host surfaces."
+      },
+      "language_to_repository": {
+        "status": "partial",
+        "contracts": [
+          {
+            "id": "duck.native-system-contracts.v1",
+            "summary": "Represent bounded boot, memory, capability and audit facts through native contracts.",
+            "binding": "native-c-abi",
+            "maturity": "partial",
+            "evidence": [
+              "README.md"
+            ]
+          }
+        ]
+      },
+      "repository_to_language": {
+        "status": "partial",
+        "target_surfaces": [
+          "Reaper policy source",
+          "C/C++ system contracts"
+        ],
+        "exports": [
+          {
+            "id": "repo.duck.boot-audit",
+            "summary": "Expose boot and system-contract metadata as bounded user-space evidence; no kernel authority is granted.",
+            "binding": "bounded-json",
+            "maturity": "partial",
+            "evidence": [
+              "README.md"
+            ]
+          }
+        ]
+      },
+      "task_evolution": {
+        "mode": "proposal-first",
+        "live_grammar_mutation": false,
+        "apply_stage": "reviewed-build-time",
+        "required_evidence": [
+          "base_revision",
+          "patch_sha256",
+          "conformance_test_ids",
+          "review_evidence_id"
+        ]
+      }
+    },
+    {
+      "schema": "ivan-vhs.repo-lang-symbiosis.profile.v1",
+      "version": "1.0.0",
+      "repository": {
+        "id": "kaskad",
+        "full_name": "Ivan-VHS/Kaskad",
+        "project_name": "Kaskad"
+      },
+      "role": "Mathematical research repository for the K3 positional system",
+      "language_surfaces": [
+        {
+          "name": "K3 positional notation",
+          "kind": "domain-language",
+          "maturity": "implemented",
+          "role": "Canonical finite positional representation and operations"
+        },
+        {
+          "name": "Python",
+          "kind": "reference-package",
+          "maturity": "implemented",
+          "role": "Exact finite K3 reference implementation"
+        },
+        {
+          "name": "C",
+          "kind": "native-tools",
+          "maturity": "partial",
+          "role": "Native research utilities"
+        }
+      ],
+      "domain": {
+        "id": "k3-mathematical-research",
+        "summary": "Definitions, formal claims, proof obligations, counterexamples and reproducible finite computation."
+      },
+      "language_to_repository": {
+        "status": "implemented",
+        "contracts": [
+          {
+            "id": "kaskad.k3.syntax.v1",
+            "summary": "Define canonical K3 finite representations and operations with reproducible evidence.",
+            "binding": "k3-parser-and-arithmetic",
+            "maturity": "implemented",
+            "evidence": [
+              "README.md"
+            ]
+          }
+        ]
+      },
+      "repository_to_language": {
+        "status": "specified_only",
+        "target_surfaces": [
+          "Reaper mathematical-artifact input"
+        ],
+        "exports": [
+          {
+            "id": "repo.kaskad.math-artifact",
+            "summary": "Expose definitions, assumptions and finite evidence as immutable mathematical artifacts; no runtime dependency.",
+            "binding": "mathematical-artifact",
+            "maturity": "specified_only",
+            "evidence": [
+              "README.md"
+            ]
+          }
+        ]
+      },
+      "task_evolution": {
+        "mode": "proposal-first",
+        "live_grammar_mutation": false,
+        "apply_stage": "reviewed-build-time",
+        "required_evidence": [
+          "base_revision",
+          "patch_sha256",
+          "conformance_test_ids",
+          "review_evidence_id"
+        ]
+      }
+    },
+    {
+      "schema": "ivan-vhs.repo-lang-symbiosis.profile.v1",
+      "version": "1.0.0",
+      "repository": {
+        "id": "memento",
+        "full_name": "Ivan-VHS/MEMENTO",
+        "project_name": "MEMENTO"
+      },
+      "role": "Local-first task and context contracts built around RIFT",
+      "language_surfaces": [
+        {
+          "name": "RIFT",
+          "kind": "typed-record-contract",
+          "maturity": "implemented",
+          "role": "Versioned task, memo and alert records"
+        },
+        {
+          "name": "C11",
+          "kind": "native-language",
+          "maturity": "implemented",
+          "role": "Native persistence and record APIs"
+        },
+        {
+          "name": "C++17 / Qt 6",
+          "kind": "native-application",
+          "maturity": "implemented",
+          "role": "Desktop record workflows"
+        }
+      ],
+      "domain": {
+        "id": "local-first-context-records",
+        "summary": "Typed versioned task/memo/alert records, deterministic projections and local persistence."
+      },
+      "language_to_repository": {
+        "status": "implemented",
+        "contracts": [
+          {
+            "id": "memento.rift.sticker.v1",
+            "summary": "Constrain record identity, lifecycle, revision and bounded metadata through RIFT contracts.",
+            "binding": "rift-record-contract",
+            "maturity": "implemented",
+            "evidence": [
+              "README.md"
+            ]
+          }
+        ]
+      },
+      "repository_to_language": {
+        "status": "planned",
+        "target_surfaces": [
+          "Reaper KnowledgeIR / PlanIR"
+        ],
+        "exports": [
+          {
+            "id": "repo.memento.rift-record",
+            "summary": "Project typed local records as knowledge/evidence nodes without adding cloud sync or a second persistence owner.",
+            "binding": "bounded-json",
+            "maturity": "planned",
+            "evidence": [
+              "README.md"
+            ]
+          }
+        ]
+      },
+      "task_evolution": {
+        "mode": "proposal-first",
+        "live_grammar_mutation": false,
+        "apply_stage": "reviewed-build-time",
+        "required_evidence": [
+          "base_revision",
+          "patch_sha256",
+          "conformance_test_ids",
+          "review_evidence_id"
+        ]
+      }
+    },
+    {
+      "schema": "ivan-vhs.repo-lang-symbiosis.profile.v1",
+      "version": "1.0.0",
+      "repository": {
+        "id": "sam",
+        "full_name": "Ivan-VHS/SAM",
+        "project_name": "SAM — Safe Auto-Merge"
+      },
+      "role": "Polyglot policy and merge-queue control plane",
+      "language_surfaces": [
+        {
+          "name": "Reaper",
+          "kind": "canonical-policy-language",
+          "maturity": "implemented",
+          "role": "Canonical readable merge-policy contract"
+        },
+        {
+          "name": "C# / TypeScript / Go / Rust",
+          "kind": "policy-adapters",
+          "maturity": "partial",
+          "role": "Mirrored eligibility and queue planning"
+        },
+        {
+          "name": "Kotlin / Swift / PHP / SQL / Bash / Lua / Zig / Haskell / Erlang",
+          "kind": "policy-adapters",
+          "maturity": "partial",
+          "role": "Additional policy and storage adapters"
+        }
+      ],
+      "domain": {
+        "id": "safe-auto-merge",
+        "summary": "Fail-closed PR eligibility, speculative queue planning and provider-side auto-merge requests."
+      },
+      "language_to_repository": {
+        "status": "partial",
+        "contracts": [
+          {
+            "id": "sam.reaper-policy.v1",
+            "summary": "Define the canonical fail-closed eligibility policy and its stable reason codes.",
+            "binding": "canonical-policy-and-adapters",
+            "maturity": "partial",
+            "evidence": [
+              "README.md"
+            ]
+          }
+        ]
+      },
+      "repository_to_language": {
+        "status": "partial",
+        "target_surfaces": [
+          "Reaper policy modules",
+          "polyglot policy adapters"
+        ],
+        "exports": [
+          {
+            "id": "repo.sam.merge-eligibility",
+            "summary": "Expose deterministic PR eligibility and reason codes; provider-side merge remains a separately gated effect.",
+            "binding": "reaper-policy",
+            "maturity": "partial",
+            "evidence": [
+              "README.md"
+            ]
+          }
+        ]
+      },
+      "task_evolution": {
+        "mode": "proposal-first",
+        "live_grammar_mutation": false,
+        "apply_stage": "reviewed-build-time",
+        "required_evidence": [
+          "base_revision",
+          "patch_sha256",
+          "conformance_test_ids",
+          "review_evidence_id"
+        ]
+      }
+    },
+    {
+      "schema": "ivan-vhs.repo-lang-symbiosis.profile.v1",
+      "version": "1.0.0",
+      "repository": {
+        "id": "ynifed",
+        "full_name": "Ivan-VHS/Ynifed",
+        "project_name": "Ynifed"
+      },
+      "role": "YNI federation language, YNQ data language and contract-proof compiler prototype",
+      "language_surfaces": [
+        {
+          "name": "YNI v1",
+          "kind": "federation-language",
+          "maturity": "implemented",
+          "role": "C11 lexer/parser, graph validator and read-only tracer"
+        },
+        {
+          "name": "YNQ",
+          "kind": "data-language",
+          "maturity": "partial",
+          "role": "Typed storage and bounded deterministic probes"
+        },
+        {
+          "name": "Reaper (.rpr)",
+          "kind": "application-query-language",
+          "maturity": "partial",
+          "role": "Nexus catalogue and query plans"
+        },
+        {
+          "name": "Python",
+          "kind": "legacy-host",
+          "maturity": "implemented",
+          "role": "Legacy archive and proof-compiler frontend"
+        }
+      ],
+      "domain": {
+        "id": "federated-contracts-and-decision-archive",
+        "summary": "Repository federation, typed storage declarations, query plans and decision history."
+      },
+      "language_to_repository": {
+        "status": "implemented",
+        "contracts": [
+          {
+            "id": "ynifed.yni.v1",
+            "summary": "Validate typed repository identities and bounded federation relationship graphs.",
+            "binding": "native-c11-compiler",
+            "maturity": "implemented",
+            "evidence": [
+              "README.md"
+            ]
+          }
+        ]
+      },
+      "repository_to_language": {
+        "status": "partial",
+        "target_surfaces": [
+          "Reaper Nexus (.rpr)",
+          "YNI / YNQ contracts"
+        ],
+        "exports": [
+          {
+            "id": "repo.ynifed.nexus-query",
+            "summary": "Expose provider/consumer catalogues and query plans through Reaper-owned Nexus contracts.",
+            "binding": "reaper-module",
+            "maturity": "partial",
+            "evidence": [
+              "README.md"
+            ]
+          }
+        ]
+      },
+      "task_evolution": {
+        "mode": "proposal-first",
+        "live_grammar_mutation": false,
+        "apply_stage": "reviewed-build-time",
+        "required_evidence": [
+          "base_revision",
+          "patch_sha256",
+          "conformance_test_ids",
+          "review_evidence_id"
+        ]
+      }
+    },
+    {
+      "schema": "ivan-vhs.repo-lang-symbiosis.profile.v1",
+      "version": "1.0.0",
+      "repository": {
+        "id": "kungen",
+        "full_name": "Ivan-VHS/Kungen",
+        "project_name": "KUNGEN"
+      },
+      "role": "Okinawan New-School Shotokan methodology, school and digital textbook",
+      "language_surfaces": [
+        {
+          "name": "KUNGEN method records",
+          "kind": "domain-language",
+          "maturity": "implemented",
+          "role": "Structured curriculum, technique and lesson terminology"
+        },
+        {
+          "name": "Markdown / JSON",
+          "kind": "documentation-format",
+          "maturity": "implemented",
+          "role": "Doctrine, learning modules and structured references"
+        }
+      ],
+      "domain": {
+        "id": "kungen-karate-methodology",
+        "summary": "Authorial curriculum with an explicit separation of historical sources and school-specific synthesis."
+      },
+      "language_to_repository": {
+        "status": "implemented",
+        "contracts": [
+          {
+            "id": "kungen.core-method.v1",
+            "summary": "Preserve the declared roles and hierarchy of Kihon, Kata, Kumite and Feathers in methodology records.",
+            "binding": "methodology-records",
+            "maturity": "implemented",
+            "evidence": [
+              "README.md"
+            ]
+          }
+        ]
+      },
+      "repository_to_language": {
+        "status": "specified_only",
+        "target_surfaces": [
+          "Reaper KnowledgeIR"
+        ],
+        "exports": [
+          {
+            "id": "repo.kungen.method-record",
+            "summary": "Expose curriculum and lesson references as evidence-backed knowledge records; no executable combat runtime is introduced.",
+            "binding": "knowledge-record",
+            "maturity": "specified_only",
+            "evidence": [
+              "README.md"
+            ]
+          }
+        ]
+      },
+      "task_evolution": {
+        "mode": "proposal-first",
+        "live_grammar_mutation": false,
+        "apply_stage": "reviewed-build-time",
+        "required_evidence": [
+          "base_revision",
+          "patch_sha256",
+          "conformance_test_ids",
+          "review_evidence_id"
+        ]
+      }
+    }
+  ],
+  "peer_contracts": [
+    {
+      "from": "reaper",
+      "to": "pytyliki",
+      "transport": "native-ffi",
+      "interface": "pytyliki.c-abi.v1",
+      "maturity": "implemented",
+      "scope": "Optional typed C ABI integration; exact library selection and capability are required."
+    },
+    {
+      "from": "pytyliki",
+      "to": "reaper",
+      "transport": "native-ffi",
+      "interface": "pytyliki.c-abi.v1",
+      "maturity": "implemented",
+      "scope": "Bounded processor facts and measurement evidence are consumed through versioned contracts."
+    },
+    {
+      "from": "reaper",
+      "to": "oplague",
+      "transport": "bounded-json",
+      "interface": "oplague.device-snapshot.v1",
+      "maturity": "implemented",
+      "scope": "Read-only device snapshot comparison; no driver mutation or compatibility verdict."
+    },
+    {
+      "from": "oplague",
+      "to": "reaper",
+      "transport": "native-ffi",
+      "interface": "oplague.integer-expression.v1",
+      "maturity": "partial",
+      "scope": "Optional validated ordinal aggregation only; no device control."
+    },
+    {
+      "from": "pytyliki",
+      "to": "oplague",
+      "transport": "native-ffi",
+      "interface": "pytyliki.c-abi.v1",
+      "maturity": "implemented",
+      "scope": "Shared native diagnostic ABI where explicitly selected."
+    },
+    {
+      "from": "oplague",
+      "to": "pytyliki",
+      "transport": "native-ffi",
+      "interface": "pytyliki.c-abi.v1",
+      "maturity": "implemented",
+      "scope": "Shared native diagnostic ABI where explicitly selected."
+    },
+    {
+      "from": "reaper",
+      "to": "ventusample",
+      "transport": "bounded-json",
+      "interface": "ventusample.pack.v1",
+      "maturity": "specified_only",
+      "scope": "Offline pack/render metadata only; not a real-time DSP dependency."
+    },
+    {
+      "from": "ventusample",
+      "to": "reaper",
+      "transport": "native-ffi",
+      "interface": "ventusample.integer-expression.v1",
+      "maturity": "partial",
+      "scope": "Deterministic offline control/preset arithmetic only; excluded from audio callbacks and DSP."
+    },
+    {
+      "from": "duck",
+      "to": "reaper",
+      "transport": "bounded-json",
+      "interface": "duck.hardware-inventory.v1",
+      "maturity": "partial",
+      "scope": "User-space system inventory and audit evidence only."
+    },
+    {
+      "from": "reaper",
+      "to": "duck",
+      "transport": "reaper-contract",
+      "interface": "reaper.duck-toolchain.v1",
+      "maturity": "planned",
+      "scope": "Reaper policy/source checks in user space; no kernel privilege."
+    },
+    {
+      "from": "duck",
+      "to": "pytyliki",
+      "transport": "git-submodule-pin",
+      "interface": "pytyliki.source-pin.v1",
+      "maturity": "source_pinned_only",
+      "scope": "Immutable source pin only; not an executable integration."
+    },
+    {
+      "from": "ventusample",
+      "to": "duck",
+      "transport": "git-submodule-pin",
+      "interface": "ventusample.source-pin.v1",
+      "maturity": "source_pinned_only",
+      "scope": "Immutable source pin only; not an executable integration."
+    },
+    {
+      "from": "oplague",
+      "to": "duck",
+      "transport": "bounded-json",
+      "interface": "oplague.gpu-telemetry.v1",
+      "maturity": "partial",
+      "scope": "Read-only telemetry metadata; no device control."
+    },
+    {
+      "from": "reaper",
+      "to": "kaskad",
+      "transport": "mathematical-artifact",
+      "interface": "reaper.kaskad.math-input.v1",
+      "maturity": "planned",
+      "scope": "Immutable definitions and computational evidence only."
+    },
+    {
+      "from": "kaskad",
+      "to": "reaper",
+      "transport": "mathematical-artifact",
+      "interface": "kaskad.reaper.math-evidence.v1",
+      "maturity": "planned",
+      "scope": "Definitions, assumptions and finite evidence; no runtime or build dependency."
+    },
+    {
+      "from": "reaper",
+      "to": "memento",
+      "transport": "bounded-json",
+      "interface": "memento.rift.knowledge.v1",
+      "maturity": "planned",
+      "scope": "Read-only task/memo/alert record projection into KnowledgeIR."
+    },
+    {
+      "from": "memento",
+      "to": "reaper",
+      "transport": "bounded-json",
+      "interface": "reaper.memento.contracts.v1",
+      "maturity": "planned",
+      "scope": "Typed local records only; MEMENTO remains the persistence owner."
+    },
+    {
+      "from": "reaper",
+      "to": "sam",
+      "transport": "reaper-policy",
+      "interface": "sam.merge-policy.v1",
+      "maturity": "partial",
+      "scope": "Canonical decision contract is Reaper-owned; provider adapter retains GitHub side effects."
+    },
+    {
+      "from": "sam",
+      "to": "reaper",
+      "transport": "reaper-policy",
+      "interface": "sam.policy-adapter.v1",
+      "maturity": "partial",
+      "scope": "Policy and reason-code projection; no immediate merge authority."
+    },
+    {
+      "from": "reaper",
+      "to": "ynifed",
+      "transport": "reaper-module",
+      "interface": "ynifed.nexus.query.v1",
+      "maturity": "partial",
+      "scope": "Reaper-owned Nexus application/query contracts."
+    },
+    {
+      "from": "ynifed",
+      "to": "reaper",
+      "transport": "reaper-module",
+      "interface": "ynifed.c11.contracts.v1",
+      "maturity": "partial",
+      "scope": "YNI/YNQ data contracts exposed as bounded records."
+    },
+    {
+      "from": "reaper",
+      "to": "kungen",
+      "transport": "knowledge-record",
+      "interface": "kungen.method-record.v1",
+      "maturity": "specified_only",
+      "scope": "Curriculum and methodology references only; no executable language runtime."
+    },
+    {
+      "from": "kungen",
+      "to": "reaper",
+      "transport": "knowledge-record",
+      "interface": "reaper.kungen.method-evidence.v1",
+      "maturity": "specified_only",
+      "scope": "Evidence-backed method records; no executable technique or combat automation."
+    }
+  ]
+}

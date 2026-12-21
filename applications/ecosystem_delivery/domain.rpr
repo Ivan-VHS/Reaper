@@ -1,0 +1,167 @@
+# Nine-repository delivery fabric — Reaper-owned policy and orchestration.
+# This module records ownership and admission decisions; it never pretends that
+# a metadata contract is proof that a native adapter or backend is executable.
+
+export make DELIVERY_SCHEMA := "vhs.reaper-ecosystem-delivery.v1"
+export make DELIVERY_VERSION := "1.0.0"
+export make REPOSITORY_NAMES := ["Reaper", "Pytyliki", "OPlague", "Ynifed", "SAM", "MEMENTO", "Kaskad", "DAK", "VentuSample"]
+export make DELIVERY_STATES := ["proposed", "ready", "in_progress", "verified", "blocked", "superseded"]
+
+export make REPOSITORY_MATRIX := [
+    ["Reaper", "language-platform", "compiler-runtime-and-typed-ir", "Reaper", "general-language-and-application-policy", "reaper.application.v1", "compiler-ir-verifier-native-aot-bootstrap"],
+    ["Pytyliki", "native-workstation", "bounded-native-mechanisms", "Pytyliki", "hardware-native-read-only-by-default", "pytyliki.native.v1", "native-abi-resource-boundary-conformance"],
+    ["OPlague", "inspection-workbench", "static-device-package-inspectors", "OPlague", "read-only-device-and-package-evidence", "oplague.inspection.v1", "provenance-bounds-static-inspection"],
+    ["Ynifed", "federation-contracts", "YNI-native-front-end-and-archive-adapter", "Ynifed", "typed-peer-contracts-and-impact-traces", "ynifed.federation.v1", "manifest-parse-contract-provenance"],
+    ["SAM", "merge-control-plane", "github-auto-merge-host-adapter", "SAM", "fail-closed-merge-eligibility", "sam.merge-gate.v1", "checks-review-approval-audit"],
+    ["MEMENTO", "rift-attention-workspace", "capsule-local-persistence-adapter", "MEMENTO", "typed-state-and-deterministic-workflow", "memento.rift.v2", "state-replay-migration-recovery"],
+    ["Kaskad", "research-workbench", "bounded-exact-computation", "Kaskad", "research-index-and-evidence-assembly", "kaskad.research.v1", "proof-computation-provenance-separation"],
+    ["DAK", "os-application-layer", "DAK-kernel-and-Pytyliki-native-ABI", "DAK", "Reaper-user-space-policy-and-orchestration", "dak.application.v1", "native-abi-boot-kernel-contracts"],
+    ["VentuSample", "offline-audio-workstation", "specialized-C++20-DSP-engine", "VentuSample", "Reaper-session-preset-render-orchestration", "ventusample.offline-audio.v1", "golden-audio-deterministic-render-parity"]
+]
+
+export craft repository_record_valid(record) {
+    when kind(record) != "list" or size(record) != 7 { yield false }
+    each field in record {
+        when kind(field) != "text" or size(trim(field)) == 0 { yield false }
+    }
+    when not contains(REPOSITORY_NAMES, record[0]) { yield false }
+    yield true
+}
+
+export craft repository_matrix_valid(records) {
+    when kind(records) != "list" or size(records) != 9 { yield false }
+    vary seen := []
+    each record in records {
+        when not repository_record_valid(record) { yield false }
+        when contains(seen, record[0]) { yield false }
+        change seen := push(seen, record[0])
+    }
+    each name in REPOSITORY_NAMES {
+        when not contains(seen, name) { yield false }
+    }
+    yield true
+}
+
+export craft owner_boundary_valid(repository, requested_operation) {
+    when kind(repository) != "text" or kind(requested_operation) != "text" { yield false }
+    when not contains(REPOSITORY_NAMES, repository) { yield false }
+    when repository == "OPlague" {
+        yield requested_operation == "inspect.read" or requested_operation == "evidence.export.local" or requested_operation == "policy.validate"
+    }
+    when repository == "VentuSample" {
+        yield requested_operation == "session.orchestrate" or requested_operation == "preset.validate" or requested_operation == "render.offline.request"
+    }
+    when repository == "DAK" {
+        yield requested_operation == "application.policy" or requested_operation == "capability.admission" or requested_operation == "kernel.contract.inspect"
+    }
+    when repository == "Pytyliki" {
+        yield requested_operation == "native.inspect" or requested_operation == "bounded.compute" or requested_operation == "abi.request"
+    }
+    when repository == "Kaskad" {
+        yield requested_operation == "research.index" or requested_operation == "claim.validate" or requested_operation == "evidence.assemble"
+    }
+    yield requested_operation == "contract.validate" or requested_operation == "workflow.orchestrate" or requested_operation == "decision.record" or requested_operation == "policy.validate"
+}
+
+export craft adapter_admission(repository, adapter_verified, contract_matches, scope_valid, budget_valid) {
+    when kind(repository) != "text" or not contains(REPOSITORY_NAMES, repository) { yield "DENY_UNKNOWN_REPOSITORY" }
+    when kind(adapter_verified) != "boolean" or kind(contract_matches) != "boolean" or kind(scope_valid) != "boolean" or kind(budget_valid) != "boolean" { yield "DENY_MALFORMED_ADMISSION" }
+    when adapter_verified != true { yield "DENY_UNVERIFIED_ADAPTER" }
+    when contract_matches != true { yield "DENY_CONTRACT_VERSION_MISMATCH" }
+    when scope_valid != true { yield "DENY_CAPABILITY_SCOPE" }
+    when budget_valid != true { yield "DENY_RESOURCE_BUDGET" }
+    yield "ADMIT_POLICY_REQUEST_ONLY"
+}
+
+export craft native_path_state(frontend, typed_ir, verifier, optimizer, backend, object_writer, loader, runtime, bootstrap) {
+    when frontend != true { yield "frontend-incomplete" }
+    when typed_ir != true { yield "typed-ir-incomplete" }
+    when verifier != true { yield "verifier-incomplete" }
+    when optimizer != true { yield "optimizer-incomplete" }
+    when backend != true { yield "backend-incomplete" }
+    when object_writer != true { yield "object-writer-incomplete" }
+    when loader != true { yield "loader-incomplete" }
+    when runtime != true { yield "runtime-incomplete" }
+    when bootstrap != true { yield "bootstrap-incomplete" }
+    yield "eligible-for-independent-end-to-end-review"
+}
+
+export craft delivery_release_gate(compiler, typed_ir, verifier, optimizer, runtime, bootstrap, native_abi, app_contracts, cross_repo_tests) {
+    when kind(compiler) != "boolean" or kind(typed_ir) != "boolean" or kind(verifier) != "boolean" or kind(optimizer) != "boolean" or kind(runtime) != "boolean" or kind(bootstrap) != "boolean" or kind(native_abi) != "boolean" or kind(app_contracts) != "boolean" or kind(cross_repo_tests) != "boolean" {
+        yield "BLOCKED_MALFORMED_EVIDENCE"
+    }
+    when compiler != true { yield "BLOCKED_COMPILER" }
+    when typed_ir != true { yield "BLOCKED_TYPED_IR" }
+    when verifier != true { yield "BLOCKED_VERIFIER" }
+    when optimizer != true { yield "BLOCKED_OPTIMIZER" }
+    when runtime != true { yield "BLOCKED_RUNTIME" }
+    when bootstrap != true { yield "BLOCKED_BOOTSTRAP" }
+    when native_abi != true { yield "BLOCKED_NATIVE_ABI" }
+    when app_contracts != true { yield "BLOCKED_APPLICATION_CONTRACTS" }
+    when cross_repo_tests != true { yield "BLOCKED_CROSS_REPOSITORY_TESTS" }
+    yield "READY_FOR_INDEPENDENT_RELEASE_REVIEW"
+}
+
+export craft task_record_valid(task) {
+    when kind(task) != "list" or size(task) != 5 { yield false }
+    when kind(task[0]) != "text" or size(trim(task[0])) == 0 { yield false }
+    when kind(task[1]) != "text" or not contains(REPOSITORY_NAMES, task[1]) { yield false }
+    when kind(task[2]) != "list" or size(task[2]) > 32 { yield false }
+    when kind(task[3]) != "text" or size(trim(task[3])) == 0 { yield false }
+    when kind(task[4]) != "text" or not contains(DELIVERY_STATES, task[4]) { yield false }
+    each dependency in task[2] {
+        when kind(dependency) != "text" or size(trim(dependency)) == 0 or dependency == task[0] { yield false }
+    }
+    yield true
+}
+
+export craft task_dependencies_satisfied(task, tasks) {
+    when not task_record_valid(task) or kind(tasks) != "list" { yield false }
+    each dependency in task[2] {
+        vary found := false
+        each candidate in tasks {
+            when task_record_valid(candidate) and candidate[0] == dependency {
+                change found := true
+                when candidate[4] != "verified" { yield false }
+            }
+        }
+        when found != true { yield false }
+    }
+    yield true
+}
+
+export craft task_plan_valid(tasks) {
+    when kind(tasks) != "list" or size(tasks) > 256 { yield false }
+    vary seen := []
+    each task in tasks {
+        when not task_record_valid(task) { yield false }
+        when contains(seen, task[0]) { yield false }
+        change seen := push(seen, task[0])
+    }
+    each task in tasks {
+        each dependency in task[2] {
+            when not contains(seen, dependency) { yield false }
+        }
+        when task[4] == "ready" and not task_dependencies_satisfied(task, tasks) { yield false }
+    }
+    yield true
+}
+
+export craft task_transition_valid(current_state, next_state) {
+    when not contains(DELIVERY_STATES, current_state) or not contains(DELIVERY_STATES, next_state) { yield false }
+    when current_state == "proposed" and (next_state == "ready" or next_state == "blocked") { yield true }
+    when current_state == "ready" and (next_state == "in_progress" or next_state == "blocked") { yield true }
+    when current_state == "in_progress" and (next_state == "verified" or next_state == "blocked") { yield true }
+    when current_state == "blocked" and (next_state == "ready" or next_state == "superseded") { yield true }
+    yield false
+}
+
+export craft evidence_record_valid(record) {
+    when kind(record) != "list" or size(record) != 5 { yield false }
+    when kind(record[0]) != "text" or size(trim(record[0])) == 0 { yield false }
+    when kind(record[1]) != "text" or not contains(["test", "build", "abi", "benchmark", "review", "source"], record[1]) { yield false }
+    when kind(record[2]) != "text" or size(record[2]) != 71 { yield false }
+    when kind(record[3]) != "text" or not contains(["observed", "verified", "blocked"], record[3]) { yield false }
+    when kind(record[4]) != "text" or size(trim(record[4])) == 0 { yield false }
+    yield true
+}
