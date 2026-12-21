@@ -274,14 +274,14 @@ class ReaperStudio(tk.Tk):
         ttk.Label(title_stack, text="REAPER STUDIO", style="BrandTitle.TLabel").pack(anchor="w")
         ttk.Label(
             title_stack,
-            text="LANGUAGE WORKBENCH  /  EXECUTION  /  DEBUG",
+            text="ЯЗЫКОВАЯ СРЕДА  /  ВЫПОЛНЕНИЕ  /  ОТЛАДКА",
             style="BrandMeta.TLabel",
         ).pack(anchor="w", pady=(1, 0))
         right = ttk.Frame(header, style="BrandHeader.TFrame")
         right.pack(side="right", anchor="center")
         ttk.Label(
             right,
-            text="LOCAL WORKSPACE",
+            text="ЛОКАЛЬНЫЙ ПРОЕКТ",
             style="BrandMeta.TLabel",
         ).pack(anchor="e")
         self.brand_mark = mark
@@ -724,7 +724,7 @@ class ReaperStudio(tk.Tk):
             row.pack(fill="x")
             return row
 
-        project_group = make_group(bar, "PROJECT")
+        project_group = make_group(bar, "ПРОЕКТ")
         for label, command in (
             ("Создать", self.new_file),
             ("Открыть", self.open_file),
@@ -739,7 +739,7 @@ class ReaperStudio(tk.Tk):
                 style="Toolbar.TButton",
             ).pack(side="left", padx=(0, 4))
 
-        analysis_group = make_group(bar, "ANALYZE")
+        analysis_group = make_group(bar, "АНАЛИЗ")
         ttk.Button(
             analysis_group,
             text="Проверить",
@@ -753,7 +753,7 @@ class ReaperStudio(tk.Tk):
             style="Toolbar.TButton",
         ).pack(side="left")
 
-        execute_group = make_group(bar, "EXECUTION")
+        execute_group = make_group(bar, "ЗАПУСК")
         ttk.Button(
             execute_group,
             text="▶ Запустить",
@@ -773,7 +773,7 @@ class ReaperStudio(tk.Tk):
             style="Toolbar.TButton",
         ).pack(side="left")
 
-        runtime_group = make_group(bar, "RUNTIME")
+        runtime_group = make_group(bar, "СРЕДА")
         runtime_menu = self._make_menu(runtime_group)
         runtime_menu.add_command(label="Запустить JavaScript", command=self.run_node_source)
         runtime_menu.add_command(label="Проверить JavaScript", command=self.check_node_source)
@@ -795,7 +795,7 @@ class ReaperStudio(tk.Tk):
         self.file_label = tk.StringVar(value="Untitled.rpr")
         badge = ttk.Frame(bar, style="ToolbarGroup.TFrame", padding=(9, 7))
         badge.pack(side="right", padx=(8, 0), fill="y")
-        ttk.Label(badge, text="ACTIVE FILE", style="ToolbarGroupLabel.TLabel").pack(anchor="w")
+        ttk.Label(badge, text="АКТИВНЫЙ ФАЙЛ", style="ToolbarGroupLabel.TLabel").pack(anchor="w")
         ttk.Label(
             badge,
             textvariable=self.file_label,
@@ -812,8 +812,8 @@ class ReaperStudio(tk.Tk):
 
         project_header = ttk.Frame(project, style="PaneHeader.TFrame", padding=(12, 9))
         project_header.pack(fill="x", padx=6, pady=(6, 4))
-        ttk.Label(project_header, text="PROJECT EXPLORER", style="PaneHeaderTitle.TLabel").pack(anchor="w")
-        ttk.Label(project_header, text="FOLDERS  /  FILES", style="PaneHeaderMeta.TLabel").pack(anchor="w", pady=(2, 0))
+        ttk.Label(project_header, text="ОБЗОР ПРОЕКТА", style="PaneHeaderTitle.TLabel").pack(anchor="w")
+        ttk.Label(project_header, text="ПАПКИ  /  ФАЙЛЫ", style="PaneHeaderMeta.TLabel").pack(anchor="w", pady=(2, 0))
 
         self.project_tree = ttk.Treeview(
             project,
@@ -831,19 +831,19 @@ class ReaperStudio(tk.Tk):
         )
         ttk.Label(
             self.project_empty,
-            text="No project open",
+            text="Проект не открыт",
             style="EmptyTitle.TLabel",
         ).pack(anchor="w")
         ttk.Label(
             self.project_empty,
-            text="Open a folder to inspect source files, modules and tests.",
+            text="Откройте папку, чтобы увидеть исходники, модули и тесты.",
             style="EmptyBody.TLabel",
             wraplength=210,
             justify="left",
         ).pack(anchor="w", pady=(7, 13))
         ttk.Button(
             self.project_empty,
-            text="Open project folder",
+            text="Открыть папку проекта",
             command=self.open_folder,
             style="Primary.TButton",
         ).pack(fill="x")
@@ -860,7 +860,7 @@ class ReaperStudio(tk.Tk):
         editor_header.pack(fill="x", padx=5, pady=(5, 4))
         ttk.Label(
             editor_header,
-            text="SOURCE EDITOR",
+            text="РЕДАКТОР ИСХОДНОГО КОДА",
             style="PaneHeaderTitle.TLabel",
         ).pack(side="left")
         self.editor_meta = tk.StringVar(value="UNTITLED.RPR  ·  UTF-8 / LF")
@@ -920,12 +920,12 @@ class ReaperStudio(tk.Tk):
         output_header.pack(fill="x", padx=5, pady=(5, 4))
         ttk.Label(
             output_header,
-            text="OUTPUT / DEBUG",
+            text="ВЫВОД / ОТЛАДКА",
             style="PaneHeaderTitle.TLabel",
         ).pack(side="left")
         ttk.Label(
             output_header,
-            text="RUN LOG  ·  VARIABLES  ·  DIAGNOSTICS",
+            text="ЖУРНАЛ  ·  ПЕРЕМЕННЫЕ  ·  ДИАГНОСТИКА",
             style="PaneHeaderMeta.TLabel",
         ).pack(side="left", padx=(12, 0))
         ttk.Button(
