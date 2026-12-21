@@ -1,7 +1,9 @@
 # Reaper cross-repository language unification v1
 
-**Status:** normative integration contract for the initial repository inventory; adapter implementations are tracked separately  
-**Snapshot:** 9 December 2026  
+> **Migration policy update (11 December 2026):** Reaper is now the only target source language for repository-owned executable behavior across all nine repositories. This document continues to describe domain ownership and adapter boundaries; it no longer authorizes permanent foreign-language application/system implementations. See the [Reaper-only source migration standard](REAPER_ONLY_SOURCE_MIGRATION_V1.md).
+
+**Status:** domain-adapter contract; the source-language target is superseded by [Reaper-only source migration v1](REAPER_ONLY_SOURCE_MIGRATION_V1.md)  
+**Snapshot:** 11 December 2026  
 **Machine-readable map:** `language/ecosystem-domain-map.v1.json`  
 **Schema:** `schemas/ecosystem-domain-map.v1.schema.json`
 
@@ -102,6 +104,10 @@ YNI and YNF remain owner-language surfaces and are not a fifth general-purpose R
 Use `std.records.rift` for typed task, memo and alert records, and `std.workspace` for local snapshots, graph relations, bounded history and lifecycle transitions.
 
 Preserve schema versions, optimistic revision checks, terminal lifecycle rules and snapshot recovery behavior. Local persistence is not cloud synchronization. Clock-based notification projection must remain separate from delivery or scheduling until an explicit host adapter exists.
+
+### 4.8 SAM — neural events and memory records
+
+Use `std.neuro` for bounded neural-event envelopes and typed memory-record validation. The first Reaper adapter checks record shape, bounded scores and deterministic weighted aggregation. SAM retains ownership of its Go orchestrator, Python cognitive engine, native C memory layer, Lua support and persistence contracts. Passing a Reaper record check does not execute, train or reproduce the SAM cognitive runtime.
 
 ## 5. Shared types and effects
 

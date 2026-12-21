@@ -9,14 +9,14 @@
     "canonical_specification": "docs/LANGUAGE_CANON.md",
     "machine_contract": "language/language-canon.v1.json",
     "flow_operator": "::",
-    "policy": "one canonical grammar and semantic core; domain features are typed modules and adapters, not new keyword dialects",
+    "policy": "One canonical Reaper grammar and semantic core. All repository-owned application, system, GUI, CLI, test and tooling logic is targeted for Reaper source; other source languages are transitional migration inputs, not permanent implementation languages.",
     "keyword_extension_policy": "no new keywords are promoted by this registry"
   },
   "integration_model": {
     "kind": "canonical_language_with_typed_domain_adapters",
     "module_namespace_prefix": "std",
     "module_resolution_status": "proposed namespaces are contract identifiers; they are not automatically importable runtime modules",
-    "foreign_source_policy": "preserve owner repository, source language, licensing, ABI and execution model; use a versioned adapter and canonical Reaper values",
+    "foreign_source_policy": "Migrate all repository-owned executable behavior to Reaper while preserving repository ownership, third-party licenses, public ABIs, persistent formats and execution boundaries. Legacy source is retained only during verified differential migration; external dependencies are not rewritten or copied.",
     "maturity_values": [
       "implemented",
       "partial",

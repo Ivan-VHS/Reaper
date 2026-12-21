@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:reaper:macro-expansion:v1",
+  "title": "Reaper Hygienic Macro Expansion Record v1",
+  "description": "Deterministic expansion provenance. The macro expander operates on syntax trees, never on unrestricted source text.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "expansion_id",
+    "macro_id",
+    "definition",
+    "invocation",
+    "hygiene_mark",
+    "expanded_tree_digest",
+    "budget"
+  ],
+  "properties": {
+    "schema": {
+      "const": "reaper.macro-expansion.v1"
+    },
+    "expansion_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "macro_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "definition": {
+      "$ref": "#/$defs/location"
+    },
+    "invocation": {
+      "$ref": "#/$defs/location"
+    },
+    "hygiene_mark": {
+      "type": "string",
+      "minLength": 1
+    },
+    "expansion_parent": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "expanded_tree_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "exposed_names": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "captured_names": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_depth",
+        "max_nodes",
+        "max_steps"
+      ],
+      "properties": {
+        "max_depth": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_nodes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_steps": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  },
+  "$defs": {
+    "location": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "start_byte",
+        "end_byte"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "start_byte": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end_byte": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

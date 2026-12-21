@@ -1,8 +1,8 @@
-"""Registry and safe local services for Reaper's integrated product ecosystem.
+"""Registry and bounded local services for Reaper's integrated product ecosystem.
 
 All products are in-process capabilities of Reaper, not separate applications.
-The registry is descriptive; each service below performs bounded inspection and
-never executes arbitrary project code or silently mutates user files.
+Registered services are invoked explicitly; workflow side effects require their
+own approval contract and never execute arbitrary project code or shell commands.
 """
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ class ProductSpec:
 
 PRODUCTS: tuple[ProductSpec, ...] = (
     ProductSpec("Operandu", "Data & logic", "Typed values, expressions and transformations.", ("value validation", "schema inspection", "expression metadata"), "inspect_value"),
-    ProductSpec("Dropaul", "Actions & workflows", "Action composition, event routing and bounded workflow planning.", ("workflow graph validation", "dependency ordering", "dry-run planning"), "plan_workflow"),
+    ProductSpec("Dropaul", "Actions & workflows", "Approved deterministic orchestration of registered Reaper product operations.", ("workflow graph validation", "dependency ordering", "registered-operation execution", "failure and skip reporting"), "plan_workflow"),
     ProductSpec("Zdoro", "Integrity & diagnostics", "Workspace health, consistency and diagnostic reporting.", ("workspace inspection", "missing-file detection", "integrity summary"), "inspect_workspace"),
     ProductSpec("Pyemont", "Development", "Project structure, source inventory and module construction support.", ("source inventory", "module discovery", "project manifest"), "inspect_project"),
     ProductSpec("Dilly", "Interface & experience", "UI token and interface-contract consistency.", ("design token lint", "label inventory", "theme contract checks"), "lint_design_tokens"),
@@ -118,10 +118,21 @@ def inspect_value(value: Any, *, max_depth: int = 32, max_items: int = 100_000) 
     return walk(value, 0)
 
 
-def plan_workflow(steps: list[dict[str, Any]]) -> dict[str, Any]:
-    """Validate a declarative DAG and return a deterministic dry-run order."""
+def plan_workflow(
+    steps: list[dict[str, Any]],
+    *,
+    execute: bool = False,
+    approval: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Plan a workflow or execute its registered Reaper product operations.
+
+    Execution is opt-in, serial and limited to run_product's first-party
+    operation registry. No arbitrary callbacks, imports or shell commands run.
+    """
     if not isinstance(steps, list) or len(steps) > 10_000:
         raise ProductError("workflow must be a list of at most 10000 steps")
+    if not isinstance(execute, bool):
+        raise ProductError("execute must be a boolean")
     by_id: dict[str, dict[str, Any]] = {}
     for step in steps:
         if not isinstance(step, dict):
@@ -134,6 +145,8 @@ def plan_workflow(steps: list[dict[str, Any]]) -> dict[str, Any]:
             raise ProductError(f"duplicate workflow step id: {step_id}")
         if not isinstance(deps, list) or not all(isinstance(dep, str) for dep in deps):
             raise ProductError(f"depends_on for {step_id} must be a string list")
+        if len(set(deps)) != len(deps):
+            raise ProductError(f"depends_on for {step_id} contains duplicates")
         by_id[step_id] = step
     incoming = {key: set(step.get("depends_on", [])) for key, step in by_id.items()}
     for key, deps in incoming.items():
@@ -155,7 +168,85 @@ def plan_workflow(steps: list[dict[str, Any]]) -> dict[str, Any]:
     if len(order) != len(by_id):
         cyclic = sorted(key for key, deps in incoming.items() if deps)
         raise ProductError(f"workflow contains a dependency cycle: {', '.join(cyclic)}")
-    return {"valid": True, "dry_run": True, "step_count": len(order), "execution_order": order}
+
+    result: dict[str, Any] = {
+        "valid": True,
+        "dry_run": not execute,
+        "step_count": len(order),
+        "execution_order": order,
+        "execution_performed": False,
+    }
+    if not execute:
+        return result
+    if len(order) > 256:
+        raise ProductError("executable workflows are limited to 256 steps")
+    if not isinstance(approval, dict) or set(approval) != {"approved", "scope", "acknowledged_risks"}:
+        raise ProductError("execution requires an exact approval object")
+    if approval.get("approved") is not True or approval.get("acknowledged_risks") is not True:
+        raise ProductError("explicit workflow approval and risk acknowledgement are required")
+    if approval.get("scope") != "registered-product-operations":
+        raise ProductError("approval.scope must be registered-product-operations")
+
+    outputs: dict[str, Any] = {}
+    execution: list[dict[str, Any]] = []
+    for position, step_id in enumerate(order):
+        step = by_id[step_id]
+        product = step.get("product")
+        operation = step.get("operation")
+        payload = step.get("payload", {})
+        if not isinstance(product, str) or not product.strip():
+            raise ProductError(f"workflow step {step_id} requires a product name")
+        if product.casefold() == "dropaul":
+            raise ProductError("Dropaul cannot recursively execute itself")
+        if not isinstance(operation, str) or not operation.strip():
+            raise ProductError(f"workflow step {step_id} requires an operation")
+        if not isinstance(payload, dict):
+            raise ProductError(f"workflow step {step_id} payload must be an object")
+        try:
+            output = run_product(product, operation, **payload)
+        except Exception as error:
+            execution.append({
+                "step_id": step_id,
+                "product": product,
+                "operation": operation,
+                "status": "failed",
+                "error_type": type(error).__name__,
+                "error": str(error)[:1024],
+            })
+            execution.extend(
+                {"step_id": pending, "status": "skipped", "reason": "prior_step_failed"}
+                for pending in order[position + 1:]
+            )
+            result.update({
+                "status": "failed",
+                "execution_performed": True,
+                "completed_count": len(outputs),
+                "execution": execution,
+                "results": outputs,
+            })
+            return result
+        outputs[step_id] = output
+        execution.append({
+            "step_id": step_id,
+            "product": product,
+            "operation": operation,
+            "status": "passed",
+            "result": output,
+        })
+    result.update({
+        "status": "passed",
+        "execution_performed": True,
+        "completed_count": len(outputs),
+        "execution": execution,
+        "results": outputs,
+        "execution_policy": {
+            "dispatch": "registered-Reaper-product-operations-only",
+            "arbitrary_callbacks": False,
+            "shell_commands": False,
+            "recursive_dropaul": False,
+        },
+    })
+    return result
 
 
 def inspect_workspace(path: str | Path) -> dict[str, Any]:
