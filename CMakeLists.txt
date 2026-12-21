@@ -287,14 +287,17 @@ else()
     endforeach()
 endif()
 
-# AETHER-2X policy ABI is deliberately separate from privileged platform drivers.
-add_library(reaper_aether_power STATIC src/aether_power.c)
-target_include_directories(reaper_aether_power PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-set_target_properties(reaper_aether_power PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+# Portable C17 tensor reference operations used by Reaper neural and GPU contracts.
+add_library(reaper_tensor_compute STATIC src/tensor_compute.c)
+target_include_directories(reaper_tensor_compute PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(UNIX)
+    target_link_libraries(reaper_tensor_compute PUBLIC m)
+endif()
 if(MSVC)
-    target_compile_options(reaper_aether_power PRIVATE /W4)
+    target_compile_options(reaper_tensor_compute PRIVATE /W4)
 else()
-    target_compile_options(reaper_aether_power PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    target_compile_options(reaper_tensor_compute PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
 add_library(reaper_core STATIC
@@ -306,7 +309,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_ide_source reaper_volt15 reaper_intrinsics)
+target_link_libraries(reaper_core PUBLIC reaper_tensor_compute reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -472,7 +475,7 @@ endif()
 set(_reaper_native_leaf_targets
  reaper_hardware reaper_locale_tag reaper_evolution reaper_prism_plan reaper_token_catalog
  reaper_capability_suite reaper_lineage reaper_architecture
- reaper_snapshot_audit reaper_system_features reaper_volt15 reaper_intrinsics reaper_core
+ reaper_snapshot_audit reaper_system_features reaper_volt15 reaper_intrinsics reaper_tensor_compute reaper_core
 )
 if(MSVC)
  foreach(target IN LISTS _reaper_native_leaf_targets)
@@ -516,6 +519,10 @@ if(REAPER_BUILD_TESTS)
  target_include_directories(reaper-resource-runtime-abi-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
  reaper_enable_native_test_assertions(reaper-resource-runtime-abi-tests)
  add_test(NAME native-resource-runtime-abi-v1 COMMAND reaper-resource-runtime-abi-tests)
+ add_executable(reaper-tensor-compute-tests tests/test_tensor_compute.c)
+ target_link_libraries(reaper-tensor-compute-tests PRIVATE reaper_tensor_compute)
+ reaper_enable_native_test_assertions(reaper-tensor-compute-tests)
+ add_test(NAME native-tensor-compute COMMAND reaper-tensor-compute-tests)
 
  add_executable(reaper-memory-tests tests/test_memory.c)
  target_link_libraries(reaper-memory-tests PRIVATE reaper_memory)
