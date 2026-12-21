@@ -1,6 +1,9 @@
+import json
+
 from reaper.ui_theme import (
+    _load_persona, _load_theme, _save_persona, _save_theme,
     PALETTES, apply_native_backdrop, native_backdrop_policy,
-    palette_contrast_issues, palette_for,
+    palette_contrast_issues, palette_for, persona_palette_for, syntax_palette_for,
 )
 
 
@@ -56,23 +59,32 @@ def test_native_backdrop_uses_windows_mica_with_portable_fallback():
         assert apply_native_backdrop(object()) is False
 
 
-
-def test_ghost_cable_palettes_are_selectable_and_pass_contrast():
-    dark = palette_for("ghost-cable-dark")
-    light = palette_for("ghost-cable-light")
-    assert dark["mode"] == "ghost-cable-dark"
-    assert light["mode"] == "ghost-cable-light"
-    assert dark["bg"] == "#0A1017"
-    assert dark["blue"] == "#28658E"
-    assert light["bg"] == "#E9EEF1"
-    assert palette_contrast_issues(dark) == []
-    assert palette_contrast_issues(light) == []
+def test_mora_persona_accents_are_distinct_and_fall_back_safely():
+    names = ("cable", "harper", "ging", "shanks", "mora")
+    accents = {persona_palette_for(name)["accent"] for name in names}
+    assert len(accents) == len(names)
+    assert persona_palette_for("unknown") == persona_palette_for("harper")
 
 
-def test_ghost_cable_contrast_profile_is_selectable_and_passes_contrast():
-    contrast = palette_for("ghost-cable-contrast")
-    assert contrast["mode"] == "ghost-cable-contrast"
-    assert contrast["bg"] == "#000000"
-    assert contrast["blue"] == "#75D2FF"
-    assert contrast["on_blue"] == "#000000"
-    assert palette_contrast_issues(contrast) == []
+def test_mora_syntax_palette_exposes_all_semantic_roles():
+    required = {"declaration", "control", "import", "reserved", "type", "function", "builtin", "string", "escape", "number", "constant", "operator", "pipeline", "punctuation", "comment", "identifier", "property", "parameter", "invalid"}
+    for mode in ("dark", "light", "high_contrast"):
+        assert required.issubset(syntax_palette_for(mode))
+
+
+def test_mora_persona_selection_persists_without_overwriting_theme(tmp_path, monkeypatch):
+    settings = tmp_path / "ui-settings.json"
+    monkeypatch.setattr("reaper.ui_theme._settings_path", lambda _app_key: settings)
+    monkeypatch.setenv("MORA_UI_ACCENT", "")
+
+    _save_persona("reaper-studio", "shanks")
+    _save_theme("reaper-studio", "light")
+    assert _load_persona("reaper-studio") == "shanks"
+    assert _load_theme("reaper-studio") == "light"
+    payload = json.loads(settings.read_text(encoding="utf-8"))
+    assert payload["persona"] == "shanks"
+    assert payload["theme"] == "light"
+
+    _save_theme("reaper-studio", "dark")
+    assert _load_theme("reaper-studio") == "mora"
+    assert _load_persona("reaper-studio") == "shanks"

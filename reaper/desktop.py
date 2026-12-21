@@ -32,8 +32,8 @@ from reaper.ide_support import SOURCE_EXTENSIONS, highlight_spans, iter_project_
 from reaper.language_service import LanguageService
 from reaper.codex66 import export_json as export_codex66_json
 from reaper.codex66_ui import Codex66Window
-from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences
-from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
+from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences, fade_in_window
+from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, set_persona_accent, syntax_palette_for, toggle_theme
 
 APP_TITLE = "Reaper Studio · Ivan-VHS"
 EDITOR_FONT_MIN = 9
@@ -94,6 +94,7 @@ class ReaperStudio(tk.Tk):
         self._editor_font = tkfont.Font(self, family="Cascadia Code", size=self._editor_font_size)
         self.plugin_manager = PluginManager()
         self._theme_mode = tk.StringVar(value=self._theme_name)
+        self._mora_persona_mode = tk.StringVar(value=getattr(self, "_mora_persona_name", "harper"))
         self.current_file: Path | None = None
         self.project_root: Path | None = None
         self.breakpoints: set[int] = set()
@@ -140,6 +141,12 @@ class ReaperStudio(tk.Tk):
             font=("Segoe UI", 9, "bold"),
             focusthickness=2,
         )
+        palette = getattr(self, "_dak_palette", {})
+        style.configure(
+            "PaneTitle.TLabel", font=(heading_font, 24),
+            foreground=palette.get("persona_accent", palette.get("heading", "#A78BFA")),
+        )
+        style.configure("Toolbar.TButton", padding=(12, 9), focusthickness=3)
 
     def _build_brand_strip(self) -> None:
         """Paint Reaper's MORA gold/mint identity without changing editor layout."""
@@ -281,30 +288,33 @@ class ReaperStudio(tk.Tk):
 
         settings_menu = tk.Menu(menu, tearoff=False)
         for mode, label in (
-            ("light", "MORA Light"), ("dark", "MORA Dark"),
+            ("system", "Системная"),
+            ("light", "MORA Light"),
+            ("mora", "MORA Dark"),
         ):
-            settings_menu.add_radiobutton(
+            view_menu.add_radiobutton(label=label, variable=self._theme_mode, value=mode, command=self.apply_visual_theme)
+        persona_menu = tk.Menu(view_menu, tearoff=False)
+        for name, label in (
+            ("mora", "MORA · базовый"),
+            ("cable", "Cable"),
+            ("harper", "Jack Harper / Призрак"),
+            ("ging", "Ging Freecss"),
+            ("shanks", "Shanks"),
+        ):
+            persona_menu.add_radiobutton(
                 label=label,
-                variable=self._theme_mode,
-                value=mode,
-                command=self.apply_visual_theme,
+                variable=self._mora_persona_mode,
+                value=name,
+                command=self.apply_mora_persona,
             )
-        settings_menu.add_separator()
-        settings_menu.add_command(label="Настройки движения…", command=self.show_motion_settings)
-        settings_menu.add_command(label="Переключить тему", command=self.toggle_ui_theme)
-        menu.add_cascade(label="Настройка", menu=settings_menu)
-
-        help_menu = tk.Menu(menu, tearoff=False)
-        help_menu.add_command(
-            label="О Reaper Studio",
-            command=lambda: messagebox.showinfo(
-                "Reaper Studio",
-                "Среда разработки Reaper: редактор, анализ AST, выполнение, отладка и встроенные профили C.",
-                parent=self,
-            ),
-        )
-        menu.add_cascade(label="Справка и система", menu=help_menu)
-
+        view_menu.add_cascade(label="Акцентное семейство MORA", menu=persona_menu)
+        view_menu.add_separator()
+        view_menu.add_command(label="Увеличить текст редактора", command=lambda: self.adjust_editor_font(1), accelerator="Ctrl++")
+        view_menu.add_command(label="Уменьшить текст редактора", command=lambda: self.adjust_editor_font(-1), accelerator="Ctrl+-")
+        view_menu.add_command(label="Сбросить размер текста", command=self.reset_editor_font, accelerator="Ctrl+0")
+        view_menu.add_separator()
+        view_menu.add_command(label="Настройки движения…", command=self.show_motion_settings)
+        menu.add_cascade(label="Вид", menu=view_menu)
         self.configure(menu=menu)
 
     def _command_palette_shortcut(self, _event: tk.Event | None = None) -> str:
@@ -737,39 +747,46 @@ class ReaperStudio(tk.Tk):
             highlightthickness=1,
         )
 
-        if theme_name == "ghost-cable-dark":
-            syntax = {
-                "keyword": "#73C2F0", "string": "#AFC58A",
-                "number": "#F0BD72", "comment": "#91A0AA",
-            }
-        elif theme_name == "ghost-cable-contrast":
-            syntax = {
-                "keyword": "#75D2FF", "string": "#D3F18B",
-                "number": "#FFD27A", "comment": "#C5C5C5",
-            }
-        elif theme_name == "ghost-cable-light":
-            syntax = {
-                "keyword": "#145F8B", "string": "#4D6B30",
-                "number": "#8A4D0C", "comment": "#60717C",
-            }
-        else:
-            syntax = (
-                {"keyword": "#C4B5FD", "string": "#5EEAD4",
-                 "number": "#FCD34D", "comment": "#A7B4C7"}
-                if dark else
-                {"keyword": "#6D28D9", "string": "#0F766E",
-                 "number": "#92400E", "comment": "#64748B"}
-            )
-        for token, color in syntax.items():
+        syntax = syntax_palette_for(theme_name)
+        # Preserve the generic JavaScript/editor highlighter while Reaper files
+        # use the richer role-specific syntax_* tags.
+        legacy_syntax = {
+            "keyword": syntax["declaration"],
+            "string": syntax["string"],
+            "number": syntax["number"],
+            "comment": syntax["comment"],
+        }
+        for token, color in legacy_syntax.items():
             self.editor.tag_configure(token, foreground=color)
         self.editor.tag_configure(
             "comment", foreground=syntax["comment"],
             font=("Cascadia Code", 10, "italic")
         )
+        for token, color in syntax.items():
+            self.editor.tag_configure(f"syntax_{token}", foreground=color)
+        self.editor.tag_configure(
+            "syntax_comment", foreground=syntax["comment"],
+            font=("Cascadia Code", 10, "italic")
+        )
+        self.editor.tag_configure(
+            "syntax_reserved", foreground=syntax["reserved"],
+            font=("Cascadia Code", 10, "italic")
+        )
+        self.editor.tag_configure("syntax_declaration", font=("Cascadia Code", 10, "bold"))
+        self.editor.tag_configure("syntax_control", font=("Cascadia Code", 10, "bold"))
+        self.editor.tag_configure("syntax_escape", font=("Cascadia Code", 10, "bold"))
+        self.editor.tag_configure("syntax_invalid", underline=1)
         self.editor.tag_configure(
             "reference", background=selection, foreground=selection_fg
         )
         self._redraw_line_numbers()
+
+    def apply_mora_persona(self) -> None:
+        """Persist the selected character-derived MORA accent family."""
+        self._mora_persona_name = set_persona_accent(
+            self, "reaper-studio", self._mora_persona_mode.get()
+        )
+        self._apply_editor_visuals()
 
     def toggle_ui_theme(self) -> None:
         self._theme_name = toggle_theme(self, "reaper-studio")
@@ -1388,15 +1405,30 @@ class ReaperStudio(tk.Tk):
 
     def _highlight_source(self) -> None:
         self._highlight_job = None
-        for tag in ("keyword", "string", "number", "comment"):
+        role_tags = (
+            "declaration", "control", "import", "reserved", "type",
+            "function", "builtin", "string", "escape", "number", "constant",
+            "operator", "pipeline", "punctuation", "comment", "identifier",
+            "property", "parameter", "invalid",
+        )
+        for tag in (
+            "keyword", "string", "number", "comment", "operator",
+            "punctuation", "function", "type", "builtin", "constant",
+            "identifier", "parameter", "property", "pipeline", "escape",
+            "invalid",
+        ):
             self.editor.tag_remove(tag, "1.0", "end")
+        for role in role_tags:
+            self.editor.tag_remove(f"syntax_{role}", "1.0", "end")
         source = self._source()
-        for span in highlight_spans(source):
-            self.editor.tag_add(
-                span.kind,
-                f"1.0+{span.start}c",
-                f"1.0+{span.end}c",
-            )
+        filename = str(self.current_file) if self.current_file else "untitled.rpr"
+        for span in highlight_spans(source, filename=filename):
+            start = f"1.0+{span.start}c"
+            end = f"1.0+{span.end}c"
+            if span.role:
+                self.editor.tag_add(f"syntax_{span.role}", start, end)
+            else:
+                self.editor.tag_add(span.kind, start, end)
         self._redraw_line_numbers()
 
     def _redraw_line_numbers(self, _event: tk.Event | None = None) -> None:
