@@ -1,0 +1,244 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/adaptive-distillation-ownership.v1.schema.json",
+  "title": "VHS Adaptive Distillation Ownership Registry v1",
+  "type": "object",
+  "required": [
+    "schema",
+    "version",
+    "authority",
+    "registry_owner",
+    "edge_manifest_owner",
+    "policy",
+    "federation_constraints",
+    "repositories",
+    "permitted_flows",
+    "explicit_non_flows",
+    "directory_policy",
+    "change_control"
+  ],
+  "properties": {
+    "schema": {
+      "const": "vhs.adaptive-distillation-ownership.v1"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^1\\.0\\.0$"
+    },
+    "authority": {
+      "type": "string",
+      "format": "uri"
+    },
+    "registry_owner": {
+      "const": "Ivan-VHS/Reaper"
+    },
+    "edge_manifest_owner": {
+      "const": "Ivan-VHS/Ynifed"
+    },
+    "policy": {
+      "type": "object",
+      "required": [
+        "ownership_model",
+        "default_relationship",
+        "direct_peer_source_copy",
+        "require_versioned_contract",
+        "require_one_primary_repository_per_task"
+      ],
+      "properties": {
+        "ownership_model": {
+          "const": "single-canonical-domain-owner"
+        },
+        "default_relationship": {
+          "const": "none"
+        },
+        "direct_peer_source_copy": {
+          "const": "deny"
+        },
+        "undocumented_runtime_dependency": {
+          "const": "deny"
+        },
+        "peer_database_mutation": {
+          "const": "deny"
+        },
+        "shared_product_monolith": {
+          "const": "deny"
+        },
+        "require_versioned_contract": {
+          "type": "boolean"
+        },
+        "require_one_primary_repository_per_task": {
+          "type": "boolean"
+        },
+        "allow_domain_specific_local_adapters": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true
+    },
+    "federation_constraints": {
+      "type": "object",
+      "required": [
+        "yni_manifest_owner",
+        "current_member_count",
+        "current_directed_non_self_pair_count",
+        "adp_catalog_expands_catalog_only",
+        "graph_expansion_requires_reaper_policy_revision",
+        "graph_expansion_requires_ynifed_manifest_change",
+        "kungen_default_membership"
+      ],
+      "properties": {
+        "yni_manifest_owner": {
+          "const": "Ivan-VHS/Ynifed"
+        },
+        "current_member_count": {
+          "const": 6
+        },
+        "current_directed_non_self_pair_count": {
+          "const": 30
+        },
+        "adp_catalog_expands_catalog_only": {
+          "const": true
+        },
+        "graph_expansion_requires_reaper_policy_revision": {
+          "const": true
+        },
+        "graph_expansion_requires_ynifed_manifest_change": {
+          "const": true
+        },
+        "kungen_default_membership": {
+          "const": "outside-runtime-federation"
+        }
+      }
+    },
+    "repositories": {
+      "type": "array",
+      "minItems": 10,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "repository",
+          "domain",
+          "owns",
+          "does_not_own",
+          "may_consume",
+          "local_boundary"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "repository": {
+            "type": "string",
+            "pattern": "^Ivan-VHS/[A-Za-z0-9_.-]+$"
+          },
+          "domain": {
+            "type": "string",
+            "minLength": 1
+          },
+          "owns": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          },
+          "does_not_own": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "may_consume": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "local_boundary": {
+            "const": "docs/REPOSITORY_BOUNDARIES_ADP_V1.md"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "permitted_flows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "producer",
+          "consumer",
+          "artifact",
+          "transport",
+          "effects",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "producer": {
+            "type": "string"
+          },
+          "consumer": {
+            "type": "string"
+          },
+          "artifact": {
+            "type": "string"
+          },
+          "transport": {
+            "type": "string"
+          },
+          "effects": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "read",
+                "local-execute",
+                "local-write"
+              ]
+            }
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "explicit_non_flows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "from",
+          "to",
+          "rule"
+        ],
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "directory_policy": {
+      "type": "object"
+    },
+    "change_control": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false
+}

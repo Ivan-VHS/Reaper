@@ -1,0 +1,71 @@
+# Reaper-native host-effect contract for ChatGPT Code Helper.
+# These are required runtime capabilities, not claim that a current backend ships them.
+
+export craft required_capabilities() {
+    yield [
+        "console.read_line",
+        "console.write",
+        "clock.epoch_seconds",
+        "clock.monotonic",
+        "filesystem.read_utf8",
+        "filesystem.atomic_replace",
+        "filesystem.workspace_realpath",
+        "secrets.resolve_reference",
+        "json.encode",
+        "json.decode",
+        "network.https_post",
+        "network.sse_stream",
+        "tls.verify_peer",
+        "tls.verify_hostname",
+        "runtime.module_load",
+        "runtime.resource_limits",
+        "ui.event_queue",
+        "ui.native_render"
+    ]
+}
+
+export craft capability_list_valid(granted) {
+    when kind(granted) != "list" { yield false }
+    vary seen := []
+    each item in granted {
+        when kind(item) != "text" or size(trim(item)) == 0 { yield false }
+        when contains(seen, item) { yield false }
+        change seen := push(seen, item)
+    }
+    yield true
+}
+
+export craft missing_capabilities(granted) {
+    when not capability_list_valid(granted) {
+        yield ["INVALID_CAPABILITY_GRANT_SET"]
+    }
+    vary missing := []
+    each required in required_capabilities() {
+        when not contains(granted, required) {
+            change missing := push(missing, required)
+        }
+    }
+    yield missing
+}
+
+export craft all_capabilities_granted(granted) {
+    yield size(missing_capabilities(granted)) == 0
+}
+
+export craft capability_policy() {
+    yield {
+        "schema": "reaper.chatgpt-code-helper.host-capabilities.v1",
+        "default": "deny",
+        "network_destination": "https://api.openai.com/v1/responses",
+        "workspace_access": "explicit-root-only",
+        "secret_access": "reference-only-never-return-secret-value",
+        "redirects": false,
+        "tls_peer_verification": true,
+        "tls_hostname_verification": true,
+        "max_request_bytes": 32768,
+        "max_response_bytes": 1048576,
+        "max_file_bytes": 524288,
+        "max_open_files": 16,
+        "max_network_connections": 1
+    }
+}
