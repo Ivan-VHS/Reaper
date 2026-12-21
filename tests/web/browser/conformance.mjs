@@ -118,12 +118,24 @@ async function runBrowser(name, browserType, baseUrl) {
       .evaluate(element => getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/).length);
     assert.equal(wideGridColumns, 2, name + ": wide grid restores two columns");
 
+    await page.getByRole("link", { name: "Open details" }).click();
+    assert.equal(await page.locator("[data-rpr-node=detail-screen]").isVisible(), true,
+      name + ": anchor navigation displays its route target");
+    assert.equal(await page.locator("[data-rpr-node=main-view]").isVisible(), false,
+      name + ": anchor navigation hides the previous route view");
+    assert.equal(await page.locator("[data-rpr-node=app]").isVisible(), true,
+      name + ": root application shell remains mounted");
+    await page.goBack();
+    await page.waitForFunction(() =>
+      document.querySelector("[data-rpr-node=main-view]")?.hidden === false);
+    assert.equal(await page.locator("[data-rpr-node=detail-screen]").isVisible(), false,
+      name + ": history navigation restores the previous route");
     const navigation = await page.evaluate(() => window.ReaperApp.navigate("/details"));
     assert.equal(navigation, true);
     assert.equal(await page.locator("[data-rpr-node=detail-screen]").isVisible(), true,
-      name + ": route targets become visible");
+      name + ": programmatic route switching displays the target");
     assert.equal(await page.locator("[data-rpr-node=app]").isVisible(), true,
-      name + ": root screen remains mounted");
+      name + ": programmatic routing preserves the root shell");
 
     const unsafePlan = structuredClone(plan);
     const unsafeUrl = unsafePlan[2].find(instruction =>
