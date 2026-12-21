@@ -18,6 +18,7 @@ import os
 from pathlib import Path
 import random
 import re
+import stat
 import tempfile
 from typing import Iterable, Iterator, Sequence
 
@@ -324,9 +325,7 @@ class RVoidCodeRuntime:
             self.training_sources.clear()
             self.document_digests.clear()
 
-        contexts_seen: set[tuple[str, ...]] = set(self._counts)
         docs = 0
-        skipped_bytes = 0
 
         for document in documents:
             if docs >= MAX_DOCUMENTS:
@@ -339,7 +338,6 @@ class RVoidCodeRuntime:
                 raise TypeError("training documents must be text or (label, text) pairs")
             encoded = source.encode("utf-8")
             if len(encoded) > MAX_FILE_BYTES:
-                skipped_bytes += len(encoded)
                 continue
             document_digest = _sha256(encoded)
             if document_digest in self.document_digests:
@@ -369,7 +367,6 @@ class RVoidCodeRuntime:
                             raise RVoidError(f"model exceeds {MAX_CONTEXTS} context states")
                         counter = Counter()
                         self._counts[context] = counter
-                        contexts_seen.add(context)
                     counter[next_token] += 1
 
             docs += 1
@@ -430,12 +427,21 @@ class RVoidCodeRuntime:
                 if visited > MAX_DOCUMENTS:
                     raise RVoidError(f"project contains more than {MAX_DOCUMENTS} candidate source files")
                 try:
-                    size = path.stat().st_size
-                    if size <= 0 or size > MAX_FILE_BYTES or total_bytes + size > MAX_CORPUS_BYTES:
-                        skipped += 1
-                        continue
-                    raw = path.read_bytes()
-                    if len(raw) != size or len(raw) > MAX_FILE_BYTES:
+                    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                    descriptor = os.open(path, flags)
+                    with os.fdopen(descriptor, "rb") as handle:
+                        details = os.fstat(handle.fileno())
+                        if not stat.S_ISREG(details.st_mode):
+                            skipped += 1
+                            continue
+                        if details.st_size <= 0 or details.st_size > MAX_FILE_BYTES:
+                            skipped += 1
+                            continue
+                        if total_bytes + details.st_size > MAX_CORPUS_BYTES:
+                            skipped += 1
+                            continue
+                        raw = handle.read(MAX_FILE_BYTES + 1)
+                    if not raw or len(raw) > MAX_FILE_BYTES:
                         skipped += 1
                         continue
                     source = raw.decode("utf-8")
@@ -495,10 +501,10 @@ class RVoidCodeRuntime:
 
         context = self.tokenizer.encode(prompt, max_tokens=MAX_PROMPT_TOKENS)
         original_count = len(context)
-        if original_count + max_tokens > MAX_PROMPT_TOKENS:
-            raise RVoidError("prompt plus generation budget exceeds the 8192-token context window")
         if not context or context[0] != BOS:
             context = [BOS, *context]
+        if len(context) + max_tokens > MAX_PROMPT_TOKENS:
+            raise RVoidError("prompt plus generation budget exceeds the 8192-token context window")
         generated: list[str] = []
         rng = random.Random(seed)
         context_found = False
@@ -734,22 +740,29 @@ class RVoidCodeRuntime:
         intent_vocabulary = intent.get("vocabulary")
         if not isinstance(class_counts, dict) or not isinstance(token_counts, dict) or not isinstance(token_totals, dict):
             raise RVoidError("RVoid intent classifier tables are invalid")
-        if not isinstance(intent_vocabulary, list) or len(intent_vocabulary) > 100_000:
+        if (
+            not isinstance(intent_vocabulary, list)
+            or len(intent_vocabulary) > 100_000
+            or any(not isinstance(token, str) or len(token) > 4096 for token in intent_vocabulary)
+            or len(set(intent_vocabulary)) != len(intent_vocabulary)
+        ):
             raise RVoidError("RVoid intent vocabulary is invalid")
+        if len(class_counts) > 128:
+            raise RVoidError("RVoid intent label count exceeds its limit")
         intent_model = RVoidIntentClassifier()
         intent_model.class_counts.clear()
         intent_model.token_counts.clear()
         intent_model.token_totals.clear()
         intent_model.vocabulary = set(intent_vocabulary)
         for label, count in class_counts.items():
-            if not isinstance(label, str) or isinstance(count, bool) or not isinstance(count, int) or count < 1:
+            if not isinstance(label, str) or isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= MAX_DOCUMENTS:
                 raise RVoidError("RVoid intent class count is invalid")
             intent_model.class_counts[label] = count
         for label, rows in token_counts.items():
             if label not in intent_model.class_counts or not isinstance(rows, dict):
                 raise RVoidError("RVoid intent token table is invalid")
             for token, count in rows.items():
-                if token not in intent_model.vocabulary or isinstance(count, bool) or not isinstance(count, int) or count < 1:
+                if token not in intent_model.vocabulary or isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= MAX_TOKENS:
                     raise RVoidError("RVoid intent token count is invalid")
                 intent_model.token_counts[label][token] = count
         for label, count in token_totals.items():
@@ -855,7 +868,11 @@ def main(argv: list[str] | None = None) -> int:
             raise RVoidError("source must be a regular non-symlink file")
         if source_path.stat().st_size > MAX_FILE_BYTES:
             raise RVoidError("source file exceeds the completion input limit")
-        source = source_path.read_text(encoding="utf-8")
+        with source_path.open("rb") as handle:
+            raw_source = handle.read(MAX_FILE_BYTES + 1)
+        if len(raw_source) > MAX_FILE_BYTES:
+            raise RVoidError("source file exceeds the completion input limit")
+        source = raw_source.decode("utf-8")
         result = model.complete(
             source,
             max_tokens=args.max_tokens,
