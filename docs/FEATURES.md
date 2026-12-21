@@ -21,6 +21,7 @@
 | Native effect enforcement | DAK operation→resource/right map and capability-ledger reservation/commit; Pytyliki generation-checked resource handles | partial; protected native call paths must route through DAK/adapter; source declaration is never authority |
 | Python runtime | lexer, parser, interpreter, CLI, REPL, modules | available |
 | Reaper neural learning v1 | Rank-2 reverse-mode CPU autodiff, eight model families, Adam/SGD mini-batch training, SOM learning and JSON checkpoints | partial; Python API/CLI only; GPU, native, `.rpr` and Studio integration pending |
+| Reaper neural AutoTeacher v1 | Dataset diagnostics, supervised/self-supervised/unsupervised routing, deterministic holdout, bounded plans, early stopping and optional checkpointing for all eight v1 models | partial; Python reference supervisor only; no native/GPU/Studio integration |
 | Diptera syntax runtime v1 | Seven bounded source builtins plus allocation-free C17 companion helpers | reference runtime + C17 companion; native source lowering not implemented |
 | Reaper Pattern System (RPS) | pattern values, transactional captures, scans, text transformations and bounded tables | design proposal; not implemented |
 | Static type analysis | conservative AST inference, numeric/operator checks, collection/index checks, mutability and call-arity diagnostics | partial; built into `reaper --check`, Studio and LSP; static-only, no source execution |
