@@ -67,14 +67,13 @@ else()
     target_compile_options(reaper_ui_extent PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
-
-# Bounded C17 flex layout planner shared by native Reaper UI hosts.
-add_library(reaper_ui_layout STATIC src/ui_layout.c)
-target_include_directories(reaper_ui_layout PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+# Bounded browser-host event mailbox for Reaper-native web applications.
+add_library(reaper_web_frontend STATIC src/web_frontend.c)
+target_include_directories(reaper_web_frontend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(MSVC)
-    target_compile_options(reaper_ui_layout PRIVATE /W4)
+    target_compile_options(reaper_web_frontend PRIVATE /W4)
 else()
-    target_compile_options(reaper_ui_layout PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    target_compile_options(reaper_web_frontend PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
 # Independent C17 leaf modules with explicit public ownership boundaries.
@@ -1053,6 +1052,11 @@ if(REAPER_BUILD_TESTS)
     target_link_libraries(reaper-ui-extent-tests PRIVATE reaper_ui_extent)
     reaper_enable_native_test_assertions(reaper-ui-extent-tests)
     add_test(NAME native-ui-extent-geometry COMMAND reaper-ui-extent-tests)
+
+    add_executable(reaper-web-frontend-tests tests/test_web_frontend.c)
+    target_link_libraries(reaper-web-frontend-tests PRIVATE reaper_web_frontend)
+    reaper_enable_native_test_assertions(reaper-web-frontend-tests)
+    add_test(NAME native-web-frontend-event-queue COMMAND reaper-web-frontend-tests)
 endif()
 
 
@@ -1097,6 +1101,5 @@ install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_runtime reaper_dabi64_module_abi reaper_native_backend
     ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
-install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
-install(TARGETS reaper_repo_forge ARCHIVE DESTINATION lib)
-install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/repo_forge.h DESTINATION include/reaper)
+install(TARGETS reaper_ui_extent reaper_web_frontend ARCHIVE DESTINATION lib)
+install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/web_frontend.h DESTINATION include/reaper)

@@ -425,16 +425,17 @@
       ]
     },
     {
-      "id": "engineering.improvement-review-four-lens.v1",
-      "status": "implemented",
-      "summary": "Deterministic, read-only proposal review with four engineering lenses: semantic evidence and bounded scope, alternatives and counter-evidence, complexity and benchmark policy, provenance/compatibility/tests/rollback; optional local Git HEAD and SHA-256 verification. Passing means eligible for human review only; patch generation, patch application, model inference and merge automation are not implemented.",
+      "id": "frontend.reaper-web-ui.v1",
+      "status": "partial",
+      "summary": "Reaper-authored semantic UI nodes, properties, style tokens, signal bindings, routes and named event descriptors, plus a bounded C17 browser-host event mailbox. Typed UI IR lowering, WebAssembly rendering, generated browser host bridge and full HTML/CSS/JavaScript frontend replacement are not implemented yet.",
       "evidence": [
-        "reaper/improvement_review.py",
-        "tests/test_improvement_review.py",
-        "schemas/improvement-proposal.v1.schema.json",
-        "examples/improvement-proposal.v1.json",
-        "docs/NEURO_IMPROVEMENT_GUARD_V1.md",
-        "reaper/cli.py"
+        "dom/web/frontend.rpr",
+        "include/reaper/web_frontend.h",
+        "src/web_frontend.c",
+        "tests/test_web_frontend.c",
+        "tests/test_web_frontend.py",
+        "examples/web_frontend_smoke.rpr",
+        "docs/REAPER_WEB_FRONTEND_V1.md"
       ]
     }
   ],

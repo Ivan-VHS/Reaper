@@ -504,7 +504,7 @@
       "depends_on": [
         "REAPER-NCS-001",
         "REAPER-SYS-006",
-        "REAPER-STD-003"
+        "MOST-STD-003"
       ],
       "acceptance": [
         "bound-artifact-required",
@@ -734,23 +734,25 @@
       ]
     },
     {
-      "id": "REAPER-FUN-001",
-      "name": "declarative functionalitet descriptors with dependency-aware capability registry",
-      "area": "language-extensibility",
-      "status": "implemented",
+      "id": "REAPER-WEB-UI-001",
+      "name": "Reaper-native web UI descriptor tree and typed event boundary",
+      "area": "frontend",
+      "status": "partial",
       "depends_on": [
-        "MOST-EXP-001",
-        "MOST-STD-003"
+        "MOST-SYN-001",
+        "MOST-EFF-001",
+        "MOST-HOST-001"
       ],
       "acceptance": [
-        "twenty-canonical-functionalitet-kinds",
-        "descriptor-schema-validation",
-        "bounded-json-parameter-validation",
-        "dependency-activation-and-cycle-rejection",
-        "enabled-dependent-disable-protection",
-        "capability-discovery-and-inheritance",
-        "treewalk-vm-parity",
-        "static-builtin-type-contracts"
+        "reaper-source-positive",
+        "reaper-source-negative",
+        "node-depth-and-count-limits",
+        "semantic-style-token-validation",
+        "event-handler-symbol-validation",
+        "native-event-queue-order",
+        "native-event-queue-overflow",
+        "typed-ui-ir-lowering",
+        "browser-wasm-renderer-parity"
       ]
     }
   ],
