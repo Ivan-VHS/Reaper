@@ -11,23 +11,25 @@ from .source import SourceSpan
 from .source_profile import localize_parse_message, span_for_token
 
 
-MAX_BLOCK_DEPTH = 128
-MAX_EXPRESSION_DEPTH = 128
-
-
-def _cover_source_spans(*spans: SourceSpan | None) -> SourceSpan | None:
-    """Combine source spans from one file into one half-open source range."""
-    present = [span for span in spans if isinstance(span, SourceSpan)]
-    if not present:
+def _cover_spans(*spans: SourceSpan | None) -> SourceSpan | None:
+    """Return the smallest source span covering the supplied token spans."""
+    valid = [span for span in spans if span is not None]
+    if not valid:
         return None
-    first = min(present, key=lambda span: (span.start, span.byte_start))
-    last = max(present, key=lambda span: (span.end, span.byte_end))
-    if any(span.source_id != first.source_id for span in present):
+    first = min(valid, key=lambda span: span.start)
+    last = max(valid, key=lambda span: span.end)
+    if first.source_id != last.source_id:
         return None
     return SourceSpan(
-        first.start, last.end,
-        first.line, first.column, last.end_line, last.end_column,
-        first.byte_start, last.byte_end, first.source_id,
+        start=first.start,
+        end=last.end,
+        line=first.line,
+        column=first.column,
+        end_line=last.end_line,
+        end_column=last.end_column,
+        byte_start=first.byte_start,
+        byte_end=last.byte_end,
+        source_id=first.source_id,
     )
 
 
@@ -39,19 +41,30 @@ class Node:
     children: list["Node"] | None = None
     metadata: dict[str, Any] | None = None
     end_token: Token | None = field(default=None, repr=False, compare=False)
+    span: SourceSpan | None = field(default=None, repr=False, compare=False)
     start_token: Token | None = field(default=None, repr=False, compare=False)
-    _span_override: SourceSpan | None = field(default=None, repr=False, compare=False)
 
-    @property
-    def span(self) -> SourceSpan | None:
-        """Return the complete source range when opening and closing tokens exist."""
-        if self._span_override is not None:
-            return self._span_override
-        start = getattr(self.start_token, "span", None) if self.start_token is not None else None
-        end = getattr(self.end_token, "span", None) if self.end_token is not None else None
-        if start is not None and end is not None:
-            return _cover_source_spans(start, end)
-        return getattr(self.token, "span", None)
+    def __post_init__(self) -> None:
+        if self.span is not None:
+            return
+        children = self.children or []
+        if self.start_token is not None:
+            start_span = getattr(self.start_token, "span", None)
+        elif self.kind in {"binary", "index"} and children and children[0].span is not None:
+            start_span = children[0].span
+        else:
+            start_span = getattr(self.token, "span", None)
+        if self.end_token is not None:
+            end_span = getattr(self.end_token, "span", None)
+        elif children and children[-1].span is not None:
+            end_span = children[-1].span
+        else:
+            end_span = getattr(self.token, "span", None)
+        self.span = _cover_spans(start_span, end_span)
+
+
+MAX_EXPRESSION_DEPTH = 256
+MAX_BLOCK_DEPTH = 128
 
     @span.setter
     def span(self, value: SourceSpan | None) -> None:
@@ -370,7 +383,12 @@ class Parser:
             self._consume(")", "expected ')' after effects")
             effects = tuple(declared_effects)
 
-        body = self._block()
+        previous_loop_depth = self.loop_depth
+        self.loop_depth = 0
+        try:
+            body = self._block()
+        finally:
+            self.loop_depth = previous_loop_depth
         metadata = {
             "type_parameters": tuple(type_parameters),
             "trait_bounds": trait_bounds,
@@ -400,14 +418,13 @@ class Parser:
                 if not self._match(",", ";"):
                     break
                 self._skip_newlines()
-        self._consume(")", "expected ')' after parameters")
-        previous_loop_depth = self.loop_depth
-        self.loop_depth = 0
-        try:
-            body = self._block()
-        finally:
-            self.loop_depth = previous_loop_depth
-        return Node("function", token, value=(name.value, params), children=[body])
+            self._consume(">", "expected '>' after generic type arguments")
+
+        if arguments:
+            type_name = f"{type_name}<{', '.join(arguments)}>"
+        if borrowed:
+            type_name = ("&mut " if mutable_borrow else "&") + type_name
+        return type_name
 
     def _when(self, token: Token) -> Node:
         condition = self._expression()
@@ -439,29 +456,6 @@ class Parser:
         finally:
             self.loop_depth -= 1
         return Node("each", token, value=name.value, children=[iterable, body])
-
-    def _block(self) -> Node:
-        if self._block_depth >= MAX_BLOCK_DEPTH:
-            raise self._error(self._peek(), f"block nesting limit ({MAX_BLOCK_DEPTH}) exceeded")
-        self._block_depth += 1
-        try:
-            return self._block_inner()
-        finally:
-            self._block_depth -= 1
-
-    def _block_inner(self) -> Node:
-        opening = self._consume("{", "expected '{' to start a block")
-        statements = self._parse_statements("}")
-        closing = self._consume("}", "expected '}' after block")
-        # Preserve the historical closing-brace token while retaining the
-        # opening brace for precise source-span construction.
-        return Node(
-            "block",
-            closing,
-            children=statements,
-            end_token=closing,
-            start_token=opening,
-        )
 
     def _attempt(self, token: Token) -> Node:
         body = self._block()
@@ -503,6 +497,26 @@ class Parser:
             children=children,
         )
 
+    def _block(self) -> Node:
+        if self._block_depth >= MAX_BLOCK_DEPTH:
+            raise self._error(
+                self._peek(), f"block nesting limit ({MAX_BLOCK_DEPTH}) exceeded"
+            )
+        self._block_depth += 1
+        try:
+            opening = self._consume("{", "expected '{' to start a block")
+            statements = self._parse_statements("}")
+            closing = self._consume("}", "expected '}' after block")
+            return Node(
+                "block",
+                closing,
+                children=statements,
+                end_token=closing,
+                start_token=opening,
+            )
+        finally:
+            self._block_depth -= 1
+
     def _expression(self, minimum: int = 1) -> Node:
         if self._expression_depth >= MAX_EXPRESSION_DEPTH:
             raise self._error(
@@ -536,7 +550,7 @@ class Parser:
                 closing = self._consume("]", "expected ']' after index")
                 left = Node(
                     "index", token, children=[left, index],
-                    _span_override=_cover_source_spans(left.span, token.span, closing.span),
+                    end_token=closing,
                 )
                 continue
 
@@ -580,7 +594,8 @@ class Parser:
         closing = self._consume(")", "expected ')' after arguments")
         return Node(
             "call", token, children=[callee, *arguments],
-            _span_override=_cover_source_spans(callee.span, token.span, closing.span),
+            start_token=callee.token,
+            end_token=closing,
         )
 
     def _prefix(self) -> Node:
@@ -605,7 +620,9 @@ class Parser:
             if token.kind == "(":
                 expression = self._expression()
                 closing = self._consume(")", "expected ')' after expression")
-                expression.span = _cover_source_spans(token.span, expression.span, closing.span)
+                expression.start_token = token
+                expression.end_token = closing
+                expression.span = _cover_spans(token.span, closing.span)
                 return expression
 
             if token.kind in {"TRUE", "FALSE"}:
@@ -629,7 +646,7 @@ class Parser:
                 while True:
                     items.append(self._expression())
                     self._skip_newlines()
-                    if not self._match(",", ";"):
+                    if not self._match(","):
                         break
                     self._skip_newlines()
             closing = self._consume("]", "expected ']' after list")
@@ -667,12 +684,9 @@ class Parser:
                     if not self._match(",", ";"):
                         break
                     self._skip_newlines()
-            closing = self._consume("}", "expected '}' after map")
-            return Node(
-                "map", token, children=entries, end_token=closing,
-                start_token=token,
-                _span_override=_cover_source_spans(token.span, *(item.span for item in entries), closing.span),
-            )
+            closing = self._consume("}", "expected '}' after dictionary")
+            return Node("map", token, children=entries, end_token=closing)
+
         raise self._error(self._peek(), "expected an expression")
 
     def _statement_end(self) -> None:
