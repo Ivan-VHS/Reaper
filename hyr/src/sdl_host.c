@@ -9,7 +9,9 @@
 static void audio_callback(void *userdata, Uint8 *stream, int length) {
     HyrAudioMixer *mixer = (HyrAudioMixer *)userdata;
     size_t frames;
-    if (mixer == NULL || stream == NULL || length <= 0) return;
+    if (stream == NULL || length <= 0) return;
+    memset(stream, 0, (size_t)length);
+    if (mixer == NULL) return;
     frames = (size_t)length / (2u * sizeof(int16_t));
     (void)hyr_audio_mix_i16(mixer, (int16_t *)stream, frames);
 }
@@ -32,6 +34,7 @@ HyrSdlStatus hyr_sdl_host_open(
     if (SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS) != 0) {
         return HYR_SDL_UNAVAILABLE;
     }
+    host->initialized = 1u;
     host->window = SDL_CreateWindow(
         title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
         width, height, (Uint32)(window_flags | SDL_WINDOW_RESIZABLE));
@@ -50,7 +53,6 @@ HyrSdlStatus hyr_sdl_host_open(
     (void)snprintf(host->renderer_name, sizeof(host->renderer_name), "%s",
                    info.name != NULL ? info.name : "SDL accelerated renderer");
     (void)SDL_SetRenderDrawBlendMode(host->renderer, SDL_BLENDMODE_BLEND);
-    host->initialized = 1u;
     return HYR_SDL_OK;
 }
 
@@ -235,6 +237,8 @@ HyrSdlStatus hyr_sdl_audio_start(HyrSdlHost *host, HyrAudioMixer *mixer) {
     SDL_AudioSpec obtained;
     if (host == NULL || mixer == NULL || host->initialized != 1u ||
         mixer->sample_rate == 0u || mixer->sample_rate > INT32_MAX) return HYR_SDL_INVALID;
+    if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) return HYR_SDL_UNAVAILABLE;
+    host->audio_initialized = 1u;
     if (host->audio_device != 0u) SDL_CloseAudioDevice(host->audio_device);
     SDL_zero(wanted);
     wanted.freq = (int)mixer->sample_rate;
@@ -269,6 +273,18 @@ void hyr_sdl_audio_unlock(HyrSdlHost *host) {
     }
 }
 
+void hyr_sdl_audio_lock(HyrSdlHost *host) {
+    if (host != NULL && host->audio_device != 0u) {
+        SDL_LockAudioDevice(host->audio_device);
+    }
+}
+
+void hyr_sdl_audio_unlock(HyrSdlHost *host) {
+    if (host != NULL && host->audio_device != 0u) {
+        SDL_UnlockAudioDevice(host->audio_device);
+    }
+}
+
 void hyr_sdl_host_close(HyrSdlHost *host) {
     uint32_t index;
     if (host == NULL) return;
@@ -283,8 +299,7 @@ void hyr_sdl_host_close(HyrSdlHost *host) {
     }
     if (host->renderer != NULL) SDL_DestroyRenderer(host->renderer);
     if (host->window != NULL) SDL_DestroyWindow(host->window);
-    if (host->initialized == 1u) {
-        SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_AUDIO);
-    }
+    if (host->audio_initialized == 1u) SDL_QuitSubSystem(SDL_INIT_AUDIO);
+    if (host->initialized == 1u) SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS);
     memset(host, 0, sizeof(*host));
 }
