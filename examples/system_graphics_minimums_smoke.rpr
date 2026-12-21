@@ -1,0 +1,23 @@
+# Assemble a complete native-host window from Reaper system graphics minimums.
+# Run from the repository root: python -m reaper examples/system_graphics_minimums_smoke.rpr
+import "../frameworks/system_graphics_minimums.rpr" as system
+
+make heading := system["sgm_text_line"]("desktop.heading", "Desktop heading", 20, 16, 420, 32, "System workspace", "primary", "semibold", true)
+make search := system["sgm_input_line"]("desktop.search", "Global search", 20, 60, 280, 44, "", "Search apps, files and settings", "search", true)
+make launch := system["sgm_button"]("desktop.launch", "Launch", 316, 60, 112, 44, "desktop.launch_selected", "primary", true, false, false)
+make toolbar := system["sgm_toolbar"]("desktop.toolbar", "Desktop toolbar", 12, 8, 460, 108, 8, [search[1], launch[1]])
+make body := system["sgm_panel"]("desktop.body", "Desktop surface", 12, 124, 720, 420, "surface", [heading[1], toolbar[1]])
+make controls := system["sgm_window_controls"]("desktop.window.controls", "Window actions", 660, 4, 132, 40, true, true, true, true)
+make title := system["sgm_title_bar"]("desktop.window.title", "Desktop window title", 0, 0, 800, 48, "Reaper System Workspace", "reaper", true, [controls[1]])
+make status_text := system["sgm_text_line"]("desktop.status.text", "System status", 16, 6, 240, 24, "Ready", "success", "medium", false)
+make status := system["sgm_status_bar"]("desktop.status", "Window status", 0, 560, 800, 36, [status_text[1]])
+make window := system["sgm_window"]("desktop.window", "System workspace", 80, 60, 800, 600, 400, 300, 1600, 1200, "normal", true, true, true, true, true, [title[1], body[1], status[1]])
+make scene := system["sgm_scene"]("desktop.scene", "Desktop scene", 1600, 1000, "theme:system.default", [window[1]])
+make packet := system["sgm_scene_packet"](scene)
+
+when packet[0] == "OK" {
+    emit "SYSTEM_GRAPHICS_SCENE_PACKET_READY"
+    emit "Native window creation, drawing and input are host adapter responsibilities."
+} otherwise {
+    emit "SYSTEM_GRAPHICS_SCENE_PACKET_INVALID"
+}

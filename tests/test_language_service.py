@@ -1,5 +1,5 @@
 import unittest
-from reaper.language_service import LanguageService, LanguagePluginRegistry
+from reaper.language_service import LanguageService, LanguagePluginRegistry, _offset
 from reaper.lsp import LspServer
 
 class WorkbenchTests(unittest.TestCase):
@@ -63,10 +63,10 @@ reg total := 1
             self.service.workspace_symbols("", limit=501)
 
     def test_navigation_references_and_rename_validation(self):
-        uri="file:///x.rpr"; self.s.open(uri,"make total := 1\nemit total"); self.s.analyze(uri)
-        self.assertEqual(len(self.s.references(uri,"total")),2)
-        self.assertEqual(len(self.s.rename(uri,"total","sum")),2)
-        with self.assertRaises(ValueError): self.s.rename(uri,"total","when")
+        uri="file:///x.rpr"; self.service.open(uri,"make total := 1\nemit total"); self.service.analyze(uri)
+        self.assertEqual(len(self.service.references(uri,"total")),2)
+        self.assertEqual(len(self.service.rename(uri,"total","sum")),2)
+        with self.assertRaises(ValueError): self.service.rename(uri,"total","when")
     def test_incremental_change_rejects_stale_version(self):
         uri = "file:///x.rpr"
         self.service.open(uri, "emit 1", 1)
@@ -173,6 +173,27 @@ class LspAdapterTests(unittest.TestCase):
             [(item["name"], item["location"]["uri"]) for item in response["result"]],
             [("build", "file:///a.rpr"), ("build_pack", "file:///b.rpr")],
         )
+
+    def test_zdmo_operators_have_completion_and_hover(self):
+        server = LspServer()
+        self.addCleanup(server.service.shutdown)
+        uri = "file:///zdmo.rpr"
+        source = "emit 24 +- 24\nemit 17 -- 5\nemit 7 =+ {rank: \"gold\"}\nemit 7 =$= {bytes: 8}"
+        server.dispatch({"method": "textDocument/didOpen", "params": {
+            "textDocument": {"uri": uri, "version": 1, "text": source}
+        }})
+        lines = source.splitlines()
+        for row, glyph in enumerate(("+-", "--", "=+", "=$=")):
+            column = lines[row].index(glyph) + 1
+            completion = server.dispatch({"jsonrpc": "2.0", "id": 90 + row,
+                "method": "textDocument/completion",
+                "params": {"textDocument": {"uri": uri}, "position": {"line": row, "character": column}}})
+            labels = [item["label"] for item in completion["result"]["items"]]
+            self.assertIn(glyph, labels)
+        hover = server.dispatch({"jsonrpc": "2.0", "id": 91,
+            "method": "textDocument/hover",
+            "params": {"textDocument": {"uri": uri}, "position": {"line": 3, "character": 8}}})
+        self.assertIn("Obscura Accretion", hover["result"]["contents"]["value"])
 
     def test_open_publishes_diagnostics_and_symbols(self):
         self.server.dispatch({"method": "textDocument/didOpen", "params": {
