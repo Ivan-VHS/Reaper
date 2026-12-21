@@ -5,6 +5,6 @@
   "task_kind": "code",
   "primary_workstream": "language-engineering",
   "primary_language": "reaper",
-  "selected_languages": ["reaper", "c"],
+  "selected_languages": ["reaper", "c", "python"],
   "rationale": "Reaper owns web application behavior, route contracts and response semantics. C17 provides a bounded HTTP request-head parser; the Python reference host adapts trusted .rpr applications to loopback sockets without adding PHP as a runtime dependency."
 }
