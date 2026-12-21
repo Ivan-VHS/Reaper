@@ -306,19 +306,12 @@ class LanguageService:
         for name in KEYWORDS | keyword_spellings(filename=result.snapshot.uri):
             names.setdefault(name,"keyword")
         for name in BUILTINS: names.setdefault(name,"function")
-        scored = [
-            (score, name) for name in names
-            if (score := fuzzy_match_score(prefix, name)) is not None
-        ]
-        scored.sort(key=lambda item: (-item[0], item[1].casefold()))
-        return [
-            {"label": name, "kind": names[name], "sortText": f"{index:04d}"}
-            for index, (_, name) in enumerate(scored[:100])
-        ]
-    def snapshot(self, uri):
-        """Return the latest immutable document snapshot, or None when closed."""
-        with self._lock:
-            return self._docs.get(uri)
+        for glyph in ("+-", "--", "=+", "=$="): names.setdefault(glyph, "keyword")
+        ranked = sorted(names, key=lambda n:(not n.startswith(prefix),
+                         -SequenceMatcher(None,prefix,n).ratio(), n.casefold()))
+        return [{"label":n,"kind":names[n],"sortText":f"{i:04d}"} for i,n in enumerate(ranked[:100])]
+    def workspace_symbols(self, query="", limit=1000):
+        """Return declarations from currently open documents in stable order.
 
     def _analysis_for(self, snapshot):
         with self._lock:

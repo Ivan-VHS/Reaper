@@ -46,6 +46,10 @@ HOVER = {
     "наконец": "Выполнить очистку после успеха, ошибки или раннего возврата.",
     "бросить": "Создать перехватываемую ошибку языка из значения.",
     "~>": "Flow operator: pass the left value to the next operation.",
+    "+-": "ZDMO Zero Balance: requires two equal finite numeric operands and returns zero; unequal values are a runtime error.",
+    "--": "ZDMO Double Dash: checked paired debit, defined as left - (2 * right). This is the infix form; the reserved prefix composition marker is unchanged.",
+    "=+": "ZDMO Medal Assignment: wraps the left value in an immutable medal record. Specification fields: rank, reason, optional id.",
+    "=$=": "ZDMO Obscura Accretion: reserves a bounded scratch allocation with a finite TTL and a release receipt; it is not a memory leak.",
 }
 
 class LspServer:
@@ -116,10 +120,10 @@ class LspServer:
         line_start = _offset(snapshot.text, {"line": row, "character": 0})
         column = max(0, absolute - line_start)
         line = lines[row]
-        for match in re.finditer(r"[\wА-Яа-яЁё]+|~>|::", line):
+        for match in re.finditer(r"=\$=|\+\-|--|=\+|[\wА-Яа-яЁё]+|~>|::", line):
             if match.start() <= column <= match.end():
                 return match.group(0)
-        previous = [m for m in re.finditer(r"[\wА-Яа-яЁё]+|~>|::", line) if m.end() <= column]
+        previous = [m for m in re.finditer(r"=\$=|\+\-|--|=\+|[\wА-Яа-яЁё]+|~>|::", line) if m.end() <= column]
         return previous[-1].group(0) if previous else ""
 
     def dispatch(self, message):
@@ -130,7 +134,7 @@ class LspServer:
                 result = {
                     "capabilities": {
                         "textDocumentSync": {"openClose": True, "change": 2},
-                        "completionProvider": {"triggerCharacters": [".", ":", "~"]},
+                        "completionProvider": {"triggerCharacters": [".", ":", "~", "+", "-", "="]},
                         "hoverProvider": True,
                         "definitionProvider": True,
                         "referencesProvider": True,

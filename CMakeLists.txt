@@ -81,13 +81,14 @@ target_include_directories(reaper_prism_plan PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/
 add_library(reaper_token_catalog STATIC src/token_catalog.c)
 target_include_directories(reaper_token_catalog PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-add_library(reaper_module_extensions STATIC src/module_extensions.c)
-target_include_directories(reaper_module_extensions PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-set_target_properties(reaper_module_extensions PROPERTIES POSITION_INDEPENDENT_CODE ON)
+# ZDMO's bounded C17 value contracts and Obscura scratch allocator.
+add_library(reaper_zdmo STATIC src/zdmo.c)
+target_include_directories(reaper_zdmo PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_zdmo PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
-    target_compile_options(reaper_module_extensions PRIVATE /W4)
+ target_compile_options(reaper_zdmo PRIVATE /W4)
 else()
-    target_compile_options(reaper_module_extensions PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+ target_compile_options(reaper_zdmo PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
 add_library(reaper_capability_suite STATIC src/capability_suite.c)
@@ -323,7 +324,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_semantic_obligations reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
+target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_zdmo)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -540,6 +541,11 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-language-foundations-tests PRIVATE reaper_language_foundations)
  reaper_enable_native_test_assertions(reaper-language-foundations-tests)
  add_test(NAME native-language-foundations-v1 COMMAND reaper-language-foundations-tests)
+
+ add_executable(reaper-zdmo-tests tests/test_zdmo.c)
+ target_link_libraries(reaper-zdmo-tests PRIVATE reaper_zdmo)
+ reaper_enable_native_test_assertions(reaper-zdmo-tests)
+ add_test(NAME native-zdmo-contract COMMAND reaper-zdmo-tests)
 
  add_executable(reaper-lexer-tests tests/test_lexer.c)
  target_link_libraries(reaper-lexer-tests PRIVATE reaper_core)

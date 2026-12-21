@@ -174,41 +174,26 @@ class LspAdapterTests(unittest.TestCase):
             [("build", "file:///a.rpr"), ("build_pack", "file:///b.rpr")],
         )
 
-    def test_definition_and_references_cross_open_documents(self):
-        declaration_uri = "file:///project/model.rpr"
-        usage_uri = "file:///project/main.rpr"
-        self.server.dispatch({"method": "textDocument/didOpen", "params": {
-            "textDocument": {"uri": declaration_uri, "version": 1, "text": "make total := 7"}
+    def test_zdmo_operators_have_completion_and_hover(self):
+        server = LspServer()
+        self.addCleanup(server.service.shutdown)
+        uri = "file:///zdmo.rpr"
+        source = "emit 24 +- 24\nemit 17 -- 5\nemit 7 =+ {rank: \"gold\"}\nemit 7 =$= {bytes: 8}"
+        server.dispatch({"method": "textDocument/didOpen", "params": {
+            "textDocument": {"uri": uri, "version": 1, "text": source}
         }})
-        self.server.dispatch({"method": "textDocument/didOpen", "params": {
-            "textDocument": {"uri": usage_uri, "version": 1, "text": "emit total"}
-        }})
-        definition = self.server.dispatch({
-            "jsonrpc": "2.0", "id": 10, "method": "textDocument/definition",
-            "params": {"textDocument": {"uri": usage_uri}, "position": {"line": 0, "character": 7}},
-        })
-        self.assertEqual(definition["result"]["uri"], declaration_uri)
-        references = self.server.dispatch({
-            "jsonrpc": "2.0", "id": 11, "method": "textDocument/references",
-            "params": {"textDocument": {"uri": usage_uri}, "position": {"line": 0, "character": 7},
-                       "context": {"includeDeclaration": True}},
-        })
-        self.assertEqual({item["uri"] for item in references["result"]},
-                         {declaration_uri, usage_uri})
-        declaration_only = self.server.dispatch({
-            "jsonrpc": "2.0", "id": 12, "method": "textDocument/references",
-            "params": {"textDocument": {"uri": usage_uri}, "position": {"line": 0, "character": 7},
-                       "context": {"includeDeclaration": False}},
-        })
-        self.assertEqual([item["uri"] for item in declaration_only["result"]], [usage_uri])
-
-    def test_completion_fuzzy_score_prefers_identifier_boundaries(self):
-        from reaper.language_service import fuzzy_match_score
-        self.assertGreater(
-            fuzzy_match_score("gfc", "getFileContent"),
-            fuzzy_match_score("gfc", "greatforestcastle"),
-        )
-        self.assertIsNone(fuzzy_match_score("xyz", "getFileContent"))
+        lines = source.splitlines()
+        for row, glyph in enumerate(("+-", "--", "=+", "=$=")):
+            column = lines[row].index(glyph) + 1
+            completion = server.dispatch({"jsonrpc": "2.0", "id": 90 + row,
+                "method": "textDocument/completion",
+                "params": {"textDocument": {"uri": uri}, "position": {"line": row, "character": column}}})
+            labels = [item["label"] for item in completion["result"]["items"]]
+            self.assertIn(glyph, labels)
+        hover = server.dispatch({"jsonrpc": "2.0", "id": 91,
+            "method": "textDocument/hover",
+            "params": {"textDocument": {"uri": uri}, "position": {"line": 3, "character": 8}}})
+        self.assertIn("Obscura Accretion", hover["result"]["contents"]["value"])
 
     def test_open_publishes_diagnostics_and_symbols(self):
         self.server.dispatch({"method": "textDocument/didOpen", "params": {

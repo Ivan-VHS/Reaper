@@ -202,23 +202,24 @@ The following extension is documented separately in [Backend Structural Markers 
 These rules have status `specified`, not `implemented`. They are not productions of `reaper.syntax/implemented-v1`; the current lexer/parser and reference runtime do not accept them as executable constructs. A future versioned profile must add the grammar, source-span diagnostics, canonical typed-IR nodes, verifier and backend conformance tests together.
 
 
-## 9. Self-hosted execution-kernel extension v2
+## 9. ZDMO executable infix extension — profile v1 extension
 
-The following extension is implemented in the Reaper-authored `lexer_core.rpr`, `program_parser_core.rpr`, `compiler.rpr`, and the shared IR/VM/native-backend path on branch `feat/selfhost-execution-kernel-v1`. It is an experimental executable subset, **not** a change to the compatibility profile `reaper.syntax/implemented-v1` or a claim that every Reaper frontend accepts it.
+The ZDMO extension is specified in [ZDMO Semantic Extension v1](ZDMO_SEMANTIC_EXTENSION_V1.md) and the machine-readable contract at `language/zdmo.v1.json`. It adds atomic tokens and executable infix productions for:
 
-```ebnf
-function-declaration = "craft", IDENT, "(", [ parameters ], ")", block ;
-each-statement       = "each", IDENT, "in", expression, block ;
-defer-statement      = "defer", block ;
-match-statement      = "match", expression, "{",
-                         { "case", scalar-literal, block },
-                         [ "otherwise", block ],
-                       "}" ;
-scalar-literal       = NUMBER | "true" | "false" ;
-```
+- `+-` — exact numeric balance equality yielding zero;
+- `--` — checked paired debit `left - (2 * right)`;
+- `=+` — immutable medal/provenance wrapper assignment;
+- `=$=` — finite-lived Obscura scratch reservation.
 
-The executable subset is narrower than these productions: `each` accepts homogeneous fixed `Array<i64>` literals; `match` accepts only `i64`/boolean scalar literals and at most one final `otherwise`; `craft` accepts up to six `i64` parameters and an `i64` result, with direct statically resolved calls; and deferred blocks cannot transfer control using `yield`, `break` or `continue`. Deferred blocks execute in LIFO order during lexical exits and loop/function transfers.
+The added operator precedence is:
 
-These nodes are semantically checked and lowered to the same verified `reaper.ir.v1` module consumed by the Reaper-written VM and x86-64 System V native assembly emitter. Backend parity remains feature-scoped; this extension does not add function values, closures, generic signatures, ranges, general iterators, match guards, destructuring, text/aggregate lowering or additional native targets.
+| Precedence | Operators | Associativity |
+|---:|---|---|
+| 2 | `or`, `=+`, `=$=` | `or` is left-associative; `=+` and `=$=` are right-associative |
+| 6 | `+`, `-`, `+-`, `--` | left |
 
-The conformance entry points are `selfhost/execution_kernel_v2_tests.rpr` and `selfhost/execution_kernel_native_smoke_v2.rpr`. See [Self-hosted Execution Kernel v2](SELFHOST_EXECUTION_KERNEL_V2.md) for IR, runtime and native target boundaries.
+The extension also adds postfix member access (`value.member`) for wrapper payloads and receipts. Member access is explicit and whitelist-based; it does not expose arbitrary host-object reflection.
+
+The earlier specified prefix interpretation of `--` as an ordered backend-composition marker remains reserved and unimplemented. Only the infix `left -- right` production is executable in this extension. The C17 expression frontend recognizes the operator tokens and precedence; the full C17 program parser is still a separate maturity boundary.
+
+Backend support is per-feature: tree-walk and VM implement all four operators, the C17 core library implements the four bounded contracts, and native AOT currently supports only i64 forms of `+-` and `--`. The AOT compiler must reject unsupported medal/Obscura wrappers rather than erase their semantics.
