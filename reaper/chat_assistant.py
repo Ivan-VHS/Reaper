@@ -18,6 +18,7 @@ from .parser import parse
 from .errors import ReaperError
 from .typecheck import TypeChecker
 from .rvoid_runtime import RVoidCodeRuntime, RVoidError, default_model_path
+from .rvoid_transformer import RVoidTransformer, RVoidTransformerError, default_transformer_path
 
 
 MAX_PROMPT_CHARS = 16_000
@@ -137,12 +138,31 @@ class ReaperChatAssistant:
             self.rvoid = RVoidCodeRuntime.load(default_model_path())
         except (OSError, RVoidError):
             self.rvoid = RVoidCodeRuntime.bootstrap()
+        try:
+            self.rvoid_transformer: RVoidTransformer | None = RVoidTransformer.load(default_transformer_path())
+        except (OSError, RVoidTransformerError):
+            self.rvoid_transformer = None
 
     def train_project(self, root: str, *, output_path: str | None = None):
-        """Learn from an explicitly selected local project and persist the RVoid model artifact."""
+        """Keep the compact v1 continuation model available for older workflows."""
         report = self.rvoid.train_directory(root, append=True)
         path = self.rvoid.save(output_path)
         return report, path, self.rvoid.info()
+
+    def train_transformer_project(
+        self,
+        root: str,
+        *,
+        output_path: str | None = None,
+        steps: int = 100,
+        progress=None,
+    ):
+        """Fine-tune the local decoder-only Transformer on an explicitly selected project."""
+        model = self.rvoid_transformer or RVoidTransformer()
+        report = model.train_directory(root, steps=steps, progress=progress)
+        artifact = model.save(output_path)
+        self.rvoid_transformer = model
+        return report, artifact, model.info()
 
     def capabilities(self) -> tuple[str, ...]:
         return (
@@ -151,13 +171,15 @@ class ReaperChatAssistant:
             "индексация символов и функций в открытом исходнике",
             "детерминированное форматирование Reaper-кода",
             "генерация проверяемых шаблонов: функция, факториал, Фибоначчи, квадрат, сумма, приветствие",
-            "локальная обучаемая RVoid Code модель с лексическим токенизатором и 8-токенным контекстом",
-            "обучение RVoid на исходниках выбранного проекта без отправки данных наружу",
-            "локальная Naive Bayes модель классификации намерений",
-            "верифицируемая SHA-256 сериализация весов и загрузка локального артефакта",
-            "продолжение Reaper-кода с проверкой полного результата через Parser и TypeChecker",
-            "проверка сгенерированного фрагмента перед показом",
-            "никаких сетевых запросов, API-ключей или внешних AI-провайдеров",
+            "совместимая локальная RVoid Code v1 модель для короткого completion",
+            "полноценный локальный decoder-only Transformer: causal GQA, RoPE, RMSNorm и SwiGLU",
+            "обучение нейронных весов через backpropagation и AdamW на локальном корпусе",
+            "byte-level UTF-8 токенизатор с представлением новых идентификаторов и конструкций",
+            "поколенческая генерация целых Reaper source units из задачи, а не только n-граммное продолжение",
+            "автоматическое сохранение и SHA-256 проверка локального Transformer checkpoint",
+            "выборочное чтение исходников проекта без отправки данных наружу",
+            "проверка сгенерированной программы каноническим Parser и TypeChecker до предпросмотра",
+            "никаких сетевых запросов, внешних AI-провайдеров, скачиваемых весов или API-ключей",
         )
 
     @staticmethod
@@ -257,9 +279,12 @@ class ReaperChatAssistant:
                 "Reaper Chat работает полностью локально. Доступные функции:\n- "
                 + "\n- ".join(self.capabilities())
                 + "\n\nRVoid Code v1: " + str(self.rvoid.info()) + "\n"
-                + "Это локальная обучаемая статистическая языковая модель для продолжения исходников, "
-                + "а не Transformer. Для запуска полного RVoid Transformer потребуются отдельные tensor kernels, "
-                + "checkpoint loader и реальные обученные веса.",
+                + "RVoid Transformer: " + str(
+                    self.rvoid_transformer.info() if self.rvoid_transformer is not None
+                    else {"trained": False, "architecture": "decoder_only_transformer", "network": False}
+                ) + "\n"
+                + "Transformer обучается на выбранном локальном корпусе; без обученного checkpoint генерация отключена. "
+                + "Встроенных или скачиваемых pretrained-весов нет.",
             )
 
         intent, confidence = self.rvoid.classify_intent(request)
@@ -269,8 +294,17 @@ class ReaperChatAssistant:
                     "Для продолжения RVoid нужен исходный код в редакторе. Выделите незавершённый фрагмент или откройте файл.",
                 )
             try:
-                generated = self.rvoid.complete(source, max_tokens=96, temperature=0.0, top_k=16)
-            except RVoidError as error:
+                if self.rvoid_transformer is not None and self.rvoid_transformer.trained:
+                    generated = self.rvoid_transformer.generate(
+                        source, max_new_tokens=512, temperature=0.45, top_k=24
+                    )
+                    generated_token_count = generated.generated_tokens
+                    model_label = "RVoid Transformer"
+                else:
+                    generated = self.rvoid.complete(source, max_tokens=96, temperature=0.0, top_k=16)
+                    generated_token_count = generated.token_count
+                    model_label = "RVoid Code v1"
+            except (RVoidError, RVoidTransformerError) as error:
                 return AssistantReply("RVoid не смог продолжить исходник: " + str(error))
             candidate = source + generated.text
             if not generated.text.strip():
@@ -286,7 +320,7 @@ class ReaperChatAssistant:
                 )
             filename = source_name.replace("\\", "/").rsplit("/", 1)[-1] if source_name else "continued.rpr"
             return AssistantReply(
-                f"RVoid Code v1 локально продолжил исходник ({generated.token_count} токенов; "
+                f"{model_label} локально продолжил исходник ({generated_token_count} токенов; "
                 f"intent confidence {confidence:.2f}). Полный текст прошёл Parser и TypeChecker. "
                 "Проверьте результат в предпросмотре.",
                 candidate,
@@ -349,14 +383,47 @@ class ReaperChatAssistant:
                     "reaper",
                 )
 
+        if _contains(text, "создай", "создать", "напиши", "сгенер", "добавь", "реализуй", "write", "create", "implement", "generate"):
+            if self.rvoid_transformer is None or not self.rvoid_transformer.trained:
+                return AssistantReply(
+                    "Свободная генерация целых программ через RVoid Transformer ещё не реализована для этой установки: "
+                    "сначала обучите Transformer на локальном корпусе через кнопку «Обучить RVoid Transformer…». "
+                    "Облачные модели и скачиваемые веса не используются."
+                )
+            try:
+                generated_program = self.rvoid_transformer.generate_program(
+                    request, max_new_tokens=4096, temperature=0.65, top_k=32
+                )
+            except RVoidTransformerError as error:
+                return AssistantReply("RVoid Transformer остановил генерацию: " + str(error))
+            code = generated_program.text.strip()
+            if not code:
+                return AssistantReply("RVoid Transformer не выдал программу. Увеличьте локальный корпус и повторите обучение.")
+            if len(code) > MAX_CONTEXT_CHARS:
+                return AssistantReply("RVoid Transformer превысил лимит размера предпросмотра; результат не применён.")
+            validation_error = self._validate_generated(code, source_name or "<rvoid-transformer>")
+            if validation_error:
+                return AssistantReply(
+                    "RVoid Transformer построил кандидата, но Reaper Parser/TypeChecker его отклонили. "
+                    "Ничего не вставлено и не сохранено. Диагностика:\\n" + validation_error
+                )
+            return AssistantReply(
+                f"RVoid Transformer сгенерировал целую программу локально ({generated_program.generated_tokens} байт-токенов). "
+                "Полный исходник принят Parser и TypeChecker. Это проверка структуры и типов, а не доказательство алгоритмической корректности; "
+                "проверьте программу и тесты в предпросмотре.",
+                code + "\\n",
+                "generated_program.rpr",
+                "reaper",
+            )
+
         if source.strip() and analysis and not analysis.get("analysis_error"):
             return AssistantReply(
                 "Я локально вижу текущий документ. " + self._summary(analysis)
-                + "\n\nПока доступны проверка, структурное объяснение, индекс символов, форматирование и проверяемые Reaper-рецепты. "
-                + "RVoid Code v1 уже встроен локально: статистическая модель обучается на исходниках проекта и умеет продолжать код. "
-                + "Это ещё не полноценная генеративная Transformer-модель; произвольную генерацию из описания она пока не гарантирует.",
+                + "\n\nДоступны анализ, проверка, форматирование и локальные рецепты. "
+                + "После обучения RVoid Transformer на корпусе проекта доступна генерация целых Reaper-программ с последующей проверкой Parser/TypeChecker.",
             )
         return AssistantReply(
-            "Запрос обработан локальным маршрутизатором Reaper. Для безопасной генерации сейчас поддерживаются проверяемые рецепты Reaper-функций и анализ открытого исходника. "
-            "RVoid Code v1 может продолжать исходный код после локального обучения. Для генерации по произвольному описанию используйте поддерживаемые рецепты Reaper; большой Transformer RVoid пока не реализован."
+            "Запрос обработан локальным маршрутизатором Reaper. Доступны анализ и проверяемые рецепты. "
+            "Для свободной генерации целых программ сначала обучите RVoid Transformer на выбранном локальном корпусе; "
+            "без обученного checkpoint модель честно не имитирует результат."
         )
