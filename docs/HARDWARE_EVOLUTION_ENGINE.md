@@ -57,11 +57,11 @@ This is a deterministic greedy scheduling heuristic, not a globally optimal sche
 6. Driver changes must pass regression, negative, fuzz, differential, compatibility and security checks, plus maintainer review and rollback planning.
 7. Malformed graphs, unavailable devices, resource overcommit and arithmetic overflow fail closed.
 
-## Reaper and Duck OS boundary
+## Reaper and DAK boundary
 
-Reaper owns the language, source/IR semantics, planner API and evidence format. Duck OS owns privileged device discovery, capability grants, physical MMIO mappings, DMA/IOMMU policy, interrupt registration, process isolation and driver lifecycle.
+Reaper owns the language, source/IR semantics, planner API and evidence format. DAK owns privileged device discovery, capability grants, physical MMIO mappings, DMA/IOMMU policy, interrupt registration, process isolation and driver lifecycle.
 
-The first integration can consume a read-only Duck OS/OPlague hardware profile and produce an advisory plan. A profile is not authority to operate a device. A future Duck OS adapter requires a versioned DABI64 contract and hardware-in-the-loop qualification on an explicit support matrix.
+The first integration can consume a read-only DAK/OPlague hardware profile and produce an advisory plan. A profile is not authority to operate a device. A future DAK adapter requires a versioned DABI64 contract and hardware-in-the-loop qualification on an explicit support matrix.
 
 ## Validation
 

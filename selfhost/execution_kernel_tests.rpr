@@ -1,0 +1,49 @@
+# Reaper-native execution kernel conformance fixture.
+import "execution_kernel.rpr" as kernel
+import "vm_core.rpr" as vm
+import "native_backend_core.rpr" as native
+import "compiler.rpr" as compiler
+
+make loop_source := "vary cursor := 0\nvary total := 0\nloop while cursor < 10 {\n change cursor := cursor + 1\n when cursor == 3 {\n  continue\n }\n when cursor == 6 {\n  break\n }\n change total := total + cursor\n}\nemit total\nvary numerator := -7\nvary divisor := 3\nemit numerator // divisor\nemit numerator % divisor\n"
+
+make compiled := compiler["compile_source"](loop_source, "memory:execution-kernel-loop")
+assert(compiled[0] == "OK", "break/continue program did not compile")
+assert(compiled[1][6][0] == "reaper.ir.v1", "compiler did not produce canonical IR")
+make run_result := kernel["kernel_run"](loop_source, "memory:execution-kernel-loop", 2000, 16)
+assert(run_result[0] == "OK", "Reaper VM did not execute break/continue CFG")
+assert(run_result[1][2][0] == "reaper.vm-result.v2", "VM result schema mismatch")
+assert(run_result[1][2][1] == [12, -3, 2], "break/continue or integer arithmetic execution mismatch")
+assert(run_result[1][2][2] == nothing, "unit program result must be nothing")
+assert(run_result[1][2][3] > 0, "VM instruction accounting is missing")
+
+make assembly := kernel["kernel_emit_native"](loop_source, "memory:execution-kernel-native")
+assert(assembly[0] == "OK", "native backend rejected verified control-flow IR")
+assert(assembly[1][0] == "reaper.native-artifact.v1", "native artifact schema mismatch")
+assert(assembly[1][3][0] == "reaper.native-assembly.v2", "native assembly schema mismatch")
+assert(assembly[1][3][1] == "x86_64-sysv-elf", "native target profile mismatch")
+assert(size(assembly[1][3][2]) > 500, "native backend returned an unexpectedly small assembly body")
+assert(assembly[1][3][2][0] != "", "native assembly body is empty")
+
+make bad_break := compiler["compile_source"]("break\n", "memory:bad-break")
+assert(bad_break[0] == "ERR" and bad_break[1] == "RPR-E3112", "break outside a loop was accepted")
+make bad_continue := compiler["compile_source"]("continue\n", "memory:bad-continue")
+assert(bad_continue[0] == "ERR" and bad_continue[1] == "RPR-E3112", "continue outside a loop was accepted")
+
+make arithmetic_source := "emit -7 // 3\nemit -7 % 3\n"
+make arithmetic_run := kernel["kernel_run"](arithmetic_source, "memory:execution-kernel-floor", 100, 8)
+assert(arithmetic_run[0] == "OK", "floor arithmetic did not execute")
+assert(arithmetic_run[1][2][0] == "reaper.vm-result.v2", "arithmetic VM result schema mismatch")
+assert(arithmetic_run[1][2][1] == [-3, 2], "VM floor division/modulo contract mismatch")
+
+make divide_by_zero := kernel["kernel_run"]("emit 1 // 0\n", "memory:runtime-divzero", 100, 4)
+assert(divide_by_zero[0] == "ERR", "VM accepted division by zero")
+assert(divide_by_zero[1] == "RPR-RUNTIME-DIVZERO", "VM lost the runtime error code")
+assert(divide_by_zero[2] == "integer division by zero", "VM lost the runtime diagnostic message")
+
+make overflow := kernel["kernel_run"]("emit 9223372036854775807 + 1\n", "memory:runtime-overflow", 100, 4)
+assert(overflow[0] == "ERR" and overflow[1] == "RPR-RUNTIME-OVERFLOW", "VM accepted signed i64 overflow")
+
+make invalid_native_text := kernel["kernel_emit_native"]("emit \"native text remains unsupported\"\n", "memory:native-text-boundary")
+assert(invalid_native_text[0] == "ERR", "native backend must fail closed for unsupported text emission")
+
+emit "SELFHOST_EXECUTION_KERNEL_TESTS_OK"

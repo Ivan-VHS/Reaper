@@ -66,6 +66,14 @@ class Node:
 MAX_EXPRESSION_DEPTH = 256
 MAX_BLOCK_DEPTH = 128
 
+    @span.setter
+    def span(self, value: SourceSpan | None) -> None:
+        self._span_override = value
+
+
+# Bound recursive descent before Python's own recursion limit is reached.
+MAX_EXPRESSION_DEPTH = 256
+MAX_BLOCK_DEPTH = 256
 
 _PRECEDENCE = {
     "::": 1, "->": 1,
@@ -650,7 +658,25 @@ class Parser:
             self._skip_newlines()
             if not self._check("}"):
                 while True:
-                    key = self._expression()
+                    if self._match("["):
+                        key = self._expression()
+                        self._consume("]", "expected ']' after computed map key")
+                    elif self._match("IDENT"):
+                        key_token = self._previous()
+                        key = Node("literal", key_token, value=key_token.value)
+                    elif self._match("STRING", "NUMBER", "TRUE", "FALSE", "NOTHING"):
+                        key_token = self._previous()
+                        if key_token.kind == "STRING":
+                            key_value: Any = key_token.value
+                        elif key_token.kind == "NUMBER":
+                            key_value: Any = float(key_token.value) if "." in key_token.value else int(key_token.value)
+                        elif key_token.kind in {"TRUE", "FALSE"}:
+                            key_value = key_token.kind == "TRUE"
+                        else:
+                            key_value = None
+                        key = Node("literal", key_token, value=key_value)
+                    else:
+                        key = self._expression()
                     self._consume(":", "expected ':' between dictionary key and value")
                     value = self._expression()
                     entries.extend((key, value))

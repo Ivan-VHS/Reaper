@@ -16,14 +16,14 @@ A source example is not an implementation. A tool is not implemented because its
 
 ## 2. Migration policy: remove duplicated responsibility, not languages by slogan
 
-Reaper should become the native source of truth for its language semantics, canonical IR, compiler passes, system contracts and DuckOS-owned system components. Migration must follow semantic parity, not filename extension.
+Reaper should become the native source of truth for its language semantics, canonical IR, compiler passes, system contracts and DAK-owned system components. Migration must follow semantic parity, not filename extension.
 
 Classify each existing program before changing it:
 
 | Class | Examples | Policy |
 |---|---|---|
 | Native Reaper core | Lexer/parser, typed IR, optimizer, bytecode VM, native backends, ABI checks | Reaper is the target implementation; maintain a narrow bootstrap path until self-hosting is proven |
-| DuckOS-owned system components | Kernel-facing services, process/capability policy, IPC, storage contracts, BAV service logic | New implementations and examples use Reaper; privileged enforcement still requires native DuckOS services |
+| DAK-owned system components | Kernel-facing services, process/capability policy, IPC, storage contracts, BAV service logic | New implementations and examples use Reaper; privileged enforcement still requires native DAK services |
 | Host tooling and CI adapters | Repository discovery, GitHub Actions glue, platform packaging and release scripts | Keep the minimum host adapter needed to bootstrap and operate CI; move domain rules into versioned Reaper contracts |
 | Tests and compatibility harnesses | Golden fixtures, ABI tests, differential compiler tests, platform harnesses | Keep the runner that current CI can execute until a native Reaper test runner has parity; do not remove tests to meet a language-purity target |
 | Generated, vendored and third-party code | Generated bindings, external toolchains, licensed sources | Do not rewrite automatically; preserve provenance, licences and reproducible generation |
@@ -84,7 +84,7 @@ The source proposal's apply_whitespace_fixes uses direct write_bytes after norma
 
 ## 4. UX and local workbench integration
 
-The audit service and future Reaper Studio/workbench panels must follow the DuckOS interaction and ergonomics standard where integrated into the Duck environment.
+The audit service and future Reaper Studio/workbench panels must follow the DAK interaction and ergonomics standard where integrated into the DAK environment.
 
 - Run scans and compiler analysis outside the editor's input/render thread.
 - Debounce incremental analysis and cancel obsolete requests.
@@ -127,7 +127,7 @@ These findings are derived from the sample in OS(2).txt, not from a shipped Reap
 
 Minimum tests: wrap-around at each header/payload boundary; zero-length and maximum frames; full/empty transitions; undersized destination with subsequent successful retry; null destination; corrupted/oversized length; arithmetic extremes; invalid/uninitialized ring; watermarks; counter wrap; randomized model comparison; fault injection; and concurrency tests for the exact declared ownership model.
 
-Do not insert the source sample into a hot path until it passes this contract. The eventual DuckOS-owned system implementation should use Reaper as the primary systems language once the required native memory, ABI and atomic operations are available. Any temporary C adapter must remain a narrow, separately tested bootstrap boundary.
+Do not insert the source sample into a hot path until it passes this contract. The eventual DAK-owned system implementation should use Reaper as the primary systems language once the required native memory, ABI and atomic operations are available. Any temporary C adapter must remain a narrow, separately tested bootstrap boundary.
 
 ## 6. Self-host rewrite proposal review
 
@@ -149,7 +149,7 @@ A file extension change, an empty wrapper, or a successful compile is not eviden
 Every migration candidate follows this transaction:
 
 1. Inventory: identify exact source paths, owners, callers, dependencies, CI entry points, data formats, side effects and licence/provenance.
-2. Classify: record whether it is compiler core, DuckOS system code, host tooling, test harness, generated/vendor code or third-party dependency.
+2. Classify: record whether it is compiler core, DAK system code, host tooling, test harness, generated/vendor code or third-party dependency.
 3. Specify: define observable behavior, stable inputs/outputs, errors, exit codes, environment assumptions and resource/effect budgets.
 4. Build parallel: implement the Reaper replacement without deleting or mutating the reference implementation.
 5. Differential verification: compare outputs, diagnostics, side effects and failure behavior across golden and adversarial fixtures.
@@ -178,10 +178,10 @@ The planned registry and these delivery stages are architecture artifacts. They 
 
 ## 8. Cross-repository contract edges
 
-- DuckOS: Reaper-native services consume versioned syscall, DABI64, capability, process, IPC, storage and diagnostic contracts. Reaper policy tests do not prove kernel enforcement.
+- DAK: Reaper-native services consume versioned syscall, DABI64, capability, process, IPC, storage and diagnostic contracts. Reaper policy tests do not prove kernel enforcement.
 - Native Desktop / Mora: Workbench behavior follows the ergonomics standard; native focus, input, compositor, DPI and accessibility claims require platform evidence.
-- BAV: Beelzebul repository assurance, context-only taxonomy and DuckOS endpoint BAV remain distinct. Context metadata must never become malware evidence.
-- Reaper language formats: all planned formats and extension ownership are recorded in FILE_FORMATS_AND_EXTENSIONS_V1.md. .bav belongs to DuckOS BAV; Reaper buffer contracts use .bufspec.
+- BAV: Beelzebul repository assurance, context-only taxonomy and DAK endpoint BAV remain distinct. Context metadata must never become malware evidence.
+- Reaper language formats: all planned formats and extension ownership are recorded in FILE_FORMATS_AND_EXTENSIONS_V1.md. .bav belongs to DAK BAV; Reaper buffer contracts use .bufspec.
 
 ## 9. Source traceability
 
