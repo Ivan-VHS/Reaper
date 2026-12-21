@@ -235,15 +235,15 @@ static int schema_type_from_text(const char *text, size_t length,
     return 0;
 }
 
-static int context_find_schema_index(const ReaperHarwContext *context,
-                                     const char *id, size_t id_length)
+static size_t context_find_schema_index(const ReaperHarwContext *context,
+                                        const char *id, size_t id_length)
 {
     for (size_t i = 0u; i < context->schema_count; ++i) {
         const ReaperHarwSchema *schema = &context->schemas[i];
         if (schema->id_length == id_length &&
-            memcmp(schema->id, id, id_length) == 0) return (int)i;
+            memcmp(schema->id, id, id_length) == 0) return i;
     }
-    return -1;
+    return SIZE_MAX;
 }
 
 static int apply_schema_value(ReaperHarwContext *context,
@@ -356,27 +356,19 @@ static int apply_schema_value(ReaperHarwContext *context,
         field_index = value->nodes[field_index].next_sibling;
     }
 
-    const int old_index = context_find_schema_index(
+    const size_t old_index = context_find_schema_index(
         context, staged.id, staged.id_length);
-    if (old_index >= 0) {
+    if (old_index != SIZE_MAX) {
         if (!reaper_harw_schema_can_evolve(
                 &context->schemas[old_index], &staged, error)) {
             reaper_harw_schema_free(&staged);
             return 0;
         }
     } else {
-        if (context->schema_count >= REAPER_HARW_CONTEXT_MAX_SCHEMAS) {
-            context_error(error, "HARW context exceeds the 256-schema limit");
-            reaper_harw_schema_free(&staged);
-            return 0;
-        }
         if (context->schema_count == context->schema_capacity) {
             size_t next = context->schema_capacity == 0u
                 ? 8u : context->schema_capacity * 2u;
             if (next < context->schema_capacity ||
-                next > REAPER_HARW_CONTEXT_MAX_SCHEMAS)
-                next = REAPER_HARW_CONTEXT_MAX_SCHEMAS;
-            if (next <= context->schema_capacity ||
                 next > SIZE_MAX / sizeof *context->schemas) {
                 context_error(error, "HARW schema registry allocation overflow");
                 reaper_harw_schema_free(&staged);
