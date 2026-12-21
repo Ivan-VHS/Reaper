@@ -1,38 +1,8 @@
-# Reaper Framework Family: one public import surface for ten independent frameworks.
-import "Lokaliza/src/locale.rpr" as lokaliza
-import "Sealise/src/blueprint.rpr" as sealise
-import "Blebby/src/package.rpr" as blebby
-import "Centen/src/resource.rpr" as centen
-import "Kaso/src/template.rpr" as kaso
-import "Shinnn/src/graph.rpr" as shinnn
-import "Porteo/src/lifecycle.rpr" as porteo
-import "Portable-Bortable/src/target.rpr" as portable_bortable
-import "SWO/src/pipeline.rpr" as swo
-import "ScoHOPE/src/application.rpr" as scohope
+# Canonical public facade for the six final Jora framework families.
+import "jora_final_six.rpr" as final
 
-export lokaliza
-export sealise
-export blebby
-export centen
-export kaso
-export shinnn
-export porteo
-export portable_bortable
-export swo
-export scohope
-
-export make framework_names := [
-    "Lokaliza",
-    "Sealise",
-    "Blebby",
-    "Centen",
-    "Kaso",
-    "Shinnn",
-    "Porteo",
-    "Portable Bortable",
-    "SWO",
-    "ScoHOPE"
-]
+export make FRAMEWORK_FAMILY_SCHEMA := "reaper.framework-family.v2"
+export make framework_names := ["Kapsul", "ESTROMO", "PZERO", "Odin-Odin", "HWGX", "Zozo"]
 
 export craft framework_count() {
     yield size(framework_names)
@@ -43,16 +13,20 @@ export craft framework_name(index) {
     yield framework_names[index]
 }
 
-export craft framework_get(name) {
-    when name == "Lokaliza" { yield lokaliza }
-    when name == "Sealise" { yield sealise }
-    when name == "Blebby" { yield blebby }
-    when name == "Centen" { yield centen }
-    when name == "Kaso" { yield kaso }
-    when name == "Shinnn" { yield shinnn }
-    when name == "Porteo" { yield porteo }
-    when name == "Portable Bortable" { yield portable_bortable }
-    when name == "SWO" { yield swo }
-    when name == "ScoHOPE" { yield scohope }
-    yield nothing
+# Returns the canonical metadata row [id, slug, name, layer, description,
+# maturity, dependencies, source], not an executable module handle.
+export craft framework_get(name_or_id) {
+    yield final["final_framework_find"](name_or_id)
+}
+
+export craft framework_available(name_or_id) {
+    yield framework_get(name_or_id) != nothing
+}
+
+export craft framework_catalog() {
+    yield final["final_framework_catalog"]()
+}
+
+export craft framework_validate() {
+    yield final["final_framework_validate"]()
 }

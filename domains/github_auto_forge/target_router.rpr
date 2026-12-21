@@ -1,0 +1,25 @@
+# GitHub Auto-Forge target routing. Policy only; no ambient host I/O.
+export make FORGE_TARGET_ROUTER_SCHEMA := "reaper.github-auto-forge.target-router.v1"
+export make FORGE_TARGETS := ["repository", "workflow", "codebase", "tests", "docs", "issue", "pull-request", "everything"]
+
+export craft forge_target_supported(target) {
+    yield contains(FORGE_TARGETS, target)
+}
+
+export craft forge_target_contract(target) {
+    when target == "repository" { yield [true, target, ["inspect", "propose-create", "propose-topic-branch"], "repository-host-v1"] }
+    when target == "workflow" { yield [true, target, ["inspect", "propose-create", "propose-edit", "validate-actions"], "workflow-host-v1"] }
+    when target == "codebase" { yield [true, target, ["discover", "analyze", "propose-patch", "verify"], "source-host-v1"] }
+    when target == "tests" { yield [true, target, ["discover", "classify", "propose-tests", "verify"], "check-runner-v1"] }
+    when target == "docs" { yield [true, target, ["discover", "propose-documentation", "validate-links"], "source-host-v1"] }
+    when target == "issue" { yield [true, target, ["inspect", "propose-create", "propose-update"], "github-issues-v1"] }
+    when target == "pull-request" { yield [true, target, ["inspect", "propose-create", "propose-comment", "propose-review"], "github-pull-requests-v1"] }
+    when target == "everything" { yield [true, target, FORGE_TARGETS, "composite-host-v1"] }
+    yield [false, target, [], "unsupported-target"]
+}
+
+export craft forge_target_requires_review(target) {
+    when not forge_target_supported(target) { yield true }
+    when target == "workflow" or target == "repository" or target == "issue" or target == "pull-request" or target == "everything" { yield true }
+    yield false
+}
