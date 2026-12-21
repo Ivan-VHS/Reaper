@@ -18,7 +18,10 @@
 extern "C" {
 #endif
 
-IVHS_NATIVE_API bool ivhs_checked_add_i32(int32_t lhs, int32_t rhs, int32_t *out_value);
+bool ivhs_checked_add_i32(int32_t lhs, int32_t rhs, int32_t *out_value);
+bool ivhs_checked_add_i64(int64_t lhs, int64_t rhs, int64_t *out_value);
+bool ivhs_checked_sub_i64(int64_t lhs, int64_t rhs, int64_t *out_value);
+bool ivhs_checked_mul_i64(int64_t lhs, int64_t rhs, int64_t *out_value);
 
 #if defined(IVHS_HAVE_X86_64_GAS)
 int64_t ivhs_asm_add_gas(int64_t lhs, int64_t rhs);

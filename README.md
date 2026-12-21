@@ -234,15 +234,9 @@ See [AETHER-2X power policy ABI](docs/AETHER_2X_POWER_CONTROL.md).
 
 Preserve syntax, semantic, IR, runtime and backend contracts when changing the language. Reaper is distributed under [Apache-2.0](LICENSE).
 
-## Commercial 66 visual system
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing syntax, semantics, IR, runtime or backend contracts. Report security issues through [SECURITY.md](SECURITY.md). Reaper is distributed under [Apache-2.0](LICENSE).
 
-This repository uses the shared [COMMERCIAL 66 palette](design-system/COMMERCIAL_66_COLOR_SYSTEM_V1.md) with [machine-readable tokens](design-system/commercial-66.json). Visual balance target: **60% neutral surfaces / 25% structural contrast / 10% primary accent / 5% supporting and status accents**. Reaper identity accent: **Orchid** (`#8E73C4`). Domain data, compiler diagnostics and user media retain their semantic colors.
-## New contributor resources
 
-- [Getting started](GETTING_STARTED.md) — build, run, and verify the first supported workflow.
-- [Native migration status](docs/REAPER_NATIVE_MIGRATION_INDEX_V1.md) — cross-repository Python-exit gates and verified boundaries.
-- [FAQ](FAQ.md) — answers to common beginner questions and project boundaries.
+## Checked C17 + Swift 6 native bridge
 
-## Ecosystem boundary
-
-See [ECOSYSTEM_BOUNDARIES.md](ECOSYSTEM_BOUNDARIES.md) for this repository's domain ownership, permitted integrations, and cross-project change gates.
+The [`examples/native-languages/`](examples/native-languages/README.md) package exposes overflow-safe fixed-width arithmetic across the C17/Swift ABI: `Int32` addition and `Int64` add/subtract/multiply. Failures are explicit and covered at integer boundaries. Run `swift test --package-path examples/native-languages`.
