@@ -1,6 +1,7 @@
 """Conformance tests for Reaper's versioned multi-syntax front end."""
 from __future__ import annotations
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,6 +13,8 @@ from reaper.native_compiler import compile_source
 from reaper.parser import parse
 from reaper.runtime import Interpreter
 from reaper.syntax_profiles import (
+    KA_KEYWORD_ALIASES,
+    REAPER_KEYWORD_ALIASES,
     SyntaxProfile,
     SyntaxProfileError,
     available_syntax_profiles,
@@ -37,6 +40,45 @@ class SyntaxProfileTests(unittest.TestCase):
         self.assertEqual(resolve_syntax_profile(filename="main.ka").locale, "uk")
         self.assertTrue(resolve_syntax_profile(filename="main.ka").unicode_identifiers)
 
+    def test_most_and_ka_have_identical_alias_coverage_and_maturity(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        most = json.loads((root / "language" / "most_keyword_aliases.json").read_text(encoding="utf-8"))
+        ka = json.loads((root / "language" / "ka_keyword_aliases.json").read_text(encoding="utf-8"))
+        most_entries = most["aliases"]
+        ka_entries = ka["aliases"]
+
+        self.assertEqual(len(most_entries), 102)
+        self.assertEqual(len(ka_entries), 102)
+        self.assertEqual(len({item["source"] for item in most_entries}), 102)
+        self.assertEqual(len({item["source"] for item in ka_entries}), 102)
+
+        maturity = lambda entries: [
+            (item["canonical"], item["support"]) for item in entries
+        ]
+        self.assertEqual(maturity(most_entries), maturity(ka_entries))
+        for entries in (most_entries, ka_entries):
+            self.assertEqual(
+                {state: sum(item["support"] == state for item in entries)
+                 for state in ("runtime", "lexical_reserved")},
+                {"runtime": 48, "lexical_reserved": 54},
+            )
+
+        self.assertEqual(
+            REAPER_KEYWORD_ALIASES,
+            {item["source"]: item["canonical"] for item in most_entries},
+        )
+        self.assertEqual(
+            KA_KEYWORD_ALIASES,
+            {item["source"]: item["canonical"] for item in ka_entries},
+        )
+
+        from reaper.lexer import Lexer
+        for most_alias, ka_alias in zip(most_entries, ka_entries):
+            most_token = Lexer(most_alias["source"], "registry.most").tokenize()[0]
+            ka_token = Lexer(ka_alias["source"], "registry.ka").tokenize()[0]
+            self.assertEqual(most_token.kind, ka_token.kind)
+            self.assertEqual(most_token.kind, most_alias["canonical"].upper())
+
     def test_explicit_profile_overrides_extension_without_content_guessing(self) -> None:
         profile = resolve_syntax_profile("most-uk", "ordinary.rpr")
         self.assertEqual(profile.profile_id, "most-uk")
@@ -47,6 +89,7 @@ class SyntaxProfileTests(unittest.TestCase):
         sources = (
             ("main.rpr", "make total := 40 + 2"),
             ("main.most", "пусть total := 40 + 2"),
+            ("main.ka", "нехай total := 40 + 2"),
             ("main.rclass", "let total := 40 + 2"),
         )
         shapes = []
@@ -55,6 +98,7 @@ class SyntaxProfileTests(unittest.TestCase):
             shapes.append(tuple((item.op, item.argument) for item in module.code))
         self.assertEqual(shapes[0], shapes[1])
         self.assertEqual(shapes[0], shapes[2])
+        self.assertEqual(shapes[0], shapes[3])
 
     def test_native_aot_parser_accepts_explicit_syntax_override(self) -> None:
         generated = compile_source(
