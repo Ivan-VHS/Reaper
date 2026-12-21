@@ -446,17 +446,19 @@
       ]
     },
     {
-      "id": "language.ka-ukrainian-profile.v1",
-      "status": "implemented",
-      "summary": "Stable .ka Ukrainian Reaper profile with 29 exact executable aliases and Unicode identifiers, selected by source extension and backed by the shared parser, AST, type analysis, IR and runtime; full native compiler parity remains governed by Reaper backend gates.",
+      "id": "compiler.native-aot-x86-64.v1",
+      "status": "partial",
+      "summary": "Reaper-authored verified straight-line i64 LIR lowering, direct x86-64 instruction-byte encoding and a minimal static Linux ELF64 ET_EXEC image writer are implemented as a bounded vertical slice. General CFG/SSA and physical register allocation, calls/relocations, runtime and ownership lowering, filesystem output, whole-language parity, PE/COFF and other architecture backends remain incomplete.",
       "evidence": [
-        "language/ka_keyword_aliases.json",
-        "docs/KA_UKRAINIAN_CODING_PROFILE_V1.md",
-        "reaper/syntax_profiles.py",
-        "tests/test_syntax_profiles.py",
-        "src/lexer.c",
-        "include/reaper/lexer.h",
-        "tests/test_ka_ukrainian_aliases.c"
+        "selfhost/native_aot_x86_64.rpr",
+        "selfhost/native_aot_x86_64_tests.rpr",
+        "selfhost/native_aot_x86_64_lir.rpr",
+        "selfhost/native_aot_x86_64_lir_tests.rpr",
+        "selfhost/native_aot_elf64.rpr",
+        "selfhost/native_aot_elf64_tests.rpr",
+        "docs/NATIVE_AOT_X86_64_ENCODER_V1.md",
+        "docs/NATIVE_AOT_X86_64_LIR_V1.md",
+        "docs/NATIVE_AOT_ELF64_V1.md"
       ]
     }
   ],

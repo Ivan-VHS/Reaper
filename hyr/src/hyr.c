@@ -58,6 +58,84 @@ HyrStatus hyr_sprite_set(HyrWorld *w,HyrHandle h,HyrSprite s) {
     if (s.width<=0 || s.height<=0 || s.width>16384 || s.height>16384) return HYR_INVALID;
     e->sprite=s; e->flags|=F_SPRITE; return HYR_OK;
 }
+
+/*
+ * Hash the logical state field-by-field. Never hash raw structs: padding bytes,
+ * host endianness and uninitialized storage must not affect replay evidence.
+ */
+static void hash_byte(uint64_t *hash, uint8_t value) {
+    *hash ^= (uint64_t)value;
+    *hash *= UINT64_C(1099511628211);
+}
+
+static void hash_u32(uint64_t *hash, uint32_t value) {
+    unsigned shift;
+    for (shift = 0u; shift < 32u; shift += 8u) {
+        hash_byte(hash, (uint8_t)(value >> shift));
+    }
+}
+
+static void hash_u64(uint64_t *hash, uint64_t value) {
+    unsigned shift;
+    for (shift = 0u; shift < 64u; shift += 8u) {
+        hash_byte(hash, (uint8_t)(value >> shift));
+    }
+}
+
+HyrStatus hyr_world_state_hash(const HyrWorld *w, uint64_t *out_hash) {
+    uint64_t hash = UINT64_C(14695981039346656037);
+    size_t i;
+
+    if (w == NULL || out_hash == NULL || w->world_id == 0u ||
+        w->tick_hz == 0u || w->tick_hz > 1000u ||
+        w->accumulator > UINT64_C(64000000000)) {
+        return HYR_INVALID;
+    }
+
+    hash_u32(&hash, UINT32_C(1)); /* Hash schema version. */
+    hash_u64(&hash, w->world_id);
+    hash_u32(&hash, w->tick_hz);
+    hash_u64(&hash, w->tick);
+    hash_u64(&hash, w->accumulator);
+
+    for (i = 0u; i < HYR_MAX_ENTITIES; ++i) {
+        const HyrEntity *e = &w->entities[i];
+
+        if (e->active > 2u || (e->flags & ~UINT32_C(15)) != 0u ||
+            (e->active == 1u && e->generation == 0u)) {
+            return HYR_INVALID;
+        }
+
+        hash_u32(&hash, (uint32_t)i);
+        hash_u32(&hash, e->generation);
+        hash_u32(&hash, e->active);
+        hash_u32(&hash, e->flags);
+
+        hash_u32(&hash, (uint32_t)e->transform.x);
+        hash_u32(&hash, (uint32_t)e->transform.y);
+        hash_u32(&hash, (uint32_t)e->transform.sx);
+        hash_u32(&hash, (uint32_t)e->transform.sy);
+
+        hash_u32(&hash, (uint32_t)e->velocity.x_per_sec);
+        hash_u32(&hash, (uint32_t)e->velocity.y_per_sec);
+        hash_u64(&hash, (uint64_t)e->velocity.rx);
+        hash_u64(&hash, (uint64_t)e->velocity.ry);
+
+        hash_u32(&hash, (uint32_t)e->body.half_w);
+        hash_u32(&hash, (uint32_t)e->body.half_h);
+        hash_u32(&hash, e->body.layer_mask);
+        hash_u32(&hash, e->body.collide_mask);
+
+        hash_u32(&hash, e->sprite.color);
+        hash_u32(&hash, (uint32_t)e->sprite.width);
+        hash_u32(&hash, (uint32_t)e->sprite.height);
+        hash_u32(&hash, (uint32_t)e->sprite.layer);
+    }
+
+    *out_hash = hash;
+    return HYR_OK;
+}
+
 static HyrStatus tick(HyrWorld *w) {
     if (w->tick == UINT64_MAX) return HYR_OVERFLOW;
     int64_t nx[HYR_MAX_ENTITIES], ny[HYR_MAX_ENTITIES];

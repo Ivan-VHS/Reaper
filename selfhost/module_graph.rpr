@@ -2,7 +2,7 @@
 # Resolution is local-only: this module never reads files or accesses a registry.
 # Stable tie-breaking follows manifest order so repeated builds are reproducible.
 
-craft module_graph_has(values, wanted) {
+export craft module_graph_has(values, wanted) {
     vary index := 0
     loop while index < size(values) {
         when values[index] == wanted { yield true }
@@ -11,7 +11,7 @@ craft module_graph_has(values, wanted) {
     yield false
 }
 
-craft module_graph_find(modules, wanted) {
+export craft module_graph_find(modules, wanted) {
     vary index := 0
     loop while index < size(modules) {
         when modules[index][1] == wanted {
@@ -22,7 +22,7 @@ craft module_graph_find(modules, wanted) {
     yield ["ERROR", "module is not declared: " ++ wanted]
 }
 
-craft module_graph_validate_manifest(modules) {
+export craft module_graph_validate_manifest(modules) {
     when size(modules) == 0 {
         yield ["ERROR", "module graph is empty"]
     }
@@ -72,7 +72,7 @@ craft module_graph_validate_manifest(modules) {
     yield ["OK", names]
 }
 
-craft module_graph_resolve(modules) {
+export craft module_graph_resolve(modules) {
     make manifest_check := module_graph_validate_manifest(modules)
     when manifest_check[0] == "ERROR" { yield manifest_check }
 

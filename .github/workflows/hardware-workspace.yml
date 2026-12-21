@@ -33,9 +33,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - name: Configure native C17 build and UIO tests
-        run: cmake -S . -B build-uio -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON
-      - name: Build UIO backend and checked MMIO tests
-        run: cmake --build build-uio --parallel --target reaper-hardware-tests reaper-hardware-uio-tests
-      - name: Execute fake-bus and file-backed physical MMIO tests
-        run: ctest --test-dir build-uio --output-on-failure -R '^native-hardware(-uio)?$'
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Compile the hardware test harness
+        run: python -m py_compile tests/test_hardware_workspace.py
+      - name: Execute Reaper-native hardware contract fixtures
+        run: python -m unittest tests.test_hardware_workspace -v

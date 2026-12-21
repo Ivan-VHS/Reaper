@@ -1,4 +1,4 @@
-"""Chat Completions provider adapter and local translation cache."""
+"""OpenAI-compatible provider adapter and local translation cache."""
 from __future__ import annotations
 
 import json
@@ -25,18 +25,10 @@ class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
         return None
 
 
-class ChatCompletionsProvider:
-    """Small stdlib-only adapter for hosted and local Chat Completions APIs."""
+class OpenAICompatibleProvider:
+    """Small stdlib-only adapter for hosted and local OpenAI-compatible APIs."""
 
-    def __init__(
-        self,
-        *,
-        base_url: str,
-        model: str,
-        api_key: str = "",
-        timeout: int = 150,
-        temperature: float = 0.15,
-    ):
+    def __init__(self, *, base_url: str, model: str, api_key: str = "", timeout: int = 150, temperature: float = 0.15):
         self.base_url = base_url.rstrip("/")
         self.model = model.strip()
         self.api_key = api_key
@@ -94,7 +86,7 @@ class ChatCompletionsProvider:
             document = json.loads(raw.decode("utf-8"))
             content = document["choices"][0]["message"]["content"]
         except (UnicodeDecodeError, json.JSONDecodeError, KeyError, IndexError, TypeError) as error:
-            raise ProviderError("Provider response does not match the Chat Completions schema.") from error
+            raise ProviderError("Provider response does not match the OpenAI-compatible chat-completions shape.") from error
         if isinstance(content, list):
             # Some providers return text as typed content blocks.
             content = "".join(str(part.get("text", "")) for part in content if isinstance(part, dict))

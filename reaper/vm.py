@@ -7,7 +7,10 @@ from typing import Any
 from .debugger import DebuggerStopped
 from .errors import ExecutionLimitError, FailureContext, ReaperRuntimeError
 from .ir import CanonicalIR, IRFunction, IRInstruction, verify
-from .runtime import Builtin, Environment, _ReturnSignal, _is_register_number
+from .runtime import (
+    Builtin, Environment, _BreakSignal, _ContinueSignal, _ReturnSignal,
+    _is_register_number,
+)
 from .lexer import Token
 from .source import SourceSpan
 from .zdmo import member_value as zdmo_member
@@ -26,6 +29,13 @@ _OPCODES = {
 _OPCODE_NAMES = {value: key for key, value in _OPCODES.items()}
 
 
+class _VMReturn(Exception):
+    """Internal return signal raised by bytecode RETURN instructions."""
+
+    def __init__(self, value: Any) -> None:
+        self.value = value
+
+
 @dataclass(frozen=True, slots=True)
 class BytecodeInstruction:
     opcode: int
@@ -40,6 +50,13 @@ class BytecodeProgram:
     source_name: str
     source_map: tuple[SourceMapEntry, ...] = ()
     syntax_mode: str = "classic"
+
+
+class _VMReturn(Exception):
+    """Internal function-return value propagated by the bytecode engine."""
+
+    def __init__(self, value: Any) -> None:
+        self.value = value
 
 
 @dataclass(slots=True)
@@ -157,15 +174,11 @@ class VirtualMachine:
                 stack.append(environment.get(instruction.argument))
             elif name == "DEFINE":
                 value = stack.pop()
-                definition = instruction.argument
-                variable, mutable = definition[:2]
-                fixed_type = definition[2] if len(definition) > 2 else None
-                environment.define(
-                    variable,
-                    self.interpreter.memory.track(value),
-                    mutable,
-                    fixed_type=fixed_type,
-                )
+                variable, mutable = instruction.argument[:2]
+                declared_type = instruction.argument[2] if len(instruction.argument) > 2 else None
+                if declared_type is not None:
+                    value = self.interpreter._fixed_integer(value, declared_type, token)
+                environment.define(variable, self.interpreter.memory.track(value), mutable)
             elif name == "DEFINE_REGISTER":
                 value = stack.pop()
                 if not _is_register_number(value):

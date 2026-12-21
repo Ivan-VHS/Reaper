@@ -110,7 +110,36 @@ _BUILTINS: dict[str, tuple[int, int | None, str]] = {
     "say": (1, None, "Nothing"),
     "ask": (1, 1, "Text"),
     "assert": (1, 2, "Nothing"),
-    "mood_of": (1, 1, "Map"),
+    "scholastic_normalize": (1, 1, "Text"),
+    "scholastic_context": (0, 0, "ProofContext"),
+    "scholastic_assume": (3, 3, "ProofContext"),
+    "scholastic_axiom": (3, 3, "ProofContext"),
+    "scholastic_truth": (2, 2, "ProofContext"),
+    "scholastic_modus_ponens": (4, 4, "ProofContext"),
+    "scholastic_and_intro": (4, 4, "ProofContext"),
+    "scholastic_and_left": (3, 3, "ProofContext"),
+    "scholastic_and_right": (3, 3, "ProofContext"),
+    "scholastic_or_left": (4, 4, "ProofContext"),
+    "scholastic_or_right": (4, 4, "ProofContext"),
+    "scholastic_or_elim": (7, 7, "ProofContext"),
+    "scholastic_imp_intro": (4, 4, "ProofContext"),
+    "scholastic_contradiction": (4, 4, "ProofContext"),
+    "scholastic_not_intro": (4, 4, "ProofContext"),
+    "scholastic_ex_falso": (4, 4, "ProofContext"),
+    "scholastic_iff_intro": (4, 4, "ProofContext"),
+    "scholastic_iff_left": (3, 3, "ProofContext"),
+    "scholastic_iff_right": (3, 3, "ProofContext"),
+    "scholastic_theorem": (3, 3, "ProofCertificate"),
+    "scholastic_verify": (1, 1, "Boolean"),
+    "scholastic_explain": (1, 1, "Map"),
+    "scholastic_steps": (1, 1, "List[Map]"),
+    "scholastic_question": (2, 2, "Disputation"),
+    "scholastic_objection": (3, 3, "Disputation"),
+    "scholastic_sed_contra": (3, 3, "Disputation"),
+    "scholastic_respondeo": (2, 2, "Disputation"),
+    "scholastic_reply": (3, 3, "Disputation"),
+    "scholastic_determine": (2, 2, "Disputation"),
+    "scholastic_argument_report": (1, 1, "Map"),
 }
 
 _VALID_OPCODES = {
@@ -202,7 +231,6 @@ class TypeChecker:
         children = node.children or []
         if node.kind == "declare":
             name, mutable = node.value[:2]
-            declared_type = node.value[2] if len(node.value) > 2 else None
             value_type = self._infer(children[0])
             if declared_type is not None:
                 if not is_fixed_integer_type(declared_type):

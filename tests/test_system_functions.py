@@ -42,7 +42,7 @@ class ReaperSystemFunctionTests(unittest.TestCase):
             )
             source = f'''
 import "{SYSTEM_MODULE.as_posix()}" as system
-make input := read_json("input.json")
+make input := read_json("{(work / 'input.json').as_posix()}")
 
 craft accept(before, after) {{
     yield size(after) == 2
@@ -102,6 +102,34 @@ emit rollback_result["ok"]
             interpreter.run(source, str(path), engine=engine)
             return output
 
+    def test_app_run_dispatches_registered_first_party_handler(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            (work / "payload.json").write_text(
+                json.dumps({"samples_ms": [3, 1, 2]}), encoding="utf-8"
+            )
+            source = '''
+make payload := read_json("payload.json")
+make result := app_run("latency_probe", payload)
+emit result["schema"]
+emit result["app_id"]
+emit result["ok"]
+'''
+            output: list[str] = []
+            path = work / "main.rpr"
+            path.write_text(source, encoding="utf-8")
+            Interpreter(output=output.append).run(source, str(path))
+            self.assertEqual(
+                output,
+                ["reaper.application-result.v1", "latency_probe", "true"],
+            )
+
+    def test_app_run_rejects_unknown_application_ids(self) -> None:
+        with self.assertRaisesRegex(Exception, "unknown Reaper application"):
+            Interpreter(output=lambda _line: None).run(
+                'app_run("not-a-registered-app", {})'
+            )
+
     def test_public_reaper_functions_work_in_treewalk_and_vm(self) -> None:
         expected = [
             "true",
@@ -152,9 +180,9 @@ emit rollback_result["ok"]
                             for item in conflicting_parents["errors"]))
 
     def test_script_cannot_issue_its_own_override_token(self) -> None:
-        with self.assertRaisesRegex(Exception, "unknown name '_override_issue'"):
+        with self.assertRaisesRegex(Exception, "unknown name 'override_issue'"):
             Interpreter(output=lambda _line: None, override_authority=OverrideAuthority()).run(
-                '_override_issue("mutation:override", 30000)'
+                'override_issue("mutation:override", 30000)'
             )
 
     def test_lease_remaining_includes_future_start_delay(self) -> None:
@@ -174,7 +202,7 @@ emit rollback_result["ok"]
 craft allocate() {
     yield [1, 2, 3, 4, 5, 6]
 }
-make result := _worker_budget(1000, 1, allocate, [], nothing)
+make result := system_worker_budget(1000, 1, allocate, [], nothing)
 emit result["status"]
 emit result["isolation"]
 '''
@@ -199,7 +227,7 @@ emit result["isolation"]
     def test_automatic_mutation_requires_validator(self) -> None:
         source = '''
 craft reject(before, after) { yield false }
-make result := _guarded_mutation([1], [2], "auto", reject, nothing)
+make result := system_guarded_mutation([1], [2], "auto", reject, nothing)
 '''
         with self.assertRaisesRegex(Exception, "strict validator"):
             Interpreter(output=lambda _line: None).run(source)
@@ -221,7 +249,7 @@ craft work() {
     make scratch := [1, 2, 3]
     yield 9
 }
-make result := _arena_slot(work, 1)
+make result := system_arena_slot(work, 1)
 '''
         interpreter = Interpreter(output=lambda _line: None)
         with self.assertRaisesRegex(Exception, "memory limit"):

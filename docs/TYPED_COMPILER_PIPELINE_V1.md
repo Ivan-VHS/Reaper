@@ -25,6 +25,12 @@ Implemented contracts include generic parameter lists, interface-name bounds, ex
 
 **Boundary:** inference, overload resolution, superinterface closure, associated-type substitution, variance, recursive constraint solving, generic parser syntax and native monomorphization are not complete. Interface conformance is descriptor-level validation, not proof that executable method bodies exist.
 
+## 2.1 Bounded CFG dominator primitive
+
+A reusable CFG dominance primitive is provided by `selfhost/cfg_dominance.rpr` and the caller-workspace C17 API in `include/reaper/cfg_dominance.h` / `src/cfg_dominance.c`. It computes deterministic dominator sets for reachable graphs of up to 256 blocks and rejects duplicate IDs/edges, unknown successors, unreachable blocks and insufficient native workspace.
+
+**Integration boundary:** this primitive is not yet wired into the legacy `reaper.ir.v1` or `selfhost/vhs_ir_core.rpr` verifier, nor does it make the compiler's Typed IR/SSA pipeline complete. VHS-IR v2 value-use validation and block-argument verification remain separate integration gates.
+
 ## 3. HIR, MIR and LIR
 
 Source: `selfhost/typed_lowering.rpr`.

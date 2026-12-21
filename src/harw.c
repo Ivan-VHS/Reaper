@@ -482,7 +482,7 @@ ReaperHarwReadStatus reaper_harw_reader_next(
     int store_payload;
     int capacity_short;
     int payload_utf8_valid = 1;
-    ReaperHarwUtf8State utf8_state = {0u, 0u, 0u};
+    ReaperHarwUtf8State utf8_state = {0};
     static const unsigned char line_feed = '\n';
 
     if (reader == NULL || record == NULL || !reader->initialized ||

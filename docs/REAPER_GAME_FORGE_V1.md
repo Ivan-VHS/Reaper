@@ -36,7 +36,7 @@ Each row has eleven fields:
 | 9 | effects | Effects a future executable binding must declare |
 | 10 | evidence | Existing evidence or this specification |
 
-The 25 modules cover world identity, entity lifecycle, component storage, fixed-step simulation, input timelines, physics, AI scheduling, rendering, audio, resource lifecycle, save snapshots, deterministic replay, network sessions, script sandboxing, procedural generation, navigation, animation, UI presentation, mod admission, telemetry, achievements, leaderboards, performance policy, external launch-task description and deterministic fighting-game combat rules.
+The 25 modules cover world identity, entity lifecycle, component storage, fixed-step simulation, input timelines, physics, AI scheduling, rendering, audio, resource lifecycle, save snapshots, deterministic replay, network sessions, script sandboxing, procedural generation, navigation, animation, UI presentation, mod admission, telemetry, achievements, leaderboards, performance policy and external launch-task description and fighting-game combat rules.
 
 The registry exposes:
 
@@ -131,3 +131,8 @@ The game-domain conformance fixture is not native-supported because the current 
 6. Add native backend support only after positive, negative, boundary and differential conformance cases exist for the exact supported slice.
 
 No catalog record or effect string is an executable capability. A future subsystem binding must have a versioned API, explicit ownership, stable diagnostics, resource bounds, a trusted mechanism and conformance evidence before its status changes.
+
+
+## RPR-GF-025 — HopeYouRise combat rules
+
+The HopeYouRise integration adds a partial, versioned fighting-game policy module. Reaper owns move/decision/contact policy and sprite-presentation contracts; HYR owns the standalone C17 world runtime and software fallback renderer; Duck remains the user-space host for input, session rights and surface presentation. Native contact evidence and host providers remain separate implementation obligations.

@@ -4,20 +4,17 @@ Reaper is a flow-first language with a Python compatibility reference runtime an
 
 ## Source-of-truth map
 
-| Concern | Authoritative source |
-|---|---|
-| Supported product scope and onboarding | Root `README.md`, with the localized README editions |
-| Normative language behavior | Semantic Core, grammar profile and versioned conformance corpus |
-| Runtime and compiler implementation | Owning source modules plus their focused tests |
-| Native targets and test registration | `CMakeLists.txt`; convenience targets in `Makefile` |
-| Python package metadata and entry points | `pyproject.toml` |
-| Public interchange contracts | Versioned schemas and public headers under `include/` |
-| Architecture and ownership decisions | [ADRs](docs/adr/README.md) and [architecture](docs/ARCHITECTURE.md) |
-| Mathematical and algorithmic references | [math index](math/README.md) and linked normative specifications |
-| Documentation navigation | [docs index](docs/README.md) and [information architecture](docs/INFORMATION_ARCHITECTURE.md) |
-| Automated checks | The owning files under `.github/workflows/` and their invoked scripts |
+- Language behavior: the Semantic Core, grammar profile and conformance corpus.
+- Native targets and test registration: `CMakeLists.txt`; native shortcuts: `Makefile`.
+- Python compatibility package metadata: `pyproject.toml`.
+- Public interfaces: versioned schemas and headers under `include/`.
+- Architecture decisions: [docs/adr/](docs/adr/README.md); mathematical references: [math/](math/README.md).
 
-Use [engineering governance v1](docs/ENGINEERING_GOVERNANCE_V1.md) for the full source-of-truth, file-hygiene, evidence and release policy. Documentation is a reader-facing view of these sources; it must not become a competing semantic or build authority. Change the owning source first, then synchronize affected documentation, examples, schemas and CI consumers in the same pull request.
+Use [engineering governance v1](docs/ENGINEERING_GOVERNANCE_V1.md) for the complete SSOT, file-hygiene, evidence and release policy. Update each owning source first, then synchronize README, contributor guidance, documentation and CI consumers in the same PR.
+
+## Architecture decisions and mathematical traceability
+
+Add or update an ADR when changing semantic authority, compiler-stage ownership, canonical IR, backend boundaries, public ABI or dependency direction. Use `@math-ref MATH-REAPER-<DOMAIN>-<NNN>` only for non-trivial algorithms and invariants. Each reference must resolve to assumptions, preconditions/postconditions, resource bounds, owning code and conformance fixtures. Tests are finite evidence, not universal proofs.
 
 ## Before opening a pull request
 

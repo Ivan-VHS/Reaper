@@ -9,14 +9,14 @@
     "canonical_specification": "docs/LANGUAGE_CANON.md",
     "machine_contract": "language/language-canon.v1.json",
     "flow_operator": "::",
-    "policy": "one canonical grammar and semantic core; domain features are typed modules and adapters, not new keyword dialects",
+    "policy": "One canonical Reaper grammar and semantic core. All repository-owned application, system, GUI, CLI, test and tooling logic is targeted for Reaper source; other source languages are transitional migration inputs, not permanent implementation languages.",
     "keyword_extension_policy": "no new keywords are promoted by this registry"
   },
   "integration_model": {
     "kind": "canonical_language_with_typed_domain_adapters",
     "module_namespace_prefix": "std",
     "module_resolution_status": "proposed namespaces are contract identifiers; they are not automatically importable runtime modules",
-    "foreign_source_policy": "preserve owner repository, source language, licensing, ABI and execution model; use a versioned adapter and canonical Reaper values",
+    "foreign_source_policy": "Migrate all repository-owned executable behavior to Reaper while preserving repository ownership, third-party licenses, public ABIs, persistent formats and execution boundaries. Legacy source is retained only during verified differential migration; external dependencies are not rewritten or copied.",
     "maturity_values": [
       "implemented",
       "partial",
@@ -520,51 +520,52 @@
     },
     {
       "repository": "Ivan-VHS/SAM",
-      "role": "neural-system catalog, cognitive operations, memory ledger, orchestration and evidence contracts",
+      "role": "merge-queue mediation, CI admission policy and cross-language neural orchestration",
       "source_languages": [
+        "Reaper",
         "Go",
         "Python",
-        "C11",
-        "Lua",
-        "Reaper"
+        "C",
+        "C#",
+        "Erlang",
+        "Haskell",
+        "Kotlin",
+        "Malbolge",
+        "PHP",
+        "Rust",
+        "Swift",
+        "SQL",
+        "Lua"
       ],
       "namespaces": [
+        "std.merge_queue",
         "std.neuro"
       ],
-      "adapter_maturity": "contract-only",
+      "adapter_maturity": "partial",
       "source_anchors": [
         "README.md",
-        "src/",
-        "cmd/",
+        "policy/",
+        "cmd/mq-orchestrator/",
         "neuro/",
-        "contracts/",
-        "tests/"
+        "src/",
+        "sql/"
       ],
       "capabilities": [
         {
-          "id": "sam.neural_events",
-          "maturity": "contract-only",
+          "id": "merge_queue.admission",
+          "maturity": "partial",
           "effects": [
             "pure"
           ],
-          "contract": "bounded neural event envelopes and deterministic metadata validation"
+          "contract": "Reaper domain contract validates CI state, human approvals, review-thread resolution, blocking labels, draft state, auto-merge intent and merge-method eligibility; GitHub mutations remain in the SAM controller"
         },
         {
-          "id": "sam.memory_records",
-          "maturity": "contract-only",
-          "effects": [
-            "pure",
-            "database.local"
-          ],
-          "contract": "typed, bounded memory-entry records; persistence remains owned by the SAM implementation"
-        },
-        {
-          "id": "sam.cognitive_runtime",
-          "maturity": "planned",
+          "id": "neuro.reference_contracts",
+          "maturity": "partial",
           "effects": [
             "pure"
           ],
-          "contract": "the Reaper adapter does not claim to execute the SAM Go/Python cognitive engines"
+          "contract": "bounded deterministic neural model contracts remain separate from provider execution, device access and host orchestration"
         }
       ]
     }

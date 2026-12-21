@@ -29,6 +29,8 @@ Unified DAK workspace, product registry, service health and explicit action rout
 
 Local-first notes, tasks, reminders, calendar planning and personal knowledge.
 
+**Focused experience — MEMENTO.** MEMENTO adds a responsive offline-first living-sticker PWA over the Pomni notes/task domain. Pomni retains ownership of the general note and task model; MEMENTO owns the sticker lifecycle, multi-prerequisite activation and attention-aware return policy. Its current release is a browser experience, not the pending native DAK shell. See [`applications/memento/README.md`](memento/README.md) and its versioned [`application.contract.json`](memento/application.contract.json).
+
 | Module | Planned lines |
 |---|---:|
 | Notes and document model | 2,000 |

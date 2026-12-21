@@ -15,8 +15,7 @@ from typing import Any
 from .errors import ReaperError
 from .parser import Node, parse
 from .fixed_width import fixed_integer_fits, is_fixed_integer_type
-from .effects import BUILTIN_EFFECTS, CALLBACK_ARGUMENTS, SUPPORTED_EFFECTS
-from .source_profile import SourceSpan, span_for_node
+from .source_profile import localize_type_message, span_for_node
 
 def _integer_literal_value(node: Node) -> int | None:
     if node.kind == "literal" and isinstance(node.value, int) and not isinstance(node.value, bool):
@@ -102,6 +101,10 @@ BUILTIN_ARITY: dict[str, tuple[int, int | None]] = {
     "token_info": (1, 1), "token_is_reserved": (1, 1),
     "consent_check": (4, 4), "consent_revoke": (1, 1),
     "file_open": (1, 2), "file_read": (1, 1), "file_write": (2, 2),
+    "file_format": (1, 1), "file_kind": (1, 1), "file_backend": (1, 1),
+    "file_is_text": (1, 1), "file_is_generated": (1, 1), "file_is_artifact": (1, 1),
+    "file_is_secret": (1, 1), "file_format_registry": (0, 0),
+    "file_is_test": (1, 1),
     "file_close": (1, 1), "with_file": (3, 3), "resource_stats": (0, 0),
     "heap_stats": (0, 0), "heap_collect": (0, 0), "region_begin": (0, 0),
     "read_json": (1, 1), "write_json": (2, 2), "app_run": (2, 2),
@@ -135,6 +138,10 @@ BUILTIN_RETURN: dict[str, str] = {
     "consent_revoke": "Bool", "file_open": "Resource", "file_read": "Text",
     "file_write": "Nothing", "file_close": "Nothing", "with_file": ANY,
     "resource_stats": "Map", "heap_stats": "Map", "heap_collect": "Int",
+    "file_format": "Map", "file_kind": "Text", "file_backend": "Text",
+    "file_is_text": "Bool", "file_is_generated": "Bool", "file_is_artifact": "Bool",
+    "file_is_secret": "Bool", "file_format_registry": "List[Map]",
+    "file_is_test": "Bool",
     "region_begin": "Region", "region_end": "Nothing", "ffi_open": "Library",
     "read_json": ANY, "write_json": "Text", "app_run": "Map",
     "ffi_bind": "Function", "ffi_close": "Nothing", "pytyliki_open": "Bridge",
@@ -148,6 +155,36 @@ BUILTIN_RETURN: dict[str, str] = {
 }
 BUILTIN_ARITY.update({name: (1, 2) for name in SHELLFISH_FUNCTION_NAMES})
 BUILTIN_RETURN.update({name: "Map" for name in SHELLFISH_FUNCTION_NAMES})
+
+SUPPORTED_EFFECTS = frozenset({
+    "console",
+    "file.read",
+    "file.write",
+    "process",
+    "clock",
+    "network",
+    "device.read",
+    "device.write",
+    "randomness",
+})
+
+BUILTIN_EFFECTS: dict[str, str] = {
+    "say": "console",
+    "ask": "console",
+    "file_open": "file.read",
+    "file_read": "file.read",
+    "file_write": "file.write",
+    "file_close": "file.write",
+    "with_file": "file.write",
+    "read_json": "file.read",
+    "write_json": "file.write",
+    "app_run": "process",
+    "ffi_open": "device.read",
+    "ffi_bind": "device.read",
+    "ffi_close": "device.write",
+    "pytyliki_open": "device.read",
+    "maza_refresh": "network",
+}
 
 
 @dataclass(frozen=True, slots=True)

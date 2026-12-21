@@ -47,7 +47,9 @@ typedef enum {
     RPR_ERR_NOT_FOUND,
     RPR_ERR_CAPABILITY_DENIED,
     RPR_ERR_QUEUE_EMPTY,
-    RPR_ERR_INVARIANT
+    RPR_ERR_INVARIANT,
+    RPR_ERR_TYPE_MISMATCH,
+    RPR_ERR_INTEGER_RANGE
 } rpr_error_code;
 
 typedef enum {
@@ -59,6 +61,39 @@ typedef enum {
     RPR_VALUE_STR,
     RPR_VALUE_BYTES
 } rpr_value_tag;
+
+typedef enum {
+    RPR_INTEGER_TYPE_I8 = 0,
+    RPR_INTEGER_TYPE_U8,
+    RPR_INTEGER_TYPE_I16,
+    RPR_INTEGER_TYPE_U16,
+    RPR_INTEGER_TYPE_I32,
+    RPR_INTEGER_TYPE_U32,
+    RPR_INTEGER_TYPE_I64,
+    RPR_INTEGER_TYPE_U64
+} rpr_integer_type;
+
+typedef enum {
+    RPR_INTEGER_VALUE_INVALID = 0,
+    RPR_INTEGER_VALUE_SIGNED,
+    RPR_INTEGER_VALUE_UNSIGNED
+} rpr_integer_value_tag;
+
+typedef struct {
+    rpr_integer_value_tag tag;
+    union {
+        rpr_i64 signed_value;
+        rpr_u64 unsigned_value;
+    } as;
+} rpr_integer_value;
+
+typedef struct {
+    uint8_t bit_width;
+    rpr_bool is_signed;
+    rpr_i64 signed_minimum;
+    rpr_i64 signed_maximum;
+    rpr_u64 unsigned_maximum;
+} rpr_integer_bounds;
 
 typedef struct {
     rpr_value_tag tag;
@@ -241,6 +276,22 @@ rpr_status rpr_require_tenant_access(
     rpr_bool is_super_admin
 );
 rpr_bool rpr_is_session_active(const rpr_session *session, rpr_i64 now_epoch);
+
+/*
+ * Exact fixed-width integer contracts. The output tag follows the target type:
+ * signed types produce SIGNED values; unsigned types produce UNSIGNED values.
+ * No truncation, wrapping, floating conversion or implicit signedness change
+ * is permitted. Bounds are expressed in the matching signed/unsigned field.
+ */
+rpr_status rpr_integer_type_bounds(
+    rpr_integer_type type,
+    rpr_integer_bounds *out_bounds
+);
+rpr_status rpr_integer_cast_checked(
+    rpr_integer_type target_type,
+    rpr_integer_value source,
+    rpr_integer_value *out_value
+);
 
 rpr_status rpr_i64_add_checked(rpr_i64 left, rpr_i64 right, rpr_i64 *out_value);
 rpr_status rpr_i64_mul_checked(rpr_i64 left, rpr_i64 right, rpr_i64 *out_value);

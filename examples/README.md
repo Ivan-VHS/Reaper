@@ -34,6 +34,10 @@ The independent concept gallery contains 30 runnable programs across Failure Flo
 - [Gallery catalogue](../docs/CONCEPT_GALLERY_30_V1_RU.md)
 - Run the full gallery: `python -m unittest tests.test_concept_gallery -v`
 
+## Ukrainian-language profile
+
+| [ka/hello.ka](ka/hello.ka) | Українські ключові слова KA, автоматичну локаль `uk`, функції та виконання через спільний runtime Reaper | `python -m reaper examples/ka/hello.ka` |
+
 ## Existing focused examples
 
 The root of this directory also contains focused programs for the flow operator, mathematical invariants, orthogonal metrics, typed registries, neural-system contracts, native scalar lowering, platform evidence and the read-only device audit. Their CI coverage is kept explicit in [the Reaper workflow](../.github/workflows/ci.yml).

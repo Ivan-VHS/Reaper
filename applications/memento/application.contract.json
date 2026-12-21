@@ -1,61 +1,66 @@
 {
-  "schema": "reaper.application.foundation.v1",
+  "schema": "reaper.application.experience.v1",
   "id": "reaper.memento",
-  "name": "MEMENTO Attention Workspace",
-  "purpose": "Local-first reminder, digest and attention-policy workspace with explicit-time projections, bounded undo and local Capsule persistence.",
-  "source_language": "Reaper",
-  "source_format": ".rpr",
+  "name": "MEMENTO",
+  "foundation": "dak.pomni",
+  "purpose": "Living intent stickers with temporal return checkpoints, multi-prerequisite activation, recurrence, and attention-aware reminder policy.",
+  "source_languages": [
+    "Reaper (.rpr) for deterministic domain policy",
+    "HTML/CSS/JavaScript for the browser presentation and storage adapter"
+  ],
   "source_files": [
+    "index.html",
+    "styles.css",
+    "app.js",
+    "policy.js",
     "policy.rpr",
-    "application_shell.rpr",
-    "application_shell_checks.rpr"
+    "policy-vectors.v1.json",
+    "manifest.webmanifest",
+    "sw.js",
+    "version.json",
+    "scripts/build.mjs",
+    "tests/policy.test.mjs",
+    "styles-part-2.css",
+    "styles-part-3.css",
+    "styles-part-4.css",
+    "README.md",
+    "VERIFICATION.md"
   ],
-  "source_lines_target": 20000,
-  "maturity": "foundation",
-  "executable_scope": [
-    "deterministic reminder-state projection",
-    "explicit-time notification visibility",
-    "local-first page/action contract",
-    "confirmation-gated local transaction requests"
-  ],
-  "pending": [
-    "trusted local persistence and inverse snapshot adapter",
-    "host-bound consent and notification scheduler",
-    "native UI bridge for Reaper shell components",
-    "runtime and cross-platform conformance"
-  ],
+  "experience_surface": "Installable responsive PWA for desktop and mobile browsers",
+  "maturity": "browser-shell-implemented",
+  "release_scope": "MEMENTO PWA shell 1.0.0-FINAL; not a native DAK application or a complete Pomni backend",
+  "ownership": {
+    "Pomni": "Canonical notes, tasks, personal knowledge, and reminder domain foundation",
+    "MEMENTO": "Specialized living-sticker interaction model, PWA experience, and versioned Reaper policy profile"
+  },
+  "policy_contract": "MEMENTO-RPR-CORE-1.0.0",
+  "runtime_evidence": {
+    "browser_policy_adapter": "Node tests against shared JSON vectors",
+    "Reaper_reference_runtime": "Source and conformance test supplied; execution requires repository Reaper runtime/CI",
+    "native_c17": "Not claimed"
+  },
+  "capabilities": {
+    "local_storage": "browser localStorage, origin/profile scoped",
+    "offline_shell": "Service Worker cache after first successful load",
+    "notifications": "Explicit browser permission; in-app checkpoint processing while open/reopened; optional push event receiver without a push service",
+    "network": "No application network calls or cloud sync",
+    "filesystem": "User-initiated JSON file export/import only",
+    "background_execution": "No guaranteed timer while the browser is fully closed"
+  },
   "safety": {
     "ambient_filesystem_access": false,
     "ambient_network_access": false,
     "ambient_process_launch": false,
     "ambient_privilege_changes": false,
     "hardware_control": false,
-    "default_mode": "local-first-read-only"
+    "analytics_or_tracking": false,
+    "default_mode": "local-first-no-account"
   },
-  "planned_line_budget": [
-    {
-      "area": "RIFT domain and lifecycle adapters",
-      "planned_source_lines": 4000
-    },
-    {
-      "area": "Reminder and digest projection",
-      "planned_source_lines": 3000
-    },
-    {
-      "area": "Capsule persistence and recovery",
-      "planned_source_lines": 3000
-    },
-    {
-      "area": "Undo/redo and transactional actions",
-      "planned_source_lines": 3000
-    },
-    {
-      "area": "MORA shell and accessibility bridge",
-      "planned_source_lines": 4000
-    },
-    {
-      "area": "Localization and conformance tests",
-      "planned_source_lines": 3000
-    }
+  "pending": [
+    "Pomni domain adapter integration and shared persistent-data contract",
+    "native DAK desktop/mobile shell",
+    "verified push transport and operating-system scheduled notifications",
+    "end-to-end import/export and storage quota testing on real mobile devices",
+    "Reaper reference-runtime CI evidence for the .rpr policy on this exact revision"
   ]
 }

@@ -401,7 +401,7 @@ class ReaperSystemFunctions:
 
         candidate = [rows[key] for key in sorted(rows, key=_key_order)]
         candidate = _json_copy(candidate)
-        if self._invoke(invariant, [candidate], "reconcile_apply") is not True:
+        if self._invoke(invariant, [base, candidate], "reconcile_apply") is not True:
             raise SystemFunctionError("reconcile invariant rejected the candidate; no state was committed")
         rendered = json.dumps(candidate, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
         digest = hashlib.sha256(rendered.encode("utf-8")).hexdigest()

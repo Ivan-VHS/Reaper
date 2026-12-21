@@ -2,35 +2,34 @@ from __future__ import annotations
 
 import unittest
 
-from reaper.source import SourceBuffer
+from reaper.source import LineIndex, SourceBuffer, SourceSpan, SourceMap
 
 
 class SourceBufferTests(unittest.TestCase):
-    def test_codepoint_offsets_map_to_lsp_utf16_positions(self):
-        source = "a😀\r\nβ"
-        buffer = SourceBuffer.from_text(source, "unicode.rpr")
-        self.assertEqual(buffer.line_index.line_starts, (0, 4))
-        self.assertEqual(buffer.line_index.lsp_position(2), (0, 3))
-        self.assertEqual(buffer.line_index.lsp_position(3), (0, 3))
-        self.assertEqual(buffer.line_index.lsp_position(4), (1, 0))
-        self.assertEqual(buffer.line_index.lsp_position(len(source)), (1, 1))
+    def test_utf8_byte_offsets_project_to_utf16_lsp_positions(self) -> None:
+        text = 'make title := "😀"\nemit title'
+        buffer = SourceBuffer.from_text(text, "memory:unicode.rpr")
+        offset = len('make title := "😀"'.encode("utf-8"))
+        self.assertEqual(buffer.line_index.lsp_position(offset), (0, 18))
+        self.assertEqual(buffer.line_index.lsp_position(offset + 1), (1, 0))
 
-    def test_span_keeps_codepoint_and_utf8_byte_coordinates(self):
-        buffer = SourceBuffer.from_text("a😀\nβ", "unicode.rpr")
-        span = buffer.span(1, 2)
-        self.assertEqual((span.start, span.end), (1, 2))
-        self.assertEqual((span.line, span.column, span.end_line, span.end_column),
-                         (1, 2, 1, 3))
-        self.assertEqual((span.byte_start, span.byte_end), (1, 5))
-        self.assertEqual(span.source_id, "unicode.rpr")
+    def test_source_span_exposes_canonical_byte_offset_aliases(self) -> None:
+        span = SourceSpan(0, 1, 1, 1, 1, 2, 0, 4, "memory:utf8")
+        self.assertEqual(span.start_offset, 0)
+        self.assertEqual(span.end_offset, 4)
 
-    def test_invalid_ranges_are_rejected_and_surrogates_remain_editable(self):
-        buffer = SourceBuffer.from_text("\ud800", "broken.rpr")
-        self.assertEqual(buffer.text, "\ud800")
+    def test_source_map_replaces_snapshot_by_source_identity(self) -> None:
+        first = SourceBuffer.from_text("emit 1", "memory:main.rpr")
+        second = SourceBuffer.from_text("emit 2", "memory:main.rpr")
+        source_map = SourceMap.from_buffers([first])
+        source_map.add(second)
+        self.assertEqual(len(source_map), 1)
+        self.assertEqual(source_map.get("memory:main.rpr").text, "emit 2")
+
+    def test_line_index_rejects_offsets_outside_utf8_buffer(self) -> None:
+        index = LineIndex("😀")
         with self.assertRaises(ValueError):
-            buffer.span(2, 1)
-        with self.assertRaises(ValueError):
-            buffer.line_index.lsp_position(2)
+            index.lsp_position(5)
 
 
 if __name__ == "__main__":

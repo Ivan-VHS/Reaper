@@ -5,6 +5,11 @@
 int main(void) {
     HyrWorld w; HyrHandle a,b; HyrReport report; HyrPair pairs[4]; size_t count=0;
     assert(hyr_world_init(&w,UINT64_C(42),60)==HYR_OK);
+    uint64_t initial_hash=0u, copied_hash=0u, advanced_hash=0u;
+    assert(hyr_world_state_hash(&w,&initial_hash)==HYR_OK);
+    HyrWorld identical=w;
+    assert(hyr_world_state_hash(&identical,&copied_hash)==HYR_OK);
+    assert(initial_hash==copied_hash);
     assert(hyr_entity_create(&w,&a)==HYR_OK && hyr_entity_create(&w,&b)==HYR_OK);
     assert(hyr_transform_set(&w,a,(HyrTransform){4*HYR_Q16_ONE,4*HYR_Q16_ONE,HYR_Q16_ONE,HYR_Q16_ONE})==HYR_OK);
     assert(hyr_transform_set(&w,b,(HyrTransform){5*HYR_Q16_ONE,4*HYR_Q16_ONE,HYR_Q16_ONE,HYR_Q16_ONE})==HYR_OK);
@@ -14,6 +19,16 @@ int main(void) {
     assert(hyr_sprite_set(&w,a,(HyrSprite){0xffff0000u,4,4,1})==HYR_OK);
     assert(hyr_advance(&w,16666667u,4u,&report)==HYR_OK && report.steps==1u && report.tick==1u);
     assert(w.entities[a.index].transform.x==5*HYR_Q16_ONE);
+    assert(hyr_world_state_hash(&w,&advanced_hash)==HYR_OK);
+    assert(advanced_hash!=initial_hash);
+    HyrWorld replay=w;
+    HyrReport replay_report;
+    assert(hyr_advance(&w,16666667u,4u,&report)==HYR_OK);
+    assert(hyr_advance(&replay,16666667u,4u,&replay_report)==HYR_OK);
+    assert(report.tick==replay_report.tick);
+    assert(hyr_world_state_hash(&w,&advanced_hash)==HYR_OK);
+    assert(hyr_world_state_hash(&replay,&copied_hash)==HYR_OK);
+    assert(advanced_hash==copied_hash);
     assert(hyr_collide_aabb(&w,pairs,4,&count)==HYR_OK && count==1u);
     assert(hyr_collide_aabb(&w,NULL,0,&count)==HYR_BUFFER_SMALL && count==1u);
     uint32_t pixels[16*16];

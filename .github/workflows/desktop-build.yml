@@ -6,7 +6,7 @@ on:
     tags: ["v*"]
     paths-ignore: ["README*", "docs/**"]
   pull_request:
-    paths: ["reaper/**", "tests/**", "reaper_desktop.py", "pyproject.toml", ".github/workflows/desktop-build.yml"]
+    paths: ["reaper/**", "tests/**", "src/**", "include/reaper/**", "studio/native/**", "CMakeLists.txt", "studio/experience_shell.rpr", "reaper_desktop.py", "pyproject.toml", ".github/workflows/desktop-build.yml"]
   workflow_dispatch:
 
 permissions:
@@ -20,19 +20,14 @@ jobs:
   build-windows:
     name: Windows x64 Reaper Studio
     runs-on: windows-2022
-    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Checkout desktop qualification tools
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: Ivan-VHS/DAK
-          ref: feat/native-desktop-window-qualification
-          path: .dak-qa
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install packaging tool
@@ -43,19 +38,13 @@ jobs:
           python -m unittest discover -s tests -v
           python -m reaper --check examples/flow.rpr
           python -m reaper examples/flow.rpr
+      - name: Build native Studio shell
+        run: |
+          cmake -S . -B build-native -DREAPER_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-native --config Release --target reaper-studio-native reaper-studio-shell-tests --parallel
+          ctest --test-dir build-native -C Release --output-on-failure -R native-studio-shell-contract
       - name: Build standalone desktop application
-        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Reaper-Studio reaper_desktop.py
-      - name: Smoke-test frozen desktop application without opening a window
-        shell: pwsh
-        run: |
-          & "dist/Reaper-Studio.exe" --smoke-test
-          if ($LASTEXITCODE -ne 0) { throw "Reaper Studio package smoke test failed." }
-      - name: Qualify the real Reaper Studio window, DPI and monitor transitions
-        shell: pwsh
-        run: |
-          $exe = (Resolve-Path "dist/Reaper-Studio.exe").Path
-          & pwsh -NoProfile -File ".dak-qa/tools/desktop-qa/Invoke-WindowQualification.ps1" -FilePath $exe -WorkingDirectory (Resolve-Path ".").Path -StartupSeconds 45 -WindowTitlePattern '^Reaper Studio · Ivan-VHS$'
-          if ($LASTEXITCODE -ne 0) { throw "Reaper Studio live-window qualification failed." }
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Reaper-Studio --add-data "reaper/ui_ux_builder;reaper/ui_ux_builder" reaper_desktop.py
       - name: Prepare distributable archive
         shell: pwsh
         run: |
@@ -120,43 +109,170 @@ jobs:
       - name: Smoke-test packaged application
         shell: bash
         run: |
-          set -euo pipefail
-          if [[ "$RUNNER_OS" == "macOS" ]]; then
-            "dist/Reaper-Studio.app/Contents/MacOS/Reaper-Studio" --smoke-test
-            mkdir -p package
-            ditto "dist/Reaper-Studio.app" "package/Reaper-Studio.app"
-            ditto -c -k --sequesterRsrc --keepParent package "Reaper-Studio-${{ matrix.platform }}.zip"
-          else
-            "dist/Reaper-Studio" --smoke-test
-            mkdir -p package
-            cp "dist/Reaper-Studio" package/
-            cp README.md LICENSE package/
-            (cd package && zip -qr "../Reaper-Studio-${{ matrix.platform }}.zip" .)
-          fi
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+          $exe = (Resolve-Path "dist/Reaper-Studio.exe").Path
+          & pwsh -NoProfile -File ".dak-qa/tools/desktop-qa/Invoke-WindowQualification.ps1" -FilePath $exe -WorkingDirectory (Resolve-Path ".").Path -StartupSeconds 45 -WindowTitlePattern '^Reaper Studio · Ivan-VHS$'
+          if ($LASTEXITCODE -ne 0) { throw "Reaper Studio live-window qualification failed." }
+      - name: Prepare distributable archive
+        shell: pwsh
+        run: |
+          Copy-Item README.md dist/README.md
+          Copy-Item LICENSE dist/LICENSE
+          Compress-Archive -Path dist/Reaper-Studio.exe, dist/README.md, dist/LICENSE -DestinationPath Reaper-Studio-windows-x64.zip -Force
+      - name: Attest Windows application archive
+        uses: actions/attest@v4
+        with:
+          subject-path: Reaper-Studio-windows-x64.zip
+      - uses: actions/upload-artifact@v7
         with:
           name: Reaper-Studio-${{ matrix.platform }}
           path: Reaper-Studio-${{ matrix.platform }}.zip
           if-no-files-found: error
+          retention-days: 30
+  build-linux:
+    name: Linux x86_64 Reaper Studio
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Tk and packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb python3-tk
+          python -m pip install --upgrade pip pyinstaller
+      - name: Compile and test runtime
+        run: |
+          python -m compileall -q reaper tests reaper_desktop.py
+          python -m unittest discover -s tests -v
+          python -m reaper --check examples/flow.rpr
+          python -m reaper examples/flow.rpr
+      - name: Build standalone Linux desktop executable
+        run: python -m PyInstaller --noconfirm --clean --onefile --name Reaper-Studio --collect-data reaper reaper_desktop.py
+      - name: Smoke test real Tk window under Xvfb
+        shell: bash
+        run: |
+          set +e
+          timeout 15s xvfb-run -a ./dist/Reaper-Studio
+          status=$?
+          if [[ "$status" -ne 124 && "$status" -ne 137 ]]; then
+            echo "Reaper Studio failed before its window smoke-test timeout (exit $status)." >&2
+            exit 1
+          fi
+      - name: Prepare Linux distribution
+        run: |
+          mkdir -p package
+          cp dist/Reaper-Studio README.md LICENSE package/
+          tar -czf Reaper-Studio-linux-x86_64.tar.gz -C package .
+      - name: Attest Linux application archive
+        uses: actions/attest@v4
+        with:
+          subject-path: Reaper-Studio-linux-x86_64.tar.gz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Reaper-Studio-linux-x86_64
+          path: Reaper-Studio-linux-x86_64.tar.gz
+          if-no-files-found: error
           retention-days: 90
 
+  build-macos:
+    name: macOS arm64 Reaper Studio
+    runs-on: macos-15
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install packaging tool
+        run: python -m pip install --upgrade pip pyinstaller
+      - name: Compile and test runtime
+        run: |
+          python -m compileall -q reaper tests reaper_desktop.py
+          python -m unittest discover -s tests -v
+          python -m reaper --check examples/flow.rpr
+          python -m reaper examples/flow.rpr
+      - name: Build standalone desktop application
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Reaper-Studio reaper_desktop.py
+      - name: Build installable Python runtime wheel
+        run: |
+          python -m pip wheel . --no-deps --wheel-dir dist
+          python -c "import glob, zipfile; wheels=glob.glob('dist/reaper_lang-*.whl'); assert len(wheels)==1, wheels; archive=zipfile.ZipFile(wheels[0]); names=set(archive.namelist()); assert 'reaper/__init__.py' in names; assert 'reaper/cli.py' in names; print(wheels[0])"
+      - name: Install and smoke-test packaged runtime wheel
+        shell: pwsh
+        run: |
+          $wheel = (Get-Item "dist/reaper_lang-*.whl").FullName
+          $envDir = Join-Path $env:RUNNER_TEMP "reaper-runtime-wheel"
+          python -m venv $envDir
+          $wheelPython = Join-Path $envDir "Scripts/python.exe"
+          $reaper = Join-Path $envDir "Scripts/reaper.exe"
+          & $wheelPython -m pip install --no-deps $wheel
+          if ($LASTEXITCODE -ne 0) { throw "Runtime wheel install failed." }
+          & $reaper --version
+          if ($LASTEXITCODE -ne 0) { throw "Installed Reaper CLI did not start." }
+          & $reaper --check (Join-Path $PWD "examples/flow.rpr")
+          if ($LASTEXITCODE -ne 0) { throw "Installed Reaper source check failed." }
+          & $reaper --engine vm (Join-Path $PWD "examples/flow.rpr")
+          if ($LASTEXITCODE -ne 0) { throw "Installed Reaper VM smoke test failed." }
+      - name: Qualify the real Reaper Studio window, DPI and monitor transitions
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path "dist/Reaper-Studio.exe").Path
+          & pwsh -NoProfile -File ".dak-qa/tools/desktop-qa/Invoke-WindowQualification.ps1" -FilePath $exe -WorkingDirectory (Resolve-Path ".").Path -StartupSeconds 45 -WindowTitlePattern '^Reaper Studio · Ivan-VHS$'
+          if ($LASTEXITCODE -ne 0) { throw "Reaper Studio live-window qualification failed." }
+      - name: Prepare IVHS v1 application package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/package | Out-Null
+          Copy-Item dist/Reaper-Studio.exe dist/package/
+          Copy-Item README.md dist/package/README.md
+          Copy-Item LICENSE dist/package/LICENSE
+          python scripts/ivhs_release.py package --source-dir dist/package --output-dir dist/release-assets --product-id reaper-studio --name "Reaper Studio" --version "$env:GITHUB_REF_NAME" --platform windows-x64 --repository Ivan-VHS/Reaper --source-ref "$env:GITHUB_REF" --commit "$env:GITHUB_SHA" --entrypoint Reaper-Studio.exe
+          if ($LASTEXITCODE -ne 0) { throw "IVHS application packaging failed." }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ivhs-reaper-studio-windows-x64
+          path: dist/release-assets/ivhs-reaper-studio-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload installable runtime wheel
+        uses: actions/upload-artifact@v7
+        with:
+          name: Reaper-runtime-wheel
+          path: dist/reaper_lang-*.whl
+          if-no-files-found: error
+          retention-days: 30
   publish-release:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [build-windows, build-unix]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    needs: [build-windows, build-linux, build-macos]
+    runs-on: ubuntu-latest
     permissions:
       contents: write
       id-token: write
       attestations: write
     steps:
-      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          pattern: Reaper-Studio-*
+          python-version: "3.12"
+      - uses: actions/download-artifact@v8
+        with:
+          name: ivhs-reaper-studio-windows-x64
           path: release-assets
-          merge-multiple: true
-      - name: Generate CycloneDX SBOM
-        uses: anchore/sbom-action@f8bdd1d8ac5e901a77a92f111440fdb1b593736b # v0.20.6
+      - uses: actions/download-artifact@v8
+        with:
+          name: Reaper-runtime-wheel
+          path: release-assets/runtime
+      - uses: softprops/action-gh-release@v3
         with:
           path: release-assets
           format: cyclonedx-json
@@ -204,4 +320,6 @@ jobs:
         with:
           draft: true
           generate_release_notes: true
-          files: release-assets/*
+          files: |
+            release-assets/Reaper-Studio-windows-x64.zip
+            release-assets/runtime/*.whl

@@ -3,11 +3,14 @@ name: Update Behind Pull Request Branches
 on:
   push:
     branches: [main]
+    paths:
+      - ".github/workflows/update-behind-pr-branches.yml"
+      - ".github/auto-merge-omega-policy.v1.json"
   schedule:
-    - cron: "11 */6 * * *"
-  pull_request_target:
+    - cron: "*/20 * * * *"
+  pull_request:
     branches: [main]
-    types: [opened, reopened]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:
 
 # Updating a same-repository PR branch requires write access to contents
@@ -18,12 +21,13 @@ permissions:
 
 concurrency:
   group: update-behind-pr-branches-${{ github.repository }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Preserve an in-flight guarded branch update; the next run re-reads the current PR head.
+  cancel-in-progress: false
 
 jobs:
   update:
     name: Safely update eligible PR branches from main
-    if: github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -40,6 +44,36 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
+          WORKFLOW_CATALOG=""
+
+          dispatch_required_workflows() {
+            local pr_number="$1"
+            local head_branch="$2"
+            local policy_base64 policy_json required_workflows
+            policy_base64="$(gh api "repos/$GITHUB_REPOSITORY/contents/.github/auto-merge-omega-policy.v1.json" --jq '.content')"
+            policy_json="$(printf '%s' "$policy_base64" | base64 --decode)"
+            required_workflows="$(jq -r '.required_workflows[]' <<< "$policy_json")"
+            if [[ -z "$WORKFLOW_CATALOG" ]]; then
+              WORKFLOW_CATALOG="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows?per_page=100")"
+            fi
+
+            while IFS= read -r required_workflow; do
+              [[ -n "$required_workflow" ]] || continue
+              local workflow_id
+              workflow_id="$(jq -rs --arg name "$required_workflow" '[.[] | .workflows[]? | select(.name == $name and .state == "active") | .id] | first // empty' <<< "$WORKFLOW_CATALOG")"
+              if [[ -z "$workflow_id" ]]; then
+                echo "ERROR PR #$pr_number: required workflow is missing or inactive: $required_workflow" >&2
+                return 1
+              fi
+              echo "DISPATCH PR #$pr_number: $required_workflow on $head_branch"
+              gh api --method POST \
+                --header "Accept: application/vnd.github+json" \
+                --header "X-GitHub-Api-Version: 2022-11-28" \
+                "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow_id/dispatches" \
+                -f "ref=$head_branch" >/dev/null
+            done <<< "$required_workflows"
+          }
 
           update_pr() {
             local number="$1"
@@ -111,8 +145,8 @@ jobs:
             echo "OK PR #$number: branch contains current main (ahead=$ahead_by, behind=$behind_by, compare=$compare_status, mergeable_state=$state)."
           }
 
-          if [[ "$EVENT_NAME" == "pull_request_target" ]]; then
-            update_pr "$PR_NUMBER" "$PR_HEAD_SHA" "$PR_HEAD_REPO" "$PR_BASE_REF" "$PR_DRAFT"
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            update_pr "$PR_NUMBER" "$PR_HEAD_SHA" "$PR_HEAD_REF" "$PR_HEAD_REPO" "$PR_BASE_REF" "$PR_DRAFT"
             exit 0
           fi
 

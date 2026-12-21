@@ -37,6 +37,7 @@
 | Reaper Game Engine Logic v1 | 25 Reaper functions for bounded fixed-step, collision, input, hitstop, animation, render/audio intents, replay, rollback, snapshots, scripts, AI, progression and telemetry | executable pure logic/validation; host device and privileged mechanisms remain external |
 | Reaper Game Native Mechanisms v1 | Fixed-point OBB rigid-body solver plus Reaper GPU, audio, focused input, network, HMAC and durable-store contracts; C17 host ABI adds capability-gated GPU/audio/sync operations | Reaper solver executable in the reference tree-walk/VM; native device and OS adapters are not yet qualified |
 | Quotas/resources | steps, calls, collections, text, heap, open handles | reference runtime |
+| File format registry | suffix/basename metadata, Reaper builtins, C17 lookup ABI | implemented metadata slice; parser/tool adapters and full native source lowering pending |
 | Execution Trace v1 | bounded source-mapped C17 event ledger for compiler/runtime stages | implemented native API; frontend/VM/backend emission hooks pending |
 | Division | Euclidean divmod, quotient/remainder, divisibility | implemented |
 | Seadlow Abstract Image Field v1 | decoded grayscale raster to occupancy, density, dominant-direction and interference bitplanes; aggregate counters validated with popcount | native C17 API integrated into core; no OCR, no source-language builtin, no image decoder |
@@ -57,6 +58,7 @@
 | Native MMIO contract | checked region/register descriptors, widths, bounds, alignment, access policies, capability checks and adapter callbacks | implemented C API; no physical mapping or device driver |
 | Processor Kernel v1 | Reaper lifecycle state machine, bounded cooperative scheduler, deterministic trace/replay, version/target contracts, action pulse, DAG compaction and structured table export | partial; reference-runtime model, no native SMP scheduler or privileged CPU execution |
 | Processor Kernel v1 | Reaper lifecycle state machine, bounded cooperative scheduler, deterministic trace/replay, version/target contracts, action pulse, DAG compaction and structured table export | partial; reference-runtime example, no native SMP scheduler or privileged CPU execution |
+| Reaper bytecode VM v1 | Verified stack-bytecode execution for checked i64/u64, bool, text and unit expression values with bounded execution and explicit arithmetic diagnostics | partial: Reaper-authored expression VM; no branches, loops, general calls, collections, ownership frames or host effects |
 | LSP semantic tokens and diagnostics | lexical highlighting plus local inferred-type diagnostics from the reference AST checker | stdio LSP; UTF-16 positions; no cross-file type inference |
 | МОСТ | Stable `.most` profile; 102 aliases: 39 executable, 63 reserved; Unicode identifiers | implemented surface profile; reserved forms fail closed |
 | KA | Stable `.ka` profile; 29 executable Ukrainian aliases; Unicode identifiers | implemented surface profile; shared Reaper semantics |
@@ -75,3 +77,8 @@ Native typed IR v2 adds explicit signed/unsigned fixed-width scalar type tags. C
 ## Native typed IR v2
 
 Native typed IR v2 adds explicit signed and unsigned fixed-width scalar type tags. Consumers must reject unsupported IR versions rather than interpreting unknown type tags as i64.
+
+
+## Complete language surface
+
+The [300-component language surface v1](LANGUAGE_SURFACE_300_V1.md) is the canonical inventory for syntax, types, execution, compiler phases, backends, standard library, tooling and verification. Each component has a stable ID and an evidence-based maturity state in `language/features.json`.

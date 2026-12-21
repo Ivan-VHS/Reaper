@@ -2,7 +2,7 @@
 # Tokens use [kind, value, line, column], matching the Reaper reference lexer.
 # AST values are compact arrays; the Python parser remains the compatibility oracle.
 
-craft parse_expression(tokens) {
+export craft parse_expression(tokens) {
     vary cursor := 0
     vary failed := false
     vary error_message := ""

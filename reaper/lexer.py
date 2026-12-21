@@ -30,8 +30,8 @@ MAX_NUMERIC_LITERAL_CHARS = 256
 
 
 KEYWORDS = {
-    "make", "vary", "morph", "reg", "change", "craft", "scenario", "yield", "emit", "when",
-    "otherwise", "each", "in", "loop", "while", "continue", "true", "false",
+    "make", "vary", "reg", "change", "craft", "scenario", "yield", "emit", "when",
+    "otherwise", "each", "in", "loop", "while", "break", "continue", "true", "false",
     "nothing", "and", "or", "not", "import", "export", "as",
     "attempt", "recover", "finally", "throw",
 }
@@ -85,8 +85,8 @@ class Token:
 class Lexer:
     """Convert source text into a profile-aware, position-aware token stream."""
 
-    _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", "..", "+-", "--", "=+"}
-    _ONE_CHAR = set("+-*/%<>(){}[],;.")
+    _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", ".."}
+    _ONE_CHAR = set("+-*/%<>(){}[],:;>")
     _GLYPH_CHARS = frozenset(GLYPH_ALPHABET)
 
     def __init__(self, source: str, filename: str = "<memory>", syntax: str | None = None) -> None:
@@ -94,7 +94,7 @@ class Lexer:
         self.filename = filename
         self.profile = resolve_syntax_profile(syntax, filename)
         self.prepared = prepare_source(
-            source, filename, default_locale=self.profile.locale
+            source, filename, default_locale=self.profile.default_locale
         )
         self.source = self.prepared.text
         self.index = 0
@@ -146,6 +146,14 @@ class Lexer:
                 self._token("NEWLINE", "\n")
             elif char == "#":
                 self._skip_comment()
+            elif char == "_" and (
+                self._peek(1) == "_"
+                or (self._peek(1).isascii() and self._peek(1).isalnum())
+                or (self.profile.unicode_identifiers and self._peek(1).isalpha())
+            ):
+                # A leading underscore followed by identifier characters is a
+                # name, even though underscore also belongs to the glyph alphabet.
+                self._identifier()
             elif char in self._GLYPH_CHARS:
                 self._glyph_operator()
             elif char == '"':
@@ -307,7 +315,7 @@ class Lexer:
         start = self.index
         start_line, start_column = self.line, self.column
         byte_start = self.byte_index
-        while self._peek().isdigit():
+        while self._peek().isascii() and self._peek().isdigit():
             self._advance()
             if self.index - start > MAX_NUMERIC_LITERAL_CHARS:
                 raise LexError(
@@ -316,7 +324,7 @@ class Lexer:
                 )
         if self._peek() == "." and self._peek(1).isascii() and self._peek(1).isdigit():
             self._advance()
-            while self._peek().isdigit():
+            while self._peek().isascii() and self._peek().isdigit():
                 self._advance()
                 if self.index - start > MAX_NUMERIC_LITERAL_CHARS:
                     raise LexError(
@@ -331,10 +339,7 @@ class Lexer:
     def _identifier(self) -> None:
         start_line, start_column = self.line, self.column
         start, byte_start = self.index, self.byte_index
-        while (
-            (self._peek().isascii() and (self._peek() == "_" or self._peek().isalnum()))
-            or (self.profile.unicode_identifiers and is_xid_continue(self._peek()))
-        ):
+        while (self._peek().isascii() and self._peek().isalnum()) or self._peek() == "_":
             self._advance()
         if self.index - start > MAX_IDENTIFIER_CHARS:
             raise LexError(

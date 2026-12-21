@@ -1,6 +1,10 @@
-# Reaper Framework Family
+# Reaper Framework Implementation Modules
 
-Ten independent Reaper-source frameworks with a single family entry point and an application-facing standard-library facade.
+**Public framework policy:** the only public top-level Jora framework families are Kapsul, ESTROMO, PZERO, Odin-Odin, HWGX and Zozo. This directory documents a retained set of lower-level Reaper implementation modules that are grouped beneath those six families; the names below are not additional selectable public frameworks.
+
+The legacy Reaper-source modules remain in place for source compatibility and incremental migration. They continue to provide specialized contracts and helper operations, but public application discovery is governed by `frameworks/jora_final_six.rpr` and `frameworks/jora-final-six.v1.json`.
+
+Eleven independent Reaper-source frameworks with a single family entry point and an application-facing standard-library facade.
 
 | Framework | Responsibility | Main capabilities |
 |---|---|---|
@@ -14,16 +18,18 @@ Ten independent Reaper-source frameworks with a single family entry point and an
 | Portable Bortable | Target and ABI portability | Target profiles, ABI validation, capability matrices and memory-region layout validation |
 | SWO | Engineering and release tooling | Workflow validation, quality gates, retry schedules, evidence tracking, waivers and release manifests |
 | ScoHOPE | Application foundation | App profiles, typed configuration scopes, environment compatibility, service readiness and extension contracts |
+| Silko | Inherited semantic context | Traceable memory fragments, evidence-aware context projection, deterministic resonance and ideal/reality separation |
 
 ## Original family entry points
 
-- `frameworks/family.rpr`: exports all ten original framework namespaces.
-- `stdlib/frameworks.rpr`: Reaper-source facade for the original suite.
-- `frameworks/smoke.rpr`: source-level integration checks for the original family.
+- `frameworks/family.rpr`: exports all eleven framework namespaces.
+- `stdlib/frameworks.rpr`: Reaper-source facade for applications that want to discover and import a framework by name.
+- `frameworks/smoke.rpr`: positive and negative source-level integration checks; CI invokes it with the current reference runtime.
+- `language/framework-adoption.v1.json`: traceability for all 666 API contracts in the existing registry and the current 22 language feature records.
 
 ## Next10 — second independent family
 
-The second family is separately importable and leaves the original ten-framework API intact.
+Each framework has a target of exactly **666,666 Unicode code points** of implementation source. Current measured counts in this branch total **112,643 characters** across the eleven `src/` directories. The exact count and remaining balance for each framework are recorded in `frameworks/manifest.json`.
 
 | Framework | Responsibility | Main capabilities |
 |---|---|---|
@@ -45,4 +51,18 @@ The second family is separately importable and leaves the original ten-framework
 
 Both families are policy/source modules. They do not introduce another runtime. Effects, process supervision, persistent stores, network transports, live UI rendering and thread creation remain explicit host-adapter or runtime responsibilities.
 
-See [Next10 implementation notes](next10/README.md) for API boundaries and verification commands.
+The 666-entry function registry is a catalogue of contracts, not a claim that every entry is implemented. The adoption map records the intended Reaper layer for each contract and preserves its current status. Compiler syntax, typed IR, ownership/effects, memory model, concurrency and native code generation require work in the language/compiler. Filesystem, process, network, clock, device and privileged operations require explicit host adapters and capabilities.
+
+Package provenance metadata is not signature verification. Target/ABI validation does not perform cross-compilation. Resource ledgers are policy models, not a physical memory allocator. These boundaries remain explicit.
+
+ДОМ remains the shared runtime owner. The framework family does not introduce a competing scheduler, resource manager or application lifecycle runtime.
+
+
+## Banka domain frameworks
+
+Fifteen Reaper-native domain profiles are specified in [Banka Domain Frameworks v1](../docs/BANKA_DOMAIN_FRAMEWORKS_V1.md) and implemented under [frameworks/banka](banka/README.md). They are exposed by the source registry under `banka-domains`.
+
+
+## Silko
+
+Silko is the Hōrai-inspired inherited-context framework. It is a Reaper-source module with explicit source-linked fragments, evidence classes, a bounded atmosphere and read-only contextual projections. See Silko (Silko/README.md) and the v1 specification (docs/SILKO_FRAMEWORK_V1.md). Native C17 parity is not claimed.

@@ -29,6 +29,7 @@ class SelfHostedControlFlowC17Tests(unittest.TestCase):
         )
         generated_c = interpreted.stdout
         self.assertIn("#include <stdint.h>", generated_c)
+        self.assertIn('#include "reaper/compiler_runtime.h"', generated_c)
         self.assertIn("goto L", generated_c)
         self.assertIn("rpr_add_i64", generated_c)
 
@@ -44,9 +45,13 @@ class SelfHostedControlFlowC17Tests(unittest.TestCase):
                     "-Wall",
                     "-Wextra",
                     "-Werror",
+                    "-pedantic",
+                    "-I",
+                    str(ROOT / "include"),
                     "-x",
                     "c",
                     "-",
+                    str(ROOT / "src" / "compiler_runtime.c"),
                     "-o",
                     str(executable),
                 ],
