@@ -87,13 +87,35 @@ make row := web["node"](
 )
 assert(row[0], "responsive row validates")
 
+make grid_style := web["style"]([
+    ["layout", "grid"],
+    ["grid_columns", 2],
+    ["grid_rows", 1],
+    ["gap", 16]
+])
+assert(grid_style[0], "semantic grid dimensions validate")
+
+make card_one := web["text_node"]("grid-card-one", "First panel", shared_style[1])
+make card_two := web["text_node"]("grid-card-two", "Second panel", shared_style[1])
+assert(card_one[0] and card_two[0], "grid content validates")
+
+make tile_grid := web["node"](
+    "grid",
+    "tile-grid",
+    [],
+    grid_style[1],
+    [],
+    [card_one[1], card_two[1]]
+)
+assert(tile_grid[0], "responsive grid validates")
+
 make root := web["node"](
     "screen",
     "app",
     [["role", "main"]],
     shared_style[1],
     [],
-    [row[1], detail_screen[1]]
+    [row[1], tile_grid[1], detail_screen[1]]
 )
 assert(root[0], "application root validates")
 
