@@ -170,18 +170,23 @@ static void test_texture_registry_render_lifetime_and_hash(void) {
 
 static void test_texture_capacity_and_invalid_crop(void) {
     HyrWorld world;
+    HyrHandle entity;
     HyrTextureHandle handles[HYR_MAX_TEXTURES];
     HyrTextureHandle overflow = {0u, 0u, 0u};
     const uint32_t pixel = UINT32_C(0xffabcdef);
     uint32_t index;
 
     assert(hyr_world_init(&world, UINT64_C(78), 60u) == HYR_OK);
+    assert(hyr_entity_create(&world, &entity) == HYR_OK);
     for (index = 0u; index < HYR_MAX_TEXTURES; ++index) {
         assert(hyr_texture_register_argb8888(
             &world, &pixel, sizeof(pixel), 1u, 1u, 1u, &handles[index]) == HYR_OK);
     }
     assert(hyr_texture_register_argb8888(
         &world, &pixel, sizeof(pixel), 1u, 1u, 1u, &overflow) == HYR_CAPACITY);
+    assert(hyr_sprite_texture_set(
+        &world, entity, handles[0], 0u, 0u, 2u, 1u, 2, 1, 0,
+        UINT32_C(0xffffffff)) == HYR_INVALID);
     for (index = 0u; index < HYR_MAX_TEXTURES; ++index) {
         assert(hyr_texture_unregister(&world, handles[index]) == HYR_OK);
     }
