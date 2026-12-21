@@ -9,7 +9,7 @@
 
 ## What is executable now
 
-RVoid Code v1 is a real local, trainable source-token model and a deterministic intent classifier. The code model learns next-token transition counts with a three-token backoff context. The intent model is a multinomial Naive Bayes classifier trained from internal task examples. Both run in-process using the Python standard library.
+RVoid Code v1 is a real local, trainable source-token model and a deterministic intent classifier. The code model learns next-token transition counts with an eight-token backoff context. The intent model is a multinomial Naive Bayes classifier trained from internal task examples. Both run in-process using the Python standard library.
 
 The lexical tokenizer preserves source whitespace and punctuation exactly, so a generated continuation can be concatenated to its original source prefix without a formatting reconstruction step.
 
@@ -18,7 +18,7 @@ This v1 implementation is a compact statistical language model, not a decoder-on
 ## Runtime operations
 
 - Tokenize/decode source text with lossless lexical boundaries.
-- Train a bounded 3-token-context next-token model from local text or source files.
+- Train a bounded 8-token-context next-token model from local text or source files.
 - Train the request intent classifier from internal examples and additional local training pairs.
 - Infer a deterministic or seeded-sampling continuation from a supplied source prefix.
 - Save and load model artifacts with schema, tokenizer identity, model metadata and SHA-256 integrity verification.
@@ -78,4 +78,4 @@ Generated code is still probabilistic and can be wrong even if it parses and typ
 
 ## Limits and next model milestone
 
-The 3-token backoff model captures local lexical and short-range source patterns. It is not sufficient for robust project-scale reasoning or reliable natural-language-to-code generation. Larger RVoid Code requires a qualified tokenizer, a trained neural architecture, a tensor/attention runtime, weight/checkpoint loader, training pipeline with backpropagation, data provenance, independent code evaluations and safety regression gates. Those are not claimed implemented by v1.
+The 8-token backoff model captures local lexical and short-range source patterns. It is not sufficient for robust project-scale reasoning or reliable natural-language-to-code generation. Larger RVoid Code requires a qualified tokenizer, a trained neural architecture, a tensor/attention runtime, weight/checkpoint loader, training pipeline with backpropagation, data provenance, independent code evaluations and safety regression gates. Those are not claimed implemented by v1.
