@@ -267,13 +267,13 @@ class Interpreter:
         max_open_resources: int = 64,
         debugger: RuntimeDebugger | None = None,
         consent_authority: ConsentAuthority | None = None,
-        override_authority: Any = None,
         neuro456_capabilities: set[str] | frozenset[str] | None = None,
         maza_poll_interval_ms: int = 1_000,
         capsule_root: str | Path | None = None,
         max_capsule_bytes: int = 8 * 1024 * 1024,
         max_capsule_snapshots: int = 16,
         override_authority: OverrideAuthority | None = None,
+        pipeline_observer: Callable[[str, str, Any, Any, Any, tuple[str, ...]], None] | None = None,
     ) -> None:
         if (
             max_steps < 1
@@ -304,6 +304,7 @@ class Interpreter:
             max_entries=min(max_collection_items, 4_096)
         )
         self.debugger = debugger
+        self.pipeline_observer = pipeline_observer
         self.consent_authority = consent_authority
         self._worker_budgets: list[dict[str, int]] = []
         self.system_functions = ReaperSystemFunctions(
@@ -626,6 +627,24 @@ class Interpreter:
         else:
             raise self._error(node.token, f"unknown statement kind '{node.kind}'")
         return None
+    def _observe_pipeline_stage(self, parent: Node, target: Node, before: Any, after: Any) -> None:
+        """Report the already-computed pipeline stage without re-evaluating it."""
+        observer = self.pipeline_observer
+        if observer is None:
+            return
+        stage_node = target.children[0] if target.kind == "call" and target.children else target
+        token = getattr(stage_node, "token", None) or target.token
+        stage_name = getattr(stage_node, "value", None)
+        if not isinstance(stage_name, str) or not stage_name:
+            stage_name = "<dynamic>"
+        stage_id = f"{self.filename}:{getattr(token, 'line', 1)}:{getattr(token, 'column', 1)}:{stage_name}"
+        try:
+            observer(stage_id, stage_name, before, after, token, tuple(self.call_stack))
+        except Exception:
+            # Instrumentation is observational: a trace sink must never alter
+            # the semantics or result of the program being debugged.
+            return
+
     def _evaluate(self, node: Node, environment: Environment) -> Any:
         self._current_environment = environment
         self._active_span = node.span
@@ -718,14 +737,18 @@ class Interpreter:
                         except MorphRoleError as error:
                             raise self._error(node.token, str(error)) from error
                         arguments = [self._evaluate(arg, environment) for arg in right.children[1:]]
-                        return self._call(role_value, arguments, node.token)
+                        result = self._call(role_value, arguments, node.token)
+                        self._observe_pipeline_stage(node, right, left, result)
+                        return result
                     raise self._error(node.token, "a morph role must be selected by name or called by role name")
                 if right.kind == "call":
                     callee = self._evaluate(right.children[0], environment)
                     arguments = [self._evaluate(arg, environment) for arg in right.children[1:]]
                 else:
                     callee, arguments = self._evaluate(right, environment), []
-                return self._call(callee, [left, *arguments], node.token)
+                result = self._call(callee, [left, *arguments], node.token)
+                self._observe_pipeline_stage(node, right, left, result)
+                return result
             right = self._evaluate(children[1], environment)
             return self._binary(operator, left, right, node.token)
         raise self._error(node.token, f"unknown expression kind '{node.kind}'")
