@@ -302,100 +302,19 @@ int reaper_ui_grid_plan(size_t item_count, double minimum_item_width, double gap
 }
 
 
-static int ui_hex_nibble(char value, unsigned int *nibble) {
-    const unsigned char byte = (unsigned char)value;
-    if (nibble == NULL) return 0;
-    if (byte >= (unsigned char)'0' && byte <= (unsigned char)'9') {
-        *nibble = (unsigned int)(byte - (unsigned char)'0');
-        return 1;
-    }
-    if (byte >= (unsigned char)'a' && byte <= (unsigned char)'f') {
-        *nibble = (unsigned int)(byte - (unsigned char)'a') + 10u;
-        return 1;
-    }
-    if (byte >= (unsigned char)'A' && byte <= (unsigned char)'F') {
-        *nibble = (unsigned int)(byte - (unsigned char)'A') + 10u;
-        return 1;
-    }
-    return 0;
-}
-
-static int ui_parse_rgb_hex(const char *color, double *red, double *green, double *blue) {
-    unsigned int values[6];
-    unsigned int channels[3];
-    size_t index;
-    if (color == NULL || red == NULL || green == NULL || blue == NULL) return 0;
-    if (strlen(color) != 7u || color[0] != '#') return 0;
-    for (index = 0u; index < 6u; ++index) {
-        if (!ui_hex_nibble(color[index + 1u], &values[index])) return 0;
-    }
-    for (index = 0u; index < 3u; ++index) {
-        channels[index] = values[index * 2u] * 16u + values[index * 2u + 1u];
-    }
-    *red = (double)channels[0] / 255.0;
-    *green = (double)channels[1] / 255.0;
-    *blue = (double)channels[2] / 255.0;
-    return 1;
-}
-
-static double ui_srgb_to_linear(double channel) {
-    if (channel <= 0.04045) return channel / 12.92;
-    return pow((channel + 0.055) / 1.055, 2.4);
-}
-
-static double ui_relative_luminance(double red, double green, double blue) {
-    return 0.2126 * ui_srgb_to_linear(red)
-        + 0.7152 * ui_srgb_to_linear(green)
-        + 0.0722 * ui_srgb_to_linear(blue);
-}
-
-int reaper_ui_snap_coordinate(double value, double origin, double grid_step, double *snapped) {
-    double steps;
+int reaper_ui_accessible_target_extent(double preferred_logical, double display_scale,
+                                       double minimum_physical_px, double *resolved_logical) {
+    double minimum_logical;
     double result;
-    if (snapped == NULL ||
-        !finite_between(value, -REAPER_UI_GEOMETRY_MAX, REAPER_UI_GEOMETRY_MAX) ||
-        !finite_between(origin, -REAPER_UI_GEOMETRY_MAX, REAPER_UI_GEOMETRY_MAX) ||
-        !finite_between(grid_step, 0.000001, REAPER_UI_GEOMETRY_MAX)) return 0;
-    steps = (value - origin) / grid_step;
-    if (!isfinite(steps)) return 0;
-    result = origin + floor(steps + 0.5) * grid_step;
-    if (!finite_between(result, -REAPER_UI_GEOMETRY_MAX, REAPER_UI_GEOMETRY_MAX)) return 0;
-    *snapped = result;
-    return 1;
-}
+    if (resolved_logical == NULL ||
+        !finite_between(preferred_logical, 0.0, REAPER_UI_GEOMETRY_MAX) ||
+        !finite_between(display_scale, 0.25, 8.0) ||
+        !finite_between(minimum_physical_px, 24.0, 128.0)) return 0;
 
-int reaper_ui_contrast_ratio(const char *foreground_hex, const char *background_hex, double *ratio) {
-    double foreground_red, foreground_green, foreground_blue;
-    double background_red, background_green, background_blue;
-    double foreground_luminance, background_luminance;
-    double lighter, darker, result;
-    if (ratio == NULL ||
-        !ui_parse_rgb_hex(foreground_hex, &foreground_red, &foreground_green, &foreground_blue) ||
-        !ui_parse_rgb_hex(background_hex, &background_red, &background_green, &background_blue)) return 0;
-    foreground_luminance = ui_relative_luminance(foreground_red, foreground_green, foreground_blue);
-    background_luminance = ui_relative_luminance(background_red, background_green, background_blue);
-    lighter = foreground_luminance > background_luminance ? foreground_luminance : background_luminance;
-    darker = foreground_luminance > background_luminance ? background_luminance : foreground_luminance;
-    result = (lighter + 0.05) / (darker + 0.05);
-    if (!isfinite(result) || result < 1.0 || result > 21.0) return 0;
-    *ratio = result;
-    return 1;
-}
-
-int reaper_ui_contrast_meets(const char *foreground_hex, const char *background_hex, double minimum_ratio, int *meets) {
-    double ratio;
-    if (meets == NULL || !finite_between(minimum_ratio, 1.0, 21.0) ||
-        !reaper_ui_contrast_ratio(foreground_hex, background_hex, &ratio)) return 0;
-    *meets = ratio >= minimum_ratio;
-    return 1;
-}
-
-int reaper_ui_target_size_meets_minimum(double width, double height, double minimum_width, double minimum_height, int *meets) {
-    if (meets == NULL ||
-        !finite_between(width, 0.0, REAPER_UI_GEOMETRY_MAX) ||
-        !finite_between(height, 0.0, REAPER_UI_GEOMETRY_MAX) ||
-        !finite_between(minimum_width, 0.001, 4096.0) ||
-        !finite_between(minimum_height, 0.001, 4096.0)) return 0;
-    *meets = width >= minimum_width && height >= minimum_height;
+    minimum_logical = minimum_physical_px / display_scale;
+    if (!isfinite(minimum_logical)) return 0;
+    result = preferred_logical < minimum_logical ? minimum_logical : preferred_logical;
+    if (!finite_between(result, 0.0, REAPER_UI_GEOMETRY_MAX)) return 0;
+    *resolved_logical = result;
     return 1;
 }
