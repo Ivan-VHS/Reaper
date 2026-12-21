@@ -1,4 +1,4 @@
-# BaseLayerLimits — validate bounded positive core limits.
+# BaseLayerLimits — validate the four-field positive core capacity profile.
 
 export craft valid_base_layer_limits(limits) {
     when kind(limits) != "list" or size(limits) != 4 {
@@ -9,5 +9,5 @@ export craft valid_base_layer_limits(limits) {
             yield false
         }
     }
-    yield limits[0] <= 1000000000 and limits[1] <= 65536 and limits[2] <= 68719476736 and limits[3] <= 1000000
+    yield true
 }

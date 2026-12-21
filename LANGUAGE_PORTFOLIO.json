@@ -1,0 +1,104 @@
+{
+  "schema": "ivhs.language-portfolio.v1",
+  "repository": "Ivan-VHS/Reaper",
+  "component_catalog": "user-supplied-300-language-components-v1",
+  "component_count": 300,
+  "project_scope": "Canonical Reaper programming-language repository. The portfolio distinguishes the source-language semantic/conformance contract from the partial native C17 lowering path and the separate C/DABI64 toolchain.",
+  "surfaces": [
+    {
+      "id": "reaper-language-semantics",
+      "language": "Reaper (.rpr) / KA (.ka)",
+      "role": "Canonical source syntax, contracts, flow semantics and conformance corpus",
+      "maturity": "partial",
+      "feature_families": [
+        "core-syntax",
+        "types-contracts",
+        "runtime-memory",
+        "compiler-analysis",
+        "tooling-ecosystem",
+        "formal-ai-governance"
+      ],
+      "capabilities": [
+        "flow composition with ::",
+        "contract and effect boundaries",
+        "diagnostics with stable source locations",
+        "canonical semantic test corpus"
+      ],
+      "source_evidence": [
+        "CodeMentor_v2.rpr",
+        "docs/REAPER_SEMANTIC_CORE_V1.md",
+        "docs/REAPER_LANGUAGE_GRAMMAR_V1.md"
+      ],
+      "test_evidence": [
+        "tests/test_compiler.py",
+        "tests/test_conformance.py",
+        "tests/test_diagnostics.py"
+      ],
+      "limits": [
+        "The supported language slice is defined by tests; parsing in one surface does not imply backend parity.",
+        "KA source profile shares canonical semantics and is not a second compiler."
+      ]
+    },
+    {
+      "id": "native-c17-backend",
+      "language": "C17",
+      "role": "Native compiler frontend, IR/backend and host code-generation subset",
+      "maturity": "partial",
+      "feature_families": [
+        "compiler-analysis",
+        "backend-optimization",
+        "runtime-memory",
+        "tooling-ecosystem"
+      ],
+      "capabilities": [
+        "native compiler frontend and AST serialization",
+        "host backend and x86_64 code generation",
+        "native code-generation smoke tests"
+      ],
+      "source_evidence": [
+        "src/compiler_frontend.c",
+        "src/ast_json.c",
+        "src/backend.c",
+        "src/codegen_x86_64.c"
+      ],
+      "test_evidence": [
+        "tests/test_backend_arithmetic.c",
+        "tests/test_codegen.c",
+        "tests/native_codegen_smoke.py"
+      ],
+      "limits": [
+        "Native C17 is a limited supported subset, not full .rpr or .ka parity with the reference runtime.",
+        "A successful host build proves only the targets and fixtures exercised."
+      ]
+    },
+    {
+      "id": "conformance-and-cli-tooling",
+      "language": "Python / JSON",
+      "role": "Reference-runtime packaging, compiler CLI tests and machine-readable conformance fixtures",
+      "maturity": "partial",
+      "feature_families": [
+        "tooling-ecosystem",
+        "compiler-analysis",
+        "formal-ai-governance"
+      ],
+      "capabilities": [
+        "compiler CLI regression tests",
+        "JSON conformance manifests",
+        "backend parity fixtures"
+      ],
+      "source_evidence": [
+        "pyproject.toml",
+        "conformance/manifest.v1.json",
+        "tests/fixtures/backend-parity-seven.v1.json"
+      ],
+      "test_evidence": [
+        "tests/test_compiler_cli.py",
+        "tests/test_compiler_foundations.py",
+        "tests/test_backend_parity_seven.py"
+      ],
+      "limits": [
+        "Reference runtime remains the behavioral authority for the supported language slice; no untested feature is promoted by documentation alone."
+      ]
+    }
+  ]
+}

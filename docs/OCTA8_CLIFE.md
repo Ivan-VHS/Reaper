@@ -1,6 +1,6 @@
 # OCTA-8 + CLife federation
 
-Reaper is the control language and reference implementation. OCTA-8 provides eight portable value kinds: null, boolean, signed 64-bit integer, finite number, UTF-8 text, bytes, sequence and record. The JSON envelope is versioned as `ivan-vhs.octa8.v1`.
+Reaper is the control language and reference implementation. OCTA-8 provides eight portable value kinds: null, boolean, signed 64-bit integer, finite number, UTF-8 text, bytes, sequence and record. The JSON envelope is versioned as `ivan-vhs.octa8.v1`. Version 2 (`ivan-vhs.octa8.v2`) is an additive semantic companion with fixed-width integer refinements, exact decimals, temporal values, UUID/URI, sets, references, stable node IDs and node metadata; see [OCTA8_SEMANTIC_V2.md](OCTA8_SEMANTIC_V2.md). The v1 schema and wire format remain unchanged.
 
 ## Reaper language surface
 

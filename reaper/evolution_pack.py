@@ -8,6 +8,7 @@ from typing import Any, Callable
 from .errors import ReaperRuntimeError
 from . import result as result_profile
 from .lexer import Token
+from .runtime import ResultValue
 
 BUILTIN_NAMES = frozenset({
     "ok", "err", "is_ok", "is_err", "unwrap", "unwrap_or", "result_map",
@@ -131,9 +132,9 @@ def install_evolution_builtins(interpreter: Any, register: Callable[..., None]) 
 
     def try_call(fn: Any, *args: Any) -> result_profile.ResultValue:
         try:
-            return ok(call(fn, *args))
+            return ResultValue.ok(call(fn, *args))
         except (ReaperRuntimeError, TypeError, ValueError, OverflowError) as failure:
-            return err(str(failure))
+            return ResultValue.err(str(failure))
 
     def recover(value: Any, fallback: Any) -> Any:
         if isinstance(value, result_profile.ResultValue):
@@ -464,7 +465,7 @@ def install_evolution_builtins(interpreter: Any, register: Callable[..., None]) 
 
     additions = [
         ("ok", ok, 1, 1), ("err", err, 1, 1),
-        ("is_ok", lambda v: tagged(v, "ok"), 1, 1), ("is_err", lambda v: tagged(v, "err"), 1, 1),
+        ("is_ok", is_ok_value, 1, 1), ("is_err", is_err_value, 1, 1),
         ("unwrap", unwrap, 1, 1), ("unwrap_or", unwrap_or, 2, 2),
         ("result_map", result_map, 2, 2), ("result_bind", result_bind, 2, 2),
         ("try_call", try_call, 1, 9), ("recover", recover, 2, 2),
@@ -495,8 +496,12 @@ def install_evolution_builtins(interpreter: Any, register: Callable[..., None]) 
         ("pad_right", lambda v, w, *f: pad(v, w, f[0] if f else " ", False), 2, 3),
         ("repeat_text", repeat_text, 2, 2), ("count_text", count_text, 2, 2), ("slice_text", slice_text, 2, 3),
     ]
+    existing_names = set(interpreter.globals.values)
     for name, callback, minimum, maximum in additions:
+        if name in existing_names:
+            continue
         register(name, callback, minimum, maximum)
+        existing_names.add(name)
 
 
 def _raise(message: str) -> Any:

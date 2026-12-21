@@ -1,0 +1,684 @@
+# Reaper-native repository rule engine.
+# Pure planner: no ambient filesystem, network, Git or process authority.
+# File records:   [path, content, is_binary, is_symlink, byte_size, mode]
+# Rule records:   [name, priority, enabled, condition_groups, actions, message]
+# Condition:      [operation, argument_1, argument_2]
+# Group:          ["all" | "any", [conditions...]]
+# Action:         [kind, path, argument_1, argument_2]
+# Change record:  [path, content, deleted, rule, action_index, message]
+#
+# Settings:
+# [max_files, max_file_bytes, max_total_bytes, max_changes,
+#  skip_forks, skip_archived, allow_delete, allow_settings,
+#  mode, branch, pr_title]
+# Context:
+# [owner, repo, default_branch, branch, description, is_fork, is_archived,
+#  stale_branch_count]
+
+export craft rpr_has(values, target) {
+    when kind(values) != "list" { yield false }
+    vary found := false
+    each value in values {
+        when value == target { change found := true }
+    }
+    yield found
+}
+
+export craft rpr_nonempty_text(value) {
+    when kind(value) != "text" { yield false }
+    yield size(trim(value)) > 0
+}
+
+export craft rpr_path_safe(path) {
+    when not rpr_nonempty_text(path) { yield false }
+    when starts_with(path, "/") or starts_with(path, "\\") { yield false }
+    when contains(path, "\\") or contains(path, ":") { yield false }
+    make segments := split(path, "/")
+    each segment in segments {
+        when segment == "" or segment == "." or segment == ".." {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft rpr_protected_path(path) {
+    when starts_with(path, ".git/") { yield true }
+    when path == ".git" or path == ".github/CODEOWNERS" or path == "CODEOWNERS" {
+        yield true
+    }
+    when path == "README.md" or path == "LICENSE" or path == "LICENSE.txt" {
+        yield true
+    }
+    when path == "SECURITY.md" or path == "CODE_OF_CONDUCT.md" or path == "CONTRIBUTING.md" {
+        yield true
+    }
+    when path == "CODEOWNERS" or path == ".github/CODEOWNERS" {
+        yield true
+    }
+    when starts_with(path, ".github/workflows/") {
+        yield true
+    }
+    yield false
+}
+
+export craft rpr_find_file(files, path) {
+    vary found := false
+    vary index := -1
+    vary record := []
+    vary cursor := 0
+    each file in files {
+        when file[0] == path {
+            change found := true
+            change index := cursor
+            change record := file
+        }
+        change cursor := cursor + 1
+    }
+    yield [found, index, record]
+}
+
+export craft rpr_view_file(files, changes, path) {
+    vary changed := false
+    vary changed_record := []
+    each entry in changes {
+        when entry[0] == path {
+            change changed := true
+            change changed_record := entry
+        }
+    }
+    when changed {
+        when changed_record[2] { yield [false, "", false, false, 0, "100644"] }
+        make original := rpr_find_file(files, path)
+        when original[0] {
+            yield [true, changed_record[1], original[2][2], original[2][3], size(changed_record[1]), original[2][5]]
+        }
+        yield [true, changed_record[1], false, false, size(changed_record[1]), "100644"]
+    }
+    make original := rpr_find_file(files, path)
+    when not original[0] { yield [false, "", false, false, 0, "100644"] }
+    yield [true, original[2][1], original[2][2], original[2][3], size(original[2][1]), original[2][5]]
+}
+
+export craft rpr_upsert_change(changes, record) {
+    vary result := []
+    vary replaced := false
+    each item in changes {
+        when item[0] == record[0] {
+            when not replaced {
+                change result := push(result, record)
+                change replaced := true
+            }
+        } otherwise {
+            change result := push(result, item)
+        }
+    }
+    when not replaced { change result := push(result, record) }
+    yield result
+}
+
+export craft rpr_remove_index(values, remove_index) {
+    vary result := []
+    vary index := 0
+    each value in values {
+        when index != remove_index {
+            change result := push(result, value)
+        }
+        change index := index + 1
+    }
+    yield result
+}
+
+export craft rpr_order_rules(rules) {
+    # Stable ascending priority order; ties retain their source order.
+    vary pending := rules
+    vary ordered := []
+    loop while size(pending) > 0 {
+        vary best_index := 0
+        vary cursor := 1
+        loop while cursor < size(pending) {
+            when pending[cursor][1] < pending[best_index][1] {
+                change best_index := cursor
+            }
+            change cursor := cursor + 1
+        }
+        change ordered := push(ordered, pending[best_index])
+        change pending := rpr_remove_index(pending, best_index)
+    }
+    yield ordered
+}
+
+export craft rpr_condition_match(condition, files, changes, context) {
+    when kind(condition) != "list" { yield false }
+    when size(condition) != 3 { yield false }
+    make operation := condition[0]
+    make first := condition[1]
+    make second := condition[2]
+    when operation == "exists" { yield rpr_view_file(files, changes, first)[0] }
+    when operation == "missing" { yield not rpr_view_file(files, changes, first)[0] }
+    when operation == "contains" {
+        make file := rpr_view_file(files, changes, first)
+        yield file[0] and not file[2] and not file[3] and contains(file[1], second)
+    }
+    when operation == "content-equals" {
+        make file := rpr_view_file(files, changes, first)
+        yield file[0] and not file[2] and not file[3] and file[1] == second
+    }
+    when operation == "size-at-most" {
+        make file := rpr_view_file(files, changes, first)
+        yield file[0] and file[4] <= second
+    }
+    when operation == "path-safe" { yield rpr_path_safe(first) }
+    when operation == "repo-is" { yield context[1] == first }
+    when operation == "owner-is" { yield context[0] == first }
+    when operation == "default-branch" { yield context[2] == first }
+    when operation == "stale-branches" { yield context[7] >= first }
+    when operation == "is-fork" { yield context[5] == true }
+    when operation == "is-archived" { yield context[6] == true }
+    when operation == "path-prefix" {
+        vary matched := false
+        each file in files {
+            when starts_with(file[0], first) { change matched := true }
+        }
+        yield matched
+    }
+    when operation == "path-suffix" {
+        vary matched := false
+        each file in files {
+            when ends_with(file[0], first) { change matched := true }
+        }
+        yield matched
+    }
+    when operation == "extension-is" {
+        vary matched := false
+        each file in files {
+            when ends_with(file[0], first) { change matched := true }
+        }
+        yield matched
+    }
+    when operation == "change-exists" {
+        vary matched := false
+        each entry in changes {
+            when entry[0] == first { change matched := true }
+        }
+        yield matched
+    }
+    yield false
+}
+
+export craft rpr_group_match(group, files, changes, context) {
+    when kind(group) != "list" { yield false }
+    when size(group) != 2 { yield false }
+    when kind(group[1]) != "list" { yield false }
+    when group[0] == "all" {
+        each condition in group[1] {
+            when not rpr_condition_match(condition, files, changes, context) {
+                yield false
+            }
+        }
+        yield true
+    }
+    when group[0] == "any" {
+        vary matched := false
+        each condition in group[1] {
+            when rpr_condition_match(condition, files, changes, context) {
+                change matched := true
+            }
+        }
+        yield matched
+    }
+    yield false
+}
+
+export craft rpr_rule_match(rule, files, changes, context) {
+    when size(rule) != 6 { yield false }
+    each group in rule[3] {
+        when not rpr_group_match(group, files, changes, context) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft rpr_template_lookup(templates, name) {
+    vary found := false
+    vary content := ""
+    each template in templates {
+        when template[0] == name {
+            change found := true
+            change content := template[1]
+        }
+    }
+    yield [found, content]
+}
+
+export craft rpr_render_template(source, context, rule_name) {
+    # Context: [owner, repo, default_branch, branch, description].
+    make rendered := replace(source, "@@owner@@", text(context[0]))
+    make with_repo := replace(rendered, "@@repo@@", text(context[1]))
+    make with_branch := replace(with_repo, "@@branch@@", text(context[3]))
+    make with_default := replace(with_branch, "@@default_branch@@", text(context[2]))
+    make with_description := replace(with_default, "@@description@@", text(context[4]))
+    make with_rule := replace(with_description, "@@rule@@", rule_name)
+    yield [not contains(with_rule, "@@"), with_rule]
+}
+
+export craft rpr_line_exists(source, line) {
+    make lines := split(source, "\n")
+    vary found := false
+    each item in lines {
+        when item == line { change found := true }
+    }
+    yield found
+}
+
+export craft rpr_note_once(notes, rule_name, message) {
+    make entry := [rule_name, message]
+    when rpr_has(notes, entry) { yield notes }
+    yield push(notes, entry)
+}
+
+export craft rpr_issue_once(issues, rule_name, title, body) {
+    vary found := false
+    each issue in issues {
+        when issue[1] == title { change found := true }
+    }
+    when found { yield issues }
+    yield push(issues, [rule_name, title, body])
+}
+
+export craft rpr_setting_allowed(key) {
+    yield key == "delete-branch-on-merge"
+}
+
+export craft rpr_apply_action(action, rule_name, action_index, message, files, changes, templates, context, settings, notes, issues, setting_changes) {
+    when kind(action) != "list" { yield [changes, notes, issues, setting_changes, "action must be a list"] }
+    when size(action) != 4 { yield [changes, notes, issues, setting_changes, "action record must contain four fields"] }
+    make kind_name := action[0]
+    make path := action[1]
+    make first := action[2]
+    make second := action[3]
+    vary next_changes := changes
+    vary next_notes := notes
+    vary next_issues := issues
+    vary next_settings := setting_changes
+    vary error := ""
+
+    when kind_name == "report" {
+        change next_notes := rpr_note_once(next_notes, rule_name, first)
+        yield [next_changes, next_notes, next_issues, next_settings, error]
+    }
+    when kind_name == "issue" {
+        change next_issues := rpr_issue_once(next_issues, rule_name, first, second)
+        yield [next_changes, next_notes, next_issues, next_settings, error]
+    }
+    when kind_name == "setting" {
+        when settings[7] and rpr_setting_allowed(first) {
+            change next_settings := push(next_settings, [rule_name, first, second])
+        } otherwise {
+            change next_notes := rpr_note_once(next_notes, rule_name, "setting skipped; key is not allowlisted or host policy does not allow settings changes")
+        }
+        yield [next_changes, next_notes, next_issues, next_settings, error]
+    }
+
+    when not rpr_path_safe(path) {
+        change error := "unsafe repository-relative path: " ++ text(path)
+        yield [next_changes, next_notes, next_issues, next_settings, error]
+    }
+    when path == ".git" or starts_with(path, ".git/") {
+        change error := "Git metadata is never an editable target: " ++ path
+        yield [next_changes, next_notes, next_issues, next_settings, error]
+    }
+
+    make file := rpr_view_file(files, next_changes, path)
+    when file[2] or file[3] {
+        change error := "binary or symlink target is not editable: " ++ path
+        yield [next_changes, next_notes, next_issues, next_settings, error]
+    }
+
+    when kind_name == "create" {
+        when not file[0] {
+            make template := rpr_template_lookup(templates, first)
+            when not template[0] {
+                change error := "unknown template: " ++ text(first)
+            } otherwise {
+                make rendered := rpr_render_template(template[1], context, rule_name)
+                when not rendered[0] {
+                    change error := "template contains an unknown placeholder: " ++ text(first)
+                } otherwise {
+                    change next_changes := rpr_upsert_change(next_changes, [path, rendered[1], false, rule_name, action_index, message])
+                }
+            }
+        }
+    } otherwise {
+        when kind_name == "append" {
+            make template := rpr_template_lookup(templates, first)
+            when not template[0] {
+                change error := "unknown template: " ++ text(first)
+            } otherwise {
+                make rendered := rpr_render_template(template[1], context, rule_name)
+                when not rendered[0] {
+                    change error := "template contains an unknown placeholder: " ++ text(first)
+                } otherwise {
+                    make old := file[1]
+                    when not contains(old, rendered[1]) {
+                        vary separator := ""
+                        when size(old) > 0 and not ends_with(old, "\n") {
+                            change separator := "\n"
+                        }
+                        change next_changes := rpr_upsert_change(next_changes, [path, old ++ separator ++ rendered[1], false, rule_name, action_index, message])
+                    }
+                }
+            }
+        } otherwise {
+            when kind_name == "ensure-line" {
+                make old := file[1]
+                when not rpr_line_exists(old, first) {
+                    vary separator := ""
+                    when size(old) > 0 and not ends_with(old, "\n") {
+                        change separator := "\n"
+                    }
+                    change next_changes := rpr_upsert_change(next_changes, [path, old ++ separator ++ first ++ "\n", false, rule_name, action_index, message])
+                }
+            } otherwise {
+                when kind_name == "replace" {
+                    when size(first) == 0 {
+                        change error := "replace requires a non-empty literal search string"
+                    } otherwise {
+                        when contains(file[1], first) {
+                            make updated := replace(file[1], first, second)
+                            when updated != file[1] {
+                                change next_changes := rpr_upsert_change(next_changes, [path, updated, false, rule_name, action_index, message])
+                            }
+                        } otherwise {
+                            change next_notes := rpr_note_once(next_notes, rule_name, "literal text was not found in " ++ path)
+                        }
+                    }
+                } otherwise {
+                    when kind_name == "final-newline" {
+                        when file[0] and size(file[1]) > 0 and not ends_with(file[1], "\n") {
+                            change next_changes := rpr_upsert_change(next_changes, [path, file[1] ++ "\n", false, rule_name, action_index, message])
+                        }
+                    } otherwise {
+                        when kind_name == "normalize-newlines" {
+                            make normalized := replace(file[1], "\r\n", "\n")
+                            make normalized_again := replace(normalized, "\r", "\n")
+                            when normalized_again != file[1] {
+                                change next_changes := rpr_upsert_change(next_changes, [path, normalized_again, false, rule_name, action_index, message])
+                            }
+                        } otherwise {
+                            when kind_name == "remove-line" {
+                                make lines := split(file[1], "\n")
+                                vary rebuilt := []
+                                each line in lines {
+                                    when line != first { change rebuilt := push(rebuilt, line) }
+                                }
+                                vary updated := join(rebuilt, "\n")
+                                when ends_with(file[1], "\n") and size(updated) > 0 {
+                                    change updated := updated ++ "\n"
+                                }
+                                when updated != file[1] {
+                                    change next_changes := rpr_upsert_change(next_changes, [path, updated, false, rule_name, action_index, message])
+                                }
+                            } otherwise {
+                                when kind_name == "delete" {
+                                    when not settings[6] {
+                                        change next_notes := rpr_note_once(next_notes, rule_name, "delete skipped; explicit delete approval is required for " ++ path)
+                                    } otherwise {
+                                        when rpr_protected_path(path) {
+                                            change error := "protected repository file cannot be deleted: " ++ path
+                                        } otherwise {
+                                            when file[0] {
+                                                change next_changes := rpr_upsert_change(next_changes, [path, "", true, rule_name, action_index, message])
+                                            }
+                                        }
+                                    }
+                                } otherwise {
+                                    change error := "unsupported action: " ++ text(kind_name)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    yield [next_changes, next_notes, next_issues, next_settings, error]
+}
+
+export craft rpr_validate_inputs(files, rules, templates, context, settings) {
+    vary errors := []
+    when kind(files) != "list" or kind(rules) != "list" or kind(templates) != "list" {
+        yield ["files, rules and templates must be lists"]
+    }
+    when kind(context) != "list" { yield ["context must be a list"] }
+    when size(context) != 8 { yield ["context must contain eight fields"] }
+    when kind(settings) != "list" { yield ["settings must be a list"] }
+    when size(settings) != 11 { yield ["settings must contain eleven fields"] }
+    when kind(settings[0]) != "number" or kind(settings[1]) != "number" or kind(settings[2]) != "number" or kind(settings[3]) != "number" {
+        yield ["resource budgets must be numeric"]
+    }
+    when (settings[4] != true and settings[4] != false) or (settings[5] != true and settings[5] != false) or (settings[6] != true and settings[6] != false) or (settings[7] != true and settings[7] != false) {
+        yield ["policy switches must be booleans"]
+    }
+    when (context[5] != true and context[5] != false) or (context[6] != true and context[6] != false) {
+        yield ["repository fork/archive flags must be booleans"]
+    }
+    when size(context) == 8 and size(settings) == 11 {
+        when not rpr_nonempty_text(context[0]) or not rpr_nonempty_text(context[1]) {
+            change errors := push(errors, "repository owner and name are required")
+        }
+        when settings[0] < 1 or settings[1] < 1 or settings[2] < 1 or settings[3] < 0 {
+            change errors := push(errors, "resource budgets must be positive (change budget may be zero)")
+        }
+        when settings[8] != "plan-only" and settings[8] != "local" and settings[8] != "pull-request" {
+            change errors := push(errors, "mode must be plan-only, local or pull-request")
+        }
+        when settings[8] == "pull-request" and (not starts_with(settings[9], "rpr/") or not rpr_path_safe(settings[9])) {
+            change errors := push(errors, "pull-request branch must use the rpr/ prefix")
+        }
+        when settings[5] and context[6] {
+            change errors := push(errors, "archived repositories are excluded by policy")
+        }
+        when settings[4] and context[5] {
+            change errors := push(errors, "fork repositories are excluded by policy")
+        }
+    }
+    when size(files) > settings[0] {
+        change errors := push(errors, "file count exceeds configured budget")
+    }
+    vary total_bytes := 0
+    vary seen_paths := []
+    each file in files {
+        when kind(file) != "list" or size(file) != 6 {
+            change errors := push(errors, "file record must contain six fields")
+        } otherwise {
+            when not rpr_path_safe(file[0]) {
+                change errors := push(errors, "unsafe file path: " ++ text(file[0]))
+            }
+            when rpr_has(seen_paths, file[0]) {
+                change errors := push(errors, "duplicate file path: " ++ text(file[0]))
+            } otherwise {
+                change seen_paths := push(seen_paths, file[0])
+            }
+            when not file[2] and not file[3] and kind(file[1]) != "text" {
+                change errors := push(errors, "text file content must be decoded: " ++ text(file[0]))
+            }
+            when kind(file[4]) != "number" {
+                change errors := push(errors, "file byte size must be numeric: " ++ text(file[0]))
+            } otherwise {
+                when file[4] < 0 or file[4] > settings[1] {
+                    change errors := push(errors, "file exceeds per-file budget: " ++ text(file[0]))
+                }
+                change total_bytes := total_bytes + file[4]
+            }
+        }
+    }
+    when total_bytes > settings[2] {
+        change errors := push(errors, "repository content exceeds total byte budget")
+    }
+    each template in templates {
+        when kind(template) != "list" or size(template) != 2 {
+            change errors := push(errors, "template record must contain name and text")
+        } otherwise {
+            when not rpr_nonempty_text(template[0]) or kind(template[1]) != "text" {
+                change errors := push(errors, "template name and content must be text")
+            }
+        }
+    }
+    each rule in rules {
+        when kind(rule) != "list" or size(rule) != 6 {
+            change errors := push(errors, "rule record must contain six fields")
+        } otherwise {
+            when kind(rule[3]) != "list" or kind(rule[4]) != "list" {
+                change errors := push(errors, "rule conditions and actions must be lists")
+            }
+            when not rpr_nonempty_text(rule[0]) {
+                change errors := push(errors, "rule name must not be empty")
+            }
+            when kind(rule[1]) != "number" or (rule[2] != true and rule[2] != false) {
+                change errors := push(errors, "rule priority or enabled flag has the wrong type")
+            }
+            each group in rule[3] {
+                when kind(group) != "list" {
+                    change errors := push(errors, "condition group must be a list")
+                } otherwise {
+                    when size(group) != 2 {
+                        change errors := push(errors, "condition group must contain mode and conditions")
+                    } otherwise {
+                        when group[0] != "all" and group[0] != "any" {
+                            change errors := push(errors, "condition group mode must be all or any")
+                        }
+                        when kind(group[1]) != "list" {
+                            change errors := push(errors, "condition group members must be a list")
+                        } otherwise {
+                            each condition in group[1] {
+                                when kind(condition) != "list" {
+                                    change errors := push(errors, "condition must be a list")
+                                } otherwise {
+                                    when size(condition) != 3 {
+                                        change errors := push(errors, "condition must contain operation and two arguments")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            each action in rule[4] {
+                when kind(action) != "list" {
+                    change errors := push(errors, "action must be a list")
+                } otherwise {
+                    when size(action) != 4 {
+                        change errors := push(errors, "action must contain kind, path and two arguments")
+                    }
+                }
+            }
+        }
+    }
+    yield errors
+}
+
+export craft rpr_prune_noop_changes(files, changes) {
+    vary kept := []
+    each change_record in changes {
+        make original := rpr_find_file(files, change_record[0])
+        when change_record[2] {
+            when original[0] { change kept := push(kept, change_record) }
+        } otherwise {
+            when not original[0] or original[2][1] != change_record[1] {
+                change kept := push(kept, change_record)
+            }
+        }
+    }
+    yield kept
+}
+
+export craft rpr_build_plan(files, rules, templates, context, settings) {
+    vary errors := rpr_validate_inputs(files, rules, templates, context, settings)
+    when size(errors) > 0 {
+        yield ["rpr.plan.v1", [], [], [], [], errors, "rejected", [0, 0, 0, 0]]
+    }
+    vary changes := []
+    vary notes := []
+    vary issues := []
+    vary setting_changes := []
+    make ordered_rules := rpr_order_rules(rules)
+    each rule in ordered_rules {
+        when rule[2] {
+            when rpr_rule_match(rule, files, changes, context) {
+                vary action_index := 0
+                each action in rule[4] {
+                    make outcome := rpr_apply_action(action, rule[0], action_index, rule[5], files, changes, templates, context, settings, notes, issues, setting_changes)
+                    change changes := outcome[0]
+                    change notes := outcome[1]
+                    change issues := outcome[2]
+                    change setting_changes := outcome[3]
+                    when size(outcome[4]) > 0 {
+                        change errors := push(errors, [rule[0], action_index, outcome[4]])
+                    }
+                    change action_index := action_index + 1
+                }
+            }
+        }
+    }
+    change changes := rpr_prune_noop_changes(files, changes)
+    when size(changes) > settings[3] {
+        change errors := push(errors, "change count exceeds configured budget")
+    }
+    vary status := "ready"
+    when size(errors) > 0 { change status := "blocked" }
+    yield ["rpr.plan.v1", changes, notes, issues, setting_changes, errors, status, [size(changes), size(notes), size(issues), size(setting_changes)]]
+}
+
+export craft rpr_github_pr_request(plan, context, settings, base_sha, snapshot_file_count) {
+    when plan[0] != "rpr.plan.v1" { yield [false, "unsupported plan schema", []] }
+    when plan[6] != "ready" { yield [false, "blocked plans cannot be sent to a host", []] }
+    when settings[8] != "pull-request" { yield [false, "mode is not pull-request", []] }
+    when kind(base_sha) != "text" or size(base_sha) != 40 { yield [false, "a full 40-character base commit SHA is required", []] }
+    when kind(snapshot_file_count) != "number" or snapshot_file_count < 0 or snapshot_file_count > settings[0] { yield [false, "snapshot file count is outside the configured budget", []] }
+    when not starts_with(settings[9], "rpr/") or not rpr_path_safe(settings[9]) { yield [false, "unsafe branch name", []] }
+    make request := [
+        "reaper.repo-rule.github-pr.v1",
+        context[0] ++ "/" ++ context[1],
+        base_sha,
+        context[2],
+        settings[9],
+        settings[10],
+        plan[1],
+        plan[2],
+        plan[3],
+        plan[4],
+        [snapshot_file_count, settings[0], settings[1], settings[2], settings[3]],
+        false,
+        "create-branch-commit-open-pull-request"
+    ]
+    yield [true, "host request prepared; no network operation was performed", request]
+}
+
+export craft rpr_local_apply_request(plan, root, expected_generation, settings) {
+    when plan[0] != "rpr.plan.v1" { yield [false, "unsupported plan schema", []] }
+    when plan[6] != "ready" { yield [false, "blocked plans cannot be applied", []] }
+    when settings[8] != "local" { yield [false, "mode is not local", []] }
+    when not rpr_nonempty_text(root) { yield [false, "local root is required", []] }
+    yield [true, "host request prepared; no filesystem write was performed", [
+        "reaper.repo-rule.local-transaction.v1",
+        root,
+        expected_generation,
+        plan[1],
+        true,
+        "stage-validate-commit-or-rollback"
+    ]]
+}
+
+export craft rpr_plan_summary(plan) {
+    yield [
+        "schema", plan[0],
+        "status", plan[6],
+        "changes", plan[7][0],
+        "notes", plan[7][1],
+        "issues", plan[7][2],
+        "settings", plan[7][3],
+        "errors", size(plan[5])
+    ]
+}

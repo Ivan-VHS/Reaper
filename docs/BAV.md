@@ -1,11 +1,13 @@
-# BAV — unified Java/Reaper security system
+# BAV Repository Guard — Reaper component
 
-**Product name:** BAV (Beelzebul Antivirus for Reaper)  
+**Product suite:** BAV (Ivan-VHS unified protection suite)  
 **Report contract:** `bav.security.report.v1`  
-**Java baseline:** JDK 17  
+**Java baseline:** JDK 17 (compiler Tree API; no external dependencies)  
 **Canonical policy:** `security/beelzebul.v1.json`
 
 BAV combines the repository's existing 66-rule Beelzebul policy engine with a new Java Guard and a first-party Reaper command. It produces one deterministic report and one final verdict while retaining the origin of each finding.
+
+This repository owns BAV's **repository/source-security component**, not the endpoint file scanner. The canonical DAK endpoint engine lives in [DAK/apps/beelzebub-av](https://github.com/Ivan-VHS/DAK/tree/main/apps/beelzebub-av); it handles selected filesystem scans, malware indicators and quarantine. These engines keep separate report contracts and verdict domains. Reaper findings must never be reinterpreted as file-malware signatures.
 
 ## Architecture
 
@@ -40,20 +42,26 @@ The existing scanner remains responsible for repository-wide checks such as secr
 
 ### 2. Java Guard
 
-The Java component is implemented using the JDK standard library only. It has no third-party runtime dependency, does not load classes from the inspected project and does not execute application code. Its source is shipped inside the `reaper` Python package at `reaper/java/src/main/java/org/ivanvhs/bav/Bav.java`, so the guard remains available from an installed wheel rather than only from a source checkout. The Beelzebul engine and its policy mirror are packaged alongside it under `reaper/security/`. It walks without following symbolic links, applies deterministic ordering, enforces bounded file/byte limits, decodes UTF-8 strictly, redacts credential values and emits JSON.
+The Java component is implemented using the JDK 17 standard library and the public `com.sun.source` compiler Tree API only. It has no third-party runtime dependency, does not resolve or load classes from the inspected project, does not run annotation processors, does not compile inspected sources and does not execute application code. Java files are parsed into syntax trees so checks can distinguish method calls and object construction from comments and string literals; this is syntax-aware static analysis, not full symbol resolution, data-flow analysis or proof of exploitability. Its source is shipped inside the `reaper` Python package at `reaper/java/src/main/java/org/ivanvhs/bav/Bav.java`, so the guard remains available from an installed wheel rather than only from a source checkout. The Beelzebul engine and its policy mirror are packaged alongside it under `reaper/security/`. The scanner uses deterministic ordering, rejects file-count, directory-count and total-workspace-byte overflow during traversal, reads text through bounded no-follow streams, rejects oversized text files, decodes UTF-8 strictly, redacts credential values and emits JSON.
 
 Supplementary Java checks:
 
 | Rule | Coverage | Default action |
 |---|---|---|
 | `BAV-J-001` | Credential prefixes, private-key markers and secret-like assignments | Critical block |
-| `BAV-J-002` | `Runtime.exec` and `ProcessBuilder` use | High review |
-| `BAV-J-003` | Java native object deserialization | High review |
+| `BAV-J-002` | AST-detected `Runtime.exec` and `ProcessBuilder` use | High review |
+| `BAV-J-003` | AST-detected `ObjectInputStream.readObject` use | High review |
 | `BAV-J-004` | XML parser factory use without visible external-entity hardening | High review |
-| `BAV-J-005` | Trust-all or empty TLS peer verification | High review |
-| `BAV-J-006` | Weak digest and unauthenticated/weak cipher selection | High review |
-| `BAV-J-007` | SQL statement construction with string concatenation | High review |
-| `BAV-J-008` | Path integrity, unsafe archive-entry resolution and source-format anomalies | High review |
+| `BAV-J-005` | Trust-all hostname verification or empty trust-manager callbacks | High review |
+| `BAV-J-006` | AST-detected weak digest and unauthenticated/weak cipher selection | High review |
+| `BAV-J-007` | SQL execution arguments containing string concatenation | High review |
+| `BAV-J-008` | Path integrity, unsafe archive-entry resolution, malformed Java and source-format anomalies | High review |
+| `BAV-J-009` | Reflection and dynamic class loading APIs | High review |
+| `BAV-J-010` | Script-engine evaluation | High review |
+| `BAV-J-011` | JNDI/naming lookups | High review |
+| `BAV-J-012` | Native library loading across the Java/native boundary | High review |
+| `BAV-J-013` | Obsolete TLS/SSL protocol selection | High review |
+| `BAV-J-014` | Risky XML/YAML object construction and polymorphic deserialization APIs | High review |
 
 These are conservative static heuristics, not proofs of exploitability. A finding requires human review where the rule says `review`; it is not silently promoted to a critical verdict.
 
@@ -112,7 +120,15 @@ Verdict precedence is monotonic:
 
 The unified risk score is the maximum of the component scores, not a sum; this avoids double-counting the same underlying exposure when both scanners observe it. All distinct findings remain in the report.
 
-### 6. Safety and maturity boundaries
+#### 5.1 Reaper-language policy gate
+
+The final decision is independently re-derived by `reaper/security/bav_policy_core.rpr`, executed by the Reaper reference runtime. It checks the report schema, required Beelzebul and Java Guard components, each component verdict and risk range, the exact findings count, and the aggregate maximum risk score. It then applies the monotonic verdict rule: `blocked` wins; otherwise findings or `review` produce `review`; only complete, consistent clear reports produce `clear`.
+
+The Python/Java aggregation and the Reaper-language decision must match exactly. A missing policy module, malformed input, inconsistent score or disagreement is an execution error, never a green result. The .rpr module is included in the Python wheel and exercised by dedicated Reaper-runtime regression tests.
+
+This is a real Reaper-language policy component on the reference runtime. It is not evidence of native C17 backend parity: the Reaper native backend remains a limited subset. The file-scanning engines remain the existing read-only repository/source scanners; this gate does not turn them into an on-access endpoint antivirus.
+
+## 6. Safety and maturity boundaries
 
 BAV is a repository/source security scanner and CI gate. It is **not yet** a general-purpose endpoint antivirus, kernel anti-malware driver, firewall, runtime EDR, process monitor, malware-signature cloud, disk quarantine service or operating-system sandbox. It does not claim to deliver those capabilities.
 
@@ -122,4 +138,4 @@ The scanner itself is read-only with respect to inspected source. The optional `
 
 ## Verification
 
-The BAV workflow validates the existing policy contract, runs the original Beelzebul regression suite, compiles and executes the Java self-test under JDK 17, runs the capability-authority, plugin-host and Reaper adapter tests, and finally executes the unified scan. The self-test verifies Java-specific detections, secret redaction and non-mutation of inspected files.
+The BAV workflow validates the existing policy contract, runs the original Beelzebul regression suite, compiles and executes the Java self-test under JDK 17, runs the capability-authority, plugin-host and Reaper adapter tests, and finally executes the unified scan. The self-test verifies AST-aware Java detections, false-positive boundaries for comments and string literals, malformed-source reporting, file- and directory-limit enforcement, secret redaction and non-mutation of inspected files.

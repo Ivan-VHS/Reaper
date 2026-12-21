@@ -156,6 +156,47 @@ class LspAdapterTests(unittest.TestCase):
         self.assertEqual(capabilities["textDocumentSync"]["change"], 2)
         self.assertTrue(capabilities["definitionProvider"])
 
+    def test_quickfix_removes_unmatched_closing_delimiter(self):
+        uri = "file:///quickfix-extra-close.rpr"
+        self.server.service.open(uri, "emit 1)")
+        actions = self.server._code_actions(uri, {})
+        action = next(item for item in actions if item["diagnostics"][0]["code"] == "RPR-E0014")
+        self.assertEqual(action["edit"]["changes"][uri][0]["newText"], "")
+        self.assertEqual(
+            action["edit"]["changes"][uri][0]["range"],
+            {"start": {"line": 0, "character": 6}, "end": {"line": 0, "character": 7}},
+        )
+
+    def test_quickfix_closes_single_unfinished_delimiter(self):
+        uri = "file:///quickfix-open-delimiter.rpr"
+        self.server.service.open(uri, "emit (1")
+        actions = self.server._code_actions(uri, {})
+        action = next(item for item in actions if item["diagnostics"][0]["code"] == "RPR-W0001")
+        edit = action["edit"]["changes"][uri][0]
+        self.assertEqual(edit["newText"], ")")
+        self.assertEqual(edit["range"]["start"], {"line": 0, "character": 7})
+
+    def test_quickfix_does_not_guess_when_multiple_openers_are_unclosed(self):
+        uri = "file:///quickfix-ambiguous.rpr"
+        self.server.service.open(uri, "emit ([")
+        actions = self.server._code_actions(uri, {})
+        self.assertFalse(any(item["diagnostics"][0]["code"] == "RPR-W0001" for item in actions))
+
+    def test_lsp_code_action_request_returns_safe_edits(self):
+        uri = "file:///quickfix-dispatch.rpr"
+        self.server.dispatch({"method": "textDocument/didOpen", "params": {
+            "textDocument": {"uri": uri, "version": 1, "text": "emit 1)"}
+        }})
+        response = self.server.dispatch({
+            "jsonrpc": "2.0", "id": 9, "method": "textDocument/codeAction",
+            "params": {"textDocument": {"uri": uri}, "range": {
+                "start": {"line": 0, "character": 0},
+                "end": {"line": 0, "character": 7},
+            }, "context": {"diagnostics": []}},
+        })
+        self.assertTrue(response["result"])
+        self.assertEqual(response["result"][0]["edit"]["changes"][uri][0]["newText"], "")
+
     def test_workspace_symbol_request_returns_locations_for_open_documents(self):
         self.server.dispatch({"method": "textDocument/didOpen", "params": {
             "textDocument": {"uri": "file:///a.rpr", "version": 1,
@@ -173,6 +214,27 @@ class LspAdapterTests(unittest.TestCase):
             [(item["name"], item["location"]["uri"]) for item in response["result"]],
             [("build", "file:///a.rpr"), ("build_pack", "file:///b.rpr")],
         )
+
+    def test_zdmo_operators_have_completion_and_hover(self):
+        server = LspServer()
+        self.addCleanup(server.service.shutdown)
+        uri = "file:///zdmo.rpr"
+        source = "emit 24 +- 24\nemit 17 -- 5\nemit 7 =+ {rank: \"gold\"}\nemit 7 =$= {bytes: 8}"
+        server.dispatch({"method": "textDocument/didOpen", "params": {
+            "textDocument": {"uri": uri, "version": 1, "text": source}
+        }})
+        lines = source.splitlines()
+        for row, glyph in enumerate(("+-", "--", "=+", "=$=")):
+            column = lines[row].index(glyph) + 1
+            completion = server.dispatch({"jsonrpc": "2.0", "id": 90 + row,
+                "method": "textDocument/completion",
+                "params": {"textDocument": {"uri": uri}, "position": {"line": row, "character": column}}})
+            labels = [item["label"] for item in completion["result"]["items"]]
+            self.assertIn(glyph, labels)
+        hover = server.dispatch({"jsonrpc": "2.0", "id": 91,
+            "method": "textDocument/hover",
+            "params": {"textDocument": {"uri": uri}, "position": {"line": 3, "character": 8}}})
+        self.assertIn("Obscura Accretion", hover["result"]["contents"]["value"])
 
     def test_open_publishes_diagnostics_and_symbols(self):
         self.server.dispatch({"method": "textDocument/didOpen", "params": {
@@ -223,6 +285,31 @@ class LspAdapterTests(unittest.TestCase):
             "textDocument": {"uri": uri}
         }})
         self.assertEqual(self.server.drain_notifications()[0]["params"]["diagnostics"], [])
+
+    def test_effect_contract_diagnostic_exposes_a_real_quickfix(self):
+        uri = "file:///effects.rpr"
+        source = 'craft announce() -> Nothing effects() {\n say("ready")\n}\n'
+        self.server.dispatch({"method": "textDocument/didOpen", "params": {
+            "textDocument": {"uri": uri, "version": 1, "text": source}
+        }})
+        published = self.server.drain_notifications()[0]["params"]["diagnostics"]
+        diagnostic = next(item for item in published if item["code"] == "RPR-EFF0002")
+        self.assertIn("details", diagnostic["data"])
+        response = self.server.dispatch({
+            "jsonrpc": "2.0",
+            "id": 80,
+            "method": "textDocument/codeAction",
+            "params": {
+                "textDocument": {"uri": uri},
+                "range": {"start": {"line": 0, "character": 0},
+                          "end": {"line": 2, "character": 1}},
+                "context": {"diagnostics": [diagnostic]},
+            },
+        })
+        self.assertEqual(len(response["result"]), 1)
+        edit = response["result"][0]["edit"]["changes"][uri][0]
+        self.assertIn("effects(console)", edit["newText"])
+        self.assertTrue(response["result"][0]["title"].startswith("Add missing effects"))
 
 if __name__ == "__main__":
     unittest.main()

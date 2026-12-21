@@ -9,6 +9,7 @@ import "Porteo/src/lifecycle.rpr" as porteo
 import "Portable-Bortable/src/target.rpr" as portable_bortable
 import "SWO/src/pipeline.rpr" as swo
 import "ScoHOPE/src/application.rpr" as scohope
+import "Silko/src/atmosphere.rpr" as silko
 
 export lokaliza
 export sealise
@@ -20,6 +21,7 @@ export porteo
 export portable_bortable
 export swo
 export scohope
+export silko
 
 export make framework_names := [
     "Lokaliza",
@@ -31,7 +33,8 @@ export make framework_names := [
     "Porteo",
     "Portable Bortable",
     "SWO",
-    "ScoHOPE"
+    "ScoHOPE",
+    "Silko"
 ]
 
 export craft framework_count() {
@@ -54,5 +57,6 @@ export craft framework_get(name) {
     when name == "Portable Bortable" { yield portable_bortable }
     when name == "SWO" { yield swo }
     when name == "ScoHOPE" { yield scohope }
+    when name == "Silko" { yield silko }
     yield nothing
 }

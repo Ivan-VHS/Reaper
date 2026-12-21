@@ -23,7 +23,7 @@ This is a service layer for the current Python reference runtime. It does not cl
 | `text_shield` | Explainable spam score and action recommendation | `text`, optional `links` and `banned_phrases` |
 | `physics_bench` | Kinetic energy, mechanical work and efficiency | `run` |
 | `bf_vm` | Bounded implementation of all eight Brainfuck commands | `code`, optional input and VM limits |
-| `content_foundry` | Offline creative content generator and local-tool router | `task` plus task-specific fields |
+| `content_foundry` | Unified creative content workspace; deterministic assets and read-only six-modality local neural-provider routing | `task` plus task-specific fields |
 | `application_forge` | Requirement analysis, evidence-gap audit, deterministic repair planning and bounded scaffolding | `task`, `project`, `source_tool_ids?`, `requirements[]`, `inventory?` |
 
 The complete machine-readable registry is `reaper/apps/manifest.json`. Every CLI operation returns JSON. Applications validate input and reject non-finite numeric values or invalid record shapes.
@@ -91,14 +91,14 @@ Run the Reaper front-end with `python -m reaper examples/apps/content_foundry.rp
 | `font` | CSS fallback stacks, local @font-face manifests and Unicode coverage ranges |
 | `svg` | Escaped SVG primitives for icons and simple illustrations |
 | `raster` | Deterministic procedural RGB PNG textures (solid, gradient, checker, stripes and noise) |
-| `audio` | Short 16-bit PCM WAV UI signals and SFX |
+| `audio` | No local renderer: route metadata identifies VentuSample as the exclusive audio owner |
 | `video` | FFmpeg argument-vector recipe with explicit approval; it is not executed |
 | `text` | Markdown, CSV, deterministic sample records, placeholder copy and caller-supplied dictionary substitutions |
 | `neural` | Local model-runtime discovery and explicit invocation-plan generation for Ollama/llama.cpp/ComfyUI tools |
 
-All built-in generation is standard-library-only, deterministic when a seed is supplied, and offline. Generated binary payloads are returned as base64 in the JSON result. The tool inventory only resolves executables on PATH; it does not probe versions, launch applications, download model weights, call hosted inference APIs, open sockets or modify source files.
+All built-in non-audio generation is standard-library-only, deterministic when a seed is supplied, and offline. Generated binary payloads are returned as base64 in the JSON result. Audio tools may appear in the PATH-only external tool inventory, but Reaper does not generate, process or dispatch audio. Audio requirements belong to VentuSample. The inventory does not probe versions, launch applications, download model weights, call hosted inference APIs, open sockets or modify source files.
 
-This is a practical content-production layer, not a claim that Reaper replaces a full interactive font editor, photo-retouching workstation, multi-track DAW, NLE, screen recorder or neural inference engine. Font binary compilation, advanced photo editing, full video rendering and actual model inference remain delegated to explicitly installed local tools and require a user-controlled host integration. Native C17 parity is not claimed; the application runs through the Python reference-runtime `app_run` service.
+This is a practical non-audio content-production layer, not a claim that Reaper replaces a full interactive font editor, photo-retouching workstation, multi-track DAW, NLE, screen recorder or neural inference engine. Audio is routed to VentuSample as domain owner; the Content Foundry audio renderer has been removed. Font binary compilation, advanced photo editing, full video rendering and actual model inference remain delegated to explicitly installed local tools and require a user-controlled host integration. Native C17 parity is not claimed; the application runs through the Python reference-runtime `app_run` service.
 
 
 ## Application Forge: requirement-to-evidence engineering
@@ -111,3 +111,10 @@ Run `python -m reaper examples/apps/application_forge.rpr` and provide `examples
 
 
 Application Forge's source catalog is included as package data. It contains 50 distinct tool profiles and 200 capability statements extracted from the supplied Autarky encyclopedia, distributed across `publish`, `visual`, `audio`, `motion` and `foundry`. Use `task: decompose` with a project domain to expand all profiles in that domain, or pass `source_tool_ids` to select a narrower scope. The result contains stable source-tool/feature IDs and a follow-on `analyze` request.
+
+
+## Jora neural application integration
+
+Jora catalogues Content Foundry as `content.foundry`, Kontexa as `kontexa.workspace`, and Application Forge as `application.forge`. Content Foundry routes text, image, audio/speech, video, code and multimodal generation requests through read-only local provider discovery; an installed executable does not prove that its weights or workflow are usable. Kontexa remains an independently packaged, model-assisted translation application with a user-configured OpenAI-compatible provider. Jora composes their contracts and framework dependencies but does not take over provider credentials, execute models or silently transfer documents.
+
+All three integrations bind to Odin-Odin; Content Foundry additionally binds HWGX. Application Forge uses the Content Foundry neural planning contract only; its offline requirements and scaffold workflow does not gain provider execution rights. ESTROMO owns the bounded workflow/job contract, PZERO owns the policy boundary, Kapsul resolves the component package and Zozo owns the application surface. The remaining Reaper application suite stays unchanged unless it explicitly selects a Jora capability pack.

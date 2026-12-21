@@ -1,0 +1,349 @@
+# Reaper language frontier: bounded semantic algorithms over versioned descriptors.
+# This module extends existing type/effect/ownership contracts without inventing
+# unimplemented source keywords or silently widening the v1 grammar.
+
+import "type_system.rpr" as types
+import "effects.rpr" as effects
+import "ownership.rpr" as ownership
+
+export craft frontier_type_variable(name) {
+    when name == "" { yield ["ERR", "RPR-FRONTIER-1001", "type variable name is empty"] }
+    yield ["TYPE_VAR_F1", name]
+}
+
+export craft frontier_type_atom(name) {
+    when name == "" { yield ["ERR", "RPR-FRONTIER-1002", "type atom name is empty"] }
+    yield ["TYPE_ATOM_F1", name]
+}
+
+export craft frontier_type_application(name, arguments) {
+    when name == "" or kind(arguments) != "list" or size(arguments) > 32 {
+        yield ["ERR", "RPR-FRONTIER-1003", "invalid type application"]
+    }
+    yield ["TYPE_APP_F1", name, arguments]
+}
+
+export craft frontier_type_valid(type_value, depth) {
+    when depth > 64 { yield false }
+    when kind(type_value) != "list" { yield false }
+    when size(type_value) == 2 and type_value[0] == "TYPE_VAR_F1" {
+        yield type_value[1] != ""
+    }
+    when size(type_value) == 2 and type_value[0] == "TYPE_ATOM_F1" {
+        yield type_value[1] != ""
+    }
+    when size(type_value) == 3 and type_value[0] == "TYPE_APP_F1" {
+        when type_value[1] == "" or kind(type_value[2]) != "list" or size(type_value[2]) > 32 {
+            yield false
+        }
+        each argument in type_value[2] {
+            when not frontier_type_valid(argument, depth + 1) { yield false }
+        }
+        yield true
+    }
+    yield false
+}
+
+export craft frontier_binding_find(bindings, name) {
+    vary index := 0
+    loop while index < size(bindings) {
+        when size(bindings[index]) == 2 and bindings[index][0] == name {
+            yield ["OK", index]
+        }
+        change index := index + 1
+    }
+    yield ["ERR", "RPR-FRONTIER-1004", "type variable is not bound"]
+}
+
+export craft frontier_type_occurs(name, type_value, depth) {
+    when depth > 64 { yield true }
+    when not frontier_type_valid(type_value, depth) { yield true }
+    when type_value[0] == "TYPE_VAR_F1" { yield type_value[1] == name }
+    when type_value[0] == "TYPE_ATOM_F1" { yield false }
+    each argument in type_value[2] {
+        when frontier_type_occurs(name, argument, depth + 1) { yield true }
+    }
+    yield false
+}
+
+export craft frontier_type_apply(type_value, bindings, depth) {
+    when depth > 64 { yield ["ERR", "RPR-FRONTIER-1005", "type substitution depth exceeded"] }
+    when not frontier_type_valid(type_value, 0) {
+        yield ["ERR", "RPR-FRONTIER-1006", "malformed type descriptor"]
+    }
+    when type_value[0] == "TYPE_VAR_F1" {
+        make found := frontier_binding_find(bindings, type_value[1])
+        when found[0] != "OK" { yield ["OK", type_value] }
+        when size(bindings[found[1]]) != 2 { yield ["ERR", "RPR-FRONTIER-1007", "malformed type binding"] }
+        yield frontier_type_apply(bindings[found[1]][1], bindings, depth + 1)
+    }
+    when type_value[0] == "TYPE_ATOM_F1" { yield ["OK", type_value] }
+
+    vary resolved := []
+    each argument in type_value[2] {
+        make item := frontier_type_apply(argument, bindings, depth + 1)
+        when item[0] != "OK" { yield item }
+        change resolved := push(resolved, item[1])
+    }
+    yield ["OK", ["TYPE_APP_F1", type_value[1], resolved]]
+}
+
+export craft frontier_type_bind(name, value, bindings) {
+    when name == "" { yield ["ERR", "RPR-FRONTIER-1008", "cannot bind an empty type variable"] }
+    when not frontier_type_valid(value, 0) {
+        yield ["ERR", "RPR-FRONTIER-1009", "cannot bind a malformed type"]
+    }
+    make normalized := frontier_type_apply(value, bindings, 0)
+    when normalized[0] != "OK" { yield normalized }
+    when normalized[1] == ["TYPE_VAR_F1", name] { yield ["OK", bindings] }
+    when frontier_type_occurs(name, normalized[1], 0) {
+        yield ["ERR", "RPR-FRONTIER-1010", "occurs check rejected an infinite type"]
+    }
+
+    make found := frontier_binding_find(bindings, name)
+    when found[0] == "OK" {
+        make previous := frontier_type_apply(bindings[found[1]][1], bindings, 0)
+        when previous[0] != "OK" { yield previous }
+        when previous[1] == normalized[1] { yield ["OK", bindings] }
+        yield ["ERR", "RPR-FRONTIER-1011", "type variable has conflicting bindings"]
+    }
+    when size(bindings) >= 256 { yield ["ERR", "RPR-FRONTIER-1012", "type substitution limit exceeded"] }
+    yield ["OK", push(bindings, [name, normalized[1]])]
+}
+
+export craft frontier_type_unify_pair(left, right, bindings, depth) {
+    when depth > 64 { yield ["ERR", "RPR-FRONTIER-1013", "unification recursion limit exceeded"] }
+    make resolved_left := frontier_type_apply(left, bindings, 0)
+    make resolved_right := frontier_type_apply(right, bindings, 0)
+    when resolved_left[0] != "OK" { yield resolved_left }
+    when resolved_right[0] != "OK" { yield resolved_right }
+    make a := resolved_left[1]
+    make b := resolved_right[1]
+
+    when a == b { yield ["OK", bindings] }
+    when a[0] == "TYPE_VAR_F1" {
+        yield frontier_type_bind(a[1], b, bindings)
+    }
+    when b[0] == "TYPE_VAR_F1" {
+        yield frontier_type_bind(b[1], a, bindings)
+    }
+    when a[0] == "TYPE_ATOM_F1" or b[0] == "TYPE_ATOM_F1" {
+        yield ["ERR", "RPR-FRONTIER-1014", "distinct concrete types cannot unify"]
+    }
+    when a[1] != b[1] or size(a[2]) != size(b[2]) {
+        yield ["ERR", "RPR-FRONTIER-1015", "type constructors or arities differ"]
+    }
+
+    vary next_bindings := bindings
+    vary index := 0
+    loop while index < size(a[2]) {
+        make unified := frontier_type_unify_pair(
+            a[2][index], b[2][index], next_bindings, depth + 1
+        )
+        when unified[0] != "OK" { yield unified }
+        change next_bindings := unified[1]
+        change index := index + 1
+    }
+    yield ["OK", next_bindings]
+}
+
+export craft frontier_type_unify(left, right, bindings) {
+    when kind(bindings) != "list" { yield ["ERR", "RPR-FRONTIER-1016", "bindings must be a list"] }
+    when not frontier_type_valid(left, 0) or not frontier_type_valid(right, 0) {
+        yield ["ERR", "RPR-FRONTIER-1017", "unification received a malformed type"]
+    }
+    yield frontier_type_unify_pair(left, right, bindings, 0)
+}
+
+export craft frontier_is_subtype(relations, child, parent) {
+    when child == parent { yield true }
+    when child == "" or parent == "" { yield false }
+    when kind(relations) != "list" or size(relations) > 4096 { yield false }
+
+    vary queue := [child]
+    vary visited := [child]
+    vary cursor := 0
+    loop while cursor < size(queue) {
+        make current := queue[cursor]
+        each relation in relations {
+            when size(relation) == 2 and relation[0] == current {
+                when relation[1] == parent { yield true }
+                when not contains(visited, relation[1]) {
+                    change visited := push(visited, relation[1])
+                    change queue := push(queue, relation[1])
+                }
+            }
+        }
+        change cursor := cursor + 1
+    }
+    yield false
+}
+
+export craft frontier_variance_accepts(relations, variance, expected, actual) {
+    when variance == "covariant" {
+        yield frontier_is_subtype(relations, actual, expected)
+    }
+    when variance == "contravariant" {
+        yield frontier_is_subtype(relations, expected, actual)
+    }
+    when variance == "invariant" {
+        yield actual == expected
+    }
+    yield false
+}
+
+export craft frontier_grammar_symbol_find(symbols, name) {
+    vary index := 0
+    loop while index < size(symbols) {
+        when size(symbols[index]) == 2 and symbols[index][1] == name {
+            yield ["OK", index]
+        }
+        change index := index + 1
+    }
+    yield ["ERR", "RPR-FRONTIER-1018", "grammar symbol is undeclared: " ++ name]
+}
+
+export craft frontier_grammar_validate(grammar) {
+    when size(grammar) != 4 or grammar[0] != "GRAMMAR_F1" {
+        yield ["ERR", "RPR-FRONTIER-1019", "grammar descriptor schema mismatch"]
+    }
+    make symbols := grammar[1]
+    make productions := grammar[2]
+    make start := grammar[3]
+    when kind(symbols) != "list" or size(symbols) == 0 or size(symbols) > 128 {
+        yield ["ERR", "RPR-FRONTIER-1020", "grammar symbol count is outside bounds"]
+    }
+    when kind(productions) != "list" or size(productions) == 0 or size(productions) > 512 {
+        yield ["ERR", "RPR-FRONTIER-1021", "grammar production count is outside bounds"]
+    }
+    when start == "" { yield ["ERR", "RPR-FRONTIER-1022", "grammar start symbol is empty"] }
+
+    vary symbol_names := []
+    each symbol in symbols {
+        when size(symbol) != 2 or (symbol[0] != "terminal" and symbol[0] != "nonterminal") or symbol[1] == "" {
+            yield ["ERR", "RPR-FRONTIER-1023", "malformed grammar symbol"]
+        }
+        when contains(symbol_names, symbol[1]) {
+            yield ["ERR", "RPR-FRONTIER-1024", "duplicate grammar symbol: " ++ symbol[1]]
+        }
+        change symbol_names := push(symbol_names, symbol[1])
+    }
+    make start_record := frontier_grammar_symbol_find(symbols, start)
+    when start_record[0] != "OK" or symbols[start_record[1]][0] != "nonterminal" {
+        yield ["ERR", "RPR-FRONTIER-1025", "start symbol must be a declared nonterminal"]
+    }
+
+    each production in productions {
+        when size(production) != 2 or production[0] == "" or kind(production[1]) != "list" or size(production[1]) > 256 {
+            yield ["ERR", "RPR-FRONTIER-1026", "malformed grammar production"]
+        }
+        make lhs := frontier_grammar_symbol_find(symbols, production[0])
+        when lhs[0] != "OK" or symbols[lhs[1]][0] != "nonterminal" {
+            yield ["ERR", "RPR-FRONTIER-1027", "production left side must be a declared nonterminal"]
+        }
+        each rhs_name in production[1] {
+            make rhs_symbol := frontier_grammar_symbol_find(symbols, rhs_name)
+            when rhs_symbol[0] != "OK" {
+                yield ["ERR", "RPR-FRONTIER-1028", "production references an unknown symbol"]
+            }
+        }
+    }
+    yield ["OK", [size(symbols), size(productions), start]]
+}
+
+export craft frontier_model_state_known(states, wanted) {
+    each state in states {
+        when state == wanted { yield true }
+    }
+    yield false
+}
+
+export craft frontier_model_check(states, transitions, initial_state, forbidden_states, step_budget) {
+    when kind(states) != "list" or size(states) == 0 or size(states) > 4096 {
+        yield ["ERR", "RPR-FRONTIER-1029", "model states must be a bounded non-empty list"]
+    }
+    when kind(transitions) != "list" or size(transitions) > 16384 {
+        yield ["ERR", "RPR-FRONTIER-1030", "model transitions exceed the v1 bound"]
+    }
+    when kind(forbidden_states) != "list" or size(forbidden_states) > size(states) {
+        yield ["ERR", "RPR-FRONTIER-1031", "forbidden-state set is malformed"]
+    }
+    when step_budget < 1 or step_budget > 100000 {
+        yield ["ERR", "RPR-FRONTIER-1032", "model-check step budget must be between 1 and 100000"]
+    }
+    when not frontier_model_state_known(states, initial_state) {
+        yield ["ERR", "RPR-FRONTIER-1033", "initial state is not declared"]
+    }
+
+    vary known := []
+    each state in states {
+        when state == "" or contains(known, state) {
+            yield ["ERR", "RPR-FRONTIER-1034", "state names must be non-empty and unique"]
+        }
+        change known := push(known, state)
+    }
+    each transition in transitions {
+        when size(transition) != 2 or
+            not frontier_model_state_known(states, transition[0]) or
+            not frontier_model_state_known(states, transition[1]) {
+            yield ["ERR", "RPR-FRONTIER-1035", "transition references an undeclared state"]
+        }
+    }
+    each forbidden in forbidden_states {
+        when not frontier_model_state_known(states, forbidden) {
+            yield ["ERR", "RPR-FRONTIER-1036", "forbidden state is not declared"]
+        }
+    }
+
+    vary queue := [initial_state]
+    vary visited := [initial_state]
+    vary cursor := 0
+    vary expanded := 0
+    loop while cursor < size(queue) and expanded < step_budget {
+        make current := queue[cursor]
+        when contains(forbidden_states, current) {
+            yield ["VIOLATION", current, visited, expanded]
+        }
+        each transition in transitions {
+            when transition[0] == current and not contains(visited, transition[1]) {
+                change visited := push(visited, transition[1])
+                change queue := push(queue, transition[1])
+            }
+        }
+        change cursor := cursor + 1
+        change expanded := expanded + 1
+    }
+
+    when cursor < size(queue) {
+        yield ["INCONCLUSIVE", size(visited), expanded]
+    }
+    yield ["SAFE_BOUNDED", size(visited), expanded]
+}
+
+export craft frontier_effect_contract_check(contract, manifest) {
+    yield effects["effect_check_grants"](contract, manifest)
+}
+
+export craft frontier_borrow_contract_check(borrows) {
+    yield ownership["borrow_set_validate"](borrows)
+}
+
+export craft frontier_signature_check(signature) {
+    yield types["function_signature_validate"](signature)
+}
+
+export craft frontier_decidability_boundary(problem) {
+    when problem == "halting" or problem == "rice" {
+        yield ["UNDECIDABLE_GENERAL_CASE", "bounded analysis and sound restricted subsets remain possible"]
+    }
+    when problem == "cfg_ambiguity" {
+        yield ["UNDECIDABLE_GENERAL_CASE", "LL(1) conflicts and bounded derivation checks are diagnostics, not a complete ambiguity decision"]
+    }
+    when problem == "ll1" or problem == "left_recursion" or problem == "first_follow" {
+        yield ["DECIDABLE_FOR_FINITE_CFG", "use the bounded grammar analyzer"]
+    }
+    when problem == "finite_state_reachability" {
+        yield ["DECIDABLE_FOR_FINITE_MODEL", "state and transition bounds must be enforced"]
+    }
+    yield ["RESTRICTED_ANALYSIS_ONLY", "no general decision procedure is claimed"]
+}

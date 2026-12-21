@@ -26,6 +26,55 @@ class BAVError(RuntimeError):
     """A required security scanner or its policy could not be executed safely."""
 
 
+def evaluate_reaper_policy(report: dict[str, Any]) -> tuple[str, int, int]:
+    """Run the versioned Reaper-language policy core against a sanitized BAV report."""
+    core_path = Path(__file__).resolve().parent / "security" / "bav_policy_core.rpr"
+    if not core_path.is_file():
+        raise BAVError("Reaper BAV policy core is missing; refusing a Python-only verdict")
+
+    try:
+        from .runtime import Interpreter
+
+        with tempfile.TemporaryDirectory(prefix="reaper-bav-policy-") as temporary:
+            evidence_path = Path(temporary) / "report.json"
+            evidence_path.write_text(
+                json.dumps(report, ensure_ascii=False, separators=(",", ":")) + "\n",
+                encoding="utf-8",
+            )
+            runner_source = (
+                f"import {json.dumps(str(core_path))} as bav_core\n"
+                f"make evidence := read_json({json.dumps(str(evidence_path))})\n"
+                'make decision := bav_core["evaluate"](evidence)\n'
+            )
+            interpreter = Interpreter(
+                output=lambda _line: None,
+                max_steps=50_000,
+                max_collection_items=100_000,
+                max_text_length=2_000_000,
+            )
+            interpreter.run(
+                runner_source,
+                str(PROJECT_ROOT / "security" / "_bav_policy_runner.rpr"),
+            )
+            decision = interpreter.globals.get("decision")
+    except Exception as exc:
+        raise BAVError(f"Reaper policy evaluation failed safely: {str(exc)[:240]}") from exc
+
+    if not isinstance(decision, list) or len(decision) != 4:
+        raise BAVError("Reaper policy core returned an invalid decision record")
+    if decision[0] is not True:
+        code = str(decision[1])[:32] if len(decision) > 1 else "BAV-RUNTIME"
+        raise BAVError(f"Reaper policy rejected the unified report ({code})")
+    verdict, risk_score, findings_count = decision[1], decision[2], decision[3]
+    if verdict not in {"clear", "review", "blocked"}:
+        raise BAVError("Reaper policy returned an unsupported verdict")
+    if type(risk_score) is not int or not 0 <= risk_score <= 100:
+        raise BAVError("Reaper policy returned an invalid risk score")
+    if type(findings_count) is not int or findings_count < 0:
+        raise BAVError("Reaper policy returned an invalid findings count")
+    return verdict, risk_score, findings_count
+
+
 def _clean_environment() -> dict[str, str]:
     env = os.environ.copy()
     for key in (
@@ -105,7 +154,9 @@ def merge_reports(beelzebul: dict[str, Any], java_guard: dict[str, Any], root: P
     component_verdicts = {beelzebul.get("verdict"), java_guard.get("verdict")}
     if "blocked" in component_verdicts:
         verdict = "blocked"
-    elif "review" in component_verdicts or findings:
+    elif "review" in component_verdicts or findings or component_verdicts != {"clear"}:
+        # A clear verdict requires positive confirmation from every mandatory engine.
+        # Missing, unknown, or malformed component status must never become a clean scan.
         verdict = "review"
     else:
         verdict = "clear"
@@ -136,7 +187,7 @@ def merge_reports(beelzebul: dict[str, Any], java_guard: dict[str, Any], root: P
     }
     return {
         "schema": "bav.security.report.v1",
-        "scanner": {"name": "BAV — Beelzebul Antivirus for Reaper", "version": "1.0.0"},
+        "scanner": {"name": "BAV — Beelzebul Antivirus for Reaper", "version": "1.1.0"},
         "repository": str(root),
         "verdict": verdict,
         "risk_score": risk_score,
@@ -153,13 +204,13 @@ def merge_reports(beelzebul: dict[str, Any], java_guard: dict[str, Any], root: P
                 "verdict": java_guard.get("verdict", "unknown"),
                 "risk_score": java_guard.get("risk_score", 0),
                 "findings_count": java_guard.get("findings_count", len(java_guard.get("findings", []))),
-                "rules_total": java_guard.get("policy", {}).get("rules_total", 8),
+                "rules_total": java_guard.get("policy", {}).get("rules_total", 14),
             },
         },
         "policy": {
             "canonical": "security/beelzebul.v1.json",
             "beelzebul_rules": beelzebul.get("policy", {}).get("rules_total", 66),
-            "java_guard_rules": java_guard.get("policy", {}).get("rules_total", 8),
+            "java_guard_rules": java_guard.get("policy", {}).get("rules_total", 14),
             "secret_values_in_reports": False,
         },
         "scan": scan,
@@ -278,7 +329,15 @@ def scan(root: Path, policy: Path | None = None, base_ref: str | None = None) ->
         )
     if beelzebul_report.get("schema") not in (None, "beelzebul.report.v1"):
         raise BAVError("canonical Beelzebul engine returned an unexpected report schema")
-    return merge_reports(beelzebul_report, java_report, root)
+    report = merge_reports(beelzebul_report, java_report, root)
+    verdict, risk_score, findings_count = evaluate_reaper_policy(report)
+    if (
+        verdict != report["verdict"]
+        or risk_score != report["risk_score"]
+        or findings_count != report["findings_count"]
+    ):
+        raise BAVError("Python/Java aggregate diverges from the Reaper-language policy decision")
+    return report
 
 
 def main(argv: list[str] | None = None) -> int:
