@@ -54,9 +54,9 @@ All monetary values are integer cents. Version comparison accepts numeric three-
 These examples are complete for their documented contracts, but they do not pretend to provide operating-system services that the language runtime does not expose:
 
 - game_tuner returns a decision record. Applying FPS, power, affinity or scheduler changes requires a separately permissioned host adapter.
-- api_gateway implements request validation, dispatch and in-process idempotency. HTTP/IPC listeners, authentication middleware and durable shared storage belong to a host transport/service layer.
-- dag_runner validates a dependency graph and returns an execution order. It does not launch arbitrary commands.
-- driver_manifest produces a plan only. Driver downloads, signature verification, installation and rollback require a privileged platform service.
+- api_gateway validates requests and can dispatch an exact registered first-party app handler when `execute: true`; by default it returns a dispatch plan. HTTP/IPC listeners, authentication middleware and durable shared storage belong to a host transport/service layer.
+- dag_runner validates a dependency graph and returns a stable execution order. With `execute: true` and an explicit approval record, it can invoke registered Reaper app handlers serially; it never launches arbitrary commands or shell snippets.
+- driver_manifest produces candidates only. OPlague owns the separate Windows install/update path; package acquisition, OS trust enforcement and any rollback remain outside this Reaper app.
 - secret_patrol uses explicit text heuristics and deliberately redacts complete matching lines. It is not a general regular-expression engine or a guarantee that every secret format is detected.
 - span_indexer recognizes straightforward craft declarations. It is not a full parser-backed source map and does not replace compiler spans.
 - MOST uses the currently executable Russian keyword aliases. The unsupported #syntax directive and reserved fn/struct/match syntax are intentionally omitted.

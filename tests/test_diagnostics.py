@@ -35,6 +35,14 @@ class DiagnosticCatalogTests(unittest.TestCase):
         self.assertEqual(payload["range"]["end"], {"line":6,"character":12})
         self.assertIn("closing brace", payload["message"])
 
+    def test_effect_contract_diagnostics_have_actionable_guidance(self):
+        missing = explain_diagnostic("RPR-EFF0002")
+        undeclared = explain_diagnostic("RPR-EFF0003", "uk")
+        self.assertIn("effects(...)", missing["help"])
+        self.assertIn("capability", missing["help"])
+        self.assertIn("effects(...)", undeclared["help"])
+        self.assertIn("контракт", undeclared["summary"])
+
     def test_lexer_and_budget_errors_have_distinct_codes(self):
         self.assertEqual(diagnose_exception(LexError("bad token")).code, "RPR-E0001")
         self.assertEqual(diagnose_exception(ExecutionLimitError("step limit")).code, "RPR-E0101")

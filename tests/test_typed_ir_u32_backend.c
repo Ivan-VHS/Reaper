@@ -93,7 +93,8 @@ static void test_manifest_verification_and_c17_output(void) {
         REAPER_BACKEND_TIR_OP_ADD_U32 |
         REAPER_BACKEND_TIR_OP_SUB_U32 |
         REAPER_BACKEND_TIR_OP_MUL_U32 |
-        REAPER_BACKEND_TIR_OP_DIV_U32;
+        REAPER_BACKEND_TIR_OP_DIV_U32 |
+        REAPER_BACKEND_TIR_OP_PARAMETER;
     ReaperImportError error;
     char generated[8192];
     size_t generated_bytes = 0u;

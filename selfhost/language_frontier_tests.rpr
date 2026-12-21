@@ -1,0 +1,90 @@
+import "language_frontier.rpr" as frontier
+import "type_system.rpr" as types
+
+make type_t := frontier["frontier_type_variable"]("T")
+make integer := frontier["frontier_type_atom"]("i64")
+make option_t := frontier["frontier_type_application"]("Option", [type_t])
+make option_integer := frontier["frontier_type_application"]("Option", [integer])
+make unified := frontier["frontier_type_unify"](option_t, option_integer, [])
+assert(unified[0] == "OK", "nested generic types failed to unify")
+make applied := frontier["frontier_type_apply"](type_t, unified[1], 0)
+assert(applied[0] == "OK" and applied[1] == integer, "type substitution did not resolve T")
+make occurs := frontier["frontier_type_unify"](
+    type_t,
+    frontier["frontier_type_application"]("List", [type_t]),
+    []
+)
+assert(occurs[0] == "ERR", "occurs check accepted an infinite type")
+make different_types := frontier["frontier_type_unify"](
+    frontier["frontier_type_atom"]("i32"),
+    frontier["frontier_type_atom"]("Text"),
+    []
+)
+assert(different_types[0] == "ERR", "different primitive types unified")
+
+make hierarchy := [["i32", "Number"], ["i64", "Number"], ["Number", "Any"]]
+assert(frontier["frontier_variance_accepts"](hierarchy, "covariant", "Number", "i32"), "covariance failed")
+assert(frontier["frontier_variance_accepts"](hierarchy, "contravariant", "i32", "Number"), "contravariance failed")
+assert(frontier["frontier_variance_accepts"](hierarchy, "invariant", "i32", "i32"), "invariance rejected equality")
+assert(not frontier["frontier_variance_accepts"](hierarchy, "invariant", "Number", "i32"), "invariance accepted a subtype")
+
+make grammar := [
+    "GRAMMAR_F1",
+    [["nonterminal", "Expr"], ["nonterminal", "Tail"], ["terminal", "NUMBER"], ["terminal", "PLUS"]],
+    [["Expr", ["NUMBER", "Tail"]], ["Tail", ["PLUS", "NUMBER", "Tail"]], ["Tail", []]],
+    "Expr"
+]
+assert(frontier["frontier_grammar_validate"](grammar)[0] == "OK", "valid BNF grammar rejected")
+make bad_grammar := [
+    "GRAMMAR_F1",
+    [["nonterminal", "Expr"], ["terminal", "NUMBER"]],
+    [["Expr", ["MISSING"]]],
+    "Expr"
+]
+assert(frontier["frontier_grammar_validate"](bad_grammar)[0] == "ERR", "undeclared grammar symbol accepted")
+
+make transitions := [["start", "ready"], ["ready", "done"]]
+make violation := frontier["frontier_model_check"](
+    ["start", "ready", "done"], transitions, "start", ["done"], 10
+)
+assert(violation[0] == "VIOLATION" and violation[1] == "done", "reachable forbidden state was missed")
+make safe := frontier["frontier_model_check"](
+    ["start", "ready", "done"], transitions, "start", ["blocked"], 10
+)
+assert(safe[0] == "ERR", "undeclared forbidden state accepted")
+make safe_model := frontier["frontier_model_check"](
+    ["start", "ready", "done"], transitions, "start", [], 10
+)
+assert(safe_model[0] == "SAFE_BOUNDED" and safe_model[1] == 3, "finite state graph was not exhausted")
+make limited := frontier["frontier_model_check"](
+    ["start", "ready", "done"], transitions, "start", [], 1
+)
+assert(limited[0] == "INCONCLUSIVE", "step-budget exhaustion was reported as safe")
+
+make effect_contract := ["FUNCTION_EFFECTS", "read_config", ["fs.read"], ["filesystem.read.config"]]
+make manifest := ["CAPABILITY_MANIFEST", ["filesystem.read.config"]]
+assert(frontier["frontier_effect_contract_check"](effect_contract, manifest)[0] == "GRANTED", "compatible capability manifest rejected")
+make shared_borrows := frontier["frontier_borrow_contract_check"]([
+    ["buffer", "reader-a", "region-a", false],
+    ["buffer", "reader-b", "region-a", false]
+])
+assert(shared_borrows[0] == "OK", "compatible shared borrows rejected")
+make conflicting_borrows := frontier["frontier_borrow_contract_check"]([
+    ["buffer", "writer", "region-a", true],
+    ["buffer", "reader", "region-a", false]
+])
+assert(conflicting_borrows[0] == "ERROR", "conflicting mutable borrow accepted")
+
+make signature := types["function_signature"](
+    "add",
+    [["left", types["type_primitive"]("i64")], ["right", types["type_primitive"]("i64")]],
+    types["type_primitive"]("i64"),
+    [],
+    []
+)
+make signature_result := frontier["frontier_signature_check"](signature)
+assert(signature_result[0] == "OK", "valid generic/effect signature rejected")
+make halting_boundary := frontier["frontier_decidability_boundary"]("halting")
+assert(halting_boundary[0] == "UNDECIDABLE_GENERAL_CASE", "halting problem boundary missing")
+
+emit "SELFHOST_LANGUAGE_FRONTIER_OK"
