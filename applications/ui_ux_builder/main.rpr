@@ -1,0 +1,18 @@
+# Run from repository root: reaper applications/ui_ux_builder/main.rpr
+import "domain.rpr" as builder
+make document_result := builder["uiux_default_document"]("sample.dashboard", "Sample Dashboard", 1280, 800, "dark")
+assert(document_result[0] == "OK", "sample project must be created")
+make document := document_result[1]
+make button_result := builder["uiux_component_create"]("button", "button.save", "Save project", 1040, 64)
+assert(button_result[0] == "OK", "sample button must be created")
+make populated := builder["uiux_document_with_node"](document, button_result[1])
+assert(populated[0] == "OK", "sample component must be added")
+make layout := builder["uiux_layout_plan"](populated[1], 1280, 800, 1, 8)
+assert(layout[0] == "OK", "sample layout must resolve")
+make module_report := builder["uiux_module_report"]()
+make summary := builder["uiux_document_summary"](populated[1])
+emit "REAPER_UIUX_BUILDER_V1"
+emit "Modules: " ++ text(module_report[2])
+emit "Components in project: " ++ text(summary[1][5])
+emit "Responsive profile: " ++ layout[1][0]
+emit "Core contract: " ++ text(builder["uiux_builder_contract_valid"]())

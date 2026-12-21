@@ -25,6 +25,7 @@ APPLICATIONS = (
     "text_shield",
     "physics_bench",
     "bf_vm",
+    "covenant_core",
 )
 
 
@@ -37,8 +38,8 @@ def run_application(name: str) -> list[str]:
 
 
 class ApplicationSmokeTests(unittest.TestCase):
-    def test_all_fifteen_applications_execute(self) -> None:
-        self.assertEqual(len(tuple(APP_DIR.glob("*.rpr"))) - 1, 15)
+    def test_all_sixteen_applications_execute(self) -> None:
+        self.assertEqual(len(tuple(APP_DIR.glob("*.rpr"))) - 1, 16)
         for name in APPLICATIONS:
             with self.subTest(application=name):
                 self.assertTrue(run_application(name), f"{name} produced no output")
@@ -127,5 +128,14 @@ class ApplicationSmokeTests(unittest.TestCase):
         self.assertEqual(output, ["[ok, [45]]"])
 
 
+    def test_covenant_core_reports_snapshot_and_preserves_graph_evidence(self) -> None:
+        output = run_application("covenant_core")
+        self.assertEqual(output[0], "COVENANT_CORE_STAGE1:READ_ONLY_SNAPSHOT")
+        self.assertEqual(output[1], "repositories = 1")
+        self.assertEqual(output[2], "entities = 4")
+        self.assertEqual(output[3], "observed_edges = 3")
+        self.assertIn("diagnostics = ", output[4])
+
 if __name__ == "__main__":
     unittest.main()
+

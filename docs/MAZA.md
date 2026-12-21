@@ -64,7 +64,7 @@ MAZA is deliberately local-first:
 - It does not grant a foundation privileged operating-system, device or driver access merely because it is attached.
 - Reaper's ordinary module cycle checks, source limits and runtime quotas remain active.
 
-Other project foundations and other languages join through explicit, versioned adapters and contracts; they are not treated as arbitrary executable `.rpr` text. Existing federation boundaries such as OPlague's read-only JSON snapshot and Pytyliki's explicit C ABI remain separate and retain their own validation and trust requirements.
+Other project foundations and other languages join through explicit, versioned adapters and contracts; they are not treated as arbitrary executable `.rpr` text. OPlague contributes immutable, validated evidence snapshots plus separately reviewed Windows operation plans/results; Pytyliki contributes explicit C ABI and reversible host-affinity capabilities. Each adapter retains its own validation, trust and privilege boundaries.
 
 ## Implementation status
 

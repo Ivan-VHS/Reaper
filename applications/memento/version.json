@@ -1,0 +1,10 @@
+{
+  "product": "MEMENTO",
+  "release": "1.0.0-FINAL",
+  "release_code": "MEMENTO-REL-1.0.0-FINAL",
+  "build_code": "MEMENTO-BLD-20261205.001",
+  "policy_contract": "MEMENTO-RPR-CORE-1.0.0",
+  "build_date": "2026-12-05",
+  "channel": "stable",
+  "distribution": "offline-first-installable-pwa"
+}

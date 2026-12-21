@@ -44,6 +44,8 @@ Current linker limits: no archive extraction, COMDAT/group selection, common-sym
 
 `reaper_elf64_build_initial_stack` builds argc, argv, envp and a minimal auxv (`AT_PAGESZ`, `AT_ENTRY`, `AT_NULL`) in a caller-provided stack mapping and returns a 16-byte-aligned stack pointer.
 
+
+The initial-stack builder uses 64-bit argument and environment counters. Their combined vector is bounded by the caller-provided stack storage and host allocation width; there is no arbitrary 256-entry ceiling. Capacity overflow is rejected before address-table allocation or string copying.
 ## DABI64 process entry bridge
 
 `reaper_dabi_process_dispatch` initializes a process-owned DABI64 runtime and calls a typed ABI-v1 entry trampoline with argc/argv/envp. It reports the exit code and refuses successful teardown if the entry returns with live owned runtime objects. The loaded address space itself is still owned by the OS caller; this typed function pointer is a host/runtime trampoline, not yet a ring-3 context switch or direct ELF instruction dispatch.
