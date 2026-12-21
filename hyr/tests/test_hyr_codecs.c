@@ -1,9 +1,9 @@
 #include "hyr/hyr_codecs.h"
 
 #include <assert.h>
+#include <stdio.h>
 #include <jpeglib.h>
 #include <png.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <webp/encode.h>

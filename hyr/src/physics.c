@@ -55,8 +55,10 @@ static int apply_axis_impulse(
 
     if (inverse_mass_sum <= 0) return 0;
     relative_normal = normal_x != 0
-        ? clamp_i64_i32(((int64_t)b->velocity.x_per_sec - a->velocity.x_per_sec) * normal_x)
-        : clamp_i64_i32(((int64_t)b->velocity.y_per_sec - a->velocity.y_per_sec) * normal_y);
+        ? clamp_i64_i32(((int64_t)(ra->type == HYR_RIGID_BODY_STATIC ? 0 : b->velocity.x_per_sec) -
+                         (ra->type == HYR_RIGID_BODY_STATIC ? 0 : a->velocity.x_per_sec)) * normal_x)
+        : clamp_i64_i32(((int64_t)(rb->type == HYR_RIGID_BODY_STATIC ? 0 : b->velocity.y_per_sec) -
+                         (rb->type == HYR_RIGID_BODY_STATIC ? 0 : a->velocity.y_per_sec)) * normal_y);
     if (relative_normal >= 0) return 0;
 
     normal_impulse = clamp_i64_i32(
@@ -69,13 +71,17 @@ static int apply_axis_impulse(
             (int64_t)normal_x * q16_mul(normal_impulse, ra->inverse_mass));
         b->velocity.x_per_sec = clamp_i64_i32((int64_t)b->velocity.x_per_sec +
             (int64_t)normal_x * q16_mul(normal_impulse, rb->inverse_mass));
-        relative_tangent = clamp_i64_i32((int64_t)b->velocity.y_per_sec - a->velocity.y_per_sec);
+        relative_tangent = clamp_i64_i32(
+            (int64_t)(rb->type == HYR_RIGID_BODY_STATIC ? 0 : b->velocity.y_per_sec) -
+            (ra->type == HYR_RIGID_BODY_STATIC ? 0 : a->velocity.y_per_sec));
     } else {
         a->velocity.y_per_sec = clamp_i64_i32((int64_t)a->velocity.y_per_sec -
             (int64_t)normal_y * q16_mul(normal_impulse, ra->inverse_mass));
         b->velocity.y_per_sec = clamp_i64_i32((int64_t)b->velocity.y_per_sec +
             (int64_t)normal_y * q16_mul(normal_impulse, rb->inverse_mass));
-        relative_tangent = clamp_i64_i32((int64_t)b->velocity.x_per_sec - a->velocity.x_per_sec);
+        relative_tangent = clamp_i64_i32(
+            (int64_t)(rb->type == HYR_RIGID_BODY_STATIC ? 0 : b->velocity.x_per_sec) -
+            (ra->type == HYR_RIGID_BODY_STATIC ? 0 : a->velocity.x_per_sec));
     }
 
     tangent_impulse = clamp_i64_i32(

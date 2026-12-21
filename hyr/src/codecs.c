@@ -88,11 +88,17 @@ static HyrStatus decode_jpeg(
         jpeg_destroy_decompress(&decoder);
         return HYR_INVALID;
     }
+    /* Reject pathological dimensions before libjpeg allocates decoder buffers. */
+    status = validate_image_dimensions(
+        decoder.image_width, decoder.image_height, capacity, info);
+    if (status != HYR_OK) {
+        jpeg_destroy_decompress(&decoder);
+        return status;
+    }
     decoder.out_color_space = JCS_RGB;
     jpeg_start_decompress(&decoder);
-    status = validate_image_dimensions(
-        decoder.output_width, decoder.output_height, capacity, info);
-    if (status != HYR_OK || decoder.output_components != 3u) {
+    if (decoder.output_width != info->width ||
+        decoder.output_height != info->height || decoder.output_components != 3u) {
         jpeg_abort_decompress(&decoder);
         jpeg_destroy_decompress(&decoder);
         return status == HYR_OK ? HYR_INVALID : status;
