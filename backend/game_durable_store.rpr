@@ -1,0 +1,99 @@
+# Reaper transactional durable snapshot protocol v1.
+# Actual write, fsync, atomic replacement and directory sync are trusted host operations.
+
+export make GAME_STORE_SCHEMA := "reaper.game-durable-store/v1"
+export make GAME_STORE_MAX_SNAPSHOT_BYTES := 1073741824
+export make GAME_STORE_STATES := [
+    "new", "prepared", "written", "data_synced",
+    "replaced", "directory_synced", "committed", "aborted"
+]
+
+export craft game_store_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+export craft game_store_digest_valid(digest) {
+    when kind(digest) != "text" or size(digest) != 64 { yield false }
+    each character in digest {
+        when not contains("0123456789abcdef", character) { yield false }
+    }
+    yield true
+}
+
+export craft game_store_transaction_valid(transaction) {
+    when kind(transaction) != "list" or size(transaction) != 11 { yield false }
+    when transaction[0] != GAME_STORE_SCHEMA or
+         kind(transaction[1]) != "text" or size(transaction[1]) == 0 or
+         kind(transaction[2]) != "text" or size(transaction[2]) == 0 or
+         not game_store_integer_between(transaction[3], 0, 9007199254740991) or
+         not game_store_integer_between(transaction[4], 1, 9007199254740991) or
+         transaction[4] <= transaction[3] or
+         transaction[5] != transaction[3] or
+         not game_store_integer_between(transaction[6], 1, GAME_STORE_MAX_SNAPSHOT_BYTES) or
+         not game_store_digest_valid(transaction[7]) or
+         kind(transaction[8]) != "text" or size(transaction[8]) < 16 or
+         not contains(GAME_STORE_STATES, transaction[9]) or
+         kind(transaction[10]) != "text" or size(transaction[10]) == 0 {
+        yield false
+    }
+    yield true
+}
+
+export craft game_store_transition_valid(current_state, next_state) {
+    when current_state == "new" { yield next_state == "prepared" or next_state == "aborted" }
+    when current_state == "prepared" { yield next_state == "written" or next_state == "aborted" }
+    when current_state == "written" { yield next_state == "data_synced" or next_state == "aborted" }
+    when current_state == "data_synced" { yield next_state == "replaced" or next_state == "aborted" }
+    when current_state == "replaced" { yield next_state == "directory_synced" }
+    when current_state == "directory_synced" { yield next_state == "committed" }
+    yield false
+}
+
+export craft game_store_commit_admissible(transaction, observed_state,
+                                           synced_file, replaced, synced_directory) {
+    when not game_store_transaction_valid(transaction) or
+         not contains(GAME_STORE_STATES, observed_state) or
+         kind(synced_file) != "boolean" or
+         kind(replaced) != "boolean" or
+         kind(synced_directory) != "boolean" {
+        yield false
+    }
+    when observed_state != "committed" or not synced_file or
+         not replaced or not synced_directory {
+        yield false
+    }
+    yield transaction[9] == "directory_synced" or
+        transaction[9] == "committed"
+}
+
+export craft game_store_recovery_decision(transaction, durable_generation,
+                                    target_generation, temporary_generation) {
+    when not game_store_transaction_valid(transaction) or
+         not game_store_integer_between(durable_generation, 0, 9007199254740991) or
+         not game_store_integer_between(target_generation, 0, 9007199254740991) or
+         not game_store_integer_between(temporary_generation, 0, 9007199254740991) {
+        yield "reject"
+    }
+    when target_generation == transaction[4] and durable_generation == transaction[4] {
+        yield "accept_committed"
+    }
+    when temporary_generation == transaction[4] and target_generation == transaction[3] {
+        yield "resume_or_discard_staging"
+    }
+    when target_generation == transaction[3] and durable_generation == transaction[3] {
+        yield "keep_previous"
+    }
+    yield "manual_recovery_required"
+}
+
+export craft game_store_host_result_valid(result, operation, transaction_id, generation) {
+    when kind(result) != "list" or size(result) != 7 or
+         not game_store_integer_between(generation, 0, 9007199254740991) {
+        yield false
+    }
+    yield result[0] == "reaper.system-host-result/v1" and
+        result[1] == operation and result[2] == "ok" and
+        result[3] == transaction_id and result[4] == generation and
+        kind(result[5]) == "text" and result[6] == "durable"
+}

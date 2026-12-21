@@ -1,0 +1,9 @@
+# CHRONO-SYNAPSE policy smoke checks. Expected output: six PASS lines.
+import "domain.rpr" as chrono
+
+when chrono["sensor_session_admission"](true, true, true, true, true) == "ALLOW_LOCAL_METADATA_SESSION" { emit "PASS chrono.local_consent" } otherwise { emit "FAIL chrono.local_consent" }
+when chrono["sensor_session_admission"](false, true, true, true, true) == "DENY_NO_USER_CONSENT" { emit "PASS chrono.default_off" } otherwise { emit "FAIL chrono.default_off" }
+when chrono["sensor_session_admission"](true, false, true, true, true) == "DENY_SYSTEM_WIDE_CAPTURE" { emit "PASS chrono.no_global_hooks" } otherwise { emit "FAIL chrono.no_global_hooks" }
+when chrono["sensor_session_admission"](true, true, false, true, true) == "DENY_CONTENT_BEARING_INPUT" { emit "PASS chrono.no_content" } otherwise { emit "FAIL chrono.no_content" }
+when chrono["peer_session_admission"](true, true, true, true, false, true) == "DENY_REPLAY_UNPROTECTED_CHANNEL" { emit "PASS chrono.peer_replay_gate" } otherwise { emit "FAIL chrono.peer_replay_gate" }
+when chrono["output_context_admission"]("audio_rt", true, false, true, true) == "DENY_REALTIME_ALLOCATION" { emit "PASS chrono.audio_rt_allocation_gate" } otherwise { emit "FAIL chrono.audio_rt_allocation_gate" }
