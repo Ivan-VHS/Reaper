@@ -105,10 +105,10 @@ if(REAPER_BUILD_WEB_PACKAGE)
                 ${CMAKE_CURRENT_SOURCE_DIR}/examples/web_browser_conformance.rpr
                 --output-dir ${CMAKE_BINARY_DIR}/web
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-        DEPENDS reaper-web-package
         COMMENT "Compiling the Reaper browser conformance application"
         VERBATIM
     )
+    add_dependencies(reaper-web-app reaper-web-package)
 endif()
 if(REAPER_BUILD_WEB_WASM)
     add_custom_target(reaper-web-wasm
