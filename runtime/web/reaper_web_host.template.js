@@ -229,7 +229,15 @@
       else if (key === "justify") element.style.justifyContent = token.replaceAll("_", "-").replace("space-between", "space-between");
       else if (key === "surface") element.style.setProperty("--rpr-surface", token);
       else if (key === "ink") element.style.setProperty("--rpr-ink", token);
-      else if (key === "border") element.style.setProperty("--rpr-border", token);
+      else if (key === "border") {
+        const borderTokens = {
+          none: "transparent",
+          subtle: "var(--rpr-color-border-subtle)",
+          strong: "var(--rpr-color-border-strong)",
+          focus: "var(--rpr-color-focus)"
+        };
+        element.style.setProperty("--rpr-border", borderTokens[token]);
+      }
       else if (key === "overflow") element.style.overflow = token;
       else if (key === "motion") element.dataset.rprMotion = token;
       else if (key === "display") element.style.display = token;
@@ -259,6 +267,12 @@
         element.textContent = value;
         break;
       case "label":
+        if (role === "button" || role === "menu_item" || role === "link") {
+          element.textContent = value;
+        } else {
+          element.setAttribute("aria-label", value);
+        }
+        break;
       case "accessible_name":
         element.setAttribute("aria-label", value);
         break;
@@ -540,7 +554,9 @@
         if (!active || !routes.has(path)) return false;
         for (const [routePath, nodeId] of routes) {
           const element = elements.get(nodeId);
-          element.hidden = routePath !== path;
+          // The application root is the stable mount point; route views inside
+          // it may be hidden independently without hiding their parent.
+          element.hidden = nodeId !== validated.rootId && routePath !== path;
         }
         rootElement.dataset.rprRoute = path;
         if (pushHistory && global.history && typeof global.history.pushState === "function") {
