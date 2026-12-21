@@ -204,6 +204,7 @@ See [AETHER-2X power policy ABI](docs/AETHER_2X_POWER_CONTROL.md).
 
 - [Reaper 2027 Language Quality Standard](docs/REAPER_2027_LANGUAGE_STANDARD.md) — 300 evidence-tracked qualities and six acceptance gates.
 
+- [Reaper Improvement Modules v1](docs/REAPER_IMPROVEMENT_MODULES_V1.md) — backend conformance gate, diagnostic contracts, pure effects, .rpr/.ka conversion and bounded DAP pipeline trace.
 - [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
 - [Package Manager v1](docs/PACKAGE_MANAGER_V1.md)
 - [Feature matrix](docs/FEATURES.md)
