@@ -66,3 +66,8 @@ Native typed IR v2 adds explicit signed/unsigned fixed-width scalar type tags. C
 ## Native typed IR v2
 
 Native typed IR v2 adds explicit signed and unsigned fixed-width scalar type tags. Consumers must reject unsupported IR versions rather than interpreting unknown type tags as i64.
+
+
+## Complete language surface
+
+The [300-component language surface v1](LANGUAGE_SURFACE_300_V1.md) is the canonical inventory for syntax, types, execution, compiler phases, backends, standard library, tooling and verification. Each component has a stable ID and an evidence-based maturity state in `language/features.json`.

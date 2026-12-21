@@ -39,9 +39,29 @@ class FeatureRegistryTests(unittest.TestCase):
         self.assertEqual(by_id["MOST-RU-RES-001"]["status"], "deprecated")
         self.assertEqual(by_id["MOST-RU-COMPAT-001"]["status"], "implemented")
 
-    def test_partial_status_is_supported(self) -> None:
-        data = {"features": [{"id": "A", "status": "partial", "depends_on": []}]}
-        self.assertEqual(validator.validate(data), 1)
+    def test_300_item_language_surface_and_evidence_are_valid(self):
+        data = json.loads((ROOT / "language" / "features.json").read_text(encoding="utf-8"))
+        count = validator.validate(data, ROOT)
+        surface = [item for item in data["features"] if item.get("kind") == "language-surface"]
+        self.assertEqual(len(surface), 300)
+        self.assertEqual(count, len(data["features"]))
+        self.assertEqual([item["ordinal"] for item in surface], list(range(1, 301)))
+        self.assertEqual(surface[0]["id"], "REAPER-LANG-001")
+        self.assertEqual(surface[-1]["id"], "REAPER-LANG-300")
+        self.assertTrue(all(item["owner"] == "Reaper" for item in surface))
+        self.assertIn("partial", {item["status"] for item in surface})
+        self.assertTrue(all((ROOT / path).is_file()
+                            for item in surface
+                            for path in item.get("evidence", {}).get("source_files", [])
+                            + item.get("evidence", {}).get("test_files", [])
+                            + item.get("evidence", {}).get("spec_files", [])))
+
+    def test_cycle_is_rejected(self):
+        data = {"features":[{"id":"A","status":"planned","depends_on":["B"]},{"id":"B","status":"planned","depends_on":["A"]}]}
+        with self.assertRaisesRegex(ValueError, "cycle"): validator.validate(data)
+    def test_unknown_dependency_is_rejected(self):
+        data = {"features":[{"id":"A","status":"planned","depends_on":["MISSING"]}]}
+        with self.assertRaisesRegex(ValueError, "unknown"): validator.validate(data)
 
     def test_registered_external_dependency_is_accepted(self) -> None:
         data = {
