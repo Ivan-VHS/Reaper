@@ -9,11 +9,11 @@ assert(studio["product_count"]() == 6, "six product profiles must be registered"
 assert(studio["region_count"]() == 9, "all shell regions must be present")
 assert(studio["evolution_stage_count"]() == 8, "all governed evolution stages must be present")
 assert(studio["adaptive_feature_count"]() == 25, "all 25 adaptive interaction contracts must be present")
-assert(studio["dimension_constructor_count"]() == 20, "all twenty dimension constructors must be registered")
-assert(studio["dimension_constructor_contract_valid"](), "dimension constructor contracts must be valid")
-make dimension_report := studio["dimension_constructor_report"]()
-assert(dimension_report[2] == 20, "dimension constructor report count must match its registry")
-make responsive_probe := studio["breadth_frontend_designer"]("studio.breakpoint.probe", "Responsive breakpoint probe", 820)
+assert(studio["ui_constructor_count"]() == 20, "all twenty UI constructors must be registered")
+assert(studio["ui_constructor_contract_valid"](), "UI constructor contracts must be valid")
+make ui_report := studio["ui_constructor_report"]()
+assert(ui_report[2] == 20, "dimension constructor report count must match its registry")
+make responsive_probe := studio["ui_breadth"]("studio.breakpoint.probe", "Responsive breakpoint probe", 820)
 assert(responsive_probe[0] == "OK" and responsive_probe[1][4][1] == "narrow", "Studio domain must expose responsive constructor")
 assert(studio["adaptive_contract_valid"](), "adaptive experience contracts must be valid")
 
@@ -133,5 +133,15 @@ make reviewed_proposal := evolution["studio_proposal_advance"](verified_proposal
 make promotion_proposal := evolution["studio_proposal_advance"](reviewed_proposal, "prepare_promotion", "evidence:promotion-check-01", "review:maintainer-01")
 assert(promotion_proposal[8] == "promotion_ready", "proposal must progress only through the full evidence-gated lifecycle")
 assert(size(promotion_proposal[3]) == 8, "proposal must retain evidence from all eight lifecycle records")
+
+
+# The application domain exposes its preview-first shell policy to product hosts.
+assert(studio["shell_ephemeral_panel_valid"](["context", "editor", 3, 45, true]), "Studio application exposes bounded ephemeral panels")
+make app_intent := ["reaper.studio.intent.v1", 2, true, true, true, 7]
+assert(studio["shell_intent_decision"](app_intent, 7, true, false) == "deny-user-approval", "application-level agent intent requires approval")
+assert(studio["shell_semantic_snapshot_valid"](["reaper.studio.snapshot.v1", "owner-1", "project-1", 7, 1000, false, false]), "Studio application validates local semantic snapshots")
+assert(studio["shell_snapshot_restore_decision"](["reaper.studio.snapshot.v1", "owner-1", "project-1", 7, 1000, false, false], "owner-1", "project-1", true) == "restore-studio-view-state", "Studio application restores only matching project view state")
+assert(studio["shell_privacy_flow"]("editor-state", "remote-network", true, true, true) == "deny-external-transfer", "Studio application denies undeclared remote transfer")
+assert(studio["shell_adaptive_profile_valid"]([true, false, 30, true]), "Studio application exposes bounded adaptive rendering")
 
 emit "REAPER_STUDIO_EXPERIENCE_OK"
