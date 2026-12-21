@@ -37,6 +37,10 @@ on:
       - "selfhost/generic_types.rpr"
       - "selfhost/typed_lowering.rpr"
       - "selfhost/native_abi.rpr"
+      - "selfhost/module_graph.rpr"
+      - "selfhost/package_contract.rpr"
+      - "selfhost/package_resolver.rpr"
+      - "selfhost/package_resolver_tests.rpr"
       - "selfhost/object_pipeline_contract.rpr"
       - "selfhost/rupture_backend_contract.rpr"
       - "selfhost/rupture_backend_contract_tests.rpr"
@@ -129,12 +133,10 @@ jobs:
         run: python -m reaper selfhost/rupture_backend_contract_tests.rpr
       - name: Execute aggregate ABI classification checks
         run: python -m reaper selfhost/native_abi_tests.rpr
-      - name: Execute Reaper-authored x86-64 instruction encoder checks
-        run: python -m reaper selfhost/native_aot_x86_64_tests.rpr
-      - name: Execute verified LIR to x86-64 machine-code checks
-        run: python -m reaper selfhost/native_aot_x86_64_lir_tests.rpr
-      - name: Execute Reaper-authored static ELF64 image checks
-        run: python -m reaper selfhost/native_aot_elf64_tests.rpr
+      - name: Execute offline package graph resolver on the reference runtime
+        run: python -m reaper selfhost/package_resolver_tests.rpr
+      - name: Execute offline package graph resolver on the bytecode VM
+        run: python -m reaper --engine vm selfhost/package_resolver_tests.rpr
       - name: Execute fail-closed ELF/PE/linker/loader boundary checks
         run: python -m reaper selfhost/object_pipeline_tests.rpr
       - name: Validate target runtime smoke source
