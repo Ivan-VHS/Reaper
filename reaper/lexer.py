@@ -14,9 +14,10 @@ from .source_profile import (
 )
 from .glyphs import ALPHABET as GLYPH_ALPHABET, match_glyph
 from .token_catalog import token_is_reserved
+from .unicode_xid import is_xid_continue, is_xid_start
 from .syntax_profiles import (
     MOST_UK_KEYWORD_ALIASES,
-    REAPER_KEYWORD_ALIASES as KEYWORD_ALIASES,
+    MOST_RU_KEYWORD_ALIASES as KEYWORD_ALIASES,
     resolve_syntax_profile,
 )
 
@@ -152,7 +153,7 @@ class Lexer:
             elif char.isascii() and char.isdigit():
                 self._number()
             elif (char.isascii() and (char.isalpha() or char == "_")) or (
-                self.profile.unicode_identifiers and char.isalpha()
+                self.profile.unicode_identifiers and is_xid_start(char)
             ):
                 self._identifier()
             else:
@@ -331,9 +332,8 @@ class Lexer:
         start_line, start_column = self.line, self.column
         start, byte_start = self.index, self.byte_index
         while (
-            self._peek() == "_"
-            or (self._peek().isascii() and self._peek().isalnum())
-            or (self.profile.unicode_identifiers and self._peek().isalnum())
+            (self._peek().isascii() and (self._peek() == "_" or self._peek().isalnum()))
+            or (self.profile.unicode_identifiers and is_xid_continue(self._peek()))
         ):
             self._advance()
         if self.index - start > MAX_IDENTIFIER_CHARS:

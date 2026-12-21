@@ -324,8 +324,8 @@
     },
     {
       "id": "language.most-russian-lithos-flow",
-      "status": "partial",
-      "summary": "Expanded exact Russian keyword aliases and LITHOS::FLOW domain vocabulary integrated into the shared Reaper grammar path; 38 aliases execute in the current reference subset, 64 remain lexical reservations, and domain words are ordinary identifiers rather than implicit built-ins.",
+      "status": "implemented",
+      "summary": "Stable .most Russian Reaper profile with 102 exact aliases (39 accepted by the current reference grammar, 63 explicitly lexer-reserved), Unicode identifiers, LITHOS domain vocabulary and shared Reaper parser/AST/type/IR/runtime semantics; reserved constructs and native backend parity remain explicitly gated.",
       "evidence": [
         "language/most_keyword_aliases.json",
         "language/most_russian_native_profile.json",
@@ -334,7 +334,14 @@
         "examples/lithos_flow_ru.most",
         "tests/test_most_lithos_flow.py",
         "tests/test_most_extended_russian_aliases.c",
-        "tools/validate_most_keywords.py"
+        "tools/validate_most_keywords.py",
+        "reaper/syntax_profiles.py",
+        "reaper/lexer.py",
+        "tests/test_syntax_profiles.py",
+        "tests/test_most_russian_profile.py",
+        "src/lexer.c",
+        "include/reaper/lexer.h",
+        "tests/test_ka_ukrainian_aliases.c"
       ]
     },
     {
@@ -439,13 +446,17 @@
       ]
     },
     {
-      "id": "graphics.hope-you-rise-software-renderer.v1",
+      "id": "language.ka-ukrainian-profile.v1",
       "status": "implemented",
-      "summary": "Deterministic Q16.16 2D CPU reference renderer with affine transforms, fixed-point CORDIC rotation, clipped raster operations, alpha compositing, bounded sprite snapshots and a DAK render-item adapter. Native GPU submission and window presentation remain host-adapter responsibilities.",
+      "summary": "Stable .ka Ukrainian Reaper profile with 29 exact executable aliases and Unicode identifiers, selected by source extension and backed by the shared parser, AST, type analysis, IR and runtime; full native compiler parity remains governed by Reaper backend gates.",
       "evidence": [
-        "reaper/hope_you_rise.py",
-        "tests/test_hope_you_rise.py",
-        "docs/HOPE_YOU_RISE_GRAPHICS_V1.md"
+        "language/ka_keyword_aliases.json",
+        "docs/KA_UKRAINIAN_CODING_PROFILE_V1.md",
+        "reaper/syntax_profiles.py",
+        "tests/test_syntax_profiles.py",
+        "src/lexer.c",
+        "include/reaper/lexer.h",
+        "tests/test_ka_ukrainian_aliases.c"
       ]
     }
   ],

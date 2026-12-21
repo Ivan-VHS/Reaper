@@ -2,7 +2,7 @@
   "schema": "most-russian-native-profile/v1",
   "language": "МОСТ",
   "canonical_core": "REAPER",
-  "version": "0.4.0",
+  "version": "1.0.0",
   "principle_count": 20,
   "status_legend": {
     "implemented": "Executable behavior and tests exist.",
@@ -14,18 +14,18 @@
       "id": "01",
       "axis": "Язык программирования — русскоязычный",
       "contract": "Русский исходный текст является первичным пользовательским интерфейсом; английские REAPER-написания остаются совместимым каноническим слоем.",
-      "status": "partial",
+      "status": "implemented",
       "acceptance": [
         "102 curated exact Russian spellings are recorded in the versioned registry",
-        "38 aliases execute through the current Reaper reference grammar",
-        "64 additional aliases are lexically reserved and do not imply parser or runtime support"
+        "39 aliases execute through the current Reaper reference grammar",
+        "63 additional aliases are lexically reserved and do not imply parser or runtime support"
       ]
     },
     {
       "id": "02",
       "axis": "Программный язык — русский",
       "contract": "Ключевые конструкции имеют устойчивые русские написания; пользовательские имена могут быть русскими Unicode-идентификаторами.",
-      "status": "partial",
+      "status": "implemented",
       "acceptance": [
         "Russian-first aliases share canonical Reaper token kinds",
         "LITHOS domain vocabulary is catalogued as ordinary identifiers and user-defined routine names",
@@ -70,8 +70,8 @@
       "contract": "Формальная грамматика одна; новые формы принимаются только после описания соответствия и тестов.",
       "status": "partial",
       "acceptance": [
-        "38 Russian aliases map to constructs accepted by the current reference grammar",
-        "64 extended aliases are lexical reservations only",
+        "39 Russian aliases map to constructs accepted by the current reference grammar",
+        "63 extended aliases are lexical reservations only",
         "LITHOS profile adds no competing grammar or operator precedence"
       ]
     },
