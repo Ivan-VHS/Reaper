@@ -653,7 +653,14 @@ class RVoidCodeRuntime:
         vocabulary = payload.get("vocabulary")
         contexts = payload.get("contexts")
         training = payload.get("training")
-        if not isinstance(model_id, str) or not isinstance(order, int) or not 1 <= order <= 8:
+        if (
+            not isinstance(model_id, str)
+            or not model_id.strip()
+            or len(model_id) > 128
+            or isinstance(order, bool)
+            or not isinstance(order, int)
+            or not 1 <= order <= 8
+        ):
             raise RVoidError("RVoid model identity or context order is invalid")
         if not isinstance(vocabulary, list) or len(vocabulary) > MAX_VOCABULARY:
             raise RVoidError("RVoid vocabulary is invalid or exceeds its limit")
@@ -776,6 +783,12 @@ class RVoidCodeRuntime:
             for label in intent_model.class_counts
         ):
             raise RVoidError("RVoid intent token totals do not match their frequency tables")
+        if any(
+            total > MAX_TOKENS
+            or len(intent_model.token_counts[label]) > len(intent_model.vocabulary)
+            for label, total in intent_model.token_totals.items()
+        ):
+            raise RVoidError("RVoid intent classifier exceeds its frequency limits")
         model.intent_model = intent_model
         model.vocabulary = vocab_set
         model._trained = bool(model._counts)
