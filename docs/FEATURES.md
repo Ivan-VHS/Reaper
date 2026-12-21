@@ -1,5 +1,16 @@
 # Feature matrix
 
+## Reaper improvement modules — implementation branch
+
+| Component | Current scope | Status |
+|---|---|---|
+| Backend Conformance Gate | Versioned feature × backend registry, AST requirement extraction, strict target admission, evidence-path validation and CLI | source + focused tests committed; CI pending |
+| Diagnostic Contract | Family-aware stable ID, severity, stage, source-span and catalogue uniqueness validation | source + focused tests committed; current IDs preserved |
+| Pure Effect Policy | Existing call-graph analysis, builtin effect map, strict unknown/dynamic call rejection and resolved-import effect summaries | source + focused tests committed; not an OS sandbox |
+| .rpr/.ka Profile Converter | Source-span keyword rendering, target parse and canonical AST fingerprint comparison | source + integration test committed; native/frontend parity not claimed |
+| Pipeline Trace / DAP | Optional post-execution stage observer, bounded/redacted ring buffer and read-only DAP custom request | Python tree-walk path instrumented; VM/native parity pending |
+| Cross-module quality gate | Targeted test workflow followed by the existing make verify-all gate | workflow committed; CI pending |
+
 | Component | Current scope | Status |
 |---|---|---|
 | Static resource ownership | source-flow checking for known file/FFI/Pytyliki/region owners: copy, move, use-after-release, leak, overwrite, branch and loop diagnostics | partial; only tracked builtins and implemented AST flow forms; not arbitrary pointer or whole-program proof |
