@@ -27,20 +27,21 @@ Write code that reads like careful, idiomatic work maintained by a person.
 
 ## Architectural naming
 
-Apply [Infernal Style naming standard](docs/INFERNAL_NAMING_STANDARD.md) to code and repository structure. For every candidate rename, record the A/B/C alternatives, selected name, rationale, compatibility impact and verification. Preserve established language conventions, public contracts and repository-specific boundaries; do not rename for decoration.
+Apply [Infernal Style naming standard](docs/INFERNAL_NAMING_STANDARD.md) to code and repository structure. Apply [Ivan-VHS Product Naming Standard](docs/PRODUCT_NAMING_STANDARD.md) to user-facing product names and cross-repository references; DAK and Reaper spellings are mandatory. For every candidate rename, record the A/B/C alternatives, selected name, rationale, compatibility impact and verification. Preserve established language conventions, public contracts and repository-specific boundaries; do not rename for decoration.
 
+Apply the [Ivan-VHS Naming Standard v1](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_NAMING_STANDARD_V1.md) to code and repository structure. For each candidate rename, record A/B/C alternatives, the selected name, rationale, semantic invariant, compatibility impact, affected callers and verification. Preserve established language idioms, domain terminology, public contracts and repository-specific boundaries; do not rename for decoration.
 ## VHS three-workstream routing (mandatory)
 
-Use the [VHS Language Work Router v1](https://github.com/Ivan-VHS/Reaper/blob/main/docs/LANGUAGE_WORK_ROUTER_V1.md) and its [machine-readable registry](https://github.com/Ivan-VHS/Reaper/blob/main/.vhs/language-work-router.v1.json) as the authoritative task selector across Pytyliki, OPlague, VentuSample, Reaper and Ynifed.
-Read this repository's local `.vhs/workstream-map.v1.json` and validate it with the mirrored `.vhs/workstream-map.v1.schema.json`; local scope refines the central route but never overrides canonical language ownership.
+Use the [VHS Language Work Router v1.1](https://github.com/Ivan-VHS/Reaper/blob/main/docs/LANGUAGE_WORK_ROUTER_V1.md), its machine-readable registry and each target repository's `.vhs/workstream-map.v1.json` as the authoritative task selector. Validate the local map with its mirrored schema.
 
-- Classify every non-trivial task into exactly one primary stream: Language Engineering, Hardware & Native Engineering, or Domain & Integration Engineering. Add secondary streams only for concrete cross-repository interfaces.
-- Reaper remains coordinator and owner of Reaper language semantics, general application policy and orchestration. For a broad “улучшить железо” request, route the primary native implementation to Pytyliki.
-- Route OPL/OPLAG language and read-only device evidence to OPlague; offline audio language/DSP/rendering to VentuSample; decision snapshots and durable rationale to Ynifed.
-- Ynifed is not a fifth executable language. Its host-side Python adapter remains a documented compatibility boundary; Reaper owns the source-level domain/workflow contracts.
-- Do not merge grammars, move domain-owned source merely to centralize it, or promote a contract/parser/fake backend to an executable or hardware-support claim without repository-specific evidence.
-- Use the registry's path anchors for discovery only. Preserve single-owner-per-module, ABI, source maps, effects, resource bounds and migration gates.
-
+- The five canonical language tracks are Pytyliki (low-level systems), Oplag (cloud-oriented), Ventu (syntax-oriented), Reaper (general-purpose systems) and Ynifed (decision-context). The four-project compiler federation remains an implementation/interchange subset; it does not erase the fifth track or declare every track executable.
+- Classify every non-trivial task into exactly one primary stream: Language Engineering, Hardware & Native Engineering, or Domain & Integration Engineering. Add secondary streams only for a concrete versioned boundary.
+- For a broad “улучшить железо” request, route generic native implementation to Pytyliki. Route DAK kernel/boot/device integration to DAK, read-only inventory to OPlague/OPL, cloud resource modelling to Oplag, Ventu syntax/audio-domain work to Ventu, and decision history to Ynifed.
+- Reaper remains coordinator and owns `.rpr` semantics, general application policy, shared contracts and cross-domain orchestration. It must not absorb domain-owned implementation sources.
+- OPlague OPL (.opl) and Oplag (.oplag) are distinct. Ventu `.vnt`, Ventu Audio Script `.vas` and Sonic metadata are distinct. Preserve their individual source formats and maturity.
+- For a generic language task, inspect all five tracks and select the earliest relevant verified blocker in the source-to-conformance pipeline. Do not invent language features or promote specifications, parser slices, manifests or fake backends to runtime claims.
+- Ynifed is a first-class decision-context language track in the routing catalog, but its current project does not ship a dedicated parser/runtime; Reaper `.rpr` contracts remain Reaper-owned and the Python host adapter remains compatibility-only.
+- Preserve single-owner-per-artifact, ABI, source maps, effects, resource bounds, provenance, security boundaries and migration gates.
 ## VHS Language Fabric v1
 
 The authoritative ecosystem language contract is [VHS Language Fabric](https://github.com/Ivan-VHS/Reaper/blob/main/docs/LANGUAGE_FABRIC_V1.md); this repository's exact ownership and compatibility inventory is `.vhs/language-profile.v1.json`.
@@ -49,31 +50,46 @@ The authoritative ecosystem language contract is [VHS Language Fabric](https://g
 - Pytyliki is the canonical language for bounded native mechanisms, target-specific operations, native host supervision and low-level execution services.
 - Reaper owns language semantics, compiler policy, typed IR, application/domain logic and orchestration. Delegate bounded native mechanisms and target-specific host services to Pytyliki through explicit versioned contracts.
 - Existing bootstrap and compatibility sources may remain only under the repository's declared migration boundary. Do not add new third-language product logic or retire existing implementations without parity evidence.
-- Imported or newly registered foreign-language code is inspect-only until a versioned adapter, compatible runtime, source-map/diagnostic bridge, conformance suite, sandbox and explicit capability policy are verified.
-- A language catalogue entry, syntax parser, installed compiler or successful metadata validation does not by itself establish executable support.
+- Inspection and ingestion never auto-run imported source. An operator may separately launch user-mode foreign-language code as a child process through an explicitly selected, locally installed matching toolchain and a qualified supervisor with resource limits; this external-process path does not require a Reaper language adapter. A versioned adapter, semantic/source-map bridge and conformance evidence remain required for semantic import, IR lowering, cross-language calls or in-process execution.
+- A language catalogue entry, syntax parser, installed compiler or metadata validation does not by itself establish Reaper-native or integrated execution support. External-process execution, semantic integration and native Reaper execution are reported as separate capabilities with separate evidence.
 - Preserve public interfaces, ABI, file formats, numeric semantics, resource bounds, provenance and existing evidence. Any migration must be incremental and independently verifiable.
 
-## C + GitHub language task policy
+## Ivan-VHS Engineering Operating Profile (2026-12-04)
 
-For every task that adds or changes executable source, deliver a meaningful C implementation anchor in a changed `.c` file with regression coverage, while keeping the primary source language aligned with the canonical artifact owner and workstream. Preserve this repository's declared C17 standard.
+This section translates the owner's durable engineering preferences into repository behavior. It supplements—not replaces—this repository's architecture, safety policy, language profile, contribution guide, and release gates. Local contracts take precedence whenever a general ecosystem ambition conflicts with verified repository reality.
 
-Select the primary language from this repository's language profile and the VHS Language Work Router. Reaper remains canonical for language semantics, product policy and orchestration; Pytyliki remains canonical for bounded native mechanisms; specialist domains retain their source ownership. Add supporting languages only when the concrete implementation, tests, adapter or build boundary requires them.
+### Design intent
 
-Consult the target repository's `AGENTS.md`, language profile and local workstream map, then use GitHub's `/repos/{owner}/{repo}/languages` endpoint as a current Linguist inventory. Byte counts do not override ownership or prove executable support. Each code PR carries one `.vhs/tasks/<task-id>.json` manifest validated by the task-plan schema. Documentation, schema, configuration and static-data-only work is exempt: never add decorative C stubs or duplicate logic just to satisfy the rule.
+- Think in systems and interfaces: optimize the whole ecosystem while keeping each repository a bounded, independently testable component.
+- Favor depth, precision, craftsmanship, useful originality and durable capability over superficial feature count, code volume, branding changes or inflated claims.
+- Treat ambitious goals as a sequence of small, complete vertical slices. Every slice must have a concrete user/developer outcome, an owner, explicit inputs/outputs, a contract and an executable acceptance check.
+- Preserve context without bloating it: maintain concise architecture maps, decision records, current-state/evidence ledgers and next-action notes. Read the smallest authoritative sources needed for the task; do not reconstruct architecture from stale chat or assumptions.
+- Prefer automation, reproducible tooling, strong diagnostics, tests and documentation that reduce future cognitive load and make progress inspectable.
 
-## NEXT-10 Development Forecast (mandatory)
+### Execution and prioritization
 
-For every non-trivial coding, architecture, debugging, migration, research-tooling or release task, follow [NEXT-10 Development Forecast](NEXT10_DEVELOPMENT_FORECAST.md). Before writing, forecast ten evidence-backed, project-specific next stages; execute only ready work; refresh the rolling horizon after discoveries and milestones. Track dependencies, acceptance gates, confidence, risks and Known/Inferred/Unknown. Never present predictions as completed work or fabricate verification. Preserve this repository's existing domain, language, architecture and safety rules.
+1. Inspect the real repository, working state, ownership map, dependency graph, contracts, tests and CI before editing.
+2. Rank work by user value, risk reduction, dependency leverage, maintainability and evidence—not by novelty or apparent size.
+3. Make the smallest semantically complete change that advances the larger roadmap. Avoid unrelated refactors, speculative frameworks and parallel edits to shared contracts.
+4. Complete a vertical slice end-to-end where feasible: implementation, negative/boundary tests, integration, docs and automated verification.
+5. When a broader capability is not yet supportable, implement and verify the strongest bounded slice; document the precise gap and next dependency rather than simulating completion.
+6. Use parallel contributors only for genuinely independent work with frozen interfaces, separate file ownership and an integration test. The coordinator owns contract reconciliation and final verification.
+7. Repair failures by root cause. After repeated attempts reveal an external or architectural blocker, stop looping, preserve logs and report the reproducible blocker and recovery path.
 
-## NEXT-10 is an execution loop, not a prediction-only plan
+### Quality and completion invariants
 
-For every requested substantial task, immediately execute the first ready forecast stage, verify it, inspect the resulting repository state, regenerate the next ten stages, and execute the newly ready work. Repeat this cycle in the same task until the requested outcome is delivered or a genuine blocker / safety boundary / execution limit is reached. Do not stop after writing a forecast or after one stage merely because the horizon was refreshed. Implement predicted work, run checks, repair failures and reforecast from evidence. Report implementation and verification truthfully. Ordinary reversible repo edits are within the user's requested work; destructive, release, deployment, publishing, credential-sensitive or risky hardware actions still require appropriate approval.
+- Every change must preserve or improve architectural clarity, reliability, security, reproducibility, modularity or developer efficiency; explain the trade-off when it cannot.
+- Keep public API/ABI, syscall, file-format, numerical, timing and hardware contracts versioned and regression-tested.
+- Distinguish implemented, tested, experimental, simulated, host-dependent and planned capabilities. Never infer production readiness from a manifest, mock, UI preview or successful metadata check.
+- No fake tests, empty handlers, unverified success claims, silent error swallowing, needless mass renames or generated-file edits without updating their source of truth.
+- Keep user data and existing repository changes safe; review the full diff and verify the resulting branch/PR/CI state before reporting.
+- A task is complete only when its stated acceptance criteria pass or the remaining blocker is precisely documented with evidence, impact and a concrete next step.
 
-## Quality, clarity and diagnostic integrity
+### Ecosystem coherence
 
-Apply [Quality and Clarity Assurance](docs/QUALITY_AND_CLARITY_ASSURANCE.md) to every non-trivial code, architecture, contract, documentation and UI change. Reproduce defects, fix root causes, add regression evidence and verify all affected runtime/backend boundaries. Diagnostic wording must identify the source, failure category, cause and actionable next step. Treat the proposed clarity/signal/edge/resolution operation names as architecture candidates, not APIs to add without a real owner, contract and tests.
+The ecosystem roadmap (DAK, Pytyliki, Kaskad, OPlague/Oplag, Reaper and Ventu/VentuSample) is a strategic direction, not proof that every proposed subsystem or product name is already implemented. Follow the checked-in federation, language profile, ADRs and repository-specific ownership as the current source of truth. Cross-repository changes require explicit versioned contracts, compatibility evidence and coordinated tests; do not force a migration merely to make repositories look uniform.
 
-## AutoForge compiler and runtime hardening
+### Required completion note
 
 Use the [VHS AutoForge Ecosystem Hardening Standard](docs/AUTOFORGE_ECOSYSTEM_HARDENING_V1.md) as the normative adoption map for compiler/backend work. Apply the Reaper section only; the roadmap is not a feature-status declaration.
 
@@ -98,3 +114,32 @@ Treat every incoming user message as actionable repository work, not as a chat-o
 - Run relevant build, tests, static checks and integration verification. Report exact changed paths, commit/PR reference where available, commands, actual outcomes and any unverified boundary.
 - If access, missing source, permissions, safety constraints or a genuine technical blocker prevents a code change, inspect as far as possible, produce the most useful executable artifact that can be grounded in available evidence, and state the exact blocker. Never pretend that a repository was changed.
 - A chat response without a repository-side implementation is not a completed engineering task. Keep commentary brief; let the code and verification be the main deliverables.
+
+## Portfolio alignment v1
+
+This repository participates in the Ivan-VHS portfolio under the [Reaper Ecosystem Repository Integration v1](https://github.com/Ivan-VHS/Reaper/blob/main/docs/ECOSYSTEM_REPOSITORY_INTEGRATION_V1.md) and the [machine-readable repository registry](https://github.com/Ivan-VHS/Reaper/blob/main/.architecture/ecosystem-repository-registry.v1.json).
+
+Apply the shared [Ivan-VHS Code Style v1.1](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_CODE_STYLE.md) together with this repository's existing language, domain, ABI, security and documentation standards. Local rules may refine the baseline but must not weaken it.
+
+- Treat its ten laws and all 100 controls (C001–C100) as normative repository rules.
+- Each control must have a stack-native executable tool, validator, test, CI gate, runtime guard or equivalent verifiable mechanism, with owner and evidence. No empty controls, waivers or inapplicable status.
+- Preserve existing repository-specific architecture, ownership, security, product and AutoForge rules. The doctrine supplements them; it does not authorize cross-repository ownership changes or generic rewrites.
+- Do not use names, characters, factions, places, slogans, symbols, distinctive iconography or copied text from another fictional setting. Keep all terminology original and neutral.
+- Do not claim implementation or production readiness from a policy, roadmap, mock, manifest, catalog or unrun check. Report exact evidence and remaining gaps.
+- For every change, preserve contracts, use bounded resources, test failure paths, keep rollback possible and update the evidence ledger.
+
+
+## VHS Language Society — task learning loop
+
+The Reaper-coordinated Society of Living Languages adds shared memory to the existing VHS Language Fabric and Four-Language Federation. It does not merge grammars or change repository ownership. Reaper coordinates; Pytyliki, VENTU and OPLAG retain their declared domains.
+
+For every substantial code task:
+1. Route the task using the existing language profile, workstream map and federation registry. Keep exactly one primary owner and record only languages that the implementation, tests or build boundary actually uses.
+2. After running the checks, write one reaper.task-result.v1 JSON result with the real outcome (passed, failed, partial or blocked), verified revision, stable check IDs/statuses and concise observations. Never report a check that was not run.
+3. Record the result in the canonical .vhs/language-society/journal.v1.json using reaper-task-evolve record --manifest .vhs/tasks/<task-id>.json --result <result-file>. Documentation-only work may use a non-code observation manifest and remains exempt from the C anchor rule.
+4. Run reaper-task-evolve verify and reaper-task-evolve summary; carry recurring failures and stable observations into the next task forecast. Record failed/blocked tasks too.
+5. Never put credentials, tokens, private data, secrets or sensitive machine-specific paths in the result or journal. The journal is tracked project history.
+6. A repeated failure creates an investigation suggestion. A stable history can justify a conformance RFC only. Do not automatically alter grammars, compiler behavior, adapter trust, maturity labels, branches or releases.
+7. Core-language evolution still requires the existing C17 Evolution Gate, complete compatibility/security/rollback evidence and explicit maintainer approval. No journal entry substitutes for those gates.
+
+The canonical schema is schemas/reaper.language-society-journal.v1.schema.json; task results use schemas/reaper.task-result.v1.schema.json. The CLI implementation is reaper/task_evolution.py, with C17 trend assessment in include/reaper/evolution.h and src/evolution.c.

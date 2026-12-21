@@ -1,0 +1,119 @@
+# Digital Necropolis Backend Policy v1
+# Reaper owns orchestration policy and versioned lifecycle contracts.
+# Storage, hashing, signatures and OS privileges remain delegated to providers.
+
+export make DIGITAL_NECROPOLIS_SCHEMA := "reaper.digital-necropolis.archive.v1"
+export make DIGITAL_NECROPOLIS_VERSION := 1
+export make DIGITAL_NECROPOLIS_MAX_REPLICA_TTL_DAYS := 30
+export make DIGITAL_NECROPOLIS_DEFAULT_CAPABILITIES := ["read", "index", "verify"]
+export make DIGITAL_NECROPOLIS_REPLICA_CAPABILITIES := ["read", "index", "verify", "derive"]
+export make DIGITAL_NECROPOLIS_STORAGE_CLASSES := ["hot", "warm", "cold", "offline"]
+export make DIGITAL_NECROPOLIS_STATES := [
+    "staged", "verified", "sealed", "replicated", "degraded",
+    "restore_pending", "restored", "quarantined", "expired"
+]
+
+# The descriptor is a bounded policy tuple:
+# [schema, archive_id, subject_kind, repository, revision, sha256,
+#  size_bytes, storage_class, lifecycle_state, capability_list]
+export craft necropolis_archive_descriptor_valid(record) {
+    when kind(record) != "list" or size(record) != 10 {
+        yield false
+    }
+    when record[0] != DIGITAL_NECROPOLIS_SCHEMA or kind(record[1]) != "text" or size(record[1]) < 11 {
+        yield false
+    }
+    when kind(record[2]) != "text" or kind(record[3]) != "text" or kind(record[4]) != "text" or kind(record[5]) != "text" {
+        yield false
+    }
+    when size(record[5]) != 64 or kind(record[6]) != "number" or record[6] < 0 {
+        yield false
+    }
+    when not contains(DIGITAL_NECROPOLIS_STORAGE_CLASSES, record[7]) {
+        yield false
+    }
+    when not contains(DIGITAL_NECROPOLIS_STATES, record[8]) {
+        yield false
+    }
+    when kind(record[9]) != "list" {
+        yield false
+    }
+    each capability in record[9] {
+        when not contains(["read", "index", "verify", "derive", "restore", "replicate", "write", "delete", "execute", "network"], capability) {
+            yield false
+        }
+        when capability == "root" {
+            yield false
+        }
+    }
+    yield true
+}
+
+# A replica is a short-lived worker, never a second human identity.
+# Tuple: [worker_id, purpose, capabilities, ttl_days, operation_quota]
+export craft necropolis_replica_request_valid(request) {
+    when kind(request) != "list" or size(request) != 5 {
+        yield false
+    }
+    when kind(request[0]) != "text" or size(request[0]) == 0 or kind(request[1]) != "text" or size(request[1]) == 0 {
+        yield false
+    }
+    when kind(request[2]) != "list" or kind(request[3]) != "number" or kind(request[4]) != "number" {
+        yield false
+    }
+    when request[3] % 1 != 0 or request[3] <= 0 or request[3] > DIGITAL_NECROPOLIS_MAX_REPLICA_TTL_DAYS {
+        yield false
+    }
+    when request[4] % 1 != 0 or request[4] <= 0 or request[4] > 1000000 {
+        yield false
+    }
+    each capability in request[2] {
+        when not contains(DIGITAL_NECROPOLIS_REPLICA_CAPABILITIES, capability) {
+            yield false
+        }
+    }
+    yield true
+}
+
+# Lifecycle transitions are deliberately monotonic and explicit.
+export craft necropolis_transition_allowed(from_state, to_state) {
+    when from_state == "staged" {
+        yield to_state == "verified" or to_state == "quarantined"
+    }
+    when from_state == "verified" {
+        yield to_state == "sealed" or to_state == "quarantined"
+    }
+    when from_state == "sealed" {
+        yield to_state == "replicated" or to_state == "degraded" or to_state == "restore_pending" or to_state == "expired"
+    }
+    when from_state == "replicated" {
+        yield to_state == "degraded" or to_state == "restore_pending" or to_state == "expired"
+    }
+    when from_state == "degraded" {
+        yield to_state == "verified" or to_state == "restore_pending" or to_state == "quarantined"
+    }
+    when from_state == "restore_pending" {
+        yield to_state == "restored" or to_state == "quarantined"
+    }
+    when from_state == "restored" {
+        yield to_state == "verified" or to_state == "sealed" or to_state == "quarantined"
+    }
+    yield false
+}
+
+# Worker permission is subset-only. The caller still checks principal, expiry,
+# quota and provider-side capability handles before every operation.
+export craft necropolis_replica_capabilities_allowed(requested) {
+    when kind(requested) != "list" {
+        yield false
+    }
+    each capability in requested {
+        when not contains(DIGITAL_NECROPOLIS_REPLICA_CAPABILITIES, capability) {
+            yield false
+        }
+    }
+    yield true
+}
+
+# No storage writes, network requests, signatures or hardware calls occur here.
+# Provider adapters own durable IO; DAK owns kernel capability enforcement.

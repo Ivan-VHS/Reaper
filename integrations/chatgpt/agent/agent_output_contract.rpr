@@ -1,0 +1,8 @@
+# Reports state what changed and what remains unverified.
+craft chatgpt_agent_report_sections() {
+    yield ["summary", "changed_paths", "commit_and_pull_request", "tests_and_workflows", "check_status", "remaining_blockers", "human_actions_required"]
+}
+
+craft chatgpt_agent_report_prohibitions() {
+    yield ["fabricated_test_results", "claim_merge_without_merge_sha", "claim_release_without_release_record", "claim_ci_success_while_pending", "echo_secret_values"]
+}

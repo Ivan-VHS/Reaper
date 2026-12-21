@@ -19,7 +19,7 @@ Do not duplicate dependency versions or commands in independent documentation fr
 
 - `make build` — configure and build the native C17 targets.
 - `make test` — build and run native CTest targets.
-- `make verify-all` — run the staged repository-wide verification pipeline in `scripts/verify-all.sh`; the report is written to `build/verify-all/REPORT.md` by default.
+- `make verify-all` — the repository's combined verification pipeline, including configured reference-runtime, native, documentation, example and wheel checks.
 - `python -m unittest discover -s tests -v` — retained reference-runtime suite.
 - `python -m reaper --check examples/flow.rpr` — source validation for the documented reference slice.
 
@@ -27,7 +27,7 @@ These are repository entry points, not claims that Python, VM and native backend
 
 ## Architecture and naming
 
-Use the accepted [ADRs](adr/README.md) for semantic authority, IR/backends and stage dependency direction. Public syntax, diagnostics, spans/SourceMap, serialized formats and DABI64/FFI contracts require explicit compatibility treatment. Naming changes follow [Infernal Style](INFERNAL_NAMING_STANDARD.md) and include alternatives, semantic rationale and compatibility impact.
+Use the accepted [ADRs](adr/README.md) for semantic authority, IR/backends and stage dependency direction. Public syntax, diagnostics, spans/SourceMap, serialized formats and DABI64/FFI contracts require explicit compatibility treatment. Naming changes follow [Ivan-VHS Naming Standard v1](IVAN_VHS_NAMING_STANDARD_V1.md) and include alternatives, semantic rationale and compatibility impact.
 
 ## Mathematical traceability
 

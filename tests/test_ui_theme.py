@@ -1,5 +1,7 @@
+import json
+
 from reaper.ui_theme import (
-    PALETTES, apply_native_backdrop, native_backdrop_policy,
+    PALETTES, apply_native_backdrop, apply_native_titlebar, native_backdrop_policy,
     palette_contrast_issues, palette_for,
 )
 
@@ -21,7 +23,7 @@ def test_unknown_theme_is_rejected():
     try:
         palette_for("neon")
     except ValueError as error:
-        assert "system" in str(error)
+        assert "MORA Light or MORA Dark" in str(error)
     else:
         raise AssertionError("unknown themes must be rejected")
 
@@ -37,12 +39,25 @@ def test_every_palette_meets_stage_0_1_text_contrast():
 
 def test_mora_glass_material_tokens_are_stable():
     palette = PALETTES["mora"]
-    assert palette["glass"] == "#111315"
-    assert palette["glass_elevated"] == "#1A1C20"
-    assert palette["glass_border"] == "#34373D"
+    assert palette["glass"] == "#26343D"
+    assert palette["glass_top"] == "#40545F"
+    assert palette["glass_bottom"] == "#1A2932"
+    assert palette["glass_border"] == "#657985"
+    assert palette["glass_glint"] == "#9FC5D2"
+    assert palette["metal_top"] == "#3B444B"
+    assert palette["metal_bottom"] == "#1A2025"
+    assert palette["metal_highlight"] == "#82909A"
+    assert palette["editor_bg"] == "#101519"
+    assert palette["editor_gutter"] == "#1B242A"
+    assert palette["signal_top"] == "#FFF1B5"
+    assert palette["signal_bottom"] == "#DDAF28"
     assert palette["gold_glint"] == "#FFD700"
     assert palette["progress_track"] == "#292B2F"
-    assert palette["progress_fill"] == "#FFD700"
+    assert palette["progress_fill"] == "#FFE600"
+    assert palette["surface_low"] == "#0D0E0F"
+    assert palette["surface_high"] == "#262626"
+    assert palette["edge_light"] == "#34373D"
+    assert palette["edge_shadow"] == "#080808"
 
 def test_native_backdrop_uses_windows_mica_with_portable_fallback():
     assert native_backdrop_policy("win32") == "mica"
@@ -50,3 +65,8 @@ def test_native_backdrop_uses_windows_mica_with_portable_fallback():
     assert native_backdrop_policy("darwin") == "opaque"
     if __import__("sys").platform != "win32":
         assert apply_native_backdrop(object()) is False
+
+
+def test_native_titlebar_has_a_portable_fallback():
+    if __import__("sys").platform != "win32":
+        assert apply_native_titlebar(object(), dark=True) is False

@@ -1,4 +1,6 @@
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="../../assets/readme/hero-banner-dark.svg"><source media="(prefers-color-scheme: light)" srcset="../../assets/readme/hero-banner-light.svg"><img src="../../assets/readme/hero-banner-light.svg" alt="Інструменти мови Reaper" width="720"></picture></p>
+# Reaper VS Code extension
+
+The extension adds Reaper language support to Visual Studio Code. This README is text-first; the repository no longer carries decorative hero artwork.
 
 # Підтримка мов Reaper у Visual Studio Code
 

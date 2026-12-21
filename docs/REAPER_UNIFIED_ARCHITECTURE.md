@@ -9,7 +9,7 @@ This page summarizes the architecture. It does not define a competing grammar.
 |---|---|
 | One language | Reaper owns canonical syntax, semantics, value model and module contract |
 | One semantic core | All supported surface profiles normalize to one canonical AST and semantic IR |
-| МОСТ | Exact Russian keyword aliases only; no morphology, synonym inference or second grammar |
+| МОСТ | Stable `.most` Russian source profile; 102 exact aliases (39 accepted by the current reference grammar, 63 reserved), Unicode identifiers; no morphology or synonym inference |\n| KA | Stable `.ka` Ukrainian source profile; 29 exact executable aliases and Unicode identifiers |
 | Flow | `::` is the sole canonical pipeline operator |
 | Mutability | Immutable by default; mutation is explicit |
 | Effects | Host operations are explicit and capability-gated |
@@ -25,7 +25,7 @@ A syntax profile may change spelling or provide a grammar adapter, but cannot ch
 ## Current implementation
 
 - The Python reference lexer, parser, runtime and VM form the current broad compatibility baseline.
-- МОСТ has 54 exact aliases: 21 runtime-supported and 33 lexically reserved.
+- МОСТ v1.0 has 102 exact aliases: 39 are accepted by the current reference grammar and 63 remain explicitly lexer-reserved.\n- KA v1.0 has 29 exact Ukrainian aliases, all supported by the current reference grammar.\n- Both profiles normalize into the same Reaper parser, AST, type rules, semantic IR and runtime; full native C17 compiler parity remains a separate feature gate.
 - The native C17 lexer/parser is narrower than the full Reaper grammar; its current parser is expression-oriented.
 - The native AOT path compiles a bounded scalar subset through generated C17 and a host compiler.
 - QCS is a separate validation frontend, not a Reaper dialect.

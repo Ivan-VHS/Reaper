@@ -1,6 +1,9 @@
-# Reaper Framework Family
+# Reaper Framework Implementation Modules
 
-Ten independent Reaper-source frameworks with a single family entry point and an application-facing standard-library facade.
+**Public framework policy:** the only public top-level Jora framework families are Kapsul, ESTROMO, PZERO, Odin-Odin, HWGX and Zozo. This directory documents a retained set of lower-level Reaper implementation modules that are grouped beneath those six families; the names below are not additional selectable public frameworks.
+
+The legacy Reaper-source modules remain in place for source compatibility and incremental migration. They continue to provide specialized contracts and helper operations, but public application discovery is governed by `frameworks/jora_final_six.rpr` and `frameworks/jora-final-six.v1.json`.
+
 
 | Framework | Responsibility | Main capabilities |
 |---|---|---|
@@ -15,22 +18,37 @@ Ten independent Reaper-source frameworks with a single family entry point and an
 | SWO | Engineering and release tooling | Workflow validation, quality gates, retry schedules, evidence tracking, waivers and release manifests |
 | ScoHOPE | Application foundation | App profiles, typed configuration scopes, environment compatibility, service readiness and extension contracts |
 
-## Reaper entry points
+## Original family entry points
 
-- `frameworks/family.rpr`: exports all ten framework namespaces.
-- `stdlib/frameworks.rpr`: Reaper-source facade for applications that want to discover and import a framework by name.
-- `frameworks/smoke.rpr`: positive and negative source-level integration checks; CI invokes it with the current reference runtime.
+- `frameworks/family.rpr`: exposes only the six final Jora family descriptors.
+- `frameworks/legacy_family.v1.rpr`: retained ten-module import facade for migration-only compatibility.
+- `stdlib/frameworks.rpr`: public six-family descriptor facade; it does not return executable module handles.
+- `frameworks/smoke.rpr`: checks the six-family public facade and the retained lower-level module behavior; CI invokes it with the current reference runtime.
 - `language/framework-adoption.v1.json`: traceability for all 666 API contracts in the existing registry and the current 22 language feature records.
 
-## Source budget
+## Next10 — second independent family
 
-Each framework has a target of exactly **666,666 Unicode code points** of implementation source. Current measured counts in this branch total **101,528 characters** across the ten `src/` directories. The exact count and remaining balance for each framework are recorded in `frameworks/manifest.json`.
+The second family is separately importable and leaves the original ten-framework API intact.
 
-Only tracked `.rpr` files under each framework's `src/` directory count toward the target. Whitespace and comments count; docs, tests, manifests and generated files do not.
+| Framework | Responsibility | Main capabilities |
+|---|---|---|
+| Flow123 | Workflow planning | Ordered stages, dependency validation and ready-stage selection |
+| RepRep | Replication plans | Bounded repeats, unique keys and stable de-duplication |
+| Beppo Grillo | Event routing | Ordered event streams, subscriptions and bounded delivery plans |
+| Silican | Typed data contracts | Schema/record checks, type enforcement and field projection |
+| So Sweetie | Result composition | Explicit success/failure values, fallback and error accumulation |
+| Pacific Planet | Distributed policy | Topology checks, region-diverse replica selection and quorum decisions |
+| JUI-fennemen | UI state | State-machine contracts and event-driven state reduction |
+| HlopCHINSO | Bulk-data flow control | Contiguous chunk manifests and backpressure decisions |
+| BARRE | API boundaries | Route validation, deterministic route lookup and quota admission |
+| Treath | Cooperative concurrency policy | Task DAG checks and resource/isolation-bounded ready batches |
 
-## Compatibility and safety
+- `frameworks/family_next10.rpr`: exports all ten Next10 modules.
+- `stdlib/next10.rpr`: application-facing facade for Next10.
+- `frameworks/next10/manifest.v1.json`: machine-readable module and API inventory.
+- `examples/next10_frameworks_smoke.rpr`: positive and negative Reaper-source contract checks.
 
-These modules are Reaper source programs that use the existing language surface and reference runtime. The current native AOT compiler still lacks complete support for list-heavy module programs; native-AOT parity is not claimed.
+Both families are policy/source modules. They do not introduce another runtime. Effects, process supervision, persistent stores, network transports, live UI rendering and thread creation remain explicit host-adapter or runtime responsibilities.
 
 The 666-entry function registry is a catalogue of contracts, not a claim that every entry is implemented. The adoption map records the intended Reaper layer for each contract and preserves its current status. Compiler syntax, typed IR, ownership/effects, memory model, concurrency and native code generation require work in the language/compiler. Filesystem, process, network, clock, device and privileged operations require explicit host adapters and capabilities.
 
@@ -42,3 +60,8 @@ Package provenance metadata is not signature verification. Target/ABI validation
 ## Banka domain frameworks
 
 Fifteen Reaper-native domain profiles are specified in [Banka Domain Frameworks v1](../docs/BANKA_DOMAIN_FRAMEWORKS_V1.md) and implemented under [frameworks/banka](banka/README.md). They are exposed by the source registry under `banka-domains`.
+
+
+## UI/UX Builder module family
+
+- `ui_ux_builder/` — the framework-facing Reaper UI/UX Builder module family. The package-shared Reaper source is stored under `reaper/ui_ux_builder/` so the same semantic contracts can be included in the desktop distribution. The registry contains the complete 50-module architecture and records maturity per module; it does not mark planned host capabilities as implemented.

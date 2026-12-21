@@ -1,0 +1,112 @@
+{
+  "schema": "vhs.frontend-migration-inventory.v1",
+  "version": "1.0.0",
+  "repository": "Ivan-VHS/Reaper",
+  "canonical_application_language": "reaper",
+  "canonical_surface_contract": {
+    "id": "ivhs-ui-ir-v1",
+    "owner": "reaper",
+    "status": "planned",
+    "compiler_status": "not_implemented",
+    "renderer_owner": "pytyliki",
+    "renderer_status": "not_implemented",
+    "rule": "Reaper owns view semantics, state, interactions and workflow policy; Pytyliki owns bounded native host/rendering mechanisms. HTML/CSS/JavaScript may exist only as generated artifacts or temporary compatibility surfaces."
+  },
+  "retirement_policy": {
+    "legacy_sources_may_be_removed": false,
+    "new_hand_authored_foreign_frontend_logic": "blocked_by_pull_request_gate",
+    "generated_host_artifacts": "allowed_when_reproducible_from_internal_sources",
+    "required_evidence": [
+      "source_inventory",
+      "internal_parse",
+      "semantic_parity",
+      "typed_ir",
+      "renderer_parity",
+      "interaction_parity",
+      "accessibility_parity",
+      "resource_and_capability_policy",
+      "differential_tests",
+      "target_build",
+      "rollback_validation"
+    ],
+    "implementation_anchor": "include/reaper/ui_migration.h",
+    "enforcement_status": "Dedicated PR-diff workflow implemented; branch-protection required-check configuration remains an administrator-controlled repository setting"
+  },
+  "surfaces": [
+    {
+      "id": "control-center-browser",
+      "source_files": [
+        "control-center/index.html",
+        "control-center/app.js",
+        "control-center/styles.css"
+      ],
+      "current_languages": [
+        "html",
+        "javascript",
+        "css"
+      ],
+      "current_renderer": "browser_dom",
+      "status": "legacy_compatibility",
+      "target_language": "reaper",
+      "target_contract": "ivhs-ui-ir-v1",
+      "target_renderer": "pytyliki_native",
+      "migration_phase": "inventory_only"
+    },
+    {
+      "id": "kontexa-web",
+      "source_files": [
+        "kontexa/web/index.html",
+        "kontexa/web/app.js",
+        "kontexa/web/app.css",
+        "kontexa/web/cognition.js",
+        "kontexa/web/cognition.css"
+      ],
+      "current_languages": [
+        "html",
+        "javascript",
+        "css"
+      ],
+      "current_renderer": "browser_dom",
+      "status": "legacy_compatibility",
+      "target_language": "reaper",
+      "target_contract": "ivhs-ui-ir-v1",
+      "target_renderer": "pytyliki_native",
+      "migration_phase": "inventory_only"
+    },
+    {
+      "id": "reaper-studio-desktop",
+      "source_files": [
+        "reaper/codex66_ui.py",
+        "reaper/desktop.py",
+        "reaper/ui_motion.py",
+        "reaper/ui_theme.py"
+      ],
+      "current_languages": [
+        "python"
+      ],
+      "current_renderer": "tkinter_ttk",
+      "status": "legacy_compatibility",
+      "target_language": "reaper",
+      "target_contract": "ivhs-ui-ir-v1",
+      "target_renderer": "pytyliki_native",
+      "migration_phase": "inventory_only"
+    },
+    {
+      "id": "design-tokens",
+      "source_files": [
+        "assets/identity/tokens.css",
+        "design-system/ivhs-color-system-v1.css",
+        "design-system/typography-v1.css"
+      ],
+      "current_languages": [
+        "css"
+      ],
+      "current_renderer": "css_custom_properties",
+      "status": "legacy_compatibility",
+      "target_language": "reaper",
+      "target_contract": "ivhs-ui-ir-v1",
+      "target_renderer": "pytyliki_native",
+      "migration_phase": "token_extraction_pending"
+    }
+  ]
+}
