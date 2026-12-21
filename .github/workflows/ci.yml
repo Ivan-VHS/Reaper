@@ -247,10 +247,11 @@ jobs:
       - name: Build the standalone engine and integration libraries
         run: >
           cmake --build build-hyr --parallel 2 --target
-          hyr hyr-tests
+          hyr hyr-tests hyr-texture-tests
           reaper_hope_you_rise_combat reaper_hope_you_rise_presentation
           reaper-hyr-combat-tests reaper-hyr-presentation-tests
       - name: Run HYR and HopeYouRise native tests
         run: >
           ctest --test-dir build-hyr --output-on-failure
-          -R '^(hyr-core|hope-you-rise-combat-policy|hope-you-rise-sprite-presentation)$'
+          -R '^(hyr-core|hyr-texture-pipeline|hope-you-rise-combat-policy|hope-you-rise-sprite-presentation)
+
