@@ -86,6 +86,20 @@ if(HYR_ENABLE_IMAGE_CODECS)
     endif()
 endif()
 
+# The public header tree is installed for both standalone and integrated builds.
+include(GNUInstallDirs)
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    install(TARGETS hyr ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+endif()
+if(TARGET hyr-sdl)
+    install(TARGETS hyr-sdl ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+endif()
+if(TARGET hyr-codecs)
+    install(TARGETS hyr-codecs ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+endif()
+install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/include/hyr/
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/hyr)
+
 if(HYR_ENABLE_TESTS)
     add_executable(hyr-tests tests/test_hyr.c)
     target_link_libraries(hyr-tests PRIVATE hyr)
