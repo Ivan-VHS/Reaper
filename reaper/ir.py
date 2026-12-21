@@ -268,6 +268,8 @@ class _Lowerer:
                 self.expression(item)
             self.emit("BUILD_LIST", len(children), node)
         elif node.kind == "map":
+            if len(children) % 2:
+                raise IRVerificationError("map literal must contain key/value pairs")
             for item in children:
                 self.expression(item)
             self.emit("BUILD_MAP", len(children) // 2, node)
@@ -393,7 +395,8 @@ _ALLOWED = {
     "CONST", "LOAD", "DEFINE", "DEFINE_REGISTER", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
     "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
     "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
-    "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "MAZA", "EXPORT", "EXEC_AST",
+    "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "MAZA", "EXPORT",
+    "BUILD_MAP",
 }
 
 
