@@ -1,0 +1,65 @@
+# QI Mastery technical-atlas smoke tests.
+# Run from the repository root:
+#   python -m reaper --check tests/qi_mastery_atlas_smoke.rpr
+#   python -m reaper tests/qi_mastery_atlas_smoke.rpr
+
+import "../frameworks/qi_mastery.rpr" as qi
+import "../frameworks/qi_mastery/atlas.rpr" as atlas
+
+make profile := [
+    [80, 70, 90, 80, 85, 75, 90],
+    [10, 20, 0, 10]
+]
+
+assert(atlas["qi_atlas_valid"](), "catalogue integrity")
+assert(atlas["qi_atlas_family_count"]() == 22, "discipline family count")
+assert(atlas["qi_atlas_skill_count"]() == 483, "unique skill count")
+
+make compiler_skill := atlas["qi_atlas_find"]("lexer")
+assert(compiler_skill[0], "lexer skill exists")
+assert(compiler_skill[2] == "compiler_frontend", "lexer family mapping")
+assert(compiler_skill[3] == 2, "lexer domain mapping")
+
+make native_skill := atlas["qi_atlas_find"]("aarch64")
+assert(native_skill[0], "AArch64 skill exists")
+assert(native_skill[2] == "native_backend_arch", "AArch64 backend family")
+
+make cloud_skill := atlas["qi_atlas_find"]("cloudflare_workers")
+assert(cloud_skill[0], "edge worker skill exists")
+assert(cloud_skill[2] == "cloud_serverless_edge", "edge worker family")
+
+make missing_skill := atlas["qi_atlas_find"]("dragon_mode")
+assert(not missing_skill[0], "unknown skill rejected")
+
+make native_gate := atlas["qi_atlas_gate"](profile, 50, "aarch64")
+assert(native_gate[0], "native skill admitted")
+assert(native_gate[5] == 25 and native_gate[6] == 25, "native skill cost and remaining reserve")
+
+make ir_gate := atlas["qi_atlas_gate"](profile, 30, "llvm_ir")
+assert(ir_gate[0], "IR skill admitted")
+assert(ir_gate[5] == 16 and ir_gate[6] == 14, "IR skill deduction")
+
+make low_reserve := atlas["qi_atlas_gate"](profile, 5, "llvm_ir")
+assert(not low_reserve[0], "IR skill denied for low reserve")
+assert(low_reserve[1] == "reserve-insufficient", "reserve denial reason")
+
+make low_discipline := [[10, 10, 10, 10, 10, 10, 10], [10, 10, 0, 10]]
+make denied_domain := atlas["qi_atlas_gate"](low_discipline, 100, "llvm_ir")
+assert(not denied_domain[0], "skill denied below discipline threshold")
+assert(denied_domain[1] == "discipline-threshold", "discipline denial reason")
+
+make domain_skills := atlas["qi_atlas_skills_for_domain"](6)
+assert(domain_skills[0], "stewardship skill index resolves")
+assert(size(domain_skills[1]) > 100, "systems and infrastructure catalogue present")
+
+make frontend_family := atlas["qi_atlas_family_skills"]("compiler_frontend")
+assert(frontend_family[0], "compiler family resolves")
+assert(size(frontend_family[1]) >= 15, "compiler frontend technique list")
+
+make report := atlas["qi_atlas_report"](profile)
+assert(report[0], "atlas report produced")
+assert(report[1] == "reaper.qi-mastery.atlas", "atlas identity")
+assert(report[3] == 22 and report[4] == 483, "atlas inventory reported")
+assert(report[5] == 82 and report[6] == "master", "atlas reuses evidence-gated mastery")
+
+emit "REAPER_QI_MASTERY_ATLAS_V1:PASS"

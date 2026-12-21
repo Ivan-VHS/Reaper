@@ -1,0 +1,47 @@
+# Pytyliki bounded native primitives: fixed-width and memory/compute contracts.
+
+export craft valid_fixed_integer(value, bits, signed) {
+    when kind(value) != "number" or kind(bits) != "number" or kind(signed) != "boolean" {
+        yield false
+    }
+    when value % 1 != 0 or bits % 1 != 0 or not contains([8, 16, 32, 64], bits) {
+        yield false
+    }
+    when signed {
+        yield value >= (0 - (2 ** (bits - 1))) and value <= (2 ** (bits - 1)) - 1
+    }
+    yield value >= 0 and value <= (2 ** bits) - 1
+}
+
+export craft valid_compute_vector(values) {
+    when kind(values) != "list" or size(values) == 0 or size(values) > 4096 {
+        yield false
+    }
+    vary valid := true
+    each value in values {
+        when kind(value) != "number" or value < -1000000000 or value > 1000000000 {
+            change valid := false
+        }
+    }
+    yield valid
+}
+
+export craft memory_budget_admit(requested_bytes, reserved_bytes, limit_bytes) {
+    when kind(requested_bytes) != "number" or kind(reserved_bytes) != "number" or kind(limit_bytes) != "number" {
+        yield false
+    }
+    when requested_bytes % 1 != 0 or reserved_bytes % 1 != 0 or limit_bytes % 1 != 0 {
+        yield false
+    }
+    yield requested_bytes >= 0 and reserved_bytes >= 0 and limit_bytes >= 0
+        and requested_bytes <= limit_bytes - reserved_bytes
+}
+
+export craft valid_native_target(target, word_bits, byte_order) {
+    when kind(target) != "text" or kind(word_bits) != "number" or kind(byte_order) != "text" {
+        yield false
+    }
+    yield contains(["x86_64", "aarch64", "armv7", "riscv32", "riscv64", "e2k", "wasm32"], target)
+        and contains([32, 64], word_bits)
+        and contains(["little", "big"], byte_order)
+}
