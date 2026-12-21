@@ -37,8 +37,8 @@ The root [README](../README.md) describes the language, current implementation m
 - [REPO-LANG-SYMBIOSIS v1](REPO_LANGUAGE_SYMBIOSIS_V1.md) — ten-repository portfolio contracts, staged language extension and explicit integration graph.
 
 - [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md) — normative behavior for the currently supported `.rpr` language slice.
-- [Universal language expansion v1](REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md)
-- [Five-language convergence v1](REAPER_FIVE_LANGUAGE_CONVERGENCE_V1_RU.md) — capability crosswalk for C#, SQL, JavaScript, Rust and Swift, with maturity registry and grammar/backend acceptance gates. — target design for a general-purpose `.rpr` language, native systems programming, kernel/firmware, hosted applications, runtime profiles and complete backend gates; specification only.
+- [Universal language expansion v1](REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md) — target design for a general-purpose `.rpr` language, native systems programming, kernel/firmware, hosted applications, runtime profiles and complete backend gates; specification only.
+- [Biomimetic polyglot language fabric v1](BIOMIMETIC_POLYGLOT_FABRIC_V1.md) — bounded OmniCore intake, Reaper MLP profile advice, independent evidence feedback and repository language ownership; no foreign execution is implied.
 - [Language grammar v1](REAPER_LANGUAGE_GRAMMAR_V1.md) — lexer profile and accepted grammar.
 - [Expanded grammar v2 proposal](REAPER_GRAMMAR_V2_EXPANDED_RU.md) — opt-in expressive profile with typed delimiters, aggregates, match, resource scopes and explicit semantic/lowering gates; specification only.
 - [Syntax v2 Task 01](REAPER_SYNTAX_V2_TASK_01_LEXICAL_AND_OPERATORS_RU.md) — lexical forms, operators, precedence and evaluation contracts.
