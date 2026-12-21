@@ -111,9 +111,11 @@ class ReaperStudio(tk.Tk):
         self._dirty = False
         self._highlight_job: str | None = None
 
+        self._menus: list[tk.Menu] = []
         self._configure_styles()
         self._build_brand_strip()
         self._build_menu()
+        self._apply_menu_theme()
         self._build_toolbar()
         self._build_workspace()
         self._apply_editor_visuals()
@@ -128,13 +130,22 @@ class ReaperStudio(tk.Tk):
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
     def _configure_styles(self) -> None:
-        """Apply compact desktop typography without decorative display fonts."""
+        """Define the studio's restrained instrument-panel hierarchy."""
         style = ttk.Style(self)
         palette = getattr(self, "_dak_palette", {})
+        bg = palette.get("bg", "#050505")
+        surface = palette.get("surface", "#141414")
+        elevated = palette.get("elevated", "#1F1F1F")
+        fg = palette.get("fg", "#FFFFFF")
+        secondary = palette.get("secondary", "#F5EED6")
+        muted = palette.get("muted", "#D4D4D4")
+        brand = palette.get("brand", "#FFE600")
+        border = palette.get("border", "#4A4A4A")
+
         style.configure(
             "PaneTitle.TLabel",
-            background=palette.get("elevated", palette.get("bg", "#050505")),
-            foreground=palette.get("secondary", palette.get("fg", "#FFFFFF")),
+            background=elevated,
+            foreground=secondary,
             font=("Segoe UI", 9, "bold"),
             padding=(8, 6),
         )
@@ -144,29 +155,189 @@ class ReaperStudio(tk.Tk):
             font=("Segoe UI", 9, "bold"),
             focusthickness=2,
         )
-
-    def _build_brand_strip(self) -> None:
-        """Render a restrained instrument signal rail instead of a flag-like banner."""
-        palette = getattr(self, "_dak_palette", {})
-        strip = tk.Frame(
-            self, height=4, background=palette.get("elevated", "#1F1F1F"),
-            bd=0, highlightthickness=0,
+        style.configure("BrandHeader.TFrame", background=bg)
+        style.configure(
+            "BrandTitle.TLabel",
+            background=bg,
+            foreground=fg,
+            font=("Segoe UI", 14, "bold"),
         )
-        strip.pack(fill="x")
-        strip.pack_propagate(False)
-        tk.Frame(
-            strip, width=84, background=palette.get("brand", "#FFE600"),
-            bd=0, highlightthickness=0,
-        ).pack(side="left", fill="y")
-        tk.Frame(
-            strip, width=2, background=palette.get("gold_glint", "#FFD700"),
-            bd=0, highlightthickness=0,
-        ).pack(side="left", fill="y")
+        style.configure(
+            "BrandMeta.TLabel",
+            background=bg,
+            foreground=muted,
+            font=("Segoe UI", 8, "bold"),
+        )
+        style.configure(
+            "ToolbarGroup.TFrame",
+            background=surface,
+            borderwidth=1,
+            bordercolor=border,
+            relief="raised",
+        )
+        style.configure(
+            "ToolbarGroupLabel.TLabel",
+            background=surface,
+            foreground=muted,
+            font=("Segoe UI", 8, "bold"),
+            padding=(2, 0, 2, 5),
+        )
+        style.configure(
+            "ToolbarGroupContent.TFrame",
+            background=surface,
+        )
+        style.configure(
+            "FileBadge.TLabel",
+            background=elevated,
+            foreground=brand,
+            font=("Cascadia Mono", 9, "bold"),
+            padding=(10, 9),
+        )
+        style.configure(
+            "Toolbar.TMenubutton",
+            background=elevated,
+            foreground=fg,
+            bordercolor=border,
+            lightcolor=palette.get("edge_light", surface),
+            darkcolor=palette.get("edge_shadow", border),
+            borderwidth=1,
+            relief="raised",
+            padding=(10, 7),
+            font=("Segoe UI", 9, "bold"),
+            focusthickness=2,
+            focuscolor=palette.get("focus", brand),
+        )
+        style.map(
+            "Toolbar.TMenubutton",
+            background=[("pressed", palette.get("selection", elevated)), ("active", surface)],
+            relief=[("pressed", "sunken"), ("!pressed", "raised")],
+        )
+        style.configure(
+            "PaneHeader.TFrame",
+            background=elevated,
+            borderwidth=1,
+            bordercolor=border,
+            relief="raised",
+        )
+        style.configure(
+            "PaneHeaderTitle.TLabel",
+            background=elevated,
+            foreground=secondary,
+            font=("Segoe UI", 9, "bold"),
+        )
+        style.configure(
+            "PaneHeaderMeta.TLabel",
+            background=elevated,
+            foreground=muted,
+            font=("Cascadia Mono", 8),
+        )
+        style.configure(
+            "ProjectEmpty.TFrame",
+            background=surface,
+            borderwidth=1,
+            bordercolor=border,
+            relief="solid",
+        )
+        style.configure(
+            "EmptyTitle.TLabel",
+            background=surface,
+            foreground=fg,
+            font=("Segoe UI", 11, "bold"),
+        )
+        style.configure(
+            "EmptyBody.TLabel",
+            background=surface,
+            foreground=muted,
+            font=("Segoe UI", 9),
+        )
+    def _build_brand_strip(self) -> None:
+        """Render a compact Reaper identity rail with a tactile signal mark."""
+        palette = getattr(self, "_dak_palette", {})
+        header = ttk.Frame(self, style="BrandHeader.TFrame", padding=(16, 10))
+        header.pack(fill="x")
+        mark = tk.Label(
+            header,
+            text="R",
+            width=2,
+            height=1,
+            background=palette.get("brand", "#FFE600"),
+            foreground=palette.get("on_brand", "#0A0A0A"),
+            font=("Segoe UI", 15, "bold"),
+            relief="raised",
+            bd=1,
+            padx=5,
+            pady=3,
+        )
+        mark.pack(side="left", padx=(0, 11))
+        title_stack = ttk.Frame(header, style="BrandHeader.TFrame")
+        title_stack.pack(side="left", anchor="w")
+        ttk.Label(title_stack, text="REAPER STUDIO", style="BrandTitle.TLabel").pack(anchor="w")
+        ttk.Label(
+            title_stack,
+            text="LANGUAGE WORKBENCH  /  EXECUTION  /  DEBUG",
+            style="BrandMeta.TLabel",
+        ).pack(anchor="w", pady=(1, 0))
+        right = ttk.Frame(header, style="BrandHeader.TFrame")
+        right.pack(side="right", anchor="center")
+        ttk.Label(
+            right,
+            text="LOCAL WORKSPACE",
+            style="BrandMeta.TLabel",
+        ).pack(anchor="e")
+        self.brand_mark = mark
+        self.brand_header = header
+
+    def _make_menu(self, parent: tk.Misc, *, tearoff: bool = False) -> tk.Menu:
+        """Create menus from the active semantic palette, including native popups."""
+        menu = tk.Menu(
+            parent,
+            tearoff=tearoff,
+            background="#141414",
+            foreground="#FFFFFF",
+            activebackground="#2E2E2E",
+            activeforeground="#FFFFFF",
+            selectcolor="#FFE600",
+            relief="flat",
+            borderwidth=0,
+            activeborderwidth=0,
+            font=("Segoe UI", 9),
+        )
+        self._menus.append(menu)
+        return menu
+
+    def _apply_menu_theme(self) -> None:
+        """Repaint every root, cascade and quick-action menu after theme changes."""
+        palette = getattr(self, "_dak_palette", {})
+        for menu in getattr(self, "_menus", []):
+            try:
+                menu.configure(
+                    background=palette.get("surface", "#141414"),
+                    foreground=palette.get("fg", "#FFFFFF"),
+                    activebackground=palette.get("selection", "#2E2E2E"),
+                    activeforeground=palette.get("selection_fg", "#FFFFFF"),
+                    selectcolor=palette.get("brand", "#FFE600"),
+                    relief="flat",
+                    borderwidth=0,
+                    activeborderwidth=0,
+                    font=("Segoe UI", 9),
+                )
+            except tk.TclError:
+                continue
+
+    def _apply_brand_strip_theme(self) -> None:
+        palette = getattr(self, "_dak_palette", {})
+        try:
+            self.brand_mark.configure(
+                background=palette.get("brand", "#FFE600"),
+                foreground=palette.get("on_brand", "#0A0A0A"),
+            )
+        except (AttributeError, tk.TclError):
+            return
 
     def _build_menu(self) -> None:
-        menu = tk.Menu(self)
+        menu = self._make_menu(self)
 
-        file_menu = tk.Menu(menu, tearoff=False)
+        file_menu = self._make_menu(menu)
         file_menu.add_command(label="Создать", command=self.new_file, accelerator="Ctrl+N")
         file_menu.add_command(label="Открыть…", command=self.open_file, accelerator="Ctrl+O")
         file_menu.add_command(label="Открыть папку проекта…", command=self.open_folder)
@@ -177,7 +348,7 @@ class ReaperStudio(tk.Tk):
         file_menu.add_command(label="Выход", command=self._on_close)
         menu.add_cascade(label="Файл", menu=file_menu)
 
-        edit_menu = tk.Menu(menu, tearoff=False)
+        edit_menu = self._make_menu(menu)
         edit_menu.add_command(label="Отменить", command=lambda: self.editor.edit_undo(), accelerator="Ctrl+Z")
         edit_menu.add_command(label="Повторить", command=lambda: self.editor.edit_redo(), accelerator="Ctrl+Y")
         edit_menu.add_separator()
@@ -189,7 +360,7 @@ class ReaperStudio(tk.Tk):
         )
         menu.add_cascade(label="Изменить", menu=edit_menu)
 
-        view_menu = tk.Menu(menu, tearoff=False)
+        view_menu = self._make_menu(menu)
         view_menu.add_command(
             label="Увеличить текст редактора",
             command=lambda: self.adjust_editor_font(1),
@@ -207,7 +378,7 @@ class ReaperStudio(tk.Tk):
         )
         menu.add_cascade(label="Вид и навигация", menu=view_menu)
 
-        profile_menu = tk.Menu(menu, tearoff=False)
+        profile_menu = self._make_menu(menu)
         profile_menu.add_command(label="Профили MCU…", command=self.embedded_show_targets)
         profile_menu.add_command(
             label="Проверить профиль текущего проекта…",
@@ -215,7 +386,7 @@ class ReaperStudio(tk.Tk):
         )
         menu.add_cascade(label="Профиль и окружения", menu=profile_menu)
 
-        object_menu = tk.Menu(menu, tearoff=False)
+        object_menu = self._make_menu(menu)
         object_menu.add_command(
             label="Параметры встроенной сборки…",
             command=self.embedded_inspect_project,
@@ -226,7 +397,7 @@ class ReaperStudio(tk.Tk):
         )
         menu.add_cascade(label="Параметры объекта", menu=object_menu)
 
-        node_menu = tk.Menu(menu, tearoff=False)
+        node_menu = self._make_menu(menu)
         node_menu.add_command(label="Запустить JavaScript", command=self.run_node_source)
         node_menu.add_command(label="Проверить JavaScript", command=self.check_node_source)
         node_menu.add_command(
@@ -236,7 +407,7 @@ class ReaperStudio(tk.Tk):
         node_menu.add_command(label="Запустить npm-команду…", command=self.run_noo_tah_npm)
         node_menu.add_command(label="Остановить процесс Node.js", command=self.stop_node_source)
 
-        process_menu = tk.Menu(menu, tearoff=False)
+        process_menu = self._make_menu(menu)
         process_menu.add_command(label="Запустить", command=self.run_source, accelerator="F5")
         process_menu.add_command(label="Отладка с первого шага", command=self.debug_source)
         process_menu.add_command(label="Точка останова", command=self.toggle_breakpoint, accelerator="F9")
@@ -251,7 +422,7 @@ class ReaperStudio(tk.Tk):
         process_menu.add_cascade(label="Среда NOO TAH / Node.js", menu=node_menu)
         menu.add_cascade(label="Процесс и выполнение", menu=process_menu)
 
-        diagnostics_menu = tk.Menu(menu, tearoff=False)
+        diagnostics_menu = self._make_menu(menu)
         diagnostics_menu.add_command(
             label="Проверить синтаксис и типы",
             command=self.check_source,
@@ -270,7 +441,7 @@ class ReaperStudio(tk.Tk):
         diagnostics_menu.add_command(label="Очистить вывод", command=self.clear_output)
         menu.add_cascade(label="Диагностика и анализ", menu=diagnostics_menu)
 
-        tools_menu = tk.Menu(menu, tearoff=False)
+        tools_menu = self._make_menu(menu)
         tools_menu.add_command(
             label="Палитра команд…",
             command=self.show_command_palette,
@@ -282,14 +453,14 @@ class ReaperStudio(tk.Tk):
         )
         menu.add_cascade(label="Инструменты и автоматизация", menu=tools_menu)
 
-        extensions_menu = tk.Menu(menu, tearoff=False)
+        extensions_menu = self._make_menu(menu)
         extensions_menu.add_command(
             label="Показать зарегистрированные плагины…",
             command=self.show_plugins,
         )
         menu.add_cascade(label="Расширения и ресурсы", menu=extensions_menu)
 
-        settings_menu = tk.Menu(menu, tearoff=False)
+        settings_menu = self._make_menu(menu)
         for mode, label in (
             ("system", "Системная"),
             ("light", "Светлая"),
@@ -309,7 +480,7 @@ class ReaperStudio(tk.Tk):
         settings_menu.add_command(label="Переключить тему", command=self.toggle_ui_theme)
         menu.add_cascade(label="Настройка", menu=settings_menu)
 
-        help_menu = tk.Menu(menu, tearoff=False)
+        help_menu = self._make_menu(menu)
         help_menu.add_command(
             label="О Reaper Studio",
             command=lambda: messagebox.showinfo(
@@ -496,7 +667,15 @@ class ReaperStudio(tk.Tk):
         buttons.pack(fill="x")
 
         def apply() -> None:
-            preferences = MotionPreferences(reduce_var.get(), eco_var.get(), False, expressive_var.get())
+            preferences = MotionPreferences(
+                reduce_motion=reduce_var.get(),
+                eco_visuals=eco_var.get(),
+                sync_to_bpm=False,
+                motion_mode=mode_var.get(),
+                stiffness=stiffness_var.get(),
+                damping=damping_var.get(),
+                stagger_ms=stagger_var.get(),
+            )
             self._motion.update_preferences(preferences)
             self._drapery_accent.set_preferences(preferences)
             window.destroy()
@@ -533,64 +712,192 @@ class ReaperStudio(tk.Tk):
         ttk.Label(frame, text="Сервисы работают в Python reference runtime; нативная C17-паритетность не заявляется.").pack(anchor="w", pady=(8, 0))
 
     def _build_toolbar(self) -> None:
-        bar = ttk.Frame(self, style="Toolbar.TFrame", padding=(12, 8))
-        bar.pack(fill="x", padx=8, pady=(6, 4))
+        bar = ttk.Frame(self, style="BrandHeader.TFrame", padding=(16, 0, 16, 12))
+        bar.pack(fill="x")
+
+        def make_group(parent: ttk.Frame, label: str) -> ttk.Frame:
+            card = ttk.Frame(parent, style="ToolbarGroup.TFrame", padding=(9, 7))
+            card.pack(side="left", padx=(0, 8), fill="y")
+            ttk.Label(card, text=label, style="ToolbarGroupLabel.TLabel").pack(anchor="w")
+            row = ttk.Frame(card, style="ToolbarGroupContent.TFrame")
+            row.pack(fill="x")
+            return row
+
+        project_group = make_group(bar, "PROJECT")
         for label, command in (
-            ("Создать", self.new_file), ("Открыть", self.open_file),
-            ("Папка", self.open_folder), ("Kaskad", self.open_kaskad_workspace), ("Сохранить", self.save_file),
+            ("Создать", self.new_file),
+            ("Открыть", self.open_file),
+            ("Папка", self.open_folder),
+            ("Kaskad", self.open_kaskad_workspace),
+            ("Сохранить", self.save_file),
         ):
-            ttk.Button(bar, text=label, command=command, style="Toolbar.TButton").pack(side="left", padx=(0, 4))
-        ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=7)
-        ttk.Button(bar, text="Проверить", command=self.check_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="AST", command=self.inspect_ast, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="▶ Запустить", command=self.run_source, style="Primary.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="JS Run", command=self.run_node_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="JS Check", command=self.check_node_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="JS Debug", command=lambda: self.run_node_source(inspect=True), style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="JS Stop", command=self.stop_node_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="Отладка", command=self.debug_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="Точка останова", command=self.toggle_breakpoint, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="Атмосфера", command=self.toggle_ui_theme, style="Toolbar.TButton").pack(side="left", padx=3)
+            ttk.Button(
+                project_group,
+                text=label,
+                command=command,
+                style="Toolbar.TButton",
+            ).pack(side="left", padx=(0, 4))
+
+        analysis_group = make_group(bar, "ANALYZE")
+        ttk.Button(
+            analysis_group,
+            text="Проверить",
+            command=self.check_source,
+            style="Toolbar.TButton",
+        ).pack(side="left", padx=(0, 4))
+        ttk.Button(
+            analysis_group,
+            text="AST",
+            command=self.inspect_ast,
+            style="Toolbar.TButton",
+        ).pack(side="left")
+
+        execute_group = make_group(bar, "EXECUTION")
+        ttk.Button(
+            execute_group,
+            text="▶ Запустить",
+            command=self.run_source,
+            style="Primary.TButton",
+        ).pack(side="left", padx=(0, 4))
+        ttk.Button(
+            execute_group,
+            text="Отладка",
+            command=self.debug_source,
+            style="Toolbar.TButton",
+        ).pack(side="left", padx=(0, 4))
+        ttk.Button(
+            execute_group,
+            text="Точка останова",
+            command=self.toggle_breakpoint,
+            style="Toolbar.TButton",
+        ).pack(side="left")
+
+        runtime_group = make_group(bar, "RUNTIME")
+        runtime_menu = self._make_menu(runtime_group)
+        runtime_menu.add_command(label="Запустить JavaScript", command=self.run_node_source)
+        runtime_menu.add_command(label="Проверить JavaScript", command=self.check_node_source)
+        runtime_menu.add_command(
+            label="Отладка JavaScript (Node Inspector)",
+            command=lambda: self.run_node_source(inspect=True),
+        )
+        runtime_menu.add_command(label="Остановить процесс Node.js", command=self.stop_node_source)
+        runtime_menu.add_separator()
+        runtime_menu.add_command(label="Запустить npm-команду…", command=self.run_noo_tah_npm)
+        runtime_menu.add_command(label="Диагностика Node.js", command=self.noo_tah_doctor)
+        ttk.Menubutton(
+            runtime_group,
+            text="NOO TAH  ▾",
+            menu=runtime_menu,
+            style="Toolbar.TMenubutton",
+        ).pack(side="left")
+
         self.file_label = tk.StringVar(value="Untitled.rpr")
-        ttk.Label(bar, textvariable=self.file_label, style="Muted.TLabel").pack(side="right", padx=8)
+        badge = ttk.Frame(bar, style="ToolbarGroup.TFrame", padding=(9, 7))
+        badge.pack(side="right", padx=(8, 0), fill="y")
+        ttk.Label(badge, text="ACTIVE FILE", style="ToolbarGroupLabel.TLabel").pack(anchor="w")
+        ttk.Label(
+            badge,
+            textvariable=self.file_label,
+            style="FileBadge.TLabel",
+        ).pack(anchor="w")
 
     def _build_workspace(self) -> None:
         outer = ttk.Panedwindow(self, orient="horizontal")
-        outer.pack(fill="both", expand=True, padx=10, pady=(0, 8))
-        project = ttk.Frame(outer, width=245, style="Pane.TFrame")
+        outer.pack(fill="both", expand=True, padx=16, pady=(0, 10))
+        project = ttk.Frame(outer, width=250, style="Pane.TFrame")
         main = ttk.Frame(outer, style="Workbench.TFrame")
         outer.add(project, weight=1)
         outer.add(main, weight=4)
 
-        ttk.Label(project, text="ПРОЕКТ", style="PaneTitle.TLabel", padding=(5, 7)).pack(anchor="w")
-        self.project_tree = ttk.Treeview(project, show="tree", selectmode="browse")
-        self.project_tree.pack(fill="both", expand=True)
+        project_header = ttk.Frame(project, style="PaneHeader.TFrame", padding=(12, 9))
+        project_header.pack(fill="x", padx=6, pady=(6, 4))
+        ttk.Label(project_header, text="PROJECT EXPLORER", style="PaneHeaderTitle.TLabel").pack(anchor="w")
+        ttk.Label(project_header, text="FOLDERS  /  FILES", style="PaneHeaderMeta.TLabel").pack(anchor="w", pady=(2, 0))
+
+        self.project_tree = ttk.Treeview(
+            project,
+            show="tree",
+            selectmode="browse",
+        )
+        self.project_tree.pack(fill="both", expand=True, padx=6, pady=(0, 6))
         self.project_tree.bind("<Double-1>", self._open_tree_selection)
         self.project_tree.bind("<Return>", self._open_tree_selection)
 
+        self.project_empty = ttk.Frame(
+            project,
+            style="ProjectEmpty.TFrame",
+            padding=(14, 15),
+        )
+        ttk.Label(
+            self.project_empty,
+            text="No project open",
+            style="EmptyTitle.TLabel",
+        ).pack(anchor="w")
+        ttk.Label(
+            self.project_empty,
+            text="Open a folder to inspect source files, modules and tests.",
+            style="EmptyBody.TLabel",
+            wraplength=210,
+            justify="left",
+        ).pack(anchor="w", pady=(7, 13))
+        ttk.Button(
+            self.project_empty,
+            text="Open project folder",
+            command=self.open_folder,
+            style="Primary.TButton",
+        ).pack(fill="x")
+        self.project_empty.place(relx=0.5, rely=0.53, relwidth=0.88, anchor="center")
+
         panes = ttk.Panedwindow(main, orient="vertical")
-        panes.pack(fill="both", expand=True)
+        panes.pack(fill="both", expand=True, padx=6, pady=6)
         editor_frame = ttk.Frame(panes, style="Pane.TFrame")
         output_frame = ttk.Frame(panes, style="Pane.TFrame")
         panes.add(editor_frame, weight=4)
         panes.add(output_frame, weight=1)
-        ttk.Label(editor_frame, text="ИСХОДНЫЙ КОД", style="PaneTitle.TLabel", padding=(8, 6)).pack(anchor="w")
+
+        editor_header = ttk.Frame(editor_frame, style="PaneHeader.TFrame", padding=(12, 8))
+        editor_header.pack(fill="x", padx=5, pady=(5, 4))
+        ttk.Label(
+            editor_header,
+            text="SOURCE EDITOR",
+            style="PaneHeaderTitle.TLabel",
+        ).pack(side="left")
+        self.editor_meta = tk.StringVar(value="UNTITLED.RPR  ·  UTF-8 / LF")
+        ttk.Label(
+            editor_header,
+            textvariable=self.editor_meta,
+            style="PaneHeaderMeta.TLabel",
+        ).pack(side="right")
 
         editor_shell = ttk.Frame(editor_frame, style="Inset.TFrame")
-        editor_shell.pack(fill="both", expand=True, padx=1, pady=1)
+        editor_shell.pack(fill="both", expand=True, padx=5, pady=(0, 5))
         palette = getattr(self, "_dak_palette", {})
         self.line_numbers = tk.Canvas(
-            editor_shell, width=48, highlightthickness=0,
-            background=palette.get("elevated", "#1F1F1F"), bd=0,
+            editor_shell,
+            width=46,
+            highlightthickness=0,
+            background=palette.get("elevated", "#1F1F1F"),
+            bd=0,
         )
         self.line_numbers.pack(side="left", fill="y")
         self.editor = ScrolledText(
-            editor_shell, wrap="none", undo=True, maxundo=-1,
-            font=self._editor_font, tabs=("4c",), padx=10, pady=10,
+            editor_shell,
+            wrap="none",
+            undo=True,
+            maxundo=-1,
+            font=self._editor_font,
+            tabs=("4c",),
+            padx=12,
+            pady=12,
         )
         self.editor.pack(side="left", fill="both", expand=True)
-        self.editor.configure(takefocus=True, highlightthickness=2, highlightbackground="#3A3A3A",
-                              highlightcolor="#FFE45C", insertwidth=2)
+        self.editor.configure(
+            takefocus=True,
+            highlightthickness=1,
+            highlightbackground=palette.get("border", "#3A3A3A"),
+            highlightcolor=palette.get("focus", "#FFE45C"),
+            insertwidth=2,
+        )
         self.editor.tag_configure("keyword", foreground="#7c3aed")
         self.editor.tag_configure("string", foreground="#0f766e")
         self.editor.tag_configure("number", foreground="#b45309")
@@ -608,12 +915,27 @@ class ReaperStudio(tk.Tk):
         self.editor.bind("<Control-Button-4>", lambda _event: (self.adjust_editor_font(1), "break")[1])
         self.editor.bind("<Control-Button-5>", lambda _event: (self.adjust_editor_font(-1), "break")[1])
 
-        header = ttk.Frame(output_frame, style="Toolbar.TFrame")
-        header.pack(fill="x")
-        ttk.Label(header, text="ВЫВОД / ОТЛАДКА", style="PaneTitle.TLabel", padding=(8, 6)).pack(side="left")
-        ttk.Button(header, text="Очистить", command=self.clear_output).pack(side="right", padx=4)
+        output_header = ttk.Frame(output_frame, style="PaneHeader.TFrame", padding=(12, 7))
+        output_header.pack(fill="x", padx=5, pady=(5, 4))
+        ttk.Label(
+            output_header,
+            text="OUTPUT / DEBUG",
+            style="PaneHeaderTitle.TLabel",
+        ).pack(side="left")
+        ttk.Label(
+            output_header,
+            text="RUN LOG  ·  VARIABLES  ·  DIAGNOSTICS",
+            style="PaneHeaderMeta.TLabel",
+        ).pack(side="left", padx=(12, 0))
+        ttk.Button(
+            output_header,
+            text="Очистить",
+            command=self.clear_output,
+            style="Toolbar.TButton",
+        ).pack(side="right")
+
         tabs = ttk.Notebook(output_frame)
-        tabs.pack(fill="both", expand=True)
+        tabs.pack(fill="both", expand=True, padx=5, pady=(0, 5))
         output_page = ttk.Frame(tabs)
         variables_page = ttk.Frame(tabs)
         stack_page = ttk.Frame(tabs)
@@ -623,7 +945,15 @@ class ReaperStudio(tk.Tk):
         tabs.add(stack_page, text="Стек вызовов")
         tabs.add(types_page, text="Типы / Диагностика")
         self.output_tabs = tabs
-        self.output = ScrolledText(output_page, height=9, wrap="word", font=("Cascadia Code", 10), state="disabled")
+        self.output = ScrolledText(
+            output_page,
+            height=9,
+            wrap="word",
+            font=("Cascadia Code", 10),
+            state="disabled",
+            padx=10,
+            pady=9,
+        )
         self.output.pack(fill="both", expand=True)
         self.type_view = ttk.Treeview(
             types_page,
@@ -641,7 +971,8 @@ class ReaperStudio(tk.Tk):
         ):
             self.type_view.heading(column, text=heading)
             self.type_view.column(
-                column, width=width,
+                column,
+                width=width,
                 anchor="w" if column in {"file", "code", "message"} else "center",
                 stretch=stretch,
             )
@@ -659,10 +990,25 @@ class ReaperStudio(tk.Tk):
     def _build_statusbar(self) -> None:
         self.status = tk.StringVar(value="Готово · Reaper Studio")
         self.cursor_status = tk.StringVar(value="Стр. 1, Столб. 1")
-        bar = ttk.Frame(self, style="Status.TFrame", padding=(10, 6))
-        bar.pack(fill="x", padx=8, pady=(0, 6))
-        ttk.Label(bar, textvariable=self.status, style="Status.TLabel", anchor="w").pack(side="left", fill="x", expand=True)
-        ttk.Label(bar, textvariable=self.cursor_status, style="Status.TLabel", anchor="e").pack(side="right")
+        bar = ttk.Frame(self, style="Status.TFrame", padding=(12, 7))
+        bar.pack(fill="x", padx=16, pady=(0, 10))
+        ttk.Label(
+            bar,
+            textvariable=self.status,
+            style="Status.TLabel",
+            anchor="w",
+        ).pack(side="left", fill="x", expand=True)
+        ttk.Label(
+            bar,
+            text="UTF-8  ·  LF",
+            style="Instrument.TLabel",
+        ).pack(side="right", padx=(12, 0))
+        ttk.Label(
+            bar,
+            textvariable=self.cursor_status,
+            style="Status.TLabel",
+            anchor="e",
+        ).pack(side="right", padx=(12, 0))
 
     def _insert_starter(self) -> None:
         """Populate the editor with the checked-in starter sample."""
@@ -717,6 +1063,9 @@ class ReaperStudio(tk.Tk):
             self._theme_name = colors["mode"]
         else:
             self._theme_name = apply_theme(self, "reaper-studio", mode)
+        self._configure_styles()
+        self._apply_menu_theme()
+        self._apply_brand_strip_theme()
         self._apply_editor_visuals()
 
     def _apply_editor_visuals(self) -> None:
@@ -772,6 +1121,9 @@ class ReaperStudio(tk.Tk):
     def toggle_ui_theme(self) -> None:
         self._theme_name = toggle_theme(self, "reaper-studio")
         self._theme_mode.set(self._theme_name)
+        self._configure_styles()
+        self._apply_menu_theme()
+        self._apply_brand_strip_theme()
         self._apply_editor_visuals()
 
     def _source_name(self) -> str:
@@ -784,6 +1136,9 @@ class ReaperStudio(tk.Tk):
         name = self.current_file.name if self.current_file else "Untitled.rpr"
         marker = " •" if self._dirty else ""
         self.file_label.set(name + marker)
+        if hasattr(self, "editor_meta"):
+            suffix = self.current_file.suffix.upper() if self.current_file else ".RPR"
+            self.editor_meta.set(f"{name.upper()}  ·  {suffix}  ·  UTF-8 / LF")
         self.title(f"{APP_TITLE} — {name}{marker}")
 
     def _on_modified(self, _event: tk.Event | None = None) -> None:
@@ -923,7 +1278,9 @@ class ReaperStudio(tk.Tk):
     def _populate_project_tree(self) -> None:
         self.project_tree.delete(*self.project_tree.get_children())
         if self.project_root is None:
+            self.project_empty.place(relx=0.5, rely=0.53, relwidth=0.88, anchor="center")
             return
+        self.project_empty.place_forget()
         root_id = self.project_tree.insert("", "end", text=self.project_root.name, values=(str(self.project_root),), open=True)
         self._project_entries_remaining = 2000
         self._add_project_children(root_id, self.project_root, 0)
