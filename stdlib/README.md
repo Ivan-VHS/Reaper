@@ -36,3 +36,13 @@ Import bounded game-command and simulation-profile validators with:
     emit valid
 
 The module validates Reaper-side intent for a DAK user-space runtime. It does not implement simulation, renderer, physics, device access or OS authority. See docs/REAPER_GAME_ENGINE_POLICY_V1.md.
+
+## Unified Sprite Forge v1
+
+Import the one-operation request validator and existing `sprite.set` command builder with:
+
+    import "stdlib/game_sprite_forge.rpr" as sprites
+    make valid := sprites["sprite_forge_request_valid"](request)
+    emit valid
+
+The C17 image pipeline consumes decoded RGBA8 buffers and applies one reference palette across a bounded batch. File decoding, texture registration and rendering remain host-owned. See `docs/REAPER_UNIFIED_SPRITE_FORGE_V1.md`.
