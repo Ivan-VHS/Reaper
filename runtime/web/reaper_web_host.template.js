@@ -9,7 +9,7 @@
     pointer_down: "pointerdown", pointer_up: "pointerup"
   });
   const TAGS = Object.freeze({
-    screen: "main", stack: "div", row: "div", grid: "div",
+    screen: "section", stack: "div", row: "div", grid: "div",
     text: "span", heading: "h2", button: "button", input: "input",
     form: "form", image: "img", link: "a", list: "ul",
     list_item: "li", canvas: "canvas", component: "div", slot: "div",
