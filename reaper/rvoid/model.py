@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 import math
+from typing import Sequence
 
 try:
     import torch
@@ -46,8 +47,8 @@ class TransformerConfig:
                 raise ValueError(f"{name} must be a positive integer")
         if self.vocab_size < 257 or self.vocab_size > 65536:
             raise ValueError("vocab_size must be between 257 and 65536")
-        if self.context_tokens > 32768:
-            raise ValueError("context_tokens exceeds the v1 runtime limit of 32768")
+        if self.context_tokens < 2 or self.context_tokens > 32768:
+            raise ValueError("context_tokens must be between 2 and 32768")
         if self.hidden_size > 4096 or self.layer_count > 64:
             raise ValueError("model dimensions exceed the v1 runtime safety limits")
         if self.hidden_size % self.query_heads:
