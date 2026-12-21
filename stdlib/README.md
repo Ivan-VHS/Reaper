@@ -56,17 +56,15 @@ Import bounded game-command and simulation-profile validators with:
 
 The module validates Reaper-side intent for a DAK user-space runtime. It does not implement simulation, renderer, physics, device access or OS authority. See docs/REAPER_GAME_ENGINE_POLICY_V1.md.
 
+## Quantum Semantic Runtime v1
 
-## Semantic Novelty Engine SNE-12 v1
+Import the modular reasoning and runtime-contract facade with:
 
-Import the bounded semantic feature contracts with:
+    import "stdlib/quantum_semantic_runtime.rpr" as qsr
+    emit qsr["qsr_module_catalog"]()
 
-    import "stdlib/semantic_novelty.rpr" as sne
-    make pain := sne["pain_score"](8000, 5000, 3000)
-    make hypothesis := sne["concept_prediction"](9000, 1500, 8, 5, 7000)
-    emit pain
-    emit hypothesis[3]
-
-SNE-12 includes Workframe delegation, native-window and service lifecycle contracts, pain scoring, typed zero, evidence-adjusted concept prediction, predicates, stable duplicate removal, the Suslik result cache, explicit presentation-profile grooming, weighted taste and price-durability stress tests.
-
-The Reaper module is reference-runtime source. The C17 library provides bounded native counterparts for the algorithms and lifecycle validators; it does not open OS windows or spawn processes. Those effects require DAK host capabilities. See docs/SEMANTIC_NOVELTY_ENGINE_V1.md.
+The facade groups deterministic hypothesis-space reasoning, semantic/syntax projections,
+allocation observations, logical lifecycle generations, isolation and stream ledgers, and
+function/parameter directives. These are source-level contracts over the current reference
+runtime; consult `docs/QUANTUM_SEMANTIC_RUNTIME_V1.md` for the exact implementation and
+host/compiler qualification boundaries.

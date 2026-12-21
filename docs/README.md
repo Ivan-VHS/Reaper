@@ -63,7 +63,7 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 
 ## Compiler and runtime
 
-- [Multi-level extensions and neurofunction synthesis v1](MULTI_LEVEL_EXTENSIONS_AND_NEURO_SYNTHESIS_V1.md) — suffix algebra, AST-based classification, DAG checks, executable composite module synthesis, CLI and Studio integration.
+- [Quantum Semantic Runtime v1](QUANTUM_SEMANTIC_RUNTIME_V1.md) — deterministic hypothesis-space reasoning, bidirectional semantic-syntax contracts, allocation audits, lifecycle generations, isolation/stream conservation and modular function/parameter directives.
 
 - [Reaper Game Engine Policy v1](REAPER_GAME_ENGINE_POLICY_V1.md) — pure validation for DAK game-runtime commands, Q16.16 values, bounded batches, world generations and fixed-step admission; native simulation remains DAK-owned.
 

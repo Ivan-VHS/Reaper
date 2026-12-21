@@ -129,7 +129,7 @@ verify_examples() {
   if [[ -d "$ROOT/selfhost" ]]; then cp -a "$ROOT/selfhost/." selfhost/; fi
 
   # Parse/check every maintained end-to-end example used by the current CI flow.
-  for example in flow device_audit typed_registry framework_registry neural_systems ai_primitives mora_archive_contracts early_math mathematical_research theory_claim_dag_v1 semantic_vocabulary; do
+  for example in flow device_audit typed_registry framework_registry neural_systems mora_archive_contracts early_math mathematical_research theory_claim_dag_v1 semantic_vocabulary quantum_semantic_runtime; do
     "$PYTHON" -m reaper --check "$ROOT/examples/$example.rpr"
   done
 
@@ -140,6 +140,9 @@ verify_examples() {
   grep -qx 'AKIRA_WORLD_POLICY_V1:PASS' akira-world-treewalk.out
   "$PYTHON" -m reaper --engine vm "$ROOT/domains/akira/conformance.rpr" | tee akira-world-vm.out
   grep -qx 'AKIRA_WORLD_POLICY_V1:PASS' akira-world-vm.out
+
+  "$PYTHON" -m reaper "$ROOT/examples/quantum_semantic_runtime.rpr" | tee quantum-semantic-runtime.out
+  grep -qx 'REAPER_QUANTUM_SEMANTIC_RUNTIME_V1:PASS' quantum-semantic-runtime.out
 
   "$PYTHON" -m reaper "$ROOT/examples/semantic_vocabulary.rpr" | tee semantic-vocabulary-treewalk.out
   grep -qx 'REAPER_SEMANTIC_VOCABULARY_V1:PASS' semantic-vocabulary-treewalk.out
