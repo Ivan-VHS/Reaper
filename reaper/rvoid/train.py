@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import json
 import random
 from pathlib import Path
 from typing import Sequence
@@ -14,7 +13,7 @@ try:
 except ImportError as exc:  # pragma: no cover
     raise RuntimeError("Install local runtime dependencies with pip install 'reaper-lang[rvoid]'") from exc
 
-from .checkpoint import save_checkpoint
+from .checkpoint import load_checkpoint, save_checkpoint
 from .model import TransformerConfig, TransformerLM
 from .tokenizer import ByteBPETokenizer
 
@@ -62,9 +61,8 @@ def split_corpus(
         key=lambda item: hashlib.sha256(item[0].encode("utf-8")).hexdigest(),
     )
     count = len(ordered)
-    train_end = max(1, int(count * 0.8))
-    validation_end = max(train_end + 1, int(count * 0.9))
-    validation_end = min(validation_end, count - 1)
+    train_end = max(1, min(count - 2, round(count * 0.8)))
+    validation_end = max(train_end + 1, min(count - 1, round(count * 0.9)))
     train = ordered[:train_end]
     validation = ordered[train_end:validation_end]
     test = ordered[validation_end:]
@@ -94,9 +92,7 @@ def _batch(stream: torch.Tensor, batch_size: int, context: int) -> tuple[torch.T
         )
     offsets = torch.randint(0, stream.numel() - context - 1, (batch_size,), device=stream.device)
     positions = offsets.unsqueeze(1) + torch.arange(context, device=stream.device).unsqueeze(0)
-    inputs = stream[positions]
-    targets = stream[positions + 1]
-    return inputs, targets
+    return stream[positions], stream[positions + 1]
 
 
 @torch.inference_mode()
@@ -133,16 +129,29 @@ def train(args: argparse.Namespace) -> Path:
         corpus_hash.update(text.encode("utf-8"))
         corpus_hash.update(b"\0")
 
+    tokenizer_samples: list[str] = []
+    remaining = args.tokenizer_sample_chars
+    for _, source_text in train_docs:
+        if remaining <= 0:
+            break
+        sample = source_text[:remaining]
+        if sample:
+            tokenizer_samples.append(sample)
+            remaining -= len(sample)
     tokenizer = ByteBPETokenizer.train(
-        (text for _, text in train_docs),
+        tokenizer_samples,
         vocab_size=args.vocab_size,
         min_pair_frequency=args.min_pair_frequency,
     )
-    if args.context_tokens + 2 > min(
+    split_sizes = [
         sum(len(tokenizer.encode(text)) + 1 for _, text in split)
         for split in (train_docs, validation_docs, test_docs)
-    ):
-        raise ValueError("each data split must contain context_tokens + 2 tokens; lower context or add code")
+    ]
+    if min(split_sizes) < args.context_tokens + 2:
+        raise ValueError(
+            "each train/validation/test split must contain context_tokens + 2 tokens; "
+            "lower --context-tokens or add source files"
+        )
 
     device = torch.device(args.device)
     streams = (
@@ -178,6 +187,7 @@ def train(args: argparse.Namespace) -> Path:
         "test_files": len(test_docs),
         "corpus_sha256": corpus_hash.hexdigest(),
         "tokenizer_vocab_size": tokenizer.vocab_size,
+        "tokenizer_sample_chars": args.tokenizer_sample_chars,
         "device": str(device),
         "training_loss": None,
         "validation_loss": None,
@@ -214,14 +224,12 @@ def train(args: argparse.Namespace) -> Path:
 
     if best_step == 0:
         raise RuntimeError("training did not produce a valid checkpoint")
-    model, tokenizer, _ = __import__(
-        "reaper.rvoid.checkpoint", fromlist=["load_checkpoint"]
-    ).load_checkpoint(out_dir, device=device)
+    best_model, best_tokenizer, _ = load_checkpoint(out_dir, device=device)
     test_loss = _evaluate(
-        model, streams[2], args.batch_size, args.context_tokens, args.eval_batches
+        best_model, streams[2], args.batch_size, args.context_tokens, args.eval_batches
     )
     metadata["heldout_test_loss"] = test_loss
-    save_checkpoint(out_dir, model, tokenizer, metadata)
+    save_checkpoint(out_dir, best_model, best_tokenizer, metadata)
     return out_dir
 
 
@@ -235,7 +243,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--steps", type=int, default=2000)
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--context-tokens", type=int, default=512)
-    parser.add_argument("--vocab-size", type=int, default=4096)
+    parser.add_argument("--vocab-size", type=int, default=1024)
     parser.add_argument("--hidden-size", type=int, default=256)
     parser.add_argument("--layers", type=int, default=4)
     parser.add_argument("--heads", type=int, default=8)
@@ -245,6 +253,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--eval-interval", type=int, default=100)
     parser.add_argument("--eval-batches", type=int, default=8)
     parser.add_argument("--min-pair-frequency", type=int, default=2)
+    parser.add_argument("--tokenizer-sample-chars", type=int, default=80000)
     parser.add_argument("--seed", type=int, default=20261221)
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     return parser
@@ -254,6 +263,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.steps < 1 or args.batch_size < 1 or args.eval_interval < 1 or args.eval_batches < 1:
         raise SystemExit("steps, batch size, eval interval and eval batches must be positive")
+    if args.tokenizer_sample_chars < 1:
+        raise SystemExit("tokenizer sample size must be positive")
     if not 0.0 < args.learning_rate <= 0.01:
         raise SystemExit("learning rate must be in (0, 0.01]")
     result = train(args)
