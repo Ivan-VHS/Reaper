@@ -47,7 +47,7 @@ static ReaperSystemHost make_host(FakeHost *fake, uint64_t capabilities) {
 
 static void test_catalog(void) {
     size_t index;
-    assert(reaper_system_operation_count() == 52U);
+    assert(reaper_system_operation_count() == 67U);
     for (index = 0U; index < reaper_system_operation_count(); ++index) {
         const ReaperSystemOperationInfo *info = reaper_system_operation_at(index);
         assert(info != NULL);
@@ -56,11 +56,18 @@ static void test_catalog(void) {
         assert(info->effect != NULL && info->effect[0] != '\0');
         assert(reaper_system_operation_find(info->operation) == info);
     }
-    assert(reaper_system_operation_at(52U) == NULL);
+    assert(reaper_system_operation_at(67U) == NULL);
     assert(reaper_system_operation_find(REAPER_SYSTEM_DESKTOP_OUTPUT_ENUMERATE) != NULL);
     assert(reaper_system_operation_find(REAPER_SYSTEM_DESKTOP_WINDOW_CREATE) != NULL);
     assert(reaper_system_operation_find(REAPER_SYSTEM_DESKTOP_SESSION_SWITCH) != NULL);
     assert(reaper_system_operation_find(REAPER_SYSTEM_DESKTOP_NOTIFICATION_POST) != NULL);
+    assert(reaper_system_operation_find(REAPER_SYSTEM_FS_SYNC) != NULL);
+    assert(reaper_system_operation_find(REAPER_SYSTEM_FS_SYNC_DIRECTORY) != NULL);
+    assert(reaper_system_operation_find(REAPER_SYSTEM_FS_ATOMIC_REPLACE) != NULL);
+    assert(reaper_system_operation_find(REAPER_SYSTEM_GPU_DEVICE_ENUMERATE) != NULL);
+    assert(reaper_system_operation_find(REAPER_SYSTEM_GPU_COMMAND_SUBMIT) != NULL);
+    assert(reaper_system_operation_find(REAPER_SYSTEM_AUDIO_DEVICE_ENUMERATE) != NULL);
+    assert(reaper_system_operation_find(REAPER_SYSTEM_AUDIO_STREAM_SUBMIT) != NULL);
     assert(reaper_system_operation_find((ReaperSystemOperation)0x7fff) == NULL);
 }
 
@@ -196,47 +203,62 @@ static void test_host_failures_and_contract_violation(void) {
 
 
 
-static void test_desktop_capability_gate(void) {
+
+static void test_gpu_audio_and_durable_storage_capabilities(void) {
     FakeHost fake = {0};
-    ReaperSystemHost host = make_host(&fake, REAPER_SYSTEM_CAP_DESKTOP_WINDOW);
     ReaperSystemError error;
     size_t output_size = 0U;
-    const char payload[] = "window-create";
-    char output[sizeof(payload)] = {0};
+    ReaperSystemHost host;
 
-    assert(reaper_system_invoke(&host, REAPER_SYSTEM_WINDOW_CREATE,
-                                payload, sizeof(payload), output, sizeof(output),
-                                &output_size, &error) == REAPER_SYSTEM_OK);
-    assert(fake.calls == 1U);
-    assert(fake.last_operation == REAPER_SYSTEM_WINDOW_CREATE);
-    assert(output_size == sizeof(payload));
-    assert(memcmp(payload, output, sizeof(payload)) == 0);
-
-    host.granted_capabilities = 0U;
-    assert(reaper_system_invoke(&host, REAPER_SYSTEM_WINDOW_DESTROY,
-                                NULL, 0U, NULL, 0U, &output_size, &error) ==
-           REAPER_SYSTEM_ACCESS_DENIED);
+    host = make_host(&fake, REAPER_SYSTEM_CAP_GPU_INFO);
+    assert(reaper_system_invoke(&host, REAPER_SYSTEM_GPU_DEVICE_ENUMERATE,
+                                NULL, 0U, NULL, 0U, &output_size, &error) == REAPER_SYSTEM_OK);
+    assert(fake.last_operation == REAPER_SYSTEM_GPU_DEVICE_ENUMERATE);
+    assert(reaper_system_invoke(&host, REAPER_SYSTEM_GPU_COMMAND_SUBMIT,
+                                NULL, 0U, NULL, 0U, &output_size, &error) == REAPER_SYSTEM_ACCESS_DENIED);
+    assert(output_size == 0U);
     assert(fake.calls == 1U);
 
-    host.granted_capabilities = REAPER_SYSTEM_CAP_DESKTOP_GPU;
-    assert(reaper_system_invoke(&host, REAPER_SYSTEM_GPU_BUFFER_ALLOCATE,
-                                NULL, 0U, NULL, 0U, &output_size, &error) ==
-           REAPER_SYSTEM_OK);
-    assert(fake.calls == 2U);
-    assert(reaper_system_invoke(&host, REAPER_SYSTEM_GPU_RESET,
-                                NULL, 0U, NULL, 0U, &output_size, &error) ==
-           REAPER_SYSTEM_ACCESS_DENIED);
-    assert(fake.calls == 2U);
+    host = make_host(&fake, REAPER_SYSTEM_CAP_GPU_RESOURCE);
+    assert(reaper_system_invoke(&host, REAPER_SYSTEM_GPU_RESOURCE_CREATE,
+                                NULL, 0U, NULL, 0U, &output_size, &error) == REAPER_SYSTEM_OK);
+    assert(reaper_system_invoke(&host, REAPER_SYSTEM_GPU_RESOURCE_DESTROY,
+                                NULL, 0U, NULL, 0U, &output_size, &error) == REAPER_SYSTEM_OK);
+    assert(fake.calls == 3U);
 
-    host.granted_capabilities = REAPER_SYSTEM_CAP_DESKTOP_DISPLAY;
-    assert(reaper_system_invoke(&host, REAPER_SYSTEM_DISPLAY_QUERY,
-                                NULL, 0U, NULL, 0U, &output_size, &error) ==
-           REAPER_SYSTEM_OK);
-    assert(fake.calls == 3U);
-    assert(reaper_system_invoke(&host, REAPER_SYSTEM_DISPLAY_SET_MODE,
-                                NULL, 0U, NULL, 0U, &output_size, &error) ==
-           REAPER_SYSTEM_ACCESS_DENIED);
-    assert(fake.calls == 3U);
+    host = make_host(&fake, REAPER_SYSTEM_CAP_GPU_SUBMIT);
+    assert(reaper_system_invoke(&host, REAPER_SYSTEM_GPU_COMMAND_SUBMIT,
+                                NULL, 0U, NULL, 0U, &output_size, &error) == REAPER_SYSTEM_OK);
+    assert(reaper_system_invoke(&host, REAPER_SYSTEM_GPU_FENCE_WAIT,
+                                NULL, 0U, NULL, 0U, &output_size, &error) == REAPER_SYSTEM_OK);
+    assert(fake.calls == 5U);
+
+    host = make_host(&fake, REAPER_SYSTEM_CAP_AUDIO_DEVICE);
+    assert(reaper_system_invoke(&host, REAPER_SYSTEM_AUDIO_DEVICE_ENUMERATE,
+                                NULL, 0U, NULL, 0U, &output_size, &error) == REAPER_SYSTEM_OK);
+    assert(reaper_system_invoke(&host, REAPER_SYSTEM_AUDIO_STREAM_OPEN,
+                                NULL, 0U, NULL, 0U, &output_size, &error) == REAPER_SYSTEM_OK);
+    assert(reaper_system_invoke(&host, REAPER_SYSTEM_AUDIO_STREAM_START,
+                                NULL, 0U, NULL, 0U, &output_size, &error) == REAPER_SYSTEM_OK);
+    assert(reaper_system_invoke(&host, REAPER_SYSTEM_AUDIO_STREAM_PAUSE,
+                                NULL, 0U, NULL, 0U, &output_size, &error) == REAPER_SYSTEM_OK);
+    assert(reaper_system_invoke(&host, REAPER_SYSTEM_AUDIO_STREAM_SUBMIT,
+                                NULL, 0U, NULL, 0U, &output_size, &error) == REAPER_SYSTEM_OK);
+    assert(reaper_system_invoke(&host, REAPER_SYSTEM_AUDIO_STREAM_DRAIN,
+                                NULL, 0U, NULL, 0U, &output_size, &error) == REAPER_SYSTEM_OK);
+    assert(reaper_system_invoke(&host, REAPER_SYSTEM_AUDIO_STREAM_CLOSE,
+                                NULL, 0U, NULL, 0U, &output_size, &error) == REAPER_SYSTEM_OK);
+    assert(fake.calls == 12U);
+
+    host = make_host(&fake, REAPER_SYSTEM_CAP_FS_WRITE);
+    assert(reaper_system_invoke(&host, REAPER_SYSTEM_FS_SYNC,
+                                NULL, 0U, NULL, 0U, &output_size, &error) == REAPER_SYSTEM_OK);
+    assert(reaper_system_invoke(&host, REAPER_SYSTEM_FS_SYNC_DIRECTORY,
+                                NULL, 0U, NULL, 0U, &output_size, &error) == REAPER_SYSTEM_OK);
+    assert(reaper_system_invoke(&host, REAPER_SYSTEM_FS_ATOMIC_REPLACE,
+                                NULL, 0U, NULL, 0U, &output_size, &error) == REAPER_SYSTEM_OK);
+    assert(fake.last_operation == REAPER_SYSTEM_FS_ATOMIC_REPLACE);
+    assert(fake.calls == 15U);
 }
 
 int main(void) {
@@ -247,6 +269,7 @@ int main(void) {
     test_bounded_dispatch();
     test_desktop_capability_gates();
     test_host_failures_and_contract_violation();
+    test_gpu_audio_and_durable_storage_capabilities();
     puts("reaper system API tests passed");
     return 0;
 }

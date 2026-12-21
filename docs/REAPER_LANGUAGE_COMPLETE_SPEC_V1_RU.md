@@ -489,7 +489,7 @@ Portable source не зависит от случайного host runtime. Plat
 
 Patch исправляет bug без изменения заявленной семантики. Minor может добавлять совместимые возможности. Major меняет semantics/layout/compatibility и требует migration guide. Experimental feature имеет feature gate и не входит в stable profile до conformance.
 
-Публичные имена проверяются по Infernal naming standard: предметная точность, ясность, отсутствие шаблонности, совместимость и возможность поиска. Переименование не ломает persisted identifiers и cross-repo contracts молча.
+Публичные имена проверяются по Ivan-VHS Naming Standard v1: предметная точность, ясность, отсутствие шаблонности, совместимость и возможность поиска. Переименование не ломает persisted identifiers и cross-repo contracts молча.
 
 ## 26. Документация и локализация
 
@@ -654,7 +654,7 @@ Reaper не разрешает любую платформенную возмо�
 - `docs/REAPER_IR_V1.md` — existing IR и его ограничения;
 - `docs/REAPER_PYTYLIKI_ONLY_TARGET.md` — target ownership;
 - `docs/FEATURES.md` — краткая feature matrix;
-- `docs/INFERNAL_NAMING_STANDARD.md` — naming review.
+- `docs/IVAN_VHS_NAMING_STANDARD_V1.md` — нормативный стандарт имён и совместимости.
 
 Путь реализации проверяется в исходниках `reaper/lexer.py`, `reaper/parser.py`, `reaper/runtime.py`, `reaper/ir.py`, `reaper/vm.py`, `selfhost/`, `include/`, `src/`, `tests/`, `conformance/` и CI workflows. Указание пути не доказывает полноту функции: проверяются вызовы, tests и запуск.
 

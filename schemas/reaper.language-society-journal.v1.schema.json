@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/reaper.language-society-journal.v1.schema.json",
+  "title": "Reaper Language Society Journal v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "version", "events", "head_hash"],
+  "properties": {
+    "schema": {"const": "reaper.language-society-journal.v1"},
+    "version": {"const": 1},
+    "head_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "events": {
+      "type": "array",
+      "maxItems": 100000,
+      "items": {"$ref": "#/$defs/event"}
+    }
+  },
+  "$defs": {
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "status", "command"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "maxLength": 128},
+        "status": {"enum": ["passed", "failed", "skipped", "unknown"]},
+        "command": {"type": "string", "maxLength": 1000}
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema", "sequence", "task_id", "repository", "task_kind", "primary_workstream",
+        "primary_language", "selected_languages", "outcome", "revision", "manifest_sha256",
+        "result_sha256", "checks", "observations", "recorded_at", "previous_hash", "insights",
+        "event_hash"
+      ],
+      "properties": {
+        "schema": {"const": "reaper.language-society-event.v1"},
+        "sequence": {"type": "integer", "minimum": 1},
+        "task_id": {"type": "string", "pattern": "^[a-z0-9-]{3,80}$"},
+        "repository": {"type": "string", "pattern": "^Ivan-VHS/[A-Za-z0-9._-]+$"},
+        "task_kind": {"enum": ["code", "non-code"]},
+        "primary_workstream": {"enum": ["language-engineering", "hardware-native-engineering", "domain-integration-engineering"]},
+        "primary_language": {"type": "string", "pattern": "^[a-z0-9-]{1,64}$"},
+        "selected_languages": {
+          "type": "array", "minItems": 1, "maxItems": 64, "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[a-z0-9-]{1,64}$"}
+        },
+        "outcome": {"enum": ["passed", "failed", "partial", "blocked"]},
+        "revision": {"type": "string", "maxLength": 128},
+        "manifest_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "result_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "checks": {"type": "array", "maxItems": 500, "items": {"$ref": "#/$defs/check"}},
+        "observations": {"type": "array", "maxItems": 100, "items": {"type": "string", "maxLength": 2000}},
+        "recorded_at": {"type": "string", "format": "date-time"},
+        "previous_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "insights": {"type": "array", "maxItems": 20, "items": {"type": "string"}},
+        "event_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    }
+  }
+}

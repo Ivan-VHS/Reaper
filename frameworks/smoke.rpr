@@ -1,5 +1,6 @@
-# End-to-end Reaper source conformance for the framework family and stdlib facade.
+# End-to-end Reaper source conformance for the six public families and retained legacy modules.
 import "family.rpr" as family
+import "legacy_family.v1.rpr" as legacy_family
 import "../stdlib/frameworks.rpr" as framework_stdlib
 import "Lokaliza/src/locale.rpr" as lokaliza
 import "Sealise/src/blueprint.rpr" as sealise

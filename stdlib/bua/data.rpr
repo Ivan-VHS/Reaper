@@ -1,0 +1,26 @@
+# BUA data domain: validated templates and versioned local-first state.
+import "../../frameworks/Kaso/src/template.rpr" as templates
+import "../../frameworks/blau.rpr" as snapshots
+import "../../reaper/frameworks/08-fundamental/result_envelope.rpr" as result_envelope
+import "../../reaper/frameworks/08-fundamental/invariant.rpr" as invariant
+
+export templates
+export snapshots
+export result_envelope
+export invariant
+
+export craft data_snapshot_empty() {
+    yield snapshots["empty"]()
+}
+
+export craft data_snapshot_write(snapshot, key, value) {
+    yield snapshots["write"](snapshot, key, value)
+}
+
+export craft data_snapshot_read(snapshot, key) {
+    yield snapshots["read"](snapshot, key)
+}
+
+export craft data_result_valid(result) {
+    yield result_envelope["valid_fundamental_result_envelope"](result)
+}

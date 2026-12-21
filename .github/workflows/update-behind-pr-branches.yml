@@ -3,20 +3,15 @@ name: Update Behind Pull Request Branches
 on:
   push:
     branches: [main]
-    paths:
-      - ".github/workflows/update-behind-pr-branches.yml"
-      - ".github/auto-merge-omega-policy.v1.json"
-  schedule:
-    - cron: "*/20 * * * *"
-  pull_request_target:
+  push:
     branches: [main]
-    types: [opened, synchronize, reopened]
+  schedule:
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 # Updating a same-repository PR branch requires write access to contents
 # as well as pull requests. This workflow never checks out or executes PR code.
 permissions:
-  actions: write
   contents: write
   pull-requests: write
 
@@ -45,6 +40,8 @@ jobs:
         run: |
           set -euo pipefail
 
+          WORKFLOW_CATALOG=""
+
           dispatch_required_workflows() {
             local pr_number="$1"
             local head_branch="$2"
@@ -52,34 +49,29 @@ jobs:
             policy_base64="$(gh api "repos/$GITHUB_REPOSITORY/contents/.github/auto-merge-omega-policy.v1.json" --jq '.content')"
             policy_json="$(printf '%s' "$policy_base64" | base64 --decode)"
             required_workflows="$(jq -r '.required_workflows[]' <<< "$policy_json")"
+            if [[ -z "$WORKFLOW_CATALOG" ]]; then
+              WORKFLOW_CATALOG="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows?per_page=100")"
+            fi
 
             while IFS= read -r required_workflow; do
               [[ -n "$required_workflow" ]] || continue
               local workflow_id
-              workflow_id="$(WORKFLOW_NAME="$required_workflow" gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows?per_page=100" \
-                --jq '.workflows[] | select(.name == env.WORKFLOW_NAME and .state == "active") | .id')"
+              workflow_id="$(jq -rs --arg name "$required_workflow" '[.[] | .workflows[]? | select(.name == $name and .state == "active") | .id] | first // empty' <<< "$WORKFLOW_CATALOG")"
               if [[ -z "$workflow_id" ]]; then
                 echo "ERROR PR #$pr_number: required workflow is missing or inactive: $required_workflow" >&2
                 return 1
               fi
               echo "DISPATCH PR #$pr_number: $required_workflow on $head_branch"
-              dispatch_payload="$(jq -cn --arg ref "$head_branch" '{ref:$ref}')"
-              curl --fail --silent --show-error --request POST \
-                --header "Authorization: Bearer $GH_TOKEN" \
-                --header "Accept: application/vnd.github+json" \
-                --header "X-GitHub-Api-Version: 2022-11-28" \
-                --data "$dispatch_payload" \
-                "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/$workflow_id/dispatches" >/dev/null
+              gh workflow run "$workflow_id" --ref "$head_branch"
             done <<< "$required_workflows"
           }
 
           update_pr() {
             local number="$1"
             local expected_sha="$2"
-            local head_branch="$3"
-            local head_repo="$4"
-            local base_ref="$5"
-            local draft="$6"
+            local head_repo="$3"
+            local base_ref="$4"
+            local draft="$5"
 
             if [[ "$head_repo" != "$GITHUB_REPOSITORY" || "$base_ref" != "main" || "$draft" != "false" ]]; then
               echo "SKIP PR #$number: not an eligible same-repository, non-draft main PR."
@@ -122,7 +114,6 @@ jobs:
               if update_output="$(gh api --method PUT "repos/$GITHUB_REPOSITORY/pulls/$number/update-branch" \
                 -f "expected_head_sha=$current_sha" 2>&1)"; then
                 echo "UPDATED PR #$number: branch update accepted by GitHub."
-                dispatch_required_workflows "$number" "$head_branch"
                 return 0
               else
                 local update_status=$?
@@ -146,7 +137,7 @@ jobs:
           }
 
           if [[ "$EVENT_NAME" == "pull_request_target" ]]; then
-            update_pr "$PR_NUMBER" "$PR_HEAD_SHA" "$PR_HEAD_REF" "$PR_HEAD_REPO" "$PR_BASE_REF" "$PR_DRAFT"
+            update_pr "$PR_NUMBER" "$PR_HEAD_SHA" "$PR_HEAD_REPO" "$PR_BASE_REF" "$PR_DRAFT"
             exit 0
           fi
 
@@ -154,5 +145,5 @@ jobs:
             --jq '.[] | [.number, .head.sha, .head.ref, (.head.repo.full_name // ""), .base.ref, (.draft | tostring)] | @tsv')"
           while IFS=$'\t' read -r number expected_sha head_branch head_repo base_ref draft; do
             [[ -n "$number" ]] || continue
-            update_pr "$number" "$expected_sha" "$head_branch" "$head_repo" "$base_ref" "$draft"
+            update_pr "$number" "$expected_sha" "$head_repo" "$base_ref" "$draft"
           done <<< "$pr_rows"
