@@ -92,7 +92,11 @@ This runs the configured reference/compatibility checks and native CTest suite. 
 
 Reaper Studio is the developer-facing editing surface. Its shared application chrome follows **MORA**, the Ivan-VHS design system; editor-specific syntax colours, diagnostics, source hierarchy and debugging context remain distinct so that the language stays readable.
 
-The ecosystem's canonical theme names are **MORA Light** and **MORA Dark**. Their availability in a particular build is determined by that build's implemented UI adapter, not by the existence of a theme token alone.
+## Language evolution profile
+
+Reaper exposes an evidence-backed capability inventory that maps language qualities to actual mechanisms, implementation maturity and scope boundaries. Inspect it with `python -m reaper --language-capabilities`, or search with `python -m reaper --language-capability effects`. The profile distinguishes implemented behavior from partial backends, specified designs and research directions; it does not turn aspirational qualities into unsupported runtime claims. See [Reaper Evolution Profile v1](docs/REAPER_EVOLUTION_PROFILE_V1.md).
+
+## CLI reference
 
 | Command or option | Purpose |
 |---|---|

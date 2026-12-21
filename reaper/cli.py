@@ -115,8 +115,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--catalog", action="store_true", help="print the reserved symbolic-token catalogue as JSON")
     parser.add_argument("--catalog-group", choices=CATALOG_GROUPS, help="filter --catalog by domain")
     parser.add_argument("--catalog-token", metavar="LEXEME", help="show metadata for one token lexeme")
-    parser.add_argument("--operators", action="store_true", help="list the canonical Reaper operator registry")
-    parser.add_argument("--operators-json", action="store_true", help="emit the canonical Reaper operator registry as JSON")
+    parser.add_argument("--language-capabilities", action="store_true", help="show the evidence-backed language capability profile as JSON")
+    parser.add_argument("--language-capability", metavar="QUERY", help="search capability IDs, mechanisms and trait labels")
     parser.add_argument("--frameworks", action="store_true", help="list the unified Reaper framework portfolio")
     parser.add_argument("--framework-info", metavar="NAME_OR_ID", help="show one framework module or integration-surface entry")
     parser.add_argument("--framework-search", metavar="QUERY", help="search framework names, IDs, responsibilities and integration surfaces")
@@ -201,6 +201,37 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(arguments)
     if args.allow_fallback and args.backend != "auto":
         parser.error("--allow-fallback requires --backend=auto")
+    if args.language_capabilities or args.language_capability is not None:
+        if args.language_capabilities and args.language_capability is not None:
+            parser.error("--language-capabilities and --language-capability are mutually exclusive")
+        if any((
+            args.source, args.audit_log, args.verify_audit_log, args.repl, args.check,
+            args.evolve, args.module_graph, args.native, args.emit_c, args.backend,
+        )):
+            parser.error("language capability inspection cannot be combined with source execution, compilation or audit options")
+        try:
+            from .language_profile import (
+                LanguageProfileError, capability_catalog, search_capabilities,
+            )
+            if args.language_capabilities:
+                result = capability_catalog()
+            else:
+                matches = search_capabilities(args.language_capability)
+                result = {
+                    "query": args.language_capability,
+                    "count": len(matches),
+                    "results": matches,
+                }
+                if not matches:
+                    print(f"reaper: no language capability matches {args.language_capability!r}", file=sys.stderr)
+                    return 1
+                if len(matches) == 1:
+                    result["result"] = matches[0]
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
+        except (LanguageProfileError, ValueError) as error:
+            print(f"reaper: language capability profile unavailable: {error}", file=sys.stderr)
+            return 2
     if args.target_info:
         if args.source or args.check or args.backend or args.native or args.emit_c:
             parser.error("--target-info cannot be combined with source execution or compilation")
