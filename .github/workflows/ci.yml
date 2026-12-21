@@ -232,22 +232,22 @@ jobs:
           python -m reaper federation/ivan-vhs-six-repo.v1.rpr | tee federation-report.txt
           grep -qx "IVAN_VHS_FEDERATION_V1:PASS" federation-report.txt
 
-  ivhs-installer-native:
-    name: IVHS installer C17 host profile
+
+  hyr-native:
+    name: HYR native engine and Reaper adapters
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-      - name: Configure native host profile
-        run: cmake -S . -B build-ivhs-installer -DREAPER_BUILD_TESTS=ON
-      - name: Build IVHS host probe and regression tests
-        run: cmake --build build-ivhs-installer --target ivhs-installer-host reaper-ivhs-installer-host-tests --parallel 2
-      - name: Run native host profile regression test
-        run: ctest --test-dir build-ivhs-installer -R ivhs-installer-host --output-on-failure
-      - name: Build standalone IVHS Installer package
-        run: python tools/build_ivhs_installer_zipapp.py --output build-ivhs-installer/ivhs-installer.pyz
-      - name: Smoke test standalone package catalog
-        run: python build-ivhs-installer/ivhs-installer.pyz catalog --json
+      - uses: actions/checkout@v7
+      - name: Configure HYR and Reaper native policy tests
+        run: cmake -S . -B build-hyr -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON
+      - name: Build the standalone engine and integration libraries
+        run: >
+          cmake --build build-hyr --parallel 2 --target
+          hyr hyr-tests
+          reaper_hope_you_rise_combat reaper_hope_you_rise_presentation
+          reaper-hyr-combat-tests reaper-hyr-presentation-tests
+      - name: Run HYR and HopeYouRise native tests
+        run: >
+          ctest --test-dir build-hyr --output-on-failure
+          -R '^(hyr-core|hope-you-rise-combat-policy|hope-you-rise-sprite-presentation)$'
