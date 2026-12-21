@@ -24,7 +24,7 @@ When Reaper Studio is launched by Mora, the inherited theme is applied before th
 | Primary | #70A5FF | #004E98 |
 | Signal | #FF7B86 | #B5122D |
 
-The shell's environment value is a startup default. An explicit theme selected inside Studio still takes precedence for that session. Reaper retains its editor-first hierarchy, keyboard commands, diagnostics, output and debugger panes.
+The shell's environment value supplies the initial Light/Dark appearance when the Studio opens. An explicit theme already chosen in the active Studio session takes precedence; the appearance toggle remains within MORA Light and MORA Dark. Reaper retains its editor-first hierarchy, keyboard commands, diagnostics, output and debugger panes.
 
 ## Product boundaries
 

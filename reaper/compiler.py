@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .parser import Node, parse
+from .shellfish_taxonomy import SHELLFISH_FUNCTION_NAMES
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,6 +109,7 @@ _BUILTINS: dict[str, tuple[int, int | None, str]] = {
     "say": (1, None, "Nothing"),
     "ask": (1, 1, "Text"),
     "assert": (1, 2, "Nothing"),
+    **{name: (1, 2, "Map") for name in sorted(SHELLFISH_FUNCTION_NAMES)},
 }
 
 _VALID_OPCODES = {
@@ -272,11 +274,17 @@ class TypeChecker:
         elif node.kind == "index":
             collection_type = self._infer(children[0])
             index_type = self._infer(children[1])
-            if index_type not in {"Any", "Integer"}:
-                self._error(node, "index-type", "sequence indexes must be whole numbers")
-            if collection_type.startswith("List["):
+            if collection_type == "Map":
+                if index_type not in {"Any", "Text"}:
+                    self._error(node, "index-type", "map indexes must be text")
+                result = "Any"
+            elif collection_type.startswith("List["):
+                if index_type not in {"Any", "Integer"}:
+                    self._error(node, "index-type", "sequence indexes must be whole numbers")
                 result = collection_type[5:-1]
             elif collection_type == "Text":
+                if index_type not in {"Any", "Integer"}:
+                    self._error(node, "index-type", "text indexes must be whole numbers")
                 result = "Text"
             elif collection_type == "Any":
                 result = "Any"
@@ -347,6 +355,11 @@ class TypeChecker:
                 self._error(node, "builtin-argument", "sum() expects a list of numbers")
             if name == "number" and argument_types and argument_types[0] == "Boolean":
                 self._error(node, "builtin-argument", "number() does not convert booleans")
+            if name in SHELLFISH_FUNCTION_NAMES:
+                if argument_types and argument_types[0] not in {"Any", "Text"}:
+                    self._error(node, "builtin-argument", f"{name}() label must be Text")
+                if len(argument_types) > 1 and argument_types[1] not in {"Any", "Map", "Nothing"}:
+                    self._error(node, "builtin-argument", f"{name}() metadata must be a Map or nothing")
             return result
         if name in self.functions:
             arity, result = self.functions[name]
