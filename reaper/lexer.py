@@ -14,9 +14,10 @@ from .source_profile import (
 )
 from .glyphs import ALPHABET as GLYPH_ALPHABET, match_glyph
 from .token_catalog import token_is_reserved
+from .unicode_xid import is_xid_continue, is_xid_start
 from .syntax_profiles import (
     MOST_UK_KEYWORD_ALIASES,
-    REAPER_KEYWORD_ALIASES as KEYWORD_ALIASES,
+    MOST_RU_KEYWORD_ALIASES as KEYWORD_ALIASES,
     resolve_syntax_profile,
 )
 
@@ -29,9 +30,10 @@ MAX_NUMERIC_LITERAL_CHARS = 256
 
 
 KEYWORDS = {
-    "make", "vary", "reg", "change", "craft", "scenario", "yield", "emit", "when",
+    "make", "vary", "morph", "reg", "change", "craft", "scenario", "yield", "emit", "when",
     "otherwise", "each", "in", "loop", "while", "continue", "true", "false",
     "nothing", "and", "or", "not", "import", "export", "as",
+    "attempt", "recover", "finally", "throw",
 }
 
 # Exact Russian spellings map to canonical REAPER keyword spellings.
@@ -83,16 +85,18 @@ class Token:
 class Lexer:
     """Convert source text into a profile-aware, position-aware token stream."""
 
-    _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", ".."}
-    _ONE_CHAR = set("+-*/%<>(){}[],;")
+    _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", "..", "+-", "--", "=+"}
+    _ONE_CHAR = set("+-*/%<>(){}[],;.")
     _GLYPH_CHARS = frozenset(GLYPH_ALPHABET)
 
     def __init__(self, source: str, filename: str = "<memory>", syntax: str | None = None) -> None:
         self.original_source = source
-        self.prepared = prepare_source(source, filename)
-        self.source = self.prepared.text
         self.filename = filename
         self.profile = resolve_syntax_profile(syntax, filename)
+        self.prepared = prepare_source(
+            source, filename, default_locale=self.profile.locale
+        )
+        self.source = self.prepared.text
         self.index = 0
         self.byte_index = 0
         self.line = 1
@@ -148,7 +152,9 @@ class Lexer:
                 self._string()
             elif char.isascii() and char.isdigit():
                 self._number()
-            elif char.isascii() and (char.isalpha() or char == "_"):
+            elif (char.isascii() and (char.isalpha() or char == "_")) or (
+                self.profile.unicode_identifiers and is_xid_start(char)
+            ):
                 self._identifier()
             else:
                 self._operator_or_punctuation()
@@ -301,12 +307,22 @@ class Lexer:
         start = self.index
         start_line, start_column = self.line, self.column
         byte_start = self.byte_index
-        while self._peek().isdigit():
+        while self._peek().isascii() and self._peek().isdigit():
             self._advance()
+            if self.index - start > MAX_NUMERIC_LITERAL_CHARS:
+                raise LexError(
+                    f"{self.filename}:{start_line}:{start_column}: numeric literal exceeds "
+                    f"the {MAX_NUMERIC_LITERAL_CHARS}-character limit"
+                )
         if self._peek() == "." and self._peek(1).isascii() and self._peek(1).isdigit():
             self._advance()
-            while self._peek().isdigit():
+            while self._peek().isascii() and self._peek().isdigit():
                 self._advance()
+                if self.index - start > MAX_NUMERIC_LITERAL_CHARS:
+                    raise LexError(
+                        f"{self.filename}:{start_line}:{start_column}: numeric literal exceeds "
+                        f"the {MAX_NUMERIC_LITERAL_CHARS}-character limit"
+                    )
         self._append_token(Token(
             "NUMBER", self.source[start:self.index], start_line, start_column,
             self._span(start, byte_start, start_line, start_column),
@@ -315,7 +331,7 @@ class Lexer:
     def _identifier(self) -> None:
         start_line, start_column = self.line, self.column
         start, byte_start = self.index, self.byte_index
-        while self._peek().isalnum() or self._peek() == "_":
+        while (self._peek().isascii() and self._peek().isalnum()) or self._peek() == "_":
             self._advance()
         if self.index - start > MAX_IDENTIFIER_CHARS:
             raise LexError(
@@ -324,7 +340,9 @@ class Lexer:
             )
         value = self.source[start:self.index]
         _mode, locale = self._profile_at(start)
-        aliases = MOST_UK_KEYWORD_ALIASES if locale == "uk" else self.profile.keyword_aliases
+        aliases = self.profile.keyword_aliases
+        if locale == "uk" and self.profile.locale != "uk":
+            aliases = MOST_UK_KEYWORD_ALIASES
         canonical = aliases.get(value)
         kind = canonical.upper() if canonical is not None else (
             value.upper() if value in KEYWORDS else "IDENT"
@@ -335,6 +353,17 @@ class Lexer:
         ))
 
     def _glyph_operator(self) -> None:
+        triplet = self.source[self.index:self.index + 3]
+        if token_is_reserved(triplet) and self._triplet_is_balanced_delimiters(triplet):
+            start_line, start_column = self.line, self.column
+            start, byte_start = self.index, self.byte_index
+            for _ in range(3):
+                self._advance()
+            self._append_token(Token(
+                "CATALOG_OPERATOR", triplet, start_line, start_column,
+                self._span(start, byte_start, start_line, start_column),
+            ))
+            return
         glyph = match_glyph(self.source, self.index)
         if glyph is None or not self._triplet_is_balanced_delimiters(glyph):
             self._operator_or_punctuation()
@@ -348,10 +377,30 @@ class Lexer:
             self._span(start, byte_start, start_line, start_column),
         ))
 
+    def _is_function_return_arrow(self) -> bool:
+        """Distinguish a craft return-type arrow from the flow-first arrow."""
+        if not self.tokens or self.tokens[-1].kind != ")":
+            return False
+        for token in reversed(self.tokens):
+            if token.kind in {"{", "}", ";"}:
+                return False
+            if token.kind == "CRAFT":
+                return True
+        return False
+
     def _operator_or_punctuation(self) -> None:
         start_line, start_column = self.line, self.column
         start, byte_start = self.index, self.byte_index
         triplet = self.source[self.index:self.index + 3]
+        # ZDMO's allocation sigil is a real executable token, not a catalog glyph.
+        if triplet == "=$=":
+            for _ in range(3):
+                self._advance()
+            self._append_token(Token(
+                "=$=", triplet, start_line, start_column,
+                self._span(start, byte_start, start_line, start_column),
+            ))
+            return
         # A catalogue lexeme must not swallow adjacent delimiters that close
         # a currently open list, call, or block (for example, []] or ]]]).
         if token_is_reserved(triplet) and self._triplet_is_balanced_delimiters(triplet):
@@ -364,18 +413,33 @@ class Lexer:
             return
 
         pair = self._peek() + self._peek(1)
+        if pair == "->" and self._is_function_return_arrow():
+            self._advance()
+            self._advance()
+            self._append_token(Token(
+                "->", "->", start_line, start_column,
+                self._span(start, byte_start, start_line, start_column),
+            ))
+            return
+
         if pair in {"->", "|>"}:
             mode, _locale = self._profile_at(self.index)
-            if mode != "flow":
+            line_start = self.source.rfind("\n", 0, self.index) + 1
+            is_line_step = not self.source[line_start:self.index].strip(" \t")
+            if pair == "|>" and mode != "flow":
                 self._raise_lex_error(
                     f"'{pair}' requires @mode flow", start, start + len(pair)
                 )
-            line_start = self.source.rfind("\n", 0, self.index) + 1
-            is_line_step = not self.source[line_start:self.index].strip(" \t")
             self._advance()
             self._advance()
-            kind = "PIPE" if is_line_step else "::"
-            value = pair if is_line_step else "::"
+            if pair == "->" and mode != "flow":
+                # In non-flow profiles this token belongs to function return annotations.
+                # Expression parsing still rejects it as a flow operator.
+                kind, value = "->", "->"
+            else:
+                # Preserve the original flow-profile behavior for both arrow spellings.
+                kind = "PIPE" if is_line_step else "::"
+                value = pair if is_line_step else "::"
             self._append_token(Token(
                 kind, value, start_line, start_column,
                 self._span(start, byte_start, start_line, start_column),

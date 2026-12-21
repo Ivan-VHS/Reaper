@@ -83,7 +83,7 @@ Metadata-first organization of files, collections and digital assets.
 
 ## Hyper-kinetic Charge
 
-Read-only telemetry interpretation and guarded power/performance recommendations.
+Telemetry interpretation, guarded recommendations and saved user-owned performance profiles, benchmark history and settings. Host sensor readings remain read-only inputs.
 
 | Module | Planned lines |
 |---|---:|
@@ -126,5 +126,7 @@ Permission review, trust policy, security posture reporting and remediation plan
 5. Native UI, EN/RU/UK localization, accessibility and reduced-motion behavior.
 6. Resource limits, fault injection, offline recovery and security tests.
 7. CI evidence on supported Intel/AMD x86-64 targets before maturity is raised.
+
+Every application must provide persistent writable workflows for its own useful data; `read-only` may describe only an individual operation or input, never the application as a product. Missing write adapters remain explicit implementation gaps.
 
 Line count is a sizing target, not a quality metric by itself. New code must represent implemented behavior, tests, contracts or documented evidence. Generated filler and duplicated boilerplate do not count toward the target. Hardware controls, writes, deletion, networking and privilege changes remain unavailable until their adapters and approval paths exist.

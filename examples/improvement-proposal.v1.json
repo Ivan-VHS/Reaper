@@ -1,0 +1,51 @@
+{
+  "schema": "reaper.improvement-proposal.v1",
+  "proposal_id": "compiler.null-checks.v1",
+  "title": "Add a checked null boundary",
+  "problem": "A malformed null input can reach a conversion boundary without a stable diagnostic.",
+  "expected_behavior": "The conversion rejects null with a stable diagnostic and does not mutate input state.",
+  "evidence": [
+    {
+      "path": "reaper/conversion.py",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "observation": "The conversion path accepts an unchecked optional value. Replace the example hash with the actual base-file digest."
+    }
+  ],
+  "scope": {
+    "files": ["reaper/conversion.py"],
+    "max_files": 1,
+    "max_seconds": 60,
+    "max_retries": 1,
+    "effects": []
+  },
+  "reasoning": {
+    "hypothesis": "A guard at the conversion boundary prevents the observed invalid state.",
+    "alternatives": ["Reject the value in the parser"],
+    "counter_evidence": ["Other callers may already guarantee non-null input; inspect call sites first."],
+    "confidence": "medium"
+  },
+  "cost": {
+    "complexity": "same",
+    "rationale": "The guard adds one explicit branch and removes no explanatory structure.",
+    "performance_claim": false,
+    "benchmark": null
+  },
+  "compatibility": {
+    "status": "unchanged",
+    "interfaces": ["conversion API"],
+    "notes": "No public signature changes; the diagnostic is additive."
+  },
+  "verification": {
+    "test_ids": ["conversion.null.negative", "conversion.null.no-mutation"],
+    "negative_tests": true,
+    "boundary_tests": true,
+    "backends": ["python-reference", "bytecode-vm"]
+  },
+  "provenance": {
+    "base_commit": "cccccccccccccccccccccccccccccccccccccccc",
+    "source_digests": [
+      {"path": "reaper/conversion.py", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+    ]
+  },
+  "rollback": "Revert the isolated commit and rerun the conversion conformance tests."
+}

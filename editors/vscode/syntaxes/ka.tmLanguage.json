@@ -1,0 +1,80 @@
+{
+  "scopeName": "source.ka",
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#types"
+    },
+    {
+      "include": "#operators"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.number-sign.ka",
+          "match": "#.*$"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.ka",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.ka",
+              "match": "\\\\."
+            }
+          ]
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.ka",
+          "match": "\\b[0-9]+(\\.[0-9]+)?\\b"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.ka",
+          "match": "\\b(обчислити_під_час_компіляції|для_кожного_елемента|небезпечна_операція|наступний_елемент|зовнішній_модуль|під_час_збирання|сигнальний_потік|оголошення_типу|аренне_сховище|відкладена_дія|вийти_з_циклу|альтернатива|випробування|експортувати|необроблений|асинхронний|для_кожного|зіставлення|імпортувати|надрукувати|небезпечний|підпрограма|повернути_з|повторювати|асинхронно|дочекатися|змінюваний|передумова|під_іменем|повернення|продовжити|реалізація|визначення|otherwise|відкласти|відкритий|звільнити|змінювана|зовнішній|константа|обмеження|оголосити|очікувати|перервати|повернути|порожнеча|постумова|присвоїти|процедура|публічний|визначити|структура|comptime|continue|requires|втілення|гарантує|контракт|незмінна|неправда|показати|потребує|створити|ensures|nothing|варіант|вивести|експорт|змінити|знищити|область|оновити|пакунок|перелік|функція|change|export|extern|import|module|region|return|signal|struct|unsafe|змінна|імпорт|інакше|істина|каркас|контур|модуль|нічого|ознака|сигнал|arena|async|await|break|const|craft|defer|false|match|trait|where|while|yield|арена|вибір|вірно|кожен|нехай|сирий|умова|drop|each|else|emit|enum|impl|loop|make|test|true|type|vary|when|коли|поки|тест|хиба|цикл|якщо|and|for|let|mut|not|pub|raw|або|для|тип|as|fn|if|in|or|де|не|чи|як|в|і|у)\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "storage.type.ka",
+          "match": "\\b(i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|bool|string|unit|option|result)\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.ka",
+          "match": "(::|\\?\\?|\\+%|\\+\\||->|:=|==|!=|<=|>=|&&|\\|\\||[+*/%=<>!-])"
+        }
+      ]
+    }
+  }
+}

@@ -118,9 +118,10 @@ verify_examples() {
   set -euo pipefail
   cd "$EXAMPLES_DIR"
   export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
-  mkdir -p examples/data language frameworks schemas federation stdlib selfhost
+  mkdir -p examples/data language domains frameworks schemas federation stdlib selfhost
   if [[ -d "$ROOT/examples/data" ]]; then cp -a "$ROOT/examples/data/." examples/data/; fi
   if [[ -d "$ROOT/language" ]]; then cp -a "$ROOT/language/." language/; fi
+  if [[ -d "$ROOT/domains" ]]; then cp -a "$ROOT/domains/." domains/; fi
   if [[ -d "$ROOT/frameworks" ]]; then cp -a "$ROOT/frameworks/." frameworks/; fi
   if [[ -d "$ROOT/schemas" ]]; then cp -a "$ROOT/schemas/." schemas/; fi
   if [[ -d "$ROOT/federation" ]]; then cp -a "$ROOT/federation/." federation/; fi
@@ -128,19 +129,54 @@ verify_examples() {
   if [[ -d "$ROOT/selfhost" ]]; then cp -a "$ROOT/selfhost/." selfhost/; fi
 
   # Parse/check every maintained end-to-end example used by the current CI flow.
-  for example in flow device_audit typed_registry framework_registry neural_systems mora_archive_contracts early_math mathematical_research theory_claim_dag_v1; do
+  for example in flow device_audit typed_registry framework_registry neural_systems mora_archive_contracts early_math mathematical_research theory_claim_dag_v1 semantic_vocabulary polyflow_abstract_study; do
     "$PYTHON" -m reaper --check "$ROOT/examples/$example.rpr"
   done
 
+  "$PYTHON" -m reaper "$ROOT/selfhost/type_system.rpr" | tee type-system.out
+  grep -qx 'SELFHOST_TYPE_SYSTEM_OK' type-system.out
+
   "$PYTHON" -m reaper --check "$ROOT/federation/ivan-vhs-six-repo.v1.rpr"
+  "$PYTHON" -m reaper --check "$ROOT/domains/akira/conformance.rpr"
+
+  "$PYTHON" -m reaper "$ROOT/domains/akira/conformance.rpr" | tee akira-world-treewalk.out
+  grep -qx 'AKIRA_WORLD_POLICY_V1:PASS' akira-world-treewalk.out
+  "$PYTHON" -m reaper --engine vm "$ROOT/domains/akira/conformance.rpr" | tee akira-world-vm.out
+  grep -qx 'AKIRA_WORLD_POLICY_V1:PASS' akira-world-vm.out
+
+  "$PYTHON" -m reaper "$ROOT/examples/quantum_semantic_runtime.rpr" | tee quantum-semantic-runtime.out
+  grep -qx 'REAPER_QUANTUM_SEMANTIC_RUNTIME_V1:PASS' quantum-semantic-runtime.out
+
+  "$PYTHON" -m reaper --check "$ROOT/tests/github_auto_forge_conformance.rpr"
+  "$PYTHON" -m reaper "$ROOT/tests/github_auto_forge_conformance.rpr" | tee github-auto-forge.out
+  grep -qx 'REAPER_GITHUB_AUTO_FORGE_V1:PASS' github-auto-forge.out
+
+  "$PYTHON" -m reaper "$ROOT/examples/semantic_vocabulary.rpr" | tee semantic-vocabulary-treewalk.out
+  grep -qx 'REAPER_SEMANTIC_VOCABULARY_V1:PASS' semantic-vocabulary-treewalk.out
+  "$PYTHON" -m reaper --engine vm "$ROOT/examples/semantic_vocabulary.rpr" | tee semantic-vocabulary-vm.out
+  grep -qx 'REAPER_SEMANTIC_VOCABULARY_V1:PASS' semantic-vocabulary-vm.out
+
+  # Verify the Reaper-native IVHS registry, router, evolution ledger and facade.
+  "$PYTHON" -m reaper --check "$EXAMPLES_DIR/selfhost/ivhs_evolution_tests.rpr"
+  "$PYTHON" -m reaper "$EXAMPLES_DIR/selfhost/ivhs_evolution_tests.rpr" | tee ivhs-evolution.out
+  grep -qx "IVHS_SELF_EVOLUTION_V1:PASS" ivhs-evolution.out
+
+  "$PYTHON" -m reaper --check "$ROOT/examples/ivhs_self_evolving.rpr"
+  "$PYTHON" -m reaper "$ROOT/examples/ivhs_self_evolving.rpr" | tee ivhs-example.out
+  grep -qx "IVHS_REAPER_ORCHESTRATOR_EXAMPLE:PASS" ivhs-example.out
 
   "$PYTHON" -m reaper "$ROOT/examples/flow.rpr" > flow.out
   "$PYTHON" -m reaper "$ROOT/examples/typed_registry.rpr" > typed-registry.out
   "$PYTHON" -m reaper "$ROOT/examples/framework_registry.rpr" | tee framework-registry.out
-  grep -qx 'REAPER_FRAMEWORK_REGISTRY_V1:PASS' framework-registry.out
+  grep -qx 'REAPER_FRAMEWORK_REGISTRY_V2:PASS' framework-registry.out
 
   "$PYTHON" -m reaper "$ROOT/examples/neural_systems.rpr" | tee neural-systems.out
   grep -qx 'REAPER_NEURAL_SYSTEMS:PASS' neural-systems.out
+
+  "$PYTHON" -m reaper "$ROOT/examples/ai_primitives.rpr" | tee ai-primitives.out
+  grep -qx 'REAPER_AI_PRIMITIVES:PASS' ai-primitives.out
+  "$PYTHON" -m reaper --engine vm "$ROOT/examples/ai_primitives.rpr" | tee ai-primitives-vm.out
+  grep -qx 'REAPER_AI_PRIMITIVES:PASS' ai-primitives-vm.out
 
   "$PYTHON" -m reaper "$ROOT/examples/mora_archive_contracts.rpr" > mora-archive.out
   "$PYTHON" -m reaper "$ROOT/examples/early_math.rpr" > early-math.out
@@ -148,6 +184,9 @@ verify_examples() {
 
   "$PYTHON" -m reaper "$ROOT/examples/theory_claim_dag_v1.rpr" | tee theory-claim-dag.out
   grep -qx 'REAPER_THEORY_CLAIM_DAG_V1:PASS' theory-claim-dag.out
+
+  "$PYTHON" -m reaper "$ROOT/examples/polyflow_abstract_study.rpr" | tee polyflow-abstract-study.out
+  grep -qx 'REAPER_POLYFLOW_ABSTRACT_STUDY_V1:PASS' polyflow-abstract-study.out
 
   "$PYTHON" -m reaper "$ROOT/examples/device_audit.rpr" > device-audit.out
   "$PYTHON" - "$EXAMPLES_DIR/device-audit-report.json" <<'PY'
@@ -185,12 +224,87 @@ with zipfile.ZipFile(wheel) as archive:
     required = [
         *(f"reaper/harvest_bundle/chunk-{i:03d}.b64" for i in range(1, 17)),
         "reaper/mathematical_research.v1.json",
+        "reaper/security/__init__.py",
+        "reaper/security/capabilities.py",
+        "reaper/security/beelzebul.py",
+        "reaper/security/beelzebul.v1.json",
+        "reaper/frameworks/__init__.py",
+        "reaper/frameworks/skeleton/manifest.rpr",
+        "reaper/frameworks/skeleton/layers.rpr",
+        "reaper/frameworks/skeleton/lifecycle.rpr",
+        "reaper/frameworks/skeleton/capabilities.rpr",
+        "reaper/frameworks/skeleton/extensions.rpr",
     ]
     missing = [name for name in required if name not in names]
     if missing:
-        raise SystemExit(f"wheel is missing bundled contract data: {missing}")
-print(f"Validated wheel contents: {wheel}")
+        raise SystemExit(f"wheel is missing packaged modules or contract data: {missing}")
+
+    entry_points_path = next(
+        (name for name in names if name.endswith(".dist-info/entry_points.txt")),
+        None,
+    )
+    if entry_points_path is None:
+        raise SystemExit("wheel is missing entry_points.txt")
+    entry_points = archive.read(entry_points_path).decode("utf-8")
+    required_entry_points = [
+        "reaper = reaper.cli:main",
+        "reaper-lsp = reaper.lsp:serve",
+        "reaper-dap = reaper.dap:serve",
+        "reaper-studio = reaper.desktop:main",
+        "kontexa = kontexa.server:main",
+    ]
+    missing_entry_points = [
+        entry for entry in required_entry_points if entry not in entry_points
+    ]
+    if missing_entry_points:
+        raise SystemExit(f"wheel is missing declared command entry points: {missing_entry_points}")
+print(f"Validated wheel modules, framework assets, security policy and entry points: {wheel}")
 PY
+
+  local install_dir="$WHEEL_DIR/isolated-install"
+  "$PYTHON" -m pip install --no-deps --no-compile --target "$install_dir" "${wheels[0]}"
+  (
+    cd "$install_dir"
+    PYTHONPATH="$install_dir${PYTHONPATH:+:$PYTHONPATH}" "$PYTHON" - <<'PY'
+from importlib.resources import files
+from pathlib import Path
+import importlib
+import reaper
+
+installed_package = Path(reaper.__file__).resolve()
+expected_package = (Path.cwd() / "reaper" / "__init__.py").resolve()
+assert installed_package == expected_package, (
+    f"expected wheel import from {expected_package}, got {installed_package}"
+)
+
+for package in (
+    "reaper",
+    "reaper.apps",
+    "reaper.kora",
+    "reaper.harvest_bundle",
+    "reaper.frameworks",
+    "reaper.security",
+    "reaper.security.capabilities",
+    "reaper.security.beelzebul",
+    "kontexa",
+):
+    importlib.import_module(package)
+
+from reaper.security import (
+    CapabilityAuthority,
+    CapabilityError,
+    CapabilityToken,
+    capability_scope,
+    require_capability,
+)
+
+assert all((CapabilityAuthority, CapabilityError, CapabilityToken, capability_scope, require_capability))
+assert files("reaper.frameworks").joinpath("skeleton", "manifest.rpr").is_file()
+assert files("reaper.security").joinpath("beelzebul.v1.json").is_file()
+print("Installed-package imports, public capability API and bundled resources passed")
+PY
+    PYTHONPATH="$install_dir${PYTHONPATH:+:$PYTHONPATH}" "$PYTHON" -m reaper --help >/dev/null
+  )
 }
 
 say "Reaper verification starts: $STARTED_AT"
@@ -207,10 +321,15 @@ else
   run_stage "markdown-links" "$PYTHON" .github/scripts/check_readme_links.py
   run_stage "markdown-inventory" "$PYTHON" tools/validate_markdown_inventory.py
   run_stage "markdown-inventory-tests" "$PYTHON" -m unittest discover -s tests -p test_markdown_inventory.py -v
+  run_stage "platform-capability-matrix" "$PYTHON" scripts/validate_platform_matrix.py
+  run_stage "platform-capability-matrix-tests" "$PYTHON" -m unittest tests.test_platform_matrix -v
   run_stage "visual-canon" "$PYTHON" tools/validate_visual_canon.py reaper/ui_theme.py
   run_stage "most-function-contracts" "$PYTHON" tools/validate_most_functions.py
+  run_stage "most-ka-profile-parity" "$PYTHON" tools/validate_most_keywords.py
   run_stage "engineering-evolution-contract" "$PYTHON" tools/validate_engineering_evolution.py
+  run_stage "language-society-journal" "$PYTHON" -m reaper.task_evolution verify --journal "$ROOT/.vhs/language-society/journal.v1.json"
   run_stage "python-source-compile" "$PYTHON" -m compileall -q reaper tests
+  run_stage "ecosystem-reaper-adapters" "$PYTHON" -m unittest tests.test_ecosystem -v
 
   if run_stage "native-configure" "$CMAKE" -S "$ROOT" -B "$NATIVE_BUILD_DIR" -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON; then
     if run_stage "native-build" "$CMAKE" --build "$NATIVE_BUILD_DIR" --parallel; then
@@ -228,6 +347,7 @@ else
   fi
 
   run_stage "semantic-core-conformance" "$PYTHON" -m unittest tests.test_conformance -v
+  run_stage "typed-binding-conformance" "$PYTHON" -m unittest tests.test_typed_bindings tests.test_typecheck -v
   run_stage "lsp-dap-ide-protocols" "$PYTHON" -m unittest tests.test_ide_protocols tests.test_language_service tests.test_ide_support -v
   run_stage "complete-reference-test-suite" "$PYTHON" -m unittest discover -s tests -v
   run_function_stage "executable-examples" verify_examples

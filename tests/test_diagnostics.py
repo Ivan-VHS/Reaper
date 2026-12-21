@@ -16,6 +16,16 @@ class DiagnosticCatalogTests(unittest.TestCase):
         self.assertIn("delimiter", item["help"])
         self.assertIsNone(explain_diagnostic("RPR-E9999"))
 
+    def test_ukrainian_diagnostic_catalog_and_source_inference(self):
+        item = explain_diagnostic("RPR-E0013", "uk")
+        self.assertIsNotNone(item)
+        self.assertIn("синтаксис", item["title"])
+        self.assertIn("Перевірте", item["help"])
+        error = LexError("помилка", locale="uk")
+        self.assertIn("Перевірте", diagnose_exception(error).help)
+        self.assertIn("Перевірте", diagnose_exception(ParseError("failure"), "main.ka").help)
+        self.assertEqual(len(diagnostic_definitions("uk")), len(diagnostic_definitions()))
+
     def test_parse_diagnostic_preserves_source_range(self):
         item = diagnose_exception(ParseError("examples/flow.rpr:7:12: expected a closing brace"), "fallback.rpr")
         payload = item.to_dict()
@@ -24,6 +34,14 @@ class DiagnosticCatalogTests(unittest.TestCase):
         self.assertEqual(payload["range"]["start"], {"line":6,"character":11})
         self.assertEqual(payload["range"]["end"], {"line":6,"character":12})
         self.assertIn("closing brace", payload["message"])
+
+    def test_effect_contract_diagnostics_have_actionable_guidance(self):
+        missing = explain_diagnostic("RPR-EFF0002")
+        undeclared = explain_diagnostic("RPR-EFF0003", "uk")
+        self.assertIn("effects(...)", missing["help"])
+        self.assertIn("capability", missing["help"])
+        self.assertIn("effects(...)", undeclared["help"])
+        self.assertIn("контракт", undeclared["summary"])
 
     def test_lexer_and_budget_errors_have_distinct_codes(self):
         self.assertEqual(diagnose_exception(LexError("bad token")).code, "RPR-E0001")

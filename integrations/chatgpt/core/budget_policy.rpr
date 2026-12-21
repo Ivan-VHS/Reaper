@@ -1,0 +1,8 @@
+# Bound external context and retry behavior.
+craft chatgpt_context_budget() {
+    yield ["metadata_only_by_default", "bounded_issue_excerpt", "bounded_policy_file_bytes", "no_full_repository_upload", "no_binary_upload"]
+}
+
+craft chatgpt_retry_policy() {
+    yield ["maximum_two_http_retries", "exponential_backoff", "no_infinite_polling", "fail_closed_on_rate_limit"]
+}
