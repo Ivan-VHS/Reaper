@@ -141,6 +141,9 @@ class PluginManager:
         capability_ttl_seconds: int = 3_600,
         policy: PluginExecutionPolicy | None = None,
     ) -> None:
+        if policy is not None and not isinstance(policy, PluginExecutionPolicy):
+            raise PluginError("policy must be a PluginExecutionPolicy")
+        self.policy = policy or PluginExecutionPolicy()
         if isinstance(enabled, str):
             raise PluginError("enabled plugins must be an iterable of complete names, not a string")
         if isinstance(capability_ttl_seconds, bool) or not isinstance(capability_ttl_seconds, int):
@@ -160,6 +163,13 @@ class PluginManager:
         self._enabled: set[str] = set()
         self._grants: dict[str, CapabilityToken] = {}
         self._external: dict[str, PluginSpec] = {}
+        self._stats: dict[str, _PluginRunStats] = {
+            spec.plugin_id: _PluginRunStats() for spec in PLUGIN_SPECS
+        }
+        self._semaphores: dict[str, threading.BoundedSemaphore] = {
+            spec.plugin_id: threading.BoundedSemaphore(self.policy.max_concurrent_per_plugin)
+            for spec in PLUGIN_SPECS
+        }
         self._lock = threading.RLock()
         self._stats = {spec.plugin_id: _PluginRunStats() for spec in PLUGIN_SPECS}
         self._semaphores = {
@@ -324,26 +334,14 @@ class PluginManager:
             }
 
     def run(self, name: str, **arguments: Any) -> Any:
-        """Invoke one trusted built-in under size, concurrency and capability limits.
-
-        Runtime limits are observed after a handler returns. They do not interrupt
-        in-process Python code; untrusted extensions require an OS-isolated host.
-        """
+        """Dispatch a bounded built-in operation through its scoped capability."""
         spec = self._resolve(name)
         input_size = _encoded_size(arguments)
         if input_size > self.policy.max_input_bytes:
             raise PluginError(
-                f"plugin input exceeds {self.policy.max_input_bytes} bytes"
+                f"plugin input exceeds {self.policy.max_input_bytes} byte limit"
             )
 
-        semaphore = self._semaphores.get(spec.plugin_id)
-        if semaphore is None:
-            raise PluginError(f"plugin {spec.name} has no built-in execution slot")
-        if not semaphore.acquire(blocking=False):
-            raise PluginError(f"plugin {spec.name} concurrency limit reached")
-
-        started = time.monotonic()
-        stats = self._stats[spec.plugin_id]
         with self._lock:
             if spec.plugin_id not in self._enabled:
                 semaphore.release()
@@ -354,11 +352,18 @@ class PluginManager:
                 self._grants.pop(spec.plugin_id, None)
                 semaphore.release()
                 raise PluginError(f"plugin {spec.name} has no active capability grant")
+            semaphore = self._semaphores[spec.plugin_id]
+            if not semaphore.acquire(blocking=False):
+                raise PluginError(f"plugin {spec.name} concurrency limit reached")
+            stats = self._stats[spec.plugin_id]
             stats.invocations += 1
             stats.in_flight += 1
             stats.last_status = "running"
             stats.last_error = None
 
+        started_ns = time.monotonic_ns()
+        completed = False
+        caught_error: Exception | None = None
         try:
             with self._authority.authorized(
                 token,
@@ -374,57 +379,55 @@ class PluginManager:
                 )
                 result = run_product(spec.name, spec.operation, **arguments)
 
+            elapsed_ms = (time.monotonic_ns() - started_ns) / 1_000_000
+            if elapsed_ms > self.policy.max_runtime_ms:
+                raise PluginError(
+                    f"plugin {spec.name} exceeded observed runtime budget "
+                    f"({elapsed_ms:.1f} ms > {self.policy.max_runtime_ms} ms)"
+                )
+
             output_size = _encoded_size(result)
             if output_size > self.policy.max_output_bytes:
                 raise PluginError(
-                    f"plugin output exceeds {self.policy.max_output_bytes} bytes"
+                    f"plugin output exceeds {self.policy.max_output_bytes} byte limit"
                 )
-            elapsed_ms = (time.monotonic() - started) * 1000.0
-            if elapsed_ms > self.policy.max_runtime_ms:
-                raise PluginError(
-                    f"plugin runtime exceeded {self.policy.max_runtime_ms} ms"
-                )
-            with self._lock:
-                stats.successes += 1
-                stats.last_status = "success"
+
+            completed = True
             return result
         except CapabilityDenied as error:
+            caught_error = error
             with self._lock:
                 self._enabled.discard(spec.plugin_id)
                 self._grants.pop(spec.plugin_id, None)
-            raise PluginError(f"plugin {spec.name} has no active capability grant") from error
+            raise PluginError(
+                f"plugin {spec.name} has no active capability grant"
+            ) from error
         except ProductError as error:
-            with self._lock:
-                stats.last_status = "failure"
-                stats.last_error = str(error)[:2000]
+            caught_error = error
             raise
         except TypeError as error:
-            wrapped = PluginError(f"invalid arguments for {spec.name}: {error}")
-            with self._lock:
-                stats.last_status = "failure"
-                stats.last_error = str(wrapped)[:2000]
-            raise wrapped from error
+            caught_error = error
+            raise PluginError(f"invalid arguments for {spec.name}: {error}") from error
         except Exception as error:
-            with self._lock:
-                stats.last_status = "failure"
-                stats.last_error = str(error)[:2000]
+            caught_error = error
             raise
         finally:
-            elapsed_ms = (time.monotonic() - started) * 1000.0
+            elapsed_ms = (time.monotonic_ns() - started_ns) / 1_000_000
             with self._lock:
-                stats.in_flight = max(0, stats.in_flight - 1)
+                stats = self._stats[spec.plugin_id]
+                stats.in_flight -= 1
                 stats.last_duration_ms = elapsed_ms
                 stats.total_duration_ms += elapsed_ms
                 stats.max_duration_ms = max(stats.max_duration_ms, elapsed_ms)
-                if stats.last_status == "running":
-                    stats.last_status = "failure"
-                    stats.last_error = "execution ended without a recorded result"
-                    stats.failures += 1
-                elif stats.last_status == "success":
-                    pass
+                if completed:
+                    stats.successes += 1
+                    stats.last_status = "success"
+                    stats.last_error = None
                 else:
                     stats.failures += 1
-            semaphore.release()
+                    stats.last_status = "failure"
+                    stats.last_error = type(caught_error).__name__ if caught_error else "PluginError"
+                semaphore.release()
 
     def close(self) -> None:
         """Revoke this manager's grants; close only an authority it owns."""
