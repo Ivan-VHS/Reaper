@@ -1,5 +1,5 @@
 from reaper.ui_theme import (
-    PALETTES, apply_native_backdrop, native_backdrop_policy,
+    PALETTES, apply_native_backdrop, apply_native_titlebar, native_backdrop_policy,
     palette_contrast_issues, palette_for,
 )
 
@@ -54,3 +54,8 @@ def test_native_backdrop_uses_windows_mica_with_portable_fallback():
     assert native_backdrop_policy("darwin") == "opaque"
     if __import__("sys").platform != "win32":
         assert apply_native_backdrop(object()) is False
+
+
+def test_native_titlebar_has_a_portable_fallback():
+    if __import__("sys").platform != "win32":
+        assert apply_native_titlebar(object(), dark=True) is False
