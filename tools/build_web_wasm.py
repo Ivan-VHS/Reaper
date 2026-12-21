@@ -61,7 +61,6 @@ def build(compiler: Path, output_dir: Path) -> Path:
         "-Wconversion",
         "-Wshadow",
         "-Werror",
-        "-fvisibility=hidden",
         "-I",
         str(ROOT / "include"),
         *(str(ROOT / source) for source in WASM_SOURCES),
