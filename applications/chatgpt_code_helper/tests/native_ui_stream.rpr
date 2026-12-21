@@ -1,0 +1,38 @@
+# Reaper-native stream reducer and UI model tests.
+import "../src/provider/stream_state.rpr" as stream_state
+import "../src/ui/model.rpr" as ui_model
+
+vary stream := stream_state.new_stream_state()
+make created := stream_state.reduce_event(stream, {"type": "response.created", "response_id": "resp_01"})
+assert(created[0] == "ok", "response.created should be accepted")
+change stream := created[1]
+make delta1 := stream_state.reduce_event(stream, {"type": "response.output_text.delta", "delta": "Hello "})
+assert(delta1[0] == "ok", "first text delta should be accepted")
+change stream := delta1[1]
+make delta2 := stream_state.reduce_event(stream, {"type": "response.output_text.delta", "delta": "Reaper"})
+assert(delta2[0] == "ok", "second text delta should be accepted")
+change stream := delta2[1]
+assert(stream["output_text"] == "Hello Reaper", "streamed text must preserve event order")
+make complete := stream_state.reduce_event(stream, {"type": "response.completed"})
+assert(complete[0] == "ok" and complete[1]["completed"], "completion event must close the stream")
+make late := stream_state.reduce_event(complete[1], {"type": "response.output_text.delta", "delta": "late"})
+assert(late[0] == "error", "terminal stream must reject later deltas")
+
+vary ui := ui_model.initial_ui_state("gpt-6.3-astra", "/workspace")
+make prompt := ui_model.reduce_ui_event(ui, {"type": "prompt.changed", "value": "Inspect this code."})
+assert(prompt[0] == "ok", "prompt change event should be accepted")
+change ui := prompt[1]
+make mode := ui_model.reduce_ui_event(ui, {"type": "mode.changed", "value": "review"})
+assert(mode[0] == "ok", "review mode should be accepted")
+change ui := mode[1]
+make started := ui_model.reduce_ui_event(ui, {"type": "request.started"})
+assert(started[0] == "ok" and started[1]["streaming"], "request should enter streaming state")
+change ui := started[1]
+make output := ui_model.reduce_ui_event(ui, {"type": "response.delta", "value": "Findings"})
+assert(output[0] == "ok" and output[1]["answer"] == "Findings", "UI model should accumulate output")
+change ui := output[1]
+make failed := ui_model.reduce_ui_event(ui, {"type": "request.failed", "message": "network unavailable"})
+assert(failed[0] == "ok" and not failed[1]["streaming"], "failure must leave streaming state")
+assert(failed[1]["error"] == "network unavailable", "failure message should be retained")
+
+emit "CHATGPT_CODE_HELPER_NATIVE_UI_STREAM:PASS"

@@ -1,4 +1,6 @@
-# RIPER Catalytic Language Pack
+# Reaper Catalytic Language Pack
+
+> **Language identity:** Reaper. The historical filename and the `language` value `RIPER` in `language/evolution_pack.json` are legacy catalog identifiers only; they are not alternate language or product names. Preserve them until a separately versioned metadata migration verifies every consumer.
 
 This pack extends the Python reference runtime with bounded functional,
 data, result/option, snapshot, numeric and text constructions. It does not
@@ -59,7 +61,7 @@ make transformed := data
     |> reflash(double, double)
 
 emit transformed
-emit some_value(some("RIPER"))
+emit some_value(some("Reaper"))
 emit 0 ?? 99
 emit 7 in [2, 5, 7]
 ~~~

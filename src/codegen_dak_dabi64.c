@@ -5,7 +5,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
-static int duck_codegen_fail(
+static int dak_codegen_fail(
     ReaperCodegenError *error,
     size_t node_index,
     const char *message
@@ -51,16 +51,16 @@ int reaper_codegen_dak_dabi64_v1(
         error->message[0] = '\0';
     }
     if (module == NULL || output == NULL || module->nodes == NULL) {
-        return duck_codegen_fail(error, 0U, "IR module and output stream are required");
+        return dak_codegen_fail(error, 0U, "IR module and output stream are required");
     }
     if (module->length == 0U ||
         module->length > REAPER_CODEGEN_X86_64_MAX_NODES) {
-        return duck_codegen_fail(error, 0U, "IR length is outside DABI64 backend limits");
+        return dak_codegen_fail(error, 0U, "IR length is outside DABI64 backend limits");
     }
 
     ReaperIrError ir_error;
     if (!reaper_ir_verify(module, &ir_error)) {
-        return duck_codegen_fail(error, ir_error.node_index, ir_error.message);
+        return dak_codegen_fail(error, ir_error.node_index, ir_error.message);
     }
 
     size_t return_count = 0U;
@@ -72,13 +72,13 @@ int reaper_codegen_dak_dabi64_v1(
         }
     }
     if (return_count != 1U || return_index != module->length - 1U) {
-        return duck_codegen_fail(
+        return dak_codegen_fail(
             error, return_index, "IR must end with exactly one RETURN"
         );
     }
     if (module->nodes[return_index].lhs >= module->length ||
         module->nodes[module->nodes[return_index].lhs].type != REAPER_IR_TYPE_I64) {
-        return duck_codegen_fail(
+        return dak_codegen_fail(
             error, return_index, "DABI64 expression entry requires an i64 RETURN operand"
         );
     }
@@ -125,7 +125,7 @@ int reaper_codegen_dak_dabi64_v1(
         "    testq $15, %%r11\n"
         "    jne .Lduck_bad_alignment\n",
         frame_size) < 0) {
-        return duck_codegen_fail(error, 0U, "failed to write DABI64 assembly prologue");
+        return dak_codegen_fail(error, 0U, "failed to write DABI64 assembly prologue");
     }
 
     for (size_t i = 0U; i < module->length; ++i) {
@@ -141,7 +141,7 @@ int reaper_codegen_dak_dabi64_v1(
                 "    leave\n"
                 "    ret\n",
                 duck_stack_slot(node->lhs)) < 0) {
-                return duck_codegen_fail(error, i, "failed to write DABI64 RETURN sequence");
+                return dak_codegen_fail(error, i, "failed to write DABI64 RETURN sequence");
             }
             continue;
         }
@@ -151,7 +151,7 @@ int reaper_codegen_dak_dabi64_v1(
                 "    movabsq $%" PRId64 ", %%rax\n"
                 "    movq %%rax, -%zu(%%rbp)\n",
                 node->immediate, duck_stack_slot(i)) < 0) {
-                return duck_codegen_fail(error, i, "failed to write DABI64 integer constant");
+                return dak_codegen_fail(error, i, "failed to write DABI64 integer constant");
             }
             continue;
         }
@@ -172,7 +172,7 @@ int reaper_codegen_dak_dabi64_v1(
                 operation,
                 duck_stack_slot(node->rhs),
                 duck_stack_slot(i)) < 0) {
-                return duck_codegen_fail(error, i, "failed to write DABI64 checked arithmetic");
+                return dak_codegen_fail(error, i, "failed to write DABI64 checked arithmetic");
             }
             continue;
         }
@@ -197,12 +197,12 @@ int reaper_codegen_dak_dabi64_v1(
                 i,
                 i,
                 duck_stack_slot(i)) < 0) {
-                return duck_codegen_fail(error, i, "failed to write DABI64 checked division");
+                return dak_codegen_fail(error, i, "failed to write DABI64 checked division");
             }
             continue;
         }
 
-        return duck_codegen_fail(error, i, "IR opcode has no DABI64 x86-64 lowering");
+        return dak_codegen_fail(error, i, "IR opcode has no DABI64 x86-64 lowering");
     }
 
     if (fprintf(output,
@@ -248,17 +248,17 @@ int reaper_codegen_dak_dabi64_v1(
         "    ret\n"
         ".size dak_program, .-dak_program\n"
         ".section .note.GNU-stack,\"\",@progbits\n",
-        REAPER_DUCK_STATUS_ARITHMETIC_OVERFLOW,
-        REAPER_DUCK_STATUS_DIVISION_BY_ZERO,
-        REAPER_DUCK_STATUS_INVALID_POINTER,
-        REAPER_DUCK_STATUS_BAD_ALIGNMENT,
-        REAPER_DUCK_STATUS_INVALID_POINTER,
-        REAPER_DUCK_STATUS_BAD_MAGIC,
-        REAPER_DUCK_STATUS_VERSION_MISMATCH,
-        REAPER_DUCK_STATUS_BAD_FRAME_SIZE,
-        REAPER_DUCK_STATUS_INVALID_FLAGS,
-        REAPER_DUCK_STATUS_BAD_ARGUMENT_LAYOUT) < 0 || ferror(output)) {
-        return duck_codegen_fail(error, module->length - 1U, "failed to finish DABI64 assembly output");
+        REAPER_DAK_STATUS_ARITHMETIC_OVERFLOW,
+        REAPER_DAK_STATUS_DIVISION_BY_ZERO,
+        REAPER_DAK_STATUS_INVALID_POINTER,
+        REAPER_DAK_STATUS_BAD_ALIGNMENT,
+        REAPER_DAK_STATUS_INVALID_POINTER,
+        REAPER_DAK_STATUS_BAD_MAGIC,
+        REAPER_DAK_STATUS_VERSION_MISMATCH,
+        REAPER_DAK_STATUS_BAD_FRAME_SIZE,
+        REAPER_DAK_STATUS_INVALID_FLAGS,
+        REAPER_DAK_STATUS_BAD_ARGUMENT_LAYOUT) < 0 || ferror(output)) {
+        return dak_codegen_fail(error, module->length - 1U, "failed to finish DABI64 assembly output");
     }
 
     return 1;
