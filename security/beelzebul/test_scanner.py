@@ -145,4 +145,18 @@ jobs:
         findings=[];policy=validate_policy(Path(__file__).resolve().parents[2],findings)
         self.assertEqual(policy.get("codex"),"BEELZEBUL-66")
         self.assertFalse([x for x in findings if x["rule_id"]=="G01"])
+
+    def test_shared_scanner_contract_version(self):
+        self.assertEqual(VERSION, "1.1.0")
+
+    def test_federation_compares_only_shared_core_artifacts(self):
+        self.assertIn("security/beelzebul/scanner.py", FEDERATION_FILES)
+        self.assertIn("security/beelzebul/test_scanner.py", FEDERATION_FILES)
+        self.assertIn("security/beelzebul.v1.json", FEDERATION_FILES)
+        self.assertIn("schemas/beelzebul.security.v1.schema.json", FEDERATION_FILES)
+        self.assertNotIn("docs/BEELZEBUL.md", FEDERATION_FILES)
+        self.assertNotIn(".github/workflows/beelzebul.yml", FEDERATION_FILES)
+        self.assertIn("docs/BEELZEBUL.md", ADAPTER_FILES)
+        self.assertIn(".github/workflows/beelzebul.yml", ADAPTER_FILES)
+
 if __name__=="__main__":unittest.main()

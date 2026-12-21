@@ -60,6 +60,13 @@ class ArithmeticOperationsTests(unittest.TestCase):
             with self.assertRaises((TypeError, ValueError, OverflowError)):
                 call()
 
+    def test_natural_capacity_exceeds_legacy_collection_and_integer_ceilings(self):
+        large_integer = 1 << 5000
+        self.assertEqual(multiply(large_integer, 1), large_integer)
+        self.assertEqual(product([1] * 100_001), 1)
+        self.assertEqual(len(expand([7], 100_001)), 100_001)
+        self.assertEqual(len(cartesianize(range(317), range(317))), 100_489)
+
     def test_runtime_builtins_are_exposed(self):
         output = []
         Interpreter(output=output.append).run("""

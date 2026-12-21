@@ -1,0 +1,594 @@
+# Reaper-authored x86-64 System V ELF machine-code backend.
+import "lexer.rpr" as lexer
+import "parser.rpr" as parser
+# First native profile:
+#   constant i64 expression -> movabs rax, imm64 ; ret
+# The object writer serializes these bytes directly. No textual Assembly,
+# generated C, assembler or foreign compiler is used.
+
+import "type_platform.rpr"
+import "elf64_writer.rpr" as elf64
+import "sha256.rpr" as sha256
+
+export x64_codegen_error(code, message, line, column) {
+    yield ["ERROR", code, message, line, column]
+}
+
+export x64_i64_valid(value) {
+    yield kind(value) == "number" and value % 1 == 0 and
+          value >= -9223372036854775808 and
+          value <= 9223372036854775807
+}
+
+export x64_parse_i64(text_value, negative) {
+    when kind(text_value) != "text" or size(text_value) == 0 {
+        yield ["ERROR", "RPR-X64-0001", "integer literal must be non-empty decimal text"]
+    }
+    vary magnitude := 0
+    vary index := 0
+    vary limit := 9223372036854775807
+    when negative { change limit := 9223372036854775808 }
+    loop while index < size(text_value) {
+        make character := text_value[index]
+        vary digit := -1
+        when character == "0" { change digit := 0 }
+        when character == "1" { change digit := 1 }
+        when character == "2" { change digit := 2 }
+        when character == "3" { change digit := 3 }
+        when character == "4" { change digit := 4 }
+        when character == "5" { change digit := 5 }
+        when character == "6" { change digit := 6 }
+        when character == "7" { change digit := 7 }
+        when character == "8" { change digit := 8 }
+        when character == "9" { change digit := 9 }
+        when digit < 0 {
+            yield ["ERROR", "RPR-X64-0002", "integer literal contains a non-decimal character"]
+        }
+        when magnitude > limit // 10 or
+             (magnitude == limit // 10 and digit > limit % 10) {
+            yield ["ERROR", "RPR-X64-0003", "integer literal is outside the signed i64 range"]
+        }
+        change magnitude := magnitude * 10 + digit
+        change index := index + 1
+    }
+    when negative { yield ["OK", 0 - magnitude] }
+    yield ["OK", magnitude]
+}
+
+export x64_eval_constant(node) {
+    when kind(node) != "list" or size(node) == 0 {
+        yield ["ERROR", "RPR-X64-0010", "expression node must be a non-empty AST list", 1, 1]
+    }
+    when node[0] == "literal" {
+        when size(node) != 5 or node[1] != "NUMBER" {
+            yield ["ERROR", "RPR-X64-0011", "native x86-64 backend accepts integer literals only", 1, 1]
+        }
+        make parsed := x64_parse_i64(node[2], false)
+        when parsed[0] != "OK" {
+            yield ["ERROR", parsed[1], parsed[2], node[3], node[4]]
+        }
+        yield ["OK", parsed[1]]
+    }
+    when node[0] == "unary" {
+        when size(node) != 5 or node[1] != "-" {
+            yield ["ERROR", "RPR-X64-0012", "native x86-64 backend supports unary minus only", 1, 1]
+        }
+        make child := node[2]
+        when kind(child) == "list" and size(child) == 5 and child[0] == "literal" and child[1] == "NUMBER" {
+            make parsed_negative := x64_parse_i64(child[2], true)
+            when parsed_negative[0] != "OK" {
+                yield ["ERROR", parsed_negative[1], parsed_negative[2], node[3], node[4]]
+            }
+            yield ["OK", parsed_negative[1]]
+        }
+        make value := x64_eval_constant(child)
+        when value[0] != "OK" { yield value }
+        when not x64_i64_valid(0 - value[1]) {
+            yield ["ERROR", "RPR-X64-0013", "unary negation overflows signed i64", node[3], node[4]]
+        }
+        yield ["OK", 0 - value[1]]
+    }
+    when node[0] == "binary" {
+        when size(node) != 6 or
+             (node[1] != "+" and node[1] != "-" and node[1] != "*") {
+            yield ["ERROR", "RPR-X64-0014", "native x86-64 backend supports constant +, - and * expressions", 1, 1]
+        }
+        make left := x64_eval_constant(node[2])
+        when left[0] != "OK" { yield left }
+        make right := x64_eval_constant(node[3])
+        when right[0] != "OK" { yield right }
+        vary value := 0
+        when node[1] == "+" { change value := left[1] + right[1] }
+        when node[1] == "-" { change value := left[1] - right[1] }
+        when node[1] == "*" { change value := left[1] * right[1] }
+        when not x64_i64_valid(value) {
+            yield ["ERROR", "RPR-X64-0015", "constant expression overflows signed i64", node[4], node[5]]
+        }
+        yield ["OK", value]
+    }
+    yield ["ERROR", "RPR-X64-0016", "AST node is outside the native constant-expression subset", 1, 1]
+}
+
+export x64_i64_to_unsigned(value) {
+    when not x64_i64_valid(value) {
+        yield ["ERROR", "RPR-X64-0020", "machine-code immediate must be a signed i64"]
+    }
+    when value < 0 { yield ["OK", 18446744073709551616 + value] }
+    yield ["OK", value]
+}
+
+export craft x64_encode_return_i64(value) {
+    make unsigned := x64_i64_to_unsigned(value)
+    when unsigned[0] != "OK" { yield unsigned }
+    make immediate := elf64["elf64_le"](unsigned[1], 8)
+    when immediate[0] != "OK" { yield immediate }
+    # REX.W + B8+r selects MOV r64, imm64 for RAX; C3 is RET.
+    vary code := [72, 184]
+    change code := elf64["elf64_join"](code, immediate[1])
+    change code := push(code, 195)
+    yield ["OK", code]
+}
+
+craft x64_package_object(code, value, platform) {
+    make symbol := [
+        [114, 101, 97, 112, 101, 114, 95, 101, 110, 116, 114, 121],
+        0, 0, size(code), 1, 2, 0
+    ]
+    make object := elf64["elf64_write_x86_64_rel"](code, [symbol])
+    when object[0] != "OK" {
+        yield ["ERROR", object[1], object[2], 1, 1]
+    }
+    make object_verified := elf64["elf64_verify_x86_64_rel"](object[1][2])
+    when object_verified[0] != "OK" {
+        yield ["ERROR", "RPR-X64-0060", "independent ELF64 verifier rejected generated machine code: " ++ object_verified[1], 1, 1]
+    }
+    make object_digest := sha256["sha256_digest"](object[1][2])
+    when object_digest[0] != "OK" {
+        yield ["ERROR", "RPR-X64-0061", "Reaper SHA-256 failed to digest native object bytes", 1, 1]
+    }
+    yield ["OK", [
+        "REAPER_NATIVE_CODE_V1",
+        platform[1],
+        value,
+        code,
+        object[1][2],
+        "ELF64_REL_X86_64",
+        "verified",
+        object_digest[2]
+    ]]
+}
+
+craft x64_platform_check(platform) {
+    make platform_check := platform_validate(platform)
+    when not platform_check[0] {
+        yield ["ERROR", platform_check[1], platform_check[2], 1, 1]
+    }
+    when platform[2] != "x86_64" or platform[8] != "ELF" or
+         not platform_process_abi_declared(platform) {
+        yield ["ERROR", "RPR-X64-0021", "native backend requires a declared x86-64 ELF process ABI", 1, 1]
+    }
+    yield ["OK", platform]
+}
+
+export craft x64_parameter_index(parameters, name) {
+    when kind(parameters) != "list" or size(parameters) > 6 {
+        yield ["ERROR", "RPR-X64-0030", "System V AMD64 integer parameter list supports 0..6 parameters"]
+    }
+    vary found := -1
+    vary seen_names := []
+    vary index := 0
+    loop while index < size(parameters) {
+        make parameter := parameters[index]
+        when kind(parameter) != "list" or size(parameter) != 3 or
+             parameter[0] != "PARAM" or kind(parameter[1]) != "text" or
+             parameter[2] != index {
+            yield ["ERROR", "RPR-X64-0031", "parameter records must be unique, named and densely indexed"]
+        }
+        each seen in seen_names {
+            when seen == parameter[1] {
+                yield ["ERROR", "RPR-X64-0032", "parameter names must be unique"]
+            }
+        }
+        change seen_names := push(seen_names, parameter[1])
+        when parameter[1] == name { change found := index }
+        change index := index + 1
+    }
+    when found < 0 {
+        yield ["ERROR", "RPR-X64-0033", "native expression references an unknown parameter"]
+    }
+    yield ["OK", found]
+}
+
+export craft x64_encode_return_argument(index) {
+    when index == 0 { yield ["OK", [72, 137, 248, 195]] }
+    when index == 1 { yield ["OK", [72, 137, 240, 195]] }
+    when index == 2 { yield ["OK", [72, 137, 208, 195]] }
+    when index == 3 { yield ["OK", [72, 137, 200, 195]] }
+    when index == 4 { yield ["OK", [76, 137, 192, 195]] }
+    when index == 5 { yield ["OK", [76, 137, 200, 195]] }
+    yield ["ERROR", "RPR-X64-0034", "argument index is outside the System V AMD64 integer register set"]
+}
+
+export craft x64_encode_checked_binary(operator) {
+    # ABI: int reaper_entry(int64_t left, int64_t right, int64_t *out).
+    # RDI/RSI hold operands, RDX holds the caller-owned output pointer.
+    # Return 0 on success, 1 when signed arithmetic overflows.
+    vary code := [72, 137, 248]
+    when operator == "+" {
+        change code := elf64["elf64_join"](code, [72, 1, 240])
+    } otherwise {
+        when operator == "-" {
+            change code := elf64["elf64_join"](code, [72, 41, 240])
+        } otherwise {
+            when operator == "*" {
+                change code := elf64["elf64_join"](code, [72, 15, 175, 198])
+            } otherwise {
+                yield ["ERROR", "RPR-X64-0038", "checked binary backend supports +, - and *"]
+            }
+        }
+    }
+    # JO skips the six-byte success block and lands on the overflow return.
+    change code := elf64["elf64_join"](code, [
+        112, 6,
+        72, 137, 2,
+        49, 192,
+        195,
+        184, 1, 0, 0, 0,
+        195
+    ])
+    yield ["OK", code]
+}
+
+craft x64_codegen_checked_binary(expression, parameters, platform) {
+    when size(expression) != 6 or expression[0] != "binary" {
+        yield ["ERROR", "RPR-X64-0039", "expected a binary expression AST"]
+    }
+    when kind(expression[2]) != "list" or size(expression[2]) != 4 or expression[2][0] != "name" or
+         kind(expression[3]) != "list" or size(expression[3]) != 4 or expression[3][0] != "name" {
+        yield ["ERROR", "RPR-X64-0045", "checked runtime arithmetic currently requires two named arguments", expression[4], expression[5]]
+    }
+    when size(parameters) != 3 {
+        yield ["ERROR", "RPR-X64-0046", "checked native arithmetic requires left, right and output-pointer parameters"]
+    }
+    make left_index := x64_parameter_index(parameters, expression[2][1])
+    when left_index[0] != "OK" {
+        yield ["ERROR", left_index[1], left_index[2], expression[2][2], expression[2][3]]
+    }
+    make right_index := x64_parameter_index(parameters, expression[3][1])
+    when right_index[0] != "OK" {
+        yield ["ERROR", right_index[1], right_index[2], expression[3][2], expression[3][3]]
+    }
+    make output_index := x64_parameter_index(parameters, parameters[2][1])
+    when output_index[0] != "OK" {
+        yield ["ERROR", output_index[1], output_index[2], 1, 1]
+    }
+    when left_index[1] != 0 or right_index[1] != 1 or output_index[1] != 2 {
+        yield ["ERROR", "RPR-X64-0047", "native arithmetic requires operand parameters in RDI/RSI and output pointer in RDX"]
+    }
+    make encoded := x64_encode_checked_binary(expression[1])
+    when encoded[0] != "OK" {
+        yield ["ERROR", encoded[1], encoded[2], expression[4], expression[5]]
+    }
+    yield x64_package_object(
+        encoded[1],
+        ["CHECKED_I64", expression[1], expression[2][1], expression[3][1]],
+        platform
+    )
+}
+
+export craft x64_codegen_function_elf64(expression, parameters, platform) {
+    make platform_result := x64_platform_check(platform)
+    when platform_result[0] != "OK" { yield platform_result }
+    when kind(expression) != "list" or size(expression) == 0 {
+        yield ["ERROR", "RPR-X64-0035", "function expression must be an AST list", 1, 1]
+    }
+    when expression[0] == "binary" {
+        yield x64_codegen_checked_binary(expression, parameters, platform)
+    }
+    when expression[0] == "name" {
+        when size(expression) != 4 {
+            yield ["ERROR", "RPR-X64-0036", "malformed parameter reference", 1, 1]
+        }
+        make index := x64_parameter_index(parameters, expression[1])
+        when index[0] != "OK" {
+            yield ["ERROR", index[1], index[2], expression[2], expression[3]]
+        }
+        make code := x64_encode_return_argument(index[1])
+        when code[0] != "OK" { yield ["ERROR", code[1], code[2], expression[2], expression[3]] }
+        yield x64_package_object(code[1], ["ARGUMENT", index[1]], platform)
+    }
+    when size(parameters) != 0 {
+        yield ["ERROR", "RPR-X64-0037", "only direct argument-return functions are supported when parameters are declared", 1, 1]
+    }
+    yield x64_codegen_elf64(expression, platform)
+}
+
+export craft x64_codegen_elf64(expression, platform) {
+    make platform_result := x64_platform_check(platform)
+    when platform_result[0] != "OK" { yield platform_result }
+    make value := x64_eval_constant(expression)
+    when value[0] != "OK" { yield value }
+    make code := x64_encode_return_i64(value[1])
+    when code[0] != "OK" {
+        yield ["ERROR", code[1], code[2], 1, 1]
+    }
+    yield x64_package_object(code[1], value[1], platform)
+}
+
+
+export craft x64_codegen_source_function_elf64(source, parameters, platform) {
+    when kind(source) != "text" or size(source) == 0 or size(source) > 65536 {
+        yield ["ERROR", "RPR-X64-0041", "source must contain 1..65536 characters", 1, 1]
+    }
+    make tokens := lexer["tokenize"](source)
+    when kind(tokens) != "list" or size(tokens) == 0 {
+        yield ["ERROR", "RPR-X64-0042", "Reaper lexer returned an invalid token stream", 1, 1]
+    }
+    vary token_index := 0
+    loop while token_index < size(tokens) {
+        make token := tokens[token_index]
+        when kind(token) == "list" and size(token) == 4 and token[0] == "ERROR" {
+            yield ["ERROR", "RPR-X64-0043", "Reaper lexer rejected the source: " ++ token[1], token[2], token[3]]
+        }
+        change token_index := token_index + 1
+    }
+    make parsed := parser["parse_expression"](tokens)
+    when kind(parsed) != "list" or size(parsed) != 2 or parsed[0] != "OK" {
+        when kind(parsed) == "list" and size(parsed) >= 4 {
+            yield ["ERROR", "RPR-X64-0044", "Reaper parser rejected the source: " ++ parsed[1], parsed[2], parsed[3]]
+        }
+        yield ["ERROR", "RPR-X64-0044", "Reaper parser rejected the source", 1, 1]
+    }
+    yield x64_codegen_function_elf64(parsed[1], parameters, platform)
+}
+
+export craft x64_codegen_source_elf64(source, platform) {
+    when kind(source) != "text" or size(source) == 0 {
+        yield ["ERROR", "RPR-X64-0040", "source must be non-empty Reaper expression text", 1, 1]
+    }
+    when size(source) > 65536 {
+        yield ["ERROR", "RPR-X64-0041", "source exceeds the 64 KiB native expression limit", 1, 1]
+    }
+    make tokens := lexer["tokenize"](source)
+    when kind(tokens) != "list" or size(tokens) == 0 {
+        yield ["ERROR", "RPR-X64-0042", "Reaper lexer returned an invalid token stream", 1, 1]
+    }
+    vary token_index := 0
+    loop while token_index < size(tokens) {
+        make token := tokens[token_index]
+        when kind(token) == "list" and size(token) == 4 and token[0] == "ERROR" {
+            yield ["ERROR", "RPR-X64-0043", "Reaper lexer rejected the source: " ++ token[1], token[2], token[3]]
+        }
+        change token_index := token_index + 1
+    }
+    make parsed := parser["parse_expression"](tokens)
+    when kind(parsed) != "list" or size(parsed) != 2 or parsed[0] != "OK" {
+        when kind(parsed) == "list" and size(parsed) >= 4 {
+            yield ["ERROR", "RPR-X64-0044", "Reaper parser rejected the source: " ++ parsed[1], parsed[2], parsed[3]]
+        }
+        yield ["ERROR", "RPR-X64-0044", "Reaper parser rejected the source", 1, 1]
+    }
+    yield x64_codegen_elf64(parsed[1], platform)
+}
+
+
+export craft x64_codegen_exit_source_elf64(source, platform) {
+    make platform_result := x64_platform_check(platform)
+    when platform_result[0] != "OK" { yield platform_result }
+    when platform[1] != "LINUX_X86_64" {
+        yield ["ERROR", "RPR-X64-0050", "the direct syscall executable backend currently requires Linux x86-64"]
+    }
+    when kind(source) != "text" or size(source) == 0 or size(source) > 65536 {
+        yield ["ERROR", "RPR-X64-0051", "source must contain 1..65536 characters", 1, 1]
+    }
+    make tokens := lexer["tokenize"](source)
+    when kind(tokens) != "list" or size(tokens) == 0 {
+        yield ["ERROR", "RPR-X64-0052", "Reaper lexer returned an invalid token stream", 1, 1]
+    }
+    vary token_index := 0
+    loop while token_index < size(tokens) {
+        make token := tokens[token_index]
+        when kind(token) == "list" and size(token) == 4 and token[0] == "ERROR" {
+            yield ["ERROR", "RPR-X64-0053", "Reaper lexer rejected the source: " ++ token[1], token[2], token[3]]
+        }
+        change token_index := token_index + 1
+    }
+    make parsed := parser["parse_expression"](tokens)
+    when kind(parsed) != "list" or size(parsed) != 2 or parsed[0] != "OK" {
+        when kind(parsed) == "list" and size(parsed) >= 4 {
+            yield ["ERROR", "RPR-X64-0054", "Reaper parser rejected the source: " ++ parsed[1], parsed[2], parsed[3]]
+        }
+        yield ["ERROR", "RPR-X64-0054", "Reaper parser rejected the source", 1, 1]
+    }
+    make value := x64_eval_constant(parsed[1])
+    when value[0] != "OK" { yield value }
+    when value[1] < 0 or value[1] > 255 {
+        yield ["ERROR", "RPR-X64-0055", "Linux process exit expressions must evaluate to an integer in 0..255"]
+    }
+    make executable := elf64["elf64_write_x86_64_exit_exec"](value[1])
+    when executable[0] != "OK" {
+        yield ["ERROR", executable[1], executable[2], 1, 1]
+    }
+    make verified := elf64["elf64_verify_x86_64_exit_exec"](executable[1][4])
+    when verified[0] != "OK" {
+        yield ["ERROR", verified[1], verified[2], 1, 1]
+    }
+    make executable_digest := sha256["sha256_digest"](executable[1][4])
+    when executable_digest[0] != "OK" {
+        yield ["ERROR", "RPR-X64-0062", "Reaper SHA-256 failed to digest executable bytes", 1, 1]
+    }
+    yield ["OK", [
+        "REAPER_NATIVE_EXECUTABLE_V1",
+        platform[1],
+        value[1],
+        executable[1][4],
+        verified[1],
+        "verified",
+        executable_digest[2]
+    ]]
+}
+craft x64_ascii_byte(character) {
+    when character == "\n" { yield ["OK", 10] }
+    when character == "\r" { yield ["OK", 13] }
+    when character == "\t" { yield ["OK", 9] }
+    when character == " " { yield ["OK", 32] }
+    when character == "!" { yield ["OK", 33] }
+    when character == "\"" { yield ["OK", 34] }
+    when character == "#" { yield ["OK", 35] }
+    when character == "$" { yield ["OK", 36] }
+    when character == "%" { yield ["OK", 37] }
+    when character == "&" { yield ["OK", 38] }
+    when character == "'" { yield ["OK", 39] }
+    when character == "(" { yield ["OK", 40] }
+    when character == ")" { yield ["OK", 41] }
+    when character == "*" { yield ["OK", 42] }
+    when character == "+" { yield ["OK", 43] }
+    when character == "," { yield ["OK", 44] }
+    when character == "-" { yield ["OK", 45] }
+    when character == "." { yield ["OK", 46] }
+    when character == "/" { yield ["OK", 47] }
+    when character == "0" { yield ["OK", 48] }
+    when character == "1" { yield ["OK", 49] }
+    when character == "2" { yield ["OK", 50] }
+    when character == "3" { yield ["OK", 51] }
+    when character == "4" { yield ["OK", 52] }
+    when character == "5" { yield ["OK", 53] }
+    when character == "6" { yield ["OK", 54] }
+    when character == "7" { yield ["OK", 55] }
+    when character == "8" { yield ["OK", 56] }
+    when character == "9" { yield ["OK", 57] }
+    when character == ":" { yield ["OK", 58] }
+    when character == ";" { yield ["OK", 59] }
+    when character == "<" { yield ["OK", 60] }
+    when character == "=" { yield ["OK", 61] }
+    when character == ">" { yield ["OK", 62] }
+    when character == "?" { yield ["OK", 63] }
+    when character == "@" { yield ["OK", 64] }
+    when character == "A" { yield ["OK", 65] }
+    when character == "B" { yield ["OK", 66] }
+    when character == "C" { yield ["OK", 67] }
+    when character == "D" { yield ["OK", 68] }
+    when character == "E" { yield ["OK", 69] }
+    when character == "F" { yield ["OK", 70] }
+    when character == "G" { yield ["OK", 71] }
+    when character == "H" { yield ["OK", 72] }
+    when character == "I" { yield ["OK", 73] }
+    when character == "J" { yield ["OK", 74] }
+    when character == "K" { yield ["OK", 75] }
+    when character == "L" { yield ["OK", 76] }
+    when character == "M" { yield ["OK", 77] }
+    when character == "N" { yield ["OK", 78] }
+    when character == "O" { yield ["OK", 79] }
+    when character == "P" { yield ["OK", 80] }
+    when character == "Q" { yield ["OK", 81] }
+    when character == "R" { yield ["OK", 82] }
+    when character == "S" { yield ["OK", 83] }
+    when character == "T" { yield ["OK", 84] }
+    when character == "U" { yield ["OK", 85] }
+    when character == "V" { yield ["OK", 86] }
+    when character == "W" { yield ["OK", 87] }
+    when character == "X" { yield ["OK", 88] }
+    when character == "Y" { yield ["OK", 89] }
+    when character == "Z" { yield ["OK", 90] }
+    when character == "[" { yield ["OK", 91] }
+    when character == "\\" { yield ["OK", 92] }
+    when character == "]" { yield ["OK", 93] }
+    when character == "^" { yield ["OK", 94] }
+    when character == "_" { yield ["OK", 95] }
+    when character == "`" { yield ["OK", 96] }
+    when character == "a" { yield ["OK", 97] }
+    when character == "b" { yield ["OK", 98] }
+    when character == "c" { yield ["OK", 99] }
+    when character == "d" { yield ["OK", 100] }
+    when character == "e" { yield ["OK", 101] }
+    when character == "f" { yield ["OK", 102] }
+    when character == "g" { yield ["OK", 103] }
+    when character == "h" { yield ["OK", 104] }
+    when character == "i" { yield ["OK", 105] }
+    when character == "j" { yield ["OK", 106] }
+    when character == "k" { yield ["OK", 107] }
+    when character == "l" { yield ["OK", 108] }
+    when character == "m" { yield ["OK", 109] }
+    when character == "n" { yield ["OK", 110] }
+    when character == "o" { yield ["OK", 111] }
+    when character == "p" { yield ["OK", 112] }
+    when character == "q" { yield ["OK", 113] }
+    when character == "r" { yield ["OK", 114] }
+    when character == "s" { yield ["OK", 115] }
+    when character == "t" { yield ["OK", 116] }
+    when character == "u" { yield ["OK", 117] }
+    when character == "v" { yield ["OK", 118] }
+    when character == "w" { yield ["OK", 119] }
+    when character == "x" { yield ["OK", 120] }
+    when character == "y" { yield ["OK", 121] }
+    when character == "z" { yield ["OK", 122] }
+    when character == "{" { yield ["OK", 123] }
+    when character == "|" { yield ["OK", 124] }
+    when character == "}" { yield ["OK", 125] }
+    when character == "~" { yield ["OK", 126] }
+    yield ["ERROR", "RPR-X64-0070", "native print executable supports ASCII text only"]
+}
+
+export craft x64_text_to_ascii_bytes(message) {
+    when kind(message) != "text" or size(message) == 0 or size(message) > 1048576 {
+        yield ["ERROR", "RPR-X64-0071", "print message must contain 1..1048576 characters"]
+    }
+    vary bytes := []
+    vary index := 0
+    loop while index < size(message) {
+        make item := x64_ascii_byte(message[index])
+        when item[0] != "OK" { yield item }
+        change bytes := push(bytes, item[1])
+        change index := index + 1
+    }
+    yield ["OK", bytes]
+}
+
+export craft x64_codegen_print_source_elf64(source, exit_code, platform) {
+    make platform_result := x64_platform_check(platform)
+    when platform_result[0] != "OK" { yield platform_result }
+    when platform[1] != "LINUX_X86_64" {
+        yield ["ERROR", "RPR-X64-0072", "native print executable requires Linux x86-64"]
+    }
+    when kind(source) != "text" or size(source) == 0 or size(source) > 65536 {
+        yield ["ERROR", "RPR-X64-0073", "source must contain 1..65536 characters", 1, 1]
+    }
+    make tokens := lexer["tokenize"](source)
+    when kind(tokens) != "list" or size(tokens) == 0 {
+        yield ["ERROR", "RPR-X64-0074", "Reaper lexer returned an invalid token stream", 1, 1]
+    }
+    vary token_index := 0
+    loop while token_index < size(tokens) {
+        make token := tokens[token_index]
+        when kind(token) == "list" and size(token) == 4 and token[0] == "ERROR" {
+            yield ["ERROR", "RPR-X64-0075", "Reaper lexer rejected the source: " ++ token[1], token[2], token[3]]
+        }
+        change token_index := token_index + 1
+    }
+    make parsed := parser["parse_expression"](tokens)
+    when kind(parsed) != "list" or size(parsed) != 2 or parsed[0] != "OK" {
+        yield ["ERROR", "RPR-X64-0076", "Reaper parser rejected the source", 1, 1]
+    }
+    when kind(parsed[1]) != "list" or size(parsed[1]) != 5 or
+         parsed[1][0] != "literal" or parsed[1][1] != "STRING" {
+        yield ["ERROR", "RPR-X64-0077", "native print backend accepts a Reaper string literal only", 1, 1]
+    }
+    make message := x64_text_to_ascii_bytes(parsed[1][2])
+    when message[0] != "OK" { yield ["ERROR", message[1], message[2], parsed[1][3], parsed[1][4]] }
+    make executable := elf64["elf64_write_x86_64_print_exit_exec"](message[1], exit_code)
+    when executable[0] != "OK" { yield ["ERROR", executable[1], executable[2], 1, 1] }
+    make verified := elf64["elf64_verify_x86_64_print_exit_exec"](executable[1][5])
+    when verified[0] != "OK" { yield ["ERROR", verified[1], verified[2], 1, 1] }
+    make digest := sha256["sha256_digest"](executable[1][5])
+    when digest[0] != "OK" { yield ["ERROR", "RPR-X64-0078", "Reaper SHA-256 failed on print executable", 1, 1] }
+    yield ["OK", [
+        "REAPER_NATIVE_PRINT_EXECUTABLE_V1",
+        platform[1],
+        parsed[1][2],
+        message[1],
+        executable[1][5],
+        verified[1],
+        digest[2],
+        "verified"
+    ]]
+}

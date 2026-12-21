@@ -1,0 +1,18 @@
+# Reaper-native repository rule engine entry point.
+# Input JSON is a five-element array:
+# [files, rules, templates, repository_context, settings].
+# Output is a deterministic dry-run plan. Host adapters own filesystem/GitHub I/O.
+
+import "domain.rpr" as rules
+
+make input_path := ask("Path to repository snapshot JSON: ")
+make input := read_json(input_path)
+make plan := rules["rpr_build_plan"](input[0], input[1], input[2], input[3], input[4])
+make summary := rules["rpr_plan_summary"](plan)
+
+emit "REAPER_REPO_RULE_ENGINE_V1"
+emit summary
+
+make output_path := ask("Path for plan JSON output: ")
+make saved := write_json(output_path, plan)
+emit "Plan saved: " ++ saved

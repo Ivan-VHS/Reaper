@@ -1,0 +1,12 @@
+# CI state is never inferred from a missing or stale status.
+craft chatgpt_ci_states() {
+    yield ["success", "failure", "cancelled", "timed_out", "queued", "in_progress", "missing", "stale", "unknown"]
+}
+
+craft chatgpt_ci_failure_dimensions() {
+    yield ["failing_job", "failing_step", "toolchain", "target", "test_name", "first_actionable_error", "retryability", "regression_range"]
+}
+
+craft chatgpt_ci_success_requires_completed_checks() {
+    yield true
+}

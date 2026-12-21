@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse, json, math, os, re, subprocess, sys
 from pathlib import Path
 from typing import Any
-VERSION="1.0.0"
+VERSION="1.1.0"
 SEVERITY_WEIGHT={"critical":25,"high":12,"medium":5,"low":1}
 SEVERITY_RANK={"critical":4,"high":3,"medium":2,"low":1}
 TEXT_SUFFIXES={".py",".pyi",".c",".h",".cc",".cpp",".cxx",".hpp",".js",".jsx",".ts",".tsx",".go",".rs",".java",".cs",".rb",".php",".sh",".ps1",".yml",".yaml",".json",".toml",".ini",".cfg",".conf",".properties",".xml",".html",".css",".sql",".md",".txt",".cmake",".gradle",".lock"}

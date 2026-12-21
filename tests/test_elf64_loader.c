@@ -129,8 +129,45 @@ static void test_initial_stack(void) {
                   "MODE=dak") == 0);
 }
 
+
+static void test_initial_stack_capacity_is_derived_from_storage(void) {
+    enum { ARGUMENT_COUNT = 300 };
+    uint8_t storage[4096] = {0};
+    const char *arguments[ARGUMENT_COUNT];
+    for (size_t i = 0u; i < ARGUMENT_COUNT; ++i) arguments[i] = "x";
+
+    ReaperElf64StackInput input = {
+        arguments, ARGUMENT_COUNT, NULL, 0u,
+        0x71000000u, 0x401000u, 4096u
+    };
+    ReaperElf64InitialStack stack;
+    ReaperElf64Error error;
+    assert(reaper_elf64_build_initial_stack(
+        storage, sizeof storage, &input, &stack, &error
+    ) == REAPER_ELF64_OK);
+
+    uint64_t argc = 0u;
+    uint64_t argv_end = 1u;
+    const size_t argc_offset =
+        (size_t)(stack.argc_address - input.virtual_base);
+    const size_t argv_end_offset =
+        (size_t)(stack.argv_address - input.virtual_base) +
+        (size_t)ARGUMENT_COUNT * sizeof(uint64_t);
+    memcpy(&argc, storage + argc_offset, sizeof argc);
+    memcpy(&argv_end, storage + argv_end_offset, sizeof argv_end);
+    assert(argc == ARGUMENT_COUNT);
+    assert(argv_end == 0u);
+
+    /* Capacity is constrained by the supplied stack, not a fixed item cap. */
+    input.argc = 1024u;
+    assert(reaper_elf64_build_initial_stack(
+        storage, sizeof storage, &input, &stack, &error
+    ) == REAPER_ELF64_RANGE_ERROR);
+}
+
 int main(void) {
     test_elf_load_plan_and_apply();
     test_initial_stack();
+    test_initial_stack_capacity_is_derived_from_storage();
     return 0;
 }

@@ -1,4 +1,4 @@
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="../../assets/readme/hero-banner-dark.svg"><source media="(prefers-color-scheme: light)" srcset="../../assets/readme/hero-banner-light.svg"><img src="../../assets/readme/hero-banner-light.svg" alt="Інструменти мови Reaper" width="720"></picture></p>
+<p align="center"><img src="../../assets/readme/hero-banner-dark.svg" alt="Інструменти мови Reaper" width="720"></p>
 
 # Підтримка мов Reaper у Visual Studio Code
 
