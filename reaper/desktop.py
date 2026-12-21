@@ -28,6 +28,7 @@ from reaper.parser import parse
 from reaper.runtime import Interpreter
 from reaper.debugger import DebuggerStopped, RuntimeDebugger
 from reaper.plugins import PluginError, PluginManager
+from reaper.products import list_products
 from reaper.ide_support import SOURCE_EXTENSIONS, highlight_spans, iter_project_entries, normalize_diagnostics
 from reaper.language_service import LanguageService
 from reaper.codex66 import export_json as export_codex66_json
@@ -639,8 +640,10 @@ class ReaperStudio(tk.Tk):
              "Capability-gated host path", "Открыть GPU API", lambda: self._open_workspace_source("backend/game_gpu.rpr")),
             ("Audio Device", "Контракты устройств и потоков. Реальные callbacks, clocking и PCM I/O принадлежат платформенному host.",
              "Host adapter boundary", "Открыть Audio API", lambda: self._open_workspace_source("backend/game_audio_device.rpr")),
-            ("Input & Network", "Focused input policy, network session envelopes и replay sequencing без ambient-доступа к ОС.",
-             "Provider-backed contracts", "Открыть Input API", lambda: self._open_workspace_source("backend/game_input_service.rpr")),
+            ("Focused Input", "Проверка событий клавиатуры/контроллера только для активной поверхности и с учётом focus generation.",
+             "Host input adapter boundary", "Открыть Input API", lambda: self._open_workspace_source("backend/game_input_service.rpr")),
+            ("Network & Replay", "Ограниченные сетевые сессии, sequence validation и replay policy через системный host.",
+             "Capability-gated network path", "Открыть Network API", lambda: self._open_workspace_source("backend/game_network_stack.rpr")),
             ("Native Mechanisms Tests", "Проверочные сценарии для физики, GPU, аудио, input, network и durable snapshot contracts.",
              "Executable Reaper fixture", "Открыть тесты", lambda: self._open_workspace_source("tests/game_native_mechanisms.rpr")),
             ("Game Logic Tests", "Позитивные и негативные проверки игрового API, ограничений, геометрии и deterministic logic.",
@@ -649,6 +652,8 @@ class ReaperStudio(tk.Tk):
              "Policy / roadmap", "Открыть roadmap", lambda: self._open_workspace_source("backend/game_engine_roadmap_100.rpr")),
             ("HYR Runtime", "Отдельная embeddable C17 2D runtime-библиотека. Открыть её архитектуру или просмотреть исходное дерево.",
              "Separate engine runtime", "Открыть HYR README", lambda: self._open_workspace_source("hyr/README.md")),
+            ("HYR Source Tree", "Переключает дерево проекта на исходный каталог HYR; редактор и открытая вкладка сохраняются.",
+             "Project browser integration", "Открыть каталог HYR", lambda: self._open_workspace_folder("hyr")),
         ))
 
     def _build_visual_workspace(self, page: ttk.Frame) -> None:
@@ -711,8 +716,8 @@ class ReaperStudio(tk.Tk):
             return
         if not self._confirm_discard():
             return
-        self._load_file(path)
         self.switch_workspace("ide")
+        self._load_file(path)
 
     def _open_workspace_folder(self, relative_path: str) -> None:
         path = (Path(__file__).resolve().parents[1] / relative_path).resolve()
