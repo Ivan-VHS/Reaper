@@ -121,19 +121,19 @@ class FoundationalFrameworksSixteenToTwentyTests(unittest.TestCase):
     def test_kernel_adapter_and_request_match_host_capability(self) -> None:
         self.assertEqual(
             self.run_expression(
-                'runtime["kernel_validate_adapter"]([1, "duck-host", "trusted-host", ["FS_READ", "CLOCK"]])'
+                'runtime["kernel_validate_adapter"]([1, "dak-host", "trusted-host", ["FS_READ", "CLOCK"]])'
             ),
             ["true"],
         )
         self.assertEqual(
             self.run_expression(
-                'runtime["kernel_validate_adapter"]([2, "duck-host", "trusted-host", ["FS_READ"]])'
+                'runtime["kernel_validate_adapter"]([2, "dak-host", "trusted-host", ["FS_READ"]])'
             ),
             ["false"],
         )
         self.assertEqual(
             self.run_expression(
-                'runtime["kernel_validate_adapter"]([1.5, "duck-host", "trusted-host", ["FS_READ"]])'
+                'runtime["kernel_validate_adapter"]([1.5, "dak-host", "trusted-host", ["FS_READ"]])'
             ),
             ["false"],
         )
