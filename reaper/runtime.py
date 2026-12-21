@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import re
+import time
 from datetime import datetime
 from dataclasses import dataclass, field
 from typing import Any, Callable
@@ -12,6 +13,7 @@ from . import algebra
 from . import embedded
 
 from .errors import ExecutionLimitError, ReaperRuntimeError
+from .system_functions import OverrideAuthority, ReaperSystemFunctions, WorkerBudgetExceeded
 from .fixed_width import fixed_integer_bounds, fixed_integer_fits, is_fixed_integer_type
 from .mood import result_contract_expectation
 
@@ -260,6 +262,7 @@ class Interpreter:
         capsule_root: str | Path | None = None,
         max_capsule_bytes: int = 8 * 1024 * 1024,
         max_capsule_snapshots: int = 16,
+        override_authority: OverrideAuthority | None = None,
     ) -> None:
         if (
             max_steps < 1
@@ -291,7 +294,10 @@ class Interpreter:
         )
         self.debugger = debugger
         self.consent_authority = consent_authority
-        self.system_functions = ReaperSystemFunctions(self)
+        self._worker_budgets: list[dict[str, int]] = []
+        self.system_functions = ReaperSystemFunctions(
+            self, override_authority=override_authority
+        )
         self.capsules = (
             CapsuleStore(
                 capsule_root,
@@ -333,6 +339,7 @@ class Interpreter:
         if engine not in {"treewalk", "vm"}:
             raise ValueError("engine must be 'treewalk' or 'vm'")
         self.filename = filename
+        self.steps = 0
         tree = parse(source, filename, syntax=syntax)
         root = self.module_loader.begin_root(filename)
         try:
@@ -352,8 +359,6 @@ class Interpreter:
             return self._execute_block(tree, self.globals, create_scope=False)
         except _ReturnSignal as signal:
             raise ReaperRuntimeError(f"{filename}: yield/return can only be used inside a craft function") from signal
-        except _BreakSignal as signal:
-            raise ReaperRuntimeError(f"{filename}: break can only be used inside a loop") from signal
         except _ContinueSignal as signal:
             raise ReaperRuntimeError(f"{filename}: continue can only be used inside a loop") from signal
         finally:
@@ -961,9 +966,7 @@ class Interpreter:
                         self._execute_block(callee.body, local, create_scope=False)
                     )
                 except _ReturnSignal as signal:
-                    result = self.memory.track(signal.value)
-                except _BreakSignal as signal:
-                    raise self._error(token, "break cannot cross a function boundary") from signal
+                    return self.memory.track(signal.value)
                 except _ContinueSignal as signal:
                     raise self._error(token, "continue cannot cross a function boundary") from signal
                 return self._enforce_mood_contract(callee.name, callee.mood, result, token)
