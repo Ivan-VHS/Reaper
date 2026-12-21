@@ -72,6 +72,13 @@ def is_finite_value(value: Any) -> bool:
     return _is_register_number(value)
 
 
+def is_finite_value(value: Any) -> bool:
+    """Return whether value is a finite numeric scalar (booleans are not numbers here)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    return not isinstance(value, float) or math.isfinite(value)
+
+
 @dataclass(slots=True)
 class Binding:
     value: Any

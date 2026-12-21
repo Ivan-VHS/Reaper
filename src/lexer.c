@@ -811,7 +811,8 @@ int reaper_lex(
                     (size_t)(cursor - source) + 1u,
                     line,
                     column,
-                    &token_limit_exceeded)) {
+                    &token_limit_exceeded
+                )) {
                 goto out_of_memory;
             }
 
@@ -930,7 +931,8 @@ int reaper_lex(
                     (size_t)(cursor - source),
                     string_line,
                     string_column,
-                    &token_limit_exceeded)) {
+                    &token_limit_exceeded
+                )) {
                 free(decoded);
                 goto out_of_memory;
             }
@@ -968,7 +970,8 @@ int reaper_lex(
                     (size_t)(cursor - source),
                     line,
                     number_column,
-                    &token_limit_exceeded)) {
+                    &token_limit_exceeded
+                )) {
                 goto out_of_memory;
             }
 
@@ -1010,7 +1013,8 @@ int reaper_lex(
                     (size_t)(cursor - source),
                     line,
                     identifier_column,
-                    &token_limit_exceeded)) {
+                    &token_limit_exceeded
+                )) {
                 goto out_of_memory;
             }
 
@@ -1039,11 +1043,16 @@ int reaper_lex(
             if (!starts_structural_punctuation(cursor[0]) &&
                 reaper_token_catalog_lookup(candidate) != NULL) {
                 if (!append_token(
-                        out, REAPER_TOK_CATALOG_OPERATOR, cursor, 3u,
-                        (size_t)(cursor - source), (size_t)(cursor - source) + 3u,
-                        line, operator_column,
-                        (size_t)(cursor - source), (size_t)(cursor - source) + 3u,
-                        &token_limit_exceeded)) {
+                    out,
+                    REAPER_TOK_CATALOG_OPERATOR,
+                    cursor,
+                    3u,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + 3u,
+                    line,
+                    operator_column,
+                    &token_limit_exceeded
+                )) {
                     goto out_of_memory;
                 }
                 cursor += 3;
@@ -1061,13 +1070,12 @@ int reaper_lex(
                     REAPER_TOK_OPERATOR,
                     cursor,
                     operator_length,
-                    operator_start_offset,
-                    operator_start_offset + operator_length,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + operator_length,
                     line,
                     operator_column,
-                    operator_start_offset,
-                    operator_start_offset + operator_length,
-                    &token_limit_exceeded)) {
+                    &token_limit_exceeded
+                )) {
                 goto out_of_memory;
             }
 
@@ -1086,9 +1094,8 @@ int reaper_lex(
                     (size_t)(cursor - source) + 2u,
                     line,
                     operator_column,
-                    (size_t)(cursor - source),
-                    (size_t)(cursor - source) + 2u,
-                    &token_limit_exceeded)) {
+                    &token_limit_exceeded
+                )) {
                 goto out_of_memory;
             }
 
@@ -1112,9 +1119,8 @@ int reaper_lex(
                     (size_t)(cursor - source) + 1u,
                     line,
                     operator_column,
-                    (size_t)(cursor - source),
-                    (size_t)(cursor - source) + 1u,
-                    &token_limit_exceeded)) {
+                    &token_limit_exceeded
+                )) {
                 goto out_of_memory;
             }
 
@@ -1128,17 +1134,16 @@ int reaper_lex(
     }
 
     if (!append_token(
-            out,
-            REAPER_TOK_EOF,
-            "",
-            0u,
-            source_bytes,
-            source_bytes,
-            line,
-            column,
-            source_bytes,
-            source_bytes,
-            &token_limit_exceeded)) {
+                    out,
+                    REAPER_TOK_EOF,
+                    "",
+                    0u,
+                    source_bytes,
+                    source_bytes,
+                    line,
+                    column,
+                    &token_limit_exceeded
+                )) {
         goto out_of_memory;
     }
 
@@ -1203,4 +1208,3 @@ const char *reaper_token_kind_name(ReaperTokenKind kind)
         return "UNKNOWN";
     }
 }
-

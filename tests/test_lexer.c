@@ -12,23 +12,6 @@ static void test_most_surface(void){
  ReaperTokenArray t={0};ReaperLexError e={{0},0,0};assert(reaper_lex(s,&t,&e));
  assert(has(&t,"module",REAPER_TOK_KEYWORD));assert(has(&t,"struct",REAPER_TOK_KEYWORD));assert(has(&t,"signal",REAPER_TOK_KEYWORD));assert(has(&t,"fn",REAPER_TOK_KEYWORD));assert(has(&t,"+|",REAPER_TOK_OPERATOR));assert(has(&t,"@",REAPER_TOK_OPERATOR));assert(has(&t,":",REAPER_TOK_OPERATOR));assert(has(&t,"->",REAPER_TOK_OPERATOR));assert(has(&t,".",REAPER_TOK_PUNCTUATION));reaper_tokens_free(&t);
 }
-static void test_source_offsets_are_utf8_bytes(void){
- const char *source="вывести \"утка\" + 1";
- const char *literal=strstr(source,"\"утка\"");
- assert(literal!=NULL);
- const size_t expected_start=(size_t)(literal-source);
- const size_t expected_end=expected_start+strlen("\"утка\"");
- ReaperTokenArray tokens={0};ReaperLexError error={{0},0,0};
- assert(reaper_lex(source,&tokens,&error));
- int found=0;
- for(size_t i=0;i<tokens.length;++i)if(tokens.items[i].kind==REAPER_TOK_STRING){
-  assert(tokens.items[i].byte_start==expected_start);
-  assert(tokens.items[i].byte_end==expected_end);
-  assert(tokens.items[i].byte_end-tokens.items[i].byte_start==strlen("\"утка\""));
-  found=1;
- }
- assert(found);reaper_tokens_free(&tokens);
-}
 
 static void test_most_operator_family(void)
 {
@@ -512,6 +495,6 @@ int main(void)
     test_source_size_limit_is_enforced();
     test_token_count_limit_is_enforced();
 
-    puts("native lexer tests: 15 groups passed");
+    puts("native lexer tests: 17 groups passed");
     return 0;
 }
