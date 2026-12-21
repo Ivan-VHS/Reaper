@@ -59,6 +59,14 @@ def assemble(module: CanonicalIR) -> BytecodeProgram:
             if instruction.op == "MAKE_FUNCTION":
                 function = argument
                 argument = (function.name, function.parameters, encode(function.code))
+            elif instruction.op == "ATTEMPT":
+                recover_name, body, recover, final = argument
+                argument = (
+                    recover_name,
+                    encode(body.code),
+                    encode(recover.code) if recover is not None else None,
+                    encode(final.code) if final is not None else None,
+                )
             result.append(BytecodeInstruction(
                 _OPCODES[instruction.op], argument, instruction.token, instruction.span
             ))

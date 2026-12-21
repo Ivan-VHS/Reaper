@@ -1,0 +1,13 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-studio-tactile-hybrid-ui-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "domain-integration-engineering",
+  "primary_language": "python",
+  "selected_languages": [
+    "c",
+    "python"
+  ],
+  "rationale": "Python owns the existing Tk desktop host and UI policy; C17 adds a bounded, tested aspect-fit geometry primitive shared by native UI surfaces."
+}

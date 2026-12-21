@@ -194,6 +194,39 @@ class _Lowerer:
             for _ in range(self.scope_depth - base_scope_depth):
                 self.emit("EXIT_SCOPE", None, node.token)
             self.emit("JUMP", target, node.token)
+        elif node.kind == "throw":
+            if len(children) != 1:
+                raise IRVerificationError("THROW requires exactly one value expression")
+            self.expression(children[0])
+            self.emit("THROW", None, node)
+        elif node.kind == "attempt":
+            recover_name, has_recover, has_final = node.value
+            cursor = 1
+            recover_block = children[cursor] if has_recover else None
+            if has_recover:
+                cursor += 1
+            final_block = children[cursor] if has_final else None
+
+            def lower_attempt_block(block: Node | None, label: str) -> IRFunction | None:
+                if block is None:
+                    return None
+                nested = _Lowerer(self.source_name)
+                nested.statements(block.children)
+                return IRFunction(
+                    label,
+                    (),
+                    tuple(nested.code),
+                    span=getattr(block, "span", None),
+                )
+
+            body_code = lower_attempt_block(children[0], "attempt_body")
+            recover_code = lower_attempt_block(recover_block, "attempt_recover")
+            final_code = lower_attempt_block(final_block, "attempt_finally")
+            self.emit(
+                "ATTEMPT",
+                (recover_name, body_code, recover_code, final_code),
+                node,
+            )
         elif node.kind == "expression":
             self.expression(children[0])
             self.emit("POP", None, node)
@@ -229,6 +262,10 @@ class _Lowerer:
             for item in children:
                 self.expression(item)
             self.emit("BUILD_LIST", len(children), node)
+        elif node.kind == "map":
+            for item in children:
+                self.expression(item)
+            self.emit("BUILD_MAP", len(children) // 2, node)
         elif node.kind == "index":
             self.expression(children[0])
             self.expression(children[1])
@@ -371,6 +408,11 @@ def lower(tree: Node, source_name: str = "<memory>") -> CanonicalIR:
             if instruction.op == "MAKE_FUNCTION":
                 function = instruction.argument
                 map_code(function.code, function.name)
+            elif instruction.op == "ATTEMPT":
+                _, body, recover, final = instruction.argument
+                for nested in (body, recover, final):
+                    if nested is not None:
+                        map_code(nested.code, nested.name)
 
     map_code(code, "<module>")
     module = CanonicalIR(

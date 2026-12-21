@@ -1,28 +1,60 @@
-## What changes?
+## Reaper compiler-change packet
 
-Describe the user problem and the behavior changed.
+**Branch family:** `lang/<grammar-change>` / `compiler/<pass>` / `ir/<invariant>` / `vm/<feature>` / `abi/<contract>` / `editor/<surface>`
 
-## Implementation
+**Earliest changed stage:** grammar / lexer / parser / name-resolution / typing-effects / Typed AST / G_core / verifier / optimizer / VM / backend / ABI / stdlib / editor  
+**Semantic impact:** none / additive / breaking-versioned  
+**Execution authority tested:** conformance-only / reference compatibility / bytecode VM / native backend
 
-- [ ] The change is focused and follows existing project boundaries.
-- [ ] Public interfaces and output formats remain compatible, or the breaking change is documented.
-- [ ] Unsupported platform behavior is explicit.
+### 1. Language-level result
+Explain the behavior change in source-language terms and provide a minimal valid example plus a rejected example.
 
-## Verification
+### 2. Pipeline placement
+- Source contract or semantic rule:
+- Stage(s) changed:
+- Canonical owner module:
+- Downstream stages affected:
+- Cross-repository Pytyliki contract and required merge order:
 
-- [ ] Relevant unit or regression tests were added or updated.
-- [ ] CMake build and CTest pass, where applicable.
-- [ ] README link and four-language parity checks pass.
-- [ ] CI-relevant architecture and contract checks pass.
+### 3. Representation invariants
+- [ ] Token/AST/Typed-AST changes preserve source identity, Unicode offsets, spans and SourceMap.
+- [ ] G_core changes are schema/versioned and deterministic.
+- [ ] The IR verifier defines accepted and rejected invariants.
+- [ ] Optimizations consume verified IR and re-verify their output.
+- [ ] Effects, capabilities, resource limits and ownership are explicit.
+- [ ] FFI is opt-in, version/size checked and lifetime safe.
 
-## Documentation
+### 4. Conformance packet
+| Case | Input | Expected semantic/IR result | Test/fixture |
+|---|---|---|---|
+| Positive | | | |
+| Negative | | | |
+| Boundary/resource | | | |
+| Deterministic replay | | | |
+| Source-span regression | | | |
 
-- [ ] README.md
-- [ ] README.uk.md
-- [ ] README.ru.md
-- [ ] README.zh-CN.md
-- [ ] docs/, schemas/, or project-contract.json updated where required.
+### 5. Backend truth table
+| Backend | Tested? | Evidence | Known divergence |
+|---|---|---|---|
+| Normative conformance | | | |
+| Bytecode VM | | | |
+| Native/experimental | | | |
+| Pytyliki ABI | | | |
 
-## Evidence and limitations
+Do not claim self-hosting or backend parity from reference-runtime success alone. The VM remains the execution authority until a native backend passes the same conformance suite.
 
-List commands run, results, and any remaining limitations. Do not present host-specific benchmark results as universal claims.
+### 6. Migration and delivery
+- Compatibility/schema transition:
+- Stacked PRs and merge order:
+- Rollback or feature-gating behavior:
+- [ ] No semantic authority is transferred to bootstrap code.
+- [ ] Exact head-SHA CI and independent review pass before merge.
+
+### 7. Documentation synchronization
+- Normative source/spec/grammar pages affected:
+- Reference docs, examples, diagnostics, schemas and migration notes updated:
+- README locale(s) affected, if any:
+- Documentation index/topic hub updated for new, renamed or retired pages:
+- [ ] Documented commands and examples were checked against the current implementation.
+- [ ] The relevant maturity label is accurate: specified / planned / partial / implemented / verified.
+- [ ] No documentation update is required; reason:
