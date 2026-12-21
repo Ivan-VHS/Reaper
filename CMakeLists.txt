@@ -32,6 +32,15 @@ else()
     target_compile_options(reaper_ui_extent PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+# Deterministic shared-palette sprite normalization for the game-asset host.
+add_library(reaper_sprite_forge STATIC src/sprite_forge.c)
+target_include_directories(reaper_sprite_forge PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_sprite_forge PRIVATE /W4)
+else()
+    target_compile_options(reaper_sprite_forge PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Independent C17 leaf modules with explicit public ownership boundaries.
 add_library(reaper_hardware STATIC src/hardware.c)
 target_include_directories(reaper_hardware PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -286,6 +295,11 @@ if(REAPER_BUILD_TESTS)
    target_compile_options(${target} PRIVATE -UNDEBUG)
   endif()
  endfunction()
+ add_executable(reaper-sprite-forge-tests tests/test_sprite_forge.c)
+ target_link_libraries(reaper-sprite-forge-tests PRIVATE reaper_sprite_forge)
+ reaper_enable_native_test_assertions(reaper-sprite-forge-tests)
+ add_test(NAME native-sprite-forge-v1 COMMAND reaper-sprite-forge-tests)
+
  add_executable(reaper-resource-runtime-abi-tests tests/test_resource_runtime_abi.c)
  target_include_directories(reaper-resource-runtime-abi-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
  reaper_enable_native_test_assertions(reaper-resource-runtime-abi-tests)
