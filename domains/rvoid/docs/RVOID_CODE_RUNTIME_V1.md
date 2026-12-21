@@ -26,7 +26,7 @@ python -m reaper --check domains/rvoid/examples/rvoid_code_runtime.rpr
 python -m reaper domains/rvoid/examples/rvoid_code_runtime.rpr
 ~~~
 
-Expected marker: RVOID_CODE_RUNTIME:PASS.
+Expected marker: REAPER_RVOID_CODE_RUNTIME:PASS.
 
 ## Runtime operations
 
@@ -39,6 +39,8 @@ Expected marker: RVOID_CODE_RUNTIME:PASS.
 - Enforce corpus, document, file, vocabulary, context-state, prompt, output-token and artifact-size bounds.
 
 The model is not allowed to execute generated text, run shell commands, modify project files or grant host capabilities.
+
+The bundled seed model is created locally from Reaper-owned source examples when no user-trained artifact exists. The first Studio launch does not need a network connection or a pre-installed weight file; project-specific training remains an explicit user action.
 
 ## Train from Reaper Studio
 
