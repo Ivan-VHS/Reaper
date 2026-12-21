@@ -1,0 +1,208 @@
+"""Import data-only Reaper .rpr interface declarations into RGUI projects.
+
+The importer intentionally accepts immutable top-level declarations containing
+only scalar literals and lists. It never evaluates calls, names, functions,
+imports, host effects or arbitrary Reaper expressions.
+"""
+from __future__ import annotations
+
+import argparse
+import math
+from pathlib import Path
+from typing import Any
+
+from .gui_builder_project import (
+    GuiBuilderProjectError,
+    resolve_project_layout,
+    save_project,
+    validate_project,
+)
+from .parser import parse
+
+SOURCE_SCHEMA = "reaper.gui-builder.source.v1"
+MAX_SOURCE_BYTES = 1_000_000
+MAX_LITERAL_DEPTH = 24
+MAX_LITERAL_ITEMS = 20_000
+NODE_FIELDS = (
+    "id", "parent_id", "component", "layout",
+    "x", "y", "width", "height",
+    "min_width", "min_height", "max_width", "max_height",
+    "gap", "grid_columns", "dock_edge", "visible", "enabled",
+    "text", "on_click", "event_message",
+)
+THEME_FIELDS = (
+    "canvas", "surface", "text", "muted", "accent", "border", "button_text",
+)
+
+
+class GuiBuilderRprError(ValueError):
+    """The Reaper source is not a safe RGUI interface document."""
+
+
+def _literal_value(node: Any, *, depth: int = 0, budget: list[int] | None = None) -> Any:
+    if budget is None:
+        budget = [MAX_LITERAL_ITEMS]
+    if depth > MAX_LITERAL_DEPTH:
+        raise GuiBuilderRprError("literal nesting limit exceeded")
+    budget[0] -= 1
+    if budget[0] < 0:
+        raise GuiBuilderRprError("literal item limit exceeded")
+
+    if node.kind == "literal":
+        value = node.value
+        if value is None or isinstance(value, (str, bool, int)):
+            return value
+        if isinstance(value, float) and math.isfinite(value):
+            return value
+        raise GuiBuilderRprError("unsupported scalar literal")
+    if node.kind == "list":
+        return [
+            _literal_value(child, depth=depth + 1, budget=budget)
+            for child in (node.children or [])
+        ]
+    raise GuiBuilderRprError(
+        f"executable or unresolved expression is not allowed: {node.kind}"
+    )
+
+
+def parse_rpr_declarations(source: str, filename: str = "<memory>") -> dict[str, Any]:
+    """Parse immutable, data-only top-level Reaper declarations."""
+    if not isinstance(source, str):
+        raise GuiBuilderRprError("Reaper source must be text")
+    try:
+        encoded_size = len(source.encode("utf-8"))
+    except UnicodeEncodeError as exc:
+        raise GuiBuilderRprError("Reaper source is not valid UTF-8 text") from exc
+    if encoded_size > MAX_SOURCE_BYTES:
+        raise GuiBuilderRprError("Reaper source exceeds the 1 MB import limit")
+
+    try:
+        tree = parse(source, filename)
+    except Exception as exc:
+        raise GuiBuilderRprError(f"cannot parse Reaper source: {exc}") from exc
+
+    declarations: dict[str, Any] = {}
+    for statement in tree.children or []:
+        if statement.kind != "declare":
+            raise GuiBuilderRprError(
+                f"only top-level make declarations are allowed; found {statement.kind}"
+            )
+        if not isinstance(statement.value, tuple) or len(statement.value) != 3:
+            raise GuiBuilderRprError("malformed Reaper declaration")
+        name, mutable, declared_type = statement.value
+        if mutable:
+            raise GuiBuilderRprError(f"declaration {name!r} must use immutable make")
+        if declared_type is not None:
+            raise GuiBuilderRprError(f"declaration {name!r} must not use a host-specific type")
+        if not isinstance(name, str) or not name.isascii() or not name.isidentifier():
+            raise GuiBuilderRprError("declaration names must be ASCII identifiers")
+        if name in declarations:
+            raise GuiBuilderRprError(f"duplicate declaration: {name}")
+        if not statement.children or len(statement.children) != 1:
+            raise GuiBuilderRprError(f"declaration {name!r} has no literal value")
+        declarations[name] = _literal_value(statement.children[0])
+    return declarations
+
+
+def project_from_payload(payload: Any) -> dict[str, Any]:
+    """Translate the versioned positional Reaper payload into canonical RGUI v1."""
+    if not isinstance(payload, list) or len(payload) != 7:
+        raise GuiBuilderRprError("RGUI payload must be a seven-item list")
+    source_schema, document_id, root_id, viewport, rows, metadata, colors = payload
+    if source_schema != SOURCE_SCHEMA:
+        raise GuiBuilderRprError(f"unsupported Reaper interface schema: {source_schema!r}")
+    if not isinstance(viewport, list) or len(viewport) != 2:
+        raise GuiBuilderRprError("viewport must be [width, height]")
+    if not isinstance(rows, list):
+        raise GuiBuilderRprError("nodes must be a list of node rows")
+    if not isinstance(metadata, list) or len(metadata) != 5:
+        raise GuiBuilderRprError("metadata must contain title, description, locale, theme and version")
+    if not isinstance(colors, list) or len(colors) != len(THEME_FIELDS):
+        raise GuiBuilderRprError("theme must contain exactly seven semantic color values")
+
+    nodes: list[dict[str, Any]] = []
+    for index, row in enumerate(rows):
+        if not isinstance(row, list) or len(row) != len(NODE_FIELDS):
+            raise GuiBuilderRprError(
+                f"node row {index} must contain exactly {len(NODE_FIELDS)} fields"
+            )
+        node = dict(zip(NODE_FIELDS, row))
+        node["frame"] = {
+            "x": node.pop("x"),
+            "y": node.pop("y"),
+            "width": node.pop("width"),
+            "height": node.pop("height"),
+        }
+        nodes.append(node)
+
+    project = {
+        "schema": "reaper.gui-builder.v1",
+        "document_id": document_id,
+        "root_id": root_id,
+        "viewport": {"width": viewport[0], "height": viewport[1]},
+        "nodes": nodes,
+        "metadata": dict(zip(
+            ("title", "description", "locale", "theme", "version"), metadata
+        )),
+        "theme": dict(zip(THEME_FIELDS, colors)),
+    }
+    try:
+        validate_project(project)
+        resolve_project_layout(project)
+    except (GuiBuilderProjectError, TypeError, ValueError) as exc:
+        raise GuiBuilderRprError(f"invalid RGUI project payload: {exc}") from exc
+    return project
+
+
+def project_from_rpr_source(
+    source: str, declaration: str = "collage", filename: str = "<memory>"
+) -> dict[str, Any]:
+    """Import one named RGUI payload from a data-only Reaper source file."""
+    declarations = parse_rpr_declarations(source, filename)
+    if declaration not in declarations:
+        available = ", ".join(sorted(declarations)) or "(none)"
+        raise GuiBuilderRprError(
+            f"declaration {declaration!r} was not found; available: {available}"
+        )
+    return project_from_payload(declarations[declaration])
+
+
+def load_rpr_project(
+    path: str | Path, declaration: str = "collage"
+) -> dict[str, Any]:
+    source_path = Path(path)
+    try:
+        source = source_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as exc:
+        raise GuiBuilderRprError(f"cannot read {source_path}: {exc}") from exc
+    return project_from_rpr_source(source, declaration, str(source_path))
+
+
+def main(argv: list[str] | None = None) -> int:
+    cli = argparse.ArgumentParser(
+        description="Import a data-only Reaper .rpr interface into an RGUI project"
+    )
+    cli.add_argument("source", type=Path, help="Reaper .rpr source file")
+    cli.add_argument(
+        "--name", default="collage",
+        help="top-level RGUI declaration name (default: collage)",
+    )
+    cli.add_argument(
+        "--output", type=Path,
+        help="destination .rgui.json path (default: beside the source file)",
+    )
+    args = cli.parse_args(argv)
+    try:
+        project = load_rpr_project(args.source, args.name)
+        destination = args.output or args.source.with_name(
+            f"{args.source.stem}.{args.name}.rgui.json"
+        )
+        save_project(project, destination)
+    except (GuiBuilderRprError, GuiBuilderProjectError, OSError) as exc:
+        cli.exit(2, f"reaper-gui-import: {exc}\n")
+    print(f"Imported {args.name!r} -> {destination} ({len(project['nodes'])} nodes)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
