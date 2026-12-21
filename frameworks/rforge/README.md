@@ -113,6 +113,12 @@ reaper tests/rforge/frameworks_smoke.rpr
 
 The smoke suite contains four positive/negative assertions for each framework plus four collection-level assertions (84 total). It has been authored but is not reported as passed until it runs in CI or on a Reaper runtime.
 
+## SaaS backend control-plane v1
+
+The standalone saas modules extend the Pestilence / Malady pair with tenant and subject binding, generation-bound sessions, role authorization, quota/rate admission, idempotency, job lifecycle and audit-record checks. They are tested by tests/rforge/saas_backend_tests.rpr.
+
+These are deterministic policy contracts, not a hosted service, identity provider, database, billing processor, worker queue or native sandbox. The existing Reaper backend remains loopback-local. See docs/RFORGE_SAAS_BACKEND_V1.md.
+
 ## Runtime and maturity boundaries
 
 - The source modules use the existing Reaper `.rpr` module/import/export surface.
