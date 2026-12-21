@@ -226,12 +226,15 @@ class Parser:
         if self._match("MAKE", "VARY"):
             declaration = self._previous()
             name = self._consume("IDENT", "expected a name after declaration")
-            declared_type = None
-            if self._match(":"):
-                declared_type = self._type_expression()
+            declared_type = self._type_expression() if self._match(":") else None
             self._consume(":=", "expected ':=' after the name or type annotation")
             value = self._expression()
-            return Node("declare", declaration, value=(name.value, declaration.kind == "VARY", declared_type), children=[value])
+            metadata = {"declared_type": declared_type} if declared_type is not None else None
+            return Node(
+                "declare", declaration,
+                value=(name.value, declaration.kind == "VARY"),
+                children=[value], metadata=metadata,
+            )
         if self._match("REG"):
             declaration = self._previous()
             name = self._consume("IDENT", "expected a register name after 'reg'")
@@ -473,35 +476,26 @@ class Parser:
             self._consume(")", "expected ')' after effects")
             effects = tuple(declared_effects)
 
-        previous_loop_depth = self.loop_depth
-        self.loop_depth = 0
-        try:
-            body = self._block()
-        finally:
-            self.loop_depth = previous_loop_depth
+        body = self._block()
         metadata = {
             "type_parameters": tuple(type_parameters),
             "trait_bounds": trait_bounds,
             "parameter_types": tuple(parameter_types),
             "return_type": return_type,
             "effects": effects,
-            "mood_modifiers": selected_modifiers,
-            "mood_profile": mood_profile,
         }
         return Node("function", token, value=(name.value, params), children=[body], metadata=metadata)
 
     def _type_expression(self) -> str:
-        reference_prefix = ""
-        if self._match("&"):
-            reference_prefix = "&"
-            if self._check("IDENT") and self._peek().value == "mut":
-                self._advance()
-                reference_prefix = "&mut "
+        borrowed = self._match("&")
+        mutable_borrow = False
+        if borrowed and self._check("IDENT") and self._peek().value == "mut":
+            self._advance()
+            mutable_borrow = True
 
         name = self._consume("IDENT", "expected a type name")
-        type_name = name.value
+        arguments: list[str] = []
         if self._match("<"):
-            arguments: list[str] = []
             self._skip_newlines()
             if self._check(">"):
                 raise self._error(self._peek(), "generic type arguments cannot be empty")
@@ -513,9 +507,12 @@ class Parser:
                 self._skip_newlines()
             self._consume(">", "expected '>' after generic type arguments")
 
+        type_name = name.value
         if arguments:
             type_name += "<" + ", ".join(arguments) + ">"
-        return reference_prefix + type_name
+        if borrowed:
+            type_name = ("&mut " if mutable_borrow else "&") + type_name
+        return type_name
 
     def _when(self, token: Token) -> Node:
         condition = self._expression()
