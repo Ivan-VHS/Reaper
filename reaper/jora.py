@@ -1364,6 +1364,11 @@ def _read_request(path: Path) -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    arguments = sys.argv[1:] if argv is None else argv
+    if arguments and arguments[0] in {"audit", "repair"}:
+        from .jora_quality import main as quality_main
+        return quality_main(arguments)
+
     parser = argparse.ArgumentParser(prog="reaper jora", description="Compose Reaper-first application projects.")
     commands = parser.add_subparsers(dest="command", required=True)
 
@@ -1379,7 +1384,7 @@ def main(argv: list[str] | None = None) -> int:
     build.add_argument("--output", type=Path, required=True)
     build.add_argument("--json", action="store_true")
 
-    args = parser.parse_args(argv)
+    args = parser.parse_args(arguments)
     try:
         if args.command == "catalog":
             result: Any = {"schema": "reaper.jora.component-catalog.v1", "components": list_components()}

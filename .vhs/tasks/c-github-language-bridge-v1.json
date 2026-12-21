@@ -1,0 +1,12 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "c-github-language-bridge-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "c",
+  "selected_languages": [
+    "c"
+  ],
+  "rationale": "The language gate is a bounded C17 executable with native regression tests and GitHub language inventory validation."
+}

@@ -16,6 +16,7 @@ import webbrowser
 from .engine import KontexaError, analyze_document, translate_document, DEFAULT_CHUNK_CHARS, _normalize_glossary
 from .provider import OpenAICompatibleProvider, ProviderError, TranslationCache
 from .cognition import analyze_cognition, normalize_editorial_decisions, parse_counterfactual_branches
+from .reaper_backend import backend_status, validate_translation_request
 
 APP_DIR = Path(__file__).resolve().parent
 WEB_DIR = APP_DIR / "web"
@@ -267,7 +268,19 @@ class Handler(BaseHTTPRequestHandler):
             return
         path = urlparse(self.path).path
         if path == "/api/health":
-            self._json(200, {"ok": True, "app": "Kontexa", "version": "0.2.0", "max_chars": 60000})
+            self._json(200, {"ok": True, "app": "Kontexa", "version": "0.2.0", "max_chars": 60000, "backend": backend_status(), "feature_count": 100})
+            return
+        if path == "/api/backend":
+            self._json(200, backend_status())
+            return
+        if path == "/api/features":
+            try:
+                registry = json.loads((APP_DIR / "features.v1.json").read_text(encoding="utf-8"))
+                if registry.get("schema") != "kontexa.feature-catalog.v1" or len(registry.get("features", [])) != 100:
+                    raise ValueError("feature registry contract is invalid")
+                self._json(200, registry)
+            except (OSError, ValueError, TypeError):
+                self._json(500, {"error": "Feature registry is unavailable or invalid"})
             return
         if path == "/api/cache":
             self._json(200, {"entries": self.server.jobs.cache.count()})
@@ -313,6 +326,15 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         try:
             data = self._read_json()
+            if path == "/api/preflight":
+                result = validate_translation_request({
+                    "text": data.get("text", ""),
+                    "source_lang": data.get("source_lang", "Auto-detect"),
+                    "target_lang": data.get("target_lang", "Ukrainian"),
+                    "chunk_chars": data.get("chunk_chars", DEFAULT_CHUNK_CHARS),
+                })
+                self._json(200, {"ok": True, "policy": result, "backend": backend_status()})
+                return
             if path == "/api/analyze":
                 self._json(200, analyze_document(data.get("text", ""), chunk_chars=int(data.get("chunk_chars", DEFAULT_CHUNK_CHARS))))
                 return
@@ -471,6 +493,12 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("semantic_audit must be true or false")
                 _normalize_glossary(data.get("glossary", []))
                 _normalize_editorial_decisions(data.get("editorial_decisions", []))
+                validate_translation_request({
+                    "text": text,
+                    "source_lang": source_lang,
+                    "target_lang": target_lang,
+                    "chunk_chars": chunk_chars,
+                })
 
                 job_id = self.server.jobs.create(data)
                 self._json(202, {"job_id": job_id})

@@ -1,6 +1,6 @@
 # DABI64 Process ABI v1
 
-**Status:** fixed x86-64 syscall register-frame contract and validators implemented in Reaper. DuckOS syscall entry, ring-3 transition, process switching and kernel-enforced isolation are not yet implemented.
+**Status:** fixed x86-64 syscall register-frame contract and validators implemented in Reaper. DAK syscall entry, ring-3 transition, process switching and kernel-enforced isolation are not yet implemented.
 
 ## Purpose and boundary
 
@@ -56,10 +56,10 @@ Every syscall operation must validate its own argument lengths, access direction
 
 ## Implementation gates
 
-1. DuckOS provides an owned GDT/TSS, per-CPU kernel stack and user-return path.
+1. DAK provides an owned GDT/TSS, per-CPU kernel stack and user-return path.
 2. A syscall entry stub preserves all registers, switches stacks before calling C and validates the return state before SYSRET.
 3. The task model supplies PID, address space, handle table and capability grants from kernel-owned state.
 4. The dispatcher validates operation-specific payloads, quotas, cancellation and status mapping.
 5. QEMU tests enter ring 3, exercise valid calls, reject malformed state and prove that kernel addresses and ungranted operations are inaccessible.
 
-This Reaper contract is not evidence that any of those DuckOS kernel gates are complete.
+This Reaper contract is not evidence that any of those DAK kernel gates are complete.

@@ -26,6 +26,8 @@ class SyntaxProfile:
     description: str
     experimental: bool = False
     grammar_id: str = "reaper-core-v1"
+    locale: str = "en"
+    unicode_identifiers: bool = False
 
 
 # Exact-match compatibility aliases already used by the .rpr and MOST lexer.
@@ -66,6 +68,23 @@ MOST_UK_KEYWORD_ALIASES = {
     "експорт": "export", "як": "as",
 }
 
+# KA (Код українською) is a Ukrainian-first Reaper surface profile.
+# Every alias is an exact spelling for an existing canonical token.
+KA_KEYWORD_ALIASES = {
+    "нехай": "make", "створити": "make",
+    "змінна": "vary", "змінити": "change", "оновити": "change",
+    "функція": "craft", "повернути": "yield",
+    "вивести": "emit", "надрукувати": "emit",
+    "якщо": "when", "інакше": "otherwise", "кожен": "each",
+    "для": "each", "у": "in", "в": "in",
+    "цикл": "loop", "поки": "while",
+    "істина": "true", "хиба": "false", "нічого": "nothing",
+    "і": "and", "або": "or", "не": "not",
+    "імпорт": "import", "імпортувати": "import",
+    "експорт": "export", "експортувати": "export", "як": "as",
+    "продовжити": "continue",
+}
+
 CORE_KEYWORDS = frozenset({
     "make", "vary", "change", "craft", "yield", "emit", "when",
     "otherwise", "each", "in", "loop", "while", "true", "false",
@@ -94,6 +113,9 @@ def register_syntax_profile(profile: SyntaxProfile, *, replace: bool = False) ->
     extensions = tuple(dict.fromkeys(ext.casefold() for ext in profile.extensions))
     if any(not ext.startswith(".") or ext == "." or "/" in ext or "\\" in ext for ext in extensions):
         raise SyntaxProfileError("profile extensions must be simple dotted suffixes")
+    locale = profile.locale.strip().lower()
+    if locale not in {"en", "ru", "uk", "most"}:
+        raise SyntaxProfileError("profile locale must be en, ru, uk, or most")
     aliases: dict[str, str] = {}
     for source, canonical in profile.keyword_aliases.items():
         if not isinstance(source, str) or not source or not isinstance(canonical, str) or not canonical:
@@ -103,7 +125,8 @@ def register_syntax_profile(profile: SyntaxProfile, *, replace: bool = False) ->
     frozen = SyntaxProfile(
         profile_id, version, extensions, MappingProxyType(dict(sorted(aliases.items()))),
         profile.description.strip(), bool(profile.experimental),
-        profile.grammar_id.strip() or "reaper-core-v1",
+        profile.grammar_id.strip() or "reaper-core-v1", locale,
+        bool(profile.unicode_identifiers),
     )
     with _LOCK:
         if profile_id in _PROFILES and not replace:
@@ -184,6 +207,12 @@ register_syntax_profile(SyntaxProfile(
 register_syntax_profile(SyntaxProfile(
     "most-uk", "0.1.0", (".most-uk",), MOST_UK_KEYWORD_ALIASES,
     "Ukrainian MOST surface vocabulary mapped to canonical Reaper tokens.",
+    locale="uk",
+))
+register_syntax_profile(SyntaxProfile(
+    "ka", "1.0.0", (".ka",), KA_KEYWORD_ALIASES,
+    "Ukrainian-first Reaper profile with Unicode identifiers and canonical Reaper semantics.",
+    locale="uk", unicode_identifiers=True,
 ))
 register_syntax_profile(SyntaxProfile(
     "classic", "0.1.0", (".rclass",), CLASSIC_KEYWORD_ALIASES,
