@@ -1,0 +1,78 @@
+# ReaperQualityForge v1. Deterministic UX and release evidence gates; no publishing effects.
+export make REAPER_QUALITY_FORGE_SCHEMA := "reaper.quality-forge.v1"
+export make REAPER_QUALITY_FORGE_VERSION := 1
+# Component: [id, accessible_name, focus_order, focusable, width_px, height_px, contrast_ratio, keyboard_operable].
+export craft quality_accessibility_findings(components) {
+    when kind(components) != "list" or size(components) > 512 { yield ["invalid component collection"] }
+    vary issues := []
+    vary ids := []
+    vary focus_orders := []
+    each component in components {
+        when kind(component) != "list" or size(component) != 8 {
+            change issues := push(issues, "malformed component row")
+        }
+        when kind(component) == "list" and size(component) == 8 {
+            when kind(component[0]) != "text" or size(trim(component[0])) == 0 { change issues := push(issues, "component id is missing") }
+            when kind(component[1]) != "text" or size(trim(component[1])) == 0 { change issues := push(issues, text(component[0]) ++ ": accessible name is missing") }
+            when contains(ids, component[0]) { change issues := push(issues, text(component[0]) ++ ": duplicate id") }
+            when not contains(ids, component[0]) { change ids := push(ids, component[0]) }
+            when kind(component[2]) != "number" or component[2] < 0 or component[2] % 1 != 0 { change issues := push(issues, text(component[0]) ++ ": focus order must be a non-negative integer") }
+            when kind(component[3]) != "boolean" { change issues := push(issues, text(component[0]) ++ ": focusable must be boolean") }
+            when component[3] == true {
+                when component[2] < 1 or contains(focus_orders, component[2]) { change issues := push(issues, text(component[0]) ++ ": focus order is missing or duplicated") }
+                when component[2] >= 1 and not contains(focus_orders, component[2]) { change focus_orders := push(focus_orders, component[2]) }
+                when kind(component[7]) != "boolean" or not component[7] { change issues := push(issues, text(component[0]) ++ ": keyboard operation is unavailable") }
+                when kind(component[4]) != "number" or kind(component[5]) != "number" or component[4] < 44 or component[5] < 44 {
+                    change issues := push(issues, text(component[0]) ++ ": target is below 44 by 44 px")
+                }
+            }
+            when component[3] == false and component[2] != 0 { change issues := push(issues, text(component[0]) ++ ": non-focusable item must use order zero") }
+            when kind(component[6]) != "number" or component[6] < 4.5 { change issues := push(issues, text(component[0]) ++ ": contrast is below 4.5 to 1") }
+        }
+    }
+    yield issues
+}
+export craft quality_accessibility_valid(components) {
+    yield size(quality_accessibility_findings(components)) == 0
+}
+export craft quality_performance_valid(frame_ms, frame_budget_ms, node_count, node_budget, memory_kb, memory_budget_kb) {
+    when kind(frame_ms) != "number" or kind(frame_budget_ms) != "number" or kind(node_count) != "number" or kind(node_budget) != "number" or kind(memory_kb) != "number" or kind(memory_budget_kb) != "number" { yield false }
+    when frame_ms < 0 or frame_budget_ms <= 0 or node_count < 0 or node_budget <= 0 or memory_kb < 0 or memory_budget_kb <= 0 { yield false }
+    yield frame_ms <= frame_budget_ms and node_count <= node_budget and memory_kb <= memory_budget_kb
+}
+# Locale row: [locale_tag, translated_message_keys].
+export craft quality_localization_valid(required_locales, locale_rows, required_keys) {
+    when kind(required_locales) != "list" or size(required_locales) == 0 or kind(locale_rows) != "list" or kind(required_keys) != "list" { yield false }
+    when size(locale_rows) != size(required_locales) { yield false }
+    vary seen := []
+    each locale_row in locale_rows {
+        when kind(locale_row) != "list" or size(locale_row) != 2 { yield false }
+        when kind(locale_row[0]) != "text" or size(trim(locale_row[0])) == 0 or kind(locale_row[1]) != "list" { yield false }
+        when contains(seen, locale_row[0]) or not contains(required_locales, locale_row[0]) { yield false }
+        change seen := push(seen, locale_row[0])
+        each key in required_keys {
+            when not contains(locale_row[1], key) { yield false }
+        }
+    }
+    each locale in required_locales {
+        when not contains(seen, locale) { yield false }
+    }
+    yield true
+}
+# Readiness means eligible for human review only; it never signs, publishes or deploys.
+export craft quality_release_gate(accessibility_ok, performance_ok, localization_ok, tests_ok, build_ok) {
+    when kind(accessibility_ok) != "boolean" or kind(performance_ok) != "boolean" or kind(localization_ok) != "boolean" or kind(tests_ok) != "boolean" or kind(build_ok) != "boolean" {
+        yield ["blocked", ["gate inputs must be boolean"]]
+    }
+    vary missing := []
+    when not accessibility_ok { change missing := push(missing, "accessibility") }
+    when not performance_ok { change missing := push(missing, "performance") }
+    when not localization_ok { change missing := push(missing, "localization") }
+    when not tests_ok { change missing := push(missing, "tests") }
+    when not build_ok { change missing := push(missing, "build") }
+    when size(missing) == 0 { yield ["ready_for_human_review", []] }
+    yield ["blocked", missing]
+}
+export craft quality_forge_contract_valid() {
+    yield REAPER_QUALITY_FORGE_VERSION == 1
+}

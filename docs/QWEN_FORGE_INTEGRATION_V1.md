@@ -1,5 +1,8 @@
 # QWEN FORGE integration v1
 
+**Maintainer:** Ivan-VHS  
+**Engineering standard:** [Ivan-VHS Engineering Standard](IVAN_VHS_ENGINEERING_STANDARD.md)
+
 ## Status and ownership
 
 QWEN FORGE is a standalone, local-first repository engineering utility that connects Qwen, Gemini and GitHub Copilot to controlled repository workflows. It is not part of the Reaper language, compiler, VM, reference runtime, LSP or DAP.
@@ -8,7 +11,7 @@ This PR adds the Reaper-specific advisory profile, its JSON Schema, profile-vali
 
 ## Provider and execution model
 
-- Qwen: OpenAI-compatible QwenCloud endpoint.
+- Qwen: Chat Completions-compatible QwenCloud endpoint.
 - Gemini: Google Interactions API.
 - GitHub Copilot: official Copilot SDK/runtime.
 
