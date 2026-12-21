@@ -1,0 +1,93 @@
+{
+  "schema": "ivhs.repository-approval-language-policy.v1",
+  "version": 1,
+  "maturity": "policy_only",
+  "project": {
+    "repository": "Ivan-VHS/Reaper",
+    "name": "Reaper",
+    "domain": "Programming language, semantic core, compiler, runtime, IR and native backends"
+  },
+  "review_protocol": {
+    "kind": "pno-independent-review-v1",
+    "path": "docs/INDEPENDENT_APPROVAL_PROTOCOL.md",
+    "identity_source": "github-review-identity"
+  },
+  "approval_flow": {
+    "default_independent_approvals": 1,
+    "high_assurance_independent_approvals": 2,
+    "require_exact_head_sha": true,
+    "invalidate_approval_after_new_commit": true,
+    "reject_author_and_coauthor_approval": true,
+    "automation_is_not_human_approval": true,
+    "preserve_rejections_and_revocations": true,
+    "states": [
+      "REGISTERED",
+      "AUTO_CHECKED",
+      "INDEPENDENT_REVIEW_PENDING",
+      "INDEPENDENTLY_REVIEWED",
+      "CONDITIONALLY_APPROVED",
+      "APPROVED",
+      "REJECTED",
+      "REVOKED"
+    ]
+  },
+  "amounts": {
+    "numeric_representation": "integer-or-fixed-point-with-declared-scale",
+    "money": {
+      "enabled": false,
+      "status": "not_configured",
+      "currency": null,
+      "budget_ceiling_minor_units": null,
+      "approval_bands": [],
+      "amount_unit": "integer_minor_units",
+      "deny_nonzero_spend_until_configured": true
+    },
+    "technical_totals": {
+      "require_unit_or_dimension": true,
+      "check_overflow": true,
+      "declare_rounding_or_saturation": true,
+      "test_boundaries": true
+    },
+    "mathematical_sums": {
+      "require_domain": true,
+      "require_index_set": true,
+      "require_order_or_convergence_conditions": true,
+      "experiments_are_not_proofs": true
+    }
+  },
+  "language_policy": {
+    "mode": "technology-neutral-with-module-ownership",
+    "accepted_languages": [
+      "C",
+      "C++",
+      "C#"
+    ],
+    "module_ownership_is_authoritative": true,
+    "no_forced_migration": true,
+    "no_language_is_automatically_preferred": true,
+    "toolchain_evidence_required": true,
+    "abi_and_boundary_review_required": true,
+    "runtime_support_must_not_be_inferred": true
+  },
+  "risk_profile": {
+    "high_assurance_paths": [
+      "reaper/",
+      "src/",
+      "include/",
+      "language/",
+      "stdlib/",
+      "selfhost/",
+      "security/",
+      "compiler/",
+      "CMakeLists.txt",
+      ".github/workflows/"
+    ],
+    "domain_review_focus": [
+      "grammar, parser and semantic compatibility",
+      "Canonical IR, VM and native lowering parity",
+      "DABI64, FFI, ABI and ownership boundaries",
+      "resource quotas, deterministic diagnostics and compiler passes",
+      "self-hosting and generated-code trust boundaries"
+    ]
+  }
+}

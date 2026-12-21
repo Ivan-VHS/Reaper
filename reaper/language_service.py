@@ -9,6 +9,7 @@ from .source import SourceBuffer, SourceSpan
 from .diagnostics import diagnostic_from_error
 from .diagnostic_catalog import explain_diagnostic
 from .lexer import KEYWORD_ALIASES
+from .shellfish_taxonomy import SHELLFISH_FUNCTION_NAMES
 from .parser import parse
 from .syntax_profiles import keyword_spellings, resolve_syntax_profile
 
@@ -17,7 +18,7 @@ DECLARATIONS = {"make","vary","reg","craft","scenario","fn","let","const","struc
 DECL_ALIASES = {alias for alias, canonical in KEYWORD_ALIASES.items() if canonical in DECLARATIONS}
 DECL = re.compile(r"\b(" + "|".join(map(re.escape, sorted(DECLARATIONS | DECL_ALIASES))) + r")\s+([\w]+)")
 KEYWORDS = {"make","vary","change","craft","yield","emit","when","otherwise","each","in","loop","while","true","false","nothing","and","or","not","import","export","as"} | set(KEYWORD_ALIASES) | set(KEYWORD_ALIASES.values())
-BUILTINS = {"text","number","length","range","map","keep","fold","sum","min","max","sort","reverse","unique","join","split","maza_status","maza_links","maza_refresh","maza_detach"}
+BUILTINS = {"text","number","length","range","map","keep","fold","sum","min","max","sort","reverse","unique","join","split","maza_status","maza_links","maza_refresh","maza_detach","map_contract"}
 
 @dataclass(frozen=True, slots=True)
 class Span:
@@ -254,7 +255,9 @@ class LanguageService:
         self._pool = ThreadPoolExecutor(max_workers=max(1,workers), thread_name_prefix="reaper-index")
     def open(self, uri, text, version=1):
         snap = Snapshot(uri, version, text)
-        with self._lock: self._docs[uri] = snap
+        with self._lock:
+            self._docs[uri] = snap
+            self._results.pop(uri, None)
         self.schedule(snap)
         return snap
     def change(self, uri, version, edits):
