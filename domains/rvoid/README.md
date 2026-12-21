@@ -133,7 +133,7 @@ Reaper owns model descriptors, task policy, prompt/context contracts, routing, s
 
 ## RVoid Code local runtime v1
 
-Reaper now includes an executable offline source-token model in reaper/rvoid_runtime.py. RVoid Code v1 trains a bounded three-token-context next-token model from a user-selected local source tree, and includes a local multinomial Naive Bayes request-intent classifier. It can tokenize source losslessly, complete an explicit source prefix, persist and reload a bounded JSON artifact, and verify the artifact's canonical SHA-256 before inference.
+Reaper now includes an executable offline source-token model in reaper/rvoid_runtime.py. RVoid Code v1 trains a bounded eight-token-context next-token model from a user-selected local source tree, and includes a local multinomial Naive Bayes request-intent classifier. It can tokenize source losslessly, complete an explicit source prefix, persist and reload a bounded JSON artifact, and verify the artifact's canonical SHA-256 before inference.
 
 The Studio chat exposes a local **Обучить RVoid на проекте** action. Training excludes known build/vendor folders, symlinks, non-source files, oversized files and files matching the credential-like secret detector. The CLI is reaper-rvoid info, reaper-rvoid train --root <folder> and reaper-rvoid complete --source <file>. Model artifacts are kept in the user's local Reaper data directory.
 
