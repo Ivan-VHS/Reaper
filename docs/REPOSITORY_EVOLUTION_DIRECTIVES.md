@@ -2,7 +2,7 @@
 
 **Canonical specification:** [DAK — Repository-wide implementation directives](https://github.com/Ivan-VHS/DAK/blob/main/docs/REPOSITORY_EVOLUTION_DIRECTIVES.md).
 
-This document translates the 20 requested directions into shared engineering rules for DuckOS, OPlague, Reaper, VentuSample and Pytyliki. It supplements each project's architecture and product contracts; it does not claim every possible capability is already implemented.
+This document translates the 20 requested directions into shared engineering rules for DAK, OPlague, Reaper, VentuSample and Pytyliki. It supplements each project's architecture and product contracts; it does not claim every possible capability is already implemented.
 
 Local adoption data: [engineering-evolution.v1.json](../engineering-evolution.v1.json).
 

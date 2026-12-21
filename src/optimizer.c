@@ -37,33 +37,38 @@ static int mul_overflows_i64(int64_t a, int64_t b) {
     return a < INT64_MAX / b;
 }
 
-int reaper_ir_fold_constants(
+static int same_node(const ReaperIrNode *a, const ReaperIrNode *b) {
+    return a->opcode == b->opcode && a->type == b->type &&
+        a->lhs == b->lhs && a->rhs == b->rhs &&
+        a->immediate == b->immediate &&
+        a->source_line == b->source_line &&
+        a->source_column == b->source_column &&
+        a->source_byte_start == b->source_byte_start &&
+        a->source_byte_end == b->source_byte_end;
+}
+
+/*
+ * The caller verifies the module before entering this pass. Reaper IR is
+ * topologically ordered, so every operand has already been rewritten when
+ * its consumer is reached. The current pass set therefore reaches closure
+ * in one forward traversal.
+ */
+static int fold_constants_verified(
     const ReaperIrModule *input,
     ReaperIrNode *output,
-    size_t output_capacity,
-    size_t *output_length,
+    size_t *folded_nodes,
     ReaperIrError *error
 ) {
-    if (output_length != NULL) *output_length = 0;
-    if (error != NULL) {
-        error->node_index = 0;
-        error->message[0] = '\0';
-    }
-    if (input == NULL || output_length == NULL ||
-        (input->length != 0 && (input->nodes == NULL || output == NULL))) {
-        return fail(error, 0, "input, output storage, and output length are required");
-    }
-    if (output_capacity < input->length) {
-        return fail(error, 0, "output capacity is smaller than input module");
-    }
-    if (!reaper_ir_verify(input, error)) return 0;
+    size_t changed = 0U;
 
-    for (size_t i = 0; i < input->length; ++i) {
-        ReaperIrNode node = input->nodes[i];
+    for (size_t i = 0U; i < input->length; ++i) {
+        const ReaperIrNode original = input->nodes[i];
+        ReaperIrNode node = original;
+
         if (node.opcode == REAPER_IR_OP_BIT_NOT_I64) {
             const ReaperIrNode *operand = &output[node.lhs];
             if (operand->opcode == REAPER_IR_OP_CONST_I64) {
-                uint64_t bits = 0u;
+                uint64_t bits = 0U;
                 int64_t value = 0;
                 memcpy(&bits, &operand->immediate, sizeof bits);
                 bits = ~bits;
@@ -74,6 +79,7 @@ int reaper_ir_fold_constants(
                 node.immediate = value;
             }
         }
+
         if (node.opcode == REAPER_IR_OP_ADD_I64 ||
             node.opcode == REAPER_IR_OP_SUB_I64 ||
             node.opcode == REAPER_IR_OP_MUL_I64 ||
@@ -85,9 +91,11 @@ int reaper_ir_fold_constants(
             node.opcode == REAPER_IR_OP_SHR_I64) {
             const ReaperIrNode *lhs = &output[node.lhs];
             const ReaperIrNode *rhs = &output[node.rhs];
+
             if (lhs->opcode == REAPER_IR_OP_CONST_I64 &&
                 rhs->opcode == REAPER_IR_OP_CONST_I64) {
                 int64_t value = 0;
+
                 switch (node.opcode) {
                 case REAPER_IR_OP_ADD_I64:
                     if (add_overflows_i64(lhs->immediate, rhs->immediate))
@@ -116,9 +124,12 @@ int reaper_ir_fold_constants(
                 case REAPER_IR_OP_BIT_XOR_I64:
                 case REAPER_IR_OP_SHL_I64:
                 case REAPER_IR_OP_SHR_I64: {
-                    uint64_t left = 0u, right = 0u, bits = 0u;
+                    uint64_t left = 0U;
+                    uint64_t right = 0U;
+                    uint64_t bits = 0U;
                     memcpy(&left, &lhs->immediate, sizeof left);
                     memcpy(&right, &rhs->immediate, sizeof right);
+
                     if ((node.opcode == REAPER_IR_OP_SHL_I64 ||
                          node.opcode == REAPER_IR_OP_SHR_I64) &&
                         (rhs->immediate < 0 || rhs->immediate >= 64)) {
@@ -137,29 +148,48 @@ int reaper_ir_fold_constants(
                 default:
                     return fail(error, i, "unsupported integer arithmetic opcode");
                 }
+
                 node.opcode = REAPER_IR_OP_CONST_I64;
                 node.lhs = REAPER_IR_NO_VALUE;
                 node.rhs = REAPER_IR_NO_VALUE;
                 node.immediate = value;
             }
         }
+
         output[i] = node;
+        if (!same_node(&original, &node)) ++changed;
     }
+
+    if (folded_nodes != NULL) *folded_nodes = changed;
+    return 1;
+}
+
+int reaper_ir_fold_constants(
+    const ReaperIrModule *input,
+    ReaperIrNode *output,
+    size_t output_capacity,
+    size_t *output_length,
+    ReaperIrError *error
+) {
+    if (output_length != NULL) *output_length = 0U;
+    if (error != NULL) {
+        error->node_index = 0U;
+        error->message[0] = '\0';
+    }
+    if (input == NULL || output_length == NULL ||
+        (input->length != 0U && (input->nodes == NULL || output == NULL))) {
+        return fail(error, 0U, "input, output storage, and output length are required");
+    }
+    if (output_capacity < input->length) {
+        return fail(error, 0U, "output capacity is smaller than input module");
+    }
+    if (!reaper_ir_verify(input, error)) return 0;
+    if (!fold_constants_verified(input, output, NULL, error)) return 0;
 
     ReaperIrModule folded = { output, input->length, input->source_bytes };
     if (!reaper_ir_verify(&folded, error)) return 0;
     *output_length = input->length;
     return 1;
-}
-
-static int same_node(const ReaperIrNode *a, const ReaperIrNode *b) {
-    return a->opcode == b->opcode && a->type == b->type &&
-        a->lhs == b->lhs && a->rhs == b->rhs &&
-        a->immediate == b->immediate &&
-        a->source_line == b->source_line &&
-        a->source_column == b->source_column &&
-        a->source_byte_start == b->source_byte_start &&
-        a->source_byte_end == b->source_byte_end;
 }
 
 int reaper_ir_optimize_fixed_point(
@@ -171,7 +201,7 @@ int reaper_ir_optimize_fixed_point(
     ReaperOptimizationReport *report,
     ReaperIrError *error
 ) {
-    if (output_length != NULL) *output_length = 0;
+    if (output_length != NULL) *output_length = 0U;
     if (error != NULL) {
         error->node_index = 0U;
         error->message[0] = '\0';
@@ -186,7 +216,7 @@ int reaper_ir_optimize_fixed_point(
         return fail(error, 0U, "input, output, length and report are required");
     }
     if (max_iterations == 0U || max_iterations > REAPER_OPTIMIZER_MAX_ITERATIONS) {
-        return fail(error, 0U, "optimizer iteration budget must be between 1 and 64");
+        return fail(error, 0U, "optimizer pass budget must be between 1 and 64");
     }
     if (output_capacity < input->length) {
         return fail(error, 0U, "output capacity is smaller than input module");
@@ -201,55 +231,37 @@ int reaper_ir_optimize_fixed_point(
         return 1;
     }
 
-    ReaperIrNode *current = malloc(input->length * sizeof *current);
-    ReaperIrNode *next = malloc(input->length * sizeof *next);
-    if (current == NULL || next == NULL) {
-        free(current);
-        free(next);
+    const size_t workspace_bytes = input->length * sizeof(ReaperIrNode);
+    ReaperIrNode *working = malloc(workspace_bytes);
+    if (working == NULL) {
         return fail(error, 0U, "unable to allocate bounded optimizer workspace");
     }
-    memcpy(current, input->nodes, input->length * sizeof *current);
 
+    memcpy(working, input->nodes, workspace_bytes);
+    ReaperIrModule working_module = {
+        working, input->length, input->source_bytes
+    };
+    size_t folded_nodes = 0U;
     int success = 0;
-    for (size_t iteration = 0U; iteration < max_iterations; ++iteration) {
-        ReaperIrModule current_module = { current, input->length, input->source_bytes };
-        size_t next_length = 0U;
-        if (!reaper_ir_fold_constants(&current_module, next,
-                input->length, &next_length, error)) {
-            goto cleanup;
-        }
-        if (next_length != input->length) {
-            (void)fail(error, iteration, "optimizer pass changed canonical IR length");
-            goto cleanup;
-        }
 
-        size_t changed = 0U;
-        for (size_t i = 0U; i < input->length; ++i) {
-            if (!same_node(&current[i], &next[i])) ++changed;
-        }
-        if (changed > SIZE_MAX - report->folded_nodes) {
-            (void)fail(error, iteration, "optimizer change counter overflow");
-            goto cleanup;
-        }
-        report->iterations = iteration + 1U;
-        report->folded_nodes += changed;
-        memcpy(current, next, input->length * sizeof *current);
+    /* A verified topological IR needs only one pass for the current pass set. */
+    report->iterations = 1U;
+    if (!fold_constants_verified(&working_module, working, &folded_nodes, error))
+        goto cleanup;
 
-        if (changed == 0U) {
-            memcpy(output, current, input->length * sizeof *output);
-            *output_length = input->length;
-            report->converged = 1;
-            success = 1;
-            break;
-        }
-    }
-    if (!success) {
-        (void)fail(error, report->iterations,
-            "optimizer did not reach a fixed point within the iteration budget");
-    }
+    ReaperIrModule optimized = {
+        working, input->length, input->source_bytes
+    };
+    if (!reaper_ir_verify(&optimized, error)) goto cleanup;
+
+    /* Publish only after the complete pass and its post-verifier succeed. */
+    memmove(output, working, workspace_bytes);
+    *output_length = input->length;
+    report->folded_nodes = folded_nodes;
+    report->converged = 1;
+    success = 1;
 
 cleanup:
-    free(current);
-    free(next);
+    free(working);
     return success;
 }

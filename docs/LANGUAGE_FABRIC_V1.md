@@ -38,6 +38,10 @@ A repository cannot silently select a third language for new general product log
 | VentuSample | Project, preset, genre and offline-render orchestration | Native DSP and bounded numerical kernels | Existing C++20 DSP remains an explicit domain-owned surface until parity-gated migration |
 | Kaskad | Mathematical and symbolic semantics, research workflow and record contracts | Exact bounded computation and independent verification substrate | Mathematical notation, proofs and research claims remain authoritative source material |
 
+The four-language compiler federation remains independent: Reaper, VENTU, Pytyliki and OPLAG keep their own grammars and maturity gates. **Ynifed is a supporting decision-context repository, not a fifth executable language**; Reaper owns its source-level workflow contracts while Ynifed owns durable snapshots and the documented host-I/O adapter.
+
+Cross-repository task selection is governed by the [VHS Language Work Router v1](LANGUAGE_WORK_ROUTER_V1.md) and its machine-readable registry (`.vhs/language-work-router.v1.json`). It divides work into Language Engineering, Hardware & Native Engineering, and Domain & Integration Engineering without relocating or merging language implementations. A broad request to “улучшить железо” defaults to Pytyliki for native implementation; DAK remains the OS target where kernel/boot/device integration is required, and OPlague remains an inspection-only evidence workbench.
+
 Kaskad's notation is not rewritten as code. VentuSample's current C++20 DSP is not deleted or disguised as Pytyliki. DAK hardware operations remain behind Pytyliki and OS capability boundaries. OPlague stays read-only by default.
 
 ## 4. What VHS Foundry does
@@ -115,19 +119,24 @@ An adapter is `verified` only after positive, negative, malformed-input, boundar
 
 The default is **inspect**. No imported source, project manifest, package or adapter runs during scanning or ingestion.
 
-Execution is admitted only when all predicates hold:
+The fabric distinguishes two execution paths:
 
-`verified(adapter) ∧ compatible(runtime) ∧ explicit(consent) ∧ granted(capabilities) ∧ valid(budgets)`
+1. **External-process run:** an operator explicitly selects a locally installed toolchain/runtime and a source or test target. The host resolves the executable identity and version, obtains explicit consent, and launches a structured argument vector through a qualified isolated supervisor with bounded filesystem access, environment, time, memory and output. This path does not require a VLF adapter because the selected native toolchain owns interpretation/compilation.
+2. **Integrated foreign-language execution:** semantic import, lowering to VHS-IR, cross-language calls or in-process adapter execution require a verified adapter, compatible runtime/ABI, conformance evidence, explicit consent, granted capabilities and valid budgets.
+
+`external_run = selected(toolchain) ∧ resolved(executable_identity) ∧ qualified(supervisor) ∧ explicit(consent) ∧ valid(budgets)`
+
+`integrated_execution = verified(adapter) ∧ compatible(runtime) ∧ explicit(consent) ∧ granted(capabilities) ∧ valid(budgets)`
 
 Default policy:
 - network: denied;
 - filesystem: workspace-only;
 - environment: allowlisted;
-- child processes: denied unless a verified adapter has a narrow process capability;
+- child processes: denied by default; a separate external-process run is admitted only for an explicitly selected executable through a qualified supervisor, while adapters receive only their declared process capabilities;
 - native library loading: signed or explicitly trusted adapter only;
 - device and privileged operations: separate user confirmation and host capability;
 - package installation and automatic toolchain download: disabled by default;
-- unknown language or feature: inspect-only and fail closed for execution.
+- unknown language or feature: keep unclassified for semantic import/lowering and integrated execution; allow only a separately selected external-process run when an exact installed toolchain and qualified supervisor are available.
 
 The supervisor must never concatenate an untrusted command string and pass it to a shell. It must use a verified executable identity and structured argument vector, record the working directory and inherited environment, apply resource limits and preserve exit status, stdout, stderr and cancellation.
 
@@ -135,13 +144,13 @@ The supervisor must never concatenate an untrusted command string and pass it to
 
 The registry starts with Reaper and Pytyliki as canonical profiles and includes language identities for C, C++20, Rust, Python, JavaScript, TypeScript, Go, Java, C#, Swift, Kotlin, Zig, Lua, Ruby, PHP, Fortran, Julia, Haskell, OCaml, Erlang, Elixir, Dart, Scala, Bash, PowerShell, SQL and WebAssembly.
 
-This is a **catalogue**, not a claim that each parser, compiler or runtime adapter is present. Every foreign language remains `adapter_required` until its own adapter passes verification. The registry is open: a new language can be added by a versioned pack without changing the core ABI.
+This is a **catalogue**, not a claim that each parser, compiler or runtime adapter is present. Every foreign language remains `adapter_required` for semantic import, VHS-IR lowering, cross-language calls and in-process adapter execution until its adapter passes verification. That requirement does not block a separate run through an explicitly selected, installed native toolchain. The registry is open: a new language can be added by a versioned pack without changing the core ABI.
 
 ## 10. Current implementation boundary
 
 This change introduces the VLF registry, JSON Schemas, six repository profiles and a Reaper-authored VHS Foundry application foundation. It does **not** add a universal parser, compiler, WASM runtime, sandbox, process supervisor or native GUI. Reaper's documented native compile pipeline currently covers a limited straight-line source subset; Pytyliki's language frontend and execution semantics remain incomplete. The Foundry application is therefore a specified application foundation, not a production polyglot runner.
 
-No foreign language is marked as executable by default. The next implementation slice is the Pytyliki host supervisor and Reaper adapter vertical slice, then one external language adapter with complete conformance evidence. The project must not advertise "runs every language" until adapters and backends have actually passed their gates.
+No foreign language is automatically launched or treated as integrated by default. The current Foundry contract still does not implement a production process supervisor or universal polyglot runner. The next implementation slice is the Pytyliki host supervisor and Reaper adapter vertical slice, then one external language adapter with complete conformance evidence. The project must not advertise "runs every language" until the corresponding runners, adapters and backends have actually passed their gates.
 
 ## 11. Acceptance gates
 

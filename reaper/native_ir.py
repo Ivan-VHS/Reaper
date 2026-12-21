@@ -5,13 +5,20 @@ from dataclasses import dataclass
 from enum import Enum
 
 
-NATIVE_IR_VERSION = 1
+NATIVE_IR_VERSION = 2
 
 
 class NativeType(str, Enum):
     I64 = "i64"
     BOOL = "bool"
     STRING = "string"
+    I8 = "i8"
+    U8 = "u8"
+    I16 = "i16"
+    U16 = "u16"
+    I32 = "i32"
+    U32 = "u32"
+    U64 = "u64"
     ARRAY = "array<i64>"
     MAP = "map<string,i64>"
     UNIT = "unit"
