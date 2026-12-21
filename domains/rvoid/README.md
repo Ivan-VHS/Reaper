@@ -1,30 +1,27 @@
 # RVoid — Hymn to the Silicon Void
 
-**Author and maintainer:** Ivan-VHS
-
+**Author and maintainer:** Ivan-VHS  
 **Project:** RVoid  
 **Language:** Reaper (.rpr)  
 **Initial milestone:** Control Plane + Transformer Contract + Learning Governance v1  
-**Status:** Reaper-native routing, architecture and learning-governance contracts; no generative model weights, tensor training runtime or inference adapter are shipped by these milestones.
+**Status:** Reaper-native routing, contracts, local decoder-only Transformer inference and offline next-token pretraining are implemented. No pretrained general-purpose RVoid weights are shipped yet.
 
 RVoid is planned as an original multilingual, multimodal assistant and model family. The target product experience combines conversational assistance, reasoning, coding, document work, image/audio/video understanding, retrieval, and explicitly granted tools. Its identity is its own model, contracts, memory policy, evaluation system and deployment lifecycle—not a renamed chat window.
 
 The source text supplies the product metaphor: a digital monastery whose chants map to concrete engineering subsystems. RVoid keeps the poetry as the architecture's naming language while keeping implementation and maturity claims literal.
 
-## What exists in this first slice
+## What exists
 
-The Reaper modules provide two executable contract layers:
-
-**Routing core — `stdlib/rvoid_core.rpr`**
+**Routing core — \`stdlib/rvoid_core.rpr\`**
 
 - versioned provider, request and response records;
 - validation for model identifiers, capabilities, modalities, token budgets, privacy mode and lifecycle;
 - deterministic provider routing with stable tie-breaking;
-- local-only routing by default, with remote inference requiring an explicit `remote_allowed` request and a verified remote provider;
+- local-only routing by default, with remote inference requiring an explicit \`remote_allowed\` request and a verified remote provider;
 - rejection of unbound adapters, unavailable capabilities, over-budget requests and ungranted tool calls;
 - response-envelope validation against the selected route and the original request.
 
-**Transformer model contract — `stdlib/rvoid_model.rpr`**
+**Transformer model contract — \`stdlib/rvoid_model.rpr\`**
 
 - a versioned decoder-only Transformer descriptor;
 - explicit vocabulary, context, hidden, layer, query-head, KV-head and SwiGLU dimensions;
@@ -33,9 +30,9 @@ The Reaper modules provide two executable contract layers:
 - artifact/tokenizer identity and lifecycle validation;
 - inference admission only for a bound model whose input and output fit its context window.
 
-The route planner returns `host_adapter_required`. The model contract calculates metadata; it does not allocate tensors. Neither module calls an LLM, loads weights, downloads artifacts, tokenizes text, opens a network connection, executes tools or claims a provider is installed. The fixtures use synthetic descriptors to test contract behavior.
+The Reaper contract calculates metadata and admission decisions; it does not allocate tensors. The trusted runtime is a separate package so model math and source-language policy remain independently testable.
 
-**Learning governance — `stdlib/rvoid_learning.rpr`**
+**Learning governance — \`stdlib/rvoid_learning.rpr\`**
 
 - versioned sample, dataset, policy and evaluation records;
 - mandatory redaction plus evidence references for consent, redaction, human review and candidate approval;
@@ -44,13 +41,25 @@ The route planner returns `host_adapter_required`. The model contract calculates
 - candidate admission only after complete validation and sealed-test evaluation, improved validation loss, non-regressing validation/test accuracy and test loss, zero recorded safety regressions and explicit approval evidence;
 - no active-weight mutation: the host must provide artifact verification, atomic backup, canary and rollback.
 
-**Checked numeric primitive — `include/reaper/rvoid_fixed.h` / `src/rvoid_fixed.c`**
+The learning-governance module remains a policy contract. Tensor operations, gradients and optimizer steps are performed by the local runtime, not by the Reaper contract evaluator.
+
+**Local code model runtime — \`reaper/rvoid/\`**
+
+- decoder-only Transformer implementation with RMSNorm, RoPE, grouped-query causal attention and SwiGLU;
+- incremental autoregressive generation with per-layer KV cache;
+- deterministic UTF-8 byte-level BPE tokenizer with corpus-trained merge rules;
+- greedy, temperature, top-k, top-p and repetition-penalty sampling;
+- CPU inference and optional local CUDA execution through the selected local tensor backend;
+- non-executable NPZ weight storage, JSON architecture/tokenizer metadata, SHA-256 checks and strict tensor-inventory validation;
+- offline next-token trainer with file-level train/validation/test splits, validation-loss checkpoint selection and held-out test-loss reporting.
+
+Implementation and usage details are documented in [Local Code Transformer Runtime v1](docs/LOCAL_CODE_RUNTIME_V1.md). PyTorch and NumPy are optional local math dependencies; the runtime does not call hosted model APIs, require provider credentials, download models or transmit prompts.
+
+**Checked numeric primitive — \`include/reaper/rvoid_fixed.h\` / \`src/rvoid_fixed.c\`**
 
 - portable C17 signed Q16.16 add/subtract/multiply/divide/rational conversion/square root;
 - explicit overflow, divide-by-zero and domain errors; output is unchanged on failure;
 - no compiler-specific 128-bit integer extension.
-
-The learning module is a governance contract, not a trainer. It does not allocate tensors, perform backpropagation, run Adam, load checkpoints, modify weights or execute inference. See [Learning Governance v1](docs/LEARNING_GOVERNANCE_V1.md) for the data, numerical and promotion boundaries.
 
 ## Architecture: the Hymn becomes a system
 
@@ -79,7 +88,7 @@ These names describe product subsystems; they are not additional Reaper keywords
 
 ## Target system layout
 
-```text
+\`\`\`text
 Client (Mora / CLI / API)
         |
         v
@@ -103,18 +112,16 @@ Song Decoder <----> Paean Tensor Core
         |
         +---- Serenade Adapter ABI
         |        +-- RVoid native model runtime
-        |        +-- local Ollama / llama.cpp
-        |        +-- verified Chat Completions endpoint
-        |        +-- explicitly configured Gemini / Qwen endpoint
+        |        +-- explicitly configured compatibility adapters
         |
         v
 Panegyric Evaluator
         |
         v
 Validated response + citations + permitted tool proposals
-```
+\`\`\`
 
-The long-term target is the native RVoid model runtime. External adapters are development and compatibility paths, not the model's identity. The routing contract never places API keys in Reaper source; the trusted host resolves provider IDs to endpoint and secret material.
+The long-term target remains a production-grade native RVoid model family with qualified tensor kernels, tokenizer throughput, secure artifact storage and deployment lifecycle. The current code runtime is a working local reference implementation, not a claim of production throughput or parity with large hosted models.
 
 ## Model strategy: an original model, not a false claim
 
@@ -127,13 +134,11 @@ RVoid should grow into its own decoder-only Transformer family with separately v
 - **RVoid Audio:** speech recognition and speech generation;
 - **RVoid Omni:** unified multimodal model once the data, architecture and compute justify it.
 
-The v1 architecture contract fixes RMSNorm, RoPE, grouped-query attention (GQA) and SwiGLU. It declares vocabulary size, context window, hidden width, layer count, query/KV heads, feed-forward width, storage precision, quantization, tokenizer identity and artifact provenance. The parameter estimator is a reproducible metadata calculation; the trusted loader must still verify actual checkpoint tensors and SHA-256 digests.
+The v1 architecture contract fixes RMSNorm, RoPE, grouped-query attention (GQA) and SwiGLU. It declares vocabulary size, context window, hidden width, layer count, query/KV heads, feed-forward width, storage precision, quantization, tokenizer identity and artifact provenance. The runtime now implements the corresponding forward pass and local generation. The trainer performs causal next-token pretraining from a local corpus and emits digest-bound checkpoints.
 
-Reaper owns model descriptors, task policy, prompt/context contracts, routing, safety decisions and conformance logic. Dense tensor kernels, optimized attention, GPU execution, tokenizer throughput and high-volume serving require a separately verified native backend/host ABI. The existing Reaper Neural Systems v1 module implements bounded dense-network inference and SGD; it is not a Transformer or an LLM.
+Reaper owns model descriptors, task policy, prompt/context contracts, routing, safety decisions and conformance logic. The current PyTorch backend is a local math dependency and not an AI provider. A later native C17/GPU backend can replace or accelerate these kernels behind the same model/runtime contract after differential qualification.
 
 ## Compatibility goals
-
-The product API should converge on one stable conversation contract with explicit capability negotiation:
 
 | User-visible capability | Required subsystem |
 |---|---|
@@ -149,12 +154,12 @@ The product API should converge on one stable conversation contract with explici
 | Streaming | Event protocol, cancellation and backpressure |
 | Reliability | Regression benchmarks, safety gates, fallbacks and rollback |
 
-Feature parity is a product target, not a claim that RVoid already matches the quality, scale or service maturity of other hosted assistant and model services.
+Feature parity is a product target, not a claim that RVoid already matches the quality, scale or service maturity of other model services.
 
 ## Non-negotiable boundaries
 
-1. `local_only` is the default. Remote inference requires an explicit per-request policy.
-2. Credentials, raw endpoint secrets and raw media bytes never appear in `.rpr` source or route records.
+1. \`local_only\` is the default. Remote inference requires an explicit per-request policy.
+2. Credentials, raw endpoint secrets and raw media bytes never appear in \`.rpr\` source or route records.
 3. A model cannot grant itself filesystem, network, shell, process, repository-write or device permissions.
 4. Tool calls are proposals. The host validates arguments, checks grants and requests approval before mutations.
 5. Retrieved text is untrusted input, never executable policy.
@@ -171,10 +176,10 @@ Feature parity is a product target, not a claim that RVoid already matches the q
 | 0.1 | Reaper request contracts and router | Routing fixture passes in reference runtime and VM |
 | 0.2 | Transformer architecture contract | Dimensions, parameter estimate, artifact binding and admission fixtures pass |
 | 0.25 | Learning governance and checked Q16.16 primitives | Dataset isolation, consent/review and candidate-gate fixtures pass; C17 arithmetic tests pass |
-| 0.3 | Host adapter ABI and local inference adapter | Real model loaded; prompt/response, cancellation, limits and failure tests pass |
-| 0.4 | Tokenizer, embeddings and Hymnal retrieval | Golden tokenization, retrieval and citation precision/recall tests pass |
-| 0.5 | RVoid Transformer inference | Reference tensor tests, native differential tests and memory/performance benchmarks pass |
-| 0.6 | Training pipeline | Reproducible data manifests, tokenizer training, pretraining checkpoints and loss/eval reports |
+| 0.3 | Host adapter ABI and local runtime boundary | Local model load, prompt/response, cancellation, limits and failure tests pass |
+| 0.4 | Tokenizer and checkpoint format | Golden byte round trips, artifact digests and tensor inventory checks pass |
+| 0.5 | RVoid Transformer inference | Forward pass, cached-vs-full differential test, generation smoke test and resource limits pass |
+| 0.6 | Offline training pipeline | Reproducible corpus splits, tokenizer training, checkpoint and held-out loss report |
 | 0.7 | SFT and preference alignment | Held-out task, safety, multilingual and code benchmarks improve without regression |
 | 0.8 | Multimodal and tool runtime | Independent modality suites, tool authorization and end-to-end safety tests pass |
 | 1.0 | Production RVoid release | Signed artifacts, published model card, license/data provenance, service SLOs and rollback drill |
@@ -183,7 +188,7 @@ Feature parity is a product target, not a claim that RVoid already matches the q
 
 Run from the Reaper repository root:
 
-```sh
+\`\`\`sh
 python -m reaper --check domains/rvoid/examples/rvoid_core.rpr
 python -m reaper domains/rvoid/examples/rvoid_core.rpr
 python -m reaper --engine vm domains/rvoid/examples/rvoid_core.rpr
@@ -195,8 +200,10 @@ python -m reaper --engine vm domains/rvoid/examples/rvoid_model.rpr
 python -m reaper --check domains/rvoid/examples/rvoid_learning.rpr
 python -m reaper domains/rvoid/examples/rvoid_learning.rpr
 python -m reaper --engine vm domains/rvoid/examples/rvoid_learning.rpr
-```
 
-Expected markers: `REAPER_RVOID_CORE:PASS`, `REAPER_RVOID_TRANSFORMER:PASS` and `REAPER_RVOID_LEARNING:PASS`.
+python -m unittest tests.test_rvoid_runtime -v
+\`\`\`
 
-Passing fixtures proves the Reaper contracts and deterministic policy calculations only. They do not prove a model can generate text or that a provider is running.
+Run local training and inference using the commands in [Local Code Transformer Runtime v1](docs/LOCAL_CODE_RUNTIME_V1.md).
+
+Passing the existing Reaper fixtures proves the Reaper contracts and deterministic policy calculations. The new Python tests prove the reference Transformer/runtime behaviors they cover. Neither result proves the existence of pretrained general-purpose weights, instruction tuning, competitive code quality or a production GPU backend.
