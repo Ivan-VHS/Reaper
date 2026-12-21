@@ -177,3 +177,65 @@ HyrStatus hyr_image_decode_rgba8(
             return HYR_INVALID;
     }
 }
+
+HyrStatus hyr_rgba8_to_argb8888(
+    const uint8_t *input_rgba,
+    size_t input_bytes,
+    uint32_t width,
+    uint32_t height,
+    uint32_t input_stride_bytes,
+    uint32_t *output_argb,
+    size_t output_capacity_bytes,
+    uint32_t output_pitch_pixels) {
+    uint64_t minimum_stride;
+    uint64_t required_input;
+    uint64_t required_output;
+    uint32_t y;
+
+    if (input_rgba == NULL || output_argb == NULL || width == 0u ||
+        height == 0u || width > HYR_MAX_TEXTURE_DIMENSION ||
+        height > HYR_MAX_TEXTURE_DIMENSION ||
+        (uint64_t)width * height > HYR_MAX_TEXTURE_PIXELS ||
+        output_pitch_pixels < width) {
+        return HYR_INVALID;
+    }
+    minimum_stride = (uint64_t)width * 4u;
+    if (input_stride_bytes < minimum_stride ||
+        (uint64_t)input_stride_bytes * height > SIZE_MAX ||
+        (size_t)input_stride_bytes > SIZE_MAX / (size_t)height ||
+        (size_t)output_pitch_pixels > SIZE_MAX / (size_t)height) {
+        return HYR_INVALID;
+    }
+    required_input = (uint64_t)input_stride_bytes * height;
+    required_output = (uint64_t)output_pitch_pixels * height * sizeof(uint32_t);
+    if (required_input > input_bytes || required_output > SIZE_MAX ||
+        output_capacity_bytes < (size_t)required_output) {
+        return HYR_BUFFER_SMALL;
+    }
+    {
+        uintptr_t input_begin = (uintptr_t)input_rgba;
+        uintptr_t output_begin = (uintptr_t)output_argb;
+        if (required_input > UINTPTR_MAX - input_begin ||
+            required_output > UINTPTR_MAX - output_begin ||
+            (input_begin < output_begin + (size_t)required_output &&
+             output_begin < input_begin + (size_t)required_input)) {
+            return HYR_INVALID;
+        }
+    }
+
+    for (y = 0u; y < height; ++y) {
+        const uint8_t *source_row =
+            &input_rgba[(size_t)y * input_stride_bytes];
+        uint32_t *destination_row =
+            &output_argb[(size_t)y * output_pitch_pixels];
+        uint32_t x;
+        for (x = 0u; x < width; ++x) {
+            const uint8_t *pixel = &source_row[(size_t)x * 4u];
+            destination_row[x] = ((uint32_t)pixel[3] << 24) |
+                ((uint32_t)pixel[0] << 16) |
+                ((uint32_t)pixel[1] << 8) |
+                (uint32_t)pixel[2];
+        }
+    }
+    return HYR_OK;
+}

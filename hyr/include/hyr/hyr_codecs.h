@@ -30,6 +30,18 @@ HyrStatus hyr_image_decode_rgba8(
     size_t output_capacity,
     HyrDecodedImageInfo *out_info);
 
+/* Convert decoded straight-alpha RGBA8 into the ARGB8888 layout accepted by
+ * hyr_texture_register_argb8888. Both buffers remain caller-owned. */
+HyrStatus hyr_rgba8_to_argb8888(
+    const uint8_t *input_rgba,
+    size_t input_bytes,
+    uint32_t width,
+    uint32_t height,
+    uint32_t input_stride_bytes,
+    uint32_t *output_argb,
+    size_t output_capacity_bytes,
+    uint32_t output_pitch_pixels);
+
 #ifdef __cplusplus
 }
 #endif

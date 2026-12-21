@@ -1,5 +1,7 @@
 #include "hyr/hyr_rollback.h"
 
+#include <limits.h>
+#include <stdint.h>
 #include <string.h>
 
 HyrStatus hyr_rollback_init(
@@ -273,6 +275,17 @@ HyrStatus hyr_net_input_packet_encode(
     if (session_id == 0u || packet_sequence == 0u ||
         output == NULL || required_bytes == NULL ||
         !net_frames_valid(frames, frame_count)) return HYR_INVALID;
+    {
+        uintptr_t input_begin = (uintptr_t)frames;
+        uintptr_t output_begin = (uintptr_t)output;
+        size_t input_bytes = frame_count * sizeof(*frames);
+        if (input_bytes > UINTPTR_MAX - input_begin ||
+            output_capacity > UINTPTR_MAX - output_begin ||
+            (input_begin < output_begin + output_capacity &&
+             output_begin < input_begin + input_bytes)) {
+            return HYR_INVALID;
+        }
+    }
     payload_bytes = frame_count * HYR_NET_PACKET_FRAME_BYTES;
     required = HYR_NET_PACKET_HEADER_BYTES + payload_bytes +
         HYR_NET_PACKET_TRAILER_BYTES;
