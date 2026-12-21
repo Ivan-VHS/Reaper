@@ -43,39 +43,39 @@ jobs:
       - name: Run portable launch checks
         env:
           IVHS_LAUNCHCHECK_COMMANDS: |
-          [
-            {
-              "name": "Install Reaper runtime",
-              "command": [
-                "{python}",
-                "-m",
-                "pip",
-                "install",
-                "--disable-pip-version-check",
-                "--no-input",
-                "-e",
-                ".",
-                "--no-deps"
-              ],
-              "timeout_seconds": 300
-            },
-            {
-              "name": "Launch Reaper CLI version",
-              "command": [
-                "reaper",
-                "--version"
-              ],
-              "timeout_seconds": 60
-            },
-            {
-              "name": "Execute Reaper flow example",
-              "command": [
-                "reaper",
-                "examples/flow.rpr"
-              ],
-              "timeout_seconds": 120
-            }
-          ]
+            [
+              {
+                "name": "Install Reaper runtime",
+                "command": [
+                  "{python}",
+                  "-m",
+                  "pip",
+                  "install",
+                  "--disable-pip-version-check",
+                  "--no-input",
+                  "-e",
+                  ".",
+                  "--no-deps"
+                ],
+                "timeout_seconds": 300
+              },
+              {
+                "name": "Launch Reaper CLI version",
+                "command": [
+                  "reaper",
+                  "--version"
+                ],
+                "timeout_seconds": 60
+              },
+              {
+                "name": "Execute Reaper flow example",
+                "command": [
+                  "reaper",
+                  "examples/flow.rpr"
+                ],
+                "timeout_seconds": 120
+              }
+            ]
           IVHS_ALLOW_EMPTY: "0"
         run: python scripts/ivhs_platform_launchcheck.py
 
