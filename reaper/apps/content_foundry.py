@@ -1,8 +1,8 @@
-"""Offline-first creative content tools for the Reaper application suite.
+"""Offline-first non-audio creative tools for the Reaper application suite.
 
-This module intentionally uses only the Python standard library. It produces
-portable assets and deterministic plans; it never starts external programs,
-opens network connections, or writes to the host filesystem.
+Audio-domain work is owned by VentuSample. This module may discover external
+audio applications and route audio intents, but it does not generate or process
+audio. All other tasks remain bounded, offline and non-executing.
 """
 from __future__ import annotations
 
@@ -10,12 +10,10 @@ import base64
 import csv
 import html
 import io
-import math
 import random
 import re
 import shutil
 import struct
-import wave
 import zlib
 from pathlib import Path, PureWindowsPath
 from urllib.parse import quote
@@ -33,8 +31,6 @@ from .common import (
 MAX_SVG_ELEMENTS = 4096
 MAX_TEXT_BYTES = 2 * 1024 * 1024
 MAX_PNG_DIMENSION = 512
-MAX_AUDIO_SECONDS = 5.0
-MAX_AUDIO_RATE = 48_000
 
 # Executables are only located on PATH. No version probing or invocation occurs.
 _TOOL_CATALOG = (
@@ -122,7 +118,6 @@ def _catalog() -> dict[str, Any]:
             {"id": "font", "outputs": ["font fallback CSS", "local @font-face manifest", "Unicode coverage"]},
             {"id": "svg", "outputs": ["sanitized SVG", "portable icon or illustration"]},
             {"id": "raster", "outputs": ["procedural RGB PNG", "base64 asset payload"]},
-            {"id": "audio", "outputs": ["PCM WAV", "UI signal and short SFX"]},
             {"id": "video", "outputs": ["FFmpeg argv recipe", "render settings; no process launch"]},
             {"id": "text", "outputs": ["Markdown", "CSV", "local deterministic sample records", "dictionary substitutions"]},
             {"id": "toolchain", "outputs": ["read-only inventory of local creative and AI tools"]},
@@ -132,8 +127,6 @@ def _catalog() -> dict[str, Any]:
         "limits": {
             "svg_elements": MAX_SVG_ELEMENTS,
             "png_dimension": MAX_PNG_DIMENSION,
-            "audio_seconds": MAX_AUDIO_SECONDS,
-            "audio_sample_rate": MAX_AUDIO_RATE,
             "text_bytes": MAX_TEXT_BYTES,
         },
     }
@@ -396,75 +389,6 @@ def _raster_task(payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _audio_task(payload: dict[str, Any]) -> dict[str, Any]:
-    preset = payload.get("preset", "ui-click")
-    presets = {
-        "ui-click": {"waveform": "sine", "frequency": 1200.0, "duration": 0.045},
-        "confirm": {"waveform": "sine", "frequency": 880.0, "duration": 0.16},
-        "error": {"waveform": "square", "frequency": 190.0, "duration": 0.22},
-        "notification": {"waveform": "sine", "frequency": 660.0, "duration": 0.28},
-        "sweep": {"waveform": "sine", "frequency": 440.0, "end_frequency": 880.0, "duration": 0.4},
-        "noise": {"waveform": "noise", "frequency": 440.0, "duration": 0.12},
-    }
-    if not isinstance(preset, str) or preset not in presets:
-        raise ApplicationInputError(f"unknown audio preset: {preset}")
-    settings = {**presets[preset], **payload}
-    waveform = settings.get("waveform", "sine")
-    if not isinstance(waveform, str) or waveform not in {"sine", "square", "triangle", "saw", "noise"}:
-        raise ApplicationInputError("'waveform' must be sine, square, triangle, saw or noise")
-    sample_rate = require_integer(settings.get("sample_rate", 22_050), "sample_rate", minimum=8_000, maximum=MAX_AUDIO_RATE)
-    duration = require_number(settings.get("duration", 0.12), "duration", minimum=0.01, maximum=MAX_AUDIO_SECONDS)
-    frequency = require_number(settings.get("frequency", 440), "frequency", minimum=20, maximum=20_000)
-    end_frequency = require_number(settings.get("end_frequency", frequency), "end_frequency", minimum=20, maximum=20_000)
-    amplitude = require_number(settings.get("amplitude", 0.55), "amplitude", minimum=0.0, maximum=1.0)
-    seed = require_integer(settings.get("seed", 0), "seed", minimum=0, maximum=2_147_483_647)
-    count = int(sample_rate * duration)
-    rng = random.Random(seed)
-    samples = bytearray()
-    attack = min(0.008, duration * 0.25)
-    release = min(0.06, duration * 0.45)
-    for index in range(count):
-        time_value = index / sample_rate
-        phase = 2.0 * math.pi * (frequency * time_value + 0.5 * (end_frequency - frequency) * time_value * time_value / duration)
-        if waveform == "sine":
-            value = math.sin(phase)
-        elif waveform == "square":
-            value = 1.0 if math.sin(phase) >= 0 else -1.0
-        elif waveform == "triangle":
-            value = 2.0 / math.pi * math.asin(math.sin(phase))
-        elif waveform == "saw":
-            value = 2.0 * ((phase / (2.0 * math.pi)) % 1.0) - 1.0
-        else:
-            value = rng.uniform(-1.0, 1.0)
-        envelope = 1.0
-        if attack > 0:
-            envelope = min(envelope, time_value / attack)
-        remaining = duration - time_value
-        if release > 0:
-            envelope = min(envelope, max(0.0, remaining / release))
-        sample = int(max(-1.0, min(1.0, value * amplitude * envelope)) * 32767)
-        samples.extend(struct.pack("<h", sample))
-
-    stream = io.BytesIO()
-    with wave.open(stream, "wb") as wav:
-        wav.setnchannels(1)
-        wav.setsampwidth(2)
-        wav.setframerate(sample_rate)
-        wav.writeframes(bytes(samples))
-    encoded = stream.getvalue()
-    return {
-        "kind": "wav",
-        "preset": preset,
-        "waveform": waveform,
-        "sample_rate": sample_rate,
-        "channels": 1,
-        "sample_width_bits": 16,
-        "duration_seconds": round(count / sample_rate, 6),
-        "mime_type": "audio/wav",
-        "base64": base64.b64encode(encoded).decode("ascii"),
-        "bytes": len(encoded),
-    }
-
 
 def _video_task(payload: dict[str, Any], tools: list[dict[str, Any]]) -> dict[str, Any]:
     input_file = require_text(payload.get("input"), "input")
@@ -614,11 +538,26 @@ def _route_task(payload: dict[str, Any], tools: list[dict[str, Any]]) -> dict[st
         if category in item["categories"] or category.startswith("neural-") and category in item["categories"]
     ]
     available = [item for item in category_tools if item["available"]]
+    if category == "audio":
+        return {
+            "kind": "route",
+            "matched": True,
+            "intent": intent,
+            "category": "audio",
+            "matched_keyword_count": score,
+            "owner_repository": "Ivan-VHS/VentuSample",
+            "owner_url": "https://github.com/Ivan-VHS/VentuSample",
+            "available_local_tools": [item["id"] for item in available],
+            "local_dispatch_available": False,
+            "requires_versioned_contract": True,
+            "automatic_external_execution": False,
+            "network_used": False,
+            "note": "VentuSample is the canonical audio-domain owner. Reaper only identifies the owner; it does not render audio or dispatch across repositories.",
+        }
     builtins = {
         "typography": "font",
         "vector": "svg",
         "raster": "raster",
-        "audio": "audio",
         "video": "video",
         "text": "text",
         "neural-text": "neural",
@@ -706,7 +645,7 @@ def run(payload: dict[str, Any]) -> dict[str, Any]:
     if task == "raster":
         return _raster_task(data)
     if task == "audio":
-        return _audio_task(data)
+        raise ApplicationInputError("audio generation and processing are owned exclusively by VentuSample; Reaper Content Foundry does not provide an audio renderer")
     if task == "video":
         return _video_task(data, tools)
     if task == "text":
@@ -714,5 +653,5 @@ def run(payload: dict[str, Any]) -> dict[str, Any]:
     if task == "neural":
         return _neural_task(data, tools)
     raise ApplicationInputError(
-        "task must be catalog, toolchain, route, font, svg, raster, audio, video, text or neural"
+        "task must be catalog, toolchain, route, font, svg, raster, video, text or neural"
     )

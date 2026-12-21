@@ -1,4 +1,8 @@
-"""CLI for listing, describing and running the first-party Reaper application suite."""
+"""Canonical CLI adapter for the first-party Reaper application suite.
+
+All CLI commands share one versioned result envelope. Application handlers remain
+pure JSON-in/JSON-out services and are not duplicated by this transport layer.
+"""
 from __future__ import annotations
 
 import argparse
@@ -13,6 +17,7 @@ from .apps import ApplicationInputError, describe_app, list_apps, run_app
 
 MAX_INPUT_BYTES = 4 * 1024 * 1024
 MAX_OUTPUT_BYTES = 16 * 1024 * 1024
+RESULT_SCHEMA = "reaper.application-command.v1"
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -50,7 +55,7 @@ def _read_payload(path_text: str) -> dict[str, Any]:
             parse_constant=_reject_constant,
         )
     except (UnicodeDecodeError, json.JSONDecodeError) as error:
-        raise ApplicationInputError(f"invalid UTF-8 JSON: {error}") from error
+        raise ValueError(f"invalid UTF-8 JSON: {error}") from error
     if not isinstance(payload, dict):
         raise ApplicationInputError("application input must be a JSON object")
     return payload
@@ -78,7 +83,9 @@ def _write_output(path_text: str, value: Any) -> str | None:
         raise ApplicationInputError("JSON output parent directory must already exist")
     if destination.exists() and destination.is_dir():
         raise ApplicationInputError("JSON output path must not be a directory")
-    fd, temporary = tempfile.mkstemp(prefix=f".{destination.name}.", suffix=".tmp", dir=str(destination.parent))
+    fd, temporary = tempfile.mkstemp(
+        prefix=f".{destination.name}.", suffix=".tmp", dir=str(destination.parent)
+    )
     try:
         with os.fdopen(fd, "wb") as stream:
             stream.write(encoded)
@@ -94,8 +101,36 @@ def _write_output(path_text: str, value: Any) -> str | None:
     return str(destination.resolve())
 
 
+def _success(command: str, data: Any, *, app_id: str | None = None) -> dict[str, Any]:
+    result: dict[str, Any] = {
+        "schema": RESULT_SCHEMA,
+        "ok": True,
+        "command": command,
+        "data": data,
+    }
+    if app_id is not None:
+        result["app_id"] = app_id
+    return result
+
+
+def _failure(code: str, phase: str, message: str, *, command: str,
+             app_id: str | None = None) -> dict[str, Any]:
+    result: dict[str, Any] = {
+        "schema": RESULT_SCHEMA,
+        "ok": False,
+        "command": command,
+        "error": {"code": code, "phase": phase, "message": message},
+    }
+    if app_id is not None:
+        result["app_id"] = app_id
+    return result
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="reaper apps", description="First-party Reaper JSON application suite")
+    parser = argparse.ArgumentParser(
+        prog="reaper apps",
+        description="First-party Reaper JSON application suite",
+    )
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("list", help="list available applications")
     describe = commands.add_parser("describe", help="show one application contract")
@@ -110,26 +145,37 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
+    app_id = getattr(args, "app_id", None)
     try:
         if args.command == "list":
-            result = list_apps()
+            data = list_apps()
         elif args.command == "describe":
-            result = describe_app(args.app_id)
+            data = describe_app(args.app_id)
         elif args.command == "run":
             payload = _read_payload(args.input)
-            result = run_app(args.app_id, payload)
+            data = run_app(args.app_id, payload)
             if args.output:
-                written = _write_output(args.output, result)
-                print(json.dumps({"ok": True, "app_id": args.app_id, "written": written}, ensure_ascii=False))
-                return 0
+                written = _write_output(args.output, data)
+                data = {
+                    "written": written,
+                    "result_schema": data.get("schema"),
+                }
         else:
             parser.error("unsupported application command")
             return 2
-        sys.stdout.buffer.write(_encode(result))
+        sys.stdout.buffer.write(_encode(_success(args.command, data, app_id=app_id)))
         return 0
-    except (ApplicationInputError, OSError, ValueError) as error:
-        print(json.dumps({"ok": False, "error": str(error)}, ensure_ascii=False), file=sys.stderr)
-        return 2
+    except ApplicationInputError as error:
+        failure = _failure("RPR-A0101", "validation", str(error),
+                           command=args.command, app_id=app_id)
+    except ValueError as error:
+        failure = _failure("RPR-A0102", "decode", str(error),
+                           command=args.command, app_id=app_id)
+    except OSError as error:
+        failure = _failure("RPR-A0103", "io", str(error),
+                           command=args.command, app_id=app_id)
+    sys.stdout.buffer.write(_encode(failure))
+    return 2
 
 
 if __name__ == "__main__":

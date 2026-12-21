@@ -56,3 +56,14 @@ Red stays reserved for warnings and destructive / safety signals (#B51A10 in lig
 Use an IDE-first hierarchy: project navigation, editor, output / debugger and language tools remain the primary workspaces. Keep Ctrl+F for editor search and Ctrl+K for a searchable command palette. Motion and theme controls belong under View; preserve editor contrast, line-number legibility, keyboard shortcuts and debugging feedback. Never animate interpreter, Node.js, embedded build or debugger worker execution.
 
 The reference implementation is a design source, not a claim that every illustrated feature exists in this product. Hardware readings, processing metrics and operation status must always originate from real application data.
+
+
+## 2026 desktop refinement
+
+The native Studio surface now uses a compact, keyboard-first toolbar: New / Open / Save and Check / Run / Debug stay visible; project-folder, AST, debugger-step, JavaScript, embedded-C, plugin, theme and motion commands remain available from the specialist tools menu. This reduces always-visible control count without removing workflows or changing their command handlers.
+
+Typography is deliberately utilitarian. System UI fonts label controls and panes; Cascadia Code remains reserved for source, console output, identifiers and line references. Script/display fonts are not used for IDE section headings. Tree rows and tabs use compact rhythm so more project and diagnostic context remains visible.
+
+The Reaper palette retains its own semantic identity: blue is navigation / primary action, red is error / destructive feedback, and green / amber remain success / warning. The MORA profile is a separate DAK companion appearance: black / white / yellow, with red kept available for real error states. A host-provided \`MORA_THEME_MODE=light|dark\` is honored when the Studio process starts, while a Reaper-specific theme can still be selected explicitly.
+
+Editor syntax colors remain readable but subordinate to source structure. The line-number gutter, caret, selection, diagnostics and focus ring derive from the active semantic palette rather than a hard-coded light gutter or a brand-color override.

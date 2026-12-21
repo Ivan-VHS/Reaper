@@ -115,14 +115,14 @@ static void test_recognition_evidence(void) {
 
 static void test_slug_registry(void) {
     assert(reaper_quality_slug_valid("reaper"));
-    assert(reaper_quality_slug_valid("duck-os-2"));
+    assert(reaper_quality_slug_valid("dak-2"));
     assert(!reaper_quality_slug_valid(""));
     assert(!reaper_quality_slug_valid("-reaper"));
     assert(!reaper_quality_slug_valid("reaper-"));
     assert(!reaper_quality_slug_valid("Reaper"));
     assert(!reaper_quality_slug_valid("two--words"));
     assert(!reaper_quality_slug_valid("reaper space"));
-    static const char *const unique[] = { "reaper", "pytyliki", "duck-os" };
+    static const char *const unique[] = { "reaper", "pytyliki", "dak" };
     static const char *const duplicate[] = { "reaper", "reaper" };
     assert(reaper_quality_slug_registry_validate(unique, 3u));
     assert(!reaper_quality_slug_registry_validate(duplicate, 2u));
