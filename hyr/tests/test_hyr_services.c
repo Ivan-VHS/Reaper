@@ -226,7 +226,10 @@ static void test_rollback_snapshots_and_network_input_timeline(void) {
         assert(hyr_input_timeline_submit(&timeline, frame) == HYR_STALE);
     }
     assert(hyr_input_timeline_discard_before(&timeline, 10u) == HYR_OK);
-    assert(timeline.count == 2u && timeline.frames[0].tick == 10u);
+    assert(timeline.count == 1u && timeline.frames[0].tick == 10u);
+    assert(timeline.frames[0].player_id == 1u &&
+           timeline.frames[0].sequence == 2u &&
+           timeline.frames[0].buttons == 0x40u);
 }
 
 int main(void) {
