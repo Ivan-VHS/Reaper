@@ -46,3 +46,14 @@ jobs:
         run: |
           python -m reaper --engine vm domains/rvoid/examples/rvoid_model.rpr | tee rvoid-model-vm.txt
           grep -qx "REAPER_RVOID_TRANSFORMER:PASS" rvoid-model-vm.txt
+
+      - name: Check learning governance source
+        run: python -m reaper --check domains/rvoid/examples/rvoid_learning.rpr
+      - name: Run learning governance fixture on tree-walk
+        run: |
+          python -m reaper domains/rvoid/examples/rvoid_learning.rpr | tee rvoid-learning-treewalk.txt
+          grep -qx "REAPER_RVOID_LEARNING:PASS" rvoid-learning-treewalk.txt
+      - name: Run learning governance fixture on VM
+        run: |
+          python -m reaper --engine vm domains/rvoid/examples/rvoid_learning.rpr | tee rvoid-learning-vm.txt
+          grep -qx "REAPER_RVOID_LEARNING:PASS" rvoid-learning-vm.txt

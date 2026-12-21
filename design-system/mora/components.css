@@ -1,0 +1,135 @@
+/* MORA shell and component adapters */
+@layer mora.base,mora.components,mora.utilities;
+@layer mora.base {
+  *,*::before,*::after{box-sizing:border-box}
+  html{background:var(--mora-canvas);color:var(--mora-text);font-family:var(--mora-font-ui)}
+  body{margin:0;min-width:320px;background:var(--mora-canvas);color:var(--mora-text)}
+  button,input,select,textarea{font:inherit}
+  button{color:inherit}
+  :where(button,a,input,select,textarea,[tabindex]):focus-visible{outline:2px solid var(--mora-focus);outline-offset:2px}
+  ::selection{background:var(--mora-selection);color:var(--mora-selection-text)}
+  code,pre,kbd{font-family:var(--mora-font-code)}
+}
+@layer mora.components {
+  .mora-app{min-height:100dvh;display:grid;grid-template-rows:auto auto 1fr auto auto;background:var(--mora-canvas);color:var(--mora-text)}
+  .mora-titlebar{min-height:42px;display:flex;align-items:center;gap:12px;padding:0 14px;color:#fff;background:linear-gradient(180deg,#397EAD 0%,#245C89 52%,#17456B 100%);border-bottom:1px solid #103552;box-shadow:inset 0 1px rgba(255,255,255,.25),0 2px 6px rgba(0,0,0,.18)}
+  [data-mora-theme="light"] .mora-titlebar{background:linear-gradient(180deg,#75B6E8 0%,#397EB9 54%,#28649C 100%)}
+  .mora-titlebar__brand{font-weight:750;letter-spacing:.02em;white-space:nowrap}
+  .mora-titlebar__context{font-size:13px;color:#E2F1FB;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mora-window-controls{display:flex;gap:5px;margin-left:auto}
+  .mora-window-control{width:30px;height:25px;border:1px solid rgba(255,255,255,.5);border-radius:4px;color:#fff;background:linear-gradient(#78AED2,#28618B);box-shadow:var(--mora-xp-bevel);cursor:pointer}
+  .mora-window-control--close{background:linear-gradient(#E88E83,#A83C3A)}
+  .mora-command-header{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 16px;background:var(--mora-surface);border-bottom:1px solid var(--mora-border)}
+  .mora-workspace{display:grid;grid-template-columns:72px minmax(0,1fr) 320px;min-height:0}
+  .mora-workspace--with-sidebar{grid-template-columns:72px 260px minmax(0,1fr) 320px}
+  .mora-workspace--with-sidebar>.mora-sidebar{grid-column:2}
+  .mora-workspace--with-sidebar>.mora-main{grid-column:3}
+  .mora-workspace--with-sidebar>.mora-inspector{grid-column:4}
+  .mora-rail{display:flex;flex-direction:column;gap:6px;padding:12px 8px;background:var(--mora-surface);border-right:1px solid var(--mora-border)}
+  .mora-rail__item{display:grid;place-items:center;gap:4px;min-height:54px;padding:6px 4px;border:1px solid transparent;border-radius:9px;color:var(--mora-text-secondary);text-decoration:none;font-size:11px}
+  .mora-rail__item[aria-current="page"],.mora-rail__item.is-active{background:var(--mora-action-subtle);border-color:var(--mora-border);color:var(--mora-text);box-shadow:inset 3px 0 var(--mora-action)}
+  .mora-sidebar{padding:16px;background:var(--mora-surface);border-right:1px solid var(--mora-border);min-width:0}
+  .mora-main{padding:clamp(16px,2vw,28px);min-width:0}
+  .mora-inspector{padding:18px;background:var(--mora-surface);border-left:1px solid var(--mora-border);min-width:0}
+  .mora-bottom-drawer{background:var(--mora-surface);border-top:1px solid var(--mora-border);padding:12px 16px}
+  .mora-statusbar{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:26px;padding:3px 10px;color:var(--mora-text-secondary);background:var(--mora-raised);border-top:1px solid var(--mora-border);font:12px Tahoma,"Segoe UI",sans-serif}
+  .mora-taskbar{display:flex;align-items:center;gap:6px;min-height:42px;padding:4px 8px;background:linear-gradient(180deg,#347DB1,#174B75);color:#fff}
+  .mora-start{min-height:34px;padding:0 18px;border:1px solid #75A873;border-radius:7px 12px 12px 7px;background:linear-gradient(#79B96A,#3C7E38);color:#fff;font-weight:700;box-shadow:var(--mora-xp-bevel)}
+  .mora-taskbar__item{min-height:32px;padding:0 14px;border:1px solid rgba(255,255,255,.28);border-radius:5px;background:rgba(7,34,57,.26);color:#fff}
+  .mora-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px}
+  .mora-span-3{grid-column:span 3}.mora-span-4{grid-column:span 4}.mora-span-6{grid-column:span 6}.mora-span-8{grid-column:span 8}.mora-span-12{grid-column:span 12}
+  .mora-card{min-width:0;padding:18px;border:1px solid var(--mora-border);border-radius:var(--mora-radius-card,12px);background:var(--mora-surface);box-shadow:var(--mora-shadow-1)}
+  .mora-card--raised{background:var(--mora-raised);box-shadow:var(--mora-shadow-2)}
+  .mora-card--command{border-top:2px solid var(--mora-persona-accent)}
+  .mora-card__header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .mora-card__title{margin:0;font-size:16px;font-weight:700}.mora-card__description{color:var(--mora-muted);font-size:13px;line-height:1.5}
+  .mora-label{color:var(--mora-muted);font-size:12px;font-weight:700;letter-spacing:.06em}
+  .mora-metric{font-size:clamp(24px,3vw,32px);font-weight:750;font-variant-numeric:tabular-nums}
+  .mora-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 14px;border:1px solid var(--mora-border-strong);border-radius:8px;background:linear-gradient(180deg,var(--mora-raised),var(--mora-surface));color:var(--mora-text);box-shadow:var(--mora-xp-bevel);font-weight:650;cursor:pointer;transition:background var(--mora-motion),border-color var(--mora-motion),transform var(--mora-motion)}
+  .mora-button:hover{background:var(--mora-overlay);border-color:var(--mora-focus)}
+  .mora-button:active{transform:translateY(1px);box-shadow:inset 0 1px 3px rgba(0,0,0,.2)}
+  .mora-button--primary{background:linear-gradient(180deg,var(--mora-action-hover),var(--mora-action));border-color:var(--mora-action);color:var(--mora-on-action)}
+  .mora-button--primary:hover{background:var(--mora-action-hover)}
+  .mora-button--quiet{background:transparent;box-shadow:none;border-color:transparent}
+  .mora-button--danger{border-color:var(--mora-error);color:var(--mora-error)}
+  .mora-button:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+  .mora-icon-button{width:40px;min-height:40px;padding:0}
+  .mora-chip,.mora-badge{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:3px 9px;border:1px solid var(--mora-border);border-radius:999px;background:var(--mora-raised);font-size:12px}
+  .mora-badge--success{color:var(--mora-success);background:var(--mora-success-surface)}
+  .mora-badge--warning{color:var(--mora-warning);background:var(--mora-warning-surface)}
+  .mora-badge--error{color:var(--mora-error);background:var(--mora-error-surface)}
+  .mora-badge--info{color:var(--mora-info);background:var(--mora-info-surface)}
+  .mora-list{display:grid;gap:2px}.mora-list__row{display:flex;align-items:center;gap:10px;min-height:44px;padding:7px 10px;border-bottom:1px solid var(--mora-border-subtle)}
+  .mora-list__row[aria-selected="true"]{background:var(--mora-action-subtle);outline:1px solid var(--mora-border)}
+  .mora-list__meta{margin-left:auto;color:var(--mora-muted);font-size:12px;font-variant-numeric:tabular-nums}
+  .mora-table{width:100%;border-collapse:collapse}.mora-table th,.mora-table td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--mora-border);font-size:14px}
+  .mora-table th{background:var(--mora-raised);color:var(--mora-text-secondary);font-size:12px}
+  .mora-field{display:grid;gap:6px;min-width:0}.mora-input,.mora-select,.mora-textarea{width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--mora-border-strong);border-radius:8px;background:var(--mora-surface);color:var(--mora-text)}
+  .mora-input:focus,.mora-select:focus,.mora-textarea:focus{border-color:var(--mora-focus)}
+  .mora-input[aria-invalid="true"],.mora-select[aria-invalid="true"],.mora-textarea[aria-invalid="true"]{border-color:var(--mora-error)}
+  .mora-helper{color:var(--mora-muted);font-size:12px}.mora-alert{padding:12px 14px;border:1px solid var(--mora-border);border-left:3px solid var(--mora-info);border-radius:8px;background:var(--mora-info-surface)}
+  .mora-alert--warning{border-left-color:var(--mora-warning);background:var(--mora-warning-surface)}
+  .mora-alert--error{border-left-color:var(--mora-error);background:var(--mora-error-surface)}
+  .mora-progress{height:8px;overflow:hidden;border-radius:999px;background:var(--mora-raised)}.mora-progress>span{display:block;height:100%;background:var(--mora-product-accent)}
+  .mora-menu{min-width:200px;padding:5px;border:1px solid var(--mora-border);border-radius:10px;background:var(--mora-overlay);box-shadow:var(--mora-shadow-2)}
+  .mora-menu__item{display:flex;align-items:center;gap:12px;min-height:40px;padding:7px 10px;border-radius:6px}
+  .mora-menu__item[aria-selected="true"],.mora-menu__item:hover{background:var(--mora-action-subtle)}
+  .mora-dialog{width:min(560px,calc(100vw - 32px));max-height:min(86dvh,760px);overflow:auto;padding:20px;border:1px solid var(--mora-border-strong);border-radius:16px;background:var(--mora-overlay);box-shadow:var(--mora-shadow-2)}
+  .mora-sheet{width:min(720px,100%);max-height:88dvh;overflow:auto;padding:18px;border:1px solid var(--mora-border);border-radius:18px 18px 0 0;background:var(--mora-overlay)}
+  .mora-commandbar{display:none;align-items:center;gap:8px;min-height:48px;padding:6px 12px;background:var(--mora-surface);border-top:1px solid var(--mora-border)}
+  .mora-commandbar__spacer{flex:1}
+  .mora-commandbar__softkey{min-width:84px;min-height:40px;padding:0 12px}
+  .mora-mobilebar{display:none}
+  .mora-code{overflow:auto;padding:14px;border:1px solid var(--mora-border);border-radius:10px;background:var(--mora-editor);color:var(--mora-syntax-identifier);font:13px/1.65 var(--mora-font-code);tab-size:4}
+  .mora-token--declaration{color:var(--mora-syntax-declaration);font-weight:700}
+  .mora-token--control{color:var(--mora-syntax-control);font-weight:700}
+  .mora-token--import{color:var(--mora-syntax-import)}.mora-token--reserved{color:var(--mora-syntax-reserved);font-style:italic}
+  .mora-token--type{color:var(--mora-syntax-type)}.mora-token--function{color:var(--mora-syntax-function)}
+  .mora-token--builtin{color:var(--mora-syntax-builtin)}.mora-token--string{color:var(--mora-syntax-string)}
+  .mora-token--number{color:var(--mora-syntax-number)}.mora-token--constant{color:var(--mora-syntax-constant)}
+  .mora-token--operator{color:var(--mora-syntax-operator)}.mora-token--pipeline{color:var(--mora-syntax-pipeline)}
+  .mora-token--comment{color:var(--mora-syntax-comment);font-style:italic}
+  .mora-token--invalid{color:var(--mora-syntax-invalid);text-decoration:underline wavy}
+  .mora-token--punctuation{color:var(--mora-syntax-punctuation)}
+  @media(max-width:1365px){
+    .mora-workspace{grid-template-columns:64px minmax(0,1fr) 288px}
+    .mora-sidebar{padding:12px}
+  }
+  @media(max-width:1023px){
+    .mora-workspace{grid-template-columns:64px minmax(0,1fr)}
+    .mora-workspace--with-sidebar{grid-template-columns:64px minmax(0,1fr)}
+    .mora-workspace--with-sidebar>.mora-sidebar,.mora-workspace--with-sidebar>.mora-inspector{display:none}
+    .mora-workspace--with-sidebar>.mora-main{grid-column:2}
+    .mora-inspector{display:none}
+    .mora-span-3,.mora-span-4{grid-column:span 4}
+    .mora-taskbar{display:none}
+  }
+  @media(max-width:639px){
+    .mora-app{grid-template-rows:auto 1fr auto}
+    .mora-titlebar{min-height:40px;padding:0 10px}
+    .mora-window-controls{display:none}
+    .mora-command-header{min-height:48px;padding:6px 12px}
+    .mora-workspace{display:block}
+    .mora-rail,.mora-sidebar{display:none}
+    .mora-main{padding:14px 12px calc(128px + env(safe-area-inset-bottom))}
+    .mora-titlebar{padding-top:env(safe-area-inset-top)}
+    .mora-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+    .mora-grid>[class*="mora-span-"]{grid-column:span 4}
+    .mora-grid>.mora-span-6{grid-column:span 2}
+    .mora-mobilebar{display:flex;position:sticky;bottom:0;z-index:20;min-height:56px;align-items:center;justify-content:space-around;gap:4px;padding:4px 8px max(4px,env(safe-area-inset-bottom));background:var(--mora-surface);border-top:1px solid var(--mora-border)}
+    .mora-mobilebar__item{display:grid;place-items:center;gap:2px;flex:1;min-height:48px;padding:4px;border:0;border-radius:8px;background:transparent;color:var(--mora-text-secondary);font-size:11px}
+    .mora-mobilebar__item[aria-current="page"]{background:var(--mora-action-subtle);color:var(--mora-text)}
+    .mora-commandbar{display:flex;position:fixed;z-index:30;left:0;right:0;bottom:calc(56px + env(safe-area-inset-bottom));min-height:54px;padding:5px 8px;background:var(--mora-surface);box-shadow:0 -3px 12px rgba(0,0,0,.16)}
+    .mora-commandbar__softkey{flex:1;min-width:0;min-height:48px}
+    .mora-statusbar{display:none}
+    .mora-button{min-height:48px}.mora-icon-button{width:48px;min-height:48px}
+    .mora-input,.mora-select,.mora-textarea{min-height:48px}
+    .mora-list__row{min-height:48px}
+    .mora-dialog{width:100%;max-height:92dvh;border-radius:16px 16px 0 0}
+    .mora-sheet{position:fixed;z-index:40;left:0;right:0;bottom:0;max-height:90dvh;padding-bottom:max(18px,env(safe-area-inset-bottom))}
+    .mora-grid>.mora-span-6{grid-column:span 2}
+  }
+  @media(max-width:380px){.mora-main{padding-left:10px;padding-right:10px}.mora-card{padding:14px}.mora-titlebar__context{display:none}}
+  @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;scroll-behavior:auto!important}}
+  [data-mora-theme="high-contrast"] .mora-button,[data-mora-theme="high-contrast"] .mora-card,[data-mora-theme="high-contrast"] .mora-input{box-shadow:none;border-width:2px}
+}

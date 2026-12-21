@@ -19,9 +19,16 @@ typedef struct {
 } ReaperOptimizationReport;
 
 /*
- * Run verified optimizer passes to a fixed point. The current pass set
- * includes checked constant folding. The pass budget is bounded to 1..64.
- * Input and output may alias. A budget exhausted before convergence fails.
+ * Optimize a verified, topologically ordered IR module.
+ *
+ * The current pass set performs checked constant folding. Because every
+ * operand references an earlier node, one forward pass reaches closure for
+ * this pass set; a budget of one is sufficient. The bounded budget remains
+ * in the API for compatibility with future multi-pass pipelines.
+ *
+ * A private workspace preserves input/output data when validation or a
+ * transformation fails. Output is published only after post-verification.
+ * Input and output may alias.
  */
 int reaper_ir_optimize_fixed_point(
     const ReaperIrModule *input,
@@ -34,7 +41,8 @@ int reaper_ir_optimize_fixed_point(
 );
 
 /*
- * Fold ADD_I64, SUB_I64, MUL_I64 and DIV_I64 nodes whose operands are both CONST_I64.
+ * Fold supported constant i64 unary, arithmetic and bitwise operations,
+ * including checked shifts, when their operands are CONST_I64.
  * The input module is verified before optimization. Output storage is
  * caller-owned and must hold at least input->length nodes. Input and output
  * may alias. Arithmetic never invokes undefined behavior or silently wraps.
@@ -44,6 +52,37 @@ int reaper_ir_fold_constants(
     ReaperIrNode *output,
     size_t output_capacity,
     size_t *output_length,
+    ReaperIrError *error
+);
+
+/*
+ * Retain the dependency closure of the terminal RETURN, checked operations
+ * that may report runtime errors, and nodes incompatible with the selected
+ * RETURN value type's executor. Preserve observable failures and diagnostics.
+ * Unsupported/effectful opcodes fail closed. Node order, types and source
+ * spans are preserved. Input and output may be the same buffer.
+ */
+int reaper_ir_implode(
+    const ReaperIrModule *input,
+    ReaperIrNode *output,
+    size_t output_capacity,
+    size_t *output_length,
+    size_t *removed_nodes,
+    ReaperIrError *error
+);
+
+/*
+ * Run checked fixed-point constant folding, then implosive live-value
+ * compaction for one executable module with exactly one terminal RETURN.
+ */
+int reaper_ir_optimize_executable(
+    const ReaperIrModule *input,
+    ReaperIrNode *output,
+    size_t output_capacity,
+    size_t *output_length,
+    size_t max_iterations,
+    ReaperOptimizationReport *report,
+    size_t *removed_nodes,
     ReaperIrError *error
 );
 

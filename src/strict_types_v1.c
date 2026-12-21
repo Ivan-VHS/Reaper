@@ -15,6 +15,125 @@ static rpr_status rpr_ok_status(void) {
     return rpr_make_status(RPR_OK, "");
 }
 
+static rpr_status rpr_integer_type_width(
+    rpr_integer_type type,
+    uint8_t *out_width,
+    rpr_bool *out_signed
+) {
+    if (out_width == NULL || out_signed == NULL) {
+        return rpr_make_status(RPR_ERR_INVALID_ARGUMENT, "integer type metadata outputs are required");
+    }
+
+    switch (type) {
+        case RPR_INTEGER_TYPE_I8:  *out_width = UINT8_C(8);  *out_signed = true;  break;
+        case RPR_INTEGER_TYPE_U8:  *out_width = UINT8_C(8);  *out_signed = false; break;
+        case RPR_INTEGER_TYPE_I16: *out_width = UINT8_C(16); *out_signed = true;  break;
+        case RPR_INTEGER_TYPE_U16: *out_width = UINT8_C(16); *out_signed = false; break;
+        case RPR_INTEGER_TYPE_I32: *out_width = UINT8_C(32); *out_signed = true;  break;
+        case RPR_INTEGER_TYPE_U32: *out_width = UINT8_C(32); *out_signed = false; break;
+        case RPR_INTEGER_TYPE_I64: *out_width = UINT8_C(64); *out_signed = true;  break;
+        case RPR_INTEGER_TYPE_U64: *out_width = UINT8_C(64); *out_signed = false; break;
+        default:
+            return rpr_make_status(RPR_ERR_INVALID_ARGUMENT, "unknown fixed-width integer type");
+    }
+    return rpr_ok_status();
+}
+
+rpr_status rpr_integer_type_bounds(
+    rpr_integer_type type,
+    rpr_integer_bounds *out_bounds
+) {
+    rpr_status status;
+    uint8_t width = UINT8_C(0);
+    rpr_bool is_signed = false;
+
+    if (out_bounds == NULL) {
+        return rpr_make_status(RPR_ERR_INVALID_ARGUMENT, "integer bounds output is required");
+    }
+    *out_bounds = (rpr_integer_bounds){0};
+
+    status = rpr_integer_type_width(type, &width, &is_signed);
+    if (status.code != RPR_OK) {
+        return status;
+    }
+
+    out_bounds->bit_width = width;
+    out_bounds->is_signed = is_signed;
+    if (is_signed) {
+        if (width == UINT8_C(64)) {
+            out_bounds->signed_minimum = INT64_MIN;
+            out_bounds->signed_maximum = INT64_MAX;
+        } else {
+            const rpr_i64 half_range = INT64_C(1) << (width - UINT8_C(1));
+            out_bounds->signed_minimum = -half_range;
+            out_bounds->signed_maximum = half_range - INT64_C(1);
+        }
+    } else {
+        out_bounds->unsigned_maximum = width == UINT8_C(64)
+            ? UINT64_MAX
+            : (UINT64_C(1) << width) - UINT64_C(1);
+    }
+    return rpr_ok_status();
+}
+
+rpr_status rpr_integer_cast_checked(
+    rpr_integer_type target_type,
+    rpr_integer_value source,
+    rpr_integer_value *out_value
+) {
+    rpr_integer_bounds bounds;
+    rpr_status status;
+    rpr_u64 unsigned_value = UINT64_C(0);
+    rpr_i64 signed_value = INT64_C(0);
+
+    if (out_value == NULL) {
+        return rpr_make_status(RPR_ERR_INVALID_ARGUMENT, "integer cast output is required");
+    }
+    *out_value = (rpr_integer_value){0};
+
+    status = rpr_integer_type_bounds(target_type, &bounds);
+    if (status.code != RPR_OK) {
+        return status;
+    }
+
+    if (source.tag == RPR_INTEGER_VALUE_SIGNED) {
+        signed_value = source.as.signed_value;
+        if (bounds.is_signed) {
+            if (signed_value < bounds.signed_minimum ||
+                signed_value > bounds.signed_maximum) {
+                return rpr_make_status(RPR_ERR_INTEGER_RANGE, "value does not fit the signed target type");
+            }
+            out_value->tag = RPR_INTEGER_VALUE_SIGNED;
+            out_value->as.signed_value = signed_value;
+            return rpr_ok_status();
+        }
+        if (signed_value < INT64_C(0)) {
+            return rpr_make_status(RPR_ERR_INTEGER_RANGE, "negative value cannot be converted to an unsigned target type");
+        }
+        unsigned_value = (rpr_u64)signed_value;
+    } else if (source.tag == RPR_INTEGER_VALUE_UNSIGNED) {
+        unsigned_value = source.as.unsigned_value;
+        if (bounds.is_signed) {
+            if (unsigned_value > (rpr_u64)bounds.signed_maximum) {
+                return rpr_make_status(RPR_ERR_INTEGER_RANGE, "unsigned value exceeds the signed target maximum");
+            }
+            out_value->tag = RPR_INTEGER_VALUE_SIGNED;
+            out_value->as.signed_value = (rpr_i64)unsigned_value;
+            return rpr_ok_status();
+        }
+    } else {
+        return rpr_make_status(RPR_ERR_TYPE_MISMATCH, "integer cast source must carry a signed or unsigned integer tag");
+    }
+
+    if (unsigned_value > bounds.unsigned_maximum) {
+        return rpr_make_status(RPR_ERR_INTEGER_RANGE, "value exceeds the unsigned target maximum");
+    }
+    out_value->tag = RPR_INTEGER_VALUE_UNSIGNED;
+    out_value->as.unsigned_value = unsigned_value;
+    return rpr_ok_status();
+}
+
+
 rpr_bool rpr_str_is_valid(rpr_str value) {
     return value.len <= (rpr_u64)SIZE_MAX &&
         (value.len == UINT64_C(0) || value.data != NULL);

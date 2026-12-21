@@ -6,8 +6,16 @@ module as a stable import surface for existing repository tooling.
 """
 from __future__ import annotations
 
+import ast
+import hashlib
+import json
+import os
+import re
+import subprocess
 import sys
+from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Any
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 if str(REPOSITORY_ROOT) not in sys.path:

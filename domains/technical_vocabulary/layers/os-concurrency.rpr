@@ -1,0 +1,83 @@
+# Layer contract: OS Runtime & Concurrency.
+# Layer membership is metadata; implementation maturity is tracked separately.
+
+export craft technical_vocabulary_layer_manifest() {
+    yield [
+        "reaper.technical-vocabulary.layer.v1",
+        "os-concurrency",
+        "OS Runtime & Concurrency",
+        "Processes, threads, scheduling, synchronization, system calls and host I/O.",
+        "domains/technical_vocabulary/layers/os-concurrency.rpr",
+        "metadata_only",
+        [
+            "RPR-TVT-0007",
+            "RPR-TVT-0008",
+            "RPR-TVT-0127",
+            "RPR-TVT-0128",
+            "RPR-TVT-0129",
+            "RPR-TVT-0130",
+            "RPR-TVT-0131",
+            "RPR-TVT-0132",
+            "RPR-TVT-0133",
+            "RPR-TVT-0134",
+            "RPR-TVT-0135",
+            "RPR-TVT-0136",
+            "RPR-TVT-0137",
+            "RPR-TVT-0138",
+            "RPR-TVT-0139",
+            "RPR-TVT-0140",
+            "RPR-TVT-0141",
+            "RPR-TVT-0142",
+            "RPR-TVT-0143",
+            "RPR-TVT-0144",
+            "RPR-TVT-0145",
+            "RPR-TVT-0146",
+            "RPR-TVT-0147",
+            "RPR-TVT-0148",
+            "RPR-TVT-0149",
+            "RPR-TVT-0150",
+            "RPR-TVT-0151",
+            "RPR-TVT-0152",
+            "RPR-TVT-0153",
+            "RPR-TVT-0154",
+            "RPR-TVT-0155",
+            "RPR-TVT-0156",
+            "RPR-TVT-0157",
+            "RPR-TVT-0158",
+            "RPR-TVT-0159",
+            "RPR-TVT-0160",
+            "RPR-TVT-0161",
+            "RPR-TVT-0175",
+            "RPR-TVT-0176",
+            "RPR-TVT-0182",
+            "RPR-TVT-0183",
+            "RPR-TVT-0184",
+            "RPR-TVT-0185",
+            "RPR-TVT-0186",
+            "RPR-TVT-0187",
+            "RPR-TVT-0188",
+            "RPR-TVT-0189",
+            "RPR-TVT-0190",
+            "RPR-TVT-0191",
+            "RPR-TVT-0193"
+        ]
+    ]
+}
+
+export craft technical_vocabulary_layer_valid() {
+    make layer := technical_vocabulary_layer_manifest()
+    when kind(layer) != "list" or size(layer) != 7 or kind(layer[6]) != "list" {
+        yield false
+    }
+    when layer[0] != "reaper.technical-vocabulary.layer.v1" or layer[1] != "os-concurrency" or layer[5] != "metadata_only" or size(layer[6]) != 50 {
+        yield false
+    }
+    vary seen := []
+    each term_id in layer[6] {
+        when kind(term_id) != "text" or size(term_id) == 0 or contains(seen, term_id) {
+            yield false
+        }
+        change seen := push(seen, term_id)
+    }
+    yield true
+}

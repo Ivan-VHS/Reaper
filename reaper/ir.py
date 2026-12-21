@@ -7,8 +7,10 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .lexer import Span
+from .fixed_width import is_fixed_integer_type
 from .parser import Node
 from .source import SourceSpan, span_to_data
+from .mood import build_mood_profile
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,6 +42,7 @@ class IRFunction:
     parameters: tuple[str, ...]
     code: tuple[IRInstruction, ...]
     span: SourceSpan | None = field(default=None)
+    mood_modifiers: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,7 +123,7 @@ class _Lowerer:
 
     def statement(self, node: Node) -> None:
         children = node.children or []
-        if node.kind in {"match", "let_else", "coalesce_change"}:
+        if node.kind in {"match", "let_else", "coalesce_change", "attempt", "throw"}:
             self.emit("EXEC_AST", node, node.token)
         elif node.kind == "declare":
             self.expression(children[0])
@@ -140,18 +143,41 @@ class _Lowerer:
             else:
                 self.emit("CONST", None, node)
             self.emit("RETURN", None, node)
+        elif node.kind == "throw":
+            self.expression(children[0])
+            self.emit("THROW", None, node)
         elif node.kind == "function":
             name, parameters = node.value
             nested = _Lowerer(self.source_name)
             nested.statements(children[0].children)
             nested.emit("CONST", None, node.token)
             nested.emit("RETURN", None, node.token)
+            metadata = node.metadata or {}
+            mood_modifiers = tuple(metadata.get("mood_modifiers") or ())
             function = IRFunction(
                 name, tuple(parameters), tuple(nested.code),
                 span=getattr(node.token, "span", None),
+                mood_modifiers=mood_modifiers,
             )
             self.emit("MAKE_FUNCTION", function, node.token)
             self.emit("DEFINE", (name, False), node.token)
+        elif node.kind == "attempt":
+            handler_specs, has_final = node.value
+
+            def lower_block(block: Node, name: str) -> IRFunction:
+                nested = _Lowerer(self.source_name)
+                nested.scoped_block(block)
+                return IRFunction(name, (), tuple(nested.code), span=block.span)
+
+            body_code = lower_block(children[0], "__attempt_body__")
+            cursor = 1
+            handler_code = []
+            for index, (kind, name) in enumerate(handler_specs):
+                handler_block = lower_block(children[cursor], f"__recover_{kind or 'all'}_{index}__")
+                handler_code.append((kind, name, handler_block))
+                cursor += 1
+            final_code = lower_block(children[cursor], "__attempt_finally__") if has_final else None
+            self.emit("ATTEMPT", (body_code, tuple(handler_code), final_code), node)
         elif node.kind == "when":
             self.expression(children[0])
             no_jump = self.emit("JUMP_IF_FALSE", None, node)
@@ -194,6 +220,39 @@ class _Lowerer:
             for _ in range(self.scope_depth - base_scope_depth):
                 self.emit("EXIT_SCOPE", None, node.token)
             self.emit("JUMP", target, node.token)
+        elif node.kind == "throw":
+            if len(children) != 1:
+                raise IRVerificationError("THROW requires exactly one value expression")
+            self.expression(children[0])
+            self.emit("THROW", None, node)
+        elif node.kind == "attempt":
+            recover_name, has_recover, has_final = node.value
+            cursor = 1
+            recover_block = children[cursor] if has_recover else None
+            if has_recover:
+                cursor += 1
+            final_block = children[cursor] if has_final else None
+
+            def lower_attempt_block(block: Node | None, label: str) -> IRFunction | None:
+                if block is None:
+                    return None
+                nested = _Lowerer(self.source_name)
+                nested.statements(block.children)
+                return IRFunction(
+                    label,
+                    (),
+                    tuple(nested.code),
+                    span=getattr(block, "span", None),
+                )
+
+            body_code = lower_attempt_block(children[0], "attempt_body")
+            recover_code = lower_attempt_block(recover_block, "attempt_recover")
+            final_code = lower_attempt_block(final_block, "attempt_finally")
+            self.emit(
+                "ATTEMPT",
+                (recover_name, body_code, recover_code, final_code),
+                node,
+            )
         elif node.kind == "expression":
             self.expression(children[0])
             self.emit("POP", None, node)
@@ -230,6 +289,8 @@ class _Lowerer:
                 self.expression(item)
             self.emit("BUILD_LIST", len(children), node)
         elif node.kind == "map":
+            if len(children) % 2:
+                raise IRVerificationError("map AST must contain key/value pairs")
             for item in children:
                 self.expression(item)
             self.emit("BUILD_MAP", len(children) // 2, node)
@@ -237,6 +298,9 @@ class _Lowerer:
             self.expression(children[0])
             self.expression(children[1])
             self.emit("INDEX", None, node)
+        elif node.kind == "member":
+            self.expression(children[0])
+            self.emit("MEMBER", node.value, node)
         elif node.kind == "unary":
             self.expression(children[0])
             self.emit("UNARY", node.value, node)
@@ -279,12 +343,34 @@ class _Lowerer:
 
 def _argument_data(value: Any) -> Any:
     """Convert IR operands to JSON data without repr()-based unstable fallbacks."""
+    if isinstance(value, Node):
+        token = value.token
+        return {
+            "kind": "ast",
+            "node_kind": value.kind,
+            "value": _argument_data(value.value),
+            "metadata": _argument_data(value.metadata or {}),
+            "children": [_argument_data(child) for child in (value.children or [])],
+            "token": {
+                "kind": token.kind,
+                "value": token.value,
+                "line": token.line,
+                "column": token.column,
+                "locale": token.locale,
+                "syntax_mode": token.syntax_mode,
+                "span": span_to_data(getattr(token, "span", None)),
+            },
+            "end_span": span_to_data(
+                getattr(value.end_token, "span", None)
+            ),
+        }
     if isinstance(value, IRFunction):
         return {
             "kind": "function",
             "name": value.name,
             "parameters": list(value.parameters),
             "span": span_to_data(value.span),
+            "mood_modifiers": list(value.mood_modifiers),
             "code": [_instruction_data(item, index) for index, item in enumerate(value.code)],
         }
     if value is None or type(value) in {str, bool, int}:
@@ -333,7 +419,7 @@ _ALLOWED = {
     "CONST", "LOAD", "DEFINE", "DEFINE_REGISTER", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
     "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
     "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
-    "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "MAZA", "EXPORT",
+    "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "MAZA", "EXPORT", "ATTEMPT", "THROW",
 }
 
 
@@ -354,6 +440,13 @@ def lower(tree: Node, source_name: str = "<memory>") -> CanonicalIR:
             if instruction.op == "MAKE_FUNCTION":
                 function = instruction.argument
                 map_code(function.code, function.name)
+            elif instruction.op == "ATTEMPT":
+                body_code, handlers, final_code = instruction.argument
+                map_code(body_code.code, f"{scope}::<attempt-body>")
+                for kind, name, handler_code in handlers:
+                    map_code(handler_code.code, f"{scope}::<recover:{kind or 'all'}:{name}>")
+                if final_code is not None:
+                    map_code(final_code.code, f"{scope}::<attempt-finally>")
 
     map_code(code, "<module>")
     module = CanonicalIR(
@@ -384,7 +477,7 @@ def verify(module: CanonicalIR) -> None:
 
     binary_operators = {
         "==", "!=", "<", "<=", ">", ">=", "++",
-        "+", "-", "*", "/", "//", "%", "**", "..",
+        "+", "-", "*", "/", "//", "%", "**", "..", "+-", "--", "=+", "=$=",
     }
 
     def require_name(value: Any, label: str) -> None:
@@ -460,7 +553,7 @@ def verify(module: CanonicalIR) -> None:
             elif op == "DEFINE_REGISTER":
                 require_name(argument, where)
 
-            elif op in {"LOAD", "ASSIGN", "EXPORT", "ITER_INIT"}:
+            elif op in {"LOAD", "ASSIGN", "EXPORT", "ITER_INIT", "MEMBER"}:
                 require_name(argument, where)
 
             elif op == "ITER_NEXT":
@@ -477,6 +570,12 @@ def verify(module: CanonicalIR) -> None:
                     raise IRVerificationError(f"{where}: MAKE_FUNCTION requires an IRFunction")
                 validate_span(function.span, where)
                 require_name(function.name, where)
+                if not isinstance(function.mood_modifiers, tuple):
+                    raise IRVerificationError(f"{where}: mood modifiers must be an immutable tuple")
+                try:
+                    build_mood_profile(function.mood_modifiers)
+                except ValueError as error:
+                    raise IRVerificationError(f"{where}: invalid mood modifiers: {error}") from error
                 if not isinstance(function.parameters, tuple):
                     raise IRVerificationError(f"{where}: function parameters must be a tuple")
                 for parameter in function.parameters:
@@ -484,6 +583,33 @@ def verify(module: CanonicalIR) -> None:
                 if len(set(function.parameters)) != len(function.parameters):
                     raise IRVerificationError(f"{where}: function parameter names must be unique")
                 check(function.code, function.name)
+
+            elif op == "ATTEMPT":
+                if not isinstance(argument, tuple) or len(argument) != 3:
+                    raise IRVerificationError(f"{where}: ATTEMPT requires (body, handlers, finally)")
+                body_code, handlers, final_code = argument
+
+                def check_attempt_block(block: Any, block_label: str) -> None:
+                    if not isinstance(block, IRFunction):
+                        raise IRVerificationError(f"{where}: {block_label} must be an IRFunction block")
+                    if block.parameters:
+                        raise IRVerificationError(f"{where}: {block_label} cannot have parameters")
+                    validate_span(block.span, where)
+                    check(block.code, block_label)
+
+                check_attempt_block(body_code, f"{label}::<attempt-body>")
+                if not isinstance(handlers, tuple):
+                    raise IRVerificationError(f"{where}: recovery handlers must be an immutable tuple")
+                for handler_index, handler in enumerate(handlers):
+                    if not isinstance(handler, tuple) or len(handler) != 3:
+                        raise IRVerificationError(f"{where}: recovery handler {handler_index} is malformed")
+                    kind, name, handler_block = handler
+                    if kind is not None and (not isinstance(kind, str) or not kind):
+                        raise IRVerificationError(f"{where}: recovery kind must be text or null")
+                    require_name(name, where)
+                    check_attempt_block(handler_block, f"{label}::<recover:{kind or 'all'}:{name}>")
+                if final_code is not None:
+                    check_attempt_block(final_code, f"{label}::<attempt-finally>")
 
             elif op == "IMPORT":
                 if not isinstance(argument, tuple) or len(argument) != 2:

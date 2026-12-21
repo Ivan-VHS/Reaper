@@ -18,6 +18,7 @@ concurrency:
 
 jobs:
   quality-review:
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     name: DAKStory quality review
     runs-on: ubuntu-latest
     timeout-minutes: 10
