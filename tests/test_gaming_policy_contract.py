@@ -13,7 +13,7 @@ from reaper.gaming_policy_contract import (
 class GamingTaskPlanTests(unittest.TestCase):
     def profile(self):
         return {
-            "schema": "duckos.gaming-session-profile.v1",
+            "schema": "dak.gaming-session-profile.v1",
             "game_id": "sample-game",
             "engine": "directx12",
             "worker_count": 8,

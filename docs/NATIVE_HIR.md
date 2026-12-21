@@ -20,7 +20,7 @@ HIR owns a typed copy of the AST and resolves symbols through nested scopes. It 
 
 ## MIR — implemented structural and control-flow lowering
 
-MIR represents one generated duck_main entry plus one MIR function per craft. Each function has explicit basic blocks, result values, parameter symbol identities and block terminators.
+MIR represents one generated dak_main entry plus one MIR function per craft. Each function has explicit basic blocks, result values, parameter symbol identities and block terminators.
 
 - when lowers to yes/no/join blocks with explicit branch edges.
 - loop while lowers to condition/body/exit blocks with a verified back edge.
@@ -53,13 +53,13 @@ The LIR verifier checks function/block ownership, stack-slot identities, paramet
 The CLI now connects the full program front end to the DABI64 LIR backend:
 
 ~~~sh
-./build/reaper-c --emit-asm --target duckos-dabi64-v1 \
+./build/reaper-c --emit-asm --target dak-dabi64-v1 \
     examples/native/program.rpr -o build/program.s
 ~~~
 
 The pipeline is source → program AST → HIR → MIR → LIR → target-specific GNU assembly. The current scalar DABI64 backend emits:
 
-- one duck_program entry and one duck_fn_N symbol per craft function;
+- one dak_program entry and one dak_fn_N symbol per craft function;
 - i64 parameters and local stack slots for make, vary and change;
 - direct craft calls with checked argument counts and tagged i64 values;
 - checked signed arithmetic and division;
@@ -84,7 +84,7 @@ The DAK repository now has a host-buildable frame validator and typed result hel
 
 ## Object files and remaining OS boundary
 
-Reaper emits GNU assembly. The scripts/duckos_assemble.py helper asks the configured host assembler to create an ELF64 x86-64 ET_REL object, verifies the DABI64 note, and sets ELF EI_OSABI to the DAK value 0xD5. This is a reproducible assembler/finalization stage, not a hand-written ELF object writer or a DAK static linker.
+Reaper emits GNU assembly. The scripts/dak_assemble.py helper asks the configured host assembler to create an ELF64 x86-64 ET_REL object, verifies the DABI64 note, and sets ELF EI_OSABI to the DAK value 0xD5. This is a reproducible assembler/finalization stage, not a hand-written ELF object writer or a DAK static linker.
 
 DAK still needs a kernel syscall dispatcher, ELF loader, process startup path, scheduler, address-space validation, allocator, I/O services and collection runtime. None of those should be marked complete until a booted or emulator-run DAK image executes a linked DABI64 program through those OS services.
 

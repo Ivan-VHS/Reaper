@@ -2,7 +2,7 @@
   "schema": "reaper.application.foundation.v1",
   "id": "reaper.studio-experience",
   "name": "Reaper Studio Experience",
-  "purpose": "Executable design-system contracts, six product profiles, UI invariants and evidence-governed evolution.",
+  "purpose": "Executable design-system contracts, six product profiles, twenty dimension-oriented UI constructors, UI invariants and evidence-governed evolution.",
   "source_language": "Reaper",
   "source_format": ".rpr",
   "source_files": [
@@ -18,7 +18,9 @@
     "graph provenance and truthful evidence-state validation",
     "local-only effect checks through the existing Reaper system module",
     "proposal, regression, rollback and human-review gates",
-    "validated Reaper declarative component tree for the nine-region shell"
+    "validated Reaper declarative component tree for the nine-region shell",
+    "twenty dimension-oriented semantic interface constructors with shared validation and host capability declarations",
+    "C17 geometry, range, interval, motion, responsive breakpoint and navigation-grid primitives"
   ],
   "pending": [
     "Reaper source-level DABI64 desktop service bindings",
