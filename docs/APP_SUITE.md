@@ -61,9 +61,9 @@ The wrapper is a Reaper program, while the domain handler is a standard-library 
 - Telemetry, log, table, latency, ledger, physics and moderation tools are offline JSON transforms.
 - Secret Patrol only scans text included in the request; it does not recursively traverse the host filesystem.
 - Game Tuner returns a recommendation and does not alter scheduler, frame rate or device state.
-- API Gateway creates a route/idempotency plan and does not listen on sockets or dispatch handlers.
-- DAG Runner orders tasks but never executes task callbacks or shell commands.
-- Driver Manifest creates a reviewed driver update candidate/operation plan; it does not elevate, invoke PnPUtil or apply host changes. OPlague's separate managed executor performs approved Windows driver/device operations.
+- API Gateway defaults to a route/idempotency plan. With `execute: true`, it dispatches only an exact registered first-party Reaper app handler; it does not create a network listener. The caller receives a cache entry to persist for replay protection.
+- DAG Runner defaults to dependency ordering only. With `execute: true` and an explicit approval object (`approved`, `scope: registered-app-handlers`, `acknowledged_risks`), it executes registered first-party app handlers in deterministic serial order. It never launches shell commands or arbitrary callbacks; each handler enforces its own side-effect policy.
+- Driver Manifest produces update candidates and a structured hand-off. OPlague owns a separate Windows-only, explicit-approval install/update adapter; Reaper's manifest tool never initiates driver changes.
 - MOST Build validates artifact metadata; it is not a MOST compiler or release signer.
 - Brainfuck VM has bounded tape memory, instruction steps and output.
 - `app_run` executes only the registered first-party handler selected by an exact application ID. It does not load plugins or arbitrary Python modules.

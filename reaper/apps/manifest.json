@@ -39,9 +39,9 @@
       "id": "api_gateway",
       "title": "API Gateway",
       "category": "integration",
-      "description": "Create a route and idempotency decision for an HTTP/IPC request envelope.",
+      "description": "Dispatch request envelopes to exact registered first-party Reaper app handlers with in-process idempotency.",
       "input": "request, routes[], cache?",
-      "scope": "routing-plan-only"
+      "scope": "registered-app-handler-dispatch-no-network-listener"
     },
     {
       "id": "secret_patrol",
@@ -63,9 +63,9 @@
       "id": "dag_runner",
       "title": "DAG Runner",
       "category": "build-tools",
-      "description": "Resolve task dependencies into a stable topological execution plan.",
+      "description": "Validate dependencies and optionally execute registered Reaper app handlers in deterministic order.",
       "input": "tasks[]: id, deps[]",
-      "scope": "plan-only-no-task-execution"
+      "scope": "explicitly-approved-registered-handler-execution-no-shell"
     },
     {
       "id": "span_indexer",
