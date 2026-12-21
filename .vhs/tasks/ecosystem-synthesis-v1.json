@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "ecosystem-synthesis-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "c",
+  "selected_languages": ["c", "python", "json", "markdown"],
+  "rationale": "Add a deterministic Reaper-owned synthesis planner and versioned registry for the nine repository federation, with a meaningful C17 evidence/effect admission gate and regression coverage. Peer implementations remain in their owning repositories."
+}

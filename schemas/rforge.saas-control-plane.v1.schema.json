@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ivan-vhs:rforge:saas-control-plane:v1",
+  "title": "RForge SaaS Control Plane Records v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "tenant", "membership", "session", "resource", "idempotency", "job", "audit"],
+  "properties": {
+    "schema": { "const": "rforge.saas-control-plane.v1" },
+    "tenant": { "$ref": "#/$defs/tenant" },
+    "membership": { "$ref": "#/$defs/membership" },
+    "session": { "$ref": "#/$defs/session" },
+    "resource": { "$ref": "#/$defs/resource" },
+    "idempotency": { "$ref": "#/$defs/idempotency" },
+    "job": { "$ref": "#/$defs/job" },
+    "audit": { "$ref": "#/$defs/audit" }
+  },
+  "$defs": {
+    "key": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
+    "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "generation": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+    "timestamp": { "type": "integer", "minimum": 1 },
+    "tenant": {
+      "type": "object", "additionalProperties": false,
+      "required": ["tenant_id", "state", "generation", "plan", "created_at_ms"],
+      "properties": {
+        "tenant_id": { "$ref": "#/$defs/key" },
+        "state": { "enum": ["active", "suspended", "closed"] },
+        "generation": { "$ref": "#/$defs/generation" },
+        "plan": { "enum": ["free", "pro", "enterprise"] },
+        "created_at_ms": { "$ref": "#/$defs/timestamp" }
+      }
+    },
+    "membership": {
+      "type": "object", "additionalProperties": false,
+      "required": ["tenant_id", "subject_id", "role", "state", "generation"],
+      "properties": {
+        "tenant_id": { "$ref": "#/$defs/key" },
+        "subject_id": { "$ref": "#/$defs/key" },
+        "role": { "enum": ["owner", "admin", "operator", "viewer", "auditor"] },
+        "state": { "enum": ["active", "revoked", "pending"] },
+        "generation": { "$ref": "#/$defs/generation" }
+      }
+    },
+    "session": {
+      "type": "object", "additionalProperties": false,
+      "required": ["tenant_id", "subject_id", "membership_generation", "tenant_generation", "state", "expires_at_ms"],
+      "properties": {
+        "tenant_id": { "$ref": "#/$defs/key" },
+        "subject_id": { "$ref": "#/$defs/key" },
+        "membership_generation": { "$ref": "#/$defs/generation" },
+        "tenant_generation": { "$ref": "#/$defs/generation" },
+        "state": { "enum": ["active", "revoked", "expired"] },
+        "expires_at_ms": { "$ref": "#/$defs/timestamp" }
+      }
+    },
+    "resource": {
+      "type": "object", "additionalProperties": false,
+      "required": ["tenant_id", "resource_type", "resource_id", "generation", "state"],
+      "properties": {
+        "tenant_id": { "$ref": "#/$defs/key" },
+        "resource_type": { "$ref": "#/$defs/key" },
+        "resource_id": { "$ref": "#/$defs/key" },
+        "generation": { "$ref": "#/$defs/generation" },
+        "state": { "enum": ["active", "suspended", "deleted"] }
+      }
+    },
+    "idempotency": {
+      "type": "object", "additionalProperties": false,
+      "required": ["tenant_id", "operation", "key", "request_fingerprint", "state", "expires_at_ms", "status_code"],
+      "properties": {
+        "tenant_id": { "$ref": "#/$defs/key" },
+        "operation": { "$ref": "#/$defs/key" },
+        "key": { "type": "string", "minLength": 8, "maxLength": 128 },
+        "request_fingerprint": { "$ref": "#/$defs/digest" },
+        "state": { "enum": ["pending", "complete"] },
+        "expires_at_ms": { "$ref": "#/$defs/timestamp" },
+        "status_code": { "type": "integer", "minimum": 0, "maximum": 599 }
+      }
+    },
+    "job": {
+      "type": "object", "additionalProperties": false,
+      "required": ["tenant_id", "job_id", "state", "created_at_ms", "updated_at_ms", "generation", "request_fingerprint"],
+      "properties": {
+        "tenant_id": { "$ref": "#/$defs/key" },
+        "job_id": { "$ref": "#/$defs/key" },
+        "state": { "enum": ["pending", "queued", "running", "cancel_requested", "succeeded", "failed", "cancelled"] },
+        "created_at_ms": { "$ref": "#/$defs/timestamp" },
+        "updated_at_ms": { "$ref": "#/$defs/timestamp" },
+        "generation": { "$ref": "#/$defs/generation" },
+        "request_fingerprint": { "$ref": "#/$defs/digest" }
+      }
+    },
+    "audit": {
+      "type": "object", "additionalProperties": false,
+      "required": ["tenant_id", "event_id", "sequence", "actor_id", "action", "resource_id", "outcome", "occurred_at_ms", "source_revision"],
+      "properties": {
+        "tenant_id": { "$ref": "#/$defs/key" },
+        "event_id": { "$ref": "#/$defs/key" },
+        "sequence": { "type": "integer", "minimum": 1 },
+        "actor_id": { "$ref": "#/$defs/key" },
+        "action": { "$ref": "#/$defs/key" },
+        "resource_id": { "$ref": "#/$defs/key" },
+        "outcome": { "enum": ["accepted", "denied", "completed", "failed"] },
+        "occurred_at_ms": { "$ref": "#/$defs/timestamp" },
+        "source_revision": { "type": "string", "minLength": 7, "maxLength": 64 }
+      }
+    }
+  }
+}

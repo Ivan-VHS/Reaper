@@ -1,0 +1,8 @@
+# Purpose: standalone concept gallery example — calc operation guard.
+# Run: python -m reaper examples/advanced/concept_gallery/calc_operation_guard.rpr
+# Expected marker: REAPER_CONCEPT_CALC_OPERATION_GUARD:PASS
+
+import "../../../stdlib/calculation_flow.rpr" as calc
+make result := calc["calc_apply"](3, 4, "teleport")
+assert(result[0] == "err" and result[1] == "RPR-CALC-0002", "unknown operation must fail closed")
+emit "REAPER_CONCEPT_CALC_OPERATION_GUARD:PASS"
