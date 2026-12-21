@@ -14,6 +14,7 @@
 
 ## Executable implementation
 
+- [Reaper Repository Rule Engine v1](REAPER_REPO_RULE_ENGINE_V1.md) — deterministic Reaper-native repository rules/planning plus a bounded C17 GitHub host-request preflight.
 - [Executable LCO and Digital Estate policy v1](EXECUTABLE_LCO_DN_POLICY_V1.md) — native Reaper workflow contracts plus fail-closed Python policy evaluation.
 
 

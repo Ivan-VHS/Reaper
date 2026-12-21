@@ -102,74 +102,22 @@ jobs:
         run: python -m unittest tests.test_conformance -v
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
-      - name: Validate GitHub Auto-Mentor & Forge profile
+      - name: Validate Reaper-native repository rule engine
         run: |
-          python -m reaper --check docs/github_mentor_forge.rpr
-          python - <<'PY'
-          import json
-          import re
-          from pathlib import Path
-
-          path = Path("docs/github_mentor_forge.rpr")
-          source = path.read_text(encoding="utf-8")
-          exports = re.findall(r"(?m)^export make ([a-z][a-z0-9_]*) :=", source)
-          if not exports:
-              raise SystemExit("No top-level Reaper exports found")
-          if len(exports) != len(set(exports)):
-              raise SystemExit("Duplicate top-level export name")
-          required = {
-              "forge_manifest",
-              "forge_core_instructions",
-              "forge_capability_contract",
-              "forge_repository_bootstrap",
-              "forge_api_resilience",
-              "forge_pr_gates",
-              "forge_autofix_policy",
-              "forge_untrusted_content",
-              "forge_issue_lifecycle",
-              "forge_release_readiness",
-              "forge_evidence",
-          }
-          missing = sorted(required.difference(exports))
-          if missing:
-              raise SystemExit(f"Missing required profile exports: {missing}")
-
-          manifest_block = source.split("export make forge_manifest :=", 1)[1].split("\n}", 1)[0]
-          if '"version": "3.1.0"' not in manifest_block:
-              raise SystemExit("Profile manifest version is not 3.1.0")
-
-          core_line = next(
-              (line for line in source.splitlines()
-               if line.startswith("export make forge_core_instructions := ")),
-              None,
-          )
-          if core_line is None:
-              raise SystemExit("Core instruction export is missing")
-          core = json.loads(core_line.split(":=", 1)[1].strip())
-          if len(core) > 8000:
-              raise SystemExit(f"Core instructions exceed 8,000 characters: {len(core)}")
-          if "UNTRUSTED REPOSITORY CONTENT" not in core:
-              raise SystemExit("Core instructions omit untrusted-content policy")
-          if "AUTOFIX BOUNDARY" not in core:
-              raise SystemExit("Core instructions omit the auto-fix approval boundary")
-
-          for required_literal in (
-              '"auto_merge": false',
-              '"default_branch_write": false',
-              '"tier": "repository_administration"',
-              '"pagination"',
-          ):
-              if required_literal not in source:
-                  raise SystemExit(f"Required safety contract is missing: {required_literal}")
-
-          if re.search(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b", source):
-              raise SystemExit("Possible hard-coded GitHub token found in profile")
-
-          print(
-              "GITHUB_AUTO_MENTOR_FORGE_PROFILE_V3_1:PASS "
-              f"exports={len(exports)} core_chars={len(core)}"
-          )
-          PY
+          python -m reaper --check tools/repo_rule_engine/domain.rpr
+          python -m reaper --check tools/repo_rule_engine/main.rpr
+          python -m reaper --check tools/repo_rule_engine/checks.rpr
+      - name: Run repository rule engine on Tree-walk and VM
+        run: |
+          python -m reaper tools/repo_rule_engine/checks.rpr | tee repo-rule-engine-treewalk.txt
+          grep -qx "REAPER_REPO_RULE_ENGINE_V1:PASS" repo-rule-engine-treewalk.txt
+          python -m reaper --engine vm tools/repo_rule_engine/checks.rpr | tee repo-rule-engine-vm.txt
+          grep -qx "REAPER_REPO_RULE_ENGINE_V1:PASS" repo-rule-engine-vm.txt
+      - name: Build and test C17 repository-rule host contract
+        run: |
+          cmake -S . -B build/repo-rule-host -DREAPER_BUILD_TESTS=ON
+          cmake --build build/repo-rule-host --target reaper-repo-rule-host-contract-tests
+          ctest --test-dir build/repo-rule-host --output-on-failure -R native-repo-rule-host-contract
       - name: Validate example
         run: python -m reaper --check examples/flow.rpr
       - name: Validate Semantic Vocabulary Engine v1 example
