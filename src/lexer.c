@@ -169,6 +169,198 @@ static const char *const keywords[] = {
     "імпортувати", "експортувати", "експорт", "як", "продовжити", "надрукувати", "поки"
 };
 static int is_keyword(const char *s){for(size_t i=0;i<sizeof keywords/sizeof keywords[0];++i)if(strcmp(s,keywords[i])==0)return 1;return 0;}
+
+static int mood_word_in(const char *word, const char *const *items, size_t count)
+{
+    if (word == NULL) {
+        return 0;
+    }
+    for (size_t index = 0u; index < count; ++index) {
+        if (strcmp(word, items[index]) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+ReaperMoodModifierFamily reaper_mood_modifier_family(const char *word)
+{
+    static const char *const intensity[] = {
+    "super",
+    "ultra",
+    "hyper",
+    "mega",
+    "supreme",
+    "overdrive",
+    "hypersonic",
+    "colossal",
+    "mammoth",
+    "titan",
+    "titanic",
+    "monumental",
+    "gargantuan",
+    "cosmic",
+    "astral",
+    "celestial",
+    "transcendent",
+    "godlike",
+    "mythic",
+    "legendary",
+    "epic",
+    "heroic",
+    "unstoppable",
+    "invincible",
+    "relentless",
+    "ferocious",
+    "furious",
+    "blazing",
+    "scorching",
+    "volcanic",
+    "seismic",
+    "thunderous",
+    "booming",
+    "crushing",
+    "heavyweight",
+    "maximum",
+    "maxed",
+    "peak",
+    "apex",
+    "zenith",
+    "prime",
+    "sovereign",
+    "alpha",
+    "omega",
+    "supercharged",
+    "turbocharged",
+    "amplified",
+    "magnified",
+    "high-voltage",
+    "electric",
+    "untamed"
+    };
+    static const char *const positive[] = {
+    "happy",
+    "joyful",
+    "joyous",
+    "cheerful",
+    "merry",
+    "jovial",
+    "gleeful",
+    "elated",
+    "euphoric",
+    "ecstatic",
+    "blissful",
+    "radiant",
+    "sunny",
+    "sunlit",
+    "bright",
+    "luminous",
+    "beaming",
+    "bubbly",
+    "buoyant",
+    "upbeat",
+    "uplifting",
+    "exuberant",
+    "vibrant",
+    "lively",
+    "sprightly",
+    "playful",
+    "carefree",
+    "lighthearted",
+    "breezy",
+    "warm",
+    "golden",
+    "festive",
+    "celebratory",
+    "jubilant",
+    "triumphant",
+    "hopeful",
+    "optimistic",
+    "grateful",
+    "serene",
+    "content",
+    "tranquil",
+    "peppy",
+    "perky",
+    "zesty",
+    "sparkling",
+    "shimmering",
+    "feel-good",
+    "heartwarming",
+    "spirited",
+    "vivacious",
+    "sun-drenched"
+    };
+    static const char *const negative[] = {
+    "sad",
+    "melancholic",
+    "melancholy",
+    "sorrowful",
+    "mournful",
+    "woeful",
+    "gloomy",
+    "somber",
+    "bleak",
+    "dismal",
+    "dreary",
+    "forlorn",
+    "desolate",
+    "lonely",
+    "lonesome",
+    "isolated",
+    "hollow",
+    "empty",
+    "numb",
+    "heartbroken",
+    "anguished",
+    "grief-stricken",
+    "tearful",
+    "weeping",
+    "wistful",
+    "nostalgic",
+    "regretful",
+    "remorseful",
+    "heavy-hearted",
+    "downcast",
+    "dejected",
+    "despondent",
+    "hopeless",
+    "melancholia",
+    "dirge-like",
+    "elegiac",
+    "lamenting",
+    "plaintive",
+    "bittersweet",
+    "fading",
+    "dim",
+    "shadowed",
+    "ashy",
+    "cold",
+    "frostbitten",
+    "rain-soaked",
+    "midnight",
+    "brooding",
+    "sullen",
+    "morose",
+    "tragic"
+    };
+    static const char *const compound[] = {"superhappy", "supersad"};
+
+    if (mood_word_in(word, compound, sizeof compound / sizeof compound[0])) {
+        return REAPER_MOOD_COMPOUND;
+    }
+    if (mood_word_in(word, intensity, sizeof intensity / sizeof intensity[0])) {
+        return REAPER_MOOD_INTENSITY;
+    }
+    if (mood_word_in(word, positive, sizeof positive / sizeof positive[0])) {
+        return REAPER_MOOD_POSITIVE;
+    }
+    if (mood_word_in(word, negative, sizeof negative / sizeof negative[0])) {
+        return REAPER_MOOD_NEGATIVE;
+    }
+    return REAPER_MOOD_NONE;
+}
+
 /* Count UTF-8 code points, not bytes, in the public 1-based source column. */
 static void advance_column(size_t *column,unsigned char byte){if((byte&0xC0u)!=0x80u)++*column;}
 
@@ -326,11 +518,11 @@ static int append_token(
     size_t byte_end,
     size_t line,
     size_t column,
-    size_t start_offset,
-    size_t end_offset,
     int *limit_exceeded
 )
 {
+    (void)start_offset;
+    (void)end_offset;
     if (tokens->length >= REAPER_MAX_TOKENS) {
         if (limit_exceeded != NULL) {
             *limit_exceeded = 1;
@@ -534,7 +726,8 @@ static int is_pair_operator(const char *source)
         "<<",
         ">>",
         "&=",
-        "|="
+        "|=",
+        "+-", "--", "=+"
     };
     const size_t operator_count = sizeof operators / sizeof operators[0];
 
@@ -618,8 +811,6 @@ int reaper_lex(
                     (size_t)(cursor - source) + 1u,
                     line,
                     column,
-                    (size_t)(cursor - source),
-                    (size_t)(cursor - source) + 1u,
                     &token_limit_exceeded)) {
                 goto out_of_memory;
             }
@@ -642,7 +833,6 @@ int reaper_lex(
             const char *string_start = cursor;
             const size_t string_line = line;
             const size_t string_column = column;
-            const size_t string_start_offset = (size_t)(cursor - source);
             char *decoded;
             size_t decoded_length = 0u;
             int closed = 0;
@@ -729,7 +919,6 @@ int reaper_lex(
                 );
             }
 
-            const size_t string_end_offset = (size_t)(cursor - source);
             decoded[decoded_length] = '\0';
 
             if (!append_token(
@@ -741,8 +930,6 @@ int reaper_lex(
                     (size_t)(cursor - source),
                     string_line,
                     string_column,
-                    string_start_offset,
-                    string_end_offset,
                     &token_limit_exceeded)) {
                 free(decoded);
                 goto out_of_memory;
@@ -781,8 +968,6 @@ int reaper_lex(
                     (size_t)(cursor - source),
                     line,
                     number_column,
-                    (size_t)(number_start - source),
-                    (size_t)(cursor - source),
                     &token_limit_exceeded)) {
                 goto out_of_memory;
             }
@@ -825,8 +1010,6 @@ int reaper_lex(
                     (size_t)(cursor - source),
                     line,
                     identifier_column,
-                    (size_t)(identifier_start - source),
-                    (size_t)(cursor - source),
                     &token_limit_exceeded)) {
                 goto out_of_memory;
             }
@@ -836,39 +1019,38 @@ int reaper_lex(
 
         const size_t operator_column = column;
 
-        if (cursor[0] != '\0' &&
-            cursor[1] != '\0' &&
-            cursor[2] != '\0') {
-            const char candidate[] = {
-                cursor[0],
-                cursor[1],
-                cursor[2],
-                '\0'
-            };
+        /* The three-byte Obscura sigil is executable syntax, not a catalog-only glyph. */
+        if (cursor[0] == '=' && cursor[1] == 36 && cursor[2] == '=') {
+            if (!append_token(
+                    out, REAPER_TOK_OPERATOR, cursor, 3u,
+                    (size_t)(cursor - source), (size_t)(cursor - source) + 3u,
+                    line, operator_column,
+                    (size_t)(cursor - source), (size_t)(cursor - source) + 3u,
+                    &token_limit_exceeded)) {
+                goto out_of_memory;
+            }
+            cursor += 3;
+            column += 3u;
+            continue;
+        }
 
+        if (cursor[0] != '\\0' && cursor[1] != '\\0' && cursor[2] != '\\0') {
+            const char candidate[] = { cursor[0], cursor[1], cursor[2], '\\0' };
             if (!starts_structural_punctuation(cursor[0]) &&
                 reaper_token_catalog_lookup(candidate) != NULL) {
                 if (!append_token(
-                        out,
-                        REAPER_TOK_CATALOG_OPERATOR,
-                        cursor,
-                        3u,
-                        (size_t)(cursor - source),
-                        (size_t)(cursor - source) + 3u,
-                        line,
-                        operator_column,
-                        (size_t)(cursor - source),
-                        (size_t)(cursor - source) + 3u,
+                        out, REAPER_TOK_CATALOG_OPERATOR, cursor, 3u,
+                        (size_t)(cursor - source), (size_t)(cursor - source) + 3u,
+                        line, operator_column,
+                        (size_t)(cursor - source), (size_t)(cursor - source) + 3u,
                         &token_limit_exceeded)) {
                     goto out_of_memory;
                 }
-
                 cursor += 3;
                 column += 3u;
                 continue;
             }
         }
-
         if (matches_rfs_word_operator(cursor, "<-root", 6u) ||
             matches_rfs_word_operator(cursor, "^core", 5u)) {
             const size_t operator_length = cursor[0] == '<' ? 6u : 5u;

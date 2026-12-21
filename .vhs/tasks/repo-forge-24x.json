@@ -1,0 +1,16 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "repo-forge-24x",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "domain-integration-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "reaper",
+    "c",
+    "html",
+    "css",
+    "javascript"
+  ],
+  "rationale": "Add Reaper-owned policy contracts for five local-first tools, with a bounded C17 registry anchor and browser UI as the presentation layer."
+}
