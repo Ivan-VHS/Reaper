@@ -176,12 +176,12 @@ class ReaperStudio(tk.Tk):
         menu.add_cascade(label="Внутренние продукты", menu=product_menu)
 
         tools_menu = tk.Menu(menu, tearoff=False)
-tools_menu.add_command(
-    label="Reaper Chat — ИИ-помощник по коду…",
-    command=self.open_chat_assistant,
-    accelerator="Ctrl+Alt+I",
-)
-tools_menu.add_separator()
+        tools_menu.add_command(
+            label="Reaper Chat — ИИ-помощник по коду…",
+            command=self.open_chat_assistant,
+            accelerator="Ctrl+Alt+I",
+        )
+        tools_menu.add_separator()
         tools_menu.add_command(
             label="Визуальный GUI Builder…",
             command=self.open_gui_builder,
