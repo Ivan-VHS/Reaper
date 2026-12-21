@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from reaper.errors import ParseError
+from reaper.errors import LexError, ParseError
 from reaper.ide_support import highlight_spans
 from reaper.ir import lower
 from reaper.language_service import LanguageService
@@ -93,6 +93,20 @@ class SyntaxProfileTests(unittest.TestCase):
             output: list[str] = []
             Interpreter(output=output.append).run(source, filename)
             self.assertEqual(output, ["42"])
+
+    def test_unicode_identifiers_follow_the_pinned_xid_contract(self) -> None:
+        from reaper.lexer import tokenize
+
+        decomposed_name = "е\u0301мя"
+        for filename in ("main.most", "main.ka"):
+            tokens = tokenize(f"{decomposed_name} := 1", filename)
+            self.assertEqual(tokens[0].kind, "IDENT")
+            self.assertEqual(tokens[0].value, decomposed_name)
+
+            for invalid_name in ("😀name", "\u0301name", "Ж★name"):
+                with self.subTest(filename=filename, invalid_name=invalid_name):
+                    with self.assertRaises(LexError):
+                        tokenize(f"{invalid_name} := 1", filename)
 
     def test_native_aot_parser_accepts_explicit_syntax_override(self) -> None:
         generated = compile_source(

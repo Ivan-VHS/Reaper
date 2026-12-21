@@ -89,6 +89,31 @@ def validate(root: Path = ROOT) -> list[str]:
         errors.append("C17 profile-aware lexer entry points are missing")
     if "ReaperLexProfile" not in header:
         errors.append("C17 syntax profile API is missing")
+    python_xid = (root / "reaper" / "unicode_xid.py").read_text(encoding="utf-8")
+    c_xid = (root / "src" / "unicode_xid_ranges.h").read_text(encoding="utf-8")
+    if 'UNICODE_XID_SNAPSHOT = "reaper-xid-snapshot-v1"' not in python_xid:
+        errors.append("Python Unicode XID snapshot identifier is missing or stale")
+    if '#define REAPER_UNICODE_XID_SNAPSHOT "reaper-xid-snapshot-v1"' not in c_xid:
+        errors.append("C17 Unicode XID snapshot identifier is missing or stale")
+
+    for label, py_marker, c_marker in (
+        ("XID_Start", "_XID_START_RANGES = (", "reaper_xid_start_ranges[] = {"),
+        ("XID_Continue", "_XID_CONTINUE_RANGES = (", "reaper_xid_continue_ranges[] = {"),
+    ):
+        try:
+            py_block = python_xid.split(py_marker, 1)[1].split("\\n)\\n", 1)[0]
+            c_block = c_xid.split(c_marker, 1)[1].split("};", 1)[0]
+            py_ranges = [(int(a, 16), int(b, 16)) for a, b in re.findall(
+                r"\\(\\s*0x([0-9A-F]+),\\s*0x([0-9A-F]+)\\s*\\)", py_block
+            )]
+            c_ranges = [(int(a, 16), int(b, 16)) for a, b in re.findall(
+                r"\\{\\s*0x([0-9A-F]+)u,\\s*0x([0-9A-F]+)u\\s*\\}", c_block
+            )]
+            if not py_ranges or py_ranges != c_ranges:
+                errors.append(f"{label}: Python and C17 Unicode XID tables differ")
+        except (IndexError, ValueError) as exc:
+            errors.append(f"{label}: unable to read Unicode XID tables: {exc}")
+
     return errors
 
 
