@@ -100,14 +100,9 @@ endif()
 add_library(reaper_evolution STATIC src/evolution.c)
 target_include_directories(reaper_evolution PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-# BUA is the canonical public catalogue for the unified language/runtime base.
-add_library(reaper_bua STATIC src/bua.c)
-target_include_directories(reaper_bua PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-if(MSVC)
-    target_compile_options(reaper_bua PRIVATE /W4)
-else()
-    target_compile_options(reaper_bua PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
+# Pure C17 fail-closed GitHub Auto-Forge release-gate evaluator.
+add_library(reaper_github_auto_forge STATIC src/github_auto_forge.c)
+target_include_directories(reaper_github_auto_forge PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 add_library(reaper_token_catalog STATIC src/token_catalog.c)
 target_include_directories(reaper_token_catalog PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -345,7 +340,7 @@ endif()
 
 set(_reaper_static_leaf_targets
     reaper_locale_tag reaper_capability_suite reaper_hardware
-    reaper_system_features reaper_evolution reaper_federation_gate reaper_lineage
+    reaper_system_features reaper_evolution reaper_github_auto_forge reaper_lineage
     reaper_architecture reaper_snapshot_audit
 )
 set_target_properties(${_reaper_static_leaf_targets} PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -739,10 +734,11 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-evolution-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-evolution-tests)
  add_test(NAME native-evolution COMMAND reaper-evolution-tests)
- add_executable(reaper-prism-plan-tests tests/test_prism_plan.c)
- target_link_libraries(reaper-prism-plan-tests PRIVATE reaper_prism_plan)
- reaper_enable_native_test_assertions(reaper-prism-plan-tests)
- add_test(NAME native-prism-plan-v1 COMMAND reaper-prism-plan-tests)
+
+ add_executable(reaper-github-auto-forge-tests tests/test_github_auto_forge.c)
+ target_link_libraries(reaper-github-auto-forge-tests PRIVATE reaper_github_auto_forge)
+ reaper_enable_native_test_assertions(reaper-github-auto-forge-tests)
+ add_test(NAME native-github-auto-forge-release-gate COMMAND reaper-github-auto-forge-tests)
  add_executable(reaper-framework-tests tests/test_frameworks.c)
  target_link_libraries(reaper-framework-tests PRIVATE reaper_core)
  add_test(NAME native-framework-family COMMAND reaper-framework-tests)

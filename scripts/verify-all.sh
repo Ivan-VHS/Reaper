@@ -147,6 +147,10 @@ verify_examples() {
   "$PYTHON" -m reaper "$ROOT/examples/quantum_semantic_runtime.rpr" | tee quantum-semantic-runtime.out
   grep -qx 'REAPER_QUANTUM_SEMANTIC_RUNTIME_V1:PASS' quantum-semantic-runtime.out
 
+  "$PYTHON" -m reaper --check "$ROOT/tests/github_auto_forge_conformance.rpr"
+  "$PYTHON" -m reaper "$ROOT/tests/github_auto_forge_conformance.rpr" | tee github-auto-forge.out
+  grep -qx 'REAPER_GITHUB_AUTO_FORGE_V1:PASS' github-auto-forge.out
+
   "$PYTHON" -m reaper "$ROOT/examples/semantic_vocabulary.rpr" | tee semantic-vocabulary-treewalk.out
   grep -qx 'REAPER_SEMANTIC_VOCABULARY_V1:PASS' semantic-vocabulary-treewalk.out
   "$PYTHON" -m reaper --engine vm "$ROOT/examples/semantic_vocabulary.rpr" | tee semantic-vocabulary-vm.out
