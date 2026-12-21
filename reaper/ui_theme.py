@@ -179,77 +179,35 @@ PALETTES.update({
 
 
 def _install_semantic_status_tokens() -> None:
-    """Keep product accents and status meaning separate in every theme."""
-    light_themes = {"light", "dawn", "sunset"}
-
+    """Install the warm industrial-glass roles without collapsing status meaning."""
+    light_tokens = {
+        "bg": "#F1EAE0", "surface": "#FBF7F0", "elevated": "#E8DED0",
+        "fg": "#201913", "secondary": "#4B3B2D", "muted": "#625140",
+        "heading": "#201913", "blue": "#80502C", "blue_hover": "#704323",
+        "on_blue": "#FFFFFF", "red": "#9F3F34", "red_hover": "#87332A",
+        "on_red": "#FFFFFF", "border": "#CCBDAA", "focus": "#70471F",
+        "selection": "#E8D5B8", "selection_fg": "#201913", "disabled": "#655645",
+        "glass": "#FBF7F0", "glass_elevated": "#E8DED0", "glass_border": "#CCBDAA",
+        "gold_glint": "#81521D", "progress_track": "#DED3C4", "progress_fill": "#A87538",
+        "success": "#376A48", "warning": "#795523", "error": "#923D34", "info": "#305D72",
+        "brand": "#80502C", "brand_hover": "#704323", "on_brand": "#FFFFFF",
+        "brand_secondary": "#62502F", "on_brand_secondary": "#FFFFFF",
+    }
+    dark_tokens = {
+        "bg": "#0C0B09", "surface": "#181511", "elevated": "#25201A",
+        "fg": "#F3EDE4", "secondary": "#D8C9B6", "muted": "#B3A18D",
+        "heading": "#F3EDE4", "blue": "#E8BE76", "blue_hover": "#F1D39A",
+        "on_blue": "#21180F", "red": "#E8897D", "red_hover": "#F1A197",
+        "on_red": "#210F0D", "border": "#5A4937", "focus": "#E8BE76",
+        "selection": "#403326", "selection_fg": "#F3EDE4", "disabled": "#8D7B69",
+        "glass": "#181511", "glass_elevated": "#25201A", "glass_border": "#5A4937",
+        "gold_glint": "#E8BE76", "progress_track": "#3C332A", "progress_fill": "#E8BE76",
+        "success": "#8FC6A0", "warning": "#E8BE76", "error": "#E8897D", "info": "#86B9D5",
+        "brand": "#E8BE76", "brand_hover": "#F1D39A", "on_brand": "#21180F",
+        "brand_secondary": "#B08A55", "on_brand_secondary": "#160F08",
+    }
     for theme_name, palette in PALETTES.items():
-        if theme_name == "mora":
-            # Mora is the DAK companion surface: restrained black, white and yellow.
-            # Red remains a real error/destructive signal; it is not another yellow.
-            palette.update({
-                "bg": "#050505",
-                "surface": "#111315",
-                "elevated": "#1A1C20",
-                "fg": "#F5F5F5",
-                "secondary": "#F5F5F5",
-                "muted": "#D8DADF",
-                "heading": "#FFFFFF",
-                "blue": "#FFD700",
-                "blue_hover": "#FFE36A",
-                "on_blue": "#0A0A0A",
-                "red": "#FF8179",
-                "red_hover": "#FF9A90",
-                "on_red": "#190B0B",
-                "border": "#34373D",
-                "focus": "#FFD700",
-                "selection": "#332A00",
-                "selection_fg": "#FFFFFF",
-                "disabled": "#979BA4",
-                "glass": "#111315",
-                "glass_elevated": "#1A1C20",
-                "glass_border": "#34373D",
-                "gold_glint": "#FFD700",
-                "progress_track": "#292B2F",
-                "progress_fill": "#FFD700",
-                "brand": "#FFD700",
-                "brand_hover": "#FFE36A",
-                "on_brand": "#0A0A0A",
-                "brand_secondary": "#CCA000",
-                "on_brand_secondary": "#0A0A0A",
-                "success": "#70D39A",
-                "warning": "#FFD700",
-                "error": "#FF8179",
-                "info": "#D8DADF",
-            })
-            continue
-
-        light = theme_name in light_themes
-        if light:
-            # The Reaper light family follows the cool porcelain / deep-blue atlas.
-            palette.update({
-                "blue": "#0039A6",
-                "blue_hover": "#0A1E46",
-                "on_blue": "#FFFFFF",
-                "red": "#B51A10",
-                "red_hover": "#D52B1E",
-                "on_red": "#FFFFFF",
-                "success": "#176B45",
-                "warning": "#825600",
-                "error": "#B51A10",
-                "info": "#0039A6",
-                "brand_secondary": "#0A1E46",
-                "on_brand_secondary": "#FFFFFF",
-            })
-        else:
-            # Keep each dark profile's own blue/red values from its palette.
-            palette.update({
-                "success": "#70D39A",
-                "warning": "#F0C56E",
-                "error": palette["red"],
-                "info": palette["blue"],
-                "brand_secondary": "#254A5E",
-                "on_brand_secondary": "#FFFFFF",
-            })
+        palette.update(light_tokens if theme_name in {"light", "dawn", "sunset"} else dark_tokens)
 
         palette.update({
             "brand": palette["blue"],
@@ -509,8 +467,8 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     style.configure("TFrame", background=palette["bg"])
     style.configure("Pane.TFrame", background=palette["surface"])
     style.configure("TLabel", background=palette["bg"], foreground=palette["fg"])
-    style.configure("Title.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 18, "bold"))
-    style.configure("Section.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 11, "bold"), padding=(4, 5))
+    style.configure("Title.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 21, "bold"))
+    style.configure("Section.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 12, "bold"), padding=(4, 5))
     style.configure("Muted.TLabel", background=palette["bg"], foreground=palette["muted"])
     style.configure(
         "TButton", background=palette["surface"], foreground=palette["fg"],
@@ -559,7 +517,7 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
         "Treeview", background=palette["surface"], fieldbackground=palette["surface"],
         foreground=palette["fg"], rowheight=30, bordercolor=palette["border"], relief="flat",
     )
-    style.configure("Treeview.Heading", background=palette["elevated"], foreground=palette["fg"], font=("Segoe UI", 10, "bold"), padding=(8, 6))
+    style.configure("Treeview.Heading", background=palette["elevated"], foreground=palette["fg"], font=("Segoe UI", 10, "bold"), padding=(9, 9))
     style.map("Treeview", background=[("selected", palette["selection"])], foreground=[("selected", palette["selection_fg"])])
     style.configure("TLabelFrame", background=palette["bg"], foreground=palette["fg"], bordercolor=palette["border"])
     style.configure("TLabelFrame.Label", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 10, "bold"))
