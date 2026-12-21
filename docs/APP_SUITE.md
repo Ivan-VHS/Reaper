@@ -91,14 +91,14 @@ Run the Reaper front-end with `python -m reaper examples/apps/content_foundry.rp
 | `font` | CSS fallback stacks, local @font-face manifests and Unicode coverage ranges |
 | `svg` | Escaped SVG primitives for icons and simple illustrations |
 | `raster` | Deterministic procedural RGB PNG textures (solid, gradient, checker, stripes and noise) |
-| `audio` | Short 16-bit PCM WAV UI signals and SFX |
+| `audio` | No local renderer: route metadata identifies VentuSample as the exclusive audio owner |
 | `video` | FFmpeg argument-vector recipe with explicit approval; it is not executed |
 | `text` | Markdown, CSV, deterministic sample records, placeholder copy and caller-supplied dictionary substitutions |
 | `neural` | Local model-runtime discovery and explicit invocation-plan generation for Ollama/llama.cpp/ComfyUI tools |
 
-All built-in generation is standard-library-only, deterministic when a seed is supplied, and offline. Generated binary payloads are returned as base64 in the JSON result. The tool inventory only resolves executables on PATH; it does not probe versions, launch applications, download model weights, call hosted inference APIs, open sockets or modify source files.
+All built-in non-audio generation is standard-library-only, deterministic when a seed is supplied, and offline. Generated binary payloads are returned as base64 in the JSON result. Audio tools may appear in the PATH-only external tool inventory, but Reaper does not generate, process or dispatch audio. Audio requirements belong to VentuSample. The inventory does not probe versions, launch applications, download model weights, call hosted inference APIs, open sockets or modify source files.
 
-This is a practical content-production layer, not a claim that Reaper replaces a full interactive font editor, photo-retouching workstation, multi-track DAW, NLE, screen recorder or neural inference engine. Font binary compilation, advanced photo editing, full video rendering and actual model inference remain delegated to explicitly installed local tools and require a user-controlled host integration. Native C17 parity is not claimed; the application runs through the Python reference-runtime `app_run` service.
+This is a practical non-audio content-production layer, not a claim that Reaper replaces a full interactive font editor, photo-retouching workstation, multi-track DAW, NLE, screen recorder or neural inference engine. Audio is routed to VentuSample as domain owner; the Content Foundry audio renderer has been removed. Font binary compilation, advanced photo editing, full video rendering and actual model inference remain delegated to explicitly installed local tools and require a user-controlled host integration. Native C17 parity is not claimed; the application runs through the Python reference-runtime `app_run` service.
 
 
 ## Application Forge: requirement-to-evidence engineering
@@ -111,3 +111,20 @@ Run `python -m reaper examples/apps/application_forge.rpr` and provide `examples
 
 
 Application Forge's source catalog is included as package data. It contains 50 distinct tool profiles and 200 capability statements extracted from the supplied Autarky encyclopedia, distributed across `publish`, `visual`, `audio`, `motion` and `foundry`. Use `task: decompose` with a project domain to expand all profiles in that domain, or pass `source_tool_ids` to select a narrower scope. The result contains stable source-tool/feature IDs and a follow-on `analyze` request.
+
+## Writable outputs for every first-party application service
+
+The application suite has no app-wide read-only mode. Every registered service returns a domain result that the CLI can commit atomically with the user-selected --output path. The service's inputs may be inspected without mutation; its result is a writable artifact that can be saved, versioned, compared or used by the next workflow.
+
+| Service group | Writable result |
+|---|---|
+| Telemetry, logs, latency and source indexing | Validation reports, grouped log reports, percentile reports and source indexes |
+| Game tuning, physics and moderation | Saved profile recommendations, calculation results and assessment reports |
+| Tables, ledger and API routing | Normalized tables, reconciliation reports and route/idempotency manifests |
+| Secret and driver inspection | Redacted findings and driver-update candidate manifests for a separately approved host adapter |
+| DAG Runner and MOST Build | Dependency manifests and artifact preflight reports; task execution and compilation remain separate capabilities |
+| Brainfuck VM | Bounded program output and execution receipt |
+| Content Foundry | Generated asset payloads and manifests, saved by the caller to the selected output location |
+| Application Forge | Project scaffolds; workspace_apply writes approved files, and workspace_verify saves bounded verification reports |
+
+The workspace_apply service is the explicit file-materialization path for approved scaffolds. Other services do not silently write outside a caller-selected output path. If an output adapter is missing for a particular frontend, that adapter is a capability-level implementation gap; it must not be used to classify the application as read-only.
