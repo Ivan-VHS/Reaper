@@ -57,6 +57,11 @@ jobs:
             tests.test_rvoid_runtime \
             tests.test_chat_assistant
 
+      - name: Validate Reaper-native RVoid Code contract
+        run: |
+          python -m reaper --check domains/rvoid/examples/rvoid_code_runtime.rpr
+          python -m reaper domains/rvoid/examples/rvoid_code_runtime.rpr
+
       - name: Verify the model runtime has no network transport imports
         run: |
           python - <<'PY'
