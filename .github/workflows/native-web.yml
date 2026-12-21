@@ -77,7 +77,7 @@ jobs:
           build/native-web/reaper-web-native --version
           test -s build/native-web/reaper-web-example.so
       - name: Stage install tree
-        run: cmake --install build/native-web --prefix "$RUNNER_TEMP/reaper-web-native"
+        run: cmake --install build/native-web --component reaper-web --prefix "$RUNNER_TEMP/reaper-web-native"
       - uses: actions/upload-artifact@v4
         with:
           name: reaper-web-native-linux-x64

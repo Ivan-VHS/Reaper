@@ -14,7 +14,7 @@ RUN cmake --build /build --parallel \
     --target reaper-web-native reaper-web-native-example reaper-web-native-tests reaper-database-tests
 RUN ctest --test-dir /build --output-on-failure \
     -R 'native-(database|web-runtime-sessions-and-sockets|http-request-line-and-head)'
-RUN cmake --install /build
+RUN cmake --install /build --component reaper-web
 
 FROM debian:bookworm-slim AS runtime
 ENV DEBIAN_FRONTEND=noninteractive

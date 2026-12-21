@@ -127,18 +127,20 @@ if(REAPER_ENABLE_SQLITE)
             OUTPUT_NAME "reaper-web-example"
         )
 
-        install(TARGETS reaper_std_database ARCHIVE DESTINATION lib)
+        install(TARGETS reaper_std_database ARCHIVE DESTINATION lib COMPONENT reaper-web)
         install(TARGETS reaper_web_native
             LIBRARY DESTINATION lib
             RUNTIME DESTINATION bin
             ARCHIVE DESTINATION lib
+            COMPONENT reaper-web
         )
-        install(TARGETS reaper-web-native RUNTIME DESTINATION bin)
+        install(TARGETS reaper-web-native RUNTIME DESTINATION bin COMPONENT reaper-web)
         install(TARGETS reaper-web-native-example
             LIBRARY DESTINATION lib/reaper/web
             RUNTIME DESTINATION lib/reaper/web
+            COMPONENT reaper-web
         )
-        install(FILES include/reaper/database.h include/reaper/web_native.h DESTINATION include/reaper)
+        install(FILES include/reaper/database.h include/reaper/web_native.h DESTINATION include/reaper COMPONENT reaper-web)
 
         if(UNIX AND NOT APPLE)
             set_target_properties(reaper-web-native PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
