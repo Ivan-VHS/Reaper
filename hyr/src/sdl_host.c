@@ -136,51 +136,40 @@ HyrSdlStatus hyr_sdl_host_present(
     const HyrWorld *world,
     HyrCamera camera,
     uint32_t clear_argb) {
-    uint32_t order[HYR_MAX_ENTITIES];
-    uint32_t count = 0u;
-    uint32_t index;
-    if (host == NULL || world == NULL || host->initialized != 1u ||
-        camera.zoom <= 0 || camera.zoom > 16 * HYR_Q16_ONE) return HYR_SDL_INVALID;
+    HyrDrawCommand commands[HYR_MAX_ENTITIES];
+    size_t command_count = 0u;
+    size_t command_index;
+    uint32_t texture_index;
 
-    for (index = 0u; index < HYR_MAX_ENTITIES; ++index) {
-        const HyrEntity *entity = &world->entities[index];
-        if (entity->active == 1u &&
-            (entity->flags & (F_TRANSFORM | F_SPRITE)) == (F_TRANSFORM | F_SPRITE)) {
-            const HyrSprite *sprite = &entity->sprite;
-            if (entity->transform.sx < 0 || entity->transform.sy < 0 ||
-                entity->transform.sx > INT32_C(64) * HYR_Q16_ONE ||
-                entity->transform.sy > INT32_C(64) * HYR_Q16_ONE ||
-                sprite->width <= 0 || sprite->height <= 0 ||
-                sprite->width > (int32_t)HYR_MAX_TEXTURE_DIMENSION ||
-                sprite->height > (int32_t)HYR_MAX_TEXTURE_DIMENSION) return HYR_SDL_INVALID;
-            if (sprite->texture_generation != 0u) {
-                const HyrTextureSlot *slot;
-                if (sprite->texture_index >= HYR_MAX_TEXTURES) return HYR_SDL_INVALID;
-                slot = &world->textures[sprite->texture_index];
-                if (slot->active != 1u || slot->generation != sprite->texture_generation ||
-                    sprite->source_width == 0u || sprite->source_height == 0u ||
-                    sprite->source_x > slot->width || sprite->source_y > slot->height ||
-                    sprite->source_width > slot->width - sprite->source_x ||
-                    sprite->source_height > slot->height - sprite->source_y) return HYR_SDL_INVALID;
+    if (host == NULL || world == NULL || host->initialized != 1u) {
+        return HYR_SDL_INVALID;
+    }
+
+    /* CPU and accelerated presenters consume the same validated, stable draw list. */
+    {
+        HyrStatus status = hyr_build_draw_list(
+            world, camera, commands, HYR_MAX_ENTITIES, &command_count);
+        if (status != HYR_OK) return HYR_SDL_INVALID;
+    }
+
+    for (texture_index = 0u; texture_index < HYR_MAX_TEXTURES; ++texture_index) {
+        int referenced = 0;
+        for (command_index = 0u; command_index < command_count; ++command_index) {
+            if (commands[command_index].texture_generation != 0u &&
+                commands[command_index].texture_index == texture_index) {
+                referenced = 1;
+                break;
             }
         }
-    }
-    for (index = 0u; index < HYR_MAX_TEXTURES; ++index) {
-        HyrSdlStatus status = ensure_texture(host, &world->textures[index], index);
-        if (status != HYR_SDL_OK) return status;
-    }
-    for (index = 0u; index < HYR_MAX_ENTITIES; ++index) {
-        const HyrEntity *entity = &world->entities[index];
-        if (entity->active == 1u &&
-            (entity->flags & (F_TRANSFORM | F_SPRITE)) == (F_TRANSFORM | F_SPRITE)) {
-            uint32_t at = count;
-            while (at > 0u &&
-                   world->entities[order[at - 1u]].sprite.layer > entity->sprite.layer) {
-                order[at] = order[at - 1u];
-                --at;
-            }
-            order[at] = index;
-            ++count;
+        if (referenced != 0) {
+            HyrSdlStatus status = ensure_texture(
+                host, &world->textures[texture_index], texture_index);
+            if (status != HYR_SDL_OK) return status;
+        } else if (world->textures[texture_index].active != 1u &&
+                   host->textures[texture_index].texture != NULL) {
+            SDL_DestroyTexture(host->textures[texture_index].texture);
+            memset(&host->textures[texture_index], 0,
+                   sizeof(host->textures[texture_index]));
         }
     }
 
@@ -191,71 +180,43 @@ HyrSdlStatus hyr_sdl_host_present(
         (Uint8)(clear_argb >> 24));
     if (SDL_RenderClear(host->renderer) != 0) return sdl_failure();
 
-    for (index = 0u; index < count; ++index) {
-        const HyrEntity *entity = &world->entities[order[index]];
-        const HyrSprite *sprite = &entity->sprite;
-        int64_t zoom = camera.zoom;
-        int64_t draw_width = (int64_t)sprite->width * zoom / HYR_Q16_ONE;
-        int64_t draw_height = (int64_t)sprite->height * zoom / HYR_Q16_ONE;
-        int64_t draw_x;
-        int64_t draw_y;
-        SDL_Rect destination;
+    for (command_index = 0u; command_index < command_count; ++command_index) {
+        const HyrDrawCommand *command = &commands[command_index];
+        SDL_Rect destination = {
+            (int)command->x,
+            (int)command->y,
+            (int)command->width,
+            (int)command->height
+        };
 
-        draw_width = draw_width *
-            (entity->transform.sx > 0 ? entity->transform.sx : HYR_Q16_ONE) /
-            HYR_Q16_ONE;
-        draw_height = draw_height *
-            (entity->transform.sy > 0 ? entity->transform.sy : HYR_Q16_ONE) /
-            HYR_Q16_ONE;
-        draw_x = ((int64_t)entity->transform.x - camera.x) * zoom /
-            ((int64_t)HYR_Q16_ONE * HYR_Q16_ONE) - draw_width / 2;
-        draw_y = ((int64_t)entity->transform.y - camera.y) * zoom /
-            ((int64_t)HYR_Q16_ONE * HYR_Q16_ONE) - draw_height / 2;
-        if (draw_width <= 0 || draw_height <= 0 ||
-            draw_width > 32768 || draw_height > 32768 ||
-            draw_x < INT32_MIN || draw_x > INT32_MAX ||
-            draw_y < INT32_MIN || draw_y > INT32_MAX) continue;
-        destination.x = (int)draw_x;
-        destination.y = (int)draw_y;
-        destination.w = (int)draw_width;
-        destination.h = (int)draw_height;
-
-        if (sprite->texture_generation != 0u) {
+        if (command->texture_generation != 0u) {
             SDL_Rect source;
-            SDL_Texture *texture;
-            const HyrTextureSlot *slot;
-            if (sprite->texture_index >= HYR_MAX_TEXTURES) return HYR_SDL_INVALID;
-            slot = &world->textures[sprite->texture_index];
-            if (slot->active != 1u ||
-                slot->generation != sprite->texture_generation ||
-                sprite->source_width == 0u || sprite->source_height == 0u ||
-                sprite->source_x > slot->width || sprite->source_y > slot->height ||
-                sprite->source_width > slot->width - sprite->source_x ||
-                sprite->source_height > slot->height - sprite->source_y) return HYR_SDL_INVALID;
-            texture = host->textures[sprite->texture_index].texture;
-            source.x = (int)sprite->source_x;
-            source.y = (int)sprite->source_y;
-            source.w = (int)sprite->source_width;
-            source.h = (int)sprite->source_height;
+            SDL_Texture *texture =
+                host->textures[command->texture_index].texture;
+            source.x = (int)command->source_x;
+            source.y = (int)command->source_y;
+            source.w = (int)command->source_width;
+            source.h = (int)command->source_height;
             (void)SDL_SetTextureColorMod(texture,
-                (Uint8)((sprite->color >> 16) & 255u),
-                (Uint8)((sprite->color >> 8) & 255u),
-                (Uint8)(sprite->color & 255u));
-            (void)SDL_SetTextureAlphaMod(texture, (Uint8)(sprite->color >> 24));
+                (Uint8)((command->color >> 16) & 255u),
+                (Uint8)((command->color >> 8) & 255u),
+                (Uint8)(command->color & 255u));
+            (void)SDL_SetTextureAlphaMod(texture, (Uint8)(command->color >> 24));
             if (SDL_RenderCopy(host->renderer, texture, &source, &destination) != 0) {
                 return sdl_failure();
             }
         } else {
             (void)SDL_SetRenderDrawColor(host->renderer,
-                (Uint8)((sprite->color >> 16) & 255u),
-                (Uint8)((sprite->color >> 8) & 255u),
-                (Uint8)(sprite->color & 255u),
-                (Uint8)(sprite->color >> 24));
+                (Uint8)((command->color >> 16) & 255u),
+                (Uint8)((command->color >> 8) & 255u),
+                (Uint8)(command->color & 255u),
+                (Uint8)(command->color >> 24));
             if (SDL_RenderFillRect(host->renderer, &destination) != 0) {
                 return sdl_failure();
             }
         }
     }
+
     SDL_RenderPresent(host->renderer);
     return HYR_SDL_OK;
 }
