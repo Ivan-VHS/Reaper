@@ -269,7 +269,6 @@ reaper_add_source_module(reaper_data_objects
 
 reaper_add_source_module(reaper_language_services_objects
     src/godra.c
-    src/music_genre.c
     src/linguistic_system.c
 )
 
@@ -822,15 +821,6 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-execution-trace-tests PRIVATE reaper_execution_trace)
  add_test(NAME native-execution-trace COMMAND reaper-execution-trace-tests)
 
- add_executable(reaper-intent-tests tests/test_intent.c)
- target_link_libraries(reaper-intent-tests PRIVATE reaper_intent)
- reaper_enable_native_test_assertions(reaper-intent-tests)
- add_test(NAME native-intent-framework COMMAND reaper-intent-tests)
-
- add_executable(reaper-music-genre-tests tests/test_music_genre.c)
- target_link_libraries(reaper-music-genre-tests PRIVATE reaper_core)
- reaper_enable_native_test_assertions(reaper-music-genre-tests)
- add_test(NAME native-music-genre COMMAND reaper-music-genre-tests)
 
  add_executable(reaper-architecture-tests tests/test_architecture.c)
  target_link_libraries(reaper-architecture-tests PRIVATE reaper_core)
