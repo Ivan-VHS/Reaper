@@ -4,6 +4,8 @@
 #include <stdint.h>
 #include <string.h>
 
+#define TICK_UNITS UINT64_C(1000000000)
+
 static int64_t abs_i64(int64_t value) {
     return value < 0 ? -value : value;
 }

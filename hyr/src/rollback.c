@@ -20,21 +20,38 @@ HyrStatus hyr_rollback_init(
 HyrStatus hyr_rollback_capture(HyrRollbackBuffer *buffer, const HyrWorld *world) {
     HyrRollbackEntry *entry;
     uint64_t hash;
+    size_t index;
     if (buffer == NULL || world == NULL || buffer->entries == NULL ||
         buffer->capacity == 0u || world->world_id != buffer->world_id) {
         return HYR_INVALID;
     }
     if (hyr_world_state_hash(world, &hash) != HYR_OK) return HYR_INVALID;
     (void)hash;
+
+    for (index = 0u; index < buffer->capacity; ++index) {
+        entry = &buffer->entries[index];
+        if (entry->valid == 1u && entry->tick == world->tick) {
+            entry->snapshot = *world;
+            return HYR_OK;
+        }
+    }
+
     entry = &buffer->entries[buffer->next_write];
     entry->snapshot = *world;
     entry->tick = world->tick;
     entry->valid = 1u;
-    buffer->next_write = (buffer->next_write + 1u) % buffer->capacity;
     if (buffer->count < buffer->capacity) ++buffer->count;
+
+    for (index = 1u; index <= buffer->capacity; ++index) {
+        size_t candidate = (buffer->next_write + index) % buffer->capacity;
+        if (buffer->entries[candidate].valid == 0u) {
+            buffer->next_write = candidate;
+            return HYR_OK;
+        }
+    }
+    buffer->next_write = (buffer->next_write + 1u) % buffer->capacity;
     return HYR_OK;
 }
-
 HyrStatus hyr_rollback_restore(
     HyrRollbackBuffer *buffer,
     HyrWorld *world,
@@ -56,24 +73,23 @@ HyrStatus hyr_rollback_restore(
 HyrStatus hyr_rollback_discard_after(HyrRollbackBuffer *buffer, uint64_t tick) {
     size_t index;
     size_t kept = 0u;
+    size_t first_empty = buffer != NULL ? buffer->capacity : 0u;
     if (buffer == NULL || buffer->entries == NULL) return HYR_INVALID;
     for (index = 0u; index < buffer->capacity; ++index) {
         HyrRollbackEntry *entry = &buffer->entries[index];
         if (entry->valid == 1u && entry->tick > tick) {
             entry->valid = 0u;
         }
-        if (entry->valid == 1u) ++kept;
+        if (entry->valid == 1u) {
+            ++kept;
+        } else if (first_empty == buffer->capacity) {
+            first_empty = index;
+        }
     }
     buffer->count = kept;
-    buffer->next_write = 0u;
-    for (index = 0u; index < buffer->capacity; ++index) {
-        size_t candidate = (buffer->next_write + index) % buffer->capacity;
-        if (buffer->entries[candidate].valid == 0u) break;
-        buffer->next_write = (candidate + 1u) % buffer->capacity;
-    }
+    if (first_empty < buffer->capacity) buffer->next_write = first_empty;
     return HYR_OK;
 }
-
 HyrStatus hyr_input_timeline_init(
     HyrInputTimeline *timeline,
     HyrNetInputFrame *storage,
