@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 from reaper.neural import load_checkpoint
-from reaper.neural_teacher import AutoTeacher
+from reaper.neural_teacher import AutoTeacher, run_self_test
 
 
 class AutoTeacherTests(unittest.TestCase):
@@ -73,6 +73,11 @@ class AutoTeacherTests(unittest.TestCase):
             {"Balam", "Chinch Sopio-M", "JJUUy", "Bell AMI",
              "U men YART", "Soni Spros", "Pbravanchio", "EVANJELLY"},
         )
+
+    def test_stack_self_test_runs_all_eight_models(self):
+        report = run_self_test()
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["models_trained"], 8)
 
     def test_teacher_rejects_oversized_or_malformed_datasets(self):
         teacher = AutoTeacher(max_samples=8, max_features=4, max_epochs=2)
