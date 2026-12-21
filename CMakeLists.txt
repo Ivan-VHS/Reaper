@@ -43,13 +43,13 @@ else()
 endif()
 
 
-# Bounded C17 scoring primitives used by the Reaper Semantic Novelty Engine.
-add_library(reaper_semantic_features STATIC src/semantic_features.c)
-target_include_directories(reaper_semantic_features PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+# Bounded C17 flex layout planner shared by native Reaper UI hosts.
+add_library(reaper_ui_layout STATIC src/ui_layout.c)
+target_include_directories(reaper_ui_layout PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(MSVC)
-    target_compile_options(reaper_semantic_features PRIVATE /W4)
+    target_compile_options(reaper_ui_layout PRIVATE /W4)
 else()
-    target_compile_options(reaper_semantic_features PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    target_compile_options(reaper_ui_layout PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
 # Independent C17 leaf modules with explicit public ownership boundaries.
@@ -958,10 +958,10 @@ if(REAPER_BUILD_TESTS)
 endif()
 
 if(REAPER_BUILD_TESTS)
-    add_executable(reaper-visual-shell-tests tests/test_visual_shell.c)
-    target_link_libraries(reaper-visual-shell-tests PRIVATE reaper_visual_shell)
-    reaper_enable_native_test_assertions(reaper-visual-shell-tests)
-    add_test(NAME native-visual-shell-math COMMAND reaper-visual-shell-tests)
+    add_executable(reaper-ui-layout-tests tests/test_ui_layout.c)
+    target_link_libraries(reaper-ui-layout-tests PRIVATE reaper_ui_layout)
+    reaper_enable_native_test_assertions(reaper-ui-layout-tests)
+    add_test(NAME native-ui-flex-layout COMMAND reaper-ui-layout-tests)
 endif()
 
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
@@ -980,4 +980,6 @@ install(TARGETS reaper_dabi64_runtime reaper_dabi64_module_abi reaper_native_bac
     ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
-install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/semantic_features.h DESTINATION include/reaper)
+install(TARGETS reaper_ui_layout ARCHIVE DESTINATION lib)
+install(FILES include/reaper/ui_layout.h DESTINATION include/reaper)
+install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h DESTINATION include/reaper)
