@@ -96,7 +96,6 @@ class Parser:
         self.current = 0
         self._expression_depth = 0
         self._block_depth = 0
-        self._pattern_depth = 0
         self.loop_depth = 0
 
     def parse(self) -> Node:
@@ -232,11 +231,7 @@ class Parser:
                 declared_type = self._type_expression()
             self._consume(":=", "expected ':=' after the name or type annotation")
             value = self._expression()
-            return Node(
-                "declare", declaration,
-                value=(name.value, declaration.kind == "VARY", declared_type),
-                children=[value],
-            )
+            return Node("declare", declaration, value=(name.value, declaration.kind == "VARY", declared_type), children=[value])
         if self._match("REG"):
             declaration = self._previous()
             name = self._consume("IDENT", "expected a register name after 'reg'")
@@ -496,11 +491,12 @@ class Parser:
         return Node("function", token, value=(name.value, params), children=[body], metadata=metadata)
 
     def _type_expression(self) -> str:
-        borrowed = self._match("&")
-        mutable_borrow = False
-        if borrowed and self._check("IDENT") and self._peek().value == "mut":
-            self._advance()
-            mutable_borrow = True
+        reference_prefix = ""
+        if self._match("&"):
+            reference_prefix = "&"
+            if self._check("IDENT") and self._peek().value == "mut":
+                self._advance()
+                reference_prefix = "&mut "
 
         name = self._consume("IDENT", "expected a type name")
         type_name = name.value
@@ -516,10 +512,10 @@ class Parser:
                     break
                 self._skip_newlines()
             self._consume(">", "expected '>' after generic type arguments")
-            type_name = f"{type_name}<{', '.join(arguments)}>"
-        if borrowed:
-            return f"&{'mut ' if mutable_borrow else ''}{type_name}"
-        return type_name
+
+        if arguments:
+            type_name += "<" + ", ".join(arguments) + ">"
+        return reference_prefix + type_name
 
     def _when(self, token: Token) -> Node:
         condition = self._expression()

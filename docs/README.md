@@ -37,8 +37,9 @@ The root [README](../README.md) describes the language, current implementation m
 - [REPO-LANG-SYMBIOSIS v1](REPO_LANGUAGE_SYMBIOSIS_V1.md) — ten-repository portfolio contracts, staged language extension and explicit integration graph.
 
 - [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md) — normative behavior for the currently supported `.rpr` language slice.
-- [Universal language expansion v1](REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md) — target design for the full language.
-- [Multi-language native expansion v1](REAPER_MULTILANGUAGE_NATIVE_EXPANSION_V1_RU.md) — capability mapping for C#, TypeScript, Go, Rust, Kotlin, Swift, PHP, SQL, Bash, Lua, Zig, Haskell, Erlang and Malbolge; implementation evidence and maturity gates. — target design for a general-purpose `.rpr` language, native systems programming, kernel/firmware, hosted applications, runtime profiles and complete backend gates; specification only.
+- [Typed bindings v1](REAPER_TYPED_BINDINGS_V1_RU.md) — executable fixed-width local annotations, type checking, IR preservation and tree-walk/VM runtime enforcement.
+- [Universal language expansion v1](REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md) — target design for a general-purpose `.rpr` language, native systems programming, kernel/firmware, hosted applications, runtime profiles and complete backend gates; specification only.
+- [Platform integration architecture v1](REAPER_PLATFORM_INTEGRATION_V1_RU.md) — 24-domain capability matrix for OS APIs, drivers, ABI/object formats, GPU, GUI, multimedia, security, packaging and provider maturity.
 - [Language grammar v1](REAPER_LANGUAGE_GRAMMAR_V1.md) — lexer profile and accepted grammar.
 - [Expanded grammar v2 proposal](REAPER_GRAMMAR_V2_EXPANDED_RU.md) — opt-in expressive profile with typed delimiters, aggregates, match, resource scopes and explicit semantic/lowering gates; specification only.
 - [Syntax v2 Task 01](REAPER_SYNTAX_V2_TASK_01_LEXICAL_AND_OPERATORS_RU.md) — lexical forms, operators, precedence and evaluation contracts.
