@@ -34,7 +34,7 @@ craft home(request) {
 }
 
 craft create_item(request) {
-    yield web["json"]([["created", true]], 201)
+    yield web["json"]({"created": true}, 201)
 }
 
 craft web_routes() {

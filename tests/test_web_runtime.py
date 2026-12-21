@@ -54,9 +54,8 @@ class ReaperWebRuntimeTests(unittest.TestCase):
         )
         self.assertEqual(response.status, 200)
         payload = json.loads(response.body)
-        self.assertEqual(payload[0][0], "echo")
-        self.assertEqual(payload[0][1]["message"], "hello")
-        self.assertEqual(payload[1][1]["source"], ["unit", "second"])
+        self.assertEqual(payload["echo"]["message"], "hello")
+        self.assertEqual(payload["query"]["source"], ["unit", "second"])
 
     def test_bad_json_is_rejected_before_handler_dispatch(self) -> None:
         body = b'{"broken":'
@@ -150,6 +149,50 @@ class ReaperWebRuntimeTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
             worker.join(timeout=5)
+
+    def test_url_encoded_form_data_is_available_to_reaper(self) -> None:
+        body = b"name=Reaper&tag=web&tag=language"
+        response = self.request(
+            "POST", "/form", body=body,
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Content-Length": str(len(body)),
+            },
+        )
+        self.assertEqual(response.status, 200)
+        self.assertEqual(
+            json.loads(response.body),
+            {"form": {"name": "Reaper", "tag": ["web", "language"]}},
+        )
+
+    def test_duplicate_json_object_keys_are_rejected(self) -> None:
+        body = b'{"role":"user","role":"admin"}'
+        response = self.request(
+            "POST", "/echo", body=body,
+            headers={"Content-Type": "application/json", "Content-Length": str(len(body))},
+        )
+        self.assertEqual(response.status, 400)
+        self.assertEqual(json.loads(response.body)["error"], "invalid_request")
+
+    def test_compressed_request_body_is_rejected_explicitly(self) -> None:
+        response = self.request(
+            "POST", "/echo", body=b"opaque",
+            headers={"Content-Type": "application/json", "Content-Encoding": "gzip"},
+        )
+        self.assertEqual(response.status, 400)
+
+    def test_duplicate_content_length_is_rejected(self) -> None:
+        response = self.application.dispatch(
+            "POST", "/echo",
+            headers=[
+                ("Host", "127.0.0.1"),
+                ("Content-Type", "application/json"),
+                ("Content-Length", "2"),
+                ("content-length", "2"),
+            ],
+            body=b"{}",
+        )
+        self.assertEqual(response.status, 400)
 
 
 if __name__ == "__main__":

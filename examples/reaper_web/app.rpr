@@ -22,10 +22,17 @@ craft greet(request) {
 
 craft echo(request) {
     yield web["json"](
-        [
-            ["echo", request["json"]],
-            ["query", request["query"]]
-        ],
+        {
+            "echo": request["json"],
+            "query": request["query"]
+        },
+        200
+    )
+}
+
+craft submit_form(request) {
+    yield web["json"](
+        {"form": request["form"]},
         200
     )
 }
@@ -34,6 +41,7 @@ craft web_routes() {
     yield [
         ["GET", "/", "home"],
         ["GET", "/hello/{name}", "greet"],
-        ["POST", "/echo", "echo"]
+        ["POST", "/echo", "echo"],
+        ["POST", "/form", "submit_form"]
     ]
 }

@@ -230,7 +230,7 @@ ReaperHttpStatus reaper_http_parse_request_head(
                     "request head and output are required");
     }
     if (block_bytes > REAPER_HTTP_HEADER_BLOCK_MAX) {
-        return fail(error, REAPER_HTTP_LINE_TOO_LARGE,
+        return fail(error, REAPER_HTTP_HEADER_BLOCK_TOO_LARGE,
                     REAPER_HTTP_HEADER_BLOCK_MAX,
                     "request head exceeds the configured byte limit");
     }
@@ -434,6 +434,7 @@ const char *reaper_http_status_name(ReaperHttpStatus status) {
     case REAPER_HTTP_INVALID_CONTENT_LENGTH: return "invalid_content_length";
     case REAPER_HTTP_BODY_TOO_LARGE: return "body_too_large";
     case REAPER_HTTP_TRANSFER_ENCODING_UNSUPPORTED: return "transfer_encoding_unsupported";
+    case REAPER_HTTP_HEADER_BLOCK_TOO_LARGE: return "header_block_too_large";
     default: return "unknown_status";
     }
 }

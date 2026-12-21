@@ -189,8 +189,8 @@ def _normalise_headers(headers: Any) -> tuple[tuple[str, str], ...]:
         name, value = pair
         if not isinstance(name, str) or not _HEADER_NAME.fullmatch(name):
             raise WebRuntimeError("response header name is invalid")
-        if not isinstance(value, str) or "\r" in value or "\n" in value:
-            raise WebRuntimeError("response header value must be text without line breaks")
+        if not isinstance(value, str) or any(ord(character) < 32 or ord(character) == 127 for character in value):
+            raise WebRuntimeError("response header value must not contain control characters")
         lower = name.casefold()
         if lower in _HOP_BY_HOP:
             raise WebRuntimeError(f"response header is controlled by the HTTP host: {name}")
@@ -469,12 +469,27 @@ class ReaperWebApplication:
         except UnicodeError as error:
             raise WebRuntimeError("request body must be UTF-8 text") from error
         media_type = headers.get("content-type", "").split(";", 1)[0].strip().casefold()
+        content_encoding = headers.get("content-encoding", "").strip().casefold()
+        if content_encoding not in {"", "identity"}:
+            raise WebRuntimeError("compressed request bodies are not supported")
         if not body:
             return "", None, None
         if media_type == "application/json":
+            def reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+                result: dict[str, Any] = {}
+                for key, value in pairs:
+                    if key in result:
+                        raise ValueError(f"duplicate JSON object key: {key}")
+                    result[key] = value
+                return result
+
             try:
-                value = json.loads(text, parse_constant=lambda item: (_ for _ in ()).throw(ValueError(item)))
-            except (json.JSONDecodeError, ValueError) as error:
+                value = json.loads(
+                    text,
+                    parse_constant=lambda item: (_ for _ in ()).throw(ValueError(item)),
+                    object_pairs_hook=reject_duplicate_keys,
+                )
+            except (json.JSONDecodeError, ValueError, RecursionError) as error:
                 raise WebRuntimeError(f"request body contains invalid JSON: {error}") from error
             return text, value, None
         if media_type == "application/x-www-form-urlencoded":
@@ -497,7 +512,10 @@ class ReaperWebApplication:
         for name, value in entries:
             if not isinstance(name, str) or not _HEADER_NAME.fullmatch(name):
                 raise WebRuntimeError("request contains an invalid header name")
-            if not isinstance(value, str) or "\r" in value or "\n" in value:
+            if not isinstance(value, str) or any(
+                (ord(character) < 32 and character != "\\t") or ord(character) == 127
+                for character in value
+            ):
                 raise WebRuntimeError("request contains an invalid header value")
             lower = name.casefold()
             total += len(name) + len(value) + 4
@@ -507,6 +525,8 @@ class ReaperWebApplication:
                 raise WebRuntimeError(f"duplicate request header is rejected: {name}")
             if lower == "transfer-encoding":
                 raise WebRuntimeError("Transfer-Encoding is disabled until a bounded decoder is available")
+            if lower == "content-encoding" and value.strip().casefold() not in {"", "identity"}:
+                raise WebRuntimeError("compressed request bodies are not supported")
             if lower in result and lower not in {"accept", "accept-encoding"}:
                 raise WebRuntimeError(f"duplicate request header is rejected: {name}")
             result[lower] = value.strip()

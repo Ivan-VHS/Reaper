@@ -159,6 +159,49 @@ int main(void) {
         strlen("GET / HTTP/1.1\nHost: local\n\n"),
         1024u, REAPER_HTTP_MALFORMED_HEADERS);
 
+
+    expect_head_failure(
+        "GET / HTTP/1.1\\r\\nHost: local\\r\\nAuthorization: Bearer one\\r\\nauthorization: Bearer two\\r\\n\\r\\n",
+        strlen("GET / HTTP/1.1\\r\\nHost: local\\r\\nAuthorization: Bearer one\\r\\nauthorization: Bearer two\\r\\n\\r\\n"),
+        1024u, REAPER_HTTP_DUPLICATE_HEADER);
+    expect_head_failure(
+        "POST / HTTP/1.1\\r\\nHost: local\\r\\nContent-Length: 999999999999999999999999999999999999\\r\\n\\r\\n",
+        strlen("POST / HTTP/1.1\\r\\nHost: local\\r\\nContent-Length: 999999999999999999999999999999999999\\r\\n\\r\\n"),
+        (size_t)-1, REAPER_HTTP_INVALID_CONTENT_LENGTH);
+    {
+        unsigned char oversized_head[REAPER_HTTP_HEADER_BLOCK_MAX + 1u];
+        memset(oversized_head, (int)'A', sizeof(oversized_head));
+        expect_head_failure(
+            oversized_head, sizeof(oversized_head), 1024u,
+            REAPER_HTTP_HEADER_BLOCK_TOO_LARGE);
+        assert(strcmp(reaper_http_status_name(REAPER_HTTP_HEADER_BLOCK_TOO_LARGE),
+                      "header_block_too_large") == 0);
+    }
+    {
+        char too_many_headers[REAPER_HTTP_HEADER_BLOCK_MAX];
+        size_t used = 0u;
+        unsigned int index;
+        int written = snprintf(
+            too_many_headers, sizeof(too_many_headers),
+            "GET / HTTP/1.1\\r\\nHost: local\\r\\n");
+        assert(written > 0);
+        used = (size_t)written;
+        for (index = 0u; index < REAPER_HTTP_HEADER_COUNT_MAX; ++index) {
+            written = snprintf(
+                too_many_headers + used, sizeof(too_many_headers) - used,
+                "X-Test-%02u: value\\r\\n", index);
+            assert(written > 0);
+            used += (size_t)written;
+        }
+        written = snprintf(
+            too_many_headers + used, sizeof(too_many_headers) - used, "\\r\\n");
+        assert(written > 0);
+        used += (size_t)written;
+        expect_head_failure(
+            (const unsigned char *)too_many_headers, used, 1024u,
+            REAPER_HTTP_TOO_MANY_HEADERS);
+    }
+
     puts("native HTTP request-line and request-head parser tests passed");
     return 0;
 }
