@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-native-web-runtime-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": ["reaper", "c"],
+  "rationale": "Reaper owns route and application contracts; C17 owns bounded transport and native host mechanisms. The existing Reaper SQLite facade is reused for application storage and sessions. Native C ABI module serving is implemented separately from the still-unqualified arbitrary .rpr-to-native AOT parity gate."
+}

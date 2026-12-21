@@ -74,6 +74,18 @@ reaper-web serve examples/reaper_web/app.rpr
 
 This is a Reaper web application stack, not a PHP syntax interpreter or Composer-compatible drop-in. See [Reaper Web Runtime v1](docs/REAPER_WEB_RUNTIME_V1.md) for the application model, security boundary and feature gaps.
 
+## Reaper Native Web Runtime
+
+The native C17 serving target runs trusted native Reaper Web ABI modules without a Python process. It provides bounded HTTP/1.1 sockets, route dispatch, a versioned application ABI, the existing SQLite facade, persistent sessions, and installable native targets.
+
+~~~sh
+cmake -S . -B build/native-web -DREAPER_ENABLE_SQLITE=ON -DREAPER_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build build/native-web --parallel --target reaper-web-native reaper-web-native-example reaper-web-native-tests reaper-database-tests
+ctest --test-dir build/native-web --output-on-failure -R 'native-(database|web-runtime-sessions-and-sockets|http-request-line-and-head)'
+~~~
+
+The native serving app is currently a C ABI module, **not yet general `.rpr` AOT parity**. For the language boundary, runtime contract and Docker/systemd deployment profile, see [Reaper Native Web Runtime v1](docs/REAPER_NATIVE_WEB_RUNTIME_V1.md) and [deployment files](deploy/native-web/).
+
 ## Implementation status
 
 | Surface | Current role | Qualification boundary |

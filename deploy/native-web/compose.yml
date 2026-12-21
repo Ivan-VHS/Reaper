@@ -1,0 +1,95 @@
+services:
+  reaper-web:
+    build:
+      context: ../..
+      dockerfile: deploy/native-web/Dockerfile
+    image: ghcr.io/ivan-vhs/reaper-web-native:local
+    restart: unless-stopped
+    environment:
+      REAPER_WEB_BEARER_TOKEN: ${REAPER_WEB_BEARER_TOKEN:?set REAPER_WEB_BEARER_TOKEN in deploy/native-web/.env}
+    command:
+      - --app
+      - /opt/reaper-web/lib/reaper/web/reaper-web-example.so
+      - --database
+      - /var/lib/reaper-web/app.sqlite3
+      - --bind
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --workers
+      - "16"
+      - --cookie-secure
+      - --trusted-proxy-cidr
+      - 172.30.0.2/32
+    volumes:
+      - reaper_web_data:/var/lib/reaper-web
+    networks:
+      reaper_private:
+        ipv4_address: 172.30.0.3
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+
+  backup:
+    image: ghcr.io/ivan-vhs/reaper-web-native:local
+    restart: unless-stopped
+    user: "10001:10001"
+    entrypoint: ["/bin/sh", "-c"]
+    command: >-
+      while [ ! -s /var/lib/reaper-web/app.sqlite3 ]; do sleep 10; done;
+      while true; do
+        if /usr/local/bin/reaper-web-backup /var/lib/reaper-web/app.sqlite3 /var/lib/reaper-web/backups 14; then
+          sleep 86400;
+        else
+          echo "Reaper SQLite backup failed; retrying in 15 minutes" >&2;
+          sleep 900;
+        fi;
+      done
+    volumes:
+      - reaper_web_data:/var/lib/reaper-web
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      - reaper-web
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      REAPER_WEB_DOMAIN: ${REAPER_WEB_DOMAIN:?set REAPER_WEB_DOMAIN in deploy/native-web/.env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      reaper_private:
+        ipv4_address: 172.30.0.2
+      reaper_edge: {}
+
+networks:
+  reaper_private:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+  reaper_edge: {}
+
+volumes:
+  reaper_web_data:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,16 @@
+[Unit]
+Description=Reaper Native Web SQLite online backup
+After=reaper-web-native.service
+
+[Service]
+Type=oneshot
+User=reaper
+Group=reaper
+Environment=PATH=/usr/bin:/bin
+ExecStart=/usr/local/libexec/reaper-web-native-backup /var/lib/reaper-web/app.sqlite3 /var/lib/reaper-web/backups 14
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/reaper-web
