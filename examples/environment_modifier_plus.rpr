@@ -1,0 +1,26 @@
+# Task-driven environment adaptation through Reaper.
+# This source only prepares and verifies a plan; it does not access the host.
+
+import "../frameworks/environment_modifier_plus.rpr" as envplus
+
+make state := envplus["environment_modifier_default_state"]()
+make task := envplus["environment_modifier_new_task"](
+    "read-project-source",
+    ["cap.filesystem.read"],
+    "reference-runtime",
+    ["feature.reference.runtime"],
+    [1000000, 256, 100000, 1000000, 67108864, 64],
+    "Prepare a read-only source inspection task."
+)
+make approval := [
+    ["cap.filesystem.read"],
+    [],
+    [1000000, 256, 100000, 1000000, 67108864, 64],
+    ["allow-capability-grants"],
+    "example-host-review"
+]
+make cycle := envplus["environment_modifier_run_cycle"](state, task, approval)
+
+emit "Environment Modifier+ = " ++ cycle[0]
+emit envplus["environment_modifier_summary"](cycle[2])
+emit "Candidate verified = " ++ text(cycle[4][0])
