@@ -1,4 +1,4 @@
-"""Native CODEX-66 feature browser for Reaper Studio."""
+"""Native VHS-66 feature browser for Reaper Studio."""
 from __future__ import annotations
 
 import tkinter as tk
@@ -12,8 +12,8 @@ from .codex66 import (
 )
 
 
-class Codex66Window(tk.Toplevel):
-    """Searchable, evidence-based browser for the 66 IDE capability records."""
+class VHS66Window(tk.Toplevel):
+    """Searchable, evidence-based VHS-66 browser for the 66 IDE capability records."""
 
     def __init__(self, master: tk.Misc, commands: Mapping[str, Callable[[], object]]) -> None:
         super().__init__(master)
@@ -21,7 +21,7 @@ class Codex66Window(tk.Toplevel):
         self.commands = dict(commands)
         self._visible = ()
         self._selected_id: str | None = None
-        self.title("CODEX-66 // Reaper Studio IDE")
+        self.title("VHS-66 // Reaper Studio IDE")
         self.geometry("1180x760")
         self.minsize(900, 590)
         self.transient(master)
@@ -38,7 +38,7 @@ class Codex66Window(tk.Toplevel):
 
         heading = ttk.Frame(root)
         heading.pack(fill="x")
-        title = ttk.Label(heading, text="CODEX-66 // IDE SHOWCASE", style="Title.TLabel")
+        title = ttk.Label(heading, text="VHS-66 // IDE SHOWCASE", style="Title.TLabel")
         title.pack(anchor="w")
         ttk.Label(
             heading,
@@ -227,9 +227,9 @@ class Codex66Window(tk.Toplevel):
 
     def _export(self) -> None:
         filename = filedialog.asksaveasfilename(
-            parent=self, title="Экспорт CODEX-66",
+            parent=self, title="Экспорт VHS-66",
             defaultextension=".json",
-            initialfile="reaper-codex-66.json",
+            initialfile="reaper-vhs-66.json",
             filetypes=[("JSON", "*.json"), ("Все файлы", "*.*")],
         )
         if not filename:
@@ -238,13 +238,17 @@ class Codex66Window(tk.Toplevel):
             Path(filename).write_text(export_json(), encoding="utf-8", newline="\n")
         except OSError as error:
             from tkinter import messagebox
-            messagebox.showerror("Экспорт CODEX-66", str(error), parent=self)
+            messagebox.showerror("Экспорт VHS-66", str(error), parent=self)
             return
         from tkinter import messagebox
-        messagebox.showinfo("Экспорт CODEX-66", f"Каталог экспортирован:\n{filename}", parent=self)
+        messagebox.showinfo("Экспорт VHS-66", f"Каталог экспортирован:\n{filename}", parent=self)
 
     def _reset_filters(self) -> None:
         self.search_var.set("")
         self.category_var.set("Все (66)")
         self.status_var.set("Все статусы")
         self._refresh()
+
+
+# Legacy import alias for callers that still use the historical class name.
+Codex66Window = VHS66Window

@@ -1,0 +1,139 @@
+{
+  "schema": "reaper.legacy-work-adoption.v1",
+  "version": 1,
+  "provenance": "conversation_history_and_saved_project_notes",
+  "rule": "Historical names are lineage labels, not parallel products. Existing canonical source and tests remain authoritative.",
+  "workstreams": [
+    {
+      "id": "reapercripple",
+      "historical_name": "ReaperCripple",
+      "historical_status": "HOST-TESTED CORE",
+      "owner": "Reaper",
+      "destination": "current language/compiler/toolchain repository",
+      "state": "absorbed_lineage",
+      "evidence_paths": [
+        "reaper/",
+        "reaper_desktop.py",
+        "docs/ARCHITECTURE.md",
+        "docs/REAPER_SEMANTIC_CORE_V1.md",
+        "docs/errors/DIAGNOSTICS.md",
+        "tests/test_diagnostics.py"
+      ],
+      "note": "Do not recreate a second compiler, runtime, IDE or diagnostics package."
+    },
+    {
+      "id": "reaper-r7-r14",
+      "historical_name": "Reaper R7-R14",
+      "owner": "Reaper",
+      "destination": "diagnostic registry, language service, quick-fix and native backend workstreams",
+      "state": "adapted_stage_map_with_lsp_quickfix_source_and_tests",
+      "evidence_paths": [
+        "reaper/diagnostic_catalog.py",
+        "reaper/diagnostics.py",
+        "reaper/source.py",
+        "reaper/language_service.py",
+        "reaper/lsp.py",
+        "reaper/dap.py",
+        "reaper/debugger.py",
+        "tests/test_diagnostics.py",
+        "tests/test_language_service.py",
+        "tests/test_dap.py",
+        "docs/REAPER_R7_R14_RECONCILIATION_V1.md"
+      ],
+      "known_contracts": [
+        "stable diagnostic IDs",
+        "localized actionable help",
+        "source ranges",
+        "LSP diagnostic data",
+        "regression tests"
+      ],
+      "example_diagnostic": "RPR-E0013",
+      "adapted_stages": [
+        {
+          "stage": "R7",
+          "id": "stable_diagnostics",
+          "maturity": "implemented"
+        },
+        {
+          "stage": "R8",
+          "id": "source_coordinate_contract",
+          "maturity": "implemented"
+        },
+        {
+          "stage": "R9",
+          "id": "live_editor_diagnostics",
+          "maturity": "implemented"
+        },
+        {
+          "stage": "R10",
+          "id": "navigation_and_workspace_editing",
+          "maturity": "implemented_open_buffer_scope"
+        },
+        {
+          "stage": "R11",
+          "id": "bounded_code_actions",
+          "maturity": "partial_branch_implementation"
+        },
+        {
+          "stage": "R12",
+          "id": "interactive_debugging",
+          "maturity": "partial"
+        },
+        {
+          "stage": "R13",
+          "id": "native_compiler_handoff",
+          "maturity": "partial"
+        },
+        {
+          "stage": "R14",
+          "id": "release_conformance",
+          "maturity": "continuous_gate"
+        }
+      ],
+      "note": "This eight-stage sequence is adapted from current source and the surviving broad roadmap goals; it is not a verbatim recovery of original per-stage definitions. LSP quick fixes are limited to unambiguous delimiter edits. DAP/native compiler/conformance remain partial where documented."
+    },
+    {
+      "id": "reaper-native-compiler",
+      "historical_name": "Full Reaper compiler / native compiler",
+      "owner": "Reaper",
+      "destination": "semantic core, typed IR, C17 lowering and conformance corpus",
+      "state": "partial_with_explicit_gates",
+      "evidence_paths": [
+        "docs/REAPER_SEMANTIC_CORE_V1.md",
+        "docs/ENGINEERING_48_ROADMAP.md",
+        "docs/REAPER_FEATURE_PROPOSAL_ATLAS_STAGE_0_2.md",
+        "conformance/",
+        "CMakeLists.txt"
+      ],
+      "note": "A proposal catalogue or successful subset build is not proof of full language/backend parity."
+    },
+    {
+      "id": "elbrus-e2k",
+      "historical_name": "Elbrus E2K optimization profile",
+      "owner": "Reaper",
+      "destination": "optional CMake toolchain and architecture research",
+      "state": "profile_exists_target_qualification_required",
+      "evidence_paths": [
+        "cmake/toolchains/elbrus-e2k.cmake",
+        "docs/ELBRUS_E2K.md"
+      ],
+      "note": "Keep x86_64 baseline independent; only claim E2K support after a real target/toolchain build."
+    },
+    {
+      "id": "utochny-style",
+      "historical_name": "Utochny human-written code principles",
+      "owner": "Reaper",
+      "destination": "existing code-style and review contract",
+      "state": "adopt_as_review_guidance",
+      "evidence_paths": [
+        "CONTRIBUTING.md",
+        "docs/HUMAN_CODE_STYLE.md"
+      ]
+    }
+  ],
+  "naming": {
+    "language": "Reaper",
+    "operator": "::",
+    "avoid_parallel_language_or_runtime": true
+  }
+}
