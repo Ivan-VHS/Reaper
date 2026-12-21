@@ -10,6 +10,7 @@ from reaper.gui_builder_rpr import (
     load_rpr_project,
     parse_rpr_declarations,
     project_from_rpr_source,
+    project_from_payload,
 )
 
 EXAMPLE = (
@@ -41,8 +42,18 @@ class GuiBuilderRprImportTests(unittest.TestCase):
             self.assertEqual(len(resolve_project_layout(project)), len(project["nodes"]))
             self.assertEqual(project["schema"], "reaper.gui-builder.v1")
             self.assertEqual(project["theme"]["accent"], "#FFD600")
-        self.assertEqual(len(collage["nodes"]), 74)
+            self.assertTrue(all(
+                len(node["text"].encode("utf-8")) <= 127
+                for node in project["nodes"]
+            ))
+        self.assertEqual(len(collage["nodes"]), 70)
         self.assertEqual(len(inspector["nodes"]), 30)
+
+    def test_native_utf8_text_capacity_is_enforced(self) -> None:
+        payload = parse_rpr_declarations(self.source, str(EXAMPLE))["collage"]
+        payload[4][2][17] = "я" * 64
+        with self.assertRaisesRegex(GuiBuilderRprError, "127-byte native UTF-8"):
+            project_from_payload(payload)
 
     def test_rgui_project_round_trip_uses_canonical_persistence(self) -> None:
         project = project_from_rpr_source(self.source, "collage", str(EXAMPLE))
