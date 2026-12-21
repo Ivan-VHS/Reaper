@@ -20,6 +20,7 @@ Never move a row to Delivered because a registry, design, README, schema or gene
 | Track | Current state | Main evidence |
 |---|---|---|
 | Python language | Delivered compatibility baseline: lexer, parser, interpreter, modules, CLI and REPL | `reaper/`, `tests/` |
+| Neural learning v1 | Partial first-party offline CPU engine: autodiff, eight model families, supervised/self-supervised/unsupervised training and JSON checkpoints | `reaper/neural.py`, `tests/test_neural.py`, `docs/NEURAL_FRAMEWORKS_V1.md`; no GPU/native/`.rpr`/Studio parity |
 | Resource controls | Delivered reference-runtime quotas and explicit audit/effect boundaries | Runtime source and quota/security regression tests |
 | MAZA live foundations | Partial: local `.rpr` attachment, hot-refresh and foreground supervisor are implemented in the reference runtime/VM; native AOT excluded; pending required CI evidence | `reaper/maza.py`, `tests/test_maza.py`, `docs/MAZA.md` |
 | Static analysis | Partial conservative type and call diagnostics | `reaper --check`, Studio and LSP tests |
@@ -149,6 +150,16 @@ Never move a row to Delivered because a registry, design, README, schema or gene
 - Do not report a framework or multitool as built until source generation, module conformance, resource tests, provenance and package integrity gates pass.
 
 **Acceptance:** Reaper-native examples and negative planner fixtures pass; graph order is deterministic; permissions remain ungranted; current output remains `plan_only` until the source-emission and package ABIs are implemented.
+
+### R10 — Neural learning and local training
+
+**Status: Partial; Python CPU reference engine only.**
+
+- Keep all model execution and training local by default; do not add hosted AI calls, model downloads or implicit data collection.
+- Preserve deterministic tests, explicit training datasets, bounded input dimensions and non-executable JSON checkpoints.
+- Keep native C17/GPU kernels, `.rpr` syntax, Studio controls and VM parity as separate gated deliverables; do not infer them from the Python API.
+
+**Acceptance:** `python -m unittest discover -s tests -p 'test_neural.py' -v` and `python -m reaper.neural self-test` pass on supported Python versions; malformed dimensions/checkpoints fail closed; broader backend status remains Partial until independently qualified.
 
 ## Not a Reaper workstream
 
