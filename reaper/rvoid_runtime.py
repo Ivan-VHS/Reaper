@@ -12,6 +12,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import random
@@ -159,6 +160,86 @@ def _seed_corpus() -> tuple[str, ...]:
     )
 
 
+_INTENT_TRAINING = (
+    ("создай функцию напиши функцию сгенерируй код реализуй модуль add function generate code", "generate"),
+    ("продолжи код дополни исходник продолжение функции автодополнение complete code continue source", "continue"),
+    ("проверь ошибки найди ошибку диагностика тесты сломанный код debug diagnose error", "diagnose"),
+    ("объясни код что делает анализ исходника explain analyse source", "explain"),
+    ("отформатируй форматирование выровняй отступы format source", "format"),
+    ("покажи функции список символов объявления symbols functions", "symbols"),
+    ("что умеешь возможности capabilities help команды", "capabilities"),
+    ("создай класс напиши функцию generate implementation", "generate"),
+    ("почему падает ошибка компиляции type error syntax", "diagnose"),
+    ("объясни алгоритм структуру документа explain code structure", "explain"),
+    ("исправь диагностику устрани синтаксическую ошибку fix error", "diagnose"),
+    ("продолжи после открытой скобки допиши блок complete function", "continue"),
+    ("сгенерируй factorial fibonacci greeting function", "generate"),
+    ("перечисли объявления функции переменные symbols index", "symbols"),
+    ("сделай красивое форматирование кода reindent format", "format"),
+    ("покажи доступные функции что можешь делать help", "capabilities"),
+)
+
+
+class RVoidIntentClassifier:
+    """Small multinomial Naive Bayes intent model trained from internal examples."""
+
+    STOP_WORDS = frozenset({
+        "и", "в", "на", "для", "по", "это", "как", "что", "мне", "мой",
+        "the", "a", "an", "to", "of", "in", "please", "me", "my",
+    })
+
+    def __init__(self) -> None:
+        self.class_counts: Counter[str] = Counter()
+        self.token_counts: dict[str, Counter[str]] = defaultdict(Counter)
+        self.token_totals: Counter[str] = Counter()
+        self.vocabulary: set[str] = set()
+        self.train(_INTENT_TRAINING)
+
+    @classmethod
+    def _terms(cls, text: str) -> list[str]:
+        terms = re.findall(r"[^\W\d_]+|[A-Za-z_][A-Za-z0-9_]*", text.casefold(), re.UNICODE)
+        return [term for term in terms if term not in cls.STOP_WORDS and len(term) > 1]
+
+    def train(self, examples: Iterable[tuple[str, str]]) -> int:
+        added = 0
+        for phrase, label in examples:
+            if not isinstance(phrase, str) or not isinstance(label, str) or not label:
+                raise RVoidError("intent training rows must be (text, label) pairs")
+            terms = self._terms(phrase)
+            if not terms:
+                continue
+            self.class_counts[label] += 1
+            for term in terms:
+                self.token_counts[label][term] += 1
+                self.token_totals[label] += 1
+                self.vocabulary.add(term)
+            added += 1
+        if not self.class_counts:
+            raise RVoidError("intent classifier requires at least one training example")
+        return added
+
+    def predict(self, text: str) -> tuple[str, float]:
+        terms = self._terms(text)
+        if not self.class_counts:
+            return "unknown", 0.0
+        labels = sorted(self.class_counts)
+        total_rows = sum(self.class_counts.values())
+        vocabulary_size = max(1, len(self.vocabulary))
+        scores: dict[str, float] = {}
+        for label in labels:
+            score = math.log((self.class_counts[label] + 1) / (total_rows + len(labels)))
+            denominator = self.token_totals[label] + vocabulary_size
+            for term in terms:
+                count = self.token_counts[label].get(term, 0)
+                score += math.log((count + 1) / denominator)
+            scores[label] = score
+        maximum = max(scores.values())
+        weights = {label: math.exp(value - maximum) for label, value in scores.items()}
+        denominator = sum(weights.values()) or 1.0
+        best = min(labels, key=lambda label: (-scores[label], label))
+        return best, weights[best] / denominator
+
+
 class RVoidCodeRuntime:
     """Bounded local token-language model with training, persistence and sampling.
 
@@ -184,6 +265,11 @@ class RVoidCodeRuntime:
         self.token_count = 0
         self.training_sources: list[str] = []
         self._trained = False
+        self.intent_model = RVoidIntentClassifier()
+
+    def classify_intent(self, prompt: str) -> tuple[str, float]:
+        """Classify a user request with RVoid's local trained intent model."""
+        return self.intent_model.predict(prompt)
 
     @classmethod
     def bootstrap(cls) -> "RVoidCodeRuntime":
@@ -456,6 +542,15 @@ class RVoidCodeRuntime:
             },
             "vocabulary": sorted(self.vocabulary),
             "contexts": contexts,
+            "intent_classifier": {
+                "classes": dict(sorted(self.intent_model.class_counts.items())),
+                "token_counts": {
+                    label: dict(sorted(counts.items()))
+                    for label, counts in sorted(self.intent_model.token_counts.items())
+                },
+                "token_totals": dict(sorted(self.intent_model.token_totals.items())),
+                "vocabulary": sorted(self.intent_model.vocabulary),
+            },
         }
         payload["artifact_sha256"] = _model_digest(payload)
         return payload
@@ -581,6 +676,40 @@ class RVoidCodeRuntime:
                 and 0 <= model.source_bytes <= MAX_CORPUS_BYTES
                 and 0 <= model.token_count <= MAX_TOKENS):
             raise RVoidError("RVoid training statistics exceed their bounds")
+        intent = payload.get("intent_classifier")
+        if not isinstance(intent, dict):
+            raise RVoidError("RVoid intent classifier data is missing")
+        class_counts = intent.get("classes")
+        token_counts = intent.get("token_counts")
+        token_totals = intent.get("token_totals")
+        intent_vocabulary = intent.get("vocabulary")
+        if not isinstance(class_counts, dict) or not isinstance(token_counts, dict) or not isinstance(token_totals, dict):
+            raise RVoidError("RVoid intent classifier tables are invalid")
+        if not isinstance(intent_vocabulary, list) or len(intent_vocabulary) > 100_000:
+            raise RVoidError("RVoid intent vocabulary is invalid")
+        intent_model = RVoidIntentClassifier()
+        intent_model.class_counts.clear()
+        intent_model.token_counts.clear()
+        intent_model.token_totals.clear()
+        intent_model.vocabulary = set(intent_vocabulary)
+        for label, count in class_counts.items():
+            if not isinstance(label, str) or isinstance(count, bool) or not isinstance(count, int) or count < 1:
+                raise RVoidError("RVoid intent class count is invalid")
+            intent_model.class_counts[label] = count
+        for label, rows in token_counts.items():
+            if label not in intent_model.class_counts or not isinstance(rows, dict):
+                raise RVoidError("RVoid intent token table is invalid")
+            for token, count in rows.items():
+                if token not in intent_model.vocabulary or isinstance(count, bool) or not isinstance(count, int) or count < 1:
+                    raise RVoidError("RVoid intent token count is invalid")
+                intent_model.token_counts[label][token] = count
+        for label, count in token_totals.items():
+            if label not in intent_model.class_counts or isinstance(count, bool) or not isinstance(count, int) or count < 0:
+                raise RVoidError("RVoid intent token total is invalid")
+            intent_model.token_totals[label] = count
+        if set(intent_model.class_counts) != set(intent_model.token_totals):
+            raise RVoidError("RVoid intent label totals do not match")
+        model.intent_model = intent_model
         model.vocabulary = vocab_set
         model._trained = bool(model._counts)
         if not model.trained:
