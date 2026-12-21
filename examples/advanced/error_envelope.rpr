@@ -1,0 +1,24 @@
+# Purpose: build, enrich and render a structured application error.
+# Run: python -m reaper examples/advanced/error_envelope.rpr
+# Expected marker: REAPER_ERROR_ENVELOPE:PASS
+
+import "../../stdlib/error_envelope.rpr" as errors
+
+make initial := errors["error_make"](
+    "APP-SCENE-004", "destination is not connected", "scene_flow.rpr", "error", []
+)
+assert(initial[0] == "ok", "error envelope must validate")
+
+make contextual := errors["error_add_context"](initial[1], "current_scene=scene_00")
+assert(contextual[0] == "ok" and size(contextual[1][5]) == 1,
+    "context must be appended without mutating the original value")
+
+make rendered := errors["error_render"](contextual[1])
+assert(rendered == "APP-SCENE-004 [error]: destination is not connected",
+    "rendered error must be deterministic")
+
+make outcome := errors["error_to_outcome"](contextual[1])
+assert(outcome[0] == "err" and outcome[1] == "APP-SCENE-004",
+    "error conversion must preserve the stable application code")
+
+emit "REAPER_ERROR_ENVELOPE:PASS"

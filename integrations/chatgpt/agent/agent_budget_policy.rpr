@@ -1,0 +1,8 @@
+# Model, context, output and GitHub calls have explicit resource bounds.
+craft chatgpt_agent_resource_limits() {
+    yield [16, 8, 30000, 18000, 20000, 12000, 65536]
+}
+
+craft chatgpt_agent_retry_policy() {
+    yield ["two_http_retries", "bounded_backoff", "no_infinite_polling", "fail_closed_on_rate_limit", "idempotent_file_updates"]
+}
