@@ -36,7 +36,7 @@ class MostLithosFlowTests(unittest.TestCase):
         for item in new_entries:
             self.assertEqual(KEYWORD_ALIASES[item["source"]], item["canonical"])
         all_new_words = [item["source"] for item in new_entries]
-        tokens = tokenize(" ".join(all_new_words))
+        tokens = tokenize(" ".join(all_new_words), "aliases.most")
         self.assertEqual([token.kind for token in tokens[:-1]], [
             item["canonical"].upper() for item in new_entries
         ])
@@ -48,7 +48,7 @@ class MostLithosFlowTests(unittest.TestCase):
         self.assertEqual(output, ["MOST_LITHOS_RU_OK"])
 
     def test_unlisted_inflections_remain_identifiers(self) -> None:
-        tokens = tokenize("швы блоки шлюзами")
+        tokens = tokenize("швы блоки шлюзами", "unlisted.most")
         self.assertEqual([token.kind for token in tokens[:-1]], ["IDENT", "IDENT", "IDENT"])
 
 

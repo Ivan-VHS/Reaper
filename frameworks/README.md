@@ -15,25 +15,34 @@ Ten independent Reaper-source frameworks with a single family entry point and an
 | SWO | Engineering and release tooling | Workflow validation, quality gates, retry schedules, evidence tracking, waivers and release manifests |
 | ScoHOPE | Application foundation | App profiles, typed configuration scopes, environment compatibility, service readiness and extension contracts |
 
-## Reaper entry points
+## Original family entry points
 
-- `frameworks/family.rpr`: exports all ten framework namespaces.
-- `stdlib/frameworks.rpr`: Reaper-source facade for applications that want to discover and import a framework by name.
-- `frameworks/smoke.rpr`: positive and negative source-level integration checks; CI invokes it with the current reference runtime.
-- `language/framework-adoption.v1.json`: traceability for all 666 API contracts in the existing registry and the current 22 language feature records.
+- `frameworks/family.rpr`: exports all ten original framework namespaces.
+- `stdlib/frameworks.rpr`: Reaper-source facade for the original suite.
+- `frameworks/smoke.rpr`: source-level integration checks for the original family.
 
-## Source budget
+## Next10 — second independent family
 
-Each framework has a target of exactly **666,666 Unicode code points** of implementation source. Current measured counts in this branch total **101,528 characters** across the ten `src/` directories. The exact count and remaining balance for each framework are recorded in `frameworks/manifest.json`.
+The second family is separately importable and leaves the original ten-framework API intact.
 
-Only tracked `.rpr` files under each framework's `src/` directory count toward the target. Whitespace and comments count; docs, tests, manifests and generated files do not.
+| Framework | Responsibility | Main capabilities |
+|---|---|---|
+| Flow123 | Workflow planning | Ordered stages, dependency validation and ready-stage selection |
+| RepRep | Replication plans | Bounded repeats, unique keys and stable de-duplication |
+| Beppo Grillo | Event routing | Ordered event streams, subscriptions and bounded delivery plans |
+| Silican | Typed data contracts | Schema/record checks, type enforcement and field projection |
+| So Sweetie | Result composition | Explicit success/failure values, fallback and error accumulation |
+| Pacific Planet | Distributed policy | Topology checks, region-diverse replica selection and quorum decisions |
+| JUI-fennemen | UI state | State-machine contracts and event-driven state reduction |
+| HlopCHINSO | Bulk-data flow control | Contiguous chunk manifests and backpressure decisions |
+| BARRE | API boundaries | Route validation, deterministic route lookup and quota admission |
+| Treath | Cooperative concurrency policy | Task DAG checks and resource/isolation-bounded ready batches |
 
-## Compatibility and safety
+- `frameworks/family_next10.rpr`: exports all ten Next10 modules.
+- `stdlib/next10.rpr`: application-facing facade for Next10.
+- `frameworks/next10/manifest.v1.json`: machine-readable module and API inventory.
+- `examples/next10_frameworks_smoke.rpr`: positive and negative Reaper-source contract checks.
 
-These modules are Reaper source programs that use the existing language surface and reference runtime. The current native AOT compiler still lacks complete support for list-heavy module programs; native-AOT parity is not claimed.
+Both families are policy/source modules. They do not introduce another runtime. Effects, process supervision, persistent stores, network transports, live UI rendering and thread creation remain explicit host-adapter or runtime responsibilities.
 
-The 666-entry function registry is a catalogue of contracts, not a claim that every entry is implemented. The adoption map records the intended Reaper layer for each contract and preserves its current status. Compiler syntax, typed IR, ownership/effects, memory model, concurrency and native code generation require work in the language/compiler. Filesystem, process, network, clock, device and privileged operations require explicit host adapters and capabilities.
-
-Package provenance metadata is not signature verification. Target/ABI validation does not perform cross-compilation. Resource ledgers are policy models, not a physical memory allocator. These boundaries remain explicit.
-
-ДОМ remains the shared runtime owner. The framework family does not introduce a competing scheduler, resource manager or application lifecycle runtime.
+See [Next10 implementation notes](next10/README.md) for API boundaries and verification commands.

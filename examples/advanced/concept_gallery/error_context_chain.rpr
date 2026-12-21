@@ -1,0 +1,11 @@
+# Purpose: Error Envelope concept gallery — error context chain.
+# Run: python -m reaper examples/advanced/concept_gallery/error_context_chain.rpr
+# Expected marker: REAPER_CONCEPT_ERROR_CONTEXT_CHAIN:PASS
+
+import "../../../stdlib/error_envelope.rpr" as errors
+make base := errors["error_make"]("SCENE_NOT_FOUND", "scene id is unknown", "router", "error", [])
+make with_scene := errors["error_add_context"](base[1], "requested=scene_07")
+make with_user := errors["error_add_context"](with_scene[1], "flow=onboarding")
+assert(size(with_user[1][5]) == 2, "context chain must retain both notes")
+assert(size(base[1][5]) == 0, "original envelope must remain unchanged")
+emit "REAPER_CONCEPT_ERROR_CONTEXT_CHAIN:PASS"

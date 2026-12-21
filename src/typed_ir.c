@@ -80,14 +80,6 @@ static size_t find_value_index(const ReaperTypedIrModule *module, uint32_t id) {
     return SIZE_MAX;
 }
 
-static const ReaperTypedIrValue *find_value(
-    const ReaperTypedIrModule *module,
-    uint32_t id
-) {
-    size_t index = find_value_index(module, id);
-    return index == SIZE_MAX ? NULL : &module->values[index];
-}
-
 static const ReaperTypedIrBlock *find_block(
     const ReaperTypedIrModule *module,
     uint32_t id
@@ -707,6 +699,16 @@ static int verify_values(
                               "CONST_I64 must define i64 without operands");
             }
             break;
+        case REAPER_TIR_OP_CONST_U32:
+            if (type->kind != REAPER_TIR_TYPE_U32 ||
+                value->lhs != REAPER_TIR_NO_ID ||
+                value->rhs != REAPER_TIR_NO_ID ||
+                value->immediate < 0 ||
+                (uint64_t)value->immediate > UINT32_MAX) {
+                return reject(error, REAPER_TIR_ERROR_VALUE, i,
+                              "CONST_U32 must define an in-range u32 without operands");
+            }
+            break;
         case REAPER_TIR_OP_ADD_I64:
         case REAPER_TIR_OP_SUB_I64:
         case REAPER_TIR_OP_MUL_I64:
@@ -718,6 +720,18 @@ static int verify_values(
                               "integer arithmetic requires two earlier local i64 operands");
             }
             break;
+        case REAPER_TIR_OP_ADD_U32:
+        case REAPER_TIR_OP_SUB_U32:
+        case REAPER_TIR_OP_MUL_U32:
+        case REAPER_TIR_OP_DIV_U32:
+            if (type->kind != REAPER_TIR_TYPE_U32 ||
+                !value_is_prior_local(module, i, value->lhs, value->block_id, &lhs) ||
+                !value_is_prior_local(module, i, value->rhs, value->block_id, &rhs) ||
+                lhs->type_id != value->type_id || rhs->type_id != value->type_id) {
+                return reject(error, REAPER_TIR_ERROR_VALUE, i,
+                              "u32 arithmetic requires two earlier local u32 operands");
+            }
+            break;
         case REAPER_TIR_OP_COPY:
             if (value->rhs != REAPER_TIR_NO_ID ||
                 !value_is_prior_local(module, i, value->lhs, value->block_id, &lhs) ||
@@ -726,6 +740,24 @@ static int verify_values(
                               "COPY requires one earlier local value of the same type");
             }
             break;
+        case REAPER_TIR_OP_PARAMETER: {
+            const ReaperTypedIrFunction *function =
+                find_function(module, block->function_id);
+            if (function == NULL || value->lhs != REAPER_TIR_NO_ID ||
+                value->rhs != REAPER_TIR_NO_ID || value->immediate < 0 ||
+                (uint64_t)value->immediate >= function->parameter_count) {
+                return reject(error, REAPER_TIR_ERROR_VALUE, i,
+                              "PARAMETER must reference an in-range function parameter without SSA operands");
+            }
+            size_t parameter_index =
+                (size_t)function->first_parameter + (size_t)value->immediate;
+            if (parameter_index >= module->parameter_count ||
+                module->parameters[parameter_index].type_id != value->type_id) {
+                return reject(error, REAPER_TIR_ERROR_VALUE, i,
+                              "PARAMETER result type must match its declared function parameter");
+            }
+            break;
+        }
         default:
             return reject(error, REAPER_TIR_ERROR_VALUE, i,
                           "unsupported typed IR value opcode");
@@ -881,6 +913,12 @@ const char *reaper_typed_ir_opcode_name(ReaperTypedIrOpcode opcode) {
     case REAPER_TIR_OP_SUB_I64: return "sub.i64";
     case REAPER_TIR_OP_MUL_I64: return "mul.i64";
     case REAPER_TIR_OP_COPY: return "copy";
+    case REAPER_TIR_OP_CONST_U32: return "const.u32";
+    case REAPER_TIR_OP_ADD_U32: return "add.u32";
+    case REAPER_TIR_OP_SUB_U32: return "sub.u32";
+    case REAPER_TIR_OP_MUL_U32: return "mul.u32";
+    case REAPER_TIR_OP_DIV_U32: return "div.u32";
+    case REAPER_TIR_OP_PARAMETER: return "parameter";
     default: return "invalid";
     }
 }

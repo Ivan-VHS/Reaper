@@ -2,13 +2,14 @@
 from __future__ import annotations
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
-from difflib import SequenceMatcher
 from pathlib import Path
 import re, threading
-from .errors import ReaperError
+from .errors import LexError, ReaperError
+from .source import SourceBuffer, SourceSpan
 from .diagnostics import diagnostic_from_error
 from .diagnostic_catalog import explain_diagnostic
 from .lexer import KEYWORD_ALIASES
+from .shellfish_taxonomy import SHELLFISH_FUNCTION_NAMES
 from .parser import parse
 from .syntax_profiles import keyword_spellings, resolve_syntax_profile
 
@@ -16,8 +17,15 @@ IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|[^\W\d]\w*", re.UNICODE)
 DECLARATIONS = {"make","vary","reg","craft","scenario","fn","let","const","struct","enum","type"}
 DECL_ALIASES = {alias for alias, canonical in KEYWORD_ALIASES.items() if canonical in DECLARATIONS}
 DECL = re.compile(r"\b(" + "|".join(map(re.escape, sorted(DECLARATIONS | DECL_ALIASES))) + r")\s+([\w]+)")
-KEYWORDS = {"make","vary","change","craft","yield","emit","when","otherwise","each","in","loop","while","true","false","nothing","and","or","not","import","export","as"} | set(KEYWORD_ALIASES) | set(KEYWORD_ALIASES.values())
-BUILTINS = {"text","number","length","range","map","keep","fold","sum","min","max","sort","reverse","unique","join","split","maza_status","maza_links","maza_refresh","maza_detach"}
+KEYWORDS = {"make","vary","change","craft","yield","emit","when","otherwise","each","in","loop","while","true","false","nothing","and","or","not","import","export","as","attempt","recover","finally","throw"} | set(KEYWORD_ALIASES) | set(KEYWORD_ALIASES.values())
+BUILTINS = {
+    "text", "number", "length", "range", "map", "keep", "fold", "sum",
+    "min", "max", "sort", "reverse", "unique", "join", "split",
+    "maza_status", "maza_links", "maza_refresh", "maza_detach",
+    "error", "bug", "glitch", "mistake", "fault", "flaw", "defect",
+    "blunder", "screwup", "issue", "error_kind", "error_code", "error_retryable",
+    "error_severity", "error_action",
+}
 
 @dataclass(frozen=True, slots=True)
 class Span:
@@ -43,6 +51,7 @@ class Diagnostic:
     source_span: SourceSpan | None = None
     stage: str = "language-service"
     syntax_mode: str | None = None
+    details: dict[str, object] | None = None
 
 @dataclass(frozen=True, slots=True)
 class Snapshot:
@@ -97,6 +106,58 @@ def _span_from_offsets(text, start, end):
     end_row, end_character = _source_position(text, end)
     return Span(start_row, start_character, end_character, end_row)
 
+
+def fuzzy_match_score(query: str, candidate: str) -> float | None:
+    """Score ordered identifier matches, rewarding prefixes and word boundaries."""
+    if not isinstance(query, str) or not isinstance(candidate, str):
+        raise TypeError("fuzzy matching expects text")
+    if not query:
+        return 0.0
+    needle = query.casefold()
+    folded = candidate.casefold()
+    if folded == needle:
+        return 10000.0 + (1.0 if candidate == query else 0.0)
+    if folded.startswith(needle):
+        return 8000.0 + len(needle) * 4.0 - (len(candidate) - len(query)) * 0.5
+
+    positions: list[int] = []
+    cursor = 0
+    for char in needle:
+        found = None
+        while cursor < len(candidate):
+            if candidate[cursor].casefold() == char:
+                found = cursor
+                cursor += 1
+                break
+            cursor += 1
+        if found is None:
+            return None
+        positions.append(found)
+
+    score = 100.0
+    previous = -1
+    for query_index, position in enumerate(positions):
+        char = candidate[position]
+        boundary = (
+            position == 0
+            or candidate[position - 1] in "_-./:"
+            or (char.isupper() and candidate[position - 1].islower())
+        )
+        if boundary:
+            score += 28.0
+        if position == previous + 1:
+            score += 18.0
+        elif previous >= 0:
+            score -= min(position - previous - 1, 16) * 2.5
+        else:
+            score -= position * 2.0
+        if char == query[query_index]:
+            score += 1.0
+        previous = position
+    score -= max(0, len(candidate) - len(query)) * 0.25
+    return score
+
+
 def _scan(snapshot):
     profile = resolve_syntax_profile(filename=snapshot.uri)
     declaration_spellings = DECLARATIONS | {
@@ -129,10 +190,10 @@ def _scan(snapshot):
                         buffer.line_index.line_starts[row] + col + 1,
                     )
                     diagnostics.append(Diagnostic(
-                        "unexpected closing delimiter", "error",
+                        "неочікуваний закривальний роздільник" if profile.locale == "uk" else "unexpected closing delimiter", "error",
                         Span(row, col, col + 1), "RPR-E0014",
-                        "Close the matching opener or remove the extra closing delimiter.",
-                        source_span, "parser", source_span.syntax_mode,
+                        "Зіставте закривальну дужку з відкривальною або приберіть зайву." if profile.locale == "uk" else "Close the matching opener or remove the extra closing delimiter.",
+                        source_span, "parser", ("flow" if profile.profile_id.endswith("-flow") else "classic"),
                     ))
     for char, row, col in stack:
         source_span = buffer.span(
@@ -140,9 +201,9 @@ def _scan(snapshot):
             buffer.line_index.line_starts[row] + col + 1,
         )
         diagnostics.append(Diagnostic(
-            "unclosed delimiter " + char, "hint",
+            ("незакрита дужка " if profile.locale == "uk" else "unclosed delimiter ") + char, "hint",
             Span(row, col, col + 1), "RPR-W0001",
-            "Add the matching closing delimiter, or remove the incomplete opener.",
+            "Додайте відповідну закривальну дужку або приберіть незавершену відкривальну." if profile.locale == "uk" else "Add the matching closing delimiter, or remove the incomplete opener.",
             source_span, "parser", source_span.syntax_mode,
         ))
     try:
@@ -162,10 +223,11 @@ def _scan(snapshot):
                 item.severity,
                 source_span,
                 item.code,
-                None,
+                (explain_diagnostic(item.code, profile.locale) or {}).get("help"),
                 source_span,
                 "typecheck",
                 source_span.syntax_mode if source_span is not None else buffer.syntax_mode,
+                dict(item.details) if item.details else None,
             ))
     except (ReaperError, ValueError) as error:
         raw = str(error)
@@ -184,7 +246,7 @@ def _scan(snapshot):
                 max(0, row), max(0, column), max(0, column) + 1
             )
         code = "RPR-E0001" if isinstance(error, LexError) else "RPR-E0013"
-        definition = explain_diagnostic(code)
+        definition = explain_diagnostic(code, profile.locale)
         diagnostics.append(Diagnostic(
             message,
             "error",
@@ -202,7 +264,9 @@ class LanguageService:
         self._pool = ThreadPoolExecutor(max_workers=max(1,workers), thread_name_prefix="reaper-index")
     def open(self, uri, text, version=1):
         snap = Snapshot(uri, version, text)
-        with self._lock: self._docs[uri] = snap
+        with self._lock:
+            self._docs[uri] = snap
+            self._results.pop(uri, None)
         self.schedule(snap)
         return snap
     def change(self, uri, version, edits):
@@ -251,19 +315,34 @@ class LanguageService:
         for name in KEYWORDS | keyword_spellings(filename=result.snapshot.uri):
             names.setdefault(name,"keyword")
         for name in BUILTINS: names.setdefault(name,"function")
+        for glyph in ("+-", "--", "=+", "=$="): names.setdefault(glyph, "keyword")
         ranked = sorted(names, key=lambda n:(not n.startswith(prefix),
                          -SequenceMatcher(None,prefix,n).ratio(), n.casefold()))
         return [{"label":n,"kind":names[n],"sortText":f"{i:04d}"} for i,n in enumerate(ranked[:100])]
     def workspace_symbols(self, query="", limit=1000):
         """Return declarations from currently open documents in stable order.
 
-        The index is intentionally limited to editor buffers. It does not walk
-        the filesystem, load unopened files, or execute project code.
+    def _analysis_for(self, snapshot):
+        with self._lock:
+            current = self._docs.get(snapshot.uri)
+            if current is None:
+                return None
+            cached = self._results.get(snapshot.uri)
+            if cached is not None and cached.snapshot == current:
+                return cached
+        return self.analyze(snapshot.uri)
+
+    def workspace_symbols(self, query="", limit=1000):
+        """Return declarations from current open buffers using their cached analyses.
+
+        This is deliberately not a disk crawler or a semantic name resolver.
+        The index excludes unopened files and only returns declarations produced
+        by the canonical document analysis.
         """
         if not isinstance(query, str):
             raise TypeError("workspace symbol query must be text")
-        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 5000:
-            raise ValueError("workspace symbol limit must be between 1 and 5000")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+            raise ValueError("workspace symbol limit must be between 1 and 500")
         needle = query.casefold()
         with self._lock:
             snapshots = tuple(sorted(
@@ -271,13 +350,70 @@ class LanguageService:
             ))
         matches = []
         for snapshot in snapshots:
-            analysis = _scan(snapshot)
+            analysis = self._analysis_for(snapshot)
+            if analysis is None:
+                continue
             for symbol in analysis.symbols:
                 if not needle or needle in symbol.name.casefold():
                     matches.append((analysis.snapshot, symbol))
         matches.sort(key=lambda item: (
             item[0].uri.casefold(), item[1].name.casefold(),
             item[1].span.line, item[1].span.start,
+        ))
+        return matches[:limit]
+
+    def workspace_definitions(self, name, limit=100):
+        """Find exact-name declarations in currently open documents.
+
+        Results are lexical declarations, not proof of a unique semantic binding.
+        Callers must handle zero or multiple matches without guessing.
+        """
+        if not isinstance(name, str) or not name:
+            raise ValueError("definition name must be non-empty text")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 5000:
+            raise ValueError("definition limit must be between 1 and 5000")
+        with self._lock:
+            snapshots = tuple(sorted(
+                self._docs.values(), key=lambda snapshot: snapshot.uri.casefold()
+            ))
+        matches = []
+        for snapshot in snapshots:
+            analysis = self._analysis_for(snapshot)
+            if analysis is None:
+                continue
+            matches.extend(
+                symbol for symbol in analysis.symbols if symbol.name == name
+            )
+        matches.sort(key=lambda symbol: (
+            symbol.uri.casefold(), symbol.span.line, symbol.span.start
+        ))
+        return matches[:limit]
+
+    def workspace_references(self, name, limit=5000):
+        """Find lexical identifier occurrences across currently open documents.
+
+        Strings and comments are excluded by the document scanner. Shadowing and
+        overload resolution are not yet inferred, so results are not rename-safe.
+        """
+        if not isinstance(name, str) or not name:
+            raise ValueError("reference name must be non-empty text")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20000:
+            raise ValueError("reference limit must be between 1 and 20000")
+        with self._lock:
+            snapshots = tuple(sorted(
+                self._docs.values(), key=lambda snapshot: snapshot.uri.casefold()
+            ))
+        matches = []
+        for snapshot in snapshots:
+            analysis = self._analysis_for(snapshot)
+            if analysis is None:
+                continue
+            matches.extend(
+                (analysis.snapshot.uri, span)
+                for value, span in analysis.identifiers if value == name
+            )
+        matches.sort(key=lambda item: (
+            item[0].casefold(), item[1].line, item[1].start
         ))
         return matches[:limit]
 
