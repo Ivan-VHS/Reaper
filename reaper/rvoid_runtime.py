@@ -29,7 +29,7 @@ MAX_FILE_BYTES = 1_000_000
 MAX_CORPUS_BYTES = 64 * 1024 * 1024
 MAX_TOKENS = 4_000_000
 MAX_VOCABULARY = 100_000
-MAX_CONTEXTS = 750_000
+MAX_CONTEXTS = 1_000_000
 MAX_MODEL_BYTES = 96 * 1024 * 1024
 MAX_PROMPT_CHARS = 64_000
 MAX_GENERATED_TOKENS = 1_024
@@ -245,18 +245,18 @@ class RVoidIntentClassifier:
 class RVoidCodeRuntime:
     """Bounded local token-language model with training, persistence and sampling.
 
-    The current v1 decoder is a 3-token-context backoff model. It learns actual
+    The current v1 decoder is an 8-token-context backoff model. It learns actual
     next-token distributions from local code rather than calling external AI.
     It is useful for lexical/code continuation and local adaptation, but is not
     claimed to have Transformer-level reasoning or arbitrary specification-to-code
     ability.
     """
 
-    def __init__(self, *, model_id: str = "rvoid.code.small.v1", order: int = 3):
+    def __init__(self, *, model_id: str = "rvoid.code.small.v1", order: int = 8):
         if not isinstance(model_id, str) or not model_id.strip() or len(model_id) > 128:
             raise RVoidError("model_id must be non-empty text up to 128 characters")
-        if isinstance(order, bool) or not isinstance(order, int) or not 1 <= order <= 3:
-            raise RVoidError("the v1 context order must be from 1 to 3")
+        if isinstance(order, bool) or not isinstance(order, int) or not 1 <= order <= 8:
+            raise RVoidError("the v1 context order must be from 1 to 8")
         self.model_id = model_id.strip()
         self.order = order
         self.tokenizer = RVoidTokenizer()
@@ -637,7 +637,7 @@ class RVoidCodeRuntime:
         vocabulary = payload.get("vocabulary")
         contexts = payload.get("contexts")
         training = payload.get("training")
-        if not isinstance(model_id, str) or not isinstance(order, int) or not 1 <= order <= 3:
+        if not isinstance(model_id, str) or not isinstance(order, int) or not 1 <= order <= 8:
             raise RVoidError("RVoid model identity or context order is invalid")
         if not isinstance(vocabulary, list) or len(vocabulary) > MAX_VOCABULARY:
             raise RVoidError("RVoid vocabulary is invalid or exceeds its limit")
