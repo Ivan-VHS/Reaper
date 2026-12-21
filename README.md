@@ -199,7 +199,8 @@ See [AETHER-2X power policy ABI](docs/AETHER_2X_POWER_CONTROL.md).
 
 ## Documentation and contribution
 
-- [Executable ecosystem adapters v1](docs/ECOSYSTEM_EXECUTABLE_ADAPTERS_V1.md)
+- [Reaper 2027 Language Quality Standard](docs/REAPER_2027_LANGUAGE_STANDARD.md) — 300 evidence-tracked qualities and six acceptance gates.
+
 - [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
 - [Language Experience Profile](docs/REAPER_LANGUAGE_EXPERIENCE_PROFILE_V1_RU.md) — the unified quality bar for simplicity, learnability, expressiveness, flow, and evidence-based maturity.
 - [Feature matrix](docs/FEATURES.md)

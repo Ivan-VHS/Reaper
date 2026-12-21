@@ -119,6 +119,8 @@ make test
 
 ## Архитектура и документация
 
+- [Стандарт качества языка Reaper 2027](docs/REAPER_2027_LANGUAGE_STANDARD.ru.md) — реестр 300 качеств, шесть инженерных ворот и уровни зрелости.
+
 - [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
 - [Матрица функций](docs/FEATURES.md)
 - [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
