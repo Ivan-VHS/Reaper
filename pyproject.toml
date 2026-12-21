@@ -42,7 +42,7 @@ reaper-qcs = "reaper.qcs:main"
 reaper-polyglot = "reaper.polyglot:main"
 reaper-polyglot-studio = "reaper.polyglot_studio:main"
 reaper-polyglot-code = "reaper.polyglot_code:main"
-reaper-task-evolve = "reaper.task_evolution:main"
+reaper-style-fabric = "reaper.style_fabric:main"
 reaper-embedded = "reaper.embedded:main"
 reaper-noo-tah = "reaper.noo_tah:main"
 reaper-toolchain = "reaper.toolchain_inventory:main"
@@ -56,7 +56,7 @@ reaper2-launcher = "reaper.reaper2_ui:main"
 [tool.setuptools]
 packages = ["reaper", "reaper.compass", "reaper.apps", "reaper.kora", "reaper.harvest_bundle", "kontexa"]
 [tool.setuptools.package-data]
-"reaper" = ["systems_architectures.json", "systems_languages.json", "token_catalog.json", "atomic_quantum_catalogue.v1.json", "mathematical_research.v1.json", "reaper2_catalog.v1.json"]
+"reaper" = ["systems_architectures.json", "systems_languages.json", "token_catalog.json", "atomic_quantum_catalogue.v1.json", "mathematical_research.v1.json", "style_fabric.v1.json"]
 "reaper.apps" = ["manifest.json", "offline_content_catalog.v1.json"]
 "reaper.kora" = ["manifest.json"]
 "reaper.harvest_bundle" = ["chunk-*.b64"]
