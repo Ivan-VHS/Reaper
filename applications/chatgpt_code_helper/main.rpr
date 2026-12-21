@@ -6,12 +6,10 @@ import "src/core/modes.rpr" as modes
 import "src/core/commands.rpr" as commands
 import "src/core/session.rpr" as session
 import "src/context/files.rpr" as files
-import "src/prompt/guard.rpr" as prompt_guard
-import "src/prompt/sections.rpr" as prompt_sections
+import "src/prompt/prompt_tools.rpr" as prompt_tools
 import "src/provider/bridge.rpr" as provider_bridge
 import "src/provider/request_contract.rpr" as request_contract
 import "src/platform/runtime_gate.rpr" as runtime_gate
-import "src/cache/key_builder.rpr" as cache_keys
 import "src/cache/store.rpr" as cache_store
 import "src/patch/apply.rpr" as patch_apply
 
@@ -25,7 +23,7 @@ craft build_prompt(mode, user_text, file_context) {
         ["USER REQUEST", user_text, 90],
         ["ATTACHED SOURCE", file_context, 80]
     ]
-    yield prompt_sections.assemble(sections, 24000)
+    yield prompt_tools.assemble(sections, 24000)
 }
 
 craft submit_prompt(state, host, cache_path, user_text, file_context) {
@@ -33,7 +31,7 @@ craft submit_prompt(state, host, cache_path, user_text, file_context) {
     make prompt := build_prompt(state["mode"], user_text, file_context)
     when size(prompt) == 0 { yield ["error", "Пустой запрос."] }
     when size(prompt) > 24000 { yield ["error", "Промпт превышает лимит 24 000 символов."] }
-    when prompt_guard.contains_secret_marker(prompt) {
+    when prompt_tools.contains_secret_marker(prompt) {
         yield ["error", "Запрос остановлен: обнаружен маркер, похожий на секрет. Удали ключ или токен и повтори."]
     }
 
@@ -43,7 +41,7 @@ craft submit_prompt(state, host, cache_path, user_text, file_context) {
         yield ["error", "Request rejected by the Reaper host-effect contract."]
     }
 
-    make request_key := cache_keys.build(state["model"], state["mode"], instructions, prompt, state["previous_response_id"])
+    make request_key := cache_store.build(state["model"], state["mode"], instructions, prompt, state["previous_response_id"])
     make now_seconds := provider_bridge.now_epoch_seconds(host)
     make cached := cache_store.lookup(cache_path, request_key, now_seconds, 3600)
     when cached[0] == "hit" {
@@ -205,10 +203,10 @@ craft main() {
                 when read_result[0] != "ok" {
                     emit read_result[1]
                 } otherwise {
-                    when prompt_guard.contains_secret_marker(read_result[1]) {
+                    when prompt_tools.contains_secret_marker(read_result[1]) {
                         emit "Файл содержит маркер, похожий на секрет; отправка отменена."
                     } otherwise {
-                        change file_context := prompt_guard.render_file_context(command[1], read_result[1])
+                        change file_context := prompt_tools.render_file_context(command[1], read_result[1])
                         change user_text := command[2]
                         when size(trim(user_text)) == 0 {
                             change user_text := "Разбери этот файл, объясни структуру, найди ошибки и предложи улучшения."

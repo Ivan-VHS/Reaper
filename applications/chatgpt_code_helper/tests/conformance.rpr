@@ -3,8 +3,8 @@ import "../src/core/modes.rpr" as modes
 import "../src/core/commands.rpr" as commands
 import "../src/context/ignore.rpr" as ignore
 import "../src/context/chunker.rpr" as chunker
-import "../src/prompt/guard.rpr" as guard
-import "../src/cache/key_builder.rpr" as cache_keys
+import "../src/prompt/prompt_tools.rpr" as prompt_tools
+import "../src/cache/store.rpr" as cache_store
 
 assert(modes.valid_mode("ask"), "ask mode should be valid")
 assert(modes.valid_mode("review"), "review mode should be valid")
@@ -16,12 +16,12 @@ assert(commands.parse_command("/file \"src/main file.rpr\" inspect")[2] == "insp
 assert(ignore.is_ignored_path("node_modules/pkg/index.js", []), "node_modules must be ignored")
 assert(ignore.is_ignored_path("src/generated.bin", ["*.bin"]), "custom extension ignore failed")
 assert(not ignore.is_ignored_path("src/main.rpr", []), "ordinary Reaper source must not be ignored")
-assert(guard.contains_secret_marker("Authorization: Bearer abc"), "bearer marker should be detected")
-assert(not guard.contains_secret_marker("emit 42"), "ordinary source should pass secret scan")
+assert(prompt_tools.contains_secret_marker("Authorization: Bearer abc"), "bearer marker should be detected")
+assert(not prompt_tools.contains_secret_marker("emit 42"), "ordinary source should pass secret scan")
 
 make chunks := chunker.split_lines_budget("fixture.rpr", "alpha\nbeta\ngamma\ndelta", 10)
 assert(size(chunks) >= 2, "chunker should split at the configured bound")
 assert(chunks[0]["start_line"] == 1, "first chunk line numbering mismatch")
-assert(size(cache_keys.build("gpt-6.3-astra", "ask", "instructions", "hello", "")) > 20, "cache key should encode the request tuple")
+assert(size(cache_store.build("gpt-6.3-astra", "ask", "instructions", "hello", "")) > 20, "cache key should encode the request tuple")
 
 emit "CHATGPT_CODE_HELPER_REAPER_CONFORMANCE:PASS"

@@ -1,3 +1,19 @@
+# Exact, length-prefixed cache keys; no weak hash is presented as cryptographic.
+
+export craft add_field(current, value) {
+    yield current ++ text(size(value)) ++ ":" ++ value ++ "|"
+}
+
+export craft build(model, mode, instructions, prompt, previous_response_id) {
+    vary key := "reaper-code-helper-cache-v1|"
+    change key := add_field(key, model)
+    change key := add_field(key, mode)
+    change key := add_field(key, instructions)
+    change key := add_field(key, previous_response_id)
+    change key := add_field(key, prompt)
+    yield key
+}
+
 # Single-entry bounded JSON cache. Reaper write_json performs atomic replacement.
 
 export craft lookup(cache_path, request_key, now_seconds, ttl_seconds) {
