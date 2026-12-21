@@ -617,12 +617,23 @@
     }
   }
 
-  async function loadWasm(url, imports) {
+  async function loadWasm(url, imports, expectedSha256) {
     if (typeof global.fetch !== "function" ||
         typeof global.WebAssembly !== "object") fail("WebAssembly is not available");
     const response = await global.fetch(url);
     if (!response.ok) fail("WebAssembly module request failed with HTTP " + response.status);
-    const module = await global.WebAssembly.compile(await response.arrayBuffer());
+    const wasmBytes = await response.arrayBuffer();
+    if (expectedSha256 !== undefined) {
+      if (typeof expectedSha256 !== "string" || !/^[a-f0-9]{64}$/.test(expectedSha256) ||
+          !global.crypto || !global.crypto.subtle) {
+        fail("invalid or unavailable WebAssembly integrity metadata");
+      }
+      const digestBytes = await global.crypto.subtle.digest("SHA-256", wasmBytes);
+      const actualDigest = Array.from(new Uint8Array(digestBytes), byte =>
+        byte.toString(16).padStart(2, "0")).join("");
+      if (actualDigest !== expectedSha256) fail("WebAssembly module failed SHA-256 verification");
+    }
+    const module = await global.WebAssembly.compile(wasmBytes);
     const moduleImports = global.WebAssembly.Module.imports(module);
     if (moduleImports.length !== 0) {
       fail("render-plan WASM module must not request ambient host imports");
