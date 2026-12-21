@@ -355,7 +355,7 @@
     },
     {
       "id": "game-forge-domain-registry",
-      "source": "import \"../backend/game_forge.rpr\" as game\nassert(game[\"game_forge_validate\"](), \"Game Forge registry must validate\")\nmake catalog := game[\"game_forge_catalog\"]()\nassert(size(catalog) == 24, \"Game Forge registry must contain 24 subsystems\")\nmake order := game[\"game_forge_dependency_order\"](catalog)\nassert(size(order) == 24, \"all Game Forge subsystems must have a dependency order\")\nassert(game[\"game_forge_profile_valid\"](120, 65536, 4096, 8192, 65536), \"standard bounded profile must pass\")\nassert(game[\"game_forge_tick_budget_valid\"](120, 8333), \"120 Hz tick budget must fit\")\nassert(game[\"game_forge_sequence_accept\"](41, 42), \"increasing replay sequence must pass\")\nemit \"game-forge:24\"\n",
+      "source": "import \"../backend/game_forge.rpr\" as game\nassert(game[\"game_forge_validate\"](), \"Game Forge registry must validate\")\nmake catalog := game[\"game_forge_catalog\"]()\nassert(size(catalog) == 25, \"Game Forge registry must contain 25 subsystems\")\nmake order := game[\"game_forge_dependency_order\"](catalog)\nassert(size(order) == 25, \"all Game Forge subsystems must have a dependency order\")\nassert(game[\"game_forge_profile_valid\"](120, 65536, 4096, 8192, 65536), \"standard bounded profile must pass\")\nassert(game[\"game_forge_tick_budget_valid\"](120, 8333), \"120 Hz tick budget must fit\")\nassert(game[\"game_forge_sequence_accept\"](41, 42), \"increasing replay sequence must pass\")\nemit \"game-forge:25\"\n",
       "features": [
         "game-domain-registry",
         "dependency-order",
@@ -365,12 +365,31 @@
         "module-import"
       ],
       "expected_stdout": [
-        "game-forge:24"
+        "game-forge:25"
       ],
       "expected_exit_code": 0,
       "native": {
         "supported": false,
         "reason": "The current native AOT profile does not support the imported list/catalog source surface used by this domain contract."
+      }
+    },
+    {
+      "id": "hope-you-rise-fighter-core",
+      "source": "import \"../games/hope_you_rise/fighter_core.rpr\" as fight\nimport \"../games/hope_you_rise/presentation.rpr\" as art\nmake move := [\"quick_slash\", 4, 3, 12, 90, 14, 9, 8, 0, 42, 6, 28, 6, 12, \"mid\", [\"normal\", \"special\"]]\nassert(fight[\"hy_fighter_move_valid\"](move), \"fighter move contract must validate\")\nassert(fight[\"hy_fighter_attack_phase\"](5, move) == \"active\", \"active move window must be frame-based\")\nassert(fight[\"hy_fighter_combo_scale_percent\"](3) == 50, \"combo scaling must be deterministic\")\nassert(art[\"hy_pixel_scale_valid\"](1920, 1080), \"widescreen pixel scaling must be integer exact\")\nemit \"hope-you-rise-fighter:PASS\"\n",
+      "features": [
+        "fighting-game-combat-policy",
+        "move-frame-windows",
+        "combo-scaling",
+        "widescreen-pixel-scaling",
+        "module-import"
+      ],
+      "expected_stdout": [
+        "hope-you-rise-fighter:PASS"
+      ],
+      "expected_exit_code": 0,
+      "native": {
+        "supported": false,
+        "reason": "The fixture imports Reaper list-based combat and presentation policy modules outside the current native AOT source subset."
       }
     }
   ]

@@ -17,8 +17,6 @@
 #define AT_NULL 0u
 #define AT_PAGESZ 6u
 #define AT_ENTRY 9u
-#define MAX_ARGS 256u
-#define MAX_ENVS 256u
 
 static uint16_t r16(const uint8_t *p) {
     return (uint16_t)(p[0] | ((uint16_t)p[1] << 8u));
@@ -235,11 +233,27 @@ ReaperElf64Status reaper_elf64_build_initial_stack(
     if (storage == NULL || input == NULL || stack == NULL ||
         (input->argc != 0u && input->argv == NULL) ||
         (input->envc != 0u && input->envp == NULL) ||
-        input->argc > MAX_ARGS || input->envc > MAX_ENVS ||
         !is_power_two(input->page_size) ||
         (input->virtual_base & 15u) != 0u)
         return fail(error, 0u, REAPER_ELF64_INVALID_ARGUMENT,
                     "invalid initial stack input");
+
+    /*
+     * The stack buffer is the real capacity boundary. Keep the ABI counters
+     * wide and reject arithmetic overflow before allocating either address
+     * table; the total vector must fit before its strings are copied.
+     */
+    if (storage_size > (uint64_t)SIZE_MAX ||
+        input->envc > UINT64_MAX - 9u ||
+        input->argc > UINT64_MAX - input->envc - 9u)
+        return fail(error, 0u, REAPER_ELF64_RANGE_ERROR,
+                    "argument and environment counts exceed host limits");
+
+    words = input->argc + input->envc + 9u;
+    if (words > UINT64_MAX / 8u || words * 8u > storage_size)
+        return fail(error, 0u, REAPER_ELF64_RANGE_ERROR,
+                    "argument and environment vectors exceed stack storage");
+
     argv_addresses = (uint64_t *)calloc((size_t)input->argc, sizeof(uint64_t));
     env_addresses = (uint64_t *)calloc((size_t)input->envc, sizeof(uint64_t));
     if ((input->argc != 0u && argv_addresses == NULL) ||
@@ -266,12 +280,6 @@ ReaperElf64Status reaper_elf64_build_initial_stack(
                           "argument strings exceed stack storage");
             goto done;
         }
-    }
-    words = 1u + input->argc + 1u + input->envc + 1u + 6u;
-    if (words > UINT64_MAX / 8u) {
-        status = fail(error, 0u, REAPER_ELF64_RANGE_ERROR,
-                      "initial stack vector size overflows");
-        goto done;
     }
     vector_bytes = words * 8u;
     if (cursor < vector_bytes) {
