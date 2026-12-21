@@ -1,0 +1,110 @@
+{
+  "schema": "ivan-vhs.reaper-only-ecosystem-policy.v1",
+  "version": 1,
+  "effective_snapshot": "2026-12-11",
+  "owner": "Ivan-VHS",
+  "target": {
+    "language": "Reaper",
+    "extension": ".rpr",
+    "policy": "All repository-owned application and system logic, including tests, GUI, CLI, tooling and automation, is authored in Reaper after the migration gates pass."
+  },
+  "repository_count": 9,
+  "baseline": {
+    "tracked_source_and_dsl_files": 4275,
+    "existing_reaper_profile_files": 1094,
+    "legacy_language_files": 3181,
+    "legacy_retirement_allowed": false
+  },
+  "repositories": [
+    {
+      "repository": "Ivan-VHS/Reaper",
+      "role": "language-runtime-and-compiler",
+      "inventory": ".migration/reaper-only-source-inventory.v1.json",
+      "tracked_files": 1501,
+      "reaper_profile_files": 755,
+      "legacy_files": 746
+    },
+    {
+      "repository": "Ivan-VHS/Pytyliki",
+      "role": "native-systems-and-diagnostics",
+      "inventory": ".migration/reaper-only-source-inventory.v1.json",
+      "tracked_files": 616,
+      "reaper_profile_files": 26,
+      "legacy_files": 590
+    },
+    {
+      "repository": "Ivan-VHS/DAK",
+      "role": "operating-system-and-desktop",
+      "inventory": ".migration/reaper-only-source-inventory.v1.json",
+      "tracked_files": 1322,
+      "reaper_profile_files": 234,
+      "legacy_files": 1088
+    },
+    {
+      "repository": "Ivan-VHS/OPlague",
+      "role": "read-only-device-evidence",
+      "inventory": ".migration/reaper-only-source-inventory.v1.json",
+      "tracked_files": 276,
+      "reaper_profile_files": 11,
+      "legacy_files": 265
+    },
+    {
+      "repository": "Ivan-VHS/VentuSample",
+      "role": "offline-audio-and-DSP",
+      "inventory": ".migration/reaper-only-source-inventory.v1.json",
+      "tracked_files": 268,
+      "reaper_profile_files": 9,
+      "legacy_files": 259
+    },
+    {
+      "repository": "Ivan-VHS/Kaskad",
+      "role": "mathematical-research",
+      "inventory": ".migration/reaper-only-source-inventory.v1.json",
+      "tracked_files": 97,
+      "reaper_profile_files": 12,
+      "legacy_files": 85
+    },
+    {
+      "repository": "Ivan-VHS/Ynifed",
+      "role": "repository-archive-and-decision",
+      "inventory": ".migration/reaper-only-source-inventory.v1.json",
+      "tracked_files": 85,
+      "reaper_profile_files": 20,
+      "legacy_files": 65
+    },
+    {
+      "repository": "Ivan-VHS/MEMENTO",
+      "role": "workspace-records-and-rift",
+      "inventory": ".migration/reaper-only-source-inventory.v1.json",
+      "tracked_files": 43,
+      "reaper_profile_files": 9,
+      "legacy_files": 34
+    },
+    {
+      "repository": "Ivan-VHS/SAM",
+      "role": "merge-automation-and-neural-contracts",
+      "inventory": ".migration/reaper-only-source-inventory.v1.json",
+      "tracked_files": 67,
+      "reaper_profile_files": 18,
+      "legacy_files": 49
+    }
+  ],
+  "migration_order": [
+    "Reaper toolchain and self-hosting",
+    "shared tests and adapters",
+    "Pytyliki and OPlague native/inspection slices",
+    "VentuSample audio slices",
+    "Ynifed, MEMENTO and SAM product slices",
+    "DAK boot/kernel/desktop slices",
+    "Kaskad tooling while preserving research content",
+    "legacy runtime removal and clean-host verification"
+  ],
+  "invariants": [
+    "no source file is removed before a passing migration evidence record",
+    "no new repository-owned product/system logic is added in a legacy language",
+    "preserve ABI, protocols, persistent formats, numerical behavior and security boundaries",
+    "third-party code and licenses are not rewritten or copied into the repositories",
+    "declarative manifests/schemas/docs/assets remain declarative; embedded executable scripts are migrated",
+    "no direct main branch writes; use reviewed pull requests"
+  ]
+}

@@ -1,0 +1,15 @@
+# Independent check for the nine-repository native portfolio catalogue.
+import "../../frameworks/studio_portfolio.rpr" as portfolio
+
+assert(portfolio["studio_portfolio_contract_valid"](), "portfolio registry must be valid")
+assert(portfolio["studio_portfolio_count"]() == 9, "all nine repositories must be registered")
+
+make expected_ids := ["reaper", "dak", "pytyliki", "oplague", "ventusample", "kaskad", "ynifed", "memento", "sam"]
+each product_id in expected_ids {
+    make product := portfolio["studio_portfolio_product"](product_id)
+    assert(product != nothing, "every registered product must be discoverable")
+    assert(size(product[5]) > 0, "every product must expose a feature catalogue")
+    assert(size(portfolio["studio_portfolio_features"](product_id)) == size(product[5]), "feature lookup must return the product's feature list")
+}
+assert(portfolio["studio_portfolio_product"]("unknown") == nothing, "unknown projects must not receive a fabricated profile")
+emit "REAPER_STUDIO_PORTFOLIO_OK"

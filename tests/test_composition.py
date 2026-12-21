@@ -18,6 +18,12 @@ class SequenceConcatenationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "max_items"):
             concat([1], [2], max_items=1)
 
+    def test_default_operations_are_not_capped_at_legacy_defaults(self) -> None:
+        self.assertEqual(len(concat(range(100_001))), 100_001)
+        self.assertEqual(len(concat_text("x" * 1_000_001)), 1_000_001)
+        merged = merge_mappings({str(index): index for index in range(100_001)})
+        self.assertEqual(len(merged), 100_001)
+
     def test_concat_rejects_invalid_limit_and_non_iterable(self) -> None:
         with self.assertRaises(TypeError):
             concat([1], max_items=True)

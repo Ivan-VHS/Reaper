@@ -74,7 +74,7 @@ jobs:
           path: .federation/VentuSample
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -166,9 +166,9 @@ jobs:
 
       - name: Upload redacted assurance reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: security-assurance-${{ github.repository }}-${{ github.run_id }}
+          name: security-assurance-${{ github.event.repository.name }}-${{ github.run_id }}
           path: |
             security-audit-report.json
             dependency-audit-report.json

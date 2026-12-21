@@ -1,0 +1,160 @@
+# Reaper UI/UX Builder — canonical project tree, bounded edits and revisions.
+import "registry.rpr" as registry
+export make UIUX_PROJECT_SCHEMA := "reaper.uiux.project.v1"
+export make UIUX_PROJECT_VERSION := 1
+export make UIUX_NODE_LIMIT := 256
+export craft uiux_text_valid(value) {
+    when kind(value) != "text" { yield false }
+    yield size(trim(value)) > 0 and size(value) <= 256
+}
+export craft uiux_number_between(value, minimum, maximum) {
+    when kind(value) != "number" { yield false }
+    when value != value or value < minimum or value > maximum { yield false }
+    yield true
+}
+export craft uiux_integer_between(value, minimum, maximum) {
+    when not uiux_number_between(value, minimum, maximum) { yield false }
+    yield value % 1 == 0
+}
+export craft uiux_component_supported(component) {
+    yield contains(["canvas", "container", "card", "text", "button", "input", "toggle", "slider", "badge", "divider", "table", "chart", "image"], component)
+}
+export craft uiux_scalar_valid(value) {
+    when kind(value) == "text" { yield size(value) <= 4096 }
+    when kind(value) == "number" { yield value == value and value >= -1000000000 and value <= 1000000000 }
+    when kind(value) == "boolean" { yield true }
+    when value == nothing { yield true }
+    yield false
+}
+export craft uiux_pairs_valid(pairs, maximum) {
+    when kind(pairs) != "list" or size(pairs) > maximum { yield false }
+    vary keys := []
+    each pair in pairs {
+        when kind(pair) != "list" or size(pair) != 2 { yield false }
+        when not uiux_text_valid(pair[0]) or not uiux_scalar_valid(pair[1]) { yield false }
+        when contains(keys, pair[0]) { yield false }
+        change keys := push(keys, pair[0])
+    }
+    yield true
+}
+# Node: [id, parent_id, component, accessible_name, x, y, width, height, properties, binding, enabled].
+export craft uiux_node_valid(node) {
+    when kind(node) != "list" or size(node) != 11 { yield false }
+    when not uiux_text_valid(node[0]) or not uiux_component_supported(node[2]) or not uiux_text_valid(node[3]) { yield false }
+    when kind(node[1]) != "text" or kind(node[10]) != "boolean" { yield false }
+    when not uiux_number_between(node[4], 0, 100000) or not uiux_number_between(node[5], 0, 100000) { yield false }
+    when not uiux_number_between(node[6], 1, 8192) or not uiux_number_between(node[7], 1, 8192) { yield false }
+    when not uiux_pairs_valid(node[8], 32) { yield false }
+    when node[9] != nothing {
+        when kind(node[9]) != "list" or size(node[9]) != 2 { yield false }
+        when not uiux_text_valid(node[9][0]) or not contains(["one_way", "two_way"], node[9][1]) { yield false }
+    }
+    yield true
+}
+# Project: [schema, project_id, title, viewport_width, viewport_height, revision, nodes, design_tokens, theme].
+# Parent nodes must precede children, making the tree acyclic and deterministic.
+export craft uiux_document_valid(document) {
+    when kind(document) != "list" or size(document) != 9 { yield false }
+    when document[0] != UIUX_PROJECT_SCHEMA { yield false }
+    when not uiux_text_valid(document[1]) or not uiux_text_valid(document[2]) { yield false }
+    when not uiux_integer_between(document[3], 320, 8192) or not uiux_integer_between(document[4], 240, 8192) { yield false }
+    when not uiux_integer_between(document[5], 1, 1000000) { yield false }
+    when kind(document[6]) != "list" or size(document[6]) < 1 or size(document[6]) > UIUX_NODE_LIMIT { yield false }
+    when not uiux_pairs_valid(document[7], 64) or not contains(["dark", "light", "mora"], document[8]) { yield false }
+    vary seen := []
+    vary root_count := 0
+    each index in range(0, size(document[6])) {
+        make node := document[6][index]
+        when not uiux_node_valid(node) { yield false }
+        when contains(seen, node[0]) { yield false }
+        when index == 0 {
+            when node[0] != "root" or node[1] != "" or node[2] != "canvas" { yield false }
+            change root_count := root_count + 1
+        } otherwise {
+            when node[0] == "root" or not contains(seen, node[1]) { yield false }
+        }
+        change seen := push(seen, node[0])
+    }
+    yield root_count == 1
+}
+export craft uiux_document_summary(document) {
+    when not uiux_document_valid(document) { yield ["ERR", "invalid UI/UX project document"] }
+    yield ["OK", [document[1], document[2], document[3], document[4], document[5], size(document[6]), document[8]]]
+}
+export craft uiux_document_with_node(document, node) {
+    when not uiux_document_valid(document) or not uiux_node_valid(node) { yield ["ERR", "invalid project or component node"] }
+    when size(document[6]) >= UIUX_NODE_LIMIT { yield ["ERR", "component limit reached"] }
+    when node[0] == "root" { yield ["ERR", "root identity is reserved"] }
+    when node[1] == "" { yield ["ERR", "component parent is required"] }
+    vary found_parent := false
+    each existing in document[6] {
+        when existing[0] == node[1] { change found_parent := true }
+        when existing[0] == node[0] { yield ["ERR", "duplicate component identity"] }
+    }
+    when not found_parent { yield ["ERR", "component parent does not exist"] }
+    vary nodes := document[6]
+    change nodes := push(nodes, node)
+    make updated := [document[0], document[1], document[2], document[3], document[4], document[5] + 1, nodes, document[7], document[8]]
+    when not uiux_document_valid(updated) { yield ["ERR", "component would violate project invariants"] }
+    yield ["OK", updated]
+}
+export craft uiux_document_replace_node(document, replacement) {
+    when not uiux_document_valid(document) or not uiux_node_valid(replacement) { yield ["ERR", "invalid project or replacement node"] }
+    when replacement[0] == "root" { yield ["ERR", "root component cannot be replaced"] }
+    vary found := false
+    vary nodes := []
+    each existing in document[6] {
+        when existing[0] == replacement[0] {
+            change found := true
+            change nodes := push(nodes, replacement)
+        } otherwise {
+            change nodes := push(nodes, existing)
+        }
+    }
+    when not found { yield ["ERR", "component does not exist"] }
+    make updated := [document[0], document[1], document[2], document[3], document[4], document[5] + 1, nodes, document[7], document[8]]
+    when not uiux_document_valid(updated) { yield ["ERR", "replacement would violate project invariants"] }
+    yield ["OK", updated]
+}
+export craft uiux_document_remove_leaf(document, node_id) {
+    when not uiux_document_valid(document) or not uiux_text_valid(node_id) { yield ["ERR", "invalid project or component id"] }
+    when node_id == "root" { yield ["ERR", "project root cannot be removed"] }
+    vary found := false
+    each node in document[6] {
+        when node[0] == node_id { change found := true }
+        when node[1] == node_id { yield ["ERR", "remove child components before removing their parent"] }
+    }
+    when not found { yield ["ERR", "component does not exist"] }
+    vary nodes := []
+    each node in document[6] { when node[0] != node_id { change nodes := push(nodes, node) } }
+    make updated := [document[0], document[1], document[2], document[3], document[4], document[5] + 1, nodes, document[7], document[8]]
+    when not uiux_document_valid(updated) { yield ["ERR", "removal would violate project invariants"] }
+    yield ["OK", updated]
+}
+export craft uiux_document_rollback(current_document, snapshot_document) {
+    when not uiux_document_valid(current_document) or not uiux_document_valid(snapshot_document) { yield ["ERR", "rollback requires two valid snapshots"] }
+    when current_document[1] != snapshot_document[1] { yield ["ERR", "snapshot belongs to another project"] }
+    yield ["OK", [snapshot_document[0], snapshot_document[1], snapshot_document[2], snapshot_document[3], snapshot_document[4], current_document[5] + 1, snapshot_document[6], snapshot_document[7], snapshot_document[8]]]
+}
+export craft uiux_flow_edges_valid(edges, node_ids) {
+    when kind(edges) != "list" or size(edges) > 512 or kind(node_ids) != "list" { yield false }
+    vary seen := []
+    each edge in edges {
+        when kind(edge) != "list" or size(edge) != 2 { yield false }
+        when not contains(node_ids, edge[0]) or not contains(node_ids, edge[1]) { yield false }
+        when edge[0] == edge[1] or contains(seen, edge) { yield false }
+        change seen := push(seen, edge)
+    }
+    yield true
+}
+export craft uiux_transition_allowed(current_screen, next_screen, known_screens) {
+    when kind(known_screens) != "list" or not contains(known_screens, current_screen) or not contains(known_screens, next_screen) { yield false }
+    yield true
+}
+export craft uiux_revision_next(current_revision) {
+    when not uiux_integer_between(current_revision, 1, 999999) { yield ["ERR", "revision is outside the supported range"] }
+    yield ["OK", current_revision + 1]
+}
+export craft uiux_core_contract_valid() {
+    yield UIUX_PROJECT_VERSION == 1 and UIUX_NODE_LIMIT == 256 and registry["uiux_module_registry_valid"]()
+}
