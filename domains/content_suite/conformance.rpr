@@ -24,7 +24,7 @@ make duplicate_catalog := [
 ]
 make short_catalog := [catalog[0], catalog[1], catalog[2], catalog[3]]
 make malformed_app := [
-    "unknown", "Unknown application", "reaper+duckos", "planned",
+    "unknown", "Unknown application", "reaper+dak", "planned",
     "os-capability-adapters-required", ["feature"], ["tool"]
 ]
 

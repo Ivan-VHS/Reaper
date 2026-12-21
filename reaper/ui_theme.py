@@ -12,22 +12,63 @@ from tkinter import ttk
 from typing import Iterator
 
 THEME_ENV = "REAPER_UI_THEME"
+
+# Shared visual geometry. Blur is a native-overlay target, not a Tk widget effect.
+VISUAL_SPACING_SCALE_PX = (4, 8, 12, 16, 24, 32, 48)
+MINIMUM_INTERACTIVE_TARGET_PX = 44
+FOCUS_RING_WIDTH_PX = 2
+MATERIAL_BLUR_DEFAULT_PX = 18
+MOTION_FEEDBACK_MS = (80, 140)
+MOTION_PANEL_MS = (160, 240)
+MOTION_CONTEXT_MS = (260, 380)
+ECO_VISUALS_MAX_MS = 80
+
+
+def spacing_px(index: int) -> int:
+    """Resolve a spacing token; large indices intentionally saturate at the last token."""
+    if isinstance(index, bool) or not isinstance(index, int) or index < 0:
+        raise ValueError("spacing index must be a non-negative integer")
+    return VISUAL_SPACING_SCALE_PX[min(index, len(VISUAL_SPACING_SCALE_PX) - 1)]
 PALETTES: dict[str, dict[str, str]] = {
     "light": {
-        "bg": "#F1F5F7", "surface": "#EDF4F7", "elevated": "#E4EDF1",
-        "fg": "#122D3C", "secondary": "#365666", "muted": "#526F7D",
-        "heading": "#286783", "blue": "#5B43B5", "blue_hover": "#1F536A", "on_blue": "#FFFFFF",
-        "red": "#A44847", "red_hover": "#8F3A3A", "on_red": "#FFFFFF",
-        "border": "#BFCDD3", "focus": "#875B24",
-        "selection": "#D8E7ED", "selection_fg": "#122D3C", "disabled": "#6A7B83",
+      "bg": "#EDE7DC",
+      "surface": "#F8F4EC",
+      "elevated": "#FFFDF8",
+      "fg": "#272018",
+      "secondary": "#51463B",
+      "muted": "#706255",
+      "heading": "#272018",
+      "blue": "#835719",
+      "blue_hover": "#A6752C",
+      "on_blue": "#FFFFFF",
+      "red": "#AA4541",
+      "red_hover": "#8E3532",
+      "on_red": "#FFFFFF",
+      "border": "#D5C7B4",
+      "focus": "#3E756B",
+      "selection": "#EBDCC5",
+      "selection_fg": "#272018",
+      "disabled": "#8C8175"
     },
     "dark": {
-        "bg": "#081B29", "surface": "#102B3D", "elevated": "#17384B",
-        "fg": "#FFFFFF", "secondary": "#C6D5DE", "muted": "#A1B6C1",
-        "heading": "#FFFFFF", "blue": "#7EB9D1", "blue_hover": "#9ACBE0", "on_blue": "#08202C",
-        "red": "#FF9A90", "red_hover": "#FFC0B6", "on_red": "#071A2D",
-        "border": "#3F6172", "focus": "#8AB6FF",
-        "selection": "#254A5E", "selection_fg": "#FFFFFF", "disabled": "#A6A6A6",
+      "bg": "#0B0C0E",
+      "surface": "#181B20",
+      "elevated": "#252A32",
+      "fg": "#F5F1E8",
+      "secondary": "#D7D0C5",
+      "muted": "#B4AA9B",
+      "heading": "#F5F1E8",
+      "blue": "#D7A34A",
+      "blue_hover": "#F0C26B",
+      "on_blue": "#1A1308",
+      "red": "#E17470",
+      "red_hover": "#F28E88",
+      "on_red": "#270D0A",
+      "border": "#45454A",
+      "focus": "#86B7AA",
+      "selection": "#3D2C17",
+      "selection_fg": "#F5F1E8",
+      "disabled": "#9D968C"
     },
 
 }
@@ -52,7 +93,7 @@ def contrast_ratio(foreground: str, background: str) -> float:
 
 
 def _install_semantic_status_tokens() -> None:
-    """Add distinct status roles while preserving Reaper's blue/red interaction identity."""
+    """Apply the canonical 22-color system to every persisted theme name."""
     for theme_name, palette in PALETTES.items():
         dark = theme_name == "dark"
         palette.update({
@@ -62,16 +103,11 @@ def _install_semantic_status_tokens() -> None:
             "info": "#6CA8FF" if dark else "#0039A6",
         })
         palette.update({
-            "brand": palette["blue"],
-            "brand_hover": palette["blue_hover"],
-            "on_brand": palette["on_blue"],
-            "brand_secondary": palette["focus"],
-            "on_brand_secondary": (
-                "#071A2D"
-                if contrast_ratio("#071A2D", palette["focus"])
-                >= contrast_ratio("#FFFFFF", palette["focus"])
-                else "#FFFFFF"
-            ),
+            "brand": "#A78BFA" if dark else "#5B43B5",
+            "brand_hover": "#C1AEFF" if dark else "#49359D",
+            "on_brand": "#1D1730" if dark else "#FFFFFF",
+            "brand_secondary": "#38D4B7" if dark else "#006F68",
+            "on_brand_secondary": "#09231F" if dark else "#FFFFFF",
         })
 
 
@@ -142,7 +178,7 @@ def _load_theme(app_key: str) -> str:
         return "dark"
 
 
-def _save_theme(app_key: str, theme: str) -> None:
+def _write_ui_settings(app_key: str, payload: dict[str, object]) -> None:
     path = _settings_path(app_key)
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -152,6 +188,41 @@ def _save_theme(app_key: str, theme: str) -> None:
         )
     except OSError:
         return
+
+
+def _load_theme(app_key: str) -> str:
+    payload = _read_ui_settings(app_key)
+    theme = payload.get("theme")
+    if app_key == "reaper-studio":
+        # Migrate the previous dark-shell identifiers to the canonical MORA
+        # Light / MORA Dark pair without deleting the existing settings file.
+        if theme in {"dark", "night"}:
+            return "mora"
+        if theme in {"dawn", "sunset"}:
+            return "light"
+    return theme if isinstance(theme, str) and theme in PALETTES else "mora"
+
+
+def _save_theme(app_key: str, theme: str) -> None:
+    payload = _read_ui_settings(app_key)
+    payload.update({"version": 1, "theme": theme})
+    _write_ui_settings(app_key, payload)
+
+
+def _load_persona(app_key: str) -> str:
+    from_environment = os.environ.get("MORA_UI_ACCENT", "").strip().casefold()
+    if from_environment in MORA_PERSONA_PALETTES:
+        return from_environment
+    configured = _read_ui_settings(app_key).get("persona")
+    if isinstance(configured, str) and configured.casefold() in MORA_PERSONA_PALETTES:
+        return configured.casefold()
+    return "harper"
+
+
+def _save_persona(app_key: str, persona: str) -> None:
+    payload = _read_ui_settings(app_key)
+    payload.update({"version": 1, "persona": persona})
+    _write_ui_settings(app_key, payload)
 
 
 def _system_dark() -> bool:
@@ -254,7 +325,17 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
         inherited_theme=inherited_theme,
         saved_theme=_load_theme(app_key),
     )
-    palette = PALETTES[selected]
+    palette = dict(PALETTES[selected])
+    persona_name = getattr(root, "_mora_persona_name", None) or _load_persona(app_key)
+    root._mora_persona_name = persona_name  # type: ignore[attr-defined]
+    persona = persona_palette_for(persona_name)
+    persona_accent = persona["accent_light"] if selected == "light" else persona["accent"]
+    palette.update({
+        "persona_accent": persona_accent,
+        "persona_deep": persona["deep"],
+        "persona_secondary": persona["secondary"],
+        "persona_highlight": persona["highlight"],
+    })
     root._dak_theme = selected  # type: ignore[attr-defined]
     root._dak_palette = dict(palette)  # type: ignore[attr-defined]
     try:
@@ -293,8 +374,9 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     )
     style.map(
         "TButton",
-        background=[("disabled", palette["elevated"]), ("pressed", palette["selection"]), ("active", palette["elevated"])],
+        background=[("disabled", palette["elevated"]), ("pressed", palette["selection"]), ("active", palette["surface_high"] if "surface_high" in palette else palette["elevated"])],
         foreground=[("disabled", palette["disabled"]), ("pressed", palette["selection_fg"]), ("active", palette["fg"])],
+        relief=[("pressed", "sunken"), ("!pressed", "raised")],
     )
     style.configure(
         "Primary.TButton", background=palette["brand"], foreground=palette["on_brand"],
@@ -305,16 +387,18 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
         "Primary.TButton",
         background=[("disabled", palette["elevated"]), ("pressed", palette["brand"]), ("active", palette["brand_hover"])],
         foreground=[("disabled", palette["disabled"]), ("!disabled", palette["on_brand"])],
+        relief=[("pressed", "sunken"), ("!pressed", "raised")],
     )
     style.configure(
         "Danger.TButton", background=palette["surface"], foreground=palette["fg"],
-        bordercolor=palette["red"], lightcolor=palette["surface"], darkcolor=palette["red"],
-        padding=(14, 13),
+        bordercolor=palette["red"], lightcolor=edge_light, darkcolor=edge_shadow,
+        borderwidth=1, relief="raised", padding=(10, 7), font=("Segoe UI", 9, "bold"),
     )
     style.map(
         "Danger.TButton",
         background=[("disabled", palette["elevated"]), ("pressed", palette["selection"]), ("active", palette["surface"])],
         foreground=[("disabled", palette["disabled"]), ("!disabled", palette["fg"])],
+        relief=[("pressed", "sunken"), ("!pressed", "raised")],
     )
     style.configure("TEntry", fieldbackground=palette["surface"], foreground=palette["fg"], bordercolor=palette["border"], padding=(10, 10))
     style.map("TEntry", fieldbackground=[("focus", palette["surface"])], bordercolor=[("focus", palette["focus"])])
@@ -327,14 +411,15 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     )
     style.configure(
         "Treeview", background=palette["surface"], fieldbackground=palette["surface"],
-        foreground=palette["fg"], rowheight=42, bordercolor=palette["border"], relief="flat",
+        foreground=palette["fg"], rowheight=30, bordercolor=palette["border"], relief="flat",
+        font=("Cascadia Mono", 9),
     )
     style.configure("Treeview.Heading", background=palette["elevated"], foreground=palette["fg"], font=("Segoe UI", 11, "bold"), padding=(9, 9))
     style.map("Treeview", background=[("selected", palette["selection"])], foreground=[("selected", palette["selection_fg"])])
     style.configure("TLabelFrame", background=palette["bg"], foreground=palette["fg"], bordercolor=palette["border"])
-    style.configure("TLabelFrame.Label", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 10, "bold"))
+    style.configure("TLabelFrame.Label", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 9, "bold"))
     style.configure("TSeparator", background=palette["border"])
-    style.configure("Horizontal.TProgressbar", background=palette["brand"], troughcolor=palette["elevated"])
+    style.configure("Horizontal.TProgressbar", background=palette["brand"], troughcolor=palette["progress_track"])
     _paint_native_widgets(root, palette)
     root._anatidae_native_backdrop = apply_native_backdrop(root)  # type: ignore[attr-defined]
     _save_theme(app_key, selected)
@@ -357,7 +442,9 @@ def apply_ui_theme(root: tk.Misc, mode: str = "system") -> dict[str, str]:
     if mode == "system" and inherited in {"light", "dark"}:
         mode = inherited
     colors = palette_for(mode)
-    apply_theme(root, "reaper-studio", colors["mode"])
+    # The system-dark branch maps to the canonical graphite MORA Dark identity.
+    selected = "mora" if colors["mode"] == "dark" else "light"
+    apply_theme(root, "reaper-studio", selected)
     return colors
 
 
@@ -387,3 +474,73 @@ def apply_native_backdrop(root: tk.Misc) -> bool:
         return result == 0
     except (AttributeError, OSError, tk.TclError, TypeError, ValueError):
         return False
+
+
+MORA_SYNTAX_PALETTES: dict[str, dict[str, str]] = {
+    "dark": {
+        "declaration":"#79B8FF", "control":"#FF8A80", "import":"#E8C477",
+        "reserved":"#B88B78", "type":"#8ED7E8", "function":"#E6AE78",
+        "builtin":"#FFD36E", "string":"#A9C981", "escape":"#D9A5ED",
+        "number":"#F4BD73", "constant":"#84DCC6", "operator":"#E18A9A",
+        "pipeline":"#73BCE0", "punctuation":"#B5BEC7", "comment":"#A4ADB5",
+        "identifier":"#F2F2F2", "property":"#B5D0BC", "parameter":"#D9C29B",
+        "invalid":"#FF7777",
+    },
+    "light": {
+        "declaration":"#155D9B", "control":"#9A3449", "import":"#795A17",
+        "reserved":"#76564B", "type":"#126477", "function":"#894A1B",
+        "builtin":"#75520C", "string":"#496C2B", "escape":"#744F8C",
+        "number":"#875015", "constant":"#17695B", "operator":"#923B58",
+        "pipeline":"#1D5D89", "punctuation":"#52606A", "comment":"#596A73",
+        "identifier":"#17212B", "property":"#385D50", "parameter":"#684C39",
+        "invalid":"#B42332",
+    },
+    "high_contrast": {
+        "declaration":"#75D2FF", "control":"#FF9999", "import":"#FFE28A",
+        "reserved":"#FFC29A", "type":"#A8F0FF", "function":"#FFD6A5",
+        "builtin":"#FFEBAA", "string":"#D3F18B", "escape":"#F1B5FF",
+        "number":"#FFD27A", "constant":"#91FFC0", "operator":"#FFB3B3",
+        "pipeline":"#8BD9FF", "punctuation":"#E0E0E0", "comment":"#C5C5C5",
+        "identifier":"#FFFFFF", "property":"#B9F0D5", "parameter":"#FFE0B8",
+        "invalid":"#FFFFFF",
+    },
+}
+
+
+MORA_PERSONA_PALETTES: dict[str, dict[str, str]] = {
+    "cable": {"accent":"#E4AF65", "accent_light":"#7A4A18", "deep":"#28343F", "secondary":"#718052", "highlight":"#CB714F"},
+    "harper": {"accent":"#66B9EC", "accent_light":"#1D5D86", "deep":"#142B40", "secondary":"#A5D9F1", "highlight":"#C7AA7D"},
+    "ging": {"accent":"#A5B27D", "accent_light":"#465D37", "deep":"#2F4A3D", "secondary":"#A89A73", "highlight":"#82AFC4"},
+    "shanks": {"accent":"#CB645A", "accent_light":"#94343D", "deep":"#4C202B", "secondary":"#F0E8DC", "highlight":"#D2AD6F"},
+    "mora": {"accent":"#A78BFA", "accent_light":"#5842A1", "deep":"#181818", "secondary":"#55C9B5", "highlight":"#FFD700"},
+}
+
+
+def persona_palette_for(name: str | None = None) -> dict[str, str]:
+    """Resolve one optional MORA accent family; status semantics stay independent."""
+    selected = str(name or os.environ.get("MORA_UI_ACCENT", "harper")).casefold()
+    return dict(MORA_PERSONA_PALETTES.get(selected, MORA_PERSONA_PALETTES["harper"]))
+
+
+
+def set_persona_accent(root: tk.Misc, app_key: str, name: str) -> str:
+    """Persist and apply one MORA accent family without changing theme mode."""
+    selected = str(name or "").strip().casefold()
+    if selected not in MORA_PERSONA_PALETTES:
+        raise ValueError(f"unknown MORA accent: {name!r}")
+    root._mora_persona_name = selected  # type: ignore[attr-defined]
+    _save_persona(app_key, selected)
+    current_theme = getattr(root, "_dak_theme", _load_theme(app_key))
+    apply_theme(root, app_key, current_theme)
+    return selected
+
+def syntax_palette_for(mode: str = "dark") -> dict[str, str]:
+    """Return the MORA semantic syntax spectrum without changing theme settings."""
+    selected = str(mode or "dark").casefold()
+    if selected in {"light", "dawn", "sunset"}:
+        key = "light"
+    elif selected in {"high-contrast", "high_contrast", "contrast"}:
+        key = "high_contrast"
+    else:
+        key = "dark"
+    return dict(MORA_SYNTAX_PALETTES[key])
