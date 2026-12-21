@@ -4,7 +4,7 @@ from __future__ import annotations
 import heapq
 from typing import Any
 
-from .common import ApplicationInputError, require_array, require_object, require_text
+from .application_input import ApplicationInputError, require_array, require_object, require_text
 
 _MAX_TASKS = 256
 _RECURSIVE_HANDLERS = {"dag_runner", "api_gateway"}

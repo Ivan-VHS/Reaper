@@ -4,9 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from ..errors import ReaperError
-from ..runtime import Interpreter
-from .common import ApplicationInputError, require_array, require_number
+from .application_input import ApplicationInputError, require_array, require_number
 
 
 _SOURCE_PATH = Path(__file__).with_suffix(".rpr")
