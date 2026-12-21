@@ -1,63 +1,19 @@
-# HopeYouRise / HYR engine integration v1
+# HYR Engine v1 — Historical baseline
 
-## Product decision
+This document records the initial HYR runtime boundary. The current API and implementation are documented in [HYR Engine v2](HYR_ENGINE_V2.md).
 
-HopeYouRise is the game product. HYR is its standalone engine runtime. Reaper and Duck are consumers/providers around the engine, not owners of the HYR simulation core.
+## v1 baseline
 
-## Responsibility map
+The v1 standalone C17 runtime provided caller-owned world storage, generation-qualified entity handles, a bounded Q16.16 fixed-step simulation, layer-masked AABB candidate-pair enumeration, a software rectangle renderer and a field-by-field deterministic state hash.
 
-| Layer | Canonical owner | Contract |
-|---|---|---|
-| World, entity lifecycle, fixed tick, AABB pair query, software rendering | HYR | Standalone C17 library API |
-| Combat decisions, attack/cancel windows, contact adjudication and AI policy | Reaper | C17 policy library and `.rpr` contracts |
-| Sprite atlas/clip timing, animation events and presentation policy | Reaper + HYR renderer | Bounded atlas/presentation adapter |
-| Device input, monotonic clock, window/surface lifecycle, presentation and session rights | Duck host services | Versioned user-space host ABI |
-| Privileged device access, process lifecycle and memory isolation | Duck kernel, as native services mature | Kernel-owned capability and process services |
+## Superseded by v2
 
-## Frame pipeline
+HYR v2 retains those features and adds:
 
-```text
-Duck host clock + input provider
-            |
-            v
-ordered / generation-bound input batch
-            |
-            v
-Reaper policy admission and fixed-tick decisions
-            |
-            v
-HYR world advance / collision candidate query
-            |
-            v
-Reaper combat resolution against trusted contact evidence
-            |
-            v
-HYR software render or a qualified future renderer
-            |
-            v
-Duck-owned surface presentation
-```
+- an immutable, host-owned ARGB8888 texture registry with generation-safe handles;
+- a bounded 24/32-bit uncompressed BMP importer;
+- textured sprite source rectangles, tinting and nearest-neighbour rasterization;
+- all-or-nothing frame commit if a later fixed tick fails;
+- texture identity in the canonical state hash schema v2.
 
-The simulation must not acquire keyboard/controller state, open files, allocate operating-system objects, create windows or make network requests. Those operations belong to explicit host adapters.
-
-## Current delivery
-
-- HYR is independently buildable through its own CMake project and has a native C17 static-library target.
-- Reaper composes HYR with independently tested combat and sprite-presentation libraries and ships `.rpr` policy modules.
-- The canonical state hash is a replay divergence diagnostic. It is not a cryptographic attestation or anti-cheat proof.
-- Duck's adapter is a host-side contract; concrete input, window and present providers remain separate work.
-- Engine source remains a user-space dependency. It is not copied into or loaded by the Duck kernel.
-
-## Maturity
-
-| Capability | Status |
-|---|---|
-| Fixed-step world and entity lifecycle | Implemented in HYR |
-| AABB candidate query | Implemented; no response solver |
-| Software rectangle fallback renderer | Implemented; no texture backend |
-| Canonical world-state hash | Implemented |
-| Combat decision/contact policy | Implemented as Reaper native policy; trusted physics evidence remains a host obligation |
-| Sprite clip/presentation policy | Implemented as Reaper native policy; pixel decoding/provider remains separate |
-| Duck input/window/present bridge | Host contract and adapter only |
-| Native GPU, audio, scene/save, asset manager, editor, online PvP/rollback | Not yet implemented |
-
+See [HYR_ENGINE_V2.md](HYR_ENGINE_V2.md) for current ownership, API use, build instructions, tests and explicit unsupported capabilities.
