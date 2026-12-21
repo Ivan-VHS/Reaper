@@ -11,31 +11,31 @@
 |---:|---|---|---|---|---|
 | 1 | Inspect the two registries, Python profiles, C17 lexer, tests and editor grammars | Read authoritative source files and current branch head | Remote file APIs expose source but cannot execute local tests | High | Verified |
 | 2 | Establish one parity contract and correct real registry counts | JSON manifests agree on canonical token coverage and support maturity; counts are derived from data | Existing docs and validator contain stale counts | High | Verified |
-| 3 | Complete МОСТ's Python alias map from its 102-entry manifest | All manifest spellings resolve to their canonical Reaper token | Parser support must not be inferred from lexical registration | High | Ready |
-| 4 | Expand КА's exact Ukrainian alias registry to the same canonical token set and maturity classes | 102 unique exact spellings, same canonical token coverage, same 48/54 maturity split | Ukrainian words may collide with identifiers; exact-match behavior remains explicit | Medium | Predicted |
-| 5 | Bring both profiles into the native C17 lexer and assert parity | C17 keyword and canonicalization tables match both manifests | Keep byte spans and existing lexer behavior intact | High | Predicted |
-| 6 | Bring KA TextMate highlighting to full registry parity | All KA aliases highlighted; canonical operators and types unchanged | TextMate word-boundary behavior for Unicode must be tested in editor | Medium | Predicted |
-| 7 | Add automated profile parity and regression coverage | Python tests and native C tests cover complete registries and equal IR for shared constructs | Full parser support remains bounded by current Reaper grammar | High | Predicted |
-| 8 | Repair validator and wire parity validation into existing verification | Validator checks registry, Python, C17 and TextMate sources; CI/verify script runs it | Existing validator assumes obsolete counts and a stale C formatting pattern | High | Predicted |
-| 9 | Refresh profile specifications and examples | Both docs report current counts and identical capability boundaries | Documentation must not overclaim runtime/backend support | High | Predicted |
-| 10 | Review complete diff and run available checks | Unit/native checks pass or blockers are explicitly recorded; no unverified parity claim | GitHub connector may not expose execution or CI dispatch | Medium | Predicted |
+| 3 | Complete МОСТ's Python alias map from its 102-entry manifest | All manifest spellings resolve to their canonical Reaper token; checked against the manifest | Parser support must not be inferred from lexical registration | High | Verified |
+| 4 | Expand КА's exact Ukrainian alias registry to the same canonical token set and maturity classes | 102 unique exact spellings, same canonical token coverage, same 48/54 maturity split; static parity check passed | Ukrainian words may collide with identifiers; exact-match behavior remains explicit | Medium | Verified |
+| 5 | Bring both profiles into the native C17 lexer and assert parity | C17 keyword and canonicalization tables match both manifests; static table check passed | Keep byte spans and existing lexer behavior intact | High | Verified |
+| 6 | Bring KA TextMate highlighting to full registry parity | All KA aliases occur in the TextMate keyword expression; editor rendering still awaits CI/editor validation | TextMate word-boundary behavior for Unicode must be tested in editor | Medium | In progress |
+| 7 | Add automated profile parity and regression coverage | Python tests and native C tests cover complete registries and equal IR for shared constructs; execution pending | Full parser support remains bounded by current Reaper grammar | High | In progress |
+| 8 | Repair validator and wire parity validation into existing verification | Validator checks both registries, Python maps, C17 tables, and both TextMate grammars; verify script invokes it | Local/CI execution remains the final gate | High | In progress |
+| 9 | Refresh profile specifications and examples | Both docs report current counts and identical capability boundaries; reviewed on branch | Documentation must not overclaim runtime/backend support | High | Verified |
+| 10 | Review complete diff and run available checks | Static cross-file parity checks pass; full unit/native CI must pass before merge | GitHub connector does not execute local commands directly | Medium | In progress |
 
 ## Known / Inferred / Unknown
 
 **Known**
 - Canonical repository is `Ivan-VHS/Reaper`; default branch is protected.
 - `language/most_keyword_aliases.json` contains 102 exact spellings: 48 marked `runtime`, 54 marked `lexical_reserved`.
-- The current Python МОСТ map contains only 54 spellings; KA has 29.
-- The native C17 lexer already carries a complete 102-entry Russian alias table and a 29-entry Ukrainian alias table.
-- The VS Code KA grammar contains only the short Ukrainian vocabulary.
+- Python now contains 102 exact aliases in each profile, with the same canonical token and maturity sequence.
+- The native C17 lexer contains 102 Russian and 102 Ukrainian mappings, and its keyword table includes both sets.
+- VS Code KA highlighting now lists all 102 Ukrainian spellings.
 
 **Inferred**
 - The manifest's support state is the correct maturity contract to preserve for both surfaces.
 - A one-for-one 102-entry Ukrainian mapping is preferable to silent transliteration or morphological guessing.
 
 **Unknown**
-- Whether the connected GitHub interface permits running CI jobs or only reading repository state and writing commits.
-- Whether every 48 runtime-marked alias has an independent parser fixture; current tests verify selected constructs and lexical behavior.
+- Whether GitHub Actions will pass on the resulting branch; source-level checks are not a substitute for executing the suite.
+- Whether every 48 runtime-marked alias has an independent parser fixture; current tests verify the paired canonical surface and selected executable constructs.
 
 ## Scope boundaries
 
