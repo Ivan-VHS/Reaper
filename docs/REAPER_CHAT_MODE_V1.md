@@ -20,7 +20,7 @@ No generated source is executed automatically. No project file is silently chang
 
 ## RVoid Code v1
 
-Reaper Chat embeds the local RVoid runtime from reaper/rvoid_runtime.py. It contains a lossless lexical source tokenizer, a three-token-context next-token model, a multinomial Naive Bayes intent classifier, bounded training on local project files, deterministic/seeded sampling, SHA-256-protected JSON artifacts and a no-network CLI.
+Reaper Chat embeds the local RVoid runtime from reaper/rvoid_runtime.py. It contains a lossless lexical source tokenizer, an eight-token-context next-token model, a multinomial Naive Bayes intent classifier, bounded training on local project files, deterministic/seeded sampling, SHA-256-protected JSON artifacts and a no-network CLI.
 
 The chat uses RVoid for explicit source continuation. It appends a bounded model continuation to the current local source and validates the complete program with the canonical Parser and TypeChecker before showing it. Users can train from the active project using **Обучить RVoid на проекте…**. Model artifacts are stored under the current user's local Reaper data folder, not in the repository by default.
 
