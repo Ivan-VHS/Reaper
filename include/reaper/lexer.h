@@ -25,6 +25,17 @@ void reaper_tokens_free(ReaperTokenArray *tokens);
 const char *reaper_token_kind_name(ReaperTokenKind kind);
 /* Return the canonical REAPER spelling for an alias token; preserve ordinary source text. */
 const char *reaper_token_canonical_text(const ReaperToken *token);
+
+typedef enum {
+    REAPER_MOOD_NONE = 0,
+    REAPER_MOOD_INTENSITY,
+    REAPER_MOOD_POSITIVE,
+    REAPER_MOOD_NEGATIVE,
+    REAPER_MOOD_COMPOUND
+} ReaperMoodModifierFamily;
+
+/* Exact, case-sensitive lookup; modifiers remain ordinary source identifiers. */
+ReaperMoodModifierFamily reaper_mood_modifier_family(const char *word);
 #ifdef __cplusplus
 }
 #endif

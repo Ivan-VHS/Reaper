@@ -1,0 +1,144 @@
+{
+  "schema": "ivan-vhs.repository-tree-inventory.v1",
+  "captured_at": "2026-12-10",
+  "branch": "main",
+  "repository_count": 9,
+  "total_files": 8959,
+  "total_source_extension_files": 4188,
+  "method": "GitHub recursive Git tree listing; only blob entries counted; source_extension_files includes every file matching the audited source-language extensions, including tests, examples and scripts; not a semantic call count.",
+  "repositories": [
+    {
+      "repo": "Reaper",
+      "tree_sha": "2f5d1639d29da40761bdedea2e59803c454f3757",
+      "files": 2517,
+      "source_extension_files": 1496,
+      "counts": {
+        "c": 174,
+        "h": 77,
+        "py": 454,
+        "rpr": 759,
+        "js": 3,
+        "mjs": 17,
+        "ts": 0
+      }
+    },
+    {
+      "repo": "Pytyliki",
+      "tree_sha": "470d0400bc5c39493ca66f8fb1804f6b3e0db9d9",
+      "files": 1191,
+      "source_extension_files": 553,
+      "counts": {
+        "c": 268,
+        "h": 119,
+        "py": 110,
+        "rpr": 26,
+        "rs": 2,
+        "swift": 11
+      }
+    },
+    {
+      "repo": "OPlague",
+      "tree_sha": "d72c62ac8c50294c3329c700d90c9777aa95d8f9",
+      "files": 706,
+      "source_extension_files": 268,
+      "counts": {
+        "py": 218,
+        "rs": 20,
+        "c": 4,
+        "h": 2
+      }
+    },
+    {
+      "repo": "VentuSample",
+      "tree_sha": "8d1d98a6dfccec4d99b217c716112b2ed53f9384",
+      "files": 681,
+      "source_extension_files": 265,
+      "counts": {
+        "py": 80,
+        "c": 23,
+        "h": 11,
+        "cpp": 78,
+        "hpp": 45
+      }
+    },
+    {
+      "repo": "DAK",
+      "tree_sha": "244a565de0ecf979e5c28d64578c079a9d95aacb",
+      "files": 2863,
+      "source_extension_files": 1326,
+      "counts": {
+        "py": 523,
+        "c": 236,
+        "h": 122,
+        "cpp": 64,
+        "hpp": 33,
+        "rpr": 234,
+        "js": 13,
+        "mjs": 57
+      }
+    },
+    {
+      "repo": "Kaskad",
+      "tree_sha": "a7de0326ba691b2ed34446ffce969b03cfb742a3",
+      "files": 580,
+      "source_extension_files": 94,
+      "counts": {
+        "py": 31,
+        "c": 16,
+        "h": 5,
+        "rpr": 12,
+        "mjs": 20
+      }
+    },
+    {
+      "repo": "Ynifed",
+      "tree_sha": "e39265f132509d5dd267368f53c2410cdd1bfd6f5a28b2afab77786dcff5caa5",
+      "files": 165,
+      "source_extension_files": 79,
+      "counts": {
+        "py": 28,
+        "c": 15,
+        "h": 5,
+        "rpr": 20,
+        "swift": 7
+      }
+    },
+    {
+      "repo": "MEMENTO",
+      "tree_sha": "5e294062be76c707c9e64b48dabc45b28c27e70cb2b11a08a63f37002457b136",
+      "files": 105,
+      "source_extension_files": 39,
+      "counts": {
+        "c": 14,
+        "h": 4,
+        "cpp": 1,
+        "py": 3
+      }
+    },
+    {
+      "repo": "SAM",
+      "tree_sha": "9d8811b28a9c13c67296baee5642a3c95b001a9468b3359a8b25e678beff7902",
+      "files": 151,
+      "source_extension_files": 68,
+      "counts": {
+        "go": 6,
+        "py": 8,
+        "c": 4,
+        "h": 2,
+        "rs": 2,
+        "ts": 3,
+        "cs": 2,
+        "kt": 2,
+        "swift": 1,
+        "php": 2,
+        "sql": 4,
+        "sh": 5,
+        "lua": 2,
+        "hs": 2,
+        "erl": 2,
+        "zig": 1,
+        "rpr": 18
+      }
+    }
+  ]
+}

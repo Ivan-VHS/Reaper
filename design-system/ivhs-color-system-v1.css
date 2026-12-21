@@ -1,3 +1,5 @@
+@import url("./typography-v1.css");
+
 /* IVHS Triad 22 — shared cross-platform CSS tokens. */
 :root,
 [data-theme="dark"] {

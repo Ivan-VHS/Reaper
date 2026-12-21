@@ -27,6 +27,26 @@ The objective is not to replace every grammar with Reaper syntax. It is to remov
 
 A repository cannot silently select a third language for new general product logic. A domain-specific native implementation already established in a repository may remain as a declared, isolated exception until a verified migration exists. Existing C/C++/Python/JavaScript support tools are compatibility/bootstrap material where the repository's own agreement says so; a manifest does not make them production-ready.
 
+## 2.1 Five canonical language tracks
+
+The five product-level language identities are defined by the [VHS Language Work Router v1.1](LANGUAGE_WORK_ROUTER_V1.md). This catalog is deliberately separate from the four-project compiler/interchange federation below: a catalog entry identifies ownership and design intent; it does not claim that a parser, runtime or backend is shipped.
+
+| Language | Canonical identity | Repository | Current implementation boundary |
+|---|---|---|---|
+| **Pytyliki** | Low-level systems language | Pytyliki | Native C11 core and bounded structural hardware syntax exist; complete language semantics, typed lowering and physical backend remain incomplete |
+| **Oplag** | Cloud-oriented language | OPlague | OPLAG .oplag v1 compiles static platform declarations to JSON; no live cloud provider, network control plane or deployment backend |
+| **Ventu** | Syntax-oriented language | VentuSample | VENTU .vnt is specified as a typed audio-graph language; its parser/runtime are not shipped |
+| **Reaper** | General-purpose systems language | Reaper | Bounded reference parser and bytecode VM exist; native AOT and some semantic/tooling parity remain partial |
+| **Ynifed** | Decision-context language | Ynifed | Archive/domain model and host CLI exist; no dedicated Ynifed grammar/parser/runtime is shipped |
+
+### Separate companion and inspection surfaces
+
+- OPlague's **OPL (.opl)** is a read-only inspection DSL. It is not **Oplag (.oplag)**, the cloud-oriented language track.
+- VentuSample's **Ventu Audio Script (.vas)** is a bounded offline-DSP companion DSL. It is not the VENTU **.vnt** grammar. Sonic Language is descriptive metadata, not an executable parser.
+- Iron Syntax and PFL are Pytyliki-owned syntax/API surfaces, not extra general-purpose language tracks.
+- Reaper .rpr source contracts stored in Ynifed remain Reaper artifacts. Their static checks do not establish execution by a Reaper parser/runtime or by Ynifed.
+
+The four-project federation below continues to describe the current compiler/interchange edges and their evidence maturity. It is not a count of every language identity in the broader work catalog.
 ## 3. Repository ownership map
 
 | Repository | Reaper owns | Pytyliki owns | Preservation boundary |
@@ -119,19 +139,24 @@ An adapter is `verified` only after positive, negative, malformed-input, boundar
 
 The default is **inspect**. No imported source, project manifest, package or adapter runs during scanning or ingestion.
 
-Execution is admitted only when all predicates hold:
+The fabric distinguishes two execution paths:
 
-`verified(adapter) ∧ compatible(runtime) ∧ explicit(consent) ∧ granted(capabilities) ∧ valid(budgets)`
+1. **External-process run:** an operator explicitly selects a locally installed toolchain/runtime and a source or test target. The host resolves the executable identity and version, obtains explicit consent, and launches a structured argument vector through a qualified isolated supervisor with bounded filesystem access, environment, time, memory and output. This path does not require a VLF adapter because the selected native toolchain owns interpretation/compilation.
+2. **Integrated foreign-language execution:** semantic import, lowering to VHS-IR, cross-language calls or in-process adapter execution require a verified adapter, compatible runtime/ABI, conformance evidence, explicit consent, granted capabilities and valid budgets.
+
+`external_run = selected(toolchain) ∧ resolved(executable_identity) ∧ qualified(supervisor) ∧ explicit(consent) ∧ valid(budgets)`
+
+`integrated_execution = verified(adapter) ∧ compatible(runtime) ∧ explicit(consent) ∧ granted(capabilities) ∧ valid(budgets)`
 
 Default policy:
 - network: denied;
 - filesystem: workspace-only;
 - environment: allowlisted;
-- child processes: denied unless a verified adapter has a narrow process capability;
+- child processes: denied by default; a separate external-process run is admitted only for an explicitly selected executable through a qualified supervisor, while adapters receive only their declared process capabilities;
 - native library loading: signed or explicitly trusted adapter only;
 - device and privileged operations: separate user confirmation and host capability;
 - package installation and automatic toolchain download: disabled by default;
-- unknown language or feature: inspect-only and fail closed for execution.
+- unknown language or feature: keep unclassified for semantic import/lowering and integrated execution; allow only a separately selected external-process run when an exact installed toolchain and qualified supervisor are available.
 
 The supervisor must never concatenate an untrusted command string and pass it to a shell. It must use a verified executable identity and structured argument vector, record the working directory and inherited environment, apply resource limits and preserve exit status, stdout, stderr and cancellation.
 
@@ -139,13 +164,13 @@ The supervisor must never concatenate an untrusted command string and pass it to
 
 The registry starts with Reaper and Pytyliki as canonical profiles and includes language identities for C, C++20, Rust, Python, JavaScript, TypeScript, Go, Java, C#, Swift, Kotlin, Zig, Lua, Ruby, PHP, Fortran, Julia, Haskell, OCaml, Erlang, Elixir, Dart, Scala, Bash, PowerShell, SQL and WebAssembly.
 
-This is a **catalogue**, not a claim that each parser, compiler or runtime adapter is present. Every foreign language remains `adapter_required` until its own adapter passes verification. The registry is open: a new language can be added by a versioned pack without changing the core ABI.
+This is a **catalogue**, not a claim that each parser, compiler or runtime adapter is present. Every foreign language remains `adapter_required` for semantic import, VHS-IR lowering, cross-language calls and in-process adapter execution until its adapter passes verification. That requirement does not block a separate run through an explicitly selected, installed native toolchain. The registry is open: a new language can be added by a versioned pack without changing the core ABI.
 
 ## 10. Current implementation boundary
 
 This change introduces the VLF registry, JSON Schemas, six repository profiles and a Reaper-authored VHS Foundry application foundation. It does **not** add a universal parser, compiler, WASM runtime, sandbox, process supervisor or native GUI. Reaper's documented native compile pipeline currently covers a limited straight-line source subset; Pytyliki's language frontend and execution semantics remain incomplete. The Foundry application is therefore a specified application foundation, not a production polyglot runner.
 
-No foreign language is marked as executable by default. The next implementation slice is the Pytyliki host supervisor and Reaper adapter vertical slice, then one external language adapter with complete conformance evidence. The project must not advertise "runs every language" until adapters and backends have actually passed their gates.
+No foreign language is automatically launched or treated as integrated by default. The current Foundry contract still does not implement a production process supervisor or universal polyglot runner. The next implementation slice is the Pytyliki host supervisor and Reaper adapter vertical slice, then one external language adapter with complete conformance evidence. The project must not advertise "runs every language" until the corresponding runners, adapters and backends have actually passed their gates.
 
 ## 11. Acceptance gates
 
