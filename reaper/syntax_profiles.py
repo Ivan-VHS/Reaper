@@ -38,7 +38,7 @@ REAPER_KEYWORD_ALIASES = {
     "цикл": "loop", "пока": "while", "истина": "true", "ложь": "false",
     "ничего": "nothing", "и": "and", "или": "or", "не": "not",
     "импорт": "import", "экспорт": "export", "как": "as",
-    "модуль": "module", "публичный": "pub", "процедура": "fn",
+    "морф": "morph", "модуль": "module", "публичный": "pub", "процедура": "fn",
     "структура": "struct", "перечисление": "enum", "типаж": "trait",
     "реализация": "impl", "тип": "type", "константа": "const",
     "связать": "let", "изменяемый": "mut", "возврат": "return",
@@ -85,16 +85,15 @@ KA_KEYWORD_ALIASES = {
     "істина": "true", "хиба": "false", "нічого": "nothing",
     "і": "and", "або": "or", "не": "not",
     "імпорт": "import", "імпортувати": "import",
-    "експорт": "export", "експортувати": "export", "як": "as",
-    "продовжити": "continue",
-    "raise": "throw", "fail": "throw",
+    "експорт": "export", "експортувати": "export", "як": "as", "морф": "morph",
+    "продовжити": "continue", "морф": "morph",
 }
 
 CORE_KEYWORDS = frozenset({
     "make", "vary", "change", "craft", "yield", "emit", "when",
     "otherwise", "each", "in", "loop", "while", "true", "false",
     "nothing", "and", "or", "not", "import", "export", "as",
-    "module", "pub", "fn", "struct", "enum", "trait", "impl", "type",
+    "morph", "module", "pub", "fn", "struct", "enum", "trait", "impl", "type",
     "const", "let", "mut", "return", "if", "else", "match", "region",
     "raw", "arena", "signal", "async", "await", "test", "comptime",
     "requires", "ensures", "unsafe", "extern", "drop", "where", "for",
@@ -221,11 +220,12 @@ register_syntax_profile(SyntaxProfile(
 register_syntax_profile(SyntaxProfile(
     "most-ru", "0.2.0", (".most",), REAPER_KEYWORD_ALIASES,
     "Russian MOST surface vocabulary mapped to canonical Reaper tokens.",
+    locale="ru", unicode_identifiers=True,
 ))
 register_syntax_profile(SyntaxProfile(
     "most-uk", "0.1.0", (".most-uk",), MOST_UK_KEYWORD_ALIASES,
     "Ukrainian MOST surface vocabulary mapped to canonical Reaper tokens.",
-    locale="uk",
+    locale="uk", unicode_identifiers=True,
 ))
 register_syntax_profile(SyntaxProfile(
     "ka", "1.0.0", (".ka",), KA_KEYWORD_ALIASES,

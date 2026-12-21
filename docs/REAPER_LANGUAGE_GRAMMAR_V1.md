@@ -22,6 +22,7 @@ statement-separator = NEWLINE, { NEWLINE } ;
 
 statement           = import-statement
                     | export-statement
+                    | morph-declaration
                     | declaration
                     | reassignment
                     | emit-statement
@@ -46,13 +47,16 @@ emit-statement      = "emit", expression ;
 yield-statement     = "yield", [ expression ] ;
 
 function-declaration
-                    = "craft", IDENT, [ generic-parameters ], "(", [ parameters ], ")",
-                      [ "->", type-expression ], [ effects-clause ], block ;
-generic-parameters   = "<", IDENT, [ ":", IDENT, { "+", IDENT } ],
-                       { ",", IDENT, [ ":", IDENT, { "+", IDENT } ] }, ">" ;
-parameters           = parameter, { ",", parameter } ;
-parameter            = IDENT, [ ":", type-expression ] ;
-effects-clause       = IDENT, "(", [ IDENT, { ",", IDENT } ], ")" ;
+                    = "craft", IDENT, "(", [ parameters ], ")", block ;
+
+morph-declaration  = "morph", IDENT, "{", { morph-role }, "}" ;
+morph-role         = ROLE, (":=", expression
+                    | "(", [ typed-parameters ], ")", [ "->", type ],
+                      [ "effects", "(", [ IDENT, { ",", IDENT } ], ")" ], block) ;
+typed-parameters   = IDENT, [ ":", type ], { ",", IDENT, [ ":", type ] } ;
+ROLE               = "noun" | "adjective" | "verb" | "adverb"
+                    | "participle" | "gerund" | "pronoun" | "numeral" ;
+parameters          = IDENT, { ",", IDENT } ;
 
 when-statement      = "when", expression, block, [ "otherwise", block ] ;
 each-statement      = "each", IDENT, "in", expression, block ;
@@ -201,25 +205,27 @@ The following extension is documented separately in [Backend Structural Markers 
 
 These rules have status `specified`, not `implemented`. They are not productions of `reaper.syntax/implemented-v1`; the current lexer/parser and reference runtime do not accept them as executable constructs. A future versioned profile must add the grammar, source-span diagnostics, canonical typed-IR nodes, verifier and backend conformance tests together.
 
+## 8. MORPH role declarations
 
-## 9. ZDMO executable infix extension — profile v1 extension
+A module-level `morph` declaration creates one concept with explicit grammatical
+roles. A role is either a value (`noun := expression`) or a callable role
+(`verb(agent: Person) -> Result { ... }`). Callable roles use the ordinary
+parameter, block, return and effect conventions.
 
-The ZDMO extension is specified in [ZDMO Semantic Extension v1](ZDMO_SEMANTIC_EXTENSION_V1.md) and the machine-readable contract at `language/zdmo.v1.json`. It adds atomic tokens and executable infix productions for:
+Supported roles are `noun`, `adjective`, `verb`, `adverb`, `participle`,
+`gerund`, `pronoun` and `numeral`. Duplicate roles and unknown role names
+are parse errors. A concept must declare at least one role.
 
-- `+-` — exact numeric balance equality yielding zero;
-- `--` — checked paired debit `left - (2 * right)`;
-- `=+` — immutable medal/provenance wrapper assignment;
-- `=$=` — finite-lived Obscura scratch reservation.
+When the left operand of `::` evaluates to a MorphConcept, the right operand
+selects a declared role: `Lucifer::noun`, `Lucifer::adjective("luciferian")`,
+or `Lucifer::verb("I", "everyone")`. For every other left operand, `::` keeps
+its existing pipeline meaning.
 
-The added operator precedence is:
+Role selection is explicit. The compiler does not invent semantic behavior
+from a concept name or silently derive an absent role. The static checker
+validates role existence, call arity, argument types and declared return types.
 
-| Precedence | Operators | Associativity |
-|---:|---|---|
-| 2 | `or`, `=+`, `=$=` | `or` is left-associative; `=+` and `=$=` are right-associative |
-| 6 | `+`, `-`, `+-`, `--` | left |
-
-The extension also adds postfix member access (`value.member`) for wrapper payloads and receipts. Member access is explicit and whitelist-based; it does not expose arbitrary host-object reflection.
-
-The earlier specified prefix interpretation of `--` as an ordered backend-composition marker remains reserved and unimplemented. Only the infix `left -- right` production is executable in this extension. The C17 expression frontend recognizes the operator tokens and precedence; the full C17 program parser is still a separate maturity boundary.
-
-Backend support is per-feature: tree-walk and VM implement all four operators, the C17 core library implements the four bounded contracts, and native AOT currently supports only i64 forms of `+-` and `--`. The AOT compiler must reject unsupported medal/Obscura wrappers rather than erase their semantics.
+Implemented: Python reference parser, tree-walk runtime and static type checker.
+Bytecode VM, native C17 parser, Typed IR lowering and self-hosted compiler support
+are not claimed here. Those paths must pass equivalent conformance before
+advertising MORPH support. See [the MORPH contract](REAPER_MORPH_ROLE_SYSTEM_V1.md).
