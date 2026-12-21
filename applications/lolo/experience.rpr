@@ -1,0 +1,48 @@
+# LoLo experience layer — delivery truth, retry and attachment policy.
+# No network transport or outbound message is performed here.
+
+export craft delivery_attempt(consent, recipient_allowed, content_allowed, retryable, attempts, max_attempts) {
+    when consent {
+        when recipient_allowed {
+            when content_allowed {
+                when attempts < 0 { yield "INVALID_ATTEMPT_COUNTER" } otherwise {
+                    when max_attempts <= 0 { yield "RETRY_DISABLED" } otherwise {
+                        when attempts >= max_attempts { yield "RETRY_LIMIT_REACHED" } otherwise {
+                            when retryable { yield "READY_FOR_APPROVED_TRANSPORT" } otherwise { yield "MANUAL_REVIEW_REQUIRED" }
+                        }
+                    }
+                }
+            } otherwise { yield "CONTENT_POLICY_BLOCK" }
+        } otherwise { yield "RECIPIENT_BLOCKED" }
+    } otherwise { yield "CONSENT_REQUIRED" }
+}
+
+export craft delivery_receipt(adapter_accepted, remote_acknowledged, permanent_failure) {
+    when remote_acknowledged { yield "DELIVERED_CONFIRMED" } otherwise {
+        when permanent_failure { yield "FAILED_PERMANENT" } otherwise {
+            when adapter_accepted { yield "SUBMITTED_UNCONFIRMED" } otherwise { yield "NOT_SUBMITTED" }
+        }
+    }
+}
+
+export craft attachment_policy(is_local, size_bytes, size_limit, user_approved) {
+    when is_local {
+        when size_bytes < 0 { yield "INVALID_SIZE" } otherwise {
+            when size_limit <= 0 { yield "ATTACHMENTS_DISABLED" } otherwise {
+                when size_bytes > size_limit { yield "SIZE_LIMIT_EXCEEDED" } otherwise {
+                    when user_approved { yield "READY_FOR_TRANSFER_ADAPTER" } otherwise { yield "USER_APPROVAL_REQUIRED" }
+                }
+            }
+        }
+    } otherwise { yield "LOCAL_SOURCE_REQUIRED" }
+}
+
+export craft conversation_visibility(is_blocked, is_muted, unread_count) {
+    when is_blocked { yield "BLOCKED" } otherwise {
+        when unread_count < 0 { yield "INVALID_UNREAD_COUNT" } otherwise {
+            when is_muted { yield "MUTED" } otherwise {
+                when unread_count > 0 { yield "UNREAD" } otherwise { yield "READ" }
+            }
+        }
+    }
+}
