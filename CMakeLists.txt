@@ -201,10 +201,16 @@ target_include_directories(reaper_lineage PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/inc
 add_library(reaper_architecture STATIC src/architecture.c)
 target_include_directories(reaper_architecture PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
+target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+add_library(reaper_intent STATIC src/intent.c)
+target_include_directories(reaper_intent PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
 set(_reaper_static_leaf_targets
     reaper_locale_tag reaper_capability_suite reaper_realization reaper_hardware
     reaper_system_features reaper_evolution reaper_lineage
-    reaper_architecture reaper_snapshot_audit
+    reaper_architecture reaper_snapshot_audit reaper_intent
 )
 set_target_properties(${_reaper_static_leaf_targets} PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
@@ -226,7 +232,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_realization reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
+target_link_libraries(reaper_core PUBLIC reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_intent)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -616,6 +622,11 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-execution-trace-tests PRIVATE reaper_execution_trace)
  add_test(NAME native-execution-trace COMMAND reaper-execution-trace-tests)
 
+ add_executable(reaper-intent-tests tests/test_intent.c)
+ target_link_libraries(reaper-intent-tests PRIVATE reaper_intent)
+ reaper_enable_native_test_assertions(reaper-intent-tests)
+ add_test(NAME native-intent-framework COMMAND reaper-intent-tests)
+
  add_executable(reaper-music-genre-tests tests/test_music_genre.c)
  target_link_libraries(reaper-music-genre-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-music-genre-tests)
@@ -774,5 +785,5 @@ install(TARGETS reaper_ffi_shared
 install(TARGETS reaper_platform_runtime ARCHIVE DESTINATION lib)
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
-install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
-install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/akira_world.h DESTINATION include/reaper)
+install(TARGETS reaper_intent ARCHIVE DESTINATION lib)
+install(FILES include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/intent.h DESTINATION include/reaper)

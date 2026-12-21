@@ -28,6 +28,9 @@ class SelfHostingBootstrapTests(unittest.TestCase):
     def test_reaper_compiler_core_runs_on_the_reference_runtime(self) -> None:
         self._run_selfhost_program("selfhost/compiler_core.rpr", "SELFHOST_COMPILER_CORE_OK")
 
+    def test_reaper_intent_framework_runs_on_the_reference_runtime(self) -> None:
+        self._run_selfhost_program("selfhost/intent_framework.rpr", "SELFHOST_INTENT_FRAMEWORK_OK")
+
 
     def test_reaper_written_token_stream_runs_on_the_reference_runtime(self) -> None:
         self._run_selfhost_program("selfhost/token_stream.rpr", "SELFHOST_TOKEN_STREAM_OK")
