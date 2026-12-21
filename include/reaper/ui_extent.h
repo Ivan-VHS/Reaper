@@ -40,6 +40,12 @@ int reaper_ui_clamp_range(double minimum, double maximum, double value, double s
 int reaper_ui_scale_value(double value, double factor, double minimum, double maximum, double *resolved);
 int reaper_ui_extent_overflow(double viewport_width, double viewport_height, double content_width, double content_height, ReaperUiOverflow *overflow);
 
+/* Center an aspect-constrained surface inside a viewport; preserve output on failure. */
+int reaper_ui_aspect_fit(double viewport_width, double viewport_height,
+                         double aspect_width, double aspect_height,
+                         double minimum_width, double minimum_height,
+                         ReaperUiRect *fitted);
+
 /* Rectangles use a half-open right/bottom edge: [x, x + width) x [y, y + height). */
 int reaper_ui_rect_contains(const ReaperUiRect *rect, double x, double y, int *contains);
 
@@ -52,6 +58,16 @@ int reaper_ui_breakpoint_for_width(double viewport_width, ReaperUiBreakpoint *br
 
 /* Plan a stable, row-major grid. Without wrapping, columns equals item_count. */
 int reaper_ui_grid_plan(size_t item_count, double minimum_item_width, double gap, double available_width, int allow_wrap, size_t *columns, size_t *rows, int *horizontal_overflow);
+
+/* Snap to the nearest grid coordinate. Half-step ties move toward +infinity. */
+int reaper_ui_snap_coordinate(double value, double origin, double grid_step, double *snapped);
+
+/* WCAG 2.x contrast ratio for strict #RRGGBB sRGB colors (range 1:1 to 21:1). */
+int reaper_ui_contrast_ratio(const char *foreground_hex, const char *background_hex, double *ratio);
+int reaper_ui_contrast_meets(const char *foreground_hex, const char *background_hex, double minimum_ratio, int *meets);
+
+/* The caller chooses the applicable minimum target dimensions. */
+int reaper_ui_target_size_meets_minimum(double width, double height, double minimum_width, double minimum_height, int *meets);
 
 #ifdef __cplusplus
 }
