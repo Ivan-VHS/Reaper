@@ -1,0 +1,610 @@
+/* Reaper browser host bridge template. Generated application code never supplies JavaScript. */
+(function (global) {
+  "use strict";
+
+  const PLAN_SCHEMA = "reaper.web.render-plan.v1";
+  const EVENT_NAMES = Object.freeze({
+    click: "click", input: "input", change: "change", submit: "submit",
+    focus: "focus", blur: "blur", key_down: "keydown", key_up: "keyup",
+    pointer_down: "pointerdown", pointer_up: "pointerup"
+  });
+  const TAGS = Object.freeze({
+    screen: "main", stack: "div", row: "div", grid: "div",
+    text: "span", heading: "h2", button: "button", input: "input",
+    form: "form", image: "img", link: "a", list: "ul",
+    list_item: "li", canvas: "canvas", component: "div", slot: "div",
+    divider: "hr", modal: "dialog", menu: "nav", menu_item: "button",
+    table: "table", table_row: "tr", table_cell: "td"
+  });
+  const PROPERTY_NAMES = new Set([
+    "text", "label", "value", "placeholder", "alt", "url", "name",
+    "input_type", "disabled", "checked", "required", "multiple",
+    "selected", "visible", "component", "accessible_name", "role",
+    "min", "max", "step", "tab_index", "busy", "expanded", "pressed"
+  ]);
+  const STYLE_NAMES = new Set([
+    "layout", "direction", "align", "justify", "gap", "padding",
+    "width", "height", "min_width", "max_width", "surface", "ink",
+    "font_scale", "font_weight", "corner", "border", "overflow",
+    "motion", "opacity", "display", "position", "grid_columns",
+    "grid_rows", "z_index"
+  ]);
+  const SURFACES = Object.freeze({
+    canvas: "var(--rpr-color-canvas)",
+    panel: "var(--rpr-color-panel)",
+    raised: "var(--rpr-color-raised)",
+    inset: "var(--rpr-color-inset)",
+    "action.primary": "var(--rpr-color-action-primary)",
+    "action.secondary": "var(--rpr-color-action-secondary)"
+  });
+  const INKS = Object.freeze({
+    "text.primary": "var(--rpr-color-text-primary)",
+    "text.secondary": "var(--rpr-color-text-secondary)",
+    "text.muted": "var(--rpr-color-text-muted)",
+    "text.inverse": "var(--rpr-color-text-inverse)",
+    "text.on_action": "var(--rpr-color-text-on-action)"
+  });
+  const TOKEN_VALUES = Object.freeze({
+    layout: new Set(["flow", "block", "flex", "grid"]),
+    direction: new Set(["row", "column"]),
+    align: new Set(["start", "center", "end", "stretch", "baseline"]),
+    justify: new Set(["start", "center", "end", "space_between", "space_around", "space_evenly"]),
+    border: new Set(["none", "subtle", "strong", "focus"]),
+    overflow: new Set(["visible", "hidden", "clip", "auto", "scroll"]),
+    motion: new Set(["none", "standard", "emphasized"]),
+    display: new Set(["block", "inline", "flex", "grid", "none"]),
+    position: new Set(["static", "relative", "absolute", "fixed", "sticky"])
+  });
+  const TOKEN_CSS = Object.freeze({
+    surface: SURFACES,
+    ink: INKS,
+    border: {
+      none: "transparent",
+      subtle: "var(--rpr-color-border-subtle)",
+      strong: "var(--rpr-color-border-strong)",
+      focus: "var(--rpr-color-focus)"
+    }
+  });
+
+  function fail(message) {
+    throw new TypeError("Reaper web host: " + message);
+  }
+
+  function isRecordList(value) {
+    return Array.isArray(value);
+  }
+
+  function safeNodeId(value) {
+    return typeof value === "string" &&
+      value.length > 0 && value.length <= 128 &&
+      /^[A-Za-z0-9][A-Za-z0-9_.:-]*$/.test(value);
+  }
+
+  function safeHandler(value) {
+    return typeof value === "string" &&
+      /^[A-Za-z_][A-Za-z0-9_]*$/.test(value);
+  }
+
+  function safeRoute(value) {
+    return typeof value === "string" &&
+      value.length > 0 && value.length <= 2048 &&
+      value[0] === "/" && value[1] !== "/" &&
+      !/[\u0000-\u0020\\]/.test(value);
+  }
+
+  function safeUrl(value) {
+    if (typeof value !== "string" || value.length === 0 ||
+        value.length > 4096 || /[\u0000-\u0020\u007f\\]/.test(value)) {
+      return false;
+    }
+    if (value.startsWith("/") && !value.startsWith("//")) return true;
+    if (value.startsWith("./") || value.startsWith("../") ||
+        value.startsWith("#") || value.startsWith("?")) return true;
+    try {
+      const parsed = new URL(value, global.document.baseURI);
+      return ["http:", "https:", "mailto:", "tel:"].includes(parsed.protocol);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function numeric(value, min, max, integer) {
+    return typeof value === "number" && Number.isFinite(value) &&
+      value >= min && value <= max && (!integer || Number.isInteger(value));
+  }
+
+  function validateProperty(key, value, role) {
+    if (!PROPERTY_NAMES.has(key)) fail("unknown property " + key);
+    switch (key) {
+      case "text":
+      case "label":
+      case "placeholder":
+      case "alt":
+      case "name":
+      case "component":
+      case "accessible_name":
+      case "role":
+        if (typeof value !== "string" || value.length > 65535) fail("invalid text property " + key);
+        break;
+      case "title":
+        if (typeof value !== "string" || value.length > 4096) fail("invalid title");
+        break;
+      case "url":
+        if (!safeUrl(value)) fail("unsafe URL");
+        if (role === "link" || role === "image") break;
+        fail("URL property is not valid on this component");
+        break;
+      case "input_type":
+        if (role !== "input" || ![
+          "text", "search", "email", "password", "number", "tel", "url",
+          "checkbox", "radio", "date", "time", "submit", "reset", "button"
+        ].includes(value)) fail("unsupported input type");
+        break;
+      case "disabled":
+      case "checked":
+      case "required":
+      case "multiple":
+      case "selected":
+      case "visible":
+      case "busy":
+      case "expanded":
+      case "pressed":
+        if (typeof value !== "boolean") fail("property " + key + " must be boolean");
+        break;
+      case "value":
+        if (!(typeof value === "string" && value.length <= 65535) &&
+            !(typeof value === "number" && Number.isFinite(value))) {
+          fail("invalid value property");
+        }
+        break;
+      case "min":
+      case "max":
+      case "step":
+      case "tab_index":
+        if (!numeric(value, -2147483648, 2147483647, false) ||
+            (key === "step" && value <= 0)) fail("invalid numeric property " + key);
+        break;
+      default:
+        break;
+    }
+  }
+
+  function styleToken(key, value) {
+    if (key in TOKEN_VALUES) {
+      if (typeof value !== "string" || !TOKEN_VALUES[key].has(value)) {
+        fail("invalid token for style " + key);
+      }
+      return value;
+    }
+    if (key === "surface" || key === "ink") {
+      const values = TOKEN_CSS[key];
+      if (typeof value !== "string" || !(value in values)) fail("unknown " + key + " token");
+      return values[value];
+    }
+    return null;
+  }
+
+  function setNumberStyle(element, key, value) {
+    const limits = {
+      gap: [0, 4096], padding: [0, 4096], width: [0, 100000],
+      height: [0, 100000], min_width: [0, 100000], max_width: [0, 100000],
+      font_scale: [0.25, 8], font_weight: [100, 900],
+      corner: [0, 256], opacity: [0, 1], grid_columns: [1, 64],
+      grid_rows: [1, 64], z_index: [-100000, 100000]
+    };
+    const range = limits[key];
+    if (!range || !numeric(value, range[0], range[1],
+        key === "font_weight" || key === "grid_columns" ||
+        key === "grid_rows" || key === "z_index")) {
+      fail("invalid numeric style " + key);
+    }
+    if (key === "font_weight" && value % 100 !== 0) fail("font_weight must use 100-step values");
+    if (key === "font_scale") element.style.setProperty("--rpr-font-scale", String(value));
+    else if (key === "gap" || key === "padding" || key === "width" ||
+             key === "height" || key === "min_width" || key === "max_width" ||
+             key === "corner") {
+      const cssKey = {
+        gap: "--rpr-gap", padding: "--rpr-padding", width: "--rpr-width",
+        height: "--rpr-height", min_width: "--rpr-min-width",
+        max_width: "--rpr-max-width", corner: "--rpr-corner"
+      }[key];
+      element.style.setProperty(cssKey, value + "px");
+    } else {
+      element.style.setProperty({
+        font_weight: "--rpr-font-weight", opacity: "--rpr-opacity",
+        grid_columns: "--rpr-grid-columns", grid_rows: "--rpr-grid-rows",
+        z_index: "--rpr-z-index"
+      }[key], String(value));
+    }
+  }
+
+  function applyStyle(element, key, value) {
+    if (!STYLE_NAMES.has(key)) fail("unknown semantic style " + key);
+    const token = styleToken(key, value);
+    if (token !== null) {
+      if (key === "layout") element.dataset.rprLayout = token;
+      else if (key === "direction") element.style.flexDirection = token;
+      else if (key === "align") element.style.alignItems = token === "start" ? "flex-start" :
+        token === "end" ? "flex-end" : token;
+      else if (key === "justify") element.style.justifyContent = token.replaceAll("_", "-").replace("space-between", "space-between");
+      else if (key === "surface") element.style.setProperty("--rpr-surface", token);
+      else if (key === "ink") element.style.setProperty("--rpr-ink", token);
+      else if (key === "border") element.style.setProperty("--rpr-border", token);
+      else if (key === "overflow") element.style.overflow = token;
+      else if (key === "motion") element.dataset.rprMotion = token;
+      else if (key === "display") element.style.display = token;
+      else if (key === "position") element.style.position = token;
+      return;
+    }
+    if (typeof value === "number") {
+      setNumberStyle(element, key, value);
+      return;
+    }
+    if (key === "width" || key === "height" || key === "min_width" || key === "max_width") {
+      const allowed = ["auto", "full", "fit", "min-content", "max-content"];
+      if (!allowed.includes(value)) fail("unsupported dimension token");
+      element.style.setProperty({
+        width: "--rpr-width", height: "--rpr-height",
+        min_width: "--rpr-min-width", max_width: "--rpr-max-width"
+      }[key], value === "full" ? "100%" : value === "fit" ? "fit-content" : value);
+      return;
+    }
+    fail("unsupported style value");
+  }
+
+  function applyProperty(element, role, key, value) {
+    validateProperty(key, value, role);
+    switch (key) {
+      case "text":
+        element.textContent = value;
+        break;
+      case "label":
+      case "accessible_name":
+        element.setAttribute("aria-label", value);
+        break;
+      case "url":
+        if (role === "link") element.setAttribute("href", value);
+        else if (role === "image") {
+          element.setAttribute("src", value);
+          element.setAttribute("decoding", "async");
+          element.setAttribute("loading", "lazy");
+        }
+        break;
+      case "input_type":
+        element.setAttribute("type", value);
+        break;
+      case "visible":
+        element.hidden = !value;
+        break;
+      case "busy":
+        element.setAttribute("aria-busy", String(value));
+        break;
+      case "expanded":
+        element.setAttribute("aria-expanded", String(value));
+        break;
+      case "pressed":
+        element.setAttribute("aria-pressed", String(value));
+        break;
+      case "selected":
+        if ("selected" in element) element.selected = value;
+        element.setAttribute("aria-selected", String(value));
+        break;
+      case "value":
+        if ("value" in element) element.value = String(value);
+        else element.setAttribute("data-rpr-value", String(value));
+        break;
+      case "disabled":
+      case "checked":
+      case "required":
+      case "multiple":
+        if (key in element) element[key] = value;
+        if (value) element.setAttribute(key, "");
+        else element.removeAttribute(key);
+        break;
+      case "min":
+      case "max":
+      case "step":
+      case "tab_index":
+        element.setAttribute(key === "tab_index" ? "tabindex" : key, String(value));
+        break;
+      case "placeholder":
+      case "alt":
+      case "name":
+      case "title":
+      case "component":
+        element.setAttribute(key === "component" ? "data-rpr-component" : key, value);
+        break;
+      case "role":
+        element.setAttribute("role", value);
+        break;
+      default:
+        break;
+    }
+  }
+
+  function validatePlan(plan, dispatch) {
+    if (!isRecordList(plan) || plan.length !== 6 ||
+        plan[0] !== PLAN_SCHEMA || typeof plan[1] !== "string" ||
+        !Array.isArray(plan[2]) || !Array.isArray(plan[3]) ||
+        !Array.isArray(plan[4]) || !Array.isArray(plan[5])) {
+      fail("invalid or unsupported render plan");
+    }
+    const instructions = plan[2];
+    if (instructions.length === 0 || instructions.length > 262144) fail("instruction limit exceeded");
+    const nodes = new Map();
+    const parentByChild = new Map();
+    const routePaths = new Set();
+    let rootId = null;
+    let hasGlobalStyle = false;
+
+    for (const instruction of instructions) {
+      if (!Array.isArray(instruction) || typeof instruction[0] !== "string") fail("invalid instruction shape");
+      switch (instruction[0]) {
+        case "set_global_style":
+          if (hasGlobalStyle || instruction.length !== 2 || !Array.isArray(instruction[1])) fail("invalid global style");
+          hasGlobalStyle = true;
+          break;
+        case "create_node":
+          if (instruction.length !== 3 || !safeNodeId(instruction[1]) || !(instruction[2] in TAGS) ||
+              nodes.has(instruction[1])) fail("invalid or duplicate node");
+          nodes.set(instruction[1], { role: instruction[2], properties: [], styles: [], handlers: [] });
+          if (rootId === null) rootId = instruction[1];
+          break;
+        case "set_property": {
+          if (instruction.length !== 4 || !nodes.has(instruction[1])) fail("invalid property target");
+          const node = nodes.get(instruction[1]);
+          validateProperty(instruction[2], instruction[3], node.role);
+          if (node.properties.includes(instruction[2])) fail("duplicate node property");
+          node.properties.push(instruction[2]);
+          break;
+        }
+        case "set_style": {
+          if (instruction.length !== 4 || !nodes.has(instruction[1])) fail("invalid style target");
+          const node = nodes.get(instruction[1]);
+          if (!STYLE_NAMES.has(instruction[2]) || node.styles.includes(instruction[2])) fail("invalid or duplicate style");
+          // Validate style against a detached node after checking the fixed property/token vocabulary.
+          node.styles.push(instruction[2]);
+          break;
+        }
+        case "bind_event": {
+          if (instruction.length !== 4 || !nodes.has(instruction[1]) ||
+              !(instruction[2] in EVENT_NAMES) || !safeHandler(instruction[3])) fail("invalid event binding");
+          if (nodes.get(instruction[1]).handlers.includes(instruction[2])) fail("duplicate event binding");
+          if (typeof dispatch !== "function") fail("event handlers require an explicit Reaper dispatcher");
+          nodes.get(instruction[1]).handlers.push(instruction[2]);
+          break;
+        }
+        case "append_child": {
+          if (instruction.length !== 3 || !nodes.has(instruction[1]) || !nodes.has(instruction[2]) ||
+              instruction[1] === instruction[2] || parentByChild.has(instruction[2])) fail("invalid child attachment");
+          parentByChild.set(instruction[2], instruction[1]);
+          break;
+        }
+        case "bind_signal":
+          if (instruction.length !== 4 || typeof instruction[1] !== "string" ||
+              !nodes.has(instruction[2]) || !PROPERTY_NAMES.has(instruction[3])) fail("invalid signal binding");
+          break;
+        case "register_route":
+          if (instruction.length !== 3 || !safeRoute(instruction[1]) ||
+              !nodes.has(instruction[2]) || routePaths.has(instruction[1])) fail("invalid route");
+          routePaths.add(instruction[1]);
+          break;
+        default:
+          fail("unknown render opcode " + instruction[0]);
+      }
+    }
+
+    if (!hasGlobalStyle || rootId === null) fail("render plan has no global style or root node");
+    if (parentByChild.has(rootId) || parentByChild.size !== nodes.size - 1) fail("render tree must have exactly one root");
+    for (const nodeId of nodes.keys()) {
+      if (nodeId === rootId) continue;
+      let parent = parentByChild.get(nodeId);
+      const seen = new Set([nodeId]);
+      while (parent !== undefined) {
+        if (seen.has(parent)) fail("render tree contains a cycle");
+        seen.add(parent);
+        parent = parentByChild.get(parent);
+      }
+    }
+    const referencedSignals = new Set(plan[3].map(signal => Array.isArray(signal) ? signal[0] : ""));
+    for (const binding of plan[4]) {
+      if (!Array.isArray(binding) || binding.length !== 4 ||
+          binding[0] !== "reaper.web.binding.v1" || !referencedSignals.has(binding[1]) ||
+          !nodes.has(binding[2]) || !PROPERTY_NAMES.has(binding[3])) fail("invalid signal binding reference");
+    }
+    for (const route of plan[5]) {
+      if (!Array.isArray(route) || route.length !== 3 ||
+          route[0] !== "reaper.web.route.v1" || !safeRoute(route[1]) ||
+          !nodes.has(route[2])) fail("invalid route descriptor");
+    }
+    return { instructions, nodes, parentByChild, rootId };
+  }
+
+  function mount(container, plan, options) {
+    if (!container || typeof container.replaceChildren !== "function") fail("mount target must be a DOM element");
+    const settings = options || {};
+    const dispatch = settings.dispatch;
+    const validated = validatePlan(plan, dispatch);
+    const document = container.ownerDocument;
+    const fragment = document.createDocumentFragment();
+    const elements = new Map();
+    const eventCleanups = [];
+    const signals = new Map();
+    const signalBindings = new Map();
+    const routes = new Map();
+    let resizeObserver = null;
+    let active = true;
+
+    for (const [nodeId, descriptor] of validated.nodes) {
+      const element = document.createElement(TAGS[descriptor.role]);
+      element.dataset.rprNode = nodeId;
+      element.dataset.rprRole = descriptor.role;
+      if (descriptor.role === "button" || descriptor.role === "menu_item") element.type = "button";
+      if (descriptor.role === "screen") element.classList.add("rpr-app-screen");
+      if (descriptor.role === "row" || descriptor.role === "grid" || descriptor.role === "stack") {
+        element.dataset.rprLayout = descriptor.role === "stack" ? "flow" : descriptor.role;
+      }
+      elements.set(nodeId, element);
+    }
+
+    function setSignalValue(signalId, value) {
+      const targets = signalBindings.get(signalId) || [];
+      for (const target of targets) applyProperty(elements.get(target.nodeId), target.role, target.property, value);
+    }
+
+    function setResponsiveWidth(width) {
+      const viewport = width < 640 ? "compact" : width < 1024 ? "medium" : "wide";
+      for (const element of elements.values()) element.dataset.rprViewport = viewport;
+    }
+
+    try {
+      for (const instruction of validated.instructions) {
+        switch (instruction[0]) {
+          case "set_global_style":
+            for (const entry of instruction[1]) {
+              if (!Array.isArray(entry) || entry.length !== 2) fail("invalid global style entry");
+              applyStyle(elements.get(validated.rootId), entry[0], entry[1]);
+            }
+            break;
+          case "set_property":
+            applyProperty(elements.get(instruction[1]), validated.nodes.get(instruction[1]).role,
+              instruction[2], instruction[3]);
+            break;
+          case "set_style":
+            applyStyle(elements.get(instruction[1]), instruction[2], instruction[3]);
+            break;
+          case "bind_event": {
+            const element = elements.get(instruction[1]);
+            const eventName = EVENT_NAMES[instruction[2]];
+            const handler = instruction[3];
+            const listener = function (event) {
+              if (instruction[2] === "submit") event.preventDefault();
+              const payload = {
+                value: "value" in event.currentTarget ? event.currentTarget.value : null,
+                checked: "checked" in event.currentTarget ? event.currentTarget.checked : null,
+                key: typeof event.key === "string" ? event.key : null,
+                x: Number.isFinite(event.clientX) ? event.clientX : null,
+                y: Number.isFinite(event.clientY) ? event.clientY : null,
+                button: Number.isFinite(event.button) ? event.button : null
+              };
+              dispatch({ handler, nodeId: instruction[1], kind: instruction[2], payload });
+            };
+            element.addEventListener(eventName, listener);
+            eventCleanups.push(() => element.removeEventListener(eventName, listener));
+            break;
+          }
+          case "append_child":
+            elements.get(instruction[1]).appendChild(elements.get(instruction[2]));
+            break;
+          case "bind_signal": {
+            const signalId = instruction[1];
+            const target = {
+              nodeId: instruction[2],
+              role: validated.nodes.get(instruction[2]).role,
+              property: instruction[3]
+            };
+            if (!signalBindings.has(signalId)) signalBindings.set(signalId, []);
+            signalBindings.get(signalId).push(target);
+            break;
+          }
+          case "register_route":
+            routes.set(instruction[1], instruction[2]);
+            break;
+          case "create_node":
+            break;
+          default:
+            fail("unhandled render instruction");
+        }
+      }
+
+      for (const signal of plan[3]) {
+        if (!Array.isArray(signal) || signal.length !== 5 || typeof signal[0] !== "string") {
+          fail("invalid signal descriptor");
+        }
+        signals.set(signal[0], signal[2]);
+      }
+      for (const [signalId, value] of signals) setSignalValue(signalId, value);
+      fragment.appendChild(elements.get(validated.rootId));
+      container.replaceChildren(fragment);
+
+      const rootElement = elements.get(validated.rootId);
+      setResponsiveWidth(rootElement.getBoundingClientRect().width || container.getBoundingClientRect().width);
+      if (typeof global.ResizeObserver === "function") {
+        resizeObserver = new global.ResizeObserver(entries => {
+          for (const entry of entries) setResponsiveWidth(entry.contentRect.width);
+        });
+        resizeObserver.observe(rootElement);
+      }
+
+      function navigate(path, pushHistory) {
+        if (!active || !routes.has(path)) return false;
+        for (const [routePath, nodeId] of routes) {
+          const element = elements.get(nodeId);
+          element.hidden = routePath !== path;
+        }
+        rootElement.dataset.rprRoute = path;
+        if (pushHistory && global.history && typeof global.history.pushState === "function") {
+          global.history.pushState({ reaperRoute: path }, "", path);
+        }
+        return true;
+      }
+
+      const popstate = function () {
+        const path = global.location && global.location.pathname;
+        if (!navigate(path, false) && routes.size > 0) navigate(routes.keys().next().value, false);
+      };
+      global.addEventListener("popstate", popstate);
+      for (const element of elements.values()) {
+        if (element.tagName.toLowerCase() === "a") {
+          const listener = function (event) {
+            const path = element.getAttribute("href");
+            if (path && routes.has(path)) {
+              event.preventDefault();
+              navigate(path, true);
+            }
+          };
+          element.addEventListener("click", listener);
+          eventCleanups.push(() => element.removeEventListener("click", listener));
+        }
+      }
+      if (routes.size > 0) {
+        const initial = routes.has(global.location && global.location.pathname)
+          ? global.location.pathname : routes.keys().next().value;
+        navigate(initial, false);
+      }
+
+      return Object.freeze({
+        root: rootElement,
+        nodes: elements,
+        setSignal(signalId, value) {
+          if (!active || !signals.has(signalId)) return false;
+          signals.set(signalId, value);
+          setSignalValue(signalId, value);
+          return true;
+        },
+        navigate(path) {
+          return navigate(path, true);
+        },
+        unmount() {
+          if (!active) return;
+          active = false;
+          if (resizeObserver) resizeObserver.disconnect();
+          eventCleanups.forEach(cleanup => cleanup());
+          global.removeEventListener("popstate", popstate);
+          container.replaceChildren();
+        }
+      });
+    } catch (error) {
+      if (resizeObserver) resizeObserver.disconnect();
+      eventCleanups.forEach(cleanup => cleanup());
+      throw error;
+    }
+  }
+
+  global.ReaperWeb = Object.freeze({
+    version: 1,
+    planSchema: PLAN_SCHEMA,
+    mount,
+    isSafeUrl: safeUrl
+  });
+})(typeof window !== "undefined" ? window : globalThis);
