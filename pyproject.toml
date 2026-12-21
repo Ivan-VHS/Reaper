@@ -50,6 +50,7 @@ reaper-oplage-gpu-audit = "reaper.gpu_telemetry:main"
 kontexa = "kontexa.server:main"
 [project.gui-scripts]
 reaper-studio = "reaper.desktop:main"
+reaper-retro = "reaper.retro_studio:main"
 
 [tool.setuptools]
 packages = ["reaper", "reaper.apps", "reaper.kora", "reaper.harvest_bundle", "kontexa"]
