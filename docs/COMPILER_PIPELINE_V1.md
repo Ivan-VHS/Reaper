@@ -39,6 +39,7 @@ The current end-to-end compiler accepts:
 - `emit expression` observable output operations;
 - signed-64-bit integer literals in the positive literal range;
 - text, boolean and unit literals as values;
+- native C17 emission of text constants, immutable/mutable text bindings and `emit` with C-literal escaping (runtime concatenation/indexing remain unsupported);
 - integer +, -, *, // and % expressions;
 - scalar comparisons ==, !=, <, <=, >, >= over same-type i64 or bool operands;
 - `when`/`otherwise` and `loop while` control flow;
@@ -51,7 +52,7 @@ The current end-to-end compiler accepts:
 
 Names resolve in declaration order. Declarations inside a conditional or loop block are local to that block and do not escape it; shadowing an existing name is currently rejected. Binding types are inferred from their initializer. Assignment requires a mutable binding and an exact type match; there are no implicit numeric conversions in this slice.
 
-This is an experimental execution slice, not the full language. Imports/exports, `each` over runtime collections or ranges, dynamic calls, indirect/function-value calls, aggregate values other than fixed `Array<i64>`, text operations, closures, variadic functions and more than six function parameters remain unsupported. `match` patterns are scalar literals only; guards, ranges, destructuring and value-producing match expressions are not implemented. `defer` bodies cannot themselves `yield`, `break` or `continue`. Function parameters and return values are `i64`; every function must statically yield on all recognized paths. Decimal literals remain outside this native compiler slice. A recognized token or parsed AST node does not imply support by every backend.
+The parser recognizes a wider grammar than this compiler backend. Syntax such as functions, calls, lists, `each`, imports and exports is rejected by semantic lowering with an explicit unsupported-feature diagnostic. `when` / `otherwise` and `loop while` are supported control-flow forms in this slice. `yield` is rejected at module scope because the language only permits it inside `craft` functions, and function lowering is not part of this pipeline slice. Decimal literals are also rejected for this backend. A recognized token or parsed AST node does not imply executable compiler support.
 
 ## Stage contracts
 
@@ -114,6 +115,6 @@ compile_source constructs and verifies IR. For function-bearing modules the `rea
 
 ## Explicitly not implemented
 
-The Reaper-authored VM executes verified scalar CFGs, inline fixed `Array<i64>` values, bounds-checked array reads, function frames and recursive direct calls. The x86-64 System V backend emits corresponding assembly for those same IR operations, with stack-resident values, up to six `i64` register arguments, function prologues/returns, array backing cells and bounds traps. The backend is a source emitter, not a native object writer: register allocation, relocations, symbol tables, ELF/PE/Mach-O/COFF writers, linking and loading, DAK DABI64, Windows x64 and other architectures are not implemented. The C17 emitter remains a separate bounded backend and is not the lowering path for the new v2 VM/native slices. Text values and general aggregates remain unsupported.
+This increment adds no instruction selection, target machine IR, register allocation, spilling, x86_64/ARM64/RISC-V encoding, ELF/PE/Mach-O/COFF writers, relocations, symbol resolution, static/dynamic linking, executable loading or target runtime ABI. Generated C17 is compiled by a host toolchain; that is not Reaper-native machine-code generation or proof of cross-target ABI conformance. The C17 emitter accepts i64/bool/text constants, scalar arithmetic/comparisons, typed slots, branches, loops, integer/bool emit and bounded text emit. Text literals and bindings are represented as C string pointers; runtime text concatenation/indexing and aggregates still fail closed.
 
 The next compiler gates are: canonical UTF-8 byte spans and source maps; richer function signatures, function values, indirect calls and closures; general collections and aggregate ABI rules; dominance and branch-sensitive SSA/phi; effect-aware CFG optimization; typed target-independent machine IR; register allocation; and native object emission/linking/loading behind independently qualified ABI contracts.

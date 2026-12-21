@@ -1,6 +1,6 @@
 # Reaper compiler pipeline v1.
-# Supported executable slice: integer literals, bindings, reassignment,
-# arithmetic (+, -, *, //, %) and emit.
+# Supported executable slice: integer and text literals, bindings, reassignment,
+# scalar arithmetic, comparisons, structured control flow and typed emit.
 # Source coordinates are bootstrap code-point offsets; UTF-8 byte spans are a
 # separate migration gate and are not claimed by this module.
 
@@ -1193,7 +1193,7 @@ craft compiler_lower_cfg_module(typed_module) {
             make value := lower_expression(node[6][0])
             when value[0] != "OK" { yield value }
             make slot := fresh_slot()
-            make allocated := append_instruction(compiler_instruction("alloc", slot, [], "slot:i64", span))
+            make allocated := append_instruction(compiler_instruction("alloc", slot, [], "slot:" ++ node[1][1], span))
             when allocated[0] != "OK" { yield allocated }
             change bindings := compiler_temp_bind(bindings, node[2], slot)
             make stored := append_instruction(compiler_instruction("store", slot, [value[1]], "unit", span))
@@ -1687,6 +1687,44 @@ craft compiler_c_i64(value) {
     yield "INT64_C(" ++ compiler_int_text(value) ++ ")"
 }
 
+craft compiler_c_type(type_name) {
+    when type_name == "text" or type_name == "slot:text" {
+        yield "const char *"
+    }
+    yield "int64_t"
+}
+
+craft compiler_c_string(value) {
+    vary result := "\""
+    vary index := 0
+    loop while index < size(value) {
+        make character := value[index]
+        when character == "\"" {
+            change result := result ++ "\\\""
+        } otherwise {
+            when character == "\\" {
+                change result := result ++ "\\\\"
+            } otherwise {
+                when character == "\n" {
+                    change result := result ++ "\\n"
+                } otherwise {
+                    when character == "\r" {
+                        change result := result ++ "\\r"
+                    } otherwise {
+                        when character == "\t" {
+                            change result := result ++ "\\t"
+                        } otherwise {
+                            change result := result ++ character
+                        }
+                    }
+                }
+            }
+        }
+        change index := index + 1
+    }
+    yield result ++ "\""
+}
+
 craft compiler_ir_value_type(module, value_name) {
     each block in module[3] {
         each instruction in block[1] {
@@ -1710,6 +1748,9 @@ craft compiler_c17_instruction(module, instruction) {
     make operands := instruction[2]
 
     when opcode == "alloc" {
+        when instruction[3] == "slot:text" {
+            yield ["OK", "    " ++ destination ++ " = NULL;\n"]
+        }
         yield ["OK", "    " ++ destination ++ " = 0;\n"]
     }
 
@@ -1722,7 +1763,10 @@ craft compiler_c17_instruction(module, instruction) {
             when operands[0] { change literal := "1" }
             yield ["OK", "    " ++ destination ++ " = " ++ literal ++ ";\n"]
         }
-        yield ["ERR", "RPR-E5002", "C17 backend currently emits i64 and bool constants only", 1, 1, instruction[3]]
+        when instruction[3] == "text" {
+            yield ["OK", "    " ++ destination ++ " = " ++ compiler_c_string(operands[0]) ++ ";\n"]
+        }
+        yield ["ERR", "RPR-E5002", "C17 backend supports i64, bool and text constants only", 1, 1, instruction[3]]
     }
 
     when opcode == "load" {
@@ -1753,8 +1797,11 @@ craft compiler_c17_instruction(module, instruction) {
     when opcode == "emit" {
         make operand_type := compiler_ir_value_type(module, operands[0])
         when operand_type[0] != "OK" { yield operand_type }
+        when operand_type[1] == "text" {
+            yield ["OK", "    if (fputs(" ++ operands[0] ++ ", stdout) == EOF || putchar('\\n') == EOF) return 3;\n"]
+        }
         when operand_type[1] != "i64" and operand_type[1] != "bool" {
-            yield ["ERR", "RPR-E5003", "native C17 emit currently supports i64 and bool values only", 1, 1, operand_type[1]]
+            yield ["ERR", "RPR-E5003", "native C17 emit supports i64, bool and text values only", 1, 1, operand_type[1]]
         }
         yield ["OK", "    if (printf(\"%lld\\n\", (long long)(" ++ operands[0] ++ ")) < 0) return 3;\n"]
     }
@@ -1784,12 +1831,15 @@ craft compiler_emit_c17(module, source_length) {
     }
 
     vary slots := []
+    vary slot_types := []
     vary temporaries := []
+    vary temporary_types := []
     each block in module[3] {
         each instruction in block[1] {
             when instruction[0] == "alloc" {
                 when not compiler_effect_has(slots, instruction[1]) {
                     change slots := push(slots, instruction[1])
+                    change slot_types := push(slot_types, instruction[3])
                 }
             }
             when instruction[0] == "const" or instruction[0] == "copy" or
@@ -1799,6 +1849,7 @@ craft compiler_emit_c17(module, source_length) {
                  instruction[0] == "compare" {
                 when not compiler_effect_has(temporaries, instruction[1]) {
                     change temporaries := push(temporaries, instruction[1])
+                    change temporary_types := push(temporary_types, instruction[3])
                 }
             }
         }
@@ -1833,11 +1884,15 @@ craft compiler_emit_c17(module, source_length) {
     change output := output ++ "    *out = r; return 1;\n}\n\n"
     change output := output ++ "int main(void) {\n"
 
-    each slot in slots {
-        change output := output ++ "    int64_t " ++ slot ++ ";\n"
+    vary declaration_index := 0
+    loop while declaration_index < size(slots) {
+        change output := output ++ "    " ++ compiler_c_type(slot_types[declaration_index]) ++ " " ++ slots[declaration_index] ++ ";\n"
+        change declaration_index := declaration_index + 1
     }
-    each temporary in temporaries {
-        change output := output ++ "    int64_t " ++ temporary ++ ";\n"
+    change declaration_index := 0
+    loop while declaration_index < size(temporaries) {
+        change output := output ++ "    " ++ compiler_c_type(temporary_types[declaration_index]) ++ " " ++ temporaries[declaration_index] ++ ";\n"
+        change declaration_index := declaration_index + 1
     }
 
     change output := output ++ "    goto L" ++ compiler_int_text(module[2]) ++ ";\n"
