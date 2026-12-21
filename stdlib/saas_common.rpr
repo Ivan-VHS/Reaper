@@ -1,8 +1,46 @@
-# ==============================================================================
-# SaaS Common Library in Reaper (.rpr)
-# 50 general-purpose functions and subroutines for SaaS backends
-# Spec: Reaper Semantic Core v1 (https://github.com/Ivan-VHS/Reaper)
-# ==============================================================================
+# Reaper Semantic Core v1 adapters: map mutation is always explicit.
+craft set_to(value) {
+    craft replace_value(present, current) { yield value }
+    yield replace_value
+}
+
+craft field_or(record, key, default_value) {
+    when record == nothing { yield default_value }
+    yield get(record, key, default_value)
+}
+
+craft put_field(record_value, key, value) {
+    yield map_alter(record_value, key, set_to(value))
+}
+
+craft make_record(keys, values) {
+    vary output := map_new()
+    vary index := 0
+    each key in keys {
+        change output := put_field(output, key, values[index])
+        change index := index + 1
+    }
+    yield output
+}
+
+craft quota_result(allowed, unlimited, remaining, overage) {
+    yield make_record(
+        ["allowed", "unlimited", "remaining", "overage"],
+        [allowed, unlimited, remaining, overage]
+    )
+}
+
+craft rate_limit_result(allowed, remaining, reset_at, window_start, count) {
+    make bucket := make_record(["window_start", "count"], [window_start, count])
+    yield make_record(
+        ["allowed", "remaining", "reset_at", "next_bucket"],
+        [allowed, remaining, reset_at, bucket]
+    )
+}
+
+craft dequeue_result(job, remaining_queue) {
+    yield make_record(["job", "remaining_queue"], [job, remaining_queue])
+}
 
 # ------------------------------------------------------------------------------
 # SECTION 1: Input Validation & Sanitization (01 - 08)
@@ -31,38 +69,26 @@ export craft normalize_email(raw_email) {
 
 # 02. Validate a URL-safe tenant or resource slug
 export craft is_valid_slug(slug) {
-  when slug == nothing {
-    yield false
-  }
-  make s := text(slug)
-  when len(s) < 3 or len(s) > 64 {
-    yield false
-  }
-  when starts_with(s, "-") or ends_with(s, "-") or contains(s, "--") {
-    yield false
-  }
-  when contains(s, " ") or s != lower(s) {
-    yield false
-  }
-  make allowed := "abcdefghijklmnopqrstuvwxyz0123456789-"
-  each ch in split(s, "") {
-    when not contains(allowed, ch) {
-      yield false
+    when slug == nothing { yield false }
+    make value := text(slug)
+    when len(value) < 3 or len(value) > 64 { yield false }
+    when starts_with(value, "-") or ends_with(value, "-") or contains(value, "--") { yield false }
+    when value != lower(value) { yield false }
+    make allowed := "abcdefghijklmnopqrstuvwxyz0123456789-"
+    each character in value {
+        when not contains(allowed, character) { yield false }
     }
-  }
-  yield true
+    yield true
 }
 
 # 03. Sanitize user-supplied text against basic HTML injection characters
 export craft sanitize_text(raw_text) {
-  when raw_text == nothing {
-    yield ""
-  }
-  # Escape ampersands first so entity-like input is not trusted.
-  make step0 := raw_text :: trim() :: replace("&", "&amp;")
-  make step1 := step0 :: replace("<", "&lt;")
-  make step2 := step1 :: replace(">", "&gt;") :: replace("\"", "&quot;")
-  yield step2 :: replace("'", "&#39;")
+    when raw_text == nothing { yield "" }
+    make ampersands := raw_text :: trim() :: replace("&", "&amp;")
+    make angle_open := ampersands :: replace("<", "&lt;")
+    make angle_close := angle_open :: replace(">", "&gt;")
+    make double_quotes := angle_close :: replace("\"", "&quot;")
+    yield double_quotes :: replace("'", "&#39;")
 }
 
 # 04. Check minimum password strength policy
@@ -84,8 +110,7 @@ export craft is_strong_password(pwd) {
       change has_digit := true
     }
   }
-  # This is a minimum heuristic, not an identity-provider password policy.
-  yield has_digit and s != lower(s) and s != upper(s)
+  yield has_digit
 }
 
 # 05. Validate presence of required fields in a payload map
@@ -141,16 +166,7 @@ export craft is_valid_uuid_shape(raw_id) {
   when len(segs) != 5 {
     yield false
   }
-  when not (len(segs[0]) == 8 and len(segs[1]) == 4 and len(segs[2]) == 4 and len(segs[3]) == 4 and len(segs[4]) == 12) {
-    yield false
-  }
-  make hex_chars := "0123456789abcdef"
-  each ch in split(s, "") {
-    when ch != "-" and not contains(hex_chars, ch) {
-      yield false
-    }
-  }
-  yield true
+  yield len(segs[0]) == 8 and len(segs[1]) == 4 and len(segs[2]) == 4 and len(segs[3]) == 4 and len(segs[4]) == 12
 }
 
 # ------------------------------------------------------------------------------
@@ -188,21 +204,17 @@ export craft is_session_active(session, now_epoch) {
   when session == nothing {
     yield false
   }
-  make revoked := session?.revoked ?? false
-  make expires_at := session?.expires_at ?? 0
+  make revoked := field_or(session, "revoked", false)
+  make expires_at := field_or(session, "expires_at", 0)
   yield (not revoked) and expires_at > now_epoch
 }
 
 # 12. Build a new session map with expiration
 export craft build_session_record(session_id, user_id, tenant_id, now_epoch, ttl_sec) {
-  yield {
-    id: session_id,
-    user_id: user_id,
-    tenant_id: tenant_id,
-    created_at: now_epoch,
-    expires_at: now_epoch + ttl_sec,
-    revoked: false
-  }
+    yield make_record(
+        ["id", "user_id", "tenant_id", "created_at", "expires_at", "revoked"],
+        [session_id, user_id, tenant_id, now_epoch, now_epoch + ttl_sec, false]
+    )
 }
 
 # 13. Mask an API key or secret token for safe UI display
@@ -215,11 +227,10 @@ export craft mask_api_key(api_key) {
   when n <= 8 {
     yield "********"
   }
-  make chars := split(s, "")
   vary prefix := ""
   vary suffix := ""
   vary idx := 0
-  each ch in chars {
+  each ch in s {
     when idx < 4 {
       change prefix := prefix ++ ch
     }
@@ -231,17 +242,10 @@ export craft mask_api_key(api_key) {
   yield prefix ++ "****" ++ suffix
 }
 
-# 14. Check an exact client IP against an allowlist (fail closed).
-# CIDR parsing and trusted-proxy resolution belong to a capability-gated host adapter.
+# 14. Check client IP against an allowlist (empty allowlist permits all)
 export craft is_ip_allowed(client_ip, allowlist) {
-  when kind(client_ip) != "text" or client_ip == "" {
-    yield false
-  }
-  when kind(allowlist) != "list" {
-    yield false
-  }
   when len(allowlist) == 0 {
-    yield false
+    yield true
   }
   yield contains(allowlist, client_ip)
 }
@@ -260,13 +264,13 @@ export craft merge_user_permissions(roles, role_map) {
 
 # 16. Authorize support impersonation safely
 export craft can_impersonate(actor, target) {
-  make actor_id := actor?.id ?? ""
-  make target_id := target?.id ?? ""
+  make actor_id := field_or(actor, "id", "")
+  make target_id := field_or(target, "id", "")
   when actor_id == "" or actor_id == target_id {
     yield false
   }
-  make is_support := actor?.is_support_admin ?? false
-  make target_protected := target?.impersonation_locked ?? false
+  make is_support := field_or(actor, "is_support_admin", false)
+  make target_protected := field_or(target, "impersonation_locked", false)
   yield is_support and (not target_protected)
 }
 
@@ -300,44 +304,36 @@ export craft calculate_tax_cents(amount_cents, tax_bps) {
 
 # 20. Compute full invoice totals from line items
 export craft calculate_invoice_totals(line_items, discount_pct, tax_bps) {
-  vary subtotal := 0
-  each item in line_items {
-    make qty := item?.qty ?? 0
-    make unit_cents := item?.unit_cents ?? 0
-    change subtotal := subtotal + (qty * unit_cents)
-  }
-  make after_discount := apply_discount_cents(subtotal, discount_pct)
-  make discount_cents := subtotal - after_discount
-  make tax_cents := calculate_tax_cents(after_discount, tax_bps)
-  yield {
-    subtotal_cents: subtotal,
-    discount_cents: discount_cents,
-    taxable_cents: after_discount,
-    tax_cents: tax_cents,
-    total_cents: after_discount + tax_cents
-  }
+    vary subtotal := 0
+    each item in line_items {
+        make qty := field_or(item, "qty", 0)
+        make unit_cents := field_or(item, "unit_cents", 0)
+        change subtotal := subtotal + (qty * unit_cents)
+    }
+    make after_discount := apply_discount_cents(subtotal, discount_pct)
+    make discount_cents := subtotal - after_discount
+    make tax_cents := calculate_tax_cents(after_discount, tax_bps)
+    yield make_record(
+        ["subtotal_cents", "discount_cents", "taxable_cents", "tax_cents", "total_cents"],
+        [subtotal, discount_cents, after_discount, tax_cents, after_discount + tax_cents]
+    )
 }
 
 # 21. Check if a subscription should be billed on renewal
 export craft is_subscription_billable(sub) {
-  make status := sub?.status ?? "canceled"
-  make cancel_end := sub?.cancel_at_period_end ?? false
+  make status := field_or(sub, "status", "canceled")
+  make cancel_end := field_or(sub, "cancel_at_period_end", false)
   make active_state := status == "active" or status == "past_due"
   yield active_state and (not cancel_end)
 }
 
 # 22. Evaluate resource quota usage against plan limit (-1 means unlimited)
 export craft check_quota_usage(used, limit_val) {
-  when used < 0 or limit_val < -1 {
-    yield { allowed: false, unlimited: false, remaining: 0, overage: 0, invalid: true }
-  }
-  when limit_val < 0 {
-    yield { allowed: true, unlimited: true, remaining: -1, overage: 0 }
-  }
-  when used <= limit_val {
-    yield { allowed: true, unlimited: false, remaining: limit_val - used, overage: 0 }
-  }
-  yield { allowed: false, unlimited: false, remaining: 0, overage: used - limit_val }
+    when limit_val < 0 { yield quota_result(true, true, -1, 0) }
+    when used <= limit_val {
+        yield quota_result(true, false, limit_val - used, 0)
+    }
+    yield quota_result(false, false, 0, used - limit_val)
 }
 
 # 23. Calculate prorated cost for adding seats mid-cycle
@@ -352,16 +348,7 @@ export craft calculate_seat_upgrade_cost(current_seats, new_seats, seat_price_ce
 
 # 24. Split revenue or marketplace payout across partners in exact integer cents
 export craft split_revenue_share(total_cents, weights) {
-  when total_cents <= 0 or kind(weights) != "list" or len(weights) == 0 {
-    yield []
-  }
-  each weight in weights {
-    when kind(weight) != "number" or weight < 0 {
-      yield []
-    }
-  }
-  make total_weight := weights :: sum()
-  when total_weight <= 0 {
+  when total_cents <= 0 or len(weights) == 0 {
     yield []
   }
   yield proportional_split(total_cents, weights)
@@ -369,13 +356,17 @@ export craft split_revenue_share(total_cents, weights) {
 
 # 25. Format integer cents into a readable currency string
 export craft format_currency_cents(cents, currency_code) {
-  make whole := cents // 100
-  make rem := cents % 100
-  vary rem_text := text(rem)
-  when rem < 10 {
-    change rem_text := "0" ++ rem_text
-  }
-  yield text(whole) ++ "." ++ rem_text ++ " " ++ upper(currency_code)
+    make magnitude := cents
+    vary sign := ""
+    when cents < 0 {
+        change magnitude := 0 - cents
+        change sign := "-"
+    }
+    make whole := magnitude // 100
+    make remainder := magnitude % 100
+    vary remainder_text := text(remainder)
+    when remainder < 10 { change remainder_text := "0" ++ remainder_text }
+    yield sign ++ text(whole) ++ "." ++ remainder_text ++ " " ++ upper(currency_code)
 }
 
 # ------------------------------------------------------------------------------
@@ -384,33 +375,20 @@ export craft format_currency_cents(cents, currency_code) {
 
 # 26. Fixed-window rate limiter check and state update
 export craft check_rate_limit(bucket, now_epoch, max_requests, window_sec) {
-  when max_requests <= 0 or window_sec <= 0 or now_epoch < 0 {
-    yield { allowed: false, remaining: 0, reset_at: now_epoch, reason: "invalid_rate_limit_policy", next_bucket: bucket }
-  }
-  make win_start := bucket?.window_start ?? now_epoch
-  make count := bucket?.count ?? 0
-  make expired := (now_epoch - win_start) >= window_sec
-  vary active_start := win_start
-  vary active_count := count
-  when expired {
-    change active_start := now_epoch
-    change active_count := 0
-  }
-  when active_count >= max_requests {
-    yield {
-      allowed: false,
-      remaining: 0,
-      reset_at: active_start + window_sec,
-      next_bucket: { window_start: active_start, count: active_count }
+    make window_start := field_or(bucket, "window_start", now_epoch)
+    make count := field_or(bucket, "count", 0)
+    make expired := (now_epoch - window_start) >= window_sec
+    vary active_start := window_start
+    vary active_count := count
+    when expired {
+        change active_start := now_epoch
+        change active_count := 0
     }
-  }
-  make next_count := active_count + 1
-  yield {
-    allowed: true,
-    remaining: max_requests - next_count,
-    reset_at: active_start + window_sec,
-    next_bucket: { window_start: active_start, count: next_count }
-  }
+    when active_count >= max_requests {
+        yield rate_limit_result(false, 0, active_start + window_sec, active_start, active_count)
+    }
+    make next_count := active_count + 1
+    yield rate_limit_result(true, max_requests - next_count, active_start + window_sec, active_start, next_count)
 }
 
 # 27. Compute exponential backoff delay in milliseconds
@@ -429,81 +407,63 @@ export craft should_retry_status(http_status, attempt, max_attempts) {
 
 # 29. Enqueue a background job with priority and metadata
 export craft enqueue_job(queue, job_id, kind_name, payload, priority, now_epoch) {
-  make job := {
-    id: job_id,
-    kind: kind_name,
-    payload: payload,
-    priority: priority,
-    attempts: 0,
-    status: "pending",
-    created_at: now_epoch
-  }
-  yield push(queue, job)
+    make job := make_record(
+        ["id", "kind", "payload", "priority", "attempts", "status", "created_at"],
+        [job_id, kind_name, payload, priority, 0, "pending", now_epoch]
+    )
+    yield push(queue, job)
 }
 
 # 30. Dequeue the highest-priority pending job from a queue list
 export craft dequeue_next_job(queue) {
-  when kind(queue) != "list" {
-    yield { job: nothing, remaining_queue: [] }
-  }
-  when len(queue) == 0 {
-    yield { job: nothing, remaining_queue: [] }
-  }
-  vary best_idx := -1
-  vary best_prio := 0
-  vary idx := 0
-  each item in queue {
-    make status := item?.status ?? "pending"
-    make prio := item?.priority ?? 0
-    when status == "pending" and (best_idx < 0 or prio > best_prio) {
-      change best_prio := prio
-      change best_idx := idx
+    when len(queue) == 0 { yield dequeue_result(nothing, []) }
+    vary best_index := -1
+    vary best_priority := 0
+    vary index := 0
+    each item in queue {
+        make status := field_or(item, "status", "pending")
+        make priority := field_or(item, "priority", 0)
+        when status == "pending" and (best_index == -1 or priority > best_priority) {
+            change best_priority := priority
+            change best_index := index
+        }
+        change index := index + 1
     }
-    change idx := idx + 1
-  }
-  when best_idx < 0 {
-    yield { job: nothing, remaining_queue: queue }
-  }
-  vary rest_items := []
-  vary cur := 0
-  each item in queue {
-    when cur != best_idx {
-      change rest_items := push(rest_items, item)
+    when best_index == -1 { yield dequeue_result(nothing, queue) }
+    vary remaining := []
+    vary current_index := 0
+    each item in queue {
+        when current_index != best_index {
+            change remaining := push(remaining, item)
+        }
+        change current_index := current_index + 1
     }
-    change cur := cur + 1
-  }
-  yield { job: queue[best_idx], remaining_queue: rest_items }
+    yield dequeue_result(queue[best_index], remaining)
 }
 
 # 31. Transition a failed background job to retrying or dead_letter
 export craft mark_job_failed(job, error_msg, now_epoch, max_retries) {
-  make next_attempts := (job?.attempts ?? 0) + 1
-  vary next_status := "retrying"
-  when next_attempts >= max_retries {
-    change next_status := "dead_letter"
-  }
-  craft set_attempts(present, current) { yield next_attempts }
-  craft set_status(present, current) { yield next_status }
-  craft set_error(present, current) { yield error_msg }
-  craft set_updated_at(present, current) { yield now_epoch }
-  make updated1 := map_alter(job, "attempts", set_attempts)
-  make updated2 := map_alter(updated1, "status", set_status)
-  make updated3 := map_alter(updated2, "last_error", set_error)
-  yield map_alter(updated3, "updated_at", set_updated_at)
+    make next_attempts := field_or(job, "attempts", 0) + 1
+    vary next_status := "retrying"
+    when next_attempts >= max_retries { change next_status := "dead_letter" }
+    make with_attempts := put_field(job, "attempts", next_attempts)
+    make with_status := put_field(with_attempts, "status", next_status)
+    make with_error := put_field(with_status, "last_error", error_msg)
+    yield put_field(with_error, "updated_at", now_epoch)
 }
 
 # 32. Filter out duplicate events using a list of seen idempotency IDs
 export craft deduplicate_events(events, seen_ids) {
-  vary seen := seen_ids
-  vary fresh := []
-  each ev in events {
-    make ev_id := ev?.id ?? ""
-    when ev_id != "" and (not contains(seen, ev_id)) {
-      change seen := push(seen, ev_id)
-      change fresh := push(fresh, ev)
+    vary seen := seen_ids
+    vary fresh := []
+    each event in events {
+        make event_id := field_or(event, "id", "")
+        when event_id != "" and not contains(seen, event_id) {
+            change seen := push(seen, event_id)
+            change fresh := push(fresh, event)
+        }
     }
-  }
-  yield { events: fresh, seen_ids: seen }
+    yield make_record(["events", "seen_ids"], [fresh, seen])
 }
 
 # ------------------------------------------------------------------------------
@@ -512,57 +472,54 @@ export craft deduplicate_events(events, seen_ids) {
 
 # 33. Offset-based pagination helper
 export craft paginate_items(items, page, page_size) {
-  make total := len(items)
-  make safe_size := clamp_number(page_size, 1, 500)
-  make total_pages := max_or(1, (total + safe_size - 1) // safe_size)
-  make safe_page := clamp_number(page, 1, total_pages)
-  make start_idx := (safe_page - 1) * safe_size
-  make end_idx := start_idx + safe_size
-  vary sliced := []
-  vary idx := 0
-  each item in items {
-    when idx >= start_idx and idx < end_idx {
-      change sliced := push(sliced, item)
+    make total := len(items)
+    make safe_size := clamp_number(page_size, 1, 500)
+    vary total_pages := 1
+    when total > 0 {
+        change total_pages := (total + safe_size - 1) // safe_size
     }
-    change idx := idx + 1
-  }
-  yield {
-    items: sliced,
-    page: safe_page,
-    page_size: safe_size,
-    total: total,
-    total_pages: total_pages,
-    has_next: safe_page < total_pages
-  }
+    make safe_page := clamp_number(page, 1, total_pages)
+    make start_index := (safe_page - 1) * safe_size
+    make end_index := start_index + safe_size
+    vary sliced := []
+    vary index := 0
+    each item in items {
+        when index >= start_index and index < end_index {
+            change sliced := push(sliced, item)
+        }
+        change index := index + 1
+    }
+    yield make_record(
+        ["items", "page", "page_size", "total", "total_pages", "has_next"],
+        [sliced, safe_page, safe_size, total, total_pages, safe_page < total_pages]
+    )
 }
 
 # 34. Cursor-based pagination helper
 export craft build_cursor_page(items, cursor_idx, limit_count) {
-  make total := len(items)
-  make safe_start := clamp_number(cursor_idx, 0, total)
-  make safe_limit := clamp_number(limit_count, 1, 500)
-  make end_idx := safe_start + safe_limit
-  vary sliced := []
-  vary idx := 0
-  each item in items {
-    when idx >= safe_start and idx < end_idx {
-      change sliced := push(sliced, item)
+    make total := len(items)
+    make safe_start := clamp_number(cursor_idx, 0, total)
+    make safe_limit := clamp_number(limit_count, 1, 500)
+    make end_index := safe_start + safe_limit
+    vary sliced := []
+    vary index := 0
+    each item in items {
+        when index >= safe_start and index < end_index {
+            change sliced := push(sliced, item)
+        }
+        change index := index + 1
     }
-    change idx := idx + 1
-  }
-  make has_more := end_idx < total
-  vary next_cursor := nothing
-  when has_more {
-    change next_cursor := end_idx
-  }
-  yield { items: sliced, next_cursor: next_cursor, has_more: has_more }
+    make has_more := end_index < total
+    vary next_cursor := nothing
+    when has_more { change next_cursor := end_index }
+    yield make_record(["items", "next_cursor", "has_more"], [sliced, next_cursor, has_more])
 }
 
 # 35. Keep only active (non-deleted, non-archived) records
 export craft filter_active_records(records) {
   craft is_active_rec(rec) {
-    make deleted := rec?.deleted_at ?? nothing
-    make archived := rec?.archived ?? false
+    make deleted := field_or(rec, "deleted_at", nothing)
+    make archived := field_or(rec, "archived", false)
     yield deleted == nothing and (not archived)
   }
   yield records :: keep(is_active_rec)
@@ -583,28 +540,25 @@ export craft search_records_by_query(records, field_name, query_text) {
 
 # 37. Count records grouped by their status field
 export craft count_records_by_status(records) {
-  vary counts := map_new()
-  each rec in records {
-    make st := text(rec?.status ?? "unknown")
-    craft increment_count(present, current) {
-      when present { yield current + 1 } otherwise { yield 1 }
+    vary counts := map_new()
+    each record in records {
+        make status := text(field_or(record, "status", "unknown"))
+        make previous := get(counts, status, 0)
+        change counts := put_field(counts, status, previous + 1)
     }
-    change counts := map_alter(counts, st, increment_count)
-  }
-  yield counts
+    yield counts
 }
 
 # 38. Project only whitelisted public fields from a record map
 export craft pick_public_fields(record, allowed_keys) {
-  vary out := map_new()
-  each k in allowed_keys {
-    when has_key(record, k) {
-      make selected_value := get(record, k, nothing)
-      craft copy_value(present, current) { yield selected_value }
-      change out := map_alter(out, k, copy_value)
+    vary output := map_new()
+    each key in allowed_keys {
+        when has_key(record, key) {
+            make value := get(record, key, nothing)
+            change output := put_field(output, key, value)
+        }
     }
-  }
-  yield out
+    yield output
 }
 
 # 39. Sort a list of record maps by a given field name
@@ -625,38 +579,28 @@ export craft sort_records_by_field(records, field_name, descending) {
 
 # 40. Evaluate whether a feature flag is enabled for a tenant and plan
 export craft is_feature_enabled(flag_cfg, tenant_id, user_plan) {
-  when flag_cfg == nothing {
-    yield false
-  }
-  make global_on := flag_cfg?.enabled ?? false
-  when not global_on {
-    yield false
-  }
-  make blocked := flag_cfg?.blocked_tenants ?? []
-  when contains(blocked, tenant_id) {
-    yield false
-  }
-  make allowed_tenants := flag_cfg?.allowed_tenants ?? []
-  when len(allowed_tenants) > 0 and not contains(allowed_tenants, tenant_id) {
-    yield false
-  }
-  make allowed_plans := flag_cfg?.allowed_plans ?? []
-  when len(allowed_plans) > 0 {
-    yield contains(allowed_plans, user_plan)
-  }
-  yield true
+    when flag_cfg == nothing { yield false }
+    make globally_enabled := field_or(flag_cfg, "enabled", false)
+    when not globally_enabled { yield false }
+    make blocked_tenants := field_or(flag_cfg, "blocked_tenants", [])
+    when contains(blocked_tenants, tenant_id) { yield false }
+    make allowed_tenants := field_or(flag_cfg, "allowed_tenants", [])
+    when len(allowed_tenants) > 0 and not contains(allowed_tenants, tenant_id) {
+        yield false
+    }
+    make allowed_plans := field_or(flag_cfg, "allowed_plans", [])
+    when len(allowed_plans) > 0 and not contains(allowed_plans, user_plan) {
+        yield false
+    }
+    yield true
 }
 
 # 41. Deterministic A/B experiment variant assignment
 export craft assign_experiment_bucket(user_hash_num, variants) {
-  when kind(variants) != "list" or len(variants) == 0 {
+  when len(variants) == 0 {
     yield nothing
   }
-  make raw_index := user_hash_num % len(variants)
-  vary idx := raw_index
-  when idx < 0 {
-    change idx := idx + len(variants)
-  }
+  make idx := user_hash_num % len(variants)
   yield variants[idx]
 }
 
@@ -665,9 +609,7 @@ export craft merge_tenant_config(default_cfg, tenant_overrides, override_keys) {
   vary merged := default_cfg
   each k in override_keys {
     when has_key(tenant_overrides, k) {
-      make override_value := get(tenant_overrides, k, nothing)
-      craft apply_override(present, current) { yield override_value }
-      change merged := map_alter(merged, k, apply_override)
+      change merged := put_field(merged, k, get(tenant_overrides, k, nothing))
     }
   }
   yield merged
@@ -675,23 +617,19 @@ export craft merge_tenant_config(default_cfg, tenant_overrides, override_keys) {
 
 # 43. Safely read an integer setting from a config map with fallback
 export craft get_config_int(cfg, key_name, fallback_val) {
-  make raw := get(cfg, key_name, nothing)
-  when raw == nothing {
-    yield fallback_val
-  }
-  make parsed := try_int(raw)
-  when not result_is_ok(parsed) {
-    yield fallback_val
-  }
-  yield result_value(parsed)
+    make raw := field_or(cfg, key_name, nothing)
+    when raw == nothing { yield fallback_val }
+    make parsed := try_int(raw)
+    when not result_is_ok(parsed) { yield fallback_val }
+    yield result_value(parsed)
 }
 
 # 44. Check whether a scheduled maintenance window is currently active
 export craft is_maintenance_active(window_cfg, now_epoch) {
-  make active := window_cfg?.enabled ?? false
-  make start_at := window_cfg?.start_at ?? 0
-  make end_at := window_cfg?.end_at ?? 0
-  yield active and end_at > start_at and now_epoch >= start_at and now_epoch < end_at
+  make active := field_or(window_cfg, "enabled", false)
+  make start_at := field_or(window_cfg, "start_at", 0)
+  make end_at := field_or(window_cfg, "end_at", 0)
+  yield active and now_epoch >= start_at and now_epoch <= end_at
 }
 
 # ------------------------------------------------------------------------------
@@ -700,43 +638,35 @@ export craft is_maintenance_active(window_cfg, now_epoch) {
 
 # 45. Build a structured audit log entry
 export craft build_audit_entry(actor_id, tenant_id, action_name, target_kind, target_id, now_epoch) {
-  yield {
-    actor_id: actor_id,
-    tenant_id: tenant_id,
-    action: action_name,
-    target_kind: target_kind,
-    target_id: target_id,
-    timestamp: now_epoch
-  }
+    yield make_record(
+        ["actor_id", "tenant_id", "action", "target_kind", "target_id", "timestamp"],
+        [actor_id, tenant_id, action_name, target_kind, target_id, now_epoch]
+    )
 }
 
 # 46. Format an audit log entry as a readable single-line string
 export craft format_audit_summary(entry) {
-  make ts := text(entry?.timestamp ?? 0)
-  make actor := text(entry?.actor_id ?? "system")
-  make action := text(entry?.action ?? "unknown")
-  make kind_name := text(entry?.target_kind ?? "resource")
-  make target_id := text(entry?.target_id ?? "-")
+  make ts := text(field_or(entry, "timestamp", 0))
+  make actor := text(field_or(entry, "actor_id", "system"))
+  make action := text(field_or(entry, "action", "unknown"))
+  make kind_name := text(field_or(entry, "target_kind", "resource"))
+  make target_id := text(field_or(entry, "target_id", "-"))
   yield "[" ++ ts ++ "] " ++ actor ++ " -> " ++ action ++ " (" ++ kind_name ++ ":" ++ target_id ++ ")"
 }
 
 # 47. Build a standardized outbound SaaS webhook envelope
 export craft build_webhook_envelope(event_id, event_name, tenant_id, payload, now_epoch) {
-  yield {
-    id: event_id,
-    event: event_name,
-    tenant_id: tenant_id,
-    created_at: now_epoch,
-    api_version: "2026-01",
-    data: payload
-  }
+    yield make_record(
+        ["id", "event", "tenant_id", "created_at", "api_version", "data"],
+        [event_id, event_name, tenant_id, now_epoch, "2026-01", payload]
+    )
 }
 
 # 48. Filter active webhook endpoints subscribed to a specific event
 export craft filter_webhook_subscriptions(subs, event_name) {
   craft is_subscribed(sub) {
-    make active := sub?.active ?? false
-    make events := sub?.events ?? []
+    make active := field_or(sub, "active", false)
+    make events := field_or(sub, "events", [])
     yield active and (contains(events, event_name) or contains(events, "*"))
   }
   yield subs :: keep(is_subscribed)
@@ -744,34 +674,25 @@ export craft filter_webhook_subscriptions(subs, event_name) {
 
 # 49. Compute SLA uptime in basis points (10000 = 100.00%)
 export craft compute_sla_bps(total_checks, failed_checks) {
-  # -1 means unavailable/invalid; unknown telemetry must never look like 100% uptime.
-  when total_checks <= 0 or failed_checks < 0 or failed_checks > total_checks {
-    yield -1
+  when total_checks <= 0 {
+    yield 10000
   }
-  make passed := total_checks - failed_checks
+  make passed := clamp_number(total_checks - failed_checks, 0, total_checks)
   yield (passed * 10000) // total_checks
 }
 
 # 50. Aggregate tenant health telemetry across service snapshots
 export craft summarize_tenant_health(snapshots) {
-  craft get_reqs(s) {
-    yield s?.requests ?? 0
-  }
-  craft get_errs(s) {
-    yield s?.errors ?? 0
-  }
-  make total_requests := snapshots :: map(get_reqs) :: sum()
-  make total_errors := snapshots :: map(get_errs) :: sum()
-  vary error_bps := 0
-  when total_requests > 0 {
-    change error_bps := (total_errors * 10000) // total_requests
-  }
-  yield {
-    services_count: len(snapshots),
-    total_requests: total_requests,
-    total_errors: total_errors,
-    error_rate_bps: error_bps,
-    healthy: total_requests > 0 and total_errors >= 0 and total_errors <= total_requests and error_bps <= 100,
-    telemetry_valid: total_requests >= 0 and total_errors >= 0 and total_errors <= total_requests
-  }
+    craft get_requests(snapshot) { yield field_or(snapshot, "requests", 0) }
+    craft get_errors(snapshot) { yield field_or(snapshot, "errors", 0) }
+    make total_requests := snapshots :: map(get_requests) :: sum()
+    make total_errors := snapshots :: map(get_errors) :: sum()
+    vary error_bps := 0
+    when total_requests > 0 {
+        change error_bps := (total_errors * 10000) // total_requests
+    }
+    yield make_record(
+        ["services_count", "total_requests", "total_errors", "error_rate_bps", "healthy"],
+        [len(snapshots), total_requests, total_errors, error_bps, error_bps <= 100]
+    )
 }

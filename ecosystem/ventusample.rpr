@@ -1,0 +1,561 @@
+# VentuSample adapter: offline generation metadata and production planning.
+# Audio rendering, DSP and file I/O stay in VentuSample.
+
+export make REPOSITORY_ID := "ventusample"
+export make REPOSITORY_SCHEMA := "reaper.peer.ventusample.v2"
+export make SYSTEMS := [
+    ["VS-01", "Session contract", "Validate deterministic seed, tempo and musical coordinates", "ventusample.session.v1", "session_valid", "reference_runtime_contract"],
+    ["VS-02", "Tempo-map validator", "Validate ordered tempo and meter changes", "ventusample.timebase.v1", "timebase_valid", "reference_runtime_contract"],
+    ["VS-03", "Pack manifest validator", "Validate exported PCM pack metadata", "ventusample.pack.v1", "pack_manifest_valid", "reference_runtime_contract"],
+    ["VS-04", "Four-slice planner", "Produce deterministic frame boundaries for four slices", "ventusample.chop-plan.v1", "chop_plan", "reference_runtime_contract"],
+    ["VS-05", "Analysis envelope", "Validate peak, RMS, crest, LUFS and frame evidence", "ventusample.analysis.v1", "analysis_valid", "reference_runtime_contract"],
+    ["VS-006", "Creative Session", "Validate the versioned Creative / Creative Session handoff record; peer execution remains authoritative.", "ventusample.system.006.v2", "system_006_creative_session", "reference_runtime_contract"],
+    ["VS-007", "Seed Record", "Validate the versioned Creative / Seed Record handoff record; peer execution remains authoritative.", "ventusample.system.007.v2", "system_007_seed_record", "reference_runtime_contract"],
+    ["VS-008", "Style Profile", "Validate the versioned Creative / Style Profile handoff record; peer execution remains authoritative.", "ventusample.system.008.v2", "system_008_style_profile", "reference_runtime_contract"],
+    ["VS-009", "Generation Parameter", "Validate the versioned Creative / Generation Parameter handoff record; peer execution remains authoritative.", "ventusample.system.009.v2", "system_009_generation_parameter", "reference_runtime_contract"],
+    ["VS-010", "Session Revision", "Validate the versioned Creative / Session Revision handoff record; peer execution remains authoritative.", "ventusample.system.010.v2", "system_010_session_revision", "reference_runtime_contract"],
+    ["VS-011", "Variation Plan", "Validate the versioned Creative / Variation Plan handoff record; peer execution remains authoritative.", "ventusample.system.011.v2", "system_011_variation_plan", "reference_runtime_contract"],
+    ["VS-012", "Phrase Turn", "Validate the versioned Creative / Phrase Turn handoff record; peer execution remains authoritative.", "ventusample.system.012.v2", "system_012_phrase_turn", "reference_runtime_contract"],
+    ["VS-013", "Arrangement Section", "Validate the versioned Creative / Arrangement Section handoff record; peer execution remains authoritative.", "ventusample.system.013.v2", "system_013_arrangement_section", "reference_runtime_contract"],
+    ["VS-014", "Session Provenance", "Validate the versioned Creative / Session Provenance handoff record; peer execution remains authoritative.", "ventusample.system.014.v2", "system_014_session_provenance", "reference_runtime_contract"],
+    ["VS-015", "Tempo Event", "Validate the versioned Tempo / Tempo Event handoff record; peer execution remains authoritative.", "ventusample.system.015.v2", "system_015_tempo_event", "reference_runtime_contract"],
+    ["VS-016", "Tempo Segment", "Validate the versioned Tempo / Tempo Segment handoff record; peer execution remains authoritative.", "ventusample.system.016.v2", "system_016_tempo_segment", "reference_runtime_contract"],
+    ["VS-017", "Meter Event", "Validate the versioned Tempo / Meter Event handoff record; peer execution remains authoritative.", "ventusample.system.017.v2", "system_017_meter_event", "reference_runtime_contract"],
+    ["VS-018", "Meter Segment", "Validate the versioned Tempo / Meter Segment handoff record; peer execution remains authoritative.", "ventusample.system.018.v2", "system_018_meter_segment", "reference_runtime_contract"],
+    ["VS-019", "Musical Tick", "Validate the versioned Tempo / Musical Tick handoff record; peer execution remains authoritative.", "ventusample.system.019.v2", "system_019_musical_tick", "reference_runtime_contract"],
+    ["VS-020", "Frame Position", "Validate the versioned Tempo / Frame Position handoff record; peer execution remains authoritative.", "ventusample.system.020.v2", "system_020_frame_position", "reference_runtime_contract"],
+    ["VS-021", "Tick Frame Map", "Validate the versioned Tempo / Tick Frame Map handoff record; peer execution remains authoritative.", "ventusample.system.021.v2", "system_021_tick_frame_map", "reference_runtime_contract"],
+    ["VS-022", "Bar Coordinate", "Validate the versioned Tempo / Bar Coordinate handoff record; peer execution remains authoritative.", "ventusample.system.022.v2", "system_022_bar_coordinate", "reference_runtime_contract"],
+    ["VS-023", "Time Signature", "Validate the versioned Tempo / Time Signature handoff record; peer execution remains authoritative.", "ventusample.system.023.v2", "system_023_time_signature", "reference_runtime_contract"],
+    ["VS-024", "Wav Source", "Validate the versioned Wav / Wav Source handoff record; peer execution remains authoritative.", "ventusample.system.024.v2", "system_024_wav_source", "reference_runtime_contract"],
+    ["VS-025", "Pcm Format", "Validate the versioned Wav / Pcm Format handoff record; peer execution remains authoritative.", "ventusample.system.025.v2", "system_025_pcm_format", "reference_runtime_contract"],
+    ["VS-026", "Sample Rate", "Validate the versioned Wav / Sample Rate handoff record; peer execution remains authoritative.", "ventusample.system.026.v2", "system_026_sample_rate", "reference_runtime_contract"],
+    ["VS-027", "Channel Layout", "Validate the versioned Wav / Channel Layout handoff record; peer execution remains authoritative.", "ventusample.system.027.v2", "system_027_channel_layout", "reference_runtime_contract"],
+    ["VS-028", "Frame Limit", "Validate the versioned Wav / Frame Limit handoff record; peer execution remains authoritative.", "ventusample.system.028.v2", "system_028_frame_limit", "reference_runtime_contract"],
+    ["VS-029", "Import Budget", "Validate the versioned Wav / Import Budget handoff record; peer execution remains authoritative.", "ventusample.system.029.v2", "system_029_import_budget", "reference_runtime_contract"],
+    ["VS-030", "Audio Slice", "Validate the versioned Wav / Audio Slice handoff record; peer execution remains authoritative.", "ventusample.system.030.v2", "system_030_audio_slice", "reference_runtime_contract"],
+    ["VS-031", "Slice Boundary", "Validate the versioned Wav / Slice Boundary handoff record; peer execution remains authoritative.", "ventusample.system.031.v2", "system_031_slice_boundary", "reference_runtime_contract"],
+    ["VS-032", "Source Metadata", "Validate the versioned Wav / Source Metadata handoff record; peer execution remains authoritative.", "ventusample.system.032.v2", "system_032_source_metadata", "reference_runtime_contract"],
+    ["VS-033", "Chop Profile", "Validate the versioned Chop / Chop Profile handoff record; peer execution remains authoritative.", "ventusample.system.033.v2", "system_033_chop_profile", "reference_runtime_contract"],
+    ["VS-034", "Slice Region", "Validate the versioned Chop / Slice Region handoff record; peer execution remains authoritative.", "ventusample.system.034.v2", "system_034_slice_region", "reference_runtime_contract"],
+    ["VS-035", "Slice Order", "Validate the versioned Chop / Slice Order handoff record; peer execution remains authoritative.", "ventusample.system.035.v2", "system_035_slice_order", "reference_runtime_contract"],
+    ["VS-036", "Pitch Shift", "Validate the versioned Chop / Pitch Shift handoff record; peer execution remains authoritative.", "ventusample.system.036.v2", "system_036_pitch_shift", "reference_runtime_contract"],
+    ["VS-037", "Resample Ratio", "Validate the versioned Chop / Resample Ratio handoff record; peer execution remains authoritative.", "ventusample.system.037.v2", "system_037_resample_ratio", "reference_runtime_contract"],
+    ["VS-038", "Transient Marker", "Validate the versioned Chop / Transient Marker handoff record; peer execution remains authoritative.", "ventusample.system.038.v2", "system_038_transient_marker", "reference_runtime_contract"],
+    ["VS-039", "Slice Envelope", "Validate the versioned Chop / Slice Envelope handoff record; peer execution remains authoritative.", "ventusample.system.039.v2", "system_039_slice_envelope", "reference_runtime_contract"],
+    ["VS-040", "Chop Manifest", "Validate the versioned Chop / Chop Manifest handoff record; peer execution remains authoritative.", "ventusample.system.040.v2", "system_040_chop_manifest", "reference_runtime_contract"],
+    ["VS-041", "Chop Comparison", "Validate the versioned Chop / Chop Comparison handoff record; peer execution remains authoritative.", "ventusample.system.041.v2", "system_041_chop_comparison", "reference_runtime_contract"],
+    ["VS-042", "Filter Profile", "Validate the versioned Filter / Filter Profile handoff record; peer execution remains authoritative.", "ventusample.system.042.v2", "system_042_filter_profile", "reference_runtime_contract"],
+    ["VS-043", "Filter Parameter", "Validate the versioned Filter / Filter Parameter handoff record; peer execution remains authoritative.", "ventusample.system.043.v2", "system_043_filter_parameter", "reference_runtime_contract"],
+    ["VS-044", "Saturation Profile", "Validate the versioned Filter / Saturation Profile handoff record; peer execution remains authoritative.", "ventusample.system.044.v2", "system_044_saturation_profile", "reference_runtime_contract"],
+    ["VS-045", "Compressor Profile", "Validate the versioned Filter / Compressor Profile handoff record; peer execution remains authoritative.", "ventusample.system.045.v2", "system_045_compressor_profile", "reference_runtime_contract"],
+    ["VS-046", "Stereo Link", "Validate the versioned Filter / Stereo Link handoff record; peer execution remains authoritative.", "ventusample.system.046.v2", "system_046_stereo_link", "reference_runtime_contract"],
+    ["VS-047", "Effect Route", "Validate the versioned Filter / Effect Route handoff record; peer execution remains authoritative.", "ventusample.system.047.v2", "system_047_effect_route", "reference_runtime_contract"],
+    ["VS-048", "Effect Seed", "Validate the versioned Filter / Effect Seed handoff record; peer execution remains authoritative.", "ventusample.system.048.v2", "system_048_effect_seed", "reference_runtime_contract"],
+    ["VS-049", "Offline Chain", "Validate the versioned Filter / Offline Chain handoff record; peer execution remains authoritative.", "ventusample.system.049.v2", "system_049_offline_chain", "reference_runtime_contract"],
+    ["VS-050", "Processing Budget", "Validate the versioned Filter / Processing Budget handoff record; peer execution remains authoritative.", "ventusample.system.050.v2", "system_050_processing_budget", "reference_runtime_contract"],
+    ["VS-051", "Drum Pattern", "Validate the versioned Drum / Drum Pattern handoff record; peer execution remains authoritative.", "ventusample.system.051.v2", "system_051_drum_pattern", "reference_runtime_contract"],
+    ["VS-052", "Kick Event", "Validate the versioned Drum / Kick Event handoff record; peer execution remains authoritative.", "ventusample.system.052.v2", "system_052_kick_event", "reference_runtime_contract"],
+    ["VS-053", "Snare Event", "Validate the versioned Drum / Snare Event handoff record; peer execution remains authoritative.", "ventusample.system.053.v2", "system_053_snare_event", "reference_runtime_contract"],
+    ["VS-054", "Hat Pattern", "Validate the versioned Drum / Hat Pattern handoff record; peer execution remains authoritative.", "ventusample.system.054.v2", "system_054_hat_pattern", "reference_runtime_contract"],
+    ["VS-055", "Swing Profile", "Validate the versioned Drum / Swing Profile handoff record; peer execution remains authoritative.", "ventusample.system.055.v2", "system_055_swing_profile", "reference_runtime_contract"],
+    ["VS-056", "Microtiming", "Validate the versioned Drum / Microtiming handoff record; peer execution remains authoritative.", "ventusample.system.056.v2", "system_056_microtiming", "reference_runtime_contract"],
+    ["VS-057", "Groove Template", "Validate the versioned Drum / Groove Template handoff record; peer execution remains authoritative.", "ventusample.system.057.v2", "system_057_groove_template", "reference_runtime_contract"],
+    ["VS-058", "Rhythm Grid", "Validate the versioned Drum / Rhythm Grid handoff record; peer execution remains authoritative.", "ventusample.system.058.v2", "system_058_rhythm_grid", "reference_runtime_contract"],
+    ["VS-059", "Drum Manifest", "Validate the versioned Drum / Drum Manifest handoff record; peer execution remains authoritative.", "ventusample.system.059.v2", "system_059_drum_manifest", "reference_runtime_contract"],
+    ["VS-060", "Melody Phrase", "Validate the versioned Melody / Melody Phrase handoff record; peer execution remains authoritative.", "ventusample.system.060.v2", "system_060_melody_phrase", "reference_runtime_contract"],
+    ["VS-061", "Bass Phrase", "Validate the versioned Melody / Bass Phrase handoff record; peer execution remains authoritative.", "ventusample.system.061.v2", "system_061_bass_phrase", "reference_runtime_contract"],
+    ["VS-062", "Chord Sequence", "Validate the versioned Melody / Chord Sequence handoff record; peer execution remains authoritative.", "ventusample.system.062.v2", "system_062_chord_sequence", "reference_runtime_contract"],
+    ["VS-063", "Motif Record", "Validate the versioned Melody / Motif Record handoff record; peer execution remains authoritative.", "ventusample.system.063.v2", "system_063_motif_record", "reference_runtime_contract"],
+    ["VS-064", "Variation Family", "Validate the versioned Melody / Variation Family handoff record; peer execution remains authoritative.", "ventusample.system.064.v2", "system_064_variation_family", "reference_runtime_contract"],
+    ["VS-065", "Phrase Alignment", "Validate the versioned Melody / Phrase Alignment handoff record; peer execution remains authoritative.", "ventusample.system.065.v2", "system_065_phrase_alignment", "reference_runtime_contract"],
+    ["VS-066", "Harmonic Context", "Validate the versioned Melody / Harmonic Context handoff record; peer execution remains authoritative.", "ventusample.system.066.v2", "system_066_harmonic_context", "reference_runtime_contract"],
+    ["VS-067", "Melody Manifest", "Validate the versioned Melody / Melody Manifest handoff record; peer execution remains authoritative.", "ventusample.system.067.v2", "system_067_melody_manifest", "reference_runtime_contract"],
+    ["VS-068", "Composition Map", "Validate the versioned Melody / Composition Map handoff record; peer execution remains authoritative.", "ventusample.system.068.v2", "system_068_composition_map", "reference_runtime_contract"],
+    ["VS-069", "Peak Analysis", "Validate the versioned Peak / Peak Analysis handoff record; peer execution remains authoritative.", "ventusample.system.069.v2", "system_069_peak_analysis", "reference_runtime_contract"],
+    ["VS-070", "Rms Analysis", "Validate the versioned Peak / Rms Analysis handoff record; peer execution remains authoritative.", "ventusample.system.070.v2", "system_070_rms_analysis", "reference_runtime_contract"],
+    ["VS-071", "Crest Analysis", "Validate the versioned Peak / Crest Analysis handoff record; peer execution remains authoritative.", "ventusample.system.071.v2", "system_071_crest_analysis", "reference_runtime_contract"],
+    ["VS-072", "Loudness Analysis", "Validate the versioned Peak / Loudness Analysis handoff record; peer execution remains authoritative.", "ventusample.system.072.v2", "system_072_loudness_analysis", "reference_runtime_contract"],
+    ["VS-073", "True Peak Metadata", "Validate the versioned Peak / True Peak Metadata handoff record; peer execution remains authoritative.", "ventusample.system.073.v2", "system_073_true_peak_metadata", "reference_runtime_contract"],
+    ["VS-074", "Analysis Window", "Validate the versioned Peak / Analysis Window handoff record; peer execution remains authoritative.", "ventusample.system.074.v2", "system_074_analysis_window", "reference_runtime_contract"],
+    ["VS-075", "Silence Region", "Validate the versioned Peak / Silence Region handoff record; peer execution remains authoritative.", "ventusample.system.075.v2", "system_075_silence_region", "reference_runtime_contract"],
+    ["VS-076", "Channel Analysis", "Validate the versioned Peak / Channel Analysis handoff record; peer execution remains authoritative.", "ventusample.system.076.v2", "system_076_channel_analysis", "reference_runtime_contract"],
+    ["VS-077", "Analysis Summary", "Validate the versioned Peak / Analysis Summary handoff record; peer execution remains authoritative.", "ventusample.system.077.v2", "system_077_analysis_summary", "reference_runtime_contract"],
+    ["VS-078", "Pack Manifest", "Validate the versioned Pack / Pack Manifest handoff record; peer execution remains authoritative.", "ventusample.system.078.v2", "system_078_pack_manifest", "reference_runtime_contract"],
+    ["VS-079", "Pack Asset", "Validate the versioned Pack / Pack Asset handoff record; peer execution remains authoritative.", "ventusample.system.079.v2", "system_079_pack_asset", "reference_runtime_contract"],
+    ["VS-080", "Preset Record", "Validate the versioned Pack / Preset Record handoff record; peer execution remains authoritative.", "ventusample.system.080.v2", "system_080_preset_record", "reference_runtime_contract"],
+    ["VS-081", "Creative Metadata", "Validate the versioned Pack / Creative Metadata handoff record; peer execution remains authoritative.", "ventusample.system.081.v2", "system_081_creative_metadata", "reference_runtime_contract"],
+    ["VS-082", "Export Profile", "Validate the versioned Pack / Export Profile handoff record; peer execution remains authoritative.", "ventusample.system.082.v2", "system_082_export_profile", "reference_runtime_contract"],
+    ["VS-083", "Render Receipt", "Validate the versioned Pack / Render Receipt handoff record; peer execution remains authoritative.", "ventusample.system.083.v2", "system_083_render_receipt", "reference_runtime_contract"],
+    ["VS-084", "Sha256 Manifest", "Validate the versioned Pack / Sha256 Manifest handoff record; peer execution remains authoritative.", "ventusample.system.084.v2", "system_084_sha256_manifest", "reference_runtime_contract"],
+    ["VS-085", "Offline Job", "Validate the versioned Pack / Offline Job handoff record; peer execution remains authoritative.", "ventusample.system.085.v2", "system_085_offline_job", "reference_runtime_contract"],
+    ["VS-086", "Production Report", "Validate the versioned Pack / Production Report handoff record; peer execution remains authoritative.", "ventusample.system.086.v2", "system_086_production_report", "reference_runtime_contract"]
+]
+
+export craft systems() {
+    yield SYSTEMS
+}
+
+export craft session_valid(session) {
+    when kind(session) != "list" or size(session) != 6 {
+        yield [false, "VS-E1001"]
+    }
+    when session[0] != "ventusample.session.v1" {
+        yield [false, "VS-E1002"]
+    }
+    when kind(session[1]) != "number" or session[1] < 0 or session[1] % 1 != 0 {
+        yield [false, "VS-E1003"]
+    }
+    when kind(session[2]) != "number" or session[2] < 30 or session[2] > 300 {
+        yield [false, "VS-E1004"]
+    }
+    when kind(session[3]) != "number" or session[3] < 1 or session[3] > 32 or session[3] % 1 != 0 {
+        yield [false, "VS-E1005"]
+    }
+    when not contains([1, 2, 4, 8, 16], session[4]) {
+        yield [false, "VS-E1006"]
+    }
+    when session[5] != 960 {
+        yield [false, "VS-E1007"]
+    }
+    yield [true, "deterministic session contract"]
+}
+
+export craft timebase_valid(timebase) {
+    when kind(timebase) != "list" or size(timebase) != 2 or timebase[0] != "ventusample.timebase.v1" {
+        yield [false, "VS-E1101"]
+    }
+    when kind(timebase[1]) != "list" or size(timebase[1]) == 0 {
+        yield [false, "VS-E1102"]
+    }
+    vary previous_tick := -1
+    each row in timebase[1] {
+        when kind(row) != "list" or size(row) != 4 {
+            yield [false, "VS-E1103"]
+        }
+        when kind(row[0]) != "number" or row[0] <= previous_tick {
+            yield [false, "VS-E1104"]
+        }
+        when kind(row[1]) != "number" or row[1] < 30 or row[1] > 300 {
+            yield [false, "VS-E1105"]
+        }
+        when kind(row[2]) != "number" or row[2] < 1 or row[2] > 32 {
+            yield [false, "VS-E1106"]
+        }
+        when not contains([1, 2, 4, 8, 16], row[3]) {
+            yield [false, "VS-E1107"]
+        }
+        change previous_tick := row[0]
+    }
+    yield [true, "ordered musical timebase"]
+}
+
+export craft pack_manifest_valid(pack) {
+    when kind(pack) != "list" or size(pack) != 7 {
+        yield [false, "VS-E1201"]
+    }
+    when pack[0] != "ventusample.pack.v1" {
+        yield [false, "VS-E1202"]
+    }
+    when kind(pack[1]) != "text" or size(pack[1]) == 0 {
+        yield [false, "VS-E1203"]
+    }
+    when kind(pack[2]) != "number" or pack[2] < 1 or pack[2] % 1 != 0 {
+        yield [false, "VS-E1204"]
+    }
+    when not contains([8000, 16000, 22050, 32000, 44100, 48000, 88200, 96000, 192000], pack[3]) {
+        yield [false, "VS-E1205"]
+    }
+    when not contains([1, 2], pack[4]) or pack[5] != 16 {
+        yield [false, "VS-E1206"]
+    }
+    when kind(pack[6]) != "number" or pack[6] < 0 {
+        yield [false, "VS-E1207"]
+    }
+    yield [true, "PCM16 pack metadata"]
+}
+
+export craft chop_plan(frame_count, slice_count) {
+    when kind(frame_count) != "number" or frame_count < 4 or frame_count % 1 != 0 {
+        yield [false, "VS-E1301"]
+    }
+    when slice_count != 4 {
+        yield [false, "VS-E1302"]
+    }
+    make unit := frame_count // 4
+    yield [true, [0, unit, unit * 2, unit * 3, frame_count]]
+}
+
+export craft analysis_valid(report) {
+    when kind(report) != "list" or size(report) != 6 {
+        yield [false, "VS-E1401"]
+    }
+    when report[0] != "ventusample.analysis.v1" {
+        yield [false, "VS-E1402"]
+    }
+    when kind(report[1]) != "number" or report[1] < 1 {
+        yield [false, "VS-E1403"]
+    }
+    when kind(report[2]) != "number" or report[2] < 0 or report[2] > 1 {
+        yield [false, "VS-E1404"]
+    }
+    when kind(report[3]) != "number" or report[3] < 0 or report[3] > report[2] {
+        yield [false, "VS-E1405"]
+    }
+    when kind(report[4]) != "number" or kind(report[5]) != "number" or report[5] < 0 {
+        yield [false, "VS-E1406"]
+    }
+    yield [true, "audio analysis evidence; no loudness target implied"]
+}
+
+
+# Every additional federation entry has its own versioned record contract.
+# This bounded envelope validator is intentionally separate from peer execution.
+craft system_record_valid(record, expected_schema, error_code) {
+    when kind(record) != "list" {
+        yield [false, error_code]
+    }
+    when size(record) != 5 {
+        yield [false, error_code]
+    }
+    when record[0] != expected_schema {
+        yield [false, error_code]
+    }
+    when record[1] != REPOSITORY_ID {
+        yield [false, error_code]
+    }
+    when kind(record[2]) != "number" or record[2] < 1 or record[2] % 1 != 0 {
+        yield [false, error_code]
+    }
+    when kind(record[3]) != "list" or size(record[3]) > 10000 {
+        yield [false, error_code]
+    }
+    when kind(record[4]) != "text" or size(record[4]) == 0 {
+        yield [false, error_code]
+    }
+    yield [true, expected_schema]
+}
+
+export craft system_006_creative_session(record) {
+    yield system_record_valid(record, "ventusample.system.006.v2", "VS-E0006")
+}
+
+export craft system_007_seed_record(record) {
+    yield system_record_valid(record, "ventusample.system.007.v2", "VS-E0007")
+}
+
+export craft system_008_style_profile(record) {
+    yield system_record_valid(record, "ventusample.system.008.v2", "VS-E0008")
+}
+
+export craft system_009_generation_parameter(record) {
+    yield system_record_valid(record, "ventusample.system.009.v2", "VS-E0009")
+}
+
+export craft system_010_session_revision(record) {
+    yield system_record_valid(record, "ventusample.system.010.v2", "VS-E0010")
+}
+
+export craft system_011_variation_plan(record) {
+    yield system_record_valid(record, "ventusample.system.011.v2", "VS-E0011")
+}
+
+export craft system_012_phrase_turn(record) {
+    yield system_record_valid(record, "ventusample.system.012.v2", "VS-E0012")
+}
+
+export craft system_013_arrangement_section(record) {
+    yield system_record_valid(record, "ventusample.system.013.v2", "VS-E0013")
+}
+
+export craft system_014_session_provenance(record) {
+    yield system_record_valid(record, "ventusample.system.014.v2", "VS-E0014")
+}
+
+export craft system_015_tempo_event(record) {
+    yield system_record_valid(record, "ventusample.system.015.v2", "VS-E0015")
+}
+
+export craft system_016_tempo_segment(record) {
+    yield system_record_valid(record, "ventusample.system.016.v2", "VS-E0016")
+}
+
+export craft system_017_meter_event(record) {
+    yield system_record_valid(record, "ventusample.system.017.v2", "VS-E0017")
+}
+
+export craft system_018_meter_segment(record) {
+    yield system_record_valid(record, "ventusample.system.018.v2", "VS-E0018")
+}
+
+export craft system_019_musical_tick(record) {
+    yield system_record_valid(record, "ventusample.system.019.v2", "VS-E0019")
+}
+
+export craft system_020_frame_position(record) {
+    yield system_record_valid(record, "ventusample.system.020.v2", "VS-E0020")
+}
+
+export craft system_021_tick_frame_map(record) {
+    yield system_record_valid(record, "ventusample.system.021.v2", "VS-E0021")
+}
+
+export craft system_022_bar_coordinate(record) {
+    yield system_record_valid(record, "ventusample.system.022.v2", "VS-E0022")
+}
+
+export craft system_023_time_signature(record) {
+    yield system_record_valid(record, "ventusample.system.023.v2", "VS-E0023")
+}
+
+export craft system_024_wav_source(record) {
+    yield system_record_valid(record, "ventusample.system.024.v2", "VS-E0024")
+}
+
+export craft system_025_pcm_format(record) {
+    yield system_record_valid(record, "ventusample.system.025.v2", "VS-E0025")
+}
+
+export craft system_026_sample_rate(record) {
+    yield system_record_valid(record, "ventusample.system.026.v2", "VS-E0026")
+}
+
+export craft system_027_channel_layout(record) {
+    yield system_record_valid(record, "ventusample.system.027.v2", "VS-E0027")
+}
+
+export craft system_028_frame_limit(record) {
+    yield system_record_valid(record, "ventusample.system.028.v2", "VS-E0028")
+}
+
+export craft system_029_import_budget(record) {
+    yield system_record_valid(record, "ventusample.system.029.v2", "VS-E0029")
+}
+
+export craft system_030_audio_slice(record) {
+    yield system_record_valid(record, "ventusample.system.030.v2", "VS-E0030")
+}
+
+export craft system_031_slice_boundary(record) {
+    yield system_record_valid(record, "ventusample.system.031.v2", "VS-E0031")
+}
+
+export craft system_032_source_metadata(record) {
+    yield system_record_valid(record, "ventusample.system.032.v2", "VS-E0032")
+}
+
+export craft system_033_chop_profile(record) {
+    yield system_record_valid(record, "ventusample.system.033.v2", "VS-E0033")
+}
+
+export craft system_034_slice_region(record) {
+    yield system_record_valid(record, "ventusample.system.034.v2", "VS-E0034")
+}
+
+export craft system_035_slice_order(record) {
+    yield system_record_valid(record, "ventusample.system.035.v2", "VS-E0035")
+}
+
+export craft system_036_pitch_shift(record) {
+    yield system_record_valid(record, "ventusample.system.036.v2", "VS-E0036")
+}
+
+export craft system_037_resample_ratio(record) {
+    yield system_record_valid(record, "ventusample.system.037.v2", "VS-E0037")
+}
+
+export craft system_038_transient_marker(record) {
+    yield system_record_valid(record, "ventusample.system.038.v2", "VS-E0038")
+}
+
+export craft system_039_slice_envelope(record) {
+    yield system_record_valid(record, "ventusample.system.039.v2", "VS-E0039")
+}
+
+export craft system_040_chop_manifest(record) {
+    yield system_record_valid(record, "ventusample.system.040.v2", "VS-E0040")
+}
+
+export craft system_041_chop_comparison(record) {
+    yield system_record_valid(record, "ventusample.system.041.v2", "VS-E0041")
+}
+
+export craft system_042_filter_profile(record) {
+    yield system_record_valid(record, "ventusample.system.042.v2", "VS-E0042")
+}
+
+export craft system_043_filter_parameter(record) {
+    yield system_record_valid(record, "ventusample.system.043.v2", "VS-E0043")
+}
+
+export craft system_044_saturation_profile(record) {
+    yield system_record_valid(record, "ventusample.system.044.v2", "VS-E0044")
+}
+
+export craft system_045_compressor_profile(record) {
+    yield system_record_valid(record, "ventusample.system.045.v2", "VS-E0045")
+}
+
+export craft system_046_stereo_link(record) {
+    yield system_record_valid(record, "ventusample.system.046.v2", "VS-E0046")
+}
+
+export craft system_047_effect_route(record) {
+    yield system_record_valid(record, "ventusample.system.047.v2", "VS-E0047")
+}
+
+export craft system_048_effect_seed(record) {
+    yield system_record_valid(record, "ventusample.system.048.v2", "VS-E0048")
+}
+
+export craft system_049_offline_chain(record) {
+    yield system_record_valid(record, "ventusample.system.049.v2", "VS-E0049")
+}
+
+export craft system_050_processing_budget(record) {
+    yield system_record_valid(record, "ventusample.system.050.v2", "VS-E0050")
+}
+
+export craft system_051_drum_pattern(record) {
+    yield system_record_valid(record, "ventusample.system.051.v2", "VS-E0051")
+}
+
+export craft system_052_kick_event(record) {
+    yield system_record_valid(record, "ventusample.system.052.v2", "VS-E0052")
+}
+
+export craft system_053_snare_event(record) {
+    yield system_record_valid(record, "ventusample.system.053.v2", "VS-E0053")
+}
+
+export craft system_054_hat_pattern(record) {
+    yield system_record_valid(record, "ventusample.system.054.v2", "VS-E0054")
+}
+
+export craft system_055_swing_profile(record) {
+    yield system_record_valid(record, "ventusample.system.055.v2", "VS-E0055")
+}
+
+export craft system_056_microtiming(record) {
+    yield system_record_valid(record, "ventusample.system.056.v2", "VS-E0056")
+}
+
+export craft system_057_groove_template(record) {
+    yield system_record_valid(record, "ventusample.system.057.v2", "VS-E0057")
+}
+
+export craft system_058_rhythm_grid(record) {
+    yield system_record_valid(record, "ventusample.system.058.v2", "VS-E0058")
+}
+
+export craft system_059_drum_manifest(record) {
+    yield system_record_valid(record, "ventusample.system.059.v2", "VS-E0059")
+}
+
+export craft system_060_melody_phrase(record) {
+    yield system_record_valid(record, "ventusample.system.060.v2", "VS-E0060")
+}
+
+export craft system_061_bass_phrase(record) {
+    yield system_record_valid(record, "ventusample.system.061.v2", "VS-E0061")
+}
+
+export craft system_062_chord_sequence(record) {
+    yield system_record_valid(record, "ventusample.system.062.v2", "VS-E0062")
+}
+
+export craft system_063_motif_record(record) {
+    yield system_record_valid(record, "ventusample.system.063.v2", "VS-E0063")
+}
+
+export craft system_064_variation_family(record) {
+    yield system_record_valid(record, "ventusample.system.064.v2", "VS-E0064")
+}
+
+export craft system_065_phrase_alignment(record) {
+    yield system_record_valid(record, "ventusample.system.065.v2", "VS-E0065")
+}
+
+export craft system_066_harmonic_context(record) {
+    yield system_record_valid(record, "ventusample.system.066.v2", "VS-E0066")
+}
+
+export craft system_067_melody_manifest(record) {
+    yield system_record_valid(record, "ventusample.system.067.v2", "VS-E0067")
+}
+
+export craft system_068_composition_map(record) {
+    yield system_record_valid(record, "ventusample.system.068.v2", "VS-E0068")
+}
+
+export craft system_069_peak_analysis(record) {
+    yield system_record_valid(record, "ventusample.system.069.v2", "VS-E0069")
+}
+
+export craft system_070_rms_analysis(record) {
+    yield system_record_valid(record, "ventusample.system.070.v2", "VS-E0070")
+}
+
+export craft system_071_crest_analysis(record) {
+    yield system_record_valid(record, "ventusample.system.071.v2", "VS-E0071")
+}
+
+export craft system_072_loudness_analysis(record) {
+    yield system_record_valid(record, "ventusample.system.072.v2", "VS-E0072")
+}
+
+export craft system_073_true_peak_metadata(record) {
+    yield system_record_valid(record, "ventusample.system.073.v2", "VS-E0073")
+}
+
+export craft system_074_analysis_window(record) {
+    yield system_record_valid(record, "ventusample.system.074.v2", "VS-E0074")
+}
+
+export craft system_075_silence_region(record) {
+    yield system_record_valid(record, "ventusample.system.075.v2", "VS-E0075")
+}
+
+export craft system_076_channel_analysis(record) {
+    yield system_record_valid(record, "ventusample.system.076.v2", "VS-E0076")
+}
+
+export craft system_077_analysis_summary(record) {
+    yield system_record_valid(record, "ventusample.system.077.v2", "VS-E0077")
+}
+
+export craft system_078_pack_manifest(record) {
+    yield system_record_valid(record, "ventusample.system.078.v2", "VS-E0078")
+}
+
+export craft system_079_pack_asset(record) {
+    yield system_record_valid(record, "ventusample.system.079.v2", "VS-E0079")
+}
+
+export craft system_080_preset_record(record) {
+    yield system_record_valid(record, "ventusample.system.080.v2", "VS-E0080")
+}
+
+export craft system_081_creative_metadata(record) {
+    yield system_record_valid(record, "ventusample.system.081.v2", "VS-E0081")
+}
+
+export craft system_082_export_profile(record) {
+    yield system_record_valid(record, "ventusample.system.082.v2", "VS-E0082")
+}
+
+export craft system_083_render_receipt(record) {
+    yield system_record_valid(record, "ventusample.system.083.v2", "VS-E0083")
+}
+
+export craft system_084_sha256_manifest(record) {
+    yield system_record_valid(record, "ventusample.system.084.v2", "VS-E0084")
+}
+
+export craft system_085_offline_job(record) {
+    yield system_record_valid(record, "ventusample.system.085.v2", "VS-E0085")
+}
+
+export craft system_086_production_report(record) {
+    yield system_record_valid(record, "ventusample.system.086.v2", "VS-E0086")
+}

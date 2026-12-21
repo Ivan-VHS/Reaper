@@ -62,12 +62,48 @@ static void null_inputs_fail_closed(void) {
     assert(reaper_evolution_state_name(REAPER_EVOLUTION_BLOCKED)[0] == 'b');
 }
 
+static void task_history_requires_consistent_counts(void) {
+    ReaperEvolutionHistory history = { 4U, 2U, 0U, 1U, 0U, 0U };
+    ReaperEvolutionHistoryAssessment result = reaper_evolution_assess_history(&history);
+    assert(result.trend == REAPER_EVOLUTION_TREND_INVALID);
+    history.total_runs = 3U;
+    result = reaper_evolution_assess_history(&history);
+    assert(result.trend == REAPER_EVOLUTION_TREND_INSUFFICIENT);
+    assert(result.recommended_actions == REAPER_EVOLUTION_ACTION_KEEP_OBSERVING);
+}
+
+static void repeated_task_failures_are_flagged_for_review(void) {
+    ReaperEvolutionHistory history = { 4U, 2U, 2U, 0U, 1U, 0U };
+    ReaperEvolutionHistoryAssessment result = reaper_evolution_assess_history(&history);
+    assert(result.trend == REAPER_EVOLUTION_TREND_REPEATED_FAILURE);
+    assert((result.recommended_actions & REAPER_EVOLUTION_ACTION_INVESTIGATE_FAILURES) != 0U);
+}
+
+static void stable_history_never_auto_promotes(void) {
+    ReaperEvolutionHistory history = { 3U, 3U, 0U, 0U, 0U, 0U };
+    ReaperEvolutionHistoryAssessment result = reaper_evolution_assess_history(&history);
+    assert(result.trend == REAPER_EVOLUTION_TREND_STABLE);
+    assert(result.recommended_actions == REAPER_EVOLUTION_ACTION_CONSIDER_CONFORMANCE_RFC);
+}
+
+static void regressions_take_priority(void) {
+    ReaperEvolutionHistory history = { 3U, 1U, 2U, 0U, 1U, 1U };
+    ReaperEvolutionHistoryAssessment result = reaper_evolution_assess_history(&history);
+    assert(result.trend == REAPER_EVOLUTION_TREND_REGRESSION);
+    assert((result.recommended_actions & REAPER_EVOLUTION_ACTION_REVIEW_REGRESSION) != 0U);
+    assert(reaper_evolution_trend_name(result.trend)[0] == 'r');
+}
+
 int main(void) {
     default_policy_has_real_thresholds();
     complete_evidence_is_eligible_only_after_approval();
     missing_evidence_fails_closed();
     performance_claim_requires_measured_improvement();
     null_inputs_fail_closed();
-    puts("native evolution tests: 5 groups passed");
+    task_history_requires_consistent_counts();
+    repeated_task_failures_are_flagged_for_review();
+    stable_history_never_auto_promotes();
+    regressions_take_priority();
+    puts("native evolution tests: 9 groups passed");
     return 0;
 }

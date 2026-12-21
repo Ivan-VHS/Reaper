@@ -1,0 +1,56 @@
+# VHS Polyglot ABI v1
+
+A language-neutral interoperability boundary for modules written in **C11, C++17/20 and C# (.NET 8+)**. Implementation language is a module-local choice; the host depends on the versioned contract, memory ownership, capabilities and observable behavior.
+
+This is an additive kit. It does not rewrite existing code, replace the repository's canonical language, or make all three toolchains mandatory for normal product builds. Existing architecture, real-time constraints and repository-specific language ownership remain authoritative.
+
+## Included
+
+- `include/vhs_polyglot.h`: stable C ABI and versioned module descriptor.
+- `src/vhs_polyglot.c`: ABI negotiation, descriptor checks and stable status names. No allocation or mutable global state.
+- `cpp/vhs_polyglot.hpp`: thin C++ convenience wrapper; C++ types never cross the ABI.
+- `csharp/`: .NET 8 P/Invoke consumer for the same native boundary.
+- `tests/`: C and C++ positive, negative and layout checks.
+- `.github/workflows/polyglot-contract.yml`: C/C++/C# smoke matrix for Windows, Linux and macOS.
+
+## Boundary contract
+
+1. The **C ABI is the sole in-process cross-language boundary**. Export unmangled `extern "C"` functions with an explicit calling convention. Never export C++ classes, templates, STL containers, exceptions or compiler-specific C++ types.
+2. Use fixed-width public scalars (`uint32_t`, `int32_t`, `uint64_t`). This ABI is process-local, not a wire format.
+3. Version public structs with `abi_version` and `struct_size`; reject unsupported versions and undersized layouts before reading later fields.
+4. Keep allocation ownership with the allocating module. Prefer caller-owned buffers or opaque handles. Never free native allocations with the .NET GC or managed allocations with `free()`.
+5. Boundary strings are UTF-8, NUL-terminated and borrowed for the call unless ownership/lifetime are explicitly documented. Buffer APIs also carry lengths.
+6. Catch C++ and C# exceptions before crossing the C ABI. Return stable status codes; never unwind through a foreign frame.
+7. C# uses blittable structs, `IntPtr`/`nint`, explicit buffer lifetime and `CallingConvention.Cdecl`. Do not pass managed strings, objects, delegates or GC handles as implicit ABI fields.
+8. Specify thread-safety, call overlap, cancellation and shutdown behavior per module. The base ABI does not imply thread safety.
+9. Unknown modules and capabilities are denied by default. A host must apply trust, allowlist, sandbox, resource and permission policy before loading code.
+10. A compiler being installed or a file compiling is not proof of a verified adapter. Require ABI, behavior, boundary and platform conformance evidence.
+
+| Language | Participation |
+|---|---|
+| C11 | Reference ABI and native interface |
+| C++17/20 | Native implementation behind a C ABI facade |
+| C# / .NET 8+ | Managed consumer via P/Invoke; NativeAOT exports only after target-specific publishing and ABI tests |
+
+A managed C# assembly is not an ordinary native DLL. Use P/Invoke for managed-to-native calls, or verified NativeAOT shared-library exports for native-to-C# calls. Otherwise use a versioned out-of-process protocol.
+
+## Build and test
+
+```sh
+cmake -S polyglot -B build/polyglot -DCMAKE_BUILD_TYPE=Release
+cmake --build build/polyglot --config Release --parallel
+ctest --test-dir build/polyglot -C Release --output-on-failure
+```
+
+With .NET 8 installed, run the C# interop check:
+
+```sh
+VHS_POLYGLOT_NATIVE_DIR="$PWD/build/polyglot/managed-native" \
+  dotnet run --project polyglot/csharp/VhsPolyglot.Smoke.csproj --configuration Release
+```
+
+## Registering a real module
+
+Assign a stable module ID/version; add a repository-owned descriptor and versioned C ABI header; keep private implementation in its natural language; document ownership, effects, capabilities, threading, cancellation, shutdown and resource bounds; add positive, negative, malformed-input, boundary, layout and deterministic tests. Record toolchains actually found and targets actually tested. Missing toolchains are `not installed` or `skipped`, never a passing check.
+
+The smoke implementation validates the common ABI handshake only. It is not a generic plugin loader, sandbox, permission broker or proof that arbitrary foreign code is safe to execute.
