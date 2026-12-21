@@ -232,3 +232,4 @@ The Python reference runtime is the current behavioral baseline. Canonical IR an
 
 - [Resource Handles, File I/O and SQLite Runtime v1](RESOURCE_HANDLE_IO_SQLITE_IR_RUNTIME_V1.md) — versioned HIR/MIR resource types, ownership, Path, block I/O, SQLite, transaction cleanup and C17 bootstrap contract.
 
+- [Reaper UI Runtime v1](REAPER_UI_RUNTIME_V1.md) — retained scene graph, layout, renderer ABI and native-host boundaries.

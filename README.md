@@ -126,7 +126,7 @@ See [Modern Style System v1](docs/STYLE_SYSTEM_V1.md) and [Formatter and local t
 | Reaper Studio | Tk desktop IDE for .rpr and .ka | IDE availability does not imply backend parity |
 | LSP and DAP | Editor protocol services | Capabilities are tracked separately |
 | Native C17 compiler | Checked IR and limited lowering path | Partial; not full language, ABI or runtime parity |
-| Typed IR v2 contracts | Additive native effect/capability and ownership/region verifier over Typed IR v1 | Partial; no source producer, move/borrow data-flow proof or v2 backend consumer yet |
+| Reaper UI Runtime v1 | Bounded retained scene, absolute/row/column/grid layout, versioned C renderer ABI, SVG reference output, focus and accessibility metadata | Native scene core implemented; platform adapters and `.rpr` bindings pending |
 | VOLT//15 backend | Intrinsic-gated native subset | Not a general-purpose native backend |
 
 The Python tree-walk runtime is retained as a temporary compatibility implementation and differential reference. It is not the normative definition of Reaper and should not be mistaken for the final production runtime. Native implementations must establish compatibility with tests rather than inherit it by assertion.
@@ -213,6 +213,7 @@ See [AETHER-2X power policy ABI](docs/AETHER_2X_POWER_CONTROL.md).
 - [Conformance corpus](conformance/README.md)
 - [Q-baka syntax federation](docs/QBAKA_SYNTAX_FEDERATION.md) — compose and install compatible syntax profiles.
 - [KA source profile](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md)
+- [Reaper UI Runtime v1](docs/REAPER_UI_RUNTIME_V1.md)
 - [Studio guide](docs/REAPER_IDE.md)
 - [Graphics Minimums v1](docs/GRAPHICS_MINIMUMS_V1.md) — portable Reaper-native visual atoms and scene packets.
 - [System Graphics Minimums v1](docs/SYSTEM_GRAPHICS_MINIMUMS_V1.md) — window, row, text-line and button contracts for native system interfaces.
