@@ -27,6 +27,15 @@ It is not a network, storage, authentication or payment provider. See
 `docs/SAAS_COMMON_V1.md` for capability boundaries and conformance tests.
 
 
+## Game Script Sandbox Admission Policy v1
+
+Import capability and quota admission helpers with:
+
+    import "stdlib/game_sandbox_policy.rpr" as sandbox
+    make valid := sandbox["game_script_manifest_valid"](manifest)
+
+The module rejects capabilities outside the exact allowlist and validates bounded memory, instruction, stack, command and host-call budgets. It does not provide a sandbox executor or enforce runtime resource meters. See docs/REAPER_GAME_SCRIPT_SANDBOX_POLICY_V1.md.
+
 ## Game Engine Policy v1
 
 Import bounded game-command and simulation-profile validators with:
