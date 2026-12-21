@@ -245,5 +245,30 @@ class LspAdapterTests(unittest.TestCase):
         }})
         self.assertEqual(self.server.drain_notifications()[0]["params"]["diagnostics"], [])
 
+    def test_effect_contract_diagnostic_exposes_a_real_quickfix(self):
+        uri = "file:///effects.rpr"
+        source = 'craft announce() -> Nothing effects() {\n say("ready")\n}\n'
+        self.server.dispatch({"method": "textDocument/didOpen", "params": {
+            "textDocument": {"uri": uri, "version": 1, "text": source}
+        }})
+        published = self.server.drain_notifications()[0]["params"]["diagnostics"]
+        diagnostic = next(item for item in published if item["code"] == "RPR-EFF0002")
+        self.assertIn("details", diagnostic["data"])
+        response = self.server.dispatch({
+            "jsonrpc": "2.0",
+            "id": 80,
+            "method": "textDocument/codeAction",
+            "params": {
+                "textDocument": {"uri": uri},
+                "range": {"start": {"line": 0, "character": 0},
+                          "end": {"line": 2, "character": 1}},
+                "context": {"diagnostics": [diagnostic]},
+            },
+        })
+        self.assertEqual(len(response["result"]), 1)
+        edit = response["result"][0]["edit"]["changes"][uri][0]
+        self.assertIn("effects(console)", edit["newText"])
+        self.assertTrue(response["result"][0]["title"].startswith("Add missing effects"))
+
 if __name__ == "__main__":
     unittest.main()
