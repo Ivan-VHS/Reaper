@@ -2,7 +2,7 @@
   "schema": "most-keyword-aliases/v1",
   "language": "МОСТ",
   "canonical_language": "REAPER",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "normalization": "curated exact-match spellings; no stemming, inflection guessing, transliteration or synonym inference",
   "aliases": [
     {
