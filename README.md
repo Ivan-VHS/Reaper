@@ -54,13 +54,14 @@ A construct not implemented by a particular backend must not be assumed to work 
 
 | Surface | Current role | Qualification boundary |
 |---|---|---|
-| Lexer, parser and semantic checks | Frontend for the supported language slice | Defined by semantic tests and conformance cases |
-| Python runtime | Reference execution semantics | Primary behavioral reference |
-| CLI and REPL | Check, run, inspect and report | Python package entry points |
-| Reaper Studio | Tk desktop IDE for .rpr and .ka | IDE availability does not imply backend parity |
-| LSP and DAP | Editor protocol services | Capabilities are tracked separately |
-| Native C17 compiler | Checked IR and limited lowering path | Partial; not full language, ABI or runtime parity |
-| VOLT//15 backend | Intrinsic-gated native subset | Not a general-purpose native backend |
+| Source language, lexer/parser, semantic contracts and diagnostics | **IMPLEMENTED** | The normative supported slice is defined by the Semantic Core and conformance data |
+| CLI, REPL, Windows Studio foundation, LSP and DAP services | **PARTIAL / AVAILABLE** | Developer surfaces exist; their feature coverage is tracked separately |
+| Native C17 compiler/runtime path | **PARTIAL** | Bounded components and prototypes; not yet feature-equivalent or fully parity-verified |
+| VOLT//15 native backend | **IMPLEMENTED SLICE** | Fifteen native handlers and an intrinsic-gated runtime ABI; general `.rpr` source lowering is not yet available |
+| Bytecode VM and typed IR pipeline | **IN PROGRESS** | Only documented and verified stages should be treated as executable guarantees |
+| Privileged hardware services and target-qualified backends | **NOT COMPLETE** | A prototype, manifest or policy declaration is not hardware execution evidence |
+| Firmware update transaction service | **IMPLEMENTED ADAPTER SLICE** | Full-image backup/write/read-back/rollback is available through an explicit trusted adapter; no production device adapter or physical-board qualification is implied |
+| Jora application scaffolding and product catalogs | **PARTIAL / SPECIFICATION** | Scaffolding and catalogs do not imply installable, complete editors |
 
 A successful native build proves only the targets and cases exercised by that build. It does not establish full .rpr compatibility or parity with the Python reference runtime.
 
@@ -119,16 +120,15 @@ make test
 
 | Command or option | Purpose |
 |---|---|
-| python -m reaper FILE.rpr | Execute through the reference runtime |
-| --check / --lint | Parse and analyze without executing source |
-| --syntax-only | Limit checking to lexer and parser validation |
-| --engine treewalk / --engine vm | Select a reference execution engine |
-| --json | Emit structured results and diagnostics |
-| --profile | Report elapsed time and interpreter steps |
-| --steps N, --items N, --text-length N | Set reference-runtime resource limits |
-| --emit-c PATH | Emit the supported native C17 subset |
-| --native PATH | Compile the supported native subset to a host executable |
-| --capsule-root PATH | Opt in to local Capsule snapshots |
+| Source syntax, types and semantics | [Semantic Core v1](docs/REAPER_SEMANTIC_CORE_V1.md) |
+| Supported features and limitations | [Feature matrix](docs/FEATURES.md) |
+| Conformance cases and expected behavior | [Conformance corpus](conformance/README.md) |
+| Compiler/runtime stage ownership | [Architecture](docs/ARCHITECTURE.md) |
+| Execution evidence and stage traces | [Execution Trace v1](docs/REAPER_EXECUTION_TRACE_V1.md) |
+| Windows developer environment | [Studio / IDE](docs/REAPER_IDE.md) |
+| Architectural decisions | [ADRs](docs/adr/README.md) |
+| VOLT//15 native runtime/backend | [Backend integration](docs/VOLT15_REAPER_INTEGRATION.md) · [Intrinsic catalogue](docs/SYSTEM_INTRINSICS_BACKEND_V1.md) |
+| Firmware domains and update backend | [Firmware Backend v1](docs/REAPER_FIRMWARE_BACKEND_V1.md) · [Domain registry](backend/firmware_domains.rpr) |
 
 Use python -m reaper --help for the complete option list. Native FFI loading is opt-in through --allow-native-ffi; load only trusted libraries.
 

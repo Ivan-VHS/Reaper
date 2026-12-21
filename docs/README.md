@@ -64,7 +64,7 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 - [DABI64 Desktop Host](DABI64_DESKTOP_HOST_V1.md) — desktop ABI and host-provider boundary.
 - [Native Store Intrinsics v1 RFC](RFC_NATIVE_STORE_V1.md) — proposed `store.*` API, StoreHost ABI, SQLite adapter profile and conformance gates; specification only.
 - [Hardware Workspace v1](HARDWARE_WORKSPACE_V1.md) — executable Reaper contracts for target profiles, manifests, memory maps, resource budgets, inspection IR, simulator plans, captured debugging and authorization preflight.
-- [Linux UIO Hardware Backend](LINUX_UIO_HARDWARE_BACKEND.md) — bounded Linux physical MMIO transport for UIO-exported device maps, with explicit access grants.
+- [Firmware Backend v1](REAPER_FIRMWARE_BACKEND_V1.md) — fifteen Reaper firmware domains and a versioned, capability-gated adapter ABI for full-image update, read-back and rollback.
 
 ## Developer experience
 

@@ -33,8 +33,9 @@ The language is not allowed to imply that user-space code can safely access arbi
 | Native compiler | scalar AOT subset emits C17 and invokes a host GCC/Clang-compatible compiler | no full native parity, no direct ELF/PE/Mach-O emitter |
 | C17 core | native lexer, expression parser, owned AST, checked integer IR, constant folding and limited lowering | IR and parser cover only a small subset |
 | QCS | separate hardware-domain lexer/parser and JSON AST | design/validation frontend, not device execution |
-| Embedded workbench | MCU profiles, Flash/SRAM maps, linker-script generation, cross-compiler process plans and Linux UIO physical MMIO transport | UIO-backed MMIO only; no MCU probe, flashing, interrupts or DMA |
-| Reaper-native Hardware Workspace v1 | Reaper-source contracts for target tuples, typed manifests, section maps, budgets, inspection IR, simulator plans, debug snapshots and authorization preflight | contracts remain policy metadata; see Linux UIO native transport below |
+| Embedded workbench | MCU profiles, Flash/SRAM maps, linker-script generation and cross-compiler process invocation | no board flashing or physical MMIO |
+| Reaper-native Hardware Workspace v1 | Reaper-source contracts for target tuples, typed manifests, section maps, budgets, inspection IR, simulator plans, debug snapshots and authorization preflight | no target-qualified backend, live probe, physical MMIO or OS authorization |
+| Reaper Firmware Backend v1 | Fifteen Reaper firmware domains and a C17 adapter-driven full-image update transaction with backup, bounded write, read-back and rollback | no production vendor adapter, source-level .rpr lowering or physical-board qualification |
 | Studio | Windows editor/debugger foundation plus a Systems/Hardware overview showing MCU profiles and current access limits | no live device inspector or complete hardware IDE |
 | Native capability catalogue | versioned module and operation descriptions with a small set of C primitives | catalogue entries are not automatically executable handlers |
 

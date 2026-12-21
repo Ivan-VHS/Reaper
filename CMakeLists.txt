@@ -45,13 +45,9 @@ endif()
 add_library(reaper_hardware STATIC src/hardware.c)
 target_include_directories(reaper_hardware PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    add_library(reaper_hardware_uio STATIC src/hardware_uio.c)
-    target_include_directories(reaper_hardware_uio PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    target_link_libraries(reaper_hardware_uio PUBLIC reaper_hardware)
-    set_target_properties(reaper_hardware_uio PROPERTIES POSITION_INDEPENDENT_CODE ON)
-    target_compile_options(reaper_hardware_uio PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
+# Adapter-driven firmware transaction service; physical mechanisms stay in the trusted host adapter.
+add_library(reaper_firmware STATIC src/firmware.c)
+target_include_directories(reaper_firmware PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 add_library(reaper_locale_tag STATIC src/locale_tag.c)
 target_include_directories(reaper_locale_tag PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -158,7 +154,7 @@ target_include_directories(reaper_intent PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/incl
 set(_reaper_static_leaf_targets
     reaper_locale_tag reaper_capability_suite reaper_realization reaper_hardware
     reaper_system_features reaper_evolution reaper_lineage
-    reaper_architecture reaper_snapshot_audit reaper_intent
+    reaper_architecture reaper_snapshot_audit reaper_firmware
 )
 set_target_properties(${_reaper_static_leaf_targets} PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
@@ -180,10 +176,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit)
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    target_link_libraries(reaper_core PUBLIC reaper_hardware_uio)
-endif()
+target_link_libraries(reaper_core PUBLIC reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_firmware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -539,6 +532,11 @@ if(REAPER_BUILD_TESTS)
  add_executable(reaper-hw-graph-tests tests/test_hw_graph.c)
  target_link_libraries(reaper-hw-graph-tests PRIVATE reaper_core)
  add_test(NAME native-hardware-graph COMMAND reaper-hw-graph-tests)
+
+ add_executable(reaper-firmware-tests tests/test_firmware.c)
+ target_link_libraries(reaper-firmware-tests PRIVATE reaper_firmware)
+ reaper_enable_native_test_assertions(reaper-firmware-tests)
+ add_test(NAME native-firmware-backend COMMAND reaper-firmware-tests)
 
  add_executable(reaper-system-tests tests/test_system.c)
  target_link_libraries(reaper-system-tests PRIVATE reaper_system)
