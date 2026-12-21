@@ -61,6 +61,8 @@ jobs:
             -cp "$RUNNER_TEMP/bav-classes" org.ivanvhs.bav.BavSelfTest
       - name: Run Reaper BAV adapter regression tests
         run: python3 -m unittest discover -s tests -p "test_bav.py" -v
+      - name: Run Reaper-language BAV policy-core tests
+        run: python3 -m unittest discover -s tests -p "test_bav_reaper.py" -v
       - name: Run object-capability authority tests
         run: python3 -m unittest discover -s tests -p "test_capabilities.py" -v
       - name: Run capability-enforced plugin host tests
@@ -82,6 +84,7 @@ jobs:
                   "reaper/java/src/main/java/org/ivanvhs/bav/Bav.java",
                   "reaper/security/beelzebul.py",
                   "reaper/security/beelzebul.v1.json",
+                  "reaper/security/bav_policy_core.rpr",
               )
               names = set(wheel.namelist())
               for source in required:

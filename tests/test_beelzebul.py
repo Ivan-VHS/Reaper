@@ -172,5 +172,17 @@ def read_file(path):
         self.assertLessEqual(report["risk_score"], 100)
 
 
+    def test_continue_on_error_workflow_is_blocked(self):
+        self.write(
+            ".github/workflows/ci.yml",
+            "jobs:\n  test:\n    steps:\n"
+            "      - run: python test.py\n"
+            "        continue-on-error: true\n",
+        )
+        report = self.report()
+        self.assertIn("Y-14", {item["rule_id"] for item in report["findings"]})
+        self.assertEqual(report["verdict"], "blocked")
+
+
 if __name__ == "__main__":
     unittest.main()
