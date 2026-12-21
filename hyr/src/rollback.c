@@ -1,0 +1,154 @@
+#include "hyr/hyr_rollback.h"
+
+#include <string.h>
+
+HyrStatus hyr_rollback_init(
+    HyrRollbackBuffer *buffer,
+    HyrRollbackEntry *storage,
+    size_t capacity,
+    uint64_t world_id) {
+    if (buffer == NULL || storage == NULL || capacity == 0u ||
+        capacity > 256u || world_id == 0u) return HYR_INVALID;
+    memset(buffer, 0, sizeof(*buffer));
+    memset(storage, 0, capacity * sizeof(*storage));
+    buffer->entries = storage;
+    buffer->capacity = capacity;
+    buffer->world_id = world_id;
+    return HYR_OK;
+}
+
+HyrStatus hyr_rollback_capture(HyrRollbackBuffer *buffer, const HyrWorld *world) {
+    HyrRollbackEntry *entry;
+    uint64_t hash;
+    if (buffer == NULL || world == NULL || buffer->entries == NULL ||
+        buffer->capacity == 0u || world->world_id != buffer->world_id) {
+        return HYR_INVALID;
+    }
+    if (hyr_world_state_hash(world, &hash) != HYR_OK) return HYR_INVALID;
+    (void)hash;
+    entry = &buffer->entries[buffer->next_write];
+    entry->snapshot = *world;
+    entry->tick = world->tick;
+    entry->valid = 1u;
+    buffer->next_write = (buffer->next_write + 1u) % buffer->capacity;
+    if (buffer->count < buffer->capacity) ++buffer->count;
+    return HYR_OK;
+}
+
+HyrStatus hyr_rollback_restore(
+    HyrRollbackBuffer *buffer,
+    HyrWorld *world,
+    uint64_t tick) {
+    size_t index;
+    if (buffer == NULL || world == NULL || buffer->entries == NULL ||
+        world->world_id != buffer->world_id) return HYR_INVALID;
+    for (index = 0u; index < buffer->capacity; ++index) {
+        const HyrRollbackEntry *entry = &buffer->entries[index];
+        if (entry->valid == 1u && entry->tick == tick) {
+            if (entry->snapshot.world_id != world->world_id) return HYR_STALE;
+            *world = entry->snapshot;
+            return HYR_OK;
+        }
+    }
+    return HYR_STALE;
+}
+
+HyrStatus hyr_rollback_discard_after(HyrRollbackBuffer *buffer, uint64_t tick) {
+    size_t index;
+    size_t kept = 0u;
+    if (buffer == NULL || buffer->entries == NULL) return HYR_INVALID;
+    for (index = 0u; index < buffer->capacity; ++index) {
+        HyrRollbackEntry *entry = &buffer->entries[index];
+        if (entry->valid == 1u && entry->tick > tick) {
+            entry->valid = 0u;
+        }
+        if (entry->valid == 1u) ++kept;
+    }
+    buffer->count = kept;
+    buffer->next_write = 0u;
+    for (index = 0u; index < buffer->capacity; ++index) {
+        size_t candidate = (buffer->next_write + index) % buffer->capacity;
+        if (buffer->entries[candidate].valid == 0u) break;
+        buffer->next_write = (candidate + 1u) % buffer->capacity;
+    }
+    return HYR_OK;
+}
+
+HyrStatus hyr_input_timeline_init(
+    HyrInputTimeline *timeline,
+    HyrNetInputFrame *storage,
+    size_t capacity) {
+    if (timeline == NULL || storage == NULL || capacity == 0u ||
+        capacity > 65536u) return HYR_INVALID;
+    memset(timeline, 0, sizeof(*timeline));
+    memset(storage, 0, capacity * sizeof(*storage));
+    timeline->frames = storage;
+    timeline->capacity = capacity;
+    return HYR_OK;
+}
+
+HyrStatus hyr_input_timeline_submit(
+    HyrInputTimeline *timeline,
+    HyrNetInputFrame frame) {
+    size_t index;
+    size_t insert_at;
+    if (timeline == NULL || timeline->frames == NULL ||
+        frame.player_id >= HYR_ROLLBACK_MAX_PLAYERS || frame.sequence == 0u ||
+        frame.axis_x < -32767 || frame.axis_y < -32767) return HYR_INVALID;
+
+    if (frame.sequence <= timeline->latest_sequence[frame.player_id]) return HYR_STALE;
+    if (timeline->count >= timeline->capacity) return HYR_CAPACITY;
+
+    insert_at = timeline->count;
+    for (index = 0u; index < timeline->count; ++index) {
+        const HyrNetInputFrame *existing = &timeline->frames[index];
+        if (existing->player_id == frame.player_id &&
+            existing->sequence == frame.sequence) return HYR_STALE;
+        if (existing->tick > frame.tick ||
+            (existing->tick == frame.tick && existing->player_id > frame.player_id)) {
+            insert_at = index;
+            break;
+        }
+    }
+    for (index = timeline->count; index > insert_at; --index) {
+        timeline->frames[index] = timeline->frames[index - 1u];
+    }
+    timeline->frames[insert_at] = frame;
+    ++timeline->count;
+    timeline->latest_sequence[frame.player_id] = frame.sequence;
+    return HYR_OK;
+}
+
+HyrStatus hyr_input_timeline_get(
+    const HyrInputTimeline *timeline,
+    uint64_t tick,
+    uint32_t player_id,
+    HyrNetInputFrame *out_frame) {
+    size_t index;
+    if (timeline == NULL || timeline->frames == NULL || out_frame == NULL ||
+        player_id >= HYR_ROLLBACK_MAX_PLAYERS) return HYR_INVALID;
+    for (index = 0u; index < timeline->count; ++index) {
+        const HyrNetInputFrame *frame = &timeline->frames[index];
+        if (frame->tick == tick && frame->player_id == player_id) {
+            *out_frame = *frame;
+            return HYR_OK;
+        }
+    }
+    return HYR_STALE;
+}
+
+HyrStatus hyr_input_timeline_discard_before(HyrInputTimeline *timeline, uint64_t tick) {
+    size_t read_index;
+    size_t write_index = 0u;
+    if (timeline == NULL || timeline->frames == NULL) return HYR_INVALID;
+    for (read_index = 0u; read_index < timeline->count; ++read_index) {
+        if (timeline->frames[read_index].tick >= tick) {
+            if (write_index != read_index) {
+                timeline->frames[write_index] = timeline->frames[read_index];
+            }
+            ++write_index;
+        }
+    }
+    timeline->count = write_index;
+    return HYR_OK;
+}

@@ -58,6 +58,22 @@ typedef struct HyrBody {
     uint32_t collide_mask;
 } HyrBody;
 
+typedef enum HyrRigidBodyType {
+    HYR_RIGID_BODY_NONE = 0,
+    HYR_RIGID_BODY_STATIC = 1,
+    HYR_RIGID_BODY_DYNAMIC = 2,
+    HYR_RIGID_BODY_KINEMATIC = 3
+} HyrRigidBodyType;
+
+/* Material coefficients and inverse mass use Q16.16. Static/kinematic
+ * bodies have zero inverse mass; dynamic bodies must have positive inverse mass. */
+typedef struct HyrRigidBody {
+    uint32_t type;
+    int32_t inverse_mass;
+    int32_t restitution;
+    int32_t friction;
+} HyrRigidBody;
+
 /* A zero texture_generation selects the solid-color sprite path. */
 typedef struct HyrSprite {
     uint32_t color;
@@ -101,6 +117,7 @@ typedef struct HyrWorld {
     uint64_t accumulator;
     HyrEntity entities[HYR_MAX_ENTITIES];
     HyrTextureSlot textures[HYR_MAX_TEXTURES];
+    HyrRigidBody rigid_bodies[HYR_MAX_ENTITIES];
 } HyrWorld;
 
 typedef struct HyrReport {
@@ -135,7 +152,7 @@ typedef struct HyrImageInfo {
     size_t required_bytes;
 } HyrImageInfo;
 
-/* Canonical, endian-independent state hash v2 includes registered texture identity. */
+/* Canonical, endian-independent state hash v3 includes textures and rigid bodies. */
 HyrStatus hyr_world_state_hash(const HyrWorld *world, uint64_t *out_hash);
 HyrStatus hyr_world_init(HyrWorld *world, uint64_t world_id, uint32_t tick_hz);
 HyrStatus hyr_entity_create(HyrWorld *world, HyrHandle *out_handle);
@@ -144,6 +161,7 @@ HyrStatus hyr_transform_set(HyrWorld *world, HyrHandle handle, HyrTransform tran
 HyrStatus hyr_velocity_set(HyrWorld *world, HyrHandle handle, int32_t vx, int32_t vy);
 HyrStatus hyr_body_set(HyrWorld *world, HyrHandle handle, HyrBody body);
 HyrStatus hyr_sprite_set(HyrWorld *world, HyrHandle handle, HyrSprite sprite);
+HyrStatus hyr_rigidbody_set(HyrWorld *world, HyrHandle handle, HyrRigidBody body);
 
 /* The host must keep pixels alive and unchanged until unregister succeeds. */
 HyrStatus hyr_texture_register_argb8888(
