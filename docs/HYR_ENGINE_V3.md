@@ -105,7 +105,7 @@ hyr_scene_save and hyr_scene_load use an explicit versioned little-endian binary
 
 Scene load stages and validates the entire incoming representation before replacing the live world. Texture references are remapped to matching content hashes already registered in the destination world. Missing assets fail closed.
 
-This is not yet a graphical scene editor: there is no viewport dock, hierarchy panel, inspector, gizmo UI, material browser, asset browser, animation editor, prefab system, hot reload UI, plugin UI or platform-native editor application. The C model and file format are the engine-side foundation.
+The optional SDL2 host now includes an interactive scene viewport: click selects the topmost sprite, the selection outline/gizmo is shown in the accelerated view, arrow/WASD keys or the first connected controller move the selected transform, and Ctrl+Z/Ctrl+Y uses the same central undo/redo history. It is a practical viewport/editor interaction layer, not yet a complete authoring environment: there is no hierarchy/outliner, property inspector, resize/rotation gizmo, material/asset browser, animation editor, prefab system, plugin UI or dedicated editor executable.
 
 ## Rollback and network boundary
 
