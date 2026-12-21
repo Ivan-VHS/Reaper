@@ -47,9 +47,9 @@ The Windows Studio editor also reuses the canonical `LanguageService` directly:
 - **F12** navigates to a declaration in that document.
 - **Find references** highlights lexical occurrences and lists their line/column positions.
 - **Ctrl+Shift+R** renames lexical occurrences in the current document after a confirmation prompt.
-- **Ctrl+K** opens the existing command palette; **Ctrl+Alt+K** opens the CODEX-66 capability browser.
+- **Ctrl+K** opens the existing command palette; **Ctrl+Alt+K** opens the VHS-66 capability browser.
 
-F12, Find references and workspace-symbol search can inspect all currently open buffers (up to 512 documents and 8 million characters). Results remain lexical: they do not provide cross-file type resolution, disk crawling, AST-safe refactoring, cloud AI generation, or an automatic code execution step. Rename remains limited to the current document. JavaScript files continue to use NOO TAH rather than the REAPER language completion service. The CODEX-66 catalogue labels each feature as implemented, partial, planned or unsupported and exports a versioned JSON snapshot; exporting does not activate any feature.
+F12, Find references and workspace-symbol search can inspect all currently open buffers (up to 512 documents and 8 million characters). Results remain lexical: they do not provide cross-file type resolution, disk crawling, AST-safe refactoring, cloud AI generation, or an automatic code execution step. Rename remains limited to the current document. JavaScript files continue to use NOO TAH rather than the REAPER language completion service. The VHS-66 catalogue labels each feature as implemented, partial, planned or unsupported and exports a versioned JSON snapshot; exporting does not activate any feature.
 
 ## Architecture
 
@@ -77,6 +77,14 @@ LSP advertises only implemented handlers. Document edits use UTF-16 positions an
 - Protocol stdout is machine-only; logs belong on stderr.
 - A capability is shipped only when its handler and regression tests exist.
 
+
+## Reaper Studio visual UI Builder
+
+Reaper Studio includes an AST-backed visual Builder for declarative screen descriptions stored in an ordinary `.rpr` file. Open it from **UI/UX Builder** or press **Ctrl+Shift+B**. Its component tree, canvas selection, basic property inspector and add/reorder/delete actions edit a top-level `make ui := { ... }` declaration; a validated edit updates only that source range in the editor buffer. The main IDE remains responsible for saving the file.
+
+The v1 model and schema are documented in [REAPER_UI_BUILDER_V1.md](REAPER_UI_BUILDER_V1.md). The Builder currently supports containers, text, buttons, inputs, checkboxes, sliders and spacers. The preview offers nominal desktop/tablet/mobile widths but is a Tk canvas approximation, not a production layout engine. Code-to-canvas refresh is explicit rather than live. UI controls are design data and do not yet execute application actions.
+
+ReaperUXFlow, ReaperDataUI and ReaperQualityForge are not represented as implemented services: route graphs, runtime data binding/offline simulation, automated contrast/touch/localization analysis and native rendering remain separate workstreams. The Builder must continue to report those gaps rather than presenting visual controls as working features.
 
 ## Systems and hardware workspace roadmap
 

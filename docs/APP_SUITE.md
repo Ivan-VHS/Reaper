@@ -18,12 +18,12 @@ This is a service layer for the current Python reference runtime. It does not cl
 | `dag_runner` | Stable dependency ordering and cycle detection | `tasks[]` |
 | `span_indexer` | Function declaration index from Reaper lexer tokens | `source`, optional `source_id` |
 | `ledger_reconcile` | Integer-cent invoice/payment reconciliation | `invoices[]`, `payments[]` |
-| `driver_manifest` | Semantic-version update candidates | `devices[]` |
+| `driver_manifest` | Driver update candidates and hand-off to an approved host lifecycle action | `devices[]` |
 | `most_build` | Artifact metadata and SHA-256 preflight | `artifact` |
 | `text_shield` | Explainable spam score and action recommendation | `text`, optional `links` and `banned_phrases` |
 | `physics_bench` | Kinetic energy, mechanical work and efficiency | `run` |
 | `bf_vm` | Bounded implementation of all eight Brainfuck commands | `code`, optional input and VM limits |
-| `content_foundry` | Offline creative content generator and read-only local-tool router | `task` plus task-specific fields |
+| `content_foundry` | Offline creative content generator and local-tool router | `task` plus task-specific fields |
 | `application_forge` | Requirement analysis, evidence-gap audit, deterministic repair planning and bounded scaffolding | `task`, `project`, `source_tool_ids?`, `requirements[]`, `inventory?` |
 
 The complete machine-readable registry is `reaper/apps/manifest.json`. Every CLI operation returns JSON. Applications validate input and reject non-finite numeric values or invalid record shapes.
@@ -63,7 +63,7 @@ The wrapper is a Reaper program, while the domain handler is a standard-library 
 - Game Tuner returns a recommendation and does not alter scheduler, frame rate or device state.
 - API Gateway creates a route/idempotency plan and does not listen on sockets or dispatch handlers.
 - DAG Runner orders tasks but never executes task callbacks or shell commands.
-- Driver Manifest creates a read-only update candidate list; it does not install, enable, unload or sign drivers.
+- Driver Manifest produces update candidates and a structured hand-off; the JSON handler itself does not install, enable, unload or sign drivers. Those changes belong to a separately approved and qualified host lifecycle adapter.
 - MOST Build validates artifact metadata; it is not a MOST compiler or release signer.
 - Brainfuck VM has bounded tape memory, instruction steps and output.
 - `app_run` executes only the registered first-party handler selected by an exact application ID. It does not load plugins or arbitrary Python modules.
@@ -86,7 +86,7 @@ Run the Reaper front-end with `python -m reaper examples/apps/content_foundry.rp
 | Task | Built-in result |
 |---|---|
 | `catalog` | Supported tasks and resource limits |
-| `toolchain` | PATH-only discovery for FontForge, Inkscape, GIMP, Krita, Blender, FFmpeg, Audacity, OBS, office/document tools and optional local neural runtimes |
+| `toolchain` | Local tool discovery for FontForge, Inkscape, GIMP, Krita, Blender, FFmpeg, Audacity, OBS, office/document tools and optional local neural runtimes |
 | `route` | Deterministic keyword routing to a built-in task and any discovered local editor |
 | `font` | CSS fallback stacks, local @font-face manifests and Unicode coverage ranges |
 | `svg` | Escaped SVG primitives for icons and simple illustrations |
@@ -94,7 +94,7 @@ Run the Reaper front-end with `python -m reaper examples/apps/content_foundry.rp
 | `audio` | Short 16-bit PCM WAV UI signals and SFX |
 | `video` | FFmpeg argument-vector recipe with explicit approval; it is not executed |
 | `text` | Markdown, CSV, deterministic sample records, placeholder copy and caller-supplied dictionary substitutions |
-| `neural` | Read-only discovery and invocation-plan generation for local Ollama/llama.cpp/ComfyUI tools |
+| `neural` | Local model-runtime discovery and explicit invocation-plan generation for Ollama/llama.cpp/ComfyUI tools |
 
 All built-in generation is standard-library-only, deterministic when a seed is supplied, and offline. Generated binary payloads are returned as base64 in the JSON result. The tool inventory only resolves executables on PATH; it does not probe versions, launch applications, download model weights, call hosted inference APIs, open sockets or modify source files.
 

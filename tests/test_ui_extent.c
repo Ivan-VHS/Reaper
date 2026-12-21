@@ -7,8 +7,11 @@
 int main(void) {
     ReaperUiDimension dimension = {120.0, 240.0, 480.0};
     ReaperUiOverflow overflow = {0, 0};
+    ReaperUiTargetSize target = {0.0, 0.0};
     ReaperUiBreakpoint breakpoint = REAPER_UI_BREAKPOINT_NARROW;
     ReaperUiRect rect = {10.0, 20.0, 80.0, 40.0};
+    ReaperUiRect fitted = {-1.0, -1.0, -1.0, -1.0};
+    ReaperUiRect unchanged;
     double resolved = -1.0;
     unsigned int duration = 999u;
     size_t columns = 0u;
@@ -30,9 +33,42 @@ int main(void) {
     assert(reaper_ui_scale_value(100.0, 1.5, 50.0, 120.0, &resolved) && resolved == 120.0);
     assert(!reaper_ui_scale_value(10.0, NAN, 0.0, 20.0, &resolved));
 
+    assert(reaper_ui_resolve_target_size(28.0, 32.0, REAPER_UI_MINIMUM_TARGET_EDGE, &target));
+    assert(target.width == 44.0 && target.height == 44.0);
+    assert(reaper_ui_resolve_target_size(48.0, 52.0, REAPER_UI_MINIMUM_TARGET_EDGE, &target));
+    assert(target.width == 48.0 && target.height == 52.0);
+    target.width = 17.0;
+    target.height = 19.0;
+    assert(!reaper_ui_resolve_target_size(NAN, 32.0, 44.0, &target));
+    assert(target.width == 17.0 && target.height == 19.0);
+    assert(!reaper_ui_resolve_target_size(28.0, 32.0, 300.0, &target));
+
     assert(reaper_ui_extent_overflow(800.0, 600.0, 900.0, 400.0, &overflow));
     assert(overflow.horizontal == 1 && overflow.vertical == 0);
     assert(!reaper_ui_extent_overflow(0.0, 600.0, 900.0, 400.0, &overflow));
+
+    assert(reaper_ui_aspect_fit(1920.0, 1080.0, 16.0, 9.0, 640.0, 360.0, &fitted));
+    assert(fabs(fitted.x) < 0.000001 && fabs(fitted.y) < 0.000001);
+    assert(fabs(fitted.width - 1920.0) < 0.000001);
+    assert(fabs(fitted.height - 1080.0) < 0.000001);
+
+    assert(reaper_ui_aspect_fit(1440.0, 1080.0, 16.0, 9.0, 640.0, 360.0, &fitted));
+    assert(fabs(fitted.x) < 0.000001 && fabs(fitted.y - 135.0) < 0.000001);
+    assert(fabs(fitted.width - 1440.0) < 0.000001);
+    assert(fabs(fitted.height - 810.0) < 0.000001);
+
+    assert(reaper_ui_aspect_fit(1080.0, 1920.0, 16.0, 9.0, 640.0, 360.0, &fitted));
+    assert(fabs(fitted.x) < 0.000001 && fabs(fitted.y - 656.25) < 0.000001);
+    assert(fabs(fitted.width - 1080.0) < 0.000001);
+    assert(fabs(fitted.height - 607.5) < 0.000001);
+
+    unchanged = fitted;
+    assert(!reaper_ui_aspect_fit(1440.0, 1080.0, 16.0, 9.0, 1600.0, 360.0, &fitted));
+    assert(fitted.x == unchanged.x && fitted.y == unchanged.y);
+    assert(fitted.width == unchanged.width && fitted.height == unchanged.height);
+    assert(!reaper_ui_aspect_fit(1440.0, 1080.0, 16.0, 0.0, 0.0, 0.0, &fitted));
+    assert(!reaper_ui_aspect_fit(NAN, 1080.0, 16.0, 9.0, 0.0, 0.0, &fitted));
+    assert(!reaper_ui_aspect_fit(1440.0, 1080.0, 16.0, 9.0, 0.0, NAN, &fitted));
 
     assert(reaper_ui_rect_contains(&rect, 10.0, 20.0, &flag) && flag == 1);
     assert(reaper_ui_rect_contains(&rect, 90.0, 60.0, &flag) && flag == 0);
@@ -81,6 +117,24 @@ int main(void) {
     assert(reaper_ui_grid_plan(2u, 100.0, 8.0, 80.0, 1, &columns, &rows, &flag));
     assert(columns == 1u && rows == 2u && flag == 1);
     assert(!reaper_ui_grid_plan(0u, 80.0, 8.0, 300.0, 1, &columns, &rows, &flag));
+
+    assert(reaper_ui_snap_coordinate(13.2, 0.0, 8.0, &resolved) && resolved == 16.0);
+    assert(reaper_ui_snap_coordinate(-13.2, 0.0, 8.0, &resolved) && resolved == -16.0);
+    assert(reaper_ui_snap_coordinate(4.0, 0.0, 8.0, &resolved) && resolved == 8.0);
+    assert(!reaper_ui_snap_coordinate(NAN, 0.0, 8.0, &resolved));
+    assert(!reaper_ui_snap_coordinate(10.0, 0.0, 0.0, &resolved));
+
+    assert(reaper_ui_contrast_ratio("#000000", "#FFFFFF", &resolved));
+    assert(fabs(resolved - 21.0) < 0.000001);
+    assert(reaper_ui_contrast_meets("#767676", "#FFFFFF", 4.5, &flag) && flag == 1);
+    assert(reaper_ui_contrast_meets("#777777", "#FFFFFF", 4.5, &flag) && flag == 0);
+    assert(!reaper_ui_contrast_ratio("#FFF", "#FFFFFF", &resolved));
+    assert(!reaper_ui_contrast_ratio("#GG0000", "#FFFFFF", &resolved));
+    assert(!reaper_ui_contrast_meets("#000000", "#FFFFFF", 0.5, &flag));
+
+    assert(reaper_ui_target_size_meets_minimum(44.0, 44.0, 44.0, 44.0, &flag) && flag == 1);
+    assert(reaper_ui_target_size_meets_minimum(43.0, 44.0, 44.0, 44.0, &flag) && flag == 0);
+    assert(!reaper_ui_target_size_meets_minimum(NAN, 44.0, 44.0, 44.0, &flag));
 
     puts("Reaper UI extent tests passed.");
     return 0;
