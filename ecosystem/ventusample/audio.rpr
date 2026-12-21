@@ -1,0 +1,43 @@
+# VentuSample offline audio contracts. This module never enters a real-time callback.
+
+export craft valid_offline_audio_request(request) {
+    when kind(request) != "list" or size(request) != 5 {
+        yield false
+    }
+    when kind(request[0]) != "number" or kind(request[1]) != "number" or kind(request[2]) != "number" or kind(request[3]) != "text" or kind(request[4]) != "number" {
+        yield false
+    }
+    when request[0] % 1 != 0 or request[1] % 1 != 0 or request[2] % 1 != 0 or request[4] % 1 != 0 {
+        yield false
+    }
+    yield contains([22050, 44100, 48000, 88200, 96000, 192000], request[0])
+        and request[1] >= 1 and request[1] <= 8
+        and request[2] > 0 and request[2] <= 100000000
+        and contains(["s16", "s24", "f32", "f64"], request[3])
+        and request[4] >= 0
+}
+
+export craft valid_offline_audio_route(route) {
+    when kind(route) != "list" or size(route) != 3 {
+        yield false
+    }
+    when kind(route[0]) != "number" or kind(route[1]) != "number" or kind(route[2]) != "number" {
+        yield false
+    }
+    yield route[0] % 1 == 0 and route[1] % 1 == 0
+        and route[0] >= 0 and route[1] >= 0 and route[0] != route[1]
+        and route[2] >= 0 and route[2] <= 4
+}
+
+export craft audio_buffer_bytes(frames, channels, bytes_per_sample) {
+    when kind(frames) != "number" or kind(channels) != "number" or kind(bytes_per_sample) != "number" {
+        yield 0
+    }
+    when frames % 1 != 0 or channels % 1 != 0 or bytes_per_sample % 1 != 0 {
+        yield 0
+    }
+    when frames < 0 or channels < 1 or channels > 8 or bytes_per_sample < 1 or bytes_per_sample > 8 {
+        yield 0
+    }
+    yield frames * channels * bytes_per_sample
+}
