@@ -138,7 +138,7 @@ def generate(output_dir: Path) -> dict[str, object]:
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="reaper-web-plan" content="reaper.web.render-plan.v1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https:; font-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; connect-src 'self'; img-src 'self' https:; font-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'">
   <title>Reaper Application</title>
   <link rel="stylesheet" href="./reaper_web_host.css" integrity="{styles_integrity}" crossorigin="anonymous">
   <script defer src="./reaper_web_host.js" integrity="{host_integrity}" crossorigin="anonymous"></script>
