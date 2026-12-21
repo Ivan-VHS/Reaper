@@ -152,6 +152,23 @@ typedef struct HyrImageInfo {
     size_t required_bytes;
 } HyrImageInfo;
 
+/* Canonical renderer-neutral draw command. HYR builds and sorts these once;
+ * CPU and host/GPU renderers consume the same validated command stream. */
+typedef struct HyrDrawCommand {
+    int32_t x;
+    int32_t y;
+    int32_t width;
+    int32_t height;
+    int32_t layer;
+    uint32_t color;
+    uint32_t texture_index;
+    uint32_t texture_generation;
+    uint32_t source_x;
+    uint32_t source_y;
+    uint32_t source_width;
+    uint32_t source_height;
+} HyrDrawCommand;
+
 /* Canonical, endian-independent state hash v3 includes textures and rigid bodies. */
 HyrStatus hyr_world_state_hash(const HyrWorld *world, uint64_t *out_hash);
 HyrStatus hyr_world_init(HyrWorld *world, uint64_t world_id, uint32_t tick_hz);
@@ -196,6 +213,12 @@ HyrStatus hyr_bmp_decode_argb8888(
 
 HyrStatus hyr_advance(HyrWorld *world, uint64_t elapsed_ns, uint32_t max_steps, HyrReport *out_report);
 HyrStatus hyr_collide_aabb(const HyrWorld *world, HyrPair *pairs, size_t capacity, size_t *required);
+HyrStatus hyr_build_draw_list(
+    const HyrWorld *world,
+    HyrCamera camera,
+    HyrDrawCommand *commands,
+    size_t capacity,
+    size_t *required);
 HyrStatus hyr_render(const HyrWorld *world, HyrSurface destination, HyrCamera camera, uint32_t clear_argb);
 
 #ifdef __cplusplus
