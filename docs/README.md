@@ -30,7 +30,8 @@ The root [README](../README.md) describes the language, current implementation m
 
 ## Domain workflow profiles
 
-- [Akira World IR v1](AKIRA_WORLD_IR_V1_RU.md) — Reaper-domain policy, C17 JSON loader/verifier, stable-ID lookup API, CLI validator and continuity-aware Story IR for the manga and film.
+- [CHRONO-SYNAPSE v1](CHRONO_SYNAPSE_V1.md) — local-first, consent-gated interaction and motion metadata resonance; implementation maturity and platform delivery gates are explicit.
+
 
 - [Digital Necropolis domain contract v2](DIGITAL_NECROPOLIS_DOMAIN_V2.md) — typed workflows for post-mortem digital estate, consent directives, archive provenance, derived persona manifests, scoped agent capabilities and erasure/revocation.
 
@@ -79,12 +80,7 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 
 ## Compiler and runtime
 
-- [Reaper Game Engine Policy v1](REAPER_GAME_ENGINE_POLICY_V1.md) — pure validation for DAK game-runtime commands, Q16.16 values, bounded batches, world generations and fixed-step admission; native simulation remains DAK-owned.
-- [HopeYouRise Sprite and Animation Presentation v1](HOPE_YOU_RISE_PRESENTATION_V1.md) — bounded C17 ARGB8888 atlas renderer, nearest-neighbour pixel sampling, deterministic frame clips/events and explicit GPU/provider boundaries.
-
 - [DAK AETHER-PULSE policy profile v1](DAK_AETHER_PULSE_POLICY_PROFILE_V1.md) — DAK-owned pure Reaper policy over bounded local performance aggregates; no new language syntax or ambient system effects.
-- [Reaper Game Forge v1](REAPER_GAME_FORGE_V1.md) — 24 game-domain contracts, deterministic dependency validation, bounded tick/profile policies and explicit Pytyliki/platform-host ownership; not a game-engine runtime.
-- [Compass Navigation System v1](COMPASS_NAVIGATION_SYSTEM_V1.md) — 45 component models, bearing/tilt correction, map scales, Reaper source contracts and a bounded C17 geometry API; sensor acquisition remains host-owned.
 - [Architecture](ARCHITECTURE.md) — ownership and dependency direction.
 - [Runtime execution model](RUNTIME_PLATFORM.md) — backend ownership, Interpreter bootstrap, session cleanup, quotas and native maturity boundaries.
 - [Reaper IR v1](REAPER_IR_V1.md) — current basic-block representation and verifier boundary.

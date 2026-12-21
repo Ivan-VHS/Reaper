@@ -1,8 +1,6 @@
-# Reaper application shells and product foundations
+# Seven Reaper application foundations for DAK
 
-This directory contains six core Reaper-language application foundations plus three separately scoped Reaper shell/policy workspaces. They are starter foundations with deterministic domain functions and local demonstrations, not completed or installable applications.
-
-**Application access policy:** no product is assigned a blanket `read-only` mode. Applications are intended to create and update their own managed state and outputs through declared host capabilities. Inspection operations may remain read-only; device, driver, process, network and privileged system changes use separate typed, user-approved host actions and remain unavailable until their adapters are implemented and qualified.
+This directory contains seven independent Reaper-language application foundations. They are starter projects with deterministic domain functions and local demonstrations, not completed or installable applications.
 
 | Product | Responsibility |
 |---|---|
@@ -10,8 +8,9 @@ This directory contains six core Reaper-language application foundations plus th
 | Pomni | Notes, tasks, reminders and personal knowledge |
 | LoLo | Local communication, consent-aware drafts and branch-preserving thread archive |
 | PePe | File and digital-asset organization |
-| Hyper-kinetic Charge | Telemetry, performance recommendations and approved profile controls |
-| Judo | Permission review, capability-change requests and security-posture reporting |
+| Hyper-kinetic Charge | Read-only telemetry and safe performance recommendations |
+| Judo | Permission review and security-posture reporting |
+| CHRONO-SYNAPSE | Local, consent-gated interaction/motion metadata resonance |
 
 ## Layout and ownership
 
