@@ -8,6 +8,7 @@ is used here.
 """
 from __future__ import annotations
 
+import argparse
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 import hashlib
@@ -728,3 +729,76 @@ def train_project(
     report = model.train_directory(root, append=True)
     path = model.save(output_path)
     return model, report, path
+
+def build_argument_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="reaper-rvoid",
+        description="Train and run the local RVoid Code model without network access.",
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    info = commands.add_parser("info", help="show the installed local model status")
+    info.add_argument("--model", type=Path, default=default_model_path())
+
+    train = commands.add_parser("train", help="train from a selected local source tree")
+    train.add_argument("--root", type=Path, required=True)
+    train.add_argument("--model", type=Path, default=default_model_path())
+    train.add_argument("--without-seed", action="store_true")
+
+    complete = commands.add_parser("complete", help="continue a local source file")
+    complete.add_argument("--source", type=Path, required=True)
+    complete.add_argument("--model", type=Path, default=default_model_path())
+    complete.add_argument("--max-tokens", type=int, default=128)
+    complete.add_argument("--temperature", type=float, default=0.0)
+    complete.add_argument("--seed", type=int, default=0)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI for local RVoid training, inspection and source completion."""
+    args = build_argument_parser().parse_args(argv)
+    try:
+        if args.command == "train":
+            model, report, path = train_project(
+                args.root,
+                append_seed=not args.without_seed,
+                output_path=args.model,
+            )
+            print(json.dumps({
+                "status": "trained",
+                "model": model.info(),
+                "training": {
+                    "documents": report.documents,
+                    "source_bytes": report.source_bytes,
+                    "tokens": report.tokens,
+                    "vocabulary": report.vocabulary,
+                    "contexts": report.contexts,
+                    "skipped_files": report.skipped_files,
+                    "sha256": report.model_sha256,
+                },
+                "artifact": str(path),
+            }, ensure_ascii=False, indent=2))
+            return 0
+
+        model = RVoidCodeRuntime.load(args.model)
+        if args.command == "info":
+            print(json.dumps(model.info(), ensure_ascii=False, indent=2))
+            return 0
+
+        source_path = args.source.expanduser()
+        if source_path.is_symlink() or not source_path.is_file():
+            raise RVoidError("source must be a regular non-symlink file")
+        if source_path.stat().st_size > MAX_FILE_BYTES:
+            raise RVoidError("source file exceeds the completion input limit")
+        source = source_path.read_text(encoding="utf-8")
+        result = model.complete(
+            source,
+            max_tokens=args.max_tokens,
+            temperature=args.temperature,
+            seed=args.seed,
+        )
+        print(result.text, end="")
+        return 0 if result.text else 2
+    except (OSError, UnicodeError, RVoidError) as error:
+        print(f"RVOID:ERROR: {error}")
+        return 2
