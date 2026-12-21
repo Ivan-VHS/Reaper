@@ -11,9 +11,25 @@ from reaper.rvoid_runtime import (
     RVoidCodeRuntime,
     RVoidError,
     RVoidTokenizer,
+    RVoidIntentClassifier,
     default_model_path,
     train_project,
 )
+
+
+class RVoidIntentTests(unittest.TestCase):
+    def test_intent_classifier_routes_natural_language_locally(self):
+        classifier = RVoidIntentClassifier()
+        self.assertEqual(classifier.predict("Продолжи код после этой функции")[0], "continue")
+        self.assertEqual(classifier.predict("Проверь ошибки и диагностику")[0], "diagnose")
+        self.assertEqual(classifier.predict("Объясни структуру исходника")[0], "explain")
+        self.assertEqual(classifier.predict("Отформатируй код")[0], "format")
+        self.assertEqual(classifier.predict("Покажи список функций")[0], "symbols")
+
+    def test_intent_classifier_can_learn_an_additional_local_example(self):
+        classifier = RVoidIntentClassifier()
+        classifier.train([("сверь документацию и исходники", "audit")])
+        self.assertEqual(classifier.predict("сверь документацию с исходниками")[0], "audit")
 
 
 class RVoidTokenizerTests(unittest.TestCase):
