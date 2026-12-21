@@ -7,30 +7,13 @@ from typing import Any
 
 from .errors import ParseError
 from .lexer import Token, tokenize
-from .source import SourceSpan
+from .source import SourceBuffer, SourceSpan
 from .source_profile import localize_parse_message, span_for_token
 
 
-def _cover_spans(*spans: SourceSpan | None) -> SourceSpan | None:
-    """Return the smallest source span covering the supplied token spans."""
-    valid = [span for span in spans if span is not None]
-    if not valid:
-        return None
-    first = min(valid, key=lambda span: span.start)
-    last = max(valid, key=lambda span: span.end)
-    if first.source_id != last.source_id:
-        return None
-    return SourceSpan(
-        start=first.start,
-        end=last.end,
-        line=first.line,
-        column=first.column,
-        end_line=last.end_line,
-        end_column=last.end_column,
-        byte_start=first.byte_start,
-        byte_end=last.byte_end,
-        source_id=first.source_id,
-    )
+# Keep recursive-descent work bounded before Python's own recursion ceiling.
+MAX_BLOCK_DEPTH = 128
+MAX_EXPRESSION_DEPTH = 256
 
 
 @dataclass(slots=True)
@@ -43,24 +26,11 @@ class Node:
     end_token: Token | None = field(default=None, repr=False, compare=False)
     span: SourceSpan | None = field(default=None, repr=False, compare=False)
     start_token: Token | None = field(default=None, repr=False, compare=False)
+    source_buffer: SourceBuffer | None = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
-        if self.span is not None:
-            return
-        children = self.children or []
-        if self.start_token is not None:
-            start_span = getattr(self.start_token, "span", None)
-        elif self.kind in {"binary", "index"} and children and children[0].span is not None:
-            start_span = children[0].span
-        else:
-            start_span = getattr(self.token, "span", None)
-        if self.end_token is not None:
-            end_span = getattr(self.end_token, "span", None)
-        elif children and children[-1].span is not None:
-            end_span = children[-1].span
-        else:
-            end_span = getattr(self.token, "span", None)
-        self.span = _cover_spans(start_span, end_span)
+        if self.span is None:
+            self.span = getattr(self.token, "span", None)
 
 
 MAX_EXPRESSION_DEPTH = 256
@@ -108,7 +78,13 @@ class Parser:
     def parse(self) -> Node:
         statements = self._parse_statements("EOF")
         eof = self._peek()
-        return Node("program", eof, children=statements, end_token=eof)
+        return Node(
+            "program",
+            eof,
+            children=statements,
+            end_token=eof,
+            source_buffer=self.source_buffer,
+        )
 
     def _parse_statements(self, terminator: str) -> list[Node]:
         statements: list[Node] = []
@@ -213,6 +189,11 @@ class Parser:
             if self._check("NEWLINE") or self._check(";") or self._check("}") or self._check("EOF"):
                 return Node("yield", token)
             return Node("yield", token, children=[self._expression()])
+        if self._match("THROW"):
+            token = self._previous()
+            if self._check("NEWLINE") or self._check(";") or self._check("}") or self._check("EOF"):
+                raise self._error(token, "expected a value after 'throw'")
+            return Node("throw", token, children=[self._expression()])
         if self._match("CRAFT", "SCENARIO"):
             return self._function_declaration(self._previous())
         if self._match("CONTINUE"):
@@ -459,59 +440,60 @@ class Parser:
 
     def _attempt(self, token: Token) -> Node:
         body = self._block()
-        boundary = self.current
         recover_name: str | None = None
-        recover: Node | None = None
+        recover_block: Node | None = None
         final_block: Node | None = None
 
+        # Clause lookahead may cross newlines, but a missing clause must leave
+        # the newline for the enclosing statement parser.
+        boundary = self.current
         self._skip_newlines()
         if self._match("RECOVER"):
             recover_name = self._consume(
                 "IDENT", "expected an error binding after 'recover'"
             ).value
-            recover = self._block()
+            recover_block = self._block()
             boundary = self.current
-        else:
-            self.current = boundary
 
         self._skip_newlines()
         if self._match("FINALLY"):
             final_block = self._block()
+            boundary = self.current
         else:
             self.current = boundary
 
-        if recover is None and final_block is None:
+        if recover_block is None and final_block is None:
             raise self._error(
                 self._peek(), "an attempt block needs a 'recover' or 'finally' clause"
             )
 
         children = [body]
-        if recover is not None:
-            children.append(recover)
+        if recover_block is not None:
+            children.append(recover_block)
         if final_block is not None:
             children.append(final_block)
         return Node(
             "attempt",
             token,
-            value=(recover_name, recover is not None, final_block is not None),
+            value=(recover_name, recover_block is not None, final_block is not None),
             children=children,
         )
 
     def _block(self) -> Node:
         if self._block_depth >= MAX_BLOCK_DEPTH:
-            raise self._error(
-                self._peek(), f"block nesting limit ({MAX_BLOCK_DEPTH}) exceeded"
-            )
+            raise self._error(self._peek(), f"block nesting limit ({MAX_BLOCK_DEPTH}) exceeded")
         self._block_depth += 1
         try:
             opening = self._consume("{", "expected '{' to start a block")
             statements = self._parse_statements("}")
             closing = self._consume("}", "expected '}' after block")
+            # Keep the closing-brace token convention while preserving the full block range.
             return Node(
                 "block",
                 closing,
                 children=statements,
                 end_token=closing,
+                span=SourceSpan.cover(opening.span, closing.span),
                 start_token=opening,
             )
         finally:
@@ -550,7 +532,7 @@ class Parser:
                 closing = self._consume("]", "expected ']' after index")
                 left = Node(
                     "index", token, children=[left, index],
-                    end_token=closing,
+                    span=SourceSpan.cover(left.span, token.span, closing.span),
                 )
                 continue
 
@@ -594,8 +576,7 @@ class Parser:
         closing = self._consume(")", "expected ')' after arguments")
         return Node(
             "call", token, children=[callee, *arguments],
-            start_token=callee.token,
-            end_token=closing,
+            span=SourceSpan.cover(callee.span, token.span, closing.span),
         )
 
     def _prefix(self) -> Node:
@@ -620,9 +601,7 @@ class Parser:
             if token.kind == "(":
                 expression = self._expression()
                 closing = self._consume(")", "expected ')' after expression")
-                expression.start_token = token
-                expression.end_token = closing
-                expression.span = _cover_spans(token.span, closing.span)
+                expression.span = SourceSpan.cover(token.span, expression.span, closing.span)
                 return expression
 
             if token.kind in {"TRUE", "FALSE"}:
@@ -646,11 +625,14 @@ class Parser:
                 while True:
                     items.append(self._expression())
                     self._skip_newlines()
-                    if not self._match(","):
+                    if not self._match(",", ";"):
                         break
                     self._skip_newlines()
             closing = self._consume("]", "expected ']' after list")
-            return Node("list", token, children=items, end_token=closing)
+            return Node(
+                "list", token, children=items,
+                span=SourceSpan.cover(token.span, *(item.span for item in items), closing.span),
+            )
 
         if self._match("{"):
             token = self._previous()
@@ -661,22 +643,11 @@ class Parser:
                     if self._match("["):
                         key = self._expression()
                         self._consume("]", "expected ']' after computed map key")
-                    elif self._match("IDENT"):
-                        key_token = self._previous()
-                        key = Node("literal", key_token, value=key_token.value)
-                    elif self._match("STRING", "NUMBER", "TRUE", "FALSE", "NOTHING"):
-                        key_token = self._previous()
-                        if key_token.kind == "STRING":
-                            key_value: Any = key_token.value
-                        elif key_token.kind == "NUMBER":
-                            key_value: Any = float(key_token.value) if "." in key_token.value else int(key_token.value)
-                        elif key_token.kind in {"TRUE", "FALSE"}:
-                            key_value = key_token.kind == "TRUE"
-                        else:
-                            key_value = None
-                        key = Node("literal", key_token, value=key_value)
                     else:
-                        key = self._expression()
+                        key_token = self._advance()
+                        if key_token.kind not in {"IDENT", "STRING"}:
+                            raise self._error(key_token, "map keys must be names, text literals or computed keys")
+                        key = Node("literal", key_token, value=key_token.value)
                     self._consume(":", "expected ':' between dictionary key and value")
                     value = self._expression()
                     entries.extend((key, value))
@@ -684,9 +655,11 @@ class Parser:
                     if not self._match(",", ";"):
                         break
                     self._skip_newlines()
-            closing = self._consume("}", "expected '}' after dictionary")
-            return Node("map", token, children=entries, end_token=closing)
-
+            closing = self._consume("}", "expected '}' after map")
+            return Node(
+                "map", token, children=entries,
+                span=SourceSpan.cover(token.span, *(item.span for item in entries), closing.span),
+            )
         raise self._error(self._peek(), "expected an expression")
 
     def _statement_end(self) -> None:
@@ -751,4 +724,10 @@ class Parser:
 
 def parse(source: str, filename: str = "<memory>", syntax: str | None = None) -> Node:
     """Parse one source file through its selected surface syntax and shared AST."""
-    return Parser(tokenize(source, filename, syntax=syntax), filename).parse()
+    routed_mode = syntax or "classic"
+    source_buffer = SourceBuffer.from_text(source, filename, routed_mode)
+    return Parser(
+        tokenize(source, filename, syntax=syntax),
+        filename,
+        source_buffer=source_buffer,
+    ).parse()

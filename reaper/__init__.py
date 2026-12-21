@@ -52,6 +52,7 @@ from .clife import (
     branch_awakening, handle_fault, transition_steps,
 )
 from .runtime import Interpreter, run
+from .system_functions import OverrideAuthority, ReaperSystemFunctions, SystemFunctionError, WorkerBudgetExceeded
 from .ir import CanonicalIR, IRVerificationError, SourceMapEntry, lower as lower_to_ir
 from .source import LineIndex, SourceSpan, Span, format_source_diagnostic
 from .semantic_ir import (
@@ -102,6 +103,7 @@ __all__ = [
     "combination_count", "percent_of", "plan_gift",
     "compose", "concat", "concat_text", "merge_mappings", "pipe",
     "Interpreter", "LexError", "ParseError", "ReaperError", "ReaperRuntimeError",
+    "OverrideAuthority", "ReaperSystemFunctions", "SystemFunctionError", "WorkerBudgetExceeded",
     "decompose_sequence", "distribute_weighted", "divide_fraction",
     "euclidean_divmod", "factor_pairs", "recombine", "run", "split_evenly",
     "TOKEN_CATALOG_SIZE", "token_catalog", "token_info", "token_is_reserved",
