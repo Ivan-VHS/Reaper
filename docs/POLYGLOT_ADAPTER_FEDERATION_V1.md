@@ -3,7 +3,9 @@
 **Catalog:** `language/polyglot-toolchain-catalog.v1.json`  
 **Catalog schema:** `schemas/polyglot-toolchain-catalog.v1.schema.json`  
 **Artifact contract:** `reaper.polyglot-artifact.v1`  
-**Status:** catalog and design contract; no third-party runtime is enabled by this document.
+**Status:** catalog/design contract plus a bounded C17 runtime-adapter dispatcher; no third-party language runtime is bundled or enabled by this document.
+
+The executable host boundary is implemented in [Polyglot Runtime Bridge v1](POLYGLOT_RUNTIME_BRIDGE_V1.md). It registers trusted callbacks, validates bounded request/response JSON and enforces exact language/runtime, capability and authorization gates. It does not implement the PCF-1 toolchain discovery stage or install/launch external runtimes.
 
 ## 1. Purpose and terminology
 

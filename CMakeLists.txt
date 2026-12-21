@@ -6,6 +6,14 @@ set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
+# SHA-256 and repository content identity are independent C17 leaf modules.
+add_library(reaper_sha256 STATIC src/sha256.c)
+target_include_directories(reaper_sha256 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+add_library(reaper_repo_fabric STATIC src/repo_fabric.c)
+target_include_directories(reaper_repo_fabric PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_repo_fabric PUBLIC reaper_sha256)
+
 # Runtime-sized automatic arrays make stack consumption input-dependent.
 # Reject them in every GNU/Clang-family C target to keep native memory bounds explicit.
 if(CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
@@ -14,6 +22,15 @@ endif()
 
 add_library(reaper_most_text STATIC src/most_text.c)
 target_include_directories(reaper_most_text PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+# Reusable C17 nearest-rank primitive; Reaper source remains the application-level implementation.
+add_library(reaper_latency_rank STATIC src/latency_rank.c)
+target_include_directories(reaper_latency_rank PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_latency_rank PRIVATE /W4)
+else()
+    target_compile_options(reaper_latency_rank PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
 if(MSVC)
  target_compile_options(reaper_most_text PRIVATE /W4)
 else()
@@ -21,7 +38,25 @@ else()
 endif()
 
 # Shared C17 geometry and dimension primitives for Studio interface hosts.
+add_library(reaper_memory STATIC src/memory.c)
+target_include_directories(reaper_memory PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_memory PRIVATE /W4)
+else()
+    target_compile_options(reaper_memory PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 add_library(reaper_ui_extent STATIC src/ui_extent.c)
+
+# Bounded, allocation-free HTTP/1.1 request-line parsing for native adapters.
+add_library(reaper_http_request STATIC src/http_request.c)
+target_include_directories(reaper_http_request PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_http_request PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_http_request PRIVATE /W4)
+else()
+    target_compile_options(reaper_http_request PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
 target_include_directories(reaper_ui_extent PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(UNIX)
     target_link_libraries(reaper_ui_extent PUBLIC m)
@@ -45,14 +80,46 @@ endif()
 add_library(reaper_hardware STATIC src/hardware.c)
 target_include_directories(reaper_hardware PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+# Adapter-driven firmware transaction service; physical mechanisms stay in the trusted host adapter.
+add_library(reaper_firmware STATIC src/firmware.c)
+target_include_directories(reaper_firmware PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
 add_library(reaper_locale_tag STATIC src/locale_tag.c)
 target_include_directories(reaper_locale_tag PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+add_library(reaper_source_extension STATIC src/source_extension.c)
+target_include_directories(reaper_source_extension PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_source_extension PRIVATE /W4)
+else()
+    target_compile_options(reaper_source_extension PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 
 add_library(reaper_evolution STATIC src/evolution.c)
 target_include_directories(reaper_evolution PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+# BUA is the canonical public catalogue for the unified language/runtime base.
+add_library(reaper_bua STATIC src/bua.c)
+target_include_directories(reaper_bua PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_bua PRIVATE /W4)
+else()
+    target_compile_options(reaper_bua PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 add_library(reaper_token_catalog STATIC src/token_catalog.c)
 target_include_directories(reaper_token_catalog PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+# ZDMO's bounded C17 value contracts and Obscura scratch allocator.
+add_library(reaper_zdmo STATIC src/zdmo.c)
+target_include_directories(reaper_zdmo PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_zdmo PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+ target_compile_options(reaper_zdmo PRIVATE /W4)
+else()
+ target_compile_options(reaper_zdmo PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
 
 add_library(reaper_capability_suite STATIC src/capability_suite.c)
 target_include_directories(reaper_capability_suite PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -62,10 +129,34 @@ endif()
 
 add_library(reaper_execution_trace STATIC src/execution_trace.c)
 target_include_directories(reaper_execution_trace PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+# Native UTF-8 / UTF-16 coordinate index shared by editor and LSP adapters.
+add_library(reaper_ide_source STATIC src/ide_source.c)
+target_include_directories(reaper_ide_source PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_ide_source PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_ide_source PRIVATE /W4)
+else()
+    target_compile_options(reaper_ide_source PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 if(MSVC)
     target_compile_options(reaper_execution_trace PRIVATE /W4)
 else()
     target_compile_options(reaper_execution_trace PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+# Seadlow owns bit-parallel primitives and abstract raster bitplane encoding.
+add_library(reaper_seadlow STATIC
+    src/seadlow.c
+    src/seadlow_abstract.c
+)
+target_include_directories(reaper_seadlow PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_seadlow PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_seadlow PRIVATE /W4)
+else()
+    target_compile_options(reaper_seadlow PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
 # Native VOLT//15 execution engine and compiler-facing intrinsic catalogue.
@@ -81,9 +172,26 @@ else()
     target_compile_options(reaper_volt15 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+
+# Bounded native adapters for structured data, safe markup, read-only SQL plans,
+# and the explicitly isolated Malbolge reference VM.
+add_library(reaper_format_fabric STATIC src/format_fabric.c)
+target_include_directories(reaper_format_fabric PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_format_fabric PROPERTIES
+    C_STANDARD 17
+    C_STANDARD_REQUIRED ON
+    C_EXTENSIONS OFF
+    POSITION_INDEPENDENT_CODE ON
+)
+if(MSVC)
+    target_compile_options(reaper_format_fabric PRIVATE /W4)
+else()
+    target_compile_options(reaper_format_fabric PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 add_library(reaper_intrinsics STATIC src/intrinsics.c src/volt15_intrinsic.c)
 target_include_directories(reaper_intrinsics PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_intrinsics PUBLIC reaper_volt15)
+target_link_libraries(reaper_intrinsics PUBLIC reaper_volt15 reaper_system)
 set_target_properties(reaper_intrinsics PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
     target_compile_options(reaper_intrinsics PRIVATE /W4)
@@ -104,6 +212,10 @@ endfunction()
 
 # The division leaf owns its public C17 API and remains independent of compiler internals.
 add_subdirectory(modules/division)
+add_subdirectory(modules/polyglot)
+
+# Reaper-owned bounded tensor/graph reference runtime and autodiff core.
+add_subdirectory(native/compute)
 
 reaper_add_source_module(reaper_frontend_objects
     src/lexer.c
@@ -119,20 +231,53 @@ reaper_add_source_module(reaper_ir_objects
     src/lower.c
 )
 
-# Independently buildable Canonical Typed IR verifier and bounded C17 source emitter.
-add_library(reaper_typed_ir_backend STATIC
+# Canonical Typed IR verification is target-independent. Keep it separate
+# from the host-specific C17 emitter so other backends can reuse the verifier.
+add_library(reaper_typed_ir STATIC
     src/typed_ir.c
+)
+target_include_directories(reaper_typed_ir PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+# Preserve the established target name while making it own only C17 lowering.
+add_library(reaper_typed_ir_backend STATIC
     src/typed_ir_backend.c
 )
 target_include_directories(reaper_typed_ir_backend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_typed_ir_backend PUBLIC reaper_typed_ir)
+
+foreach(target reaper_typed_ir reaper_typed_ir_backend)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4)
+    else()
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    endif()
+endforeach()
+
+add_library(reaper_typed_ir_v2 STATIC src/typed_ir_v2.c)
+target_include_directories(reaper_typed_ir_v2 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_typed_ir_v2 PUBLIC reaper_typed_ir_backend)
 if(MSVC)
-    target_compile_options(reaper_typed_ir_backend PRIVATE /W4)
+    target_compile_options(reaper_typed_ir_v2 PRIVATE /W4)
 else()
-    target_compile_options(reaper_typed_ir_backend PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    target_compile_options(reaper_typed_ir_v2 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
+
+# Independent v1 semantic admission verifier for effects, ownership and budgets.
+add_library(reaper_semantic_obligations STATIC src/semantic_obligations.c)
+target_include_directories(reaper_semantic_obligations PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_semantic_obligations PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
 target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+# Bounded C17 registry for the REPO//FORGE application suite.
+add_library(reaper_repo_forge STATIC src/repo_forge.c)
+target_include_directories(reaper_repo_forge PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_repo_forge PRIVATE /W4)
+else()
+    target_compile_options(reaper_repo_forge PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
 
 # Strict, statically typed C17 representations for fixed domain contracts.
 add_library(reaper_strict_types_v1 STATIC src/strict_types_v1.c)
@@ -144,6 +289,16 @@ else()
     target_compile_options(reaper_strict_types_v1 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+# Typed, capability-gated operation registry and explicit mutual-saturation binding layer.
+add_library(reaper_typed_registry STATIC src/typed_registry.c src/saturation.c)
+target_include_directories(reaper_typed_registry PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_typed_registry PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_typed_registry PRIVATE /W4)
+else()
+    target_compile_options(reaper_typed_registry PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 reaper_add_source_module(reaper_data_objects
     src/harw.c
     src/harw_value.c
@@ -152,7 +307,6 @@ reaper_add_source_module(reaper_data_objects
 
 reaper_add_source_module(reaper_language_services_objects
     src/godra.c
-    src/music_genre.c
     src/linguistic_system.c
 )
 
@@ -166,9 +320,12 @@ reaper_add_source_module(reaper_architecture_services_objects
 # dependency verification.
 # Static leaves extracted from the broader object groups after verifying their
 # public-header and symbol dependencies. The aggregate remains a compatibility target.
-# Existing shared leaves are declared above. Declare only the remaining extracted leaves here.
 add_library(reaper_system_features STATIC src/system_features.c)
 target_include_directories(reaper_system_features PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+# Admission policy for evidence-qualified cross-repository adapters.
+add_library(reaper_federation_gate STATIC src/federation_gate.c)
+target_include_directories(reaper_federation_gate PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 add_library(reaper_lineage STATIC src/lineage.c)
 target_include_directories(reaper_lineage PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -176,9 +333,18 @@ target_include_directories(reaper_lineage PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/inc
 add_library(reaper_architecture STATIC src/architecture.c)
 target_include_directories(reaper_architecture PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+# Bounded deterministic intent ranking and preview preparation for the global builder.
+add_library(reaper_global_builder_neuro STATIC src/global_builder_neuro.c)
+target_include_directories(reaper_global_builder_neuro PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_global_builder_neuro PRIVATE /W4)
+else()
+    target_compile_options(reaper_global_builder_neuro PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 set(_reaper_static_leaf_targets
     reaper_locale_tag reaper_capability_suite reaper_hardware
-    reaper_system_features reaper_evolution reaper_lineage
+    reaper_system_features reaper_evolution reaper_federation_gate reaper_lineage
     reaper_architecture reaper_snapshot_audit
 )
 set_target_properties(${_reaper_static_leaf_targets} PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -192,22 +358,73 @@ else()
     endforeach()
 endif()
 
+
+# Portable C17 tensor reference operations used by Reaper neural and GPU contracts.
+add_library(reaper_tensor_compute STATIC src/tensor_compute.c)
+target_include_directories(reaper_tensor_compute PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(UNIX)
+    target_link_libraries(reaper_tensor_compute PUBLIC m)
+endif()
+if(MSVC)
+    target_compile_options(reaper_tensor_compute PRIVATE /W4)
+else()
+    target_compile_options(reaper_tensor_compute PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_frontend_objects>
     $<TARGET_OBJECTS:reaper_ir_objects>
+    $<TARGET_OBJECTS:reaper_compiler_ir_objects>
     $<TARGET_OBJECTS:reaper_data_objects>
     $<TARGET_OBJECTS:reaper_language_services_objects>
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
+target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_seadlow)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
 
 # The static core is also linked into the optional shared ABI bridge.
-set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features reaper_core reaper_bua PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+# Complete-source frontend and target-independent HIR/MIR/LIR pipeline.
+add_library(reaper_native_backend STATIC
+    src/program_parser.c
+    src/hir.c
+    src/mir.c
+    src/lir.c
+    src/codegen_dak_lir.c
+)
+target_include_directories(reaper_native_backend PUBLIC
+    \${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+target_link_libraries(reaper_native_backend PUBLIC reaper_core reaper_dabi64_runtime)
+set_target_properties(reaper_native_backend PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_native_backend PRIVATE /W4)
+else()
+    target_compile_options(reaper_native_backend PRIVATE
+        -Wall -Wextra -Wpedantic -Wconversion -Wshadow
+    )
+endif()
+
+# The static core is also linked into the optional shared ABI bridge.
+set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_lineage reaper_architecture reaper_snapshot_audit reaper_prism_runtime reaper_system_features reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+# The static core is also linked into the optional shared ABI bridge.
+set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_realization reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+
+# Bounded, capability-gated host platform ABI; OS-specific work stays in adapters.
+add_library(reaper_platform_runtime STATIC src/platform_runtime.c)
+target_include_directories(reaper_platform_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_platform_runtime PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+ target_compile_options(reaper_platform_runtime PRIVATE /W4)
+else()
+ target_compile_options(reaper_platform_runtime PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
 
 add_library(reaper_system STATIC src/system.c)
 target_include_directories(reaper_system PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -235,6 +452,19 @@ else()
  target_compile_options(reaper_dabi64_process PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+# Versioned extension-module ABI: deliberately separate from runtime values.
+add_library(reaper_dabi64_module_abi STATIC src/dabi64.c)
+target_include_directories(reaper_dabi64_module_abi PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+if(MSVC)
+ target_compile_options(reaper_dabi64_module_abi PRIVATE /W4)
+else()
+ target_compile_options(reaper_dabi64_module_abi PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow
+ )
+endif()
+
 add_library(reaper_ffi STATIC src/ffi.c)
 target_include_directories(reaper_ffi PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(reaper_ffi PUBLIC reaper_core)
@@ -245,9 +475,53 @@ else()
 endif()
 
 # Shared ABI for opt-in host bridges such as OPlague's explicit-path ctypes adapter.
+# Bounded processor backends. Keep ISA encoding, linking, emulation and
+# combinational RTL/formal services as independently testable static leaves.
+function(reaper_add_processor_leaf target)
+    add_library(${target} STATIC ${ARGN})
+    target_include_directories(${target} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
+                                  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    set_target_properties(${target} PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4)
+    else()
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    endif()
+endfunction()
+
+reaper_add_processor_leaf(reaper_processor_assembler
+    src/processor_backend_status.c
+    src/processor_rv32_assembler.c
+    src/processor_rv32_source.c
+)
+reaper_add_processor_leaf(reaper_processor_linker src/processor_rv32_linker.c)
+target_link_libraries(reaper_processor_linker PUBLIC reaper_processor_assembler)
+reaper_add_processor_leaf(reaper_processor_emulator src/processor_rv32_emulator.c)
+target_link_libraries(reaper_processor_emulator PUBLIC reaper_processor_assembler)
+
+reaper_add_processor_leaf(reaper_processor_logic src/processor_logic_net.c)
+reaper_add_processor_leaf(reaper_processor_rtl src/processor_rtl_backend.c)
+target_link_libraries(reaper_processor_rtl PUBLIC reaper_processor_logic)
+reaper_add_processor_leaf(reaper_processor_formal src/processor_formal_backend.c)
+target_link_libraries(reaper_processor_formal PUBLIC reaper_processor_logic)
+
 add_library(reaper_ffi_shared SHARED src/ffi.c)
 target_include_directories(reaper_ffi_shared PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(reaper_ffi_shared PRIVATE reaper_core)
+
+# BUA is the consumer-facing aggregate for the canonical language/runtime base.
+target_link_libraries(reaper_bua PUBLIC
+    reaper_core
+    reaper_system
+    reaper_dabi64_desktop
+    reaper_dabi64_process
+    reaper_ffi
+    reaper_strict_types_v1
+    reaper_typed_registry
+    reaper_execution_trace
+    reaper_most_text
+    reaper_ui_extent
+)
 set_target_properties(reaper_ffi_shared PROPERTIES
  OUTPUT_NAME reaper_ffi
  WINDOWS_EXPORT_ALL_SYMBOLS ON
@@ -257,10 +531,13 @@ if(MSVC)
 else()
  target_compile_options(reaper_ffi_shared PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
+add_library(reaper_ecosystem_index STATIC src/ecosystem_index.c)
+target_include_directories(reaper_ecosystem_index PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
 set(_reaper_native_leaf_targets
- reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog
+ reaper_hardware reaper_locale_tag reaper_evolution reaper_prism_plan reaper_token_catalog
  reaper_capability_suite reaper_lineage reaper_architecture
- reaper_snapshot_audit reaper_system_features reaper_volt15 reaper_intrinsics reaper_core
+ reaper_snapshot_audit reaper_system_features reaper_volt15 reaper_intrinsics reaper_seadlow reaper_core
 )
 if(MSVC)
  foreach(target IN LISTS _reaper_native_leaf_targets)
@@ -273,6 +550,8 @@ else()
 endif()
 add_executable(reaper-c src/main.c)
 target_link_libraries(reaper-c PRIVATE reaper_core)
+add_executable(reaper-compose src/file_composition_cli.c)
+target_link_libraries(reaper-compose PRIVATE reaper_file_composition)
 add_executable(reaper-godra src/godra_cli.c)
 target_link_libraries(reaper-godra PRIVATE reaper_core)
 add_executable(reaper-harw src/harw_cli.c)
@@ -295,20 +574,62 @@ if(REAPER_BUILD_TESTS)
    target_compile_options(${target} PRIVATE -UNDEBUG)
   endif()
  endfunction()
+ add_executable(reaper-sha256-tests tests/test_sha256.c)
+ target_link_libraries(reaper-sha256-tests PRIVATE reaper_sha256)
+ reaper_enable_native_test_assertions(reaper-sha256-tests)
+ add_test(NAME native-sha256 COMMAND reaper-sha256-tests)
+
+ add_executable(reaper-repo-fabric-tests tests/test_repo_fabric.c)
+ target_link_libraries(reaper-repo-fabric-tests PRIVATE reaper_repo_fabric)
+ reaper_enable_native_test_assertions(reaper-repo-fabric-tests)
+ add_test(NAME native-repo-fabric COMMAND reaper-repo-fabric-tests)
+
  add_executable(reaper-resource-runtime-abi-tests tests/test_resource_runtime_abi.c)
  target_include_directories(reaper-resource-runtime-abi-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
  reaper_enable_native_test_assertions(reaper-resource-runtime-abi-tests)
  add_test(NAME native-resource-runtime-abi-v1 COMMAND reaper-resource-runtime-abi-tests)
+ add_executable(reaper-tensor-compute-tests tests/test_tensor_compute.c)
+ target_link_libraries(reaper-tensor-compute-tests PRIVATE reaper_tensor_compute)
+ reaper_enable_native_test_assertions(reaper-tensor-compute-tests)
+ add_test(NAME native-tensor-compute COMMAND reaper-tensor-compute-tests)
+
+ add_executable(reaper-memory-tests tests/test_memory.c)
+ target_link_libraries(reaper-memory-tests PRIVATE reaper_memory)
+ reaper_enable_native_test_assertions(reaper-memory-tests)
+ add_test(NAME native-memory-kernel-v1 COMMAND reaper-memory-tests)
+
+ add_executable(reaper-federation-gate-tests tests/test_federation_gate.c)
+ target_link_libraries(reaper-federation-gate-tests PRIVATE reaper_federation_gate)
+ reaper_enable_native_test_assertions(reaper-federation-gate-tests)
+ add_test(NAME native-federation-admission-gate COMMAND reaper-federation-gate-tests)
 
  add_executable(reaper-strict-types-v1-tests tests/test_strict_types_v1.c)
  target_link_libraries(reaper-strict-types-v1-tests PRIVATE reaper_strict_types_v1)
  reaper_enable_native_test_assertions(reaper-strict-types-v1-tests)
  add_test(NAME native-strict-domain-types-v1 COMMAND reaper-strict-types-v1-tests)
+ add_executable(reaper-polyglot-tests modules/polyglot/tests/test_polyglot.c)
+ target_link_libraries(reaper-polyglot-tests PRIVATE reaper_polyglot)
+ reaper_enable_native_test_assertions(reaper-polyglot-tests)
+ add_test(NAME native-polyglot-runtime-bridge-v1 COMMAND reaper-polyglot-tests)
+
+ add_executable(reaper-language-foundations-tests tests/test_language_foundations.c)
+ target_link_libraries(reaper-language-foundations-tests PRIVATE reaper_language_foundations)
+ reaper_enable_native_test_assertions(reaper-language-foundations-tests)
+ add_test(NAME native-language-foundations-v1 COMMAND reaper-language-foundations-tests)
+
+ add_executable(reaper-zdmo-tests tests/test_zdmo.c)
+ target_link_libraries(reaper-zdmo-tests PRIVATE reaper_zdmo)
+ reaper_enable_native_test_assertions(reaper-zdmo-tests)
+ add_test(NAME native-zdmo-contract COMMAND reaper-zdmo-tests)
 
  add_executable(reaper-lexer-tests tests/test_lexer.c)
  target_link_libraries(reaper-lexer-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-lexer-tests)
  add_test(NAME native-lexer COMMAND reaper-lexer-tests)
+ add_executable(reaper-typed-expression-tests tests/test_typed_expression.c)
+ target_link_libraries(reaper-typed-expression-tests PRIVATE reaper_core)
+ reaper_enable_native_test_assertions(reaper-typed-expression-tests)
+ add_test(NAME native-typed-expression COMMAND reaper-typed-expression-tests)
  add_executable(reaper-ka-ukrainian-alias-tests tests/test_ka_ukrainian_aliases.c)
  target_link_libraries(reaper-ka-ukrainian-alias-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-ka-ukrainian-alias-tests)
@@ -317,6 +638,15 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-locale-tag-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-locale-tag-tests)
  add_test(NAME native-locale-tag COMMAND reaper-locale-tag-tests)
+
+ add_executable(reaper-source-extension-tests tests/test_source_extension.c)
+ target_link_libraries(reaper-source-extension-tests PRIVATE reaper_source_extension)
+ reaper_enable_native_test_assertions(reaper-source-extension-tests)
+ add_test(NAME native-source-extension-composition COMMAND reaper-source-extension-tests)
+ add_test(NAME native-source-extension-cli
+  COMMAND reaper-c --compose-extension ne ka)
+ set_tests_properties(native-source-extension-cli PROPERTIES
+  PASS_REGULAR_EXPRESSION "neka")
  add_executable(reaper-ir-tests tests/test_ir.c)
  target_link_libraries(reaper-ir-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-ir-tests)
@@ -329,6 +659,11 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-parser-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-parser-tests)
  add_test(NAME native-parser COMMAND reaper-parser-tests)
+
+ add_executable(reaper-module-extension-tests tests/test_module_extensions.c)
+ target_link_libraries(reaper-module-extension-tests PRIVATE reaper_module_extensions)
+ reaper_enable_native_test_assertions(reaper-module-extension-tests)
+ add_test(NAME native-module-extensions COMMAND reaper-module-extension-tests)
 
  add_executable(reaper-harw-tests tests/test_harw.c)
  target_link_libraries(reaper-harw-tests PRIVATE reaper_core)
@@ -365,6 +700,10 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-linguistic-system-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-linguistic-system-tests)
  add_test(NAME native-linguistic-system COMMAND reaper-linguistic-system-tests)
+ add_executable(reaper-discourse-tests tests/test_discourse.c)
+ target_link_libraries(reaper-discourse-tests PRIVATE reaper_discourse)
+ reaper_enable_native_test_assertions(reaper-discourse-tests)
+ add_test(NAME native-discourse-boundary-v1 COMMAND reaper-discourse-tests)
  add_executable(reaper-project-quality-tests tests/test_project_quality.c)
  target_link_libraries(reaper-project-quality-tests PRIVATE reaper_core)
  add_test(NAME native-project-quality COMMAND reaper-project-quality-tests)
@@ -372,6 +711,10 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-evolution-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-evolution-tests)
  add_test(NAME native-evolution COMMAND reaper-evolution-tests)
+ add_executable(reaper-prism-plan-tests tests/test_prism_plan.c)
+ target_link_libraries(reaper-prism-plan-tests PRIVATE reaper_prism_plan)
+ reaper_enable_native_test_assertions(reaper-prism-plan-tests)
+ add_test(NAME native-prism-plan-v1 COMMAND reaper-prism-plan-tests)
  add_executable(reaper-framework-tests tests/test_frameworks.c)
  target_link_libraries(reaper-framework-tests PRIVATE reaper_core)
  add_test(NAME native-framework-family COMMAND reaper-framework-tests)
@@ -379,17 +722,51 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-division-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-division-tests)
  add_test(NAME native-division COMMAND reaper-division-tests)
+
+ add_executable(reaper-seadlow-tests tests/test_seadlow.c)
+ target_link_libraries(reaper-seadlow-tests PRIVATE reaper_core)
+ reaper_enable_native_test_assertions(reaper-seadlow-tests)
+ add_test(NAME native-seadlow-bit-parallel COMMAND reaper-seadlow-tests)
+
+ add_executable(reaper-seadlow-abstract-tests tests/test_seadlow_abstract.c)
+ target_link_libraries(reaper-seadlow-abstract-tests PRIVATE reaper_seadlow)
+ reaper_enable_native_test_assertions(reaper-seadlow-abstract-tests)
+ add_test(NAME native-seadlow-abstract-image COMMAND reaper-seadlow-abstract-tests)
  add_executable(reaper-typed-registry-tests tests/test_typed_registry.c)
  target_link_libraries(reaper-typed-registry-tests PRIVATE reaper_typed_registry)
  add_test(NAME native-typed-registry COMMAND reaper-typed-registry-tests)
+ add_executable(reaper-saturation-tests tests/test_saturation.c)
+ target_link_libraries(reaper-saturation-tests PRIVATE reaper_typed_registry)
+ reaper_enable_native_test_assertions(reaper-saturation-tests)
+ add_test(NAME native-mutual-saturation-v1 COMMAND reaper-saturation-tests)
  add_executable(reaper-capability-tests tests/test_capability_suite.c)
  target_link_libraries(reaper-capability-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-capability-tests)
  add_test(NAME native-capabilities COMMAND reaper-capability-tests)
+ add_executable(reaper-akira-world-tests tests/test_akira_world.c)
+ target_link_libraries(reaper-akira-world-tests PRIVATE reaper_akira_world)
+ target_compile_definitions(reaper-akira-world-tests PRIVATE
+  REAPER_AKIRA_WORLD_FIXTURE_PATH="${CMAKE_CURRENT_SOURCE_DIR}/domains/akira/world.v1.json"
+ )
+ reaper_enable_native_test_assertions(reaper-akira-world-tests)
+ add_test(NAME native-akira-world-ir COMMAND reaper-akira-world-tests)
+ add_test(NAME native-akira-world-cli
+  COMMAND reaper-akira-check ${CMAKE_CURRENT_SOURCE_DIR}/domains/akira/world.v1.json
+ )
+
  add_executable(reaper-typed-ir-tests tests/test_typed_ir.c)
- target_link_libraries(reaper-typed-ir-tests PRIVATE reaper_typed_ir_backend)
+ target_link_libraries(reaper-typed-ir-tests PRIVATE reaper_typed_ir)
  reaper_enable_native_test_assertions(reaper-typed-ir-tests)
  add_test(NAME native-typed-ir COMMAND reaper-typed-ir-tests)
+ add_executable(reaper-semantic-obligations-tests tests/test_semantic_obligations.c)
+ target_link_libraries(reaper-semantic-obligations-tests PRIVATE reaper_semantic_obligations)
+ reaper_enable_native_test_assertions(reaper-semantic-obligations-tests)
+ add_test(NAME native-semantic-obligations-v1 COMMAND reaper-semantic-obligations-tests)
+
+ add_executable(reaper-typed-ir-v2-tests tests/test_typed_ir_v2.c)
+ target_link_libraries(reaper-typed-ir-v2-tests PRIVATE reaper_typed_ir_v2)
+ reaper_enable_native_test_assertions(reaper-typed-ir-v2-tests)
+ add_test(NAME native-typed-ir-v2-effects-capabilities COMMAND reaper-typed-ir-v2-tests)
 
  add_executable(reaper-typed-ir-backend-tests
   tests/test_typed_ir_backend.c
@@ -436,19 +813,44 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-hardware-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-hardware-tests)
  add_test(NAME native-hardware COMMAND reaper-hardware-tests)
+ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  add_executable(reaper-hardware-uio-tests tests/test_hardware_uio.c src/hardware_uio.c)
+  target_include_directories(reaper-hardware-uio-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+  target_compile_definitions(reaper-hardware-uio-tests PRIVATE REAPER_HW_UIO_TESTING=1)
+  target_link_libraries(reaper-hardware-uio-tests PRIVATE reaper_hardware)
+  target_compile_options(reaper-hardware-uio-tests PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+  reaper_enable_native_test_assertions(reaper-hardware-uio-tests)
+  add_test(NAME native-hardware-uio COMMAND reaper-hardware-uio-tests)
+ endif()
  add_executable(reaper-hw-graph-tests tests/test_hw_graph.c)
  target_link_libraries(reaper-hw-graph-tests PRIVATE reaper_core)
  add_test(NAME native-hardware-graph COMMAND reaper-hw-graph-tests)
+
+ add_executable(reaper-firmware-tests tests/test_firmware.c)
+ target_link_libraries(reaper-firmware-tests PRIVATE reaper_firmware)
+ reaper_enable_native_test_assertions(reaper-firmware-tests)
+ add_test(NAME native-firmware-backend COMMAND reaper-firmware-tests)
 
  add_executable(reaper-system-tests tests/test_system.c)
  target_link_libraries(reaper-system-tests PRIVATE reaper_system)
  reaper_enable_native_test_assertions(reaper-system-tests)
  add_test(NAME native-system-abi COMMAND reaper-system-tests)
 
+
+ add_executable(reaper-format-fabric-tests tests/test_format_fabric.c)
+ target_link_libraries(reaper-format-fabric-tests PRIVATE reaper_format_fabric)
+ reaper_enable_native_test_assertions(reaper-format-fabric-tests)
+ add_test(NAME native-format-fabric-v1 COMMAND reaper-format-fabric-tests)
+
  add_executable(reaper-volt15-backend-tests tests/test_volt15_native.c)
  target_link_libraries(reaper-volt15-backend-tests PRIVATE reaper_intrinsics)
  reaper_enable_native_test_assertions(reaper-volt15-backend-tests)
  add_test(NAME native-volt15-backend COMMAND reaper-volt15-backend-tests)
+
+ add_executable(reaper-intrinsic-host-dispatch-tests tests/test_intrinsic_host_dispatch.c)
+ target_link_libraries(reaper-intrinsic-host-dispatch-tests PRIVATE reaper_intrinsics)
+ reaper_enable_native_test_assertions(reaper-intrinsic-host-dispatch-tests)
+ add_test(NAME native-intrinsic-host-dispatch COMMAND reaper-intrinsic-host-dispatch-tests)
 
  add_executable(reaper-intrinsic-tests tests/test_intrinsics.c)
  target_link_libraries(reaper-intrinsic-tests PRIVATE reaper_intrinsics)
@@ -468,6 +870,11 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-command-palette-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-command-palette-tests)
  add_test(NAME native-command-palette COMMAND reaper-command-palette-tests)
+
+ add_executable(reaper-global-builder-neuro-tests tests/test_global_builder_neuro.c)
+ target_link_libraries(reaper-global-builder-neuro-tests PRIVATE reaper_global_builder_neuro)
+ reaper_enable_native_test_assertions(reaper-global-builder-neuro-tests)
+ add_test(NAME native-global-builder-neuroforge COMMAND reaper-global-builder-neuro-tests)
  add_executable(reaper-lineage-tests tests/test_lineage.c)
  target_link_libraries(reaper-lineage-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-lineage-tests)
@@ -477,10 +884,6 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-execution-trace-tests PRIVATE reaper_execution_trace)
  add_test(NAME native-execution-trace COMMAND reaper-execution-trace-tests)
 
- add_executable(reaper-music-genre-tests tests/test_music_genre.c)
- target_link_libraries(reaper-music-genre-tests PRIVATE reaper_core)
- reaper_enable_native_test_assertions(reaper-music-genre-tests)
- add_test(NAME native-music-genre COMMAND reaper-music-genre-tests)
 
  add_executable(reaper-architecture-tests tests/test_architecture.c)
  target_link_libraries(reaper-architecture-tests PRIVATE reaper_core)
@@ -492,9 +895,23 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-snapshot-audit-tests)
  add_test(NAME native-snapshot-audit COMMAND reaper-snapshot-audit-tests)
 
+ add_executable(reaper-kora-boundary-tests tests/test_kora_boundary.c)
+ target_link_libraries(reaper-kora-boundary-tests PRIVATE reaper_kora_boundary)
+ if(MSVC)
+     target_compile_options(reaper-kora-boundary-tests PRIVATE /UNDEBUG)
+ else()
+     target_compile_options(reaper-kora-boundary-tests PRIVATE -UNDEBUG)
+ endif()
+ add_test(NAME native-kora-boundary-signature COMMAND reaper-kora-boundary-tests)
+
  add_executable(reaper-processor-control-tests tests/test_processor_control.c)
  target_link_libraries(reaper-processor-control-tests PRIVATE reaper_core)
  add_test(NAME native-processor-control COMMAND reaper-processor-control-tests)
+
+ add_executable(reaper-aether-power-tests tests/test_aether_power.c)
+ target_link_libraries(reaper-aether-power-tests PRIVATE reaper_aether_power)
+ reaper_enable_native_test_assertions(reaper-aether-power-tests)
+ add_test(NAME native-aether-power-policy COMMAND reaper-aether-power-tests)
 if(MSVC)
     target_compile_options(reaper-processor-control-tests PRIVATE /UNDEBUG)
 else()
@@ -527,7 +944,12 @@ endif()
  target_link_libraries(reaper-processor-formal-tests PRIVATE reaper_processor_formal)
  add_test(NAME processor-bounded-formal-equivalence COMMAND reaper-processor-formal-tests)
 
- add_executable(reaper-ffi-tests tests/test_ffi.c)
+ add_executable(reaper-platform-runtime-tests tests/test_platform_runtime.c)
+target_link_libraries(reaper-platform-runtime-tests PRIVATE reaper_platform_runtime)
+reaper_enable_native_test_assertions(reaper-platform-runtime-tests)
+add_test(NAME native-platform-runtime-v1 COMMAND reaper-platform-runtime-tests)
+
+add_executable(reaper-ffi-tests tests/test_ffi.c)
  target_link_libraries(reaper-ffi-tests PRIVATE reaper_ffi)
  reaper_enable_native_test_assertions(reaper-ffi-tests)
  add_test(NAME native-ffi-abi COMMAND reaper-ffi-tests)
@@ -535,10 +957,19 @@ endif()
  add_executable(reaper-framework-suite-tests tests/test_framework_suite.c)
  target_link_libraries(reaper-framework-suite-tests PRIVATE reaper_frameworks)
  add_test(NAME native-framework-registry COMMAND reaper-framework-suite-tests)
+
+ add_executable(reaper-repo-forge-tests tests/test_repo_forge.c)
+ target_link_libraries(reaper-repo-forge-tests PRIVATE reaper_repo_forge)
+ reaper_enable_native_test_assertions(reaper-repo-forge-tests)
+ add_test(NAME native-repo-forge-registry COMMAND reaper-repo-forge-tests)
  find_package(Python3 COMPONENTS Interpreter)
   add_test(NAME python-seven-scenario-backend-parity COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_backend_parity_seven)
+  add_test(NAME python-bua-contract COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_bua)
+  add_test(NAME python-bua-source-integration COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_bua_integration)
   set_tests_properties(python-seven-scenario-backend-parity PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
  if(Python3_Interpreter_FOUND)
+  add_test(NAME python-backend-web-contract COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_backend_web_contract.py)
+  set_tests_properties(python-backend-web-contract PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   add_test(NAME python-processor-fabric-typed-ir COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_processor_fabric.py)
   add_test(NAME python-token-catalog COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_token_catalog.py)
   add_test(NAME python-source-span-contract COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_source_spans.py)
@@ -546,7 +977,10 @@ endif()
   add_test(NAME python-skeleton-frameworks COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_skeleton_frameworks)
   add_test(NAME python-framework-programme COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_framework_programme)
   add_test(NAME python-studio-dimension-constructors COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_studio_dimension_constructors.py)
+  add_test(NAME python-graphics-minimums COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_graphics_minimums.py)
+  add_test(NAME python-system-graphics-minimums COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_system_graphics_minimums.py)
   add_test(NAME python-self-hosting-bootstrap COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_self_hosting.py)
+  add_test(NAME python-discourse-semantics COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_discourse_semantics)
   add_test(NAME generated-token-catalog COMMAND ${Python3_EXECUTABLE} tools/generate_token_catalog.py --check)
   add_test(NAME python-patch-pipeline COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_patch_pipeline.py)
   add_test(NAME python-feature-registry COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_feature_registry.py)
@@ -556,6 +990,8 @@ endif()
   add_test(NAME most-combinatorial-matrix-data COMMAND ${Python3_EXECUTABLE} tools/validate_most_matrix.py language/most_matrix_20x20.json)
   add_test(NAME systems-language-matrix COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_systems_languages.py)
   add_test(NAME python-extended-runtime COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_extended_runtime.py)
+  add_test(NAME python-prism-runtime COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_prism_runtime.py)
+  add_test(NAME python-prism-example COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_prism_example.py)
   add_test(NAME python-maza-runtime COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_maza.py)
   add_test(NAME python-extended-metrics COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_metric_extensions.py)
   add_test(NAME python-native-ffi COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_native.py)
@@ -567,6 +1003,8 @@ endif()
   add_test(NAME python-rfs01-ffi COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_rfs01_ffi.py)
   add_test(NAME bootstrap-reproducibility-preflight COMMAND ${Python3_EXECUTABLE} scripts/bootstrap_check.py --compiler $<TARGET_FILE:reaper-c> --source ${CMAKE_CURRENT_SOURCE_DIR}/examples/hello.rpr)
   set_tests_properties(python-processor-fabric-typed-ir PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  set_tests_properties(python-bua-contract PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  set_tests_properties(python-bua-source-integration PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   set_tests_properties(python-studio-dimension-constructors python-token-catalog python-atomic-quantum generated-token-catalog python-self-hosting-bootstrap python-patch-pipeline python-feature-registry most-feature-registry most-combinatorial-matrix most-combinatorial-matrix-data systems-language-matrix python-extended-runtime python-extended-metrics python-native-ffi python-embedded-ffi python-noo-tah-bridge bootstrap-reproducibility-preflight PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
  endif()
 endif()
@@ -614,6 +1052,36 @@ if(REAPER_BUILD_TESTS)
     target_link_libraries(reaper-ui-extent-tests PRIVATE reaper_ui_extent)
     reaper_enable_native_test_assertions(reaper-ui-extent-tests)
     add_test(NAME native-ui-extent-geometry COMMAND reaper-ui-extent-tests)
+
+    add_executable(reaper-web-frontend-tests tests/test_web_frontend.c)
+    target_link_libraries(reaper-web-frontend-tests PRIVATE reaper_web_frontend)
+    reaper_enable_native_test_assertions(reaper-web-frontend-tests)
+    add_test(NAME native-web-frontend-event-queue COMMAND reaper-web-frontend-tests)
+endif()
+
+
+if(REAPER_BUILD_TESTS)
+    add_executable(reaper-elf64-loader-tests
+        tests/test_elf64_loader.c
+        src/elf64.c
+        src/elf64_link.c
+        src/elf64_loader.c
+    )
+    target_include_directories(reaper-elf64-loader-tests
+        PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+    reaper_enable_native_test_assertions(reaper-elf64-loader-tests)
+    if(MSVC)
+        target_compile_options(reaper-elf64-loader-tests PRIVATE /W4)
+    else()
+        target_compile_options(reaper-elf64-loader-tests PRIVATE
+            -Wall -Wextra -Wpedantic -Wconversion -Wshadow
+        )
+    endif()
+    add_test(
+        NAME native-elf64-loader-and-stack-capacity
+        COMMAND reaper-elf64-loader-tests
+    )
 endif()
 
 if(REAPER_BUILD_TESTS)
@@ -624,16 +1092,21 @@ if(REAPER_BUILD_TESTS)
 endif()
 
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
+install(TARGETS reaper_bua reaper_typed_registry ARCHIVE DESTINATION lib)
+install(FILES include/reaper/bua.h include/reaper/bua_core.h DESTINATION include/reaper)
 install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics ARCHIVE DESTINATION lib)
 install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
-install(TARGETS reaper_strict_types_v1 ARCHIVE DESTINATION lib)
+install(TARGETS reaper_strict_types_v1 reaper_typed_registry ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi_shared
  LIBRARY DESTINATION lib
  RUNTIME DESTINATION bin
  ARCHIVE DESTINATION lib
 )
+install(TARGETS reaper_hardware ARCHIVE DESTINATION lib)
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
+install(TARGETS reaper_dabi64_runtime reaper_dabi64_module_abi reaper_native_backend
+    ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ui_extent reaper_ui_migration ARCHIVE DESTINATION lib)
 install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/ui_migration.h DESTINATION include/reaper)
