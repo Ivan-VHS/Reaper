@@ -1,4 +1,6 @@
+import tempfile
 import unittest
+from pathlib import Path
 
 from reaper.processor_fabric import (
     ProcessorFabricTypedIRError,
@@ -6,7 +8,10 @@ from reaper.processor_fabric import (
     ProcessorResourceBinding,
     ProcessorSemanticBinding,
     lower_processor_fabric,
+    lower_and_persist_processor_fabric,
 )
+
+from reaper.semantic_store import SemanticGraphStore, SemanticRevisionConflict
 
 
 def valid_input():
@@ -168,6 +173,76 @@ class ProcessorFabricTypedIRTests(unittest.TestCase):
         report["fabric"]["edge_count"] += 1
         with self.assertRaisesRegex(ProcessorFabricTypedIRError, "RPR-PFT-0004"):
             self.lower(report=report)
+
+
+    def test_verified_processor_fabric_graph_can_be_explicitly_persisted(self):
+        source, report, semantic, resources = valid_input()
+        with tempfile.TemporaryDirectory() as directory:
+            store = SemanticGraphStore(Path(directory) / "processor-fabric.sqlite3")
+            lowered, snapshot = lower_and_persist_processor_fabric(
+                report,
+                source,
+                semantic_bindings=semantic,
+                resource_bindings=resources,
+                snapshot_store=store,
+                source_id="pytyliki:project/sensor",
+                expected_revision=0,
+                granted_effects=("device.read",),
+            )
+
+            self.assertTrue(lowered["verification"]["semantic_graph_verified"])
+            self.assertEqual(snapshot.revision, 1)
+            self.assertEqual(snapshot.graph.to_dict(), lowered["semantic_graph"])
+            loaded = store.load("pytyliki:project/sensor")
+            self.assertIsNotNone(loaded)
+            self.assertEqual(loaded.snapshot_id, snapshot.snapshot_id)
+
+    def test_processor_fabric_snapshot_conflict_does_not_replace_head(self):
+        source, report, semantic, resources = valid_input()
+        with tempfile.TemporaryDirectory() as directory:
+            store = SemanticGraphStore(Path(directory) / "processor-fabric.sqlite3")
+            first = lower_and_persist_processor_fabric(
+                report,
+                source,
+                semantic_bindings=semantic,
+                resource_bindings=resources,
+                snapshot_store=store,
+                source_id="pytyliki:project/conflict",
+                expected_revision=0,
+                granted_effects=("device.read",),
+            )[1]
+
+            with self.assertRaises(SemanticRevisionConflict):
+                lower_and_persist_processor_fabric(
+                    report,
+                    source,
+                    semantic_bindings=semantic,
+                    resource_bindings=resources,
+                    snapshot_store=store,
+                    source_id="pytyliki:project/conflict",
+                    expected_revision=0,
+                    granted_effects=("device.read",),
+                )
+
+            self.assertEqual(store.load("pytyliki:project/conflict").snapshot_id, first.snapshot_id)
+            self.assertEqual(len(store.history("pytyliki:project/conflict")), 1)
+
+    def test_failed_processor_fabric_validation_never_creates_snapshot(self):
+        source, report, semantic, resources = valid_input()
+        with tempfile.TemporaryDirectory() as directory:
+            store = SemanticGraphStore(Path(directory) / "processor-fabric.sqlite3")
+            with self.assertRaisesRegex(ProcessorFabricTypedIRError, "RPR-PFT-0041"):
+                lower_and_persist_processor_fabric(
+                    report,
+                    source,
+                    semantic_bindings=semantic,
+                    resource_bindings=resources,
+                    snapshot_store=store,
+                    source_id="pytyliki:project/rejected",
+                    expected_revision=0,
+                    granted_effects=(),
+                )
+            self.assertIsNone(store.load("pytyliki:project/rejected"))
 
 
 if __name__ == "__main__":
