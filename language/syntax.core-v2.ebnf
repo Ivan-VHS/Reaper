@@ -1,0 +1,63 @@
+(* Reaper syntax profile: reaper.syntax/core-v2. Expressions reuse the
+   v1 Pratt precedence table; this file freezes the declaration/type/effect layer. *)
+
+program             = { NEWLINE }, [ statement, { separator, statement } ],
+                      { NEWLINE }, EOF ;
+separator           = NEWLINE, { NEWLINE } | ";" ;
+
+statement           = import_statement
+                    | export_statement
+                    | declaration
+                    | reassignment
+                    | register_statement
+                    | emit_statement
+                    | yield_statement
+                    | function_declaration
+                    | when_statement
+                    | each_statement
+                    | while_statement
+                    | attempt_statement
+                    | expression_statement ;
+
+import_statement    = "import", STRING, [ "as", IDENT ] ;
+export_statement    = "export", ( declaration | function_declaration | IDENT ) ;
+declaration         = ("make" | "vary"), IDENT, [ ":", type_expression ],
+                      ":=", expression ;
+reassignment        = "change", IDENT, ":=", expression ;
+register_statement  = "reg", IDENT, ":=", expression ;
+emit_statement     = "emit", expression ;
+yield_statement    = "yield", [ expression ] ;
+
+function_declaration
+                    = ("craft" | "scenario"), IDENT,
+                      [ "<", generic_parameter, { ",", generic_parameter }, ">" ],
+                      "(", [ parameter, { ",", parameter } ], ")",
+                      [ "->", type_expression ], [ effect_clause ], block ;
+
+generic_parameter   = IDENT, [ ":", trait_name, { "+", trait_name } ] ;
+parameter           = IDENT, [ ":", type_expression ] ;
+effect_clause       = "effects", "(", [ IDENT, { ",", IDENT } ], ")" ;
+type_expression     = [ "&", [ "mut" ] ], IDENT,
+                      [ "<", type_expression, { ",", type_expression }, ">" ] ;
+
+when_statement      = "when", expression, block, [ "otherwise", block ] ;
+each_statement      = "each", IDENT, "in", expression, block ;
+while_statement     = "loop", "while", expression, block ;
+attempt_statement   = "attempt", block, [ "recover", IDENT, block ],
+                      [ "finally", block ] ;
+
+block               = "{", { separator }, [ statement, { separator, statement } ],
+                      { separator }, "}" ;
+expression_statement = expression ;
+(* Flow injection is the canonical composition operator. *)
+flow_operator       = "::" ;
+assignment_operator = ":=" ;
+expression          = v1_expression ;
+IDENT               = ASCII_LETTER, { ASCII_LETTER | ASCII_DIGIT | "_" } ;
+ASCII_LETTER        = "A"…"Z" | "a"…"z" ;
+ASCII_DIGIT         = "0"…"9" ;
+STRING              = '"', { escaped_character | non_quote_character }, '"' ;
+escaped_character   = "\\", ( "n" | "r" | "t" | '"' | "\\" ) ;
+non_quote_character = ? any source character except quote, backslash and newline ? ;
+NEWLINE             = LF | CRLF ;
+EOF                 = end_of_source ;

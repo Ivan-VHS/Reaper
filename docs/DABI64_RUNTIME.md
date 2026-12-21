@@ -1,70 +1,110 @@
-# DABI64 v1 native runtime
+# DABI64 native runtime
 
-Status: initial runtime substrate implemented; compiler and OS integration remain in progress.
+Status: a bounded C17 runtime-value layer and runtime-program executor are now
+implemented and built as reaper_dabi64_runtime. The source-level compiler
+pipeline is only partially connected to it; this document distinguishes the
+working runtime API from the remaining compiler integration.
 
-## ABI contract
+## Runtime value model
 
-\`\`\`c
-typedef struct {
-    uint32_t tag;
-    uint32_t flags;
-    union { int64_t i64; double f64; uint64_t bits; void *object; } payload;
-} ReaperDabiValue;
-\`\`\`
+include/reaper/dabi64_runtime.h defines the runtime's internal value model:
 
-The public value is 16 bytes on a 64-bit target. Runtime initialization rejects non-64-bit layouts, ABI-version mismatches and truncated host tables. The runtime is C17 and has no direct dependency on libc file APIs, POSIX descriptors or Windows handles. Allocation is injectable.
+- unit, signed 64-bit integer and boolean values;
+- owned byte strings with view and concatenation operations;
+- dynamic arrays of tagged values, including nested arrays;
+- iterators that retain their source array and return owned element copies;
+- value-copy/drop operations and a cleanup frame for temporary values.
 
-## Implemented
+Heap objects use reference counting. Arrays hold owned copies of inserted
+values. Direct and indirect reference cycles are rejected, including a cycle
+formed by inserting an iterator that retains the destination array. Runtime
+configuration bounds live objects, allocated bytes, array item counts and
+frame slots. Destruction returns REAPER_DABI_RUNTIME_BUSY while objects or
+frames remain live.
 
-- Tagged unit, boolean, i64, f64, string, array, descriptor and iterator values.
-- Reference-counted owned objects and explicit \`value_copy\` / \`value_drop\`.
-- String allocation, byte view and concatenation.
-- Dynamic arrays with push, indexed read and length.
-- Iterator objects retaining their source array; \`iterator.next\` returns an owned value plus a separate completion flag.
-- ReaperDabiFrame for compiler-managed temporary ownership. A code generator can register temporaries and insert drops on normal, return, break, continue and error edges.
-- Host callback table for open/read/write/close and complete \`emit\`/\`file_write\` loops that handle partial writes.
-- Stable runtime-call descriptors and dispatch for emit, strings, collections and iterators.
+Strings are byte sequences at this stage. UTF-8 validation, Unicode scalar
+indexing and language-level string slicing are not implemented here.
 
-Arrays reject direct and indirect cycles, including an iterator that would retain the array it is inserted into. Iteration keeps a source alive even if the original local reference is dropped.
+An initialized runtime is address-stable: callers must not copy or move its
+struct while any object or cleanup frame is alive. Values belong to the runtime
+that created them; dropping a heap value through another runtime leaves the
+value intact. Value-copy destinations must first be initialized with
+reaper_dabi_unit(), and an already-owned destination is rejected rather than
+silently overwritten.
 
-## Ownership rules
+## Runtime calls and execution
 
-1. Constructors return one owned reference.
-2. \`value_copy\` creates another owned reference for heap-backed values.
-3. \`array_push\` stores an owned copy; the caller retains its own value.
-4. \`array_get\` and \`iterator_next\` return owned copies.
-5. \`value_drop\` is idempotent for a value already reset to unit.
-6. A frame owns every value passed to \`frame_hold\`; \`frame_drop_all\` releases in reverse order.
-7. Runtime destruction refuses to succeed while live objects remain.
+The runtime call table currently exposes:
 
-Reference counting is intentionally simple for the first runtime slice. Cyclic object graphs are rejected rather than collected.
+- array.new, array.push, array.get, array.length;
+- iterator.begin, iterator.next;
+- string.concat, string.length;
+- emit.
 
-## Host I/O contract
+emit supports unit, i64, boolean and string values. It writes through the
+host's write callback to descriptor 1, retries partial writes, and rejects
+failed, zero-progress or over-reported writes.
 
-The host supplies callbacks. A host callback returns zero on success and writes a byte count to its output parameter. \`write\` is permitted to complete partially; \`emit\` and \`file_write\` retry until all bytes are written, and reject zero-progress or oversized completions. \`read\` returns the number of bytes read (zero means EOF). \`open\` returns a host-owned descriptor and \`close\` releases it.
+include/reaper/dabi64_program.h and src/dabi64_program.c define a verified,
+step-limited runtime-program executor. It supports checked i64 arithmetic,
+string constants, runtime calls, jumps, boolean conditional branches and
+return. All value slots are held in one cleanup frame and released on every
+exit path. The tests include an iterator loop over strings with host output.
 
-The runtime does not yet keep an internal descriptor registry; process-level descriptor ownership and close-on-exit must be connected to the compiler's resource scopes in the next integration step.
+The command-line option
+reaper-c --run-dabi64 examples/native_expression.rpr lowers the currently
+supported integer-expression IR into a runtime program and executes it
+through this C17 runtime. It is an executable scalar path, not yet a
+source-to-runtime compiler for all Reaper statements.
 
-## Build and test
+## Build and tests
 
-The runtime is part of \`reaper_core\` and has a dedicated native test executable:
+The CMake target reaper_dabi64_runtime builds the runtime and program
+executor. The native test suite registers:
 
-\`\`\`sh
-cmake -S . -B build -DREAPER_BUILD_TESTS=ON
-cmake --build build --parallel
-ctest --test-dir build --output-on-failure
-\`\`\`
+- runtime ownership, strings, arrays, iterators, cycle rejection and bounds;
+- runtime-program execution and iterator/emit behavior;
+- CLI lowering and execution through --run-dabi64;
+- the separate versioned module ABI tests.
 
-\`tests/test_dabi64.c\` exercises strings, collection ownership, cycle rejection, iterator lifetime, frame cleanup, partial host I/O, emit and dispatch. The test forces assertions on even in Release builds. The runtime was also tested with strict warnings and AddressSanitizer/UndefinedBehaviorSanitizer.
+The module ABI implementation in src/dabi64.c remains independently built
+as reaper_dabi64_module_abi.
 
-## Not yet implemented
+## ABI boundary that is still open
 
-- Lowering from canonical Reaper IR to DABI64 calls.
-- Compiler-generated frame scopes and drop insertion across every control-flow edge.
-- Lowering of \`each\` into iterator begin/next and per-item drop.
-- UTF-8 validation policy and language-level string indexing semantics.
-- Descriptor table ownership and automatic close at process exit.
-- Native ELF writer/linker/loader, process entry dispatch and DAK kernel execution.
-- Full C17 parity with the Python reference runtime.
+The repository currently contains three different value/calling conventions:
 
-Ivan-VHS is the project author/developer. Existing upstream contributors and third-party rights must remain attributed in their respective files.
+1. include/reaper/dak_abi.h: the 16-byte unit/i64 value and 48-byte frame
+   consumed by the DAK x86-64 assembly backend.
+2. include/reaper/dabi64.h: the 24-byte ReaperDabi64Value and versioned
+   host/module callback ABI for extension modules.
+3. include/reaper/dabi64_runtime.h: the runtime executor's tagged
+   ReaperDabiValue, object references and cleanup-frame API.
+
+These types are intentionally not cast between each other. A canonical ABI
+and explicit marshalling/lowering contract are still required before generated
+DAK assembly can directly call the dynamic runtime.
+
+The current frontend-to-HIR/MIR/LIR pipeline and DAK assembly emitter remain
+scalar-focused. reaper_dabi_lower_ir lowers the canonical scalar integer IR
+to runtime bytecode; it does not yet lower HIR/MIR/LIR calls, lexical ownership,
+each, break/continue cleanup edges or host resources into the runtime
+executor. The parser can represent those constructs, and the runtime can
+execute iterator operations through its runtime-call API, but source-level
+lowering between those layers remains unfinished.
+
+## Remaining integration work
+
+1. Select one canonical tagged value and call-frame ABI, then provide explicit
+   adapters for the existing module ABI and DAK assembly entry convention.
+2. Lower HIR/MIR/LIR runtime calls into verified DABI64 runtime instructions.
+3. Insert owned-value drops on normal, return, break, continue and error edges.
+4. Connect each lowering to iterator begin/next and per-item lifetime rules.
+5. Add host descriptor ownership and open/read/close dispatch; those callbacks
+   are declared in the host structure but are not yet exposed as runtime calls.
+6. Define UTF-8 validation and Unicode string indexing semantics.
+7. Add differential and end-to-end tests against the Python reference runtime,
+   and validate native execution under sanitizers and all supported toolchains.
+
+No Python runtime is loaded by the C17 runtime executor. Python remains the
+reference implementation for language features not yet lowered natively.
