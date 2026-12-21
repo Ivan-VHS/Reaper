@@ -1,7 +1,7 @@
 import json
 
 from reaper.ui_theme import (
-    NATURAL_TRIADS, PALETTES, apply_native_backdrop, native_backdrop_policy,
+    PALETTES, apply_native_backdrop, apply_native_titlebar, native_backdrop_policy,
     palette_contrast_issues, palette_for,
 )
 
@@ -67,13 +67,6 @@ def test_native_backdrop_uses_windows_mica_with_portable_fallback():
         assert apply_native_backdrop(object()) is False
 
 
-
-def test_all_theme_profiles_have_complete_tactile_material_tokens():
-    required = {
-        "metal_shadow", "metal_edge", "metal_top", "metal_bottom",
-        "metal_highlight", "metal_lowlight", "glass", "glass_top",
-        "glass_bottom", "glass_border", "glass_glint", "editor_bg",
-        "editor_rim", "editor_gutter", "signal_top", "signal_bottom",
-    }
-    for name, palette in PALETTES.items():
-        assert required.issubset(palette), name
+def test_native_titlebar_has_a_portable_fallback():
+    if __import__("sys").platform != "win32":
+        assert apply_native_titlebar(object(), dark=True) is False

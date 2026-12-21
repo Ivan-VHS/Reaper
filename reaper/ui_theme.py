@@ -666,6 +666,9 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
         arrowcolor=palette["secondary"], gripcount=0,
     )
     _paint_native_widgets(root, palette)
+    root._anatidae_native_titlebar = apply_native_titlebar(
+        root, dark=selected not in {"light", "dawn", "sunset"}
+    )  # type: ignore[attr-defined]
     root._anatidae_native_backdrop = apply_native_backdrop(root)  # type: ignore[attr-defined]
     _save_theme(app_key, selected)
     return selected
@@ -700,6 +703,32 @@ def apply_ui_theme(root: tk.Misc, mode: str = "system") -> dict[str, str]:
 def native_backdrop_policy(platform_name: str | None = None) -> str:
     """Choose Windows 11 Mica when available; keep a solid cross-platform fallback."""
     return "mica" if (platform_name or sys.platform) == "win32" else "opaque"
+
+
+def apply_native_titlebar(root: tk.Misc, *, dark: bool) -> bool:
+    """Request a dark/light Windows title bar independently of Tk widget colors."""
+    if sys.platform != "win32":
+        return False
+    try:
+        root.update_idletasks()
+        dwmapi = ctypes.WinDLL("dwmapi", use_last_error=True)
+        set_attribute = dwmapi.DwmSetWindowAttribute
+        set_attribute.argtypes = (
+            ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_uint,
+        )
+        set_attribute.restype = ctypes.c_long
+        value = ctypes.c_int(1 if dark else 0)
+        handle = ctypes.c_void_p(root.winfo_id())
+        # Attribute 20 is the current SDK name; 19 supports older Windows builds.
+        for attribute in (20, 19):
+            result = set_attribute(
+                handle, attribute, ctypes.byref(value), ctypes.sizeof(value)
+            )
+            if result == 0:
+                return True
+        return False
+    except (AttributeError, OSError, tk.TclError, TypeError, ValueError):
+        return False
 
 
 def apply_native_backdrop(root: tk.Misc) -> bool:
