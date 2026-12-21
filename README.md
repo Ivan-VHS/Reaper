@@ -131,4 +131,8 @@ This repository follows the [IVHS Triad 22 color system](design-system/IVHS_COLO
 
 ## Governance: approvals, amounts and language choice
 
-See [the approval, amounts and language policy](docs/APPROVAL_BUDGET_LANGUAGE_POLICY_V1.md) and [its machine-readable profile](governance/approval-policy.v1.json). C, C++ and C# are accepted by module ownership and target constraints; no blanket migration is required. Money remains blocked until a currency, budget ceiling and approval bands are explicitly configured. Policy files do not replace GitHub Rulesets or verified CI enforcement.
+## New contributor resources
+
+- [Getting started](GETTING_STARTED.md) — build, run, and verify the first supported workflow.
+- [Native migration status](docs/REAPER_NATIVE_MIGRATION_INDEX_V1.md) — cross-repository Python-exit gates and verified boundaries.
+- [FAQ](FAQ.md) — answers to common beginner questions and project boundaries.
