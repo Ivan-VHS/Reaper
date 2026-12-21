@@ -1,0 +1,285 @@
+{
+  "schema": "vhs.repository-language-symbiosis.v1",
+  "version": "1.0.0",
+  "authority": "https://github.com/Ivan-VHS/Reaper/blob/main/docs/REPOSITORY_LANGUAGE_SYMBIOSIS_V1.md",
+  "coordinator": "Ivan-VHS/Reaper",
+  "repository_count": 10,
+  "principle": "Every repository enriches its owned language/domain model, and uses that language to implement real repository behavior; missing language capabilities are developed in the same task when they block the work.",
+  "task_protocol": [
+    "Inspect local instructions, architecture, language status, source and tests before editing.",
+    "Map repository capabilities to language APIs and language features to actual repository workflows.",
+    "Assign one canonical owner per artifact and use adaptive distillation for cross-repository transfers.",
+    "Implement the smallest complete missing language feature and immediately use it in the repository.",
+    "Prefer the repository's own language for implementation, tests and internal commands wherever executable; use a minimal native bootstrap only where required.",
+    "Verify language conformance and real repository integration separately.",
+    "Report exact checks and distinguish implemented, partial, experimental and planned behavior."
+  ],
+  "repositories": [
+    {
+      "id": "reaper",
+      "repository": "Ivan-VHS/Reaper",
+      "language_surfaces": [
+        "Reaper .rpr"
+      ],
+      "domain": "General-purpose language, compiler semantics, typed contracts, product policy and cross-domain orchestration.",
+      "repository_to_language": [
+        "Cross-project policies",
+        "Typed contracts",
+        "Diagnostics",
+        "Compiler and toolchain requirements"
+      ],
+      "language_to_repository": [
+        "CLI and developer tools",
+        "Policy evaluation",
+        "Adapters and orchestration",
+        "Build/test/evidence automation"
+      ],
+      "boundaries": [
+        "Canonical general-purpose language and coordination owner.",
+        "Do not absorb domain algorithms or generic native mechanisms."
+      ]
+    },
+    {
+      "id": "pytyliki",
+      "repository": "Ivan-VHS/Pytyliki",
+      "language_surfaces": [
+        "Pytyliki",
+        "Iron Syntax",
+        "PFL",
+        "System Array"
+      ],
+      "domain": "Native systems mechanisms, CPU/ISA/SIMD, topology, memory, ABI and bounded host operations.",
+      "repository_to_language": [
+        "Hardware types and intrinsics",
+        "Memory/ownership models",
+        "ABI and effect contracts",
+        "Diagnostics and measurements"
+      ],
+      "language_to_repository": [
+        "Native diagnostic tools",
+        "ABI probes",
+        "Conformance runners",
+        "Bounded native services"
+      ],
+      "boundaries": [
+        "Partial frontends remain labelled partial.",
+        "Privileged, MMIO, DMA and firmware effects require separate capabilities."
+      ]
+    },
+    {
+      "id": "oplague",
+      "repository": "Ivan-VHS/OPlague",
+      "language_surfaces": [
+        "OPL .opl",
+        "OPLAG .oplag"
+      ],
+      "domain": "Windows-first read-only device/driver inventory, package evidence and inspection workbench.",
+      "repository_to_language": [
+        "Device inventory and hardware IDs",
+        "INF/PE/SYS/package metadata",
+        "Evidence provenance"
+      ],
+      "language_to_repository": [
+        "Read-only inspection queries",
+        "Evidence comparisons and reports",
+        "Validated manifests"
+      ],
+      "boundaries": [
+        "OPL and OPLAG remain separate.",
+        "No language declaration directly mutates, installs, unloads or executes drivers/devices."
+      ]
+    },
+    {
+      "id": "ventusample",
+      "repository": "Ivan-VHS/VentuSample",
+      "language_surfaces": [
+        "VENTU .vnt",
+        "Ventu Audio Script .vas"
+      ],
+      "domain": "Sample generation, audio graphs, DSP and deterministic offline rendering.",
+      "repository_to_language": [
+        "Sample/pack metadata",
+        "Audio graph and DSP types",
+        "Modulation and automation",
+        "Deterministic render contracts"
+      ],
+      "language_to_repository": [
+        "Generator recipes",
+        "Sample processing and slicing",
+        "Graph/preset construction",
+        "Offline rendering and pack validation"
+      ],
+      "boundaries": [
+        "Audio-domain algorithms remain in VentuSample.",
+        "Preserve C++/C DSP parity gates; no implied live driver or DAW host."
+      ]
+    },
+    {
+      "id": "dak",
+      "repository": "Ivan-VHS/DAK",
+      "language_surfaces": [
+        "Reaper .rpr system contracts",
+        "C11/assembly kernel interfaces"
+      ],
+      "domain": "Duck OS kernel, boot, native contracts, MORA host shell and OS integration.",
+      "repository_to_language": [
+        "Boot and memory contracts",
+        "Syscall/driver boundaries",
+        "Package/service lifecycle",
+        "Target and shell behavior"
+      ],
+      "language_to_repository": [
+        "System policy",
+        "Service/package manifests",
+        "Command tools",
+        "Test orchestration"
+      ],
+      "boundaries": [
+        "Kernel and early boot remain native C/assembly.",
+        "Host UI and reference contracts are not proof of kernel enforcement; no new Python product logic."
+      ]
+    },
+    {
+      "id": "kaskad",
+      "repository": "Ivan-VHS/Kaskad",
+      "language_surfaces": [
+        "K3 positional mathematical notation",
+        "Reaper/Pytyliki research tools"
+      ],
+      "domain": "Mathematical definitions, exact finite K3 operations, claims, proofs and reproducible research.",
+      "repository_to_language": [
+        "K3 exact arithmetic and canonical forms",
+        "Reference vectors",
+        "Claim/proof-obligation records"
+      ],
+      "language_to_repository": [
+        "Research workflow orchestration",
+        "Record validation and indexing",
+        "Exact/native numeric kernels",
+        "Deterministic reports"
+      ],
+      "boundaries": [
+        "Math and proofs remain authoritative.",
+        "Computation is not proof; preserve exactness and epistemic status."
+      ]
+    },
+    {
+      "id": "ynifed",
+      "repository": "Ivan-VHS/Ynifed",
+      "language_surfaces": [
+        "YNI .yni",
+        "YNQ .ynq",
+        "Reaper NQL workflows"
+      ],
+      "domain": "Decision archives, peer topology, typed contracts, evidence maturity and bounded database declarations.",
+      "repository_to_language": [
+        "Topology and temporal relations",
+        "Typed peer contracts",
+        "Reachability/evidence traces",
+        "Database invariants"
+      ],
+      "language_to_repository": [
+        "Manifest and graph validation",
+        "Bounded queries",
+        "Catalogue/decision workflows"
+      ],
+      "boundaries": [
+        "YNI/YNQ are bounded declarative languages.",
+        "No arbitrary host I/O; peer repositories retain implementation ownership."
+      ]
+    },
+    {
+      "id": "memento",
+      "repository": "Ivan-VHS/MEMENTO",
+      "language_surfaces": [
+        "RIFT typed/versioned contracts",
+        "Reaper source-level contracts",
+        "C11 native API"
+      ],
+      "domain": "Local-first tasks/memos/alerts, lifecycle, deterministic projections, Capsule persistence, undo and local outbox.",
+      "repository_to_language": [
+        "Record schemas and invariants",
+        "Lifecycle transition tables",
+        "Projection contracts",
+        "Persistence/recovery fixtures"
+      ],
+      "language_to_repository": [
+        "Schema validation",
+        "Deterministic projection fixtures",
+        "Versioned serialization checks",
+        "Persistence and undo contract tests"
+      ],
+      "boundaries": [
+        "Preserve explicit now_ms and local-first semantics.",
+        "No hidden clock, network delivery or full-runtime claims without evidence."
+      ]
+    },
+    {
+      "id": "sam",
+      "repository": "Ivan-VHS/SAM",
+      "language_surfaces": [
+        "Reaper canonical policy",
+        "C#",
+        "TypeScript",
+        "Go",
+        "Rust",
+        "Kotlin",
+        "Swift",
+        "PHP",
+        "SQL",
+        "Bash",
+        "Lua",
+        "Zig",
+        "Haskell",
+        "Erlang",
+        "Malbolge archival artifact"
+      ],
+      "domain": "Safe auto-merge eligibility, merge-queue planning, dependency graphs, persistence and audit.",
+      "repository_to_language": [
+        "Eligibility and CI/review gates",
+        "Queue planning and dependency graph",
+        "Idempotency and audit constraints"
+      ],
+      "language_to_repository": [
+        "Canonical Reaper policy",
+        "Parity-tested language adapters",
+        "Go/Rust/TypeScript planning primitives",
+        "SQL persistence"
+      ],
+      "boundaries": [
+        "One policy with tested adapters, not competing controllers.",
+        "Only documented GitHub adapter performs network side effects; Malbolge is archival."
+      ]
+    },
+    {
+      "id": "kungen",
+      "repository": "Ivan-VHS/Kungen",
+      "language_surfaces": [
+        "Canonical terminology and domain vocabulary",
+        "Typed technique/curriculum catalogue schemas"
+      ],
+      "domain": "Authored martial methodology, technique vocabulary, kata/bunkai, combination structures and teaching progression.",
+      "repository_to_language": [
+        "Technique and terminology records",
+        "Sequence and relationship schemas",
+        "Progression and admission criteria"
+      ],
+      "language_to_repository": [
+        "Terminology and catalogue linting",
+        "Sequence integrity checks",
+        "Cross-reference validation",
+        "Reproducible publishing"
+      ],
+      "boundaries": [
+        "Not a general-purpose programming language.",
+        "Preserve authorship and distinguish traditional, authored and experimental material."
+      ]
+    }
+  ],
+  "transfer_rules": [
+    "Keep one canonical owner per domain algorithm, data contract and public interface.",
+    "Use versioned source, IR, ABI, schema or data contracts with explicit effects and failure behavior.",
+    "Adapt donor capabilities to receiver architecture; do not mechanically copy or create duplicate engines.",
+    "Preserve safety, resource, licensing, compatibility and provenance boundaries."
+  ]
+}

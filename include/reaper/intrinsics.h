@@ -108,7 +108,9 @@ typedef enum {
     REAPER_INTRINSIC_TYPE_ARITY = -4,
     REAPER_INTRINSIC_TARGET_DENIED = -5,
     REAPER_INTRINSIC_EFFECT_DENIED = -6,
-    REAPER_INTRINSIC_CAPABILITY_DENIED = -7
+    REAPER_INTRINSIC_CAPABILITY_DENIED = -7,
+    REAPER_INTRINSIC_HOST_FAILURE = -8,
+    REAPER_INTRINSIC_NOT_EXECUTABLE = -9
 } ReaperIntrinsicResult;
 
 typedef enum {
@@ -225,6 +227,24 @@ ReaperIntrinsicResult reaper_intrinsic_resolve(
     const ReaperIntrinsicRequest *request,
     ReaperIntrinsicPlan *plan,
     ReaperIntrinsicError *error
+);
+
+
+/* Resolve, authorize and invoke an existing ReaperSystemHost operation.
+ * This is a bounded host-ABI bridge, not a raw syscall or target code emitter.
+ * Intrinsic effects/capabilities and the host ABI capability are checked
+ * independently. output_size is cleared before any failure is returned.
+ */
+ReaperIntrinsicResult reaper_intrinsic_invoke_host(
+    const ReaperIntrinsicRequest *request,
+    const ReaperSystemHost *host,
+    const void *input,
+    size_t input_size,
+    void *output,
+    size_t output_capacity,
+    size_t *output_size,
+    ReaperIntrinsicError *intrinsic_error,
+    ReaperSystemError *system_error
 );
 
 const char *reaper_intrinsic_domain_name(ReaperIntrinsicDomain domain);
