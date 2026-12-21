@@ -1,0 +1,393 @@
+# Reaper Toolforge WorkGraph v1.
+# Reaper owns the canonical plan, dependency order, budgets and impact projection.
+# This module plans work; it does not execute privileged host operations.
+export make TOOLFORGE_PLAN_SCHEMA := "reaper.toolforge-plan.v1"
+export make TOOLFORGE_PLAN_VERSION := 1
+export make TOOLFORGE_MAX_PLAN_NODES := 128
+export make TOOLFORGE_MAX_DEPENDENCIES := 16
+export make TOOLFORGE_MAX_BUDGET_MS := 3600000
+export make TOOLFORGE_MAX_MEMORY_BYTES := 1073741824
+
+export craft toolforge_effect_catalog() {
+    yield ["file.read", "file.write", "process", "clock", "network", "device.read", "device.write", "randomness"]
+}
+
+export craft toolforge_capability_catalog() {
+    yield [
+        "process.inspect", "process.control", "thread.control", "sync",
+        "fs.handle", "fs.read", "fs.write", "clock", "network", "crypto",
+        "desktop.display.read", "desktop.window.create", "desktop.window.control",
+        "desktop.surface.present", "desktop.input.read", "desktop.session.control",
+        "desktop.notification.post"
+    ]
+}
+
+# [id, domain, system-host operation or "none", capability or "none", effect, mutation class]
+export craft toolforge_operation_catalog() {
+    yield [
+        ["plan.validate","workflow","none","none","pure","read_only"],
+        ["quality.evaluate","quality","none","none","pure","read_only"],
+        ["package.resolve","package","none","none","pure","read_only"],
+        ["compat.pe.inspect","compatibility","none","none","pure","read_only"],
+        ["compat.game.negotiate","compatibility","none","none","pure","read_only"],
+        ["image.layout.compose","image","none","none","pure","read_only"],
+        ["repository.graph.validate","repository","none","none","pure","read_only"],
+        ["workspace.layout.solve","desktop","none","none","pure","read_only"],
+        ["terminal.route","desktop","none","none","pure","read_only"],
+        ["evidence.envelope.validate","evidence","none","none","pure","read_only"],
+        ["fs.stat","filesystem","fs.stat","fs.handle","file.read","read_only"],
+        ["fs.open","filesystem","fs.open","fs.handle","file.read","read_only"],
+        ["fs.read","filesystem","fs.read","fs.read","file.read","read_only"],
+        ["fs.write","filesystem","fs.write","fs.write","file.write","mutating"],
+        ["fs.close","filesystem","fs.close","fs.handle","file.read","mutating"],
+        ["process.current_id","process","process.current_id","process.inspect","process","read_only"],
+        ["process.spawn","process","process.spawn","process.control","process","mutating"],
+        ["process.wait","process","process.wait","process.inspect","process","read_only"],
+        ["process.signal","process","process.signal","process.control","process","mutating"],
+        ["process.exit","process","process.exit","process.control","process","mutating"],
+        ["thread.spawn","thread","thread.spawn","thread.control","process","mutating"],
+        ["thread.join","thread","thread.join","thread.control","process","read_only"],
+        ["sync.mutex_create","sync","sync.mutex_create","sync","process","mutating"],
+        ["clock.monotonic_ns","clock","clock.monotonic_ns","clock","clock","read_only"],
+        ["net.resolve","network","net.resolve","network","network","read_only"],
+        ["net.connect","network","net.connect","network","network","mutating"],
+        ["net.send","network","net.send","network","network","mutating"],
+        ["net.receive","network","net.receive","network","network","read_only"],
+        ["crypto.sha256","crypto","crypto.sha256","crypto","pure","read_only"],
+        ["crypto.hmac_sha256","crypto","crypto.hmac_sha256","crypto","pure","read_only"],
+        ["desktop.output.enumerate","desktop","desktop.output.enumerate","desktop.display.read","device.read","read_only"],
+        ["desktop.surface.create","desktop","desktop.surface.create","desktop.surface.present","device.write","mutating"],
+        ["desktop.surface.commit","desktop","desktop.surface.commit","desktop.surface.present","device.write","mutating"],
+        ["desktop.window.create","desktop","desktop.window.create","desktop.window.create","device.write","mutating"],
+        ["desktop.window.configure","desktop","desktop.window.configure","desktop.window.control","device.write","mutating"],
+        ["desktop.window.destroy","desktop","desktop.window.destroy","desktop.window.control","device.write","mutating"],
+        ["desktop.window.focus","desktop","desktop.window.focus","desktop.window.control","device.write","mutating"],
+        ["desktop.input.read","desktop","desktop.input.read","desktop.input.read","device.read","read_only"],
+        ["desktop.session.switch","desktop","desktop.session.switch","desktop.session.control","device.write","mutating"],
+        ["desktop.notification.post","desktop","desktop.notification.post","desktop.notification.post","device.write","mutating"]
+    ]
+}
+
+export craft toolforge_operation_find(id) {
+    each row in toolforge_operation_catalog() {
+        when row[0] == id {
+            yield row
+        }
+    }
+    yield nothing
+}
+
+export craft toolforge_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 {
+        yield false
+    }
+    yield value >= minimum and value <= maximum
+}
+
+export craft toolforge_plan_find_node(nodes, wanted) {
+    each node in nodes {
+        when node[0] == wanted {
+            yield node
+        }
+    }
+    yield nothing
+}
+
+# Stable Kahn ordering. Ready nodes retain source order, making equal plans reproducible.
+export craft toolforge_plan_order(nodes) {
+    when kind(nodes) != "list" or size(nodes) == 0 or size(nodes) > TOOLFORGE_MAX_PLAN_NODES {
+        yield []
+    }
+
+    vary pending := []
+    each node in nodes {
+        when kind(node) == "list" and size(node) == 10 {
+            change pending := push(pending, node[0])
+        } otherwise {
+            yield []
+        }
+    }
+
+    vary ordered := []
+    loop while size(pending) > 0 {
+        vary remaining := []
+        vary progressed := false
+
+        each node_id in pending {
+            make node := toolforge_plan_find_node(nodes, node_id)
+            vary ready := node != nothing
+
+            when node != nothing {
+                each dependency in node[3] {
+                    when not contains(ordered, dependency) {
+                        change ready := false
+                    }
+                }
+            }
+
+            when ready {
+                change ordered := push(ordered, node_id)
+                change progressed := true
+            } otherwise {
+                change remaining := push(remaining, node_id)
+            }
+        }
+
+        when not progressed {
+            yield []
+        }
+        change pending := remaining
+    }
+
+    yield ordered
+}
+
+# These layers mean "all graph dependencies are satisfied". They do not promise
+# that effectful operations in one layer may safely execute concurrently.
+export craft toolforge_plan_layers(nodes) {
+    when kind(nodes) != "list" or size(nodes) == 0 or size(nodes) > TOOLFORGE_MAX_PLAN_NODES {
+        yield []
+    }
+
+    vary pending := []
+    each node in nodes {
+        when kind(node) != "list" or size(node) != 10 {
+            yield []
+        }
+        change pending := push(pending, node[0])
+    }
+
+    vary completed := []
+    vary layers := []
+    loop while size(pending) > 0 {
+        vary remaining := []
+        vary layer := []
+
+        each node_id in pending {
+            make node := toolforge_plan_find_node(nodes, node_id)
+            vary ready := node != nothing
+            when node != nothing {
+                each dependency in node[3] {
+                    when not contains(completed, dependency) {
+                        change ready := false
+                    }
+                }
+            }
+            when ready {
+                change layer := push(layer, node_id)
+            } otherwise {
+                change remaining := push(remaining, node_id)
+            }
+        }
+
+        when size(layer) == 0 {
+            yield []
+        }
+        each node_id in layer {
+            change completed := push(completed, node_id)
+        }
+        change layers := push(layers, layer)
+        change pending := remaining
+    }
+
+    yield layers
+}
+
+export craft toolforge_plan_impact(nodes, changed_ids) {
+    when kind(changed_ids) != "list" or size(changed_ids) == 0 {
+        yield []
+    }
+    make order := toolforge_plan_order(nodes)
+    when size(order) != size(nodes) {
+        yield []
+    }
+
+    vary affected := []
+    each changed_id in changed_ids {
+        when toolforge_plan_find_node(nodes, changed_id) == nothing {
+            yield []
+        }
+        when not contains(affected, changed_id) {
+            change affected := push(affected, changed_id)
+        }
+    }
+
+    vary index := 0
+    loop while index < size(order) {
+        make node := toolforge_plan_find_node(nodes, order[index])
+        vary touches_change := false
+        each dependency in node[3] {
+            when contains(affected, dependency) {
+                change touches_change := true
+            }
+        }
+        when touches_change and not contains(affected, node[0]) {
+            change affected := push(affected, node[0])
+        }
+        change index := index + 1
+    }
+
+    vary result := []
+    each node_id in order {
+        when contains(affected, node_id) {
+            change result := push(result, node_id)
+        }
+    }
+    yield result
+}
+
+export craft toolforge_plan_node_check(node, granted_capabilities, allowed_effects) {
+    when kind(node) != "list" or size(node) != 10 {
+        yield ["ERR", "RPR-TF-0101", "node must contain ten contract fields"]
+    }
+    when kind(node[0]) != "text" or size(node[0]) == 0 or size(node[0]) > 64 {
+        yield ["ERR", "RPR-TF-0102", "node id must contain 1..64 characters"]
+    }
+    make action := toolforge_operation_find(node[1])
+    when action == nothing {
+        yield ["ERR", "RPR-TF-0103", "operation is not registered"]
+    }
+    when kind(node[2]) != "text" or size(node[2]) == 0 or size(node[2]) > 256 {
+        yield ["ERR", "RPR-TF-0104", "node target must be a bounded non-empty text value"]
+    }
+    when kind(node[8]) != "list" or size(unique(node[8])) != size(node[8]) {
+        yield ["ERR", "RPR-TF-0116", "node policy flags must be a unique list"]
+    }
+    when kind(node[3]) != "list" or size(node[3]) > TOOLFORGE_MAX_DEPENDENCIES or
+         size(unique(node[3])) != size(node[3]) or contains(node[3], node[0]) {
+        yield ["ERR", "RPR-TF-0105", "dependency list is invalid, duplicated or self-referential"]
+    }
+    when kind(node[4]) != "list" or size(unique(node[4])) != size(node[4]) {
+        yield ["ERR", "RPR-TF-0106", "capability list must be unique"]
+    }
+    each capability in node[4] {
+        when not contains(toolforge_capability_catalog(), capability) or
+             not contains(granted_capabilities, capability) {
+            yield ["ERR", "RPR-TF-0107", "capability is unknown or not included in the plan grant"]
+        }
+    }
+    when action[3] != "none" and not contains(node[4], action[3]) {
+        yield ["ERR", "RPR-TF-0108", "node omits the operation's required capability"]
+    }
+    when kind(node[5]) != "list" or size(unique(node[5])) != size(node[5]) {
+        yield ["ERR", "RPR-TF-0109", "effect list must be unique"]
+    }
+    each effect in node[5] {
+        when not contains(toolforge_effect_catalog(), effect) or
+             not contains(allowed_effects, effect) {
+            yield ["ERR", "RPR-TF-0110", "effect is unknown or was not declared in the plan"]
+        }
+    }
+    when action[4] != "pure" and not contains(node[5], action[4]) {
+        yield ["ERR", "RPR-TF-0111", "node omits the operation's required effect"]
+    }
+    when action[5] == "mutating" and not contains(node[8], "mutating") {
+        yield ["ERR", "RPR-TF-0112", "mutating host operation must be labelled mutating"]
+    }
+    when contains(["process.exit","desktop.window.destroy","desktop.session.switch"], action[0]) and
+         not contains(node[8], "destructive") {
+        yield ["ERR", "RPR-TF-0121", "irreversible operation must be labelled destructive"]
+    }
+    when action[2] != "none" and not contains(node[8], "host_bound") {
+        yield ["ERR", "RPR-TF-0113", "host operation must declare the host boundary"]
+    }
+    when action[2] == "none" and contains(node[8], "host_bound") {
+        yield ["ERR", "RPR-TF-0114", "pure Reaper operation must not claim a host dispatch"]
+    }
+    when not toolforge_integer_between(node[6], 1, 60000) or
+         not toolforge_integer_between(node[7], 0, TOOLFORGE_MAX_MEMORY_BYTES) {
+        yield ["ERR", "RPR-TF-0115", "node time or memory budget is outside the contract"]
+    }
+    each flag in node[8] {
+        when not contains(["read_only","mutating","destructive","approval_required","idempotent","host_bound"], flag) {
+            yield ["ERR", "RPR-TF-0117", "node contains an unknown policy flag"]
+        }
+    }
+    when contains(node[8], "read_only") and contains(node[8], "mutating") {
+        yield ["ERR", "RPR-TF-0118", "read_only and mutating are mutually exclusive"]
+    }
+    when contains(node[8], "destructive") and
+         (not contains(["process.exit","desktop.window.destroy","desktop.session.switch"], action[0]) or
+          not contains(node[8], "mutating") or
+          not contains(node[8], "approval_required") or
+          kind(node[9]) != "text" or
+          not contains(["fs.restore","package.rollback","image.restore","desktop.restore","repository.revert"], node[9])) {
+        yield ["ERR", "RPR-TF-0119", "destructive nodes require approval and a registered compensation"]
+    }
+    when not contains(node[8], "destructive") and node[9] != "none" {
+        yield ["ERR", "RPR-TF-0120", "compensation is only valid for destructive nodes"]
+    }
+    yield ["OK", action[0]]
+}
+
+export craft toolforge_plan_check(plan) {
+    when kind(plan) != "list" or size(plan) != 10 or
+         plan[0] != TOOLFORGE_PLAN_SCHEMA or plan[2] != TOOLFORGE_PLAN_VERSION {
+        yield ["ERR", "RPR-TF-0001", "plan schema, version or field count is invalid"]
+    }
+    when kind(plan[1]) != "text" or size(plan[1]) == 0 or size(plan[1]) > 64 {
+        yield ["ERR", "RPR-TF-0002", "plan id must contain 1..64 characters"]
+    }
+    when kind(plan[3]) != "list" or size(plan[3]) == 0 or size(plan[3]) > TOOLFORGE_MAX_PLAN_NODES {
+        yield ["ERR", "RPR-TF-0003", "plan must contain 1..128 nodes"]
+    }
+    when not toolforge_integer_between(plan[4], 1, TOOLFORGE_MAX_BUDGET_MS) or
+         not toolforge_integer_between(plan[5], 1, TOOLFORGE_MAX_MEMORY_BYTES) {
+        yield ["ERR", "RPR-TF-0004", "plan execution or memory budget is invalid"]
+    }
+    when kind(plan[6]) != "list" or size(unique(plan[6])) != size(plan[6]) or
+         kind(plan[7]) != "list" or size(unique(plan[7])) != size(plan[7]) or
+         kind(plan[8]) != "list" or plan[9] != true {
+        yield ["ERR", "RPR-TF-0005", "plan grants, effects or deterministic flag are invalid"]
+    }
+
+    each capability in plan[6] {
+        when not contains(toolforge_capability_catalog(), capability) {
+            yield ["ERR", "RPR-TF-0006", "plan contains an unknown capability"]
+        }
+    }
+    each effect in plan[7] {
+        when not contains(toolforge_effect_catalog(), effect) {
+            yield ["ERR", "RPR-TF-0007", "plan contains an unknown effect"]
+        }
+    }
+
+    vary ids := []
+    vary total_budget := 0
+    vary peak_memory := 0
+    each node in plan[3] {
+        make check := toolforge_plan_node_check(node, plan[6], plan[7])
+        when check[0] != "OK" {
+            yield check
+        }
+        when contains(ids, node[0]) {
+            yield ["ERR", "RPR-TF-0008", "node identifiers must be unique"]
+        }
+        change ids := push(ids, node[0])
+        change total_budget := total_budget + node[6]
+        when node[7] > peak_memory {
+            change peak_memory := node[7]
+        }
+        when total_budget > plan[4] {
+            yield ["ERR", "RPR-TF-0009", "conservative serial execution budget is exceeded"]
+        }
+        when peak_memory > plan[5] {
+            yield ["ERR", "RPR-TF-0010", "single-node memory ceiling is exceeded"]
+        }
+    }
+
+    each node in plan[3] {
+        each dependency in node[3] {
+            when not contains(ids, dependency) {
+                yield ["ERR", "RPR-TF-0011", "dependency points to an unknown node"]
+            }
+        }
+    }
+
+    make order := toolforge_plan_order(plan[3])
+    when size(order) != size(plan[3]) {
+        yield ["ERR", "RPR-TF-0012", "dependency graph is cyclic or cannot be ordered"]
+    }
+
+    yield ["OK", order, total_budget, peak_memory, size(toolforge_plan_layers(plan[3]))]
+}

@@ -1,30 +1,50 @@
-# Six Reaper application foundations for DAK
+# Reaper application shells and product foundations
 
-This directory contains six independent Reaper-language application foundations. They are starter projects with deterministic domain functions and local demonstrations, not completed or installable applications.
-
-**Application access policy:** no product is assigned a blanket `read-only` mode. Applications are intended to create and update their own managed state and outputs through declared host capabilities. Inspection operations may remain read-only; device, driver, process, network and privileged system changes use separate typed, user-approved host actions and remain unavailable until their adapters are implemented and qualified.
+This directory contains six core Reaper-language application foundations plus three separately scoped Reaper shell/policy workspaces. They are starter foundations with deterministic domain functions and local demonstrations, not completed or installable applications.
 
 | Product | Responsibility |
 |---|---|
 | Omni | Unified workspace, registry and service overview |
 | Pomni | Notes, tasks, reminders and personal knowledge |
-| LoLo | Local communication and consent-aware message queue |
+| LoLo | Local communication, consent-aware drafts and branch-preserving thread archive |
 | PePe | File and digital-asset organization |
-| Hyper-kinetic Charge | Telemetry, performance recommendations and approved profile controls |
-| Judo | Permission review, capability-change requests and security-posture reporting |
+| Hyper-kinetic Charge | Read-only telemetry and safe performance recommendations |
+| Judo | Permission review and security-posture reporting |
+| Reaper Studio Experience | Design-system profiles, responsive constructors and evidence-governed evolution |
+| VHS Foundry | Language intake, adapter registry, provenance and sandbox-gated execution planning |
+| MEMENTO | Local-first reminder, digest and attention-policy workspace |
 
 ## Layout and ownership
 
-Each product owns its own directory and versioned application contract:
+Six core product foundations own their domain directories and versioned application contracts. The repository also contains Reaper Studio Experience, VHS Foundry and the MEMENTO policy workspace; these have separate shell contracts and remain at their declared foundation/partial maturity:
 
 - `domain.rpr` — pure, deterministic domain and policy functions;
 - `main.rpr` — local demonstration entry point;
 - `checks.rpr` — small PASS/FAIL smoke scenarios;
 - `application.contract.json` — source target, maturity, safety boundaries and planned line budget.
 
-## Source budget
+LoLo additionally defines threads.rpr, threads.checks.rpr and the v1 thread archive schema. The persistent HARW storage adapter, content-addressed blob store and source-specific import adapters remain planned; the policy fixture does not claim that real conversation exports are already imported.
+
+## Source target
 
 The planning target is 20,000 Reaper source lines per product (120,000 across the six applications). The first increment is deliberately a compact foundation, not padded code. Current source counts must be measured from actual files and CI, never inferred from the target.
+
+## Folder Command Decks
+
+Each application folder has a tailored `COMMAND_DECK.md` with the same three-region operator contract:
+
+| Application | Capability Index and workbench contract |
+|---|---|
+| Hyper-kinetic Charge | [COMMAND_DECK.md](hyper_kinetic_charge/COMMAND_DECK.md) |
+| Judo | [COMMAND_DECK.md](judo/COMMAND_DECK.md) |
+| LoLo | [COMMAND_DECK.md](lolo/COMMAND_DECK.md) |
+| Omni | [COMMAND_DECK.md](omni/COMMAND_DECK.md) |
+| PePe | [COMMAND_DECK.md](pepe/COMMAND_DECK.md) |
+| Pomni | [COMMAND_DECK.md](pomni/COMMAND_DECK.md) |
+| Reaper Studio Experience | [COMMAND_DECK.md](studio_experience/COMMAND_DECK.md) |
+| VHS Foundry | [COMMAND_DECK.md](vhs_foundry/COMMAND_DECK.md) |
+
+These are design/contract documents, not implemented native screens. Their state panels must preserve the distinction between Observed, Derived, Pending and Unknown evidence.
 
 ## Runtime boundaries
 
@@ -34,14 +54,8 @@ System effects must be introduced through versioned DOM/DAK host contracts with 
 
 ## Validation status
 
-The `checks.rpr` files define smoke-check scenarios, but those scenarios have not been executed by the Reaper parser/runtime in this delivery. Uploading source is not compiler, test or product-completeness evidence.
+LoLo's new threads.checks.rpr fixture runs in the dedicated LoLo Thread Archive CI workflow. Existing application smoke files must still be assessed independently. A successful source upload is not compiler or product-completeness evidence.
 
 ## Status vocabulary
 
-- `DONE` — shipped behavior with relevant passing verification.
-- `PARTIAL` — a bounded slice or contract is delivered; the application backend remains incomplete.
-- `STUB` — placeholder behavior.
-- `MISSING` — not present.
-- `DEPRECATED` — superseded.
-
-A descriptor, payload validator or smoke scenario is not proof of an operational DAK application.
+DONE requires shipped behavior and relevant passing verification. PARTIAL means a bounded slice or contract is delivered while the application backend remains incomplete. STUB is placeholder behavior, MISSING is not present, and DEPRECATED is superseded. A descriptor, payload validator or smoke scenario is not proof of an operational DAK application.

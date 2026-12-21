@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:reaper:incremental-build:v1",
+  "title": "Reaper Incremental Build Graph v1",
+  "description": "Content-addressed compiler-stage graph with deterministic invalidation and no timestamp-based identity.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "build_id",
+    "compiler_digest",
+    "target",
+    "nodes"
+  ],
+  "properties": {
+    "schema": {
+      "const": "reaper.incremental-build.v1"
+    },
+    "build_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "compiler_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "triple",
+        "abi",
+        "profile"
+      ],
+      "properties": {
+        "triple": {
+          "type": "string",
+          "minLength": 1
+        },
+        "abi": {
+          "type": "string",
+          "minLength": 1
+        },
+        "profile": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "node_id",
+          "stage",
+          "input_digest",
+          "dependencies",
+          "cache_key"
+        ],
+        "properties": {
+          "node_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "stage": {
+            "enum": [
+              "lex",
+              "parse",
+              "resolve",
+              "typecheck",
+              "lower",
+              "verify",
+              "optimize",
+              "codegen",
+              "link"
+            ]
+          },
+          "input_digest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "dependencies": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "cache_key": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "output_digest": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "status": {
+            "enum": [
+              "dirty",
+              "ready",
+              "cached",
+              "failed",
+              "blocked"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
