@@ -23,6 +23,10 @@ class ReaperChatAssistantTests(unittest.TestCase):
         self.assertIn("value * 2", reply.code)
         self.assertIn("TypeChecker", reply.reply)
 
+    def test_infers_recipe_name_when_request_uses_a_relative_clause(self):
+        reply = self.assistant.ask("Создай функцию, которая удваивает число")
+        self.assertIn("craft double(value)", reply.code)
+
     def test_generates_factorial_with_bounded_loop(self):
         reply = self.assistant.ask("Реализуй функцию factorial")
         self.assertIn("loop while index <= value", reply.code)
