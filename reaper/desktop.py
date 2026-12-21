@@ -403,7 +403,7 @@ class ReaperStudio(tk.Tk):
         window.geometry(f"+{self.winfo_rootx() + 120}+{self.winfo_rooty() + 100}")
 
     def open_chat_assistant(self) -> None:
-        """Open the provider-backed Reaper Chat code assistant."""
+        """Open the local-only Reaper Chat code assistant."""
         existing = getattr(self, "_chat_window", None)
         if existing is not None:
             try:
