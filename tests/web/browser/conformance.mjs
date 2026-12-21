@@ -15,49 +15,11 @@ const mimeTypes = new Map([
   [".wasm", "application/wasm"]
 ]);
 
-const plan = [
-  "reaper.web.render-plan.v1",
-  "browser.conformance",
-  [
-    ["set_global_style", [["surface", "canvas"], ["ink", "text.primary"], ["padding", 16]]],
-    ["create_node", "app", "screen"],
-    ["set_style", "app", "layout", "flow"],
-    ["create_node", "main-row", "row"],
-    ["set_style", "main-row", "direction", "row"],
-    ["set_style", "main-row", "gap", 12],
-    ["create_node", "title", "heading"],
-    ["set_property", "title", "text", "<script>window.reaperInjected = true</script>"],
-    ["set_property", "title", "accessible_name", "Renderer safety test"],
-    ["create_node", "run", "button"],
-    ["set_property", "run", "label", "Run"],
-    ["set_property", "run", "accessible_name", "Run action"],
-    ["bind_event", "run", "click", "run_action"],
-    ["create_node", "search", "input"],
-    ["set_property", "search", "placeholder", "Search"],
-    ["set_property", "search", "accessible_name", "Search"],
-    ["bind_event", "search", "input", "search_changed"],
-    ["create_node", "details-link", "link"],
-    ["set_property", "details-link", "label", "Details"],
-    ["set_property", "details-link", "url", "/details"],
-    ["create_node", "detail-screen", "screen"],
-    ["set_property", "detail-screen", "text", "Details panel"],
-    ["append_child", "app", "main-row"],
-    ["append_child", "main-row", "title"],
-    ["append_child", "main-row", "run"],
-    ["append_child", "main-row", "search"],
-    ["append_child", "main-row", "details-link"],
-    ["append_child", "app", "detail-screen"],
-    ["bind_signal", "query", "search", "value"],
-    ["register_route", "/", "app"],
-    ["register_route", "/details", "detail-screen"]
-  ],
-  [["query", 0, "initial", [], []]],
-  [["reaper.web.binding.v1", "query", "search", "value"]],
-  [
-    ["reaper.web.route.v1", "/", "app"],
-    ["reaper.web.route.v1", "/details", "detail-screen"]
-  ]
-];
+const planPath = resolve(packageRoot, "reaper_web_plan.v1.json");
+const plan = JSON.parse(await readFile(planPath, "utf-8"));
+assert.equal(plan[0], "reaper.web.render-plan.v1", "browser plan uses the canonical schema");
+assert.equal(plan[1], "browser.conformance", "browser plan came from the Reaper conformance source");
+
 
 async function servePackage() {
   const server = createServer(async (request, response) => {
