@@ -6,7 +6,7 @@ HopeYouRise composes the HYR C17 runtime with Reaper-owned game and combat polic
 - combat.rpr — versioned command, attack-profile and trusted-contact policy.
 - presentation_policy.rpr — bounded sprite/animation presentation policy.
 - Native C17 libraries reaper_hope_you_rise_combat and reaper_hope_you_rise_presentation provide game-domain adapters.
-- Optional hyr-sdl target supplies SDL2 accelerated 2D presentation, a native host window/event provider and PCM audio-device callback.
+- Optional hyr-sdl target supplies SDL2 accelerated 2D presentation, a native host window/event provider, keyboard/mouse/game-controller input, interactive scene viewport and PCM audio-device callback.
 - Optional hyr-codecs target decodes PNG/JPEG/WebP images to caller-owned RGBA8 buffers; the host registers converted ARGB8888 assets with HYR.
 
 The CPU renderer and SDL2 presenter consume the same HYR draw list. Game rules remain in Reaper, not reimplemented in a platform-specific renderer. DAK or another trusted host supplies filesystem access, authenticated network transport, process/session rights and OS lifecycle services.
