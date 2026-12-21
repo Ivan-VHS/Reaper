@@ -64,8 +64,7 @@ BUILTIN_ARITY: dict[str, tuple[int, int | None]] = {
     "ffi_close": (1, 1), "pytyliki_open": (1, 1),
     "maza_status": (1, 1), "maza_links": (0, 0),
     "maza_refresh": (1, 1), "maza_detach": (1, 1),
-    "ok": (1, 1), "err": (1, 1), "some": (1, 1), "none": (0, 0),
-    "Ok": (1, 1), "Err": (1, 1), "Some": (1, 1), "None": (0, 0),
+    "mood_of": (1, 1),
 }
 
 BUILTIN_RETURN: dict[str, str] = {
@@ -92,7 +91,7 @@ BUILTIN_RETURN: dict[str, str] = {
     "ffi_bind": "Function", "ffi_close": "Nothing", "pytyliki_open": "Bridge",
     "maza_status": "Map", "maza_links": "List[Any]",
     "maza_refresh": "Map", "maza_detach": "Bool",
-    "map_contract": ANY,
+    "mood_of": "Map",
 }
 BUILTIN_ARITY.update({name: (1, 2) for name in SHELLFISH_FUNCTION_NAMES})
 BUILTIN_RETURN.update({name: "Map" for name in SHELLFISH_FUNCTION_NAMES})

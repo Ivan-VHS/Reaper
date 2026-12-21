@@ -56,6 +56,13 @@ class StaticTypeCheckerTests(unittest.TestCase):
         self.assertFalse(result.ok)
         self.assertEqual(result.diagnostics[0].code, "RPR-T0007")
 
+    def test_mood_of_is_registered_as_a_map_builtin(self):
+        result = check_source("""
+        joyful craft welcome() { yield "hello" }
+        emit mood_of(welcome)
+        """)
+        self.assertTrue(result.ok, result.as_dict())
+
     def test_checks_index_type(self):
         result = check_source("""
         make values := [10, 20]

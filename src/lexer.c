@@ -169,6 +169,198 @@ static const char *const keywords[] = {
     "імпортувати", "експортувати", "експорт", "як", "продовжити", "надрукувати", "поки"
 };
 static int is_keyword(const char *s){for(size_t i=0;i<sizeof keywords/sizeof keywords[0];++i)if(strcmp(s,keywords[i])==0)return 1;return 0;}
+
+static int mood_word_in(const char *word, const char *const *items, size_t count)
+{
+    if (word == NULL) {
+        return 0;
+    }
+    for (size_t index = 0u; index < count; ++index) {
+        if (strcmp(word, items[index]) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+ReaperMoodModifierFamily reaper_mood_modifier_family(const char *word)
+{
+    static const char *const intensity[] = {
+    "super",
+    "ultra",
+    "hyper",
+    "mega",
+    "supreme",
+    "overdrive",
+    "hypersonic",
+    "colossal",
+    "mammoth",
+    "titan",
+    "titanic",
+    "monumental",
+    "gargantuan",
+    "cosmic",
+    "astral",
+    "celestial",
+    "transcendent",
+    "godlike",
+    "mythic",
+    "legendary",
+    "epic",
+    "heroic",
+    "unstoppable",
+    "invincible",
+    "relentless",
+    "ferocious",
+    "furious",
+    "blazing",
+    "scorching",
+    "volcanic",
+    "seismic",
+    "thunderous",
+    "booming",
+    "crushing",
+    "heavyweight",
+    "maximum",
+    "maxed",
+    "peak",
+    "apex",
+    "zenith",
+    "prime",
+    "sovereign",
+    "alpha",
+    "omega",
+    "supercharged",
+    "turbocharged",
+    "amplified",
+    "magnified",
+    "high-voltage",
+    "electric",
+    "untamed"
+    };
+    static const char *const positive[] = {
+    "happy",
+    "joyful",
+    "joyous",
+    "cheerful",
+    "merry",
+    "jovial",
+    "gleeful",
+    "elated",
+    "euphoric",
+    "ecstatic",
+    "blissful",
+    "radiant",
+    "sunny",
+    "sunlit",
+    "bright",
+    "luminous",
+    "beaming",
+    "bubbly",
+    "buoyant",
+    "upbeat",
+    "uplifting",
+    "exuberant",
+    "vibrant",
+    "lively",
+    "sprightly",
+    "playful",
+    "carefree",
+    "lighthearted",
+    "breezy",
+    "warm",
+    "golden",
+    "festive",
+    "celebratory",
+    "jubilant",
+    "triumphant",
+    "hopeful",
+    "optimistic",
+    "grateful",
+    "serene",
+    "content",
+    "tranquil",
+    "peppy",
+    "perky",
+    "zesty",
+    "sparkling",
+    "shimmering",
+    "feel-good",
+    "heartwarming",
+    "spirited",
+    "vivacious",
+    "sun-drenched"
+    };
+    static const char *const negative[] = {
+    "sad",
+    "melancholic",
+    "melancholy",
+    "sorrowful",
+    "mournful",
+    "woeful",
+    "gloomy",
+    "somber",
+    "bleak",
+    "dismal",
+    "dreary",
+    "forlorn",
+    "desolate",
+    "lonely",
+    "lonesome",
+    "isolated",
+    "hollow",
+    "empty",
+    "numb",
+    "heartbroken",
+    "anguished",
+    "grief-stricken",
+    "tearful",
+    "weeping",
+    "wistful",
+    "nostalgic",
+    "regretful",
+    "remorseful",
+    "heavy-hearted",
+    "downcast",
+    "dejected",
+    "despondent",
+    "hopeless",
+    "melancholia",
+    "dirge-like",
+    "elegiac",
+    "lamenting",
+    "plaintive",
+    "bittersweet",
+    "fading",
+    "dim",
+    "shadowed",
+    "ashy",
+    "cold",
+    "frostbitten",
+    "rain-soaked",
+    "midnight",
+    "brooding",
+    "sullen",
+    "morose",
+    "tragic"
+    };
+    static const char *const compound[] = {"superhappy", "supersad"};
+
+    if (mood_word_in(word, compound, sizeof compound / sizeof compound[0])) {
+        return REAPER_MOOD_COMPOUND;
+    }
+    if (mood_word_in(word, intensity, sizeof intensity / sizeof intensity[0])) {
+        return REAPER_MOOD_INTENSITY;
+    }
+    if (mood_word_in(word, positive, sizeof positive / sizeof positive[0])) {
+        return REAPER_MOOD_POSITIVE;
+    }
+    if (mood_word_in(word, negative, sizeof negative / sizeof negative[0])) {
+        return REAPER_MOOD_NEGATIVE;
+    }
+    return REAPER_MOOD_NONE;
+}
+
 /* Count UTF-8 code points, not bytes, in the public 1-based source column. */
 static void advance_column(size_t *column,unsigned char byte){if((byte&0xC0u)!=0x80u)++*column;}
 

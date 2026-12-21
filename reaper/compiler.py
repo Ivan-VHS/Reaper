@@ -109,7 +109,7 @@ _BUILTINS: dict[str, tuple[int, int | None, str]] = {
     "say": (1, None, "Nothing"),
     "ask": (1, 1, "Text"),
     "assert": (1, 2, "Nothing"),
-    "map_contract": (2, 4, "Any"),
+    "mood_of": (1, 1, "Map"),
 }
 
 _VALID_OPCODES = {

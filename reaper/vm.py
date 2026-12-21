@@ -1,7 +1,7 @@
 """Bytecode assembler and stack virtual machine over Canonical IR."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from .debugger import DebuggerStopped
@@ -11,6 +11,7 @@ from .runtime import Builtin, Environment, _ReturnSignal, _is_register_number
 from .lexer import Token
 from .source import SourceSpan
 from .ir import SourceMapEntry
+from .mood import build_mood_profile
 
 
 _OPCODES = {
@@ -47,6 +48,7 @@ class BytecodeFunction:
     parameters: tuple[str, ...]
     code: tuple[BytecodeInstruction, ...]
     closure: Environment
+    mood: dict[str, Any] = field(default_factory=dict)
 
 
 def assemble(module: CanonicalIR) -> BytecodeProgram:
@@ -58,14 +60,9 @@ def assemble(module: CanonicalIR) -> BytecodeProgram:
             argument = instruction.argument
             if instruction.op == "MAKE_FUNCTION":
                 function = argument
-                argument = (function.name, function.parameters, encode(function.code))
-            elif instruction.op == "ATTEMPT":
-                recover_name, body, recover, final = argument
                 argument = (
-                    recover_name,
-                    encode(body.code),
-                    encode(recover.code) if recover is not None else None,
-                    encode(final.code) if final is not None else None,
+                    function.name, function.parameters, encode(function.code),
+                    function.mood_modifiers,
                 )
             result.append(BytecodeInstruction(
                 _OPCODES[instruction.op], argument, instruction.token, instruction.span
@@ -105,9 +102,13 @@ class VirtualMachine:
         self.interpreter.call_stack.append(function.name)
         try:
             try:
-                return self._execute(function.code, local, allow_return=True)
+                result = self._execute(function.code, local, allow_return=True)
             except _VMReturn as returned:
-                return returned.value
+                result = returned.value
+            result = self.interpreter.memory.track(result)
+            return self.interpreter._enforce_mood_contract(
+                function.name, function.mood, result, token
+            )
         finally:
             self.interpreter.call_stack.pop()
             self.interpreter.call_depth -= 1
@@ -181,8 +182,11 @@ class VirtualMachine:
                 value = stack.pop()
                 raise self.interpreter._error(token, f"thrown: {self.interpreter._display(value)}")
             elif name == "MAKE_FUNCTION":
-                function_name, parameters, function_code = instruction.argument
-                stack.append(BytecodeFunction(function_name, parameters, function_code, environment))
+                function_name, parameters, function_code, mood_modifiers = instruction.argument
+                stack.append(BytecodeFunction(
+                    function_name, parameters, function_code, environment,
+                    mood=build_mood_profile(mood_modifiers),
+                ))
             elif name == "JUMP_IF_FALSE":
                 if not self.interpreter._truthy(stack.pop()):
                     ip = instruction.argument
