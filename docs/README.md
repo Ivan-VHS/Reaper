@@ -1,5 +1,9 @@
 # Reaper documentation
 
+## Controlled architecture
+
+- [Controlled Implosion Standard v1](CONTROLLED_IMPLOSION_V1.md) — semantic-core convergence, explicit effects and backend conformance.
+
 ## Documentation governance
 
 - [Unified documentation standard](UNIFIED_DOCUMENTATION_STANDARD.md) — shared terminology, evidence and consolidation policy.
