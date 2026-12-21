@@ -71,11 +71,11 @@ static void checks_unicode_identifier_categories(void)
         const char *source;
         int expected_success;
     } cases[] = {
-        {".most", "\\xD0\\xB5\\xCC\\x81name := 1", 1},
-        {".ka", "\\xD0\\xB5\\xCC\\x81name := 1", 1},
-        {".most", "\\xF0\\x9F\\x98\\x80name := 1", 0},
-        {".ka", "\\xCC\\x81name := 1", 0},
-        {".ka", "\\xD0\\xB6\\xE2\\x98\\x85name := 1", 0}
+        {".most", "\xD0\xB5\xCC\x81name := 1", 1},
+        {".ka", "\xD0\xB5\xCC\x81name := 1", 1},
+        {".most", "\xF0\x9F\x98\x80name := 1", 0},
+        {".ka", "\xCC\x81name := 1", 0},
+        {".ka", "\xD0\xB6\xE2\x98\x85name := 1", 0}
     };
 
     for (size_t index = 0u; index < sizeof cases / sizeof cases[0]; ++index) {
@@ -89,7 +89,7 @@ static void checks_unicode_identifier_categories(void)
             assert(tokens.length >= 2u);
             assert(tokens.items[0].kind == REAPER_TOK_IDENTIFIER);
         } else {
-            assert(error.message[0] != '\\0');
+            assert(error.message[0] != '\0');
         }
         reaper_tokens_free(&tokens);
     }

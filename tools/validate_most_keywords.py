@@ -101,13 +101,13 @@ def validate(root: Path = ROOT) -> list[str]:
         ("XID_Continue", "_XID_CONTINUE_RANGES = (", "reaper_xid_continue_ranges[] = {"),
     ):
         try:
-            py_block = python_xid.split(py_marker, 1)[1].split("\\n)\\n", 1)[0]
+            py_block = python_xid.split(py_marker, 1)[1].split("\n)\n", 1)[0]
             c_block = c_xid.split(c_marker, 1)[1].split("};", 1)[0]
             py_ranges = [(int(a, 16), int(b, 16)) for a, b in re.findall(
-                r"\\(\\s*0x([0-9A-F]+),\\s*0x([0-9A-F]+)\\s*\\)", py_block
+                r"\(\s*0x([0-9A-F]+),\s*0x([0-9A-F]+)\s*\)", py_block
             )]
             c_ranges = [(int(a, 16), int(b, 16)) for a, b in re.findall(
-                r"\\{\\s*0x([0-9A-F]+)u,\\s*0x([0-9A-F]+)u\\s*\\}", c_block
+                r"\{\s*0x([0-9A-F]+)u,\s*0x([0-9A-F]+)u\s*\}", c_block
             )]
             if not py_ranges or py_ranges != c_ranges:
                 errors.append(f"{label}: Python and C17 Unicode XID tables differ")
