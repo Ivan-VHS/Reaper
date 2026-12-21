@@ -86,17 +86,18 @@ HyrStatus hyr_scene_save(
     uint32_t index;
     if (world == NULL || required_bytes == NULL || world->world_id == 0u ||
         world->tick_hz == 0u || world->tick_hz > 1000u) return HYR_INVALID;
+    if (scene_ranges_overlap(world, sizeof(*world), required_bytes,
+                             sizeof(*required_bytes))) return HYR_INVALID;
+    if (output != NULL && output_capacity >= required &&
+        (scene_ranges_overlap(world, sizeof(*world), output, required) ||
+         scene_ranges_overlap(output, required, required_bytes,
+                              sizeof(*required_bytes)))) {
+        return HYR_INVALID;
+    }
     if (hyr_world_state_hash(world, &hash) != HYR_OK) return HYR_INVALID;
     (void)hash;
     *required_bytes = required;
     if (output == NULL || output_capacity < required) return HYR_BUFFER_SMALL;
-    if (scene_ranges_overlap(world, sizeof(*world), output, required) ||
-        scene_ranges_overlap(world, sizeof(*world), required_bytes,
-                             sizeof(*required_bytes)) ||
-        scene_ranges_overlap(output, required, required_bytes,
-                             sizeof(*required_bytes))) {
-        return HYR_INVALID;
-    }
 
     cursor = output;
     memcpy(cursor, "HYRSCN1\0", 8u);
