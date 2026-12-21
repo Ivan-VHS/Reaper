@@ -38,7 +38,34 @@ The reference implementation provides deterministic event routing, dependency or
 
 The project is actively evolving. The distinctions below matter when choosing Reaper for a task.
 
-| Component | Current scope | Status and boundary |
+~~~rpr
+craft double(value) {
+    yield value * 2
+}
+
+make values := [1, 2, 3, 4, 5]
+make doubled := values :: map(double)
+emit doubled
+~~~
+
+A construct not implemented by a particular backend must not be assumed to work merely because it parses in another tool.
+
+## Modern Style System
+
+Reaper includes named, semantics-preserving source presentation profiles: neo-modern, minimal, compact, expressive and classic. They control whitespace density and indentation without creating dialects or changing program behavior.
+
+~~~sh
+reaper-format --list-styles
+reaper-format examples/flow.rpr --style neo-modern
+reaper-format examples/flow.rpr --style minimal --check
+reaper-format examples/flow.rpr --style expressive --write
+~~~
+
+See [Modern Style System v1](docs/STYLE_SYSTEM_V1.md) and [Formatter and local toolchain](docs/FORMATTER_AND_TOOLCHAIN.md).
+
+## Implementation status
+
+| Surface | Current role | Qualification boundary |
 |---|---|---|
 | Lexer, parser and semantic checks | Frontend for the supported language slice | Defined by semantic tests and conformance cases |
 | Python runtime | Reference execution semantics | Primary behavioral reference |

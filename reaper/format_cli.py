@@ -1,119 +1,69 @@
-"""Safe command-line entry point for the canonical Reaper formatter."""
+"""Command-line entry point for Reaper source formatting."""
 
 from __future__ import annotations
 
 import argparse
-import difflib
-import os
-from pathlib import Path
-import stat
 import sys
-import tempfile
+from pathlib import Path
 
-from .formatter import MAX_SOURCE_CHARS, format_document
+from .formatter import format_document
+from .style_profiles import list_style_profiles
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="reaper fmt",
-        description="Format a Reaper .rpr source file without changing its tokens.",
+        prog="reaper-format",
+        description="Format Reaper source with a named, semantics-preserving style profile.",
     )
-    parser.add_argument("source", type=Path, help="Reaper .rpr source file")
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--check", action="store_true", help="report whether the file is formatted; never write")
-    mode.add_argument("--diff", action="store_true", help="print a unified diff; never write")
+    parser.add_argument("source", nargs="?", type=Path, help="Reaper source file (.rpr or .ka)")
     parser.add_argument(
-        "--indent-width", type=int, default=4,
-        help="indentation width from 1 to 8 spaces (default: 4)",
+        "--style",
+        choices=tuple(profile.profile_id for profile in list_style_profiles()),
+        default="neo-modern",
+        help="visual style profile (default: neo-modern)",
     )
+    parser.add_argument("--indent-width", type=int, help="override profile indentation width (1-8 spaces)")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--write", action="store_true", help="write formatted output back to source")
+    mode.add_argument("--check", action="store_true", help="exit 1 when the source is not formatted")
+    parser.add_argument("--list-styles", action="store_true", help="list available style profiles")
     return parser
 
 
-def _atomic_replace(path: Path, content: str, mode: int) -> None:
-    temporary_path: Path | None = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            encoding="utf-8",
-            newline="\n",
-            prefix=f".{path.name}.",
-            suffix=".reaper-fmt.tmp",
-            dir=path.parent,
-            delete=False,
-        ) as stream:
-            temporary_path = Path(stream.name)
-            stream.write(content)
-            stream.flush()
-            os.fsync(stream.fileno())
-
-        os.chmod(temporary_path, stat.S_IMODE(mode))
-        os.replace(temporary_path, path)
-        temporary_path = None
-    finally:
-        if temporary_path is not None:
-            try:
-                temporary_path.unlink()
-            except FileNotFoundError:
-                pass
-
-
 def main(argv: list[str] | None = None) -> int:
-    arguments = build_parser().parse_args(argv)
-    path = arguments.source
+    parser = build_parser()
+    arguments = parser.parse_args(argv)
 
-    if path.suffix.lower() != ".rpr":
-        print("reaper fmt: only canonical .rpr source files are supported", file=sys.stderr)
-        return 2
-    if path.is_symlink():
-        print("reaper fmt: refusing to replace a symbolic link", file=sys.stderr)
-        return 2
-
-    try:
-        metadata = path.stat()
-        if not stat.S_ISREG(metadata.st_mode):
-            print("reaper fmt: source must be a regular file", file=sys.stderr)
-            return 2
-        max_input_bytes = MAX_SOURCE_CHARS * 4
-        if metadata.st_size > max_input_bytes:
-            raise ValueError(
-                f"source exceeds the bounded {max_input_bytes}-byte UTF-8 input limit"
-            )
-        with path.open("rb") as stream:
-            raw_source = stream.read(max_input_bytes + 1)
-        if len(raw_source) > max_input_bytes:
-            raise ValueError(
-                f"source exceeds the bounded {max_input_bytes}-byte UTF-8 input limit"
-            )
-        source = raw_source.decode("utf-8")
-        formatted = format_document(source, indent_width=arguments.indent_width)
-    except (OSError, UnicodeError, ValueError) as error:
-        print(f"reaper fmt: {error}", file=sys.stderr)
-        return 2
-
-    if formatted == source:
-        if not arguments.diff:
-            print(f"{path}: already formatted")
+    if arguments.list_styles:
+        for profile in list_style_profiles():
+            print(f"{profile.profile_id:12} {profile.title}: {profile.description}")
+            print(f"{'':12} traits: {', '.join(profile.characteristics)}")
         return 0
 
-    if arguments.check:
-        print(f"{path}: formatting required")
-        return 1
-
-    if arguments.diff:
-        diff = difflib.unified_diff(
-            source.splitlines(keepends=True),
-            formatted.splitlines(keepends=True),
-            fromfile=str(path),
-            tofile=f"{path} (formatted)",
-        )
-        sys.stdout.writelines(diff)
-        return 1
+    if arguments.source is None:
+        parser.error("source is required unless --list-styles is used")
 
     try:
-        _atomic_replace(path, formatted, metadata.st_mode)
-    except OSError as error:
-        print(f"reaper fmt: cannot replace {path}: {error}", file=sys.stderr)
+        source = arguments.source.read_text(encoding="utf-8")
+        formatted = format_document(
+            source,
+            indent_width=arguments.indent_width,
+            style=arguments.style,
+        )
+        if arguments.check:
+            if formatted != source:
+                print(f"reaper-format: {arguments.source} needs formatting", file=sys.stderr)
+                return 1
+            return 0
+        if arguments.write:
+            arguments.source.write_text(formatted, encoding="utf-8", newline="\n")
+            return 0
+        sys.stdout.write(formatted)
+        return 0
+    except (OSError, UnicodeError, ValueError) as error:
+        print(f"reaper-format: {error}", file=sys.stderr)
         return 2
 
-    print(f"{path}: formatted")
-    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())
