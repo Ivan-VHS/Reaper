@@ -154,6 +154,7 @@ For the currently supported `.rpr` slice, the normative sources are [Semantic Co
 - [Architecture foundation: 66 concepts](REAPER_ARCHITECTURE_FOUNDATION_66.md) — native C17 registry, nine architectural layers, dependency graph validation and deterministic ordering.
 - [Dependency-First Flow v1](DEPENDENCY_FIRST_FLOW_V1.md) — Reaper's flow-first source contract, typed dependency identities, deterministic planning and provenance explanations.
 - [Semantic Hypergraph and Source Map](SEMANTIC_HYPERGRAPH_AND_SOURCE_MAP.md) — typed graph sidecar, content addressing, validation and implementation boundaries.
+- [Semantic Graph Store v1](SEMANTIC_GRAPH_STORE_V1.md) — SQLite/WAL snapshots, optimistic revisions, integrity verification and deterministic downstream invalidation.
 - [Foundational frameworks 1–5](FOUNDATIONAL_FRAMEWORKS_V1.md) — executable Reaper contracts for Framework frame, Platform, Environment, Infrastructure and Architecture.
 - [Environment Modifier+ v1](ENVIRONMENT_MODIFIER_PLUS_V1.md) — explicit task-to-environment adaptation plans, approval gates, preview, verification and rollback.
 - [Workframe creation and autoscaling v1](WORKFRAME_AUTOSCALING_V1.md) — 60 versioned frame/workframe kinds, deterministic plan generation and bounded scaling.
