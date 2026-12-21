@@ -344,6 +344,62 @@ class SemanticGraph:
             } for edge in edges],
         }
 
+    @classmethod
+    def from_dict(cls, projection: Any) -> "SemanticGraph":
+        """Restore and strictly validate a versioned semantic-graph projection.
+
+        This decoder is intentionally stricter than ordinary JSON loading:
+        persisted data must carry exactly the v1 fields and pass every graph
+        invariant before it can enter compiler tooling.
+        """
+        if not isinstance(projection, dict):
+            raise TypeError("semantic graph projection must be an object")
+        if set(projection) != {"schema", "nodes", "edges"}:
+            raise ValueError("semantic graph projection has unexpected or missing fields")
+        if projection["schema"] != "reaper.semantic-graph/v1":
+            raise ValueError("unsupported semantic graph schema")
+
+        raw_nodes = projection["nodes"]
+        raw_edges = projection["edges"]
+        if not isinstance(raw_nodes, list) or not isinstance(raw_edges, list):
+            raise TypeError("semantic graph nodes and edges must be arrays")
+
+        node_fields = {
+            "id", "operation", "input_types", "output_type", "effects", "literal", "label"
+        }
+        nodes: list[SemanticNode] = []
+        for index, raw_node in enumerate(raw_nodes):
+            if not isinstance(raw_node, dict) or set(raw_node) != node_fields:
+                raise ValueError(f"semantic graph node {index} has an invalid field set")
+            if not isinstance(raw_node["input_types"], list):
+                raise TypeError(f"semantic graph node {index} input_types must be an array")
+            if not isinstance(raw_node["effects"], list):
+                raise TypeError(f"semantic graph node {index} effects must be an array")
+            nodes.append(SemanticNode(
+                content_id=raw_node["id"],
+                operation=raw_node["operation"],
+                input_types=tuple(raw_node["input_types"]),
+                output_type=raw_node["output_type"],
+                effects=tuple(raw_node["effects"]),
+                literal=raw_node["literal"],
+                label=raw_node["label"],
+            ))
+
+        edge_fields = {"source", "target", "target_port"}
+        edges: list[SemanticEdge] = []
+        for index, raw_edge in enumerate(raw_edges):
+            if not isinstance(raw_edge, dict) or set(raw_edge) != edge_fields:
+                raise ValueError(f"semantic graph edge {index} has an invalid field set")
+            edges.append(SemanticEdge(
+                source_id=raw_edge["source"],
+                target_id=raw_edge["target"],
+                target_port=raw_edge["target_port"],
+            ))
+
+        graph = cls(tuple(nodes), tuple(edges))
+        graph.validate()
+        return graph
+
     def to_dict(self) -> dict[str, Any]:
         self.validate()
         return {

@@ -1,0 +1,22 @@
+# Reaper policy gate: never retire legacy source on an incomplete migration.
+# This module is pure. It does not delete files or change repository state.
+
+craft legacy_retirement_allowed(inventory_complete, replacement_complete, behavior_parity, abi_and_format_parity, test_matrix_green, security_and_license_clear, clean_build_without_legacy, dependency_audit_clear, rollback_ready, owner_approval) {
+    yield inventory_complete and replacement_complete and behavior_parity and abi_and_format_parity and test_matrix_green and security_and_license_clear and clean_build_without_legacy and dependency_audit_clear and rollback_ready and owner_approval
+}
+
+# Positive vector: every independent retirement gate is satisfied.
+make approved_vector := legacy_retirement_allowed(true, true, true, true, true, true, true, true, true, true)
+assert(approved_vector == true, "all retirement gates must permit review")
+
+# Negative vectors: a single failed gate must keep legacy code in place.
+make parity_blocked := legacy_retirement_allowed(true, true, false, true, true, true, true, true, true, true)
+assert(parity_blocked == false, "behavior parity failure must block retirement")
+
+make clean_build_blocked := legacy_retirement_allowed(true, true, true, true, true, true, false, true, true, true)
+assert(clean_build_blocked == false, "legacy runtime dependency must block retirement")
+
+make approval_blocked := legacy_retirement_allowed(true, true, true, true, true, true, true, true, true, false)
+assert(approval_blocked == false, "missing owner approval must block retirement")
+
+emit "Reaper legacy-retirement gate vectors passed"

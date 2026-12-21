@@ -2,8 +2,8 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "schema": "ivan-vhs.reaper.framework-catalog.v1",
   "version": "1.1.0",
-  "description": "Central discovery and integration index for Reaper framework families and their independently reviewable implementation branches.",
-  "registry_scope": "Known framework-family PRs and canonical source families inspected in Ivan-VHS/Reaper as of 2026-11-26. Open PR entries are proposals, not merged mainline capabilities. This catalogue is intentionally evidence-linked and must be extended when new families are found.",
+  "description": "Historical evidence-linked discovery archive for framework proposals and prior family records. It is not the public framework selector.",
+  "registry_scope": "Historical archive of merged and open proposal PRs inspected as of 2026-11-26. Open PR entries are proposals, not accepted implementation modules. The current public framework source of truth is the six-family Jora registry; this discovery archive never increases the public framework count.",
   "repository": "Ivan-VHS/Reaper",
   "families": [
     {
@@ -41,7 +41,9 @@
         "no_source_patch_application",
         "apply_mode_blocked"
       ],
-      "url": "https://github.com/Ivan-VHS/Reaper/pull/364"
+      "url": "https://github.com/Ivan-VHS/Reaper/pull/364",
+      "classification": "historical_proposal_or_legacy_record",
+      "publicly_selectable": false
     },
     {
       "id": "aesthetica",
@@ -64,7 +66,9 @@
         "reference_runtime_only",
         "no_first_class_record_or_span_types",
         "native_C17_and_Studio_integration_pending"
-      ]
+      ],
+      "classification": "historical_proposal_or_legacy_record",
+      "publicly_selectable": false
     },
     {
       "id": "repository-engineering-66",
@@ -86,7 +90,9 @@
       "limitations": [
         "profile_registry_not_66_independent_mutators",
         "review_only_no_mutation_or_merge"
-      ]
+      ],
+      "classification": "historical_proposal_or_legacy_record",
+      "publicly_selectable": false
     },
     {
       "id": "foundational-five",
@@ -110,7 +116,9 @@
         "reference_contracts_only",
         "no_filesystem_or_host_side_effects",
         "native_freestanding_targets_pending"
-      ]
+      ],
+      "classification": "historical_proposal_or_legacy_record",
+      "publicly_selectable": false
     },
     {
       "id": "native-reaper-framework-modules",
@@ -135,7 +143,9 @@
       "limitations": [
         "reference_runtime_modules",
         "native_C17_parity_not_claimed"
-      ]
+      ],
+      "classification": "historical_proposal_or_legacy_record",
+      "publicly_selectable": false
     },
     {
       "id": "native-framework-core",
@@ -161,7 +171,9 @@
         "no_dynamic_loading",
         "no_Reaper_source_syntax",
         "profiles_contract_only"
-      ]
+      ],
+      "classification": "historical_proposal_or_legacy_record",
+      "publicly_selectable": false
     },
     {
       "id": "framework-federation-20",
@@ -184,7 +196,9 @@
         "operation_metadata_contracts",
         "120_domain_handlers_not_all_implemented",
         "Reaper_to_native_dispatch_pending"
-      ]
+      ],
+      "classification": "historical_proposal_or_legacy_record",
+      "publicly_selectable": false
     },
     {
       "id": "framework-federation-120-handlers",
@@ -205,7 +219,9 @@
       "limitations": [
         "C17_native_handler_count_zero",
         "no_ambient_host_authority"
-      ]
+      ],
+      "classification": "historical_proposal_or_legacy_record",
+      "publicly_selectable": false
     },
     {
       "id": "plague",
@@ -231,7 +247,9 @@
         "no_source_patch_application",
         "no_sandboxed_runner",
         "no_branch_write_or_PR_creation"
-      ]
+      ],
+      "classification": "historical_proposal_or_legacy_record",
+      "publicly_selectable": false
     },
     {
       "id": "rforge-product-factory-spec",
@@ -251,7 +269,9 @@
       "limitations": [
         "specification_and_catalogue_only",
         "generator_and_composers_not_complete"
-      ]
+      ],
+      "classification": "historical_proposal_or_legacy_record",
+      "publicly_selectable": false
     },
     {
       "id": "rforge-framework-archetypes",
@@ -273,7 +293,9 @@
       "limitations": [
         "native_AOT_module_exports_not_supported",
         "full_runtime_validation_pending"
-      ]
+      ],
+      "classification": "historical_proposal_or_legacy_record",
+      "publicly_selectable": false
     },
     {
       "id": "rivet-composition-planner",
@@ -294,7 +316,9 @@
       "limitations": [
         "plan_only",
         "source_emission_and_packaging_not_implemented"
-      ]
+      ],
+      "classification": "historical_proposal_or_legacy_record",
+      "publicly_selectable": false
     },
     {
       "id": "dom-runtime-foundation",
@@ -312,7 +336,9 @@
       ],
       "limitations": [
         "architecture_and_contract_foundation_only"
-      ]
+      ],
+      "classification": "historical_proposal_or_legacy_record",
+      "publicly_selectable": false
     },
     {
       "id": "dom-native-foundation-slice",
@@ -333,7 +359,9 @@
       "limitations": [
         "reference_runtime_vertical_slice",
         "not_complete_native_runtime"
-      ]
+      ],
+      "classification": "historical_proposal_or_legacy_record",
+      "publicly_selectable": false
     },
     {
       "id": "native-typed-ir-and-apply-engine",
@@ -366,7 +394,9 @@
         "concrete_cryptographic_grant_and_sandbox_adapters_pending",
         "Reaper_to_native_apply_bridge_pending",
         "real_repository_apply_evidence_pending"
-      ]
+      ],
+      "classification": "historical_proposal_or_legacy_record",
+      "publicly_selectable": false
     }
   ],
   "integration_rules": [
@@ -375,5 +405,16 @@
     "Open PR and draft PR entries are not treated as merged or available on main.",
     "A dependent PR is reviewed only after its declared base/dependency PR is integrated or deliberately retargeted.",
     "No catalogue entry grants filesystem, network, process, driver, firmware, merge or release authority."
-  ]
+  ],
+  "public_framework_registry": "frameworks/jora-final-six.v1.json",
+  "public_framework_count": 6,
+  "public_frameworks": [
+    "jora.framework.kapsul.v1",
+    "jora.framework.estromo.v1",
+    "jora.framework.pzero.v1",
+    "jora.framework.odin-odin.v1",
+    "jora.framework.hwgx.v1",
+    "jora.framework.zozo.v1"
+  ],
+  "catalogue_role": "legacy_proposal_and_evidence_archive"
 }

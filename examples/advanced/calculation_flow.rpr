@@ -1,0 +1,29 @@
+# Purpose: compose a named function with checked calculation stages.
+# Run: python -m reaper examples/advanced/calculation_flow.rpr
+# Expected marker: REAPER_CALCULATION_FLOW:PASS
+
+import "../../stdlib/calculation_flow.rpr" as calc
+
+craft g(value) {
+    yield value + 5
+}
+
+make seed := g(5)
+make chained := seed :: calc["calc_apply"](5, "multiply")
+assert(chained[0] == "ok" and chained[1] == 50,
+    "the canonical pipeline operator must pass its left value first")
+
+make report := calc["calc_pipeline"](
+    seed,
+    [["add", 2], ["multiply", 3], ["subtract", 1], ["divide", 2]]
+)
+assert(report[0] == "ok" and report[1] == 17.5,
+    "ordered calculation stages must produce the expected value")
+assert(size(report[2]) == 4,
+    "the calculation report must preserve one trace entry per stage")
+
+make rejected := calc["calc_apply"](1, 0, "divide")
+assert(rejected[0] == "err",
+    "division by zero must become an explicit result value")
+
+emit "REAPER_CALCULATION_FLOW:PASS"

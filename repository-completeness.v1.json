@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "repository": "Ivan-VHS/Reaper",
+  "purpose": "Flow-first programming language, semantic core and multi-surface compiler toolchain; canonical source profiles include .rpr and .ka.",
+  "profile_document": "docs/REPOSITORY_ENGINEERING_COMPLETENESS_V1.md",
+  "verifier": "tools/verify_repository_completeness.py",
+  "validation_workflow": ".github/workflows/repository-completeness.yml",
+  "entry_points": [
+    "README.md",
+    "ARCHITECTURE.md",
+    "GETTING_STARTED.md",
+    "CHANGELOG.md",
+    "docs/UNIFIED_DOCUMENTATION_STANDARD.md",
+    ".knowledge/graph.json",
+    ".knowledge/curriculum.yaml",
+    ".knowledge/glossary.toml",
+    "docs/KNOWLEDGE_MAP.md",
+    "tools/repository_knowledge.py"
+  ],
+  "required_directories": [
+    ".knowledge",
+    "docs",
+    "tools",
+    "scripts",
+    "src",
+    "reaper",
+    "include",
+    "stdlib",
+    "studio",
+    "tests",
+    "assets",
+    "targets"
+  ],
+  "workflow_contracts": {
+    "verification": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/repository-quality.yml",
+      ".github/workflows/repository-structure.yml",
+      ".github/workflows/completeness-check.yml",
+      ".github/workflows/workflow-static-analysis.yml",
+      ".github/workflows/codeql.yml",
+      ".github/workflows/native-c17-evidence.yml",
+      ".github/workflows/repository-completeness.yml"
+    ],
+    "documentation": [],
+    "publication": [
+      ".github/workflows/desktop-build.yml",
+      ".github/workflows/publish-delivery.yml"
+    ],
+    "governance": [
+      ".github/workflows/merge-conveyor.yml",
+      ".github/workflows/independent-review-gate.yml",
+      ".github/workflows/verified-auto-merge.yml"
+    ]
+  }
+}

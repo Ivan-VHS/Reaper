@@ -13,7 +13,7 @@ The common module `examples/frameworks/federation_common.rpr` provides bounded l
 
 | ID | Namespace | Reaper source operations |
 |---:|---|---|
-| 001 | CodexNo | `lookup_symbol`, `inspect_feature`, `list_contracts`, `describe_framework`, `compare_versions`, `export_catalog` |
+| 001 | VHS Forge | `lookup_symbol`, `inspect_feature`, `list_contracts`, `describe_framework`, `compare_versions`, `export_catalog` |
 | 002 | Joint Baby | `bind_language`, `validate_abi`, `invoke_foreign`, `marshal_value`, `unmarshal_value`, `release_foreign` |
 | 003 | Correpse | `check_invariant`, `reconcile_state`, `compare_contracts`, `validate_schema`, `detect_conflict`, `prove_precondition` |
 | 004 | Allocate Purpose | `arena_create`, `arena_reserve`, `arena_release`, `budget_split`, `quota_check`, `allocation_trace` |
@@ -100,7 +100,7 @@ This first handler increment is an executable foundation, not a claim that any n
 - System Carriere / Hub2 — service and event communication;
 - JennyFlash / RippleCripple — reactive and stream state;
 - Establish / Correpse / Kloz / ALLLLL — composition and dependency resolution;
-- Vjinz / CodexNo — source provenance, diagnostics and compiler catalogues;
+- Vjinz / VHS Forge — source provenance, diagnostics and compiler catalogues;
 - SupremeBoy / PollATIA — release evidence and privacy-aware metrics.
 
 These are ownership mappings, not permission for a namespace to create a duplicate scheduler, resource ledger, message bus, security authority or runtime lifecycle.
