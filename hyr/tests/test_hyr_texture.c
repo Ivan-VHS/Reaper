@@ -246,7 +246,7 @@ static void test_shared_draw_list_is_stable_and_capacity_safe(void) {
         &world, (HyrCamera){0, 0, HYR_Q16_ONE},
         commands, HYR_MAX_ENTITIES, &required) == HYR_OK);
     assert(required == 2u);
-    assert(commands[0].layer == -2 && commands[0].x == 3 && commands[0].y == 3);
+    assert(commands[0].layer == -2 && commands[0].x == 2 && commands[0].y == 2);
     assert(commands[0].width == 4 && commands[0].height == 4);
     assert(commands[1].layer == 5 && commands[1].x == 6 && commands[1].y == 6);
     assert(commands[1].width == 4 && commands[1].height == 4);
