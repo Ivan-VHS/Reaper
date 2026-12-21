@@ -324,6 +324,11 @@ class PluginManager:
             }
 
     def run(self, name: str, **arguments: Any) -> Any:
+        """Invoke one trusted built-in under size, concurrency and capability limits.
+
+        Runtime limits are observed after a handler returns. They do not interrupt
+        in-process Python code; untrusted extensions require an OS-isolated host.
+        """
         spec = self._resolve(name)
         input_size = _encoded_size(arguments)
         if input_size > self.policy.max_input_bytes:
