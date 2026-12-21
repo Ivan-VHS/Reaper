@@ -64,7 +64,10 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 - [Ponble Combat Policy v1](PONBLE_COMBAT_POLICY_V1.md) — Reaper-native, bounded combat rules for Ponble 0.6.x; native C++ resolver remains authoritative.
 
 - [DAK AETHER-PULSE policy profile v1](DAK_AETHER_PULSE_POLICY_PROFILE_V1.md) — DAK-owned pure Reaper policy over bounded local performance aggregates; no new language syntax or ambient system effects.
-- [Reaper Game Forge v1](REAPER_GAME_FORGE_V1.md) — 25 game-domain contracts, including bounded deterministic combat rules, dependency validation and explicit backend ownership; not a claim of a complete native engine.
+- [Reaper Game Forge v1](REAPER_GAME_FORGE_V1.md) — 24 game-domain contracts, deterministic dependency validation, bounded tick/profile policies and explicit Pytyliki/platform-host ownership; not a game-engine runtime.
+- [Reaper Game Engine Roadmap 0–100 v1](REAPER_GAME_ENGINE_ROADMAP_100_V1.md) — 101-stage `.rpr` catalog with evidence-based maturity, explicit dependencies and Pytyliki/platform-host mechanism boundaries.
+- [Reaper Game Native Mechanisms v1](REAPER_GAME_NATIVE_MECHANISMS_V1.md) — deterministic Reaper rigid-body solver and validated GPU/audio/input/network/HMAC/durable-snapshot request protocols; actual platform adapters remain separately qualified.
+- [Reaper Game Engine Logic v1](REAPER_GAME_ENGINE_LOGIC_V1.md) — implemented bounded `.rpr` algorithms for simulation, 2D collision, fighting input, animation, replay, adapter envelopes and policy checks; no ambient device/OS effects.
 - [Architecture](ARCHITECTURE.md) — ownership and dependency direction.
 - [Runtime execution model](RUNTIME_PLATFORM.md) — backend ownership, Interpreter bootstrap, session cleanup, quotas and native maturity boundaries.
 - [Reaper IR v1](REAPER_IR_V1.md) — current basic-block representation and verifier boundary.

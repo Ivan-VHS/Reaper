@@ -135,7 +135,9 @@
         "reaper/ir.py"
       ],
       "positive_cases": [
-        "short-circuit-operands"
+        "short-circuit-operands",
+        "short-circuit-loop-condition",
+        "short-circuit-fixed-width"
       ],
       "negative_cases": [],
       "negative_required": false,
@@ -327,30 +329,274 @@
     },
     {
       "id": "RPR-GAME-002",
-      "title": "HopeYouRise deterministic real-time fighter combat and widescreen presentation policy",
+      "title": "Reaper 101-stage game-engine roadmap catalog and evidence maturity",
       "spec": {
-        "file": "docs/HOPE_YOU_RISE_FIGHTER_V1.md",
-        "section": "## 4. Real-time combat model"
+        "file": "docs/REAPER_GAME_ENGINE_ROADMAP_100_V1.md",
+        "section": "## Evidence-based maturity"
       },
       "implementation": [
-        "games/hope_you_rise/fighter_core.rpr",
-        "games/hope_you_rise/presentation.rpr",
-        "tests/test_hope_you_rise_fighter.py",
-        "docs/HOPE_YOU_RISE_FIGHTER_V1.md"
+        "backend/game_engine_roadmap_100.rpr",
+        "tests/game_engine_roadmap_100.rpr",
+        "docs/REAPER_GAME_ENGINE_ROADMAP_100_V1.md",
+        "conformance/manifest.v1.json"
       ],
       "positive_cases": [
-        "hope-you-rise-fighter-core"
+        "game-engine-roadmap-101"
       ],
       "negative_cases": [],
       "negative_required": false,
       "tests": [
         {
-          "file": "tests/test_hope_you_rise_fighter.py",
-          "function": "test_treewalk_and_vm_match_fighter_contract"
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
         }
       ],
       "status": "partial",
-      "limitation": "Reaper implements deterministic move, guard, contact-policy, combo, meter, buffer and round decisions. Native input sampling, physics execution, animation playback, GPU rendering, audio and rollback networking remain separate backend work."
+      "limitation": "The 101-stage catalog, metadata validation and maturity inventory are Reaper-authored and fixture-tested. Catalog entries are not implementations of OS, GPU, audio, network or storage mechanisms."
+    },
+    {
+      "id": "RPR-GAME-003",
+      "title": "Bounded Reaper game-domain logic and intent validation",
+      "spec": {
+        "file": "docs/REAPER_GAME_ENGINE_LOGIC_V1.md",
+        "section": "## Implemented Reaper logic"
+      },
+      "implementation": [
+        "backend/game_engine_logic.rpr",
+        "tests/game_engine_logic.rpr",
+        "docs/REAPER_GAME_ENGINE_LOGIC_V1.md",
+        "conformance/manifest.v1.json"
+      ],
+      "positive_cases": [
+        "game-engine-logic-reaper-v1"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
+        }
+      ],
+      "status": "partial",
+      "limitation": "The module implements bounded deterministic calculations and envelope validators in Reaper. It is not a complete game engine: platform input, native memory, GPU/audio execution, durable persistence, network cryptography and device mechanisms remain external and unqualified."
+    },
+    {
+      "id": "RPR-UNC-001",
+      "title": "Bounded interval arithmetic and unit-aware interval operations",
+      "spec": {
+        "file": "docs/PROBABILISTIC_COMPUTATION_SEMANTICS_V1.md",
+        "section": "## 3. Executable interval API"
+      },
+      "implementation": [
+        "stdlib/uncertainty.rpr",
+        "docs/PROBABILISTIC_COMPUTATION_SEMANTICS_V1.md",
+        "conformance/manifest.v1.json"
+      ],
+      "positive_cases": [
+        "uncertainty-interval-arithmetic"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
+        }
+      ],
+      "status": "partial",
+      "limitation": "Closed interval arithmetic is implemented in Reaper stdlib; probability distributions, Monte Carlo, unit conversion, certified outward rounding and native numeric backend remain unimplemented."
+    },
+    {
+      "id": "RPR-PHYS-001",
+      "title": "Deterministic Reaper fixed-point 2D rigid-body solver",
+      "spec": {
+        "file": "docs/REAPER_GAME_NATIVE_MECHANISMS_V1.md",
+        "section": "## 2. Full bounded 2D solver — Reaper implementation"
+      },
+      "implementation": [
+        "backend/game_physics_solver.rpr",
+        "tests/game_native_mechanisms.rpr",
+        "docs/REAPER_GAME_NATIVE_MECHANISMS_V1.md"
+      ],
+      "positive_cases": [
+        "game-native-mechanisms-v1"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
+        }
+      ],
+      "status": "partial",
+      "limitation": "The Reaper source implements deterministic Q16.16 oriented-box 2D rigid-body integration, SAT, angular impulse, restitution, friction and position correction. Circle/polygon/joint/continuous/3D physics and target lockstep qualification are not included."
+    },
+    {
+      "id": "RPR-GPU-001",
+      "title": "GPU device, resource, frame, command and fence request contracts",
+      "spec": {
+        "file": "docs/REAPER_GAME_NATIVE_MECHANISMS_V1.md",
+        "section": "## 3. GPU renderer request path"
+      },
+      "implementation": [
+        "backend/game_gpu.rpr",
+        "include/reaper/system.h",
+        "src/system.c",
+        "tests/test_system.c",
+        "tests/game_native_mechanisms.rpr",
+        "docs/REAPER_GAME_NATIVE_MECHANISMS_V1.md"
+      ],
+      "positive_cases": [
+        "game-native-mechanisms-v1"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
+        }
+      ],
+      "status": "partial",
+      "limitation": "The Reaper contract and native capability-gated host-dispatch operation are implemented and regression-tested with a fake host. A real target adapter, source-level binding and device/OS integration evidence are still required; no physical device, network, crypto provider or durable storage is claimed active."
+    },
+    {
+      "id": "RPR-AUDIO-001",
+      "title": "Capability-gated audio-device stream lifecycle and period admission",
+      "spec": {
+        "file": "docs/REAPER_GAME_NATIVE_MECHANISMS_V1.md",
+        "section": "## 4. Audio device path"
+      },
+      "implementation": [
+        "backend/game_audio_device.rpr",
+        "include/reaper/system.h",
+        "src/system.c",
+        "tests/test_system.c",
+        "tests/game_native_mechanisms.rpr",
+        "docs/REAPER_GAME_NATIVE_MECHANISMS_V1.md"
+      ],
+      "positive_cases": [
+        "game-native-mechanisms-v1"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
+        }
+      ],
+      "status": "partial",
+      "limitation": "The Reaper contract and native capability-gated host-dispatch operation are implemented and regression-tested with a fake host. A real target adapter, source-level binding and device/OS integration evidence are still required; no physical device, network, crypto provider or durable storage is claimed active."
+    },
+    {
+      "id": "RPR-INPUT-001",
+      "title": "Focused system input event validation and deterministic input state",
+      "spec": {
+        "file": "docs/REAPER_GAME_NATIVE_MECHANISMS_V1.md",
+        "section": "## 5. System input"
+      },
+      "implementation": [
+        "backend/game_input_service.rpr",
+        "tests/game_native_mechanisms.rpr",
+        "docs/REAPER_GAME_NATIVE_MECHANISMS_V1.md"
+      ],
+      "positive_cases": [
+        "game-native-mechanisms-v1"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
+        }
+      ],
+      "status": "partial",
+      "limitation": "The Reaper contract and native capability-gated host-dispatch operation are implemented and regression-tested with a fake host. A real target adapter, source-level binding and device/OS integration evidence are still required; no physical device, network, crypto provider or durable storage is claimed active."
+    },
+    {
+      "id": "RPR-NET-001",
+      "title": "Bounded network session, packet and replay-window policy",
+      "spec": {
+        "file": "docs/REAPER_GAME_NATIVE_MECHANISMS_V1.md",
+        "section": "## 6. Network session and replay policy"
+      },
+      "implementation": [
+        "backend/game_network_stack.rpr",
+        "tests/game_native_mechanisms.rpr",
+        "docs/REAPER_GAME_NATIVE_MECHANISMS_V1.md"
+      ],
+      "positive_cases": [
+        "game-native-mechanisms-v1"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
+        }
+      ],
+      "status": "partial",
+      "limitation": "The Reaper contract and native capability-gated host-dispatch operation are implemented and regression-tested with a fake host. A real target adapter, source-level binding and device/OS integration evidence are still required; no physical device, network, crypto provider or durable storage is claimed active."
+    },
+    {
+      "id": "RPR-CRYPTO-001",
+      "title": "Host-backed HMAC authentication with opaque key handles and exact context binding",
+      "spec": {
+        "file": "docs/REAPER_GAME_NATIVE_MECHANISMS_V1.md",
+        "section": "## 7. Cryptographic authentication"
+      },
+      "implementation": [
+        "backend/game_crypto_auth.rpr",
+        "tests/game_native_mechanisms.rpr",
+        "docs/REAPER_GAME_NATIVE_MECHANISMS_V1.md"
+      ],
+      "positive_cases": [
+        "game-native-mechanisms-v1"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
+        }
+      ],
+      "status": "partial",
+      "limitation": "The Reaper contract and native capability-gated host-dispatch operation are implemented and regression-tested with a fake host. A real target adapter, source-level binding and device/OS integration evidence are still required; no physical device, network, crypto provider or durable storage is claimed active."
+    },
+    {
+      "id": "RPR-STORE-001",
+      "title": "Write-ahead snapshot state machine and durable publish admission",
+      "spec": {
+        "file": "docs/REAPER_GAME_NATIVE_MECHANISMS_V1.md",
+        "section": "## 8. Durable snapshot protocol"
+      },
+      "implementation": [
+        "backend/game_durable_store.rpr",
+        "include/reaper/system.h",
+        "src/system.c",
+        "tests/test_system.c",
+        "tests/game_native_mechanisms.rpr",
+        "docs/REAPER_GAME_NATIVE_MECHANISMS_V1.md"
+      ],
+      "positive_cases": [
+        "game-native-mechanisms-v1"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
+        }
+      ],
+      "status": "partial",
+      "limitation": "The Reaper contract and native capability-gated host-dispatch operation are implemented and regression-tested with a fake host. A real target adapter, source-level binding and device/OS integration evidence are still required; no physical device, network, crypto provider or durable storage is claimed active."
     }
   ]
 }
