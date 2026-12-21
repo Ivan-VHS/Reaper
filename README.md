@@ -1,12 +1,13 @@
-# Reaper
+# Reaper — Flow-First Systems Language
+<p align="center"><img src="assets/ivan-vhs-brand.svg" alt="Ivan-VHS engineering portfolio — Reaper" width="100%"></p>
+
+![Ivan-VHS](assets/ivan-vhs-brand.svg)
 
 **A flow-first language, semantic core and multi-surface compiler toolchain.**
 
-Reaper is a programming language for expressing ordered data transformations, typed contracts and explicit effect boundaries. Source files use the .rpr extension. The Ukrainian KA source profile uses .ka files while sharing canonical language semantics.
+**Make execution explicit. Give every effect a contract. Verify semantics before trusting a backend.**
 
-[![CI](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml)
-[![Desktop build](https://github.com/Ivan-VHS/Reaper/actions/workflows/desktop-build.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/desktop-build.yml)
-[![CodeQL](https://github.com/Ivan-VHS/Reaper/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/codeql.yml)
+Reaper is a systems programming language with its own UTF-8 source format (.rpr), semantic specification, diagnostics and developer tools. Programs are modelled as typed flows: data movement, state transitions, invariants and effects are intended to be visible and checkable rather than hidden inside host-language conventions.
 
 ## Desktop build and release
 
@@ -15,32 +16,24 @@ Reaper is a programming language for expressing ordered data transformations, ty
 The desktop workflow tests and packages the standalone Reaper Studio IDE; `v*` tags publish `Reaper-Studio-windows-x64.zip` to a GitHub Release. Reaper Studio runs the existing language runtime and keeps execution, debugging and editor interactions on their documented host paths. As of 2026-12-09, the published Releases page contains only a source-only preview and no attached Windows binary.
 
 
-## Language model
+- **Flow-oriented composition.** The pipeline operator makes the movement of values between operations explicit.
+- **Defined language semantics.** Syntax, evaluation order, bindings, control flow, values and failure behavior are specified independently of a particular backend.
+- **Contracts and invariants.** Preconditions, postconditions, resource limits and state rules are part of the engineering model.
+- **Explicit effects.** I/O, mutable state and privileged operations must have declared ownership and boundaries.
+- **Source-aware diagnostics.** Language tools retain source locations and structured diagnostic identity.
+- **Conformance-led compatibility.** Backend parity is claimed only for cases covered by the shared conformance corpus.
 
 - **Flow composition:** the :: operator composes transformations in an explicit order.
 - **Contracts:** supported constructs express preconditions, postconditions and state invariants.
 - **Effects:** I/O, state changes and privileged operations have explicit boundaries.
 - **Diagnostics:** stable diagnostic codes and source locations serve CLI and editor workflows.
+- **Functionalitet:** versioned, declarative language-capability descriptors with validated parameters, dependency activation, inheritance and capability introspection.
 - **Execution:** the Python reference runtime is the behavioral reference for the supported language slice.
 - **KA profile:** Ukrainian keywords and Unicode identifiers map to the same canonical semantics.
 
-Example:
+The project is actively evolving. The distinctions below matter when choosing Reaper for a task.
 
-~~~rpr
-craft double(value) {
-    yield value * 2
-}
-
-make values := [1, 2, 3, 4, 5]
-make doubled := values :: map(double)
-emit doubled
-~~~
-
-A construct not implemented by a particular backend must not be assumed to work merely because it parses in another tool.
-
-## Implementation status
-
-| Surface | Current role | Qualification boundary |
+| Component | Current scope | Status and boundary |
 |---|---|---|
 | Lexer, parser and semantic checks | Frontend for the supported language slice | Defined by semantic tests and conformance cases |
 | Python runtime | Reference execution semantics | Primary behavioral reference |
@@ -48,68 +41,33 @@ A construct not implemented by a particular backend must not be assumed to work 
 | Reaper Studio | Tk desktop IDE for .rpr and .ka | IDE availability does not imply backend parity |
 | LSP and DAP | Editor protocol services | Capabilities are tracked separately |
 | Native C17 compiler | Checked IR and limited lowering path | Partial; not full language, ABI or runtime parity |
+| Direct x86-64 Typed IR backend | Experimental verified Typed IR v1 to ELF64 ET_REL machine-code slice | One parameter-free function/one block with i64/u32 operations; no general source AOT or DAK DABI64 parity |
 | VOLT//15 backend | Intrinsic-gated native subset | Not a general-purpose native backend |
 
-A successful native build proves only the targets and cases exercised by that build. It does not establish full .rpr compatibility or parity with the Python reference runtime.
+The Python tree-walk runtime is retained as a temporary compatibility implementation and differential reference. It is not the normative definition of Reaper and should not be mistaken for the final production runtime. Native implementations must establish compatibility with tests rather than inherit it by assertion.
 
 ## Requirements and installation
 
-- Python 3.10 or newer for the package and reference runtime.
-- CMake 3.16 or newer and a C17-capable compiler for native targets.
-- Git.
-
-Install from the repository root:
-
-~~~sh
-python -m pip install -e .
-~~~
-
-Check a source file without executing it:
-
-~~~sh
-python -m reaper --check examples/flow.rpr
-~~~
-
-Run a reference-runtime program:
-
-~~~sh
-python -m reaper examples/flow.rpr
-~~~
-
-Open Reaper Studio:
-
-~~~sh
-reaper-studio
-~~~
-
-Or launch the desktop entry point from the checkout:
-
-~~~sh
-python reaper_desktop.py
-~~~
-
-## Verify the repository
+Run the repository verification entry point from the project root:
 
 ~~~sh
 make verify-all
 ~~~
 
-The repository verification entry point is [scripts/verify-all.sh](scripts/verify-all.sh). Its output and the CI workflow identify the checks exercised on the current commit.
+This runs the configured reference/compatibility checks and native CTest suite. To understand what a passing result covers, use the [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md), [feature matrix](docs/FEATURES.md) and [conformance corpus](conformance/README.md) together. Tests prove only the cases they execute.
 
-The Makefile also exposes the standard CMake flow:
+## Studio and interface identity
 
-~~~sh
-make build
-make test
-~~~
+Reaper Studio is the developer-facing editing surface. Its shared application chrome follows **MORA**, the Ivan-VHS design system; editor-specific syntax colours, diagnostics, source hierarchy and debugging context remain distinct so that the language stays readable.
 
-## CLI reference
+The ecosystem's canonical theme names are **MORA Light** and **MORA Dark**. Their availability in a particular build is determined by that build's implemented UI adapter, not by the existence of a theme token alone.
 
 | Command or option | Purpose |
 |---|---|
 | python -m reaper FILE.rpr | Execute through the reference runtime |
 | --check / --lint | Parse and analyze without executing source |
 | --syntax-only | Limit checking to lexer and parser validation |
+| review-proposal FILE.json [--root DIR] | Validate a bounded improvement proposal; optional local HEAD and source-digest verification |
 | --engine treewalk / --engine vm | Select a reference execution engine |
 | --json | Emit structured results and diagnostics |
 | --profile | Report elapsed time and interpreter steps |
@@ -119,6 +77,15 @@ make test
 | --capsule-root PATH | Opt in to local Capsule snapshots |
 
 Use python -m reaper --help for the complete option list. Native FFI loading is opt-in through --allow-native-ffi; load only trusted libraries.
+
+## NOO TAH JavaScript runtime
+
+NOO TAH runs JavaScript through the installed Node.js runtime and can use npm/npx when their CLI modules are available. Process actions accept an optional bounded `--timeout SECONDS` (0.1–86400) through the `run`, `check`, `eval`, `repl`, `npm`, `npx`, `install` and `inspect` commands. The default remains unlimited for compatibility with long-running servers and interactive sessions; choose an explicit timeout for bounded scripts and package tasks.
+
+~~~sh
+python -m reaper.noo_tah run --timeout 30 scripts/check.mjs
+python -m reaper.noo_tah npm --timeout 300 ci
+~~~
 
 ## Compiler data flow
 
@@ -135,20 +102,33 @@ Use python -m reaper --help for the complete option list. Native FFI loading is 
                  +------ diagnostics ------+
 ~~~
 
+## AETHER-2X power policy
+
+The native C17 AETHER module adds a versioned telemetry ABI shared with Pytyliki, validation, deterministic power-profile policy and a capability-gated adapter for hints to the current application only. It does not implement privileged register writes or a hypervisor.
+
+See [AETHER-2X power policy ABI](docs/AETHER_2X_POWER_CONTROL.md).
+
 ## Documentation and contribution
 
+- [Four-Lens Improvement Guard](docs/NEURO_IMPROVEMENT_GUARD_V1.md)
 - [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
+- [Five-language convergence](docs/REAPER_FIVE_LANGUAGE_CONVERGENCE_V1_RU.md)
 - [Feature matrix](docs/FEATURES.md)
 - [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Conformance corpus](conformance/README.md)
 - [KA source profile](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md)
 - [Studio guide](docs/REAPER_IDE.md)
+- [Visual UI Builder v1](docs/REAPER_UI_BUILDER_V1.md)
 - [Documentation index](docs/README.md)
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 Preserve syntax, semantic, IR, runtime and backend contracts when changing the language. Reaper is distributed under [Apache-2.0](LICENSE).
 
-## Shared visual system
+## Sovereign repository operations
 
 This repository follows the [IVHS Triad 22 color system](design-system/IVHS_COLOR_SYSTEM_V1.md). Validate the canonical 22-color token contract with `python design-system/validate_palette.py`.
+
+## Governance: approvals, amounts and language choice
+
+See [the approval, amounts and language policy](docs/APPROVAL_BUDGET_LANGUAGE_POLICY_V1.md) and [its machine-readable profile](governance/approval-policy.v1.json). C, C++ and C# are accepted by module ownership and target constraints; no blanket migration is required. Money remains blocked until a currency, budget ceiling and approval bands are explicitly configured. Policy files do not replace GitHub Rulesets or verified CI enforcement.
