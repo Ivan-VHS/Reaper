@@ -269,7 +269,7 @@ class _Lowerer:
             self.emit("BUILD_LIST", len(children), node)
         elif node.kind == "map":
             if len(children) % 2:
-                raise IRVerificationError("map literal requires key/value pairs")
+                raise IRVerificationError("map AST must contain key/value pairs")
             for item in children:
                 self.expression(item)
             self.emit("BUILD_MAP", len(children) // 2, node)

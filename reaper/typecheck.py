@@ -666,71 +666,12 @@ class TypeChecker:
             return f"List[{self._unify_all([self._expression(item) for item in children])}]"
         if node.kind == "map":
             if len(children) % 2:
-                self._report(node, "RPR-T0008", "map literal must contain key/value pairs")
+                self._report(node, "RPR-T0019", "map entries must contain key/value pairs")
                 return ANY
             for offset in range(0, len(children), 2):
-                key_type = self._expression(children[offset])
+                self._expression(children[offset])
                 self._expression(children[offset + 1])
-                if key_type not in {"Text", ANY}:
-                    self._report(children[offset], "RPR-T0008", f"map keys must be Text, not {key_type}")
             return "Map"
-        if node.kind == "member":
-            owner_type = self._expression(children[0])
-            parts = self._generic_parts(owner_type)
-            field = str(node.value)
-            if parts and parts[0] == "Medaled" and len(parts[1]) == 1:
-                payload_type = parts[1][0]
-                fields = {
-                    "value": payload_type, "medal": "Medal",
-                    "rank": "Text", "reason": "Text", "medal_id": "Text",
-                }
-                if field in fields:
-                    return fields[field]
-                self._report(node, "RPR-T0008", f"Medaled<{payload_type}> has no member '{field}'")
-                return ANY
-            if parts and parts[0] == "Obscura" and len(parts[1]) == 1:
-                payload_type = parts[1][0]
-                fields = {
-                    "value": payload_type, "receipt": "ObscuraReceipt",
-                    "obscura": "ObscuraReceipt", "live": "Bool",
-                }
-                if field in fields:
-                    return fields[field]
-                payload_parts = self._generic_parts(payload_type)
-                if payload_parts and payload_parts[0] == "Medaled" and len(payload_parts[1]) == 1:
-                    if field == "medal":
-                        return "Medal"
-                    if field in {"rank", "reason", "medal_id"}:
-                        return "Text"
-                self._report(node, "RPR-T0008", f"Obscura<{payload_type}> has no member '{field}'")
-                return ANY
-            if field == "length":
-                if owner_type == "Text" or owner_type == "List" or (
-                    owner_type.startswith("List[") and owner_type.endswith("]")
-                ):
-                    return "Int"
-                if owner_type == "Map":
-                    return ANY
-            if owner_type == "Medal":
-                fields = {"id": "Text", "rank": "Text", "reason": "Text", "source": "Text", "issued_at": "Int"}
-                if field in fields:
-                    return fields[field]
-                self._report(node, "RPR-T0008", f"Medal has no member '{field}'")
-                return ANY
-            if owner_type == "ObscuraReceipt":
-                fields = {
-                    "id": "Int", "bytes": "Int", "tag": "Text",
-                    "created_at": "Int", "expires_at": "Int",
-                    "active": "Bool", "live": "Bool",
-                }
-                if field in fields:
-                    return fields[field]
-                self._report(node, "RPR-T0008", f"ObscuraReceipt has no member '{field}'")
-                return ANY
-            if owner_type in {ANY, "Map"}:
-                return ANY
-            self._report(node, "RPR-T0008", f"member access is not defined for type {owner_type}")
-            return ANY
         if node.kind == "index":
             collection_type = self._expression(children[0])
             index_type = self._expression(children[1])

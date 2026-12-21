@@ -308,6 +308,12 @@ class TypeChecker:
                 item_type = self._infer(item)
                 element_type = item_type if element_type == "Nothing" else self._unify(element_type, item_type)
             result = f"List[{element_type if element_type != 'Nothing' else 'Any'}]"
+        elif node.kind == "map":
+            if len(children) % 2:
+                self._error(node, "map-shape", "map entries must contain key/value pairs")
+            for item in children:
+                self._infer(item)
+            result = "Map"
         elif node.kind == "index":
             collection_type = self._infer(children[0])
             index_type = self._infer(children[1])

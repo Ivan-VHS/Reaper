@@ -3,7 +3,7 @@ from __future__ import annotations
 import unittest
 
 from reaper.runtime import Interpreter
-from reaper.errors import ReaperRuntimeError
+from reaper.errors import ExecutionLimitError, ReaperRuntimeError
 from reaper.streaming import ResultValue, StreamValue
 from reaper.lexer import Token
 
@@ -49,6 +49,19 @@ emit total
         source = StreamValue(iter([1, 2, 3]), max_items=2)
         with self.assertRaisesRegex(ValueError, "stream item limit"):
             list(source.iter_fused())
+
+    def test_stream_items_consume_the_interpreter_step_budget(self) -> None:
+        interpreter = Interpreter(output=lambda _value: None, max_steps=4)
+        with self.assertRaises(ExecutionLimitError):
+            interpreter.run(
+                """
+craft add(accumulator, value) {
+    yield accumulator + value
+}
+make total := [1, 2, 3, 4] :: stream() :: fold(0, add)
+emit total
+"""
+            )
 
     def test_result_composition_and_error_mapping(self) -> None:
         output = self.run_source(

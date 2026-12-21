@@ -67,16 +67,16 @@ class SourceSpan:
             raise ValueError("source span end column precedes its start column")
 
     @classmethod
-    def cover(cls, *spans: "SourceSpan | None") -> "SourceSpan | None":
-        """Return the smallest source range covering all supplied spans."""
-        valid = [span for span in spans if span is not None]
-        if not valid:
+    def cover(cls, *spans: SourceSpan | None) -> SourceSpan | None:
+        """Return the smallest source range containing all supplied spans."""
+        present = [span for span in spans if span is not None]
+        if not present:
             return None
-        source_id = valid[0].source_id
-        if any(span.source_id != source_id for span in valid):
-            raise ValueError("cannot combine source spans from different files")
-        first = min(valid, key=lambda span: (span.start, span.byte_start))
-        last = max(valid, key=lambda span: (span.end, span.byte_end))
+        source_ids = {span.source_id for span in present}
+        if len(source_ids) != 1:
+            raise ValueError("cannot cover spans from different source files")
+        first = min(present, key=lambda span: span.start)
+        last = max(present, key=lambda span: span.end)
         return cls(
             start=first.start,
             end=last.end,
@@ -86,18 +86,8 @@ class SourceSpan:
             end_column=last.end_column,
             byte_start=first.byte_start,
             byte_end=last.byte_end,
-            source_id=source_id,
+            source_id=first.source_id,
         )
-
-    @property
-    def start_offset(self) -> int:
-        """UTF-8 byte offset used by editor and source-map adapters."""
-        return self.byte_start
-
-    @property
-    def end_offset(self) -> int:
-        """Exclusive UTF-8 byte offset used by editor and source-map adapters."""
-        return self.byte_end
 
     @property
     def length_bytes(self) -> int:

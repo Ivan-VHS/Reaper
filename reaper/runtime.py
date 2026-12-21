@@ -56,7 +56,6 @@ from .resources import ResourceError, ResourceHandle, ResourceManager
 from .token_catalog import token_catalog, token_info, token_is_reserved
 from .streaming import ResultValue, StreamValue
 from .system_functions import ReaperSystemFunctions
-from .neuro456 import Neuro456
 
 
 def _is_register_number(value: Any) -> bool:
@@ -139,6 +138,28 @@ class UserFunction:
     closure: Environment
     mood: dict[str, Any] = field(default_factory=dict)
 
+
+
+@dataclass(frozen=True, slots=True)
+class ResultValue:
+    is_ok: bool
+    value: Any = None
+    error: Any = None
+
+    @classmethod
+    def ok(cls, value: Any) -> "ResultValue":
+        return cls(True, value=value)
+
+    @classmethod
+    def err(cls, error: Any) -> "ResultValue":
+        return cls(False, error=error)
+
+    @property
+    def is_err(self) -> bool:
+        return not self.is_ok
+
+    def __repr__(self) -> str:
+        return f"Ok({self.value!r})" if self.is_ok else f"Err({self.error!r})"
 
 
 @dataclass(frozen=True, slots=True)
@@ -270,8 +291,7 @@ class Interpreter:
         )
         self.debugger = debugger
         self.consent_authority = consent_authority
-        self._worker_budgets: list[dict[str, Any]] = []
-        self.system_functions = ReaperSystemFunctions(self, override_authority)
+        self.system_functions = ReaperSystemFunctions(self)
         self.capsules = (
             CapsuleStore(
                 capsule_root,
@@ -954,6 +974,10 @@ class Interpreter:
 
     def _install_builtins(self) -> None:
         def register(name: str, callback: Callable[..., Any], minimum: int, maximum: int | None = None) -> None:
+            # Core runtime registrations win over later compatibility packs.
+            # Packs may add missing names, but must not redefine stable builtins.
+            if name in self.globals.values:
+                return
             self.globals.define(name, Builtin(name, callback, minimum, maximum))
 
         def mood_of(value: Any) -> dict[str, Any]:
@@ -1301,40 +1325,8 @@ class Interpreter:
             if not isinstance(value, (UserFunction, Builtin, NativeFunction, FunctionAdapter)) and not getattr(value, "__reaper_bytecode__", False):
                 raise TypeError("expected a Reaper function")
 
-        def filter_entries(value: Any, function: Any) -> dict[Any, Any]:
-            callback(function)
-            token = self._active_token or Token("BUILTIN", "filter_entries", 1, 1)
-            return {
-                key: item for key, item in record_fields(value).items()
-                if self._call(function, [key, item], token)
-            }
-
-        def map_values(values: Any, function: Any) -> Any:
-            callback(function)
-            token = self._active_token or Token("BUILTIN", "map", 1, 1)
-            if isinstance(values, StreamValue):
-                return values.map(lambda item: self._call(function, [item], token))
-            return [self._call(function, [item], token) for item in sequence(values)]
-
-        def filter_values(values: Any, function: Any) -> Any:
-            callback(function)
-            token = self._active_token or Token("BUILTIN", "filter", 1, 1)
-            if isinstance(values, StreamValue):
-                return values.filter(lambda item: self._call(function, [item], token))
-            return [item for item in sequence(values) if self._call(function, [item], token)]
-
-        def fold_values(values: Any, initial: Any, function: Any) -> Any:
-            callback(function)
-            token = self._active_token or Token("BUILTIN", "fold", 1, 1)
-            iterator = values.iter_fused() if isinstance(values, StreamValue) else iter(sequence(values))
-            result = initial
-            for item in iterator:
-                result = self._call(function, [result, item], token)
-            return result
-
-
-
-        def make_stream(source: Any) -> StreamValue:
+        def make_stream(values: Any) -> StreamValue:
+            source = sequence(values)
             token = Token("BUILTIN", "stream", 1, 1)
             return StreamValue(
                 source,
@@ -1342,127 +1334,175 @@ class Interpreter:
                 on_step=lambda: self._tick(token),
             )
 
-        def call_unary(function: Any, value: Any, name: str) -> Any:
-            return self._call(function, [value], Token("BUILTIN", name, 1, 1))
-
         def map_values(values: Any, function: Any) -> Any:
             callback(function)
             token = Token("BUILTIN", "map", 1, 1)
             if isinstance(values, StreamValue):
-                return values.map(lambda item: call_unary(function, item, "map"))
+                return values.map(
+                    lambda item: self._call(function, [item], token)
+                )
             source = sequence(values)
-            result = []
-            for item in source:
-                self._tick(token)
-                result.append(self._call(function, [item], token))
-                if len(result) > self.max_collection_items:
-                    raise ValueError(f"collection item limit ({self.max_collection_items}) exceeded")
-            return result
+            return self._map(source, callback, function)
 
         def filter_values(values: Any, function: Any) -> Any:
             callback(function)
             token = Token("BUILTIN", "filter", 1, 1)
             if isinstance(values, StreamValue):
-                return values.filter(lambda item: call_unary(function, item, "filter"))
+                return values.filter(
+                    lambda item: self._truthy(self._call(function, [item], token))
+                )
             source = sequence(values)
-            result = []
-            for item in source:
-                self._tick(token)
-                if self._call(function, [item], token):
-                    result.append(item)
-            return result
+            return self._keep(source, callback, function)
 
         def fold_values(values: Any, initial: Any, function: Any) -> Any:
             callback(function)
             token = Token("BUILTIN", "fold", 1, 1)
             result = initial
-            source = values.iter_fused() if isinstance(values, StreamValue) else iter(sequence(values))
-            for item in source:
-                if not isinstance(values, StreamValue):
-                    self._tick(token)
-                result = self._call(function, [result, item], token)
-            return result
+            if isinstance(values, StreamValue):
+                # StreamValue.on_step already charges each source item.
+                for item in values.iter_fused():
+                    result = self._call(function, [result, item], token)
+                return result
+            source = sequence(values)
+            return self._fold(source, initial, callback, function)
 
-        def map_new() -> dict[str, Any]:
+        def map_new() -> dict[Any, Any]:
             return {}
 
-        def map_alter(value: Any, key: Any, function: Any) -> dict[str, Any]:
-            if not isinstance(value, dict):
+        def map_alter(mapping: Any, key: Any, function: Any) -> dict[Any, Any]:
+            if not isinstance(mapping, dict):
                 raise TypeError("map_alter() expects a map")
-            if not isinstance(key, str):
-                raise TypeError("map_alter() key must be text")
+            if len(mapping) > self.max_collection_items:
+                raise ValueError(
+                    f"collection item limit ({self.max_collection_items}) exceeded"
+                )
+            try:
+                present = key in mapping
+            except TypeError as error:
+                raise TypeError("map_alter() key must be hashable") from error
+            if not present and len(mapping) >= self.max_collection_items:
+                raise ValueError(
+                    f"collection item limit ({self.max_collection_items}) exceeded"
+                )
             callback(function)
-            present = key in value
-            current = value.get(key)
-            token = Token("BUILTIN", "map_alter", 1, 1)
-            # Compute before assignment: a failing callback leaves the input map unchanged.
-            updated = self._call(function, [present, current], token)
-            value[key] = updated
-            return value
+            current = mapping.get(key)
+            updated = self._call(
+                function,
+                [present, current],
+                Token("BUILTIN", "map_alter", 1, 1),
+            )
+            # Commit only after the callback returns successfully.
+            mapping[key] = updated
+            return mapping
 
-        def map_values_transform(value: Any, function: Any) -> dict[str, Any]:
-            fields = record_fields(value)
+        def map_values_transform(mapping: Any, function: Any) -> dict[Any, Any]:
+            if not isinstance(mapping, dict):
+                raise TypeError("map_values() expects a map")
+            if len(mapping) > self.max_collection_items:
+                raise ValueError(
+                    f"collection item limit ({self.max_collection_items}) exceeded"
+                )
             callback(function)
             token = Token("BUILTIN", "map_values", 1, 1)
-            transformed: dict[str, Any] = {}
-            for key, item in fields.items():
-                self._tick(token)
-                transformed[key] = self._call(function, [item], token)
-            return transformed
+            return {
+                key: self._call(function, [value], token)
+                for key, value in mapping.items()
+            }
 
-        def split_limit(value: Any, separator: Any, maximum_splits: Any) -> list[str]:
+        def split_limit(value: Any, separator: Any, max_splits: Any) -> list[str]:
             value = self._require_text(value)
             separator = self._require_text(separator)
-            maximum_splits = integer(maximum_splits, "maximum split count")
             if not separator:
-                raise ValueError("split_limit() separator cannot be empty")
-            if maximum_splits < 0:
-                raise ValueError("split_limit() maximum split count cannot be negative")
-            result = value.split(separator, maximum_splits)
-            if len(result) > self.max_collection_items:
-                raise ValueError(f"collection item limit ({self.max_collection_items}) exceeded")
-            return result
+                raise ValueError("split separator cannot be empty")
+            if isinstance(max_splits, bool) or not isinstance(max_splits, int) or max_splits < 0:
+                raise ValueError("max_splits must be a non-negative whole number")
+            parts = value.split(separator, max_splits)
+            if len(parts) > self.max_collection_items:
+                raise ValueError(
+                    f"collection item limit ({self.max_collection_items}) exceeded"
+                )
+            if any(len(part) > self.max_text_length for part in parts):
+                raise ValueError(
+                    f"text length limit ({self.max_text_length}) exceeded"
+                )
+            return parts
 
         def is_finite_value(value: Any) -> bool:
-            return _is_register_number(value)
+            return (
+                isinstance(value, (int, float))
+                and not isinstance(value, bool)
+                and (not isinstance(value, float) or math.isfinite(value))
+            )
 
         def to_int_value(value: Any) -> int:
-            return to_integer(value)
+            if isinstance(value, bool):
+                raise TypeError("booleans are not integers")
+            if isinstance(value, int):
+                return value
+            if isinstance(value, float):
+                if not math.isfinite(value) or not value.is_integer():
+                    raise ValueError("number must be a finite whole number")
+                return int(value)
+            if isinstance(value, str):
+                source = value.strip()
+                digits = source[1:] if source[:1] in {"+", "-"} else source
+                if not digits or not digits.isascii() or not digits.isdigit():
+                    raise ValueError("expected ASCII decimal digits")
+                return int(source, 10)
+            raise TypeError("expected a whole number or decimal integer text")
 
         def to_float_value(value: Any) -> float:
             if isinstance(value, bool) or not isinstance(value, (int, float, str)):
-                raise TypeError("expected a finite number or decimal numeric text")
+                raise TypeError("expected a number or decimal text")
             try:
                 result = float(value)
-            except (ValueError, OverflowError) as error:
-                raise ValueError("text must contain a decimal number") from error
+            except (TypeError, ValueError, OverflowError) as error:
+                raise ValueError("expected finite decimal number text") from error
             if not math.isfinite(result):
                 raise ValueError("number must be finite")
             return result
 
-        def parse_rfc3339_value(value: Any) -> datetime:
-            value = self._require_text(value)
-            fractional = re.search(r"\.(\d+)(?=Z$|[+-]\d{2}:?\d{2}$)", value)
-            if fractional is not None and len(fractional.group(1)) > 6:
-                raise ValueError("fractional seconds must contain at most six digits")
-            normalized = value[:-1] + "+00:00" if value.endswith("Z") else value
+        def parse_result(parser: Callable[[Any], Any], value: Any) -> ResultValue:
             try:
-                parsed = datetime.fromisoformat(normalized)
-            except ValueError as error:
-                raise ValueError("invalid RFC 3339 timestamp") from error
-            if parsed.tzinfo is None or parsed.utcoffset() is None:
-                raise ValueError("RFC 3339 timestamp requires an explicit timezone")
-            return parsed
-
-        def parse_result(function: Callable[[Any], Any], value: Any) -> ResultValue:
-            try:
-                return ResultValue.ok(function(value))
+                return ResultValue.ok(parser(value))
             except (TypeError, ValueError, OverflowError) as error:
                 return ResultValue.err(str(error))
 
-        def max_or(values: Any, fallback: Any) -> Any:
-            source = sequence(values)
-            return max(source) if len(source) else fallback
+        def parse_rfc3339_value(value: Any) -> datetime:
+            if not isinstance(value, str):
+                raise TypeError("RFC 3339 timestamp must be text")
+            source = value.strip()
+            if not re.fullmatch(
+                r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})",
+                source,
+            ):
+                raise ValueError("expected RFC 3339 timestamp with explicit timezone and up to 6 fractional digits")
+            normalized = source[:-1] + "+00:00" if source.endswith("Z") else source
+            try:
+                result = datetime.fromisoformat(normalized)
+            except ValueError as error:
+                raise ValueError("invalid RFC 3339 date or time") from error
+            if result.tzinfo is None or result.utcoffset() is None:
+                raise ValueError("RFC 3339 timestamp must include an explicit timezone")
+            return result
+
+        def result_map_ok(value: Any, function: Any) -> ResultValue:
+            return map_ok(value, function)
+
+        def result_map_err(value: Any, function: Any) -> ResultValue:
+            return map_err(value, function)
+
+        def zip2_ok(left: Any, right: Any) -> ResultValue:
+            return zip_results([left, right])
+
+        def zip3_ok(first: Any, second: Any, third: Any) -> ResultValue:
+            return zip_results([first, second, third])
+
+        def max_or(first: Any, second: Any) -> Any:
+            try:
+                return max(first, second)
+            except TypeError as error:
+                raise TypeError("max_or() expects comparable values") from error
 
         def analysis_empty() -> dict[str, Any]:
             return {
@@ -1470,9 +1510,7 @@ class Interpreter:
                 "valid_lines": 0,
                 "invalid_lines": 0,
                 "by_service": {},
-                "errors": [],
             }
-
 
         def require_result(value: Any) -> ResultValue:
             if not isinstance(value, ResultValue):
