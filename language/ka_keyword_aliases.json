@@ -1,0 +1,531 @@
+{
+  "schema": "ka-keyword-aliases/v1",
+  "language": "KA — Код українською",
+  "canonical_language": "Reaper",
+  "version": "1.1.0",
+  "source_extension": ".ka",
+  "locale": "uk",
+  "identifier_policy": "Unicode letters and digits are accepted in KA identifiers; original source spelling is preserved without transliteration.",
+  "normalization": "Curated exact-match aliases; no stemming, inflection guessing, transliteration or synonym inference.",
+  "aliases": [
+    {
+      "source": "нехай",
+      "canonical": "make",
+      "support": "runtime"
+    },
+    {
+      "source": "змінна",
+      "canonical": "vary",
+      "support": "runtime"
+    },
+    {
+      "source": "змінити",
+      "canonical": "change",
+      "support": "runtime"
+    },
+    {
+      "source": "функція",
+      "canonical": "craft",
+      "support": "runtime"
+    },
+    {
+      "source": "повернути",
+      "canonical": "yield",
+      "support": "runtime"
+    },
+    {
+      "source": "вивести",
+      "canonical": "emit",
+      "support": "runtime"
+    },
+    {
+      "source": "якщо",
+      "canonical": "when",
+      "support": "runtime"
+    },
+    {
+      "source": "інакше",
+      "canonical": "otherwise",
+      "support": "runtime"
+    },
+    {
+      "source": "для",
+      "canonical": "each",
+      "support": "runtime"
+    },
+    {
+      "source": "у",
+      "canonical": "in",
+      "support": "runtime"
+    },
+    {
+      "source": "цикл",
+      "canonical": "loop",
+      "support": "runtime"
+    },
+    {
+      "source": "поки",
+      "canonical": "while",
+      "support": "runtime"
+    },
+    {
+      "source": "істина",
+      "canonical": "true",
+      "support": "runtime"
+    },
+    {
+      "source": "хиба",
+      "canonical": "false",
+      "support": "runtime"
+    },
+    {
+      "source": "нічого",
+      "canonical": "nothing",
+      "support": "runtime"
+    },
+    {
+      "source": "і",
+      "canonical": "and",
+      "support": "runtime"
+    },
+    {
+      "source": "або",
+      "canonical": "or",
+      "support": "runtime"
+    },
+    {
+      "source": "не",
+      "canonical": "not",
+      "support": "runtime"
+    },
+    {
+      "source": "імпорт",
+      "canonical": "import",
+      "support": "runtime"
+    },
+    {
+      "source": "експорт",
+      "canonical": "export",
+      "support": "runtime"
+    },
+    {
+      "source": "як",
+      "canonical": "as",
+      "support": "runtime"
+    },
+    {
+      "source": "модуль",
+      "canonical": "module",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "публічний",
+      "canonical": "pub",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "процедура",
+      "canonical": "fn",
+      "support": "runtime"
+    },
+    {
+      "source": "структура",
+      "canonical": "struct",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "перелік",
+      "canonical": "enum",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "ознака",
+      "canonical": "trait",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "реалізація",
+      "canonical": "impl",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "тип",
+      "canonical": "type",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "константа",
+      "canonical": "const",
+      "support": "runtime"
+    },
+    {
+      "source": "визначити",
+      "canonical": "let",
+      "support": "runtime"
+    },
+    {
+      "source": "змінюваний",
+      "canonical": "mut",
+      "support": "runtime"
+    },
+    {
+      "source": "повернення",
+      "canonical": "return",
+      "support": "runtime"
+    },
+    {
+      "source": "умова",
+      "canonical": "if",
+      "support": "runtime"
+    },
+    {
+      "source": "альтернатива",
+      "canonical": "else",
+      "support": "runtime"
+    },
+    {
+      "source": "вибір",
+      "canonical": "match",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "область",
+      "canonical": "region",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "сирий",
+      "canonical": "raw",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "арена",
+      "canonical": "arena",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "сигнал",
+      "canonical": "signal",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "асинхронно",
+      "canonical": "async",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "очікувати",
+      "canonical": "await",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "тест",
+      "canonical": "test",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "обчислити_під_час_компіляції",
+      "canonical": "comptime",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "потребує",
+      "canonical": "requires",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "гарантує",
+      "canonical": "ensures",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "небезпечний",
+      "canonical": "unsafe",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "зовнішній",
+      "canonical": "extern",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "де",
+      "canonical": "where",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "знищити",
+      "canonical": "drop",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "для_кожного",
+      "canonical": "for",
+      "support": "runtime"
+    },
+    {
+      "source": "перервати",
+      "canonical": "break",
+      "support": "runtime"
+    },
+    {
+      "source": "продовжити",
+      "canonical": "continue",
+      "support": "runtime"
+    },
+    {
+      "source": "відкласти",
+      "canonical": "defer",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "оголосити",
+      "canonical": "make",
+      "support": "runtime"
+    },
+    {
+      "source": "створити",
+      "canonical": "make",
+      "support": "runtime"
+    },
+    {
+      "source": "присвоїти",
+      "canonical": "change",
+      "support": "runtime"
+    },
+    {
+      "source": "оновити",
+      "canonical": "change",
+      "support": "runtime"
+    },
+    {
+      "source": "надрукувати",
+      "canonical": "emit",
+      "support": "runtime"
+    },
+    {
+      "source": "показати",
+      "canonical": "emit",
+      "support": "runtime"
+    },
+    {
+      "source": "коли",
+      "canonical": "when",
+      "support": "runtime"
+    },
+    {
+      "source": "кожен",
+      "canonical": "each",
+      "support": "runtime"
+    },
+    {
+      "source": "в",
+      "canonical": "in",
+      "support": "runtime"
+    },
+    {
+      "source": "повторювати",
+      "canonical": "loop",
+      "support": "runtime"
+    },
+    {
+      "source": "вірно",
+      "canonical": "true",
+      "support": "runtime"
+    },
+    {
+      "source": "неправда",
+      "canonical": "false",
+      "support": "runtime"
+    },
+    {
+      "source": "порожнеча",
+      "canonical": "nothing",
+      "support": "runtime"
+    },
+    {
+      "source": "чи",
+      "canonical": "or",
+      "support": "runtime"
+    },
+    {
+      "source": "імпортувати",
+      "canonical": "import",
+      "support": "runtime"
+    },
+    {
+      "source": "експортувати",
+      "canonical": "export",
+      "support": "runtime"
+    },
+    {
+      "source": "під_іменем",
+      "canonical": "as",
+      "support": "runtime"
+    },
+    {
+      "source": "пакунок",
+      "canonical": "module",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "відкритий",
+      "canonical": "pub",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "підпрограма",
+      "canonical": "fn",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "каркас",
+      "canonical": "struct",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "варіант",
+      "canonical": "enum",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "контракт",
+      "canonical": "trait",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "втілення",
+      "canonical": "impl",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "оголошення_типу",
+      "canonical": "type",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "незмінна",
+      "canonical": "const",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "визначення",
+      "canonical": "let",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "змінювана",
+      "canonical": "mut",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "повернути_з",
+      "canonical": "return",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "зіставлення",
+      "canonical": "match",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "контур",
+      "canonical": "region",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "необроблений",
+      "canonical": "raw",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "аренне_сховище",
+      "canonical": "arena",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "сигнальний_потік",
+      "canonical": "signal",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "асинхронний",
+      "canonical": "async",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "дочекатися",
+      "canonical": "await",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "випробування",
+      "canonical": "test",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "під_час_збирання",
+      "canonical": "comptime",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "передумова",
+      "canonical": "requires",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "постумова",
+      "canonical": "ensures",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "небезпечна_операція",
+      "canonical": "unsafe",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "зовнішній_модуль",
+      "canonical": "extern",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "обмеження",
+      "canonical": "where",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "звільнити",
+      "canonical": "drop",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "для_кожного_елемента",
+      "canonical": "for",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "вийти_з_циклу",
+      "canonical": "break",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "наступний_елемент",
+      "canonical": "continue",
+      "support": "lexical_reserved"
+    },
+    {
+      "source": "відкладена_дія",
+      "canonical": "defer",
+      "support": "lexical_reserved"
+    }
+  ],
+  "invariants": [
+    "All 102 KA spellings map one-to-one, in canonical meaning and maturity, to the 102 МОСТ manifest entries.",
+    "The paired profiles contain the same canonical token coverage and the same runtime versus lexical-reserved classification.",
+    "All aliases map only to existing canonical Reaper tokens; the parser, AST, type checker, semantic model, IR, runtime and ABI remain shared.",
+    "The canonical :: pipeline operator and numeric serialization are unchanged.",
+    "Lexical-reserved aliases do not imply parser, type-checker, code-generation or runtime support.",
+    "Aliases are exact matches only; there is no stemming, inflection guessing, transliteration or semantic synonym inference.",
+    "The .ka extension and Ukrainian locale are preserved, and original Unicode source spelling is retained."
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "schema": "mora.shell-layout.v1",
+  "version": 1,
+  "name": "Mora Native Shell",
+  "description": "Shared three-zone desktop composition for the VHS native workbench applications.",
+  "window": {
+    "minimum_width": 1120,
+    "minimum_height": 680
+  },
+  "topbar": {
+    "height": 52
+  },
+  "toolbar": {
+    "height": 44
+  },
+  "statusbar": {
+    "height": 28
+  },
+  "panels": {
+    "navigation": {
+      "minimum_width": 188,
+      "preferred_width": 224,
+      "maximum_width": 280
+    },
+    "workspace": {
+      "minimum_width": 520,
+      "weight": 5
+    },
+    "inspector": {
+      "minimum_width": 220,
+      "preferred_width": 256,
+      "maximum_width": 320
+    }
+  },
+  "responsive": {
+    "collapse_order": [
+      "inspector",
+      "navigation"
+    ],
+    "compact_below_width": 1120
+  },
+  "interaction": {
+    "minimum_target_px": 44,
+    "focus_ring_px": 2,
+    "reduced_motion_supported": true,
+    "keyboard_navigation": true
+  },
+  "palette": {
+    "page": "#070707",
+    "surface": "#111315",
+    "elevated": "#1A1C20",
+    "text": "#FFFFFF",
+    "secondary": "#E5E5E5",
+    "muted": "#A6A6A6",
+    "accent": "#FFD700",
+    "accent_hover": "#FFE45C",
+    "on_accent": "#070707",
+    "border": "#34373D",
+    "selection": "#332A00",
+    "success": "#2EAD68",
+    "warning": "#FFD700",
+    "danger": "#FF6B72",
+    "info": "#6CA8FF"
+  },
+  "security": {
+    "local_only": true,
+    "confirmation_required_for_external_actions": true,
+    "shell_interpolation": false
+  }
+}

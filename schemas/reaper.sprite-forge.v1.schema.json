@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/reaper.sprite-forge.v1.schema.json",
+  "title": "Reaper Unified Sprite Forge v1",
+  "description": "A bounded request to normalize multiple decoded RGBA8 images against one shared visual palette.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "references", "sources", "options"],
+  "properties": {
+    "schema": {
+      "const": "reaper.sprite-forge.v1"
+    },
+    "references": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "items": {
+        "$ref": "#/$defs/image"
+      }
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 128,
+      "items": {
+        "$ref": "#/$defs/image"
+      }
+    },
+    "options": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "canvas_width",
+        "canvas_height",
+        "fit_mode",
+        "filter",
+        "style_strength"
+      ],
+      "properties": {
+        "canvas_width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "canvas_height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "fit_mode": {
+          "enum": ["contain", "cover"]
+        },
+        "filter": {
+          "enum": ["nearest", "bilinear"]
+        },
+        "style_strength": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000,
+          "description": "Palette mapping blend, in permille. Zero preserves source RGB; 1000 maps fully to the shared palette."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_key",
+        "width",
+        "height",
+        "stride_bytes",
+        "pixel_format"
+      ],
+      "properties": {
+        "source_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "stride_bytes": {
+          "type": "integer",
+          "minimum": 4,
+          "description": "Bytes per source row. The host must ensure stride_bytes is at least width multiplied by four."
+        },
+        "pixel_format": {
+          "const": "rgba8"
+        }
+      }
+    }
+  }
+}

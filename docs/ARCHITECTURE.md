@@ -33,6 +33,8 @@ This map records ownership and evidence boundaries, not a claim that all listed 
 | Lexer | deterministic tokens and source spans |
 | Python parser/runtime | reference semantics, scopes, values, quotas |
 | Native C17 | token stream, expression AST, checked IR, limited lowering, read-only aggregate snapshot audit |
+| Seadlow | portable bit-parallel transforms, exact-range popcount and abstract grayscale raster bitplane encoding |
+| Polyflow | typed branch/merge/crossing/feedback relationships, stable dependency ordering and topology-preserving graph compaction |
 | Reaper Processor Kernel v1 | lifecycle/state control, bounded deterministic task scheduling, event replay, pulse counters, target contracts, DAG and table snapshots |
 | MOST | exact keyword canonicalization before the same parser |
 | QCS | independent hardware-domain syntax validation |
@@ -63,6 +65,10 @@ The Repository OS integration is a Reaper-owned semantic layer over versioned re
 - **PlanIR:** ordered declarative operations with explicit targets, dependencies, preconditions, postconditions, evidence and effects.
 - **Verification:** deterministic architecture ordering, contract/evidence validation, artifact provenance references, snapshot ancestry, lifecycle transitions and automatic approval policy gates.
 - **Ownership:** Pytyliki supplies bounded local repository inventory and evidence collection; DAK owns package storage, channels, publication, installation, updates and recovery execution.
+
+## Studio Adaptive Experience v1
+
+The Reaper-native policy module `frameworks/studio_adaptive_experience.rpr` defines 25 bounded interaction contracts and is consumed by `applications/studio_experience`. It covers transient/contextual surfaces, intent previews, visual/semantic projection, interaction telemetry policies, privacy-flow descriptors, whole-workspace restore previews, eco budgets and durable-WAL rollback preflight. The module is reference-runtime policy code: native rendering, physical sensors, haptics, device handoff, persistent snapshot/WAL storage and privileged inverse operations remain explicit host-adapter responsibilities. See [Studio Adaptive Experience v1](STUDIO_ADAPTIVE_EXPERIENCE_V1.md).
 
 ## Backend foundations v1
 

@@ -1,0 +1,114 @@
+import "../domains/semantic_vocabulary.rpr" as vocabulary
+
+make best := vocabulary["quality_terms"]()
+make billionaire := vocabulary["billionaire_terms"]()
+make anthem := vocabulary["anthem_terms"]()
+make material := vocabulary["material_terms"]()
+make code := vocabulary["code_terms"]()
+make span := vocabulary["span_terms"]()
+make ui := vocabulary["ui_terms"]()
+make builder := vocabulary["builder_terms"]()
+
+assert(vocabulary["vocabulary_catalog_valid"](), "all eight vocabulary groups must be valid")
+assert(vocabulary["vocabulary_catalog_report"]() == [true, "ok", 8, 160], "catalog report must count 8 groups and 160 terms")
+
+make expected_best := [
+    "Finest", "Finest-in-Class", "Superior", "Supreme", "Ultimate",
+    "Optimal", "Premier", "Preeminent", "Outstanding", "Excellent",
+    "Exceptional", "Unrivaled", "Unsurpassed", "Peerless", "Unmatched",
+    "Exemplary", "Top-Tier", "First-Rate", "World-Class", "Foremost"
+]
+make expected_billionaire := [
+    "Tycoon", "Magnate", "Mogul", "Plutocrat", "Business Titan",
+    "Wealth Baron", "Financial Magnate", "Industrialist", "Capitalist", "Business Mogul",
+    "Corporate Titan", "Media Mogul", "Property Tycoon", "Investment Magnate", "Business Baron",
+    "Wealthy Financier", "Empire Builder", "Ultra-Wealthy Individual", "High-Net-Worth Mogul", "Multi-Billionaire"
+]
+make expected_anthem := [
+    "Hymn", "Chant", "Ode", "Paean", "Ballad",
+    "Jingle", "Song", "Hymnal", "March", "Melody",
+    "Serenade", "Eulogy", "Panegyric", "Psalms", "Battle Cry",
+    "Victory Song", "Theme Song", "Signature Song", "Triumphal Hymn", "Inspirational Song"
+]
+make expected_material := [
+    "Substance", "Matter", "Content", "Fabric", "Textile",
+    "Cloth", "Raw Material", "Resources", "Supplies", "Components",
+    "Elements", "Ingredients", "Constituents", "Commodities", "Goods",
+    "Stock", "Medium", "Composition", "Feedstock", "Substrate"
+]
+make expected_code := [
+    "Source Code", "Program Code", "Computer Code", "Programming Code", "Software Code",
+    "Codebase", "Script", "Program", "Instructions", "Commands",
+    "Syntax", "Algorithm", "Machine Code", "Binary Code", "Assembly Code",
+    "Executable Code", "Source Text", "Coding Language", "Instruction Set", "Programming Script"
+]
+make expected_span := [
+    "Range", "Extent", "Stretch", "Duration", "Interval",
+    "Scope", "Reach", "Breadth", "Width", "Distance",
+    "Expanse", "Length", "Coverage", "Spread", "Scale",
+    "Amplitude", "Sweep", "Expansion", "Traverse", "Extension"
+]
+make expected_ui := [
+    "User Interface", "Graphical Interface", "Visual Interface", "Human-Computer Interface", "Interaction Layer",
+    "Control Panel", "Dashboard", "Frontend", "Presentation Layer", "Visual Framework",
+    "Interaction System", "Display Interface", "Operating Interface", "Navigation System", "Command Interface",
+    "Interface Layer", "User Experience Layer", "Visual Environment", "Interaction Framework", "Application Interface"
+]
+make expected_builder := [
+    "Constructor", "Creator", "Developer", "Maker", "Architect",
+    "Assembler", "Generator", "Designer", "Fabricator", "Producer",
+    "Manufacturer", "Engineer", "Craftsman", "Implementer", "Formulator",
+    "Configurator", "Composer", "Solution Architect", "Integrator", "System Architect"
+]
+
+assert(best == expected_best, "Best alternatives or ordering changed")
+assert(billionaire == expected_billionaire, "Billionaire alternatives or ordering changed")
+assert(anthem == expected_anthem, "Anthem alternatives or ordering changed")
+assert(material == expected_material, "Material alternatives or ordering changed")
+assert(code == expected_code, "Code alternatives or ordering changed")
+assert(span == expected_span, "SPAN alternatives or ordering changed")
+assert(ui == expected_ui, "UI alternatives or ordering changed")
+assert(builder == expected_builder, "Builder alternatives or ordering changed")
+
+assert(vocabulary["vocabulary_terms"]("unknown") == [], "unknown group must return an empty list")
+assert(vocabulary["vocabulary_group"]("unknown") == nothing, "unknown group must return nothing")
+assert(vocabulary["vocabulary_term"]("best", 1) == "Finest", "term ordinals are one-based")
+assert(vocabulary["vocabulary_term"]("best", 20) == "Foremost", "last term lookup failed")
+assert(vocabulary["vocabulary_term"]("best", 0) == nothing, "zero ordinal must be rejected")
+assert(vocabulary["vocabulary_term"]("best", 21) == nothing, "out-of-range ordinal must be rejected")
+assert(vocabulary["vocabulary_term"]("best", 1.5) == nothing, "fractional ordinal must be rejected")
+
+assert(vocabulary["vocabulary_has_exact"]("code", "Codebase"), "exact membership lookup failed")
+assert(not vocabulary["vocabulary_has_exact"]("code", "codebase"), "exact lookup must remain case-sensitive")
+assert(not vocabulary["vocabulary_has_exact"]("unknown", "Codebase"), "unknown groups cannot match terms")
+
+make material_hit := vocabulary["vocabulary_find_exact"]("Resources")
+assert(size(material_hit) == 1, "duplicate Resources entries must not exist")
+assert(material_hit[0][0] == "material", "exact lookup returned the wrong group")
+make builder_hit := vocabulary["vocabulary_find_exact"]("Constructor")
+assert(size(builder_hit) == 1, "duplicate Constructor entries must not exist")
+assert(builder_hit[0][0] == "builder", "builder exact lookup returned the wrong group")
+assert(builder_hit[0][1] == 1, "builder exact lookup returned the wrong ordinal")
+assert(size(vocabulary["vocabulary_find_exact"]("solution architect")) == 0, "exact lookup must not case-fold")
+assert(vocabulary["vocabulary_find_exact"](42) == [], "non-text exact query must return no matches")
+
+make nineteen_terms := [
+    "01", "02", "03", "04", "05", "06", "07", "08", "09", "10",
+    "11", "12", "13", "14", "15", "16", "17", "18", "19"
+]
+make duplicate_terms := [
+    "01", "02", "03", "04", "05", "06", "07", "08", "09", "10",
+    "11", "12", "13", "14", "15", "16", "17", "18", "19", "01"
+]
+make blank_terms := [
+    "", "02", "03", "04", "05", "06", "07", "08", "09", "10",
+    "11", "12", "13", "14", "15", "16", "17", "18", "19", "20"
+]
+
+assert(not vocabulary["vocabulary_column_valid"](nineteen_terms), "nineteen terms must be rejected")
+assert(not vocabulary["vocabulary_column_valid"](duplicate_terms), "duplicate terms must be rejected")
+assert(not vocabulary["vocabulary_column_valid"](blank_terms), "blank terms must be rejected")
+assert(not vocabulary["vocabulary_column_valid"]("not-a-column"), "non-list input must be rejected")
+assert(not vocabulary["vocabulary_column_valid"](["valid", 7]), "non-text entries must be rejected")
+
+emit "REAPER_SEMANTIC_VOCABULARY_V1:PASS"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify complete DABI64 Reaper source can become a DuckOS-marked ELF object."""
+"""Verify complete DABI64 Reaper source can become a DAK-marked ELF object."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ def main() -> int:
             str(args.compiler),
             "--emit-asm",
             "--target",
-            "duckos-dabi64-v1",
+            "dak-dabi64-v1",
             str(args.source),
             "-o",
             str(assembly),
@@ -55,9 +55,9 @@ def main() -> int:
         if data[:4] != b"\x7fELF" or data[4] != 2 or data[5] != 1:
             raise RuntimeError("expected an ELF64 little-endian object")
         if data[7] != 0xD5:
-            raise RuntimeError(f"wrong DuckOS EI_OSABI marker: 0x{data[7]:02x}")
+            raise RuntimeError(f"wrong DAK EI_OSABI marker: 0x{data[7]:02x}")
 
-    print("DuckOS object smoke: complete DABI64 program assembled to ELF64 ET_REL")
+    print("DAK object smoke: complete DABI64 program assembled to ELF64 ET_REL")
     return 0
 
 

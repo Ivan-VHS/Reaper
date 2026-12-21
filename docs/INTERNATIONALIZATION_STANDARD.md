@@ -52,7 +52,7 @@ Reaper's source language is not translated when the UI language changes. Keyword
 
 | Project | Native integration contract |
 |---|---|
-| DuckOS | Reaper-owned native locale service; Mora host shell uses browser `Intl` and the same catalog ids |
+| DAK | Reaper-owned native locale service; Mora host shell uses browser `Intl` and the same catalog ids |
 | Reaper | Locale-aware diagnostics/editor UI; language grammar, canonical IR, ABI and diagnostics codes remain stable |
 | Pytyliki | UTF-8 C11 core; explicit UTF-16 Win32 boundary; locale-neutral CLI and JSON |
 | VentuSample | Qt 6 `QLocale`/`QTranslator`; real-time audio and preset serialization remain locale-neutral |
