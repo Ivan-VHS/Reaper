@@ -168,16 +168,14 @@ class ReaperStudio(tk.Tk):
         style.configure("Toolbar.TButton", padding=(14, 14), focusthickness=3)
 
     def _build_brand_strip(self) -> None:
-        """Use a restrained Reaper blue identity rule; red is reserved for warnings."""
-        strip = tk.Frame(
-            self,
-            height=3,
-            background="#0039A6",
-            bd=0,
-            highlightthickness=0,
-        )
+        """Paint the shared black-white-yellow identity without changing editor layout."""
+        strip = tk.Frame(self, height=5, bd=0, highlightthickness=0)
         strip.pack(fill="x")
         strip.pack_propagate(False)
+        for color in ("#0A0A0A", "#FFE600", "#FFFFFF"):
+            tk.Frame(strip, background=color, bd=0, highlightthickness=0).pack(
+                side="left", fill="both", expand=True
+            )
 
     def _build_menu(self) -> None:
         menu = tk.Menu(self)

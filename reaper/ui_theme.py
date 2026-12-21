@@ -277,9 +277,9 @@ def _load_theme(app_key: str) -> str:
     try:
         payload = json.loads(_settings_path(app_key).read_text(encoding="utf-8"))
         theme = payload.get("theme") if isinstance(payload, dict) else None
-        return theme if theme in PALETTES else "night"
+        return theme if theme in PALETTES else "light"
     except (OSError, ValueError, TypeError):
-        return "night"
+        return "light"
 
 
 def _write_ui_settings(app_key: str, payload: dict[str, object]) -> None:
