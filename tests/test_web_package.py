@@ -59,6 +59,8 @@ class WebPackageTests(unittest.TestCase):
             self.assertIn("bootstrap", manifest)
             self.assertIn("styles", manifest)
             self.assertEqual(manifest["bootstrap"]["path"], "reaper_web_bootstrap.js")
+            bootstrap_bytes = (output_dir / manifest["bootstrap"]["path"]).read_bytes()
+            self.assertEqual(manifest["bootstrap"]["sha256"], hashlib.sha256(bootstrap_bytes).hexdigest())
 
     def test_generated_browser_package_uses_runtime_sources_only(self) -> None:
         with tempfile.TemporaryDirectory(prefix="reaper-web-host-") as temporary:
@@ -80,6 +82,8 @@ class WebPackageTests(unittest.TestCase):
             bootstrap = (output_dir / "reaper_web_bootstrap.js").read_text(encoding="utf-8")
             self.assertIn("reaper.web.render-plan.v1", bootstrap)
             self.assertIn("reaper:action", bootstrap)
+            self.assertIn("crypto.subtle.digest", bootstrap)
+            self.assertIn("application origin", bootstrap)
             self.assertNotIn("innerHTML", bootstrap)
             self.assertNotIn("eval(", bootstrap)
 
