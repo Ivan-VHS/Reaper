@@ -1,3 +1,29 @@
+# Reaper standard-library entry points
+
+## BUA — the unified language/runtime base
+
+New general-purpose Reaper code should import BUA once and select the domain it needs:
+
+```reaper
+import "stdlib/bua.rpr" as bua
+
+make value := bua["language"]["language_checked_add"](120, 10, 8, false)
+make quota_ok := bua["memory"]["memory_quota_valid"]([100, 8, 1024, 4096])
+make queue_ok := bua["concurrency"]["concurrency_queue_admit"](3, 1, 4)
+
+emit value
+emit quota_ok
+emit queue_ok
+```
+
+BUA exposes twelve domain modules, all 66 sequential foundation profiles, a canonical Result shape,
+checked fixed-width arithmetic and facades over the existing package, graph, lifecycle, resource,
+locale, target, effect, diagnostic and release providers. Importing BUA does not grant filesystem,
+network, process, clock or device capabilities. Legacy provider modules remain available during
+migration; use domain_module or legacy_domain_module to resolve older names.
+
+See docs/BUA_UNIFIED_ARCHITECTURE_V1.md for the source map, C17 umbrella header and retirement gates.
+
 # Reaper framework standard-library facade
 
 The `stdlib/` directory contains explicitly imported Reaper modules. These modules do not create a second runtime, grant host privileges or hide module loading. Each module reports only its implemented source-level operations; platform and compiler features continue to require their own explicit host/compiler contracts.
