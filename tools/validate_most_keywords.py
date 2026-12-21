@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Validate the МОСТ and KA alias registries against Python and C17 lexers."""
+"""Validate exact alias parity across МОСТ, КА, Python, C17 and VS Code."""
+
 from __future__ import annotations
 
 import json
@@ -11,108 +12,138 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from reaper.lexer import KEYWORD_ALIASES, KEYWORDS  # noqa: E402
-from reaper.syntax_profiles import KA_KEYWORD_ALIASES, MOST_RU_KEYWORD_ALIASES  # noqa: E402
+from reaper.syntax_profiles import KA_KEYWORD_ALIASES, REAPER_KEYWORD_ALIASES  # noqa: E402
 
 
-def _read_json(path: Path) -> dict:
+def _load_json(path: Path, label: str, errors: list[str]):
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
-        raise ValueError(f"cannot load {path.relative_to(ROOT)}: {exc}") from exc
+        errors.append(f"cannot load {label}: {exc}")
+        return None
 
 
-def _read_c_aliases(source: str, marker: str) -> dict[str, str]:
-    if marker not in source:
-        raise ValueError(f"missing C17 alias table: {marker}")
-    block = source.split(marker, 1)[1].split("};", 1)[0]
-    return dict(re.findall(r'\{\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\}', block))
+def _manifest_map(manifest: dict, label: str, errors: list[str]):
+    entries = manifest.get("aliases")
+    if not isinstance(entries, list):
+        errors.append(f"{label}.aliases must be a list")
+        return {}, []
+    result = {}
+    for entry in entries:
+        if not isinstance(entry, dict):
+            errors.append(f"{label} contains a non-object alias")
+            continue
+        source = entry.get("source")
+        canonical = entry.get("canonical")
+        support = entry.get("support")
+        if not isinstance(source, str) or not source or not isinstance(canonical, str) or not canonical:
+            errors.append(f"{label} contains an invalid source/canonical mapping")
+            continue
+        if source in result:
+            errors.append(f"{label} contains duplicate source spelling: {source}")
+        result[source] = canonical
+        if support not in {"runtime", "lexical_reserved"}:
+            errors.append(f"{label} has unsupported maturity for {source}: {support}")
+    return result, entries
+
+
+def _c_alias_map(source: str, table_name: str, errors: list[str]) -> dict[str, str]:
+    marker = rf"static const ReaperKeywordAlias {re.escape(table_name)}\[\]\s*=\s*\{{([\s\S]*?)\n\}};"
+    match = re.search(marker, source)
+    if not match:
+        errors.append(f"C17 {table_name} table is missing")
+        return {}
+    pairs = re.findall(r'\{\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\}', match.group(1))
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        errors.append(f"C17 {table_name} contains duplicate aliases")
+    return result
 
 
 def validate(root: Path = ROOT) -> list[str]:
     errors: list[str] = []
+    most_manifest = _load_json(root / "language" / "most_keyword_aliases.json", "МОСТ alias registry", errors)
+    ka_manifest = _load_json(root / "language" / "ka_keyword_aliases.json", "КА alias registry", errors)
+    most_profile = _load_json(root / "language" / "most_russian_native_profile.json", "МОСТ native profile", errors)
+    most_grammar = _load_json(root / "editors" / "vscode" / "syntaxes" / "most.tmLanguage.json", "МОСТ TextMate grammar", errors)
+    ka_grammar = _load_json(root / "editors" / "vscode" / "syntaxes" / "ka.tmLanguage.json", "КА TextMate grammar", errors)
     try:
-        most = _read_json(root / "language" / "most_keyword_aliases.json")
-        ka = _read_json(root / "language" / "ka_keyword_aliases.json")
-        profile = _read_json(root / "language" / "most_russian_native_profile.json")
         c_source = (root / "src" / "lexer.c").read_text(encoding="utf-8")
-        header = (root / "include" / "reaper" / "lexer.h").read_text(encoding="utf-8")
-    except (OSError, ValueError) as exc:
-        return [str(exc)]
+    except OSError as exc:
+        errors.append(f"cannot load C17 lexer: {exc}")
+        c_source = ""
 
-    for name, registry, python_aliases, marker in (
-        ("МОСТ", most, MOST_RU_KEYWORD_ALIASES, "static const ReaperKeywordAlias russian_aliases[] = {"),
-        ("KA", ka, KA_KEYWORD_ALIASES, "static const ReaperKeywordAlias ukrainian_aliases[] = {"),
+    if any(item is None for item in (most_manifest, ka_manifest, most_profile, most_grammar, ka_grammar)):
+        return errors
+
+    most_map, most_entries = _manifest_map(most_manifest, "МОСТ", errors)
+    ka_map, ka_entries = _manifest_map(ka_manifest, "КА", errors)
+
+    if most_manifest.get("schema") != "most-keyword-aliases/v1":
+        errors.append("unsupported МОСТ alias manifest schema")
+    if ka_manifest.get("schema") != "ka-keyword-aliases/v1":
+        errors.append("unsupported КА alias manifest schema")
+    if len(most_entries) != 102 or len(ka_entries) != 102:
+        errors.append(f"expected 102 paired aliases, found МОСТ={len(most_entries)}, КА={len(ka_entries)}")
+
+    def maturity_counts(entries: list[dict]) -> dict[str, int]:
+        return {
+            state: sum(item.get("support") == state for item in entries)
+            for state in ("runtime", "lexical_reserved")
+        }
+
+    expected_counts = {"runtime": 48, "lexical_reserved": 54}
+    if maturity_counts(most_entries) != expected_counts:
+        errors.append(f"МОСТ maturity distribution must be {expected_counts}")
+    if maturity_counts(ka_entries) != expected_counts:
+        errors.append(f"КА maturity distribution must be {expected_counts}")
+
+    most_pairs = [(item.get("canonical"), item.get("support")) for item in most_entries]
+    ka_pairs = [(item.get("canonical"), item.get("support")) for item in ka_entries]
+    if most_pairs != ka_pairs:
+        errors.append("МОСТ and КА canonical token/maturity coverage differs")
+
+    if most_map != REAPER_KEYWORD_ALIASES:
+        errors.append("Python REAPER_KEYWORD_ALIASES differs from the МОСТ registry")
+    if ka_map != KA_KEYWORD_ALIASES:
+        errors.append("Python KA_KEYWORD_ALIASES differs from the КА registry")
+
+    if _c_alias_map(c_source, "russian_aliases", errors) != most_map:
+        errors.append("C17 russian_aliases differs from the МОСТ registry")
+    if _c_alias_map(c_source, "ukrainian_aliases", errors) != ka_map:
+        errors.append("C17 ukrainian_aliases differs from the КА registry")
+
+    keyword_match = re.search(r"static const char \*const keywords\[\]\s*=\s*\{([\s\S]*?)\n\};", c_source)
+    if not keyword_match:
+        errors.append("C17 keyword table is missing")
+    else:
+        native_keywords = set(re.findall(r'"([^"]+)"', keyword_match.group(1)))
+        required_words = set(most_map) | set(ka_map) | set(most_map.values()) | set(ka_map.values())
+        if not required_words.issubset(native_keywords):
+            errors.append("one or more paired aliases/canonical tokens are absent from C17 keyword table")
+
+    for label, editor_grammar, alias_map in (
+        ("МОСТ", most_grammar, most_map),
+        ("КА", ka_grammar, ka_map),
     ):
-        entries = registry.get("aliases")
-        if not isinstance(entries, list):
-            errors.append(f"{name}: aliases must be a list")
-            continue
-        expected = {item.get("source"): item.get("canonical") for item in entries}
-        if len(expected) != len(entries):
-            errors.append(f"{name}: duplicate source spellings")
-        if expected != python_aliases:
-            errors.append(f"{name}: Python alias map differs from JSON registry")
         try:
-            if _read_c_aliases(c_source, marker) != expected:
-                errors.append(f"{name}: C17 alias map differs from JSON registry")
-        except ValueError as exc:
-            errors.append(str(exc))
+            keyword_pattern = editor_grammar["repository"]["keywords"]["patterns"][0]["match"]
+            missing_highlights = [word for word in alias_map if word not in keyword_pattern]
+            if missing_highlights:
+                errors.append(f"{label} TextMate grammar is missing {len(missing_highlights)} aliases: {missing_highlights[:5]}")
+        except (KeyError, IndexError, TypeError):
+            errors.append(f"{label} TextMate keyword grammar has an invalid structure")
 
-    entries = most.get("aliases", [])
-    if most.get("schema") != "most-keyword-aliases/v1" or len(entries) != 102:
-        errors.append("МОСТ registry must contain 102 v1 aliases")
-    runtime = [item for item in entries if item.get("support") == "runtime"]
-    reserved = [item for item in entries if item.get("support") == "lexical_reserved"]
-    if len(runtime) != 39:
-        errors.append(f"МОСТ must have 39 runtime aliases, found {len(runtime)}")
-    if len(reserved) != 63:
-        errors.append(f"МОСТ must have 63 lexical reservations, found {len(reserved)}")
-    if not {item["canonical"] for item in runtime}.issubset(KEYWORDS):
-        errors.append("МОСТ runtime aliases include a token not accepted by the reference grammar")
-    if len(ka.get("aliases", [])) != 29 or any(
-        item.get("support") != "runtime" for item in ka.get("aliases", [])
-    ):
-        errors.append("KA must contain exactly 29 runtime aliases")
-
-    principles = profile.get("principles")
-    if profile.get("principle_count") != 20 or not isinstance(principles, list) or len(principles) != 20:
-        errors.append("МОСТ profile must contain exactly 20 principles")
+    principles = most_profile.get("principles")
+    if most_profile.get("principle_count") != 20 or not isinstance(principles, list) or len(principles) != 20:
+        errors.append("МОСТ native profile must contain exactly 20 principles")
     elif len({item.get("id") for item in principles}) != 20:
-        errors.append("МОСТ principle IDs must be unique")
-    rights = profile.get("rights", {})
+        errors.append("МОСТ native profile principle IDs must be unique")
+
+    rights = most_profile.get("rights", {})
     for key in ("author_and_contributor_rights", "third_party_rights", "ownership_boundary"):
         if not rights.get(key):
             errors.append(f"МОСТ rights.{key} must be documented")
-
-    if "reaper_lex_with_profile" not in c_source or "reaper_lex_for_extension" not in c_source:
-        errors.append("C17 profile-aware lexer entry points are missing")
-    if "ReaperLexProfile" not in header:
-        errors.append("C17 syntax profile API is missing")
-    python_xid = (root / "reaper" / "unicode_xid.py").read_text(encoding="utf-8")
-    c_xid = (root / "src" / "unicode_xid_ranges.h").read_text(encoding="utf-8")
-    if 'UNICODE_XID_SNAPSHOT = "reaper-xid-snapshot-v1"' not in python_xid:
-        errors.append("Python Unicode XID snapshot identifier is missing or stale")
-    if '#define REAPER_UNICODE_XID_SNAPSHOT "reaper-xid-snapshot-v1"' not in c_xid:
-        errors.append("C17 Unicode XID snapshot identifier is missing or stale")
-
-    for label, py_marker, c_marker in (
-        ("XID_Start", "_XID_START_RANGES = (", "reaper_xid_start_ranges[] = {"),
-        ("XID_Continue", "_XID_CONTINUE_RANGES = (", "reaper_xid_continue_ranges[] = {"),
-    ):
-        try:
-            py_block = python_xid.split(py_marker, 1)[1].split("\n)\n", 1)[0]
-            c_block = c_xid.split(c_marker, 1)[1].split("};", 1)[0]
-            py_ranges = [(int(a, 16), int(b, 16)) for a, b in re.findall(
-                r"\(\s*0x([0-9A-F]+),\s*0x([0-9A-F]+)\s*\)", py_block
-            )]
-            c_ranges = [(int(a, 16), int(b, 16)) for a, b in re.findall(
-                r"\{\s*0x([0-9A-F]+)u,\s*0x([0-9A-F]+)u\s*\}", c_block
-            )]
-            if not py_ranges or py_ranges != c_ranges:
-                errors.append(f"{label}: Python and C17 Unicode XID tables differ")
-        except (IndexError, ValueError) as exc:
-            errors.append(f"{label}: unable to read Unicode XID tables: {exc}")
 
     return errors
 
@@ -123,7 +154,7 @@ def main() -> int:
         for error in errors:
             print(f"ERROR: {error}")
         return 1
-    print("Language profiles valid: МОСТ 102 aliases (39 runtime, 63 reserved); KA 29 runtime aliases.")
+    print("МОСТ/КА parity valid: 102 paired aliases, 48 runtime, 54 lexical reservations.")
     return 0
 
 

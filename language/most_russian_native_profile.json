@@ -2,7 +2,7 @@
   "schema": "most-russian-native-profile/v1",
   "language": "МОСТ",
   "canonical_core": "REAPER",
-  "version": "1.0.0",
+  "version": "0.5.0",
   "principle_count": 20,
   "status_legend": {
     "implemented": "Executable behavior and tests exist.",
@@ -17,8 +17,8 @@
       "status": "implemented",
       "acceptance": [
         "102 curated exact Russian spellings are recorded in the versioned registry",
-        "39 aliases execute through the current Reaper reference grammar",
-        "63 additional aliases are lexically reserved and do not imply parser or runtime support"
+        "48 aliases execute through the current Reaper reference grammar",
+        "54 additional aliases are lexically reserved and do not imply parser or runtime support"
       ]
     },
     {
@@ -70,8 +70,8 @@
       "contract": "Формальная грамматика одна; новые формы принимаются только после описания соответствия и тестов.",
       "status": "partial",
       "acceptance": [
-        "39 Russian aliases map to constructs accepted by the current reference grammar",
-        "63 extended aliases are lexical reservations only",
+        "48 Russian aliases map to constructs accepted by the current reference grammar",
+        "54 extended aliases are lexical reservations only",
         "LITHOS profile adds no competing grammar or operator precedence"
       ]
     },
