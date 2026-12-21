@@ -1,34 +1,41 @@
-name: Reaper Hardware Workspace v1
+name: Reaper Linux UIO Physical MMIO
 
 on:
   push:
     branches: [main, "feat/**", "integration/**"]
     paths:
-      - "selfhost/hardware_workspace.rpr"
-      - "tests/hardware_workspace_conformance.rpr"
-      - "tests/test_hardware_workspace.py"
+      - "include/reaper/hardware.h"
+      - "include/reaper/hardware_uio.h"
+      - "src/hardware.c"
+      - "src/hardware_uio.c"
+      - "tests/test_hardware.c"
+      - "tests/test_hardware_uio.c"
+      - "CMakeLists.txt"
       - ".github/workflows/hardware-workspace.yml"
   pull_request:
     paths:
-      - "selfhost/hardware_workspace.rpr"
-      - "tests/hardware_workspace_conformance.rpr"
-      - "tests/test_hardware_workspace.py"
+      - "include/reaper/hardware.h"
+      - "include/reaper/hardware_uio.h"
+      - "src/hardware.c"
+      - "src/hardware_uio.c"
+      - "tests/test_hardware.c"
+      - "tests/test_hardware_uio.c"
+      - "CMakeLists.txt"
       - ".github/workflows/hardware-workspace.yml"
 
 permissions:
   contents: read
 
 jobs:
-  conformance:
-    name: Execute Reaper hardware contracts
+  linux-uio:
+    name: Build and test Linux physical MMIO transport
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Compile the hardware test harness
-        run: python -m py_compile tests/test_hardware_workspace.py
-      - name: Execute Reaper-native hardware contract fixtures
-        run: python -m unittest tests.test_hardware_workspace -v
+      - name: Configure native C17 build and UIO tests
+        run: cmake -S . -B build-uio -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON
+      - name: Build UIO backend and checked MMIO tests
+        run: cmake --build build-uio --parallel --target reaper-hardware-tests reaper-hardware-uio-tests
+      - name: Execute fake-bus and file-backed physical MMIO tests
+        run: ctest --test-dir build-uio --output-on-failure -R '^native-hardware(-uio)?$'
