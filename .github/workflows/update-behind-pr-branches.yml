@@ -3,7 +3,12 @@ name: Update Behind Pull Request Branches
 on:
   push:
     branches: [main]
-  push:
+    paths:
+      - ".github/workflows/update-behind-pr-branches.yml"
+      - ".github/auto-merge-omega-policy.v1.json"
+  schedule:
+    - cron: "*/10 * * * *"
+  pull_request_target:
     branches: [main]
   schedule:
     - cron: "*/5 * * * *"
@@ -17,7 +22,7 @@ permissions:
 
 concurrency:
   group: update-behind-pr-branches-${{ github.repository }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   update:

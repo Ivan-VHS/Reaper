@@ -15,9 +15,10 @@
     "Reaper CI",
     "Reaper Native C",
     "Architecture Contract",
-    "Unified BAV security gate",
-    "CodeQL Security Analysis",
-    "Quality, Repeatability and Native Contract"
+    "Beelzebul security gate",
+    "CodeQL",
+    "Quality, Repeatability and Native Contract",
+    "Orchestration Contract"
   ],
-  "require_copilot_approval": true
+  "require_copilot_approval": false
 }

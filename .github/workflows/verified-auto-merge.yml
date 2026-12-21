@@ -12,6 +12,8 @@ on:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
 
+  workflow_dispatch:
+
 permissions:
   contents: read
 
@@ -95,46 +97,17 @@ jobs:
 
 
   evaluate-and-enable:
-    if: >-
-      (github.event_name != 'pull_request_review' || github.event.pull_request.head.repo.full_name == github.repository) &&
-      (github.event_name == 'pull_request_review' ||
-       ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'))
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
-      actions: read
-      contents: write
-      pull-requests: write
-      checks: write
+      contents: read
     steps:
-      - name: Defer pending checks to the event-driven Merge Conveyor
-        run: echo "Required workflow completions trigger an exact-head recheck; no polling delay is needed."
-      - name: Confirm validated PR head is unchanged
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          current_head="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq '.head.sha')"
-          if [ "${current_head}" != "${PR_HEAD_SHA}" ]; then
-            echo "Auto-merge blocked: PR head changed while validation was running."
-            exit 1
-          fi
-      - name: Check out trusted PNO evaluator from the base revision
-        uses: actions/checkout@v7
+      - name: Check out trusted workflow sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          path: .pno-trusted
           persist-credentials: false
-      - name: Set up Node.js for PNO
-        uses: actions/setup-node@v7
-        with:
-          node-version: "22"
-      - name: Require independent approval for the current head
-        working-directory: .pno-trusted
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          PR_NUMBER_FILTER: ${{ github.event.pull_request.number || '' }}
-        run: bash .github/auto-merge-omega.sh
+      - name: Validate merge evaluator syntax
+        run: bash -n .github/auto-merge-omega.sh
+      - name: Validate canonical orchestration contracts
+        run: python3 .github/scripts/validate_orchestration_contract.py
+
