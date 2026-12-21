@@ -51,6 +51,8 @@ class RuntimeCall:
 _RUNTIME_CALLS = (
     RuntimeCall("i64.add", (NativeType.I64, NativeType.I64), NativeType.I64, "rpr_add", Effect.PURE, (Ownership.SCALAR, Ownership.SCALAR), Ownership.SCALAR),
     RuntimeCall("i64.sub", (NativeType.I64, NativeType.I64), NativeType.I64, "rpr_sub", Effect.PURE, (Ownership.SCALAR, Ownership.SCALAR), Ownership.SCALAR),
+    RuntimeCall("i64.zero_balance", (NativeType.I64, NativeType.I64), NativeType.I64, "rpr_zero_balance", Effect.PURE, (Ownership.SCALAR, Ownership.SCALAR), Ownership.SCALAR),
+    RuntimeCall("i64.double_dash", (NativeType.I64, NativeType.I64), NativeType.I64, "rpr_double_dash", Effect.PURE, (Ownership.SCALAR, Ownership.SCALAR), Ownership.SCALAR),
     RuntimeCall("i64.mul", (NativeType.I64, NativeType.I64), NativeType.I64, "rpr_mul", Effect.PURE, (Ownership.SCALAR, Ownership.SCALAR), Ownership.SCALAR),
     RuntimeCall("i64.floor_div", (NativeType.I64, NativeType.I64), NativeType.I64, "rpr_floor_div", Effect.PURE, (Ownership.SCALAR, Ownership.SCALAR), Ownership.SCALAR),
     RuntimeCall("i64.mod", (NativeType.I64, NativeType.I64), NativeType.I64, "rpr_mod", Effect.PURE, (Ownership.SCALAR, Ownership.SCALAR), Ownership.SCALAR),

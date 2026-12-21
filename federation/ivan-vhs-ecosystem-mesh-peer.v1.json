@@ -1,0 +1,163 @@
+{
+  "$schema": "https://github.com/Ivan-VHS/DAK/blob/main/schemas/ivan-vhs-ecosystem-mesh-peer.v1.schema.json",
+  "schema": "ivan-vhs.ecosystem-mesh-peer.v1",
+  "version": 1,
+  "project": {
+    "id": "reaper",
+    "repository": "Ivan-VHS/Reaper",
+    "role": "Flow-first systems language, semantic core, compiler/runtime contracts and developer tooling",
+    "ownership": "Reaper owns its source syntax, semantics, conformance corpus, compiler/runtime and language tooling."
+  },
+  "exports": [
+    {
+      "id": "reaper.semantic-core",
+      "description": "Normative language semantics and supported source forms",
+      "reference": "docs/REAPER_SEMANTIC_CORE_V1.md"
+    },
+    {
+      "id": "reaper.diagnostics",
+      "description": "Structured source-aware diagnostics and developer-tool contracts",
+      "reference": "docs/ARCHITECTURE.md"
+    },
+    {
+      "id": "reaper.backend-profile",
+      "description": "Backend capability and conformance scope; partial backends remain explicitly partial",
+      "reference": "docs/COMPILER_PIPELINE_V1.md"
+    }
+  ],
+  "imports_from_peers": [
+    {
+      "peer": "dak",
+      "capability": "Host target/profile and user-space capability boundary",
+      "channel": "Pinned source + local user-space handoff",
+      "status": "specified_not_runtime_certified"
+    },
+    {
+      "peer": "pytyliki",
+      "capability": "Processor-target profiles and native ABI evidence",
+      "channel": "Versioned contracts + C ABI",
+      "status": "specified_not_runtime_certified"
+    },
+    {
+      "peer": "oplague",
+      "capability": "Device/package evidence records for policy review",
+      "channel": "Reaper source contract + versioned report",
+      "status": "specified_not_runtime_certified"
+    },
+    {
+      "peer": "ventusample",
+      "capability": "Deterministic render fixtures and pack-manifest examples",
+      "channel": "Versioned artifact exchange",
+      "status": "specified_not_runtime_certified"
+    },
+    {
+      "peer": "kaskad",
+      "capability": "Claim references, mathematical preconditions and reference vectors",
+      "channel": "Typed research/evidence references",
+      "status": "specified_not_runtime_certified"
+    },
+    {
+      "peer": "ynifed",
+      "capability": "Decision snapshots, alternatives and accepted rationale",
+      "channel": "Local source binding",
+      "status": "specified_not_runtime_certified"
+    },
+    {
+      "peer": "memento",
+      "capability": "User-created reminder/task projections and status references",
+      "channel": "Local artifact/panel handoff",
+      "status": "specified_not_runtime_certified"
+    }
+  ],
+  "peer_links": [
+    {
+      "peer": "dak",
+      "this_to_peer": "Language semantic contracts, diagnostics and explicitly invoked developer tools",
+      "peer_to_this": "Host target/profile and user-space capability boundary",
+      "channel": "Pinned source + local user-space handoff",
+      "status": "specified_not_runtime_certified",
+      "guardrails": [
+        "No peer code is loaded into the Duck kernel; reference/runtime capability is checked per exact revision."
+      ]
+    },
+    {
+      "peer": "pytyliki",
+      "this_to_peer": "Semantic/diagnostic contract references for supported source slices",
+      "peer_to_this": "Processor-target profiles and native ABI evidence",
+      "channel": "Versioned contracts + C ABI",
+      "status": "specified_not_runtime_certified",
+      "guardrails": [
+        "No assumption that unverified backends or inspected code are executable."
+      ]
+    },
+    {
+      "peer": "oplague",
+      "this_to_peer": "Typed read-only inspection policies and parser/diagnostic references",
+      "peer_to_this": "Device/package evidence records for policy review",
+      "channel": "Reaper source contract + versioned report",
+      "status": "specified_not_runtime_certified",
+      "guardrails": [
+        "No package payload execution or privilege escalation."
+      ]
+    },
+    {
+      "peer": "ventusample",
+      "this_to_peer": "Typed metadata/contract references for supported audio-script slices",
+      "peer_to_this": "Deterministic render fixtures and pack-manifest examples",
+      "channel": "Versioned artifact exchange",
+      "status": "specified_not_runtime_certified",
+      "guardrails": [
+        "No claim of .vas execution or compiler parity beyond verified conformance."
+      ]
+    },
+    {
+      "peer": "kaskad",
+      "this_to_peer": "Semantic definitions, IR models and explicit proof obligations",
+      "peer_to_this": "Claim references, mathematical preconditions and reference vectors",
+      "channel": "Typed research/evidence references",
+      "status": "specified_not_runtime_certified",
+      "guardrails": [
+        "A test or compiler check is not elevated to a mathematical proof."
+      ]
+    },
+    {
+      "peer": "ynifed",
+      "this_to_peer": "Source spans, diagnostic IDs and change-context references",
+      "peer_to_this": "Decision snapshots, alternatives and accepted rationale",
+      "channel": "Local source binding",
+      "status": "specified_not_runtime_certified",
+      "guardrails": [
+        "Ynifed remains authoritative for decision lifecycle."
+      ]
+    },
+    {
+      "peer": "memento",
+      "this_to_peer": "Source-linked task references and validation outcomes",
+      "peer_to_this": "User-created reminder/task projections and status references",
+      "channel": "Local artifact/panel handoff",
+      "status": "specified_not_runtime_certified",
+      "guardrails": [
+        "No automatic execution of tasks or hidden source mutation."
+      ]
+    }
+  ],
+  "global_guardrails": [
+    "This repository remains the authority for its own implementation, contract, data and release.",
+    "Exchange only versioned, provenance-bearing artifacts or explicitly invoked local calls.",
+    "No hidden polling, background network access or implicit remote synchronization.",
+    "No peer payload execution; user-space invocation and privilege checks remain local to the owning product.",
+    "Untrusted package/device data is read-only and resource-bounded.",
+    "Audio generation and DSP implementation are owned only by VentuSample.",
+    "Kaskad proof, axiom and claim-state changes remain exclusively Kaskad-owned."
+  ],
+  "verification": {
+    "contract_status": "specified",
+    "runtime_status": "not_verified",
+    "required_before_runtime_claim": [
+      "Owner-side adapter and consumer-side adapter both exist.",
+      "Producer and consumer validate the same schema version.",
+      "Positive, negative, limit and unknown/null cases pass on exact pinned revisions.",
+      "Provenance, ownership, permissions and recovery behavior are recorded."
+    ]
+  }
+}

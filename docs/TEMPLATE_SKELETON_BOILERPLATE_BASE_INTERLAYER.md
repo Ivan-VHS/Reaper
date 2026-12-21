@@ -24,7 +24,7 @@
 ## Base Layer (30)
 - `valid_base_layer_contracts`: unique core component versions and stability states.
 - `valid_base_layer_dependencies`: acyclic base dependency graph.
-- `valid_base_layer_limits`: positive bounded core resource limits.
+- `valid_base_layer_limits`: positive integral core capacity profile; numeric ceilings come from the target contract, not framework constants.
 - `base_layer_version_compatible`: inclusive version interval.
 - `valid_base_layer_invariants`: unique named numeric invariants.
 

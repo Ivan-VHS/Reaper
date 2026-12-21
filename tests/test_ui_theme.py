@@ -1,5 +1,7 @@
+import json
+
 from reaper.ui_theme import (
-    PALETTES, apply_native_backdrop, native_backdrop_policy,
+    NATURAL_TRIADS, PALETTES, apply_native_backdrop, native_backdrop_policy,
     palette_contrast_issues, palette_for,
 )
 
@@ -21,7 +23,7 @@ def test_unknown_theme_is_rejected():
     try:
         palette_for("neon")
     except ValueError as error:
-        assert "system" in str(error)
+        assert "MORA Light or MORA Dark" in str(error)
     else:
         raise AssertionError("unknown themes must be rejected")
 
