@@ -1,0 +1,466 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/repo-language-symbiosis.v1.schema.json",
+  "title": "REPO-LANG-SYMBIOSIS v1",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/portfolio"
+    },
+    {
+      "$ref": "#/$defs/repository_profile"
+    }
+  ],
+  "$defs": {
+    "workstream": {
+      "enum": [
+        "language-engineering",
+        "hardware-native-engineering",
+        "domain-integration-engineering"
+      ]
+    },
+    "maturity": {
+      "enum": [
+        "implemented",
+        "partial",
+        "specified_only",
+        "planned",
+        "bootstrap",
+        "source_pinned_only",
+        "not_applicable"
+      ]
+    },
+    "surface": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "maturity",
+        "execution",
+        "owner",
+        "summary",
+        "evidence"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9.-]{1,79}$"
+        },
+        "kind": {
+          "enum": [
+            "language",
+            "domain-dsl",
+            "data-contract",
+            "native-runtime",
+            "os-platform",
+            "documentation-corpus",
+            "policy-contract",
+            "adapter-set",
+            "workflow"
+          ]
+        },
+        "maturity": {
+          "$ref": "#/$defs/maturity"
+        },
+        "execution": {
+          "enum": [
+            "reference-runtime",
+            "native-host",
+            "offline-render",
+            "read-only-inspection",
+            "data-only",
+            "freestanding",
+            "multiple",
+            "none"
+          ]
+        },
+        "owner": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 700
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "maxItems": 12
+        }
+      }
+    },
+    "extension_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "proposal",
+        "task_local_registration",
+        "live_grammar_mutation",
+        "runtime_code_loading",
+        "activation",
+        "unsupported_constructs",
+        "required_gates"
+      ],
+      "properties": {
+        "proposal": {
+          "const": "task-scoped-source-change"
+        },
+        "task_local_registration": {
+          "const": "proposal-only"
+        },
+        "live_grammar_mutation": {
+          "const": false
+        },
+        "runtime_code_loading": {
+          "const": "verified-adapter-only"
+        },
+        "activation": {
+          "const": "after-merge-and-qualified-build"
+        },
+        "unsupported_constructs": {
+          "const": "preserve-opaque-or-reject"
+        },
+        "required_gates": {
+          "type": "array",
+          "minItems": 5,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 240
+          }
+        }
+      }
+    },
+    "repository_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "$schema",
+        "schema",
+        "version",
+        "repository",
+        "role",
+        "primary_workstream",
+        "surfaces",
+        "provides",
+        "consumes",
+        "extension_policy",
+        "preservation"
+      ],
+      "properties": {
+        "$schema": {
+          "type": "string",
+          "format": "uri"
+        },
+        "schema": {
+          "const": "repo-language-symbiosis.repository.v1"
+        },
+        "version": {
+          "const": "1.0.0"
+        },
+        "repository": {
+          "type": "string",
+          "pattern": "^Ivan-VHS/[A-Za-z0-9_.-]+$"
+        },
+        "role": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "primary_workstream": {
+          "$ref": "#/$defs/workstream"
+        },
+        "surfaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/surface"
+          },
+          "maxItems": 16
+        },
+        "provides": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9.-]{1,79}$"
+          }
+        },
+        "consumes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9.-]{1,79}$"
+          }
+        },
+        "extension_policy": {
+          "$ref": "#/$defs/extension_policy"
+        },
+        "preservation": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500
+          }
+        }
+      }
+    },
+    "contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "providers",
+        "consumers",
+        "transport",
+        "status",
+        "contract_ref",
+        "effects",
+        "summary",
+        "evidence",
+        "promotion_gates"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9.-]{1,79}$"
+        },
+        "providers": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,31}$"
+          }
+        },
+        "consumers": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,31}$"
+          }
+        },
+        "transport": {
+          "enum": [
+            "native-ffi",
+            "build-time-native-link",
+            "bounded-json",
+            "source-pinned-copy",
+            "typed-contract-only",
+            "mathematical-artifact",
+            "declarative-artifact",
+            "reference-runtime"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/maturity"
+        },
+        "contract_ref": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 240
+        },
+        "effects": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "data-only",
+              "read-only",
+              "native-ffi-opt-in",
+              "filesystem-explicit",
+              "offline-audio-processing",
+              "freestanding",
+              "no-execution"
+            ]
+          }
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 700
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 3
+          },
+          "maxItems": 12
+        },
+        "promotion_gates": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 300
+          },
+          "maxItems": 12
+        }
+      }
+    },
+    "portfolio": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "$schema",
+        "schema",
+        "version",
+        "authority",
+        "model",
+        "repositories",
+        "contracts"
+      ],
+      "properties": {
+        "$schema": {
+          "type": "string",
+          "format": "uri"
+        },
+        "schema": {
+          "const": "repo-language-symbiosis.portfolio.v1"
+        },
+        "version": {
+          "const": "1.0.0"
+        },
+        "authority": {
+          "type": "string",
+          "format": "uri"
+        },
+        "model": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "control_language",
+            "native_mechanism_language",
+            "interchange_ir",
+            "module_abi",
+            "relationship_model",
+            "all_to_all_sync",
+            "live_grammar_mutation",
+            "activation",
+            "task_flow"
+          ],
+          "properties": {
+            "control_language": {
+              "const": "reaper"
+            },
+            "native_mechanism_language": {
+              "const": "pytyliki"
+            },
+            "interchange_ir": {
+              "const": "vhs.ir.v1"
+            },
+            "module_abi": {
+              "const": "vhs.module-call.v1"
+            },
+            "relationship_model": {
+              "const": "explicit-directed-contracts"
+            },
+            "all_to_all_sync": {
+              "const": false
+            },
+            "live_grammar_mutation": {
+              "const": false
+            },
+            "activation": {
+              "const": "after-merge-and-qualified-build"
+            },
+            "task_flow": {
+              "type": "array",
+              "minItems": 8,
+              "maxItems": 8,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "discover",
+                  "classify",
+                  "select-owner",
+                  "propose-extension",
+                  "validate-contract",
+                  "run-conformance",
+                  "review-and-merge",
+                  "activate-in-qualified-build"
+                ]
+              }
+            }
+          }
+        },
+        "repositories": {
+          "type": "array",
+          "minItems": 10,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "repository",
+              "role",
+              "primary_workstream",
+              "profile_path",
+              "surfaces",
+              "preservation"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{1,31}$"
+              },
+              "repository": {
+                "type": "string",
+                "pattern": "^Ivan-VHS/[A-Za-z0-9_.-]+$"
+              },
+              "role": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 160
+              },
+              "primary_workstream": {
+                "$ref": "#/$defs/workstream"
+              },
+              "profile_path": {
+                "const": ".vhs/repo-language-symbiosis.v1.json"
+              },
+              "surfaces": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/surface"
+                },
+                "maxItems": 16
+              },
+              "preservation": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 10,
+                  "maxLength": 500
+                }
+              }
+            }
+          }
+        },
+        "contracts": {
+          "type": "array",
+          "minItems": 10,
+          "items": {
+            "$ref": "#/$defs/contract"
+          }
+        }
+      }
+    }
+  }
+}

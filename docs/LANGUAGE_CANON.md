@@ -101,6 +101,10 @@ Reaper defines a versioned design contract for three context-sensitive backend m
 
 **Maturity:** specified only. The implemented grammar profile v1 does not accept these productions, and no runtime or native-backend support is claimed. Existing subtraction/unary negation, type annotations, generic bounds, map separators, collection literals and the canonical `::` flow operator retain their current meanings. Adoption requires a versioned profile and complete lexer/parser, typed-IR, diagnostics and backend conformance evidence.
 
+### 3.5 Mood modifiers
+
+The versioned [Mood Modifiers v1](MOOD_MODIFIERS_V1.md) contract defines exact contextual function modifiers, descriptive intensity/valence metadata, and five executable result contracts. Modifiers are recognized only when a registered word sequence appears immediately before a `craft` or `scenario` declaration; the spellings remain ordinary identifiers elsewhere. The reference parser, tree-walk runtime and bytecode VM implement this subset. The C17 frontend currently implements descriptor-family lookup only. Class modifiers remain future work because class declarations are not in the current reference grammar.
+
 ## 4. One semantic core, not competing dialects
 
 Reaper has one semantic core:

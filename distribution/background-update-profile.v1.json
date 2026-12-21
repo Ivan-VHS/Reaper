@@ -1,0 +1,57 @@
+{
+  "schema": "ivan-vhs.background-update-profile.v1",
+  "version": 1,
+  "policy_reference": "Ivan-VHS/DAK:distribution/background-update-policy.v1.json",
+  "project": "reaper",
+  "repository": "Ivan-VHS/Reaper",
+  "product_kind": "developer-tool",
+  "runtime_status": "not-yet-integrated",
+  "update_mode": "background",
+  "channels": [
+    "nightly",
+    "beta",
+    "stable"
+  ],
+  "default_channel": "stable",
+  "feed": {
+    "status": "published-feed",
+    "path": "feeds/reaper/{channel}/latest.json"
+  },
+  "check": {
+    "interval_hours": 24,
+    "jitter_percent": 20,
+    "silent": true,
+    "defer_on_metered_network": true,
+    "defer_on_battery_saver": true
+  },
+  "install": {
+    "mode": "stage-and-apply-at-next-launch",
+    "automatic_stage": true,
+    "automatic_apply": true,
+    "requires_idle": true,
+    "never_force_restart": true,
+    "never_force_reboot": true,
+    "preserve_user_data": true,
+    "ask_before_privileged_changes": true
+  },
+  "verification": {
+    "transport": "HTTPS",
+    "hash": "SHA-256",
+    "signature": "Cosign",
+    "provenance": "GitHub Actions build provenance",
+    "fail_closed": true,
+    "verify_repository_identity": true
+  },
+  "data": {
+    "preserve_local_data": true,
+    "backup_before_schema_migration": true,
+    "silent_destructive_migration": false,
+    "rollback_on_health_failure": true
+  },
+  "notes": [
+    "Stage compiler and Studio updates while idle; activate only after all Reaper processes have exited.",
+    "Never replace a compiler or runtime currently used by a build.",
+    "Validate language, bytecode, module and target ABI compatibility before activation.",
+    "Keep user projects, source files, toolchains and workspace settings untouched."
+  ]
+}
