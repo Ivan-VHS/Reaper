@@ -1,0 +1,255 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/federation/mutual-saturation.v1.schema.json",
+  "title": "VHS Mutual Saturation Protocol v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "coordinator",
+    "authority",
+    "sources",
+    "mutual_enrichment",
+    "policy",
+    "repositories",
+    "contracts"
+  ],
+  "properties": {
+    "schema": {
+      "const": "vhs.mutual-saturation.v1"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^1\\."
+    },
+    "coordinator": {
+      "const": "Ivan-VHS/Reaper"
+    },
+    "authority": {
+      "type": "string",
+      "format": "uri"
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "minProperties": 5
+    },
+    "mutual_enrichment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository_to_language",
+        "language_to_repository",
+        "adaptation",
+        "reciprocity"
+      ],
+      "properties": {
+        "repository_to_language": {
+          "type": "string",
+          "minLength": 20
+        },
+        "language_to_repository": {
+          "type": "string",
+          "minLength": 20
+        },
+        "adaptation": {
+          "type": "string",
+          "minLength": 20
+        },
+        "reciprocity": {
+          "type": "string",
+          "minLength": 20
+        }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "discovery",
+        "source_scanning",
+        "regex_symbol_lifting",
+        "unverified_import_mode",
+        "executable_maturity",
+        "runtime_dynamic_loading",
+        "runtime_registry_mutation",
+        "native_transport_supported_by_runtime",
+        "other_transports",
+        "default_network",
+        "default_hardware_access",
+        "effects",
+        "capabilities",
+        "provenance",
+        "ownership",
+        "generated_code"
+      ],
+      "properties": {
+        "discovery": {
+          "const": "explicit_contract_descriptors"
+        },
+        "source_scanning": {
+          "const": "disabled"
+        },
+        "regex_symbol_lifting": {
+          "const": "disabled"
+        },
+        "unverified_import_mode": {
+          "const": "inspect_only"
+        },
+        "executable_maturity": {
+          "const": "verified_only"
+        },
+        "runtime_dynamic_loading": {
+          "const": "disabled"
+        },
+        "runtime_registry_mutation": {
+          "const": "disabled_after_seal"
+        },
+        "native_transport_supported_by_runtime": {
+          "type": "array",
+          "items": {
+            "const": "c-abi"
+          },
+          "minItems": 1
+        },
+        "other_transports": {
+          "type": "string"
+        },
+        "default_network": {
+          "const": "denied"
+        },
+        "default_hardware_access": {
+          "const": "denied"
+        },
+        "effects": {
+          "type": "string"
+        },
+        "capabilities": {
+          "type": "string"
+        },
+        "provenance": {
+          "type": "string"
+        },
+        "ownership": {
+          "type": "string"
+        },
+        "generated_code": {
+          "type": "string"
+        }
+      }
+    },
+    "repositories": {
+      "type": "array",
+      "minItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "repository",
+          "role",
+          "source_languages",
+          "surfaces",
+          "current_status",
+          "next_gate"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "repository": {
+            "type": "string",
+            "pattern": "^Ivan-VHS/[A-Za-z0-9_.-]+$"
+          },
+          "role": {
+            "type": "string",
+            "minLength": 10
+          },
+          "source_languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "surfaces": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "current_status": {
+            "enum": [
+              "implemented",
+              "partial",
+              "specified",
+              "planned",
+              "out_of_scope"
+            ]
+          },
+          "next_gate": {
+            "type": "string",
+            "minLength": 10
+          }
+        }
+      }
+    },
+    "contracts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "from",
+          "to",
+          "contract",
+          "transport",
+          "status",
+          "boundary"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9.-]+$"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "contract": {
+            "type": "string"
+          },
+          "transport": {
+            "enum": [
+              "json",
+              "c-abi",
+              "file",
+              "source-metadata",
+              "none"
+            ]
+          },
+          "status": {
+            "enum": [
+              "implemented",
+              "partial",
+              "specified_only",
+              "planned",
+              "not_applicable",
+              "bootstrap"
+            ]
+          },
+          "boundary": {
+            "type": "string",
+            "minLength": 10
+          }
+        }
+      }
+    }
+  }
+}

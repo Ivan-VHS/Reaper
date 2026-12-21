@@ -3166,7 +3166,7 @@
         "output": "true"
       },
       "negative": {
-        "args": "([[\"{{name}}\", \"Reaper\"], [\"{{name}}\", \"Duck\"]])",
+        "args": "([[\"{{name}}\", \"Reaper\"], [\"{{name}}\", \"DAK\"]])",
         "output": "false"
       }
     },

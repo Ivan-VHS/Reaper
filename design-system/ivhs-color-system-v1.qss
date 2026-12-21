@@ -13,3 +13,10 @@ QLineEdit:focus, QComboBox:focus, QPlainTextEdit:focus, QTextEdit:focus, QPushBu
 QProgressBar { background: #2E2E2E; color: #FFFFFF; border: 1px solid #4A4A4A; }
 QProgressBar::chunk { background: #FFE600; }
 QToolTip { background: #1F1F1F; color: #FFFFFF; border: 1px solid #4A4A4A; }
+
+
+/* IVHS Foundry 133 — Reaper native Qt profile. */
+QWidget { font-family: "Kairo UI"; }
+QLabel, QPushButton, QCheckBox, QRadioButton, QComboBox, QLineEdit { font-family: "Kairo UI"; }
+QPlainTextEdit, QTextEdit, QTableView, QTreeView { font-family: "Axiom Mono"; }
+QGroupBox::title { font-family: "Aven Display"; }
