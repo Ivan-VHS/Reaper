@@ -78,6 +78,12 @@ def install_evolution_builtins(interpreter: Any, register: Callable[..., None]) 
     def err(message: Any) -> ResultValue:
         return ResultValue.err(interpreter._display(message))
 
+    def is_ok_value(value: Any) -> bool:
+        return (isinstance(value, ResultValue) and value.is_ok) or tagged(value, "ok")
+
+    def is_err_value(value: Any) -> bool:
+        return (isinstance(value, ResultValue) and value.is_err) or tagged(value, "err")
+
     def unwrap(value: Any) -> Any:
         if isinstance(value, ResultValue):
             if value.is_ok:
@@ -461,7 +467,7 @@ def install_evolution_builtins(interpreter: Any, register: Callable[..., None]) 
 
     additions = [
         ("ok", ok, 1, 1), ("err", err, 1, 1),
-        ("is_ok", lambda v: tagged(v, "ok"), 1, 1), ("is_err", lambda v: tagged(v, "err"), 1, 1),
+        ("is_ok", is_ok_value, 1, 1), ("is_err", is_err_value, 1, 1),
         ("unwrap", unwrap, 1, 1), ("unwrap_or", unwrap_or, 2, 2),
         ("result_map", result_map, 2, 2), ("result_bind", result_bind, 2, 2),
         ("try_call", try_call, 1, 9), ("recover", recover, 2, 2),

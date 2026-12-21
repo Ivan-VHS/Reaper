@@ -1,6 +1,6 @@
-# DAK host contract for Reaper DABI64 v1
+# Duck host contract for Reaper DABI64 v1
 
-This repository currently contains the ABI adapter contract and a host-stub test, not a bootable operating system. The bridge is designed to be implemented first by a mock host and then by DAK kernel syscall handlers.
+This repository currently contains the ABI adapter contract and a host-stub test, not a bootable operating system. The bridge is designed to be implemented first by a mock host and then by Duck kernel syscall handlers.
 
 ## Files
 

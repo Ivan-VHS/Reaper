@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/architecture-consolidation-100.v1.schema.json",
+  "title": "VHS Architectural Consolidation 100 v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "repository",
+    "profile",
+    "assessment",
+    "threshold",
+    "entries"
+  ],
+  "properties": {
+    "schema": {
+      "const": "vhs.architecture-consolidation-100.v1"
+    },
+    "version": {
+      "const": "1.0.0"
+    },
+    "repository": {
+      "type": "string",
+      "pattern": "^Ivan-VHS/[A-Za-z0-9._-]+$"
+    },
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "scope",
+        "guardrails"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 10
+        },
+        "guardrails": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 5
+          }
+        }
+      }
+    },
+    "assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "date",
+        "assessed_entries",
+        "verified_count",
+        "ready",
+        "note"
+      ],
+      "properties": {
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "assessed_entries": {
+          "const": 100
+        },
+        "verified_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "ready": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 10
+        }
+      }
+    },
+    "threshold": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "minimum_closed",
+        "denominator",
+        "counted_statuses"
+      ],
+      "properties": {
+        "minimum_closed": {
+          "const": 80
+        },
+        "denominator": {
+          "const": 100
+        },
+        "counted_statuses": {
+          "const": [
+            "verified",
+            "verified_analog"
+          ]
+        }
+      }
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 100,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "number",
+          "id",
+          "group",
+          "title",
+          "acceptance",
+          "applicability",
+          "status",
+          "evidence",
+          "analog",
+          "next_action"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "group": {
+            "type": "string",
+            "minLength": 3
+          },
+          "title": {
+            "type": "string",
+            "minLength": 3
+          },
+          "acceptance": {
+            "type": "string",
+            "minLength": 10
+          },
+          "applicability": {
+            "enum": [
+              "required",
+              "conditional",
+              "not_applicable_with_analog"
+            ]
+          },
+          "status": {
+            "enum": [
+              "verified",
+              "verified_analog",
+              "declared_implemented",
+              "present_unverified",
+              "partial",
+              "gap_identified",
+              "not_assessed",
+              "not_applicable"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 2
+            }
+          },
+          "analog": {
+            "type": "string"
+          },
+          "next_action": {
+            "type": "string",
+            "minLength": 5
+          }
+        }
+      }
+    }
+  }
+}

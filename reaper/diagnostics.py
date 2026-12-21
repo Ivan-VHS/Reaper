@@ -98,6 +98,7 @@ def diagnostic_from_error(
         span=span,
         syntax_mode=mode,
         details=dict(details),
+        severity=getattr(error, "severity", "error"),
     )
     # Resolve eagerly when requested so an invalid source reference is surfaced
     # at the adapter boundary, not silently turned into a wrong line number.

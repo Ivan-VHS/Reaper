@@ -10,9 +10,11 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from . import algebra
+from . import embedded
 
-from .errors import ExecutionLimitError, ReaperRuntimeError
+from .errors import FAILURE_KINDS, ExecutionLimitError, FailureContext, ReaperRuntimeError
 from .fixed_width import fixed_integer_bounds, fixed_integer_fits, is_fixed_integer_type
+from .mood import result_contract_expectation
 
 
 class FixedInteger(int):
@@ -25,9 +27,22 @@ class FixedInteger(int):
         instance.type_name = type_name
         return instance
 
+
+def _coerce_fixed_integer(value: Any, type_name: str) -> FixedInteger:
+    """Validate a value for a fixed-width binding without silent narrowing."""
+    if isinstance(value, FixedInteger):
+        if value.type_name != type_name:
+            raise ValueError(f"expected {type_name}, got {value.type_name}")
+        return value
+    if type(value) is not int or not fixed_integer_fits(value, type_name):
+        minimum, maximum = fixed_integer_bounds(type_name)
+        raise ValueError(f"expected an integer in the {type_name} range {minimum}..{maximum}")
+    return FixedInteger(value, type_name)
+
 from .governance import ConsentAuthority
 from .lexer import Token
 from .parser import Node, parse
+from .morph import MorphConcept, MorphRoleError
 from .impact import catalog as impact_catalog, find_profile as impact_profile, rank_profiles as impact_rank, search_profiles as impact_search
 from . import arithmetic, duck as duck_profile, metric_space, native as pytyliki_native, result as result_profile
 from pathlib import Path
@@ -35,10 +50,22 @@ from pathlib import Path
 from .debugger import RuntimeDebugger
 from .ffi import CAbiLibrary, NativeFunction, PytylikiBridge
 from .memory import HeapLimitError, MemoryManager, RegionError
+from .zdmo import ObscuraPool, ZDMOError, display as zdmo_display, issue_medal, member_value as zdmo_member
 from .capsule import CapsuleStore
 from .modules import ModuleError, ModuleLoader
 from .maza import MazaManager
 from .resources import ResourceError, ResourceHandle, ResourceManager
+from .file_formats import (
+    file_backend as describe_file_backend,
+    file_format as describe_file_format,
+    file_is_artifact as describe_file_artifact,
+    file_is_generated as describe_file_generated,
+    file_is_secret as describe_file_secret,
+    file_is_test as describe_file_test,
+    file_is_text as describe_file_text,
+    file_kind as describe_file_kind,
+    file_format_registry as list_file_formats,
+)
 from .token_catalog import token_catalog, token_info, token_is_reserved
 from .streaming import ResultValue, StreamValue
 from .system_functions import OverrideAuthority, ReaperSystemFunctions, WorkerBudgetExceeded
@@ -51,12 +78,24 @@ def _is_register_number(value: Any) -> bool:
         and (not isinstance(value, float) or math.isfinite(value))
     )
 
+def is_finite_value(value: Any) -> bool:
+    """Return whether value is a finite integer or floating-point number."""
+    return _is_register_number(value)
+
+
+def is_finite_value(value: Any) -> bool:
+    """Return whether value is a finite numeric scalar (booleans are not numbers here)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    return not isinstance(value, float) or math.isfinite(value)
+
 
 @dataclass(slots=True)
 class Binding:
     value: Any
     mutable: bool
     register: bool = False
+    fixed_type: str | None = None
 
 
 class Environment:
@@ -66,13 +105,25 @@ class Environment:
         self.exports: set[str] = set()
 
     def define(
-        self, name: str, value: Any, mutable: bool = False, register: bool = False
+        self,
+        name: str,
+        value: Any,
+        mutable: bool = False,
+        register: bool = False,
+        fixed_type: str | None = None,
     ) -> None:
         if name in self.values:
             raise ReaperRuntimeError(f"'{name}' is already defined in this scope")
         if register and not _is_register_number(value):
             raise ReaperRuntimeError("'reg' requires a finite numeric value")
-        self.values[name] = Binding(value, mutable, register)
+        if fixed_type is not None:
+            if not is_fixed_integer_type(fixed_type):
+                raise ReaperRuntimeError(f"unsupported fixed-width integer type '{fixed_type}'")
+            try:
+                value = _coerce_fixed_integer(value, fixed_type)
+            except ValueError as error:
+                raise ReaperRuntimeError(f"'{name}' {error}") from error
+        self.values[name] = Binding(value, mutable, register, fixed_type)
 
     def get(self, name: str) -> Any:
         if name in self.values:
@@ -114,6 +165,7 @@ class UserFunction:
     parameters: list[str]
     body: Node
     closure: Environment
+    mood: dict[str, Any] = field(default_factory=dict)
 
 
 
@@ -130,6 +182,10 @@ class ResultValue:
     @classmethod
     def err(cls, error: Any) -> "ResultValue":
         return cls(False, error=error)
+
+    @property
+    def is_err(self) -> bool:
+        return not self.is_ok
 
     def __repr__(self) -> str:
         return f"Ok({self.value!r})" if self.is_ok else f"Err({self.error!r})"
@@ -206,6 +262,10 @@ class _ReturnSignal(Exception):
         self.value = value
 
 
+class _BreakSignal(Exception):
+    """Internal control-flow signal consumed by the nearest loop."""
+
+
 class _ContinueSignal(Exception):
     """Internal control-flow signal consumed by the nearest loop."""
 
@@ -227,8 +287,10 @@ class Interpreter:
         max_open_resources: int = 64,
         debugger: RuntimeDebugger | None = None,
         consent_authority: ConsentAuthority | None = None,
+        override_authority: Any = None,
+        neuro456_capabilities: set[str] | frozenset[str] | None = None,
         maza_poll_interval_ms: int = 1_000,
-        capsule_root: str | None = None,
+        capsule_root: str | Path | None = None,
         max_capsule_bytes: int = 8 * 1024 * 1024,
         max_capsule_snapshots: int = 16,
         override_authority: OverrideAuthority | None = None,
@@ -253,9 +315,14 @@ class Interpreter:
         self.globals = Environment()
         self.allow_native_ffi = allow_native_ffi
         self.memory = MemoryManager(max_heap_bytes=max_heap_bytes)
+        self.obscura = ObscuraPool(max_bytes=min(4096, max(1, max_heap_bytes // 64)))
+        self._medal_serial = 1
         self.resources = ResourceManager(max_open=max_open_resources)
         self.module_loader = ModuleLoader(self)
         self.maza = MazaManager(self, maza_poll_interval_ms)
+        self.functionalitet = FunctionalitetRegistry(
+            max_entries=min(max_collection_items, 4_096)
+        )
         self.debugger = debugger
         self.consent_authority = consent_authority
         self.system_functions = ReaperSystemFunctions(self, override_authority)
@@ -276,10 +343,17 @@ class Interpreter:
         self.source_map: SourceMap | None = None
         self.syntax_mode = "reaper-classic"
         self._active_span: Span | None = None
+        self.system_functions = ReaperSystemFunctions(self, override_authority=override_authority)
+        self.neuro456 = Neuro456(
+            self,
+            capabilities=neuro456_capabilities,
+            max_functions=min(max_collection_items, 4096),
+            max_handlers_per_dispatch=min(max_collection_items, 256),
+        )
         self._install_builtins()
 
     def _memory_roots(self) -> list[Any]:
-        roots: list[Any] = [self.globals, self.module_loader.cache, *self.maza.roots()]
+        roots: list[Any] = [self.globals, self.module_loader.cache, *self.maza.roots(), *self.obscura.roots()]
         if self._current_environment is not None:
             roots.append(self._current_environment)
         return roots
@@ -294,6 +368,7 @@ class Interpreter:
         if engine not in {"treewalk", "vm"}:
             raise ValueError("engine must be 'treewalk' or 'vm'")
         self.filename = filename
+        self.steps = 0
         tree = parse(source, filename, syntax=syntax)
         root = self.module_loader.begin_root(filename)
         try:
@@ -313,12 +388,11 @@ class Interpreter:
             return self._execute_block(tree, self.globals, create_scope=False)
         except _ReturnSignal as signal:
             raise ReaperRuntimeError(f"{filename}: yield/return can only be used inside a craft function") from signal
-        except _BreakSignal as signal:
-            raise ReaperRuntimeError(f"{filename}: break can only be used inside a loop") from signal
         except _ContinueSignal as signal:
             raise ReaperRuntimeError(f"{filename}: continue can only be used inside a loop") from signal
         finally:
             self.resources.close_all()
+            self.obscura.close(self.memory)
             for library in reversed(self._ffi_libraries):
                 library.close()
             self._ffi_libraries.clear()
@@ -345,7 +419,25 @@ class Interpreter:
                 syntax_mode=token.syntax_mode,
                 details={"max_steps": self.max_steps},
             )
+        self.obscura.expire(self.steps, self.memory)
         self.maza.poll()
+
+    def _coerce_declared_value(
+        self, name: str, declared_type: str | None, value: Any, token: Token
+    ) -> Any:
+        if declared_type is None:
+            return value
+        if not is_fixed_integer_type(declared_type):
+            raise self._error(token, f"unsupported fixed-width integer type '{declared_type}'")
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise self._error(
+                token,
+                f"declaration '{name}' requires {declared_type}, got {self._kind(value)}",
+            )
+        try:
+            return FixedInteger(value, declared_type)
+        except ValueError as error:
+            raise self._error(token, str(error)) from error
 
     def _check_collection_size(self, values: Any, token: Token) -> Any:
         try:
@@ -409,10 +501,56 @@ class Interpreter:
             if not _is_register_number(value):
                 raise self._error(node.token, "'reg' requires a finite numeric value")
             environment.define(node.value, value, mutable=True, register=True)
+        elif node.kind == "morph":
+            concept = MorphConcept(node.value)
+            environment.define(node.value, concept)
+            for role_node in children:
+                metadata = role_node.metadata or {}
+                if metadata.get("role_kind") == "value":
+                    role_value = self._evaluate(role_node.children[0], environment)
+                else:
+                    role_value = UserFunction(
+                        f"{node.value}::{role_node.value}",
+                        list(metadata.get("parameters", ())),
+                        role_node.children[0], environment,
+                    )
+                concept.roles[role_node.value] = role_value
         elif node.kind == "change":
             environment.change(node.value, self._evaluate(children[0], environment), node.token, self.filename)
         elif node.kind == "continue":
             raise _ContinueSignal()
+        elif node.kind == "match":
+            subject = self._evaluate(children[0], environment)
+            matched = False
+            for case in children[1:]:
+                bindings = self._match_pattern(case.value, subject)
+                if bindings is _NO_MATCH:
+                    continue
+                case_children = case.children or []
+                if len(case_children) == 2:
+                    guard, body = case_children
+                else:
+                    guard, body = None, case_children[0]
+                case_environment = Environment(environment)
+                for name, value in bindings.items():
+                    case_environment.define(name, self.memory.track(value))
+                if guard is not None and not self._truthy(self._evaluate(guard, case_environment)):
+                    continue
+                matched = True
+                return self._execute_block(body, case_environment)
+            if not matched:
+                raise self._error(node.token, "no match case accepted the subject value")
+        elif node.kind == "let_else":
+            value = self._evaluate(children[0], environment)
+            bindings = self._match_pattern(node.value, value)
+            if bindings is _NO_MATCH:
+                self._execute_block(children[1], environment)
+                raise self._error(
+                    node.token,
+                    "let pattern fallback must leave the current function or control flow",
+                )
+            for name, bound_value in bindings.items():
+                environment.define(name, self.memory.track(bound_value))
         elif node.kind == "emit":
             self.output(self._display(self._evaluate(children[0], environment)))
         elif node.kind == "yield":
@@ -420,27 +558,48 @@ class Interpreter:
             raise _ReturnSignal(value)
         elif node.kind == "throw":
             value = self._evaluate(children[0], environment)
+            if isinstance(value, FailureContext):
+                raise self._error(
+                    node.token,
+                    str(value),
+                    kind=value.kind,
+                    code=value.code,
+                    retryable=value.retryable,
+                    severity=value.severity,
+                    action=value.action,
+                )
             raise self._error(node.token, f"thrown: {self._display(value)}")
         elif node.kind == "function":
             name, parameters = node.value
-            environment.define(name, UserFunction(name, parameters, children[0], environment))
+            metadata = node.metadata or {}
+            environment.define(
+                name,
+                UserFunction(
+                    name, parameters, children[0], environment,
+                    mood=dict(metadata.get("mood_profile") or {}),
+                ),
+            )
         elif node.kind == "attempt":
-            recover_name, has_recover, has_final = node.value
-            cursor = 1
-            recover_block = children[cursor] if has_recover else None
-            if has_recover:
-                cursor += 1
-            final_block = children[cursor] if has_final else None
+            handler_specs, has_final = node.value
+            handlers = []
+            for index, (kind, name) in enumerate(handler_specs):
+                handlers.append((kind, name, children[index + 1]))
+            final_block = children[-1] if has_final else None
             try:
                 try:
                     return self._execute_block(children[0], environment)
                 except ExecutionLimitError:
                     raise
                 except ReaperRuntimeError as error:
-                    if recover_block is None:
+                    selected = next(
+                        (item for item in handlers if item[0] is None or item[0] == error.kind),
+                        None,
+                    )
+                    if selected is None:
                         raise
+                    _kind, recover_name, recover_block = selected
                     recovery_scope = Environment(environment)
-                    recovery_scope.define(recover_name, str(error))
+                    recovery_scope.define(recover_name, error.as_failure_context())
                     return self._execute_block(recover_block, recovery_scope)
             finally:
                 if final_block is not None:
@@ -519,6 +678,12 @@ class Interpreter:
                 except TypeError as error:
                     raise self._error(node.token, f"dictionary key is not hashable: {error}") from error
             return self.memory.track(result)
+        if node.kind == "member":
+            owner = self._evaluate(children[0], environment)
+            try:
+                return zdmo_member(owner, node.value, self.steps)
+            except KeyError as error:
+                raise self._error(node.token, f"unknown member '{node.value}'") from error
         if node.kind == "index":
             collection = self._evaluate(children[0], environment)
             index = self._evaluate(children[1], environment)
@@ -560,6 +725,21 @@ class Interpreter:
                 return left if left is not None else self._evaluate(children[1], environment)
             if operator == "::":
                 right = children[1]
+                if isinstance(left, MorphConcept):
+                    if right.kind == "name":
+                        try:
+                            return left.resolve(right.value)
+                        except MorphRoleError as error:
+                            raise self._error(node.token, str(error)) from error
+                    if right.kind == "call" and right.children and right.children[0].kind == "name":
+                        role_name = right.children[0].value
+                        try:
+                            role_value = left.resolve(role_name)
+                        except MorphRoleError as error:
+                            raise self._error(node.token, str(error)) from error
+                        arguments = [self._evaluate(arg, environment) for arg in right.children[1:]]
+                        return self._call(role_value, arguments, node.token)
+                    raise self._error(node.token, "a morph role must be selected by name or called by role name")
                 if right.kind == "call":
                     callee = self._evaluate(right.children[0], environment)
                     arguments = [self._evaluate(arg, environment) for arg in right.children[1:]]
@@ -640,6 +820,23 @@ class Interpreter:
         if operator in {"+", "-", "*", "/", "//", "%", "**"}:
             if not (self._is_number(left) and self._is_number(right)):
                 raise self._error(token, f"'{operator}' needs two numbers")
+
+            fixed_type = None
+            left_fixed = isinstance(left, FixedInteger)
+            right_fixed = isinstance(right, FixedInteger)
+            if left_fixed and right_fixed:
+                if left.type_name != right.type_name:
+                    raise self._error(token, "fixed-width arithmetic requires matching operand types")
+                fixed_type = left.type_name
+            elif left_fixed and type(right) is int:
+                fixed_type = left.type_name
+                if not fixed_integer_fits(right, fixed_type):
+                    raise self._error(token, f"integer literal is outside the {fixed_type} range")
+            elif right_fixed and type(left) is int:
+                fixed_type = right.type_name
+                if not fixed_integer_fits(left, fixed_type):
+                    raise self._error(token, f"integer literal is outside the {fixed_type} range")
+
             if operator in {"/", "//", "%"} and right == 0:
                 raise self._error(token, "division by zero")
             if fixed_type is not None and operator == "**":
@@ -768,13 +965,14 @@ class Interpreter:
             self.call_stack.append(callee.name)
             try:
                 try:
-                    return self.memory.track(self._execute_block(callee.body, local, create_scope=False))
+                    result = self.memory.track(
+                        self._execute_block(callee.body, local, create_scope=False)
+                    )
                 except _ReturnSignal as signal:
                     return self.memory.track(signal.value)
-                except _BreakSignal as signal:
-                    raise self._error(token, "break cannot cross a function boundary") from signal
                 except _ContinueSignal as signal:
                     raise self._error(token, "continue cannot cross a function boundary") from signal
+                return self._enforce_mood_contract(callee.name, callee.mood, result, token)
             finally:
                 self.call_stack.pop()
                 self.call_depth -= 1
@@ -782,6 +980,10 @@ class Interpreter:
 
     def _install_builtins(self) -> None:
         def register(name: str, callback: Callable[..., Any], minimum: int, maximum: int | None = None) -> None:
+            # Core runtime registrations win over later compatibility packs.
+            # Packs may add missing names, but must not redefine stable builtins.
+            if name in self.globals.values:
+                return
             self.globals.define(name, Builtin(name, callback, minimum, maximum))
 
         def max_or(left: Any, right: Any) -> Any:
@@ -806,6 +1008,38 @@ class Interpreter:
         register("maza_refresh", self.maza.refresh, 1, 1)
         register("maza_detach", self.maza.detach, 1, 1)
 
+        def require_failure_context(value: Any) -> FailureContext:
+            if not isinstance(value, FailureContext):
+                raise TypeError("expected a failure value bound by a recover clause")
+            return value
+
+        def raise_failure(kind: str, message: Any) -> Any:
+            spec = FAILURE_KINDS[kind]
+            token = self._active_token or Token("BUILTIN", kind, 1, 1)
+            raise self._error(
+                token,
+                f"{kind}: {self._display(message)}",
+                kind=kind,
+                code=spec["code"],
+                retryable=spec["retryable"],
+                severity=spec["severity"],
+                action=spec["action"],
+            )
+
+        for failure_kind in FAILURE_KINDS:
+            register(
+                failure_kind,
+                lambda message, selected=failure_kind: raise_failure(selected, message),
+                1,
+                1,
+            )
+
+        register("error_kind", lambda value: require_failure_context(value).kind, 1, 1)
+        register("error_code", lambda value: require_failure_context(value).code, 1, 1)
+        register("error_retryable", lambda value: require_failure_context(value).retryable, 1, 1)
+        register("error_severity", lambda value: require_failure_context(value).severity, 1, 1)
+        register("error_action", lambda value: require_failure_context(value).action, 1, 1)
+
         def make_stream(value: Any) -> StreamValue:
             source = sequence(value)
             token = self._active_token or Token("BUILTIN", "stream", 1, 1)
@@ -827,6 +1061,14 @@ class Interpreter:
                     f"collection item limit ({self.max_collection_items}) exceeded"
                 )
             return value
+
+        def make_stream(value: Any) -> StreamValue:
+            # StreamValue performs a bounded, single-use pass and fuses map/filter
+            # stages. The reference runtime supplies its own item ceiling.
+            return StreamValue(
+                sequence(value),
+                max_items=self.max_collection_items,
+            )
 
         def push(values: Any, item: Any) -> list[Any]:
             values = sequence(values)
@@ -873,6 +1115,15 @@ class Interpreter:
 
         def bounded_range(*arguments: int) -> range:
             return sequence(self._range(*arguments))
+
+        def make_stream(values: Any) -> StreamValue:
+            values = sequence(values)
+            token = Token("BUILTIN", "stream", 1, 1)
+            return StreamValue(
+                values,
+                max_items=self.max_collection_items,
+                on_step=lambda: self._tick(token),
+            )
 
         def bounded_size(value: Any) -> int:
             if not isinstance(value, (str, list, tuple, dict, range)):
@@ -1164,38 +1415,192 @@ class Interpreter:
             if not isinstance(value, (UserFunction, Builtin, NativeFunction, FunctionAdapter)) and not getattr(value, "__reaper_bytecode__", False):
                 raise TypeError("expected a Reaper function")
 
-        def filter_entries(value: Any, function: Any) -> dict[Any, Any]:
-            callback(function)
-            token = self._active_token or Token("BUILTIN", "filter_entries", 1, 1)
-            return {
-                key: item for key, item in record_fields(value).items()
-                if self._call(function, [key, item], token)
-            }
+        def make_stream(values: Any) -> StreamValue:
+            source = sequence(values)
+            token = Token("BUILTIN", "stream", 1, 1)
+            return StreamValue(
+                source,
+                max_items=self.max_collection_items,
+                on_step=lambda: self._tick(token),
+            )
 
         def map_values(values: Any, function: Any) -> Any:
             callback(function)
-            token = self._active_token or Token("BUILTIN", "map", 1, 1)
+            token = Token("BUILTIN", "map", 1, 1)
             if isinstance(values, StreamValue):
-                return values.map(lambda item: self._call(function, [item], token))
-            return [self._call(function, [item], token) for item in sequence(values)]
+                return values.map(
+                    lambda item: self._call(function, [item], token)
+                )
+            source = sequence(values)
+            return self._map(source, callback, function)
 
         def filter_values(values: Any, function: Any) -> Any:
             callback(function)
-            token = self._active_token or Token("BUILTIN", "filter", 1, 1)
+            token = Token("BUILTIN", "filter", 1, 1)
             if isinstance(values, StreamValue):
-                return values.filter(lambda item: self._call(function, [item], token))
-            return [item for item in sequence(values) if self._call(function, [item], token)]
+                return values.filter(
+                    lambda item: self._truthy(self._call(function, [item], token))
+                )
+            source = sequence(values)
+            return self._keep(source, callback, function)
 
         def fold_values(values: Any, initial: Any, function: Any) -> Any:
             callback(function)
-            token = self._active_token or Token("BUILTIN", "fold", 1, 1)
-            iterator = values.iter_fused() if isinstance(values, StreamValue) else iter(sequence(values))
+            token = Token("BUILTIN", "fold", 1, 1)
             result = initial
-            for item in iterator:
-                result = self._call(function, [result, item], token)
+            if isinstance(values, StreamValue):
+                # StreamValue.on_step already charges each source item.
+                for item in values.iter_fused():
+                    result = self._call(function, [result, item], token)
+                return result
+            source = sequence(values)
+            return self._fold(source, initial, callback, function)
+
+        def map_new() -> dict[Any, Any]:
+            return {}
+
+        def map_alter(mapping: Any, key: Any, function: Any) -> dict[Any, Any]:
+            if not isinstance(mapping, dict):
+                raise TypeError("map_alter() expects a map")
+            if len(mapping) > self.max_collection_items:
+                raise ValueError(
+                    f"collection item limit ({self.max_collection_items}) exceeded"
+                )
+            try:
+                present = key in mapping
+            except TypeError as error:
+                raise TypeError("map_alter() key must be hashable") from error
+            if not present and len(mapping) >= self.max_collection_items:
+                raise ValueError(
+                    f"collection item limit ({self.max_collection_items}) exceeded"
+                )
+            callback(function)
+            current = mapping.get(key)
+            updated = self._call(
+                function,
+                [present, current],
+                Token("BUILTIN", "map_alter", 1, 1),
+            )
+            # Commit only after the callback returns successfully.
+            mapping[key] = updated
+            return mapping
+
+        def map_values_transform(mapping: Any, function: Any) -> dict[Any, Any]:
+            if not isinstance(mapping, dict):
+                raise TypeError("map_values() expects a map")
+            if len(mapping) > self.max_collection_items:
+                raise ValueError(
+                    f"collection item limit ({self.max_collection_items}) exceeded"
+                )
+            callback(function)
+            token = Token("BUILTIN", "map_values", 1, 1)
+            return {
+                key: self._call(function, [value], token)
+                for key, value in mapping.items()
+            }
+
+        def split_limit(value: Any, separator: Any, max_splits: Any) -> list[str]:
+            value = self._require_text(value)
+            separator = self._require_text(separator)
+            if not separator:
+                raise ValueError("split separator cannot be empty")
+            if isinstance(max_splits, bool) or not isinstance(max_splits, int) or max_splits < 0:
+                raise ValueError("max_splits must be a non-negative whole number")
+            parts = value.split(separator, max_splits)
+            if len(parts) > self.max_collection_items:
+                raise ValueError(
+                    f"collection item limit ({self.max_collection_items}) exceeded"
+                )
+            if any(len(part) > self.max_text_length for part in parts):
+                raise ValueError(
+                    f"text length limit ({self.max_text_length}) exceeded"
+                )
+            return parts
+
+        def is_finite_value(value: Any) -> bool:
+            return (
+                isinstance(value, (int, float))
+                and not isinstance(value, bool)
+                and (not isinstance(value, float) or math.isfinite(value))
+            )
+
+        def to_int_value(value: Any) -> int:
+            if isinstance(value, bool):
+                raise TypeError("booleans are not integers")
+            if isinstance(value, int):
+                return value
+            if isinstance(value, float):
+                if not math.isfinite(value) or not value.is_integer():
+                    raise ValueError("number must be a finite whole number")
+                return int(value)
+            if isinstance(value, str):
+                source = value.strip()
+                digits = source[1:] if source[:1] in {"+", "-"} else source
+                if not digits or not digits.isascii() or not digits.isdigit():
+                    raise ValueError("expected ASCII decimal digits")
+                return int(source, 10)
+            raise TypeError("expected a whole number or decimal integer text")
+
+        def to_float_value(value: Any) -> float:
+            if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+                raise TypeError("expected a number or decimal text")
+            try:
+                result = float(value)
+            except (TypeError, ValueError, OverflowError) as error:
+                raise ValueError("expected finite decimal number text") from error
+            if not math.isfinite(result):
+                raise ValueError("number must be finite")
             return result
 
+        def parse_result(parser: Callable[[Any], Any], value: Any) -> ResultValue:
+            try:
+                return ResultValue.ok(parser(value))
+            except (TypeError, ValueError, OverflowError) as error:
+                return ResultValue.err(str(error))
 
+        def parse_rfc3339_value(value: Any) -> datetime:
+            if not isinstance(value, str):
+                raise TypeError("RFC 3339 timestamp must be text")
+            source = value.strip()
+            if not re.fullmatch(
+                r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})",
+                source,
+            ):
+                raise ValueError("expected RFC 3339 timestamp with explicit timezone and up to 6 fractional digits")
+            normalized = source[:-1] + "+00:00" if source.endswith("Z") else source
+            try:
+                result = datetime.fromisoformat(normalized)
+            except ValueError as error:
+                raise ValueError("invalid RFC 3339 date or time") from error
+            if result.tzinfo is None or result.utcoffset() is None:
+                raise ValueError("RFC 3339 timestamp must include an explicit timezone")
+            return result
+
+        def result_map_ok(value: Any, function: Any) -> ResultValue:
+            return map_ok(value, function)
+
+        def result_map_err(value: Any, function: Any) -> ResultValue:
+            return map_err(value, function)
+
+        def zip2_ok(left: Any, right: Any) -> ResultValue:
+            return zip_results([left, right])
+
+        def zip3_ok(first: Any, second: Any, third: Any) -> ResultValue:
+            return zip_results([first, second, third])
+
+        def max_or(first: Any, second: Any) -> Any:
+            try:
+                return max(first, second)
+            except TypeError as error:
+                raise TypeError("max_or() expects comparable values") from error
+
+        def analysis_empty() -> dict[str, Any]:
+            return {
+                "total_lines": 0,
+                "valid_lines": 0,
+                "invalid_lines": 0,
+                "by_service": {},
+            }
 
         def require_result(value: Any) -> ResultValue:
             if not isinstance(value, ResultValue):
@@ -1228,6 +1633,52 @@ class Interpreter:
         def option_or(value: Any, fallback: Any) -> Any:
             option = require_option(value)
             return option.value if option.is_some else fallback
+
+        def option_map(value: Any, function: Any) -> OptionValue:
+            """Transform a present value without evaluating the callback for None."""
+            option = require_option(value)
+            callback(function)
+            if not option.is_some:
+                return option
+            token = Token("BUILTIN", "option_map", 1, 1)
+            mapped = self._call(function, [option.value], token)
+            return OptionValue.some(mapped)
+
+        def option_and_then(value: Any, function: Any) -> OptionValue:
+            """Chain an Option-returning function and stop at the first None."""
+            option = require_option(value)
+            callback(function)
+            if not option.is_some:
+                return option
+            token = Token("BUILTIN", "option_and_then", 1, 1)
+            return require_option(self._call(function, [option.value], token))
+
+        def option_or_else(value: Any, fallback: Any) -> OptionValue:
+            """Create a fallback Option only when the original value is None."""
+            option = require_option(value)
+            callback(fallback)
+            if option.is_some:
+                return option
+            token = Token("BUILTIN", "option_or_else", 1, 1)
+            return require_option(self._call(fallback, [], token))
+
+        def result_and_then(value: Any, function: Any) -> ResultValue:
+            """Chain a Result-returning function and preserve an earlier Err."""
+            result = require_result(value)
+            callback(function)
+            if not result.is_ok:
+                return result
+            token = Token("BUILTIN", "result_and_then", 1, 1)
+            return require_result(self._call(function, [result.value], token))
+
+        def result_recover(value: Any, recover: Any) -> ResultValue:
+            """Recover an Err with a function that must return another Result."""
+            result = require_result(value)
+            callback(recover)
+            if result.is_ok:
+                return result
+            token = Token("BUILTIN", "result_recover", 1, 1)
+            return require_result(self._call(recover, [result.error], token))
 
         def map_ok(value: Any, function: Any) -> ResultValue:
             result = require_result(value)
@@ -1276,6 +1727,11 @@ class Interpreter:
         register("option_is_none", lambda value: not require_option(value).is_some, 1, 1)
         register("option_value", option_value, 1, 1)
         register("option_or", option_or, 2, 2)
+        register("option_map", option_map, 2, 2)
+        register("option_and_then", option_and_then, 2, 2)
+        register("option_or_else", option_or_else, 2, 2)
+        register("result_and_then", result_and_then, 2, 2)
+        register("result_recover", result_recover, 2, 2)
         register("map_ok", map_ok, 2, 2)
         register("map_err", map_err, 2, 2)
         register("zip_ok", lambda left, right: zip_results([left, right]), 2, 2)
@@ -1344,7 +1800,6 @@ class Interpreter:
         register("reverse", lambda values: values[::-1] if isinstance(values, str) else list(reversed(sequence(values))), 1, 1)
         register("unique", lambda values: self._unique(sequence(values)), 1, 1)
         register("split", self._split_text, 2, 2)
-        register("join", self._join_text, 2, 2)
         register("trim", lambda value: self._require_text(value).strip(), 1, 1)
         register("lower", lambda value: self._require_text(value).lower(), 1, 1)
         register("upper", lambda value: self._require_text(value).upper(), 1, 1)
@@ -1552,6 +2007,21 @@ class Interpreter:
         register("path_exists", path_exists, 1, 1)
         register("path_is_file", path_is_file, 1, 1)
         register("path_is_dir", path_is_dir, 1, 1)
+
+        def file_path_metadata(path: Any) -> str:
+            if not isinstance(path, str):
+                raise TypeError("file format operations expect a text path")
+            return path
+
+        register("file_format", lambda path: describe_file_format(file_path_metadata(path)), 1, 1)
+        register("file_kind", lambda path: describe_file_kind(file_path_metadata(path)), 1, 1)
+        register("file_backend", lambda path: describe_file_backend(file_path_metadata(path)), 1, 1)
+        register("file_is_text", lambda path: describe_file_text(file_path_metadata(path)), 1, 1)
+        register("file_is_generated", lambda path: describe_file_generated(file_path_metadata(path)), 1, 1)
+        register("file_is_artifact", lambda path: describe_file_artifact(file_path_metadata(path)), 1, 1)
+        register("file_is_secret", lambda path: describe_file_secret(file_path_metadata(path)), 1, 1)
+        register("file_is_test", lambda path: describe_file_test(file_path_metadata(path)), 1, 1)
+        register("file_format_registry", list_file_formats, 0, 0)
         register("file_open", open_file, 1, 2)
         register("file_read", self.resources.read, 1, 1)
         register("file_write", self.resources.write, 2, 2)
@@ -1715,6 +2185,7 @@ class Interpreter:
         register("couple", lambda left, right: arithmetic.couple(sequence(left), sequence(right)), 2, 2)
         register("convolve", lambda signal, kernel: arithmetic.convolve(sequence(signal), sequence(kernel)), 2, 2)
         register("cartesianize", lambda left, right: arithmetic.cartesianize(sequence(left), sequence(right)), 2, 2)
+        register("map_contract", lambda action, value, *options: duck_profile.contract(action, value, *options, item_limit=self.max_collection_items, text_limit=self.max_text_length), 2, 4)
         from .federation import read_json, write_json, oplage_metrics, compare_oplage_snapshots
         from .gpu_telemetry import normalize_oplage_gpu_snapshot, load_oplage_gpu_snapshot
         from .ventusample import ventusample_metrics, compare_ventusample_packs
@@ -1735,6 +2206,8 @@ class Interpreter:
         register("pytyliki_orthogonal", pytyliki_orthogonal, 4, 4)
         from .evolution_pack import install_evolution_builtins
         install_evolution_builtins(self, register)
+        from .shellfish_taxonomy import install_shellfish_taxonomy_builtins
+        install_shellfish_taxonomy_builtins(self, register)
 
         from . import octa8 as _octa8
 
@@ -1979,6 +2452,32 @@ class Interpreter:
         if not self._truthy(condition):
             raise ReaperRuntimeError(self._display(message))
 
+    def _enforce_mood_contract(
+        self, function_name: str, mood: dict[str, Any], value: Any, token: Token
+    ) -> Any:
+        contract = mood.get("result_contract")
+        if contract is None:
+            return value
+
+        valid = {
+            "truthy": lambda: self._truthy(value),
+            "falsy": lambda: not self._truthy(value),
+            "boolean": lambda: type(value) is bool,
+            "true": lambda: type(value) is bool and value is True,
+            "false": lambda: type(value) is bool and value is False,
+        }.get(contract)
+        if valid is None:
+            raise self._error(token, f"unknown mood result contract {contract!r}")
+        if not valid():
+            actual = "Boolean" if type(value) is bool else type(value).__name__
+            expected = result_contract_expectation(contract)
+            raise self._error(
+                token,
+                f"mood contract '{contract}' failed for {function_name}(): "
+                f"expected {expected}, got {actual} ({self._display(value)})",
+            )
+        return value
+
     @staticmethod
     def _truthy(value: Any) -> bool:
         return bool(value)
@@ -1986,6 +2485,81 @@ class Interpreter:
     @staticmethod
     def _is_number(value: Any) -> bool:
         return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+    def _match_pattern(self, pattern: Any, value: Any) -> dict[str, Any] | object:
+        """Return new bindings on a structural match, otherwise the sentinel."""
+        if not isinstance(pattern, tuple) or not pattern:
+            return _NO_MATCH
+        kind = pattern[0]
+
+        if kind == "wildcard":
+            return {}
+        if kind == "bind":
+            return {pattern[1]: value}
+        if kind == "literal":
+            return {} if self._equal(value, pattern[1]) else _NO_MATCH
+
+        if kind == "list":
+            items = pattern[1]
+            if not isinstance(value, (list, tuple)) or len(value) != len(items):
+                return _NO_MATCH
+            result: dict[str, Any] = {}
+            for item_pattern, item_value in zip(items, value):
+                nested = self._match_pattern(item_pattern, item_value)
+                if nested is _NO_MATCH:
+                    return _NO_MATCH
+                for name, bound_value in nested.items():
+                    if name in result:
+                        return _NO_MATCH
+                    result[name] = bound_value
+            return result
+
+        if kind == "map":
+            if not isinstance(value, dict):
+                return _NO_MATCH
+            result = {}
+            for key, item_pattern in pattern[1]:
+                if key not in value:
+                    return _NO_MATCH
+                nested = self._match_pattern(item_pattern, value[key])
+                if nested is _NO_MATCH:
+                    return _NO_MATCH
+                for name, bound_value in nested.items():
+                    if name in result:
+                        return _NO_MATCH
+                    result[name] = bound_value
+            return result
+
+        if kind == "variant":
+            tag, item_patterns = pattern[1], pattern[2]
+            actual_tag: str | None = None
+            fields: tuple[Any, ...] = ()
+            if isinstance(value, VariantValue):
+                actual_tag, fields = value.tag, value.fields
+            elif isinstance(value, ResultValue):
+                if value.is_ok:
+                    actual_tag, fields = "Ok", (value.value,)
+                else:
+                    actual_tag, fields = "Err", (value.error,)
+            elif isinstance(value, OptionValue):
+                if value.is_some:
+                    actual_tag, fields = "Some", (value.value,)
+                else:
+                    actual_tag, fields = "None", ()
+            if actual_tag != tag or len(fields) != len(item_patterns):
+                return _NO_MATCH
+            result = {}
+            for item_pattern, item_value in zip(item_patterns, fields):
+                nested = self._match_pattern(item_pattern, item_value)
+                if nested is _NO_MATCH:
+                    return _NO_MATCH
+                for name, bound_value in nested.items():
+                    if name in result:
+                        return _NO_MATCH
+                    result[name] = bound_value
+            return result
+
+        return _NO_MATCH
 
     def _equal(self, left: Any, right: Any) -> bool:
         if type(left) is not type(right):
@@ -2007,6 +2581,9 @@ class Interpreter:
         return value
 
     def _display(self, value: Any) -> str:
+        zdmo_text = zdmo_display(value)
+        if zdmo_text is not None:
+            return zdmo_text
         if isinstance(value, result_profile.ResultValue):
             if value.succeeded:
                 return f"ok({self._display(value.value)})"
@@ -2048,6 +2625,11 @@ class Interpreter:
         message: str,
         *,
         span: Span | None = None,
+        kind: str = "error",
+        code: str = "RPR-R0001",
+        retryable: bool = False,
+        severity: str = "error",
+        action: str = "inspect",
     ) -> ReaperRuntimeError:
         if not isinstance(token, Token):
             candidate = getattr(token, "token", None)
@@ -2059,10 +2641,14 @@ class Interpreter:
         mode = getattr(selected_span, "syntax_mode", getattr(token, "syntax_mode", self.syntax_mode))
         return ReaperRuntimeError(
             f"{self.filename}:{token.line}:{token.column}: {message}",
-            code="RPR-R0001",
+            code=code,
             stage="runtime",
             span=selected_span,
             syntax_mode=mode,
+            kind=kind,
+            retryable=retryable,
+            severity=severity,
+            action=action,
         )
 
 

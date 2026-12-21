@@ -8,6 +8,7 @@ from typing import Any
 from .errors import ReaperRuntimeError
 from .parser import Node, parse
 from .syntax_profiles import supported_source_extensions
+from .source import SourceMap
 
 
 class ModuleError(ReaperRuntimeError):
@@ -160,3 +161,117 @@ class ModuleLoader:
 
         walk(root_path)
         return self.graph_dict()
+
+
+    def scan_contracts(self, entry: str, syntax: str | None = None) -> dict[str, Any]:
+        """Build a non-executing import/export/effect closure for a source graph.
+
+        Every module is parsed independently; declared/inferred effects are
+        aggregated conservatively across all functions in the imported module,
+        not only the functions currently referenced by the entry module.
+        This is an admission summary, not an authority grant.
+        """
+        graph = self.scan(entry, syntax)
+        modules: dict[str, dict[str, Any]] = {}
+        from .typecheck import TypeChecker
+
+        for filename in sorted(graph):
+            path = Path(filename)
+            try:
+                raw = path.read_bytes()
+            except OSError as error:
+                raise ModuleError(f"cannot read module contract {path}: {error}") from error
+            if len(raw) > self.max_source_bytes:
+                raise ModuleError(
+                    f"module source limit ({self.max_source_bytes} bytes) exceeded: {path}"
+                )
+            try:
+                source = raw.decode("utf-8")
+            except UnicodeError as error:
+                raise ModuleError(f"module is not valid UTF-8: {path}") from error
+            tree = parse(source, filename, syntax=syntax if filename == self._canonical(Path(entry)) else None)
+            checked = TypeChecker(filename).check(tree)
+            summaries = {item.name: item for item in checked.function_effects}
+            exports: list[dict[str, Any]] = []
+
+            for statement in tree.children or []:
+                if statement.kind != "export":
+                    continue
+                nested = (statement.children or [None])[0]
+                if nested is None:
+                    if isinstance(statement.value, str):
+                        exports.append({"name": statement.value, "kind": "name"})
+                    continue
+                if nested.kind == "function":
+                    name, parameters = nested.value
+                    metadata = nested.metadata or {}
+                    summary = summaries.get(name)
+                    exports.append({
+                        "name": name,
+                        "kind": "function",
+                        "parameters": list(parameters),
+                        "parameter_types": list(metadata.get("parameter_types", ())),
+                        "return_type": metadata.get("return_type"),
+                        "declared_effects": (
+                            list(summary.declared_effects)
+                            if summary and summary.declared_effects is not None else None
+                        ),
+                        "inferred_effects": (
+                            list(summary.inferred_effects) if summary else []
+                        ),
+                    })
+                elif nested.kind == "declare":
+                    exports.append({"name": nested.value[0], "kind": "value"})
+
+            local_effects = sorted({
+                effect
+                for summary in checked.function_effects
+                for effect in summary.inferred_effects
+            })
+            modules[filename] = {
+                "source_sha256": hashlib.sha256(raw).hexdigest(),
+                "imports": graph.get(filename, []),
+                "exports": sorted(exports, key=lambda item: (item["name"], item["kind"])),
+                "local_effects": local_effects,
+                "diagnostics": [
+                    item.as_dict() for item in checked.diagnostics
+                ],
+                "ok": checked.ok,
+            }
+
+        memo: dict[str, frozenset[str]] = {}
+
+        def closure(filename: str) -> frozenset[str]:
+            cached = memo.get(filename)
+            if cached is not None:
+                return cached
+            module = modules.get(filename)
+            if module is None:
+                raise ModuleError(f"import graph references an unanalysed module: {filename}")
+            effects = set(module["local_effects"])
+            for imported in module["imports"]:
+                effects.update(closure(imported))
+            result = frozenset(effects)
+            memo[filename] = result
+            return result
+
+        root = self._canonical(Path(entry))
+        effect_closure = sorted(closure(root))
+        canonical_graph = json.dumps(
+            {
+                "schema": "reaper.module-effect-graph.v1",
+                "entry": root,
+                "modules": modules,
+                "effect_closure": effect_closure,
+            },
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
+        return {
+            "schema": "reaper.module-effect-graph.v1",
+            "entry": root,
+            "modules": modules,
+            "effect_closure": effect_closure,
+            "graph_sha256": hashlib.sha256(canonical_graph).hexdigest(),
+        }
