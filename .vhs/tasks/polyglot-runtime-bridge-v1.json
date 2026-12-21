@@ -1,0 +1,13 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "polyglot-runtime-bridge-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "c",
+    "reaper"
+  ],
+  "rationale": "Reaper owns language integration policy; C17 implements the bounded adapter ABI, registry and regression coverage."
+}

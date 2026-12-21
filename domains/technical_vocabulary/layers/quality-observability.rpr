@@ -1,0 +1,62 @@
+# Layer contract: Testing & Observability.
+# Layer membership is metadata; implementation maturity is tracked separately.
+
+export craft technical_vocabulary_layer_manifest() {
+    yield [
+        "reaper.technical-vocabulary.layer.v1",
+        "quality-observability",
+        "Testing & Observability",
+        "Verification, security analysis, profiling, telemetry, SLOs, resilience and release safety.",
+        "domains/technical_vocabulary/layers/quality-observability.rpr",
+        "metadata_only",
+        [
+            "RPR-TVT-0351",
+            "RPR-TVT-0352",
+            "RPR-TVT-0353",
+            "RPR-TVT-0354",
+            "RPR-TVT-0355",
+            "RPR-TVT-0356",
+            "RPR-TVT-0357",
+            "RPR-TVT-0358",
+            "RPR-TVT-0359",
+            "RPR-TVT-0360",
+            "RPR-TVT-0361",
+            "RPR-TVT-0362",
+            "RPR-TVT-0363",
+            "RPR-TVT-0364",
+            "RPR-TVT-0365",
+            "RPR-TVT-0366",
+            "RPR-TVT-0367",
+            "RPR-TVT-0368",
+            "RPR-TVT-0369",
+            "RPR-TVT-0370",
+            "RPR-TVT-0371",
+            "RPR-TVT-0372",
+            "RPR-TVT-0373",
+            "RPR-TVT-0374",
+            "RPR-TVT-0375",
+            "RPR-TVT-0376",
+            "RPR-TVT-0378",
+            "RPR-TVT-0380",
+            "RPR-TVT-0381"
+        ]
+    ]
+}
+
+export craft technical_vocabulary_layer_valid() {
+    make layer := technical_vocabulary_layer_manifest()
+    when kind(layer) != "list" or size(layer) != 7 or kind(layer[6]) != "list" {
+        yield false
+    }
+    when layer[0] != "reaper.technical-vocabulary.layer.v1" or layer[1] != "quality-observability" or layer[5] != "metadata_only" or size(layer[6]) != 29 {
+        yield false
+    }
+    vary seen := []
+    each term_id in layer[6] {
+        when kind(term_id) != "text" or size(term_id) == 0 or contains(seen, term_id) {
+            yield false
+        }
+        change seen := push(seen, term_id)
+    }
+    yield true
+}
