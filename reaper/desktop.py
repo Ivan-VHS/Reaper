@@ -154,13 +154,17 @@ class ReaperStudio(tk.Tk):
             style.theme_use("clam")
         except tk.TclError:
             pass
-        # IDE chrome is compact and typographic; decorative script fonts compete
-        # with source code and diagnostic tables.
-        style.configure("Treeview", rowheight=30, font=("Segoe UI", 9))
-        style.configure("Treeview.Heading", font=("Segoe UI", 9, "bold"), padding=(8, 6))
-        style.configure("PaneTitle.TLabel", font=("Segoe UI", 10, "bold"))
-        style.configure("Toolbar.TButton", padding=(9, 6), focusthickness=2)
-        style.configure("Toolbar.TMenubutton", padding=(9, 6), focusthickness=2)
+        style.configure("Treeview", rowheight=44)
+        try:
+            installed = {family.casefold(): family for family in tkfont.families(self)}
+        except tk.TclError:
+            installed = {}
+        heading_font = next(
+            (installed[name.casefold()] for name in ("Caveat", "Marck Script", "Lobster") if name.casefold() in installed),
+            "Segoe UI Semibold",
+        )
+        style.configure("PaneTitle.TLabel", font=(heading_font, 12))
+        style.configure("Toolbar.TButton", padding=(14, 14), focusthickness=3)
 
     def _build_brand_strip(self) -> None:
         """Use a restrained Reaper blue identity rule; red is reserved for warnings."""
