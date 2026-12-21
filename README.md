@@ -61,7 +61,19 @@ Reaper Studio is the developer-facing editing surface. Its shared application ch
 
 The ecosystem's canonical theme names are **MORA Light** and **MORA Dark**. Their availability in a particular build is determined by that build's implemented UI adapter, not by the existence of a theme token alone.
 
-![Reaper Studio](assets/screenshots/reaper-studio.png)
+| Command or option | Purpose |
+|---|---|
+| python -m reaper FILE.rpr | Execute through the reference runtime |
+| --check / --lint | Parse and analyze without executing source |
+| --syntax-only | Limit checking to lexer and parser validation |
+| review-proposal FILE.json [--root DIR] | Validate a bounded improvement proposal; optional local HEAD and source-digest verification |
+| --engine treewalk / --engine vm | Select a reference execution engine |
+| --json | Emit structured results and diagnostics |
+| --profile | Report elapsed time and interpreter steps |
+| --steps N, --items N, --text-length N | Set reference-runtime resource limits |
+| --emit-c PATH | Emit the supported native C17 subset |
+| --native PATH | Compile the supported native subset to a host executable |
+| --capsule-root PATH | Opt in to local Capsule snapshots |
 
 Use python -m reaper --help for the complete option list. Native FFI loading is opt-in through --allow-native-ffi; load only trusted libraries.
 
@@ -91,6 +103,7 @@ python -m reaper.noo_tah npm --timeout 300 ci
 
 ## Documentation and contribution
 
+- [Four-Lens Improvement Guard](docs/NEURO_IMPROVEMENT_GUARD_V1.md)
 - [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
 - [Five-language convergence](docs/REAPER_FIVE_LANGUAGE_CONVERGENCE_V1_RU.md)
 - [Feature matrix](docs/FEATURES.md)
