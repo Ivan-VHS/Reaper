@@ -109,13 +109,23 @@ make tile_grid := web["node"](
 )
 assert(tile_grid[0], "responsive grid validates")
 
+make main_view := web["node"](
+    "screen",
+    "main-view",
+    [],
+    shared_style[1],
+    [],
+    [row[1], tile_grid[1]]
+)
+assert(main_view[0], "home route view validates")
+
 make root := web["node"](
     "screen",
     "app",
     [["role", "main"]],
     shared_style[1],
     [],
-    [row[1], tile_grid[1], detail_screen[1]]
+    [main_view[1], detail_screen[1]]
 )
 assert(root[0], "application root validates")
 
@@ -123,7 +133,7 @@ make query_signal := web["create_signal"]("query", "initial", [])
 assert(query_signal[0], "query signal is created")
 make query_binding := web["binding"]("query", "search", "value")
 assert(query_binding[0], "query signal binding validates")
-make root_route := web["route"]("/", "app")
+make root_route := web["route"]("/", "main-view")
 make detail_route := web["route"]("/details", "detail-screen")
 assert(root_route[0] and detail_route[0], "application routes validate")
 
