@@ -495,6 +495,8 @@ class RVoidCodeRuntime:
 
         context = self.tokenizer.encode(prompt, max_tokens=MAX_PROMPT_TOKENS)
         original_count = len(context)
+        if original_count + max_tokens > MAX_PROMPT_TOKENS:
+            raise RVoidError("prompt plus generation budget exceeds the 8192-token context window")
         if not context or context[0] != BOS:
             context = [BOS, *context]
         generated: list[str] = []
