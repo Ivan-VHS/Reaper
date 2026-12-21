@@ -76,7 +76,7 @@ model=all trains every model family on the same explicit local data. The teacher
 - No network calls, hosted AI, model downloads, third-party numerical dependencies or background data collection.
 - No silent file discovery: the caller explicitly supplies the dataset.
 - No automatic class/regression guessing; classification is opt-in.
-- Training has configurable sample/feature limits and an epoch ceiling.
+- Training has configurable sample/feature/tensor-value limits, an epoch ceiling and a training-step budget.
 - Dataset contents are not written to checkpoint metadata; only a SHA-256 fingerprint is stored.
 - A checkpoint is created only when checkpoint_dir is explicitly configured.
 - The teacher creates and trains fresh model instances. It does not resume optimizer state or mutate unrelated project models.
