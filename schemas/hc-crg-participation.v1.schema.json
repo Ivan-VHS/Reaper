@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/hc-crg-participation.v1.schema.json",
+  "title": "HC-CRG Voluntary Participation Record v1",
+  "description": "Governance record only. It does not constitute a clinical order, preservation protocol, or authorization to operate equipment.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "participant_ref",
+    "consent_status",
+    "method",
+    "evidence_maturity",
+    "lifecycle_state",
+    "independent_review_passed",
+    "recovery_scope",
+    "evidence_ref"
+  ],
+  "properties": {
+    "schema": {
+      "const": "ivan-vhs.hc-crg.participation.v1"
+    },
+    "version": {
+      "const": 1
+    },
+    "participant_ref": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Pseudonymous reference; do not place direct identifiers here."
+    },
+    "consent_status": {
+      "enum": [
+        "pending",
+        "granted",
+        "withdrawn"
+      ]
+    },
+    "method": {
+      "enum": [
+        "cellular_biobank",
+        "gamete_embryo_biobank",
+        "tissue_research",
+        "organ_preservation_research",
+        "whole_body_cryonics_speculative",
+        "other_research"
+      ]
+    },
+    "evidence_maturity": {
+      "enum": [
+        "established_for_specific_material",
+        "experimental",
+        "speculative",
+        "not_assessed"
+      ]
+    },
+    "lifecycle_state": {
+      "enum": [
+        "proposed",
+        "consent_pending",
+        "consented",
+        "research_review",
+        "stored",
+        "monitoring",
+        "incident_hold",
+        "withdrawal_review",
+        "recovery_feasibility_review",
+        "recovery_research_approved",
+        "recovery_study_recorded",
+        "follow_up_documented",
+        "closed"
+      ]
+    },
+    "independent_review_passed": {
+      "type": "boolean"
+    },
+    "recovery_scope": {
+      "enum": [
+        "none",
+        "feasibility_research_only"
+      ]
+    },
+    "evidence_ref": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "method": {
+            "const": "whole_body_cryonics_speculative"
+          }
+        },
+        "required": [
+          "method"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence_maturity": {
+            "const": "speculative"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "method": {
+            "const": "organ_preservation_research"
+          }
+        },
+        "required": [
+          "method"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence_maturity": {
+            "enum": [
+              "experimental",
+              "not_assessed"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "recovery_scope": {
+            "const": "feasibility_research_only"
+          }
+        },
+        "required": [
+          "recovery_scope"
+        ]
+      },
+      "then": {
+        "properties": {
+          "consent_status": {
+            "const": "granted"
+          },
+          "lifecycle_state": {
+            "enum": [
+              "recovery_feasibility_review",
+              "recovery_research_approved",
+              "recovery_study_recorded"
+            ]
+          }
+        },
+        "required": [
+          "consent_status",
+          "lifecycle_state"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "lifecycle_state": {
+            "const": "recovery_research_approved"
+          }
+        },
+        "required": [
+          "lifecycle_state"
+        ]
+      },
+      "then": {
+        "properties": {
+          "consent_status": {
+            "const": "granted"
+          },
+          "recovery_scope": {
+            "const": "feasibility_research_only"
+          },
+          "independent_review_passed": {
+            "const": true
+          }
+        },
+        "required": [
+          "consent_status",
+          "recovery_scope",
+          "independent_review_passed"
+        ]
+      }
+    }
+  ]
+}

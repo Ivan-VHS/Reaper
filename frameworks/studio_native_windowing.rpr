@@ -1,0 +1,224 @@
+# Reaper Studio Native Windowing v1.
+# Reaper owns deterministic UI policy and display/window descriptors.
+# A native host owns actual Qt window creation, painting, OS DPI notifications,
+# input delivery, accessibility publication and screenshot capture.
+
+export make STUDIO_NATIVE_WINDOWING_SCHEMA := "reaper.studio-native-windowing.v1"
+export make STUDIO_NATIVE_WINDOWING_VERSION := 1
+
+export craft studio_nw_text_valid(value) {
+    when kind(value) != "text" { yield false }
+    yield size(trim(value)) > 0
+}
+
+export craft studio_nw_number_valid(value) {
+    when kind(value) != "number" { yield false }
+    when value != value { yield false }
+    yield true
+}
+
+export craft studio_nw_integer_between(value, minimum, maximum) {
+    when not studio_nw_number_valid(value) { yield false }
+    when value < minimum or value > maximum { yield false }
+    yield value % 1 == 0
+}
+
+export craft studio_nw_scale_valid(scale_milli) {
+    # 1000 = 100%; 1250 = 125%; 1500 = 150%; 1750 = 175%;
+    # 2000 = 200%; 2500 = 250%; 3000 = 300%.
+    yield studio_nw_integer_between(scale_milli, 1000, 3000)
+}
+
+# Screen:
+# [schema, stable_id, x, y, width, height, scale_milli, refresh_hz,
+#  connected, primary, orientation, work_x, work_y, work_width, work_height]
+# Coordinates and sizes are logical desktop pixels. Negative x/y are valid.
+export craft studio_native_screen_valid(screen) {
+    when kind(screen) != "list" or size(screen) != 15 { yield false }
+    when screen[0] != "reaper.studio.screen.v1" { yield false }
+    when not studio_nw_text_valid(screen[1]) { yield false }
+    each index in [2, 3, 4, 5, 6, 7, 11, 12, 13, 14] {
+        when not studio_nw_number_valid(screen[index]) { yield false }
+    }
+    when not studio_nw_integer_between(screen[2], -100000, 100000) { yield false }
+    when not studio_nw_integer_between(screen[3], -100000, 100000) { yield false }
+    when not studio_nw_integer_between(screen[4], 1, 65536) { yield false }
+    when not studio_nw_integer_between(screen[5], 1, 65536) { yield false }
+    when not studio_nw_scale_valid(screen[6]) { yield false }
+    when screen[7] < 1 or screen[7] > 1000 { yield false }
+    when kind(screen[8]) != "boolean" or screen[8] != true { yield false }
+    when kind(screen[9]) != "boolean" { yield false }
+    when screen[10] != "landscape" and screen[10] != "portrait" and screen[10] != "square" { yield false }
+    when not studio_nw_integer_between(screen[11], -100000, 100000) { yield false }
+    when not studio_nw_integer_between(screen[12], -100000, 100000) { yield false }
+    when not studio_nw_integer_between(screen[13], 1, 65536) { yield false }
+    when not studio_nw_integer_between(screen[14], 1, 65536) { yield false }
+    when screen[11] < screen[2] or screen[12] < screen[3] { yield false }
+    when screen[11] + screen[13] > screen[2] + screen[4] { yield false }
+    when screen[12] + screen[14] > screen[3] + screen[5] { yield false }
+    yield true
+}
+
+export craft studio_native_display_topology_valid(screens) {
+    when kind(screens) != "list" or size(screens) < 1 or size(screens) > 16 { yield false }
+    vary ids := []
+    vary primary_count := 0
+    each screen in screens {
+        when not studio_native_screen_valid(screen) { yield false }
+        when contains(ids, screen[1]) { yield false }
+        change ids := push(ids, screen[1])
+        when screen[9] == true { change primary_count := primary_count + 1 }
+    }
+    yield primary_count == 1
+}
+
+# Window:
+# [schema, stable_id, saved_screen_id, x, y, width, height,
+#  minimum_width, minimum_height, state, visible]
+# x/y/width/height use logical desktop pixels, not physical framebuffer pixels.
+export craft studio_native_window_valid(window) {
+    when kind(window) != "list" or size(window) != 11 { yield false }
+    when window[0] != "reaper.studio.window.v1" { yield false }
+    when not studio_nw_text_valid(window[1]) or not studio_nw_text_valid(window[2]) { yield false }
+    each index in [3, 4, 5, 6, 7, 8] {
+        when not studio_nw_integer_between(window[index], -100000, 65536) { yield false }
+    }
+    when window[5] < 1 or window[6] < 1 { yield false }
+    when window[7] < 1 or window[8] < 1 { yield false }
+    when window[5] < window[7] or window[6] < window[8] { yield false }
+    when not contains(["normal", "maximized", "minimized", "fullscreen"], window[9]) { yield false }
+    when kind(window[10]) != "boolean" { yield false }
+    yield true
+}
+
+export craft studio_native_rect_intersects(ax, ay, aw, ah, bx, by, bw, bh) {
+    when aw <= 0 or ah <= 0 or bw <= 0 or bh <= 0 { yield false }
+    yield ax < bx + bw and bx < ax + aw and ay < by + bh and by < ay + ah
+}
+
+export craft studio_native_window_visible_on_topology(window, screens) {
+    when not studio_native_window_valid(window) or not studio_native_display_topology_valid(screens) {
+        yield false
+    }
+    each screen in screens {
+        when studio_native_rect_intersects(
+            window[3], window[4], window[5], window[6],
+            screen[11], screen[12], screen[13], screen[14]
+        ) {
+            yield true
+        }
+    }
+    yield false
+}
+
+# Returns ["OK", [window_id, screen_id, x, y, width, height, state,
+#                  visible, restore_reason]].
+# A disconnected/unknown saved display falls back to the current primary display.
+# A window is clamped to the selected display's work area without violating its
+# declared minimum extent. This is a plan only; the host must apply and verify it.
+export craft studio_native_window_restore_plan(window, screens) {
+    when not studio_native_window_valid(window) { yield ["ERR", "invalid window descriptor"] }
+    when not studio_native_display_topology_valid(screens) { yield ["ERR", "invalid display topology"] }
+
+    vary selected := []
+    vary reason := ""
+    each screen in screens {
+        when screen[1] == window[2] {
+            change selected := screen
+            change reason := "saved-display"
+        }
+    }
+    when size(selected) == 0 {
+        each screen in screens {
+            when screen[9] == true {
+                change selected := screen
+                change reason := "primary-fallback"
+            }
+        }
+    }
+    when size(selected) == 0 { yield ["ERR", "no connected target display"] }
+    when selected[13] < window[7] or selected[14] < window[8] {
+        yield ["ERR", "target work area is smaller than the window minimum"]
+    }
+
+    vary x := window[3]
+    vary y := window[4]
+    vary width := window[5]
+    vary height := window[6]
+
+    when width > selected[13] { change width := selected[13] }
+    when height > selected[14] { change height := selected[14] }
+    when x < selected[11] { change x := selected[11] }
+    when y < selected[12] { change y := selected[12] }
+    when x + width > selected[11] + selected[13] {
+        change x := selected[11] + selected[13] - width
+    }
+    when y + height > selected[12] + selected[14] {
+        change y := selected[12] + selected[14] - height
+    }
+
+    yield ["OK", [
+        window[1], selected[1], x, y, width, height,
+        window[9], window[10], reason
+    ]]
+}
+
+# Logical geometry stays stable across per-monitor DPI changes. The host applies
+# the platform rounding policy when converting projected device-pixel extents.
+export craft studio_native_dpi_projection(logical_width, logical_height, scale_milli) {
+    when not studio_nw_integer_between(logical_width, 1, 65536) or
+         not studio_nw_integer_between(logical_height, 1, 65536) or
+         not studio_nw_scale_valid(scale_milli) {
+        yield ["ERR", "invalid logical extent or DPI scale"]
+    }
+    yield ["OK", [
+        logical_width, logical_height, scale_milli,
+        logical_width * scale_milli / 1000,
+        logical_height * scale_milli / 1000,
+        "host-rounding-policy-required"
+    ]]
+}
+
+export craft studio_native_scale_catalog() {
+    yield [1000, 1250, 1500, 1750, 2000, 2500, 3000]
+}
+
+export craft studio_native_theme_valid(theme) {
+    when kind(theme) != "list" or size(theme) != 5 { yield false }
+    yield theme == [
+        "reaper.ui.theme.v1", "#050505", "#FFFFFF", "#FFD700", "#050505"
+    ]
+}
+
+# Evidence:
+# [schema, real_window, screenshot, accessibility_tree, keyboard_input,
+#  dpi_matrix, mixed_dpi, multi_monitor, hotplug_restore, virtual_machine,
+#  physical_hardware, visual_regression]
+# A true result requires every item. Policy tests alone cannot create evidence.
+export craft studio_native_evidence_valid(evidence) {
+    when kind(evidence) != "list" or size(evidence) != 12 { yield false }
+    when evidence[0] != "reaper.studio.native-ui-evidence.v1" { yield false }
+    each index in range(1, 12) {
+        when kind(evidence[index]) != "boolean" { yield false }
+        when evidence[index] != true { yield false }
+    }
+    yield true
+}
+
+export craft studio_native_acceptance_status(evidence) {
+    when studio_native_evidence_valid(evidence) {
+        yield "native-ui-acceptance-evidence-complete"
+    }
+    yield "native-host-evidence-incomplete"
+}
+
+export craft studio_native_windowing_report() {
+    yield [
+        STUDIO_NATIVE_WINDOWING_SCHEMA,
+        STUDIO_NATIVE_WINDOWING_VERSION,
+        "logical-pixel-geometry",
+        "per-monitor-dpi",
+        "multi-monitor-restore",
+        "native-host-required-for-pixels-input-and-accessibility"
+    ]
+}

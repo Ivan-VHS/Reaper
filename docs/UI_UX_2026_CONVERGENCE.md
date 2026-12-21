@@ -7,27 +7,37 @@ This is an implementation contract for an operational desktop tool. The next use
 
 ## Semantic palette
 
-| Token | Light | Dark | Role |
-|---|---|---|---|
-| bg | #F4F8FD | #071A2D | Workspace |
-| surface | #FFFFFF | #0F2A45 | Main panels and editors |
-| elevated | #EAF1FA | #173A5E | Secondary surfaces |
-| fg | #122C45 | #E8EDF2 | Primary text |
-| secondary | #314B66 | #D0DCE8 | Supporting text |
-| muted | #4D6177 | #B3C4D6 | Hints and metadata |
-| blue | #004E98 | #70A5FF | Actions and navigation |
-| blue_hover | #1A5FDB | #8AB6FF | Hover and focus |
-| on_blue | #FFFFFF | #071A2D | Text on blue |
-| red | #B5122D | #FF7B86 | Critical/destructive states |
-| red_hover | #9C1026 | #FF9AA2 | Critical-action hover |
-| on_red | #FFFFFF | #071A2D | Text on red |
-| border | #CAD8E8 | #31516F | Boundaries |
-| focus | #1A5FDB | #8AB6FF | Keyboard focus |
-| selection | #D9E8FF | #244F82 | Selected content |
-| selection_fg | #122C45 | #FFFFFF | Text on selection |
-| disabled | #6B7C90 | #9BAFC4 | Disabled text |
+| Token | Value | Role |
+|---|---|---|
+| page | #050505 | Stable tonic foundation |
+| surface | #101010 | Main work panels and editor |
+| elevated | #181818 | Secondary surfaces |
+| fg | #FFFFFF | Primary text and source content |
+| secondary | #D8D8D8 | Supporting content |
+| muted | #A3A3A3 | Hints and metadata |
+| brand | #FFD700 | Fifth / primary action signal |
+| brand_hover | #FFE36E | Action hover and focus emphasis |
+| on_brand | #070707 | Text on the gold action surface |
+| selection | #3B3000 | Selected content |
+| danger | #FF7777 | Critical/destructive states only |
+| success | #6EDAA3 | Successful operation |
+| info | #79B8FF | Informational state |
 
-Blue is the normal action/navigation/focus language. Red is reserved for critical actions and safety. Use opaque work surfaces rather than decorative blur.
+Black and white carry the stable workspace and content hierarchy. Yellow is reserved for primary action, selection emphasis and keyboard focus. Red, green and blue retain their established status meanings; tonal styling never overrides diagnostic severity.
+
+## Audio-derived tonal grammar
+
+The two supplied audio versions produce different but related chromatic centres: the first is strongly consistent with C natural minor; the second moves toward a G-minor centre and contains more mixed sections. Treat this as a visual design reference, not a claim that every section uses one static chord.
+
+| Harmonic role | C-minor reference | G-minor reference | UI responsibility |
+|---|---|---|---|
+| Tonic | C | G | Stable page, shell and navigation foundation |
+| Minor third | Eb | Bb | Secondary information plane and supporting hierarchy |
+| Perfect fifth | G | D | Primary action, selected state and focus accent |
+
+The palette remains stable when the harmonic centre changes: the note's *function* transfers, not its literal colour. Never apply note colours to syntax, severity or numerical data where that would override their domain semantics.
+
+The source rhythm suggests a 4/4 framework with a 16-step subdivision. At the faster version's approximate 152 BPM, one sixteenth-note spans about 99 ms; around 74 BPM it spans about 203 ms. Use this as a timing reference only: acknowledgement remains 0–40 ms, hover/focus 80–140 ms, pane transitions 160–240 ms, and context transitions 260–380 ms. UI animation never drives or follows the audio engine, debugger, compiler or worker timing. Reduced Motion and Eco remain authoritative.
 
 ## Hierarchy and density
 
@@ -74,9 +84,13 @@ Reaper Studio is an editor-first Tkinter IDE. Source readability, output, variab
 These references define targets, not unverified test claims.
 
 
-## Reaper brand-preserving adoption
+## Native desktop rule
 
-Dark and default Studio surfaces use `#050505`, `#101010` and `#181818`.
-Reaper retains blue for actions/navigation and red for critical operations. Keep
-the editor opaque and source-first; do not place blur, parallax or ambient motion
-over source, diagnostics or debugger state.
+Reaper Studio remains a native Tk desktop application. Use host-native controls,
+keyboard focus, text selection, menus and file dialogs; do not replace the
+desktop entry point with HTML, a browser shell or a WebView. Public web pages and
+explicit browser previews are separate products, not evidence of a native app.
+Future Mora workbench panels must use native host-panel surfaces and retain
+their owning repository's data, security and lifecycle contracts. A panel marked
+`specified, not activated` is not an implemented GUI.
+

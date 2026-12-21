@@ -9,6 +9,7 @@ from .errors import ReaperRuntimeError
 from .ir import CanonicalIR, IRFunction, IRInstruction, verify
 from .runtime import Builtin, Environment, _is_register_number
 from .lexer import Token
+from .source import SourceSpan
 from .ir import SourceMapEntry
 
 
@@ -17,7 +18,7 @@ _OPCODES = {
         "CONST", "LOAD", "DEFINE", "DEFINE_REGISTER", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
         "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
         "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
-        "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "EXPORT", "MAZA",
+        "CALL", "PIPE_CALL", "BINARY", "BUILD_MAP", "AND_JUMP", "OR_JUMP", "IMPORT", "EXPORT", "MAZA",
     ), start=1)
 }
 _OPCODE_NAMES = {value: key for key, value in _OPCODES.items()}
@@ -28,7 +29,7 @@ class BytecodeInstruction:
     opcode: int
     argument: Any
     token: Token
-    span: Span | None = None
+    span: SourceSpan | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,6 +37,7 @@ class BytecodeProgram:
     code: tuple[BytecodeInstruction, ...]
     source_name: str
     source_map: tuple[SourceMapEntry, ...] = ()
+    syntax_mode: str = "classic"
 
 
 @dataclass(slots=True)
@@ -62,7 +64,12 @@ def assemble(module: CanonicalIR) -> BytecodeProgram:
             ))
         return tuple(result)
 
-    return BytecodeProgram(encode(module.code), module.source_name, module.source_map)
+    return BytecodeProgram(
+        encode(module.code),
+        module.source_name,
+        module.source_map,
+        module.syntax_mode,
+    )
 
 
 class VirtualMachine:

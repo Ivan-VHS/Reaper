@@ -2,7 +2,7 @@
   "schema": "most-russian-native-profile/v1",
   "language": "МОСТ",
   "canonical_core": "REAPER",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "principle_count": 20,
   "status_legend": {
     "implemented": "Executable behavior and tests exist.",
@@ -38,8 +38,10 @@
       "contract": "UTF-8 сохраняет авторский текст; диагностика использует позиции символов, а не количество байтов.",
       "status": "partial",
       "acceptance": [
-        "Python and C lexers count Unicode code points in valid UTF-8 input",
-        "Unicode normalization and malformed UTF-8 rejection remain separate gates"
+        "C17 МОСТ text core validates canonical UTF-8 and rejects overlong sequences, surrogates and invalid scalar values",
+        "Optional Ё/ё→Е/е normalization is lookup-only and leaves source text unchanged",
+        "NFC/NFKC remains explicitly unimplemented without a pinned Unicode normalization provider",
+        "Lexer retains byte source spans; diagnostics count Unicode code points"
       ]
     },
     {
@@ -81,7 +83,9 @@
       "acceptance": [
         "Russian and canonical English spellings share one tokenization and AST path",
         "MOST TextMate grammar highlights the expanded Russian keyword vocabulary",
-        "Localized diagnostic catalogue and formatter parity remain roadmap work"
+        "Localized diagnostic catalogue and formatter parity remain roadmap work",
+        "C17 core provides named status codes and bounded output-buffer handling",
+        "Russian integer plural selection covers one/few/many and exact alias lookup optionally repairs a Latin keyboard-layout typo only when it resolves to a registered alias"
       ]
     },
     {

@@ -1,3 +1,4 @@
+import "../../stdlib/saas_common.rpr" as saas
 # Omni — unified workspace and service-domain rules.
 export make product_names := ["Omni", "Pomni", "LoLo", "PePe", "Hyper-kinetic Charge", "Judo"]
 
@@ -33,4 +34,13 @@ export craft launch_decision(installed, enabled, consent, runtime_ready) {
             } otherwise { yield "NEEDS_USER_CONSENT" }
         } otherwise { yield "DISABLED_BY_USER" }
     } otherwise { yield "NOT_INSTALLED" }
+}
+
+# SaaS Common v1 bridge: tenant scope, role policy and per-tenant feature flags.
+export craft saas_workspace_access_allowed(actor_tenant, resource_tenant, roles, role_permissions, required_permission) {
+    make tenant_result := saas["require_tenant_access"](actor_tenant, resource_tenant, false)
+    yield result_is_ok(tenant_result) and saas["has_permission"](roles, role_permissions, required_permission)
+}
+export craft saas_service_feature_enabled(flag_config, tenant_id, plan) {
+    yield saas["is_feature_enabled"](flag_config, tenant_id, plan)
 }

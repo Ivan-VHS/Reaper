@@ -1,40 +1,46 @@
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="../../assets/readme/hero-banner-dark.svg"><source media="(prefers-color-scheme: light)" srcset="../../assets/readme/hero-banner-light.svg"><img src="../../assets/readme/hero-banner-light.svg" alt="Reaper language tooling" width="720"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="../../assets/readme/hero-banner-dark.svg"><source media="(prefers-color-scheme: light)" srcset="../../assets/readme/hero-banner-light.svg"><img src="../../assets/readme/hero-banner-light.svg" alt="Інструменти мови Reaper" width="720"></picture></p>
 
-# Reaper syntax support for Visual Studio Code
+# Підтримка мов Reaper у Visual Studio Code
 
-This folder contains syntax-only VS Code language support for `.rpr`, `.most` and `.gen` files: language registration, bracket matching, comments, strings, indentation and TextMate syntax grammars.
+Ця тека містить синтаксичну підтримку VS Code для `.ka`, `.rpr`, `.most` і `.gen`: реєстрацію мов, дужки, коментарі, рядки, відступи та граматики TextMate.
 
-GENREFLOW uses its own `genreflow` language ID, `.gen` extension and genre-aware TextMate grammar. The existing Reaper/MOST registration continues to own `.rpr`.
+**KA (Код українською)** має окремий ідентифікатор `ka`, розширення `.ka`, українські ключові слова й власну граматику TextMate. KA використовує спільний парсер і семантику Reaper.
 
-[Reaper README](../../README.md) · [Studio and IDE contract](../../docs/REAPER_IDE.md) · [Feature and maturity matrix](../../docs/FEATURES.md) · [GENREFLOW domain](../../domains/genreflow/README.md)
+GENREFLOW має окремий ідентифікатор `genreflow`, розширення `.gen` та граматику для музичних структур. Реєстрація Reaper/MOST продовжує обслуговувати `.rpr` і `.most`.
 
-## GENREFLOW source support
+[Головний README Reaper](../../README.md) · [Контракт Studio та IDE](../../docs/REAPER_IDE.md) · [Матриця можливостей](../../docs/FEATURES.md) · [Профіль KA](../../docs/KA_UKRAINIAN_CODING_PROFILE_V1.md) · [GENREFLOW](../../domains/genreflow/README.md)
 
-The GENREFLOW contribution highlights genre declarations, composition sections, timing and acoustic units, musical roles, mode names, seeds and flow operators. It is editor presentation only. The C17 bootstrap compiler and Reaper domain contract live under `domains/genreflow/`; this grammar does not claim semantic completion, live diagnostics or MIDI generation inside VS Code.
+## Підтримка KA
 
-## Install and develop
+Файли `.ka` підсвічуються як україномовний профіль Reaper. Граматика розпізнає коментарі, рядки, числа, типи, оператори та українські ключові слова. Підтримка редактора відповідає за підсвічування й редагування; вона не є окремим компілятором і не запускає код автоматично.
 
-Open this directory as an extension-development folder in VS Code. Review the checked-in `package.json` and grammar configuration before packaging. No Marketplace publication is claimed.
+## Підтримка GENREFLOW
 
-## Feature boundary
+Граматика GENREFLOW підсвічує оголошення жанрів, секції композиції, часові й акустичні одиниці, музичні ролі, назви ладів, зерна та оператори потоку. Це лише редакторське представлення. C17-компілятор початкового рівня й доменний контракт Reaper розміщено в `domains/genreflow/`; граматика не заявляє про повний семантичний аналіз, живу діагностику чи генерацію MIDI у VS Code.
 
-| Surface | Available here | Not included here |
+## Встановлення та розробка
+
+Відкрийте цю теку як каталог розробки розширень у VS Code. Перед пакуванням перевірте `package.json` і налаштування граматик. Публікація в Marketplace не заявляється.
+
+## Межі можливостей
+
+| Поверхня | Доступно | Не входить до цього розширення |
 |---|---|---|
-| Language registration | `.rpr`, `.most`, `.gen` | Runtime execution |
-| Syntax presentation | Comments, strings, brackets, indentation and TextMate grammar | Semantic AST or project-wide type analysis |
-| Runtime language tools | Separate Reaper stdio services | Automatically activated extension client |
+| Реєстрація мов | `.ka`, `.rpr`, `.most`, `.gen` | Виконання програм |
+| Синтаксичне представлення | Коментарі, рядки, дужки, відступи, граматики TextMate | Семантичний AST і міжфайловий аналіз типів |
+| Інструменти мови | Окремі служби Reaper через stdio | Автоматично активований VS Code LSP-клієнт |
 
-## Related Reaper services
+## Служби Reaper
 
-The main Reaper package exposes local stdio services:
+Основний пакет Reaper надає локальні служби через stdio:
 
-- `reaper-lsp` — document-local diagnostics, completion, hover, symbols, lexical navigation and formatting in the implemented subset.
-- `reaper-dap` — the implemented line-breakpoint and statement-step subset.
+- `reaper-lsp` — діагностика документа, доповнення, підказки, символи, лексична навігація та форматування в реалізованому піднаборі.
+- `reaper-dap` — підтримувані точки зупинки на рядках і покрокове виконання операторів.
 
-These services are not packaged as a VS Code client in this folder and are not activated automatically by this syntax package. Do not claim cross-file type inference, AST refactoring, conditional breakpoints, expression evaluation, profiling or full native C17 parity.
+Ці служби не упаковані як клієнт VS Code у цій теці та не активуються автоматично. Не слід заявляти міжфайлове виведення типів, рефакторинг AST, умовні точки зупинки, обчислення довільних виразів, профілювання або повну паритетність нативного C17.
 
-## Security and accessibility
+## Безпека та доступність
 
-Syntax highlighting grants no runtime, hardware or driver permissions. Keep grammar rules aligned with the canonical language contract, preserve keyboard and theme accessibility, and do not execute project files as part of syntax presentation.
+Підсвічування синтаксису не надає дозволів на виконання, обладнання чи драйвери. Правила граматики мають відповідати канонічному контракту мови. Зберігайте доступність клавіатурної навігації, тем і допоміжних технологій; не запускайте файли проєкту під час синтаксичного підсвічування.
 
-**Maintainer rule:** source, extension manifest and tests define the actual extension surface. Roadmap entries do not expand it.
+**Правило супроводу:** фактичну поверхню розширення визначають вихідний код, маніфест і тести. Пункти дорожньої карти не розширюють наявні можливості.

@@ -39,6 +39,28 @@ The implemented linear operation subset includes constants, copies, add/subtract
 
 **Boundary:** this is not a complete CFG/SSA implementation. Branch/switch construction, dominance, phi elimination, optimization, liveness, register allocation, spilling, stack frames, instruction encoding and a final machine-code emitter remain incomplete. A profile-only DAK target is rejected before ABI-dependent LIR is produced.
 
+### 3.1 Host C17 source emission from Canonical Typed IR
+
+The native backend now consumes `ReaperTypedIrModule` directly through
+`reaper_backend_host_c17_emit_typed_ir`. It first runs the canonical Typed IR
+v1 verifier and only then emits bounded C17 source. Its advertised subset is
+exactly `CONST_I64`, `ADD_I64`, `SUB_I64`, `MUL_I64` and `COPY`, ending in
+a `RETURN` terminator.
+
+The first target shape is intentionally narrow: one parameter-free function,
+one basic block and an `i64` return. Unsupported signatures, CFG shapes,
+malformed source maps and insufficient output capacity fail closed. Generated
+arithmetic checks signed overflow before mutation and leaves the caller's
+result untouched on failure. A deterministic golden fixture is compiled and
+executed by the native test target.
+
+**Boundary:** this emits portable C17 source, not machine code or an object
+file. The host C compiler still owns code generation and process ABI. Branches,
+multiple functions, parameters, aggregates, floating-point operations,
+register allocation, object writing, linking and loading are not claimed by
+this increment. The Python reference runtime and the broader Typed IR model
+remain unchanged.
+
 ## 4. Native aggregate ABI classification
 
 Source: `selfhost/native_abi.rpr`.
@@ -60,6 +82,8 @@ Source: `selfhost/object_pipeline_contract.rpr`.
 The object request requires explicit target identity, matching format, architecture-specific machine identifier (ELF x86_64=62, ELF AArch64=183, PE/COFF AMD64=34404), declared process ABI, section and symbol metadata. Link requests reject mixed targets and unverified object inputs. Loader requests require a linked artifact for the exact target and an independent integrity-verification result.
 
 **Status: planned.** The `object_write_elf64`, `object_write_pe32_plus`, `link_executable` and `load_executable` entrypoints intentionally return stable diagnostics instead of placeholder bytes or unsafe execution. ELF headers/sections/symbols/relocations, PE/COFF sections and relocations, symbol resolution, relocation application, executable serialization, import resolution, memory mapping and entrypoint transfer do not yet exist.
+
+**Separate host-AOT capability:** the checked C17 AOT subset can produce a Windows x64 PE32+ console executable through an installed MinGW-w64 C compiler/linker (`reaper build source.rpr --target windows-x64 -o app.exe`). The external toolchain owns COFF/PE output and linking; the Reaper-native `object_write_pe32_plus` entrypoint remains planned. The AOT target verifies the PE signature, AMD64 machine, PE32+ optional header and executable-image structure before publishing the file. This does not imply a direct Reaper PE writer or a general Windows machine-code backend.
 
 ## 6. Real target-runtime checks
 

@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .fixed_width import fixed_integer_fits, is_fixed_integer_type
 from .parser import Node, parse
 from .syntax_profiles import supported_source_extensions
 
@@ -58,6 +59,32 @@ _C_MAX = {
     "u32": "UINT32_MAX",
     "u64": "UINT64_MAX",
 }
+
+
+def _integer_literal_value(node: Node) -> int | None:
+    """Return a signed integer value for an integer literal expression."""
+    if node.kind == "literal" and type(node.value) is int:
+        return node.value
+    if node.kind == "unary" and node.value in {"-", "MINUS"}:
+        children = node.children or []
+        if len(children) == 1:
+            value = _integer_literal_value(children[0])
+            return -value if value is not None else None
+    return None
+
+
+def _fixed_integer_c_literal(value: int, type_name: str) -> str:
+    """Render an in-range integer literal without relying on C overflow."""
+    if not fixed_integer_fits(value, type_name):
+        raise ValueError(f"integer literal is outside the {type_name} range")
+    c_type = _C_TYPES[type_name]
+    if type_name == "i64" and value == -(1 << 63):
+        return "INT64_MIN"
+    if type_name.startswith("u"):
+        return f"(({c_type})UINT64_C({value}))"
+    if value < 0:
+        return f"(({c_type})(-INT64_C({-value})))"
+    return f"(({c_type})INT64_C({value}))"
 
 
 @dataclass(slots=True)
@@ -118,6 +145,7 @@ class NativeCompiler:
         self._native_value_ids: dict[int, int] = {}
         self._owned_scopes: list[list[tuple[str, str]]] = []
         self._global_owned: list[tuple[str, str]] = []
+        self._expression_preludes: list[list[str]] = []
 
     def _fail(self, node: Node | None, message: str) -> None:
         token = getattr(node, "token", None)
@@ -492,8 +520,9 @@ rpr_cleanup:
             children = self._children(node)
             if len(children) != 1:
                 self._fail(node, "emit requires one expression")
-            expression, type_name = self._compile_expression(children[0], scope)
+            expression, type_name, prelude = self._capture_expression(children[0], scope)
             self._emit_tick_guard(output)
+            output.extend(prelude)
             temporary = self._name("emit")
             if type_name == _STRING:
                 output.append(self._line(f"const char *{temporary} = {expression};"))
@@ -534,9 +563,10 @@ rpr_cleanup:
             children = self._children(node)
             if len(children) != 1:
                 self._fail(node, "native craft functions must yield one integer expression")
-            expression, type_name = self._compile_expression(children[0], scope)
+            expression, type_name, prelude = self._capture_expression(children[0], scope)
             if type_name != _I64:
                 self._fail(node, "native craft functions must yield an integer")
+            output.extend(prelude)
             temporary = self._name("return")
             output.append(self._line(f"int64_t {temporary} = (int64_t)({expression});"))
             self._emit_failure_guard(output)
@@ -547,11 +577,16 @@ rpr_cleanup:
             children = self._children(node)
             if len(children) not in {2, 3}:
                 self._fail(node, "when requires a condition and one or two blocks")
-            condition, condition_type = self._compile_expression(children[0], scope)
+            condition, condition_type, prelude = self._capture_expression(children[0], scope)
             self._require_condition(children[0], condition_type)
             tick = "if (!rpr_tick()) return 0;" if self._inside_function else "if (!rpr_tick()) return EXIT_FAILURE;"
             output.append(self._line(tick))
-            output.append(self._line(f"if (({condition}) != 0) {{"))
+            output.extend(prelude)
+            condition_temp = self._name("condition")
+            condition_c_type = _C_TYPES.get(condition_type, self._c_type(condition_type))
+            output.append(self._line(f"{condition_c_type} {condition_temp} = ({condition});"))
+            self._emit_failure_guard(output)
+            output.append(self._line(f"if (({condition_temp}) != 0) {{"))
             self._indent += 1
             self._compile_block(children[1], scope, output)
             self._indent -= 1
@@ -566,10 +601,21 @@ rpr_cleanup:
             children = self._children(node)
             if len(children) != 2:
                 self._fail(node, "loop while requires a condition and body")
-            condition, condition_type = self._compile_expression(children[0], scope)
-            self._require_condition(children[0], condition_type)
-            output.append(self._line(f"while (!rpr_failed && (({condition}) != 0)) {{"))
+            previous_indent = self._indent
             self._indent += 1
+            try:
+                condition, condition_type, prelude = self._capture_expression(children[0], scope)
+            finally:
+                self._indent = previous_indent
+            self._require_condition(children[0], condition_type)
+            output.append(self._line("for (;;) {"))
+            self._indent += 1
+            output.append(self._line("if (rpr_failed) break;"))
+            output.extend(prelude)
+            condition_temp = self._name("loop_condition")
+            condition_c_type = _C_TYPES.get(condition_type, self._c_type(condition_type))
+            output.append(self._line(f"{condition_c_type} {condition_temp} = ({condition});"))
+            output.append(self._line(f"if (rpr_failed || (({condition_temp}) == 0)) break;"))
             output.append(self._line("if (!rpr_tick()) break;"))
             self._compile_block(children[1], scope, output)
             self._indent -= 1
@@ -579,8 +625,9 @@ rpr_cleanup:
             children = self._children(node)
             if len(children) != 1:
                 self._fail(node, "expression statement requires one expression")
-            expression, expression_type = self._compile_expression(children[0], scope)
+            expression, expression_type, prelude = self._capture_expression(children[0], scope)
             self._emit_tick_guard(output)
+            output.extend(prelude)
             if expression_type in {"array<i64>", "map<string,i64>"}:
                 kind = "array" if expression_type == "array<i64>" else "map"
                 temporary = self._name("discard")
@@ -654,13 +701,12 @@ rpr_cleanup:
             output.append(self._line("}"))
 
     def _c_type(self, type_name: str) -> str:
-        return {
-            _I64: "int64_t",
+        return _C_TYPES.get(type_name, {
             _BOOL: "int64_t",
             _STRING: "const char *",
             "array<i64>": "RprArray *",
             "map<string,i64>": "RprMap *",
-        }.get(type_name, "void *")
+        }.get(type_name, "void *"))
 
     def _compile_declaration(
         self,
@@ -682,6 +728,7 @@ rpr_cleanup:
         if global_scope and source_name in self.function_table:
             self._fail(node, f"'{source_name}' is already declared as a function")
         initializer = self._children(node)[0]
+        prelude: list[str] = []
         literal_value = _integer_literal_value(initializer)
         if declared_type is not None and literal_value is not None:
             if not fixed_integer_fits(literal_value, declared_type):
@@ -689,7 +736,7 @@ rpr_cleanup:
             expression = _fixed_integer_c_literal(literal_value, declared_type)
             type_name = declared_type
         else:
-            expression, type_name = self._compile_expression(initializer, scope)
+            expression, type_name, prelude = self._capture_expression(initializer, scope)
             if declared_type is not None and type_name != declared_type:
                 self._fail(node, f"cannot initialize {declared_type} with {type_name}; use a value of the same fixed-width type")
         if declared_type is None and type_name not in {_I64, _BOOL, _STRING, *_FIXED_TYPES}:
@@ -701,6 +748,7 @@ rpr_cleanup:
             self._fail(node, f"'{source_name}' is already declared in this scope")
 
         c_type = self._c_type(type_name)
+        output.extend(prelude)
         if global_scope:
             self.global_declarations.append(f"static {c_type} {c_name};")
             output.append(self._line(f"{c_name} = {expression};"))
@@ -725,6 +773,7 @@ rpr_cleanup:
             self._fail(node, "native craft functions cannot mutate global bindings")
         self._append_source_map(output, node)
         value_node = self._children(node)[0]
+        prelude: list[str] = []
         literal_value = _integer_literal_value(value_node)
         if is_fixed_integer_type(symbol.type_name) and literal_value is not None:
             if not fixed_integer_fits(literal_value, symbol.type_name):
@@ -732,10 +781,11 @@ rpr_cleanup:
             expression = _fixed_integer_c_literal(literal_value, symbol.type_name)
             type_name = symbol.type_name
         else:
-            expression, type_name = self._compile_expression(value_node, scope)
+            expression, type_name, prelude = self._capture_expression(value_node, scope)
         if type_name != symbol.type_name:
             self._fail(node, f"cannot assign {type_name} to {symbol.type_name} variable '{node.value}'")
         self._emit_tick_guard(output)
+        output.extend(prelude)
 
         if type_name in {"array<i64>", "map<string,i64>"}:
             kind = "array" if type_name == "array<i64>" else "map"
@@ -750,6 +800,51 @@ rpr_cleanup:
             self._emit_failure_guard(output)
             output.append(self._line(f"{symbol.c_name} = {temporary};"))
 
+    def _capture_expression(
+        self, node: Node, scope: Scope
+    ) -> tuple[str, str, list[str]]:
+        """Compile an expression and capture statements needed before its value is read."""
+        prelude: list[str] = []
+        self._expression_preludes.append(prelude)
+        try:
+            expression, type_name = self._compile_expression(node, scope)
+        finally:
+            self._expression_preludes.pop()
+        return expression, type_name, prelude
+
+    def _record_fixed_width_literal(
+        self, node: Node, type_name: str, value: int
+    ) -> str:
+        """Add a contextual integer literal to Native IR with its resolved width."""
+        from .native_ir import NativeIRValue, NativeType, Ownership
+
+        type_map = {
+            "i64": NativeType.I64,
+            "i8": NativeType.I8,
+            "u8": NativeType.U8,
+            "i16": NativeType.I16,
+            "u16": NativeType.U16,
+            "i32": NativeType.I32,
+            "u32": NativeType.U32,
+            "u64": NativeType.U64,
+        }
+        result_type = type_map.get(type_name)
+        if result_type is None or not fixed_integer_fits(value, type_name):
+            self._fail(node, f"integer literal is outside the {type_name} range")
+        token = node.token
+        value_id = len(self._native_ir_values)
+        self._native_ir_values.append(NativeIRValue(
+            value_id=value_id,
+            operation="CONST",
+            result_type=result_type,
+            symbol=str(value),
+            ownership=Ownership.SCALAR,
+            source_line=token.line,
+            source_column=token.column,
+        ))
+        self._native_value_ids[id(node)] = value_id
+        return _fixed_integer_c_literal(value, type_name)
+
     def _compile_expression(self, node: Node, scope: Scope) -> tuple[str, str]:
         expression, type_name = self._compile_expression_inner(node, scope)
         from .native_ir import NativeIRValue, NativeType, Ownership, runtime_call
@@ -758,6 +853,13 @@ rpr_cleanup:
             _I64: NativeType.I64,
             _BOOL: NativeType.BOOL,
             _STRING: NativeType.STRING,
+            "i8": NativeType.I8,
+            "u8": NativeType.U8,
+            "i16": NativeType.I16,
+            "u16": NativeType.U16,
+            "i32": NativeType.I32,
+            "u32": NativeType.U32,
+            "u64": NativeType.U64,
             "array<i64>": NativeType.ARRAY,
             "map<string,i64>": NativeType.MAP,
         }
@@ -798,7 +900,7 @@ rpr_cleanup:
 
         runtime_call_id = None
         if node.kind == "binary":
-            runtime_call_id = {
+            candidate = {
                 "+": "i64.add",
                 "-": "i64.sub",
                 "*": "i64.mul",
@@ -807,6 +909,14 @@ rpr_cleanup:
                 "**": "i64.pow",
                 "++": "string.concat",
             }.get(str(node.value))
+            if candidate is not None:
+                descriptor = runtime_call(candidate)
+                operand_types = tuple(
+                    self._native_ir_values[operand].result_type
+                    for operand in operands
+                )
+                if operand_types == descriptor.arguments and result_type == descriptor.result:
+                    runtime_call_id = candidate
         elif node.kind == "index" and operands:
             collection_type = self._native_ir_values[operands[0]].result_type.value
             runtime_call_id = {
@@ -939,11 +1049,11 @@ rpr_cleanup:
                 return "INT64_MIN", _I64
             expression, operand_type = self._compile_expression(operand, scope)
             if operator in {"-", "MINUS"}:
-                if type_name in {"i8", "i16", "i32"}:
-                    minimum = _C_MIN[type_name]
-                    maximum = _C_MAX[type_name]
-                    return f"({_C_TYPES[type_name]})rpr_ssub(INT64_C(0), (int64_t)({expression}), {minimum}, {maximum})", type_name
-                if type_name != _I64:
+                if operand_type in {"i8", "i16", "i32"}:
+                    minimum = _C_MIN[operand_type]
+                    maximum = _C_MAX[operand_type]
+                    return f"({_C_TYPES[operand_type]})rpr_ssub(INT64_C(0), (int64_t)({expression}), {minimum}, {maximum})", operand_type
+                if operand_type != _I64:
                     self._fail(node, "unary '-' requires a signed integer")
                 return f"rpr_sub(INT64_C(0), (int64_t)({expression}))", _I64
             if operator in {"NOT", "not", "!"}:
@@ -958,6 +1068,69 @@ rpr_cleanup:
                 self._fail(node, "malformed binary expression")
             operator = str(node.value)
             left_node, right_node = children
+            if operator in {"AND", "OR"}:
+                left, left_type, left_prelude = self._capture_expression(left_node, scope)
+                if left_type not in {_I64, _BOOL} and not is_fixed_integer_type(left_type):
+                    self._fail(node, f"'{operator.lower()}' requires integer or boolean operands")
+
+                previous_indent = self._indent
+                self._indent += 1
+                try:
+                    right, right_type, right_prelude = self._capture_expression(right_node, scope)
+                finally:
+                    self._indent = previous_indent
+
+                if right_type not in {_I64, _BOOL} and not is_fixed_integer_type(right_type):
+                    self._fail(node, f"'{operator.lower()}' requires integer or boolean operands")
+
+                left_literal = _integer_literal_value(left_node)
+                right_literal = _integer_literal_value(right_node)
+                if is_fixed_integer_type(right_type) and left_literal is not None:
+                    if not fixed_integer_fits(left_literal, right_type):
+                        self._fail(left_node, f"integer literal is outside the {right_type} range")
+                    left = self._record_fixed_width_literal(left_node, right_type, left_literal)
+                    left_type = right_type
+                elif is_fixed_integer_type(left_type) and right_literal is not None:
+                    if not fixed_integer_fits(right_literal, left_type):
+                        self._fail(right_node, f"integer literal is outside the {left_type} range")
+                    right = self._record_fixed_width_literal(right_node, left_type, right_literal)
+                    right_type = left_type
+
+                if right_type != left_type:
+                    self._fail(
+                        node,
+                        f"native '{operator.lower()}' requires matching operand types, "
+                        f"got {left_type} and {right_type}",
+                    )
+                if not self._expression_preludes:
+                    self._fail(node, "internal error: logical expression has no statement context")
+
+                prelude = self._expression_preludes[-1]
+                prelude.extend(left_prelude)
+                c_type = _C_TYPES.get(left_type, self._c_type(left_type))
+                left_temp = self._name("logic_left")
+                result_temp = self._name("logic_result")
+                prelude.append(self._line(f"{c_type} {left_temp} = ({left});"))
+                prelude.append(self._line(f"{c_type} {result_temp};"))
+                prelude.append(self._line(f"if (({left_temp}) != 0) {{"))
+                self._indent += 1
+                if operator == "AND":
+                    prelude.extend(right_prelude)
+                    prelude.append(self._line(f"{result_temp} = ({right});"))
+                else:
+                    prelude.append(self._line(f"{result_temp} = {left_temp};"))
+                self._indent -= 1
+                prelude.append(self._line("} else {"))
+                self._indent += 1
+                if operator == "AND":
+                    prelude.append(self._line(f"{result_temp} = {left_temp};"))
+                else:
+                    prelude.extend(right_prelude)
+                    prelude.append(self._line(f"{result_temp} = ({right});"))
+                self._indent -= 1
+                prelude.append(self._line("}"))
+                return result_temp, left_type
+
             left_literal = _integer_literal_value(left_node)
             right_literal = _integer_literal_value(right_node)
             left_known = self._known_expression_type(left_node, scope)
@@ -965,24 +1138,17 @@ rpr_cleanup:
             if is_fixed_integer_type(right_known) and left_literal is not None:
                 if not fixed_integer_fits(left_literal, right_known):
                     self._fail(left_node, f"integer literal is outside the {right_known} range")
-                left = _fixed_integer_c_literal(left_literal, right_known)
+                left = self._record_fixed_width_literal(left_node, right_known, left_literal)
                 left_type = right_known
             else:
                 left, left_type = self._compile_expression(left_node, scope)
             if is_fixed_integer_type(left_type) and right_literal is not None:
                 if not fixed_integer_fits(right_literal, left_type):
                     self._fail(right_node, f"integer literal is outside the {left_type} range")
-                right = _fixed_integer_c_literal(right_literal, left_type)
+                right = self._record_fixed_width_literal(right_node, left_type, right_literal)
                 right_type = left_type
             else:
                 right, right_type = self._compile_expression(right_node, scope)
-            if operator in {"AND", "OR"}:
-                if left_type not in {_I64, _BOOL} and not is_fixed_integer_type(left_type):
-                    self._fail(node, f"'{operator.lower()}' requires integer or boolean operands")
-                if right_type not in {_I64, _BOOL} and not is_fixed_integer_type(right_type):
-                    self._fail(node, f"'{operator.lower()}' requires integer or boolean operands")
-                c_operator = "&&" if operator == "AND" else "||"
-                return f"((({left}) != 0) {c_operator} (({right}) != 0))", _BOOL
             if operator in {"==", "!="} and left_type == right_type == _STRING:
                 comparison = "== 0" if operator == "==" else "!= 0"
                 return f"(strcmp({left}, {right}) {comparison})", _BOOL
@@ -1132,7 +1298,7 @@ def compile_source(
 
 
 def find_c_compiler(explicit: str | None = None) -> str:
-    """Find a GCC/Clang-compatible C compiler without invoking a shell."""
+    """Find a GCC/Clang-compatible host C compiler without invoking a shell."""
     requested = explicit or os.environ.get("CC")
     candidates = [requested] if requested else ["cc", "clang", "gcc"]
     for candidate in candidates:
@@ -1141,6 +1307,65 @@ def find_c_compiler(explicit: str | None = None) -> str:
     raise NativeToolchainError(
         "no GCC/Clang-compatible C compiler found; install clang or GCC, or use --emit-c"
     )
+
+
+def find_windows_c_compiler(explicit: str | None = None) -> str:
+    """Find a MinGW-w64 compiler capable of producing Windows x64 PE images."""
+    requested = explicit or os.environ.get("REAPER_WINDOWS_CC")
+    candidates = [requested] if requested else [
+        "x86_64-w64-mingw32-gcc",
+        "x86_64-w64-mingw32-clang",
+    ]
+    for candidate in candidates:
+        if candidate and shutil.which(candidate):
+            return candidate
+    raise NativeToolchainError(
+        "Windows x64 builds need MinGW-w64; install x86_64-w64-mingw32-gcc "
+        "or set REAPER_WINDOWS_CC / pass --cc. A .exe suffix alone does not create a Windows executable."
+    )
+
+
+def _verify_windows_pe32_plus(executable: Path) -> None:
+    """Reject files that are not AMD64 Windows PE32+ executable images."""
+    try:
+        if executable.is_symlink():
+            raise NativeToolchainError("Windows executable output must not be a symbolic link")
+        size = executable.stat().st_size
+        if size < 0x40:
+            raise NativeToolchainError("Windows target compiler did not create a valid PE image (missing DOS header)")
+        with executable.open("rb") as stream:
+            dos_header = stream.read(0x40)
+            if len(dos_header) != 0x40 or dos_header[:2] != b"MZ":
+                raise NativeToolchainError("Windows target compiler output is not a PE image (missing MZ signature)")
+            pe_offset = int.from_bytes(dos_header[0x3C:0x40], "little")
+            if pe_offset < 0x40 or pe_offset > size - 24:
+                raise NativeToolchainError("Windows target compiler output has an invalid PE header offset")
+            stream.seek(pe_offset)
+            coff_header = stream.read(24)
+            if len(coff_header) != 24 or coff_header[:4] != b"PE\0\0":
+                raise NativeToolchainError("Windows target compiler output is missing the PE signature")
+            machine = int.from_bytes(coff_header[4:6], "little")
+            section_count = int.from_bytes(coff_header[6:8], "little")
+            optional_size = int.from_bytes(coff_header[20:22], "little")
+            characteristics = int.from_bytes(coff_header[22:24], "little")
+            if machine != 0x8664:
+                raise NativeToolchainError(
+                    f"Windows target produced machine 0x{machine:04X}; expected AMD64 (0x8664)"
+                )
+            if section_count < 1 or optional_size < 112 or not (characteristics & 0x0002):
+                raise NativeToolchainError("Windows target output is not a complete executable image")
+            optional_offset = pe_offset + 24
+            section_table_end = optional_offset + optional_size + section_count * 40
+            if section_table_end > size:
+                raise NativeToolchainError("Windows target compiler output has truncated PE sections")
+            stream.seek(optional_offset)
+            optional_magic = stream.read(2)
+            if optional_magic != b"\x0b\x02":
+                raise NativeToolchainError(
+                    "Windows target produced PE32 or an unknown optional header; expected PE32+"
+                )
+    except OSError as error:
+        raise NativeToolchainError(f"cannot inspect Windows executable {executable}: {error}") from error
 
 
 _NATIVE_CACHE_SCHEMA = "reaper.native-build-cache.v1"
@@ -1273,31 +1498,47 @@ def build_executable(
     optimization: str = "2",
     timeout: float = 120.0,
     cache_dir: str | Path | None = None,
+    target: str = "host",
+    syntax: str | None = None,
 ) -> Path:
-    """Build a native host executable, optionally reusing a verified local cache.
+    """Build a host executable or a verified Windows x64 PE32+ executable.
 
-    The compiler is invoked as an argument vector (never through a shell). Cache
-    entries are content-addressed, integrity-checked and safe to delete. A cache
-    miss compiles normally; a malformed or stale entry never becomes executable.
+    Reaper emits its checked C17 subset and invokes a GCC/Clang-compatible
+    toolchain as an argument vector (never through a shell). Windows cross
+    builds use MinGW-w64; a .exe filename by itself never selects that target.
+    Cache entries are target-specific, content-addressed and integrity-checked.
     """
     if optimization not in {"0", "1", "2", "3", "s"}:
         raise ValueError("optimization must be one of 0, 1, 2, 3, or s")
     if not isinstance(timeout, (int, float)) or timeout <= 0:
         raise ValueError("timeout must be a positive number of seconds")
-    cc = find_c_compiler(compiler)
-    compiler_location = shutil.which(cc)
-    if not compiler_location:
-        raise NativeToolchainError("resolved C compiler disappeared from PATH")
-    compiler_path = Path(compiler_location).resolve()
+    if target not in {"host", "windows-x64"}:
+        raise ValueError("target must be 'host' or 'windows-x64'")
+
     destination = Path(output).expanduser().resolve()
     if filename != "<memory>" and destination == Path(filename).expanduser().resolve():
         raise ValueError("native output must not overwrite its Reaper source file")
     if destination.suffix.casefold() in {".c", ".h"} | supported_source_extensions():
         raise ValueError("native output must be an executable path, not a Reaper source or C header/source path")
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    generated = compile_source(source, filename)
+    if target == "windows-x64" and destination.suffix.casefold() != ".exe":
+        raise ValueError("the windows-x64 target requires an output path ending in .exe")
 
-    executable_name = "program.exe" if os.name == "nt" else "program"
+    cc = find_windows_c_compiler(compiler) if target == "windows-x64" else find_c_compiler(compiler)
+    compiler_location = shutil.which(cc)
+    if not compiler_location:
+        raise NativeToolchainError("resolved C compiler disappeared from PATH")
+    compiler_path = Path(compiler_location).resolve()
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    generated = compile_source(source, filename, syntax=syntax)
+
+    executable_name = "program.exe" if target == "windows-x64" or os.name == "nt" else "program"
+    compiler_basename = Path(cc).name.casefold()
+    compiler_target_flags = (
+        ["--target=x86_64-w64-windows-gnu"]
+        if target == "windows-x64" and "clang" in compiler_basename and "mingw" not in compiler_basename
+        else []
+    )
+    link_flags = ["-static", "-static-libgcc"] if target == "windows-x64" else []
     cache_root: Path | None = None
     cache_entry: Path | None = None
     if cache_dir is not None:
@@ -1313,7 +1554,9 @@ def build_executable(
         source_sha256 = hashlib.sha256(source.encode("utf-8")).hexdigest()
         compiler_sha256 = _stable_file_hash(compiler_path)
         command_flags = [
+            *compiler_target_flags,
             "-std=c17", f"-O{optimization}", "-Wall", "-Wextra", "-Wpedantic",
+            *link_flags,
         ]
         environment = {
             key: os.environ.get(key)
@@ -1325,6 +1568,7 @@ def build_executable(
             "generated_c_sha256": generated_sha256,
             "compiler_path": str(compiler_path),
             "compiler_sha256": compiler_sha256,
+            "target": target,
             "flags": command_flags,
             "environment": environment,
             "system": platform.system(),
@@ -1334,7 +1578,7 @@ def build_executable(
             identity, sort_keys=True, separators=(",", ":"), allow_nan=False
         ).encode("utf-8")).hexdigest()
         cache_entry = cache_root / cache_key
-        executable_suffix = ".exe" if os.name == "nt" else ""
+        executable_suffix = ".exe" if target == "windows-x64" or os.name == "nt" else ""
         cached_executable = cache_entry / f"program{executable_suffix}"
         cached_manifest = _cache_manifest(
             cache_entry, f"program{executable_suffix}", cache_key, identity
@@ -1348,7 +1592,15 @@ def build_executable(
             except (OSError, NativeToolchainError):
                 pass
             else:
-                return destination
+                if target == "windows-x64":
+                    try:
+                        _verify_windows_pe32_plus(destination)
+                    except NativeToolchainError:
+                        pass
+                    else:
+                        return destination
+                else:
+                    return destination
 
     # Build beside the requested output so a failed compiler invocation never
     # destroys a previously working binary.
@@ -1358,8 +1610,9 @@ def build_executable(
         temporary_executable = temporary_root / executable_name
         c_file.write_text(generated, encoding="utf-8", newline="\n")
         command = [
-            cc, "-std=c17", f"-O{optimization}", "-Wall", "-Wextra",
-            "-Wpedantic", str(c_file), "-o", str(temporary_executable),
+            cc, *compiler_target_flags,
+            "-std=c17", f"-O{optimization}", "-Wall", "-Wextra",
+            "-Wpedantic", *link_flags, str(c_file), "-o", str(temporary_executable),
         ]
         try:
             result = subprocess.run(
@@ -1378,6 +1631,8 @@ def build_executable(
             raise NativeToolchainError(f"C compiler failed:\n{details}")
         if not temporary_executable.is_file():
             raise NativeToolchainError("C compiler reported success but did not create an executable")
+        if target == "windows-x64":
+            _verify_windows_pe32_plus(temporary_executable)
         if cache_root is not None and _stable_file_hash(compiler_path) != compiler_sha256:
             raise NativeToolchainError("C compiler changed while the native build was running")
 

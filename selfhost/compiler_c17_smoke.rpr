@@ -1,0 +1,9 @@
+import "compiler.rpr" as compiler
+
+make artifact := compiler["compile_c17"](
+    "vary total := 0\nloop while total < 5 {\n change total := total + 1\n}\nwhen total == 5 {\n emit total\n} otherwise {\n emit 0\n}\n",
+    "examples/compiler-cfg-c17-smoke.rpr"
+)
+assert(artifact[0] == "OK", "Reaper compiler failed to emit the smoke program")
+assert(artifact[1][0] == "reaper.c17-artifact.v1", "unexpected native artifact schema")
+emit artifact[1][3]

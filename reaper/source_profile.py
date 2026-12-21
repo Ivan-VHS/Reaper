@@ -215,7 +215,12 @@ def _parse_directive(
     )
 
 
-def prepare_source(source: str, filename: str = "<memory>") -> PreparedSource:
+def prepare_source(
+    source: str,
+    filename: str = "<memory>",
+    *,
+    default_locale: str = "en",
+) -> PreparedSource:
     """Mask source directives without changing offsets or line endings.
 
     Supported forms:
@@ -224,15 +229,18 @@ def prepare_source(source: str, filename: str = "<memory>") -> PreparedSource:
       @mode flow / @mode=flow
       @locale ru / @locale=ru
 
-    The default remains classic/en for backward compatibility.
+    The default remains classic/en for backward compatibility unless the
+    selected syntax profile supplies another default locale (for example KA/uk).
     """
+    if default_locale not in SUPPORTED_LOCALES:
+        raise ValueError(f"unsupported default source locale: {default_locale}")
     if not source:
-        return PreparedSource("", (), "classic", "en")
+        return PreparedSource("", (), "classic", default_locale)
 
     output: list[str] = []
     segments: list[SourceSegment] = []
     cursor = 0
-    mode, locale = "classic", "en"
+    mode, locale = "classic", default_locale
 
     for raw_line in source.splitlines(keepends=True):
         body = raw_line.rstrip("\r\n")
