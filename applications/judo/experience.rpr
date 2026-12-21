@@ -1,0 +1,42 @@
+# Judo experience layer — exception lifecycle, trust and review readiness.
+# Judo produces findings and plans; it never grants permissions or applies remediation.
+
+export craft exception_state(owner_present, justification_present, is_expired, reviewer_approved) {
+    when is_expired { yield "EXPIRED_REVIEW_REQUIRED" } otherwise {
+        when owner_present {
+            when justification_present {
+                when reviewer_approved { yield "VALIDATED_EXCEPTION" } otherwise { yield "AWAITING_REVIEW" }
+            } otherwise { yield "JUSTIFICATION_REQUIRED" }
+        } otherwise { yield "OWNER_REQUIRED" }
+    }
+}
+
+export craft trust_decision(signature_valid, signer_known, digest_matches, policy_allowed) {
+    when signature_valid {
+        when signer_known {
+            when digest_matches {
+                when policy_allowed { yield "TRUST_EVIDENCE_ACCEPTED" } otherwise { yield "BLOCKED_BY_POLICY" }
+            } otherwise { yield "DIGEST_MISMATCH" }
+        } otherwise { yield "UNKNOWN_SIGNER_REVIEW" }
+    } otherwise { yield "SIGNATURE_INVALID_OR_MISSING" }
+}
+
+export craft finding_priority(is_confirmed, is_exposed, exception_valid, high_risk) {
+    when is_confirmed {
+        when is_exposed {
+            when exception_valid { yield "REVIEW_EXCEPTION" } otherwise {
+                when high_risk { yield "CRITICAL_REVIEW" } otherwise { yield "HIGH_REVIEW" }
+            }
+        } otherwise { yield "CONFIRMED_INTERNAL_REVIEW" }
+    } otherwise { yield "UNCONFIRMED_TRIAGE" }
+}
+
+export craft remediation_readiness(owner_present, rollback_defined, verification_defined, user_approved) {
+    when owner_present {
+        when rollback_defined {
+            when verification_defined {
+                when user_approved { yield "READY_FOR_MANUAL_HOST_REVIEW" } otherwise { yield "AWAITING_USER_APPROVAL" }
+            } otherwise { yield "VERIFICATION_PLAN_REQUIRED" }
+        } otherwise { yield "ROLLBACK_PLAN_REQUIRED" }
+    } otherwise { yield "OWNER_REQUIRED" }
+}

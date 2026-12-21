@@ -16,7 +16,7 @@ Local browser workspace
        ├─ document graph + context passport
        ├─ Markdown Structural Shield + semantic chunker
        ├─ bounded translation jobs + cooperative cancellation
-       ├─ OpenAI-compatible HTTPS / loopback provider
+       ├─ VHS Chat Completions provider over HTTPS / loopback
        ├─ SQLite context-aware translation cache
        └─ deterministic structure, number and glossary checks
 ```
@@ -42,6 +42,14 @@ Kontexa may be installed as a standalone Python distribution (`python -m pip ins
 - Numeric/unit signatures, protected-token multiplicity and hard glossary locks are deterministic release invariants.
 - Ambiguity, negation, reference, semantic and tone checks are review signals; they are not mathematical proofs of correctness.
 - Cancellation is cooperative between provider calls; an in-flight request cannot be forcefully interrupted and remains bounded by the configured timeout. Process shutdown may wait for it to complete or time out.
+
+## Linguistics workbench v0.3
+
+The local language service exposes GET /api/linguistics/catalog and POST /api/linguistics. Deterministic routes cover Unicode profiling and normalization, tokenization, lexical/script statistics, transliteration and concordance. Provider-assisted routes cover the language tasks listed in kontexa/linguistics.py and require the user's configured provider. Model-task input is capped at 20,000 characters; the existing long-document translation limit remains 60,000 Unicode code points.
+
+Linguistic model output is structured, bounded, evidence-oriented and marked for editorial review. Reverse transliteration is explicitly approximate; regex tokenization and sentence segmentation do not claim language-specific morphological correctness. The locale preview uses browser Intl/ICU data.
+
+Speech recognition and synthesis are not shipped adapters in this release. Transcript cleanup, phonetic text analysis, subtitle formatting and dubbing adaptation are text-only; exact audio timing and lip synchronization are not claimed.
 
 ## Distribution
 
@@ -80,3 +88,8 @@ The implemented application, local API, package build and deterministic safety c
 ## Cognitive layer v1
 
 The cognitive analysis profile, score heuristics, counterfactual branch schema and editorial resonance contract are specified in [KONTEXA_COGNITIVE_LAYER_V1.md](KONTEXA_COGNITIVE_LAYER_V1.md). All content interpretation remains explicitly reviewable; motif recurrence and acoustic metrics are not semantic proofs. The UI never applies a model-produced branch without a selected target range and explicit confirmation.
+
+
+## Reaper domain-policy integration
+
+The host adapter retains HTTP, external provider I/O, SQLite, worker lifecycle and secrets. Reaper's `kontexa/reaper/translation_policy.v1.rpr` owns request admission limits and is executed by the reference tree-walk runtime in the full Reaper distribution. The host validates JSON types before the policy is called. The standalone wheel uses and reports a bounded compatibility path through `/api/backend`. `/api/features` and the **Карта возможностей** UI expose all 100 source categories with conservative implementation status; roadmap-only speech, video, camera, OCR, cross-device and embedded-model functions are not presented as shipped.
