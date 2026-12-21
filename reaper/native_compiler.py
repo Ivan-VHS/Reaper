@@ -262,6 +262,17 @@ static inline int64_t rpr_mul(int64_t a, int64_t b) {{
     return a * b;
 }}
 
+static inline int64_t rpr_zero_balance(int64_t left, int64_t right) {{
+    if (left != right) return rpr_fail("'+-' requires equal balances");
+    return 0;
+}}
+
+static inline int64_t rpr_double_dash(int64_t left, int64_t right) {{
+    int64_t paired = rpr_mul(right, INT64_C(2));
+    if (rpr_failed) return 0;
+    return rpr_sub(left, paired);
+}}
+
 static inline int64_t rpr_floor_div(int64_t a, int64_t b) {{
     if (b == 0) return rpr_fail("division by zero");
     if (a == INT64_MIN && b == -1) return rpr_fail("signed integer overflow in division");
@@ -720,7 +731,10 @@ rpr_cleanup:
         if not isinstance(node.value, tuple) or len(node.value) not in {2, 3} or len(self._children(node)) != 1:
             self._fail(node, "malformed make/vary declaration")
         source_name, mutable = node.value[:2]
-        declared_type = node.value[2] if len(node.value) == 3 else None
+        metadata = node.metadata or {}
+        declared_type = metadata.get("declared_type")
+        if declared_type is None and len(node.value) == 3:
+            declared_type = node.value[2]
         if not isinstance(source_name, str) or not isinstance(mutable, bool):
             self._fail(node, "malformed declaration name or mutability")
         if declared_type is not None and not is_fixed_integer_type(declared_type):
@@ -903,6 +917,8 @@ rpr_cleanup:
             candidate = {
                 "+": "i64.add",
                 "-": "i64.sub",
+                "+-": "i64.zero_balance",
+                "--": "i64.double_dash",
                 "*": "i64.mul",
                 "//": "i64.floor_div",
                 "%": "i64.mod",
@@ -1068,6 +1084,12 @@ rpr_cleanup:
                 self._fail(node, "malformed binary expression")
             operator = str(node.value)
             left_node, right_node = children
+            if operator in {"=+", "=$="}:
+                self._fail(
+                    node,
+                    f"operator '{operator}' requires the managed wrapper runtime; "
+                    "native AOT does not yet support medal/Obscura object ownership",
+                )
             if operator in {"AND", "OR"}:
                 left, left_type, left_prelude = self._capture_expression(left_node, scope)
                 if left_type not in {_I64, _BOOL} and not is_fixed_integer_type(left_type):
@@ -1164,6 +1186,11 @@ rpr_cleanup:
                 return f"(({left}) {operator} ({right}))", _BOOL
             if operator == "++" and left_type == right_type == _STRING:
                 return f"rpr_string_concat({left}, {right})", _STRING
+            if operator in {"+-", "--"}:
+                if left_type != _I64 or right_type != _I64:
+                    self._fail(node, f"operator '{operator}' currently requires matching i64 operands in native AOT")
+                helper = "rpr_zero_balance" if operator == "+-" else "rpr_double_dash"
+                return f"{helper}((int64_t)({left}), (int64_t)({right}))", _I64
             if operator in {"+", "-", "*", "//", "%", "**"}:
                 if left_type == right_type and left_type in {"u8", "u16", "u32", "u64"}:
                     maximum = _C_MAX[left_type]
@@ -1489,6 +1516,37 @@ def _restore_cached_executable(cached: Path, destination: Path, expected_sha256:
         staged.replace(destination)
 
 
+def _normalize_link_directories(values: tuple[str | Path, ...], label: str) -> tuple[Path, ...]:
+    resolved: list[Path] = []
+    for raw in values:
+        path = Path(raw).expanduser()
+        if path.is_symlink():
+            raise ValueError(f"{label} must not be a symbolic link: {path}")
+        try:
+            target = path.resolve(strict=True)
+        except OSError as error:
+            raise ValueError(f"{label} does not exist: {path}") from error
+        if not target.is_dir():
+            raise ValueError(f"{label} must be a directory: {path}")
+        resolved.append(target)
+    return tuple(resolved)
+
+
+def _normalize_link_libraries(values: tuple[str, ...]) -> tuple[str, ...]:
+    libraries: list[str] = []
+    for name in values:
+        if (
+            not isinstance(name, str)
+            or not name
+            or name.startswith("-")
+            or name in {".", ".."}
+            or not all(char.isascii() and (char.isalnum() or char in "_.+-") for char in name)
+        ):
+            raise ValueError(f"invalid link library name: {name!r}")
+        libraries.append(name)
+    return tuple(libraries)
+
+
 def build_executable(
     source: str,
     output: str | Path,
@@ -1498,8 +1556,9 @@ def build_executable(
     optimization: str = "2",
     timeout: float = 120.0,
     cache_dir: str | Path | None = None,
-    target: str = "host",
-    syntax: str | None = None,
+    include_dirs: tuple[str | Path, ...] = (),
+    library_dirs: tuple[str | Path, ...] = (),
+    link_libraries: tuple[str, ...] = (),
 ) -> Path:
     """Build a host executable or a verified Windows x64 PE32+ executable.
 
@@ -1512,9 +1571,17 @@ def build_executable(
         raise ValueError("optimization must be one of 0, 1, 2, 3, or s")
     if not isinstance(timeout, (int, float)) or timeout <= 0:
         raise ValueError("timeout must be a positive number of seconds")
-    if target not in {"host", "windows-x64"}:
-        raise ValueError("target must be 'host' or 'windows-x64'")
-
+    normalized_includes = _normalize_link_directories(include_dirs, "include directory")
+    normalized_library_dirs = _normalize_link_directories(library_dirs, "library directory")
+    normalized_libraries = _normalize_link_libraries(link_libraries)
+    has_external_dependencies = bool(
+        normalized_includes or normalized_library_dirs or normalized_libraries
+    )
+    cc = find_c_compiler(compiler)
+    compiler_location = shutil.which(cc)
+    if not compiler_location:
+        raise NativeToolchainError("resolved C compiler disappeared from PATH")
+    compiler_path = Path(compiler_location).resolve()
     destination = Path(output).expanduser().resolve()
     if filename != "<memory>" and destination == Path(filename).expanduser().resolve():
         raise ValueError("native output must not overwrite its Reaper source file")
@@ -1541,7 +1608,7 @@ def build_executable(
     link_flags = ["-static", "-static-libgcc"] if target == "windows-x64" else []
     cache_root: Path | None = None
     cache_entry: Path | None = None
-    if cache_dir is not None:
+    if cache_dir is not None and not has_external_dependencies:
         raw_cache_root = Path(cache_dir).expanduser()
         if raw_cache_root.is_symlink():
             raise ValueError("native build cache directory must not be a symbolic link")
@@ -1610,9 +1677,13 @@ def build_executable(
         temporary_executable = temporary_root / executable_name
         c_file.write_text(generated, encoding="utf-8", newline="\n")
         command = [
-            cc, *compiler_target_flags,
-            "-std=c17", f"-O{optimization}", "-Wall", "-Wextra",
-            "-Wpedantic", *link_flags, str(c_file), "-o", str(temporary_executable),
+            cc, "-std=c17", f"-O{optimization}", "-Wall", "-Wextra",
+            "-Wpedantic",
+            *(f"-I{directory}" for directory in normalized_includes),
+            str(c_file),
+            *(f"-L{directory}" for directory in normalized_library_dirs),
+            *(f"-l{library}" for library in normalized_libraries),
+            "-o", str(temporary_executable),
         ]
         try:
             result = subprocess.run(

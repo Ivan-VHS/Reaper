@@ -1,0 +1,256 @@
+# Reaper Polyflow v1.
+# A typed, deterministic graph model for branching, convergence, crossings and feedback.
+# Crossings are explicit relations, not implicit execution dependencies.
+
+export make POLYFLOW_SCHEMA := "reaper.polyflow.v1"
+export make POLYFLOW_ANALYSIS_SCHEMA := "reaper.polyflow-analysis.v1"
+
+export craft polyflow_node_id_valid(value) {
+    when kind(value) != "text" or size(value) == 0 or size(value) > 128 {
+        yield false
+    }
+    each character in value {
+        when character == ">" or character == "|" {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft polyflow_relation_valid(relation) {
+    yield relation == "dataflow" or relation == "merge" or relation == "crossing" or relation == "feedback" or relation == "annotation"
+}
+
+export craft polyflow_is_dependency_relation(relation) {
+    yield relation == "dataflow" or relation == "merge"
+}
+
+export craft polyflow_graph_valid(graph, limits) {
+    when kind(graph) != "map" or kind(limits) != "list" or size(limits) != 2 {
+        yield false
+    }
+    when kind(limits[0]) != "number" or kind(limits[1]) != "number" or limits[0] < 1 or limits[1] < 0 {
+        yield false
+    }
+    when not ("schema" in graph) or graph.schema != POLYFLOW_SCHEMA {
+        yield false
+    }
+    when not ("version" in graph) or graph.version != 1 {
+        yield false
+    }
+    when not ("nodes" in graph) or kind(graph.nodes) != "list" or size(graph.nodes) == 0 {
+        yield false
+    }
+    when not ("edges" in graph) or kind(graph.edges) != "list" {
+        yield false
+    }
+    when size(graph.nodes) > limits[0] or size(graph.edges) > limits[1] {
+        yield false
+    }
+
+    make seen_nodes := {}
+    each node_id in graph.nodes {
+        when not polyflow_node_id_valid(node_id) {
+            yield false
+        }
+        when node_id in seen_nodes {
+            yield false
+        }
+        change seen_nodes[node_id] := true
+    }
+
+    make seen_edges := {}
+    each edge in graph.edges {
+        when kind(edge) != "list" or size(edge) != 4 {
+            yield false
+        }
+        when not polyflow_node_id_valid(edge[0]) or not polyflow_node_id_valid(edge[1]) {
+            yield false
+        }
+        when not (edge[0] in seen_nodes) or not (edge[1] in seen_nodes) {
+            yield false
+        }
+        when not polyflow_relation_valid(edge[2]) {
+            yield false
+        }
+        when kind(edge[3]) != "number" or edge[3] < 0 {
+            yield false
+        }
+        when edge[0] == edge[1] and edge[2] != "feedback" {
+            yield false
+        }
+        make edge_key := edge[0] ++ "|" ++ edge[1] ++ "|" ++ edge[2]
+        when edge_key in seen_edges {
+            yield false
+        }
+        change seen_edges[edge_key] := true
+    }
+    yield true
+}
+
+craft polyflow_remove_node(values, requested) {
+    vary result := []
+    each value in values {
+        when value != requested {
+            change result := push(result, value)
+        }
+    }
+    yield result
+}
+
+craft polyflow_remaining_indegree(graph, remaining, requested) {
+    vary count := 0
+    each edge in graph.edges {
+        when edge[1] == requested and polyflow_is_dependency_relation(edge[2]) and edge[0] in remaining {
+            change count := count + 1
+        }
+    }
+    yield count
+}
+
+craft polyflow_node_indegree(graph, requested) {
+    vary count := 0
+    each edge in graph.edges {
+        when edge[1] == requested and polyflow_is_dependency_relation(edge[2]) {
+            change count := count + 1
+        }
+    }
+    yield count
+}
+
+craft polyflow_node_outdegree(graph, requested) {
+    vary count := 0
+    each edge in graph.edges {
+        when edge[0] == requested and polyflow_is_dependency_relation(edge[2]) {
+            change count := count + 1
+        }
+    }
+    yield count
+}
+
+export craft polyflow_topological_order(graph, limits) {
+    when not polyflow_graph_valid(graph, limits) {
+        yield ["ERR", "Polyflow graph or caller-supplied resource budget is invalid"]
+    }
+
+    vary remaining := graph.nodes
+    vary ordered := []
+    loop while size(remaining) > 0 {
+        vary selected := ""
+        vary index := 0
+        loop while index < size(remaining) {
+            when size(selected) == 0 and polyflow_remaining_indegree(graph, remaining, remaining[index]) == 0 {
+                change selected := remaining[index]
+            }
+            change index := index + 1
+        }
+        when size(selected) == 0 {
+            yield ["ERR", "dependency cycle detected; use an explicit feedback relation for recurrence", remaining]
+        }
+        change ordered := push(ordered, selected)
+        change remaining := polyflow_remove_node(remaining, selected)
+    }
+    yield ["OK", ordered]
+}
+
+export craft polyflow_analyze(graph, limits) {
+    when not polyflow_graph_valid(graph, limits) {
+        yield ["ERR", "Polyflow graph or caller-supplied resource budget is invalid"]
+    }
+    make order := polyflow_topological_order(graph, limits)
+    when order[0] != "OK" {
+        yield order
+    }
+
+    vary dependency_edges := 0
+    vary crossing_edges := 0
+    vary feedback_edges := 0
+    vary annotation_edges := 0
+    each edge in graph.edges {
+        when polyflow_is_dependency_relation(edge[2]) {
+            change dependency_edges := dependency_edges + 1
+        }
+        when edge[2] == "crossing" {
+            change crossing_edges := crossing_edges + 1
+        }
+        when edge[2] == "feedback" {
+            change feedback_edges := feedback_edges + 1
+        }
+        when edge[2] == "annotation" {
+            change annotation_edges := annotation_edges + 1
+        }
+    }
+
+    vary branch_nodes := 0
+    vary join_nodes := 0
+    vary isolated_nodes := 0
+    each node_id in graph.nodes {
+        make incoming := polyflow_node_indegree(graph, node_id)
+        make outgoing := polyflow_node_outdegree(graph, node_id)
+        when outgoing > 1 {
+            change branch_nodes := branch_nodes + 1
+        }
+        when incoming > 1 {
+            change join_nodes := join_nodes + 1
+        }
+        when incoming == 0 and outgoing == 0 {
+            change isolated_nodes := isolated_nodes + 1
+        }
+    }
+
+    vary mode := "linear"
+    when branch_nodes > 0 {
+        change mode := "branching"
+    }
+    when join_nodes > 0 {
+        change mode := "convergent"
+    }
+    when branch_nodes > 0 and join_nodes > 0 {
+        change mode := "branching-convergent"
+    }
+    when crossing_edges > 0 and branch_nodes > 0 and join_nodes > 0 {
+        change mode := "woven"
+    }
+
+    yield ["OK", [
+        POLYFLOW_ANALYSIS_SCHEMA,
+        size(graph.nodes),
+        size(graph.edges),
+        dependency_edges,
+        branch_nodes,
+        join_nodes,
+        crossing_edges,
+        feedback_edges,
+        annotation_edges,
+        isolated_nodes,
+        mode,
+        order[1]
+    ]]
+}
+
+export craft polyflow_compact(graph, limits) {
+    when not polyflow_graph_valid(graph, limits) {
+        yield ["ERR", "Polyflow graph or caller-supplied resource budget is invalid"]
+    }
+    make analysis := polyflow_analyze(graph, limits)
+    when analysis[0] != "OK" {
+        yield analysis
+    }
+
+    vary compact_edges := []
+    each source_id in analysis[1][11] {
+        each relation in ["dataflow", "merge", "crossing", "feedback", "annotation"] {
+            each edge in graph.edges {
+                when edge[0] == source_id and edge[2] == relation {
+                    change compact_edges := push(compact_edges, edge)
+                }
+            }
+        }
+    }
+    yield ["OK", [
+        POLYFLOW_SCHEMA,
+        1,
+        analysis[1][11],
+        compact_edges
+    ]]
+}

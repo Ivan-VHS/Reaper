@@ -1,5 +1,9 @@
 # Reaper
 
+![Reaper — Ivan-VHS portfolio hero](docs/uiux/hero.svg)
+
+**IVAN-VHS / IMPERIAL NOIR & GLASS.** Проєкт є частиною інженерного портфеля зі спільною візуальною оболонкою; ідентичність мови Reaper, технічні межі та фактична зрілість залишаються визначальними. [Стандарт бренду портфеля](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_PORTFOLIO_BRAND_STANDARD_V1.md).
+
 **Мова програмування з потоковою композицією, семантичним ядром і багаторівневим toolchain.**
 
 Reaper призначений для опису послідовних перетворень даних, типізованих контрактів і явних меж ефектів. Основний формат вихідного коду — .rpr. Український профіль KA використовує .ka та ті самі канонічні семантичні правила.
@@ -131,3 +135,6 @@ make test
 
 - [Початок роботи](GETTING_STARTED.uk.md)
 - [Поширені запитання](FAQ.uk.md)
+
+## Повнота інженерної організації репозиторію
+Карта приймання проєкту за шкалою 0→100: [профіль інженерної повноти](docs/REPOSITORY_ENGINEERING_COMPLETENESS_V1.md). Машинний контракт шляхів і workflow: [repository-completeness.v1.json](repository-completeness.v1.json). Перевірка запускається командою `python tools/verify_repository_completeness.py`.

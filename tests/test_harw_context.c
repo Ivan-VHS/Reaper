@@ -119,6 +119,31 @@ static void schema_evolution_is_transactional_test(void)
     reaper_harw_context_free(&context);
 }
 
+
+static void schema_registry_grows_past_legacy_limit_test(void)
+{
+    ReaperHarwContext context;
+    ReaperHarwValueError error;
+    reaper_harw_context_init(&context);
+
+    char payload[256];
+    char schema_id[64];
+    for (uint32_t index = 0u; index < 300u; ++index) {
+        (void)snprintf(payload, sizeof payload,
+                       "{id:\"schema-%u\",version:1,fields:["
+                       "{name:\"value\",type:\"number\",required:true}]}",
+                       (unsigned)index);
+        assert(process(&context, "schema", "-", index + 1u, payload, &error));
+    }
+    assert(context.schema_count == 300u);
+
+    for (uint32_t index = 0u; index < 300u; ++index) {
+        (void)snprintf(schema_id, sizeof schema_id, "schema-%u", (unsigned)index);
+        assert(reaper_harw_context_find_schema(&context, schema_id) != NULL);
+    }
+    reaper_harw_context_free(&context);
+}
+
 static void unknown_schema_is_rejected_test(void)
 {
     ReaperHarwContext context;
@@ -136,6 +161,7 @@ int main(void)
     dictionary_update_is_transactional_test();
     schema_evolution_is_transactional_test();
     unknown_schema_is_rejected_test();
-    puts("native HARW context tests: 4 groups passed");
+    schema_registry_grows_past_legacy_limit_test();
+    puts("native HARW context tests: 5 groups passed");
     return 0;
 }
