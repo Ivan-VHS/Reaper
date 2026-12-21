@@ -6,6 +6,70 @@
 #define F_TRANSFORM UINT32_C(1)
 #define F_SPRITE UINT32_C(8)
 
+static void close_controller(HyrSdlHost *host, uint32_t slot) {
+    if (host->controllers[slot] != NULL) {
+        SDL_GameControllerClose(host->controllers[slot]);
+    }
+    host->controllers[slot] = NULL;
+    host->controller_ids[slot] = -1;
+    memset(&host->input.controllers[slot], 0,
+           sizeof(host->input.controllers[slot]));
+}
+
+static void open_controller(HyrSdlHost *host, int device_index) {
+    uint32_t slot;
+    SDL_GameController *controller;
+    SDL_Joystick *joystick;
+    SDL_JoystickID instance_id;
+
+    if (device_index < 0 || SDL_IsGameController(device_index) == SDL_FALSE) return;
+    for (slot = 0u; slot < HYR_SDL_MAX_CONTROLLERS; ++slot) {
+        if (host->controllers[slot] == NULL) break;
+    }
+    if (slot >= HYR_SDL_MAX_CONTROLLERS) return;
+
+    controller = SDL_GameControllerOpen(device_index);
+    if (controller == NULL) return;
+    joystick = SDL_GameControllerGetJoystick(controller);
+    if (joystick == NULL) {
+        SDL_GameControllerClose(controller);
+        return;
+    }
+    instance_id = SDL_JoystickInstanceID(joystick);
+    if (instance_id < 0) {
+        SDL_GameControllerClose(controller);
+        return;
+    }
+    host->controllers[slot] = controller;
+    host->controller_ids[slot] = instance_id;
+}
+
+static void poll_controllers(HyrSdlHost *host) {
+    uint32_t slot;
+    for (slot = 0u; slot < HYR_SDL_MAX_CONTROLLERS; ++slot) {
+        HyrSdlControllerState *state = &host->input.controllers[slot];
+        SDL_GameController *controller = host->controllers[slot];
+        int button;
+        int axis;
+        if (controller == NULL || SDL_GameControllerGetAttached(controller) == SDL_FALSE) {
+            if (controller != NULL) close_controller(host, slot);
+            continue;
+        }
+        state->connected = 1u;
+        state->buttons = 0u;
+        for (button = 0; button < SDL_CONTROLLER_BUTTON_MAX && button < 32; ++button) {
+            if (SDL_GameControllerGetButton(
+                    controller, (SDL_GameControllerButton)button) != 0u) {
+                state->buttons |= UINT32_C(1) << (unsigned)button;
+            }
+        }
+        for (axis = 0; axis < SDL_CONTROLLER_AXIS_MAX; ++axis) {
+            state->axes[axis] = SDL_GameControllerGetAxis(
+                controller, (SDL_GameControllerAxis)axis);
+        }
+    }
+}
+
 static void audio_callback(void *userdata, Uint8 *stream, int length) {
     HyrAudioMixer *mixer = (HyrAudioMixer *)userdata;
     size_t frames;
@@ -31,7 +95,8 @@ HyrSdlStatus hyr_sdl_host_open(
         width > 16384 || height > 16384) return HYR_SDL_INVALID;
     memset(host, 0, sizeof(*host));
 
-    if (SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS) != 0) {
+    if (SDL_InitSubSystem(
+            SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_GAMECONTROLLER) != 0) {
         return HYR_SDL_UNAVAILABLE;
     }
     host->initialized = 1u;
@@ -53,6 +118,12 @@ HyrSdlStatus hyr_sdl_host_open(
     (void)snprintf(host->renderer_name, sizeof(host->renderer_name), "%s",
                    info.name != NULL ? info.name : "SDL accelerated renderer");
     (void)SDL_SetRenderDrawBlendMode(host->renderer, SDL_BLENDMODE_BLEND);
+    {
+        int device_index;
+        for (device_index = 0; device_index < SDL_NumJoysticks(); ++device_index) {
+            open_controller(host, device_index);
+        }
+    }
     return HYR_SDL_OK;
 }
 
@@ -81,6 +152,19 @@ HyrSdlStatus hyr_sdl_host_poll(HyrSdlHost *host, HyrSdlInputState *out_state) {
                     memset(host->input.keys, 0, sizeof(host->input.keys));
                 }
                 break;
+            case SDL_CONTROLLERDEVICEADDED:
+                open_controller(host, event.cdevice.which);
+                break;
+            case SDL_CONTROLLERDEVICEREMOVED: {
+                uint32_t slot;
+                for (slot = 0u; slot < HYR_SDL_MAX_CONTROLLERS; ++slot) {
+                    if (host->controller_ids[slot] == event.cdevice.which) {
+                        close_controller(host, slot);
+                        break;
+                    }
+                }
+                break;
+            }
             case SDL_MOUSEWHEEL:
                 host->input.wheel_x += event.wheel.x;
                 host->input.wheel_y += event.wheel.y;
@@ -97,6 +181,7 @@ HyrSdlStatus hyr_sdl_host_poll(HyrSdlHost *host, HyrSdlInputState *out_state) {
         host->input.mouse_y = y;
         host->input.mouse_buttons = (uint32_t)buttons;
     }
+    poll_controllers(host);
     *out_state = host->input;
     return HYR_SDL_OK;
 }
@@ -269,6 +354,9 @@ void hyr_sdl_host_close(HyrSdlHost *host) {
         SDL_PauseAudioDevice(host->audio_device, 1);
         SDL_CloseAudioDevice(host->audio_device);
     }
+    for (index = 0u; index < HYR_SDL_MAX_CONTROLLERS; ++index) {
+        close_controller(host, index);
+    }
     for (index = 0u; index < HYR_MAX_TEXTURES; ++index) {
         if (host->textures[index].texture != NULL) {
             SDL_DestroyTexture(host->textures[index].texture);
@@ -277,6 +365,8 @@ void hyr_sdl_host_close(HyrSdlHost *host) {
     if (host->renderer != NULL) SDL_DestroyRenderer(host->renderer);
     if (host->window != NULL) SDL_DestroyWindow(host->window);
     if (host->audio_initialized == 1u) SDL_QuitSubSystem(SDL_INIT_AUDIO);
-    if (host->initialized == 1u) SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS);
+    if (host->initialized == 1u) {
+        SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_GAMECONTROLLER);
+    }
     memset(host, 0, sizeof(*host));
 }

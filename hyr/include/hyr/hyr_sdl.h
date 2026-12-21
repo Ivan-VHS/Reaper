@@ -9,6 +9,14 @@
 extern "C" {
 #endif
 
+#define HYR_SDL_MAX_CONTROLLERS 4u
+
+typedef struct HyrSdlControllerState {
+    uint32_t connected;
+    uint32_t buttons;
+    int16_t axes[SDL_CONTROLLER_AXIS_MAX];
+} HyrSdlControllerState;
+
 typedef struct HyrSdlInputState {
     uint8_t keys[SDL_NUM_SCANCODES];
     uint32_t mouse_buttons;
@@ -17,6 +25,7 @@ typedef struct HyrSdlInputState {
     int32_t wheel_x;
     int32_t wheel_y;
     uint32_t quit_requested;
+    HyrSdlControllerState controllers[HYR_SDL_MAX_CONTROLLERS];
 } HyrSdlInputState;
 
 typedef struct HyrSdlTextureCacheEntry {
@@ -30,6 +39,8 @@ typedef struct HyrSdlHost {
     SDL_Renderer *renderer;
     SDL_AudioDeviceID audio_device;
     HyrAudioMixer *audio_mixer;
+    SDL_GameController *controllers[HYR_SDL_MAX_CONTROLLERS];
+    SDL_JoystickID controller_ids[HYR_SDL_MAX_CONTROLLERS];
     HyrSdlTextureCacheEntry textures[HYR_MAX_TEXTURES];
     HyrSdlInputState input;
     char renderer_name[64];
