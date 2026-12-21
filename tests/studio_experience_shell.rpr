@@ -30,4 +30,23 @@ assert(not shell["project_profile_valid"]([12, 8, 4096, true, true]), "remote de
 assert(shell["search_query_valid"]("typed IR verifier"), "bounded local search query")
 assert(shell["motion_duration"](220, false, true) == 80, "eco mode caps transition duration")
 assert(shell["motion_duration"](220, true, false) == 0, "reduced motion disables transition")
+
+# Agentic and spatial shell extensions.
+assert(shell["studio_ephemeral_panel_valid"](["context-panel", "editor", 3, 45, true]), "ephemeral Studio panel is bounded")
+assert(not shell["studio_ephemeral_panel_valid"](["context-panel", "editor", 9, 45, true]), "context actions are capped")
+make studio_plan := ["reaper.studio.intent.v1", 3, true, true, true, 8]
+assert(shell["studio_intent_decision"](studio_plan, 8, true, false) == "deny-user-approval", "Studio intent requires explicit confirmation")
+assert(shell["studio_intent_decision"](studio_plan, 9, true, true) == "deny-stale-preview", "Studio preview invalidates on source revision")
+assert(shell["studio_intent_decision"](studio_plan, 8, true, true) == "dispatch-approved-studio-command", "approved bounded Studio intent dispatches")
+make studio_snapshot := ["reaper.studio.snapshot.v1", "owner-1", "project-1", 8, 1000, false, false]
+assert(shell["studio_semantic_snapshot_valid"](studio_snapshot), "Studio snapshot excludes external data and credentials")
+assert(shell["studio_snapshot_restore_decision"](studio_snapshot, "owner-1", "project-1", true) == "restore-studio-view-state", "same-owner project view can restore")
+assert(shell["studio_snapshot_restore_decision"](studio_snapshot, "owner-2", "project-1", true) == "deny-owner-mismatch", "Studio cross-owner restore is blocked")
+assert(shell["studio_editor_undo_decision"](writable, true, true, false) == "allow-local-editor-undo", "reversible editor edit can be undone")
+assert(shell["studio_editor_undo_decision"](readonly, true, true, true) == "deny-read-only-buffer", "generated read-only buffers remain immutable")
+assert(shell["studio_privacy_flow"]("source-buffer", "remote-network", true, true, true) == "deny-external-transfer", "Studio source is never sent remotely by shell policy")
+assert(shell["studio_privacy_flow"]("editor-state", "local-index", true, true, true) == "allow-declared-studio-local-flow", "declared local Studio indexing is admitted")
+assert(shell["studio_adaptive_profile_valid"]([true, false, 30, true]), "reduced motion Studio rendering profile")
+assert(not shell["studio_adaptive_profile_valid"]([true, false, 60, true]), "Studio reduced motion frame ceiling is enforced")
+
 emit "REAPER_STUDIO_EXPERIENCE_SHELL:PASS"

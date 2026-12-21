@@ -41,6 +41,12 @@ For each task:
 
 GitHub byte counts are not a ranking of importance, module ownership, security, maturity or compiler support. A language appearing in the API response does not prove that its parser, compiler, runtime, adapter or ABI is usable. Conversely, a custom ecosystem language can remain the correct primary language even when it is absent from GitHub's statistics.
 
+## 3.1. Domain DSL and polyglot extension coverage
+
+The source map recognizes Ynifed's bounded declarative **YNI** files (`.yni`) as the language ID `yni`. YNI is a domain-specific manifest language owned by Ynifed, not a fifth general-purpose language and not permission to execute manifests.
+
+The gate tracks `.ml` / `.mli` as OCaml, `.erl` / `.hrl` as Erlang, and `.wat` / `.wast` as textual WebAssembly. These mappings identify changed source surfaces only; they do not claim that a corresponding compiler, runtime or adapter is installed or verified. C++ header variants `.hh` and `.hxx` are treated as C++20 source boundaries.
+
 ## 4. C implementation quality
 
 The C anchor must be meaningful and testable. Acceptable examples include:

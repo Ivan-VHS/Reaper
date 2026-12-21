@@ -37,6 +37,20 @@ static int precedence(const char *s){
 static uint32_t parse_bp(Parser *p,int min_bp);
 static uint32_t parse_primary(Parser *p){
  const ReaperToken *t=peek(p);if(!t)return REAPER_AST_NO_NODE;
+ if(token_is(p,"-") && p->pos+1u<p->tokens->length){
+  const ReaperToken *magnitude=&p->tokens->items[p->pos+1u];
+  if(magnitude->kind==REAPER_TOK_NUMBER && strcmp(magnitude->text,"9223372036854775808")==0){
+   const char minimum_literal[]="-9223372036854775808";
+   const size_t line=t->line,col=t->column,byte_start=t->byte_start;
+   const size_t byte_end=magnitude->byte_end;
+   uint32_t id;
+   p->pos+=2u;
+   id=add_node(p,REAPER_AST_INTEGER,minimum_literal,REAPER_AST_NO_NODE,
+               REAPER_AST_NO_NODE,line,col,byte_start,byte_end);
+   if(id==REAPER_AST_NO_NODE)set_error(p,"out of memory building AST");
+   return id;
+  }
+ }
  if(token_is(p,"-")||token_is(p,"+")||token_is(p,"!")||token_is(p,"not")||token_is(p,"~")){
   char op[16];size_t n=strlen(t->text);if(n>=sizeof op)return REAPER_AST_NO_NODE;memcpy(op,t->text,n+1);size_t line=t->line,col=t->column;++p->pos;
   uint32_t rhs=parse_bp(p,10);if(rhs==REAPER_AST_NO_NODE)return rhs;

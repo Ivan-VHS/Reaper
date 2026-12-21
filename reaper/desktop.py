@@ -25,6 +25,7 @@ from reaper.embedded import (
 )
 from reaper.errors import ReaperError
 from reaper.parser import parse
+from reaper.formatter import format_document
 from reaper.runtime import Interpreter
 from reaper.debugger import DebuggerStopped, RuntimeDebugger
 from reaper.plugins import PluginError, PluginManager
@@ -32,12 +33,14 @@ from reaper.ide_support import SOURCE_EXTENSIONS, highlight_spans, iter_project_
 from reaper.language_service import LanguageService
 from reaper.codex66 import export_json as export_codex66_json
 from reaper.codex66_ui import Codex66Window
+from reaper.studio_native import NativeStudioWorkbench
 from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences
 from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
+from reaper.ui_builder import ReaperUIBuilder
 
 APP_TITLE = "Reaper Studio · Ivan-VHS"
-EDITOR_FONT_MIN = 9
-EDITOR_FONT_MAX = 24
+EDITOR_FONT_MIN = 10
+EDITOR_FONT_MAX = 28
 
 # Keep the everyday toolbar small; less frequent commands remain available in
 # the keyboard-accessible More menu and the Ctrl+K command palette.
@@ -62,18 +65,50 @@ make values := [1, 2, 3, 4]
 emit values :: map(double)
 """
 
+
+def fit_workspace_16_9(screen_width: int, screen_height: int) -> tuple[int, int, int, int]:
+    """Return a centered 16:9 workspace geometry, bounded for UHD displays."""
+    if (
+        isinstance(screen_width, bool) or not isinstance(screen_width, int) or screen_width <= 0
+        or isinstance(screen_height, bool) or not isinstance(screen_height, int) or screen_height <= 0
+    ):
+        raise ValueError("screen dimensions must be positive integers")
+
+    available_width = min(int(screen_width * 0.94), 2560)
+    available_height = min(int(screen_height * 0.92), 1440)
+    # Integer multiples preserve the exact 16:9 ratio instead of accumulating rounding drift.
+    units = max(40, min(available_width // 16, available_height // 9))
+    width = 16 * units
+    height = 9 * units
+    x = max(0, (screen_width - width) // 2)
+    y = max(0, (screen_height - height) // 2)
+    return width, height, x, y
+
+
+def _fit_window_16_9(window: tk.Tk) -> None:
+    """Center the IDE in a DPI-aware 16:9 workspace, capped for UHD."""
+    window.update_idletasks()
+    width, height, x, y = fit_workspace_16_9(
+        int(window.winfo_screenwidth()),
+        int(window.winfo_screenheight()),
+    )
+    window.geometry(f"{width}x{height}+{x}+{y}")
+    # Keep 16:9 as the opening composition, but allow the editor to reflow when resized.
+
+
 class ReaperStudio(tk.Tk):
     def __init__(self) -> None:
         set_dpi_awareness()
         super().__init__()
         self.title(APP_TITLE)
-        self.geometry("1320x860")
-        self.minsize(920, 640)
+        self.minsize(640, 360)
+        _fit_window_16_9(self)
         self._theme_name = apply_theme(self, "reaper-studio")
-        self._editor_font_size = 11
+        self._editor_font_size = 14
         self._editor_font = tkfont.Font(self, family="Cascadia Code", size=self._editor_font_size)
         self.plugin_manager = PluginManager()
         self._theme_mode = tk.StringVar(value=self._theme_name)
+        self._mora_persona_mode = tk.StringVar(value=getattr(self, "_mora_persona_name", "harper"))
         self.current_file: Path | None = None
         self.project_root: Path | None = None
         self.breakpoints: set[int] = set()
@@ -106,40 +141,40 @@ class ReaperStudio(tk.Tk):
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
     def _configure_styles(self) -> None:
+        """Apply compact desktop typography without decorative display fonts."""
         style = ttk.Style(self)
-        try:
-            style.theme_use("clam")
-        except tk.TclError:
-            pass
-        style.configure("Treeview", rowheight=42)
-        try:
-            installed = {family.casefold(): family for family in tkfont.families(self)}
-        except tk.TclError:
-            installed = {}
-        heading_font = next(
-            (installed[name.casefold()] for name in ("Caveat", "Marck Script", "Lobster") if name.casefold() in installed),
-            "Segoe UI Semibold",
+        palette = getattr(self, "_dak_palette", {})
+        style.configure(
+            "PaneTitle.TLabel",
+            background=palette.get("elevated", palette.get("bg", "#050505")),
+            foreground=palette.get("secondary", palette.get("fg", "#FFFFFF")),
+            font=("Segoe UI", 9, "bold"),
+            padding=(8, 6),
         )
         style.configure("PaneTitle.TLabel", font=(heading_font, 12))
         style.configure("Toolbar.TButton", padding=(12, 9), focusthickness=3, focuscolor="#FFE600")
         style.configure("Toolbar.TMenubutton", padding=(12, 9), focusthickness=3, focuscolor="#FFE600")
 
     def _build_brand_strip(self) -> None:
-        """Paint the shared white-blue-red identity without changing editor layout."""
-        strip = tk.Frame(self, height=5, bd=0, highlightthickness=0)
+        """Paint Reaper's MORA gold/mint identity without changing editor layout."""
+        strip = tk.Frame(self, height=4, bd=0, highlightthickness=0, background="#0B0C0E")
         strip.pack(fill="x")
         strip.pack_propagate(False)
-        for color in ("#0039A6", "#FFFFFF", "#D52B1E"):
-            tk.Frame(strip, background=color, bd=0, highlightthickness=0).pack(
-                side="left", fill="both", expand=True
-            )
+        tk.Frame(strip, background="#D7A34A", bd=0, highlightthickness=0).pack(
+            side="left", fill="both", expand=True
+        )
+        tk.Frame(strip, background="#86B7AA", bd=0, highlightthickness=0, width=44).pack(
+            side="right", fill="y"
+        )
 
     def _build_menu(self) -> None:
         menu = tk.Menu(self)
+
         file_menu = tk.Menu(menu, tearoff=False)
         file_menu.add_command(label="Создать", command=self.new_file, accelerator="Ctrl+N")
         file_menu.add_command(label="Открыть…", command=self.open_file, accelerator="Ctrl+O")
         file_menu.add_command(label="Открыть папку проекта…", command=self.open_folder)
+        file_menu.add_separator()
         file_menu.add_command(label="Сохранить", command=self.save_file, accelerator="Ctrl+S")
         file_menu.add_command(label="Сохранить как…", command=self.save_as, accelerator="Ctrl+Shift+S")
         file_menu.add_separator()
@@ -149,12 +184,69 @@ class ReaperStudio(tk.Tk):
         edit_menu = tk.Menu(menu, tearoff=False)
         edit_menu.add_command(label="Найти…", command=self.find_text, accelerator="Ctrl+F")
         edit_menu.add_command(label="Перейти к строке…", command=self.goto_line, accelerator="Ctrl+G")
+        edit_menu.add_command(label="Форматировать Reaper-код", command=self.format_source, accelerator="Ctrl+Shift+I")
         edit_menu.add_command(label="Палитра команд…", command=self.show_command_palette, accelerator="Ctrl+K")
         edit_menu.add_separator()
         edit_menu.add_command(label="Выделить всё", command=lambda: self.editor.tag_add("sel", "1.0", "end-1c"))
         edit_menu.add_command(label="Отменить", command=lambda: self.editor.edit_undo(), accelerator="Ctrl+Z")
         edit_menu.add_command(label="Повторить", command=lambda: self.editor.edit_redo(), accelerator="Ctrl+Y")
-        menu.add_cascade(label="Правка", menu=edit_menu)
+        edit_menu.add_separator()
+        edit_menu.add_command(label="Найти…", command=self.find_text, accelerator="Ctrl+F")
+        edit_menu.add_command(label="Перейти к строке…", command=self.goto_line, accelerator="Ctrl+G")
+        edit_menu.add_command(
+            label="Выделить всё",
+            command=lambda: self.editor.tag_add("sel", "1.0", "end-1c"),
+        )
+        menu.add_cascade(label="Изменить", menu=edit_menu)
+
+        view_menu = tk.Menu(menu, tearoff=False)
+        view_menu.add_command(
+            label="Увеличить текст редактора",
+            command=lambda: self.adjust_editor_font(1),
+            accelerator="Ctrl++",
+        )
+        view_menu.add_command(
+            label="Уменьшить текст редактора",
+            command=lambda: self.adjust_editor_font(-1),
+            accelerator="Ctrl+-",
+        )
+        view_menu.add_command(
+            label="Сбросить размер текста",
+            command=self.reset_editor_font,
+            accelerator="Ctrl+0",
+        )
+        menu.add_cascade(label="Вид и навигация", menu=view_menu)
+
+        profile_menu = tk.Menu(menu, tearoff=False)
+        profile_menu.add_command(label="Профили MCU…", command=self.embedded_show_targets)
+        profile_menu.add_command(
+            label="Проверить профиль текущего проекта…",
+            command=self.embedded_inspect_project,
+        )
+        menu.add_cascade(label="Профиль и окружения", menu=profile_menu)
+
+        object_menu = tk.Menu(menu, tearoff=False)
+        object_menu.add_command(
+            label="Параметры встроенной сборки…",
+            command=self.embedded_inspect_project,
+        )
+        object_menu.add_command(
+            label="План C-сборки для текущего проекта…",
+            command=self.embedded_build,
+        )
+        menu.add_cascade(label="Параметры объекта", menu=object_menu)
+
+        builder_menu = tk.Menu(menu, tearoff=False)
+        builder_menu.add_command(
+            label="Открыть визуальный UI Builder…",
+            command=self.open_ui_builder,
+            accelerator="Ctrl+Shift+B",
+        )
+        builder_menu.add_command(
+            label="Инспекция AST",
+            command=self.inspect_ast,
+        )
+        menu.add_cascade(label="UI/UX Builder", menu=builder_menu)
 
         run_menu = tk.Menu(menu, tearoff=False)
         run_menu.add_command(label="Проверить синтаксис и типы", command=self.check_source, accelerator="Shift+F5")
@@ -168,42 +260,97 @@ class ReaperStudio(tk.Tk):
         run_menu.add_command(label="Очистить вывод", command=self.clear_output)
         menu.add_cascade(label="Выполнение", menu=run_menu)
         node_menu = tk.Menu(menu, tearoff=False)
-        node_menu.add_command(label="Run JavaScript (NOO TAH)", command=self.run_node_source)
-        node_menu.add_command(label="Check JavaScript", command=self.check_node_source)
-        node_menu.add_command(label="Debug JavaScript (Node Inspector)", command=lambda: self.run_node_source(inspect=True))
-        node_menu.add_command(label="Run npm command…", command=self.run_noo_tah_npm)
-        node_menu.add_command(label="Node.js Runtime Diagnostics", command=self.noo_tah_doctor)
-        node_menu.add_command(label="Stop Node.js Process", command=self.stop_node_source)
-        menu.add_cascade(label="NOO TAH / Node.js", menu=node_menu)
+        node_menu.add_command(label="Запустить JavaScript", command=self.run_node_source)
+        node_menu.add_command(label="Проверить JavaScript", command=self.check_node_source)
+        node_menu.add_command(
+            label="Отладка JavaScript (Node Inspector)",
+            command=lambda: self.run_node_source(inspect=True),
+        )
+        node_menu.add_command(label="Запустить npm-команду…", command=self.run_noo_tah_npm)
+        node_menu.add_command(label="Остановить процесс Node.js", command=self.stop_node_source)
 
-        embedded_menu = tk.Menu(menu, tearoff=False)
-        embedded_menu.add_command(label="Показать профили MCU…", command=self.embedded_show_targets)
-        embedded_menu.add_command(label="Инспекция исходника C…", command=self.embedded_inspect_project)
-        embedded_menu.add_command(label="Сформировать план компиляции…", command=self.embedded_build)
-        menu.add_cascade(label="Встроенная C", menu=embedded_menu)
+        process_menu = tk.Menu(menu, tearoff=False)
+        process_menu.add_command(label="Запустить", command=self.run_source, accelerator="F5")
+        process_menu.add_command(label="Отладка с первого шага", command=self.debug_source)
+        process_menu.add_command(label="Точка останова", command=self.toggle_breakpoint, accelerator="F9")
+        process_menu.add_command(label="Продолжить", command=self.continue_debug)
+        process_menu.add_command(label="Шаг", command=self.step_debug)
+        process_menu.add_command(label="Остановить отладку", command=self.stop_debug)
+        process_menu.add_separator()
+        process_menu.add_command(
+            label="Собрать встроенный проект…",
+            command=self.embedded_build,
+        )
+        process_menu.add_cascade(label="Среда NOO TAH / Node.js", menu=node_menu)
+        menu.add_cascade(label="Процесс и выполнение", menu=process_menu)
 
-        product_menu = tk.Menu(menu, tearoff=False)
-        product_menu.add_command(label="Показать зарегистрированные плагины…", command=self.show_plugins)
-        menu.add_cascade(label="Внутренние продукты", menu=product_menu)
+        diagnostics_menu = tk.Menu(menu, tearoff=False)
+        diagnostics_menu.add_command(
+            label="Проверить синтаксис и типы",
+            command=self.check_source,
+            accelerator="Shift+F5",
+        )
+        diagnostics_menu.add_command(
+            label="Инспекция AST",
+            command=self.inspect_ast,
+            accelerator="Ctrl+Shift+A",
+        )
+        diagnostics_menu.add_command(
+            label="Диагностика среды Node.js",
+            command=self.noo_tah_doctor,
+        )
+        diagnostics_menu.add_separator()
+        diagnostics_menu.add_command(label="Очистить вывод", command=self.clear_output)
+        menu.add_cascade(label="Диагностика и анализ", menu=diagnostics_menu)
 
-        research_menu = tk.Menu(menu, tearoff=False)
-        research_menu.add_command(
+        tools_menu = tk.Menu(menu, tearoff=False)
+        tools_menu.add_command(
+            label="Палитра команд…",
+            command=self.show_command_palette,
+            accelerator="Ctrl+K",
+        )
+        tools_menu.add_command(
             label="Открыть Kaskad Research Workbench…",
             command=self.open_kaskad_workspace,
         )
-        menu.add_cascade(label="Математические исследования", menu=research_menu)
-        view_menu = tk.Menu(menu, tearoff=False)
+        menu.add_cascade(label="Инструменты и автоматизация", menu=tools_menu)
+
+        extensions_menu = tk.Menu(menu, tearoff=False)
+        extensions_menu.add_command(
+            label="Показать зарегистрированные плагины…",
+            command=self.show_plugins,
+        )
+        menu.add_cascade(label="Расширения и ресурсы", menu=extensions_menu)
+
+        settings_menu = tk.Menu(menu, tearoff=False)
         for mode, label in (
-            ("system", "Системная"), ("light", "Светлая"), ("dark", "Тёмная"),
-            ("dawn", "Рассвет"), ("sunset", "Закат"), ("night", "Ночь"),
+            ("system", "Системная"),
+            ("light", "MORA Light"),
+            ("mora", "MORA Dark"),
         ):
             view_menu.add_radiobutton(label=label, variable=self._theme_mode, value=mode, command=self.apply_visual_theme)
+        persona_menu = tk.Menu(view_menu, tearoff=False)
+        for name, label in (
+            ("mora", "MORA · базовый"),
+            ("cable", "Cable"),
+            ("harper", "Jack Harper / Призрак"),
+            ("ging", "Ging Freecss"),
+            ("shanks", "Shanks"),
+        ):
+            persona_menu.add_radiobutton(
+                label=label,
+                variable=self._mora_persona_mode,
+                value=name,
+                command=self.apply_mora_persona,
+            )
+        view_menu.add_cascade(label="Акцентное семейство MORA", menu=persona_menu)
         view_menu.add_separator()
         view_menu.add_command(label="Увеличить текст редактора", command=lambda: self.adjust_editor_font(1), accelerator="Ctrl++")
         view_menu.add_command(label="Уменьшить текст редактора", command=lambda: self.adjust_editor_font(-1), accelerator="Ctrl+-")
         view_menu.add_command(label="Сбросить размер текста", command=self.reset_editor_font, accelerator="Ctrl+0")
         view_menu.add_separator()
         view_menu.add_command(label="Настройки движения…", command=self.show_motion_settings)
+        view_menu.add_command(label="Нативная рабочая среда…", command=self.open_native_workbench, accelerator="Ctrl+Alt+W")
         menu.add_cascade(label="Вид", menu=view_menu)
         self.configure(menu=menu)
 
@@ -238,6 +385,7 @@ class ReaperStudio(tk.Tk):
             ("Открыть файл", self.open_file),
             ("Открыть папку проекта", self.open_folder),
             ("Сохранить файл", self.save_file),
+            ("UI/UX Builder · визуальный редактор экранов", self.open_ui_builder),
             ("Проверить исходный код", self.check_source),
             ("Инспекция AST", self.inspect_ast),
             ("Запустить программу", self.run_source),
@@ -252,6 +400,7 @@ class ReaperStudio(tk.Tk):
             ("Менеджер плагинов", self.show_plugins),
             ("Настройки движения", self.show_motion_settings),
             ("Переключить атмосферу", self.toggle_ui_theme),
+            ("Нативная рабочая среда", self.open_native_workbench),
         ]
         visible: list[tuple[str, Any]] = []
 
@@ -316,7 +465,23 @@ class ReaperStudio(tk.Tk):
         window.grab_set()
         search.focus_set()
 
-    def show_motion_settings(self) -> None:
+    def open_native_workbench(self) -> None:
+        """Open the native source-driven workbench without replacing the editor."""
+        existing = getattr(self, "_native_workbench", None)
+        if existing is not None:
+            try:
+                if existing.window.winfo_exists():
+                    existing.window.deiconify()
+                    existing.window.lift()
+                    existing.refresh()
+                    return
+            except tk.TclError:
+                self._native_workbench = None
+        try:
+            self._native_workbench = NativeStudioWorkbench(self)
+        except (ImportError, tk.TclError, OSError) as error:
+            messagebox.showerror("Reaper Studio", f"Не удалось открыть нативную рабочую среду: {error}", parent=self)
+\n    def show_motion_settings(self) -> None:
         """Configure motion intensity, spring response and accessible fallbacks."""
         window = tk.Toplevel(self)
         window.title("Настройки движения интерфейса")
@@ -458,8 +623,8 @@ class ReaperStudio(tk.Tk):
     def _build_workspace(self) -> None:
         outer = ttk.Panedwindow(self, orient="horizontal")
         outer.pack(fill="both", expand=True, padx=10, pady=(0, 8))
-        project = ttk.Frame(outer, width=245)
-        main = ttk.Frame(outer)
+        project = ttk.Frame(outer, width=245, style="Pane.TFrame")
+        main = ttk.Frame(outer, style="Workbench.TFrame")
         outer.add(project, weight=1)
         outer.add(main, weight=4)
 
@@ -471,15 +636,19 @@ class ReaperStudio(tk.Tk):
 
         panes = ttk.Panedwindow(main, orient="vertical")
         panes.pack(fill="both", expand=True)
-        editor_frame = ttk.Frame(panes)
-        output_frame = ttk.Frame(panes)
+        editor_frame = ttk.Frame(panes, style="Pane.TFrame")
+        output_frame = ttk.Frame(panes, style="Pane.TFrame")
         panes.add(editor_frame, weight=4)
         panes.add(output_frame, weight=1)
-        ttk.Label(editor_frame, text="ИСХОДНЫЙ КОД", style="PaneTitle.TLabel", padding=(4, 5)).pack(anchor="w")
+        ttk.Label(editor_frame, text="ИСХОДНЫЙ КОД", style="PaneTitle.TLabel", padding=(8, 6)).pack(anchor="w")
 
-        editor_shell = ttk.Frame(editor_frame)
-        editor_shell.pack(fill="both", expand=True)
-        self.line_numbers = tk.Canvas(editor_shell, width=48, highlightthickness=0, background="#f1f5f9")
+        editor_shell = ttk.Frame(editor_frame, style="Inset.TFrame")
+        editor_shell.pack(fill="both", expand=True, padx=1, pady=1)
+        palette = getattr(self, "_dak_palette", {})
+        self.line_numbers = tk.Canvas(
+            editor_shell, width=48, highlightthickness=0,
+            background=palette.get("elevated", "#1F1F1F"), bd=0,
+        )
         self.line_numbers.pack(side="left", fill="y")
         self.editor = ScrolledText(
             editor_shell, wrap="none", undo=True, maxundo=-1,
@@ -491,7 +660,7 @@ class ReaperStudio(tk.Tk):
         self.editor.tag_configure("keyword", foreground="#7c3aed")
         self.editor.tag_configure("string", foreground="#0f766e")
         self.editor.tag_configure("number", foreground="#b45309")
-        self.editor.tag_configure("comment", foreground="#64748b", font=("Cascadia Code", 10, "italic"))
+        self.editor.tag_configure("comment", foreground="#64748b", font=("Cascadia Code", 13, "italic"))
         self.editor.bind("<<Modified>>", self._on_modified)
         self.editor.bind("<KeyRelease>", self._on_editor_key)
         self.editor.bind("<MouseWheel>", self._redraw_line_numbers)
@@ -505,9 +674,9 @@ class ReaperStudio(tk.Tk):
         self.editor.bind("<Control-Button-4>", lambda _event: (self.adjust_editor_font(1), "break")[1])
         self.editor.bind("<Control-Button-5>", lambda _event: (self.adjust_editor_font(-1), "break")[1])
 
-        header = ttk.Frame(output_frame)
+        header = ttk.Frame(output_frame, style="Toolbar.TFrame")
         header.pack(fill="x")
-        ttk.Label(header, text="ВЫВОД / ОТЛАДКА", style="PaneTitle.TLabel", padding=(5, 6)).pack(side="left")
+        ttk.Label(header, text="ВЫВОД / ОТЛАДКА", style="PaneTitle.TLabel", padding=(8, 6)).pack(side="left")
         ttk.Button(header, text="Очистить", command=self.clear_output).pack(side="right", padx=4)
         tabs = ttk.Notebook(output_frame)
         tabs.pack(fill="both", expand=True)
@@ -520,7 +689,7 @@ class ReaperStudio(tk.Tk):
         tabs.add(stack_page, text="Стек вызовов")
         tabs.add(types_page, text="Типы / Диагностика")
         self.output_tabs = tabs
-        self.output = ScrolledText(output_page, height=9, wrap="word", font=("Cascadia Code", 10), state="disabled")
+        self.output = ScrolledText(output_page, height=9, wrap="word", font=("Cascadia Code", 12), state="disabled")
         self.output.pack(fill="both", expand=True)
         self.type_view = ttk.Treeview(
             types_page,
@@ -550,16 +719,16 @@ class ReaperStudio(tk.Tk):
         self.variables_view.column("#0", width=220, stretch=True)
         self.variables_view.column("value", width=520, stretch=True)
         self.variables_view.pack(fill="both", expand=True)
-        self.stack_view = tk.Listbox(stack_page, font=("Cascadia Code", 10))
+        self.stack_view = tk.Listbox(stack_page, font=("Cascadia Code", 12))
         self.stack_view.pack(fill="both", expand=True)
 
     def _build_statusbar(self) -> None:
         self.status = tk.StringVar(value="Готово · Reaper Studio")
         self.cursor_status = tk.StringVar(value="Стр. 1, Столб. 1")
-        bar = ttk.Frame(self, padding=(8, 4))
-        bar.pack(fill="x")
-        ttk.Label(bar, textvariable=self.status, anchor="w").pack(side="left", fill="x", expand=True)
-        ttk.Label(bar, textvariable=self.cursor_status, anchor="e").pack(side="right")
+        bar = ttk.Frame(self, style="Status.TFrame", padding=(10, 6))
+        bar.pack(fill="x", padx=8, pady=(0, 6))
+        ttk.Label(bar, textvariable=self.status, style="Status.TLabel", anchor="w").pack(side="left", fill="x", expand=True)
+        ttk.Label(bar, textvariable=self.cursor_status, style="Status.TLabel", anchor="e").pack(side="right")
 
     def _insert_starter(self) -> None:
         """Populate the editor with the checked-in starter sample."""
@@ -595,14 +764,17 @@ class ReaperStudio(tk.Tk):
             "<Control-n>": self.new_file, "<Control-o>": self.open_file,
             "<Control-s>": self.save_file, "<Control-Shift-S>": self.save_as,
             "<Control-f>": self.find_text, "<Control-g>": self.goto_line,
+            "<Control-Shift-I>": self.format_source,
             "<F5>": self.run_source, "<Shift-F5>": self.check_source,
             "<Control-Shift-a>": self.inspect_ast,
+            "<Control-Shift-b>": self.open_ui_builder,
             "<F9>": self.toggle_breakpoint,
             "<Control-plus>": lambda: self.adjust_editor_font(1),
             "<Control-equal>": lambda: self.adjust_editor_font(1),
             "<Control-minus>": lambda: self.adjust_editor_font(-1),
             "<Control-0>": self.reset_editor_font,
             "<Control-comma>": self.show_motion_settings,
+            "<Control-Alt-w>": self.open_native_workbench,
         }
         for sequence, callback in bindings.items():
             self.bind_all(sequence, lambda _event, fn=callback: (fn(), "break")[1])
@@ -620,7 +792,7 @@ class ReaperStudio(tk.Tk):
         """Keep the code editor, syntax colors and line gutter in the active theme."""
         palette = getattr(self, "_dak_palette", {})
         theme_name = getattr(self, "_dak_theme", self._theme_name)
-        dark = theme_name in {"dark", "night"}
+        dark = theme_name in {"dark", "night", "ghost-cable-dark", "ghost-cable-contrast"}
 
         editor_bg = palette.get("surface", "#0F2A45" if dark else "#FFFFFF")
         editor_fg = palette.get("fg", "#E8EDF2" if dark else "#122C45")
@@ -648,23 +820,46 @@ class ReaperStudio(tk.Tk):
             highlightthickness=1,
         )
 
-        syntax = (
-            {"keyword": "#C4B5FD", "string": "#5EEAD4",
-             "number": "#FCD34D", "comment": "#A7B4C7"}
-            if dark else
-            {"keyword": "#6D28D9", "string": "#0F766E",
-             "number": "#92400E", "comment": "#64748B"}
-        )
-        for token, color in syntax.items():
+        syntax = syntax_palette_for(theme_name)
+        # Preserve the generic JavaScript/editor highlighter while Reaper files
+        # use the richer role-specific syntax_* tags.
+        legacy_syntax = {
+            "keyword": syntax["declaration"],
+            "string": syntax["string"],
+            "number": syntax["number"],
+            "comment": syntax["comment"],
+        }
+        for token, color in legacy_syntax.items():
             self.editor.tag_configure(token, foreground=color)
         self.editor.tag_configure(
             "comment", foreground=syntax["comment"],
             font=("Cascadia Code", 10, "italic")
         )
+        for token, color in syntax.items():
+            self.editor.tag_configure(f"syntax_{token}", foreground=color)
+        self.editor.tag_configure(
+            "syntax_comment", foreground=syntax["comment"],
+            font=("Cascadia Code", 10, "italic")
+        )
+        self.editor.tag_configure(
+            "syntax_reserved", foreground=syntax["reserved"],
+            font=("Cascadia Code", 10, "italic")
+        )
+        self.editor.tag_configure("syntax_declaration", font=("Cascadia Code", 10, "bold"))
+        self.editor.tag_configure("syntax_control", font=("Cascadia Code", 10, "bold"))
+        self.editor.tag_configure("syntax_escape", font=("Cascadia Code", 10, "bold"))
+        self.editor.tag_configure("syntax_invalid", underline=1)
         self.editor.tag_configure(
             "reference", background=selection, foreground=selection_fg
         )
         self._redraw_line_numbers()
+
+    def apply_mora_persona(self) -> None:
+        """Persist the selected character-derived MORA accent family."""
+        self._mora_persona_name = set_persona_accent(
+            self, "reaper-studio", self._mora_persona_mode.get()
+        )
+        self._apply_editor_visuals()
 
     def toggle_ui_theme(self) -> None:
         self._theme_name = toggle_theme(self, "reaper-studio")
@@ -736,6 +931,48 @@ class ReaperStudio(tk.Tk):
         self._refresh_title()
         self.status.set(f"Открыт: {path}")
         self._schedule_highlight()
+
+    def format_source(self) -> None:
+        """Format the active Reaper source through the canonical bounded formatter."""
+        if self.current_file is not None and self.current_file.suffix.lower() != ".rpr":
+            messagebox.showinfo(
+                "Форматирование Reaper",
+                "Встроенный formatter предназначен только для канонических файлов .rpr.",
+                parent=self,
+            )
+            return
+
+        source = self.editor.get("1.0", "end-1c")
+        try:
+            formatted = format_document(source)
+        except (TypeError, ValueError) as error:
+            messagebox.showerror(
+                "Не удалось форматировать Reaper-код", str(error), parent=self
+            )
+            return
+
+        if formatted == source:
+            self.status.set("Форматирование: изменений нет")
+            return
+
+        cursor = self.editor.index("insert")
+        line_text, column_text = cursor.split(".", 1)
+        line = max(1, int(line_text))
+        column = max(0, int(column_text))
+
+        self.editor.edit_separator()
+        self.editor.delete("1.0", "end")
+        self.editor.insert("1.0", formatted)
+        self.editor.mark_set("insert", f"{line}.{column}")
+        self.editor.see("insert")
+        self.editor.edit_separator()
+        self.editor.edit_modified(False)
+        self._dirty = True
+        self._refresh_title()
+        self._redraw_line_numbers()
+        self._schedule_highlight()
+        self._update_cursor_status()
+        self.status.set("Reaper-код отформатирован · изменения не сохранены")
 
     def save_file(self) -> bool:
         return self.save_as() if self.current_file is None else self._write_file(self.current_file)
@@ -907,6 +1144,50 @@ class ReaperStudio(tk.Tk):
             )
         return errors
 
+    def open_ui_builder(self) -> None:
+        """Open the AST-backed visual UI editor for the current Reaper buffer."""
+        existing = getattr(self, "_ui_builder", None)
+        if existing is not None:
+            try:
+                if existing.winfo_exists():
+                    existing.lift()
+                    existing.focus_force()
+                    return
+            except tk.TclError:
+                pass
+
+        try:
+            self._ui_builder = ReaperUIBuilder(
+                self,
+                source_provider=self._source,
+                source_setter=self._replace_source_from_builder,
+                source_name_provider=self._source_name,
+            )
+        except Exception as error:
+            messagebox.showerror(
+                "Reaper UI Builder",
+                f"Не удалось открыть визуальный редактор: {error}",
+                parent=self,
+            )
+            return
+        self.status.set("UI Builder открыт · AST-backed .rpr design")
+
+    def _replace_source_from_builder(self, source: str) -> None:
+        """Apply a validated Builder edit to the canonical source buffer."""
+        if not isinstance(source, str):
+            raise TypeError("Builder source must be text")
+        if source == self._source():
+            return
+        self.editor.delete("1.0", "end")
+        self.editor.insert("1.0", source)
+        self.editor.edit_modified(False)
+        self._dirty = True
+        self._refresh_title()
+        self._schedule_highlight()
+        self._redraw_line_numbers()
+        self._update_cursor_status()
+        self.status.set("UI Builder → Reaper source synchronized · Ctrl+S to save")
+
     def inspect_ast(self) -> None:
         """Render a bounded, read-only snapshot of the current Reaper syntax tree."""
         source = self._source()
@@ -1018,6 +1299,7 @@ class ReaperStudio(tk.Tk):
                     self.status.set("Ошибка выполнения")
                 elif kind == "done":
                     self._running = False
+                    self._node_process = None
                     self.status.set(str(payload))
                 elif kind == "node-error":
                     self._running = False
@@ -1283,15 +1565,30 @@ class ReaperStudio(tk.Tk):
 
     def _highlight_source(self) -> None:
         self._highlight_job = None
-        for tag in ("keyword", "string", "number", "comment"):
+        role_tags = (
+            "declaration", "control", "import", "reserved", "type",
+            "function", "builtin", "string", "escape", "number", "constant",
+            "operator", "pipeline", "punctuation", "comment", "identifier",
+            "property", "parameter", "invalid",
+        )
+        for tag in (
+            "keyword", "string", "number", "comment", "operator",
+            "punctuation", "function", "type", "builtin", "constant",
+            "identifier", "parameter", "property", "pipeline", "escape",
+            "invalid",
+        ):
             self.editor.tag_remove(tag, "1.0", "end")
+        for role in role_tags:
+            self.editor.tag_remove(f"syntax_{role}", "1.0", "end")
         source = self._source()
-        for span in highlight_spans(source):
-            self.editor.tag_add(
-                span.kind,
-                f"1.0+{span.start}c",
-                f"1.0+{span.end}c",
-            )
+        filename = str(self.current_file) if self.current_file else "untitled.rpr"
+        for span in highlight_spans(source, filename=filename):
+            start = f"1.0+{span.start}c"
+            end = f"1.0+{span.end}c"
+            if span.role:
+                self.editor.tag_add(f"syntax_{span.role}", start, end)
+            else:
+                self.editor.tag_add(span.kind, start, end)
         self._redraw_line_numbers()
 
     def _redraw_line_numbers(self, _event: tk.Event | None = None) -> None:
