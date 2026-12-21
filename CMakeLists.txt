@@ -201,28 +201,14 @@ endif()
 add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
 target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-# Direct x86-64 machine-code backend consumes only verified Canonical Typed IR.
-# The existing ELF writer is shared by this backend and future target emitters.
-add_library(reaper_elf64_writer STATIC src/elf64.c)
-target_include_directories(reaper_elf64_writer PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+add_library(reaper_file_composition STATIC src/file_composition.c)
+target_include_directories(reaper_file_composition PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_file_composition PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
-    target_compile_options(reaper_elf64_writer PRIVATE /W4)
+    target_compile_options(reaper_file_composition PRIVATE /W4)
 else()
-    target_compile_options(reaper_elf64_writer PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    target_compile_options(reaper_file_composition PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
-
-add_library(reaper_native_x86_64_backend STATIC src/native_x86_64_backend.c)
-target_include_directories(reaper_native_x86_64_backend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_native_x86_64_backend PUBLIC
-    reaper_typed_ir_backend
-    reaper_elf64_writer
-)
-if(MSVC)
-    target_compile_options(reaper_native_x86_64_backend PRIVATE /W4)
-else()
-    target_compile_options(reaper_native_x86_64_backend PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
 
 # Strict, statically typed C17 representations for fixed domain contracts.
 add_library(reaper_strict_types_v1 STATIC src/strict_types_v1.c)
@@ -309,7 +295,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_tensor_compute reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
+target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_file_composition reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -487,7 +473,9 @@ else()
  endforeach()
 endif()
 add_executable(reaper-c src/main.c)
-target_link_libraries(reaper-c PRIVATE reaper_native_backend)
+target_link_libraries(reaper-c PRIVATE reaper_core)
+add_executable(reaper-compose src/file_composition_cli.c)
+target_link_libraries(reaper-compose PRIVATE reaper_file_composition)
 add_executable(reaper-godra src/godra_cli.c)
 target_link_libraries(reaper-godra PRIVATE reaper_core)
 add_executable(reaper-harw src/harw_cli.c)
@@ -510,10 +498,10 @@ if(REAPER_BUILD_TESTS)
    target_compile_options(${target} PRIVATE -UNDEBUG)
   endif()
  endfunction()
- add_executable(reaper-ide-source-tests tests/test_ide_source.c)
- target_link_libraries(reaper-ide-source-tests PRIVATE reaper_ide_source)
- reaper_enable_native_test_assertions(reaper-ide-source-tests)
- add_test(NAME native-ide-source-utf8-utf16-index COMMAND reaper-ide-source-tests)
+ add_executable(reaper-file-composition-tests tests/test_file_composition.c)
+ target_link_libraries(reaper-file-composition-tests PRIVATE reaper_file_composition)
+ reaper_enable_native_test_assertions(reaper-file-composition-tests)
+ add_test(NAME native-file-composition COMMAND reaper-file-composition-tests)
 
  add_executable(reaper-resource-runtime-abi-tests tests/test_resource_runtime_abi.c)
  target_include_directories(reaper-resource-runtime-abi-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
