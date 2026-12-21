@@ -27,7 +27,7 @@ These are repository entry points, not claims that Python, VM and native backend
 
 ## Architecture and naming
 
-Use the accepted [ADRs](adr/README.md) for semantic authority, IR/backends and stage dependency direction. Public syntax, diagnostics, spans/SourceMap, serialized formats and DABI64/FFI contracts require explicit compatibility treatment. Naming changes follow [Infernal Style](INFERNAL_NAMING_STANDARD.md) and include alternatives, semantic rationale and compatibility impact.
+Use the accepted [ADRs](adr/README.md) for semantic authority, IR/backends and stage dependency direction. Public syntax, diagnostics, spans/SourceMap, serialized formats and DABI64/FFI contracts require explicit compatibility treatment. Naming changes follow [Ivan-VHS Naming Standard v1](IVAN_VHS_NAMING_STANDARD_V1.md) and include alternatives, semantic rationale and compatibility impact.
 
 ## Mathematical traceability
 
