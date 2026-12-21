@@ -151,6 +151,13 @@ reaper-neural catalog
 reaper-neural self-test
 ```
 
+## Neural stack AutoTeacher
+
+The reaper.neural_teacher.AutoTeacher API supervises all eight neural model families: dataset preflight, learning-mode selection, deterministic validation splits, bounded training plans, early stopping and optional JSON checkpoints. Training stays local and uses only explicitly supplied data. See docs/NEURAL_AUTO_TEACHER_V1.md.
+
+    reaper-neural-teacher train --data dataset.json --model all --task regression --checkpoint-dir models/learned
+    reaper-neural-teacher self-test
+
 ## CLI reference
 
 | Command or option | Purpose |
