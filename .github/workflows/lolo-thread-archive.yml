@@ -1,0 +1,31 @@
+name: LoLo Thread Archive v1
+
+on:
+  push:
+    branches: [main, "feat/**", "integration/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lolo-thread-archive:
+    name: Reaper thread archive contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the Reaper package
+        run: python -m pip install --no-deps -e .
+      - name: Parse LoLo thread archive contract
+        run: python -m reaper --check applications/lolo/threads.checks.rpr
+      - name: Execute LoLo thread archive conformance fixtures
+        run: |
+          python -m reaper applications/lolo/threads.checks.rpr | tee lolo-thread-archive.txt
+          grep -qx "LOLO_THREAD_BACKEND_V1:PASS" lolo-thread-archive.txt
+      - name: Validate archive JSON Schema
+        run: python -m json.tool applications/lolo/schemas/lolo-thread-archive-v1.schema.json > /dev/null

@@ -1,0 +1,17 @@
+# QI Mastery — compiler and cloud discipline walkthrough.
+import "../frameworks/qi_mastery.rpr" as qi
+import "../frameworks/qi_mastery/atlas.rpr" as atlas
+
+make profile := [
+    [88, 82, 91, 86, 90, 78, 84],
+    [10, 24, 0, 10]
+]
+
+emit qi["qi_profile_summary"](profile)
+emit atlas["qi_atlas_report"](profile)
+
+make compiler_admission := atlas["qi_atlas_gate"](profile, 60, "ssa")
+emit compiler_admission
+
+make edge_admission := atlas["qi_atlas_gate"](profile, 60, "cloudflare_workers")
+emit edge_admission
