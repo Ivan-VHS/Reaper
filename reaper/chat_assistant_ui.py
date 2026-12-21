@@ -1,11 +1,11 @@
-"""Tk chat workspace for Reaper Studio.
+"""Local-only Tk chat workspace for Reaper Studio.
 
-The model runs in a worker thread. Generated code is previewed first and only
-reaches the editor or filesystem after an explicit user action.
+The assistant calls Reaper's own parser, type checker, language index and
+formatter. No network transport, provider, model endpoint or API secret exists.
+Generated code is previewed and reaches the editor or filesystem only on request.
 """
 from __future__ import annotations
 
-import os
 import queue
 import threading
 from pathlib import Path
@@ -13,62 +13,34 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from tkinter.scrolledtext import ScrolledText
 
-from .chat_assistant import (
-    AssistantReply,
-    AssistantSettings,
-    ReaperChatAssistant,
-    load_assistant_settings,
-    save_assistant_settings,
-)
-
-
-_LANGUAGE_EXTENSIONS = {
-    "reaper": ".rpr",
-    "rpr": ".rpr",
-    "python": ".py",
-    "py": ".py",
-    "c": ".c",
-    "cpp": ".cpp",
-    "c++": ".cpp",
-    "csharp": ".cs",
-    "c#": ".cs",
-    "html": ".html",
-    "css": ".css",
-    "javascript": ".js",
-    "typescript": ".ts",
-    "json": ".json",
-    "markdown": ".md",
-    "text": ".txt",
-}
+from .chat_assistant import AssistantReply, ReaperChatAssistant
 
 
 class ReaperChatWindow:
-    """A model-backed chat panel attached to the live Reaper Studio editor."""
+    """A local programming workbench attached to the live Reaper Studio editor."""
 
     def __init__(self, app) -> None:
         self.app = app
         self.window = tk.Toplevel(app)
-        self.window.title("Reaper Chat · AI Code Assistant")
+        self.window.title("Reaper Chat · Local Code Brain")
         self.window.geometry("1080x820")
         self.window.minsize(820, 620)
         self.window.transient(app)
 
-        self.settings = load_assistant_settings()
-        self.session_key = os.environ.get("REAPER_ASSISTANT_API_KEY", "")
         self.history: list[dict[str, str]] = []
         self.results: queue.Queue[tuple[str, object]] = queue.Queue()
         self.current_code = ""
         self.current_filename = ""
-        self.current_language = "text"
+        self.current_language = "reaper"
         self.busy = False
-        self.include_source = tk.BooleanVar(value=False)
-        self.status_var = tk.StringVar(value="Готов к запросу")
+        self.status_var = tk.StringVar(value="Локальное ядро готово · сеть не используется")
+        self.assistant = ReaperChatAssistant()
         self._build()
 
         self.window.protocol("WM_DELETE_WINDOW", self.close)
         self.window.bind("<Control-Return>", self._send_shortcut)
         self.window.bind("<Escape>", lambda _event: self.close())
-        self.window.after(120, self._drain_results)
+        self.window.after(100, self._drain_results)
         self.prompt.focus_set()
 
     def _build(self) -> None:
@@ -78,19 +50,22 @@ class ReaperChatWindow:
         header = ttk.Frame(root)
         header.pack(fill="x")
         ttk.Label(header, text="Reaper Chat", style="PaneTitle.TLabel").pack(side="left")
-        ttk.Button(header, text="Настройки модели…", command=self.show_settings).pack(side="right")
+        ttk.Button(
+            header,
+            text="Возможности ядра",
+            command=self.show_capabilities,
+        ).pack(side="right")
         ttk.Label(
             root,
             text=(
-                "Чат пишет код по запросу. Исходник редактора отправляется провайдеру "
-                "только при включённой галочке ниже."
+                "Полностью локальный режим. Запросы обрабатываются внутренними "
+                "анализаторами Reaper; исходник не покидает компьютер."
             ),
             wraplength=1000,
         ).pack(anchor="w", pady=(3, 8))
 
         panes = ttk.Panedwindow(root, orient="vertical")
         panes.pack(fill="both", expand=True)
-
         conversation_frame = ttk.Frame(panes)
         code_frame = ttk.Frame(panes)
         panes.add(conversation_frame, weight=3)
@@ -128,23 +103,25 @@ class ReaperChatWindow:
         prompt_frame.pack(fill="x", pady=(10, 0))
         self.prompt = ScrolledText(prompt_frame, wrap="word", height=4, font=("Segoe UI", 10))
         self.prompt.pack(fill="x", expand=False)
-        options = ttk.Frame(prompt_frame)
-        options.pack(fill="x", pady=(7, 0))
-        ttk.Checkbutton(
-            options,
-            text="Передать выделение или текущий файл как контекст",
-            variable=self.include_source,
-        ).pack(side="left")
-        ttk.Label(options, text="Ctrl+Enter — отправить").pack(side="right")
+        ttk.Label(
+            prompt_frame,
+            text="Ctrl+Enter — отправить · Контекст редактора анализируется только локально",
+        ).pack(anchor="w", pady=(6, 0))
 
         footer = ttk.Frame(root)
         footer.pack(fill="x", pady=(8, 0))
         ttk.Label(footer, textvariable=self.status_var).pack(side="left", fill="x", expand=True)
-        self.save_button = ttk.Button(footer, text="Сохранить как файл…", command=self.save_code, state="disabled")
+        self.save_button = ttk.Button(
+            footer, text="Сохранить как файл…", command=self.save_code, state="disabled"
+        )
         self.save_button.pack(side="right", padx=(6, 0))
-        self.apply_button = ttk.Button(footer, text="Вставить в редактор", command=self.apply_code, state="disabled")
+        self.apply_button = ttk.Button(
+            footer, text="Вставить в редактор", command=self.apply_code, state="disabled"
+        )
         self.apply_button.pack(side="right", padx=(6, 0))
-        self.send_button = ttk.Button(footer, text="Отправить запрос", command=self.send, style="Primary.TButton")
+        self.send_button = ttk.Button(
+            footer, text="Обработать запрос", command=self.send, style="Primary.TButton"
+        )
         self.send_button.pack(side="right")
 
     def _append_message(self, speaker: str, message: str) -> None:
@@ -160,9 +137,7 @@ class ReaperChatWindow:
         self.send()
         return "break"
 
-    def _selected_source_context(self) -> tuple[str, str]:
-        if not self.include_source.get():
-            return "", ""
+    def _local_source_context(self) -> tuple[str, str]:
         editor = self.app.editor
         try:
             selection = editor.tag_ranges("sel")
@@ -170,8 +145,7 @@ class ReaperChatWindow:
                 return editor.get(selection[0], selection[1]), "выделенный фрагмент"
         except tk.TclError:
             pass
-        source = self.app._source()
-        return source, self.app._source_name()
+        return self.app._source(), self.app._source_name()
 
     def send(self) -> None:
         if self.busy:
@@ -181,24 +155,18 @@ class ReaperChatWindow:
             self.status_var.set("Введите запрос.")
             self.prompt.focus_set()
             return
-        if not self.settings.model:
-            self.show_settings()
-            if not self.settings.model:
-                self.status_var.set("Сначала настройте адрес провайдера и модель.")
-                return
 
-        source_context, source_name = self._selected_source_context()
+        source_context, source_name = self._local_source_context()
         previous_history = list(self.history)
         self.prompt.delete("1.0", "end")
         self._append_message("ВЫ", prompt)
         self.busy = True
         self.send_button.configure(state="disabled")
-        self.status_var.set("Модель пишет ответ…")
+        self.status_var.set("Выполняется локальный анализ Reaper…")
 
         def worker() -> None:
             try:
-                assistant = ReaperChatAssistant(self.settings, api_key=self.session_key)
-                reply = assistant.ask(
+                reply = self.assistant.ask(
                     prompt,
                     history=previous_history,
                     source_context=source_context,
@@ -207,9 +175,9 @@ class ReaperChatWindow:
             except Exception as error:
                 self.results.put(("error", f"{type(error).__name__}: {error}"))
             else:
-                self.results.put(("success", (prompt, source_context, source_name, reply)))
+                self.results.put(("success", (prompt, reply)))
 
-        threading.Thread(target=worker, name="reaper-chat-request", daemon=True).start()
+        threading.Thread(target=worker, name="reaper-local-chat", daemon=True).start()
 
     def _drain_results(self) -> None:
         try:
@@ -218,38 +186,35 @@ class ReaperChatWindow:
                 self.busy = False
                 self.send_button.configure(state="normal")
                 if kind == "error":
-                    self.status_var.set("Ошибка запроса")
+                    self.status_var.set("Локальная операция остановлена")
                     self._append_message("REAPER CHAT · ОШИБКА", str(payload))
                     continue
 
-                prompt, source_context, source_name, reply = payload
+                prompt, reply = payload
                 if not isinstance(reply, AssistantReply):
-                    self._append_message("REAPER CHAT · ОШИБКА", "Получен ответ неизвестного формата.")
+                    self._append_message("REAPER CHAT · ОШИБКА", "Получен неизвестный локальный результат.")
                     continue
                 self.history.append({"role": "user", "content": prompt})
-                if source_context:
-                    self.history[-1]["content"] += (
-                        "\n[Контекст редактора был приложен: " + source_name[:160] + "]"
-                    )
                 assistant_history = reply.reply
                 if reply.code:
                     assistant_history += "\n\nСгенерированный код:\n" + reply.code
                 self.history.append({"role": "assistant", "content": assistant_history})
                 self.history = self.history[-12:]
 
-                self._append_message("REAPER CHAT", reply.reply or "Код подготовлен.")
+                self._append_message("REAPER CHAT · ЛОКАЛЬНО", reply.reply or "Обработка завершена.")
                 self.current_code = reply.code
                 self.current_filename = reply.filename
                 self.current_language = reply.language
                 self._show_code(reply)
                 self.status_var.set(
-                    "Код готов к проверке и применению." if reply.code else "Ответ получен."
+                    "Локальный код проверен и готов к применению." if reply.code
+                    else "Локальный анализ завершён."
                 )
         except queue.Empty:
             pass
         try:
             if self.window.winfo_exists():
-                self.window.after(120, self._drain_results)
+                self.window.after(100, self._drain_results)
         except tk.TclError:
             return
 
@@ -258,13 +223,15 @@ class ReaperChatWindow:
         self.code_preview.delete("1.0", "end")
         if reply.code:
             self.code_preview.insert("1.0", reply.code)
-            self.code_name_var.set(
-                f"{reply.filename or 'без имени'} · {reply.language}"
-            )
+            self.code_name_var.set(f"{reply.filename or 'без имени'} · {reply.language}")
             self.apply_button.configure(state="normal")
             self.save_button.configure(state="normal")
         else:
-            self.code_preview.insert("1.0", "Модель не вернула отдельный блок исходного кода.")
+            self.code_preview.insert(
+                "1.0",
+                "Локальное ядро не создало исходник для этого запроса. "
+                "См. ответ: неизвестные возможности не имитируются.",
+            )
             self.code_name_var.set("Нет исходного кода")
             self.apply_button.configure(state="disabled")
             self.save_button.configure(state="disabled")
@@ -306,20 +273,19 @@ class ReaperChatWindow:
     def save_code(self) -> None:
         if not self.current_code:
             return
-        suffix = _LANGUAGE_EXTENSIONS.get(self.current_language.casefold(), ".txt")
-        default_name = self.current_filename or ("generated" + suffix)
+        if not self.app._confirm_discard():
+            return
+        default_name = self.current_filename or "generated.rpr"
         if not Path(default_name).suffix:
-            default_name += suffix
+            default_name += ".rpr"
         filename = filedialog.asksaveasfilename(
             parent=self.window,
             title="Сохранить сгенерированный код",
             initialfile=default_name,
-            defaultextension=suffix,
-            filetypes=[("Исходный код", "*" + suffix), ("Все файлы", "*.*")],
+            defaultextension=".rpr",
+            filetypes=[("Reaper source", "*.rpr"), ("All files", "*.*")],
         )
         if not filename:
-            return
-        if not self.app._confirm_discard():
             return
         path = Path(filename)
         try:
@@ -328,62 +294,31 @@ class ReaperChatWindow:
             messagebox.showerror("Не удалось сохранить код", str(error), parent=self.window)
             return
         self.app._load_file(path)
-        self.status_var.set(f"Файл создан и открыт в Studio: {path.name}")
+        self.status_var.set(f"Локальный файл создан и открыт в Studio: {path.name}")
 
-    def show_settings(self) -> None:
+    def show_capabilities(self) -> None:
         window = tk.Toplevel(self.window)
-        window.title("Настройки Reaper Chat")
-        window.resizable(False, False)
+        window.title("Внутренние возможности Reaper Chat")
+        window.geometry("640x420")
         window.transient(self.window)
-
-        frame = ttk.Frame(window, padding=16)
+        frame = ttk.Frame(window, padding=14)
         frame.pack(fill="both", expand=True)
-        url_var = tk.StringVar(value=self.settings.base_url)
-        model_var = tk.StringVar(value=self.settings.model)
-        key_var = tk.StringVar(value="")
-        timeout_var = tk.IntVar(value=self.settings.timeout)
-
-        ttk.Label(frame, text="OpenAI-compatible API Base URL").pack(anchor="w")
-        ttk.Entry(frame, textvariable=url_var, width=58).pack(fill="x", pady=(3, 9))
-        ttk.Label(frame, text="Model ID").pack(anchor="w")
-        ttk.Entry(frame, textvariable=model_var, width=58).pack(fill="x", pady=(3, 9))
-        ttk.Label(frame, text="API key (не сохраняется; пустое поле оставляет ключ сессии)").pack(anchor="w")
-        ttk.Entry(frame, textvariable=key_var, show="•", width=58).pack(fill="x", pady=(3, 9))
-        ttk.Label(frame, text="Timeout, seconds").pack(anchor="w")
-        ttk.Spinbox(frame, from_=15, to=300, textvariable=timeout_var, width=12).pack(anchor="w", pady=(3, 9))
         ttk.Label(
             frame,
-            text=(
-                "Удалённые адреса должны использовать HTTPS; HTTP разрешён только для localhost. "
-                "Ключ API хранится в памяти текущего окна и не записывается в файл настроек."
-            ),
-            wraplength=470,
+            text="REAPER LOCAL CODE BRAIN",
+            style="PaneTitle.TLabel",
+        ).pack(anchor="w", pady=(0, 8))
+        ttk.Label(
+            frame,
+            text="Все действия выполняются внутри процесса Reaper. Интернет и внешние AI-сервисы не используются.",
+            wraplength=580,
         ).pack(anchor="w", pady=(0, 10))
-
-        def save() -> None:
-            try:
-                settings = AssistantSettings(url_var.get(), model_var.get(), timeout_var.get()).validated()
-                save_assistant_settings(settings)
-            except (OSError, TypeError, ValueError) as error:
-                messagebox.showerror("Некорректные настройки", str(error), parent=window)
-                return
-            new_key = key_var.get().strip()
-            if new_key:
-                self.session_key = new_key
-            self.settings = settings
-            self.status_var.set("Настройки сохранены; секретный ключ остался только в памяти.")
-            window.destroy()
-
-        buttons = ttk.Frame(frame)
-        buttons.pack(fill="x")
-        ttk.Button(buttons, text="Отмена", command=window.destroy).pack(side="right")
-        ttk.Button(buttons, text="Сохранить", command=save).pack(side="right", padx=(0, 8))
-        window.bind("<Return>", lambda _event: save())
+        listing = ScrolledText(frame, wrap="word", height=12)
+        listing.pack(fill="both", expand=True)
+        listing.insert("1.0", "\n".join("• " + item for item in self.assistant.capabilities()))
+        listing.configure(state="disabled")
+        ttk.Button(frame, text="Закрыть", command=window.destroy).pack(anchor="e", pady=(10, 0))
         window.grab_set()
-        window.update_idletasks()
-        x = self.window.winfo_rootx() + 70
-        y = self.window.winfo_rooty() + 70
-        window.geometry(f"+{x}+{y}")
 
     def close(self) -> None:
         try:
