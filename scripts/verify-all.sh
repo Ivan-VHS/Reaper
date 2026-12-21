@@ -129,7 +129,7 @@ verify_examples() {
   if [[ -d "$ROOT/selfhost" ]]; then cp -a "$ROOT/selfhost/." selfhost/; fi
 
   # Parse/check every maintained end-to-end example used by the current CI flow.
-  for example in flow device_audit typed_registry framework_registry neural_systems language_profile_advisor mora_archive_contracts early_math mathematical_research theory_claim_dag_v1 semantic_vocabulary; do
+  for example in flow device_audit typed_registry framework_registry neural_systems ai_primitives mora_archive_contracts early_math mathematical_research theory_claim_dag_v1 semantic_vocabulary; do
     "$PYTHON" -m reaper --check "$ROOT/examples/$example.rpr"
   done
 
@@ -154,8 +154,10 @@ verify_examples() {
   "$PYTHON" -m reaper "$ROOT/examples/neural_systems.rpr" | tee neural-systems.out
   grep -qx 'REAPER_NEURAL_SYSTEMS:PASS' neural-systems.out
 
-  "$PYTHON" -m reaper "$ROOT/examples/language_profile_advisor.rpr" | tee language-profile-advisor.out
-  grep -qx 'REAPER_LANGUAGE_PROFILE_ADVISOR:PASS' language-profile-advisor.out
+  "$PYTHON" -m reaper "$ROOT/examples/ai_primitives.rpr" | tee ai-primitives.out
+  grep -qx 'REAPER_AI_PRIMITIVES:PASS' ai-primitives.out
+  "$PYTHON" -m reaper --engine vm "$ROOT/examples/ai_primitives.rpr" | tee ai-primitives-vm.out
+  grep -qx 'REAPER_AI_PRIMITIVES:PASS' ai-primitives-vm.out
 
   "$PYTHON" -m reaper "$ROOT/examples/mora_archive_contracts.rpr" > mora-archive.out
   "$PYTHON" -m reaper "$ROOT/examples/early_math.rpr" > early-math.out
