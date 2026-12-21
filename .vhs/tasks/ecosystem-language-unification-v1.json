@@ -1,0 +1,13 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "ecosystem-language-unification-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "non-code",
+  "primary_workstream": "domain-integration-engineering",
+  "primary_language": "json",
+  "selected_languages": [
+    "json",
+    "markdown"
+  ],
+  "rationale": "Publish a versioned eight-repository domain map and one Reaper adapter contract without moving domain-owned source or claiming unimplemented compiler support."
+}
