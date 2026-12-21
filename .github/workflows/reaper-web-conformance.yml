@@ -85,6 +85,15 @@ jobs:
       - name: Compile the browser conformance application from Reaper source
         run: python3 tools/compile_web_app.py examples/web_browser_conformance.rpr --output-dir build/web
 
+      - name: Configure the native CMake web targets
+        run: cmake -S . -B build/cmake-web -DREAPER_BUILD_TESTS=ON -DREAPER_BUILD_WEB_PACKAGE=ON
+
+      - name: Build the registered CMake web targets
+        run: cmake --build build/cmake-web --target reaper-web-frontend-tests reaper-web-render-plan-tests reaper-web-app
+
+      - name: Run registered CMake web tests
+        run: ctest --test-dir build/cmake-web -R "native-web-frontend-event-queue|native-web-render-plan" --output-on-failure
+
       - name: Build the WebAssembly backend
         run: python3 tools/build_web_wasm.py --output-dir build/web
 
