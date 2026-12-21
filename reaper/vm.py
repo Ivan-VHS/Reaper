@@ -1,24 +1,26 @@
 """Bytecode assembler and stack virtual machine over Canonical IR."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from .debugger import DebuggerStopped
-from .errors import ReaperRuntimeError
+from .errors import ExecutionLimitError, ReaperRuntimeError
 from .ir import CanonicalIR, IRFunction, IRInstruction, verify
-from .runtime import Builtin, Environment, _is_register_number
+from .runtime import Builtin, Environment, _ReturnSignal, _is_register_number
 from .lexer import Token
 from .source import SourceSpan
+from .zdmo import member_value as zdmo_member
 from .ir import SourceMapEntry
+from .mood import build_mood_profile
 
 
 _OPCODES = {
     name: index for index, name in enumerate((
         "CONST", "LOAD", "DEFINE", "DEFINE_REGISTER", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
         "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
-        "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
-        "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "EXPORT", "MAZA",
+        "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "BUILD_MAP", "INDEX", "UNARY",
+        "CALL", "PIPE_CALL", "BINARY", "MEMBER", "AND_JUMP", "OR_JUMP", "IMPORT", "EXPORT", "MAZA",
     ), start=1)
 }
 _OPCODE_NAMES = {value: key for key, value in _OPCODES.items()}
@@ -47,6 +49,7 @@ class BytecodeFunction:
     parameters: tuple[str, ...]
     code: tuple[BytecodeInstruction, ...]
     closure: Environment
+    mood: dict[str, Any] = field(default_factory=dict)
 
 
 def assemble(module: CanonicalIR) -> BytecodeProgram:
@@ -58,7 +61,10 @@ def assemble(module: CanonicalIR) -> BytecodeProgram:
             argument = instruction.argument
             if instruction.op == "MAKE_FUNCTION":
                 function = argument
-                argument = (function.name, function.parameters, encode(function.code))
+                argument = (
+                    function.name, function.parameters, encode(function.code),
+                    function.mood_modifiers,
+                )
             result.append(BytecodeInstruction(
                 _OPCODES[instruction.op], argument, instruction.token, instruction.span
             ))
@@ -97,9 +103,13 @@ class VirtualMachine:
         self.interpreter.call_stack.append(function.name)
         try:
             try:
-                return self._execute(function.code, local, allow_return=True)
+                result = self._execute(function.code, local, allow_return=True)
             except _VMReturn as returned:
-                return returned.value
+                result = returned.value
+            result = self.interpreter.memory.track(result)
+            return self.interpreter._enforce_mood_contract(
+                function.name, function.mood, result, token
+            )
         finally:
             self.interpreter.call_stack.pop()
             self.interpreter.call_depth -= 1
@@ -143,8 +153,15 @@ class VirtualMachine:
                 stack.append(environment.get(instruction.argument))
             elif name == "DEFINE":
                 value = stack.pop()
-                variable, mutable = instruction.argument
-                environment.define(variable, self.interpreter.memory.track(value), mutable)
+                definition = instruction.argument
+                variable, mutable = definition[:2]
+                fixed_type = definition[2] if len(definition) > 2 else None
+                environment.define(
+                    variable,
+                    self.interpreter.memory.track(value),
+                    mutable,
+                    fixed_type=fixed_type,
+                )
             elif name == "DEFINE_REGISTER":
                 value = stack.pop()
                 if not _is_register_number(value):
@@ -169,8 +186,11 @@ class VirtualMachine:
                 value = stack.pop()
                 raise self.interpreter._error(token, f"thrown: {self.interpreter._display(value)}")
             elif name == "MAKE_FUNCTION":
-                function_name, parameters, function_code = instruction.argument
-                stack.append(BytecodeFunction(function_name, parameters, function_code, environment))
+                function_name, parameters, function_code, mood_modifiers = instruction.argument
+                stack.append(BytecodeFunction(
+                    function_name, parameters, function_code, environment,
+                    mood=build_mood_profile(mood_modifiers),
+                ))
             elif name == "JUMP_IF_FALSE":
                 if not self.interpreter._truthy(stack.pop()):
                     ip = instruction.argument
@@ -225,6 +245,12 @@ class VirtualMachine:
                 for index in range(0, len(flattened), 2):
                     result[flattened[index]] = flattened[index + 1]
                 stack.append(self.interpreter.memory.track(result))
+            elif name == "MEMBER":
+                owner = stack.pop()
+                try:
+                    stack.append(zdmo_member(owner, instruction.argument, self.interpreter.steps))
+                except KeyError as error:
+                    raise self.interpreter._error(token, f"unknown member '{instruction.argument}'") from error
             elif name == "INDEX":
                 index = stack.pop()
                 collection = stack.pop()

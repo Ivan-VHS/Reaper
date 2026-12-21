@@ -380,7 +380,7 @@
       "items": [
         {
           "id": "federation.codex-no",
-          "name": "CodexNo",
+          "name": "VHS Forge",
           "feature_key": "RPR-FWK-001",
           "source_pr": 333,
           "status": "metadata_and_contracts_only",
@@ -720,7 +720,7 @@
     "status": "open",
     "role": "trusted native C17 extension registry and activation API; not a second application runtime",
     "profiles": [
-      "CodexNo",
+      "VHS Forge",
       "Joint Baby",
       "Correpse",
       "Allocate Purpose",
