@@ -101,6 +101,12 @@ python -m reaper.noo_tah npm --timeout 300 ci
                  +------ diagnostics ------+
 ~~~
 
+## AETHER-2X power policy
+
+The native C17 AETHER module adds a versioned telemetry ABI shared with Pytyliki, validation, deterministic power-profile policy and a capability-gated adapter for hints to the current application only. It does not implement privileged register writes or a hypervisor.
+
+See [AETHER-2X power policy ABI](docs/AETHER_2X_POWER_CONTROL.md).
+
 ## Documentation and contribution
 
 - [Four-Lens Improvement Guard](docs/NEURO_IMPROVEMENT_GUARD_V1.md)
