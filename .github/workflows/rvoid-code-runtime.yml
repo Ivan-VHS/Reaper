@@ -4,9 +4,11 @@ on:
   pull_request:
     paths:
       - "reaper/rvoid_runtime.py"
+      - "reaper/rvoid_transformer.py"
       - "reaper/chat_assistant.py"
       - "reaper/chat_assistant_ui.py"
       - "tests/test_rvoid_runtime.py"
+      - "tests/test_rvoid_transformer.py"
       - "tests/test_chat_assistant.py"
       - "domains/rvoid/**"
   push:
@@ -46,29 +48,35 @@ jobs:
         run: |
           python -m py_compile \
             reaper/rvoid_runtime.py \
+            reaper/rvoid_transformer.py \
             reaper/chat_assistant.py \
             reaper/chat_assistant_ui.py \
             tests/test_rvoid_runtime.py \
+            tests/test_rvoid_transformer.py \
             tests/test_chat_assistant.py
 
       - name: Run local RVoid model tests
         run: |
           python -m unittest -v \
             tests.test_rvoid_runtime \
+            tests.test_rvoid_transformer \
             tests.test_chat_assistant
 
       - name: Validate Reaper-native RVoid Code contract
         run: |
           python -m reaper --check domains/rvoid/examples/rvoid_code_runtime.rpr
           python -m reaper domains/rvoid/examples/rvoid_code_runtime.rpr
+          python -m reaper --check domains/rvoid/examples/rvoid_transformer_runtime.rpr
+          python -m reaper domains/rvoid/examples/rvoid_transformer_runtime.rpr
 
       - name: Verify the model runtime has no network transport imports
         run: |
           python - <<'PY'
           from pathlib import Path
 
-          source = Path("reaper/rvoid_runtime.py").read_text(encoding="utf-8").casefold()
-          forbidden = ("urllib", "requests.", "httpx", "socket.", "openai")
+          runtime_sources = (Path("reaper/rvoid_runtime.py"), Path("reaper/rvoid_transformer.py"))
+          source = "\\n".join(path.read_text(encoding="utf-8") for path in runtime_sources).casefold()
+              raise SystemExit("RVoid runtimes must remain offline; found: " + ", ".join(present))
           present = [item for item in forbidden if item in source]
           if present:
               raise SystemExit("RVoid runtime must remain offline; found: " + ", ".join(present))
