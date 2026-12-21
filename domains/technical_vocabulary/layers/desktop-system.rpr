@@ -1,0 +1,42 @@
+# Layer contract: Desktop & System Experience.
+# Layer membership is metadata; implementation maturity is tracked separately.
+
+export craft technical_vocabulary_layer_manifest() {
+    yield [
+        "reaper.technical-vocabulary.layer.v1",
+        "desktop-system",
+        "Desktop & System Experience",
+        "Desktop-facing system utilities, notifications, status surfaces and demonstrations.",
+        "domains/technical_vocabulary/layers/desktop-system.rpr",
+        "metadata_only",
+        [
+            "RPR-TVT-0009",
+            "RPR-TVT-0010",
+            "RPR-TVT-0012",
+            "RPR-TVT-0177",
+            "RPR-TVT-0178",
+            "RPR-TVT-0179",
+            "RPR-TVT-0180",
+            "RPR-TVT-0181",
+            "RPR-TVT-0386"
+        ]
+    ]
+}
+
+export craft technical_vocabulary_layer_valid() {
+    make layer := technical_vocabulary_layer_manifest()
+    when kind(layer) != "list" or size(layer) != 7 or kind(layer[6]) != "list" {
+        yield false
+    }
+    when layer[0] != "reaper.technical-vocabulary.layer.v1" or layer[1] != "desktop-system" or layer[5] != "metadata_only" or size(layer[6]) != 9 {
+        yield false
+    }
+    vary seen := []
+    each term_id in layer[6] {
+        when kind(term_id) != "text" or size(term_id) == 0 or contains(seen, term_id) {
+            yield false
+        }
+        change seen := push(seen, term_id)
+    }
+    yield true
+}

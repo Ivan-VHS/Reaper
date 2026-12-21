@@ -1,34 +1,60 @@
-## What changes?
+## Reaper compiler-change packet
 
-Describe the user problem and the behavior changed.
+**Branch family:** `lang/<grammar-change>` / `compiler/<pass>` / `ir/<invariant>` / `vm/<feature>` / `abi/<contract>` / `editor/<surface>`
 
-## Implementation
+**Earliest changed stage:** grammar / lexer / parser / name-resolution / typing-effects / Typed AST / G_core / verifier / optimizer / VM / backend / ABI / stdlib / editor  
+**Semantic impact:** none / additive / breaking-versioned  
+**Execution authority tested:** conformance-only / reference compatibility / bytecode VM / native backend
 
-- [ ] The change is focused and follows existing project boundaries.
-- [ ] Public interfaces and output formats remain compatible, or the breaking change is documented.
-- [ ] Unsupported platform behavior is explicit.
+### 1. Language-level result
+Explain the behavior change in source-language terms and provide a minimal valid example plus a rejected example.
 
-## Documentation impact
+### 2. Pipeline placement
+- Source contract or semantic rule:
+- Stage(s) changed:
+- Canonical owner module:
+- Downstream stages affected:
+- Cross-repository Pytyliki contract and required merge order:
 
-- [ ] Updated the owning reference, examples, schemas and operational instructions affected by this change.
-- [ ] Updated README locale(s) when onboarding, product scope or shared user-facing facts changed; unrelated locales were left untouched.
-- [ ] Added or updated the docs index/topic hub when a document was added, renamed or retired.
-- [ ] Verified documented commands, paths, flags, defaults and examples against the current source and tests.
-- [ ] No documentation change is needed; the reason is recorded below.
+### 3. Representation invariants
+- [ ] Token/AST/Typed-AST changes preserve source identity, Unicode offsets, spans and SourceMap.
+- [ ] G_core changes are schema/versioned and deterministic.
+- [ ] The IR verifier defines accepted and rejected invariants.
+- [ ] Optimizations consume verified IR and re-verify their output.
+- [ ] Effects, capabilities, resource limits and ownership are explicit.
+- [ ] FFI is opt-in, version/size checked and lifetime safe.
 
-**Affected documentation / source of truth:**
+### 4. Conformance packet
+| Case | Input | Expected semantic/IR result | Test/fixture |
+|---|---|---|---|
+| Positive | | | |
+| Negative | | | |
+| Boundary/resource | | | |
+| Deterministic replay | | | |
+| Source-span regression | | | |
 
-**Reason when no documentation changed:**
+### 5. Backend truth table
+| Backend | Tested? | Evidence | Known divergence |
+|---|---|---|---|
+| Normative conformance | | | |
+| Bytecode VM | | | |
+| Native/experimental | | | |
+| Pytyliki ABI | | | |
 
-## Verification
+Do not claim self-hosting or backend parity from reference-runtime success alone. The VM remains the execution authority until a native backend passes the same conformance suite.
 
-- [ ] Relevant unit or regression tests were added or updated.
-- [ ] CMake build and CTest pass, where applicable.
-- [ ] `python tools/validate_markdown_inventory.py` passes.
-- [ ] `python .github/scripts/check_readme_links.py` passes.
-- [ ] `python .github/scripts/check_readme_parity.py` passes when README content changed.
-- [ ] CI-relevant architecture and contract checks pass.
+### 6. Migration and delivery
+- Compatibility/schema transition:
+- Stacked PRs and merge order:
+- Rollback or feature-gating behavior:
+- [ ] No semantic authority is transferred to bootstrap code.
+- [ ] Exact head-SHA CI and independent review pass before merge.
 
-## Evidence and limitations
-
-List the exact commands run, results and any remaining limitations. Identify the tested revision/platform where relevant. Do not present host-specific benchmark results as universal claims or describe an unrun check as passing.
+### 7. Documentation synchronization
+- Normative source/spec/grammar pages affected:
+- Reference docs, examples, diagnostics, schemas and migration notes updated:
+- README locale(s) affected, if any:
+- Documentation index/topic hub updated for new, renamed or retired pages:
+- [ ] Documented commands and examples were checked against the current implementation.
+- [ ] The relevant maturity label is accurate: specified / planned / partial / implemented / verified.
+- [ ] No documentation update is required; reason:
