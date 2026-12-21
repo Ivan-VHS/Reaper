@@ -1,8 +1,8 @@
-# CodexNo: Reaper-native compiler and feature-catalog operations.
+# VHS Forge: Reaper-native compiler and feature-catalog operations.
 import "../federation_common.rpr" as fc
 
 export make framework_id := "codex_no"
-export make display_name := "CodexNo"
+export make display_name := "VHS Forge"
 export make feature_key := "RPR-FWK-001"
 export make operation_keys := ["RPR-FWK-001-F01", "RPR-FWK-001-F02", "RPR-FWK-001-F03", "RPR-FWK-001-F04", "RPR-FWK-001-F05", "RPR-FWK-001-F06"]
 export make maturity := "reference-handler-v1-partial"
