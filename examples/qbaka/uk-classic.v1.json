@@ -1,0 +1,13 @@
+{
+  "profile_id": "uk-classic",
+  "version": "1.0.0",
+  "extensions": [".qbk"],
+  "extends": ["ka", "classic"],
+  "keyword_aliases": {
+    "створити": "make",
+    "показати": "emit"
+  },
+  "description": "Ukrainian and classic Reaper vocabulary composed through Q-baka.",
+  "locale": "uk",
+  "unicode_identifiers": true
+}
