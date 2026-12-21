@@ -1,0 +1,108 @@
+# Ivan-VHS ecosystem repository registry v1
+# This registry is broader than the backend federation: it records code, source-contract,
+# CI-conformance and documentation-governance relationships without implying runtime support.
+
+export make ECOSYSTEM_REPOSITORY_REGISTRY_SCHEMA := "ivan-vhs.ecosystem-repository-registry/v1"
+export make ECOSYSTEM_REPOSITORY_REGISTRY_VERSION := 1
+export make ECOSYSTEM_REPOSITORY_COUNT := 10
+
+export make ECOSYSTEM_INTEGRATION_MODES := [
+    "canonical_owner",
+    "backend_federation",
+    "optional_research_support",
+    "source_contracts",
+    "policy_conformance",
+    "documentation_governance"
+]
+
+export make ECOSYSTEM_MATURITY_STATES := [
+    "canonical",
+    "tested_path",
+    "optional_not_enabled",
+    "source_only",
+    "ci_conformance",
+    "documentation_only"
+]
+
+# [repository_id, repository, integration_mode, maturity]
+export craft ecosystem_repository_catalog() {
+    yield [
+        ["reaper", "Ivan-VHS/Reaper", "canonical_owner", "canonical"],
+        ["pytyliki", "Ivan-VHS/Pytyliki", "backend_federation", "tested_path"],
+        ["dak", "Ivan-VHS/DAK", "backend_federation", "tested_path"],
+        ["oplague", "Ivan-VHS/OPlague", "backend_federation", "tested_path"],
+        ["ventusample", "Ivan-VHS/VentuSample", "backend_federation", "tested_path"],
+        ["kaskad", "Ivan-VHS/Kaskad", "optional_research_support", "optional_not_enabled"],
+        ["ynifed", "Ivan-VHS/Ynifed", "source_contracts", "source_only"],
+        ["memento", "Ivan-VHS/MEMENTO", "source_contracts", "source_only"],
+        ["sam", "Ivan-VHS/SAM", "policy_conformance", "ci_conformance"],
+        ["kungen", "Ivan-VHS/Kungen", "documentation_governance", "documentation_only"]
+    ]
+}
+
+export craft ecosystem_repository_find(key) {
+    each row in ecosystem_repository_catalog() {
+        when row[0] == key or row[1] == key {
+            yield row
+        }
+    }
+    yield nothing
+}
+
+export craft ecosystem_repository_validate() {
+    make rows := ecosystem_repository_catalog()
+    vary ids := []
+    vary repositories := []
+    vary valid := size(rows) == ECOSYSTEM_REPOSITORY_COUNT
+
+    each row in rows {
+        when kind(row) != "list" {
+            change valid := false
+        }
+        when kind(row) == "list" {
+            when size(row) != 4 {
+                change valid := false
+            }
+            when size(row) == 4 {
+                each index in range(0, 4) {
+                    when kind(row[index]) != "text" or size(row[index]) == 0 {
+                        change valid := false
+                    }
+                }
+                when not contains(ECOSYSTEM_INTEGRATION_MODES, row[2]) {
+                    change valid := false
+                }
+                when not contains(ECOSYSTEM_MATURITY_STATES, row[3]) {
+                    change valid := false
+                }
+                change ids := push(ids, row[0])
+                change repositories := push(repositories, row[1])
+            }
+        }
+    }
+
+    when size(unique(ids)) != size(ids) {
+        change valid := false
+    }
+    when size(unique(repositories)) != size(repositories) {
+        change valid := false
+    }
+    when ecosystem_repository_find("reaper")[2] != "canonical_owner" {
+        change valid := false
+    }
+    when ecosystem_repository_find("kaskad")[3] != "optional_not_enabled" {
+        change valid := false
+    }
+    when ecosystem_repository_find("kungen")[3] != "documentation_only" {
+        change valid := false
+    }
+    when ecosystem_repository_find("unknown-project") != nothing {
+        change valid := false
+    }
+    yield valid
+}
+
+assert(ecosystem_repository_validate(), "ecosystem registry must contain ten unique, valid repository relationships")
+assert(ecosystem_repository_find("sam")[2] == "policy_conformance", "SAM must remain a policy-conformance consumer")
+assert(ecosystem_repository_find("memento")[3] == "source_only", "MEMENTO must not claim an executable Reaper runtime")
+emit "ECOSYSTEM_REPOSITORY_REGISTRY_V1:PASS"

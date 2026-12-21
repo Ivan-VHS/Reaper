@@ -355,7 +355,7 @@
     },
     {
       "id": "game-forge-domain-registry",
-      "source": "import \"../backend/game_forge.rpr\" as game\nassert(game[\"game_forge_validate\"](), \"Game Forge registry must validate\")\nmake catalog := game[\"game_forge_catalog\"]()\nassert(size(catalog) == 24, \"Game Forge registry must contain 24 subsystems\")\nmake order := game[\"game_forge_dependency_order\"](catalog)\nassert(size(order) == 24, \"all Game Forge subsystems must have a dependency order\")\nassert(game[\"game_forge_profile_valid\"](120, 65536, 4096, 8192, 65536), \"standard bounded profile must pass\")\nassert(game[\"game_forge_tick_budget_valid\"](120, 8333), \"120 Hz tick budget must fit\")\nassert(game[\"game_forge_sequence_accept\"](41, 42), \"increasing replay sequence must pass\")\nemit \"game-forge:24\"\n",
+      "source": "import \"../backend/game_forge.rpr\" as game\nassert(game[\"game_forge_validate\"](), \"Game Forge registry must validate\")\nmake catalog := game[\"game_forge_catalog\"]()\nassert(size(catalog) == 25, \"Game Forge registry must contain 25 subsystems\")\nmake order := game[\"game_forge_dependency_order\"](catalog)\nassert(size(order) == 25, \"all Game Forge subsystems must have a dependency order\")\nassert(game[\"game_forge_profile_valid\"](120, 65536, 4096, 8192, 65536), \"standard bounded profile must pass\")\nassert(game[\"game_forge_tick_budget_valid\"](120, 8333), \"120 Hz tick budget must fit\")\nassert(game[\"game_forge_sequence_accept\"](41, 42), \"increasing replay sequence must pass\")\nemit \"game-forge:25\"\n",
       "features": [
         "game-domain-registry",
         "dependency-order",
@@ -365,7 +365,7 @@
         "module-import"
       ],
       "expected_stdout": [
-        "game-forge:24"
+        "game-forge:25"
       ],
       "expected_exit_code": 0,
       "native": {
