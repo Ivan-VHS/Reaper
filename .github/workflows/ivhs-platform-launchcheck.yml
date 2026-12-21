@@ -38,9 +38,6 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Set up Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-
       - name: Run portable launch checks
         env:
           IVHS_LAUNCHCHECK_COMMANDS: |
