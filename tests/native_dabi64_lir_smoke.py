@@ -89,7 +89,7 @@ static int invoke_divide(const DuckCallFrame *frame, DAKCallResult *result) {
 }
 
 static void init_frame(
-    DuckCallFrame *frame,
+    DAKCallFrame *frame,
     uint32_t argument_count,
     const DAKValue *arguments
 ) {

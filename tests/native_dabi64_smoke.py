@@ -61,8 +61,8 @@ int main(int argc, char **argv) {
 
     const int expected_status = atoi(argv[1]);
     const int64_t expected_value = (int64_t)strtoll(argv[2], 0, 10);
-    DuckCallFrame frame __attribute__((aligned(16))) = {
-        UINT32_C(0x49424144), 1, 0, sizeof(DuckCallFrame),
+    DAKCallFrame frame __attribute__((aligned(16))) = {
+        UINT32_C(0x49424144), 1, 0, sizeof(DAKCallFrame),
         0, 0, 0, 0, 0, 0, 0
     };
     DAKCallResult result __attribute__((aligned(16))) = {
@@ -88,7 +88,7 @@ int main(int argc, char **argv) {
     frame.byte_size = 47;
     if (invoke(&frame, &result) != 4) return 26;
 
-    frame.byte_size = sizeof(DuckCallFrame);
+    frame.byte_size = sizeof(DAKCallFrame);
     frame.argument_count = 1;
     if (invoke(&frame, &result) != 18) return 27;
 
@@ -97,7 +97,7 @@ int main(int argc, char **argv) {
     if (invoke(&frame, &result) != 7) return 28;
 
     frame.flags = 0;
-    if (invoke((const DuckCallFrame *)((const char *)&frame + 8), &result) != 5) return 29;
+    if (invoke((const DAKCallFrame *)((const char *)&frame + 8), &result) != 5) return 29;
     if (invoke(&frame, 0) != 1) return 30;
     if (invoke(&frame, (DAKCallResult *)((char *)&result + 8)) != 5) return 31;
     return 0;
