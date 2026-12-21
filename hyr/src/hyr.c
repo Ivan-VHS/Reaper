@@ -42,7 +42,11 @@ HyrStatus hyr_entity_destroy(HyrWorld *w, HyrHandle h) {
 }
 HyrStatus hyr_transform_set(HyrWorld *w,HyrHandle h,HyrTransform t) {
     HyrEntity *e=resolve(w,h); if (!e) return HYR_STALE;
-    if (t.sx<0 || t.sy<0) return HYR_INVALID;
+    /* Zero means the legacy identity scale; cap positive scales to keep
+       renderer products bounded even for hostile scene descriptors. */
+    if (t.sx<0 || t.sy<0 ||
+        t.sx > INT32_C(64) * HYR_Q16_ONE ||
+        t.sy > INT32_C(64) * HYR_Q16_ONE) return HYR_INVALID;
     e->transform=t; e->flags|=F_TRANSFORM; return HYR_OK;
 }
 HyrStatus hyr_velocity_set(HyrWorld *w,HyrHandle h,int32_t vx,int32_t vy) {
