@@ -12,6 +12,10 @@
     "expression": "document.parser@1 + semantic.chunker@1 + structural.shield@1 + terminology.contract@1 + translation.provider.openai-compatible@1 + consistency.audit@1 + cognitive.timeline@1 + acoustic.score@1 + editorial.resonance-contract@1 + translation.counterfactual-branches@1 + linguistics.unicode-text-engine@1 + linguistics.tokenization-and-corpus-profile@1 + linguistics.transliteration@1 + linguistics.concordance@1 + linguistics.provider-assisted-tasks@1 + localization.locale-preview@1",
     "components": [
       {
+        "id": "translation.policy.reaper-rpr",
+        "version": "1.0.0"
+      },
+      {
         "id": "document.parser",
         "version": "1.0.0"
       },
@@ -80,6 +84,9 @@
   "runtime": {
     "primary_language": "python",
     "language_plan": [
+      "reaper",
+      ".rpr",
+      "python",
       "html",
       "css",
       "javascript"
@@ -169,5 +176,22 @@
     "source_digest": null,
     "build_digest": null,
     "note": "Digests are produced by release packaging, not hard-coded in the source manifest."
+  },
+  "integrations": {
+    "reaper_domain_policy": {
+      "source": "reaper/translation_policy.v1.rpr",
+      "engine": "reference-treewalk",
+      "scope": [
+        "document_limit",
+        "language_pair",
+        "chunk_bounds"
+      ],
+      "status": "implemented-within-declared-scope"
+    },
+    "standalone_mode": {
+      "engine": "bounded-host-compatibility-validator",
+      "status": "supported-and-reported"
+    },
+    "external_effects": "host-adapter-only"
   }
 }

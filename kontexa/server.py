@@ -524,6 +524,12 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("semantic_audit must be true or false")
                 _normalize_glossary(data.get("glossary", []))
                 _normalize_editorial_decisions(data.get("editorial_decisions", []))
+                validate_translation_request({
+                    "text": text,
+                    "source_lang": source_lang,
+                    "target_lang": target_lang,
+                    "chunk_chars": chunk_chars,
+                })
 
                 job_id = self.server.jobs.create(data)
                 self._json(202, {"job_id": job_id})

@@ -27,7 +27,6 @@ from .systems_ecosystems import CATEGORIES as ECOSYSTEM_CATEGORIES, PROJECT_PROF
 from .systems_ecosystems import main as systems_ecosystems_main
 from .token_catalog import CATALOG_GROUPS, catalog_summary, token_catalog, token_info
 from .products import ProductError, get_product, list_products
-from .plugins import PluginError, PluginManager
 from .syntax_profiles import available_syntax_profiles
 from .targets import detect_target
 
@@ -86,6 +85,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--architecture", dest="architecture_profile", choices=("pytyliki", "reaper", "oplague"), help="alias for --architecture-profile")
     parser.add_argument("--backend", choices=("py", "native", "auto"), help="execution backend: Python tree-walk, native C17, or native with an explicitly authorized fallback")
     parser.add_argument("--allow-fallback", action="store_true", help="allow --backend=auto to fall back only when source is outside the native compiler subset")
+    parser.add_argument("--operators", action="store_true", help="list the registered symbolic operator catalogue")
+    parser.add_argument("--operators-json", action="store_true", help="emit the registered symbolic operator catalogue as JSON")
     parser.add_argument("--catalog", action="store_true", help="print the reserved symbolic-token catalogue as JSON")
     parser.add_argument("--catalog-group", choices=CATALOG_GROUPS, help="filter --catalog by domain")
     parser.add_argument("--catalog-token", metavar="LEXEME", help="show metadata for one token lexeme")
@@ -139,6 +140,9 @@ def main(argv: list[str] | None = None) -> int:
     if arguments and arguments[0] == "embedded":
         from .embedded import main as embedded_main
         return embedded_main(arguments[1:])
+    if arguments and arguments[0] == "portfolio":
+        from .portfolio_backend import main as portfolio_main
+        return portfolio_main(arguments[1:])
     if arguments and arguments[0] == "interop":
         from .interop import main as interop_main
         return interop_main(arguments[1:])
@@ -343,6 +347,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     if args.plugins or args.plugin_info or args.run_plugin:
+        from .plugins import PluginError, PluginManager
         if args.source or args.audit_log or args.verify_audit_log:
             parser.error("plugin host commands cannot be combined with a source or audit-log option")
         if sum(bool(value) for value in (args.plugins, args.plugin_info, args.run_plugin)) != 1:

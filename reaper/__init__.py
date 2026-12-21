@@ -47,25 +47,9 @@ from .result import (
 )
 from .evolution import EvolutionEngine, EvolutionReport
 from .clife import (
-    AwakeningBranch,
-    CLifeError,
-    FaultEvent,
-    FaultType,
-    RuntimeState,
-    Snapshot as CLifeSnapshot,
-    branch_awakening,
-    handle_fault,
-    load_snapshot,
-    restore_snapshot,
-    save_snapshot,
-    transition_steps,
-)
-from .transactions import (
-    RuntimeTransaction,
-    Snapshot,
-    TransactionConflict,
-    TransactionError,
-    TransactionLimitError,
+    CLifeError, ClifeError, Snapshot, RuntimeState, FaultEvent, FaultType,
+    AwakeningBranch, save_snapshot, load_snapshot, restore_snapshot,
+    branch_awakening, handle_fault, transition_steps,
 )
 from .runtime import Interpreter, run
 from .ir import CanonicalIR, IRVerificationError, SourceMapEntry, lower as lower_to_ir
@@ -76,15 +60,6 @@ from .semantic_ir import (
     SemanticAnalysisResult, SemanticIR, SemanticIRVerificationError,
     analyze_expression_source, lower_expression as lower_semantic_ir,
     typecheck_ir, verify_semantic_ir,
-)
-from .vm import BytecodeProgram, VirtualMachine, assemble as assemble_bytecode
-from .vhs_ir_v2 import (
-    ExecutionResult as VHSIRExecutionResult,
-    VHSIRDiagnostic,
-    VHSIRExecutionError,
-    VerificationReport as VHSIRVerificationReport,
-    execute_module as execute_vhs_ir_module,
-    verify_module as verify_vhs_ir_module,
 )
 from .modules import ModuleCycleError, ModuleError, ModuleLoader
 from .memory import HeapLimitError, MemoryManager, RegionError
@@ -99,12 +74,8 @@ from .token_catalog import (
 )
 from .thesis import ThesisLedger, ThesisLedgerError
 from .embedded import (
-    EmbeddedTarget,
-    embedded_build_plan,
-    embedded_inspect,
-    embedded_profile,
-    embedded_targets,
-    embedded_toolchain,
+    EmbeddedTarget, embedded_targets, embedded_profile, embedded_toolchain,
+    embedded_inspect, embedded_build_plan,
 )
 from .syntax_profiles import (
     SyntaxProfile, SyntaxProfileError, available_syntax_profiles,
@@ -120,6 +91,9 @@ __all__ = [
     "result_and_then", "result_recover", "request_context", "context_get",
     "context_with", "context_to_map", "RuntimeTransaction", "Snapshot", "TransactionConflict", "TransactionError", "TransactionLimitError", "EvolutionEngine", "EvolutionReport",
     "ThesisLedger", "ThesisLedgerError",
+    "CLifeError", "ClifeError", "FaultType", "AwakeningBranch", "RuntimeState",
+    "FaultEvent", "save_snapshot", "load_snapshot", "restore_snapshot",
+    "branch_awakening", "handle_fault", "transition_steps",
     "accumulate", "aggregate", "amplify", "cartesianize", "combine", "compute",
     "compound", "convolve", "couple", "cross_multiply", "expand", "exponentiate",
     "factor", "fuse", "multiply", "pair", "product", "scale",
@@ -155,6 +129,13 @@ __all__ = [
 ]
 
 
+_VM_EXPORTS = {
+    "BytecodeProgram": "BytecodeProgram",
+    "VirtualMachine": "VirtualMachine",
+    "assemble_bytecode": "assemble",
+}
+
+
 _GIFT_PLANNER_EXPORTS = {
     "Candy", "CandyLine", "GiftPlan", "GreetingEdge", "allocate_equal",
     "allocate_weighted", "build_candy_basket", "build_greeting_graph",
@@ -166,4 +147,7 @@ def __getattr__(name: str):
     if name in _GIFT_PLANNER_EXPORTS:
         from . import gift_planner
         return getattr(gift_planner, name)
+    if name in _VM_EXPORTS:
+        from . import vm
+        return getattr(vm, _VM_EXPORTS[name])
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
