@@ -67,6 +67,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--capsule-max-bytes", type=int, default=8 * 1024 * 1024, help="maximum bytes per capsule snapshot (default: 8388608)")
     parser.add_argument("--capsule-snapshots", type=int, default=16, help="maximum retained snapshots per capsule (default: 16)")
     parser.add_argument("--systems", action="store_true", help="list the 20 engineering system contracts")
+    parser.add_argument("--operators", action="store_true", help="list the registered Reaper operators")
+    parser.add_argument("--operators-json", action="store_true", help="emit the registered Reaper operators as JSON")
     parser.add_argument("--embedded-targets", action="store_true", help="print Embedded C target profiles as JSON")
     parser.add_argument("--systems-languages", action="store_true", help="list the 66 systems-language capability profiles")
     parser.add_argument("--language-profile", choices=("pytyliki", "reaper", "oplague"), help="rank systems languages for a project profile")
@@ -193,6 +195,7 @@ def main(argv: list[str] | None = None) -> int:
             args.catalog_token is not None, args.frameworks, args.framework_info is not None,
             args.framework_search is not None, args.products, args.product_info is not None,
             args.plugins, args.plugin_info is not None, args.run_plugin is not None,
+            args.operators, args.operators_json,
             args.systems, args.systems_languages, args.language_profile is not None,
             args.available_languages, args.systems_json, args.systems_architectures,
             args.architecture_profile is not None, args.available_architectures,
