@@ -18,6 +18,16 @@ Open it from **Инструменты → Reaper Chat** or press **Ctrl+Alt+I**.
 
 No generated source is executed automatically. No project file is silently changed.
 
+## RVoid Code v1
+
+Reaper Chat embeds the local RVoid runtime from reaper/rvoid_runtime.py. It contains a lossless lexical source tokenizer, a three-token-context next-token model, a multinomial Naive Bayes intent classifier, bounded training on local project files, deterministic/seeded sampling, SHA-256-protected JSON artifacts and a no-network CLI.
+
+The chat uses RVoid for explicit source continuation. It appends a bounded model continuation to the current local source and validates the complete program with the canonical Parser and TypeChecker before showing it. Users can train from the active project using **Обучить RVoid на проекте…**. Model artifacts are stored under the current user's local Reaper data folder, not in the repository by default.
+
+RVoid Code v1 is a genuine trainable local statistical language model, but it is not the full decoder-only Transformer described by rvoid_model.rpr. It does not yet implement neural backpropagation for a Transformer, GPU attention, large context reasoning or reliable natural-language-to-arbitrary-program generation. The larger Transformer runtime and trained weights remain unimplemented.
+
+See [RVoid Code Runtime v1](../domains/rvoid/docs/RVOID_CODE_RUNTIME_V1.md).
+
 ## Current local capabilities
 
 - Syntax and type diagnostics for the active Reaper source.
@@ -26,6 +36,7 @@ No generated source is executed automatically. No project file is silently chang
 - Semantics-preserving whitespace formatting through reaper.formatter.
 - Parser- and type-checker-validated function recipes for identity/pass-through, double, square, increment, sum, greeting, factorial and Fibonacci sequence generation.
 - Conversation context for the current Studio chat window only.
+- RVoid Code v1: local source continuation, local intent classification and explicit project-corpus training.
 
 Unsupported free-form requests return a clear limitation message instead of fabricated code or a fake "success" result.
 
