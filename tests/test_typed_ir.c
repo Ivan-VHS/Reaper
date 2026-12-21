@@ -236,6 +236,70 @@ static void u32_typed_arithmetic_is_verified(void) {
     assert(error.code == REAPER_TIR_ERROR_VALUE);
 }
 
+
+static void utf8_source_map_coordinates_are_verified(void) {
+    static const unsigned char valid_utf8[] = {
+        'a', 0xC3u, 0xA9u, '\n', 0xF0u, 0x9Fu, 0x8Cu, 0x8Du
+    };
+    static const unsigned char surrogate_utf8[] = {0xEDu, 0xA0u, 0x80u};
+    static const unsigned char truncated_utf8[] = {0xF0u, 0x9Fu, 0x8Cu};
+    static const unsigned char out_of_range_utf8[] = {
+        0xF4u, 0x90u, 0x80u, 0x80u
+    };
+    ReaperSourceFile source = {
+        7u, "examples/unicode.rpr", valid_utf8, sizeof valid_utf8, 2u
+    };
+    ReaperSpan span = {
+        3u, 7u, 0u, sizeof valid_utf8, 1u, 1u, 2u, 2u
+    };
+    ReaperTypedIrModule candidate = module;
+    ReaperTypedIrError error;
+
+    candidate.source_map.files = &source;
+    candidate.source_map.file_count = 1u;
+    candidate.source_map.spans = &span;
+    candidate.source_map.span_count = 1u;
+    assert(reaper_typed_ir_verify(&candidate, &error));
+
+    source.contents = surrogate_utf8;
+    source.byte_length = sizeof surrogate_utf8;
+    source.line_count = 1u;
+    span.byte_start = 0u;
+    span.byte_end = sizeof surrogate_utf8;
+    span.start_line = 1u;
+    span.start_column = 1u;
+    span.end_line = 1u;
+    span.end_column = 4u;
+    assert(!reaper_typed_ir_verify(&candidate, &error));
+    assert(error.code == REAPER_TIR_ERROR_SOURCE_MAP);
+
+    source.contents = truncated_utf8;
+    source.byte_length = sizeof truncated_utf8;
+    span.byte_end = sizeof truncated_utf8;
+    span.end_column = 2u;
+    assert(!reaper_typed_ir_verify(&candidate, &error));
+    assert(error.code == REAPER_TIR_ERROR_SOURCE_MAP);
+
+    source.contents = out_of_range_utf8;
+    source.byte_length = sizeof out_of_range_utf8;
+    span.byte_end = sizeof out_of_range_utf8;
+    span.end_column = 2u;
+    assert(!reaper_typed_ir_verify(&candidate, &error));
+    assert(error.code == REAPER_TIR_ERROR_SOURCE_MAP);
+
+    source.contents = valid_utf8 + 1u;
+    source.byte_length = 2u;
+    source.line_count = 1u;
+    span.byte_start = 1u;
+    span.byte_end = 2u;
+    span.start_line = 1u;
+    span.start_column = 2u;
+    span.end_line = 1u;
+    span.end_column = 2u;
+    assert(!reaper_typed_ir_verify(&candidate, &error));
+    assert(error.code == REAPER_TIR_ERROR_SPAN);
+}
+
 int main(void) {
     valid_module_and_source_map();
     source_map_rejects_out_of_range_and_duplicate_spans();
@@ -244,6 +308,7 @@ int main(void) {
     by_value_cycles_are_rejected_but_pointer_recursion_is_allowed();
     target_pointer_layout_must_match();
     u32_typed_arithmetic_is_verified();
+    utf8_source_map_coordinates_are_verified();
     puts("canonical typed IR tests: 7 groups passed");
     return 0;
 }
