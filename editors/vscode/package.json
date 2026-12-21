@@ -1,68 +1,43 @@
 {
   "name": "reaper-most-language",
-  "displayName": "Reaper / KA / MOST / GENREFLOW",
-  "description": "Підсвічування та підтримка українського KA, Reaper, MOST і GENREFLOW.",
-  "version": "0.1.0",
+  "displayName": "REAPER / MOST / GENREFLOW Language Support",
+  "description": "Syntax highlighting and editor configuration for MOST, Reaper and GENREFLOW source files.",
+  "version": "0.2.0",
   "publisher": "reaper-project",
-  "engines": {
-    "vscode": "^1.80.0"
-  },
-  "categories": [
-    "Programming Languages"
-  ],
+  "engines": { "vscode": "^1.80.0" },
+  "categories": ["Programming Languages", "Themes"],
   "contributes": {
     "languages": [
-      {
-        "id": "most",
-        "aliases": [
-          "MOST",
-          "most"
-        ],
-        "extensions": [
-          ".most",
-          ".rpr"
-        ],
-        "configuration": "./language-configuration.json"
-      },
-      {
-        "id": "genreflow",
-        "aliases": [
-          "GENREFLOW",
-          "GenreFlow",
-          "genreflow"
-        ],
-        "extensions": [
-          ".gen"
-        ],
-        "configuration": "./language-configuration.json"
-      },
-      {
-        "id": "ka",
-        "aliases": [
-          "KA",
-          "Код українською"
-        ],
-        "extensions": [
-          ".ka"
-        ],
-        "configuration": "./language-configuration.json"
-      }
+      { "id": "most", "aliases": ["Reaper", "Reaper / MOST", "MOST", "most"], "extensions": [".rpr", ".most"], "configuration": "./language-configuration.json" },
+      { "id": "genreflow", "aliases": ["GENREFLOW", "GenreFlow", "genreflow"], "extensions": [".gen"], "configuration": "./language-configuration.json" }
     ],
     "grammars": [
       {
         "language": "most",
-        "scopeName": "source.most",
-        "path": "./syntaxes/most.tmLanguage.json"
+        "scopeName": "source.reaper",
+        "path": "./syntaxes/reaper.tmLanguage.json"
       },
       {
         "language": "genreflow",
         "scopeName": "source.genreflow",
         "path": "./syntaxes/genreflow.tmLanguage.json"
+      }
+    ],
+    "themes": [
+      {
+        "label": "MORA Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/reaper-mora-dark-color-theme.json"
       },
       {
-        "language": "ka",
-        "scopeName": "source.ka",
-        "path": "./syntaxes/ka.tmLanguage.json"
+        "label": "MORA Light",
+        "uiTheme": "vs",
+        "path": "./themes/reaper-mora-light-color-theme.json"
+      },
+      {
+        "label": "MOST White Red Blue",
+        "uiTheme": "vs",
+        "path": "./themes/most-white-red-blue-color-theme.json"
       }
     ]
   }

@@ -1,0 +1,29 @@
+# Generated Reaper vocabulary module. Regenerate from the canonical source catalog.
+# Metadata only: this file does not implement the technology named by the term.
+
+export craft vocabulary_term_module() {
+    yield [
+        "reaper.technical-vocabulary.term.v1",
+        "RPR-TVT-0012",
+        "демонстрация",
+        "демонстрация (demo / presentation)",
+        ["demo","presentation"],
+        "desktop-system",
+        "Desktop & System Experience",
+        "domains/technical_vocabulary/modules/desktop-system/rpr-tvt-0012.rpr",
+        "metadata_only",
+        "catalog_contract",
+        12
+    ]
+}
+
+export craft vocabulary_term_module_valid() {
+    make item := vocabulary_term_module()
+    when kind(item) != "list" {
+        yield false
+    }
+    when size(item) != 11 {
+        yield false
+    }
+    yield item[0] == "reaper.technical-vocabulary.term.v1" and item[1] == "RPR-TVT-0012" and item[5] == "desktop-system" and item[7] == "domains/technical_vocabulary/modules/desktop-system/rpr-tvt-0012.rpr" and item[8] == "metadata_only"
+}
