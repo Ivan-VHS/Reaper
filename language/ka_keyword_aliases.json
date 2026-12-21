@@ -1,0 +1,163 @@
+{
+  "schema": "ka-keyword-aliases/v1",
+  "language": "KA — Код українською",
+  "canonical_language": "Reaper",
+  "version": "1.0.0",
+  "source_extension": ".ka",
+  "locale": "uk",
+  "identifier_policy": "Unicode letters and digits are accepted in KA identifiers; original source spelling is preserved without transliteration.",
+  "normalization": "Curated exact-match aliases; no stemming, inflection guessing, transliteration or synonym inference.",
+  "aliases": [
+    {
+      "source": "нехай",
+      "canonical": "make",
+      "support": "runtime"
+    },
+    {
+      "source": "створити",
+      "canonical": "make",
+      "support": "runtime"
+    },
+    {
+      "source": "змінна",
+      "canonical": "vary",
+      "support": "runtime"
+    },
+    {
+      "source": "змінити",
+      "canonical": "change",
+      "support": "runtime"
+    },
+    {
+      "source": "оновити",
+      "canonical": "change",
+      "support": "runtime"
+    },
+    {
+      "source": "функція",
+      "canonical": "craft",
+      "support": "runtime"
+    },
+    {
+      "source": "повернути",
+      "canonical": "yield",
+      "support": "runtime"
+    },
+    {
+      "source": "вивести",
+      "canonical": "emit",
+      "support": "runtime"
+    },
+    {
+      "source": "надрукувати",
+      "canonical": "emit",
+      "support": "runtime"
+    },
+    {
+      "source": "якщо",
+      "canonical": "when",
+      "support": "runtime"
+    },
+    {
+      "source": "інакше",
+      "canonical": "otherwise",
+      "support": "runtime"
+    },
+    {
+      "source": "кожен",
+      "canonical": "each",
+      "support": "runtime"
+    },
+    {
+      "source": "для",
+      "canonical": "each",
+      "support": "runtime"
+    },
+    {
+      "source": "у",
+      "canonical": "in",
+      "support": "runtime"
+    },
+    {
+      "source": "в",
+      "canonical": "in",
+      "support": "runtime"
+    },
+    {
+      "source": "цикл",
+      "canonical": "loop",
+      "support": "runtime"
+    },
+    {
+      "source": "поки",
+      "canonical": "while",
+      "support": "runtime"
+    },
+    {
+      "source": "істина",
+      "canonical": "true",
+      "support": "runtime"
+    },
+    {
+      "source": "хиба",
+      "canonical": "false",
+      "support": "runtime"
+    },
+    {
+      "source": "нічого",
+      "canonical": "nothing",
+      "support": "runtime"
+    },
+    {
+      "source": "і",
+      "canonical": "and",
+      "support": "runtime"
+    },
+    {
+      "source": "або",
+      "canonical": "or",
+      "support": "runtime"
+    },
+    {
+      "source": "не",
+      "canonical": "not",
+      "support": "runtime"
+    },
+    {
+      "source": "імпорт",
+      "canonical": "import",
+      "support": "runtime"
+    },
+    {
+      "source": "імпортувати",
+      "canonical": "import",
+      "support": "runtime"
+    },
+    {
+      "source": "експорт",
+      "canonical": "export",
+      "support": "runtime"
+    },
+    {
+      "source": "експортувати",
+      "canonical": "export",
+      "support": "runtime"
+    },
+    {
+      "source": "як",
+      "canonical": "as",
+      "support": "runtime"
+    },
+    {
+      "source": "продовжити",
+      "canonical": "continue",
+      "support": "runtime"
+    }
+  ],
+  "invariants": [
+    "All aliases map to existing canonical Reaper tokens.",
+    "KA reuses the existing Reaper parser, AST, type checker, semantic model, IR and execution engines.",
+    "The canonical :: pipeline operator and numeric serialization are unchanged.",
+    "Registry membership does not add grammar constructs or runtime capabilities."
+  ]
+}

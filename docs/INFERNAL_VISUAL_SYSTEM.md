@@ -98,3 +98,8 @@ The system is a deliberate evolution of useful interface ideas, not a period cos
 - Use product-owned colors and motifs; never copy franchise logos, characters, proprietary HUDs or screenshots.
 - Diagrams, mockups and screenshots have explicit labels. A design illustration is not a live application capture.
 - New graphics must be local, deterministic and free of remote font, image or script dependencies.
+
+
+## Retro-Future Luxury shell integration
+
+The shared [Retro-Future Luxury UI Standard v1](RETRO_FUTURE_LUXURY_UI_STANDARD_V1.md) applies to Reaper's Studio/Kontexa shell only as a presentation layer. Reaper's established lime/mineral/violet brand, compiler/editor syntax colors and Infernal visual vocabulary remain intact. Titanium/graphite frame tokens and Symbian/Pocket PC-style direct command navigation provide orientation; XP-like depth is limited to chrome and active controls. Source text, diagnostics, build output and terminal content remain opaque and unblurred.

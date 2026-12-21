@@ -262,6 +262,10 @@ class _Lowerer:
             for item in children:
                 self.expression(item)
             self.emit("BUILD_LIST", len(children), node)
+        elif node.kind == "map":
+            for item in children:
+                self.expression(item)
+            self.emit("BUILD_MAP", len(children) // 2, node)
         elif node.kind == "index":
             self.expression(children[0])
             self.expression(children[1])

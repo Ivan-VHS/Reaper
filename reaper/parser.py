@@ -33,6 +33,18 @@ class Node:
             self.span = getattr(self.token, "span", None)
 
 
+MAX_EXPRESSION_DEPTH = 256
+MAX_BLOCK_DEPTH = 128
+
+    @span.setter
+    def span(self, value: SourceSpan | None) -> None:
+        self._span_override = value
+
+
+# Bound recursive descent before Python's own recursion limit is reached.
+MAX_EXPRESSION_DEPTH = 256
+MAX_BLOCK_DEPTH = 256
+
 _PRECEDENCE = {
     "::": 1, "->": 1,
     "OR": 2,
@@ -352,7 +364,12 @@ class Parser:
             self._consume(")", "expected ')' after effects")
             effects = tuple(declared_effects)
 
-        body = self._block()
+        previous_loop_depth = self.loop_depth
+        self.loop_depth = 0
+        try:
+            body = self._block()
+        finally:
+            self.loop_depth = previous_loop_depth
         metadata = {
             "type_parameters": tuple(type_parameters),
             "trait_bounds": trait_bounds,
@@ -382,14 +399,13 @@ class Parser:
                 if not self._match(",", ";"):
                     break
                 self._skip_newlines()
-        self._consume(")", "expected ')' after parameters")
-        previous_loop_depth = self.loop_depth
-        self.loop_depth = 0
-        try:
-            body = self._block()
-        finally:
-            self.loop_depth = previous_loop_depth
-        return Node("function", token, value=(name.value, params), children=[body])
+            self._consume(">", "expected '>' after generic type arguments")
+
+        if arguments:
+            type_name = f"{type_name}<{', '.join(arguments)}>"
+        if borrowed:
+            type_name = ("&mut " if mutable_borrow else "&") + type_name
+        return type_name
 
     def _when(self, token: Token) -> Node:
         condition = self._expression()
