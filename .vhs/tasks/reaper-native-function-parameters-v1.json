@@ -1,0 +1,12 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-native-function-parameters-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "c",
+  "selected_languages": [
+    "c"
+  ],
+  "rationale": "Extend the existing verified Typed IR and host C17 emitter with typed scalar function parameters, fail-closed checks and executable regression coverage."
+}
