@@ -25,6 +25,12 @@ Implemented contracts include generic parameter lists, interface-name bounds, ex
 
 **Boundary:** inference, overload resolution, superinterface closure, associated-type substitution, variance, recursive constraint solving, generic parser syntax and native monomorphization are not complete. Interface conformance is descriptor-level validation, not proof that executable method bodies exist.
 
+## 2.1 Bounded CFG dominator primitive
+
+A reusable CFG dominance primitive is provided by `selfhost/cfg_dominance.rpr` and the caller-workspace C17 API in `include/reaper/cfg_dominance.h` / `src/cfg_dominance.c`. It computes deterministic dominator sets for reachable graphs of up to 256 blocks and rejects duplicate IDs/edges, unknown successors, unreachable blocks and insufficient native workspace.
+
+**Integration boundary:** this primitive is not yet wired into the legacy `reaper.ir.v1` or `selfhost/vhs_ir_core.rpr` verifier, nor does it make the compiler's Typed IR/SSA pipeline complete. VHS-IR v2 value-use validation and block-argument verification remain separate integration gates.
+
 ## 3. HIR, MIR and LIR
 
 Source: `selfhost/typed_lowering.rpr`.
@@ -60,6 +66,16 @@ multiple functions, parameters, aggregates, floating-point operations,
 register allocation, object writing, linking and loading are not claimed by
 this increment. The Python reference runtime and the broader Typed IR model
 remain unchanged.
+
+### 3.2 Direct x86-64 machine-code emission from verified Typed IR
+
+A separate experimental backend slice now consumes the same Canonical Typed IR v1 C API directly and writes x86-64 instruction bytes into an ELF64 ET_REL object through the existing ELF64 object writer. It does not emit C17 or invoke an assembler.
+
+The exact supported shape is one parameter-free function, one basic block, a RETURN terminator and i64/u32 scalar values. Implemented operations are const.i64, add/sub/mul.i64, const.u32, add/sub/mul/div.u32 and copy. Checked arithmetic failures return a non-zero entry status without writing the result pointer.
+
+The implementation is in include/reaper/native_x86_64_backend.h and src/native_x86_64_backend.c. Its qualified target is x86_64-unknown-linux-gnu with a System V AMD64 C-facing entry adapter. It is independent of the custom DAK DABI64 LIR-to-assembly backend.
+
+**Boundary:** this is a direct IR-to-object vertical slice, not yet a whole-source .rpr compiler route. It does not add complete CFG/SSA, dominance, phi/block-argument resolution, multiple functions, parameters, calls, general ABI classification, register allocation, spill code, linker invocation, loading, DWARF, AArch64 or E2K. Unsupported inputs fail closed. Focused tests validate ELF identity, deterministic object output and negative cases; native execution and linker integration remain separate acceptance gates.
 
 ## 4. Native aggregate ABI classification
 

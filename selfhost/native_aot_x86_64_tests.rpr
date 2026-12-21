@@ -1,0 +1,56 @@
+import "native_aot_x86_64.rpr"
+
+make mov_rax := aot_x64_encode_mov_imm64(0, 42)
+assert(mov_rax[0] == "OK", "RAX immediate encoding must succeed")
+assert(mov_rax[1] == [72, 184, 42, 0, 0, 0, 0, 0, 0, 0], "RAX immediate encoding must match the x86-64 byte sequence")
+
+make mov_r15 := aot_x64_encode_mov_imm64(15, -1)
+assert(mov_r15[0] == "OK", "extended-register immediate encoding must succeed")
+assert(mov_r15[1] == [73, 191, 255, 255, 255, 255, 255, 255, 255, 255], "R15 immediate encoding must preserve the signed two's-complement bit pattern")
+
+make mov_extended := aot_x64_encode_mov_rr(8, 9)
+assert(mov_extended[0] == "OK" and mov_extended[1] == [77, 137, 200], "REX.R and REX.B must encode extended source and destination registers")
+
+make add := aot_x64_encode_add_rr(0, 1)
+assert(add[0] == "OK" and add[1] == [72, 1, 200], "ADD RAX,RCX must encode correctly")
+
+make subtract := aot_x64_encode_sub_rr(2, 8)
+assert(subtract[0] == "OK" and subtract[1] == [76, 41, 194], "SUB RDX,R8 must encode correctly")
+
+make multiply := aot_x64_encode_imul_rr(9, 10)
+assert(multiply[0] == "OK" and multiply[1] == [77, 15, 175, 202], "IMUL R9,R10 must encode correctly")
+
+make load_negative := aot_x64_encode_load_rbp(0, -8)
+assert(load_negative[0] == "OK" and load_negative[1] == [72, 139, 133, 248, 255, 255, 255], "RBP-relative negative displacement must be signed little-endian")
+
+make store_extended := aot_x64_encode_store_rbp(-16, 9)
+assert(store_extended[0] == "OK" and store_extended[1] == [76, 137, 141, 240, 255, 255, 255], "RBP-relative store must encode extended source registers")
+
+make call := aot_x64_encode_rel32("call", 16)
+assert(call[0] == "OK" and call[1] == [232, 16, 0, 0, 0], "CALL rel32 must encode its signed displacement")
+
+make conditional := aot_x64_encode_rel32("jne", -16)
+assert(conditional[0] == "OK" and conditional[1] == [15, 133, 240, 255, 255, 255], "JNE rel32 must encode a negative displacement")
+
+make ret := aot_x64_encode_ret()
+assert(ret[0] == "OK" and ret[1] == [195], "RET encoding must be one byte")
+make syscall := aot_x64_encode_syscall()
+assert(syscall[0] == "OK" and syscall[1] == [15, 5], "SYSCALL encoding must be two bytes")
+
+make bad_register := aot_x64_encode_mov_rr(16, 0)
+assert(bad_register[0] == "ERR" and bad_register[1] == "RPR-AOT-X64-0004", "invalid register indexes must be rejected")
+make bad_displacement := aot_x64_encode_load_rbp(0, 2147483648)
+assert(bad_displacement[0] == "ERR" and bad_displacement[1] == "RPR-AOT-X64-0005", "out-of-range RBP displacement must be rejected")
+make bad_opcode := aot_x64_encode_rel32("loop", 4)
+assert(bad_opcode[0] == "ERR" and bad_opcode[1] == "RPR-AOT-X64-0006", "unknown relative branch forms must be rejected")
+make bad_width := aot_x64_little_endian(7, 3)
+assert(bad_width[0] == "ERR" and bad_width[1] == "RPR-AOT-X64-0002", "unsupported immediate widths must be rejected")
+
+make signed_bytes := aot_x64_little_endian(-8, 4)
+assert(signed_bytes[0] == "OK" and signed_bytes[1] == [248, 255, 255, 255], "signed integer serialization must use two's-complement bytes")
+
+make status := aot_x64_machine_encoder_status()
+assert(status[0] == "NATIVE_AOT_X86_64_ENCODER_V1", "encoder maturity record must be versioned")
+assert(status[1] == "reaper-authored" and status[5] == "instruction-slice-only", "encoder must report its exact implementation boundary")
+
+emit "REAPER_NATIVE_AOT_X86_64_ENCODER_OK"

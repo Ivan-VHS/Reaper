@@ -1,6 +1,6 @@
-# Reaper application suite — 15 executable examples
+# Reaper application suite — 16 executable examples
 
-This directory contains fifteen standalone programs written for the currently executable Reaper reference grammar. Run an individual application from the repository root:
+This directory contains sixteen standalone programs written for the currently executable Reaper reference grammar. Run an individual application from the repository root:
 
 ~~~sh
 python -m reaper --check examples/applications/telemetry_guard.rpr
@@ -34,8 +34,13 @@ The executable language uses craft, make, vary, change, yield, emit, when, other
 | 13 | text_shield.rpr | Score simple spam indicators and return allow/review/block decisions |
 | 14 | physics_bench.rpr | Validate physical inputs and calculate kinetic energy and efficiency |
 | 15 | bf_vm.rpr | Execute the eight Brainfuck commands on a bounded byte tape |
+| 16 | covenant_core.rpr | Build a read-only inventory report from a prebuilt GitHub JSON snapshot |
 
 The source-level manifest is manifest.rpr. Machine-readable catalogue metadata is manifest.json.
+
+## Covenant Core Stage 1 boundary
+
+The reusable implementation is stdlib/covenant_core.rpr. The input contract is schemas/covenant-panopticon-input.v1.schema.json. The standalone demonstration is covenant_core.rpr, the pinned input fixture is examples/data/covenant_core_stage1.v1.json, and the Reaper conformance checks are tests/covenant_core_stage1.rpr. It consumes an explicitly supplied snapshot only; it is not a live repository scanner, queryable database, web UI or deployed service. Optional Capsule storage appends and verifies local immutable snapshots when the host supplies a capsule root; it is not a substitute for a graph database. The persistence contract is tested by tests/covenant_core_storage_stage1.rpr. See docs/COVENANT_CORE_VISION.md and docs/COVENANT_CORE_STAGE1.md for the architecture and exact completion boundary.
 
 ## Record contracts
 
@@ -54,9 +59,9 @@ All monetary values are integer cents. Version comparison accepts numeric three-
 These examples are complete for their documented contracts, but they do not pretend to provide operating-system services that the language runtime does not expose:
 
 - game_tuner returns a decision record. Applying FPS, power, affinity or scheduler changes requires a separately permissioned host adapter.
-- api_gateway implements request validation, dispatch and in-process idempotency. HTTP/IPC listeners, authentication middleware and durable shared storage belong to a host transport/service layer.
-- dag_runner validates a dependency graph and returns an execution order. It does not launch arbitrary commands.
-- driver_manifest produces a plan only. Driver downloads, signature verification, installation and rollback require a privileged platform service.
+- api_gateway validates requests and can dispatch an exact registered first-party app handler when `execute: true`; by default it returns a dispatch plan. HTTP/IPC listeners, authentication middleware and durable shared storage belong to a host transport/service layer.
+- dag_runner validates a dependency graph and returns a stable execution order. With `execute: true` and an explicit approval record, it can invoke registered Reaper app handlers serially; it never launches arbitrary commands or shell snippets.
+- driver_manifest produces candidates only. OPlague owns the separate Windows install/update path; package acquisition, OS trust enforcement and any rollback remain outside this Reaper app.
 - secret_patrol uses explicit text heuristics and deliberately redacts complete matching lines. It is not a general regular-expression engine or a guarantee that every secret format is detected.
 - span_indexer recognizes straightforward craft declarations. It is not a full parser-backed source map and does not replace compiler spans.
 - MOST uses the currently executable Russian keyword aliases. The unsupported #syntax directive and reserved fn/struct/match syntax are intentionally omitted.
@@ -66,4 +71,4 @@ File reading occurs only when scan_file or index_file is explicitly called. No p
 
 ## Quality and compatibility
 
-The examples share Reaper's parser, AST and Python reference runtime. They use bounded collection operations and explicit state changes. Tests execute all fifteen sources and verify representative outputs and failure paths. The native C17 compiler is a separate partial track; this suite does not claim that all examples compile to native code or have Python/C17 parity.
+The examples share Reaper's parser, AST and Python reference runtime. They use bounded collection operations and explicit state changes. Tests execute all sixteen sources and verify representative outputs and failure paths. The native C17 compiler is a separate partial track; this suite does not claim that all examples compile to native code or have Python/C17 parity.

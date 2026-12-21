@@ -7,6 +7,7 @@ from typing import Any, Iterable
 
 from .errors import ReaperRuntimeError
 from .result import ErrorValue, RequestContext, ResultValue
+from .zdmo import Medal, MedaledValue, ObscuraReceipt, ObscuraValue, ZeroBalance
 
 
 class HeapLimitError(ReaperRuntimeError):
@@ -36,6 +37,7 @@ class MemoryManager:
         self.max_heap_bytes = max_heap_bytes
         self.allocations: dict[int, Allocation] = {}
         self.regions: list[int] = [0]
+        self.region_limits: list[int] = [max_heap_bytes]
         self._next_region = 1
 
     @property
@@ -47,7 +49,10 @@ class MemoryManager:
         visited: set[int] = set()
         while pending:
             current = pending.pop()
-            if not isinstance(current, (ResultValue, RequestContext, ErrorValue, list, dict, bytearray)):
+            if not isinstance(current, (
+                ResultValue, RequestContext, ErrorValue, list, dict, bytearray,
+                Medal, MedaledValue, ObscuraReceipt, ObscuraValue, ZeroBalance,
+            )):
                 continue
             identity = id(current)
             if identity in visited or identity in self.allocations:
@@ -62,7 +67,18 @@ class MemoryManager:
                 raise HeapLimitError(
                     f"Reaper heap limit ({self.max_heap_bytes} bytes) exceeded"
                 )
-            self.allocations[identity] = Allocation(current, size, self.regions[-1])
+            active_region = self.regions[-1]
+            active_region_bytes = sum(
+                allocation.size
+                for allocation in self.allocations.values()
+                if allocation.region == active_region
+            )
+            active_limit = self.region_limits[-1]
+            if active_region_bytes + size > active_limit:
+                raise HeapLimitError(
+                    f"Reaper region memory limit ({active_limit} bytes) exceeded"
+                )
+            self.allocations[identity] = Allocation(current, size, active_region)
             if isinstance(current, ResultValue):
                 pending.append(current.value if current.succeeded else current.error)
                 if current.context is not None:
@@ -72,12 +88,25 @@ class MemoryManager:
                 pending.extend(current.values())
             elif isinstance(current, list):
                 pending.extend(current)
+            elif isinstance(current, MedaledValue):
+                pending.append(current.value)
+                pending.append(current.medal)
+            elif isinstance(current, ObscuraValue):
+                pending.append(current.value)
+                pending.append(current.receipt)
         return value
 
-    def begin_region(self) -> int:
+    def begin_region(self, max_bytes: int | None = None) -> int:
+        if max_bytes is None:
+            region_limit = self.max_heap_bytes
+        else:
+            if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 1:
+                raise ValueError("region max_bytes must be a positive whole number")
+            region_limit = min(max_bytes, self.max_heap_bytes)
         token = self._next_region
         self._next_region += 1
         self.regions.append(token)
+        self.region_limits.append(region_limit)
         return token
 
     def end_region(self, token: int, roots: Iterable[Any]) -> int:
@@ -94,7 +123,22 @@ class MemoryManager:
         for identity in doomed:
             self.allocations.pop(identity, None)
         self.regions.pop()
+        self.region_limits.pop()
         return len(doomed)
+
+    def promote_region(self, token: int) -> int:
+        """Move a region's tracked allocations to its parent without losing escaped roots."""
+        if len(self.regions) == 1 or self.regions[-1] != token:
+            raise RegionError("regions must be promoted in last-in, first-out order")
+        parent = self.regions[-2]
+        promoted = 0
+        for allocation in self.allocations.values():
+            if allocation.region == token:
+                allocation.region = parent
+                promoted += 1
+        self.regions.pop()
+        self.region_limits.pop()
+        return promoted
 
     def collect(self, roots: Iterable[Any]) -> int:
         reachable = self._reachable_ids(roots)
@@ -140,8 +184,14 @@ class MemoryManager:
                 pending.append(value.value if value.succeeded else value.error)
                 if value.context is not None:
                     pending.append(value.context)
-            elif isinstance(value, (RequestContext, ErrorValue)):
+            elif isinstance(value, (RequestContext, ErrorValue, Medal, ObscuraReceipt, ZeroBalance)):
                 pass
+            elif isinstance(value, MedaledValue):
+                pending.append(value.value)
+                pending.append(value.medal)
+            elif isinstance(value, ObscuraValue):
+                pending.append(value.value)
+                pending.append(value.receipt)
             elif value.__class__.__name__ in {"UserFunction", "BytecodeFunction"}:
                 pending.append(value.closure)
         return marked

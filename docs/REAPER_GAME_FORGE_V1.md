@@ -14,7 +14,7 @@ The registry contains 25 stable subsystem records. Each record describes a domai
 
 ## 2. Scope and non-goals
 
-This increment does **not** add language keywords, structs, typed function signatures, VM opcodes, native intrinsics, a graphics engine, physics engine, audio device runtime, network stack, persistent save engine, mod execution host or process launcher. It does not claim native C17 or Pytyliki parity for game subsystems.
+This contract does **not** by itself provide a complete native graphics engine, universal physics engine, real-time audio device runtime, authenticated transport, durable save engine, mod execution host or process launcher. A later additive Reaper implementation now supplies a bounded fixed-point 2D OBB rigid-body solver and source-level GPU/audio/input/network/authentication/storage request policies. These are explicit Reaper algorithms and contracts, not proof that a native device/OS adapter is installed or qualified; native C17/Pytyliki parity remains separate.
 
 The module uses only the currently implemented .rpr grammar: export make, export craft, lists, function calls, conditional blocks, loops and the existing built-ins. Catalog words and effect names are data, not compiler keywords or ambient permissions.
 
@@ -64,7 +64,7 @@ Current implemented evidence is intentionally narrow:
 - game.launch.task validates an external launch manifest and emits a bounded argv/cwd/environment descriptor. It does not create a process, execute a shell or grant permission to launch.
 - The registry and its validation helpers execute as Reaper source through the compatibility tree-walk runtime and bytecode VM once conformance passes. This does not imply native C17 support.
 
-All renderer, audio, physics, device, storage, network and UI mechanisms remain separately qualified platform work.
+The Reaper fixed-point OBB 2D solver is a source-level implementation and its fixture is registered in the Reaper conformance corpus. GPU rendering, real-time audio callbacks, OS input acquisition, socket execution, HMAC key custody and durable filesystem commits remain trusted-host mechanisms. Reaper now validates their bounded request/result contracts; no physical adapter is certified by those validators.
 
 ## 5. Domain invariants
 

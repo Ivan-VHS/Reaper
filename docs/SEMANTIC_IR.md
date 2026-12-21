@@ -46,3 +46,8 @@ The current Reaper parser supports named calls, variables, literals, lists, inde
 Lexer -> Parser/AST -> SemanticIR -> name/type/contract analysis -> optimization -> execution-IR lowering -> VM/backend
 
 The existing bytecode lowering remains available independently. A future pass can translate verified semantic IR into the stack IR once node coverage, effects, ownership and runtime contracts have conformance tests.
+
+
+## Language function profiles and distinctions
+
+The semantic graph also has a read-only seven-profile analysis layer described in [Language Functions and Distinctions v1](LANGUAGE_FUNCTIONS_AND_DISTINCTIONS_V1.md). It consumes verified `SemanticIR` v1 and reports mechanics, AST-topology drift, call/operator shapes, source anchors, location-independent fingerprints, lowering transformations and bounded evidence. It does not add `.rpr` syntax, runtime intrinsics, natural-language inference or backend claims. The public API is `reaper.language_functions`; the registry and schema are `language/language_functions.v1.json` and `schemas/reaper.language-functions.v1.schema.json`.
