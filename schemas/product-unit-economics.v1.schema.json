@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/product-unit-economics.v1.schema.json",
+  "title": "Reaper Product Unit Economics Scenario v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "basis",
+    "unit_cost",
+    "fixed_costs",
+    "planned_quantity",
+    "selling_price",
+    "channel_fee_rate",
+    "channel_fee_per_unit",
+    "contribution_per_unit_before_fixed_costs",
+    "contribution_margin_after_channel_fee",
+    "gross_margin_before_channel_fee",
+    "projected_revenue",
+    "projected_variable_cost",
+    "projected_channel_fees",
+    "projected_contribution_before_fixed_costs",
+    "projected_operating_result_before_tax",
+    "break_even_possible",
+    "break_even_units_exact",
+    "market_demand_validated",
+    "taxes_included",
+    "note"
+  ],
+  "properties": {
+    "basis": {
+      "const": "single-period contribution model before tax and financing"
+    },
+    "unit_cost": {
+      "type": "number",
+      "minimum": 0
+    },
+    "fixed_costs": {
+      "type": "number",
+      "minimum": 0
+    },
+    "planned_quantity": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "selling_price": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "channel_fee_rate": {
+      "type": "number",
+      "minimum": 0,
+      "exclusiveMaximum": 0.95
+    },
+    "channel_fee_per_unit": {
+      "type": "number",
+      "minimum": 0
+    },
+    "contribution_per_unit_before_fixed_costs": {
+      "type": "number"
+    },
+    "contribution_margin_after_channel_fee": {
+      "type": "number"
+    },
+    "gross_margin_before_channel_fee": {
+      "type": "number"
+    },
+    "projected_revenue": {
+      "type": "number",
+      "minimum": 0
+    },
+    "projected_variable_cost": {
+      "type": "number",
+      "minimum": 0
+    },
+    "projected_channel_fees": {
+      "type": "number",
+      "minimum": 0
+    },
+    "projected_contribution_before_fixed_costs": {
+      "type": "number"
+    },
+    "projected_operating_result_before_tax": {
+      "type": "number"
+    },
+    "break_even_possible": {
+      "type": "boolean"
+    },
+    "break_even_units_exact": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "market_demand_validated": {
+      "const": false
+    },
+    "taxes_included": {
+      "const": false
+    },
+    "note": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

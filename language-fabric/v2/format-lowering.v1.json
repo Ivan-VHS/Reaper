@@ -1,0 +1,77 @@
+{
+  "schema": "vhs.format-lowering.v1",
+  "version": "1.0.0",
+  "canonical_ir": "vhs.ir.v2",
+  "owner": "Reaper",
+  "status": "contract-only; the current VHS-IR v2 reference executor does not yet execute format foreign calls",
+  "invariants": [
+    "A format parser/native VM is not automatically a compiler intrinsic.",
+    "A foreign call is admissible only after verifier and reference executor implement its signature, effects, capabilities and ownership.",
+    "Requested host capabilities are not grants.",
+    "SQL planning never executes a database query.",
+    "Malbolge is opaque stateful execution until exact machine semantics are preserved by a verified IR operation.",
+    "Native AOT support is per-opcode and per-target and requires end-to-end object and execution evidence."
+  ],
+  "formats": [
+    {
+      "id": "json",
+      "lowering": {
+        "readiness": "contract-only",
+        "intended_ir_opcode": "call.foreign",
+        "native_symbol": "reaper_json_validate_v1",
+        "required_effects": [
+          "ffi.unsafe"
+        ],
+        "host_capability": "format.json.validate",
+        "execution_model": "bounded-native-host-call"
+      }
+    },
+    {
+      "id": "html",
+      "lowering": {
+        "readiness": "contract-only",
+        "intended_ir_opcode": "call.foreign",
+        "native_symbol": "reaper_html_sanitize_fragment_v1",
+        "required_effects": [
+          "ffi.unsafe"
+        ],
+        "host_capability": "format.html.sanitize",
+        "execution_model": "bounded-native-host-call"
+      }
+    },
+    {
+      "id": "sql",
+      "lowering": {
+        "readiness": "contract-only",
+        "intended_ir_opcode": "call.foreign",
+        "native_symbol": "reaper_sql_plan_select_v1",
+        "required_effects": [
+          "ffi.unsafe"
+        ],
+        "host_capability": "format.sql.plan",
+        "execution_model": "read-only-plan-host-call"
+      }
+    },
+    {
+      "id": "malbolge",
+      "lowering": {
+        "readiness": "contract-only",
+        "intended_ir_opcode": "call.foreign",
+        "native_symbol": "reaper_malbolge_run_v1",
+        "required_effects": [
+          "ffi.unsafe"
+        ],
+        "host_capability": "format.malbolge.execute",
+        "execution_model": "opaque-stateful-vm-host-call"
+      }
+    }
+  ],
+  "compiler_gates": [
+    "vhs-ir-v2-verifier",
+    "vhs-ir-v2-reference-executor",
+    "effect-and-capability-verifier",
+    "C-ABI-typed-marshalling",
+    "DABI64-backend-lowering",
+    "native-object-and-runtime-conformance"
+  ]
+}
