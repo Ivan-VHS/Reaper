@@ -1,0 +1,8 @@
+# Every recommendation should be reproducible and source-linked.
+craft chatgpt_evidence_record_fields() {
+    yield ["repository", "event", "source_revision", "source_path", "line_range", "observed_fact", "claim_state", "confidence", "timestamp"]
+}
+
+craft chatgpt_evidence_unknown_values() {
+    yield ["not_observed", "not_tested", "permission_denied", "stale", "not_applicable_with_reason"]
+}

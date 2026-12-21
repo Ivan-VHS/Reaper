@@ -258,7 +258,7 @@ int reaper_codegen_dak_dabi64_v1(
         REAPER_DAK_STATUS_BAD_FRAME_SIZE,
         REAPER_DAK_STATUS_INVALID_FLAGS,
         REAPER_DAK_STATUS_BAD_ARGUMENT_LAYOUT) < 0 || ferror(output)) {
-        return dak_codegen_fail(error, module->length - 1U, "failed to finish DABI64 assembly output");
+        return duck_codegen_fail(error, module->length - 1U, "failed to finish DABI64 assembly output");
     }
 
     return 1;

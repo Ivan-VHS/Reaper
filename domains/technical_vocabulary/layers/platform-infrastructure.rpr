@@ -1,0 +1,84 @@
+# Layer contract: Infrastructure & Platform Services.
+# Layer membership is metadata; implementation maturity is tracked separately.
+
+export craft technical_vocabulary_layer_manifest() {
+    yield [
+        "reaper.technical-vocabulary.layer.v1",
+        "platform-infrastructure",
+        "Infrastructure & Platform Services",
+        "Networking infrastructure, proxies, service meshes, IaC, containers and orchestration.",
+        "domains/technical_vocabulary/layers/platform-infrastructure.rpr",
+        "metadata_only",
+        [
+            "RPR-TVT-0294",
+            "RPR-TVT-0295",
+            "RPR-TVT-0296",
+            "RPR-TVT-0297",
+            "RPR-TVT-0298",
+            "RPR-TVT-0299",
+            "RPR-TVT-0300",
+            "RPR-TVT-0301",
+            "RPR-TVT-0302",
+            "RPR-TVT-0303",
+            "RPR-TVT-0305",
+            "RPR-TVT-0306",
+            "RPR-TVT-0307",
+            "RPR-TVT-0308",
+            "RPR-TVT-0309",
+            "RPR-TVT-0310",
+            "RPR-TVT-0311",
+            "RPR-TVT-0313",
+            "RPR-TVT-0314",
+            "RPR-TVT-0315",
+            "RPR-TVT-0316",
+            "RPR-TVT-0317",
+            "RPR-TVT-0318",
+            "RPR-TVT-0319",
+            "RPR-TVT-0320",
+            "RPR-TVT-0321",
+            "RPR-TVT-0322",
+            "RPR-TVT-0323",
+            "RPR-TVT-0325",
+            "RPR-TVT-0326",
+            "RPR-TVT-0327",
+            "RPR-TVT-0328",
+            "RPR-TVT-0329",
+            "RPR-TVT-0330",
+            "RPR-TVT-0331",
+            "RPR-TVT-0332",
+            "RPR-TVT-0333",
+            "RPR-TVT-0334",
+            "RPR-TVT-0335",
+            "RPR-TVT-0336",
+            "RPR-TVT-0337",
+            "RPR-TVT-0338",
+            "RPR-TVT-0339",
+            "RPR-TVT-0340",
+            "RPR-TVT-0341",
+            "RPR-TVT-0342",
+            "RPR-TVT-0343",
+            "RPR-TVT-0344",
+            "RPR-TVT-0345",
+            "RPR-TVT-0346",
+            "RPR-TVT-0379"
+        ]
+    ]
+}
+
+export craft technical_vocabulary_layer_valid() {
+    make layer := technical_vocabulary_layer_manifest()
+    when kind(layer) != "list" or size(layer) != 7 or kind(layer[6]) != "list" {
+        yield false
+    }
+    when layer[0] != "reaper.technical-vocabulary.layer.v1" or layer[1] != "platform-infrastructure" or layer[5] != "metadata_only" or size(layer[6]) != 51 {
+        yield false
+    }
+    vary seen := []
+    each term_id in layer[6] {
+        when kind(term_id) != "text" or size(term_id) == 0 or contains(seen, term_id) {
+            yield false
+        }
+        change seen := push(seen, term_id)
+    }
+    yield true
+}

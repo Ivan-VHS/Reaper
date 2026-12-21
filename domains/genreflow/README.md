@@ -1,7 +1,7 @@
 # GENREFLOW domain for Reaper
 
-GENREFLOW is the genre-oriented musical language/toolchain. Reaper owns the
-canonical domain contract for genre definitions and compositions. The current
+GENREFLOW is the genre-oriented musical language/toolchain. Reaper owns the GENREFLOW language fixture and its Reaper-native executable
+contract; VentuSample owns offline MIDI import and audio/DSP processing. The current
 `.gen` compiler is retained under `bootstrap-c17/` as a bounded migration and
 bootstrap source bundle; it is not a second language runtime embedded in
 Reaper and is not yet the normative semantic authority.
@@ -19,8 +19,8 @@ Reaper and is not yet the normative semantic authority.
   extracting it.
 - VentuSample owns offline MIDI import and audio/DSP processing. GENREFLOW does
   not copy its MIDI parser or DSP kernels.
-- Pytyliki remains an optional bounded native analysis companion; it does not
-  own genre semantics or musical composition.
+- Pytyliki owns bounded hardware/system discovery and generic metrics; it is
+  not an audio-analysis or music-composition dependency.
 - DAK consumes a separate Reaper `.rpr` admission contract for imported MIDI.
 
 The v0.1 bootstrap emits MIDI and a diagnostic MIR text dump. It does not

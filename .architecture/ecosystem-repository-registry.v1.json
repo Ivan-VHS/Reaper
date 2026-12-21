@@ -1,0 +1,186 @@
+{
+  "$schema": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/ecosystem-repository-registry.v1.schema.json",
+  "schema": "ivan-vhs.ecosystem-repository-registry/v1",
+  "version": 1,
+  "owner": {
+    "project": "Reaper",
+    "repository": "Ivan-VHS/Reaper",
+    "authority": "docs/ECOSYSTEM_REPOSITORY_INTEGRATION_V1.md"
+  },
+  "code_standard": {
+    "version": "1.1",
+    "authority": "docs/IVAN_VHS_CODE_STYLE.md",
+    "scope": "All source code, tests, build tools, developer tooling and cross-repository interfaces.",
+    "rule": "Local standards may refine the baseline for their domain, language, ABI or safety boundary; they must not weaken it."
+  },
+  "invariants": [
+    "Every repository keeps one explicit owner for each domain artifact; the registry does not merge repositories or transfer ownership.",
+    "Reaper owns general language semantics, shared typed contracts and cross-domain orchestration; domain repositories retain their domain state and truth.",
+    "Pytyliki owns delegated native mechanisms; privileged operations require explicit host or OS capabilities.",
+    "A declared binding, .rpr file, manifest or CI layout check is not proof of an installed runtime integration.",
+    "Runtime, adapter and migration maturity must be stated from executed evidence, not from planned source or documentation.",
+    "Preserve public APIs, ABIs, serialized formats, deterministic behavior, resource bounds and security boundaries.",
+    "Do not add a new language or runtime dependency solely to make repositories look uniform.",
+    "Do not run repository-wide formatting or mass-renaming as a side effect of a focused integration change.",
+    "Kaskad remains mathematics-first and Kungen remains a handbook; neither acquires an artificial runtime dependency on Reaper.",
+    "VentuSample remains the owner of audio/DSP behavior; new feature implementation must not introduce Python as a product implementation language."
+  ],
+  "repositories": [
+    {
+      "id": "reaper",
+      "repository": "Ivan-VHS/Reaper",
+      "role": "language_and_contract_authority",
+      "integration_mode": "canonical_owner",
+      "maturity": "canonical",
+      "reaper_relationship": "Owns Reaper language semantics, compiler policy, shared typed contracts, effect/capability admission and orchestration.",
+      "local_authority": [
+        "backend/federation.v1.rpr",
+        ".architecture/backend-federation.v1.json",
+        "docs/IVAN_VHS_CODE_STYLE.md"
+      ],
+      "primary_stack": "Reaper .rpr; reference runtime and native C17 track",
+      "runtime_boundary": "Reaper is the canonical source-language and policy owner; language and backend maturity remain feature-evidence-gated."
+    },
+    {
+      "id": "pytyliki",
+      "repository": "Ivan-VHS/Pytyliki",
+      "role": "native_mechanism_provider",
+      "integration_mode": "backend_federation",
+      "maturity": "tested_path",
+      "reaper_relationship": "Provides bounded native mechanisms through explicit C ABI or DABI64 adapters; Reaper owns domain semantics and admission.",
+      "local_authority": [
+        ".architecture/reaper-backend-binding.v1.json",
+        "docs/REAPER_BACKEND_BINDING_V1.md"
+      ],
+      "primary_stack": "Pytyliki language direction with the existing C11 native core",
+      "runtime_boundary": "Only capabilities backed by the specific adapter and tests are available; no implicit host or device authority."
+    },
+    {
+      "id": "dak",
+      "repository": "Ivan-VHS/DAK",
+      "role": "duck_os_runtime",
+      "integration_mode": "backend_federation",
+      "maturity": "tested_path",
+      "reaper_relationship": "Consumes Reaper-authored service contracts; Duck owns OS lifecycle, IPC, VFS and storage policy; Pytyliki owns delegated native mechanisms.",
+      "local_authority": [
+        ".architecture/reaper-backend-binding.v1.json",
+        "docs/REAPER_BACKEND_BINDING_V1.md"
+      ],
+      "primary_stack": "Reaper system contracts with existing C, C++ and assembly bootstrap layers",
+      "runtime_boundary": "A contract or supervisor policy is not proof of a running scheduler, durable storage or privileged device operation."
+    },
+    {
+      "id": "oplague",
+      "repository": "Ivan-VHS/OPlague",
+      "role": "device_evidence_workbench",
+      "integration_mode": "backend_federation",
+      "maturity": "tested_path",
+      "reaper_relationship": "Consumes shared Reaper policy and typed FFI contracts; owns read-only device/package evidence and explicitly approved reversible local transactions.",
+      "local_authority": [
+        ".architecture/reaper-backend-binding.v1.json",
+        "docs/REAPER_BACKEND_BINDING_V1.md"
+      ],
+      "primary_stack": "OPL and OPLAG domain surfaces with existing host adapters",
+      "runtime_boundary": "Inspection is read-only by default; metadata does not authorize driver, firmware, device or package mutation."
+    },
+    {
+      "id": "ventusample",
+      "repository": "Ivan-VHS/VentuSample",
+      "role": "offline_audio_workbench",
+      "integration_mode": "backend_federation",
+      "maturity": "tested_path",
+      "reaper_relationship": "Consumes Reaper orchestration contracts while owning DSP graphs, offline rendering, presets and audio-domain behavior.",
+      "local_authority": [
+        ".architecture/reaper-backend-binding.v1.json",
+        "docs/REAPER_BACKEND_BINDING_V1.md",
+        "integrations/reaper/audio_contract.rpr"
+      ],
+      "primary_stack": "VENTU domain with the existing C++20 DSP implementation",
+      "runtime_boundary": "The current boundary is offline audio processing; real-time callbacks must remain isolated from storage, UI, blocking locks and unbounded work."
+    },
+    {
+      "id": "kaskad",
+      "repository": "Ivan-VHS/Kaskad",
+      "role": "mathematical_research_support",
+      "integration_mode": "optional_research_support",
+      "maturity": "optional_not_enabled",
+      "reaper_relationship": "May use Reaper for optional typed-record checks and reproducible report assembly; Kaskad owns all mathematical definitions, proofs, claims and epistemic status.",
+      "local_authority": [
+        ".architecture/reaper-backend-binding.v1.json",
+        "docs/REAPER_BACKEND_BINDING_V1.md",
+        "docs/STRUCTURAL_AND_FACTUAL_ENGINEERING_STANDARD.md"
+      ],
+      "primary_stack": "Mathematical source corpus and structured research records",
+      "runtime_boundary": "No mandatory Reaper, native ABI, build, network or third-language runtime dependency; computation never upgrades a conjecture to a theorem."
+    },
+    {
+      "id": "ynifed",
+      "repository": "Ivan-VHS/Ynifed",
+      "role": "decision_context_and_federation_archive",
+      "integration_mode": "source_contracts",
+      "maturity": "source_only",
+      "reaper_relationship": "Reaper owns general language and federation policy; Ynifed owns decision snapshots, YNI manifest semantics, provenance, archive lifecycle and read-only impact traces.",
+      "local_authority": [
+        ".architecture/reaper-integration-profile.v1.json",
+        "docs/REAPER_INTEGRATION_BOUNDARY_V1.md",
+        ".vhs/workstream-map.v1.json",
+        "AGENTS.md",
+        "src/**/*.rpr",
+        "tests/reaper_contracts.rpr"
+      ],
+      "primary_stack": "Reaper source-level contracts, bounded YNI C11 front end and documented host-I/O compatibility adapter",
+      "runtime_boundary": "Reaper source artifacts are not treated as executable unless the pinned Reaper parser/runtime check actually runs; Ynifed is not a fifth general-purpose language."
+    },
+    {
+      "id": "memento",
+      "repository": "Ivan-VHS/MEMENTO",
+      "role": "local_first_workspace",
+      "integration_mode": "source_contracts",
+      "maturity": "source_only",
+      "reaper_relationship": "Uses Reaper source-level contracts for policy and workflow semantics; MEMENTO owns RIFT domain state, persistence, undo and presentation behavior.",
+      "local_authority": [
+        ".architecture/reaper-integration-profile.v1.json",
+        "docs/REAPER_INTEGRATION_BOUNDARY_V1.md",
+        "AGENTS.md",
+        "rift/*.rpr",
+        "tests/rift_contract_checks.rpr"
+      ],
+      "primary_stack": "C++/Qt desktop application, native RIFT core and Reaper .rpr contract sources",
+      "runtime_boundary": "A source-level .rpr contract or repository-layout gate does not establish a production Reaper runtime dependency."
+    },
+    {
+      "id": "sam",
+      "repository": "Ivan-VHS/SAM",
+      "role": "merge_control_plane",
+      "integration_mode": "policy_conformance",
+      "maturity": "ci_conformance",
+      "reaper_relationship": "Uses Reaper as the canonical readable policy source and CI conformance runtime; SAM owns merge eligibility, queue planning, receipts and the GitHub auto-merge actuator.",
+      "local_authority": [
+        ".architecture/reaper-integration-profile.v1.json",
+        "docs/REAPER_INTEGRATION_BOUNDARY_V1.md",
+        "policy/merge_queue_policy.rpr",
+        "contracts/merge_gate.v1.json",
+        ".github/workflows/polyglot-contracts.yml"
+      ],
+      "primary_stack": "Polyglot policy adapters with one versioned merge-gate contract and Reaper-authored policy",
+      "runtime_boundary": "Reaper is a CI/reference-runtime dependency, not a required production merge-worker runtime; only the GitHub actuator requests auto-merge."
+    },
+    {
+      "id": "kungen",
+      "repository": "Ivan-VHS/Kungen",
+      "role": "martial_arts_handbook",
+      "integration_mode": "documentation_governance",
+      "maturity": "documentation_only",
+      "reaper_relationship": "Uses the shared code and repository governance standard for technical assets only; Kungen's curriculum, historical sources and practice guidance remain Kungen-owned.",
+      "local_authority": [
+        ".architecture/reaper-integration-profile.v1.json",
+        "docs/REAPER_INTEGRATION_BOUNDARY_V1.md",
+        "docs/reference/practitioner-standard.md",
+        "docs/UNIFIED_DOCUMENTATION_STANDARD.md",
+        ".github/workflows/validate-docs.yml"
+      ],
+      "primary_stack": "Markdown/MkDocs content with limited website and validation tooling",
+      "runtime_boundary": "No Reaper runtime, language or backend dependency is appropriate for the handbook; do not invent one for portfolio uniformity."
+    }
+  ]
+}
