@@ -1,0 +1,69 @@
+# QI Mastery v1 reference-runtime smoke tests.
+# Run from the repository root with: python -m reaper tests/qi_mastery_smoke.rpr
+
+import "../frameworks/qi_mastery.rpr" as qi
+
+make balanced_profile := [
+    [80, 70, 90, 80, 85, 75, 90],
+    [10, 20, 0, 10]
+]
+
+assert(qi["qi_profile_valid"](balanced_profile), "valid mastery profile")
+make mastery := qi["qi_derive_force"](balanced_profile)
+assert(mastery[0], "mastery derivation succeeds")
+assert(mastery[1] == 82, "weighted raw mastery")
+assert(mastery[2] == 100, "complete evidence confidence")
+assert(mastery[3] == 82, "effective mastery")
+assert(mastery[4] == "master", "mastery tier")
+
+make names := qi["qi_domain_names"]()
+assert(size(names) == 7, "seven mastery domains")
+assert(names[0] == "syntax", "domain ordering")
+assert(names[6] == "stewardship", "final domain")
+
+make cost := qi["qi_action_cost"]("synthesize", 5)
+assert(cost[0] and cost[1] == 25, "maximum synthesis cost")
+make unknown_cost := qi["qi_action_cost"]("duel", 2)
+assert(not unknown_cost[0], "unknown action rejected")
+make bad_complexity := qi["qi_action_cost"]("inspect", 6)
+assert(not bad_complexity[0], "complexity ceiling enforced")
+
+make deduction := qi["qi_deduct_force"](30, "compose", 3)
+assert(deduction[0], "deduction admitted")
+assert(deduction[1] == 24 and deduction[2] == 6, "reserve deduction arithmetic")
+
+make denied_deduction := qi["qi_deduct_force"](5, "synthesize", 5)
+assert(not denied_deduction[0], "insufficient reserve rejected")
+assert(denied_deduction[1] == 5, "denial preserves reserve")
+
+make recovery := qi["qi_restore_force"](97, 3)
+assert(recovery[0], "verified recovery admitted")
+assert(recovery[1] == 100 and recovery[2] == 3, "recovery is capped")
+
+make admitted := qi["qi_capability_gate"](balanced_profile, "synthesize", 5, 30)
+assert(admitted[0], "master profile admitted")
+assert(admitted[1] == 60 and admitted[2] == 82, "gate reports mastery threshold")
+assert(admitted[3] == 25 and admitted[4] == 5, "gate reports cost and remainder")
+
+make reserve_denial := qi["qi_capability_gate"](balanced_profile, "refactor", 5, 10)
+assert(not reserve_denial[0], "gate rejects insufficient reserve")
+assert(reserve_denial[5] == "reserve-insufficient", "gate denial reason")
+
+make unsupported_action := qi["qi_capability_gate"](balanced_profile, "spar", 1, 100)
+assert(not unsupported_action[0], "gate rejects unknown action")
+
+make empty_profile := [[0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0]]
+make unproven := qi["qi_derive_force"](empty_profile)
+assert(unproven[0] and unproven[2] == 0, "no evidence means no confidence")
+assert(unproven[3] == 0 and unproven[4] == "seed", "unproven mastery remains at seed")
+
+make invalid_reviews := [[70, 70, 70, 70, 70, 70, 70], [2, 2, 0, 3]]
+assert(not qi["qi_profile_valid"](invalid_reviews), "reviews cannot exceed artifacts")
+make invalid_domain := [[70, 70, 70, 70, 101, 70, 70], [2, 2, 0, 2]]
+assert(not qi["qi_profile_valid"](invalid_domain), "domain score ceiling enforced")
+
+make summary := qi["qi_profile_summary"](balanced_profile)
+assert(summary[0] and summary[1] == "reaper.qi-mastery", "profile summary identity")
+assert(summary[7] == 82 and summary[8] == "master", "profile summary values")
+
+emit "REAPER_QI_MASTERY_V1:PASS"
