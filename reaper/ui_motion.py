@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 import json
+import math
 import os
 from pathlib import Path
 import tkinter as tk
@@ -31,6 +32,27 @@ class MotionPreferences:
     stiffness: int = 240
     damping: int = 22
     stagger_ms: int = 55
+
+
+def build_motion_preferences(
+    reduce_motion: bool,
+    eco_visuals: bool,
+    motion_mode: str,
+    stiffness: int,
+    damping: int,
+    stagger_ms: int,
+) -> MotionPreferences:
+    """Build a complete, bounded preference record for Reaper Studio."""
+    mode = motion_mode if motion_mode in {"normal", "expressive", "reduced"} else "normal"
+    return MotionPreferences(
+        reduce_motion=bool(reduce_motion),
+        eco_visuals=bool(eco_visuals),
+        sync_to_bpm=False,
+        motion_mode=mode,
+        stiffness=max(80, min(520, int(stiffness))),
+        damping=max(6, min(50, int(damping))),
+        stagger_ms=max(0, min(180, int(stagger_ms))),
+    )
 
 
 def ease_out(progress: float) -> float:
@@ -238,8 +260,8 @@ class DraperyAccent(tk.Canvas):
         )
 
 
-class MotionController:
-    """Runs short, non-blocking Tk window feedback without touching worker timing."""
+class Spring1D:
+    """Bounded spring integrator used by non-blocking Tk window feedback."""
 
     def __init__(
         self, initial: float = 0.0, stiffness: float = 240.0,
@@ -340,6 +362,7 @@ class MotionController:
             return
         progress = min(1.0, elapsed_ms / max(1, self.duration_ms))
         try:
+            alpha = 0.94 + 0.06 * ease_out(progress)
             self.root.attributes("-alpha", alpha)
         except (tk.TclError, TypeError):
             self._enabled = False

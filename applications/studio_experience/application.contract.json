@@ -9,7 +9,9 @@
     "domain.rpr",
     "backend.rpr",
     "main.rpr",
-    "checks.rpr"
+    "checks.rpr",
+    "application_shell.rpr",
+    "application_shell_checks.rpr"
   ],
   "maturity": "foundation",
   "executable_scope": [

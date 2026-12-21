@@ -14,10 +14,34 @@ class FormatterTests(unittest.TestCase):
         source = 'craft show() {\n emit "{"\n}\n'
         self.assertEqual(format_document(source), 'craft show() {\n    emit "{"\n}\n')
 
-    def test_preserves_blank_lines_and_adds_final_newline(self):
-        self.assertEqual(format_document("craft run() {\n\n emit 1\n}"), "craft run() {\n\n    emit 1\n}\n")
+    def test_preserves_one_blank_line_in_default_profile(self):
+        source = "craft run() {\n\n emit 1\n}"
+        self.assertEqual(format_document(source), "craft run() {\n\n    emit 1\n}\n")
 
-    def test_rejects_invalid_width_and_oversized_documents(self):
+    def test_profiles_control_visual_density(self):
+        source = "craft run() {\n emit 1\n\n\n emit 2\n}"
+        self.assertEqual(
+            format_document(source, style="minimal"),
+            "craft run() {\n  emit 1\n\n  emit 2\n}\n",
+        )
+        self.assertEqual(
+            format_document(source, style="compact"),
+            "craft run() {\n  emit 1\n  emit 2\n}\n",
+        )
+        self.assertEqual(
+            format_document(source, style="expressive"),
+            "craft run() {\n    emit 1\n\n\n    emit 2\n}\n",
+        )
+
+    def test_explicit_indent_width_overrides_profile(self):
+        self.assertEqual(
+            format_document("craft run() {\n emit 1\n}", style="minimal", indent_width=4),
+            "craft run() {\n    emit 1\n}\n",
+        )
+
+    def test_rejects_unknown_style_width_and_oversized_documents(self):
+        with self.assertRaises(ValueError):
+            format_document("emit 1", style="not-a-style")
         with self.assertRaises(ValueError):
             format_document("emit 1", indent_width=0)
         with self.assertRaises(ValueError):
