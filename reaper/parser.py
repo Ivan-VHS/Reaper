@@ -13,7 +13,8 @@ from .source_profile import localize_parse_message, span_for_token
 
 # Keep recursive-descent work bounded before Python's own recursion ceiling.
 MAX_BLOCK_DEPTH = 128
-MAX_EXPRESSION_DEPTH = 256
+MAX_EXPRESSION_DEPTH = 128
+MAX_PATTERN_DEPTH = 128
 
 
 @dataclass(slots=True)
@@ -73,6 +74,7 @@ class Parser:
         self.current = 0
         self._expression_depth = 0
         self._block_depth = 0
+        self._pattern_depth = 0
         self.loop_depth = 0
 
     def parse(self) -> Node:
@@ -137,24 +139,17 @@ class Parser:
             token = self._previous()
             specifier = self._consume("STRING", "expected a quoted Reaper module path after 'import'")
             alias = None
-
             if self._match("AS"):
-                alias = self._consume(
-                    "IDENT",
-                    "expected an import alias after 'as'",
-                ).value
-
+                alias = self._consume("IDENT", "expected an import alias after 'as'").value
             return Node("import", token, value=(specifier.value, alias))
 
         if self._match("EXPORT"):
             token = self._previous()
-
             if self._check("MAKE") or self._check("VARY") or self._check("CRAFT"):
                 declaration = self._statement()
                 if declaration.kind not in {"declare", "function"}:
                     raise self._error(token, "inline export must declare a name or craft")
                 return Node("export", token, children=[declaration])
-
             name = self._consume("IDENT", "expected a name after 'export'")
             return Node("export", token, value=name.value)
 
@@ -163,10 +158,14 @@ class Parser:
             name = self._consume("IDENT", "expected a name after declaration")
             declared_type = None
             if self._match(":"):
-                declared_type = self._consume("IDENT", "expected a fixed-width type after ':'").value
+                declared_type = self._type_expression()
             self._consume(":=", "expected ':=' after the name or type annotation")
             value = self._expression()
-            return Node("declare", declaration, value=(name.value, declaration.kind == "VARY"), children=[value])
+            return Node(
+                "declare", declaration,
+                value=(name.value, declaration.kind == "VARY", declared_type),
+                children=[value],
+            )
         if self._match("REG"):
             declaration = self._previous()
             name = self._consume("IDENT", "expected a register name after 'reg'")
@@ -176,14 +175,11 @@ class Parser:
             token = self._previous()
             name = self._consume("IDENT", "expected a mutable name after 'change'")
             self._consume(":=", "expected ':=' after the name")
-            value = self._expression()
-
-            return Node("change", token, value=name.value, children=[value])
+            return Node("change", token, value=name.value, children=[self._expression()])
 
         if self._match("EMIT"):
             token = self._previous()
             return Node("emit", token, children=[self._expression()])
-
         if self._match("YIELD"):
             token = self._previous()
             if self._check("NEWLINE") or self._check(";") or self._check("}") or self._check("EOF"):
@@ -194,6 +190,17 @@ class Parser:
             if self._check("NEWLINE") or self._check(";") or self._check("}") or self._check("EOF"):
                 raise self._error(token, "expected a value after 'throw'")
             return Node("throw", token, children=[self._expression()])
+        if self._match("LET"):
+            token = self._previous()
+            pattern = self._pattern()
+            self._consume(":=", "expected ':=' after let pattern")
+            value = self._expression()
+            if not self._match("ELSE"):
+                raise self._error(self._peek(), "let pattern binding requires an 'else' fallback block")
+            fallback = self._block()
+            return Node("let_else", token, value=pattern, children=[value, fallback])
+        if self._match("MATCH"):
+            return self._match_statement(self._previous())
         if self._match("CRAFT", "SCENARIO"):
             return self._function_declaration(self._previous())
         if self._match("CONTINUE"):
@@ -203,10 +210,8 @@ class Parser:
             return Node("continue", token)
         if self._match("WHEN"):
             return self._when(self._previous())
-
         if self._match("EACH"):
             return self._each(self._previous())
-
         if self._match("LOOP"):
             token = self._previous()
             self._consume("WHILE", "expected 'while' after 'loop'")
@@ -219,6 +224,7 @@ class Parser:
             return Node("while", token, children=[condition, body])
         if self._match("ATTEMPT"):
             return self._attempt(self._previous())
+
         expression = self._expression()
         return Node("expression", expression.token, children=[expression])
 
@@ -241,6 +247,33 @@ class Parser:
         return Node("match", token, children=[subject, *cases])
 
     def _pattern(self) -> Any:
+        if self._pattern_depth >= MAX_PATTERN_DEPTH:
+            raise self._error(
+                self._peek(), f"pattern nesting limit ({MAX_PATTERN_DEPTH}) exceeded"
+            )
+        self._pattern_depth += 1
+        try:
+            pattern = self._pattern_inner()
+            names = self._pattern_names(pattern)
+            if len(names) != len(set(names)):
+                raise self._error(self._previous(), "pattern binding names must be unique")
+            return pattern
+        finally:
+            self._pattern_depth -= 1
+
+    def _pattern_names(self, pattern: Any) -> list[str]:
+        if not isinstance(pattern, tuple) or not pattern:
+            return []
+        if pattern[0] == "bind":
+            return [pattern[1]]
+        if pattern[0] in {"list", "variant"}:
+            values = pattern[1] if pattern[0] == "list" else pattern[2]
+            return [name for item in values for name in self._pattern_names(item)]
+        if pattern[0] == "map":
+            return [name for _key, item in pattern[1] for name in self._pattern_names(item)]
+        return []
+
+    def _pattern_inner(self) -> Any:
         if self._match("NUMBER"):
             token = self._previous()
             return ("literal", float(token.value) if "." in token.value else int(token.value))
@@ -258,6 +291,8 @@ class Parser:
             name = self._previous().value
             if name == "_":
                 return ("wildcard",)
+            if name == "None":
+                return ("variant", "None", ())
             if self._match("("):
                 items = []
                 self._skip_newlines()
@@ -388,23 +423,21 @@ class Parser:
 
         name = self._consume("IDENT", "expected a type name")
         type_name = name.value
-        arguments: list[str] = []
         if self._match("<"):
+            arguments: list[str] = []
             self._skip_newlines()
             if self._check(">"):
                 raise self._error(self._peek(), "generic type arguments cannot be empty")
             while True:
                 arguments.append(self._type_expression())
                 self._skip_newlines()
-                if not self._match(",", ";"):
+                if not self._match(","):
                     break
                 self._skip_newlines()
             self._consume(">", "expected '>' after generic type arguments")
-
-        if arguments:
             type_name = f"{type_name}<{', '.join(arguments)}>"
         if borrowed:
-            type_name = ("&mut " if mutable_borrow else "&") + type_name
+            return f"&{'mut ' if mutable_borrow else ''}{type_name}"
         return type_name
 
     def _when(self, token: Token) -> Node:
@@ -438,14 +471,24 @@ class Parser:
             self.loop_depth -= 1
         return Node("each", token, value=name.value, children=[iterable, body])
 
+    def _block(self) -> Node:
+        if self._block_depth >= MAX_BLOCK_DEPTH:
+            raise self._error(self._peek(), f"block nesting limit ({MAX_BLOCK_DEPTH}) exceeded")
+        self._block_depth += 1
+        try:
+            self._consume("{", "expected '{' to start a block")
+            statements = self._parse_statements("}")
+            closing = self._consume("}", "expected '}' after block")
+            return Node("block", closing, children=statements, end_token=closing)
+        finally:
+            self._block_depth -= 1
+
     def _attempt(self, token: Token) -> Node:
         body = self._block()
-        recover_name: str | None = None
-        recover_block: Node | None = None
-        final_block: Node | None = None
+        recover_name = "failure"
+        recover = None
+        final_block = None
 
-        # Clause lookahead may cross newlines, but a missing clause must leave
-        # the newline for the enclosing statement parser.
         boundary = self.current
         self._skip_newlines()
         if self._match("RECOVER"):
@@ -455,6 +498,7 @@ class Parser:
             recover_block = self._block()
             boundary = self.current
 
+        boundary = self.current
         self._skip_newlines()
         if self._match("FINALLY"):
             final_block = self._block()
@@ -478,26 +522,6 @@ class Parser:
             value=(recover_name, recover_block is not None, final_block is not None),
             children=children,
         )
-
-    def _block(self) -> Node:
-        if self._block_depth >= MAX_BLOCK_DEPTH:
-            raise self._error(self._peek(), f"block nesting limit ({MAX_BLOCK_DEPTH}) exceeded")
-        self._block_depth += 1
-        try:
-            opening = self._consume("{", "expected '{' to start a block")
-            statements = self._parse_statements("}")
-            closing = self._consume("}", "expected '}' after block")
-            # Keep the closing-brace token convention while preserving the full block range.
-            return Node(
-                "block",
-                closing,
-                children=statements,
-                end_token=closing,
-                span=SourceSpan.cover(opening.span, closing.span),
-                start_token=opening,
-            )
-        finally:
-            self._block_depth -= 1
 
     def _expression(self, minimum: int = 1) -> Node:
         if self._expression_depth >= MAX_EXPRESSION_DEPTH:
