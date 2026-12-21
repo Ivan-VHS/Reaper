@@ -35,13 +35,14 @@ The project is actively evolving. The distinctions below matter when choosing Re
 
 | Component | Current scope | Status and boundary |
 |---|---|---|
-| Language definition, lexer/parser and reference execution | Implemented language slice documented by the Semantic Core | The specification and conformance corpus are normative |
-| CLI and REPL | Available reference/developer tools | Verify the exact feature coverage before relying on a particular construct |
-| Static type analysis | Conservative checks for supported expressions, operators, bindings, indexes and call arity | Partial; static analysis is not a proof of program correctness |
-| Studio, LSP and DAP | Editor, diagnostics and debugger foundations | Partial; not every IDE or language-service feature is complete |
-| Native C17 compiler path | Typed IR and a limited AOT subset | Partial; not a full interpreter or general machine-code backend |
-| VOLT//15 | Fifteen native handlers and an intrinsic-gated runtime ABI | A native backend slice, not general .rpr source lowering |
-| Privileged hardware services | Versioned contracts and reference models | No complete privileged runtime or target-qualified hardware backend is implied |
+| Lexer, parser and semantic checks | Frontend for the supported language slice | Defined by semantic tests and conformance cases |
+| Python runtime | Reference execution semantics | Primary behavioral reference |
+| CLI and REPL | Check, run, inspect and report | Python package entry points |
+| Reaper Studio | Tk desktop IDE for .rpr and .ka | IDE availability does not imply backend parity |
+| LSP and DAP | Editor protocol services | Capabilities are tracked separately |
+| Native C17 compiler | Checked IR and limited lowering path | Partial; not full language, ABI or runtime parity |
+| Direct x86-64 Typed IR backend | Experimental verified Typed IR v1 to ELF64 ET_REL machine-code slice | One parameter-free function/one block with i64/u32 operations; no general source AOT or DAK DABI64 parity |
+| VOLT//15 backend | Intrinsic-gated native subset | Not a general-purpose native backend |
 
 The Python tree-walk runtime is retained as a temporary compatibility implementation and differential reference. It is not the normative definition of Reaper and should not be mistaken for the final production runtime. Native implementations must establish compatibility with tests rather than inherit it by assertion.
 

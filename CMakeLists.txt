@@ -169,14 +169,28 @@ endforeach()
 add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
 target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-add_library(reaper_prism_runtime STATIC src/prism_runtime.c)
-target_include_directories(reaper_prism_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-set_target_properties(reaper_prism_runtime PROPERTIES POSITION_INDEPENDENT_CODE ON)
+# Direct x86-64 machine-code backend consumes only verified Canonical Typed IR.
+# The existing ELF writer is shared by this backend and future target emitters.
+add_library(reaper_elf64_writer STATIC src/elf64.c)
+target_include_directories(reaper_elf64_writer PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(MSVC)
-    target_compile_options(reaper_prism_runtime PRIVATE /W4)
+    target_compile_options(reaper_elf64_writer PRIVATE /W4)
 else()
-    target_compile_options(reaper_prism_runtime PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    target_compile_options(reaper_elf64_writer PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
+
+add_library(reaper_native_x86_64_backend STATIC src/native_x86_64_backend.c)
+target_include_directories(reaper_native_x86_64_backend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_native_x86_64_backend PUBLIC
+    reaper_typed_ir_backend
+    reaper_elf64_writer
+)
+if(MSVC)
+    target_compile_options(reaper_native_x86_64_backend PRIVATE /W4)
+else()
+    target_compile_options(reaper_native_x86_64_backend PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 
 # Strict, statically typed C17 representations for fixed domain contracts.
 add_library(reaper_strict_types_v1 STATIC src/strict_types_v1.c)
@@ -658,6 +672,31 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-typed-ir-tests PRIVATE reaper_typed_ir)
  reaper_enable_native_test_assertions(reaper-typed-ir-tests)
  add_test(NAME native-typed-ir COMMAND reaper-typed-ir-tests)
+
+ set(REAPER_NATIVE_X64_FIXTURE_DIR "${CMAKE_CURRENT_BINARY_DIR}/native-x86-64-fixtures")
+ file(MAKE_DIRECTORY "${REAPER_NATIVE_X64_FIXTURE_DIR}")
+ add_executable(reaper-native-x86-64-backend-tests
+  tests/test_native_x86_64_backend.c
+ )
+ target_link_libraries(reaper-native-x86-64-backend-tests PRIVATE reaper_native_x86_64_backend)
+ target_compile_definitions(reaper-native-x86-64-backend-tests PRIVATE
+  REAPER_NATIVE_X64_FIXTURE_DIR="${REAPER_NATIVE_X64_FIXTURE_DIR}"
+ )
+ reaper_enable_native_test_assertions(reaper-native-x86-64-backend-tests)
+ add_test(NAME native-x86-64-typed-ir-elf64 COMMAND reaper-native-x86-64-backend-tests)
+
+ find_package(Python3 COMPONENTS Interpreter QUIET)
+ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND Python3_Interpreter_FOUND)
+  add_test(NAME native-x86-64-generated-code-execution
+   COMMAND ${Python3_EXECUTABLE}
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_native_x86_64_backend.py"
+    "${CMAKE_C_COMPILER}"
+    "${REAPER_NATIVE_X64_FIXTURE_DIR}"
+  )
+  set_tests_properties(native-x86-64-generated-code-execution PROPERTIES
+   DEPENDS native-x86-64-typed-ir-elf64
+  )
+ endif()
 
  add_executable(reaper-typed-ir-backend-tests
   tests/test_typed_ir_backend.c
