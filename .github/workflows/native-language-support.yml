@@ -1,0 +1,29 @@
+name: Native language support
+
+on:
+  pull_request:
+    paths:
+      - "native/embedded/**"
+      - "docs/NATIVE_LANGUAGE_SUPPORT_V1.md"
+      - ".vhs/tasks/native-language-support-v1.json"
+      - ".github/workflows/native-language-support.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  native-bridge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.0"
+      - name: Configure C17 and x86-64 Assembly bridge
+        run: cmake -S native/embedded -B build/native-embedded -DCMAKE_BUILD_TYPE=Release
+      - name: Build freestanding native library and regression executable
+        run: cmake --build build/native-embedded --parallel
+      - name: Run C and Assembly boundary tests
+        run: ctest --test-dir build/native-embedded --output-on-failure
+      - name: Run Swift adapter tests
+        run: swift test --package-path native/embedded
