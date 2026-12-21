@@ -100,6 +100,6 @@ The system is a deliberate evolution of useful interface ideas, not a period cos
 - New graphics must be local, deterministic and free of remote font, image or script dependencies.
 
 
-## Warm Atelier material profile (2026-12)
+## Retro-Future Luxury shell integration
 
-The cross-project Warm Atelier profile is specified in [WARM_ATELIER_VISUAL_SYSTEM_V1.md](WARM_ATELIER_VISUAL_SYSTEM_V1.md). It adds a shared warm-neutral material language—linen, champagne, espresso, cocoa and restrained clay/burgundy accents—without flattening product-specific identity or semantic status colors. Adopt it through each product's canonical theme source and native toolkit adapter; CSS is not a runtime dependency for native surfaces. The reference photograph informs material and color only, not literal background imagery.
+The shared [Retro-Future Luxury UI Standard v1](RETRO_FUTURE_LUXURY_UI_STANDARD_V1.md) applies to Reaper's Studio/Kontexa shell only as a presentation layer. Reaper's established lime/mineral/violet brand, compiler/editor syntax colors and Infernal visual vocabulary remain intact. Titanium/graphite frame tokens and Symbian/Pocket PC-style direct command navigation provide orientation; XP-like depth is limited to chrome and active controls. Source text, diagnostics, build output and terminal content remain opaque and unblurred.

@@ -11,6 +11,9 @@
       "include": "#numbers"
     },
     {
+      "include": "#directives"
+    },
+    {
       "include": "#keywords"
     },
     {
@@ -25,7 +28,7 @@
       "patterns": [
         {
           "name": "comment.line.number-sign.ka",
-          "match": "#.*$"
+          "match": "#[^\\n]*"
         }
       ]
     },
@@ -48,7 +51,15 @@
       "patterns": [
         {
           "name": "constant.numeric.ka",
-          "match": "\\b[0-9]+(\\.[0-9]+)?\\b"
+          "match": "\\b[0-9]+(?:\\.[0-9]+)?\\b"
+        }
+      ]
+    },
+    "directives": {
+      "patterns": [
+        {
+          "name": "keyword.control.directive.ka",
+          "match": "^\\s*@(?:use|locale|mode)\\b.*$"
         }
       ]
     },
@@ -56,7 +67,7 @@
       "patterns": [
         {
           "name": "keyword.control.ka",
-          "match": "\\b(експортувати|надрукувати|імпортувати|продовжити|повернути|otherwise|створити|continue|comptime|requires|змінити|оновити|функція|вивести|експорт|nothing|ensures|змінна|інакше|істина|нічого|імпорт|change|import|export|module|struct|return|region|signal|unsafe|extern|нехай|кожен|craft|yield|while|false|trait|const|match|arena|async|await|where|break|defer|якщо|цикл|поки|хиба|make|vary|emit|when|each|loop|true|enum|impl|type|else|test|drop|для|або|and|not|pub|let|mut|raw|for|не|як|in|or|as|fn|if|у|в|і)\\b"
+          "match": "(?<![\\p{L}\\p{N}_])(?:нехай|змінна|змінити|функція|повернути|вивести|якщо|інакше|кожен|у|в|цикл|поки|істина|хиба|нічого|і|або|не|імпорт|експорт|як|make|vary|change|craft|yield|emit|when|otherwise|each|in|loop|while|true|false|nothing|and|or|not|import|export|as)(?![\\p{L}\\p{N}_])"
         }
       ]
     },
@@ -64,7 +75,7 @@
       "patterns": [
         {
           "name": "storage.type.ka",
-          "match": "\\b(i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|bool|string|unit|option|result)\\b"
+          "match": "\\b(Int|Float|Bool|Text|List|Map|Option|Result)\\b"
         }
       ]
     },
@@ -72,7 +83,7 @@
       "patterns": [
         {
           "name": "keyword.operator.ka",
-          "match": "(::|\\?\\?|\\+%|\\+\\||->|:=|==|!=|<=|>=|&&|\\|\\||[+*/%=<>!-])"
+          "match": "(::|:=|==|!=|<=|>=|\\+\\+|->|&&|\\|\\||[+*/%=<>!-])"
         }
       ]
     }

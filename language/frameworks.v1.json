@@ -58,7 +58,7 @@
   "frameworks": [
     {
       "id": "codex-no",
-      "name": "CodexNo",
+      "name": "VHS Forge",
       "domain": "Compiler and language feature catalog",
       "feature_key": "RPR-FWK-001",
       "source_module": "examples/frameworks/modules/codex_no.rpr",

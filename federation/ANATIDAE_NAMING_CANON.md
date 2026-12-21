@@ -8,13 +8,13 @@
 
 The Anatidae vocabulary gives the product family a recognizable, friendly identity without turning engineering software into a novelty interface. The bird and waterfowl language is a restrained presentation layer: it may help name onboarding, optional assistance, overview surfaces and small decorative details. It must never obscure what a control does or weaken technical precision.
 
-The formal umbrella is **Anatidae**. Existing application names remain canonical and unchanged: **Pytyliki**, **Reaper**, **OPlague** and **VentuSample**.
+The formal presentation vocabulary is **Anatidae**; it is not a product-name authority. Canonical product spellings are governed by [Ivan-VHS Product Naming Standard](../docs/PRODUCT_NAMING_STANDARD.md). Existing application names remain canonical and unchanged: **Pytyliki**, **Reaper**, **OPlague** and **VentuSample**.
 
 ## 2. Normalized vocabulary
 
 Repeated entries in the source list are intentionally normalized here; spelling variants are preserved as distinct forms where supplied.
 
-### DAK and dakling family
+### Friendly-guide and onboarding vocabulary
 Утёнок · Утка · Утёныш · Утеночек · Уточка · Уточёнок · Утёночек · Утеныш · Утёнушка · Утюша · Утя · Утюня · Утюняш · Утюняшка · Утяшка
 
 ### Quack and waterfowl family

@@ -1,0 +1,156 @@
+# Reaper-authored minimal static ELF64 ET_EXEC writer v1.
+# Consumes NATIVE_CODE_ARTIFACT_V1 from native_aot_x86_64_lir.rpr.
+# Emits a Linux x86-64 static image with one RX PT_LOAD segment and no
+# dynamic interpreter, external relocations, section table or host linker.
+
+import "native_aot_x86_64.rpr"
+
+export craft aot_x64_elf_error(code, message) {
+    yield ["ERR", code, message]
+}
+
+export craft aot_x64_elf_encode_fields(initial_bytes, fields) {
+    vary output := initial_bytes
+    each field in fields {
+        when size(field) != 2 {
+            yield aot_x64_elf_error("RPR-AOT-ELF-0001", "ELF field must contain a value and byte width")
+        }
+        make encoded := aot_x64_little_endian(field[0], field[1])
+        when encoded[0] != "OK" {
+            yield aot_x64_elf_error("RPR-AOT-ELF-0002", encoded[2])
+        }
+        change output := aot_x64_extend(output, encoded[1])
+    }
+    yield ["OK", output]
+}
+
+export craft aot_x64_elf_pad(bytes, target_size) {
+    when target_size < size(bytes) or target_size > 16777216 {
+        yield aot_x64_elf_error("RPR-AOT-ELF-0003", "ELF padding target is outside the bounded image range")
+    }
+    vary output := bytes
+    loop while size(output) < target_size {
+        change output := push(output, 0)
+    }
+    yield ["OK", output]
+}
+
+export craft aot_x64_elf_validate_code_artifact(artifact) {
+    when size(artifact) != 9 or artifact[0] != "NATIVE_CODE_ARTIFACT_V1" {
+        yield aot_x64_elf_error("RPR-AOT-ELF-0004", "expected NATIVE_CODE_ARTIFACT_V1")
+    }
+    when artifact[3] != "LINUX_X86_64" or artifact[4] != "REAPER_X64_STATUS_RDX_VALUE_RAX_V1" {
+        yield aot_x64_elf_error("RPR-AOT-ELF-0005", "code artifact target or result ABI does not match the static ELF writer")
+    }
+    when size(artifact[5]) == 0 or size(artifact[5]) > 1048576 {
+        yield aot_x64_elf_error("RPR-AOT-ELF-0006", "machine code must contain 1 byte through 1 MiB")
+    }
+    when size(artifact[6]) != 1 or size(artifact[6][0]) != 6 or artifact[6][0][0] != "MACHINE_SYMBOL_V1" or artifact[6][0][1] != "_reaper_entry" or artifact[6][0][2] != 0 or artifact[6][0][3] != size(artifact[5]) or artifact[6][0][4] != "function" or artifact[6][0][5] != "global" {
+        yield aot_x64_elf_error("RPR-AOT-ELF-0007", "v1 requires exactly one complete global _reaper_entry symbol")
+    }
+    when size(artifact[7]) != 0 {
+        yield aot_x64_elf_error("RPR-AOT-ELF-0008", "v1 static entry image does not accept unresolved relocations")
+    }
+    when artifact[1] == "" or artifact[2] == "" {
+        yield aot_x64_elf_error("RPR-AOT-ELF-0009", "machine source and module identities are required")
+    }
+    when size(artifact[8]) == 0 or size(artifact[8]) > 8192 {
+        yield aot_x64_elf_error("RPR-AOT-ELF-0016", "machine source map must contain a bounded set of spans")
+    }
+    each mapping in artifact[8] {
+        when size(mapping) != 5 or mapping[0] != "MACHINE_SPAN_V1" {
+            yield aot_x64_elf_error("RPR-AOT-ELF-0017", "machine source map contains a malformed span record")
+        }
+        when mapping[2] < 0 or mapping[3] < mapping[2] or mapping[3] > size(artifact[5]) {
+            yield aot_x64_elf_error("RPR-AOT-ELF-0018", "machine source map byte range is outside the code section")
+        }
+        when size(mapping[4]) != 6 or mapping[4][0] != "SPAN_V1" or mapping[4][1] != artifact[2] {
+            yield aot_x64_elf_error("RPR-AOT-ELF-0019", "machine source map must retain valid source Span provenance")
+        }
+    }
+    each byte in artifact[5] {
+        when byte < 0 or byte > 255 or byte % 1 != 0 {
+            yield aot_x64_elf_error("RPR-AOT-ELF-0010", "machine code contains a value outside the byte domain")
+        }
+    }
+    yield ["OK", artifact]
+}
+
+export craft aot_x64_linux_startup_stub() {
+    # call _reaper_entry (+29)
+    # test edx,edx; jne error (+9)
+    # success: exit with RAX low byte
+    # error: exit 1
+    yield [
+        232, 29, 0, 0, 0,
+        133, 210,
+        15, 133, 9, 0, 0, 0,
+        137, 199,
+        184, 60, 0, 0, 0,
+        15, 5,
+        191, 1, 0, 0, 0,
+        184, 60, 0, 0, 0,
+        15, 5
+    ]
+}
+
+export craft aot_x64_write_static_elf64(code_artifact) {
+    make checked := aot_x64_elf_validate_code_artifact(code_artifact)
+    when checked[0] != "OK" { yield checked }
+
+    make startup := aot_x64_linux_startup_stub()
+    when size(startup) != 34 {
+        yield aot_x64_elf_error("RPR-AOT-ELF-0011", "Linux x86-64 startup stub length does not match its fixed branch displacements")
+    }
+
+    make text := aot_x64_extend(startup, code_artifact[5])
+    make total_size := 4096 + size(text)
+    when total_size > 16777216 {
+        yield aot_x64_elf_error("RPR-AOT-ELF-0012", "static ELF image exceeds the 16 MiB v1 limit")
+    }
+
+    # ELF64 little-endian System V ET_EXEC header (64 bytes).
+    make ident := [127, 69, 76, 70, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    make header := aot_x64_elf_encode_fields(ident, [
+        [2, 2], [62, 2], [1, 4],
+        [4198400, 8], [64, 8], [0, 8], [0, 4],
+        [64, 2], [56, 2], [1, 2], [0, 2], [0, 2], [0, 2]
+    ])
+    when header[0] != "OK" { yield header }
+    when size(header[1]) != 64 {
+        yield aot_x64_elf_error("RPR-AOT-ELF-0013", "ELF64 header serialization did not produce exactly 64 bytes")
+    }
+
+    # One read/execute PT_LOAD: offset 0, vaddr 0x400000, alignment 4096.
+    make program_header := aot_x64_elf_encode_fields([], [
+        [1, 4], [5, 4], [0, 8],
+        [4194304, 8], [4194304, 8],
+        [total_size, 8], [total_size, 8], [4096, 8]
+    ])
+    when program_header[0] != "OK" { yield program_header }
+    when size(program_header[1]) != 56 {
+        yield aot_x64_elf_error("RPR-AOT-ELF-0014", "ELF64 program header serialization did not produce exactly 56 bytes")
+    }
+
+    make preamble := aot_x64_extend(header[1], program_header[1])
+    make padded := aot_x64_elf_pad(preamble, 4096)
+    when padded[0] != "OK" { yield padded }
+    make image := aot_x64_extend(padded[1], text)
+    when size(image) != total_size {
+        yield aot_x64_elf_error("RPR-AOT-ELF-0015", "ELF image size differs from the declared PT_LOAD extent")
+    }
+
+    yield ["OK", [
+        "NATIVE_EXECUTABLE_ARTIFACT_V1",
+        "LINUX_X86_64",
+        "ELF64_ET_EXEC",
+        4198400,
+        image,
+        [
+            ["MACHINE_SYMBOL_V1", "_start", 0, size(startup), "function", "global"],
+            ["MACHINE_SYMBOL_V1", "_reaper_entry", size(startup), size(code_artifact[5]), "function", "global"]
+        ],
+        code_artifact[8],
+        ["STATIC", "NO_PT_INTERP", "ONE_RX_PT_LOAD", "NO_EXTERNAL_RELOCATIONS", "W_X_FORBIDDEN"]
+    ]]
+}
