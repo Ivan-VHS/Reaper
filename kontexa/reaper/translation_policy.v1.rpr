@@ -1,0 +1,29 @@
+# Kontexa translation request policy.
+# Host validates untrusted JSON types; this .rpr module owns product-level limits.
+craft validate_translation_request(request) {
+    when size(request["text"]) > 60000 {
+        yield { accepted: false, code: "KON-E-DOCUMENT-LIMIT", message: "Document exceeds the 60,000-character limit." }
+    } otherwise {
+        when lower(trim(request["source_lang"])) == lower(trim(request["target_lang"])) {
+            yield { accepted: false, code: "KON-E-LANGUAGE-PAIR", message: "Source and target languages must differ." }
+        } otherwise {
+            when request["chunk_chars"] < 800 {
+                yield { accepted: false, code: "KON-E-CHUNK-LIMIT", message: "Chunk size must be between 800 and 8,000 characters." }
+            } otherwise {
+                when request["chunk_chars"] > 8000 {
+                    yield { accepted: false, code: "KON-E-CHUNK-LIMIT", message: "Chunk size must be between 800 and 8,000 characters." }
+                } otherwise {
+                    yield {
+                        accepted: true,
+                        code: "OK",
+                        policy: "kontexa.translation-policy.v1",
+                        source_chars: size(request["text"]),
+                        chunk_chars: request["chunk_chars"]
+                    }
+                }
+            }
+        }
+    }
+}
+
+validate_translation_request(request)

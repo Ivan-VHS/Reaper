@@ -1,8 +1,8 @@
-"""Offline-first creative content tools for the Reaper application suite.
+"""Offline-first non-audio creative tools for the Reaper application suite.
 
-This module intentionally uses only the Python standard library. It produces
-portable assets and deterministic plans; it never starts external programs,
-opens network connections, or writes to the host filesystem.
+Audio-domain work is owned by VentuSample. This module may discover external
+audio applications and route audio intents, but it does not generate or process
+audio. All other tasks remain bounded, offline and non-executing.
 """
 from __future__ import annotations
 
@@ -10,18 +10,16 @@ import base64
 import csv
 import html
 import io
-import math
 import random
 import re
 import shutil
 import struct
-import wave
 import zlib
 from pathlib import Path, PureWindowsPath
 from urllib.parse import quote
 from typing import Any
 
-from .common import (
+from .application_input import (
     ApplicationInputError,
     require_array,
     require_integer,
@@ -33,8 +31,6 @@ from .common import (
 MAX_SVG_ELEMENTS = 4096
 MAX_TEXT_BYTES = 2 * 1024 * 1024
 MAX_PNG_DIMENSION = 512
-MAX_AUDIO_SECONDS = 5.0
-MAX_AUDIO_RATE = 48_000
 
 # Executables are only located on PATH. No version probing or invocation occurs.
 _TOOL_CATALOG = (
@@ -63,10 +59,11 @@ _TOOL_CATALOG = (
     ("obsidian", "text", ("obsidian",), "knowledge-base"),
     ("logseq", "text", ("logseq",), "knowledge-base"),
     ("code", "text", ("code", "code-insiders"), "editor"),
-    ("ollama", "neural-text", ("ollama",), "local-llm-runtime"),
-    ("llama-cli", "neural-text", ("llama-cli", "main"), "local-llm-runtime"),
-    ("llama-server", "neural-text", ("llama-server",), "local-llm-runtime"),
-    ("comfyui", "neural-image", ("comfy", "comfyui"), "local-image-workflow"),
+    ("ollama", "neural-text,neural-code", ("ollama",), "local-llm-runtime"),
+    ("llama-cli", "neural-text,neural-code", ("llama-cli", "main"), "local-llm-runtime"),
+    ("llama-server", "neural-text,neural-code", ("llama-server",), "local-llm-runtime"),
+    ("comfyui", "neural-image,neural-video,neural-multimodal", ("comfy", "comfyui"), "local-workflow-runtime"),
+    ("piper", "neural-audio", ("piper",), "local-speech-synthesis-runtime"),
 )
 
 _FONT_DEFAULTS = (
@@ -81,8 +78,12 @@ _ROUTE_KEYWORDS = {
     "audio": ("audio", "sound", "music", "wav", "sfx", "звук", "музык", "аудио"),
     "video": ("video", "animation", "movie", "ffmpeg", "capture", "видео", "анимац", "запис"),
     "text": ("text", "document", "markdown", "csv", "copy", "текст", "документ", "таблиц"),
-    "neural-text": ("llm", "language model", "text model", "нейросет", "языковая модель"),
-    "neural-image": ("image model", "diffusion", "stable diffusion", "comfy", "генерация изображ"),
+    "neural-text": ("llm", "language model", "text model", "нейросет", "языковая модель", "text generation", "генерация текста нейросетью"),
+    "neural-image": ("image model", "diffusion", "stable diffusion", "comfy", "генерация изображ", "text to image", "нейрогенерация изображений"),
+    "neural-audio": ("audio model", "text to speech", "speech synthesis", "генерация аудио", "синтез речи", "нейрогенерация звука"),
+    "neural-video": ("video model", "text to video", "image to video", "generate a video", "генерация видео", "нейровидео"),
+    "neural-code": ("code model", "generate code", "coding assistant", "генерация кода", "нейрокод", "код через ии"),
+    "neural-multimodal": ("multimodal", "multi-modal", "cross-modal", "мультимодаль", "межмодальная генерация"),
 }
 
 
@@ -122,18 +123,15 @@ def _catalog() -> dict[str, Any]:
             {"id": "font", "outputs": ["font fallback CSS", "local @font-face manifest", "Unicode coverage"]},
             {"id": "svg", "outputs": ["sanitized SVG", "portable icon or illustration"]},
             {"id": "raster", "outputs": ["procedural RGB PNG", "base64 asset payload"]},
-            {"id": "audio", "outputs": ["PCM WAV", "UI signal and short SFX"]},
             {"id": "video", "outputs": ["FFmpeg argv recipe", "render settings; no process launch"]},
             {"id": "text", "outputs": ["Markdown", "CSV", "local deterministic sample records", "dictionary substitutions"]},
             {"id": "toolchain", "outputs": ["read-only inventory of local creative and AI tools"]},
-            {"id": "neural", "outputs": ["local model runtime discovery and explicit invocation plan"]},
+            {"id": "neural", "outputs": ["read-only local provider discovery and explicit modality-specific invocation plan"]},
             {"id": "route", "outputs": ["keyword-based task and installed-tool routing"]},
         ],
         "limits": {
             "svg_elements": MAX_SVG_ELEMENTS,
             "png_dimension": MAX_PNG_DIMENSION,
-            "audio_seconds": MAX_AUDIO_SECONDS,
-            "audio_sample_rate": MAX_AUDIO_RATE,
             "text_bytes": MAX_TEXT_BYTES,
         },
     }
@@ -396,75 +394,6 @@ def _raster_task(payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _audio_task(payload: dict[str, Any]) -> dict[str, Any]:
-    preset = payload.get("preset", "ui-click")
-    presets = {
-        "ui-click": {"waveform": "sine", "frequency": 1200.0, "duration": 0.045},
-        "confirm": {"waveform": "sine", "frequency": 880.0, "duration": 0.16},
-        "error": {"waveform": "square", "frequency": 190.0, "duration": 0.22},
-        "notification": {"waveform": "sine", "frequency": 660.0, "duration": 0.28},
-        "sweep": {"waveform": "sine", "frequency": 440.0, "end_frequency": 880.0, "duration": 0.4},
-        "noise": {"waveform": "noise", "frequency": 440.0, "duration": 0.12},
-    }
-    if not isinstance(preset, str) or preset not in presets:
-        raise ApplicationInputError(f"unknown audio preset: {preset}")
-    settings = {**presets[preset], **payload}
-    waveform = settings.get("waveform", "sine")
-    if not isinstance(waveform, str) or waveform not in {"sine", "square", "triangle", "saw", "noise"}:
-        raise ApplicationInputError("'waveform' must be sine, square, triangle, saw or noise")
-    sample_rate = require_integer(settings.get("sample_rate", 22_050), "sample_rate", minimum=8_000, maximum=MAX_AUDIO_RATE)
-    duration = require_number(settings.get("duration", 0.12), "duration", minimum=0.01, maximum=MAX_AUDIO_SECONDS)
-    frequency = require_number(settings.get("frequency", 440), "frequency", minimum=20, maximum=20_000)
-    end_frequency = require_number(settings.get("end_frequency", frequency), "end_frequency", minimum=20, maximum=20_000)
-    amplitude = require_number(settings.get("amplitude", 0.55), "amplitude", minimum=0.0, maximum=1.0)
-    seed = require_integer(settings.get("seed", 0), "seed", minimum=0, maximum=2_147_483_647)
-    count = int(sample_rate * duration)
-    rng = random.Random(seed)
-    samples = bytearray()
-    attack = min(0.008, duration * 0.25)
-    release = min(0.06, duration * 0.45)
-    for index in range(count):
-        time_value = index / sample_rate
-        phase = 2.0 * math.pi * (frequency * time_value + 0.5 * (end_frequency - frequency) * time_value * time_value / duration)
-        if waveform == "sine":
-            value = math.sin(phase)
-        elif waveform == "square":
-            value = 1.0 if math.sin(phase) >= 0 else -1.0
-        elif waveform == "triangle":
-            value = 2.0 / math.pi * math.asin(math.sin(phase))
-        elif waveform == "saw":
-            value = 2.0 * ((phase / (2.0 * math.pi)) % 1.0) - 1.0
-        else:
-            value = rng.uniform(-1.0, 1.0)
-        envelope = 1.0
-        if attack > 0:
-            envelope = min(envelope, time_value / attack)
-        remaining = duration - time_value
-        if release > 0:
-            envelope = min(envelope, max(0.0, remaining / release))
-        sample = int(max(-1.0, min(1.0, value * amplitude * envelope)) * 32767)
-        samples.extend(struct.pack("<h", sample))
-
-    stream = io.BytesIO()
-    with wave.open(stream, "wb") as wav:
-        wav.setnchannels(1)
-        wav.setsampwidth(2)
-        wav.setframerate(sample_rate)
-        wav.writeframes(bytes(samples))
-    encoded = stream.getvalue()
-    return {
-        "kind": "wav",
-        "preset": preset,
-        "waveform": waveform,
-        "sample_rate": sample_rate,
-        "channels": 1,
-        "sample_width_bits": 16,
-        "duration_seconds": round(count / sample_rate, 6),
-        "mime_type": "audio/wav",
-        "base64": base64.b64encode(encoded).decode("ascii"),
-        "bytes": len(encoded),
-    }
-
 
 def _video_task(payload: dict[str, Any], tools: list[dict[str, Any]]) -> dict[str, Any]:
     input_file = require_text(payload.get("input"), "input")
@@ -614,15 +543,34 @@ def _route_task(payload: dict[str, Any], tools: list[dict[str, Any]]) -> dict[st
         if category in item["categories"] or category.startswith("neural-") and category in item["categories"]
     ]
     available = [item for item in category_tools if item["available"]]
+    if category == "audio":
+        return {
+            "kind": "route",
+            "matched": True,
+            "intent": intent,
+            "category": "audio",
+            "matched_keyword_count": score,
+            "owner_repository": "Ivan-VHS/VentuSample",
+            "owner_url": "https://github.com/Ivan-VHS/VentuSample",
+            "available_local_tools": [item["id"] for item in available],
+            "local_dispatch_available": False,
+            "requires_versioned_contract": True,
+            "automatic_external_execution": False,
+            "network_used": False,
+            "note": "VentuSample is the canonical audio-domain owner. Reaper only identifies the owner; it does not render audio or dispatch across repositories.",
+        }
     builtins = {
         "typography": "font",
         "vector": "svg",
         "raster": "raster",
-        "audio": "audio",
         "video": "video",
         "text": "text",
         "neural-text": "neural",
         "neural-image": "neural",
+        "neural-audio": "neural",
+        "neural-video": "neural",
+        "neural-code": "neural",
+        "neural-multimodal": "neural",
     }
     return {
         "kind": "route",
@@ -638,45 +586,97 @@ def _route_task(payload: dict[str, Any], tools: list[dict[str, Any]]) -> dict[st
 
 
 def _neural_task(payload: dict[str, Any], tools: list[dict[str, Any]]) -> dict[str, Any]:
+    """Resolve a neural generation request to a read-only local provider plan."""
     capability = payload.get("capability", "text")
-    if not isinstance(capability, str) or capability not in {"text", "image"}:
-        raise ApplicationInputError("'capability' must be text or image")
+    modalities = {"text", "image", "audio", "video", "code", "multimodal"}
+    if not isinstance(capability, str) or capability not in modalities:
+        raise ApplicationInputError(
+            "'capability' must be text, image, audio, video, code or multimodal"
+        )
     model = require_text(payload.get("model"), "model")
     prompt = require_text(payload.get("prompt"), "prompt", allow_empty=True)
-    wanted = "neural-text" if capability == "text" else "neural-image"
-    candidates = [item for item in tools if wanted in item["categories"]]
-    available = [item for item in candidates if item["available"]]
-    if not available:
-        return {
-            "kind": "local-neural-route",
-            "capability": capability,
-            "model": model,
-            "available": False,
-            "fallback": "built-in deterministic generators",
-            "executed": False,
-            "network_used": False,
-            "note": "Install a local runtime and place model weights on disk; this application does not download models or call hosted APIs.",
-        }
-    selected = available[0]
-    argv = None
-    if selected["id"] == "ollama":
-        argv = [selected["path"], "run", model, prompt]
-    elif selected["id"] == "llama-cli":
-        model_path = require_text(payload.get("model_path"), "model_path")
+    if len(prompt.encode("utf-8")) > MAX_TEXT_BYTES:
+        raise ApplicationInputError("'prompt' exceeds the 2 MiB text limit")
+    model_path = payload.get("model_path")
+    if model_path is not None:
+        model_path = require_text(model_path, "model_path")
         if "://" in model_path:
             raise ApplicationInputError("model_path must be a local file path, not a URL")
-        argv = [selected["path"], "-m", model_path, "-p", prompt]
-    return {
+
+    wanted = "neural-" + capability
+    priority = {
+        "text": ("ollama", "llama-server", "llama-cli"),
+        "code": ("ollama", "llama-server", "llama-cli"),
+        "image": ("comfyui",),
+        "audio": ("piper",),
+        "video": ("comfyui",),
+        "multimodal": ("comfyui", "ollama", "llama-server"),
+    }[capability]
+    candidates = [item for item in tools if wanted in item["categories"]]
+    available_by_id = {item["id"]: item for item in candidates if item["available"]}
+    selected = next((available_by_id[item] for item in priority if item in available_by_id), None)
+
+    base = {
         "kind": "local-neural-route",
+        "schema": "reaper.content-foundry.neural-plan.v2",
+        "framework": "jora.framework.odin-odin.v1",
+        "orchestrator": "jora.framework.estromo.v1",
+        "policy_gate": "jora.framework.pzero.v1",
         "capability": capability,
         "model": model,
-        "backend": selected["id"],
-        "executable": selected["path"],
-        "argv": argv,
+        "prompt_bytes": len(prompt.encode("utf-8")),
+        "model_artifact_verified": False,
+        "provider_adapter_status": "discovery_only",
         "executed": False,
         "network_used": False,
+        "hosted_provider_calls": 0,
         "requires_user_approval": True,
-        "note": "Local runtime discovery only. The argv plan is not executed; confirm that model weights are already installed and the requested model is local.",
+    }
+    if selected is None:
+        return {
+            **base,
+            "available": False,
+            "provider_candidates": [item["id"] for item in candidates],
+            "fallback": "built-in deterministic generators where a matching deterministic task exists",
+            "note": (
+                "No matching local provider executable was discovered. Install and explicitly configure a local "
+                "runtime and local model artifacts; this discovery path never downloads models or calls hosted APIs."
+            ),
+        }
+
+    argv = None
+    adapter_note = "Provider discovery only; model files, workflow graphs and modality support are not verified."
+    if selected["id"] == "ollama" and capability in {"text", "code"}:
+        argv = [selected["path"], "run", model, prompt]
+        adapter_note = "Ollama argv preview only; it is not executed and model availability is not verified."
+    elif selected["id"] == "llama-cli" and capability in {"text", "code"}:
+        if model_path is not None:
+            argv = [selected["path"], "-m", model_path, "-p", prompt]
+        else:
+            adapter_note = "llama.cpp discovered; supply a local model_path before an invocation preview can be built."
+    elif selected["id"] == "piper":
+        adapter_note = (
+            "Piper can synthesize speech, not arbitrary music/audio. Its model-specific invocation remains adapter-gated."
+        )
+    elif selected["id"] == "comfyui":
+        adapter_note = (
+            "ComfyUI workflow runtime discovered. A validated local workflow, checkpoint and node inventory are "
+            "required before an invocation plan can be promoted."
+        )
+
+    return {
+        **base,
+        "available": True,
+        "backend": selected["id"],
+        "backend_role": selected["role"],
+        "executable": selected["path"],
+        "argv": argv,
+        "provider_candidates": [item["id"] for item in candidates],
+        "adapter_note": adapter_note,
+        "note": (
+            "The returned plan is non-executable metadata. Jora does not launch external processes, "
+            "open sockets, download weights, grant permissions or publish artifacts."
+        ),
     }
 
 
@@ -706,7 +706,7 @@ def run(payload: dict[str, Any]) -> dict[str, Any]:
     if task == "raster":
         return _raster_task(data)
     if task == "audio":
-        return _audio_task(data)
+        raise ApplicationInputError("audio generation and processing are owned exclusively by VentuSample; Reaper Content Foundry does not provide an audio renderer")
     if task == "video":
         return _video_task(data, tools)
     if task == "text":
@@ -714,5 +714,5 @@ def run(payload: dict[str, Any]) -> dict[str, Any]:
     if task == "neural":
         return _neural_task(data, tools)
     raise ApplicationInputError(
-        "task must be catalog, toolchain, route, font, svg, raster, audio, video, text or neural"
+        "task must be catalog, toolchain, route, font, svg, raster, video, text or neural"
     )

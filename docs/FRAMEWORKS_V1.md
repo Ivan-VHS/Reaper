@@ -77,8 +77,10 @@ contract.
 
 ### PerenosiMOST and MOST
 
-The alias table mirrors the repository's existing exact МОСТ manifest: 21
-runtime aliases and 33 lexically reserved aliases. Unknown words are returned
+The alias table mirrors the stable МОСТ v1.0 registry: 102 exact aliases, of
+which 39 are accepted by the current reference grammar and 63 are lexically
+reserved. KA is a separate `.ka` source profile with 29 exact Ukrainian
+aliases. Both normalize to the same canonical Reaper semantics. Unknown words are returned
 unchanged. There is no stemming, inflection guessing, transliteration,
 synonym lookup or identifier translation. Reserved aliases are reported as
 reserved and are not presented as executable syntax.

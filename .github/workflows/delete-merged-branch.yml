@@ -1,0 +1,128 @@
+name: Reconcile Merged Branches
+
+on:
+  pull_request:
+    types: [closed]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: reconcile-main-branches-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  delete-merged-head:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Delete only merged temporary heads
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "${BASE_BRANCH}" != "main" || "${HEAD_REPOSITORY}" != "${GITHUB_REPOSITORY}" ]]; then
+            echo "Not a same-repository PR merged into main; nothing to delete."
+            exit 0
+          fi
+
+          case "${HEAD_BRANCH}" in
+            main|master|develop|development|dev|staging|production|stable|trunk|gh-pages)
+              echo "Permanent branch name is protected: ${HEAD_BRANCH}"
+              exit 0
+              ;;
+            backup/*|archive/*|release/*|maintenance/*|support/*|hotfix/*)
+              echo "Historical or operational branch is protected: ${HEAD_BRANCH}"
+              exit 0
+              ;;
+          esac
+
+          echo "Deleting merged temporary branch: ${HEAD_BRANCH}"
+          gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${HEAD_BRANCH}"
+
+  prune-reachable-branches:
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out complete mainline history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Remove only closed, main-reachable temporary refs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git fetch --prune origin '+refs/heads/*:refs/remotes/origin/*'
+
+          open_heads="${RUNNER_TEMP}/open-pr-heads.txt"
+          gh api --paginate --slurp \
+            "repos/${GITHUB_REPOSITORY}/pulls?state=open&per_page=100" \
+            | jq -r --arg repo "${GITHUB_REPOSITORY}" \
+                '.[][] | select(.head.repo.full_name == $repo) | .head.ref' \
+            | sort -u > "${open_heads}"
+
+          checked=0
+          deleted=0
+          preserved=0
+
+          while IFS= read -r remote_ref; do
+            branch="${remote_ref#refs/remotes/origin/}"
+            [[ "${branch}" == "HEAD" || "${branch}" == "main" ]] && continue
+
+            case "${branch}" in
+              master|develop|development|dev|staging|production|stable|trunk|gh-pages|backup/*|archive/*|release/*|maintenance/*|support/*|hotfix/*)
+                preserved=$((preserved + 1))
+                continue
+                ;;
+            esac
+
+            if grep -Fxq -- "${branch}" "${open_heads}"; then
+              preserved=$((preserved + 1))
+              continue
+            fi
+
+            checked=$((checked + 1))
+            if ! git merge-base --is-ancestor "${remote_ref}" refs/remotes/origin/main; then
+              preserved=$((preserved + 1))
+              continue
+            fi
+
+            echo "Deleting already-integrated branch: ${branch}"
+            if gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${branch}" >/dev/null; then
+              deleted=$((deleted + 1))
+            else
+              echo "::warning::GitHub refused deletion; preserving ${branch}."
+              preserved=$((preserved + 1))
+            fi
+            sleep 0.25
+          done < <(git for-each-ref --format='%(refname)' refs/remotes/origin)
+
+          {
+            echo "### Branch reconciliation"
+            echo "- Ancestry-checked temporary branches: ${checked}"
+            echo "- Deleted because fully reachable from main: ${deleted}"
+            echo "- Preserved (open PR, permanent/history prefix, non-ancestor or API refusal): ${preserved}"
+          } >> "${GITHUB_STEP_SUMMARY}"

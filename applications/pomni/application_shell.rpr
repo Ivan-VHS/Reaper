@@ -1,0 +1,35 @@
+# Pomni — local-first notes, tasks, planning and knowledge shell.
+import "../shells/core.rpr" as core
+
+export craft app_id() { yield "pomni" }
+
+export craft page_valid(page) {
+    when kind(page) != "text" { yield false }
+    yield page == "inbox" or page == "notes" or page == "tasks" or page == "calendar" or page == "reminders" or page == "knowledge" or page == "search" or page == "collections" or page == "settings"
+}
+
+export craft page_capability(page) {
+    when not page_valid(page) { yield "" }
+    when page == "settings" { yield "pomni.preferences.write" }
+    when page == "search" { yield "pomni.index.local" }
+    yield "pomni.workspace.read"
+}
+
+export craft action_valid(page, action) {
+    when not page_valid(page) or kind(action) != "text" { yield false }
+    when page == "inbox" or page == "notes" { yield action == "list" or action == "open" or action == "create-draft" or action == "edit-local" or action == "archive" }
+    when page == "tasks" or page == "calendar" or page == "reminders" { yield action == "list" or action == "inspect" or action == "create-local" or action == "complete" or action == "reschedule-preview" }
+    when page == "knowledge" or page == "collections" { yield action == "list" or action == "inspect" or action == "link-preview" or action == "organize-preview" }
+    when page == "search" { yield action == "search-local" or action == "open-result" }
+    yield action == "inspect" or action == "save-preferences"
+}
+
+export craft command_decision(page, action, capability_granted, confirmed) {
+    when not action_valid(page, action) { yield "deny-unknown-action" }
+    vary effect := "read"
+    when action == "edit-local" or action == "archive" or action == "create-local" or action == "complete" or action == "save-preferences" { change effect := "write" }
+    when action == "create-draft" or action == "reschedule-preview" or action == "link-preview" or action == "organize-preview" { change effect := "plan" }
+    yield core["authorize_action"](effect, "application", capability_granted, confirmed)
+}
+
+export craft sync_mode() { yield "local-first-explicit-sync-adapter" }
