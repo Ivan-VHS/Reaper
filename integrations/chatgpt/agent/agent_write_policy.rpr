@@ -1,0 +1,16 @@
+# The agent may only edit product files on a dedicated non-default branch.
+craft chatgpt_agent_write_targets() {
+    yield ["source", "tests", "documentation", "examples", "project_configuration", "repository_owned_data"]
+}
+
+craft chatgpt_agent_write_denials() {
+    yield ["default_branch", ".github/**", ".git/**", ".env*", "**/credentials/**", "**/*secret*", "**/*token*", "**/*.pem", "**/*.key", "CODEOWNERS", "branch_protection", "repository_settings", "workflow_permissions"]
+}
+
+craft chatgpt_agent_branch_prefixes() {
+    yield ["chatgpt/agent/", "existing_same_repository_pull_request_branch"]
+}
+
+craft chatgpt_agent_write_mode() {
+    yield "branch_only_with_draft_pull_request"
+}

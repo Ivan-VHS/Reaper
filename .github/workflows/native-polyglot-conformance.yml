@@ -6,6 +6,7 @@ on:
       - ".github/workflows/native-polyglot-conformance.yml"
       - "examples/native-languages/**"
       - "docs/NATIVE_POLYGLOT_TOOLCHAIN_V1.md"
+      - "docs/C_FAMILY_INTEROP_V1.md"
   pull_request:
     paths:
       - ".github/workflows/native-polyglot-conformance.yml"
@@ -66,8 +67,46 @@ jobs:
       - name: Report Swift toolchain
         run: swift --version
 
+      - name: Compile and run Objective-C and Objective-C++ C ABI probes
+        run: |
+          clang -std=c11 -Wall -Wextra -Werror \
+            -I examples/native-languages/embedded-c/include \
+            -c examples/native-languages/embedded-c/ivhs_native.c \
+            -o "$RUNNER_TEMP/ivhs-native-objc.o"
+          clang -x objective-c -fobjc-arc \
+            -I examples/native-languages/embedded-c/include \
+            examples/native-languages/objective-c/interop.m -x none \
+            "$RUNNER_TEMP/ivhs-native-objc.o" -framework Foundation \
+            -o "$RUNNER_TEMP/ivhs-native-objc"
+          "$RUNNER_TEMP/ivhs-native-objc"
+          clang++ -std=c++20 -x objective-c++ -fobjc-arc \
+            -I examples/native-languages/embedded-c/include \
+            examples/native-languages/objective-c/interop.mm -x none \
+            "$RUNNER_TEMP/ivhs-native-objc.o" -framework Foundation \
+            -o "$RUNNER_TEMP/ivhs-native-objcpp"
+          "$RUNNER_TEMP/ivhs-native-objcpp"
+
       - name: Run Swift and C interoperability tests
         run: swift test --package-path examples/native-languages
 
       - name: Run Swift interoperability demo
         run: swift run --package-path examples/native-languages ivhs-native-demo
+  csharp-dotnet-8:
+    name: C# 12 / .NET 8 over the C ABI
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Build the native shared C ABI
+        run: |
+          cmake -S examples/native-languages -B build/native-languages \\
+            -DCMAKE_BUILD_TYPE=Release -DIVHS_C_STANDARD=17 -DIVHS_ENABLE_NASM=OFF
+          cmake --build build/native-languages --target ivhs_native_shared --parallel 2
+      - name: Run C# P/Invoke boundary tests
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/build/native-languages
+        run: dotnet run --project examples/native-languages/csharp/NativeInterop.csproj --configuration Release

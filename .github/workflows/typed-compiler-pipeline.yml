@@ -5,21 +5,76 @@ on:
     branches: [main, "feat/**", "integration/**"]
     paths:
       - "selfhost/compiler.rpr"
+      - "selfhost/cfg_dominance.rpr"
+      - "selfhost/cfg_dominance_tests.rpr"
+      - "src/cfg_dominance.c"
+      - "include/reaper/cfg_dominance.h"
+      - "tests/test_cfg_dominance.c"
+      - "CMakeLists.txt"
       - "selfhost/compiler_pipeline.rpr"
+      - "selfhost/runtime_core.rpr"
+      - "selfhost/vm_core.rpr"
+      - "selfhost/native_backend_core.rpr"
+      - "selfhost/execution_kernel.rpr"
+      - "selfhost/execution_kernel_tests.rpr"
+      - "selfhost/execution_kernel_native_smoke.rpr"
+      - "selfhost/execution_kernel_v2_tests.rpr"
+      - "selfhost/execution_kernel_native_smoke_v2.rpr"
+      - "selfhost/lexer_core.rpr"
+      - "selfhost/program_parser_core.rpr"
+      - "selfhost/typed_ast_core.rpr"
+      - "selfhost/ir_core.rpr"
+      - "tests/test_selfhost_execution_kernel_v2.py"
+      - "docs/COMPILER_PIPELINE_V1.md"
+      - "docs/SELFHOST_EXECUTION_KERNEL_V2.md"
+      - "docs/SELFHOST_EXECUTION_KERNEL_V1.md"
+      - "docs/SELF_HOSTING_BOOTSTRAP.md"
+      - "docs/REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md"
       - "selfhost/compiler_c17_smoke.rpr"
       - "tests/test_selfhost_c17_codegen.py"
+      - "tests/test_self_hosting.py"
       - "selfhost/typed_ir.rpr"
       - "selfhost/generic_types.rpr"
       - "selfhost/typed_lowering.rpr"
       - "selfhost/native_abi.rpr"
       - "selfhost/object_pipeline_contract.rpr"
+      - "selfhost/rupture_backend_contract.rpr"
+      - "selfhost/rupture_backend_contract_tests.rpr"
+      - "language/rupture_*.json"
+      - "conformance/rupture/**"
+      - "docs/REAPER_RUPTURE_BACKEND_V1.md"
       - "selfhost/*_tests.rpr"
       - "examples/native_target_runtime_smoke.rpr"
       - ".github/workflows/typed-compiler-pipeline.yml"
   pull_request:
     paths:
+      - "selfhost/cfg_dominance.rpr"
+      - "selfhost/cfg_dominance_tests.rpr"
+      - "src/cfg_dominance.c"
+      - "include/reaper/cfg_dominance.h"
+      - "tests/test_cfg_dominance.c"
+      - "CMakeLists.txt"
       - "selfhost/compiler.rpr"
       - "selfhost/compiler_pipeline.rpr"
+      - "selfhost/runtime_core.rpr"
+      - "selfhost/vm_core.rpr"
+      - "selfhost/native_backend_core.rpr"
+      - "selfhost/execution_kernel.rpr"
+      - "selfhost/execution_kernel_tests.rpr"
+      - "selfhost/execution_kernel_native_smoke.rpr"
+      - "selfhost/execution_kernel_v2_tests.rpr"
+      - "selfhost/execution_kernel_native_smoke_v2.rpr"
+      - "selfhost/lexer_core.rpr"
+      - "selfhost/program_parser_core.rpr"
+      - "selfhost/typed_ast_core.rpr"
+      - "selfhost/ir_core.rpr"
+      - "tests/test_selfhost_execution_kernel.py"
+      - "tests/test_selfhost_execution_kernel_v2.py"
+      - "tests/test_self_hosting.py"
+      - "docs/COMPILER_PIPELINE_V1.md"
+      - "docs/SELFHOST_EXECUTION_KERNEL_V1.md"
+      - "docs/SELF_HOSTING_BOOTSTRAP.md"
+      - "docs/REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md"
       - "selfhost/compiler_c17_smoke.rpr"
       - "tests/test_selfhost_c17_codegen.py"
       - "selfhost/typed_ir.rpr"
@@ -27,6 +82,11 @@ on:
       - "selfhost/typed_lowering.rpr"
       - "selfhost/native_abi.rpr"
       - "selfhost/object_pipeline_contract.rpr"
+      - "selfhost/rupture_backend_contract.rpr"
+      - "selfhost/rupture_backend_contract_tests.rpr"
+      - "language/rupture_*.json"
+      - "conformance/rupture/**"
+      - "docs/REAPER_RUPTURE_BACKEND_V1.md"
       - "selfhost/*_tests.rpr"
       - "examples/native_target_runtime_smoke.rpr"
       - ".github/workflows/typed-compiler-pipeline.yml"
@@ -41,19 +101,32 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Execute Canonical Typed IR and SourceMap checks
         run: python -m reaper selfhost/typed_ir_tests.rpr
+      - name: Execute Reaper CFG dominator analysis conformance
+        run: python -m reaper selfhost/cfg_dominance_tests.rpr
+      - name: Compile and execute the native C17 CFG dominator fixture
+        run: |
+          mkdir -p build
+          cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror -I include src/cfg_dominance.c tests/test_cfg_dominance.c -o build/reaper-cfg-dominance
+          ./build/reaper-cfg-dominance
       - name: Execute Reaper-authored CFG and C17 compiler conformance
         run: python -m reaper selfhost/compiler_pipeline.rpr
+      - name: Execute Reaper-authored runtime, VM and x86-64 backend conformance
+        run: python -m reaper selfhost/execution_kernel_tests.rpr
+      - name: Execute Reaper-authored each/match/defer/function conformance
+        run: python -m reaper selfhost/execution_kernel_v2_tests.rpr
       - name: Compile and execute the generated C17 control-flow program
         run: python -m unittest discover -s tests -p test_selfhost_c17_codegen.py
       - name: Execute generic, constraint and interface checks
         run: python -m reaper selfhost/generic_types_tests.rpr
       - name: Execute HIR, MIR and LIR lowering checks
         run: python -m reaper selfhost/typed_lowering_tests.rpr
+      - name: Execute Rupture symbolic backend registry contract checks
+        run: python -m reaper selfhost/rupture_backend_contract_tests.rpr
       - name: Execute aggregate ABI classification checks
         run: python -m reaper selfhost/native_abi_tests.rpr
       - name: Execute Reaper-authored x86-64 instruction encoder checks
@@ -77,11 +150,15 @@ jobs:
         runner: [ubuntu-latest, macos-latest]
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install Reaper reference toolchain
         run: python -m pip install -e .
+      - name: Compile and execute Reaper-authored x86-64 System V assembly
+        run: python -m unittest discover -s tests -p test_selfhost_execution_kernel.py
+      - name: Compile and execute v2 each/match/defer/function assembly
+        run: python -m unittest discover -s tests -p test_selfhost_execution_kernel_v2.py
       - name: Compile and execute the Reaper-authored C17 CFG artifact
         run: python -m unittest discover -s tests -p test_selfhost_c17_codegen.py
       - name: Compile Reaper source with the host C toolchain
@@ -101,7 +178,7 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - uses: msys2/setup-msys2@v2

@@ -1,11 +1,11 @@
 # Reaper documentation
 
-## Documentation governance
+## Covenant Core
 
-- [Unified documentation standard](UNIFIED_DOCUMENTATION_STANDARD.md) — shared terminology, evidence and consolidation policy.
-- [Documentation control](DOCUMENTATION_CONTROL.md) — Reaper-specific language, ABI, runtime and publication gates.
-- [Compression and integrity](DOCUMENTATION_COMPRESSION_STANDARD.md) — lossless documentation editing.
-
+- [Covenant Core Vision](COVENANT_CORE_VISION.md) — five-subsystem architecture, shared entity/event model, zero-trust boundaries and staged acceptance gates.
+- [Covenant Core Stage 1 report](COVENANT_CORE_STAGE1.md) — delivered Reaper inventory model, verification commands and explicit non-implemented host services.
+- [Panopticon input schema v1](../schemas/covenant-panopticon-input.v1.schema.json) — versioned JSON boundary for a read-only GitHub snapshot.
+- [ADR-0001](decisions/ADR-0001-reaper-native-boundary.md) — Reaper application boundary and deferred host capabilities.
 
 ## Executable implementation
 
@@ -64,7 +64,6 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 - [Examples](../examples/README.md) — runnable and illustrative language examples with implementation boundaries.
 - [Applications](../applications/README.md) — application-layer source and build guidance.
 - [Frameworks](../frameworks/README.md) — framework catalogue and maturity.
-- [Kontexa](../kontexa/README.md) — documentation translation subsystem.
 - [PLAGUE](PLAGUE.md) — repository evolution framework and bounded automation policy.
 
 ## Verification and governance

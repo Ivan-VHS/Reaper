@@ -1,0 +1,227 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:reaper:rupture-ast:v1",
+  "title": "Reaper Rupture Canonical Symbolic AST v1",
+  "description": "Lossless source-mapped symbolic AST; structural only, not executable.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "profile_id",
+    "source",
+    "token_tape",
+    "root"
+  ],
+  "properties": {
+    "schema": {
+      "const": "reaper.rupture-ast.v1"
+    },
+    "profile_id": {
+      "const": "reaper-rupture"
+    },
+    "source": {
+      "$ref": "#/$defs/source"
+    },
+    "token_tape": {
+      "type": "array",
+      "maxItems": 1000000,
+      "items": {
+        "$ref": "#/$defs/token"
+      }
+    },
+    "root": {
+      "$ref": "#/$defs/node"
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "encoding",
+        "sha256",
+        "utf8_byte_length",
+        "codepoint_length"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "encoding": {
+          "const": "UTF-8"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "utf8_byte_length": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777216
+        },
+        "codepoint_length": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "span": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "byte_start",
+        "byte_end",
+        "codepoint_start",
+        "codepoint_end",
+        "start_line",
+        "start_column",
+        "end_line",
+        "end_column"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "byte_start": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "byte_end": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "codepoint_start": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "codepoint_end": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "start_line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "start_column": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "end_line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "end_column": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "token": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ordinal",
+        "kind",
+        "lexeme",
+        "span",
+        "leading_trivia"
+      ],
+      "properties": {
+        "ordinal": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lexeme": {
+          "type": "string"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        },
+        "leading_trivia": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "profile_id": {
+          "const": "reaper-rupture"
+        }
+      }
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "node_id",
+        "kind",
+        "span",
+        "token_range",
+        "payload",
+        "children"
+      ],
+      "properties": {
+        "node_id": {
+          "type": "string",
+          "pattern": "^rup_[A-Za-z0-9_-]{1,120}$"
+        },
+        "kind": {
+          "enum": [
+            "program",
+            "frame",
+            "type-slot",
+            "numeric-type",
+            "math-directive",
+            "qualified-math-symbol",
+            "geometric-term",
+            "geometric-relation",
+            "operation-declaration",
+            "operation-invocation",
+            "action-sequence",
+            "action-step",
+            "assembly-declaration",
+            "assembly-attribute",
+            "identifier",
+            "literal",
+            "group",
+            "error"
+          ]
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        },
+        "token_range": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "integer",
+              "minimum": 0
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "payload": {
+          "type": "object"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/node"
+          }
+        }
+      }
+    }
+  }
+}

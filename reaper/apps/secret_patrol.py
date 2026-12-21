@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .common import require_array, require_object, require_text
+from .application_input import require_array, require_object, require_text
 
 _PATTERNS = (
     ("aws_access_key", re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "high"),

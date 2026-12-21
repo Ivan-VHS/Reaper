@@ -28,6 +28,9 @@ class SelfHostingBootstrapTests(unittest.TestCase):
     def test_reaper_compiler_core_runs_on_the_reference_runtime(self) -> None:
         self._run_selfhost_program("selfhost/compiler_core.rpr", "SELFHOST_COMPILER_CORE_OK")
 
+    def test_reaper_intent_framework_runs_on_the_reference_runtime(self) -> None:
+        self._run_selfhost_program("selfhost/intent_framework.rpr", "SELFHOST_INTENT_FRAMEWORK_OK")
+
 
     def test_reaper_written_token_stream_runs_on_the_reference_runtime(self) -> None:
         self._run_selfhost_program("selfhost/token_stream.rpr", "SELFHOST_TOKEN_STREAM_OK")
@@ -94,6 +97,18 @@ class SelfHostingBootstrapTests(unittest.TestCase):
 
     def test_reaper_written_repository_os_contract_runs_on_the_reference_runtime(self) -> None:
         self._run_selfhost_program("selfhost/repository_os.rpr", "SELFHOST_REPOSITORY_OS_OK")
+
+    def test_reaper_execution_kernel_runs_on_the_reference_runtime(self) -> None:
+        self._run_selfhost_program(
+            "selfhost/execution_kernel_tests.rpr",
+            "SELFHOST_EXECUTION_KERNEL_TESTS_OK",
+        )
+
+    def test_reaper_execution_kernel_v2_runs_on_the_reference_runtime(self) -> None:
+        self._run_selfhost_program(
+            "selfhost/execution_kernel_v2_tests.rpr",
+            "SELFHOST_EXECUTION_KERNEL_V2_OK",
+        )
 
 if __name__ == "__main__":
     unittest.main()

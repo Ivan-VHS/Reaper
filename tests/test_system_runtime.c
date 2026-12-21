@@ -159,7 +159,7 @@ static void test_firmware_and_package_verification(void) {
 
     const uint8_t manifest_bytes[] = "{}";
     ReaperSystemPackageManifest manifest = {
-        "duck.runtime", "1.2.3",
+        "dak.runtime", "1.2.3",
         "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
         manifest_bytes, sizeof manifest_bytes - 1U, signature, sizeof signature, 1U, 1U
     };

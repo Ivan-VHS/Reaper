@@ -1,0 +1,100 @@
+# REPO//FORGE / PROOFBENCH policy module
+# Canonical workflow contracts in Reaper; no remote or host side effects.
+
+export craft snippet_title_valid(title) {
+    when size(trim(title)) > 0 and size(title) <= 100 { yield true } otherwise { yield false }
+}
+
+export craft snippet_size_valid(source_size, maximum) {
+    when source_size >= 0 and source_size <= maximum { yield true } otherwise { yield false }
+}
+
+export craft timeout_valid(timeout_ms) {
+    when timeout_ms >= 100 and timeout_ms <= 10000 { yield true } otherwise { yield false }
+}
+
+export craft output_line_limit_valid(line_count, maximum) {
+    when line_count >= 0 and line_count <= maximum { yield true } otherwise { yield false }
+}
+
+export craft saved_snippet_limit_valid(snippet_count, maximum) {
+    when snippet_count >= 0 and snippet_count <= maximum { yield true } otherwise { yield false }
+}
+
+export craft test_case_count_valid(test_count) {
+    when test_count >= 0 and test_count <= 10000 { yield true } otherwise { yield false }
+}
+
+export craft run_is_requested(requested) {
+    yield requested
+}
+
+export craft worker_policy_valid(network_enabled, dom_enabled) {
+    when network_enabled or dom_enabled { yield false } otherwise { yield true }
+}
+
+export craft worker_budget_valid(timeout_ms, source_size) {
+    when timeout_ms >= 100 and timeout_ms <= 10000 and source_size >= 0 { yield true } otherwise { yield false }
+}
+
+export craft snippet_tag_valid(tag) {
+    when size(trim(tag)) > 0 and size(tag) <= 48 { yield true } otherwise { yield false }
+}
+
+export craft assertion_result(passed, failed) {
+    when failed == 0 and passed > 0 { yield "PASS" } otherwise { when failed > 0 { yield "FAIL" } otherwise { yield "EMPTY" } }
+}
+
+export craft json_payload_size_valid(payload_size, maximum) {
+    when payload_size >= 0 and payload_size <= maximum { yield true } otherwise { yield false }
+}
+
+export craft source_encoding_valid(encoding) {
+    when encoding == "utf-8" or encoding == "ascii" { yield true } otherwise { yield false }
+}
+
+export craft worker_termination_required(elapsed_ms, timeout_ms) {
+    when elapsed_ms >= timeout_ms { yield true } otherwise { yield false }
+}
+
+export craft run_history_limit_valid(history_count, maximum) {
+    when history_count >= 0 and history_count <= maximum { yield true } otherwise { yield false }
+}
+
+export craft dynamic_code_warning(uses_dynamic_code) {
+    yield uses_dynamic_code
+}
+
+export craft network_api_warning(uses_network_api) {
+    yield uses_network_api
+}
+
+export craft dom_api_warning(uses_dom_api) {
+    yield uses_dom_api
+}
+
+export craft snippet_language_valid(language) {
+    when language == "javascript" or language == "reaper" or language == "c" { yield true } otherwise { yield false }
+}
+
+export craft execution_status(worker_started, completed, timed_out) {
+    when timed_out { yield "TIME_LIMIT" } otherwise { when completed { yield "COMPLETE" } otherwise { when worker_started { yield "RUNNING" } otherwise { yield "IDLE" } } }
+}
+
+export craft result_is_serializable(serialization_ok) {
+    yield serialization_ok
+}
+
+export craft snippet_export_valid(snippet_count, export_bytes) {
+    when snippet_count >= 0 and export_bytes >= 0 { yield true } otherwise { yield false }
+}
+
+export craft run_gate(source_ok, worker_policy_ok, timeout_ok) {
+    when source_ok and worker_policy_ok and timeout_ok { yield true } otherwise { yield false }
+}
+
+export craft benchmark_iterations_valid(iterations) {
+    when iterations >= 1 and iterations <= 1000 { yield true } otherwise { yield false }
+}
+
+emit "REPO_FORGE_PROOFBENCH_READY"
