@@ -200,6 +200,7 @@ static void test_world_hash_rejects_corrupt_descriptors(void) {
     assert(hyr_world_state_hash(&world, &hash) == HYR_INVALID);
     world.entities[entity.index].transform.sx = HYR_Q16_ONE;
 
+    assert(hyr_velocity_set(&world, entity, 0, 0) == HYR_OK);
     world.entities[entity.index].velocity.rx = (int64_t)world.tick_hz;
     assert(hyr_world_state_hash(&world, &hash) == HYR_INVALID);
     world.entities[entity.index].velocity.rx = 0;
