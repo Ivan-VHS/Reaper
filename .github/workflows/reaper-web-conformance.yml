@@ -9,9 +9,11 @@ on:
       - "src/web_*.c"
       - "runtime/web/**"
       - "tools/build_web_wasm.py"
+      - "tools/compile_web_app.py"
       - "tools/generate_web_host.py"
       - "examples/web_frontend_smoke.rpr"
       - "tests/test_web_frontend.py"
+      - "tests/test_web_package.py"
       - "tests/test_web_plan.c"
       - "tests/web/browser/**"
       - ".github/workflows/reaper-web-conformance.yml"
@@ -77,11 +79,14 @@ jobs:
       - name: Generate the browser package
         run: python3 tools/generate_web_host.py --output-dir build/web
 
+      - name: Compile the browser conformance application from Reaper source
+        run: python3 tools/compile_web_app.py examples/web_browser_conformance.rpr --output-dir build/web
+
       - name: Build the WebAssembly backend
         run: python3 tools/build_web_wasm.py --output-dir build/web
 
-      - name: Run the Reaper source-level render-plan smoke test
-        run: python3 -m unittest tests.test_web_frontend -v
+      - name: Run Reaper source and generated package tests
+        run: python3 -m unittest tests.test_web_frontend tests.test_web_package -v
 
       - name: Run strict native render-plan tests
         shell: bash
