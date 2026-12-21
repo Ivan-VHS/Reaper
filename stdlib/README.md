@@ -82,15 +82,13 @@ Import bounded game-command and simulation-profile validators with:
 
 The module validates Reaper-side intent for a DAK user-space runtime. It does not implement simulation, renderer, physics, device access or OS authority. See docs/REAPER_GAME_ENGINE_POLICY_V1.md.
 
-## Quantum Semantic Runtime v1
 
-Import the modular reasoning and runtime-contract facade with:
+## HopeYouRise Fighter Core v1
 
-    import "stdlib/quantum_semantic_runtime.rpr" as qsr
-    emit qsr["qsr_module_catalog"]()
+Import the deterministic fighting-game policy with:
 
-The facade groups deterministic hypothesis-space reasoning, semantic/syntax projections,
-allocation observations, logical lifecycle generations, isolation and stream ledgers, and
-function/parameter directives. These are source-level contracts over the current reference
-runtime; consult `docs/QUANTUM_SEMANTIC_RUNTIME_V1.md` for the exact implementation and
-host/compiler qualification boundaries.
+    import "games/hope_you_rise/fighter_core.rpr" as fight
+    make move_phase := fight["hy_fighter_attack_phase"](5, move)
+    emit move_phase
+
+The module validates move windows, hitbox geometry, guard rules, combo scaling, meter, input buffers and round outcomes. Presentation metadata lives in `games/hope_you_rise/presentation.rpr`; native rendering and physics remain backend responsibilities. See `docs/HOPE_YOU_RISE_FIGHTER_V1.md`.

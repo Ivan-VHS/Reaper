@@ -324,6 +324,33 @@
       ],
       "status": "partial",
       "limitation": "The Reaper-native registry and bounded validators are domain policy for the reference runtime and bytecode VM. Native AOT support, target-specific physics/render/audio mechanisms and trusted-host I/O are not implemented by this contract."
+    },
+    {
+      "id": "RPR-GAME-002",
+      "title": "HopeYouRise deterministic real-time fighter combat and widescreen presentation policy",
+      "spec": {
+        "file": "docs/HOPE_YOU_RISE_FIGHTER_V1.md",
+        "section": "## 4. Real-time combat model"
+      },
+      "implementation": [
+        "games/hope_you_rise/fighter_core.rpr",
+        "games/hope_you_rise/presentation.rpr",
+        "tests/test_hope_you_rise_fighter.py",
+        "docs/HOPE_YOU_RISE_FIGHTER_V1.md"
+      ],
+      "positive_cases": [
+        "hope-you-rise-fighter-core"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_hope_you_rise_fighter.py",
+          "function": "test_treewalk_and_vm_match_fighter_contract"
+        }
+      ],
+      "status": "partial",
+      "limitation": "Reaper implements deterministic move, guard, contact-policy, combo, meter, buffer and round decisions. Native input sampling, physics execution, animation playback, GPU rendering, audio and rollback networking remain separate backend work."
     }
   ]
 }

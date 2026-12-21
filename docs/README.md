@@ -60,15 +60,10 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 
 ## Compiler and runtime
 
-- [HopeYouRise Engine v1](HOPE_YOU_RISE_ENGINE_V1.md) — Reaper-native 3D graphics mathematics, camera/projection, scene bounds, asset descriptors, PBR material contracts and deterministic render packets; native GPU presentation remains a separately qualified backend.
-- [HopeYouRise Technology Roadmap v1](HOPE_YOU_RISE_TECHNOLOGY_ROADMAP_V1.md) — SoA hybrid scenes, versioned GPU-pipeline lifecycle, hot reload policy, KTX2/Basis streaming, Gaussian splatting, local neural passes, deterministic replay and staged backend qualification.
-- [HopeYouRise Delivery, Procedural and Replay Contracts v1](HOPE_YOU_RISE_DELIVERY_V1.md) — offline release targets, feature-pack dependency closure, byte budgets, deterministic world seeds and bounded replay journals; validation contracts, not a completed packager.
+- [Reaper Game Engine Policy v1](REAPER_GAME_ENGINE_POLICY_V1.md) — pure validation for DAK game-runtime commands, Q16.16 values, bounded batches, world generations and fixed-step admission; native simulation remains DAK-owned.\n- [HopeYouRise Fighter v1](HOPE_YOU_RISE_FIGHTER_V1.md) — real-time combat rules and a 16:9 pixel-art presentation profile, with native renderer/physics limits stated explicitly.
 
-- [Reaper Game Engine Policy v1](REAPER_GAME_ENGINE_POLICY_V1.md) — pure validation for DAK game-runtime commands, Q16.16 values, bounded batches, world generations and fixed-step admission; native simulation remains DAK-owned.
-
-- [Duck AETHER-PULSE policy profile v1](DAK_AETHER_PULSE_POLICY_PROFILE_V1.md) — Duck-owned pure Reaper policy over bounded local performance aggregates; no new language syntax or ambient system effects.
-- [Reaper Game Forge v1](REAPER_GAME_FORGE_V1.md) — 24 game-domain contracts, deterministic dependency validation, bounded tick/profile policies and explicit Pytyliki/platform-host ownership; not a game-engine runtime.
-- [Reaper Retro v1](REAPER_RETRO_V1.md) — native C17 CHIP-8 interpreter ABI and Studio game workbench; other console adapters have explicit planned status.
+- [DAK AETHER-PULSE policy profile v1](DAK_AETHER_PULSE_POLICY_PROFILE_V1.md) — DAK-owned pure Reaper policy over bounded local performance aggregates; no new language syntax or ambient system effects.
+- [Reaper Game Forge v1](REAPER_GAME_FORGE_V1.md) — 25 game-domain contracts, including bounded deterministic combat rules, dependency validation and explicit backend ownership; not a claim of a complete native engine.
 - [Architecture](ARCHITECTURE.md) — ownership and dependency direction.
 - [Reaper IR v1](REAPER_IR_V1.md) — current basic-block representation and verifier boundary.
 - [Typed compiler IR](NATIVE_IR_EXECUTION.md) — HIR/MIR/LIR contracts and native-emission limits.
