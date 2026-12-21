@@ -178,7 +178,7 @@
     }
     if (key === "surface" || key === "ink") {
       const values = TOKEN_CSS[key];
-      if (typeof value !== "string" || !(value in values)) fail("unknown " + key + " token");
+      if (typeof value !== "string" || !Object.hasOwn(values, value)) fail("unknown " + key + " token");
       return values[value];
     }
     return null;
@@ -345,7 +345,7 @@
           hasGlobalStyle = true;
           break;
         case "create_node":
-          if (instruction.length !== 3 || !safeNodeId(instruction[1]) || !(instruction[2] in TAGS) ||
+          if (instruction.length !== 3 || !safeNodeId(instruction[1]) || !Object.hasOwn(TAGS, instruction[2]) ||
               nodes.has(instruction[1])) fail("invalid or duplicate node");
           nodes.set(instruction[1], { role: instruction[2], properties: [], styles: [], handlers: [] });
           if (rootId === null) rootId = instruction[1];
@@ -368,7 +368,7 @@
         }
         case "bind_event": {
           if (instruction.length !== 4 || !nodes.has(instruction[1]) ||
-              !(instruction[2] in EVENT_NAMES) || !safeHandler(instruction[3])) fail("invalid event binding");
+              !Object.hasOwn(EVENT_NAMES, instruction[2]) || !safeHandler(instruction[3])) fail("invalid event binding");
           if (nodes.get(instruction[1]).handlers.includes(instruction[2])) fail("duplicate event binding");
           if (typeof dispatch !== "function") fail("event handlers require an explicit Reaper dispatcher");
           nodes.get(instruction[1]).handlers.push(instruction[2]);
@@ -601,10 +601,57 @@
     }
   }
 
+  async function loadWasm(url, imports) {
+    if (typeof global.fetch !== "function" ||
+        typeof global.WebAssembly !== "object") fail("WebAssembly is not available");
+    const response = await global.fetch(url);
+    if (!response.ok) fail("WebAssembly module request failed with HTTP " + response.status);
+    const module = await global.WebAssembly.compile(await response.arrayBuffer());
+    const instance = await global.WebAssembly.instantiate(module, imports || {});
+    const exports = instance.exports;
+    if (typeof exports.reaper_web_wasm_abi_version !== "function" ||
+        exports.reaper_web_wasm_abi_version() !== 1) {
+      fail("unsupported WebAssembly render-plan ABI");
+    }
+    if (typeof exports.reaper_web_wasm_plan_smoke !== "function" ||
+        exports.reaper_web_wasm_plan_smoke() !== 0) {
+      fail("WebAssembly render-plan self-check failed");
+    }
+    return Object.freeze({
+      exports,
+      memory: exports.memory || null,
+      abiVersion: 1,
+      buildPlan(offsets) {
+        if (!offsets || typeof exports.reaper_web_wasm_plan_build !== "function") {
+          fail("invalid WebAssembly plan offsets");
+        }
+        const required = [
+          "document", "instructions", "instructionCapacity",
+          "scratch", "scratchCapacity", "plan", "diagnostic"
+        ];
+        for (const name of required) {
+          if (!Number.isInteger(offsets[name]) || offsets[name] < 0) {
+            fail("missing WebAssembly memory offset " + name);
+          }
+        }
+        return exports.reaper_web_wasm_plan_build(
+          offsets.document,
+          offsets.instructions,
+          offsets.instructionCapacity,
+          offsets.scratch,
+          offsets.scratchCapacity,
+          offsets.plan,
+          offsets.diagnostic
+        );
+      }
+    });
+  }
+
   global.ReaperWeb = Object.freeze({
     version: 1,
     planSchema: PLAN_SCHEMA,
     mount,
+    loadWasm,
     isSafeUrl: safeUrl
   });
 })(typeof window !== "undefined" ? window : globalThis);
