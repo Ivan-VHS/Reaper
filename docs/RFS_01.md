@@ -2,7 +2,7 @@
 
 **Status:** reference compiler/runtime v1.0 implemented; native C17 lexer recognizes RFS-01 operators; full native C parser and typed-IR lowering remain a follow-up gate  
 **Canonical owner:** Reaper  
-**Consumers:** Duck OS and Pytyliki  
+**Consumers:** DAK and Pytyliki  
 **Contract family:** `rfs-01.*.v1`
 
 RFS-01 is a typed, deterministic graph-and-phase sublanguage hosted by Reaper. It models computation as state nodes, directed flows, phase gates, contrast pairs, and explicit root recovery. It does not replace Reaper's ordinary expression grammar.
@@ -125,7 +125,7 @@ Diagnostics carry source line and column where applicable. Runtime events have s
 ## 7. Cross-repository contracts
 
 - **Reaper** owns grammar, semantics, typed IR, and the reference implementation.
-- **Duck OS** consumes the bounded node/flow/recovery policy through Reaper-native modules. It may schedule processes and events only through existing OS services; RFS itself grants no privilege.
+- **DAK** consumes the bounded node/flow/recovery policy through Reaper-native modules. It may schedule processes and events only through existing OS services; RFS itself grants no privilege.
 - **Pytyliki** consumes versioned state/signal records and provides read-only C11 validation and reserve metrics. Its adapter never changes scheduling, affinity, voltage, firmware, device registers, or process state.
 
 The cross-repository ABI is opt-in and versioned. No consumer may infer that a documented or catalogued operation is implemented unless its source, test, and CI evidence are present.

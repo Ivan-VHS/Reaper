@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-labelledby="t d">
+<title id="t">Reaper — Flow Foundry</title><desc id="d">A language and compiler identity built around ordered source transformations, typed flow and verified lowering.</desc>
+<rect width="1200" height="320" fill="#1B1425"/><path d="M0 278C150 220 180 100 360 122S590 265 730 188 950 55 1200 92V320H0Z" fill="#30243C"/>
+<path d="M0 278C150 220 180 100 360 122S590 265 730 188 950 55 1200 92" fill="none" stroke="#B6583F" stroke-width="24" opacity=".26"/>
+<path d="M0 278C150 220 180 100 360 122S590 265 730 188 950 55 1200 92" fill="none" stroke="#E7B84B" stroke-width="3"/>
+<g transform="translate(760 34)" fill="none" stroke="#6A7DE4" stroke-width="2"><path d="M0 0h90l28 28h-90zM28 54h90l28 28H56zM56 108h90l28 28H84z" opacity=".8"/><path d="M90 28v26M118 82v26M146 136v26" stroke="#E7B84B"/></g>
+<g font-family="Arial,sans-serif"><text x="54" y="60" fill="#E7B84B" font-family="monospace" font-size="13" letter-spacing="3">FLOW-FIRST LANGUAGE / COMPILER TOOLCHAIN</text><text x="54" y="142" fill="#F3E5C8" font-size="74" font-weight="700" letter-spacing="-4">REAPER</text><text x="58" y="183" fill="#B7B1D0" font-size="20">Flow Foundry</text><text x="58" y="220" fill="#F3E5C8" font-size="15">Compose transformations. Check meaning. Lower with intent.</text></g>
+<g transform="translate(948 205)"><rect width="195" height="72" rx="12" fill="#F3E5C8"/><text x="97" y="54" text-anchor="middle" font-family="monospace" font-size="52" font-weight="700" fill="#1B1425">::</text></g>
+<g transform="translate(52 258)" font-family="monospace" font-size="10" fill="#D4C7B3"><text> SOURCE .rpr</text><text x="126">↦</text><text x="154">TYPED FLOW</text><text x="285">↦</text><text x="314">TARGET</text></g>
+</svg>

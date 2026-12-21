@@ -295,6 +295,35 @@
       ],
       "status": "partial",
       "limitation": "The Reaper-native registry validates the adapter foundation and its dependency order. The catalog and manifest remain metadata-only; read-only toolchain discovery, artifact validation, typed semantic import and controlled execution require separate implementations and evidence."
+    },
+    {
+      "id": "RPR-GAME-001",
+      "title": "Game Forge registry, bounded runtime policies and mechanism ownership",
+      "spec": {
+        "file": "docs/REAPER_GAME_FORGE_V1.md",
+        "section": "## 3. Canonical registry"
+      },
+      "implementation": [
+        "backend/game_forge.rpr",
+        "docs/REAPER_GAME_FORGE_V1.md"
+      ],
+      "positive_cases": [
+        "game-forge-domain-registry"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_game_forge.py",
+          "function": "test_treewalk_and_vm_match_profile_and_sequence_contract"
+        },
+        {
+          "file": "tests/test_game_forge.py",
+          "function": "test_treewalk_and_vm_reject_invalid_graphs_and_records"
+        }
+      ],
+      "status": "partial",
+      "limitation": "The Reaper-native registry and bounded validators are domain policy for the reference runtime and bytecode VM. Native AOT support, target-specific physics/render/audio mechanisms and trusted-host I/O are not implemented by this contract."
     }
   ]
 }

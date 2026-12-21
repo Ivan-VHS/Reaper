@@ -143,5 +143,5 @@
     "code": "JetBrains Mono",
     "fallback": "Segoe UI, SF Pro Display, system-ui"
   },
-  "defaultPalette": "dark"
+  "defaultPalette": "light"
 }

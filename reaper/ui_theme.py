@@ -12,6 +12,23 @@ from tkinter import ttk
 from typing import Iterator
 
 THEME_ENV = "REAPER_UI_THEME"
+
+# Shared visual geometry. Blur is a native-overlay target, not a Tk widget effect.
+VISUAL_SPACING_SCALE_PX = (4, 8, 12, 16, 24, 32, 48)
+MINIMUM_INTERACTIVE_TARGET_PX = 44
+FOCUS_RING_WIDTH_PX = 2
+MATERIAL_BLUR_DEFAULT_PX = 18
+MOTION_FEEDBACK_MS = (80, 140)
+MOTION_PANEL_MS = (160, 240)
+MOTION_CONTEXT_MS = (260, 380)
+ECO_VISUALS_MAX_MS = 80
+
+
+def spacing_px(index: int) -> int:
+    """Resolve a spacing token; large indices intentionally saturate at the last token."""
+    if isinstance(index, bool) or not isinstance(index, int) or index < 0:
+        raise ValueError("spacing index must be a non-negative integer")
+    return VISUAL_SPACING_SCALE_PX[min(index, len(VISUAL_SPACING_SCALE_PX) - 1)]
 PALETTES: dict[str, dict[str, str]] = {
     "light": {
       "bg": "#EDE7DC",
@@ -94,7 +111,7 @@ def contrast_ratio(foreground: str, background: str) -> float:
 
 
 def _install_semantic_status_tokens() -> None:
-    """Add distinct status roles while preserving Reaper's blue/red interaction identity."""
+    """Apply the canonical 22-color system to every persisted theme name."""
     for theme_name, palette in PALETTES.items():
         dark = theme_name == "dark"
         palette.update({
@@ -114,16 +131,11 @@ def _install_semantic_status_tokens() -> None:
             continue
 
         palette.update({
-            "brand": palette["blue"],
-            "brand_hover": palette["blue_hover"],
-            "on_brand": palette["on_blue"],
-            "brand_secondary": palette["focus"],
-            "on_brand_secondary": (
-                "#071A2D"
-                if contrast_ratio("#071A2D", palette["focus"])
-                >= contrast_ratio("#FFFFFF", palette["focus"])
-                else "#FFFFFF"
-            ),
+            "brand": "#A78BFA" if dark else "#5B43B5",
+            "brand_hover": "#C1AEFF" if dark else "#49359D",
+            "on_brand": "#1D1730" if dark else "#FFFFFF",
+            "brand_secondary": "#38D4B7" if dark else "#006F68",
+            "on_brand_secondary": "#09231F" if dark else "#FFFFFF",
         })
 
 
@@ -307,13 +319,30 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
             style.theme_use("clam")
     except tk.TclError:
         pass
+
+    # Instrument-grade surfaces: crisp edges, shallow depth and readable type.
+    # The host compositor may add Mica; these Tk surfaces remain opaque.
+    edge_light = palette.get("edge_light", palette["surface"])
+    edge_shadow = palette.get("edge_shadow", palette["border"])
+    glass = palette.get("glass", palette["surface"])
+    glass_edge = palette.get("glass_border", palette["border"])
+
     style.configure(".", font=("Segoe UI", 10), background=palette["bg"], foreground=palette["fg"])
     style.configure("TFrame", background=palette["bg"])
-    style.configure("Pane.TFrame", background=palette["surface"])
-    style.configure("TLabel", background=palette["bg"], foreground=palette["fg"])
+    style.configure("Pane.TFrame", background=palette["surface"], borderwidth=1, relief="flat")
+    style.configure("Workbench.TFrame", background=palette.get("surface_low", palette["surface"]), borderwidth=1, relief="sunken")
+    style.configure("Inset.TFrame", background=palette["surface"], borderwidth=1, relief="sunken")
+    style.configure("Toolbar.TFrame", background=palette["elevated"], borderwidth=1, relief="raised")
+    style.configure("Status.TFrame", background=palette["elevated"], borderwidth=1, relief="sunken")
+    style.configure("Glass.TFrame", background=glass, borderwidth=1, bordercolor=glass_edge, lightcolor=palette.get("gold_glint", edge_light), darkcolor=edge_shadow, relief="raised")
+    style.configure("TLabel", background=palette["bg"], foreground=palette["fg"], font=("Segoe UI", 10))
     style.configure("Title.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 18, "bold"))
     style.configure("Section.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 11, "bold"), padding=(4, 5))
-    style.configure("Muted.TLabel", background=palette["bg"], foreground=palette["muted"])
+    style.configure("PaneTitle.TLabel", background=palette["elevated"], foreground=palette["secondary"], font=("Segoe UI", 9, "bold"), padding=(8, 6))
+    style.configure("Muted.TLabel", background=palette["bg"], foreground=palette["muted"], font=("Segoe UI", 9))
+    style.configure("Status.TLabel", background=palette["elevated"], foreground=palette["secondary"], font=("Cascadia Mono", 9))
+    style.configure("Instrument.TLabel", background=palette["elevated"], foreground=palette["brand"], font=("Cascadia Mono", 9, "bold"))
+
     style.configure(
         "TButton", background=palette["surface"], foreground=palette["fg"],
         bordercolor=palette["border"], lightcolor=palette["surface"], darkcolor=palette["border"],
@@ -322,34 +351,36 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     )
     style.map(
         "TButton",
-        background=[("disabled", palette["elevated"]), ("pressed", palette["selection"]), ("active", palette["elevated"])],
+        background=[("disabled", palette["elevated"]), ("pressed", palette["selection"]), ("active", palette["surface_high"] if "surface_high" in palette else palette["elevated"])],
         foreground=[("disabled", palette["disabled"]), ("pressed", palette["selection_fg"]), ("active", palette["fg"])],
         relief=[("pressed", "sunken"), ("!pressed", "raised")],
     )
     style.configure(
         "Primary.TButton", background=palette["brand"], foreground=palette["on_brand"],
-        bordercolor=palette["brand"], lightcolor=palette["brand"], darkcolor=palette["brand"],
-        padding=(15, 13),
+        bordercolor=palette["brand"], lightcolor=palette.get("gold_glint", edge_light), darkcolor=edge_shadow,
+        borderwidth=1, relief="raised", padding=(12, 8), font=("Segoe UI", 9, "bold"),
     )
     style.map(
         "Primary.TButton",
         background=[("disabled", palette["elevated"]), ("pressed", palette["brand"]), ("active", palette["brand_hover"])],
         foreground=[("disabled", palette["disabled"]), ("!disabled", palette["on_brand"])],
+        relief=[("pressed", "sunken"), ("!pressed", "raised")],
     )
     style.configure(
         "Danger.TButton", background=palette["surface"], foreground=palette["fg"],
-        bordercolor=palette["red"], lightcolor=palette["surface"], darkcolor=palette["red"],
-        padding=(14, 13),
+        bordercolor=palette["red"], lightcolor=edge_light, darkcolor=edge_shadow,
+        borderwidth=1, relief="raised", padding=(10, 7), font=("Segoe UI", 9, "bold"),
     )
     style.map(
         "Danger.TButton",
         background=[("disabled", palette["elevated"]), ("pressed", palette["selection"]), ("active", palette["surface"])],
         foreground=[("disabled", palette["disabled"]), ("!disabled", palette["fg"])],
+        relief=[("pressed", "sunken"), ("!pressed", "raised")],
     )
-    style.configure("TEntry", fieldbackground=palette["surface"], foreground=palette["fg"], bordercolor=palette["border"], padding=(8, 7))
+    style.configure("TEntry", fieldbackground=palette["surface"], foreground=palette["fg"], bordercolor=palette["border"], relief="sunken", borderwidth=1, padding=(8, 6))
     style.map("TEntry", fieldbackground=[("focus", palette["surface"])], bordercolor=[("focus", palette["focus"])])
-    style.configure("TNotebook", background=palette["bg"], borderwidth=0, tabmargins=(0, 3, 0, 0))
-    style.configure("TNotebook.Tab", background=palette["elevated"], foreground=palette["secondary"], padding=(16, 13))
+    style.configure("TNotebook", background=palette["bg"], borderwidth=0, tabmargins=(0, 2, 0, 0))
+    style.configure("TNotebook.Tab", background=palette["elevated"], foreground=palette["secondary"], padding=(12, 7), font=("Segoe UI", 9, "bold"))
     style.map(
         "TNotebook.Tab",
         background=[("selected", palette["surface"]), ("active", palette["selection"])],
@@ -357,14 +388,15 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     )
     style.configure(
         "Treeview", background=palette["surface"], fieldbackground=palette["surface"],
-        foreground=palette["fg"], rowheight=42, bordercolor=palette["border"], relief="flat",
+        foreground=palette["fg"], rowheight=30, bordercolor=palette["border"], relief="flat",
+        font=("Cascadia Mono", 9),
     )
-    style.configure("Treeview.Heading", background=palette["elevated"], foreground=palette["fg"], font=("Segoe UI", 10, "bold"), padding=(9, 9))
+    style.configure("Treeview.Heading", background=palette["elevated"], foreground=palette["fg"], font=("Segoe UI", 9, "bold"), padding=(8, 6))
     style.map("Treeview", background=[("selected", palette["selection"])], foreground=[("selected", palette["selection_fg"])])
     style.configure("TLabelFrame", background=palette["bg"], foreground=palette["fg"], bordercolor=palette["border"])
-    style.configure("TLabelFrame.Label", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 10, "bold"))
+    style.configure("TLabelFrame.Label", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 9, "bold"))
     style.configure("TSeparator", background=palette["border"])
-    style.configure("Horizontal.TProgressbar", background=palette["brand"], troughcolor=palette["elevated"])
+    style.configure("Horizontal.TProgressbar", background=palette["brand"], troughcolor=palette["progress_track"])
     _paint_native_widgets(root, palette)
     root._anatidae_native_backdrop = apply_native_backdrop(root)  # type: ignore[attr-defined]
     _save_theme(app_key, selected)
