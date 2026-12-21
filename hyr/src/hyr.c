@@ -27,6 +27,7 @@ HyrStatus hyr_entity_create(HyrWorld *w, HyrHandle *out) {
             e->active=1u; e->flags=0u;
             memset(&e->transform,0,sizeof(e->transform));
             memset(&e->velocity,0,sizeof(e->velocity));
+            memset(&w->rigid_bodies[i],0,sizeof(w->rigid_bodies[i]));
             *out=(HyrHandle){w->world_id,i,e->generation};
             return HYR_OK;
         }
@@ -35,7 +36,9 @@ HyrStatus hyr_entity_create(HyrWorld *w, HyrHandle *out) {
 }
 HyrStatus hyr_entity_destroy(HyrWorld *w, HyrHandle h) {
     HyrEntity *e=resolve(w,h); if (!e) return HYR_STALE;
-    uint32_t next=e->generation+1u; memset(e,0,sizeof(*e));
+    uint32_t next=e->generation+1u;
+    memset(e,0,sizeof(*e));
+    memset(&w->rigid_bodies[h.index],0,sizeof(w->rigid_bodies[h.index]));
     if (!next) { e->generation=UINT32_MAX; e->active=2u; }
     else e->generation=next;
     return HYR_OK;
@@ -99,7 +102,7 @@ HyrStatus hyr_world_state_hash(const HyrWorld *w, uint64_t *out_hash) {
         return HYR_INVALID;
     }
 
-    hash_u32(&hash, UINT32_C(2)); /* Hash schema version. */
+    hash_u32(&hash, UINT32_C(3)); /* Hash schema version. */
     hash_u64(&hash, w->world_id);
     hash_u32(&hash, w->tick_hz);
     hash_u64(&hash, w->tick);
@@ -160,6 +163,32 @@ HyrStatus hyr_world_state_hash(const HyrWorld *w, uint64_t *out_hash) {
         hash_u32(&hash, e->sprite.source_y);
         hash_u32(&hash, e->sprite.source_width);
         hash_u32(&hash, e->sprite.source_height);
+        hash_u32(&hash, w->rigid_bodies[i].type);
+        hash_u32(&hash, (uint32_t)w->rigid_bodies[i].inverse_mass);
+        hash_u32(&hash, (uint32_t)w->rigid_bodies[i].restitution);
+        hash_u32(&hash, (uint32_t)w->rigid_bodies[i].friction);
+        if (w->rigid_bodies[i].type > HYR_RIGID_BODY_KINEMATIC ||
+            (w->rigid_bodies[i].type == HYR_RIGID_BODY_STATIC &&
+             (w->rigid_bodies[i].inverse_mass != 0 ||
+              w->rigid_bodies[i].restitution < 0 ||
+              w->rigid_bodies[i].restitution > HYR_Q16_ONE ||
+              w->rigid_bodies[i].friction < 0 ||
+              w->rigid_bodies[i].friction > HYR_Q16_ONE)) ||
+            (w->rigid_bodies[i].type == HYR_RIGID_BODY_DYNAMIC &&
+             (w->rigid_bodies[i].inverse_mass <= 0 ||
+              w->rigid_bodies[i].inverse_mass > INT32_C(64) * HYR_Q16_ONE ||
+              w->rigid_bodies[i].restitution < 0 ||
+              w->rigid_bodies[i].restitution > HYR_Q16_ONE ||
+              w->rigid_bodies[i].friction < 0 ||
+              w->rigid_bodies[i].friction > HYR_Q16_ONE)) ||
+            (w->rigid_bodies[i].type == HYR_RIGID_BODY_KINEMATIC &&
+             (w->rigid_bodies[i].inverse_mass != 0 ||
+              w->rigid_bodies[i].restitution < 0 ||
+              w->rigid_bodies[i].restitution > HYR_Q16_ONE ||
+              w->rigid_bodies[i].friction < 0 ||
+              w->rigid_bodies[i].friction > HYR_Q16_ONE))) {
+            return HYR_INVALID;
+        }
         if (e->active == 1u && (e->flags & UINT32_C(8)) != 0u &&
             e->sprite.texture_generation != 0u) {
             const HyrSprite *sprite = &e->sprite;
@@ -185,7 +214,8 @@ static HyrStatus tick(HyrWorld *w) {
     int64_t nx[HYR_MAX_ENTITIES], ny[HYR_MAX_ENTITIES];
     for (size_t i=0;i<HYR_MAX_ENTITIES;++i) {
         HyrEntity *e=&w->entities[i]; nx[i]=e->transform.x; ny[i]=e->transform.y;
-        if (e->active != 1u || (e->flags&(F_TRANSFORM|F_VELOCITY))!=(F_TRANSFORM|F_VELOCITY)) continue;
+        if (e->active != 1u || (e->flags&(F_TRANSFORM|F_VELOCITY))!=(F_TRANSFORM|F_VELOCITY) ||
+            w->rigid_bodies[i].type == HYR_RIGID_BODY_STATIC) continue;
         int64_t dx=(int64_t)e->velocity.x_per_sec+e->velocity.rx;
         int64_t dy=(int64_t)e->velocity.y_per_sec+e->velocity.ry;
         nx[i] += dx/(int64_t)w->tick_hz; ny[i] += dy/(int64_t)w->tick_hz;
@@ -193,7 +223,8 @@ static HyrStatus tick(HyrWorld *w) {
     }
     for(size_t i=0;i<HYR_MAX_ENTITIES;++i) {
         HyrEntity *e=&w->entities[i];
-        if(e->active != 1u || (e->flags&(F_TRANSFORM|F_VELOCITY))!=(F_TRANSFORM|F_VELOCITY)) continue;
+        if(e->active != 1u || (e->flags&(F_TRANSFORM|F_VELOCITY))!=(F_TRANSFORM|F_VELOCITY) ||
+           w->rigid_bodies[i].type == HYR_RIGID_BODY_STATIC) continue;
         int64_t dx=(int64_t)e->velocity.x_per_sec+e->velocity.rx;
         int64_t dy=(int64_t)e->velocity.y_per_sec+e->velocity.ry;
         e->transform.x=(int32_t)nx[i]; e->transform.y=(int32_t)ny[i];
