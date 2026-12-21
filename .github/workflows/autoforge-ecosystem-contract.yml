@@ -1,0 +1,140 @@
+name: AutoForge Ecosystem Contract
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".vhs/autoforge.v1.json"
+      - ".vhs/tasks/autoforge-ecosystem-registry-v1.json"
+      - "federation/autoforge-ecosystem.v1.json"
+      - "schemas/vhs.autoforge-repository-binding.v1.schema.json"
+      - "schemas/vhs.autoforge-ecosystem-registry.v1.schema.json"
+      - "docs/AUTOFORGE_ECOSYSTEM_STATUS_V1.md"
+      - ".github/workflows/autoforge-ecosystem-contract.yml"
+  pull_request:
+    paths:
+      - ".vhs/autoforge.v1.json"
+      - ".vhs/tasks/autoforge-ecosystem-registry-v1.json"
+      - "federation/autoforge-ecosystem.v1.json"
+      - "schemas/vhs.autoforge-repository-binding.v1.schema.json"
+      - "schemas/vhs.autoforge-ecosystem-registry.v1.schema.json"
+      - "docs/AUTOFORGE_ECOSYSTEM_STATUS_V1.md"
+      - ".github/workflows/autoforge-ecosystem-contract.yml"
+  schedule:
+    - cron: "19 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: autoforge-ecosystem-contract-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate registry and repository bindings
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out registry
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Validate central registry and local Reaper profile
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          registry="federation/autoforge-ecosystem.v1.json"
+          binding_schema="https://raw.githubusercontent.com/Ivan-VHS/Reaper/main/schemas/vhs.autoforge-repository-binding.v1.schema.json"
+          registry_uri="https://raw.githubusercontent.com/Ivan-VHS/Reaper/main/federation/autoforge-ecosystem.v1.json"
+
+          jq -e '
+            .schema == "vhs.autoforge.ecosystem-registry.v1"
+            and .version == 1
+            and .engine.id == "plaguecore-v1"
+            and .engine.classification == "registry_identifier_only"
+            and .engine.runtime_status == "unverified"
+            and .engine.apply_status == "blocked_without_host_adapter"
+            and .execution_policy.default_mode == "observe"
+            and .execution_policy.enabled_modes == ["observe", "propose"]
+            and .execution_policy.source_mutation_enabled == false
+            and .execution_policy.apply_status == "blocked_without_host_adapter"
+            and (.repositories | length == 8)
+            and ([.repositories[].id] | unique | length == 8)
+            and ([.repositories[].repository] | unique | length == 8)
+            and all(.repositories[];
+              .profile_path == ".vhs/autoforge.v1.json"
+              and .default_mode == "observe"
+              and .enabled_modes == ["observe", "propose"]
+              and .apply_status == "blocked_without_host_adapter"
+              and .source_mutation_enabled == false
+            )
+          ' "$registry" >/dev/null
+
+          jq -e --arg schema "$binding_schema" --arg registry "$registry_uri" '
+            .["$schema"] == $schema
+            and .schema == "vhs.autoforge.repository-binding.v1"
+            and .repository == "Ivan-VHS/Reaper"
+            and .registry_uri == $registry
+            and .execution.default_mode == "observe"
+            and .execution.enabled_modes == ["observe", "propose"]
+            and .execution.apply_status == "blocked_without_host_adapter"
+            and .source_mutation_enabled == false
+            and .branch_policy.default_branch == "main"
+            and .branch_policy.protected_branch_required == true
+            and .branch_policy.write_target == "topic_branch_only"
+            and .branch_policy.promotion == "pull_request"
+            and .branch_policy.merge_authority == "human_maintainer"
+            and .branch_policy.direct_push_main == false
+            and .branch_policy.force_push == false
+            and .branch_policy.bypass_branch_protection == false
+          ' .vhs/autoforge.v1.json >/dev/null
+
+      - name: Validate every peer repository binding
+        shell: bash
+        run: |
+          set -euo pipefail
+          registry="federation/autoforge-ecosystem.v1.json"
+          registry_uri="https://raw.githubusercontent.com/Ivan-VHS/Reaper/main/federation/autoforge-ecosystem.v1.json"
+          schema_uri="https://raw.githubusercontent.com/Ivan-VHS/Reaper/main/schemas/vhs.autoforge-repository-binding.v1.schema.json"
+
+          while IFS=$'\t' read -r profile_id repository profile_path; do
+            if [[ "$repository" == "$GITHUB_REPOSITORY" ]]; then
+              profile="$(cat "$profile_path")"
+            else
+              profile="$(curl --fail --silent --show-error --location --retry 3 \
+                "https://raw.githubusercontent.com/${repository}/main/${profile_path}")"
+            fi
+
+            printf '%s' "$profile" | jq -e \
+              --arg id "$profile_id" \
+              --arg repo "$repository" \
+              --arg schema "$schema_uri" \
+              --arg registry "$registry_uri" '
+                .["$schema"] == $schema
+                and .schema == "vhs.autoforge.repository-binding.v1"
+                and .version == "1.0.0"
+                and .repository == $repo
+                and .profile_id == $id
+                and .registry_uri == $registry
+                and .execution.default_mode == "observe"
+                and .execution.enabled_modes == ["observe", "propose"]
+                and .execution.apply_status == "blocked_without_host_adapter"
+                and .source_mutation_enabled == false
+                and .branch_policy.default_branch == "main"
+                and .branch_policy.protected_branch_required == true
+                and .branch_policy.write_target == "topic_branch_only"
+                and .branch_policy.promotion == "pull_request"
+                and .branch_policy.merge_authority == "human_maintainer"
+                and .branch_policy.direct_push_main == false
+                and .branch_policy.force_push == false
+                and .branch_policy.bypass_branch_protection == false
+              ' >/dev/null
+
+            echo "Validated ${repository} (${profile_id})."
+          done < <(jq -r '.repositories[] | [.id, .repository, .profile_path] | @tsv' "$registry")
