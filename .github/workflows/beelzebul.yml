@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout exact candidate and base history
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: Validate canonical Beelzebul policy and BAV report contract
@@ -41,6 +41,15 @@ jobs:
           PY
       - name: Run Beelzebul regression tests
         run: python3 -m unittest discover -s tests -p "test_beelzebul.py" -v
+
+      - name: Run shared Beelzebul core regression and privacy tests
+        run: python3 -m unittest discover -s security/beelzebul -p "test_scanner.py" -v
+
+      - name: Verify shared Beelzebul federation parity
+        if: github.event_name != 'push' || github.ref_name != 'main'
+        env:
+          FEDERATION_REF: ${{ github.head_ref == 'security/unified-av-contract-v1' && github.head_ref || (github.ref_name == 'security/unified-av-contract-v1' && github.ref_name || 'main') }}
+        run: python3 security/beelzebul/federation.py --root . --ref "$FEDERATION_REF" --strict
       - name: Compile Java Guard and run its self-test
         run: |
           set -euo pipefail

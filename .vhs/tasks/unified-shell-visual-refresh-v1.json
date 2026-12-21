@@ -1,0 +1,15 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "unified-shell-visual-refresh-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "c",
+    "css",
+    "python",
+    "reaper"
+  ],
+  "rationale": "Reaper remains the product language; the PR includes a real C17 lexer repair plus Python runtime and CSS shell improvements."
+}

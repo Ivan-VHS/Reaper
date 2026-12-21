@@ -1,0 +1,438 @@
+{
+  "schema": "reaper.banka-domain-framework-family.v1",
+  "version": "1.0.0",
+  "family": "Banka",
+  "canonical_language": {
+    "name": "Reaper",
+    "source_extension": ".rpr",
+    "semantic_authority": "Reaper Semantic Core v1"
+  },
+  "foreign_dialects": {
+    "status": "catalogued-not-parsed",
+    "adapters": "not-implemented",
+    "execution": "denied-until-verified"
+  },
+  "runtime": {
+    "maturity": "reference-runtime-only",
+    "native_aot": "unsupported",
+    "host_dispatch": "disabled",
+    "default_mode": "inspect",
+    "plan_mode": "review-only"
+  },
+  "safety": {
+    "no_physical_actuation": true,
+    "no_medical_intervention": true,
+    "no_genome_editing": true,
+    "no_neural_writes": true,
+    "no_memory_or_identity_mutation": true,
+    "no_human_relocation": true,
+    "no_sensitive_person_classification": true,
+    "no_population_coercion": true,
+    "human_review_required": true,
+    "consent_and_provenance_required": true,
+    "deny_unknown_effects": true
+  },
+  "shared_contract": "frameworks/banka/common.rpr",
+  "catalog": "frameworks/banka/catalog.rpr",
+  "documentation": "docs/BANKA_DOMAIN_FRAMEWORKS_V1.md",
+  "conformance": "examples/banka_frameworks_smoke.rpr",
+  "profiles": [
+    {
+      "id": "banka.krios-asm.v1",
+      "slug": "krios-asm",
+      "name": "Krios-ASM",
+      "source": "frameworks/banka/languages/krios_asm.rpr",
+      "domain": "Facility sensor and cryogenic-equipment evidence",
+      "levels": "Kora / Fundament / Systems-basement / Shipyard / Cradle tiers",
+      "record_schema": "banka.krios.sensor-sample.v1",
+      "capabilities": [
+        "data.read",
+        "telemetry.read",
+        "evidence.validate",
+        "plan.create",
+        "audit.append"
+      ],
+      "blocked_operations": [
+        "pump_enable",
+        "valve_open",
+        "compressor_start",
+        "coolant_command"
+      ],
+      "source_language": "reaper",
+      "external_dialect_status": "catalogued-not-parsed",
+      "maturity": "reference-runtime-only",
+      "execution": "review-plan-only"
+    },
+    {
+      "id": "banka.volt-c.v1",
+      "slug": "volt-c",
+      "name": "Volt-C",
+      "source": "frameworks/banka/languages/volt_c.rpr",
+      "domain": "Energy telemetry and offline load review",
+      "levels": "Fundament / Servernaya / Buffet",
+      "record_schema": "banka.volt.power-sample.v1",
+      "capabilities": [
+        "data.read",
+        "telemetry.read",
+        "evidence.validate",
+        "model.evaluate",
+        "plan.create"
+      ],
+      "blocked_operations": [
+        "power_route_apply",
+        "breaker_open",
+        "grid_write"
+      ],
+      "source_language": "reaper",
+      "external_dialect_status": "catalogued-not-parsed",
+      "maturity": "reference-runtime-only",
+      "execution": "review-plan-only"
+    },
+    {
+      "id": "banka.structura.v1",
+      "slug": "structura",
+      "name": "Structura",
+      "source": "frameworks/banka/languages/structura.rpr",
+      "domain": "Structural observation and integrity evidence",
+      "levels": "Kora / Fundament / Shipyard / Systems-basement",
+      "record_schema": "banka.structura.observation.v1",
+      "capabilities": [
+        "data.read",
+        "telemetry.read",
+        "evidence.validate",
+        "model.evaluate",
+        "plan.create"
+      ],
+      "blocked_operations": [
+        "stabilizer_adjust",
+        "sector_lock_live",
+        "structural_actuation"
+      ],
+      "source_language": "reaper",
+      "external_dialect_status": "catalogued-not-parsed",
+      "maturity": "reference-runtime-only",
+      "execution": "review-plan-only"
+    },
+    {
+      "id": "banka.flowsync.v1",
+      "slug": "flowsync",
+      "name": "FlowSync",
+      "source": "frameworks/banka/languages/flowsync.rpr",
+      "domain": "Facility flow telemetry and maintenance evidence",
+      "levels": "Systems-basement / Shipyard / Cradle tiers",
+      "record_schema": "banka.flowsync.flow-observation.v1",
+      "capabilities": [
+        "data.read",
+        "telemetry.read",
+        "evidence.validate",
+        "model.evaluate",
+        "plan.create"
+      ],
+      "blocked_operations": [
+        "valve_open",
+        "pump_start",
+        "fluid_purge",
+        "biofluid_transfer"
+      ],
+      "source_language": "reaper",
+      "external_dialect_status": "catalogued-not-parsed",
+      "maturity": "reference-runtime-only",
+      "execution": "review-plan-only"
+    },
+    {
+      "id": "banka.biolog.v1",
+      "slug": "biolog",
+      "name": "BioLog",
+      "source": "frameworks/banka/languages/biolog.rpr",
+      "domain": "Pseudonymous non-interventional biological research records",
+      "levels": "Hypofis / Finishing / Research archive",
+      "record_schema": "banka.biolog.research-observation.v1",
+      "capabilities": [
+        "data.read",
+        "evidence.read",
+        "evidence.validate",
+        "research.read",
+        "plan.create"
+      ],
+      "blocked_operations": [
+        "hormone_set",
+        "drug_administer",
+        "nutrient_inject",
+        "medical_intervention"
+      ],
+      "source_language": "reaper",
+      "external_dialect_status": "catalogued-not-parsed",
+      "maturity": "reference-runtime-only",
+      "execution": "review-plan-only"
+    },
+    {
+      "id": "banka.nutriscript.v1",
+      "slug": "nutriscript",
+      "name": "NutriScript",
+      "source": "frameworks/banka/languages/nutriscript.rpr",
+      "domain": "Meal-plan and allergen-review metadata",
+      "levels": "Buffet / Campus / Finishing",
+      "record_schema": "banka.nutriscript.meal-plan-review.v1",
+      "capabilities": [
+        "data.read",
+        "evidence.read",
+        "evidence.validate",
+        "profile.read",
+        "plan.create"
+      ],
+      "blocked_operations": [
+        "iv_delivery",
+        "inhaled_delivery",
+        "medical_prescription",
+        "nutrient_dose_command"
+      ],
+      "source_language": "reaper",
+      "external_dialect_status": "catalogued-not-parsed",
+      "maturity": "reference-runtime-only",
+      "execution": "review-plan-only"
+    },
+    {
+      "id": "banka.genedit.v1",
+      "slug": "genedit",
+      "name": "GenEdit",
+      "source": "frameworks/banka/languages/genedit.rpr",
+      "domain": "Genomic variant annotation and research provenance",
+      "levels": "Finishing / Research archive / Hypofis",
+      "record_schema": "banka.genedit.variant-annotation.v1",
+      "capabilities": [
+        "data.read",
+        "evidence.read",
+        "evidence.validate",
+        "research.read",
+        "ontology.read",
+        "plan.create"
+      ],
+      "blocked_operations": [
+        "gene_edit",
+        "sequence_synthesis",
+        "genome_rewrite",
+        "cell_reprogramming"
+      ],
+      "source_language": "reaper",
+      "external_dialect_status": "catalogued-not-parsed",
+      "maturity": "reference-runtime-only",
+      "execution": "review-plan-only"
+    },
+    {
+      "id": "banka.memlink.v1",
+      "slug": "memlink",
+      "name": "MemLink",
+      "source": "frameworks/banka/languages/memlink.rpr",
+      "domain": "Owner-controlled consent-based personal archive metadata",
+      "levels": "Archive / Hippocampus",
+      "record_schema": "banka.memlink.memory-archive-entry.v1",
+      "capabilities": [
+        "data.read",
+        "evidence.read",
+        "evidence.validate",
+        "archive.read",
+        "archive.export",
+        "plan.create"
+      ],
+      "blocked_operations": [
+        "memory_overwrite",
+        "memory_fabricate",
+        "emotion_rewrite",
+        "belief_injection"
+      ],
+      "source_language": "reaper",
+      "external_dialect_status": "catalogued-not-parsed",
+      "maturity": "reference-runtime-only",
+      "execution": "review-plan-only"
+    },
+    {
+      "id": "banka.neuroc.v1",
+      "slug": "neuroc",
+      "name": "NeuroC",
+      "source": "frameworks/banka/languages/neuroc.rpr",
+      "domain": "Read-only neurodata dataset and consent metadata",
+      "levels": "Hippocampus / Archive / Servernaya",
+      "record_schema": "banka.neuroc.dataset-metadata.v1",
+      "capabilities": [
+        "data.read",
+        "evidence.read",
+        "evidence.validate",
+        "research.read",
+        "archive.read",
+        "plan.create"
+      ],
+      "blocked_operations": [
+        "neural_write",
+        "neural_stimulation",
+        "synaptic_injection",
+        "motor_pattern_write"
+      ],
+      "source_language": "reaper",
+      "external_dialect_status": "catalogued-not-parsed",
+      "maturity": "reference-runtime-only",
+      "execution": "review-plan-only"
+    },
+    {
+      "id": "banka.rewrite.v1",
+      "slug": "rewrite",
+      "name": "ReWrite",
+      "source": "frameworks/banka/languages/rewrite.rpr",
+      "domain": "User-authored profile versioning and provenance",
+      "levels": "Hippocampus / Campus / Broadway",
+      "record_schema": "banka.rewrite.profile-version.v1",
+      "capabilities": [
+        "data.read",
+        "evidence.read",
+        "evidence.validate",
+        "profile.read",
+        "profile.version",
+        "plan.create"
+      ],
+      "blocked_operations": [
+        "identity_mutate",
+        "memory_replace",
+        "fabricated_biography",
+        "belief_remove"
+      ],
+      "source_language": "reaper",
+      "external_dialect_status": "catalogued-not-parsed",
+      "maturity": "reference-runtime-only",
+      "execution": "review-plan-only"
+    },
+    {
+      "id": "banka.logistol.v1",
+      "slug": "logistol",
+      "name": "Logistol",
+      "source": "frameworks/banka/languages/logistol.rpr",
+      "domain": "Non-person equipment and asset routing plans",
+      "levels": "Dislocations / Shipyard / Broadway",
+      "record_schema": "banka.logistol.asset-route.v1",
+      "capabilities": [
+        "data.read",
+        "evidence.read",
+        "evidence.validate",
+        "asset.read",
+        "asset.route.plan",
+        "plan.create"
+      ],
+      "blocked_operations": [
+        "move_person",
+        "assign_capsule_to_person",
+        "population_transfer",
+        "military_reassign"
+      ],
+      "source_language": "reaper",
+      "external_dialect_status": "catalogued-not-parsed",
+      "maturity": "reference-runtime-only",
+      "execution": "review-plan-only"
+    },
+    {
+      "id": "banka.taxon.v1",
+      "slug": "taxon",
+      "name": "Taxon",
+      "source": "frameworks/banka/languages/taxon.rpr",
+      "domain": "Non-sensitive asset ontology and metadata classification",
+      "levels": "Systematizator / Archive / Dislocations",
+      "record_schema": "banka.taxon.asset-classification.v1",
+      "capabilities": [
+        "data.read",
+        "evidence.read",
+        "evidence.validate",
+        "ontology.read",
+        "ontology.validate",
+        "plan.create"
+      ],
+      "blocked_operations": [
+        "sensitive_person_classify",
+        "genetic_population_rank",
+        "ethnic_group_rank",
+        "population_assign"
+      ],
+      "source_language": "reaper",
+      "external_dialect_status": "catalogued-not-parsed",
+      "maturity": "reference-runtime-only",
+      "execution": "review-plan-only"
+    },
+    {
+      "id": "banka.reliant.v1",
+      "slug": "reliant",
+      "name": "Reliant",
+      "source": "frameworks/banka/languages/reliant.rpr",
+      "domain": "Static review of declarative plans, effects and evidence",
+      "levels": "Servernaya / Fundament / Broadway",
+      "record_schema": "banka.reliant.plan-review.v1",
+      "capabilities": [
+        "data.read",
+        "evidence.read",
+        "evidence.validate",
+        "policy.evaluate",
+        "plan.verify",
+        "audit.append"
+      ],
+      "blocked_operations": [
+        "safety_certify",
+        "physical_safety_claim",
+        "actuator_dispatch"
+      ],
+      "source_language": "reaper",
+      "external_dialect_status": "catalogued-not-parsed",
+      "maturity": "reference-runtime-only",
+      "execution": "review-plan-only"
+    },
+    {
+      "id": "banka.polisy.v1",
+      "slug": "polisy",
+      "name": "Polisy",
+      "source": "frameworks/banka/languages/polisy.rpr",
+      "domain": "Rights-preserving consent and governance policies",
+      "levels": "Office / Hypofis / Broadway",
+      "record_schema": "banka.polisy.rights-policy.v1",
+      "capabilities": [
+        "data.read",
+        "evidence.read",
+        "evidence.validate",
+        "policy.evaluate",
+        "policy.compare",
+        "audit.append",
+        "plan.create"
+      ],
+      "blocked_operations": [
+        "people_coerce",
+        "population_reassign",
+        "military_reassign",
+        "consent_bypass"
+      ],
+      "source_language": "reaper",
+      "external_dialect_status": "catalogued-not-parsed",
+      "maturity": "reference-runtime-only",
+      "execution": "review-plan-only"
+    },
+    {
+      "id": "banka.lingua.v1",
+      "slug": "lingua",
+      "name": "Lingua",
+      "source": "frameworks/banka/languages/lingua.rpr",
+      "domain": "Accessible terminology mapping and transparent localization",
+      "levels": "Broadway / Campus",
+      "record_schema": "banka.lingua.concept-map.v1",
+      "capabilities": [
+        "data.read",
+        "evidence.read",
+        "evidence.validate",
+        "translation.preview",
+        "glossary.read",
+        "audit.append",
+        "plan.create"
+      ],
+      "blocked_operations": [
+        "deceptive_persuasion",
+        "consent_obscuring_translation",
+        "manipulative_prompting"
+      ],
+      "source_language": "reaper",
+      "external_dialect_status": "catalogued-not-parsed",
+      "maturity": "reference-runtime-only",
+      "execution": "review-plan-only"
+    }
+  ]
+}

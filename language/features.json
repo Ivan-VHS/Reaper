@@ -217,124 +217,6 @@
       ]
     },
     {
-      "id": "MOST-RU-LEX-001",
-      "name": "Russian canonical keyword vocabulary",
-      "area": "syntax",
-      "status": "implemented",
-      "depends_on": [],
-      "acceptance": [
-        "native-lexer-positive",
-        "russian-identifiers-remain-identifiers",
-        "ci"
-      ]
-    },
-    {
-      "id": "MOST-RU-UTF8-001",
-      "name": "Validated UTF-8 and NFC source normalization",
-      "area": "syntax",
-      "status": "planned",
-      "depends_on": [
-        "MOST-RU-LEX-001"
-      ],
-      "acceptance": [
-        "utf8-negative",
-        "nfc-equivalence",
-        "unicode-source-spans"
-      ]
-    },
-    {
-      "id": "MOST-RU-GRM-001",
-      "name": "Shared REAPER declaration and block grammar for Russian aliases",
-      "area": "syntax",
-      "status": "planned",
-      "depends_on": [
-        "MOST-RU-LEX-001"
-      ],
-      "acceptance": [
-        "parser-positive",
-        "parser-negative",
-        "source-span"
-      ]
-    },
-    {
-      "id": "MOST-RU-MOR-001",
-      "name": "Separate Russian morphology resolver (excluded; exact aliases only)",
-      "area": "resolver",
-      "status": "deprecated",
-      "depends_on": [],
-      "acceptance": [
-        "paradigm-positive",
-        "unknown-form-negative",
-        "collision-negative"
-      ]
-    },
-    {
-      "id": "MOST-RU-RES-001",
-      "name": "Separate MOST intent resolver (excluded; use REAPER name resolution)",
-      "area": "resolver",
-      "status": "deprecated",
-      "depends_on": [],
-      "acceptance": [
-        "unique-resolution",
-        "ambiguous-resolution-negative",
-        "source-map"
-      ]
-    },
-    {
-      "id": "MOST-RU-DIA-001",
-      "name": "Separate MOST dialect grammar (excluded; use REAPER modules and namespaces)",
-      "area": "modules",
-      "status": "deprecated",
-      "depends_on": [],
-      "acceptance": [
-        "scope-isolation",
-        "import-compatibility",
-        "edition-migration"
-      ]
-    },
-    {
-      "id": "MOST-RU-PRO-001",
-      "name": "Optional speech input remains an external REAPER IDE/host adapter",
-      "area": "host",
-      "status": "planned",
-      "depends_on": [
-        "MOST-RU-GRM-001"
-      ],
-      "acceptance": [
-        "transcript-confirmation",
-        "ambiguity-rejection",
-        "semantic-independence"
-      ]
-    },
-    {
-      "id": "MOST-RU-META-001",
-      "name": "Shared REAPER token/source mapping for Russian aliases",
-      "area": "tooling",
-      "status": "planned",
-      "depends_on": [
-        "MOST-RU-LEX-001"
-      ],
-      "acceptance": [
-        "deterministic-symbol-table",
-        "typed-metadata",
-        "source-map"
-      ]
-    },
-    {
-      "id": "MOST-RU-COMPAT-001",
-      "name": "Executable Russian aliases for the reference interpreter subset",
-      "area": "syntax",
-      "status": "implemented",
-      "depends_on": [
-        "MOST-RU-LEX-001"
-      ],
-      "acceptance": [
-        "russian-lexer-aliases",
-        "russian-program-executes",
-        "runtime-regression"
-      ]
-    },
-    {
       "id": "MOST-SYN-003",
       "name": "modern let, const and mut declarations with assignment",
       "area": "syntax",
@@ -486,22 +368,30 @@
     },
     {
       "id": "MOST-EFF-002",
-      "name": "structured runtime error handling with attempt, recover and finally",
+      "name": "typed runtime failure taxonomy with attempt, selective recover and finally",
       "area": "execution",
       "status": "implemented",
       "depends_on": [
         "MOST-SYN-001"
       ],
       "acceptance": [
-        "explicit-throw-statement",
+        "explicit-throw-raise-fail-aliases",
+        "typed-failure-constructors",
+        "distinct-stable-diagnostic-codes",
+        "retryability-severity-and-action-metadata",
+        "failure-metadata-accessors",
         "parser-positive",
         "parser-negative",
-        "recover-error-binding",
+        "selective-recovery-first-match",
+        "catch-all-recovery-last",
+        "recover-error-binding-string-compatibility",
         "finally-on-success",
         "finally-on-error",
         "finally-on-function-return",
         "treewalk-vm-parity",
-        "execution-limit-not-catchable"
+        "execution-limit-not-catchable",
+        "operational-screwup-classification",
+        "english-and-russian-keyword-aliases"
       ]
     },
     {
@@ -622,7 +512,7 @@
       "depends_on": [
         "REAPER-NCS-001",
         "REAPER-SYS-006",
-        "REAPER-STD-003"
+        "MOST-STD-003"
       ],
       "acceptance": [
         "bound-artifact-required",

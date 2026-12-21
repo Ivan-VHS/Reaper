@@ -2,7 +2,7 @@
   "schema": "reaper.conformance/v1",
   "semantic_core": "reaper.semantic-core/v1",
   "suite_version": "1.0.0",
-  "description": "Initial seed corpus. This is not a complete language coverage claim.",
+  "description": "Seed corpus with native C17 operand-valued short-circuit, loop-condition and fixed-width conformance; this is not a complete language coverage claim.",
   "cases": [
     {
       "id": "ast-ir-basic-output",
@@ -144,22 +144,67 @@
     },
     {
       "id": "short-circuit-operands",
-      "source": "emit 0 or 5\nemit 1 and 7\nemit false and (1 // 0 == 0)\nemit 0 and 99\n",
+      "source": "vary left := 0\nvary one := 1\nemit 0 or 5\nemit 1 and 7\nemit false and (1 // 0 == 0)\nemit 0 and 99\nemit 0 or one\nemit left or 9\nemit one and 8\n",
       "features": [
         "short-circuit",
         "operand-valued-boolean-operators",
-        "division-by-zero-avoidance"
+        "division-by-zero-avoidance",
+        "i64-typed-operands",
+        "contextual-integer-literals"
       ],
       "expected_stdout": [
         "5",
         "7",
         "false",
-        "0"
+        "0",
+        "1",
+        "9",
+        "8"
       ],
       "expected_exit_code": 0,
       "native": {
-        "supported": false,
-        "reason": "native lowering does not yet preserve operand-valued and/or semantics and must reject these expressions"
+        "supported": true,
+        "reason": "native C17 lowering now preserves the selected scalar operand and evaluates the right operand only in the required branch"
+      }
+    },
+    {
+      "id": "short-circuit-loop-condition",
+      "source": "vary index := 0\nloop while index < 3 and (10 // (3 - index) > 0) {\n    change index := index + 1\n}\nemit index\n",
+      "features": [
+        "short-circuit",
+        "loop-while",
+        "condition-re-evaluation",
+        "division-by-zero-avoidance"
+      ],
+      "expected_stdout": [
+        "3"
+      ],
+      "expected_exit_code": 0,
+      "native": {
+        "supported": true,
+        "reason": "native C17 emits the lazy condition prelude inside each loop iteration and skips the right operand when the left operand is falsey"
+      }
+    },
+    {
+      "id": "short-circuit-fixed-width",
+      "source": "make byte: u8 := 0\nmake one: i8 := 1\nmake zero: u8 := 0\nmake unsigned_one: u8 := 1\nemit byte or 5\nemit one and 7\nemit zero and (unsigned_one // zero)\nemit byte or unsigned_one\n",
+      "features": [
+        "short-circuit",
+        "fixed-width-integers",
+        "u8",
+        "i8",
+        "operand-valued-logical-operators"
+      ],
+      "expected_stdout": [
+        "5",
+        "7",
+        "0",
+        "1"
+      ],
+      "expected_exit_code": 0,
+      "native": {
+        "supported": true,
+        "reason": "native C17 supports matching fixed-width scalar operands and skips the division-by-zero right operand when the u8 left operand is falsey"
       }
     },
     {
@@ -306,6 +351,99 @@
       "native": {
         "supported": false,
         "reason": "The current native AOT subset does not support imported modules and list-valued interval records."
+      }
+    },
+    {
+      "id": "game-forge-domain-registry",
+      "source": "import \"../backend/game_forge.rpr\" as game\nassert(game[\"game_forge_validate\"](), \"Game Forge registry must validate\")\nmake catalog := game[\"game_forge_catalog\"]()\nassert(size(catalog) == 25, \"Game Forge registry must contain 25 subsystems\")\nmake order := game[\"game_forge_dependency_order\"](catalog)\nassert(size(order) == 25, \"all Game Forge subsystems must have a dependency order\")\nassert(game[\"game_forge_profile_valid\"](120, 65536, 4096, 8192, 65536), \"standard bounded profile must pass\")\nassert(game[\"game_forge_tick_budget_valid\"](120, 8333), \"120 Hz tick budget must fit\")\nassert(game[\"game_forge_sequence_accept\"](41, 42), \"increasing replay sequence must pass\")\nemit \"game-forge:25\"\n",
+      "features": [
+        "game-domain-registry",
+        "dependency-order",
+        "bounded-profile-policy",
+        "fixed-tick-budget",
+        "monotonic-event-sequence",
+        "module-import"
+      ],
+      "expected_stdout": [
+        "game-forge:25"
+      ],
+      "expected_exit_code": 0,
+      "native": {
+        "supported": false,
+        "reason": "The current native AOT profile does not support the imported list/catalog source surface used by this domain contract."
+      }
+    },
+    {
+      "id": "game-engine-roadmap-101",
+      "source": "import \"../backend/game_engine_roadmap_100.rpr\" as roadmap\n\nmake rows := roadmap[\"game_engine_roadmap_100_catalog\"]()\nassert(roadmap[\"game_engine_roadmap_100_validate\"](), \"canonical roadmap catalog must validate\")\nassert(size(rows) == 101, \"the 0–100 roadmap contains 101 stage records\")\nassert(rows[0][0] == \"ENG-000\" and rows[100][0] == \"ENG-100\", \"roadmap endpoints must be stable\")\nassert(roadmap[\"game_engine_roadmap_100_find_in\"](rows, \"ENG-040\") != nothing, \"physics stage must be discoverable\")\nassert(roadmap[\"game_engine_roadmap_100_find_in\"](rows, \"ENG-100\") != nothing, \"release stage must be discoverable\")\nassert(roadmap[\"game_engine_roadmap_100_count_maturity\"](rows, \"specified\") == 31, \"specified contracts must match the evidence map\")\nassert(roadmap[\"game_engine_roadmap_100_count_maturity\"](rows, \"delegated\") == 43, \"delegated mechanisms must match the evidence map\")\nassert(roadmap[\"game_engine_roadmap_100_count_maturity\"](rows, \"reference_policy\") == 3, \"read-only policies must match the evidence map\")\nassert(roadmap[\"game_engine_roadmap_100_count_maturity\"](rows, \"planned\") == 24, \"unmapped requirements must match the evidence map\")\nmake duplicated := push(rows, rows[0])\nassert(not roadmap[\"game_engine_roadmap_100_validate_catalog\"](duplicated), \"duplicate stage identifiers must fail closed\")\nemit \"game-engine-roadmap-100:PASS\"\n",
+      "features": [
+        "module-import",
+        "game-roadmap-registry",
+        "101-stage-records",
+        "dependency-validation",
+        "maturity-inventory",
+        "negative-validation"
+      ],
+      "expected_stdout": [
+        "game-engine-roadmap-100:PASS"
+      ],
+      "expected_exit_code": 0,
+      "native": {
+        "supported": false,
+        "reason": "The current native AOT subset does not support this imported list-based Reaper domain catalog."
+      }
+    },
+    {
+      "id": "game-engine-logic-reaper-v1",
+      "source": "import \"../backend/game_engine_logic.rpr\" as logic\n\nassert(logic[\"game_logic_integer_between\"](7, 1, 10), \"integer range accepts an in-range integer\")\nassert(not logic[\"game_logic_integer_between\"](7.5, 1, 10), \"integer range rejects fractions\")\nassert(logic[\"game_logic_resource_handle_valid\"]([4, 2], 64), \"generation-qualified handle is valid\")\nassert(not logic[\"game_logic_resource_handle_valid\"]([4, 0], 64), \"zero generation is invalid\")\n\nassert(logic[\"game_logic_fixed_step_profile_valid\"](60, 4, 250000000), \"fixed-step profile is valid\")\nassert(logic[\"game_logic_fixed_step_budget_valid\"](60, 16666666, 1), \"one fixed step fits its budget\")\nassert(not logic[\"game_logic_fixed_step_budget_valid\"](60, 16666667, 1), \"oversized fixed-step work is rejected\")\nassert(logic[\"game_logic_fixed_steps_due\"](60, 50000000) == 3, \"fixed-step count is deterministic\")\n\nmake aabb_a := [0, 0, 100, 100]\nmake aabb_b := [100, 20, 140, 70]\nmake aabb_c := [101, 20, 140, 70]\nassert(logic[\"game_logic_aabb_valid\"](aabb_a), \"AABB bounds are valid\")\nassert(logic[\"game_logic_aabb_overlaps\"](aabb_a, aabb_b), \"touching AABBs overlap\")\nassert(not logic[\"game_logic_aabb_overlaps\"](aabb_a, aabb_c), \"separated AABBs do not overlap\")\nassert(logic[\"game_logic_circle_overlaps\"]([0, 0, 5], [9, 0, 4]), \"touching circles overlap\")\nassert(not logic[\"game_logic_circle_overlaps\"]([0, 0, 5], [10, 0, 4]), \"separated circles do not overlap\")\n\nmake input_events := [[1, 10, 4], [2, 10, 5], [3, 11, 6]]\nassert(logic[\"game_logic_input_events_valid\"](input_events, 16), \"ordered input batch is valid\")\nassert(not logic[\"game_logic_input_events_valid\"]([[2, 10, 4], [1, 11, 5]], 16), \"regressing input sequence is rejected\")\nassert(logic[\"game_logic_motion_matches\"]([1, 2, 3, 4], [2, 3, 4]), \"motion recognizer matches ordered suffix\")\nassert(not logic[\"game_logic_motion_matches\"]([1, 2, 4], [2, 3]), \"motion recognizer rejects a non-matching suffix\")\n\nassert(logic[\"game_logic_hit_priority\"](5, 2) == \"attacker\", \"higher priority attack wins\")\nassert(logic[\"game_logic_hit_priority\"](2, 5) == \"defender\", \"higher priority defender wins\")\nassert(logic[\"game_logic_hit_priority\"](3, 3) == \"trade\", \"equal priority resolves as trade\")\nassert(logic[\"game_logic_hitstop_advance\"](3) == 2, \"hitstop counter advances by one frame\")\nassert(logic[\"game_logic_hitstop_advance\"](0) == 0, \"zero hitstop remains zero\")\n\nmake clip := [7, 2, 3, true]\nmake advanced_clip := logic[\"game_logic_animation_advance\"](clip)\nassert(advanced_clip == [7, 0, 3, true], \"looping animation wraps to frame zero\")\nassert(logic[\"game_logic_animation_advance\"]([7, 1, 3, false]) == [7, 2, 3, false], \"non-looping animation advances\")\n\nassert(logic[\"game_logic_render_command_valid\"]([\"reaper.render-command/v1\", [1, 1], 5, 0, 4294967295, 0], 64, 128), \"bounded render descriptor is valid\")\nassert(not logic[\"game_logic_render_command_valid\"]([\"reaper.render-command/v1\", [1, 1], 129, 0, 0, 0], 64, 128), \"unknown render resource is rejected\")\nassert(logic[\"game_logic_audio_event_valid\"]([1, [1, 1], 4, 900, -100], 64, 128), \"bounded audio event is valid\")\nassert(not logic[\"game_logic_audio_event_valid\"]([1, [1, 1], 4, 1200, 0], 64, 128), \"audio volume outside range is rejected\")\n\nmake replay := [[0, 1, \"input\", \"hash-a\"], [1, 2, \"input\", \"hash-b\"]]\nassert(logic[\"game_logic_replay_batch_valid\"](replay, 64), \"monotonic replay records are valid\")\nassert(not logic[\"game_logic_replay_batch_valid\"]([[1, 2, \"input\", \"a\"], [0, 3, \"input\", \"b\"]], 64), \"replay tick regression is rejected\")\n\nassert(logic[\"game_logic_network_envelope_valid\"]([\"session-1\", 1, 10, 128, true], 1024), \"host-verified network envelope is admissible\")\nassert(not logic[\"game_logic_network_envelope_valid\"]([\"session-1\", 1, 10, 128, false], 1024), \"unverified network envelope is rejected\")\nassert(logic[\"game_logic_rollback_profile_valid\"](2, 8, 16, 12), \"rollback capacity covers delay and window\")\nassert(not logic[\"game_logic_rollback_profile_valid\"](8, 12, 16, 12), \"insufficient rollback capacity is rejected\")\n\nmake snapshot := [\"reaper.game-snapshot/v1\", 1, 4, 30, 128, 4096, \"checksum\"]\nassert(logic[\"game_logic_snapshot_envelope_valid\"](snapshot, 1024, 65536), \"bounded snapshot envelope is valid\")\nassert(not logic[\"game_logic_snapshot_envelope_valid\"]([\"wrong-schema\", 1, 4, 30, 128, 4096, \"checksum\"], 1024, 65536), \"unknown snapshot schema is rejected\")\n\nassert(logic[\"game_logic_script_quota_valid\"](10000, 1048576, [\"world.read\"], [\"world.read\", \"render.submit\"]), \"script capabilities within grants are valid\")\nassert(not logic[\"game_logic_script_quota_valid\"](10000, 1048576, [\"network.admin\"], [\"world.read\"]), \"ungranted script capability is rejected\")\nassert(logic[\"game_logic_ai_job_valid\"]([[1, 4], 50, 120, 3], 64, 1000, 100), \"bounded AI job is valid\")\nassert(not logic[\"game_logic_ai_job_valid\"]([[1, 4], 2000, 120, 3], 64, 1000, 100), \"over-budget AI job is rejected\")\n\nassert(logic[\"game_logic_achievement_event_valid\"]([\"match.win\", \"session-1\", 20, true]), \"host-verified achievement event is accepted\")\nassert(not logic[\"game_logic_achievement_event_valid\"]([\"match.win\", \"session-1\", 20, false]), \"unverified achievement event is rejected\")\nassert(logic[\"game_logic_telemetry_sample_valid\"]([\"frame-time-us\", 20, 16000, \"local\"]), \"scoped telemetry sample is valid\")\nassert(not logic[\"game_logic_telemetry_sample_valid\"]([\"frame-time-us\", 20, 16000, \"unscoped\"]), \"unknown telemetry scope is rejected\")\n\nemit \"game-engine-logic:PASS\"\n",
+      "features": [
+        "module-import",
+        "game-fixed-step",
+        "game-collision-2d",
+        "game-input-buffer",
+        "game-motion-recognition",
+        "game-animation",
+        "game-render-intent",
+        "game-audio-intent",
+        "game-replay",
+        "game-rollback-policy",
+        "game-snapshot-policy",
+        "game-script-quota",
+        "game-ai-admission",
+        "game-telemetry"
+      ],
+      "expected_stdout": [
+        "game-engine-logic:PASS"
+      ],
+      "expected_exit_code": 0,
+      "native": {
+        "supported": false,
+        "reason": "The current native AOT subset does not support the imported list-based Reaper game-domain logic module."
+      }
+    },
+    {
+      "id": "game-native-mechanisms-v1",
+      "source": "import \"../backend/game_physics_solver.rpr\" as physics\nimport \"../backend/game_gpu.rpr\" as gpu\nimport \"../backend/game_audio_device.rpr\" as audio\nimport \"../backend/game_input_service.rpr\" as input\nimport \"../backend/game_network_stack.rpr\" as network\nimport \"../backend/game_crypto_auth.rpr\" as crypto\nimport \"../backend/game_durable_store.rpr\" as store\n\nmake Q := 65536\nmake moving := [1, 1, 0, 0, 131072, 0, 0, 0, 0, 0, Q, Q, Q, 32768, Q, 0, 0, 16384, 0]\nmake wall := [2, 1, 98304, 0, 0, 0, 0, 0, 0, 0, 0, 0, Q, 32768, Q, 0, 0, 16384, 1]\nassert(physics[\"game_physics_body_valid\"](moving), \"dynamic rigid body must pass Q16.16 validation\")\nassert(physics[\"game_physics_body_valid\"](wall), \"static rigid body must pass validation\")\nassert(physics[\"game_physics_integer_sqrt\"](144) == 12, \"bounded integer square root must be exact\")\nassert(physics[\"game_physics_contact\"](moving, wall)[2] > 0, \"overlapping oriented boxes must produce an SAT contact\")\nmake solved_world := physics[\"game_physics_step\"]([moving, wall], 0, 0)\nassert(solved_world[0] == \"OK\", \"valid rigid body world must advance\")\nassert(size(solved_world[2]) > 0, \"solver must emit contact evidence\")\nassert(solved_world[1][0][4] == 0, \"inelastic collision must remove inward velocity against a static wall\")\nassert(solved_world[1][0][2] < 0, \"positional correction must separate the moving body\")\nmake moving_body := [3, 1, 0, 0, Q, 0, 0, 0, 0, 0, Q, Q, 32768, 32768, Q, 0, 0, 0, 0]\nmake integrated_world := physics[\"game_physics_step\"]([moving_body], 0, 0)\nassert(integrated_world[0] == \"OK\" and integrated_world[1][0][2] == Q, \"fixed-step integration must advance position by velocity\")\nassert(not physics[\"game_physics_body_valid\"]([4, 1, 0, 0, 0, 0, 0, 0, 0, 0, Q, Q, Q, Q, 0, 0, 0, 0, 0]), \"zero orientation axis must be rejected\")\nassert(physics[\"game_physics_step\"]([moving, moving], 0, 0)[0] == \"ERR\", \"duplicate body IDs must fail closed\")\n\nmake gpu_device := [\"reaper.game-gpu/v1\", [0, 1], \"ready\", \"host-vulkan\", 4096, 4096, 268435456, 4, [\"graphics\", \"compute\", \"present\"]]\nmake gpu_pipeline := [\"reaper.gpu-resource/v1\", \"pipeline\", 7, 1, 65536, 1, 1, \"rgba8\", [\"render\"], \"ready\"]\nmake gpu_frame := [\"reaper.gpu-frame/v1\", 0, 1, 1, 3, 1, 1920, 1080, \"rgba8\", 1, 4096, \"fifo\", 16]\nmake gpu_command := [\"reaper.gpu-command/v1\", 1, 1, \"bind_pipeline\", 7, 1, 0, 0, 256, 0]\nassert(gpu[\"game_gpu_device_valid\"](gpu_device), \"host GPU descriptor must be valid\")\nassert(gpu[\"game_gpu_resource_valid\"](gpu_pipeline, gpu_device), \"pipeline resource descriptor must be valid\")\nassert(gpu[\"game_gpu_submission_valid\"](gpu_frame, [gpu_command], gpu_device, [gpu_pipeline]), \"bounded frame command stream must pass\")\nassert(not gpu[\"game_gpu_submission_valid\"](gpu_frame, [[\"reaper.gpu-command/v1\", 1, 2, \"draw\", 7, 1, 0, 3, 256, 0]], gpu_device, [gpu_pipeline]), \"wrong frame generation must fail\")\nassert(gpu[\"game_gpu_fence_transition_valid\"](\"submitted\", \"signalled\"), \"submitted fence may signal\")\nassert(not gpu[\"game_gpu_fence_transition_valid\"](\"created\", \"retired\"), \"unsubmitted fence cannot retire\")\n\nmake audio_device := [\"reaper.game-audio-device/v1\", [2, 1], \"Built-in\", 48000, 2, \"f32\", 128, 4, 20, \"available\", \"host-wasapi\"]\nmake audio_config := [\"reaper.audio-stream/v1\", 2, 1, 4, 48000, 2, \"f32\", 128]\nmake audio_period := [\"reaper.audio-period/v1\", 2, 1, 128, 1, 2048]\nmake audio_state := [\"reaper.audio-stream-state/v1\", 2, 1, \"running\", 9]\nassert(audio[\"game_audio_device_valid\"](audio_device), \"audio device capability descriptor must be valid\")\nassert(audio[\"game_audio_stream_config_valid\"](audio_config, audio_device), \"audio stream format must match the device\")\nassert(audio[\"game_audio_buffer_valid\"](audio_period, audio_device), \"bounded PCM period must fit its buffer\")\nassert(audio[\"game_audio_submit_admissible\"](audio_state, audio_period, audio_device, 8, 2), \"running stream may accept the next bounded period\")\nassert(not audio[\"game_audio_submit_admissible\"](audio_state, audio_period, audio_device, 9, 2), \"duplicate period sequence must be rejected\")\nassert(audio[\"game_audio_stream_transition_valid\"](\"running\", \"paused\"), \"running stream may pause\")\nassert(not audio[\"game_audio_stream_transition_valid\"](\"closed\", \"running\"), \"closed stream cannot start without opening\")\n\nmake focus := [2, 4]\nmake key_down := [\"reaper.system-input/v1\", 1, 1000, \"key_down\", 65, 1, 0, 2, 4]\nmake input_state := [\"reaper.input-state/v1\", 2, 4, 0, [], []]\nassert(input[\"game_input_event_valid\"](key_down, focus), \"focused key event must validate\")\nassert(input[\"game_input_batch_valid\"]([key_down], focus, 0, 999), \"monotonic focused input batch must validate\")\nmake next_input_state := input[\"game_input_apply_event\"](input_state, key_down, focus)\nassert(next_input_state[4] == [65], \"key-down must update the deterministic input state\")\nmake focus_lost := [\"reaper.system-input/v1\", 2, 1001, \"focus_lost\", 0, 0, 0, 2, 4]\nmake cleared_input_state := input[\"game_input_apply_event\"](next_input_state, focus_lost, focus)\nassert(cleared_input_state[4] == [] and cleared_input_state[5] == [], \"focus loss must clear held input\")\nmake wrong_focus := [\"reaper.system-input/v1\", 3, 1002, \"key_down\", 66, 1, 0, 9, 9]\nassert(not input[\"game_input_event_valid\"](wrong_focus, focus), \"input from a different surface must be rejected\")\n\nmake net_session := [\"reaper.game-network/v1\", \"udp\", \"match.example\", 27015, 1200, 1000, 1000, 64, 3, \"established\"]\nmake net_tag := \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\nmake net_packet := [\"reaper.game-packet/v1\", \"session-1\", \"peer-1\", 1, 0, 10, \"input\", 48, net_tag]\nassert(network[\"game_net_session_valid\"](net_session), \"bounded network session profile must validate\")\nassert(network[\"game_net_packet_valid\"](net_packet, net_session), \"bounded authenticated packet envelope must validate\")\nmake replay_one := network[\"game_net_replay_window_accept\"]([], 0, 1, 32)\nassert(replay_one[0] and replay_one[2] == 1, \"first session sequence must pass\")\nassert(not network[\"game_net_replay_window_accept\"](replay_one[1], 1, 1, 32)[0], \"duplicate sequence must fail replay policy\")\nassert(not network[\"game_net_replay_window_accept\"]([], 100, 1, 32)[0], \"sequence older than replay window must fail\")\nassert(network[\"game_net_retry_delay_ms\"](3, 100, 800) == 800, \"network retry delay must be bounded\")\n\nmake crypto_tag := \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\nmake auth_request := [\"reaper.game-crypto-auth/v1\", \"HMAC-SHA256\", [4, 2], \"session-1\", \"peer-1\", 1, 128, crypto_tag, 2]\nmake auth_result := [\"reaper.crypto-host-result/v1\", \"crypto.hmac_sha256\", \"verified\", 4, 2, \"session-1\", \"peer-1\", 1, \"trusted-keystore\"]\nassert(crypto[\"game_crypto_auth_request_valid\"](auth_request), \"HMAC request with opaque key handle must validate\")\nassert(crypto[\"game_crypto_auth_result_valid\"](auth_result, auth_request), \"trusted host authentication result must bind to the exact session peer and sequence\")\nassert(not crypto[\"game_crypto_auth_result_valid\"]([\"reaper.crypto-host-result/v1\", \"crypto.hmac_sha256\", \"verified\", 4, 2, \"session-2\", \"peer-1\", 1, \"trusted-keystore\"], auth_request), \"authentication result from a different session must fail\")\nassert(crypto[\"game_crypto_nonce_valid\"](crypto_tag, net_tag), \"fresh nonce must differ from previous nonce\")\nassert(not crypto[\"game_crypto_auth_request_valid\"]([\"reaper.game-crypto-auth/v1\", \"SHA1\", [4, 2], \"session-1\", \"peer-1\", 1, 128, crypto_tag, 2]), \"weak or unknown digest algorithm must fail\")\n\nmake store_digest := \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"\nmake transaction := [\"reaper.game-durable-store/v1\", \"txn-1\", \"project-1\", 4, 5, 4, 1024, store_digest, \"idempotency-token-001\", \"directory_synced\", \"staging/txn-1.tmp\"]\nassert(store[\"game_store_transaction_valid\"](transaction), \"snapshot transaction must validate\")\nassert(store[\"game_store_transition_valid\"](\"written\", \"data_synced\"), \"written snapshot may be synced\")\nassert(not store[\"game_store_transition_valid\"](\"written\", \"committed\"), \"snapshot cannot commit before durable sync and replacement\")\nassert(store[\"game_store_commit_admissible\"](transaction, \"committed\", true, true, true), \"fully synced atomic snapshot may publish\")\nassert(not store[\"game_store_commit_admissible\"](transaction, \"committed\", true, true, false), \"directory sync is required before durable publication\")\nassert(store[\"game_store_recovery_decision\"](transaction, 5, 5, 0) == \"accept_committed\", \"durable target generation is recovered\")\nassert(store[\"game_store_recovery_decision\"](transaction, 4, 4, 5) == \"resume_or_discard_staging\", \"staged replacement must not overwrite the previous durable generation\")\n\nemit \"game-native-mechanisms-v1:PASS\"\n",
+      "features": [
+        "module-import",
+        "game-fixed-point-physics",
+        "oriented-box-sat",
+        "angular-impulse",
+        "friction",
+        "gpu-command-validation",
+        "audio-device-session",
+        "focused-system-input",
+        "network-replay-window",
+        "hmac-auth-context",
+        "durable-snapshot-protocol"
+      ],
+      "expected_stdout": [
+        "game-native-mechanisms-v1:PASS"
+      ],
+      "expected_exit_code": 0,
+      "native": {
+        "supported": false,
+        "reason": "The current scalar native AOT subset does not support imported list-based Reaper game mechanisms; the host dispatch C API has its own native regression test."
       }
     }
   ]

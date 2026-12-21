@@ -12,13 +12,14 @@
 |---|---|---|
 | Reaper | Genre semantics, composition contracts, source/IR policy, compiler orchestration and Studio integration boundary | DSP kernels copied from VentuSample; audio device drivers |
 | VentuSample | Offline MIDI import, deterministic audio/sample processing, WAV pack and DSP implementation | Genre-language parser or canonical genre law definitions |
-| Pytyliki | Bounded native mechanisms and optional read-only audio analysis | A second musical compiler or duplicate VentuSample DSP modules |
-| DAK | Duck OS audio/MIDI admission policy and future native device/runtime enforcement | A host DAW, hidden audio capture or implicit playback |
+| Pytyliki | Bounded processor/system discovery, generic metrics and hardware evidence | Audio analysis, musical composition or duplicate VentuSample DSP modules |
+| DAK | DAK audio/MIDI admission policy and future native device/runtime enforcement | A host DAW, hidden audio capture or implicit playback |
 | OPlague | Plugin trust, provenance and sandbox policies | GENREFLOW semantics or audio renderer |
 | Kaskad | Mathematical research and proof work | Runtime music generation |
 
-The existing Pytyliki DSP migration remains intact: VentuSample is the owner of
-its migrated C11 processor modules. GENREFLOW consumes its public file-format
+The audio ownership boundary is now singular: VentuSample owns audio analysis,
+DSP and generated-pack semantics. Pytyliki remains an independent hardware and
+generic-metrics project; no audio-analysis module is imported from it. GENREFLOW consumes its public file-format
 boundary rather than copying those sources back.
 
 ## 2. Reaper record layouts

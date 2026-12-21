@@ -1,4 +1,4 @@
-"""Declarative CPU-workload hints for DuckOS gaming sessions.
+"""Declarative CPU-workload hints for DAK gaming sessions.
 
 The adapter describes relative task roles. It never creates threads, changes
 OS priorities, pins CPUs, changes timers or calls a host scheduler.
@@ -9,7 +9,7 @@ import re
 from typing import Any
 
 SCHEMA = "reaper.gaming-task-plan.v1"
-INPUT_SCHEMA = "duckos.gaming-session-profile.v1"
+INPUT_SCHEMA = "dak.gaming-session-profile.v1"
 SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 ROLES = {
     "main": {"weight": 5, "deadline_class": "frame_cycle", "migratable": False},
@@ -38,7 +38,7 @@ def _worker_count(value: Any) -> int:
 
 
 def build_gaming_task_plan(profile: dict[str, Any]) -> dict[str, Any]:
-    """Validate a DuckOS session profile and return advisory thread-role hints."""
+    """Validate a DAK session profile and return advisory thread-role hints."""
     if not isinstance(profile, dict) or profile.get("schema") != INPUT_SCHEMA:
         raise GamingTaskPlanError(f"expected a {INPUT_SCHEMA} object")
     game_id = _identifier(profile.get("game_id"), "game_id")

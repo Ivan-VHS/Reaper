@@ -1,0 +1,60 @@
+{
+  "schema": "reaper.jora.requirements.v1",
+  "version": 1,
+  "requirements": [
+    {
+      "id": "REQ-STRUCTURE",
+      "title": "Generated application package has its canonical structure",
+      "kind": "quality",
+      "priority": "must",
+      "component_ids": [
+        "text.editor"
+      ],
+      "acceptance_criteria": [
+        {
+          "id": "AC-README",
+          "description": "The application README exists as a regular project file.",
+          "verification": "artifact",
+          "evidence_paths": [
+            "README.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-REAPER-SOURCE",
+      "title": "Generated Reaper source is statically valid",
+      "kind": "quality",
+      "priority": "must",
+      "component_ids": [
+        "text.editor"
+      ],
+      "acceptance_criteria": [
+        {
+          "id": "AC-PARSE-TYPECHECK",
+          "description": "All Reaper source files parse and pass the static type checker.",
+          "verification": "reaper_static"
+        }
+      ]
+    },
+    {
+      "id": "REQ-BEHAVIOR",
+      "title": "Text editing behavior is covered by automated tests",
+      "kind": "functional",
+      "priority": "must",
+      "component_ids": [
+        "text.editor"
+      ],
+      "acceptance_criteria": [
+        {
+          "id": "AC-EDITOR-TESTS",
+          "description": "The editor test suite is implemented and passes in the supported CI matrix.",
+          "verification": "unit_test",
+          "evidence_paths": [
+            "tests/test_text_editor.py"
+          ]
+        }
+      ]
+    }
+  ]
+}

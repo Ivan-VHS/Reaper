@@ -5,13 +5,20 @@ from dataclasses import dataclass
 from enum import Enum
 
 
-NATIVE_IR_VERSION = 1
+NATIVE_IR_VERSION = 2
 
 
 class NativeType(str, Enum):
     I64 = "i64"
     BOOL = "bool"
     STRING = "string"
+    I8 = "i8"
+    U8 = "u8"
+    I16 = "i16"
+    U16 = "u16"
+    I32 = "i32"
+    U32 = "u32"
+    U64 = "u64"
     ARRAY = "array<i64>"
     MAP = "map<string,i64>"
     UNIT = "unit"
@@ -44,6 +51,8 @@ class RuntimeCall:
 _RUNTIME_CALLS = (
     RuntimeCall("i64.add", (NativeType.I64, NativeType.I64), NativeType.I64, "rpr_add", Effect.PURE, (Ownership.SCALAR, Ownership.SCALAR), Ownership.SCALAR),
     RuntimeCall("i64.sub", (NativeType.I64, NativeType.I64), NativeType.I64, "rpr_sub", Effect.PURE, (Ownership.SCALAR, Ownership.SCALAR), Ownership.SCALAR),
+    RuntimeCall("i64.zero_balance", (NativeType.I64, NativeType.I64), NativeType.I64, "rpr_zero_balance", Effect.PURE, (Ownership.SCALAR, Ownership.SCALAR), Ownership.SCALAR),
+    RuntimeCall("i64.double_dash", (NativeType.I64, NativeType.I64), NativeType.I64, "rpr_double_dash", Effect.PURE, (Ownership.SCALAR, Ownership.SCALAR), Ownership.SCALAR),
     RuntimeCall("i64.mul", (NativeType.I64, NativeType.I64), NativeType.I64, "rpr_mul", Effect.PURE, (Ownership.SCALAR, Ownership.SCALAR), Ownership.SCALAR),
     RuntimeCall("i64.floor_div", (NativeType.I64, NativeType.I64), NativeType.I64, "rpr_floor_div", Effect.PURE, (Ownership.SCALAR, Ownership.SCALAR), Ownership.SCALAR),
     RuntimeCall("i64.mod", (NativeType.I64, NativeType.I64), NativeType.I64, "rpr_mod", Effect.PURE, (Ownership.SCALAR, Ownership.SCALAR), Ownership.SCALAR),
