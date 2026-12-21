@@ -1,20 +1,20 @@
-# DAK desktop and boot policy contracts v1
+# Duck desktop and boot policy contracts v1
 
 **Status:** contract design; Reaper source modules and exports are not yet delivered.  
-**Canonical system architecture:** [DAK native desktop and DAKBoot architecture v1](https://github.com/Ivan-VHS/DAK/blob/main/docs/DESKTOP_AND_DUCKBOOT_ARCHITECTURE_V1.md).  
-**Language owner:** Reaper owns deterministic policy, validation and service orchestration. DAK owns native privileged mechanisms and their enforcement.
+**Canonical system architecture:** [Duck native desktop and DuckBoot architecture v1](https://github.com/Ivan-VHS/DAK/blob/main/docs/DESKTOP_AND_DUCKBOOT_ARCHITECTURE_V1.md).  
+**Language owner:** Reaper owns deterministic policy, validation and service orchestration. Duck owns native privileged mechanisms and their enforcement.
 
 ## 1. Boundary
 
-Reaper must not pretend to be a display server, firmware loader, kernel, device driver or cryptographic verifier. It supplies deterministic policy decisions over bounded descriptors. DAK native code independently validates all memory, handles, capabilities, firmware responses, signature evidence and privileged operations.
+Reaper must not pretend to be a display server, firmware loader, kernel, device driver or cryptographic verifier. It supplies deterministic policy decisions over bounded descriptors. Duck native code independently validates all memory, handles, capabilities, firmware responses, signature evidence and privileged operations.
 
 A successful Reaper contract result means only that the supplied descriptor satisfies the declared policy. It does not authorize a syscall, write to an EFI System Partition, modify firmware NVRAM, access a GPU, observe global input or capture a screen.
 
-The current Reaper repository contains a Python reference runtime and a partial native C17 compiler track. The native compiler is not feature-equivalent to the reference runtime and is not yet a freestanding DAK service compiler. Therefore this document defines source-level ownership and acceptance contracts; it does not add guessed Reaper syntax or claim native integration.
+The current Reaper repository contains a Python reference runtime and a partial native C17 compiler track. The native compiler is not feature-equivalent to the reference runtime and is not yet a freestanding Duck service compiler. Therefore this document defines source-level ownership and acceptance contracts; it does not add guessed Reaper syntax or claim native integration.
 
 ## 2. Contract namespace
 
-The following namespaces are reserved for the DAK platform integration.
+The following namespaces are reserved for the Duck platform integration. The DAK-prefixed strings below are versioned contract identifiers, not the user-facing product name.
 
 | Namespace | Owned decisions | Must not perform |
 |---|---|---|
@@ -61,7 +61,7 @@ Required data: schema version, stable profile ID, base profile, layout mode, lau
 Validation:
 
 1. The profile ID is stable and unique.
-2. Every enum is recognized by the target DAK session version.
+2. Every enum is recognized by the target Duck session version.
 3. Required services exist in the target capability profile.
 4. Profile data contains no executable path, source body, URL action, driver name or privilege request.
 5. Motion and accessibility preferences may be more restrictive than the system default, never less restrictive than a mandatory safety policy.
@@ -148,7 +148,7 @@ For every policy group, add:
 - resource exhaustion and bounded-queue tests;
 - deterministic repeated-run fixtures;
 - tree-walk and VM parity tests;
-- integration fixtures consumed by DAK native host tests.
+- integration fixtures consumed by Duck native host tests.
 
 Boot tests additionally cover traversal paths, malformed configuration, unsupported operation negotiation, missing backup, expired plan, wrong ESP identity, invalid signature evidence, revocation and rollback loops.
 
@@ -160,11 +160,11 @@ Desktop tests additionally cover stale configure serials, zero/huge buffers, foc
 2. Add session, surface, window and adapter policy state machines.
 3. Add dry-run boot planner, trust-evidence evaluator and recovery policy.
 4. Add shared fixtures and equivalent tree-walk/VM tests.
-5. Export versioned data-only adapters for DAK host tests.
-6. Connect the policy to native DAK only after the syscall, process, IPC, capability and memory contracts have enforceable implementations.
+5. Export versioned data-only adapters for Duck host tests.
+6. Connect the policy to native Duck only after the syscall, process, IPC, capability and memory contracts have enforceable implementations.
 7. Add native DABI64 bindings only after compiler parity, calling convention, ownership, error mapping and freestanding runtime support pass their own gates.
 
-Do not put guessed source syntax into this design document. The first implementation PR must follow the actual Reaper parser/runtime semantics and include executable tests. The second PR may bind the verified contracts to DAK native code. These are separate reviewable milestones.
+Do not put guessed source syntax into this design document. The first implementation PR must follow the actual Reaper parser/runtime semantics and include executable tests. The second PR may bind the verified contracts to Duck native code. These are separate reviewable milestones.
 
 ## 9. Status vocabulary
 
