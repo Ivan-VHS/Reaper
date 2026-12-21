@@ -67,6 +67,6 @@ Run the native C17 suite with `cmake -S . -B build -DREAPER_BUILD_TESTS=ON`, `cm
 2. Add CFG liveness/ownership analysis so compiler-emitted drops are explicit at every basic-block edge, not only covered by the whole-program cleanup frame.
 3. Emit native x86-64 instructions and ELF relocations from verified DABI64 program IR; connect object generation to the linker.
 4. Add kernel-backed address-space callbacks and ring-3 entry/exit, per-process descriptor ownership, syscall validation, and process reaping.
-5. Boot DuckOS with the Reaper runtime, execute a Reaper-written stage-0 component, then complete Stage 1/Stage 2 clean-room bootstrap.
+5. Boot DAK with the Reaper runtime, execute a Reaper-written stage-0 component, then complete Stage 1/Stage 2 clean-room bootstrap.
 
 The Python runtime remains the compatibility oracle until differential language conformance passes. Ivan-VHS is the project author/developer; preserve all third-party notices and upstream contributor attribution.

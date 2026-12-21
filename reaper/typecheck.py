@@ -636,6 +636,53 @@ class TypeChecker:
             return type_name in primitive
         return False
 
+    def _result_call_type(
+        self,
+        name: str,
+        argument_nodes: list[Node],
+        argument_types: list[str],
+        call_node: Node,
+    ) -> str | None:
+        """Infer Result/Option return types for call and pipe expressions."""
+        if name == "ok":
+            return f"Result<{argument_types[0] if argument_types else ANY}, Any>"
+        if name == "err":
+            return f"Result<Any, {argument_types[0] if argument_types else ANY}>"
+        if name == "some":
+            return f"Option<{argument_types[0] if argument_types else ANY}>"
+        if name == "none":
+            return "Option[Any]"
+        if name in {"result_is_ok", "result_is_err", "option_is_some", "option_is_none"}:
+            return "Bool"
+        if name in {"result_value", "result_error", "option_value"} and argument_types:
+            parts = self._generic_parts(argument_types[0])
+            if name == "result_value":
+                return parts[1][0] if parts and parts[0] == "Result" and len(parts[1]) == 2 else ANY
+            if name == "result_error":
+                return parts[1][1] if parts and parts[0] == "Result" and len(parts[1]) == 2 else ANY
+            return parts[1][0] if parts and parts[0] == "Option" and len(parts[1]) == 1 else ANY
+        if name == "option_or" and len(argument_types) == 2:
+            parts = self._generic_parts(argument_types[0])
+            value_type = parts[1][0] if parts and parts[0] == "Option" else ANY
+            return self._unify(value_type, argument_types[1])
+        if name == "map_ok" and len(argument_types) == 2:
+            parts = self._generic_parts(argument_types[0])
+            mapped = self._callback_return(argument_nodes[1])
+            if parts and parts[0] == "Result" and len(parts[1]) == 2:
+                return f"Result<{mapped}, {parts[1][1]}>"
+            return "Result[Any, Any]"
+        if name == "map_err" and len(argument_types) == 2:
+            parts = self._generic_parts(argument_types[0])
+            mapped = self._callback_return(argument_nodes[1])
+            if parts and parts[0] == "Result" and len(parts[1]) == 2:
+                return f"Result<{parts[1][0]}, {mapped}>"
+            return "Result[Any, Any]"
+        if name == "zip_ok" and len(argument_types) == 2:
+            return "Result<List[Any], Any>"
+        if name == "zip3_ok":
+            return "Result<List[Any], Any>"
+        return None
+
     def _flow_type(self, left_node: Node, right_node: Node, left_type: str) -> str:
         # A line-leading flow step may use a bare callee (-> sum) or a normal
         # call (-> map(callback)); runtime composition injects the left value
