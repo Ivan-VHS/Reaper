@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 import base64
-import io
-import wave
 import unittest
 
 from reaper.apps import ApplicationInputError, run_app
@@ -56,14 +54,17 @@ class ContentFoundryTests(unittest.TestCase):
         self.assertEqual(result["mime_type"], "image/png")
         self.assertEqual((result["width"], result["height"]), (32, 16))
 
-    def test_audio_task_emits_readable_pcm_wav(self):
-        result = self.run_task("audio", preset="confirm", sample_rate=16000)
-        encoded = base64.b64decode(result["base64"], validate=True)
-        with wave.open(io.BytesIO(encoded), "rb") as wav:
-            self.assertEqual(wav.getframerate(), 16000)
-            self.assertEqual(wav.getnchannels(), 1)
-            self.assertEqual(wav.getsampwidth(), 2)
-            self.assertGreater(wav.getnframes(), 0)
+    def test_audio_generation_is_rejected_outside_ventusample(self):
+        with self.assertRaisesRegex(ApplicationInputError, "VentuSample"):
+            self.run_task("audio", preset="confirm", sample_rate=16000)
+
+    def test_audio_intent_routes_to_ventusample_without_local_renderer(self):
+        result = self.run_task("route", intent="generate an audio SFX WAV")
+        self.assertEqual(result["category"], "audio")
+        self.assertEqual(result["owner_repository"], "Ivan-VHS/VentuSample")
+        self.assertFalse(result["local_dispatch_available"])
+        self.assertFalse(result["automatic_external_execution"])
+        self.assertNotIn("preferred_builtin", result)
 
     def test_video_task_returns_argv_without_executing_or_using_shell(self):
         result = self.run_task("video", input="clip.mov", output="render.mp4", width=1280, height=720)

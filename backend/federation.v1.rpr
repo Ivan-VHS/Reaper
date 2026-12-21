@@ -26,7 +26,7 @@ export craft backend_federation_catalog() {
     yield [
         ["RPR-FED-001", "reaper", "Ivan-VHS/Reaper", "contract_owner", "reaper.backend", "in_process+DABI64", "canonical", "compiler-runtime-backend"],
         ["RPR-FED-002", "pytyliki", "Ivan-VHS/Pytyliki", "native_provider", "pytyliki.native", "C_ABI+DABI64", "delegated", "native-mechanisms"],
-        ["RPR-FED-003", "dak", "Ivan-VHS/DAK", "os_runtime", "dak.os-services", "local_IPC+DABI64+versioned_file", "consumer", "duckos-services"],
+        ["RPR-FED-003", "dak", "Ivan-VHS/DAK", "os_runtime", "dak.os-services", "local_IPC+DABI64+versioned_file", "consumer", "dak-services"],
         ["RPR-FED-004", "oplague", "Ivan-VHS/OPlague", "diagnostics_workbench", "oplague.local", "in_process+C_ABI+versioned_file", "consumer", "device-evidence-and-local-transactions"],
         ["RPR-FED-005", "ventusample", "Ivan-VHS/VentuSample", "audio_workbench", "ventusample.audio", "in_process+C_ABI+versioned_file", "consumer", "offline-audio-processing"],
         ["RPR-FED-006", "kaskad", "Ivan-VHS/Kaskad", "research_support", "kaskad.research", "in_process+versioned_file", "optional", "mathematical-research-evidence"]

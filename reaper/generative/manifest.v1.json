@@ -1,0 +1,84 @@
+{
+  "schema": "reaper.generative-studios.manifest.v1",
+  "version": "1.0.0",
+  "product_family": "Reaper Generative Studios",
+  "source_language": "Reaper .rpr",
+  "runtime_profile": "Reaper reference tree-walk runtime",
+  "installed_python_package": "reaper.generative",
+  "products": [
+    {
+      "id": "glyphloom",
+      "name": "Glyphloom",
+      "idea_range": [
+        1,
+        20
+      ],
+      "entrypoint": "reaper.generative/glyphloom.rpr",
+      "scope": "glyph geometry, bitmap glyph SVG, font metrics, variable-axis records, kerning calculations and anchor validation",
+      "maturity": "partial_engine"
+    },
+    {
+      "id": "markforge",
+      "name": "Markforge",
+      "idea_range": [
+        21,
+        40
+      ],
+      "entrypoint": "reaper.generative/markforge.rpr",
+      "scope": "shape/icon SVG, seeded identicons, heraldic shields, sign/stamp/badge and symbol contracts",
+      "maturity": "partial_engine"
+    },
+    {
+      "id": "surfacecraft",
+      "name": "Surfacecraft",
+      "idea_range": [
+        41,
+        60
+      ],
+      "entrypoint": "reaper.generative/surfacecraft.rpr",
+      "scope": "seeded noise, repeat-ready vector tiles, halftone SVG, heightmap validation/preview, PBR metadata and vector path contracts",
+      "maturity": "partial_engine"
+    },
+    {
+      "id": "diagramica",
+      "name": "Diagramica",
+      "idea_range": [
+        61,
+        80
+      ],
+      "entrypoint": "reaper.generative/diagramica.rpr",
+      "scope": "bounded graphs and topological order, SVG graph/chart primitives, timeline validation, palette/layout contracts, constellations and symmetry",
+      "maturity": "partial_engine"
+    },
+    {
+      "id": "kinetica",
+      "name": "Kinetica",
+      "idea_range": [
+        81,
+        100
+      ],
+      "entrypoint": "reaper.generative/kinetica.rpr",
+      "scope": "MIDI-style note-event plans, ADSR evaluation, motion/easing, seeded particles, OBJ cube mesh, GLSL templates and storyboard layout",
+      "maturity": "partial_engine"
+    }
+  ],
+  "limits": {
+    "ui": "No desktop/mobile GUI is included in this backend increment.",
+    "installable_products": false,
+    "c17_parity": false,
+    "bytecode_vm_parity": "not yet verified by this package's conformance workbench",
+    "binary_font_formats": "No OpenType/TrueType writer or shaping engine is included.",
+    "raster_image_formats": "No raster renderer or PNG/TIFF writer is included.",
+    "pbr": "PBR channels are validated as metadata; no full image-map baking pipeline is included.",
+    "audio": "Kinetica creates event/profile data; it does not render audio or synthesize speech.",
+    "midi": "Kinetica emits note-event data; it does not serialize a Standard MIDI File in this increment.",
+    "three_d": "OBJ output currently covers a parametric cube; arbitrary parametric modeling and 3D text extrusion are not complete.",
+    "hardware": "No device, printer, laser, filesystem, network or privileged adapter is invoked by these Reaper modules."
+  },
+  "evidence": {
+    "workbench": "applications/generative/workbench.rpr",
+    "test": "tests/test_generative_studios.py",
+    "capability_map": "reaper/generative/capability-map.v1.json"
+  },
+  "release_status": "engine_increment_not_full_product_release"
+}

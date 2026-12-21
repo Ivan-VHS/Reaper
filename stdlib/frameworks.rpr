@@ -1,5 +1,6 @@
 # Reaper standard-library facade for the canonical six-framework Jora suite.
 import "../frameworks/family.rpr" as suite
+import "../frameworks/environment_modifier_plus.rpr" as environment_modifier_plus
 
 export make FRAMEWORK_FACADE_SCHEMA := "reaper.framework-family.v2"
 export make framework_names := suite["framework_names"]
@@ -27,3 +28,5 @@ export craft framework_catalog() {
 export craft framework_validate() {
     yield suite["framework_validate"]()
 }
+
+export environment_modifier_plus

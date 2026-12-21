@@ -44,6 +44,8 @@ Current linker limits: no archive extraction, COMDAT/group selection, common-sym
 
 `reaper_elf64_build_initial_stack` builds argc, argv, envp and a minimal auxv (`AT_PAGESZ`, `AT_ENTRY`, `AT_NULL`) in a caller-provided stack mapping and returns a 16-byte-aligned stack pointer.
 
+
+The initial-stack builder uses 64-bit argument and environment counters. Their combined vector is bounded by the caller-provided stack storage and host allocation width; there is no arbitrary 256-entry ceiling. Capacity overflow is rejected before address-table allocation or string copying.
 ## DABI64 process entry bridge
 
 `reaper_dabi_process_dispatch` initializes a process-owned DABI64 runtime and calls a typed ABI-v1 entry trampoline with argc/argv/envp. It reports the exit code and refuses successful teardown if the entry returns with live owned runtime objects. The loaded address space itself is still owned by the OS caller; this typed function pointer is a host/runtime trampoline, not yet a ring-3 context switch or direct ELF instruction dispatch.
@@ -67,6 +69,6 @@ Run the native C17 suite with `cmake -S . -B build -DREAPER_BUILD_TESTS=ON`, `cm
 2. Add CFG liveness/ownership analysis so compiler-emitted drops are explicit at every basic-block edge, not only covered by the whole-program cleanup frame.
 3. Emit native x86-64 instructions and ELF relocations from verified DABI64 program IR; connect object generation to the linker.
 4. Add kernel-backed address-space callbacks and ring-3 entry/exit, per-process descriptor ownership, syscall validation, and process reaping.
-5. Boot DuckOS with the Reaper runtime, execute a Reaper-written stage-0 component, then complete Stage 1/Stage 2 clean-room bootstrap.
+5. Boot DAK with the Reaper runtime, execute a Reaper-written stage-0 component, then complete Stage 1/Stage 2 clean-room bootstrap.
 
 The Python runtime remains the compatibility oracle until differential language conformance passes. Ivan-VHS is the project author/developer; preserve all third-party notices and upstream contributor attribution.

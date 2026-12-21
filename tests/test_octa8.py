@@ -21,6 +21,16 @@ class Octa8Tests(unittest.TestCase):
         self.assertFalse(octa8_validate({"schema": "wrong", "kind": "text", "value": "x"}))
         self.assertFalse(octa8_validate({"schema": "ivan-vhs.octa8.v1", "kind": "boolean", "value": 1}))
 
+    def test_natural_capacity_exceeds_legacy_depth_item_and_text_ceilings(self):
+        nested = 42
+        for _ in range(70):
+            nested = [nested]
+        self.assertEqual(octa8_unpack(octa8_pack(nested)), nested)
+        large_sequence = list(range(100_001))
+        self.assertEqual(len(octa8_unpack(octa8_pack(large_sequence))), 100_001)
+        large_text = "v" * 1_000_001
+        self.assertEqual(octa8_unpack(octa8_pack(large_text)), large_text)
+
     def test_map_and_kind_assertion(self):
         envelope = octa8_pack(21)
         self.assertTrue(octa8_assert_kind(envelope, "integer"))
