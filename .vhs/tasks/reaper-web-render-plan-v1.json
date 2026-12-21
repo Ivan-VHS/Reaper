@@ -9,7 +9,9 @@
     "reaper",
     "c",
     "json",
+    "javascript",
+    "css",
     "markdown"
   ],
-  "rationale": "Adds a bounded C17 host-neutral render-plan ABI and regression tests. Reaper remains the canonical application language; the browser bridge and compiler lowering remain separate gated stages."
+  "rationale": "Adds a Reaper-owned .rpr render-plan export through the bounded reference runtime, a generated JavaScript DOM host bridge and semantic responsive stylesheet, plus a C17 WASI plan-validation ABI. JavaScript and CSS are generated toolchain runtime artifacts only; application behavior remains Reaper. Native .rpr AOT/WASM lowering and browser-side Reaper handler execution remain separate gates."
 }
