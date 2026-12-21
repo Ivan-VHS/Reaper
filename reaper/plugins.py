@@ -161,13 +161,9 @@ class PluginManager:
         self._grants: dict[str, CapabilityToken] = {}
         self._external: dict[str, PluginSpec] = {}
         self._lock = threading.RLock()
-        self._stats: dict[str, _PluginRunStats] = {
-            spec.plugin_id: _PluginRunStats() for spec in PLUGIN_SPECS
-        }
-        self._semaphores: dict[str, threading.BoundedSemaphore] = {
-            spec.plugin_id: threading.BoundedSemaphore(
-                self.policy.max_concurrent_per_plugin
-            )
+        self._stats = {spec.plugin_id: _PluginRunStats() for spec in PLUGIN_SPECS}
+        self._semaphores = {
+            spec.plugin_id: threading.BoundedSemaphore(self.policy.max_concurrent_per_plugin)
             for spec in PLUGIN_SPECS
         }
         names = (spec.name for spec in PLUGIN_SPECS) if enabled is None else enabled
@@ -340,93 +336,94 @@ class PluginManager:
                 f"plugin input exceeds {self.policy.max_input_bytes} bytes"
             )
 
+        semaphore = self._semaphores.get(spec.plugin_id)
+        if semaphore is None:
+            raise PluginError(f"plugin {spec.name} has no built-in execution slot")
+        if not semaphore.acquire(blocking=False):
+            raise PluginError(f"plugin {spec.name} concurrency limit reached")
+
+        started = time.monotonic()
+        stats = self._stats[spec.plugin_id]
         with self._lock:
             if spec.plugin_id not in self._enabled:
+                semaphore.release()
                 raise PluginError(f"plugin {spec.name} is disabled")
             token = self._grants.get(spec.plugin_id)
             if token is None or not self._grant_is_active(spec):
                 self._enabled.discard(spec.plugin_id)
+                self._grants.pop(spec.plugin_id, None)
+                semaphore.release()
                 raise PluginError(f"plugin {spec.name} has no active capability grant")
-
-            semaphore = self._semaphores.setdefault(
-                spec.plugin_id,
-                threading.BoundedSemaphore(self.policy.max_concurrent_per_plugin),
-            )
-            stats = self._stats.setdefault(spec.plugin_id, _PluginRunStats())
-            if not semaphore.acquire(blocking=False):
-                raise PluginError(
-                    f"plugin {spec.name} concurrency limit "
-                    f"({self.policy.max_concurrent_per_plugin}) reached"
-                )
             stats.invocations += 1
             stats.in_flight += 1
             stats.last_status = "running"
             stats.last_error = None
 
-        started = time.monotonic()
-        succeeded = False
-        failure: str | None = None
         try:
-            try:
-                with self._authority.authorized(
+            with self._authority.authorized(
+                token,
+                principal=self._principal(spec),
+                resource=self._resource(spec),
+                action="invoke",
+            ):
+                self._authority.verify(
                     token,
                     principal=self._principal(spec),
                     resource=self._resource(spec),
-                    action="invoke",
-                ):
-                    self._authority.verify(
-                        token,
-                        principal=self._principal(spec),
-                        resource=self._resource(spec),
-                        action=spec.operation,
-                    )
-                    result = run_product(spec.name, spec.operation, **arguments)
-            except CapabilityDenied as error:
-                with self._lock:
-                    self._enabled.discard(spec.plugin_id)
-                    self._grants.pop(spec.plugin_id, None)
-                raise PluginError(
-                    f"plugin {spec.name} has no active capability grant"
-                ) from error
-            except ProductError:
-                raise
-            except TypeError as error:
-                raise PluginError(
-                    f"invalid arguments for {spec.name}: {error}"
-                ) from error
+                    action=spec.operation,
+                )
+                result = run_product(spec.name, spec.operation, **arguments)
 
             output_size = _encoded_size(result)
             if output_size > self.policy.max_output_bytes:
                 raise PluginError(
                     f"plugin output exceeds {self.policy.max_output_bytes} bytes"
                 )
-
-            duration_ms = (time.monotonic() - started) * 1000.0
-            if duration_ms > self.policy.max_runtime_ms:
+            elapsed_ms = (time.monotonic() - started) * 1000.0
+            if elapsed_ms > self.policy.max_runtime_ms:
                 raise PluginError(
-                    f"plugin execution exceeded {self.policy.max_runtime_ms} ms "
-                    "runtime budget (observed after handler return)"
+                    f"plugin runtime exceeded {self.policy.max_runtime_ms} ms"
                 )
-
-            succeeded = True
+            with self._lock:
+                stats.successes += 1
+                stats.last_status = "success"
             return result
+        except CapabilityDenied as error:
+            with self._lock:
+                self._enabled.discard(spec.plugin_id)
+                self._grants.pop(spec.plugin_id, None)
+            raise PluginError(f"plugin {spec.name} has no active capability grant") from error
+        except ProductError as error:
+            with self._lock:
+                stats.last_status = "failure"
+                stats.last_error = str(error)[:2000]
+            raise
+        except TypeError as error:
+            wrapped = PluginError(f"invalid arguments for {spec.name}: {error}")
+            with self._lock:
+                stats.last_status = "failure"
+                stats.last_error = str(wrapped)[:2000]
+            raise wrapped from error
         except Exception as error:
-            failure = f"{type(error).__name__}: {error}"[:2000]
+            with self._lock:
+                stats.last_status = "failure"
+                stats.last_error = str(error)[:2000]
             raise
         finally:
-            duration_ms = (time.monotonic() - started) * 1000.0
+            elapsed_ms = (time.monotonic() - started) * 1000.0
             with self._lock:
                 stats.in_flight = max(0, stats.in_flight - 1)
-                stats.total_duration_ms += duration_ms
-                stats.last_duration_ms = duration_ms
-                stats.max_duration_ms = max(stats.max_duration_ms, duration_ms)
-                if succeeded:
-                    stats.successes += 1
-                    stats.last_status = "success"
+                stats.last_duration_ms = elapsed_ms
+                stats.total_duration_ms += elapsed_ms
+                stats.max_duration_ms = max(stats.max_duration_ms, elapsed_ms)
+                if stats.last_status == "running":
+                    stats.last_status = "failure"
+                    stats.last_error = "execution ended without a recorded result"
+                    stats.failures += 1
+                elif stats.last_status == "success":
+                    pass
                 else:
                     stats.failures += 1
-                    stats.last_status = "failure"
-                    stats.last_error = failure
             semaphore.release()
 
     def close(self) -> None:
