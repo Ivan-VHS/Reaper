@@ -14,12 +14,12 @@ The desktop selector is built with Python's standard-library Tkinter. It shows p
 
 ```sh
 python .ivhs-package-manager/installer.py list
-python .ivhs-package-manager/installer.py install workbench-cli --target ~/Applications/Reaper
+python .ivhs-package-manager/installer.py install <package-id> --target ~/Applications/Reaper
 python .ivhs-package-manager/installer.py verify --target ~/Applications/Reaper
 python .ivhs-package-manager/installer.py remove workbench-cli --target ~/Applications/Reaper
 ```
 
-Use package IDs from `list`. Replace `workbench-cli` with the selected ID for this repository.
+Use package IDs from `list`. Replace `<package-id>` with an ID shown by the `list` command.
 
 ## What installation does
 
