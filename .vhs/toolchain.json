@@ -1,0 +1,13 @@
+{
+  "schema": "vhs.component-toolchain.v1",
+  "id": "reaper",
+  "name": "Reaper",
+  "role": "Language frontend, reference runtime, and checked native C17 compiler surface",
+  "stages": [
+    {"id": "source-check", "argv": ["{python}", "-m", "reaper", "--check", "examples/flow.rpr"], "timeout_seconds": 300},
+    {"id": "python-tests", "argv": ["{python}", "-m", "unittest", "discover", "-s", "tests", "-v"], "timeout_seconds": 900},
+    {"id": "native-configure", "argv": ["cmake", "-S", ".", "-B", "{build_dir}", "-DCMAKE_BUILD_TYPE=Release", "-DBUILD_TESTING=ON"], "timeout_seconds": 600},
+    {"id": "native-build", "argv": ["cmake", "--build", "{build_dir}", "--parallel", "2"], "depends_on": ["native-configure"], "timeout_seconds": 1200},
+    {"id": "native-tests", "argv": ["ctest", "--test-dir", "{build_dir}", "--output-on-failure"], "depends_on": ["native-build"], "timeout_seconds": 900}
+  ]
+}

@@ -8,6 +8,7 @@ from pathlib import Path
 from reaper import Interpreter, ReaperRuntimeError
 from reaper.ventusample import (
     VENTUSAMPLE_COMPARISON_SCHEMA,
+    VENTUSAMPLE_PACK_SCHEMA_V2,
     compare_ventusample_packs,
     ventusample_metrics,
 )
@@ -56,6 +57,65 @@ def make_pack() -> dict[str, object]:
     }
 
 
+
+def make_pack_v2() -> dict[str, object]:
+    pack = make_pack()
+    pack["schema"] = VENTUSAMPLE_PACK_SCHEMA_V2
+    parameters = pack["parameters"]
+    parameters["musical_key"] = "C minor"
+    parameters["mode_family"] = "minor"
+    pack.update({
+        "measurement_basis": "sample_domain_and_interpolated_true_peak",
+        "loudness_standard": "ITU-R BS.1770-5",
+        "mastering_algorithm": "linked-lookahead-true-peak-v1",
+        "mastering_options": {
+            "remove_dc": True,
+            "high_pass_hz": 20,
+            "input_gain_db": 0.0,
+            "ceiling_dbtp": -1.0,
+            "lookahead_ms": 5.0,
+            "release_ms": 80.0,
+            "oversampling": 4,
+        },
+        "stochastic_enabled": True,
+        "stochastic_intensity_percent": 35,
+        "stochastic_trigger_mode": "file",
+    })
+    file_record = pack["files"][0]
+    file_record.update({
+        "musical_key": "C minor",
+        "scale": "Natural Minor",
+        "mode_family": "minor",
+        "seed_streams": {
+            "algorithm": "vhs-domain-mix32-mt19937-v1",
+            "pattern": 1,
+            "pitch": 2,
+            "envelope": 3,
+            "noise": 4,
+            "modulation": 5,
+            "jitter": 6,
+        },
+        "inter_sample_peak_estimate": 0.68,
+        "stochastic_routes": ["kick>sub", "snare>room"],
+        "left_rms": 0.18,
+        "right_rms": 0.20,
+        "stereo_correlation": 0.42,
+        "dither": "tpdf",
+        "dither_seed": 42,
+        "normalized": True,
+        "normalization_skipped_silence": False,
+        "integrated_lufs": -18.2,
+        "mastering": {
+            "input_true_peak_dbtp": -0.4,
+            "true_peak_dbtp": -1.0,
+            "max_gain_reduction_db": 1.2,
+            "input_dc_offset": 0.01,
+            "output_dc_offset": 0.0,
+        },
+    })
+    return pack
+
+
 class VentuSamplePackRuntimeTests(unittest.TestCase):
     def test_metrics_validate_and_normalize_all_22_descriptors(self) -> None:
         metrics = ventusample_metrics(make_pack())
@@ -64,6 +124,36 @@ class VentuSamplePackRuntimeTests(unittest.TestCase):
         self.assertAlmostEqual(metrics["mean_peak"], 0.65)
         self.assertAlmostEqual(metrics["mean_rms"], 0.19)
         self.assertEqual(list(metrics), sorted(metrics))
+
+
+    def test_v2_metrics_validate_seed_streams_and_extended_audio_metadata(self) -> None:
+        pack = make_pack_v2()
+        metrics = ventusample_metrics(pack)
+        self.assertEqual(len(metrics), 24)
+        self.assertEqual(metrics["stochastic_enabled"], 1.0)
+        self.assertAlmostEqual(metrics["stochastic_intensity_normalized"], 0.35)
+        report = compare_ventusample_packs(pack, make_pack_v2())
+        self.assertEqual(report["schema"], "reaper.ventusample-comparison.v1")
+        self.assertTrue(report["same_schema"])
+        self.assertTrue(report["same_musical_key"])
+        self.assertTrue(report["same_mode_family"])
+        self.assertTrue(report["same_stochastic_contract"])
+
+    def test_v2_seed_streams_and_metadata_are_strictly_validated(self) -> None:
+        invalid_seed = make_pack_v2()
+        invalid_seed["files"][0]["seed_streams"]["noise"] = -1
+        with self.assertRaisesRegex(ValueError, "between 0 and 4294967295"):
+            ventusample_metrics(invalid_seed)
+        invalid_field = make_pack_v2()
+        invalid_field["unexpected"] = True
+        with self.assertRaisesRegex(ValueError, "fields are invalid"):
+            ventusample_metrics(invalid_field)
+
+    def test_v2_schema_matches_runtime_and_v1_schema_is_kept_separate(self) -> None:
+        schema_path = Path(__file__).resolve().parents[1] / "reaper" / "ventusample_pack.v2.schema.json"
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        self.assertEqual(schema["properties"]["schema"]["const"], VENTUSAMPLE_PACK_SCHEMA_V2)
+        self.assertIn("seed_streams", schema["properties"]["files"]["items"]["required"])
 
     def test_schema_style_enum_matches_runtime_profile(self) -> None:
         schema_path = Path(__file__).resolve().parents[1] / "reaper" / "ventusample_pack.v1.schema.json"
@@ -154,7 +244,7 @@ class VentuSamplePackRuntimeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             bad = make_pack()
-            bad["schema"] = "ventusample.pack.v2"
+            bad["schema"] = "ventusample.pack.v3"
             (root / "bad.json").write_text(json.dumps(bad), encoding="utf-8")
             import os
             original = Path.cwd()

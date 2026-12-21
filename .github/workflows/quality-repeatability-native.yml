@@ -3,6 +3,8 @@ on:
   push:
     branches: [main, "feat/**", "integration/**"]
   pull_request:
+  schedule:
+    - cron: "17 05 * * 0"
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,13 +13,14 @@ concurrency:
   cancel-in-progress: true
 jobs:
   contract:
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     name: Validate engineering contract
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v7
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Test policy validator

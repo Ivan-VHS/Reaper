@@ -121,9 +121,9 @@ class LispTests(unittest.TestCase):
     def test_lisp_higher_order_operations_invoke_language_closures(self):
         output = []
         source = (
-            "(define (square value) (* value value))\\n"
-            "(display (map square '(1 2 3)))\\n"
-            "(display (filter (lambda (value) (> value 2)) '(1 2 3 4)))\\n"
+            "(define (square value) (* value value))\n"
+            "(display (map square '(1 2 3)))\n"
+            "(display (filter (lambda (value) (> value 2)) '(1 2 3 4)))\n"
             "(display (fold (lambda (total value) (+ total value)) 0 '(1 2 3 4)))"
         )
         run_source("lisp", source, output=output.append)
@@ -224,7 +224,7 @@ class PolyglotTests(unittest.TestCase):
         self.assertEqual(report["source_sha256"], hashlib.sha256(b"print('not executed')").hexdigest())
 
     def test_polyglot_validation_checks_every_block_without_running(self):
-        source = "%% python\\nprint('no run')\\n%% brainfuck\\n[->+<]"
+        source = "%% python\nprint('no run')\n%% brainfuck\n[->+<]"
         report = validate_polyglot(source)
         self.assertEqual(report["block_count"], 2)
         self.assertFalse(report["execution_performed"])
@@ -233,7 +233,8 @@ class PolyglotTests(unittest.TestCase):
     def test_native_reaper_syntax_validation_normalizes_parser_errors(self):
         with self.assertRaises(MultiSyntaxError):
             validate_source("reaper", "emit (")
-\n    def test_brainfuck_static_validation_rejects_unmatched_brackets(self):
+
+    def test_brainfuck_static_validation_rejects_unmatched_brackets(self):
         with self.assertRaisesRegex(MultiSyntaxError, "unmatched"):
             validate_source("brainfuck", "++[>+")
 

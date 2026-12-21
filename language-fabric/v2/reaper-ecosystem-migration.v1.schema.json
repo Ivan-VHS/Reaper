@@ -1,0 +1,254 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/language-fabric/v2/reaper-ecosystem-migration.v1.schema.json",
+  "title": "Reaper Ecosystem Migration v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "canonical_language",
+    "canonical_source_extension",
+    "language_count",
+    "repository_count",
+    "policy",
+    "languages",
+    "repositories",
+    "migration_gates"
+  ],
+  "properties": {
+    "schema": {
+      "const": "reaper.ecosystem-migration.v1"
+    },
+    "version": {
+      "const": "1.0.0"
+    },
+    "canonical_language": {
+      "const": "Reaper"
+    },
+    "canonical_source_extension": {
+      "const": ".rpr"
+    },
+    "language_count": {
+      "const": 29
+    },
+    "repository_count": {
+      "const": 10
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_identity",
+        "default_execution",
+        "foreign_source_execution",
+        "unsupported_semantics",
+        "source_retention",
+        "interchange_formats",
+        "target_artifacts",
+        "native_boundary",
+        "completion_rule"
+      ],
+      "properties": {
+        "source_identity": {
+          "type": "string",
+          "minLength": 20
+        },
+        "default_execution": {
+          "const": "deny"
+        },
+        "foreign_source_execution": {
+          "const": "disabled_until_adapter_conformance"
+        },
+        "unsupported_semantics": {
+          "const": "reject_or_keep_opaque"
+        },
+        "source_retention": {
+          "type": "string",
+          "minLength": 20
+        },
+        "interchange_formats": {
+          "type": "string",
+          "minLength": 20
+        },
+        "target_artifacts": {
+          "type": "string",
+          "minLength": 20
+        },
+        "native_boundary": {
+          "type": "string",
+          "minLength": 20
+        },
+        "completion_rule": {
+          "type": "string",
+          "minLength": 20
+        }
+      }
+    },
+    "languages": {
+      "type": "array",
+      "minItems": 29,
+      "maxItems": 29,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "surface_kind",
+          "extensions",
+          "filenames",
+          "migration_strategy",
+          "migration_status",
+          "execution",
+          "enabled_by_default",
+          "preserve",
+          "owner_repositories"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "surface_kind": {
+            "enum": [
+              "executable_source",
+              "query_source",
+              "target_artifact",
+              "document_format",
+              "style_format",
+              "data_format",
+              "build_descriptor",
+              "esoteric_source"
+            ]
+          },
+          "extensions": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^\\.[A-Za-z0-9.+-]+$"
+            }
+          },
+          "filenames": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "migration_strategy": {
+            "enum": [
+              "translate_to_reaper",
+              "reaper_query_contract",
+              "emit_target_artifact",
+              "preserve_and_parse",
+              "bounded_compatibility_vm"
+            ]
+          },
+          "migration_status": {
+            "const": "planned"
+          },
+          "execution": {
+            "const": "disabled"
+          },
+          "enabled_by_default": {
+            "const": false
+          },
+          "preserve": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 3
+            }
+          },
+          "owner_repositories": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^Ivan-VHS/[A-Za-z0-9._-]+$"
+            }
+          }
+        }
+      }
+    },
+    "repositories": {
+      "type": "array",
+      "minItems": 10,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "repository",
+          "role",
+          "migrate",
+          "retain"
+        ],
+        "properties": {
+          "repository": {
+            "type": "string",
+            "pattern": "^Ivan-VHS/[A-Za-z0-9._-]+$"
+          },
+          "role": {
+            "type": "string",
+            "minLength": 5
+          },
+          "migrate": {
+            "type": "string",
+            "minLength": 10
+          },
+          "retain": {
+            "type": "string",
+            "minLength": 10
+          }
+        }
+      }
+    },
+    "migration_gates": {
+      "type": "array",
+      "minItems": 7,
+      "maxItems": 7,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "order",
+          "acceptance"
+        ],
+        "properties": {
+          "id": {
+            "enum": [
+              "inventory",
+              "frontend",
+              "semantic_mapping",
+              "typed_ir",
+              "backend",
+              "differential_conformance",
+              "retirement"
+            ]
+          },
+          "order": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "acceptance": {
+            "type": "string",
+            "minLength": 20
+          }
+        }
+      }
+    }
+  }
+}
