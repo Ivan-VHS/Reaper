@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 from pathlib import Path
@@ -91,6 +92,13 @@ class WebPackageTests(unittest.TestCase):
             self.assertIn("reaper_web_host.js", index)
             self.assertIn("reaper_web_bootstrap.js", index)
             self.assertIn("reaper_web_host.css", index)
+            self.assertIn("Content-Security-Policy", index)
+            self.assertIn("script-src 'self'", index)
+
+            for filename in ("reaper_web_host.js", "reaper_web_bootstrap.js", "reaper_web_host.css"):
+                artifact = (output_dir / filename).read_bytes()
+                sri = "sha256-" + base64.b64encode(hashlib.sha256(artifact).digest()).decode("ascii")
+                self.assertIn('integrity="' + sri + '"', index)
 
 
 if __name__ == "__main__":
