@@ -60,7 +60,8 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 
 ## Compiler and runtime
 
-- [Reaper Game Engine Policy v1](REAPER_GAME_ENGINE_POLICY_V1.md) — pure validation for DAK game-runtime commands, Q16.16 values, bounded batches, world generations and fixed-step admission; native simulation remains DAK-owned.\n- [HopeYouRise Fighter v1](HOPE_YOU_RISE_FIGHTER_V1.md) — real-time combat rules and a 16:9 pixel-art presentation profile, with native renderer/physics limits stated explicitly.
+- [Reaper Game Engine Policy v1](REAPER_GAME_ENGINE_POLICY_V1.md) — pure validation for DAK game-runtime commands, Q16.16 values, bounded batches, world generations and fixed-step admission; native simulation remains DAK-owned.
+- [Ponble Combat Policy v1](PONBLE_COMBAT_POLICY_V1.md) — Reaper-native, bounded combat rules for Ponble 0.6.x; native C++ resolver remains authoritative.
 
 - [DAK AETHER-PULSE policy profile v1](DAK_AETHER_PULSE_POLICY_PROFILE_V1.md) — DAK-owned pure Reaper policy over bounded local performance aggregates; no new language syntax or ambient system effects.
 - [Reaper Game Forge v1](REAPER_GAME_FORGE_V1.md) — 25 game-domain contracts, including bounded deterministic combat rules, dependency validation and explicit backend ownership; not a claim of a complete native engine.
