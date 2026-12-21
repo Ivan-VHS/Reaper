@@ -124,9 +124,19 @@ emit result_is_err(invalid_decimal)
 emit kind(result_value(timestamp))
 emit result_is_err(invalid_timestamp)
 emit result_is_err(excessive_precision)
+emit is_finite(18.4)
+emit is_finite(503)
+emit is_finite("18.4")
+emit to_int("503")
+emit to_float("18.4")
+emit max_or(1, 0)
 """
         )
-        self.assertEqual(output, ["503", "18.4", "true", "datetime", "true", "true"])
+        self.assertEqual(
+            output,
+            ["503", "18.4", "true", "datetime", "true", "true",
+             "true", "true", "false", "503", "18.4", "1"],
+        )
 
     def test_strict_conversion_and_finite_value_builtins(self) -> None:
         output = self.run_source(

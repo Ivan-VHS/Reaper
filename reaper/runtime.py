@@ -45,6 +45,7 @@ from .parser import Node, parse
 from .morph import MorphConcept, MorphRoleError
 from .impact import catalog as impact_catalog, find_profile as impact_profile, rank_profiles as impact_rank, search_profiles as impact_search
 from . import arithmetic, duck as duck_profile, metric_space, native as pytyliki_native, result as result_profile
+from . import embedded
 from pathlib import Path
 
 from .debugger import RuntimeDebugger
@@ -55,17 +56,7 @@ from .capsule import CapsuleStore
 from .modules import ModuleError, ModuleLoader
 from .maza import MazaManager
 from .resources import ResourceError, ResourceHandle, ResourceManager
-from .file_formats import (
-    file_backend as describe_file_backend,
-    file_format as describe_file_format,
-    file_is_artifact as describe_file_artifact,
-    file_is_generated as describe_file_generated,
-    file_is_secret as describe_file_secret,
-    file_is_test as describe_file_test,
-    file_is_text as describe_file_text,
-    file_kind as describe_file_kind,
-    file_format_registry as list_file_formats,
-)
+from .source import SourceMap
 from .token_catalog import token_catalog, token_info, token_is_reserved
 from .streaming import ResultValue, StreamValue
 from .system_functions import OverrideAuthority, ReaperSystemFunctions, WorkerBudgetExceeded
@@ -325,6 +316,8 @@ class Interpreter:
         )
         self.debugger = debugger
         self.consent_authority = consent_authority
+        self.override_authority = override_authority
+        self._worker_budgets: list[dict[str, int]] = []
         self.system_functions = ReaperSystemFunctions(self, override_authority)
         self.capsules = (
             CapsuleStore(
@@ -517,6 +510,8 @@ class Interpreter:
                 concept.roles[role_node.value] = role_value
         elif node.kind == "change":
             environment.change(node.value, self._evaluate(children[0], environment), node.token, self.filename)
+        elif node.kind == "break":
+            raise _BreakSignal()
         elif node.kind == "continue":
             raise _ContinueSignal()
         elif node.kind == "match":
@@ -629,6 +624,8 @@ class Interpreter:
                     result = self._execute_block(children[1], scope)
                 except _ContinueSignal:
                     continue
+                except _BreakSignal:
+                    break
             return result
         elif node.kind == "while":
             result = None
@@ -638,6 +635,8 @@ class Interpreter:
                     result = self._execute_block(children[1], environment)
                 except _ContinueSignal:
                     continue
+                except _BreakSignal:
+                    break
             return result
         elif node.kind == "expression":
             return self._evaluate(children[0], environment)
@@ -766,11 +765,13 @@ class Interpreter:
 
     def _binary(self, operator: str, left: Any, right: Any, token: Token) -> Any:
         fixed_type = left.type_name if isinstance(left, FixedInteger) else None
-        right_fixed_type = right.type_name if isinstance(right, FixedInteger) else None
-        if fixed_type is not None and right_fixed_type is not None and fixed_type != right_fixed_type:
-            raise self._error(token, f"cannot combine fixed-width values of type {fixed_type} and {right_fixed_type}")
-        if fixed_type is None:
-            fixed_type = right_fixed_type
+        if isinstance(right, FixedInteger):
+            if fixed_type is not None and fixed_type != right.type_name:
+                raise self._error(
+                    token,
+                    f"cannot mix fixed-width integers {fixed_type} and {right.type_name}",
+                )
+            fixed_type = right.type_name
         if operator == "..":
             if type(left) is not int or type(right) is not int:
                 raise self._error(token, "'...' inclusive ranges require whole-number bounds")
@@ -1280,61 +1281,89 @@ class Interpreter:
                 raise
 
         def is_finite_value(value: Any) -> bool:
-            return (
-                isinstance(value, (int, float))
-                and not isinstance(value, bool)
-                and (not isinstance(value, float) or math.isfinite(value))
-            )
+            if isinstance(value, bool):
+                return False
+            if isinstance(value, int):
+                return True
+            return isinstance(value, float) and math.isfinite(value)
+
+        def to_int_value(value: Any) -> int:
+            if isinstance(value, bool):
+                raise TypeError("to_int() does not accept booleans")
+            if isinstance(value, int):
+                return value
+            if isinstance(value, float):
+                if not math.isfinite(value) or not value.is_integer():
+                    raise ValueError("to_int() expects a finite whole number")
+                return int(value)
+            if isinstance(value, str):
+                source = value.strip()
+                digits = source[1:] if source[:1] in {"+", "-"} else source
+                if not digits or not digits.isascii() or not digits.isdigit():
+                    raise ValueError("expected ASCII decimal digits")
+                if len(digits) > 4096:
+                    raise ValueError("integer text exceeds the 4096-digit limit")
+                return int(source, 10)
+            raise TypeError("to_int() expects a whole number or decimal text")
 
         def to_float_value(value: Any) -> float:
             if isinstance(value, bool):
                 raise TypeError("to_float() does not accept booleans")
             if isinstance(value, (int, float)):
                 try:
-                    result = float(value)
+                    converted = float(value)
                 except OverflowError as error:
-                    raise ValueError("to_float() requires a finite number") from error
+                    raise ValueError("to_float() expects a finite number") from error
             elif isinstance(value, str):
                 source = value.strip()
-                if not re.fullmatch(
-                    r"[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?",
-                    source,
-                    flags=re.ASCII,
-                ):
-                    raise ValueError("expected ASCII decimal number")
-                result = float(source)
+                if not source or len(source) > 4096:
+                    raise ValueError("text is empty or exceeds the 4096-character numeric limit")
+                try:
+                    converted = float(source)
+                except ValueError as error:
+                    raise ValueError("text must contain a valid decimal number") from error
             else:
-                raise TypeError("to_float() expects a number or decimal number text")
-            if not math.isfinite(result):
-                raise ValueError("to_float() requires a finite number")
-            return result
+                raise TypeError("to_float() expects a number or decimal text")
+            if not math.isfinite(converted):
+                raise ValueError("to_float() expects a finite number")
+            return converted
 
         def parse_rfc3339_value(value: Any) -> datetime:
             if not isinstance(value, str):
-                raise TypeError("parse_rfc3339() expects timestamp text")
-            source = value.strip()
-            if not re.fullmatch(
-                r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})",
-                source,
-                flags=re.ASCII,
-            ):
-                raise ValueError(
-                    "expected RFC3339 timestamp with an explicit timezone and up to 6 fractional digits"
-                )
-            normalized = source[:-1] + "+00:00" if source.endswith("Z") else source
+                raise TypeError("parse_rfc3339() expects text")
+            pattern = r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})"
+            if re.fullmatch(pattern, value) is None:
+                raise ValueError("timestamp must be RFC 3339 with an explicit timezone and at most six fractional digits")
+            normalized = value[:-1] + "+00:00" if value.endswith("Z") else value
             try:
                 parsed = datetime.fromisoformat(normalized)
             except ValueError as error:
-                raise ValueError("invalid RFC3339 timestamp") from error
+                raise ValueError("timestamp is not a valid calendar date and time") from error
             if parsed.tzinfo is None or parsed.utcoffset() is None:
-                raise ValueError("RFC3339 timestamp must include an explicit timezone")
+                raise ValueError("timestamp must include an explicit timezone")
             return parsed
 
-        def parse_result(converter: Callable[[Any], Any], value: Any) -> ResultValue:
+        def parse_result(function: Callable[[Any], Any], value: Any) -> result_profile.ResultValue:
             try:
-                return ResultValue.ok(converter(value))
+                return result_profile.ok(function(value))
             except (TypeError, ValueError, OverflowError) as error:
-                return ResultValue.err(str(error))
+                return result_profile.err("RPR-PARSE-0001", str(error))
+
+        def max_or(left: Any, right: Any) -> Any:
+            if isinstance(left, bool) or isinstance(right, bool):
+                raise TypeError("max_or() does not accept booleans")
+            try:
+                return left if left >= right else right
+            except TypeError as error:
+                raise TypeError("max_or() expects comparable values") from error
+
+        def analysis_empty() -> dict[str, Any]:
+            return {
+                "total_lines": 0,
+                "valid_lines": 0,
+                "invalid_lines": 0,
+                "by_service": {},
+            }
 
         def integer(value: Any, label: str) -> int:
             if isinstance(value, bool) or not isinstance(value, int):
@@ -1602,9 +1631,9 @@ class Interpreter:
                 "by_service": {},
             }
 
-        def require_result(value: Any) -> ResultValue:
-            if not isinstance(value, ResultValue):
-                raise TypeError("expected a Result value")
+        def require_result(value: Any) -> result_profile.ResultValue:
+            if not isinstance(value, result_profile.ResultValue):
+                raise TypeError("expected a typed Result value created by ok() or err()")
             return value
 
         def require_option(value: Any) -> OptionValue:
@@ -1612,17 +1641,34 @@ class Interpreter:
                 raise TypeError("expected an Option value")
             return value
 
+        def invoke_result_callback(function: Any, arguments: list[Any], name: str) -> Any:
+            return self._call(function, arguments, Token("BUILTIN", name, 1, 1))
+
         def result_value(value: Any) -> Any:
             result = require_result(value)
-            if not result.is_ok:
-                raise ValueError("result_value() cannot unwrap Err")
+            if not result.succeeded:
+                assert result.error is not None
+                raise ReaperRuntimeError(f"cannot unwrap Err ({result.error.code}: {result.error.message})")
             return result.value
 
         def result_error(value: Any) -> Any:
             result = require_result(value)
-            if result.is_ok:
-                raise ValueError("result_error() cannot read Ok")
-            return result.error
+            error = result_profile.result_error(result)
+            if error is None:
+                return None
+            # Preserve the historical message-only Err form used by the
+            # evolution pack and strict conversion helpers.
+            if error.code in {"RPR-EVO-0001", "RPR-PARSE-0001"}:
+                return error.message
+            return error.as_dict()
+
+        def result_context(value: Any) -> Any:
+            return result_profile.result_context(require_result(value))
+
+        def make_error_result(*arguments: Any) -> result_profile.ResultValue:
+            if len(arguments) == 1:
+                return result_profile.err("RPR-EVO-0001", self._display(arguments[0]))
+            return result_profile.err(*arguments)
 
         def option_value(value: Any) -> Any:
             option = require_option(value)
@@ -1634,74 +1680,69 @@ class Interpreter:
             option = require_option(value)
             return option.value if option.is_some else fallback
 
-        def option_map(value: Any, function: Any) -> OptionValue:
-            """Transform a present value without evaluating the callback for None."""
-            option = require_option(value)
-            callback(function)
-            if not option.is_some:
-                return option
-            token = Token("BUILTIN", "option_map", 1, 1)
-            mapped = self._call(function, [option.value], token)
-            return OptionValue.some(mapped)
+        def option_is_some(value: Any) -> bool:
+            return isinstance(value, OptionValue) and value.is_some
 
-        def option_and_then(value: Any, function: Any) -> OptionValue:
-            """Chain an Option-returning function and stop at the first None."""
-            option = require_option(value)
-            callback(function)
-            if not option.is_some:
-                return option
-            token = Token("BUILTIN", "option_and_then", 1, 1)
-            return require_option(self._call(function, [option.value], token))
+        def option_is_none(value: Any) -> bool:
+            return value is None or (isinstance(value, OptionValue) and not value.is_some)
 
-        def option_or_else(value: Any, fallback: Any) -> OptionValue:
-            """Create a fallback Option only when the original value is None."""
-            option = require_option(value)
-            callback(fallback)
-            if option.is_some:
-                return option
-            token = Token("BUILTIN", "option_or_else", 1, 1)
-            return require_option(self._call(fallback, [], token))
+        def option_coalesce(value: Any, fallback: Any) -> Any:
+            if isinstance(value, OptionValue):
+                return value.value if value.is_some else fallback
+            return fallback if value is None else value
 
-        def result_and_then(value: Any, function: Any) -> ResultValue:
-            """Chain a Result-returning function and preserve an earlier Err."""
+        def result_map_builtin(value: Any, function: Any) -> result_profile.ResultValue:
+            return result_profile.result_map(
+                require_result(value),
+                function,
+                lambda callback_fn, arguments: invoke_result_callback(callback_fn, arguments, "result_map"),
+            )
+
+        def result_bind_builtin(value: Any, function: Any) -> result_profile.ResultValue:
+            return result_profile.result_and_then(
+                require_result(value),
+                function,
+                lambda callback_fn, arguments: invoke_result_callback(callback_fn, arguments, "result_bind"),
+            )
+
+        def result_recover_builtin(value: Any, function: Any) -> result_profile.ResultValue:
+            return result_profile.result_recover(
+                require_result(value),
+                function,
+                lambda callback_fn, arguments: invoke_result_callback(callback_fn, arguments, "result_recover"),
+            )
+
+        def result_map_error(value: Any, function: Any) -> result_profile.ResultValue:
             result = require_result(value)
-            callback(function)
-            if not result.is_ok:
+            if result.succeeded:
                 return result
-            token = Token("BUILTIN", "result_and_then", 1, 1)
-            return require_result(self._call(function, [result.value], token))
+            assert result.error is not None
+            mapped = invoke_result_callback(function, [result.error.as_dict()], "map_err")
+            return result_profile.err(
+                result.error.code,
+                self._display(mapped),
+                result.error.details,
+                result.context,
+            )
 
-        def result_recover(value: Any, recover: Any) -> ResultValue:
-            """Recover an Err with a function that must return another Result."""
-            result = require_result(value)
-            callback(recover)
-            if result.is_ok:
-                return result
-            token = Token("BUILTIN", "result_recover", 1, 1)
-            return require_result(self._call(recover, [result.error], token))
+        def result_try_call(function: Any, *arguments: Any) -> result_profile.ResultValue:
+            try:
+                return result_profile.ok(
+                    invoke_result_callback(function, list(arguments), "try_call")
+                )
+            except (ReaperRuntimeError, TypeError, ValueError, OverflowError) as error:
+                return result_profile.err("RPR-CALL-0001", str(error))
 
-        def map_ok(value: Any, function: Any) -> ResultValue:
-            result = require_result(value)
-            callback(function)
-            if not result.is_ok:
-                return result
-            mapped = self._call(function, [result.value], Token("BUILTIN", "map_ok", 1, 1))
-            return ResultValue.ok(mapped)
+        def result_unwrap_or(value: Any, fallback: Any) -> Any:
+            return result_profile.result_or(require_result(value), fallback)
 
-        def map_err(value: Any, function: Any) -> ResultValue:
-            result = require_result(value)
-            callback(function)
-            if result.is_ok:
-                return result
-            mapped = self._call(function, [result.error], Token("BUILTIN", "map_err", 1, 1))
-            return ResultValue.err(mapped)
-
-        def zip_results(values: list[Any]) -> ResultValue:
+        def zip_results(values: list[Any]) -> result_profile.ResultValue:
             results = [require_result(value) for value in values]
             for result in results:
-                if not result.is_ok:
+                if not result.succeeded:
                     return result
-            return ResultValue.ok([result.value for result in results])
+            context = next((result.context for result in results if result.context is not None), None)
+            return result_profile.ok([result.value for result in results], context)
 
         def iterate(seed: Any, steps: Any, function: Any) -> list[Any]:
             callback(function)
@@ -1718,24 +1759,42 @@ class Interpreter:
                 history.append(value)
             return history
 
-        register("some", OptionValue.some, 1, 1)
-        register("none", OptionValue.none, 0, 0)
-        register("result_is_err", lambda value: not require_result(value).is_ok, 1, 1)
+        register("ok", result_profile.ok, 1, 2)
+        register("err", make_error_result, 1, 4)
+        register("is_ok", result_profile.is_ok, 1, 1)
+        register("is_err", result_profile.is_err, 1, 1)
+        register("result_is_ok", result_profile.is_ok, 1, 1)
+        register("result_is_err", result_profile.is_err, 1, 1)
         register("result_value", result_value, 1, 1)
         register("result_error", result_error, 1, 1)
-        register("option_is_some", lambda value: require_option(value).is_some, 1, 1)
-        register("option_is_none", lambda value: not require_option(value).is_some, 1, 1)
-        register("option_value", option_value, 1, 1)
-        register("option_or", option_or, 2, 2)
-        register("option_map", option_map, 2, 2)
-        register("option_and_then", option_and_then, 2, 2)
-        register("option_or_else", option_or_else, 2, 2)
-        register("result_and_then", result_and_then, 2, 2)
-        register("result_recover", result_recover, 2, 2)
-        register("map_ok", map_ok, 2, 2)
-        register("map_err", map_err, 2, 2)
+        register("result_context", result_context, 1, 1)
+        register("result_map", result_map_builtin, 2, 2)
+        register("result_bind", result_bind_builtin, 2, 2)
+        register("result_and_then", result_bind_builtin, 2, 2)
+        register("result_recover", result_recover_builtin, 2, 2)
+        register("result_or", result_unwrap_or, 2, 2)
+        register("unwrap", result_value, 1, 1)
+        register("unwrap_or", result_unwrap_or, 2, 2)
+        register("recover", result_unwrap_or, 2, 2)
+        register("try_call", result_try_call, 1, 9)
+        register("map_ok", result_map_builtin, 2, 2)
+        register("map_err", result_map_error, 2, 2)
         register("zip_ok", lambda left, right: zip_results([left, right]), 2, 2)
         register("zip3_ok", lambda first, second, third: zip_results([first, second, third]), 3, 3)
+        register("request_context", result_profile.request_context, 1, 4)
+        register("context_get", result_profile.context_get, 2, 2)
+        register("context_with", result_profile.context_with, 3, 3)
+        register("context_to_map", result_profile.context_to_map, 1, 1)
+        register("option_is_some", option_is_some, 1, 1)
+        register("option_is_none", option_is_none, 1, 1)
+        register("option_value", option_value, 1, 1)
+        register("option_or", option_or, 2, 2)
+        register("some", OptionValue.some, 1, 1)
+        register("none", OptionValue.none, 0, 0)
+        register("is_some", option_is_some, 1, 1)
+        register("is_none", option_is_none, 1, 1)
+        register("some_value", option_value, 1, 1)
+        register("coalesce", option_coalesce, 2, 2)
 
         register("divmod_euclidean", euclidean_divmod, 2, 2)
         register("euclidean_divmod", euclidean_divmod, 2, 2)
@@ -1788,9 +1847,6 @@ class Interpreter:
         register("try_float", lambda value: parse_result(to_float_value, value), 1, 1)
         register("parse_rfc3339", parse_rfc3339_value, 1, 1)
         register("try_rfc3339", lambda value: parse_result(parse_rfc3339_value, value), 1, 1)
-        register("ok", ResultValue.ok, 1, 1)
-        register("err", ResultValue.err, 1, 1)
-        register("result_is_ok", lambda value: require_result(value).is_ok, 1, 1)
         register("max_or", max_or, 2, 2)
         register("analysis_empty", analysis_empty, 0, 0)
         register("chunk", lambda values, width: self._chunk(sequence(values), width), 2, 2)
@@ -2193,6 +2249,14 @@ class Interpreter:
         from .apps import run_app as run_application
         register("read_json", read_json, 1, 1)
         register("write_json", write_json, 2, 2)
+
+        def run_application(app_id: Any, payload: Any) -> dict[str, Any]:
+            """Dispatch only the registered first-party JSON application handlers."""
+            if not isinstance(app_id, str) or not app_id:
+                raise TypeError("app_run expects a non-empty application id")
+            from .apps import run_app
+            return run_app(app_id, payload)
+
         register("app_run", run_application, 2, 2)
         register("oplage_metrics", oplage_metrics, 1, 1)
         register("oplage_compare", compare_oplage_snapshots, 2, 3)
@@ -2205,9 +2269,17 @@ class Interpreter:
         register("pytyliki_distance", pytyliki_distance, 3, 3)
         register("pytyliki_orthogonal", pytyliki_orthogonal, 4, 4)
         from .evolution_pack import install_evolution_builtins
-        install_evolution_builtins(self, register)
-        from .shellfish_taxonomy import install_shellfish_taxonomy_builtins
-        install_shellfish_taxonomy_builtins(self, register)
+
+        def register_evolution(
+            name: str,
+            callback: Callable[..., Any],
+            minimum: int,
+            maximum: int | None = None,
+        ) -> None:
+            if name not in self.globals.values:
+                register(name, callback, minimum, maximum)
+
+        install_evolution_builtins(self, register_evolution)
 
         from . import octa8 as _octa8
 
@@ -2436,6 +2508,8 @@ class Interpreter:
             return "list"
         if isinstance(value, range):
             return "range"
+        if isinstance(value, datetime):
+            return "datetime"
         if isinstance(value, dict):
             return "map"
         if isinstance(value, ResultValue):
@@ -2638,7 +2712,7 @@ class Interpreter:
         selected_span = span
         if selected_span is None:
             selected_span = token.span if token.kind != "BUILTIN" else self._active_span
-        mode = getattr(selected_span, "syntax_mode", getattr(token, "syntax_mode", self.syntax_mode))
+        mode = getattr(selected_span, "syntax_mode", self.syntax_mode) if selected_span is not None else self.syntax_mode
         return ReaperRuntimeError(
             f"{self.filename}:{token.line}:{token.column}: {message}",
             code=code,

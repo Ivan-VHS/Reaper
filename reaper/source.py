@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from bisect import bisect_right
 from dataclasses import dataclass
+from typing import Iterable
 
 
 @dataclass(frozen=True, slots=True)
@@ -19,53 +20,6 @@ class SourceSpan:
     byte_end: int = 0
     source_id: str = "<memory>"
     syntax_mode: str = "classic"
-
-    @classmethod
-    def cover(cls, *spans: SourceSpan | None) -> SourceSpan | None:
-        """Return the minimal source span covering all supplied ranges."""
-        present = [span for span in spans if span is not None]
-        if not present:
-            return None
-        source_ids = {span.source_id for span in present}
-        if len(source_ids) != 1:
-            raise ValueError("cannot combine source spans from different source files")
-        first = min(present, key=lambda span: (span.byte_start, span.start))
-        last = max(present, key=lambda span: (span.byte_end, span.end))
-        return cls(
-            start=first.start,
-            end=last.end,
-            line=first.line,
-            column=first.column,
-            end_line=last.end_line,
-            end_column=last.end_column,
-            byte_start=first.byte_start,
-            byte_end=last.byte_end,
-            source_id=first.source_id,
-            syntax_mode=first.syntax_mode,
-        )
-
-    @classmethod
-    def cover(cls, *spans: SourceSpan | None) -> SourceSpan | None:
-        """Return the smallest source range covering all supplied ranges."""
-        present = [span for span in spans if span is not None]
-        if not present:
-            return None
-        source_ids = {span.source_id for span in present}
-        if len(source_ids) != 1:
-            raise ValueError("cannot combine source spans from different sources")
-        first = min(present, key=lambda span: (span.start, span.end))
-        last = max(present, key=lambda span: (span.end, span.start))
-        return cls(
-            start=first.start,
-            end=last.end,
-            line=first.line,
-            column=first.column,
-            end_line=last.end_line,
-            end_column=last.end_column,
-            byte_start=first.byte_start,
-            byte_end=last.byte_end,
-            source_id=first.source_id,
-        )
 
     def __post_init__(self) -> None:
         values = (
@@ -113,6 +67,16 @@ class SourceSpan:
         )
 
     @property
+    def start_offset(self) -> int:
+        """UTF-8 byte offset of the start of this half-open span."""
+        return self.byte_start
+
+    @property
+    def end_offset(self) -> int:
+        """UTF-8 byte offset of the end of this half-open span."""
+        return self.byte_end
+
+    @property
     def length_bytes(self) -> int:
         return self.byte_end - self.byte_start
 
@@ -150,6 +114,11 @@ class LineIndex:
             if char == "\n":
                 self._line_start_chars.append(char_index + 1)
                 self._line_start_bytes.append(byte_offset)
+
+    @property
+    def line_starts(self) -> tuple[int, ...]:
+        """Zero-based Python character offsets of each line start."""
+        return tuple(self._line_start_chars)
 
     def line_text(self, line: int) -> str:
         if line < 1 or line > len(self._lines):
@@ -219,80 +188,94 @@ class LineIndex:
         return line_index + 1, column
 
     def lsp_position(self, offset: int) -> tuple[int, int]:
-        """Convert a UTF-8 byte offset to a zero-based LSP UTF-16 position."""
+        """Project a UTF-8 byte offset to zero-based LSP UTF-16 coordinates."""
         line, column = self.byte_position(offset)
-        prefix = self.line_text(line)[:column - 1]
-        return line - 1, len(prefix.encode("utf-16-le")) // 2
+        line_text = self.line_text(line)
+        prefix = line_text[:column - 1]
+        utf16_column = len(prefix.encode("utf-16-le")) // 2
+        return line - 1, utf16_column
 
 
 @dataclass(frozen=True, slots=True)
 class SourceBuffer:
-    """Immutable source text with stable identity and shared coordinate index."""
+    """Immutable source snapshot shared by parser, module loader and language services."""
 
+    source_id: str
     text: str
-    source_id: str = "<memory>"
+    line_index: LineIndex
     syntax_mode: str = "classic"
-    line_index: LineIndex = field(init=False, repr=False, compare=False)
-
-    def __post_init__(self) -> None:
-        if not isinstance(self.text, str):
-            raise TypeError("source buffer text must be a string")
-        if not isinstance(self.source_id, str) or not self.source_id:
-            raise ValueError("source buffer identity must be non-empty text")
-        if self.syntax_mode not in {"classic", "flow", "reaper-classic", "reaper-flow", "localized-most", "most"}:
-            raise ValueError("unsupported source buffer syntax mode")
-        object.__setattr__(self, "line_index", LineIndex(self.text))
 
     @classmethod
-    def from_text(cls, text: str, source_id: str = "<memory>", syntax_mode: str = "classic") -> SourceBuffer:
-        return cls(text, source_id, syntax_mode)
+    def from_text(
+        cls,
+        text: str,
+        source_id: str = "<memory>",
+        syntax_mode: str = "classic",
+    ) -> "SourceBuffer":
+        if not isinstance(text, str):
+            raise TypeError("source buffer text must be text")
+        if not isinstance(source_id, str) or not source_id:
+            raise ValueError("source buffer identity must be non-empty text")
+        if not isinstance(syntax_mode, str) or not syntax_mode:
+            raise ValueError("source buffer syntax mode must be non-empty text")
+        return cls(source_id, text, LineIndex(text), syntax_mode)
 
-    def with_syntax_mode(self, syntax_mode: str) -> SourceBuffer:
-        return SourceBuffer(self.text, self.source_id, syntax_mode)
+    def span(self, start: int, end: int) -> SourceSpan:
+        """Create a source span from zero-based Python character offsets."""
+        if type(start) is not int or type(end) is not int:
+            raise TypeError("source span offsets must be integers")
+        if start < 0 or end < start or end > len(self.text):
+            raise ValueError("source span offsets lie outside the source buffer")
 
-    def excerpt(self, span: SourceSpan) -> str:
-        if not isinstance(span, SourceSpan):
-            raise TypeError("source excerpt requires a SourceSpan")
-        first = max(1, span.line)
-        last = min(len(self.text.splitlines()) or 1, max(first, span.end_line))
-        return "\n".join(self.line_index.line_text(number) for number in range(first, last + 1))
+        def coordinates(offset: int) -> tuple[int, int]:
+            line_index = 0
+            for index, line_start in enumerate(self.line_index._line_start_chars):
+                if line_start > offset:
+                    break
+                line_index = index
+            return (
+                line_index + 1,
+                offset - self.line_index._line_start_chars[line_index] + 1,
+            )
+
+        line, column = coordinates(start)
+        end_line, end_column = coordinates(end)
+        byte_start = len(self.text[:start].encode("utf-8"))
+        byte_end = len(self.text[:end].encode("utf-8"))
+        return SourceSpan(
+            start, end, line, column, end_line, end_column,
+            byte_start, byte_end, self.source_id, self.syntax_mode,
+        )
+
+    @property
+    def byte_length(self) -> int:
+        return len(self.text.encode("utf-8"))
 
 
 class SourceMap:
-    """Deterministic lookup from source identity to immutable source buffers."""
+    """Small source-identity registry used by imported module trees."""
 
     __slots__ = ("_buffers",)
 
-    def __init__(self, buffers: tuple[SourceBuffer, ...] | list[SourceBuffer] = ()) -> None:
+    def __init__(self, buffers: Iterable[SourceBuffer] = ()) -> None:
         self._buffers: dict[str, SourceBuffer] = {}
         for buffer in buffers:
             self.add(buffer)
 
     @classmethod
-    def from_buffers(cls, buffers: tuple[SourceBuffer, ...] | list[SourceBuffer]) -> SourceMap:
+    def from_buffers(cls, buffers: Iterable[SourceBuffer]) -> "SourceMap":
         return cls(buffers)
 
     def add(self, buffer: SourceBuffer) -> None:
         if not isinstance(buffer, SourceBuffer):
-            raise TypeError("SourceMap.add expects a SourceBuffer")
-        existing = self._buffers.get(buffer.source_id)
-        if existing is not None and existing.text != buffer.text:
-            raise ValueError(f"source identity {buffer.source_id!r} already maps to different text")
+            raise TypeError("source map entries must be SourceBuffer values")
         self._buffers[buffer.source_id] = buffer
 
-    def resolve(self, span: SourceSpan) -> tuple[SourceBuffer, int, int]:
-        if not isinstance(span, SourceSpan):
-            raise TypeError("SourceMap.resolve expects a SourceSpan")
-        try:
-            buffer = self._buffers[span.source_id]
-        except KeyError:
-            raise KeyError(span.source_id) from None
-        line, column = buffer.line_index.byte_position(span.byte_start)
-        return buffer, line, column
+    def get(self, source_id: str) -> SourceBuffer | None:
+        return self._buffers.get(source_id)
 
-    @property
-    def buffers(self) -> tuple[SourceBuffer, ...]:
-        return tuple(self._buffers[key] for key in sorted(self._buffers))
+    def __len__(self) -> int:
+        return len(self._buffers)
 
 
 def span_to_data(span: SourceSpan | None) -> dict[str, int] | None:

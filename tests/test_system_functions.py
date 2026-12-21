@@ -102,6 +102,34 @@ emit rollback_result["ok"]
             interpreter.run(source, str(path), engine=engine)
             return output
 
+    def test_app_run_dispatches_registered_first_party_handler(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            (work / "payload.json").write_text(
+                json.dumps({"samples_ms": [3, 1, 2]}), encoding="utf-8"
+            )
+            source = '''
+make payload := read_json("payload.json")
+make result := app_run("latency_probe", payload)
+emit result["schema"]
+emit result["app_id"]
+emit result["ok"]
+'''
+            output: list[str] = []
+            path = work / "main.rpr"
+            path.write_text(source, encoding="utf-8")
+            Interpreter(output=output.append).run(source, str(path))
+            self.assertEqual(
+                output,
+                ["reaper.application-result.v1", "latency_probe", "true"],
+            )
+
+    def test_app_run_rejects_unknown_application_ids(self) -> None:
+        with self.assertRaisesRegex(Exception, "unknown Reaper application"):
+            Interpreter(output=lambda _line: None).run(
+                'app_run("not-a-registered-app", {})'
+            )
+
     def test_public_reaper_functions_work_in_treewalk_and_vm(self) -> None:
         expected = [
             "true",

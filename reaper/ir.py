@@ -82,7 +82,7 @@ class _Lowerer:
         self.source_name = source_name
         self.code: list[IRInstruction] = []
         self.scope_depth = 0
-        self.loop_stack: list[tuple[int, int]] = []
+        self.loop_stack: list[tuple[int, int, list[int]]] = []
 
     def emit(self, op: str, argument: Any, token: Any) -> int:
         span = getattr(token, "span", None)
@@ -195,64 +195,46 @@ class _Lowerer:
             loop_start = len(self.code)
             next_index = self.emit("ITER_NEXT", (node.value, None), node.token)
             base_scope_depth = self.scope_depth
+            break_jumps: list[int] = []
             self.scope_depth += 1
-            self.loop_stack.append((loop_start, base_scope_depth))
+            self.loop_stack.append((loop_start, base_scope_depth, break_jumps))
             self.statements(children[1].children)
             self.loop_stack.pop()
             self.scope_depth -= 1
             self.emit("EXIT_SCOPE", None, node.token)
             self.emit("JUMP", loop_start, node.token)
             self.patch(next_index, (node.value, len(self.code)))
+            break_target = len(self.code)
+            for jump_index in break_jumps:
+                self.patch(jump_index, break_target)
             self.emit("ITER_END", None, node)
         elif node.kind == "while":
             loop_start = len(self.code)
             self.expression(children[0])
             exit_jump = self.emit("JUMP_IF_FALSE", None, node.token)
-            self.loop_stack.append((loop_start, self.scope_depth))
+            break_jumps: list[int] = []
+            self.loop_stack.append((loop_start, self.scope_depth, break_jumps))
             self.scoped_block(children[1])
             self.loop_stack.pop()
             self.emit("JUMP", loop_start, node.token)
             self.patch(exit_jump, len(self.code))
+            break_target = len(self.code)
+            for jump_index in break_jumps:
+                self.patch(jump_index, break_target)
         elif node.kind == "continue":
             if not self.loop_stack:
                 raise IRVerificationError("'continue' has no enclosing loop")
-            target, base_scope_depth = self.loop_stack[-1]
+            target, base_scope_depth, _break_jumps = self.loop_stack[-1]
             for _ in range(self.scope_depth - base_scope_depth):
                 self.emit("EXIT_SCOPE", None, node.token)
             self.emit("JUMP", target, node.token)
-        elif node.kind == "throw":
-            if len(children) != 1:
-                raise IRVerificationError("THROW requires exactly one value expression")
-            self.expression(children[0])
-            self.emit("THROW", None, node)
-        elif node.kind == "attempt":
-            recover_name, has_recover, has_final = node.value
-            cursor = 1
-            recover_block = children[cursor] if has_recover else None
-            if has_recover:
-                cursor += 1
-            final_block = children[cursor] if has_final else None
-
-            def lower_attempt_block(block: Node | None, label: str) -> IRFunction | None:
-                if block is None:
-                    return None
-                nested = _Lowerer(self.source_name)
-                nested.statements(block.children)
-                return IRFunction(
-                    label,
-                    (),
-                    tuple(nested.code),
-                    span=getattr(block, "span", None),
-                )
-
-            body_code = lower_attempt_block(children[0], "attempt_body")
-            recover_code = lower_attempt_block(recover_block, "attempt_recover")
-            final_code = lower_attempt_block(final_block, "attempt_finally")
-            self.emit(
-                "ATTEMPT",
-                (recover_name, body_code, recover_code, final_code),
-                node,
-            )
+        elif node.kind == "break":
+            if not self.loop_stack:
+                raise IRVerificationError("'break' has no enclosing loop")
+            _continue_target, base_scope_depth, break_jumps = self.loop_stack[-1]
+            for _ in range(self.scope_depth - base_scope_depth):
+                self.emit("EXIT_SCOPE", None, node.token)
+            break_jumps.append(self.emit("JUMP", None, node.token))
         elif node.kind == "expression":
             self.expression(children[0])
             self.emit("POP", None, node)

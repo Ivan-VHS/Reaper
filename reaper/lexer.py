@@ -30,8 +30,8 @@ MAX_NUMERIC_LITERAL_CHARS = 256
 
 
 KEYWORDS = {
-    "make", "vary", "morph", "reg", "change", "craft", "scenario", "yield", "emit", "when",
-    "otherwise", "each", "in", "loop", "while", "continue", "true", "false",
+    "make", "vary", "reg", "change", "craft", "scenario", "yield", "emit", "when",
+    "otherwise", "each", "in", "loop", "while", "break", "continue", "true", "false",
     "nothing", "and", "or", "not", "import", "export", "as",
     "attempt", "recover", "finally", "throw",
 }
@@ -146,6 +146,14 @@ class Lexer:
                 self._token("NEWLINE", "\n")
             elif char == "#":
                 self._skip_comment()
+            elif char == "_" and (
+                self._peek(1) == "_"
+                or (self._peek(1).isascii() and self._peek(1).isalnum())
+                or (self.profile.unicode_identifiers and self._peek(1).isalpha())
+            ):
+                # A leading underscore followed by identifier characters is a
+                # name, even though underscore also belongs to the glyph alphabet.
+                self._identifier()
             elif char in self._GLYPH_CHARS:
                 self._glyph_operator()
             elif char == '"':

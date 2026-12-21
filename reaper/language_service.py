@@ -12,6 +12,7 @@ from .lexer import KEYWORD_ALIASES
 from .shellfish_taxonomy import SHELLFISH_FUNCTION_NAMES
 from .parser import parse
 from .syntax_profiles import keyword_spellings, resolve_syntax_profile
+from .source import SourceBuffer
 
 IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|[^\W\d]\w*", re.UNICODE)
 DECLARATIONS = {"make","vary","reg","craft","scenario","fn","let","const","struct","enum","type"}
@@ -161,7 +162,7 @@ def _scan(snapshot):
         r"\b(" + "|".join(map(re.escape, sorted(declaration_spellings))) + r")\s+([\w]+)"
     )
     symbols, identifiers, diagnostics, stack = [], [], [], []
-    buffer = SourceBuffer.from_text(snapshot.text, snapshot.uri)
+    buffer = SourceBuffer.from_text(snapshot.text, snapshot.uri, syntax_mode=profile.profile_id)
     for row, source in enumerate(buffer.text.splitlines()):
         clean = re.sub(r'"(?:\\.|[^"\\])*"|#.*$', lambda m: " " * len(m.group()), source)
         for match in IDENT.finditer(clean):
@@ -219,8 +220,7 @@ def _scan(snapshot):
                 (explain_diagnostic(item.code, profile.locale) or {}).get("help"),
                 source_span,
                 "typecheck",
-                source_span.syntax_mode if source_span is not None else buffer.syntax_mode,
-                dict(item.details) if item.details else None,
+                getattr(source_span, "syntax_mode", buffer.syntax_mode),
             ))
     except (ReaperError, ValueError) as error:
         raw = str(error)
@@ -413,6 +413,28 @@ class LanguageService:
     def definition(self, uri, name):
         result = self.result(uri) or self.analyze(uri)
         return next((s for s in result.symbols if s.name == name), None)
+
+    def workspace_definitions(self, query="", limit=1000):
+        """Return matching declarations from all open editor buffers."""
+        return [symbol for _snapshot, symbol in self.workspace_symbols(query, limit)]
+
+    def workspace_references(self, name):
+        """Return matching identifier spans from all open editor buffers."""
+        if not isinstance(name, str) or not name:
+            raise ValueError("workspace reference name must be non-empty text")
+        with self._lock:
+            snapshots = tuple(sorted(
+                self._docs.values(), key=lambda snapshot: snapshot.uri.casefold()
+            ))
+        references = []
+        for snapshot in snapshots:
+            analysis = _scan(snapshot)
+            references.extend(
+                (snapshot.uri, span)
+                for value, span in analysis.identifiers
+                if value == name
+            )
+        return references
     def references(self, uri, name):
         result = self.result(uri) or self.analyze(uri)
         return [span for value,span in result.identifiers if value == name]

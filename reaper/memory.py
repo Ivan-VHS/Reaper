@@ -37,7 +37,7 @@ class MemoryManager:
         self.max_heap_bytes = max_heap_bytes
         self.allocations: dict[int, Allocation] = {}
         self.regions: list[int] = [0]
-        self.region_limits: list[int] = [max_heap_bytes]
+        self.region_limits: dict[int, int | None] = {0: None}
         self._next_region = 1
 
     @property
@@ -63,20 +63,20 @@ class MemoryManager:
                 size += sys.getsizeof(current._metadata_json)
             elif isinstance(current, ErrorValue):
                 size += sys.getsizeof(current._details_json)
+            active_region = self.regions[-1]
+            region_limit = self.region_limits.get(active_region)
+            if region_limit is not None:
+                region_used = sum(
+                    item.size for item in self.allocations.values()
+                    if item.region == active_region
+                )
+                if region_used + size > region_limit:
+                    raise HeapLimitError(
+                        f"Reaper region memory limit ({region_limit} bytes) exceeded"
+                    )
             if self.used_bytes + size > self.max_heap_bytes:
                 raise HeapLimitError(
                     f"Reaper heap limit ({self.max_heap_bytes} bytes) exceeded"
-                )
-            active_region = self.regions[-1]
-            active_region_bytes = sum(
-                allocation.size
-                for allocation in self.allocations.values()
-                if allocation.region == active_region
-            )
-            active_limit = self.region_limits[-1]
-            if active_region_bytes + size > active_limit:
-                raise HeapLimitError(
-                    f"Reaper region memory limit ({active_limit} bytes) exceeded"
                 )
             self.allocations[identity] = Allocation(current, size, active_region)
             if isinstance(current, ResultValue):
@@ -97,16 +97,14 @@ class MemoryManager:
         return value
 
     def begin_region(self, max_bytes: int | None = None) -> int:
-        if max_bytes is None:
-            region_limit = self.max_heap_bytes
-        else:
-            if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 1:
-                raise ValueError("region max_bytes must be a positive whole number")
-            region_limit = min(max_bytes, self.max_heap_bytes)
+        if max_bytes is not None and (
+            type(max_bytes) is not int or max_bytes < 1
+        ):
+            raise ValueError("region max_bytes must be a positive whole number")
         token = self._next_region
         self._next_region += 1
         self.regions.append(token)
-        self.region_limits.append(region_limit)
+        self.region_limits[token] = max_bytes
         return token
 
     def end_region(self, token: int, roots: Iterable[Any]) -> int:
@@ -123,22 +121,29 @@ class MemoryManager:
         for identity in doomed:
             self.allocations.pop(identity, None)
         self.regions.pop()
-        self.region_limits.pop()
+        self.region_limits.pop(token, None)
         return len(doomed)
 
     def promote_region(self, token: int) -> int:
-        """Move a region's tracked allocations to its parent without losing escaped roots."""
+        """Move live and retained allocations to the parent region, then close the child."""
         if len(self.regions) == 1 or self.regions[-1] != token:
             raise RegionError("regions must be promoted in last-in, first-out order")
         parent = self.regions[-2]
-        promoted = 0
-        for allocation in self.allocations.values():
-            if allocation.region == token:
-                allocation.region = parent
-                promoted += 1
+        promoted = [identity for identity, item in self.allocations.items() if item.region == token]
+        parent_limit = self.region_limits.get(parent)
+        parent_used = sum(
+            item.size for item in self.allocations.values() if item.region == parent
+        )
+        promoted_bytes = sum(self.allocations[identity].size for identity in promoted)
+        if parent_limit is not None and parent_used + promoted_bytes > parent_limit:
+            raise HeapLimitError(
+                f"parent region memory limit ({parent_limit} bytes) exceeded during promotion"
+            )
+        for identity in promoted:
+            self.allocations[identity].region = parent
         self.regions.pop()
-        self.region_limits.pop()
-        return promoted
+        self.region_limits.pop(token, None)
+        return len(promoted)
 
     def collect(self, roots: Iterable[Any]) -> int:
         reachable = self._reachable_ids(roots)

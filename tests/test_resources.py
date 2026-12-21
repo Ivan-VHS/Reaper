@@ -36,6 +36,41 @@ class RegionTests(unittest.TestCase):
         with self.assertRaises(RegionError):
             reference.read()
 
+    def test_memory_manager_region_ceiling_and_recovery(self) -> None:
+        from reaper.memory import HeapLimitError, MemoryManager
+
+        manager = MemoryManager(max_heap_bytes=4096)
+        region = manager.begin_region(1)
+        with self.assertRaisesRegex(HeapLimitError, "region memory limit"):
+            manager.track([1, 2, 3])
+        manager.end_region(region, ())
+        self.assertEqual(manager.stats()["regions"], 0)
+
+    def test_memory_manager_promotes_escaped_allocations_to_parent(self) -> None:
+        from reaper.memory import MemoryManager
+
+        manager = MemoryManager(max_heap_bytes=4096)
+        child = manager.begin_region(1024)
+        retained = [1, 2, 3]
+        manager.track(retained)
+        promoted = manager.promote_region(child)
+        self.assertEqual(promoted, 1)
+        self.assertEqual(manager.stats()["regions"], 0)
+        self.assertEqual(manager.allocations[id(retained)].region, 0)
+
+    def test_memory_manager_region_lifo_and_limit_validation(self) -> None:
+        from reaper.memory import MemoryManager, RegionError
+
+        manager = MemoryManager(max_heap_bytes=4096)
+        with self.assertRaises(ValueError):
+            manager.begin_region(0)
+        outer = manager.begin_region(1024)
+        inner = manager.begin_region(512)
+        with self.assertRaises(RegionError):
+            manager.end_region(outer, ())
+        manager.end_region(inner, ())
+        manager.end_region(outer, ())
+
     def test_epoch_manager_reclaims_only_after_boundary(self) -> None:
         manager = EpochManager()
         region = manager.create_region("epoch-0")
