@@ -1,0 +1,17 @@
+# Reaper / vm / stack_slots
+# Pure Reaper reference contract for language frontend, semantic analysis, runtime and compiler conformance.
+# Accepted integer range: 1..1048576. Host adapters must supply verified values.
+export craft validate_stack_slots(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 1 or value > 1048576 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_stack_slots(1) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_stack_slots(1048576) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_stack_slots(0) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_stack_slots(1048577) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_stack_slots("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_stack_slots(1.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "REAPER_VM_STACK_SLOTS:PASS"

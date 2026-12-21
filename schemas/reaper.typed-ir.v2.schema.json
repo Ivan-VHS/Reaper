@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/reaper.typed-ir.v2.schema.json",
+  "title": "Reaper Typed IR v2 semantic contract overlay",
+  "description": "Additive effect, capability, ownership and region contract layered over a separately verified reaper.typed-ir.v1 module. This schema does not claim that a frontend producer or backend consumes v2 yet.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "version", "base_schema", "module_policy", "values", "functions"],
+  "properties": {
+    "schema": {"const": "reaper.typed-ir.v2"},
+    "version": {"const": 2},
+    "base_schema": {"const": "reaper.typed-ir.v1"},
+    "module_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["permitted_effects", "granted_capabilities"],
+      "properties": {
+        "permitted_effects": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"enum": ["alloc", "panic", "io", "fs.read", "fs.write", "network", "process", "env.read", "clock", "random", "db.read", "db.write", "unsafe", "ffi", "mmio", "dma", "spawn", "message", "blocking", "gpu", "task"]}
+        },
+        "granted_capabilities": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"enum": ["alloc", "panic", "io", "fs.read", "fs.write", "network", "process", "env.read", "clock", "random", "db.read", "db.write", "unsafe", "ffi", "mmio", "dma", "scheduler", "message", "blocking", "gpu"]}
+        }
+      }
+    },
+    "values": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["value_id", "ownership", "region_id", "observed_effects", "required_capabilities"],
+        "properties": {
+          "value_id": {"type": "integer", "minimum": 0, "maximum": 4294967294},
+          "ownership": {"enum": ["trivial", "owned", "shared_borrow", "mut_borrow", "static"]},
+          "region_id": {"type": "integer", "minimum": 0, "maximum": 4294967295},
+          "observed_effects": {"type": "array", "uniqueItems": true, "items": {"enum": ["alloc", "panic", "io", "fs.read", "fs.write", "network", "process", "env.read", "clock", "random", "db.read", "db.write", "unsafe", "ffi", "mmio", "dma", "spawn", "message", "blocking", "gpu", "task"]}},
+          "required_capabilities": {"type": "array", "uniqueItems": true, "items": {"enum": ["alloc", "panic", "io", "fs.read", "fs.write", "network", "process", "env.read", "clock", "random", "db.read", "db.write", "unsafe", "ffi", "mmio", "dma", "scheduler", "message", "blocking", "gpu"]}}
+        }
+      }
+    },
+    "functions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["function_id", "declared_effects", "required_capabilities", "flags"],
+        "properties": {
+          "function_id": {"type": "integer", "minimum": 0, "maximum": 4294967294},
+          "declared_effects": {"type": "array", "uniqueItems": true, "items": {"enum": ["alloc", "panic", "io", "fs.read", "fs.write", "network", "process", "env.read", "clock", "random", "db.read", "db.write", "unsafe", "ffi", "mmio", "dma", "spawn", "message", "blocking", "gpu", "task"]}},
+          "required_capabilities": {"type": "array", "uniqueItems": true, "items": {"enum": ["alloc", "panic", "io", "fs.read", "fs.write", "network", "process", "env.read", "clock", "random", "db.read", "db.write", "unsafe", "ffi", "mmio", "dma", "scheduler", "message", "blocking", "gpu"]}},
+          "flags": {"type": "array", "uniqueItems": true, "items": {"enum": ["pure", "async", "actor", "unsafe", "ffi", "no_panic", "realtime"]}}
+        }
+      }
+    }
+  }
+}
