@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import unittest
 
 from reaper.apps.common import ApplicationInputError
@@ -115,6 +116,23 @@ class ApplicationForgeTests(unittest.TestCase):
         ]
         with self.assertRaisesRegex(ApplicationInputError, "cycle"):
             run(request(requirements=cyclic))
+
+    def test_scaffold_includes_an_empty_workspace_evidence_manifest(self):
+        result = run(request(task="scaffold"))
+        files = {item["path"]: item for item in result["files"]}
+        path = ".reaper/application-forge-evidence.json"
+        self.assertIn(path, files)
+        evidence = json.loads(files[path]["content"])
+        self.assertEqual(evidence, {
+            "schema": "reaper.application-forge.evidence.v1",
+            "version": 1,
+            "artifacts": [],
+            "checks": [],
+        })
+        self.assertEqual(
+            files[path]["sha256"],
+            hashlib.sha256(files[path]["content"].encode("utf-8")).hexdigest(),
+        )
 
     def test_scaffold_returns_hashed_files_and_only_registered_adapter_code(self):
         result = run(request(task="scaffold"))
@@ -258,6 +276,22 @@ class ApplicationForgeTests(unittest.TestCase):
             len(result["requirements"]),
             sum(item["capability_count"] for item in result["selected_tools"]),
         )
+
+    def test_source_requirements_are_verified_against_catalog_and_digest(self):
+        decomposed = run({
+            "task": "decompose",
+            "project": {"id": "visual-suite", "name": "Visual", "domain": "visual"},
+            "source_tool_ids": ["gimp"],
+        })["follow_on_request"]
+        bad_profile = json.loads(json.dumps(decomposed))
+        bad_profile["requirements"][0]["source_tool_id"] = "not-a-profile"
+        bad_profile["requirements"][0]["id"] = "not-a-profile.cap-01"
+        with self.assertRaisesRegex(ApplicationInputError, "unknown source tool profile"):
+            run(bad_profile)
+        bad_digest = json.loads(json.dumps(decomposed))
+        bad_digest["project"]["source_catalog_sha256"] = "f" * 64
+        with self.assertRaisesRegex(ApplicationInputError, "exact source_catalog_sha256"):
+            run(bad_digest)
 
     def test_decompose_rejects_unknown_or_wrong_domain_source_profiles(self):
         base = {"task": "decompose", "project": {"id": "visual-suite", "name": "Visual", "domain": "visual"}}

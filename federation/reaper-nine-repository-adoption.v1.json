@@ -1,0 +1,167 @@
+{
+  "schema": "vhs.reaper.nine_repository_adoption.v1",
+  "version": "1.0.0",
+  "authority": "Ivan-VHS/Reaper",
+  "repository_count": 9,
+  "phase_order": [
+    "P0 inventory",
+    "P1 ownership and contract",
+    "P2 executable Reaper source and regression tests",
+    "P3 differential, negative and boundary parity",
+    "P4 reviewed promotion"
+  ],
+  "promotion_gates": [
+    "Reaper source parses and passes conservative static type analysis.",
+    "The local Reaper contract executes under the pinned reference toolchain.",
+    "Positive, negative, malformed-input and boundary fixtures pass.",
+    "Existing domain implementation remains authoritative until differential parity is demonstrated.",
+    "The Reaper toolchain and cross-repository contract revision are pinned to immutable commit SHAs.",
+    "A human-reviewed change approves promotion; CI never approves or merges its own changes."
+  ],
+  "repositories": [
+    {
+      "id": "RPR-ADOPT-001",
+      "repository": "Ivan-VHS/Reaper",
+      "primary_stream": "Language Engineering",
+      "responsibility": "Canonical Reaper grammar, compiler policy, Typed IR, verifier, reference runtime, standard library, bootstrap and developer tooling.",
+      "owner_boundary": "Reaper owns language semantics. Pytyliki owns bounded native mechanisms; native C17 and self-hosting maturity remain partial until parity evidence exists.",
+      "baseline_maturity": "language-authority; reference runtime available; native backend partial",
+      "stages": [
+        "P0 inventory",
+        "P1 contract",
+        "P2 executable source and regression tests",
+        "P3 differential and boundary parity",
+        "P4 reviewed promotion"
+      ],
+      "prohibition": "Do not claim complete self-hosting, full native backend parity or production support from specifications and catalogues alone."
+    },
+    {
+      "id": "RPR-ADOPT-002",
+      "repository": "Ivan-VHS/Pytyliki",
+      "primary_stream": "Hardware & Native Engineering",
+      "responsibility": "Bounded processor, memory, compute, device and platform mechanisms; host supervision; versioned native ABI evidence.",
+      "owner_boundary": "Reaper owns high-level policy and domain behavior. Pytyliki owns native implementation and hardware-facing capabilities; ABI calls require explicit version and bounded inputs.",
+      "baseline_maturity": "Reaper source present; matrix-wide runtime and ABI parity not yet verified",
+      "stages": [
+        "P0 inventory",
+        "P1 Reaper contract",
+        "P2 native ABI fixtures",
+        "P3 C11 and Reaper differential tests",
+        "P4 reviewed ABI promotion"
+      ],
+      "prohibition": "No implicit hardware writes, unbounded execution, hidden device access or migration claim without ABI and target evidence."
+    },
+    {
+      "id": "RPR-ADOPT-003",
+      "repository": "Ivan-VHS/OPlague",
+      "primary_stream": "Domain & Integration Engineering",
+      "responsibility": "Read-only device, driver and package inspection policies; evidence classification; diagnostic and report assembly.",
+      "owner_boundary": "Reaper owns inspection policy and report semantics. Pytyliki supplies bounded native parsing and inventory mechanisms under explicit read-only grants.",
+      "baseline_maturity": "Reaper source present; matrix-wide runtime and evidence parity not yet verified",
+      "stages": [
+        "P0 inventory",
+        "P1 read-only policy contract",
+        "P2 evidence fixtures",
+        "P3 malformed-input and privacy tests",
+        "P4 reviewed inspection promotion"
+      ],
+      "prohibition": "No driver load, device mutation, package installation, compatibility verdict or privileged action from an inspection contract."
+    },
+    {
+      "id": "RPR-ADOPT-004",
+      "repository": "Ivan-VHS/VentuSample",
+      "primary_stream": "Domain & Integration Engineering",
+      "responsibility": "Offline audio product policy, sample-pack composition, preset and genre contracts, deterministic render orchestration.",
+      "owner_boundary": "VentuSample owns audio-domain behavior. Existing C++20 DSP remains authoritative until verified replacement; Pytyliki may own bounded native kernels.",
+      "baseline_maturity": "Reaper source present; audio-domain and matrix-wide parity not yet verified",
+      "stages": [
+        "P0 audio boundary inventory",
+        "P1 Reaper policy contract",
+        "P2 offline golden renders",
+        "P3 deterministic and regression parity",
+        "P4 reviewed audio-policy promotion"
+      ],
+      "prohibition": "No Reaper policy execution on the real-time DSP path, arbitrary plugin loading, or mass replacement of existing DSP."
+    },
+    {
+      "id": "RPR-ADOPT-005",
+      "repository": "Ivan-VHS/DAK",
+      "primary_stream": "Hardware & Native Engineering",
+      "responsibility": "DAK-owned OS policy, service contracts, user-space orchestration, boot and kernel interface declarations.",
+      "owner_boundary": "DAK owns all OS-specific source. Reaper provides portable policy; Pytyliki owns bounded hardware mechanisms; kernel C targets retain declared standards and freestanding constraints.",
+      "baseline_maturity": "Reaper source present; OS integration and matrix-wide runtime parity not yet verified",
+      "stages": [
+        "P0 subsystem inventory",
+        "P1 policy and service contracts",
+        "P2 native-anchor and integration tests",
+        "P3 host and target conformance",
+        "P4 reviewed OS-service promotion"
+      ],
+      "prohibition": "No privilege escalation, device mutation, driver loading, firmware changes or movement of DAK subsystems into the Reaper repository."
+    },
+    {
+      "id": "RPR-ADOPT-006",
+      "repository": "Ivan-VHS/Kaskad",
+      "primary_stream": "Domain & Integration Engineering",
+      "responsibility": "Mathematical record validation, source indexing, symbolic workflow orchestration and reproducible evidence reports.",
+      "owner_boundary": "Kaskad owns definitions, axioms, theorems, proofs, citations and epistemic status. Pytyliki may provide bounded exact arithmetic and independent numeric verification.",
+      "baseline_maturity": "Reaper source present; optional runtime binding remains separately qualified",
+      "stages": [
+        "P0 research workflow inventory",
+        "P1 non-invasive Reaper binding",
+        "P2 exact reference vectors",
+        "P3 independent numeric and provenance checks",
+        "P4 reviewed optional promotion"
+      ],
+      "prohibition": "Never rewrite research claims as a migration side effect; finite computation and passing tests are not mathematical proof."
+    },
+    {
+      "id": "RPR-ADOPT-007",
+      "repository": "Ivan-VHS/Ynifed",
+      "primary_stream": "Domain & Integration Engineering",
+      "responsibility": "Decision context, declarative YNI federation manifests, typed contracts, lifecycle, provenance and read-only impact paths.",
+      "owner_boundary": "Reaper owns general language semantics and federation policy. Ynifed owns YNI manifests and decision archives; YNI remains declarative and its native front end remains bounded.",
+      "baseline_maturity": "Reaper source contracts present; full runtime federation integration not verified",
+      "stages": [
+        "P0 decision and link inventory",
+        "P1 typed Reaper contracts",
+        "P2 manifest and provenance fixtures",
+        "P3 path-bound and fail-closed checks",
+        "P4 reviewed federation promotion"
+      ],
+      "prohibition": "No arbitrary code execution, GitHub writes, credential access, network side effects or conversion of a planned link into a runtime dependency."
+    },
+    {
+      "id": "RPR-ADOPT-008",
+      "repository": "Ivan-VHS/MEMENTO",
+      "primary_stream": "Domain & Integration Engineering",
+      "responsibility": "RIFT typed contracts, deterministic notification projections, local persistence, undo snapshots and MORA policy.",
+      "owner_boundary": "MEMENTO owns local-first attention behavior and persistence. Reaper validates contracts and pure policies; all time values and external effects remain explicit inputs.",
+      "baseline_maturity": "Reaper source present; matrix-wide runtime and persistence parity not yet verified",
+      "stages": [
+        "P0 RIFT contract inventory",
+        "P1 pure Reaper policy",
+        "P2 capsule and undo fixtures",
+        "P3 deterministic replay and recovery tests",
+        "P4 reviewed local-first promotion"
+      ],
+      "prohibition": "No hidden wall-clock reads, background polling, implicit push transport, data loss or persistence mutation from pure policy evaluation."
+    },
+    {
+      "id": "RPR-ADOPT-009",
+      "repository": "Ivan-VHS/SAM",
+      "primary_stream": "Domain & Integration Engineering",
+      "responsibility": "Canonical PR eligibility policy, merge queue contracts, safe auto-merge request policy and audit evidence.",
+      "owner_boundary": "Reaper is the canonical readable policy. The explicit GitHub/Bash adapter performs network effects; other adapters remain independently tested mirrors.",
+      "baseline_maturity": "Reaper policy source present; fleet-wide contract parity not yet verified",
+      "stages": [
+        "P0 merge-gate inventory",
+        "P1 canonical Reaper policy",
+        "P2 cross-language vectors",
+        "P3 API fail-closed and queue tests",
+        "P4 reviewed auto-merge policy promotion"
+      ],
+      "prohibition": "Never bypass checks or approvals, force-push, disable rules, or request immediate merge; missing or ambiguous evidence must fail closed."
+    }
+  ]
+}
