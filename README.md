@@ -221,36 +221,9 @@ See [AETHER-2X power policy ABI](docs/AETHER_2X_POWER_CONTROL.md).
 
 Preserve syntax, semantic, IR, runtime and backend contracts when changing the language. Reaper is distributed under [Apache-2.0](LICENSE).
 
-## Internal frontend migration
+## Commercial 66 visual system
 
-The target architecture and current compatibility surfaces are tracked in [Internal Frontend Migration v1](docs/INTERNAL_FRONTEND_MIGRATION_V1.md) and `.vhs/frontend-migration.v1.json`. Reaper is the intended source language for UI semantics; Pytyliki owns the future bounded native renderer. The current browser and Tk surfaces remain compatibility implementations until the typed UI IR, renderer and behavioural parity gates are complete.
-
-## Shared visual system
-
-This repository follows the [IVHS Triad 22 color system](design-system/IVHS_COLOR_SYSTEM_V1.md). Validate the canonical 22-color token contract with `python design-system/validate_palette.py`.
-
-## Governance: approvals, amounts and language choice
-
-## QI Mastery — Reaper technical discipline system
-
-The QI Mastery framework models demonstrated Reaper fluency as an evidence-gated score, a bounded work reserve and a technical skill atlas. The atlas currently contains 22 discipline families and 483 unique skill identifiers spanning compiler stages, native targets, memory, kernels, concurrency, data structures, networking, web runtimes, cloud/edge, infrastructure, CI/CD, observability and delivery.
-
-- [QI Mastery v1](docs/QI_MASTERY_SYSTEM_V1.md)
-- [QI Mastery Technical Atlas v1](docs/QI_MASTERY_TECHNICAL_ATLAS_V1.md)
-- [Reaper-native module](frameworks/qi_mastery.rpr)
-- [Technical skill atlas](frameworks/qi_mastery/atlas.rpr)
-- [Runnable atlas example](examples/qi_mastery_atlas_demo.rpr)
-
-Run the atlas checks from the repository root:
-~~~sh
-python -m reaper --check frameworks/qi_mastery.rpr
-python -m reaper --check frameworks/qi_mastery/atlas.rpr
-python -m reaper tests/qi_mastery_smoke.rpr
-python -m reaper tests/qi_mastery_atlas_smoke.rpr
-~~~
-
-The catalogue expresses learning and capability contracts; it does not claim every listed native, kernel, network or cloud backend is already implemented.
-
+This repository uses the shared [COMMERCIAL 66 palette](design-system/COMMERCIAL_66_COLOR_SYSTEM_V1.md) with [machine-readable tokens](design-system/commercial-66.json). Visual balance target: **60% neutral surfaces / 25% structural contrast / 10% primary accent / 5% supporting and status accents**. Reaper identity accent: **Orchid** (`#8E73C4`). Domain data, compiler diagnostics and user media retain their semantic colors.
 ## New contributor resources
 
 - [Getting started](GETTING_STARTED.md) — build, run, and verify the first supported workflow.
