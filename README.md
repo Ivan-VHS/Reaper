@@ -58,10 +58,16 @@ The ecosystem's canonical theme names are **MORA Light** and **MORA Dark**. Thei
 
 Use python -m reaper --help for the complete option list. Native FFI loading is opt-in through --allow-native-ffi; load only trusted libraries.
 
-- The Semantic Core and conformance data define language behavior; a backend cannot silently change it.
-- Native support is limited to its verified subset. Do not infer complete language parity from a successful build.
-- DABI64, processor services and hardware operations require their own versioned contracts, implementation and target-specific verification.
-- Catalogues, manifests, proposals and roadmaps describe intended structure; they are not proof that a feature ships.
+## NOO TAH JavaScript runtime
+
+NOO TAH runs JavaScript through the installed Node.js runtime and can use npm/npx when their CLI modules are available. Process actions accept an optional bounded `--timeout SECONDS` (0.1–86400) through the `run`, `check`, `eval`, `repl`, `npm`, `npx`, `install` and `inspect` commands. The default remains unlimited for compatibility with long-running servers and interactive sessions; choose an explicit timeout for bounded scripts and package tasks.
+
+~~~sh
+python -m reaper.noo_tah run --timeout 30 scripts/check.mjs
+python -m reaper.noo_tah npm --timeout 300 ci
+~~~
+
+## Compiler data flow
 
 ~~~text
 .rpr / .ka source
