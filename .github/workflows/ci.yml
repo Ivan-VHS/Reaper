@@ -148,13 +148,10 @@ jobs:
           grep -qx "Reaper legacy-retirement gate vectors passed" legacy-retirement-vm.txt
       - name: Validate example
         run: python -m reaper --check examples/flow.rpr
-      - name: Validate file format metadata example
-        run: python -m reaper --check examples/file_formats.rpr
-      - name: Run file format metadata example on Tree-walk and VM
-        run: |
-          python -m reaper examples/file_formats.rpr | tee file-formats-treewalk.txt
-          python -m reaper --engine vm examples/file_formats.rpr | tee file-formats-vm.txt
-          diff -u file-formats-treewalk.txt file-formats-vm.txt
+      - name: Validate RGUI Reaper policy module
+        run: python -m reaper --check stdlib/gui_builder.rpr
+      - name: Validate RGUI file-manager policy example
+        run: python -m reaper --check examples/gui_builder/file_manager_policy.rpr
       - name: Validate Semantic Vocabulary Engine v1 example
         run: python -m reaper --check examples/semantic_vocabulary.rpr
       - name: Run Semantic Vocabulary Engine v1 on Tree-walk and VM

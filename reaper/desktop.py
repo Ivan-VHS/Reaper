@@ -88,6 +88,7 @@ class ReaperStudio(tk.Tk):
         self._motion.fade_in()
         self._bind_shortcuts()
         self.bind_all("<Control-k>", self._command_palette_shortcut, add="+")
+        self.bind_all("<Control-Shift-G>", lambda _event: self.open_gui_builder(), add="+")
         self.editor.bind("<Control-k>", self._command_palette_shortcut, add="+")
         self._insert_starter()
         self.after(50, self._drain_run_queue)
@@ -174,8 +175,19 @@ class ReaperStudio(tk.Tk):
         product_menu.add_command(label="UI/UX Builder…", command=self.show_uiux_builder)
         menu.add_cascade(label="Внутренние продукты", menu=product_menu)
 
-        research_menu = tk.Menu(menu, tearoff=False)
-        research_menu.add_command(
+        tools_menu = tk.Menu(menu, tearoff=False)
+        tools_menu.add_command(
+            label="Визуальный GUI Builder…",
+            command=self.open_gui_builder,
+            accelerator="Ctrl+Shift+G",
+        )
+        tools_menu.add_separator()
+        tools_menu.add_command(
+            label="Палитра команд…",
+            command=self.show_command_palette,
+            accelerator="Ctrl+K",
+        )
+        tools_menu.add_command(
             label="Открыть Kaskad Research Workbench…",
             command=self.open_kaskad_workspace,
         )
@@ -382,14 +394,24 @@ class ReaperStudio(tk.Tk):
         window.update_idletasks()
         window.geometry(f"+{self.winfo_rootx() + 120}+{self.winfo_rooty() + 100}")
 
-    def show_uiux_builder(self) -> None:
-        """Open the Reaper-authored visual UI/UX project builder."""
+    def open_gui_builder(self) -> None:
+        """Open the visual RGUI designer without interrupting the code editor."""
+        existing = getattr(self, "_gui_builder_window", None)
+        if existing is not None:
+            try:
+                if existing.winfo_exists():
+                    existing.lift()
+                    existing.focus_force()
+                    return
+            except tk.TclError:
+                self._gui_builder_window = None
         try:
-            UIUXBuilderWindow(self)
-        except Exception as error:
+            from reaper.gui_builder_studio import RguiDesignerWindow
+            self._gui_builder_window = RguiDesignerWindow(self)
+        except (ImportError, tk.TclError) as error:
             messagebox.showerror(
-                "Reaper UI/UX Builder",
-                f"The builder could not be opened: {error}",
+                "RGUI Studio",
+                f"Cannot open the visual GUI Builder: {error}",
                 parent=self,
             )
 
@@ -423,7 +445,8 @@ class ReaperStudio(tk.Tk):
         bar.pack(fill="x")
         for label, command in (
             ("Создать", self.new_file), ("Открыть", self.open_file),
-            ("Папка", self.open_folder), ("Kaskad", self.open_kaskad_workspace), ("Сохранить", self.save_file),
+            ("GUI Builder", self.open_gui_builder), ("Папка", self.open_folder),
+            ("Kaskad", self.open_kaskad_workspace), ("Сохранить", self.save_file),
         ):
             ttk.Button(bar, text=label, command=command, style="Toolbar.TButton").pack(side="left", padx=(0, 4))
         ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=7)

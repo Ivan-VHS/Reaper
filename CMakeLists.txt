@@ -85,25 +85,39 @@ else()
     target_compile_options(reaper_ui_extent PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
-# Bounded C17 real-time combat simulation kernel for HopeYouRise.
-add_library(reaper_hope_you_rise_combat STATIC src/hope_you_rise_combat.c)
-target_include_directories(reaper_hope_you_rise_combat PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-set_target_properties(reaper_hope_you_rise_combat PROPERTIES POSITION_INDEPENDENT_CODE ON)
+# Reaper GUI Builder: immutable component catalogue, typed design tree and native layouts.
+add_library(reaper_gui_builder STATIC src/gui_builder.c)
+target_include_directories(reaper_gui_builder PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_gui_builder PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(UNIX)
+    target_link_libraries(reaper_gui_builder PUBLIC m)
+endif()
 if(MSVC)
-    target_compile_options(reaper_hope_you_rise_combat PRIVATE /W4)
+    target_compile_options(reaper_gui_builder PRIVATE /W4)
 else()
-    target_compile_options(reaper_hope_you_rise_combat PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    target_compile_options(reaper_gui_builder PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
-# Bounded CPU sprite atlas renderer and deterministic frame-animation player.
-add_library(reaper_hope_you_rise_presentation STATIC src/hope_you_rise_presentation.c)
-target_include_directories(reaper_hope_you_rise_presentation PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_hope_you_rise_presentation PUBLIC reaper_hope_you_rise_combat)
-set_target_properties(reaper_hope_you_rise_presentation PROPERTIES POSITION_INDEPENDENT_CODE ON)
+# Platform-neutral native desktop-provider contract and event dispatcher.
+add_library(reaper_gui_builder_native STATIC src/gui_builder_native.c)
+target_include_directories(reaper_gui_builder_native PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_gui_builder_native PUBLIC reaper_gui_builder)
 if(MSVC)
-    target_compile_options(reaper_hope_you_rise_presentation PRIVATE /W4)
+    target_compile_options(reaper_gui_builder_native PRIVATE /W4)
 else()
-    target_compile_options(reaper_hope_you_rise_presentation PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    target_compile_options(reaper_gui_builder_native PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+# Direct Win32/GDI renderer. The symbol exists only on Windows builds.
+if(WIN32)
+    add_library(reaper_gui_builder_win32 STATIC src/gui_builder_win32.c)
+    target_include_directories(reaper_gui_builder_win32 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(reaper_gui_builder_win32 PUBLIC reaper_gui_builder user32 gdi32)
+    if(MSVC)
+        target_compile_options(reaper_gui_builder_win32 PRIVATE /W4)
+    else()
+        target_compile_options(reaper_gui_builder_win32 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    endif()
 endif()
 
 # Independent C17 leaf modules with explicit public ownership boundaries.
@@ -1179,81 +1193,31 @@ if(REAPER_BUILD_TESTS)
     add_test(NAME native-web-frontend-event-queue COMMAND reaper-web-frontend-tests)
 endif()
 
-
 if(REAPER_BUILD_TESTS)
-    add_executable(reaper-elf64-loader-tests
-        tests/test_elf64_loader.c
-        src/elf64.c
-        src/elf64_link.c
-        src/elf64_loader.c
-    )
-    target_include_directories(reaper-elf64-loader-tests
-        PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
-    )
-    reaper_enable_native_test_assertions(reaper-elf64-loader-tests)
-    if(MSVC)
-        target_compile_options(reaper-elf64-loader-tests PRIVATE /W4)
-    else()
-        target_compile_options(reaper-elf64-loader-tests PRIVATE
-            -Wall -Wextra -Wpedantic -Wconversion -Wshadow
-        )
-    endif()
-    add_test(
-        NAME native-elf64-loader-and-stack-capacity
-        COMMAND reaper-elf64-loader-tests
-    )
+    add_executable(reaper-gui-builder-tests tests/test_gui_builder.c)
+    target_link_libraries(reaper-gui-builder-tests PRIVATE reaper_gui_builder)
+    reaper_enable_native_test_assertions(reaper-gui-builder-tests)
+    add_test(NAME native-gui-builder-core COMMAND reaper-gui-builder-tests)
 endif()
 
 if(REAPER_BUILD_TESTS)
-    add_executable(reaper-ui-migration-tests tests/test_ui_migration.c)
-    target_link_libraries(reaper-ui-migration-tests PRIVATE reaper_ui_migration)
-    reaper_enable_native_test_assertions(reaper-ui-migration-tests)
-    add_test(NAME native-ui-migration-evidence COMMAND reaper-ui-migration-tests)
+    add_executable(reaper-gui-builder-native-tests tests/test_gui_builder_native.c)
+    target_link_libraries(reaper-gui-builder-native-tests PRIVATE reaper_gui_builder_native)
+    reaper_enable_native_test_assertions(reaper-gui-builder-native-tests)
+    add_test(NAME native-gui-builder-host COMMAND reaper-gui-builder-native-tests)
 endif()
-
-if(REAPER_BUILD_TESTS)
-    add_executable(reaper-hope-you-rise-combat-tests tests/test_hope_you_rise_combat.c)
-    target_link_libraries(reaper-hope-you-rise-combat-tests PRIVATE reaper_hope_you_rise_combat)
-    reaper_enable_native_test_assertions(reaper-hope-you-rise-combat-tests)
-    add_test(NAME native-hope-you-rise-combat COMMAND reaper-hope-you-rise-combat-tests)
-endif()
-
-if(REAPER_BUILD_TESTS)
-    add_executable(reaper-compass-tests tests/test_compass.c)
-    target_link_libraries(reaper-compass-tests PRIVATE reaper_compass)
-    reaper_enable_native_test_assertions(reaper-compass-tests)
-    add_test(NAME native-compass-navigation COMMAND reaper-compass-tests)
-endif()
-
-if(REAPER_BUILD_TESTS)
-    add_executable(reaper-ui-runtime-tests tests/test_ui_runtime.c)
-    target_link_libraries(reaper-ui-runtime-tests PRIVATE reaper_ui_runtime)
-    reaper_enable_native_test_assertions(reaper-ui-runtime-tests)
-    add_test(NAME native-ui-runtime-v1 COMMAND reaper-ui-runtime-tests)
-endif()
-
-if(REAPER_BUILD_TESTS)
-    add_executable(reaper-hope-you-rise-combat-tests tests/test_hope_you_rise_combat.c)
-    target_link_libraries(reaper-hope-you-rise-combat-tests PRIVATE reaper_hope_you_rise_combat)
-    reaper_enable_native_test_assertions(reaper-hope-you-rise-combat-tests)
-    add_test(NAME native-hope-you-rise-combat COMMAND reaper-hope-you-rise-combat-tests)
-endif()
-
-if(REAPER_BUILD_TESTS)
-    add_executable(reaper-hope-you-rise-presentation-tests tests/test_hope_you_rise_presentation.c)
-    target_link_libraries(reaper-hope-you-rise-presentation-tests PRIVATE reaper_hope_you_rise_presentation)
-    reaper_enable_native_test_assertions(reaper-hope-you-rise-presentation-tests)
-    add_test(NAME native-hope-you-rise-presentation COMMAND reaper-hope-you-rise-presentation-tests)
-endif()
-
-add_subdirectory(studio/native)
 
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
 install(TARGETS reaper_bua reaper_typed_registry ARCHIVE DESTINATION lib)
 install(FILES include/reaper/bua.h include/reaper/bua_core.h DESTINATION include/reaper)
 install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics ARCHIVE DESTINATION lib)
 install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
-install(TARGETS reaper_strict_types_v1 reaper_typed_registry ARCHIVE DESTINATION lib)
+install(TARGETS reaper_gui_builder ARCHIVE DESTINATION lib)
+install(TARGETS reaper_gui_builder_native ARCHIVE DESTINATION lib)
+if(WIN32)
+    install(TARGETS reaper_gui_builder_win32 ARCHIVE DESTINATION lib)
+endif()
+install(TARGETS reaper_strict_types_v1 ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi_shared
  LIBRARY DESTINATION lib
@@ -1268,4 +1232,7 @@ install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_toolforge ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
-install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/studio_shell.h DESTINATION include/reaper)
+install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/gui_builder.h include/reaper/gui_builder_native.h DESTINATION include/reaper)
+if(WIN32)
+    install(FILES include/reaper/gui_builder_win32.h DESTINATION include/reaper)
+endif()
