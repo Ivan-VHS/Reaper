@@ -219,7 +219,7 @@ class ReaperChatWindow:
 
         def worker() -> None:
             try:
-                report, artifact, info = self.assistant.train_transformer_project(str(root), steps=40)
+                report, artifact, info = self.assistant.train_transformer_project(str(root), steps=100)
             except Exception as error:
                 self.results.put(("error", f"RVoid training: {type(error).__name__}: {error}"))
             else:
