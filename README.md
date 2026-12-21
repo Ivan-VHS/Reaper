@@ -1,6 +1,8 @@
 # Reaper
 
-> **Product system:** [PRODUCT_SYSTEM.md](PRODUCT_SYSTEM.md)
+<p align="center"><img src="assets/ivan-vhs-brand.svg" alt="Ivan-VHS — Reaper" width="100%"></p>
+
+**Make execution explicit. Give every effect a contract. Verify semantics before trusting a backend.**
 
 Reaper is a systems programming language with its own UTF-8 source format (.rpr), semantic specification, diagnostics and developer tools. Programs are modelled as typed flows: data movement, state transitions, invariants and effects are intended to be visible and checkable rather than hidden inside host-language conventions.
 

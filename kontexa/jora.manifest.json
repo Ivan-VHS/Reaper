@@ -9,7 +9,7 @@
   },
   "formula": {
     "revision": 3,
-    "expression": "document.parser@1 + semantic.chunker@1 + structural.shield@1 + terminology.contract@1 + translation.provider.openai-compatible@1 + consistency.audit@1 + cognitive.timeline@1 + acoustic.score@1 + editorial.resonance-contract@1 + translation.counterfactual-branches@1 + linguistics.unicode-text-engine@1 + linguistics.tokenization-and-corpus-profile@1 + linguistics.transliteration@1 + linguistics.concordance@1 + linguistics.provider-assisted-tasks@1 + localization.locale-preview@1",
+    "expression": "document.parser@1 + semantic.chunker@1 + structural.shield@1 + terminology.contract@1 + translation.provider.chat-completions@1 + consistency.audit@1 + cognitive.timeline@1 + acoustic.score@1 + editorial.resonance-contract@1 + translation.counterfactual-branches@1",
     "components": [
       {
         "id": "translation.policy.reaper-rpr",
@@ -32,7 +32,7 @@
         "version": "1.0.0"
       },
       {
-        "id": "translation.provider.openai-compatible",
+        "id": "translation.provider.chat-completions",
         "version": "1.0.0"
       },
       {
@@ -101,7 +101,7 @@
   },
   "capabilities": [
     "translation.document.max_60000_unicode_code_points",
-    "translation.provider.openai_compatible",
+    "translation.provider.chat_completions",
     "document.markdown.semantic_chunking",
     "document.structural_shield",
     "document.context_passport",
