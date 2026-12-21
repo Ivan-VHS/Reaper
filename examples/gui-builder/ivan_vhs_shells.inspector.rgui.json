@@ -507,7 +507,7 @@
       "dock_edge": "none",
       "visible": true,
       "enabled": true,
-      "text": "Показывает характеристики платформы без подмены фактов абстрактными баллами; различает обнаруженные и реально исполненные ISA-инструкции.",
+      "text": "Показывает характеристики платформы без подмены фактов абстракт",
       "on_click": "",
       "event_message": ""
     },
@@ -531,7 +531,7 @@
       "dock_edge": "none",
       "visible": true,
       "enabled": true,
-      "text": "MODULE 01  ·  Нативное C11-ядро с предсказуемым управлением памятью, срезами, аренами и пулами.",
+      "text": "MODULE 01  ·  Нативное C11-ядро с предсказуемым управлением памятью, сре",
       "on_click": "",
       "event_message": ""
     },
@@ -555,7 +555,7 @@
       "dock_edge": "none",
       "visible": true,
       "enabled": true,
-      "text": "MODULE 02  ·  Профиль CPU: модель, топология, логические ядра, ОЗУ и поддерживаемые наборы инструкций.",
+      "text": "MODULE 02  ·  Профиль CPU: модель, топология, логические ядра, ОЗУ и подде",
       "on_click": "",
       "event_message": ""
     },
@@ -579,7 +579,7 @@
       "dock_edge": "none",
       "visible": true,
       "enabled": true,
-      "text": "MODULE 03  ·  Контролируемые CPU-, memory- и численные испытания с прогревом, повторами и контрольными суммами.",
+      "text": "MODULE 03  ·  Контролируемые CPU-, memory- и численные испытания с прогревом",
       "on_click": "",
       "event_message": ""
     },
@@ -603,7 +603,7 @@
       "dock_edge": "none",
       "visible": true,
       "enabled": true,
-      "text": "MODULE 04  ·  Версионированный pytyliki.report.v1 — единый контракт CLI и настольного Workbench.",
+      "text": "MODULE 04  ·  Версионированный pytyliki.report.v1 — единый контракт CLI и настол",
       "on_click": "",
       "event_message": ""
     },
@@ -627,7 +627,7 @@
       "dock_edge": "none",
       "visible": true,
       "enabled": true,
-      "text": "BOUNDARY 01  ·  Диагностика не меняет напряжение, частоту, BIOS, планировщик или параметры устройств.",
+      "text": "BOUNDARY 01  ·  Диагностика не меняет напряжение, частоту, BIOS, планировщ",
       "on_click": "",
       "event_message": ""
     },
@@ -651,7 +651,7 @@
       "dock_edge": "none",
       "visible": true,
       "enabled": true,
-      "text": "BOUNDARY 02  ·  Отчёт описывает конкретную машину и нагрузку, а не универсальный рейтинг оборудования.",
+      "text": "BOUNDARY 02  ·  Отчёт описывает конкретную машину и нагрузку, а не униве",
       "on_click": "",
       "event_message": ""
     },
@@ -675,7 +675,7 @@
       "dock_edge": "none",
       "visible": true,
       "enabled": true,
-      "text": "BOUNDARY 03  ·  Контракты встроенных систем — тестовые модели, а не доказательство работы с физическим железом.",
+      "text": "BOUNDARY 03  ·  Контракты встроенных систем — тестовые модели, а не док",
       "on_click": "",
       "event_message": ""
     },
