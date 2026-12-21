@@ -42,11 +42,11 @@ Source programs: GIMP, Krita, Darktable, RawTherapee, Inkscape, Graphviz, Dia, B
 
 ### Audio — Audio Production
 
-Parity scope: waveform editing, recording, cleanup and conversion; non-destructive multitrack sessions, routing, MIDI, automation, mixing and mastering; pattern/step sequencing, sampler and synthesis workflows; notation, playback and interchange; visual patching for synthesis and effects; algorithmic real-time DSP; and a locally hosted, permission-checked LADSPA/LV2-compatible plugin path.
+Reference/planning scope only: waveform editing, recording, cleanup and conversion; multitrack sessions, routing, MIDI, automation, mixing and mastering; sequencing, samplers and synthesis; notation and interchange; visual patching; real-time DSP; and plugin workflows. This list describes the external feature landscape; it is not a Reaper implementation target.
 
 Source programs: Audacity, Ardour, LMMS, MuseScore, Pure Data, SuperCollider and LADSPA/LV2 plugins.
 
-Boundary: Reaper does not implement audio-device services or copy DSP kernels. VentuSample remains the audio engine owner. The repository currently contains conflicting federation statements: docs/PROJECT_FEDERATION_MATRIX.md says no Reaper runtime interface, while docs/REAPER_BACKEND_FEDERATION_V1.md and backend/federation.v1.rpr describe an adapter. This application is catalogued but runtime integration is blocked until the canonical ownership decision is reconciled and tested.
+Boundary: Reaper does not implement audio-device services, audio rendering or DSP kernels. VentuSample is the exclusive audio engine owner. The Reaper catalog row and feature matrix are metadata/requirements-planning only; no Reaper WAV renderer remains. The separate `RPR-FED-005 / ventusample.audio` contract is specified and has a narrow existing-tested path through VentuSample's audio contract fixtures. This is not full runtime parity: enable only the operations covered by the pinned contract and evidence, with Reaper limited to orchestration and capability admission.
 
 ### Motion — Video, Animation and VFX
 

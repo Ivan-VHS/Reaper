@@ -1,6 +1,6 @@
 {
   "schema": "vhs.repository-workstream-map.v1",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "authority": "https://github.com/Ivan-VHS/Reaper/blob/main/docs/LANGUAGE_WORK_ROUTER_V1.md",
   "repository": "Ivan-VHS/Reaper",
   "primary_workstream": "language-engineering",
@@ -88,5 +88,23 @@
     "Do not merge independent language grammars or transfer domain source to centralize ownership.",
     "Do not claim complete native AOT, self-hosting or hardware access without end-to-end evidence.",
     "Native loading, device effects and privileged operations require explicit capability and target contracts."
-  ]
+  ],
+  "primary_language_track": "reaper",
+  "language_track": {
+    "id": "reaper",
+    "display_name": "Reaper",
+    "intended_identity": "general_purpose_systems_language",
+    "source_surfaces": [
+      "Reaper source grammar and Semantic Core (.rpr)",
+      "Reference/tree-walk and bytecode VM profile",
+      "Partial native C17 AOT profile"
+    ],
+    "current_status": "The bounded reference lexer/parser and bytecode VM are implemented; native C17 AOT, broader typed/effect semantics, source-map parity and self-hosting remain partial or gated.",
+    "next_gap": "Unify the normative grammar, typed AST/IR, reference VM and native pipeline behind differential conformance while preserving the current implemented grammar subset.",
+    "not_claimed": [
+      "Reserved tokens are not automatically executable grammar.",
+      "Do not claim full self-hosting, native parity or universal language support without end-to-end proof."
+    ]
+  },
+  "language_task_policy": "For language work, inspect the owned source profile and tests, then choose the earliest unimplemented stage that blocks the requested capability. Do not infer execution maturity from a specification, parser, static check or manifest alone; preserve single ownership and versioned interfaces."
 }
