@@ -8,6 +8,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import random
+from collections import Counter
 import math
 from dataclasses import dataclass
 from pathlib import Path
@@ -168,15 +170,34 @@ class AutoTeacher:
         count = inputs.shape[0]
         if count < 6:
             return inputs, targets, None, None, 0
-        validation_count = max(1, min(count - 2, round(count * self.validation_fraction)))
-        order = list(range(count))
-        # A local deterministic shuffle creates a held-out set without relying
-        # on global random state or altering the caller's dataset.
-        import random
-
-        random.Random(self.seed).shuffle(order)
-        validation_indices = order[:validation_count]
-        training_indices = order[validation_count:]
+        rng = random.Random(self.seed)
+        if stratify and targets is not None:
+            grouped: dict[int, list[int]] = {}
+            for index, row in enumerate(targets.data):
+                grouped.setdefault(int(row[0]), []).append(index)
+            training_indices: list[int] = []
+            validation_indices: list[int] = []
+            for indices in grouped.values():
+                rng.shuffle(indices)
+                reserve = (
+                    min(len(indices) - 1, max(1, round(len(indices) * self.validation_fraction)))
+                    if len(indices) > 1 else 0
+                )
+                validation_indices.extend(indices[:reserve])
+                training_indices.extend(indices[reserve:])
+            if not validation_indices or len(training_indices) < 2:
+                order = list(range(count))
+                rng.shuffle(order)
+                validation_count = max(1, min(count - 2, round(count * self.validation_fraction)))
+                validation_indices, training_indices = order[:validation_count], order[validation_count:]
+            rng.shuffle(training_indices)
+            rng.shuffle(validation_indices)
+        else:
+            order = list(range(count))
+            rng.shuffle(order)
+            validation_count = max(1, min(count - 2, round(count * self.validation_fraction)))
+            validation_indices = order[:validation_count]
+            training_indices = order[validation_count:]
         train_x = inputs.rows(training_indices)
         validation_x = inputs.rows(validation_indices)
         train_y = targets.rows(training_indices) if targets is not None else None
@@ -279,7 +300,7 @@ class AutoTeacher:
                 labels = self._classification_labels(y)
                 output_size = max(labels) + 1
                 diagnostics["class_counts"] = {
-                    str(label): labels.count(label) for label in sorted(set(labels))
+                    str(label): count for label, count in sorted(Counter(labels).items())
                 }
             else:
                 output_size = y.shape[1]
@@ -323,7 +344,9 @@ class AutoTeacher:
                 if y is None:
                     raise ValueError(f"{model.name} requires targets; use JJUUy or Soni Spros for label-free training")
                 effective_targets = y
-            train_x, train_y, validation_x, validation_y, validation_rows = self._split(x, effective_targets)
+            train_x, train_y, validation_x, validation_y, validation_rows = self._split(
+                x, effective_targets, stratify=(task == "classification" and not isinstance(model, JJUUy))
+            )
             if validation_data is not None:
                 validation_x = Tensor(validation_data[0])
                 validation_y = (
@@ -343,8 +366,14 @@ class AutoTeacher:
                 raise ValueError("validation input and target row counts must match")
             plan = self._make_plan(model, model_name, task, train_x.shape[0], validation_rows, options)
             selected_loss = "mse" if isinstance(model, JJUUy) else plan.loss
-            before_target = train_x if isinstance(model, JJUUy) else train_y
-            before = Trainer._measure(model, train_x, before_target, selected_loss)
+            evaluation_before_x = validation_x if validation_x is not None else train_x
+            evaluation_before_y = (
+                evaluation_before_x if isinstance(model, JJUUy)
+                else (validation_y if validation_x is not None else train_y)
+            )
+            before = Trainer._measure(
+                model, evaluation_before_x, evaluation_before_y, selected_loss
+            )
             validation_pair = (
                 (validation_x, validation_y)
                 if validation_x is not None and validation_y is not None
