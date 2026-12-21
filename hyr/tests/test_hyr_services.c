@@ -90,6 +90,20 @@ static void test_audio_mixer_and_voice_generations(void) {
         assert(replacement.generation != voice.generation);
         assert(hyr_audio_voice_set_mix(&mixer, replacement, 20000, 32767) == HYR_AUDIO_OK);
     }
+
+    {
+        const int16_t single_sample[] = {1200};
+        HyrAudioClip short_clip = {single_sample, 1u, 48000u, 1u};
+        HyrAudioVoiceHandle finished;
+        HyrAudioVoiceHandle next;
+        int16_t short_output[4] = {0};
+        assert(hyr_audio_play(&mixer, &short_clip, 32767, 0, 0u, &finished) == HYR_AUDIO_OK);
+        assert(hyr_audio_mix_i16(&mixer, short_output, 2u) == HYR_AUDIO_OK);
+        assert(hyr_audio_play(&mixer, &clip, 32767, 0, 0u, &next) == HYR_AUDIO_OK);
+        assert(next.index == finished.index);
+        assert(next.generation != finished.generation);
+        assert(hyr_audio_stop(&mixer, finished) == HYR_AUDIO_STALE);
+    }
 }
 
 static void test_scene_save_load_and_editor_history(void) {

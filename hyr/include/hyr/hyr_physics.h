@@ -23,6 +23,19 @@ HyrStatus hyr_physics_solve(
     int32_t correction_percent_q16,
     HyrPhysicsReport *out_report);
 
+/* Integrated fixed-step helper. Runs the collision solver after each tick,
+ * even when one host frame contains multiple catch-up ticks. The world is
+ * committed only after all requested physics steps succeed. */
+HyrStatus hyr_physics_advance(
+    HyrWorld *world,
+    uint64_t elapsed_ns,
+    uint32_t max_steps,
+    uint32_t solver_iterations,
+    int32_t penetration_slop_q16,
+    int32_t correction_percent_q16,
+    HyrReport *out_report,
+    HyrPhysicsReport *out_physics_report);
+
 #ifdef __cplusplus
 }
 #endif

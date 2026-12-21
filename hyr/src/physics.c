@@ -207,3 +207,62 @@ HyrStatus hyr_physics_solve(
     *out_report = report;
     return HYR_OK;
 }
+
+HyrStatus hyr_physics_advance(
+    HyrWorld *world,
+    uint64_t elapsed_ns,
+    uint32_t max_steps,
+    uint32_t solver_iterations,
+    int32_t penetration_slop_q16,
+    int32_t correction_percent_q16,
+    HyrReport *out_report,
+    HyrPhysicsReport *out_physics_report) {
+    HyrWorld staged;
+    HyrReport step_report = {0u, 0u, 0u};
+    HyrPhysicsReport combined = {0u, 0u, 0};
+    uint32_t steps = 0u;
+    uint64_t pending_ns = elapsed_ns;
+    int first = 1;
+
+    if (world == NULL || out_report == NULL || out_physics_report == NULL ||
+        max_steps == 0u || max_steps > 64u || solver_iterations == 0u ||
+        solver_iterations > 8u || penetration_slop_q16 < 0 ||
+        correction_percent_q16 < 0 || correction_percent_q16 > HYR_Q16_ONE) {
+        return HYR_INVALID;
+    }
+    staged = *world;
+
+    do {
+        HyrPhysicsReport tick_report = {0u, 0u, 0};
+        HyrStatus status = hyr_advance(
+            &staged, first != 0 ? pending_ns : 0u, 1u, &step_report);
+        if (status != HYR_OK) return status;
+        first = 0;
+        pending_ns = 0u;
+        if (step_report.steps == 0u) break;
+
+        status = hyr_physics_solve(
+            &staged, solver_iterations, penetration_slop_q16,
+            correction_percent_q16, &tick_report);
+        if (status != HYR_OK) return status;
+        ++steps;
+        if (UINT32_MAX - combined.candidate_pairs < tick_report.candidate_pairs) {
+            combined.candidate_pairs = UINT32_MAX;
+        } else {
+            combined.candidate_pairs += tick_report.candidate_pairs;
+        }
+        if (UINT32_MAX - combined.resolved_contacts < tick_report.resolved_contacts) {
+            combined.resolved_contacts = UINT32_MAX;
+        } else {
+            combined.resolved_contacts += tick_report.resolved_contacts;
+        }
+        if (tick_report.maximum_penetration_q16 > combined.maximum_penetration_q16) {
+            combined.maximum_penetration_q16 = tick_report.maximum_penetration_q16;
+        }
+    } while (steps < max_steps && step_report.backlog > 0u);
+
+    *world = staged;
+    *out_report = (HyrReport){steps, staged.tick, staged.accumulator / TICK_UNITS};
+    *out_physics_report = combined;
+    return HYR_OK;
+}
