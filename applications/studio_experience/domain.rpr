@@ -4,7 +4,8 @@ import "../../frameworks/studio_experience.rpr" as design
 import "../../frameworks/studio_evolution.rpr" as evolution
 import "../../frameworks/studio_view_model.rpr" as view
 import "../../frameworks/studio_adaptive_experience.rpr" as adaptive
-import "../../frameworks/studio_ui.rpr" as ui
+import "../../frameworks/studio_dimension_constructors.rpr" as dimensions
+import "../../frameworks/studio_portfolio.rpr" as portfolio
 
 export craft product_count() {
     yield size(design["studio_product_profiles"]())
@@ -50,7 +51,8 @@ export craft contract_valid() {
     yield design["studio_contract_valid"]()
         and view["studio_view_model_contract_valid"]()
         and adaptive_contract_valid()
-        and ui_constructor_contract_valid()
+        and dimension_constructor_contract_valid()
+        and portfolio["studio_portfolio_contract_valid"]()
 }
 
 export craft view_model_valid(product_id) {
@@ -61,10 +63,27 @@ export craft view_node_count(product_id) {
     yield view["studio_view_model_node_count"](product_id)
 }
 
+export craft portfolio_count() {
+    yield portfolio["studio_portfolio_count"]()
+}
+
+export craft portfolio_contract_valid() {
+    yield portfolio["studio_portfolio_contract_valid"]()
+}
+
+export craft portfolio_product(product_id) {
+    yield portfolio["studio_portfolio_product"](product_id)
+}
+
+export craft portfolio_features(product_id) {
+    yield portfolio["studio_portfolio_features"](product_id)
+}
+
 export craft experience_report() {
     yield [
         ["schema", design["STUDIO_EXPERIENCE_SCHEMA"]],
         ["product_profiles", product_count()],
+        ["portfolio_repositories", portfolio_count()],
         ["layout_regions", region_count()],
         ["evolution_stages", evolution_stage_count()],
         ["spacing_scale", design["studio_spacing_scale"]()],
