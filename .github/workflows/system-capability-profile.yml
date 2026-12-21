@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main, "feat/**"]
+  schedule:
+    - cron: "27 05 * * 0"
   workflow_dispatch:
 
 permissions:
@@ -11,12 +13,13 @@ permissions:
 
 jobs:
   validate:
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     name: Validate capability profile
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Validate source coverage, status rules and evidence paths

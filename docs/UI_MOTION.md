@@ -51,4 +51,4 @@ The shared token, accessibility and documentation source is [Motion Constitution
 
 ### Product-specific maturity
 
-Reaper Studio has native Tk spring presentation, persisted Reduce Motion/Eco/Expressive preferences, editor/debugger and local LSP/DAP tooling. CODEX-66 and the language service are local; they are not a cloud AI agent or streamed AI Diff. AST fold and diff timeline states must be exposed only where the corresshared motioning editor model exists. No motion may delay runtime execution, debugging or language-service work.
+Reaper Studio has native Tk spring presentation, persisted Reduce Motion/Eco/Expressive preferences, editor/debugger and local LSP/DAP tooling. VHS-66 and the language service are local; they are not a cloud AI agent or streamed AI Diff. AST fold and diff timeline states must be exposed only where the corresshared motioning editor model exists. No motion may delay runtime execution, debugging or language-service work.

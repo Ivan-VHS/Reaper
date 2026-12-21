@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 import base64
-import io
-import wave
 import unittest
 
 from reaper.apps import ApplicationInputError, run_app
@@ -56,14 +54,17 @@ class ContentFoundryTests(unittest.TestCase):
         self.assertEqual(result["mime_type"], "image/png")
         self.assertEqual((result["width"], result["height"]), (32, 16))
 
-    def test_audio_task_emits_readable_pcm_wav(self):
-        result = self.run_task("audio", preset="confirm", sample_rate=16000)
-        encoded = base64.b64decode(result["base64"], validate=True)
-        with wave.open(io.BytesIO(encoded), "rb") as wav:
-            self.assertEqual(wav.getframerate(), 16000)
-            self.assertEqual(wav.getnchannels(), 1)
-            self.assertEqual(wav.getsampwidth(), 2)
-            self.assertGreater(wav.getnframes(), 0)
+    def test_audio_generation_is_rejected_outside_ventusample(self):
+        with self.assertRaisesRegex(ApplicationInputError, "VentuSample"):
+            self.run_task("audio", preset="confirm", sample_rate=16000)
+
+    def test_audio_intent_routes_to_ventusample_without_local_renderer(self):
+        result = self.run_task("route", intent="generate an audio SFX WAV")
+        self.assertEqual(result["category"], "audio")
+        self.assertEqual(result["owner_repository"], "Ivan-VHS/VentuSample")
+        self.assertFalse(result["local_dispatch_available"])
+        self.assertFalse(result["automatic_external_execution"])
+        self.assertNotIn("preferred_builtin", result)
 
     def test_video_task_returns_argv_without_executing_or_using_shell(self):
         result = self.run_task("video", input="clip.mov", output="render.mp4", width=1280, height=720)
@@ -104,6 +105,34 @@ class ContentFoundryTests(unittest.TestCase):
     def test_route_prefers_an_explicit_neural_image_intent(self):
         route = self.run_task("route", intent="generate an image with stable diffusion")
         self.assertEqual(route["category"], "neural-image")
+        self.assertEqual(route["preferred_builtin"], "neural")
+
+    def test_neural_task_routes_all_six_generation_modalities_without_execution(self):
+        for capability in ("text", "image", "audio", "video", "code", "multimodal"):
+            with self.subTest(capability=capability):
+                result = self.run_task(
+                    "neural", capability=capability, model="local-model", prompt="Create a bounded sample"
+                )
+                self.assertEqual(result["framework"], "jora.framework.odin-odin.v1")
+                self.assertEqual(result["policy_gate"], "jora.framework.pzero.v1")
+                self.assertEqual(result["orchestrator"], "jora.framework.estromo.v1")
+                self.assertFalse(result["executed"])
+                self.assertFalse(result["network_used"])
+                self.assertFalse(result["model_artifact_verified"])
+                self.assertEqual(result["provider_adapter_status"], "discovery_only")
+
+    def test_neural_capability_rejects_unknown_modalities_and_remote_model_paths(self):
+        with self.assertRaisesRegex(ApplicationInputError, "capability"):
+            self.run_task("neural", capability="telepathy", model="x", prompt="x")
+        with self.assertRaisesRegex(ApplicationInputError, "not a URL"):
+            self.run_task(
+                "neural", capability="code", model="x", prompt="x",
+                model_path="https://example.invalid/model.gguf",
+            )
+
+    def test_route_recognizes_neural_video_generation(self):
+        route = self.run_task("route", intent="generate a video with a local video model")
+        self.assertEqual(route["category"], "neural-video")
         self.assertEqual(route["preferred_builtin"], "neural")
 
     def test_neural_task_only_discovers_and_prepares_local_route(self):

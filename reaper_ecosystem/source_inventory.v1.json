@@ -1,0 +1,245 @@
+{
+  "schema": "reaper.ecosystem-source-inventory.v1",
+  "version": "1.0.0",
+  "snapshot_date": "2026-12-11",
+  "repository_scope": "Ivan-VHS",
+  "counting_method": {
+    "source_file_extensions": [
+      ".rpr",
+      ".ka",
+      ".c",
+      ".h",
+      ".cpp",
+      ".cc",
+      ".cxx",
+      ".hpp",
+      ".hh",
+      ".hxx",
+      ".py",
+      ".rs",
+      ".go",
+      ".swift",
+      ".java",
+      ".kt",
+      ".kts",
+      ".cs",
+      ".php",
+      ".erl",
+      ".hs",
+      ".zig",
+      ".js",
+      ".jsx",
+      ".ts",
+      ".tsx",
+      ".lua",
+      ".sql",
+      ".asm",
+      ".s",
+      ".pl",
+      ".rb",
+      ".sh",
+      ".ps1"
+    ],
+    "note": "Counts include tracked Git blobs with one of the listed source-code extensions on main at inventory time. They are not a claim that every file has been reviewed, compiled or migrated."
+  },
+  "totals": {
+    "tracked_files": 8960,
+    "recognized_source_files": 4134,
+    "reaper_source_files": 1098,
+    "non_reaper_source_files": 3036
+  },
+  "repositories": [
+    {
+      "repository": "Ivan-VHS/Reaper",
+      "tracked_files": 2518,
+      "source_files": 1487,
+      "reaper_files": 759,
+      "non_reaper_source_files": 728,
+      "languages": {
+        "Python": 455,
+        "Shell": 4,
+        "PowerShell": 1,
+        "C": 174,
+        "C/C header": 77,
+        "Reaper": 759,
+        "JavaScript": 3,
+        "Reaper KA": 1,
+        "Swift": 4,
+        "Assembly": 4,
+        "Java": 2,
+        "Lua": 3
+      }
+    },
+    {
+      "repository": "Ivan-VHS/DAK",
+      "tracked_files": 2863,
+      "source_files": 1295,
+      "reaper_files": 234,
+      "non_reaper_source_files": 1061,
+      "languages": {
+        "Shell": 20,
+        "Python": 523,
+        "Go": 9,
+        "Java": 6,
+        "C/C header": 122,
+        "C": 236,
+        "Assembly": 11,
+        "Reaper": 234,
+        "C++": 64,
+        "C++ header": 33,
+        "JavaScript": 13,
+        "PowerShell": 6,
+        "SQL": 4,
+        "Swift": 4,
+        "Kotlin": 7,
+        "Lua": 3
+      }
+    },
+    {
+      "repository": "Ivan-VHS/Pytyliki",
+      "tracked_files": 1191,
+      "source_files": 551,
+      "reaper_files": 26,
+      "non_reaper_source_files": 525,
+      "languages": {
+        "Python": 110,
+        "Shell": 5,
+        "PowerShell": 1,
+        "C": 268,
+        "C/C header": 119,
+        "Rust": 2,
+        "Swift": 11,
+        "TypeScript": 3,
+        "Reaper": 26,
+        "Assembly": 6
+      }
+    },
+    {
+      "repository": "Ivan-VHS/OPlague",
+      "tracked_files": 706,
+      "source_files": 266,
+      "reaper_files": 11,
+      "non_reaper_source_files": 255,
+      "languages": {
+        "Python": 218,
+        "Shell": 3,
+        "PowerShell": 1,
+        "C": 4,
+        "C/C header": 2,
+        "Rust": 20,
+        "Reaper": 11,
+        "Swift": 4,
+        "Assembly": 3
+      }
+    },
+    {
+      "repository": "Ivan-VHS/VentuSample",
+      "tracked_files": 681,
+      "source_files": 263,
+      "reaper_files": 9,
+      "non_reaper_source_files": 254,
+      "languages": {
+        "Python": 80,
+        "Shell": 3,
+        "PowerShell": 1,
+        "C": 23,
+        "C/C header": 11,
+        "Reaper": 9,
+        "Swift": 4,
+        "Assembly": 3,
+        "Lua": 6,
+        "C++ header": 45,
+        "C++": 78
+      }
+    },
+    {
+      "repository": "Ivan-VHS/Kaskad",
+      "tracked_files": 580,
+      "source_files": 78,
+      "reaper_files": 12,
+      "non_reaper_source_files": 66,
+      "languages": {
+        "Shell": 3,
+        "Python": 31,
+        "Swift": 7,
+        "Assembly": 4,
+        "C/C header": 5,
+        "C": 16,
+        "Reaper": 12
+      }
+    },
+    {
+      "repository": "Ivan-VHS/Ynifed",
+      "tracked_files": 165,
+      "source_files": 83,
+      "reaper_files": 20,
+      "non_reaper_source_files": 63,
+      "languages": {
+        "Shell": 4,
+        "Python": 28,
+        "Swift": 7,
+        "Assembly": 4,
+        "C/C header": 5,
+        "C": 15,
+        "Reaper": 20
+      }
+    },
+    {
+      "repository": "Ivan-VHS/MEMENTO",
+      "tracked_files": 105,
+      "source_files": 43,
+      "reaper_files": 9,
+      "non_reaper_source_files": 34,
+      "languages": {
+        "Shell": 1,
+        "Python": 3,
+        "C++": 1,
+        "Swift": 7,
+        "Assembly": 4,
+        "C/C header": 4,
+        "C": 14,
+        "Reaper": 9
+      }
+    },
+    {
+      "repository": "Ivan-VHS/SAM",
+      "tracked_files": 151,
+      "source_files": 68,
+      "reaper_files": 18,
+      "non_reaper_source_files": 50,
+      "languages": {
+        "Go": 6,
+        "Lua": 2,
+        "Python": 8,
+        "C/C header": 2,
+        "C": 4,
+        "Reaper": 18,
+        "Shell": 5,
+        "SQL": 4,
+        "C#": 2,
+        "Erlang": 2,
+        "Haskell": 2,
+        "Kotlin": 4,
+        "PHP": 2,
+        "Rust": 2,
+        "Swift": 1,
+        "TypeScript": 3,
+        "Zig": 1
+      }
+    }
+  ],
+  "migration_policy": {
+    "Reaper": "canonical .rpr source, single grammar and reference runtime",
+    "C/C++/Assembly": "retain native implementations behind versioned typed ABI where hardware, kernel, audio real-time, or performance constraints require native code",
+    "Rust/Go/Swift/Java/Kotlin/C#/Erlang/Haskell/PHP/Zig": "port domain policy and orchestration into Reaper; preserve qualified host binaries until adapter parity is proven",
+    "Python/JavaScript/TypeScript/Lua/SQL/Shell/PowerShell": "port business rules and orchestration into Reaper; retain host integrations, migrations, deployment scripts and effectful tools behind explicit adapters"
+  },
+  "completion_gate": [
+    "every source file is classified by owner and intended disposition",
+    "each ported logic unit has a .rpr module",
+    "reference-runtime and VM tests pass",
+    "native adapter has a versioned contract and compatibility fixtures",
+    "CI evidence qualifies the migrated capability",
+    "unsupported and deferred features remain explicitly labelled"
+  ]
+}

@@ -125,7 +125,7 @@
     },
     {
       "id": "RPR-SEM-005",
-      "title": "Short-circuit operators preserve operand values",
+      "title": "Short-circuit operators preserve operand values and skip unevaluated branches",
       "spec": {
         "file": "docs/REAPER_SEMANTIC_CORE_V1.md",
         "section": "## 4. Evaluation and control-flow semantics"

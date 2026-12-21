@@ -1,0 +1,152 @@
+# Reaper-native ELF64 writer conformance.
+import "elf64_writer.rpr" as elf64
+
+make text := [85, 72, 137, 229, 93, 195]
+make start_symbol := [[95, 115, 116, 97, 114, 116], 0, 0, 6, 1, 2, 0]
+make written := elf64["elf64_write_x86_64_rel"](text, [start_symbol])
+assert(written[0] == "OK", "Reaper ELF64 writer rejected a valid .text object")
+
+make verified_object := elf64["elf64_verify_x86_64_rel"](written[1][2])
+assert(verified_object[0] == "OK", "independent Reaper ELF64 verifier rejected writer output")
+assert(verified_object[1][0] == "ELF64_X86_64_REL_V1", "ELF verifier result schema mismatch")
+assert(verified_object[1][1] == size(text) and verified_object[1][2] == 1,
+       "ELF verifier returned wrong .text or symbol count")
+
+make short_object := elf64["elf64_verify_x86_64_rel"]([1, 2, 3])
+assert(short_object[0] == "ERROR" and short_object[1] == "RPR-ELF-0101",
+       "ELF verifier must reject truncated input")
+
+make artifact := written[1]
+assert(artifact[0] == "REAPER_ELF64_REL_V1", "ELF artifact schema mismatch")
+assert(artifact[1] == 62, "ELF machine must be x86-64")
+make file_bytes := artifact[2]
+assert(size(file_bytes) == artifact[3][3] + 320, "ELF file length must include five section headers")
+assert(file_bytes[0] == 127 and file_bytes[1] == 69 and
+       file_bytes[2] == 76 and file_bytes[3] == 70,
+       "ELF magic bytes mismatch")
+assert(file_bytes[4] == 2 and file_bytes[5] == 1 and file_bytes[6] == 1,
+       "ELF class, endian or version mismatch")
+
+make object_type := elf64["elf64_read_le"](file_bytes, 16, 2)
+make machine := elf64["elf64_read_le"](file_bytes, 18, 2)
+make section_offset := elf64["elf64_read_le"](file_bytes, 40, 8)
+make section_count := elf64["elf64_read_le"](file_bytes, 60, 2)
+make section_names_index := elf64["elf64_read_le"](file_bytes, 62, 2)
+assert(object_type[0] == "OK" and object_type[1] == 1, "ELF object must be ET_REL")
+assert(machine[0] == "OK" and machine[1] == 62, "ELF machine header mismatch")
+assert(section_offset[0] == "OK" and section_offset[1] == artifact[3][3],
+       "ELF section header offset mismatch")
+assert(section_count[0] == "OK" and section_count[1] == 5,
+       "ELF object must expose the null, text, shstrtab, strtab and symtab sections")
+assert(section_names_index[0] == "OK" and section_names_index[1] == 2,
+       "ELF section-name table index mismatch")
+
+make text_offset := elf64["elf64_read_le"](file_bytes, section_offset[1] + 64 + 24, 8)
+make text_size := elf64["elf64_read_le"](file_bytes, section_offset[1] + 64 + 32, 8)
+assert(text_offset[1] == 64 and text_size[1] == size(text),
+       "ELF .text section bounds mismatch")
+vary byte_index := 0
+loop while byte_index < size(text) {
+    assert(file_bytes[text_offset[1] + byte_index] == text[byte_index],
+           "ELF .text bytes were not preserved")
+    change byte_index := byte_index + 1
+}
+
+make symbol_table_offset := artifact[3][6]
+make first_symbol_name := elf64["elf64_read_le"](file_bytes, symbol_table_offset + 24, 4)
+make first_symbol_info := file_bytes[symbol_table_offset + 28]
+make first_symbol_section := elf64["elf64_read_le"](file_bytes, symbol_table_offset + 30, 2)
+make first_symbol_size := elf64["elf64_read_le"](file_bytes, symbol_table_offset + 40, 8)
+assert(first_symbol_name[1] == 1, "ELF symbol name offset mismatch")
+assert(first_symbol_info == 18, "ELF symbol binding/type byte mismatch")
+assert(first_symbol_section[1] == 1, "ELF symbol section index mismatch")
+assert(first_symbol_size[1] == size(text), "ELF symbol size mismatch")
+
+make locals_first := [
+    [[108, 111, 99, 97, 108], 0, 0, 1, 0, 0, 0],
+    [[95, 115, 116, 97, 114, 116], 0, 0, 6, 1, 2, 0]
+]
+make locals_written := elf64["elf64_write_x86_64_rel"](text, locals_first)
+assert(locals_written[0] == "OK", "local symbols must be admitted before globals")
+make locals_bytes := locals_written[1][2]
+make locals_info := elf64["elf64_read_le"](locals_bytes, locals_written[1][3][3] + 256 + 44, 4)
+assert(locals_info[1] == 2, "ELF symtab sh_info must point to the first global symbol")
+make locals_verified := elf64["elf64_verify_x86_64_rel"](locals_bytes)
+assert(locals_verified[0] == "OK" and locals_verified[1][2] == 2,
+       "independent ELF verifier must accept local-before-global symbol ordering")
+
+make bad_byte := elf64["elf64_write_x86_64_rel"]([256], [])
+assert(bad_byte[0] == "ERROR" and bad_byte[1] == "RPR-ELF-0011",
+       "ELF writer must reject bytes outside 0..255")
+make bad_symbol := elf64["elf64_write_x86_64_rel"](
+    text, [[[95, 115, 116, 97, 114, 116], 0, 8, 1, 1, 2, 0]]
+)
+assert(bad_symbol[0] == "ERROR" and bad_symbol[1] == "RPR-ELF-0016",
+       "ELF writer must reject symbols outside .text")
+make bad_order := elf64["elf64_write_x86_64_rel"](
+    text,
+    [
+        [[95, 115, 116, 97, 114, 116], 0, 0, 6, 1, 2, 0],
+        [[108, 111, 99, 97, 108], 0, 0, 1, 0, 0, 0]
+    ]
+)
+assert(bad_order[0] == "ERROR" and bad_order[1] == "RPR-ELF-0025",
+       "ELF writer must reject local symbols after global symbols")
+
+make exit_program := elf64["elf64_write_x86_64_exit_exec"](42)
+assert(exit_program[0] == "OK", "Reaper must write a minimal standalone Linux ELF64 executable")
+assert(exit_program[1][0] == "REAPER_ELF64_EXEC_V1", "ET_EXEC artifact schema mismatch")
+assert(exit_program[1][1] == 62 and exit_program[1][2] == 4194424 and
+       exit_program[1][3] == 42,
+       "ET_EXEC machine, entry point or process exit code mismatch")
+make executable_bytes := exit_program[1][4]
+assert(size(executable_bytes) == 132, "minimal ELF64 executable size mismatch")
+make executable_verified := elf64["elf64_verify_x86_64_exit_exec"](executable_bytes)
+assert(executable_verified[0] == "OK", "independent ELF64 ET_EXEC verifier rejected writer output")
+assert(executable_verified[1][2] == 42, "ELF64 ET_EXEC verifier reported wrong exit code")
+
+make zero_exit := elf64["elf64_write_x86_64_exit_exec"](0)
+assert(zero_exit[0] == "OK" and zero_exit[1][3] == 0,
+       "ELF64 executable must accept exit status zero")
+make maximum_exit := elf64["elf64_write_x86_64_exit_exec"](255)
+assert(maximum_exit[0] == "OK" and maximum_exit[1][3] == 255,
+       "ELF64 executable must accept exit status 255")
+make invalid_exit := elf64["elf64_write_x86_64_exit_exec"](256)
+assert(invalid_exit[0] == "ERROR" and invalid_exit[1] == "RPR-ELF-0200",
+       "ELF64 executable must reject exit status outside 0..255")
+
+make print_program := elf64["elf64_write_x86_64_print_exit_exec"](
+    [82, 101, 97, 112, 101, 114, 10], 7
+)
+assert(print_program[0] == "OK", "Reaper must write a standalone print-and-exit ELF executable")
+assert(print_program[1][0] == "REAPER_ELF64_PRINT_EXEC_V1" and
+       print_program[1][1] == 62 and print_program[1][3] == 7,
+       "print executable artifact metadata mismatch")
+make print_bytes := print_program[1][5]
+assert(size(print_bytes) == 166, "print executable byte size mismatch")
+make print_verified := elf64["elf64_verify_x86_64_print_exit_exec"](print_bytes)
+assert(print_verified[0] == "OK", "independent verifier rejected print executable")
+assert(print_verified[1][0] == "ELF64_X86_64_PRINT_EXEC_V1" and
+       print_verified[1][2] == 7 and print_verified[1][3] == 7,
+       "print executable verifier result mismatch")
+assert(print_bytes[140] == 186 and print_bytes[141] == 7,
+       "write syscall must encode the message length in EDX")
+assert(print_bytes[159] == 82 and print_bytes[160] == 101 and
+       print_bytes[161] == 97 and print_bytes[162] == 112 and
+       print_bytes[163] == 101 and print_bytes[164] == 114 and
+       print_bytes[165] == 10,
+       "embedded Reaper print message bytes were not preserved")
+
+make empty_print := elf64["elf64_write_x86_64_print_exit_exec"]([], 0)
+assert(empty_print[0] == "ERROR" and empty_print[1] == "RPR-ELF-0220",
+       "print executable must reject an empty message")
+
+make bad_print_exit := elf64["elf64_write_x86_64_print_exit_exec"]([65], 256)
+assert(bad_print_exit[0] == "ERROR" and bad_print_exit[1] == "RPR-ELF-0222",
+       "print executable must reject an exit status outside 0..255")
+
+make short_executable := elf64["elf64_verify_x86_64_exit_exec"]([1, 2, 3])
+assert(short_executable[0] == "ERROR" and short_executable[1] == "RPR-ELF-0210",
+       "ELF64 ET_EXEC verifier must reject truncated input")
+
+emit "SELFHOST_ELF64_WRITER_OK"

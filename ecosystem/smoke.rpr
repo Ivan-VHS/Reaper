@@ -1,0 +1,40 @@
+# Executable cross-repository adapter conformance suite.
+import "core/result.rpr" as core
+import "reaper/compiler.rpr" as compiler
+import "pytyliki/native.rpr" as native
+import "dak/system.rpr" as system
+import "oplague/inspection.rpr" as inspect
+import "ventusample/audio.rpr" as audio
+import "kaskad/math.rpr" as math
+import "ynifed/repository.rpr" as repository
+import "memento/rift.rpr" as memento
+import "sam/neuro.rpr" as neuro
+
+assert(core["result_is_valid"](core["result_ok"](42)), "Core.Result success envelope")
+assert(core["result_is_valid"](core["result_err"]("denied", "capability missing")), "Core.Result error envelope")
+assert(compiler["valid_build_request"]("host-x86_64-linux", "native-c17-subset", "O2"), "Reaper build contract")
+assert(not compiler["valid_build_request"]("host-x86_64-linux", "unknown-backend", "O2"), "Reaper rejects unknown backend")
+assert(native["valid_fixed_integer"](255, 8, false), "Pytyliki u8 upper bound")
+assert(not native["valid_fixed_integer"](256, 8, false), "Pytyliki rejects u8 overflow")
+assert(native["memory_budget_admit"](256, 512, 1024), "Pytyliki memory budget")
+assert(system["valid_system_request"](["proc.inspect", ["process.read"], ["process.read"], 4096, 1000]), "DAK capability admission")
+assert(not system["valid_system_request"](["proc.spawn", ["process.spawn"], [], 4096, 1000]), "DAK denies ungranted capability")
+assert(system["valid_kernel_region"](4096, 1024, 4096, 8192), "DAK aligned region")
+assert(inspect["valid_inspection_snapshot"](["oplage.device-snapshot.v1", "local-readonly", [["temperature", 0.5], ["load", 0.25]], "sha256:sample"]), "OPlague snapshot")
+assert(not inspect["valid_inspection_snapshot"](["oplage.device-snapshot.v1", "local-readonly", [["load", 0.25], ["load", 0.5]], "sha256:sample"]), "OPlague rejects duplicate metric")
+assert(audio["valid_offline_audio_request"]([48000, 2, 96000, "f32", 7]), "VentuSample offline render request")
+assert(not audio["valid_offline_audio_request"]([48000, 2, 96000, "f32", -1]), "VentuSample rejects invalid seed")
+assert(math["valid_rational"]([3, 4]), "Kaskad normalized rational")
+assert(not math["valid_rational"]([6, 8]), "Kaskad rejects unnormalized rational")
+make rational_sum := math["rational_add"]([1, 3], [1, 6])
+assert(rational_sum[0] and rational_sum[1] == 1 and rational_sum[2] == 2, "Kaskad exact rational addition")
+assert(repository["valid_repository_node"](["reaper", "active", 2, "main"]), "Ynifed repository node")
+assert(repository["valid_repository_edge"](["reaper", "dak", "depends_on"], ["reaper", "dak"]), "Ynifed repository edge")
+assert(memento["rift_transition_allowed"]("active", "paused"), "MEMENTO lifecycle transition")
+assert(not memento["rift_transition_allowed"]("archived", "active"), "MEMENTO archived record is terminal")
+assert(not memento["rift_transition_allowed"]("invalid", "invalid"), "MEMENTO rejects unknown lifecycle states")
+assert(neuro["valid_neural_event"](["event-1", "retrieve", 0.75, "local-memory"]), "SAM neural event")
+make weighted := neuro["weighted_score"]([0.5, 1], [1, 3])
+assert(weighted[0] and weighted[1] == 0.875, "SAM weighted score")
+assert(not neuro["weighted_score"](["bad", 1], [1, 1])[0], "SAM rejects malformed score values")
+emit "REAPER_ECOSYSTEM_ADAPTERS_V1:PASS"

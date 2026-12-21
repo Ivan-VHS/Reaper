@@ -53,3 +53,71 @@ def effect_scope(effects: Mapping[str, Any] | None = None, **bindings: Any) -> I
         yield immutable
     finally:
         _EFFECTS.reset(token)
+
+
+
+# Source-level effect vocabulary and builtin contracts. This deliberately
+# matches selfhost/type_system.rpr; dotted resource subeffects are a later,
+# versioned Semantic Core change.
+SUPPORTED_EFFECTS = frozenset({
+    "console", "filesystem", "network", "clock", "native",
+    "process", "device", "unsafe", "allocate", "synchronize",
+})
+
+# A declared effect is a requirement contract, never a capability grant.
+_BUILTIN_EFFECTS = {
+    "say": frozenset({"console"}),
+    "ask": frozenset({"console"}),
+    "file_open": frozenset({"filesystem", "allocate"}),
+    "file_read": frozenset({"filesystem"}),
+    "file_write": frozenset({"filesystem"}),
+    "file_close": frozenset({"filesystem"}),
+    "with_file": frozenset({"filesystem", "allocate"}),
+    "read_json": frozenset({"filesystem"}),
+    "write_json": frozenset({"filesystem"}),
+    "app_run": frozenset({"process"}),
+    "ffi_open": frozenset({"native"}),
+    "ffi_bind": frozenset({"native"}),
+    "ffi_close": frozenset({"native"}),
+    "pytyliki_open": frozenset({"native"}),
+    "region_begin": frozenset({"allocate"}),
+    "region_end": frozenset({"allocate"}),
+    "heap_collect": frozenset({"allocate"}),
+    "consent_revoke": frozenset({"synchronize"}),
+    "maza_refresh": frozenset({"filesystem", "synchronize"}),
+    "maza_detach": frozenset({"synchronize"}),
+}
+BUILTIN_EFFECTS = MappingProxyType(_BUILTIN_EFFECTS)
+
+# Callback positions refer to explicit call arguments. Pipeline expressions
+# inject their left value as argument zero before these positions are applied.
+CALLBACK_ARGUMENTS = MappingProxyType({
+    "map": (1,),
+    "keep": (1,),
+    "filter": (1,),
+    "sort_by": (1,),
+    "fold": (2,),
+    "reduce": (2,),
+})
+
+
+def effects_for_builtin(name: str) -> frozenset[str]:
+    """Return the immutable effect requirements for a known builtin."""
+    return BUILTIN_EFFECTS.get(name, frozenset())
+
+
+def validate_effect_set(values: object) -> tuple[str, ...]:
+    """Validate a finite v1 effect set and return its stable lexical order."""
+    if not isinstance(values, (list, tuple, set, frozenset)):
+        raise TypeError("effect set must be a list, tuple, or set")
+    if len(values) > 32:
+        raise ValueError("effect set exceeds the v1 limit of 32 entries")
+    invalid = [
+        repr(value) for value in values
+        if not isinstance(value, str) or value not in SUPPORTED_EFFECTS
+    ]
+    if invalid:
+        raise ValueError("unknown effect name(s): " + ", ".join(sorted(invalid)))
+    if len(set(values)) != len(values):
+        raise ValueError("effect set contains duplicate entries")
+    return tuple(sorted(values))
