@@ -37,14 +37,22 @@ import-statement    = "import", STRING, [ "as", IDENT ] ;
 export-statement    = "export", ( declaration | "craft", IDENT, "(", [ parameters ], ")", block
                                 | IDENT ) ;
 
-declaration         = ( "make" | "vary" ), IDENT, ":=", expression ;
+declaration         = ( "make" | "vary" ), IDENT, [ ":", fixed-width-type ], ":=", expression ;
+fixed-width-type    = "i8" | "u8" | "i16" | "u16" | "i32" | "u32" | "i64" | "u64" ;
+type-expression     = [ "&", [ "mut" ] ], IDENT,
+                      [ "<", type-expression, { ",", type-expression }, ">" ] ;
 reassignment        = "change", IDENT, ":=", expression ;
 emit-statement      = "emit", expression ;
 yield-statement     = "yield", [ expression ] ;
 
 function-declaration
-                    = "craft", IDENT, "(", [ parameters ], ")", block ;
-parameters          = IDENT, { ",", IDENT } ;
+                    = "craft", IDENT, [ generic-parameters ], "(", [ parameters ], ")",
+                      [ "->", type-expression ], [ effects-clause ], block ;
+generic-parameters   = "<", IDENT, [ ":", IDENT, { "+", IDENT } ],
+                       { ",", IDENT, [ ":", IDENT, { "+", IDENT } ] }, ">" ;
+parameters           = parameter, { ",", parameter } ;
+parameter            = IDENT, [ ":", type-expression ] ;
+effects-clause       = IDENT, "(", [ IDENT, { ",", IDENT } ], ")" ;
 
 when-statement      = "when", expression, block, [ "otherwise", block ] ;
 each-statement      = "each", IDENT, "in", expression, block ;
@@ -138,7 +146,7 @@ Unknown escapes and unterminated strings are lexical errors.
 
 ### Punctuation and operators
 
-Two-character tokens are `:=`, `==`, `!=`, `<=`, `>=`, `//`, `**`, `++` and `::`. Single-character tokens are `+`, `-`, `*`, `/`, `%`, `<`, `>`, parentheses, braces, brackets, comma and `=`. A catalogued three-character operator is reserved and rejected by the parser unless a later grammar version assigns it a production.
+Two-character tokens include `:=`, `==`, `!=`, `<=`, `>=`, `//`, `**`, `++` and `::`. Single-character tokens include `:` and `&` for type/reference annotations, arithmetic/comparison punctuation, delimiters, comma and `=`. The `->` spelling is context-sensitive: it is a function return-type separator after a `craft` signature, and a flow-first separator only in the flow profile. A catalogued three-character operator is reserved and rejected by the parser unless a later grammar version assigns it a production.
 
 The lexer limits source input to 4,000,000 host-language characters and the token stream to 1,000,000 tokens.
 
@@ -176,6 +184,8 @@ Other localized spellings in the lexer are reserved aliases only. They do not ha
 
 The current lexer reports one-based line and column coordinates in host string-character units. It does not emit canonical UTF-8 byte spans. The self-hosted AST and Span modules currently use half-open code-point offsets; they do not yet provide byte offsets and UTF-16 editor projections as one versioned source-map contract.
 
+The parser stores typed local declarations as `declare` AST nodes with a third `declared_type` field. The executable fixed-width types are `i8`, `u8`, `i16`, `u16`, `i32`, `u32`, `i64` and `u64`. Their range is checked by the type checker and both reference execution engines; arithmetic on a fixed-width value rejects mixed fixed-width types and overflow. Generic/reference type expressions in function signatures are preserved for static checking; this does not activate user-defined structs/enums/traits, general borrow checking or native AOT parity.
+
 The grammar profile also does not imply that all parsed constructs have identical maturity in every backend. Module loading, dynamic values, effects, resource limits, and host functions have separate semantic and capability contracts. Native support is declared per conformance fixture and remains deliberately narrower than the language grammar.
 
 Any syntax change must update this document, the lexer/parser, localized alias mappings, Semantic Core contract, golden fixtures, formatter, LSP and all backends claiming support.
@@ -190,3 +200,25 @@ The following extension is documented separately in [Backend Structural Markers 
 - `--` is a dedicated future prefix for an ordered, statically resolved class-composition stack; it is not two unary-minus tokens.
 
 These rules have status `specified`, not `implemented`. They are not productions of `reaper.syntax/implemented-v1`; the current lexer/parser and reference runtime do not accept them as executable constructs. A future versioned profile must add the grammar, source-span diagnostics, canonical typed-IR nodes, verifier and backend conformance tests together.
+
+
+## 9. Self-hosted execution-kernel extension v2
+
+The following extension is implemented in the Reaper-authored `lexer_core.rpr`, `program_parser_core.rpr`, `compiler.rpr`, and the shared IR/VM/native-backend path on branch `feat/selfhost-execution-kernel-v1`. It is an experimental executable subset, **not** a change to the compatibility profile `reaper.syntax/implemented-v1` or a claim that every Reaper frontend accepts it.
+
+```ebnf
+function-declaration = "craft", IDENT, "(", [ parameters ], ")", block ;
+each-statement       = "each", IDENT, "in", expression, block ;
+defer-statement      = "defer", block ;
+match-statement      = "match", expression, "{",
+                         { "case", scalar-literal, block },
+                         [ "otherwise", block ],
+                       "}" ;
+scalar-literal       = NUMBER | "true" | "false" ;
+```
+
+The executable subset is narrower than these productions: `each` accepts homogeneous fixed `Array<i64>` literals; `match` accepts only `i64`/boolean scalar literals and at most one final `otherwise`; `craft` accepts up to six `i64` parameters and an `i64` result, with direct statically resolved calls; and deferred blocks cannot transfer control using `yield`, `break` or `continue`. Deferred blocks execute in LIFO order during lexical exits and loop/function transfers.
+
+These nodes are semantically checked and lowered to the same verified `reaper.ir.v1` module consumed by the Reaper-written VM and x86-64 System V native assembly emitter. Backend parity remains feature-scoped; this extension does not add function values, closures, generic signatures, ranges, general iterators, match guards, destructuring, text/aggregate lowering or additional native targets.
+
+The conformance entry points are `selfhost/execution_kernel_v2_tests.rpr` and `selfhost/execution_kernel_native_smoke_v2.rpr`. See [Self-hosted Execution Kernel v2](SELFHOST_EXECUTION_KERNEL_V2.md) for IR, runtime and native target boundaries.

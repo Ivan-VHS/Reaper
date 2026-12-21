@@ -64,8 +64,8 @@ class LspServer:
     def _range(self, text, span: Span | SourceSpan):
         if isinstance(span, SourceSpan):
             buffer = SourceBuffer.from_text(text)
-            start_line, start_character = buffer.line_index.lsp_position(span.start_offset)
-            end_line, end_character = buffer.line_index.lsp_position(span.end_offset)
+            start_line, start_character = buffer.line_index.lsp_position(span.start)
+            end_line, end_character = buffer.line_index.lsp_position(span.end)
             return {
                 "start": {"line": start_line, "character": start_character},
                 "end": {"line": end_line, "character": end_character},
@@ -170,21 +170,58 @@ class LspServer:
                     result = {"contents": {"kind": "markdown", "value": f"REAPER symbol `{word}`."}}
             elif method in {"textDocument/definition", "textDocument/references", "textDocument/rename"}:
                 uri = params["textDocument"]["uri"]
-                snapshot = self.service._docs[uri]
+                snapshot = self.service.snapshot(uri)
+                if snapshot is None:
+                    raise ValueError(f"document is not open: {uri}")
                 word = self._word_at(uri, params["position"])
                 if method == "textDocument/definition":
-                    symbol = self.service.definition(uri, word)
-                    result = ({"uri": uri, "range": self._range(snapshot.text, symbol.span)}
-                              if symbol else None)
+                    definitions = self.service.workspace_definitions(word) if word else []
+                    locations = []
+                    for symbol in definitions:
+                        target = self.service.snapshot(symbol.uri)
+                        if target is not None:
+                            locations.append({
+                                "uri": symbol.uri,
+                                "range": self._range(target.text, symbol.span),
+                            })
+                    result = locations[0] if len(locations) == 1 else locations or None
                 elif method == "textDocument/references":
-                    result = [{"uri": uri, "range": self._range(snapshot.text, span)}
-                              for span in self.service.references(uri, word)]
+                    matches = self.service.workspace_references(word) if word else []
+                    result = []
+                    include_declaration = (params.get("context") or {}).get("includeDeclaration", True)
+                    declarations = {
+                        (symbol.uri, symbol.span.line, symbol.span.start, symbol.span.end)
+                        for symbol in self.service.workspace_definitions(word)
+                    } if word else set()
+                    for target_uri, span in matches:
+                        if not include_declaration and (
+                            target_uri, span.line, span.start, span.end
+                        ) in declarations:
+                            continue
+                        target = self.service.snapshot(target_uri)
+                        if target is not None:
+                            result.append({
+                                "uri": target_uri,
+                                "range": self._range(target.text, span),
+                            })
                 else:
                     edits = self.service.rename(uri, word, params["newName"])
                     result = {"changes": {uri: [
                         {"range": self._range(snapshot.text, span), "newText": replacement}
                         for span, replacement in edits
                     ]}}
+            elif method == "workspace/symbol":
+                query = params.get("query", "")
+                result = []
+                for snapshot, symbol in self.service.workspace_symbols(query, limit=500):
+                    result.append({
+                        "name": symbol.name,
+                        "kind": 12 if symbol.kind == "function" else 13,
+                        "location": {
+                            "uri": snapshot.uri,
+                            "range": self._range(snapshot.text, symbol.span),
+                        },
+                    })
             elif method == "textDocument/documentSymbol":
                 uri = params["textDocument"]["uri"]
                 analysis = self.service.result(uri) or self.service.analyze(uri)

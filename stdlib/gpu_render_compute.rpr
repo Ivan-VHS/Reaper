@@ -1,0 +1,199 @@
+# Reaper GPU render/compute contract v1.
+# This module validates capability and resource descriptions only. It does not
+# open a device, submit commands, compile shaders or grant hardware authority.
+
+export make GPU_RENDER_SCHEMA := "reaper.gpu-render-compute.v1"
+export make GPU_MAX_FEATURES := 72
+export make GPU_MAX_TEXTURE_DIMENSION := 32768
+export make GPU_MAX_RESOURCE_BYTES := 1099511627776
+
+export make GPU_FEATURES := [
+    "tensor_operations", "matrix_multiply", "neural_inference",
+    "fp16", "int8", "fp8", "temporal_accumulation", "motion_vectors",
+    "depth_buffer", "super_resolution", "frame_generation", "denoiser",
+    "hardware_ray_tracing", "bvh_top_level", "bvh_bottom_level",
+    "intersection_shaders", "closest_hit_shaders", "miss_shaders",
+    "shader_binding_tables", "raytracing_pipeline_state",
+    "dxil", "spirv", "root_signatures", "descriptor_heaps",
+    "command_lists", "command_queues", "resource_barriers", "fences",
+    "committed_resources", "placed_resources", "swap_chain", "vsync", "vrr",
+    "render_target_views", "depth_stencil_views", "shader_resource_views",
+    "unordered_access_views", "mesh_shaders", "amplification_shaders",
+    "variable_rate_shading", "direct_storage", "multithreaded_recording",
+    "gpu_timing_queries", "gpu_power_telemetry", "tensor_rt_affinity",
+    "hdr", "rec2020_pq", "tone_mapping", "post_processing",
+    "global_illumination", "ray_reflections", "ray_shadows",
+    "frustum_culling", "occlusion_culling", "texture_streaming",
+    "sampler_feedback", "bcn_compression", "astc_compression",
+    "async_compute", "low_latency", "multi_gpu", "hardware_video_encode",
+    "shader_reflection", "pso_cache", "device_removed_recovery",
+    "debug_layer", "pix_timing"
+]
+
+export craft feature_known(name) {
+    yield kind(name) == "text" and contains(GPU_FEATURES, name)
+}
+
+export craft capability_set_valid(features) {
+    when kind(features) != "list" or size(features) > GPU_MAX_FEATURES {
+        yield false
+    }
+    vary index := 0
+    loop while index < size(features) {
+        when not feature_known(features[index]) { yield false }
+        vary previous := 0
+        loop while previous < index {
+            when features[previous] == features[index] { yield false }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft supports_all(available, required) {
+    when not capability_set_valid(available) or kind(required) != "list" {
+        yield false
+    }
+    vary index := 0
+    loop while index < size(required) {
+        when not feature_known(required[index]) or
+             not contains(available, required[index]) {
+            yield false
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft valid_tensor_descriptor(descriptor) {
+    when kind(descriptor) != "list" or size(descriptor) != 4 { yield false }
+    when descriptor[0] != GPU_RENDER_SCHEMA or
+         not contains(["f32", "fp16", "int8", "fp8_e4m3fn"], descriptor[1]) {
+        yield false
+    }
+    when kind(descriptor[2]) != "list" or size(descriptor[2]) != 2 { yield false }
+    each dimension in descriptor[2] {
+        when kind(dimension) != "number" or dimension % 1 != 0 or
+             dimension < 1 or dimension > GPU_MAX_TEXTURE_DIMENSION {
+            yield false
+        }
+    }
+    when descriptor[1] == "f32" {
+        yield descriptor[3] == "none"
+    }
+    when kind(descriptor[3]) != "list" or size(descriptor[3]) != 3 { yield false }
+    when descriptor[3][0] != descriptor[1] or
+         kind(descriptor[3][1]) != "number" or
+         descriptor[3][1] < 0.000001 or descriptor[3][1] > 1000000 or
+         descriptor[3][2] != 0 {
+        yield false
+    }
+    yield true
+}
+
+export craft valid_render_target(target) {
+    when kind(target) != "list" or size(target) != 5 { yield false }
+    when kind(target[0]) != "number" or kind(target[1]) != "number" or
+         target[0] < 1 or target[1] < 1 or
+         target[0] > GPU_MAX_TEXTURE_DIMENSION or
+         target[1] > GPU_MAX_TEXTURE_DIMENSION { yield false }
+    when not contains(["rgba8", "rgba16f", "rgb10a2"], target[2]) or
+         not contains([1, 2, 4, 8], target[3]) or
+         not contains(["none", "d16", "d24s8", "d32f"], target[4]) {
+        yield false
+    }
+    yield true
+}
+
+export craft valid_temporal_frame(frame) {
+    when kind(frame) != "list" or size(frame) != 6 { yield false }
+    when kind(frame[0]) != "number" or frame[0] < 0 or
+         kind(frame[1]) != "number" or frame[1] < 1 or
+         kind(frame[2]) != "number" or frame[2] < 1 {
+        yield false
+    }
+    when frame[3] != "color" or frame[4] != "motion_vectors" or
+         frame[5] != "depth" { yield false }
+    yield true
+}
+
+export craft valid_shader_module(module) {
+    when kind(module) != "list" or size(module) != 5 { yield false }
+    when not contains(["dxil", "spirv"], module[0]) or
+         kind(module[1]) != "text" or module[1] == "" or
+         kind(module[2]) != "number" or module[2] < 1 or
+         module[2] > 16777216 or kind(module[3]) != "boolean" or
+         kind(module[4]) != "boolean" {
+        yield false
+    }
+    yield module[3] == true and module[4] == true
+}
+
+export craft valid_raytracing_pipeline(pipeline, available) {
+    when kind(pipeline) != "list" or size(pipeline) != 8 { yield false }
+    when pipeline[0] != GPU_RENDER_SCHEMA or
+         not contains(["dx12", "vulkan"], pipeline[1]) or
+         not contains(["dxil", "spirv"], pipeline[2]) or
+         kind(pipeline[3]) != "number" or pipeline[3] != 1 or
+         kind(pipeline[4]) != "number" or pipeline[4] < 1 or
+         kind(pipeline[5]) != "number" or pipeline[5] < 1 or
+         kind(pipeline[6]) != "number" or pipeline[6] < 1 or
+         kind(pipeline[7]) != "list" or size(pipeline[7]) != 3 {
+        yield false
+    }
+    when not supports_all(available, [
+        "hardware_ray_tracing", "bvh_top_level", "bvh_bottom_level",
+        "intersection_shaders", "closest_hit_shaders", "miss_shaders",
+        "shader_binding_tables", "raytracing_pipeline_state"
+    ]) { yield false }
+    each record_count in pipeline[7] {
+        when kind(record_count) != "number" or record_count < 1 or
+             record_count > 4096 or record_count % 1 != 0 {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft valid_swap_chain(chain, available) {
+    when kind(chain) != "list" or size(chain) != 6 { yield false }
+    when kind(chain[0]) != "number" or chain[0] < 1 or
+         kind(chain[1]) != "number" or chain[1] < 1 or
+         not contains(["rgba8", "rgb10a2", "rgba16f"], chain[2]) or
+         not contains(["fifo", "mailbox", "immediate"], chain[3]) or
+         kind(chain[4]) != "boolean" or kind(chain[5]) != "boolean" {
+        yield false
+    }
+    when not contains(available, "swap_chain") { yield false }
+    when chain[4] == true and not contains(available, "vsync") { yield false }
+    when chain[5] == true and not contains(available, "vrr") { yield false }
+    when chain[2] == "rgb10a2" and not supports_all(available, ["hdr", "rec2020_pq"]) {
+        yield false
+    }
+    yield true
+}
+
+export craft valid_inference_window(window) {
+    when kind(window) != "list" or size(window) != 4 { yield false }
+    when kind(window[0]) != "number" or window[0] < 1 or
+         window[0] > 16777216 or kind(window[1]) != "number" or
+         window[1] < 1 or window[1] > 1000000 or
+         kind(window[2]) != "number" or window[2] < 1 or
+         window[2] > window[1] or
+         kind(window[3]) != "number" or window[3] < 1 or
+         window[3] > 1024 {
+        yield false
+    }
+    yield true
+}
+
+export craft valid_power_profile(profile) {
+    when kind(profile) != "list" or size(profile) != 3 { yield false }
+    when not contains(["hold", "oem_balanced", "oem_safe"], profile[0]) or
+         kind(profile[1]) != "number" or profile[1] < 0 or
+         kind(profile[2]) != "number" or profile[2] < profile[1] {
+        yield false
+    }
+    yield true
+}
