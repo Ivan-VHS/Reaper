@@ -250,6 +250,8 @@ class ReaperWebApplication:
         self.max_body_bytes = max_body_bytes
         self.max_output_bytes = max_output_bytes
         self.bearer_token = bearer_token
+        if isinstance(capabilities, (str, bytes)):
+            raise WebRuntimeError("capabilities must be an iterable of individual names")
         try:
             self.capabilities = frozenset(capabilities)
         except TypeError as error:
@@ -405,11 +407,9 @@ class ReaperWebApplication:
         except (OSError, UnicodeError) as error:
             raise WebRuntimeError(f"cannot read template: {error}") from error
         replacements = _pairs_to_mapping(values)
-        used: set[str] = set()
 
         def substitute(match: re.Match[str]) -> str:
             key = match.group(1)
-            used.add(key)
             if key not in replacements:
                 raise WebRuntimeError(f"template value is missing: {key}")
             return html.escape(str(replacements[key]), quote=True)
@@ -587,8 +587,6 @@ class ReaperWebApplication:
 
             if len(body) > matched_route.max_body_bytes:
                 return self._error_response(413, "route_body_limit_exceeded")
-            if matched_route.capability and matched_route.capability not in self.capabilities:
-                return self._error_response(403, "capability_not_granted")
             if matched_route.authentication == "bearer":
                 if not self.bearer_token:
                     return self._error_response(503, "bearer_auth_not_configured")
@@ -601,6 +599,8 @@ class ReaperWebApplication:
                          ("WWW-Authenticate", "Bearer")),
                         b'{"error":"authentication_required"}',
                     )
+            if matched_route.capability and matched_route.capability not in self.capabilities:
+                return self._error_response(403, "capability_not_granted")
 
             body_text, json_body, form_body = self._parse_body(body, request_headers)
             query = parse_qs(split.query, keep_blank_values=True, max_num_fields=128)
@@ -628,8 +628,6 @@ class ReaperWebApplication:
             try:
                 value = self._evaluate(f"{matched_route.handler}(web_request)", request_value)
                 return self._normalise_response(value)
-            except WebRuntimeError:
-                raise
             except Exception:
                 return self._error_response(500, "application_handler_failed")
         except WebRuntimeError as error:
