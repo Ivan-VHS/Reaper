@@ -1,0 +1,13 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "native-shell-ux-2027",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "domain-integration-engineering",
+  "primary_language": "python",
+  "selected_languages": [
+    "python",
+    "c"
+  ],
+  "rationale": "The existing Tk Studio shell remains the primary changed surface; its shared C17 UI-extent library gains a meaningful 44-unit minimum-target resolver with regression vectors as the required native implementation anchor."
+}

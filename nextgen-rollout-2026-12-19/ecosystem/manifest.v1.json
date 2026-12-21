@@ -1,0 +1,85 @@
+{
+  "schemaVersion": "1.0.0",
+  "project": {
+    "id": "reaper",
+    "name": "Reaper",
+    "repository": "Ivan-VHS/Reaper",
+    "domain": "Flow-first programming language, typed semantic core, compiler and tooling"
+  },
+  "releaseTrain": "nextgen-2026.12",
+  "contracts": {
+    "provided": [
+      {
+        "id": "org.ivanvhs.compiler-diagnostic/1.0",
+        "version": "1.0",
+        "direction": "provided"
+      },
+      {
+        "id": "org.ivanvhs.processor-control/1.0",
+        "version": "1.0",
+        "direction": "provided"
+      },
+      {
+        "id": "org.ivanvhs.application-manifest/1.0",
+        "version": "1.0",
+        "direction": "provided"
+      }
+    ],
+    "consumed": [
+      {
+        "id": "org.ivanvhs.processor-control/1.0",
+        "version": "1.0",
+        "direction": "consumed",
+        "mode": "validated-snapshot"
+      },
+      {
+        "id": "org.ivanvhs.application-manifest/1.0",
+        "version": "1.0",
+        "direction": "consumed",
+        "mode": "validated-snapshot"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "id": "language.frontend",
+      "maturity": "contract-ready",
+      "runtimeAdapter": "not-included-in-this-overlay"
+    },
+    {
+      "id": "language.typed-flow-ir",
+      "maturity": "contract-ready",
+      "runtimeAdapter": "not-included-in-this-overlay"
+    },
+    {
+      "id": "language.diagnostics",
+      "maturity": "contract-ready",
+      "runtimeAdapter": "not-included-in-this-overlay"
+    },
+    {
+      "id": "language.effect-gate",
+      "maturity": "contract-ready",
+      "runtimeAdapter": "not-included-in-this-overlay"
+    },
+    {
+      "id": "language.target-pack",
+      "maturity": "contract-ready",
+      "runtimeAdapter": "not-included-in-this-overlay"
+    }
+  ],
+  "guardrails": [
+    "Canonical name is Reaper; source extension remains .rpr.",
+    "The :: composition operator remains first-class.",
+    "Effects are explicit and checked before execution.",
+    "No audio modules are introduced outside VentuSample.",
+    "Reference runtime and native C17 claims remain separately evidenced."
+  ],
+  "qualityGates": [
+    "manifest-and-example-validation",
+    "provider-consumer-contract-graph",
+    "foreign-producer-rejection",
+    "undeclared-contract-rejection",
+    "payload-integrity-validation",
+    "project-native-ci-before-merge"
+  ]
+}

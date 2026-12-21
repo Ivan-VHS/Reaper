@@ -1,0 +1,62 @@
+{
+  "schema": "kaskad.chromatic-adapter.v1",
+  "version": "1.0.0",
+  "repository": "Ivan-VHS/Reaper",
+  "theory": {
+    "id": "KCH-1",
+    "repository": "Ivan-VHS/Kaskad",
+    "document": "docs/KASKAD_CHROMATIC_HARMONY_THEORY_V1.md",
+    "formula_catalogue": "docs/KASKAD_CHROMATIC_FORMULA_CATALOGUE_V1.json"
+  },
+  "palette_authority": {
+    "shared_contract": "design-system/IVHS_COLOR_SYSTEM_V1.md",
+    "shared_tokens": "design-system/ivhs-color-system-v1.json",
+    "local_owner": "existing Reaper UI theme and semantic editor-token providers",
+    "automatic_token_replacement": false
+  },
+  "application_scope": "Reaper language IDE, editor, compiler/IR inspector, debugger, diagnostics and Studio shell",
+  "semantic_roles": {
+    "page": "Studio theme page",
+    "surface": "editor/tool-pane surfaces",
+    "text": "source/editor foreground tokens",
+    "brand": "Studio brand/action token",
+    "focus": "keyboard focus token",
+    "status": "compiler, debugger and diagnostic roles"
+  },
+  "non_recolorable_data": [
+    "syntax token categories and lexical meaning",
+    "diagnostic severity, stable codes, source spans and execution state",
+    "IR/compiler output, numeric telemetry and user source text",
+    "public APIs and Tk/Win32 host behavior"
+  ],
+  "geometry": {
+    "hue": "S1 shortest-arc metric",
+    "perceptual": "OKLab/OKLCH",
+    "neutral_chroma_threshold": 0.0001,
+    "contrast": "WCAG relative luminance"
+  },
+  "forge_shells": {
+    "source": "user-provided forge_shells.rpr sketch; syntax reconstruction is not presumed compilable",
+    "variants": [
+      "OBSIDIAN_MONOLITH",
+      "CRYO_ATLAS"
+    ],
+    "adaptation": "OBSIDIAN_MONOLITH suits editor-first workspace; CRYO_ATLAS suits compiler/debugger panes. AMBER_FURNACE is not an error-state theme.",
+    "glass_budget": "No blur in editor text, terminal, diagnostics or debugger data; opaque fallback."
+  },
+  "validation": {
+    "normal_text_contrast": 4.5,
+    "large_text_contrast": 3,
+    "status_not_color_only": true,
+    "opaque_fallback": true,
+    "repository_checks": "Run the Reaper hue-adapter conformance example, existing visual-system tests, theme parity and accessible editor/diagnostic contrast."
+  },
+  "invariants": [
+    "IVHS Triad 22 remains stable; this adapter is additive and does not mutate its 22 values.",
+    "Repository-native theme provider remains the palette owner; KCH proposes and measures but never silently replaces tokens.",
+    "Near-neutral colors with OKLab chroma C <= 0.0001 have undefined hue and are excluded from hue-wheel scoring.",
+    "Check actual WCAG relative-luminance contrast pairs: 4.5:1 normal text, 3:1 large text.",
+    "Statuses and safety meaning are never color-only; data, telemetry, waveforms, diagnostics and evidence colors are hard constraints.",
+    "Weighted harmony scores are context-specific decision aids, not universal theorems of beauty."
+  ]
+}
