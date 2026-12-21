@@ -48,6 +48,42 @@ static void test_aabb_impulse_and_position_correction(void) {
     assert(world.entities[right.index].velocity.x_per_sec == 0);
 }
 
+static void test_physics_advance_solves_after_each_fixed_tick(void) {
+    HyrWorld world;
+    HyrHandle left;
+    HyrHandle right;
+    HyrBody body = {HYR_Q16_ONE, HYR_Q16_ONE, 1u, 1u};
+    HyrRigidBody dynamic_body = {
+        HYR_RIGID_BODY_DYNAMIC, HYR_Q16_ONE, 0, 0
+    };
+    HyrReport frame_report;
+    HyrPhysicsReport physics_report;
+
+    assert(hyr_world_init(&world, 505u, 60u) == HYR_OK);
+    assert(hyr_entity_create(&world, &left) == HYR_OK);
+    assert(hyr_entity_create(&world, &right) == HYR_OK);
+    assert(hyr_transform_set(&world, left, (HyrTransform){
+        0, 0, HYR_Q16_ONE, HYR_Q16_ONE
+    }) == HYR_OK);
+    assert(hyr_transform_set(&world, right, (HyrTransform){
+        HYR_Q16_ONE + HYR_Q16_ONE / 2, 0, HYR_Q16_ONE, HYR_Q16_ONE
+    }) == HYR_OK);
+    assert(hyr_body_set(&world, left, body) == HYR_OK);
+    assert(hyr_body_set(&world, right, body) == HYR_OK);
+    assert(hyr_rigidbody_set(&world, left, dynamic_body) == HYR_OK);
+    assert(hyr_rigidbody_set(&world, right, dynamic_body) == HYR_OK);
+    assert(hyr_velocity_set(&world, left, HYR_Q16_ONE, 0) == HYR_OK);
+    assert(hyr_velocity_set(&world, right, -HYR_Q16_ONE, 0) == HYR_OK);
+
+    assert(hyr_physics_advance(
+        &world, UINT64_C(33333334), 4u, 4u, 0, HYR_Q16_ONE,
+        &frame_report, &physics_report) == HYR_OK);
+    assert(frame_report.steps == 2u && frame_report.tick == 2u);
+    assert(physics_report.candidate_pairs >= 1u);
+    assert(physics_report.resolved_contacts >= 1u);
+    assert(world.entities[left.index].transform.x < world.entities[right.index].transform.x);
+}
+
 static void test_static_body_is_not_integrated(void) {
     HyrWorld world;
     HyrHandle floor;
@@ -181,13 +217,21 @@ static void test_rollback_snapshots_and_network_input_timeline(void) {
     assert(hyr_input_timeline_submit(&timeline, frame) == HYR_OK);
     assert(hyr_input_timeline_get(&timeline, 10u, 1u, &found) == HYR_OK);
     assert(found.buttons == 0x10u && found.sequence == 1u);
-    assert(hyr_input_timeline_submit(&timeline, frame) == HYR_STALE);
+    {
+        HyrNetInputFrame correction = {10u, 2u, 1u, 0x40u, -250, 250};
+        assert(hyr_input_timeline_submit(&timeline, correction) == HYR_OK);
+        assert(timeline.count == 2u);
+        assert(hyr_input_timeline_get(&timeline, 10u, 1u, &found) == HYR_OK);
+        assert(found.buttons == 0x40u && found.sequence == 2u);
+        assert(hyr_input_timeline_submit(&timeline, frame) == HYR_STALE);
+    }
     assert(hyr_input_timeline_discard_before(&timeline, 10u) == HYR_OK);
-    assert(timeline.count == 1u && timeline.frames[0].tick == 10u);
+    assert(timeline.count == 2u && timeline.frames[0].tick == 10u);
 }
 
 int main(void) {
     test_aabb_impulse_and_position_correction();
+    test_physics_advance_solves_after_each_fixed_tick();
     test_static_body_is_not_integrated();
     test_audio_mixer_and_voice_generations();
     test_scene_save_load_and_editor_history();

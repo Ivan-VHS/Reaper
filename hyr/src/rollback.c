@@ -117,8 +117,12 @@ HyrStatus hyr_input_timeline_submit(
     insert_at = timeline->count;
     for (index = 0u; index < timeline->count; ++index) {
         const HyrNetInputFrame *existing = &timeline->frames[index];
-        if (existing->player_id == frame.player_id &&
-            existing->sequence == frame.sequence) return HYR_STALE;
+        if (existing->player_id == frame.player_id && existing->tick == frame.tick) {
+            /* A corrected frame replaces the earlier value for that player/tick. */
+            timeline->frames[index] = frame;
+            timeline->latest_sequence[frame.player_id] = frame.sequence;
+            return HYR_OK;
+        }
         if (existing->tick > frame.tick ||
             (existing->tick == frame.tick && existing->player_id > frame.player_id)) {
             insert_at = index;

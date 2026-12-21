@@ -46,6 +46,7 @@ HyrAudioStatus hyr_audio_play(
         clip->frame_count == 0u || clip->frame_count > UINT64_C(0x3fffffff) ||
         clip->sample_rate < 8000u || clip->sample_rate > HYR_AUDIO_MAX_SAMPLE_RATE ||
         (clip->channels != 1u && clip->channels != 2u) ||
+        clip->frame_count > SIZE_MAX / ((size_t)clip->channels * sizeof(int16_t)) ||
         volume_q15 < 0 || volume_q15 > 32767 ||
         pan_q15 < -32768 || pan_q15 > 32767 || looping > 1u) {
         return HYR_AUDIO_INVALID;
