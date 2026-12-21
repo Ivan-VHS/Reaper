@@ -980,3 +980,368 @@ class RVoidTransformer:
             steps=steps, initial_loss=initial_loss, final_loss=final_loss,
             validation_loss=validation_loss, checkpoint_sha256=self.digest(),
         )
+    def _average_loss(self, windows: Sequence[Sequence[int]]) -> float:
+        if not windows:
+            return 0.0
+        values = []
+        for sequence in windows:
+            inputs, targets = sequence[:-1], sequence[1:]
+            logits, _cache = self._forward(inputs)
+            if self._np_parameters is not None:
+                np = self._np
+                shifted = logits - np.max(logits, axis=-1, keepdims=True)
+                probabilities = np.exp(shifted)
+                probabilities /= np.sum(probabilities, axis=-1, keepdims=True)
+                loss = -float(np.mean(np.log(np.maximum(probabilities[np.arange(len(targets)), targets], 1e-12))))
+            else:
+                loss = 0.0
+                for position, target in enumerate(targets):
+                    probabilities = _softmax(logits[position])
+                    loss -= math.log(max(probabilities[target], 1e-12))
+                loss /= len(targets)
+            values.append(loss)
+        return sum(values) / len(values)
+
+    def train_directory(self, root: str | Path, *, steps: int = 100, learning_rate: float = 0.001, progress=None) -> TransformerTrainingReport:
+        base = Path(root).expanduser()
+        if base.is_symlink() or not base.is_dir():
+            raise RVoidTransformerError("training root must be an existing non-symlink directory")
+        resolved = base.resolve()
+        documents: list[tuple[str, str]] = []
+        byte_count = 0
+        visited = 0
+        skipped = 0
+        for directory, dirnames, filenames in os.walk(resolved, followlinks=False):
+            current = Path(directory)
+            dirnames[:] = sorted(
+                name for name in dirnames
+                if name.casefold() not in EXCLUDED_DIRECTORIES and not (current / name).is_symlink()
+            )
+            for filename in sorted(filenames):
+                path = current / filename
+                if path.is_symlink() or not path.is_file() or path.suffix.casefold() not in SOURCE_EXTENSIONS:
+                    continue
+                visited += 1
+                if visited > MAX_DOCUMENTS:
+                    raise RVoidTransformerError(f"project has more than {MAX_DOCUMENTS} source candidates")
+                try:
+                    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                    descriptor = os.open(path, flags)
+                    with os.fdopen(descriptor, "rb") as handle:
+                        details = os.fstat(handle.fileno())
+                        if not stat.S_ISREG(details.st_mode) or not 0 < details.st_size <= MAX_FILE_BYTES:
+                            skipped += 1
+                            continue
+                        if byte_count + details.st_size > MAX_CORPUS_BYTES:
+                            skipped += 1
+                            continue
+                        raw = handle.read(MAX_FILE_BYTES + 1)
+                    if len(raw) != details.st_size:
+                        skipped += 1
+                        continue
+                    source = raw.decode("utf-8")
+                except (OSError, UnicodeError):
+                    skipped += 1
+                    continue
+                if SECRET_PATTERN.search(source):
+                    skipped += 1
+                    continue
+                try:
+                    relative = path.relative_to(resolved).as_posix()
+                except ValueError:
+                    skipped += 1
+                    continue
+                documents.append((relative, source))
+                byte_count += len(raw)
+                if progress is not None and len(documents) % 100 == 0:
+                    progress("scan", len(documents), byte_count, 0.0)
+        if not documents:
+            raise RVoidTransformerError("no eligible, non-secret UTF-8 source files were found")
+        return self.train(documents, steps=steps, learning_rate=learning_rate, progress=progress)
+
+    def generate(
+        self,
+        prompt: str,
+        *,
+        max_new_tokens: int = 2048,
+        temperature: float = 0.8,
+        top_k: int = 32,
+        seed: int = 0,
+    ) -> TransformerGeneration:
+        if not self.trained:
+            raise RVoidTransformerError("RVoid Transformer has no trained checkpoint; train it on a local corpus first")
+        if not isinstance(prompt, str) or len(prompt.encode("utf-8")) > MAX_PROMPT_BYTES:
+            raise RVoidTransformerError(f"prompt must be text up to {MAX_PROMPT_BYTES} UTF-8 bytes")
+        if isinstance(max_new_tokens, bool) or not isinstance(max_new_tokens, int) or not 1 <= max_new_tokens <= MAX_GENERATION_TOKENS:
+            raise RVoidTransformerError(f"max_new_tokens must be in 1..{MAX_GENERATION_TOKENS}")
+        if isinstance(temperature, bool) or not isinstance(temperature, (int, float)) or not math.isfinite(temperature) or not 0.05 <= temperature <= 2.0:
+            raise RVoidTransformerError("temperature must be finite and in 0.05..2.0")
+        if isinstance(top_k, bool) or not isinstance(top_k, int) or not 1 <= top_k <= VOCAB_SIZE:
+            raise RVoidTransformerError(f"top_k must be in 1..{VOCAB_SIZE}")
+        tokens = [BOS, *self.tokenizer.encode(prompt)]
+        if len(tokens) > self.config.max_seq_len:
+            tokens = [BOS, *tokens[-(self.config.max_seq_len - 1):]]
+        rng = random.Random(seed)
+        generated: list[int] = []
+        stopped = False
+        for _ in range(max_new_tokens):
+            context = tokens[-self.config.max_seq_len:]
+            logits, _cache = self._forward(context)
+            row = logits[-1]
+            scaled = [value / float(temperature) for value in row]
+            candidates = sorted(range(EOS + 1), key=lambda token: (-scaled[token], token))[:top_k]
+            candidate_probs = _softmax([scaled[token] for token in candidates])
+            next_token = rng.choices(candidates, weights=candidate_probs, k=1)[0]
+            if next_token == EOS:
+                stopped = True
+                break
+            if next_token == BOS:
+                next_token = 10
+            generated.append(next_token)
+            tokens.append(next_token)
+        return TransformerGeneration(
+            text=self.tokenizer.decode(generated), generated_tokens=len(generated),
+            stopped_on_eos=stopped, model_id=self.model_id,
+        )
+
+    def generate_program(
+        self,
+        specification: str,
+        *,
+        max_new_tokens: int = 4096,
+        temperature: float = 0.7,
+        top_k: int = 32,
+        seed: int = 0,
+    ) -> TransformerGeneration:
+        """Generate a whole Reaper source unit from a task-conditioned local prompt."""
+        clean = " ".join(str(specification).split())
+        if not clean:
+            raise RVoidTransformerError("program specification cannot be empty")
+        prompt = (
+            "# RVoid local Transformer task\n"
+            "# Request: " + clean[:4000] + "\n"
+            "# Generate a complete Reaper program below.\n"
+        )
+        return self.generate(
+            prompt, max_new_tokens=max_new_tokens,
+            temperature=temperature, top_k=top_k, seed=seed,
+        )
+
+    def _parameter_manifest(self) -> list[dict[str, object]]:
+        manifest = []
+        offset = 0
+        for name in sorted(self.parameters):
+            values = self.parameters[name]
+            shape = self.parameter_shapes[name]
+            manifest.append({"name": name, "shape": list(shape), "offset": offset, "count": len(values)})
+            offset += len(values)
+        return manifest
+
+    def _serialized(self) -> tuple[bytes, bytes]:
+        values = []
+        for name in sorted(self.parameters):
+            values.extend(self.parameters[name])
+        try:
+            parameter_bytes = struct.pack("<" + "f" * len(values), *values)
+        except (OverflowError, struct.error) as error:
+            raise RVoidTransformerError(f"checkpoint contains invalid parameters: {error}") from error
+        metadata = {
+            "schema": SCHEMA,
+            "model_id": self.model_id,
+            "tokenizer": TOKENIZER_SCHEMA,
+            "config": self.config.__dict__,
+            "training": {
+                "trained": self.trained,
+                "documents": self.training_documents,
+                "bytes": self.training_bytes,
+                "tokens": self.training_tokens,
+                "steps": self.training_steps,
+                "last_loss": self.last_loss,
+                "sources": self.training_sources[:256],
+            },
+            "parameter_manifest": self._parameter_manifest(),
+        }
+        header = json.dumps(metadata, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        if len(header) > 1_000_000:
+            raise RVoidTransformerError("checkpoint metadata exceeds its size limit")
+        body = MAGIC + struct.pack("<I", len(header)) + header + parameter_bytes
+        digest = hashlib.sha256(body).digest()
+        return body + digest, digest
+
+    def digest(self) -> str:
+        _encoded, digest = self._serialized()
+        return digest.hex()
+
+    def save(self, path: str | Path | None = None) -> Path:
+        if not self.trained:
+            raise RVoidTransformerError("cannot save untrained Transformer weights")
+        target = Path(path) if path is not None else default_transformer_path()
+        if target.is_symlink():
+            raise RVoidTransformerError("refusing to replace a symbolic-link checkpoint")
+        encoded, _digest = self._serialized()
+        if len(encoded) > MAX_CHECKPOINT_BYTES:
+            raise RVoidTransformerError("Transformer checkpoint exceeds its size budget")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        descriptor, temporary_name = tempfile.mkstemp(prefix=target.name + ".", suffix=".tmp", dir=str(target.parent))
+        temporary = Path(temporary_name)
+        try:
+            with os.fdopen(descriptor, "wb") as handle:
+                handle.write(encoded)
+                handle.flush()
+                os.fsync(handle.fileno())
+            try:
+                os.chmod(temporary, 0o600)
+            except OSError:
+                pass
+            temporary.replace(target)
+            try:
+                os.chmod(target, 0o600)
+            except OSError:
+                pass
+        except Exception:
+            temporary.unlink(missing_ok=True)
+            raise
+        return target
+
+    @classmethod
+    def load(cls, path: str | Path) -> "RVoidTransformer":
+        target = Path(path).expanduser()
+        if target.is_symlink() or not target.is_file():
+            raise RVoidTransformerError("checkpoint must be a regular non-symlink file")
+        try:
+            flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+            descriptor = os.open(target, flags)
+            with os.fdopen(descriptor, "rb") as handle:
+                data = handle.read(MAX_CHECKPOINT_BYTES + 1)
+        except OSError as error:
+            raise RVoidTransformerError(f"cannot read Transformer checkpoint: {error}") from error
+        if len(data) > MAX_CHECKPOINT_BYTES or len(data) < 8 + 4 + 32 or not data.startswith(MAGIC):
+            raise RVoidTransformerError("Transformer checkpoint size or magic is invalid")
+        body, digest = data[:-32], data[-32:]
+        if hashlib.sha256(body).digest() != digest:
+            raise RVoidTransformerError("Transformer checkpoint SHA-256 verification failed")
+        header_size = struct.unpack("<I", body[8:12])[0]
+        if not 1 <= header_size <= 1_000_000 or 12 + header_size > len(body):
+            raise RVoidTransformerError("Transformer checkpoint metadata length is invalid")
+        try:
+            metadata = json.loads(body[12:12 + header_size].decode("utf-8"))
+        except (UnicodeError, json.JSONDecodeError, RecursionError) as error:
+            raise RVoidTransformerError(f"Transformer checkpoint metadata is invalid: {error}") from error
+        if not isinstance(metadata, dict) or metadata.get("schema") != SCHEMA or metadata.get("tokenizer") != TOKENIZER_SCHEMA:
+            raise RVoidTransformerError("unsupported Transformer checkpoint schema or tokenizer")
+        model_id = metadata.get("model_id")
+        if not isinstance(model_id, str) or not model_id.strip() or len(model_id) > 128:
+            raise RVoidTransformerError("Transformer checkpoint model identity is invalid")
+        config = TransformerConfig.from_dict(metadata.get("config"))
+        model = cls(config, model_id=model_id, seed=1)
+        manifest = metadata.get("parameter_manifest")
+        if not isinstance(manifest, list) or len(manifest) != len(model.parameters):
+            raise RVoidTransformerError("Transformer parameter manifest is invalid")
+        expected_names = sorted(model.parameters)
+        expected_offset = 0
+        for entry, expected_name in zip(sorted(manifest, key=lambda row: row.get("name", "") if isinstance(row, dict) else ""), expected_names):
+            if not isinstance(entry, dict) or entry.get("name") != expected_name:
+                raise RVoidTransformerError("Transformer parameter manifest name mismatch")
+            shape = entry.get("shape")
+            count = entry.get("count")
+            offset = entry.get("offset")
+            if shape != list(model.parameter_shapes[expected_name]) or count != len(model.parameters[expected_name]) or offset != expected_offset:
+                raise RVoidTransformerError("Transformer parameter manifest shape or offset mismatch")
+            expected_offset += count
+        parameter_bytes = body[12 + header_size:]
+        if len(parameter_bytes) != expected_offset * 4 or expected_offset > MAX_PARAMETER_COUNT:
+            raise RVoidTransformerError("Transformer parameter payload length is invalid")
+        unpacked = struct.unpack("<" + "f" * expected_offset, parameter_bytes)
+        index = 0
+        for name in expected_names:
+            count = len(model.parameters[name])
+            values = list(unpacked[index:index + count])
+            if any(not math.isfinite(value) or abs(value) > 1e6 for value in values):
+                raise RVoidTransformerError("Transformer checkpoint contains non-finite or excessive weights")
+            model.parameters[name] = values
+            index += count
+        training = metadata.get("training")
+        if not isinstance(training, dict) or not isinstance(training.get("trained"), bool):
+            raise RVoidTransformerError("Transformer training metadata is invalid")
+        try:
+            model.training_documents = int(training.get("documents", 0))
+            model.training_bytes = int(training.get("bytes", 0))
+            model.training_tokens = int(training.get("tokens", 0))
+            model.training_steps = int(training.get("steps", 0))
+            model.last_loss = float(training.get("last_loss", 0.0))
+        except (TypeError, ValueError, OverflowError) as error:
+            raise RVoidTransformerError("Transformer training metadata contains invalid values") from error
+        if (
+            not 0 <= model.training_documents <= MAX_DOCUMENTS
+            or not 0 <= model.training_bytes <= MAX_CORPUS_BYTES
+            or not 0 <= model.training_tokens <= MAX_TRAINING_BYTES
+            or not 0 <= model.training_steps <= 20_000
+            or not math.isfinite(model.last_loss)
+            or model.last_loss < 0
+        ):
+            raise RVoidTransformerError("Transformer training statistics exceed bounds")
+        sources = training.get("sources", [])
+        if not isinstance(sources, list) or len(sources) > 256 or any(not isinstance(item, str) or len(item) > 512 for item in sources):
+            raise RVoidTransformerError("Transformer training sources metadata is invalid")
+        model.training_sources = list(sources)
+        model.trained = training["trained"]
+        if not model.trained:
+            raise RVoidTransformerError("Transformer checkpoint has no trained weights")
+        model._sync_numpy_from_lists()
+        return model
+
+
+def train_transformer_project(
+    root: str | Path,
+    *,
+    output_path: str | Path | None = None,
+    steps: int = 100,
+    learning_rate: float = 0.001,
+    config: TransformerConfig | None = None,
+    progress=None,
+) -> tuple[RVoidTransformer, TransformerTrainingReport, Path]:
+    model = RVoidTransformer(config)
+    report = model.train_directory(root, steps=steps, learning_rate=learning_rate, progress=progress)
+    artifact = model.save(output_path)
+    return model, report, artifact
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="reaper-rvoid-transformer", description="Train and run the local RVoid decoder-only Transformer")
+    commands = parser.add_subparsers(dest="command", required=True)
+    info_parser = commands.add_parser("info", help="show local Transformer checkpoint status")
+    info_parser.add_argument("--model", type=Path, default=default_transformer_path())
+    train_parser = commands.add_parser("train", help="train on an explicitly selected local source tree")
+    train_parser.add_argument("--root", type=Path, required=True)
+    train_parser.add_argument("--model", type=Path, default=default_transformer_path())
+    train_parser.add_argument("--steps", type=int, default=100)
+    train_parser.add_argument("--learning-rate", type=float, default=0.001)
+    generate_parser = commands.add_parser("generate", help="generate a complete Reaper program from a request")
+    generate_parser.add_argument("--model", type=Path, default=default_transformer_path())
+    generate_parser.add_argument("--prompt", required=True)
+    generate_parser.add_argument("--max-tokens", type=int, default=4096)
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "info":
+            if args.model.is_file():
+                model = RVoidTransformer.load(args.model)
+                print(json.dumps(model.info(), ensure_ascii=False, indent=2))
+            else:
+                print(json.dumps({"schema": SCHEMA, "trained": False, "checkpoint": str(args.model), "network": False}, ensure_ascii=False, indent=2))
+            return 0
+        if args.command == "train":
+            model, report, artifact = train_transformer_project(
+                args.root, output_path=args.model, steps=args.steps, learning_rate=args.learning_rate
+            )
+            print(json.dumps({"report": report.__dict__, "checkpoint": str(artifact), "model": model.info()}, ensure_ascii=False, indent=2))
+            return 0
+        model = RVoidTransformer.load(args.model)
+        result = model.generate_program(args.prompt, max_new_tokens=args.max_tokens)
+        print(result.text, end="" if result.text.endswith("\n") else "\n")
+        return 0
+    except (OSError, RVoidTransformerError, ValueError) as error:
+        parser.exit(2, f"reaper-rvoid-transformer: {error}\n")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
