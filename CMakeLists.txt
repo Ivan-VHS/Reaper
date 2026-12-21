@@ -67,15 +67,14 @@ else()
     target_compile_options(reaper_ui_extent PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
-# Native classic-game core, isolated from the language compiler and host devices.
-add_library(reaper_retro SHARED src/retro_chip8.c)
-target_include_directories(reaper_retro PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_compile_definitions(reaper_retro PRIVATE REAPER_RETRO_BUILD)
-set_target_properties(reaper_retro PROPERTIES POSITION_INDEPENDENT_CODE ON)
+# Bounded C17 real-time combat simulation kernel for HopeYouRise.
+add_library(reaper_hope_you_rise_combat STATIC src/hope_you_rise_combat.c)
+target_include_directories(reaper_hope_you_rise_combat PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_hope_you_rise_combat PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
-    target_compile_options(reaper_retro PRIVATE /W4)
+    target_compile_options(reaper_hope_you_rise_combat PRIVATE /W4)
 else()
-    target_compile_options(reaper_retro PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    target_compile_options(reaper_hope_you_rise_combat PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
 # Independent C17 leaf modules with explicit public ownership boundaries.
@@ -1115,6 +1114,13 @@ if(REAPER_BUILD_TESTS)
     add_test(NAME native-ui-migration-evidence COMMAND reaper-ui-migration-tests)
 endif()
 
+if(REAPER_BUILD_TESTS)
+    add_executable(reaper-hope-you-rise-combat-tests tests/test_hope_you_rise_combat.c)
+    target_link_libraries(reaper-hope-you-rise-combat-tests PRIVATE reaper_hope_you_rise_combat)
+    reaper_enable_native_test_assertions(reaper-hope-you-rise-combat-tests)
+    add_test(NAME native-hope-you-rise-combat COMMAND reaper-hope-you-rise-combat-tests)
+endif()
+
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
 install(TARGETS reaper_bua reaper_typed_registry ARCHIVE DESTINATION lib)
 install(FILES include/reaper/bua.h include/reaper/bua_core.h DESTINATION include/reaper)
@@ -1127,7 +1133,8 @@ install(TARGETS reaper_ffi_shared
  RUNTIME DESTINATION bin
  ARCHIVE DESTINATION lib
 )
-install(TARGETS reaper_hardware ARCHIVE DESTINATION lib)
+install(TARGETS reaper_hope_you_rise_combat ARCHIVE DESTINATION lib)
+install(FILES include/reaper/hope_you_rise_combat.h DESTINATION include/reaper)
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper2_catalog ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
