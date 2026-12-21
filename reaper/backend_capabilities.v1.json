@@ -1,0 +1,568 @@
+{
+  "schema": "reaper.backend-capabilities.v1",
+  "version": 1,
+  "targets": {
+    "python-reference": {
+      "name": "Python reference runtime",
+      "role": "behavioral reference"
+    },
+    "native-c17": {
+      "name": "Native C17 subset",
+      "role": "partial lowering backend"
+    },
+    "volt15": {
+      "name": "VOLT//15",
+      "role": "intrinsic-gated experimental backend"
+    }
+  },
+  "features": {
+    "frontend.lexer-parser": {
+      "description": "Lexing and parsing of the documented Reaper source slice",
+      "support": {
+        "python-reference": {
+          "status": "implemented",
+          "evidence": [
+            "reaper/lexer.py",
+            "reaper/parser.py",
+            "tests/test_syntax_profiles.py"
+          ]
+        },
+        "native-c17": {
+          "status": "partial",
+          "evidence": [
+            "src/",
+            "tests/test_native_x86_64_backend.c"
+          ]
+        },
+        "volt15": {
+          "status": "partial",
+          "evidence": [
+            "docs/FEATURES.md"
+          ]
+        }
+      }
+    },
+    "runtime.treewalk": {
+      "description": "Python reference execution for the supported language slice",
+      "support": {
+        "python-reference": {
+          "status": "implemented",
+          "evidence": [
+            "reaper/runtime.py",
+            "tests/"
+          ]
+        },
+        "native-c17": {
+          "status": "unsupported",
+          "evidence": []
+        },
+        "volt15": {
+          "status": "unsupported",
+          "evidence": []
+        }
+      }
+    },
+    "compiler.native-c17-limited": {
+      "description": "Checked, limited native C17 lowering path",
+      "support": {
+        "python-reference": {
+          "status": "diagnostic_only",
+          "evidence": [
+            "reaper/native_compiler.py"
+          ]
+        },
+        "native-c17": {
+          "status": "partial",
+          "evidence": [
+            "reaper/native_compiler.py",
+            "docs/COMPILER_PIPELINE_V1.md"
+          ]
+        },
+        "volt15": {
+          "status": "unsupported",
+          "evidence": []
+        }
+      }
+    },
+    "debug.statement-boundary": {
+      "description": "Statement-boundary debugging and local inspection",
+      "support": {
+        "python-reference": {
+          "status": "implemented",
+          "evidence": [
+            "reaper/debugger.py",
+            "reaper/dap.py",
+            "tests/test_dap.py"
+          ]
+        },
+        "native-c17": {
+          "status": "unsupported",
+          "evidence": []
+        },
+        "volt15": {
+          "status": "unsupported",
+          "evidence": []
+        }
+      }
+    },
+    "effects.source-analysis": {
+      "description": "Static direct and transitive effect analysis",
+      "support": {
+        "python-reference": {
+          "status": "partial",
+          "evidence": [
+            "reaper/effects.py",
+            "reaper/platform_v2/effects.py",
+            "tests/test_effects.py"
+          ]
+        },
+        "native-c17": {
+          "status": "unsupported",
+          "evidence": []
+        },
+        "volt15": {
+          "status": "unsupported",
+          "evidence": []
+        }
+      }
+    },
+    "ast.program": {
+      "description": "Canonical AST requirement: ast.program",
+      "support": {
+        "python-reference": {
+          "status": "implemented",
+          "evidence": [
+            "reaper/parser.py",
+            "tests/test_syntax_profiles.py"
+          ]
+        },
+        "native-c17": {
+          "status": "partial",
+          "evidence": [
+            "docs/COMPILER_PIPELINE_V1.md",
+            "reaper/native_compiler.py"
+          ]
+        },
+        "volt15": {
+          "status": "unsupported",
+          "evidence": []
+        }
+      }
+    },
+    "ast.literal": {
+      "description": "Canonical AST requirement: ast.literal",
+      "support": {
+        "python-reference": {
+          "status": "implemented",
+          "evidence": [
+            "reaper/runtime.py",
+            "tests/"
+          ]
+        },
+        "native-c17": {
+          "status": "partial",
+          "evidence": [
+            "docs/COMPILER_PIPELINE_V1.md",
+            "reaper/native_compiler.py"
+          ]
+        },
+        "volt15": {
+          "status": "unsupported",
+          "evidence": []
+        }
+      }
+    },
+    "ast.name": {
+      "description": "Canonical AST requirement: ast.name",
+      "support": {
+        "python-reference": {
+          "status": "implemented",
+          "evidence": [
+            "reaper/runtime.py",
+            "tests/"
+          ]
+        },
+        "native-c17": {
+          "status": "partial",
+          "evidence": [
+            "docs/COMPILER_PIPELINE_V1.md",
+            "reaper/native_compiler.py"
+          ]
+        },
+        "volt15": {
+          "status": "unsupported",
+          "evidence": []
+        }
+      }
+    },
+    "ast.binary": {
+      "description": "Canonical AST requirement: ast.binary",
+      "support": {
+        "python-reference": {
+          "status": "implemented",
+          "evidence": [
+            "reaper/runtime.py",
+            "tests/test_syntax_profiles.py"
+          ]
+        },
+        "native-c17": {
+          "status": "partial",
+          "evidence": [
+            "docs/COMPILER_PIPELINE_V1.md",
+            "reaper/native_compiler.py"
+          ]
+        },
+        "volt15": {
+          "status": "unsupported",
+          "evidence": []
+        }
+      }
+    },
+    "ast.call": {
+      "description": "Canonical AST requirement: ast.call",
+      "support": {
+        "python-reference": {
+          "status": "implemented",
+          "evidence": [
+            "reaper/runtime.py",
+            "tests/"
+          ]
+        },
+        "native-c17": {
+          "status": "partial",
+          "evidence": [
+            "docs/COMPILER_PIPELINE_V1.md",
+            "reaper/native_compiler.py"
+          ]
+        },
+        "volt15": {
+          "status": "unsupported",
+          "evidence": []
+        }
+      }
+    },
+    "ast.declare": {
+      "description": "Canonical AST requirement: ast.declare",
+      "support": {
+        "python-reference": {
+          "status": "implemented",
+          "evidence": [
+            "reaper/parser.py",
+            "reaper/runtime.py"
+          ]
+        },
+        "native-c17": {
+          "status": "partial",
+          "evidence": [
+            "docs/COMPILER_PIPELINE_V1.md",
+            "reaper/native_compiler.py"
+          ]
+        },
+        "volt15": {
+          "status": "unsupported",
+          "evidence": []
+        }
+      }
+    },
+    "ast.change": {
+      "description": "Canonical AST requirement: ast.change",
+      "support": {
+        "python-reference": {
+          "status": "implemented",
+          "evidence": [
+            "reaper/parser.py",
+            "reaper/runtime.py"
+          ]
+        },
+        "native-c17": {
+          "status": "partial",
+          "evidence": [
+            "docs/COMPILER_PIPELINE_V1.md",
+            "reaper/native_compiler.py"
+          ]
+        },
+        "volt15": {
+          "status": "unsupported",
+          "evidence": []
+        }
+      }
+    },
+    "ast.emit": {
+      "description": "Canonical AST requirement: ast.emit",
+      "support": {
+        "python-reference": {
+          "status": "implemented",
+          "evidence": [
+            "reaper/parser.py",
+            "reaper/runtime.py"
+          ]
+        },
+        "native-c17": {
+          "status": "partial",
+          "evidence": [
+            "docs/COMPILER_PIPELINE_V1.md",
+            "reaper/native_compiler.py"
+          ]
+        },
+        "volt15": {
+          "status": "unsupported",
+          "evidence": []
+        }
+      }
+    },
+    "ast.function": {
+      "description": "Canonical AST requirement: ast.function",
+      "support": {
+        "python-reference": {
+          "status": "implemented",
+          "evidence": [
+            "reaper/parser.py",
+            "reaper/runtime.py"
+          ]
+        },
+        "native-c17": {
+          "status": "partial",
+          "evidence": [
+            "docs/COMPILER_PIPELINE_V1.md",
+            "reaper/native_compiler.py"
+          ]
+        },
+        "volt15": {
+          "status": "unsupported",
+          "evidence": []
+        }
+      }
+    },
+    "ast.when": {
+      "description": "Canonical AST requirement: ast.when",
+      "support": {
+        "python-reference": {
+          "status": "implemented",
+          "evidence": [
+            "reaper/parser.py",
+            "reaper/runtime.py"
+          ]
+        },
+        "native-c17": {
+          "status": "partial",
+          "evidence": [
+            "docs/COMPILER_PIPELINE_V1.md",
+            "reaper/native_compiler.py"
+          ]
+        },
+        "volt15": {
+          "status": "unsupported",
+          "evidence": []
+        }
+      }
+    },
+    "ast.loop": {
+      "description": "Canonical AST requirement: ast.loop",
+      "support": {
+        "python-reference": {
+          "status": "implemented",
+          "evidence": [
+            "reaper/parser.py",
+            "reaper/runtime.py"
+          ]
+        },
+        "native-c17": {
+          "status": "partial",
+          "evidence": [
+            "docs/COMPILER_PIPELINE_V1.md",
+            "reaper/native_compiler.py"
+          ]
+        },
+        "volt15": {
+          "status": "unsupported",
+          "evidence": []
+        }
+      }
+    },
+    "ast.each": {
+      "description": "Canonical AST requirement: ast.each",
+      "support": {
+        "python-reference": {
+          "status": "implemented",
+          "evidence": [
+            "reaper/parser.py",
+            "reaper/runtime.py"
+          ]
+        },
+        "native-c17": {
+          "status": "partial",
+          "evidence": [
+            "docs/COMPILER_PIPELINE_V1.md",
+            "reaper/native_compiler.py"
+          ]
+        },
+        "volt15": {
+          "status": "unsupported",
+          "evidence": []
+        }
+      }
+    },
+    "ast.list": {
+      "description": "Canonical AST requirement: ast.list",
+      "support": {
+        "python-reference": {
+          "status": "implemented",
+          "evidence": [
+            "reaper/parser.py",
+            "reaper/runtime.py"
+          ]
+        },
+        "native-c17": {
+          "status": "partial",
+          "evidence": [
+            "docs/COMPILER_PIPELINE_V1.md",
+            "reaper/native_compiler.py"
+          ]
+        },
+        "volt15": {
+          "status": "unsupported",
+          "evidence": []
+        }
+      }
+    },
+    "ast.map": {
+      "description": "Canonical AST requirement: ast.map",
+      "support": {
+        "python-reference": {
+          "status": "implemented",
+          "evidence": [
+            "reaper/parser.py",
+            "reaper/runtime.py"
+          ]
+        },
+        "native-c17": {
+          "status": "partial",
+          "evidence": [
+            "docs/COMPILER_PIPELINE_V1.md",
+            "reaper/native_compiler.py"
+          ]
+        },
+        "volt15": {
+          "status": "unsupported",
+          "evidence": []
+        }
+      }
+    },
+    "ast.index": {
+      "description": "Canonical AST requirement: ast.index",
+      "support": {
+        "python-reference": {
+          "status": "implemented",
+          "evidence": [
+            "reaper/parser.py",
+            "reaper/runtime.py"
+          ]
+        },
+        "native-c17": {
+          "status": "partial",
+          "evidence": [
+            "docs/COMPILER_PIPELINE_V1.md",
+            "reaper/native_compiler.py"
+          ]
+        },
+        "volt15": {
+          "status": "unsupported",
+          "evidence": []
+        }
+      }
+    },
+    "ast.member": {
+      "description": "Canonical AST requirement: ast.member",
+      "support": {
+        "python-reference": {
+          "status": "implemented",
+          "evidence": [
+            "reaper/parser.py",
+            "reaper/runtime.py"
+          ]
+        },
+        "native-c17": {
+          "status": "partial",
+          "evidence": [
+            "docs/COMPILER_PIPELINE_V1.md",
+            "reaper/native_compiler.py"
+          ]
+        },
+        "volt15": {
+          "status": "unsupported",
+          "evidence": []
+        }
+      }
+    },
+    "ast.expression": {
+      "description": "Canonical AST requirement: ast.expression",
+      "support": {
+        "python-reference": {
+          "status": "implemented",
+          "evidence": [
+            "reaper/parser.py",
+            "reaper/runtime.py"
+          ]
+        },
+        "native-c17": {
+          "status": "partial",
+          "evidence": [
+            "docs/COMPILER_PIPELINE_V1.md",
+            "reaper/native_compiler.py"
+          ]
+        },
+        "volt15": {
+          "status": "unsupported",
+          "evidence": []
+        }
+      }
+    },
+    "ast.block": {
+      "description": "Canonical AST requirement: ast.block",
+      "support": {
+        "python-reference": {
+          "status": "implemented",
+          "evidence": [
+            "reaper/parser.py",
+            "reaper/runtime.py"
+          ]
+        },
+        "native-c17": {
+          "status": "partial",
+          "evidence": [
+            "docs/COMPILER_PIPELINE_V1.md",
+            "reaper/native_compiler.py"
+          ]
+        },
+        "volt15": {
+          "status": "unsupported",
+          "evidence": []
+        }
+      }
+    },
+    "operator.::": {
+      "description": "Canonical AST requirement: operator.::",
+      "support": {
+        "python-reference": {
+          "status": "implemented",
+          "evidence": [
+            "reaper/parser.py",
+            "reaper/runtime.py",
+            "tests/test_syntax_profiles.py"
+          ]
+        },
+        "native-c17": {
+          "status": "partial",
+          "evidence": [
+            "docs/COMPILER_PIPELINE_V1.md",
+            "reaper/native_compiler.py"
+          ]
+        },
+        "volt15": {
+          "status": "unsupported",
+          "evidence": []
+        }
+      }
+    }
+  }
+}

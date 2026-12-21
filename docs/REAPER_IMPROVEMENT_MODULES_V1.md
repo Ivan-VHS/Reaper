@@ -1,11 +1,24 @@
 # Reaper Improvement Modules — Implementation Plan v1
 
 **Reviewed:** 2026-12-21  
-**Status:** Planned / evidence-gated  
+**Status:** Source and targeted tests committed on the implementation branch; full CI and release qualification pending  
 **Repository baseline:** `main`  
 **Scope:** the five Reaper proposals `RPR-01` through `RPR-05`
 
-This document turns the five imported Reaper improvements into a dependency-ordered implementation plan. It is an implementation specification, not a claim that the proposed runtime behavior has already shipped. Production work must follow the repository's evidence-first improvement review and the status rules in `docs/IMPLEMENTATION_ROADMAP.md`.
+This document is the audit and acceptance specification for the five imported Reaper improvements. The implementation branch now contains the corresponding Python modules, runtime/DAP hooks, registry, CLI surfaces and focused tests. A source commit is not a release claim: full CI, make verify-all, native parity and release qualification remain separate gates. Production changes must follow the evidence-first improvement review and the status rules in docs/IMPLEMENTATION_ROADMAP.md.
+
+## Implementation snapshot — 2026-12-21
+
+| Module | Current branch implementation | Verification boundary |
+|---|---|---|
+| M01 — Backend Conformance Gate | Versioned feature × backend registry, AST feature extraction, strict compatibility decision, optional evidence-path validation and CLI | Python reference claims are evidence-linked. Native C17/VOLT//15 partial or unsupported states fail closed in strict mode. |
+| M02 — Diagnostic Contract | Family-aware code validation, severity/stage/span validation, duplicate/retired-ID checks and active-catalogue audit helper | Existing stable namespaced identifiers are preserved. |
+| M03 — Pure Effect Policy | Existing platform effect inference plus direct builtin contracts, strict unknown/dynamic-call rejection and import-effect summary gate | Unresolved imports and dynamic host calls are rejected. This is static policy, not a host sandbox. |
+| M04 — Profile Converter | Token-span renderer, preferred .ka aliases, target parse and canonical AST fingerprint verification; CLI refuses overwrite by default | Exact keyword tokens change; comments, strings and non-keyword text are preserved. |
+| M05 — Pipeline Trace / DAP | Optional interpreter observer around the already-executed :: stage, bounded redacting buffer and read-only DAP request | Instrumented Python tree-walk path only. VM/native event parity is not claimed. |
+| M06 — CI and release gate | Focused contract workflow runs targeted suites and the existing make verify-all gate | Workflow must pass before any status is promoted to release-qualified. |
+
+The branch implementation is not a merged release. The targeted local module tests passed during preparation; one full-frontend conversion test is intended to run in the repository CI environment. The full repository test suite has not been run in this environment.
 
 ## 1. Audit and deduplication decisions
 

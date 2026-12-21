@@ -161,6 +161,7 @@ class DebugSession:
             except DebuggerStopped:
                 self.event("exited", {"exitCode": 0})
             except Exception as error:
+                self.pipeline_trace.clear()
                 self.event("output", {"category": "stderr", "output": f"REAPER debug: {error}\n"})
                 self.event("exited", {"exitCode": 1})
             finally:

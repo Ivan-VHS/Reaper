@@ -189,6 +189,9 @@ The integrated Reaper build also exposes `reaper_hope_you_rise_combat` and `reap
 
 ## Documentation and contribution
 
+- [Reaper 2027 Language Quality Standard](docs/REAPER_2027_LANGUAGE_STANDARD.md) — 300 evidence-tracked qualities and six acceptance gates.
+
+- [Reaper Improvement Modules v1](docs/REAPER_IMPROVEMENT_MODULES_V1.md) — backend conformance gate, diagnostic contracts, pure effects, .rpr/.ka conversion and bounded DAP pipeline trace.
 - [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
 - [Feature matrix](docs/FEATURES.md)
 - [300-component language surface](docs/LANGUAGE_SURFACE_300_V1.md)
