@@ -1,0 +1,13 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "autoforge-ecosystem-registry-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "non-code",
+  "primary_workstream": "domain-integration-engineering",
+  "primary_language": "json",
+  "selected_languages": [
+    "json",
+    "yaml"
+  ],
+  "rationale": "Restore the missing AutoForge registry and profile contracts, then validate all eight repository bindings in read-only CI."
+}

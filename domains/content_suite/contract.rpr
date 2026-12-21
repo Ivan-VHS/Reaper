@@ -1,0 +1,196 @@
+# Offline Content Suite: five Reaper-governed application contracts v1.
+# This catalog defines product boundaries and parity scope; it does not claim engine completion.
+
+export make CONTENT_SUITE_SCHEMA := "reaper.content-suite/v1"
+export make CONTENT_SUITE_VERSION := 1
+export make CONTENT_SUITE_APP_COUNT := 5
+
+export make CONTENT_SUITE_APP_IDS := [
+    "publish", "visual", "audio", "motion", "foundry"
+]
+
+export make CONTENT_SUITE_OWNERS := [
+    "reaper+external-engines",
+    "ventusample",
+    "reaper+dak"
+]
+
+export make CONTENT_SUITE_MATURITY := [
+    "planned", "partial", "implemented"
+]
+
+export make CONTENT_SUITE_INTEGRATION_POLICIES := [
+    "local-tool-adapters-required",
+    "offline-engine-adapters-required",
+    "federation-reconciliation-required",
+    "media-engine-adapters-required",
+    "os-capability-adapters-required"
+]
+
+# Record layout:
+# [app_id, display_name, domain_owner, maturity, integration_policy, feature_ids, replacement_targets]
+export craft content_suite_catalog() {
+    yield [
+        [
+            "publish", "Publishing and Typography",
+            "reaper+external-engines", "planned",
+            "local-tool-adapters-required",
+            [
+                "font-authoring", "word-processing", "desktop-publishing",
+                "scientific-typesetting", "markdown-knowledge", "text-editing",
+                "document-conversion"
+            ],
+            [
+                "FontForge", "BirdFont", "Glyphr Studio (Desktop Version)",
+                "Typeface.js", "OpenType.js", "LibreOffice Writer",
+                "Scribus", "LaTeX (TeX Live / MiKTeX)", "Obsidian",
+                "Vim", "Emacs", "Pandoc"
+            ]
+        ],
+        [
+            "visual", "Graphics and 3D",
+            "reaper+external-engines", "planned",
+            "offline-engine-adapters-required",
+            [
+                "raster-editing", "digital-painting", "raw-photo-processing",
+                "vector-illustration", "diagramming", "3d-modeling-rendering",
+                "parametric-cad"
+            ],
+            [
+                "GIMP", "Krita", "Darktable", "RawTherapee",
+                "Inkscape", "Graphviz", "Dia", "Blender",
+                "FreeCAD", "OpenSCAD"
+            ]
+        ],
+        [
+            "audio", "Audio Production",
+            "ventusample", "planned",
+            "federation-reconciliation-required",
+            [
+                "audio-editing", "multitrack-daw", "electronic-music-production",
+                "music-notation", "visual-dsp", "algorithmic-synthesis",
+                "audio-plugin-hosting"
+            ],
+            [
+                "Audacity", "Ardour", "LMMS", "MuseScore",
+                "Pure Data (Pd)", "SuperCollider", "LADSPA/LV2 plugins"
+            ]
+        ],
+        [
+            "motion", "Video, Animation and VFX",
+            "reaper+external-engines", "planned",
+            "media-engine-adapters-required",
+            [
+                "nonlinear-editing", "multicamera-editing", "color-grading-vfx",
+                "node-compositing", "2d-vector-animation",
+                "frame-by-frame-animation", "3d-animation", "media-transcoding"
+            ],
+            [
+                "DaVinci Resolve (Free)", "Kdenlive", "Shotcut",
+                "Olive Video Editor", "Blender (Animation and Compositing)",
+                "Synfig Studio", "OpenToonz", "Natron", "FFmpeg"
+            ]
+        ],
+        [
+            "foundry", "Development, Knowledge and Utilities",
+            "reaper+dak", "planned",
+            "os-capability-adapters-required",
+            [
+                "ide-debugging-version-control", "local-web-stack",
+                "embedded-database", "containerized-services",
+                "static-site-generation", "offline-knowledge",
+                "spaced-repetition", "file-management-archiving",
+                "format-conversion", "encryption-passwords"
+            ],
+            [
+                "VS Code (Portable)", "IntelliJ IDEA Community",
+                "PyCharm Community", "CLion", "Sublime Text",
+                "XAMPP", "Laragon", "SQLite", "Docker Desktop",
+                "Hugo", "Jekyll", "Eleventy", "Kiwix", "Zeal", "Dash",
+                "Anki", "7-Zip", "Total Commander", "Double Commander",
+                "VeraCrypt", "KeePassXC"
+            ]
+        ]
+    ]
+}
+
+export craft content_suite_app_valid(app) {
+    when kind(app) != "list" or size(app) != 7 {
+        yield false
+    }
+    when kind(app[0]) != "text" or not contains(CONTENT_SUITE_APP_IDS, app[0]) {
+        yield false
+    }
+    when kind(app[1]) != "text" or size(app[1]) == 0 {
+        yield false
+    }
+    when kind(app[2]) != "text" or not contains(CONTENT_SUITE_OWNERS, app[2]) {
+        yield false
+    }
+    when kind(app[3]) != "text" or not contains(CONTENT_SUITE_MATURITY, app[3]) {
+        yield false
+    }
+    when kind(app[4]) != "text" or not contains(CONTENT_SUITE_INTEGRATION_POLICIES, app[4]) {
+        yield false
+    }
+    when kind(app[5]) != "list" or size(app[5]) < 1 or size(app[5]) > 16 {
+        yield false
+    }
+    when kind(app[6]) != "list" or size(app[6]) < 1 or size(app[6]) > 32 {
+        yield false
+    }
+    each feature in app[5] {
+        when kind(feature) != "text" or size(feature) == 0 {
+            yield false
+        }
+    }
+    each target in app[6] {
+        when kind(target) != "text" or size(target) == 0 {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft content_suite_records_valid(records) {
+    when kind(records) != "list" or size(records) != CONTENT_SUITE_APP_COUNT {
+        yield false
+    }
+    vary ids := []
+    each record in records {
+        when not content_suite_app_valid(record) {
+            yield false
+        }
+        change ids := push(ids, record[0])
+    }
+    when size(unique(ids)) != CONTENT_SUITE_APP_COUNT {
+        yield false
+    }
+    when not contains(ids, "publish") or not contains(ids, "visual") or
+         not contains(ids, "audio") or not contains(ids, "motion") or
+         not contains(ids, "foundry") {
+        yield false
+    }
+    yield true
+}
+
+export craft content_suite_find(app_id) {
+    each record in content_suite_catalog() {
+        when record[0] == app_id {
+            yield record
+        }
+    }
+    yield nothing
+}
+
+export craft content_suite_catalog_valid() {
+    make records := content_suite_catalog()
+    when not content_suite_records_valid(records) {
+        yield false
+    }
+    when content_suite_find("audio")[2] != "ventusample" or
+         content_suite_find("audio")[4] != "federation-reconciliation-required" {
+        yield false
+    }
+    yield true
+}

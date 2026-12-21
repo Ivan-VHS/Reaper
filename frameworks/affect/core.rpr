@@ -1,0 +1,447 @@
+# AFFECT v1 — deterministic expressive-state language extension.
+# Reference-runtime Reaper source; no psychological diagnosis or inference.
+#
+# State:
+# [schema, label, valence[-1..1], arousal[0..1], dominance[-1..1],
+#  intensity[0..1], sensitivity[0..1]]
+#
+# Modifier:
+# [schema, label, valence_delta[-2..2], arousal_delta[-1..1],
+#  dominance_delta[-2..2], intensity_delta[-1..1], sensitivity_delta[-1..1]]
+#
+# Stimulus:
+# [valence_delta[-1..1], arousal_delta[-1..1], salience[0..1]]
+#
+# Public results:
+# ["ok", payload]
+# ["err", ["reaper.affect.diagnostic.v1", code, message]]
+
+export make API_VERSION := "1.0.0"
+export make STATE_SCHEMA := "reaper.affect.state.v1"
+export make MODIFIER_SCHEMA := "reaper.affect.modifier.v1"
+export make EXPRESSION_SCHEMA := "reaper.affect.expression.v1"
+export make DELTA_SCHEMA := "reaper.affect.delta.v1"
+export make DIAGNOSTIC_SCHEMA := "reaper.affect.diagnostic.v1"
+
+export craft success(payload) {
+    yield ["ok", payload]
+}
+
+export craft failure(code, message) {
+    yield ["err", [DIAGNOSTIC_SCHEMA, code, message]]
+}
+
+craft valid_label(value) {
+    when kind(value) != "text" {
+        yield false
+    }
+    when size(trim(value)) == 0 {
+        yield false
+    }
+    yield true
+}
+
+craft bounded_number(value, lower, upper) {
+    when kind(value) != "number" {
+        yield false
+    }
+    # NaN is the only number that is not equal to itself.
+    when value != value {
+        yield false
+    }
+    when value < lower or value > upper {
+        yield false
+    }
+    yield true
+}
+
+craft clamp_signed(value) {
+    when value < -1.0 {
+        yield -1.0
+    }
+    when value > 1.0 {
+        yield 1.0
+    }
+    yield value
+}
+
+craft clamp_unit(value) {
+    when value < 0.0 {
+        yield 0.0
+    }
+    when value > 1.0 {
+        yield 1.0
+    }
+    yield value
+}
+
+craft interpolate(left, right, amount) {
+    yield left + ((right - left) * amount)
+}
+
+craft absolute(value) {
+    when value < 0.0 {
+        yield 0.0 - value
+    }
+    yield value
+}
+
+export craft validate_state(value) {
+    when kind(value) != "list" {
+        yield failure("AFF-E001", "state must be a list")
+    }
+    when size(value) != 7 {
+        yield failure("AFF-E002", "state must contain exactly 7 fields")
+    }
+    when value[0] != STATE_SCHEMA {
+        yield failure("AFF-E003", "unsupported affect state schema")
+    }
+    when not valid_label(value[1]) {
+        yield failure("AFF-E004", "state label must be non-empty text")
+    }
+    when not bounded_number(value[2], -1.0, 1.0) {
+        yield failure("AFF-E005", "valence must be a finite number in [-1, 1]")
+    }
+    when not bounded_number(value[3], 0.0, 1.0) {
+        yield failure("AFF-E006", "arousal must be a finite number in [0, 1]")
+    }
+    when not bounded_number(value[4], -1.0, 1.0) {
+        yield failure("AFF-E007", "dominance must be a finite number in [-1, 1]")
+    }
+    when not bounded_number(value[5], 0.0, 1.0) {
+        yield failure("AFF-E008", "intensity must be a finite number in [0, 1]")
+    }
+    when not bounded_number(value[6], 0.0, 1.0) {
+        yield failure("AFF-E009", "sensitivity must be a finite number in [0, 1]")
+    }
+    yield success(value)
+}
+
+export craft state(label, valence, arousal, dominance, intensity, sensitivity) {
+    make candidate := [
+        STATE_SCHEMA,
+        label,
+        valence,
+        arousal,
+        dominance,
+        intensity,
+        sensitivity
+    ]
+    yield validate_state(candidate)
+}
+
+export craft validate_modifier(value) {
+    when kind(value) != "list" {
+        yield failure("AFF-E020", "modifier must be a list")
+    }
+    when size(value) != 7 {
+        yield failure("AFF-E021", "modifier must contain exactly 7 fields")
+    }
+    when value[0] != MODIFIER_SCHEMA {
+        yield failure("AFF-E022", "unsupported affect modifier schema")
+    }
+    when not valid_label(value[1]) {
+        yield failure("AFF-E023", "modifier label must be non-empty text")
+    }
+    when not bounded_number(value[2], -2.0, 2.0) {
+        yield failure("AFF-E024", "valence delta must be in [-2, 2]")
+    }
+    when not bounded_number(value[3], -1.0, 1.0) {
+        yield failure("AFF-E025", "arousal delta must be in [-1, 1]")
+    }
+    when not bounded_number(value[4], -2.0, 2.0) {
+        yield failure("AFF-E026", "dominance delta must be in [-2, 2]")
+    }
+    when not bounded_number(value[5], -1.0, 1.0) {
+        yield failure("AFF-E027", "intensity delta must be in [-1, 1]")
+    }
+    when not bounded_number(value[6], -1.0, 1.0) {
+        yield failure("AFF-E028", "sensitivity delta must be in [-1, 1]")
+    }
+    yield success(value)
+}
+
+export craft modifier(label, valence_delta, arousal_delta, dominance_delta, intensity_delta, sensitivity_delta) {
+    make candidate := [
+        MODIFIER_SCHEMA,
+        label,
+        valence_delta,
+        arousal_delta,
+        dominance_delta,
+        intensity_delta,
+        sensitivity_delta
+    ]
+    yield validate_modifier(candidate)
+}
+
+export craft apply_modifier(source_state, change_set, strength) {
+    make checked_state := validate_state(source_state)
+    when checked_state[0] == "err" {
+        yield checked_state
+    }
+
+    make checked_modifier := validate_modifier(change_set)
+    when checked_modifier[0] == "err" {
+        yield checked_modifier
+    }
+
+    when not bounded_number(strength, 0.0, 1.0) {
+        yield failure("AFF-E030", "modifier strength must be in [0, 1]")
+    }
+
+    make adjusted := [
+        STATE_SCHEMA,
+        source_state[1],
+        clamp_signed(source_state[2] + change_set[2] * strength),
+        clamp_unit(source_state[3] + change_set[3] * strength),
+        clamp_signed(source_state[4] + change_set[4] * strength),
+        clamp_unit(source_state[5] + change_set[5] * strength),
+        clamp_unit(source_state[6] + change_set[6] * strength)
+    ]
+    yield success(adjusted)
+}
+
+export craft regulate(source_state, target_arousal, target_intensity, strength) {
+    make checked_state := validate_state(source_state)
+    when checked_state[0] == "err" {
+        yield checked_state
+    }
+    when not bounded_number(target_arousal, 0.0, 1.0) {
+        yield failure("AFF-E040", "target arousal must be in [0, 1]")
+    }
+    when not bounded_number(target_intensity, 0.0, 1.0) {
+        yield failure("AFF-E041", "target intensity must be in [0, 1]")
+    }
+    when not bounded_number(strength, 0.0, 1.0) {
+        yield failure("AFF-E042", "regulation strength must be in [0, 1]")
+    }
+
+    yield success([
+        STATE_SCHEMA,
+        source_state[1],
+        source_state[2],
+        interpolate(source_state[3], target_arousal, strength),
+        source_state[4],
+        interpolate(source_state[5], target_intensity, strength),
+        source_state[6]
+    ])
+}
+
+export craft tune_sensitivity(source_state, target_sensitivity, strength) {
+    make checked_state := validate_state(source_state)
+    when checked_state[0] == "err" {
+        yield checked_state
+    }
+    when not bounded_number(target_sensitivity, 0.0, 1.0) {
+        yield failure("AFF-E050", "target sensitivity must be in [0, 1]")
+    }
+    when not bounded_number(strength, 0.0, 1.0) {
+        yield failure("AFF-E051", "tuning strength must be in [0, 1]")
+    }
+
+    yield success([
+        STATE_SCHEMA,
+        source_state[1],
+        source_state[2],
+        source_state[3],
+        source_state[4],
+        source_state[5],
+        interpolate(source_state[6], target_sensitivity, strength)
+    ])
+}
+
+export craft transition(from_state, to_state, progress) {
+    make checked_from := validate_state(from_state)
+    when checked_from[0] == "err" {
+        yield checked_from
+    }
+    make checked_to := validate_state(to_state)
+    when checked_to[0] == "err" {
+        yield checked_to
+    }
+    when not bounded_number(progress, 0.0, 1.0) {
+        yield failure("AFF-E060", "transition progress must be in [0, 1]")
+    }
+
+    yield success([
+        STATE_SCHEMA,
+        from_state[1] ++ "->" ++ to_state[1],
+        interpolate(from_state[2], to_state[2], progress),
+        interpolate(from_state[3], to_state[3], progress),
+        interpolate(from_state[4], to_state[4], progress),
+        interpolate(from_state[5], to_state[5], progress),
+        interpolate(from_state[6], to_state[6], progress)
+    ])
+}
+
+export craft blend_states(left_state, right_state, ratio) {
+    yield transition(left_state, right_state, ratio)
+}
+
+export craft validate_stimulus(stimulus) {
+    when kind(stimulus) != "list" {
+        yield failure("AFF-E070", "stimulus must be a three-field list")
+    }
+    when size(stimulus) != 3 {
+        yield failure("AFF-E071", "stimulus must contain valence delta, arousal delta, and salience")
+    }
+    when not bounded_number(stimulus[0], -1.0, 1.0) {
+        yield failure("AFF-E072", "stimulus valence delta must be in [-1, 1]")
+    }
+    when not bounded_number(stimulus[1], -1.0, 1.0) {
+        yield failure("AFF-E073", "stimulus arousal delta must be in [-1, 1]")
+    }
+    when not bounded_number(stimulus[2], 0.0, 1.0) {
+        yield failure("AFF-E074", "stimulus salience must be in [0, 1]")
+    }
+    yield success(stimulus)
+}
+
+export craft respond(source_state, stimulus) {
+    make checked_state := validate_state(source_state)
+    when checked_state[0] == "err" {
+        yield checked_state
+    }
+    make checked_stimulus := validate_stimulus(stimulus)
+    when checked_stimulus[0] == "err" {
+        yield checked_stimulus
+    }
+
+    # Sensitivity gates the response; salience scales the same explicit input.
+    make gain := source_state[6] * stimulus[2]
+    make valence := clamp_signed(source_state[2] + stimulus[0] * gain * 0.25)
+    make arousal := clamp_unit(source_state[3] + stimulus[1] * gain * 0.35)
+    make intensity := clamp_unit(source_state[5] + stimulus[2] * gain * 0.25)
+
+    yield success([
+        STATE_SCHEMA,
+        source_state[1],
+        valence,
+        arousal,
+        source_state[4],
+        intensity,
+        source_state[6]
+    ])
+}
+
+craft tone_name(source_state) {
+    when source_state[2] >= 0.35 and source_state[3] >= 0.65 {
+        yield "uplifted"
+    }
+    when source_state[2] >= 0.35 and source_state[3] < 0.65 {
+        yield "warm"
+    }
+    when source_state[2] <= -0.35 and source_state[3] >= 0.65 {
+        yield "tense"
+    }
+    when source_state[2] <= -0.35 and source_state[3] < 0.65 {
+        yield "somber"
+    }
+    when source_state[3] >= 0.70 {
+        yield "alert"
+    }
+    when source_state[3] <= 0.25 {
+        yield "calm"
+    }
+    yield "balanced"
+}
+
+export craft classify_tone(source_state) {
+    make checked_state := validate_state(source_state)
+    when checked_state[0] == "err" {
+        yield checked_state
+    }
+    yield success(tone_name(source_state))
+}
+
+export craft expression_profile(source_state) {
+    make checked_state := validate_state(source_state)
+    when checked_state[0] == "err" {
+        yield checked_state
+    }
+
+    vary pace := "steady"
+    when source_state[3] >= 0.70 {
+        change pace := "brisk"
+    }
+    when source_state[3] <= 0.25 {
+        change pace := "slow"
+    }
+
+    vary emphasis := "balanced"
+    when source_state[5] >= 0.70 {
+        change emphasis := "strong"
+    }
+    when source_state[5] <= 0.25 {
+        change emphasis := "soft"
+    }
+
+    vary stance := "balanced"
+    when source_state[4] >= 0.40 {
+        change stance := "direct"
+    }
+    when source_state[4] <= -0.40 {
+        change stance := "gentle"
+    }
+
+    vary warmth := "neutral"
+    when source_state[2] >= 0.40 {
+        change warmth := "warm"
+    }
+    when source_state[2] <= -0.40 {
+        change warmth := "reserved"
+    }
+
+    vary attention := "standard"
+    when source_state[6] >= 0.70 {
+        change attention := "attentive"
+    }
+    when source_state[6] <= 0.25 {
+        change attention := "low"
+    }
+
+    yield success([
+        EXPRESSION_SCHEMA,
+        tone_name(source_state),
+        pace,
+        emphasis,
+        stance,
+        warmth,
+        attention
+    ])
+}
+
+export craft compare_states(left_state, right_state) {
+    make checked_left := validate_state(left_state)
+    when checked_left[0] == "err" {
+        yield checked_left
+    }
+    make checked_right := validate_state(right_state)
+    when checked_right[0] == "err" {
+        yield checked_right
+    }
+
+    make valence_delta := right_state[2] - left_state[2]
+    make arousal_delta := right_state[3] - left_state[3]
+    make dominance_delta := right_state[4] - left_state[4]
+    make intensity_delta := right_state[5] - left_state[5]
+    make sensitivity_delta := right_state[6] - left_state[6]
+
+    make distance := (
+        (absolute(valence_delta) / 2.0) +
+        absolute(arousal_delta) +
+        (absolute(dominance_delta) / 2.0) +
+        absolute(intensity_delta) +
+        absolute(sensitivity_delta)
+    ) / 5.0
+
+    yield success([
+        DELTA_SCHEMA,
+        valence_delta,
+        arousal_delta,
+        dominance_delta,
+        intensity_delta,
+        sensitivity_delta,
+        distance
+    ])
+}

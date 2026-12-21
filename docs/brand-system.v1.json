@@ -1,0 +1,176 @@
+{
+  "schema": "ivhs.brand-system.v1",
+  "version": "1.0.0",
+  "project": "Reaper",
+  "repository": "Ivan-VHS/Reaper",
+  "identity": {
+    "publicName": "Reaper",
+    "descriptor": "Systems programming language and local developer toolchain",
+    "tagline": "Systems programming with a language of its own.",
+    "essence": "Explicit intent, inspectable semantics and a traceable execution path.",
+    "personality": [
+      "direct",
+      "precise",
+      "independent",
+      "composable",
+      "technically candid"
+    ],
+    "audiences": [
+      "systems and embedded developers",
+      "compiler and language-tooling researchers",
+      "tool and application builders"
+    ],
+    "symbolConcept": "A semantic branch: a source path forks into syntax, diagnostics and execution evidence, then resolves at a checked terminal node.",
+    "lockup": {
+      "primary": "symbol + Reaper wordmark + Systems language descriptor",
+      "minimumSymbolPx": 24,
+      "minimumLockupWidthPx": 160,
+      "clearSpace": "one branch-node diameter"
+    }
+  },
+  "palette": {
+    "dark": {
+      "canvas": "#0D1117",
+      "surface": "#151C24",
+      "elevated": "#1D2732",
+      "text": "#F3F5F7",
+      "secondary": "#CED7E0",
+      "muted": "#AAB6C2",
+      "border": "#344453",
+      "brand": "#B9E46D",
+      "onBrand": "#182012",
+      "brandSubtle": "#29361C",
+      "accent": "#9290FF",
+      "success": "#76C79F",
+      "warning": "#E9B46B",
+      "danger": "#E17878",
+      "info": "#82BCE0",
+      "focus": "#D1F59B"
+    },
+    "light": {
+      "canvas": "#F3F5F2",
+      "surface": "#FFFFFF",
+      "elevated": "#FFFFFF",
+      "text": "#202B25",
+      "secondary": "#3C4A42",
+      "muted": "#66746B",
+      "border": "#D5DED6",
+      "brand": "#486D1C",
+      "onBrand": "#FFFFFF",
+      "brandSubtle": "#E9F1D8",
+      "accent": "#4F4AA8",
+      "success": "#286B4D",
+      "warning": "#87520C",
+      "danger": "#A43E46",
+      "info": "#246D9D",
+      "focus": "#486D1C"
+    }
+  },
+  "typography": {
+    "ui": [
+      "Inter",
+      "Segoe UI",
+      "Arial",
+      "sans-serif"
+    ],
+    "display": [
+      "Space Grotesk",
+      "Inter",
+      "Segoe UI",
+      "sans-serif"
+    ],
+    "code": [
+      "JetBrains Mono",
+      "Cascadia Code",
+      "Consolas",
+      "monospace"
+    ],
+    "scalePx": {
+      "caption": 12,
+      "small": 14,
+      "body": 16,
+      "lead": 18,
+      "h3": 20,
+      "h2": 26,
+      "h1": 36,
+      "display": 48
+    }
+  },
+  "geometry": {
+    "spacingBasePx": 4,
+    "spacingScalePx": [
+      4,
+      8,
+      12,
+      16,
+      24,
+      32,
+      48,
+      64
+    ],
+    "radiusPx": {
+      "control": 8,
+      "card": 12,
+      "panel": 16
+    },
+    "minimumTargetPx": 44,
+    "focusRingPx": 2
+  },
+  "accessibility": {
+    "normalTextContrast": 4.5,
+    "largeTextContrast": 3,
+    "focusContrast": 3,
+    "colorAloneNeverEncodesStatus": true,
+    "keyboardRequired": true,
+    "dpiAndTextScaling": true,
+    "reducedMotion": "disable-nonessential"
+  },
+  "motion": {
+    "feedbackMs": [
+      80,
+      140
+    ],
+    "panelMs": [
+      160,
+      240
+    ],
+    "contextMs": [
+      260,
+      360
+    ],
+    "animateLayoutDimensions": false,
+    "perpetualMotion": false
+  },
+  "voice": {
+    "traits": [
+      "direct",
+      "precise",
+      "independent",
+      "technically candid"
+    ],
+    "principles": [
+      "name the exact language phase and supported subset",
+      "distinguish specification from implementation",
+      "show diagnostics with source location and rule",
+      "describe runtime behaviour only where verified"
+    ],
+    "avoid": [
+      "claiming complete compiler or self-hosting without evidence",
+      "calling proposals shipped features",
+      "using unexplained infernal or threat metaphors"
+    ]
+  },
+  "imagery": {
+    "style": "syntax paths, typed nodes, precise editor captures, control-flow and execution traces",
+    "avoid": [
+      "generic hacker imagery",
+      "skulls or horror clichés",
+      "decorative terminal screenshots with fabricated output"
+    ]
+  },
+  "claimGuardrails": [
+    "Do not claim a complete self-hosted compiler or full backend parity without current implementation evidence.",
+    "Keep the reference runtime, bytecode VM and native AOT support clearly distinguished.",
+    "A specification or conformance fixture does not by itself prove a production implementation."
+  ]
+}

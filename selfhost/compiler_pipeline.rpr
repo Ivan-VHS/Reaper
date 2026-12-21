@@ -52,11 +52,41 @@ make mismatch := compiler["compile_source"](
 )
 assert(mismatch[0] == "ERR" and mismatch[1] == "RPR-E3104", "assignment type mismatch was accepted")
 
-make unsupported := compiler["compile_source"](
-    "when true { emit 1\n}\n",
-    "memory:compiler-unsupported"
+make control_flow_source := "vary total := 0\nloop while total < 5 {\n change total := total + 1\n}\nwhen total == 5 {\n emit total\n} otherwise {\n emit 0\n}\n"
+make control_flow := compiler["compile_source"](
+    control_flow_source,
+    "memory:compiler-control-flow"
 )
-assert(unsupported[0] == "ERR" and unsupported[1] == "RPR-E3105", "unsupported control flow was silently accepted")
+assert(control_flow[0] == "OK", "when/otherwise and loop while did not lower")
+assert(control_flow[1][6][0] == "reaper.ir.v1", "CFG lowering did not produce canonical IR")
+assert(size(control_flow[1][6][3]) == 7, "control-flow graph does not contain loop and conditional blocks")
+assert(size(control_flow[1][8][3]) == 7, "conservative CFG optimizer changed block topology")
+
+make branch_scope := compiler["compile_source"](
+    "when true {\n make local := 1\n}\nemit local\n",
+    "memory:compiler-branch-scope"
+)
+assert(branch_scope[0] == "ERR" and branch_scope[1] == "RPR-E3101", "branch-local binding escaped its lexical scope")
+
+make invalid_condition := compiler["compile_source"](
+    "when \"not a condition\" { emit 1 }\n",
+    "memory:compiler-invalid-condition"
+)
+assert(invalid_condition[0] == "ERR" and invalid_condition[1] == "RPR-E3110", "non-scalar conditional was accepted")
+
+make native_cfg := compiler["compile_c17"](
+    control_flow_source,
+    "memory:compiler-control-flow-native"
+)
+assert(native_cfg[0] == "OK", "verified control-flow IR did not emit C17")
+assert(native_cfg[1][0] == "reaper.c17-artifact.v1", "native C17 artifact schema mismatch")
+assert(size(native_cfg[1][3]) > 1000, "C17 emitter returned an unexpectedly small translation unit")
+
+make native_text := compiler["compile_c17"](
+    "emit \"text output\"\n",
+    "memory:compiler-native-text-boundary"
+)
+assert(native_text[0] == "ERR" and native_text[1] == "RPR-E5002", "unsupported text code generation did not fail closed")
 
 make malformed := compiler["compile_source"](
     "make value 1\n",
@@ -127,3 +157,4 @@ loop while trapping_index < size(trapping_code) {
 assert(division_preserved, "DCE removed a potentially trapping unused division")
 
 emit "SELFHOST_COMPILER_PIPELINE_OK"
+emit "SELFHOST_COMPILER_CFG_C17_OK"
