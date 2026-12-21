@@ -7,12 +7,15 @@ from typing import Any
 
 from .errors import ParseError
 from .lexer import Token, tokenize
-from .source import SourceSpan
+from .source import SourceSpan, Span
 from .source_profile import localize_parse_message, span_for_token
+from .mood import build_mood_profile, is_mood_modifier
 
 
+# Keep recursive-descent work bounded before Python's own recursion ceiling.
 MAX_BLOCK_DEPTH = 128
 MAX_EXPRESSION_DEPTH = 128
+MAX_PATTERN_DEPTH = 128
 
 
 @dataclass(slots=True)
@@ -23,12 +26,47 @@ class Node:
     children: list["Node"] | None = None
     metadata: dict[str, Any] | None = None
     end_token: Token | None = field(default=None, repr=False, compare=False)
+    span: SourceSpan | None = field(default=None, repr=False, compare=False)
+    start_token: Token | None = field(default=None, repr=False, compare=False)
 
-    @property
-    def span(self) -> SourceSpan | None:
-        """Return the originating token span when the lexer supplies one."""
-        return getattr(self.token, "span", None)
+    def __post_init__(self) -> None:
+        if self.span is None:
+            self.span = getattr(self.token, "span", None)
 
+
+def _cover_spans(*spans: SourceSpan | None) -> SourceSpan | None:
+    """Return a half-open source span covering the supplied source locations."""
+    present = [span for span in spans if span is not None]
+    if not present:
+        return None
+    first = present[0]
+    last = present[-1]
+    if any(span.source_id != first.source_id for span in present):
+        return first
+    return SourceSpan(
+        start=first.start,
+        end=last.end,
+        line=first.line,
+        column=first.column,
+        end_line=last.end_line,
+        end_column=last.end_column,
+        byte_start=first.byte_start,
+        byte_end=last.byte_end,
+        source_id=first.source_id,
+    )
+
+
+MAX_EXPRESSION_DEPTH = 256
+MAX_BLOCK_DEPTH = 128
+
+    @span.setter
+    def span(self, value: SourceSpan | None) -> None:
+        self._span_override = value
+
+
+# Bound recursive descent before Python's own recursion limit is reached.
+MAX_EXPRESSION_DEPTH = 256
+MAX_BLOCK_DEPTH = 256
 
 _PRECEDENCE = {
     "::": 1, "->": 1,
@@ -63,7 +101,13 @@ class Parser:
     def parse(self) -> Node:
         statements = self._parse_statements("EOF")
         eof = self._peek()
-        return Node("program", eof, children=statements, end_token=eof)
+        return Node(
+            "program",
+            eof,
+            children=statements,
+            end_token=eof,
+            source_buffer=self.source_buffer,
+        )
 
     def _parse_statements(self, terminator: str) -> list[Node]:
         statements: list[Node] = []
@@ -105,7 +149,52 @@ class Parser:
             statement.children[0] = target
             statement.end_token = target.end_token
 
+    def _mood_modifier_at(self, index: int) -> tuple[str, int] | None:
+        if index >= len(self.tokens) or self.tokens[index].kind != "IDENT":
+            return None
+
+        word = self.tokens[index].value
+        if is_mood_modifier(word):
+            return word, index + 1
+
+        if (
+            index + 2 < len(self.tokens)
+            and self.tokens[index + 1].kind == "-"
+            and self.tokens[index + 2].kind == "IDENT"
+        ):
+            hyphenated = word + "-" + self.tokens[index + 2].value
+            if is_mood_modifier(hyphenated):
+                return hyphenated, index + 3
+        return None
+
+    def _mood_modifier_declaration_start(self) -> bool:
+        index = self.current
+        found_modifier = False
+        while True:
+            modifier = self._mood_modifier_at(index)
+            if modifier is None:
+                break
+            found_modifier = True
+            _word, index = modifier
+        return (
+            found_modifier
+            and index < len(self.tokens)
+            and self.tokens[index].kind in {"CRAFT", "SCENARIO"}
+        )
+
     def _statement(self) -> Node:
+        if self._mood_modifier_declaration_start():
+            modifiers: list[str] = []
+            while True:
+                modifier = self._mood_modifier_at(self.current)
+                if modifier is None:
+                    break
+                word, next_index = modifier
+                modifiers.append(word)
+                self.current = next_index
+            declaration = self._advance()
+            return self._function_declaration(declaration, modifiers)
+
         if self._match("MAZA"):
             token = self._previous()
             specifier = self._consume("STRING", "expected a quoted .rpr foundation path after 'maza'")
@@ -116,24 +205,21 @@ class Parser:
             token = self._previous()
             specifier = self._consume("STRING", "expected a quoted Reaper module path after 'import'")
             alias = None
-
             if self._match("AS"):
-                alias = self._consume(
-                    "IDENT",
-                    "expected an import alias after 'as'",
-                ).value
-
+                alias = self._consume("IDENT", "expected an import alias after 'as'").value
             return Node("import", token, value=(specifier.value, alias))
 
         if self._match("EXPORT"):
             token = self._previous()
 
-            if self._check("MAKE") or self._check("VARY") or self._check("CRAFT"):
+            if (
+                self._check("MAKE") or self._check("VARY") or self._check("CRAFT")
+                or self._mood_modifier_declaration_start()
+            ):
                 declaration = self._statement()
                 if declaration.kind not in {"declare", "function"}:
                     raise self._error(token, "inline export must declare a name or craft")
                 return Node("export", token, children=[declaration])
-
             name = self._consume("IDENT", "expected a name after 'export'")
             return Node("export", token, value=name.value)
 
@@ -142,7 +228,7 @@ class Parser:
             name = self._consume("IDENT", "expected a name after declaration")
             declared_type = None
             if self._match(":"):
-                declared_type = self._consume("IDENT", "expected a fixed-width type after ':'").value
+                declared_type = self._type_expression()
             self._consume(":=", "expected ':=' after the name or type annotation")
             value = self._expression()
             return Node("declare", declaration, value=(name.value, declaration.kind == "VARY", declared_type), children=[value])
@@ -155,19 +241,32 @@ class Parser:
             token = self._previous()
             name = self._consume("IDENT", "expected a mutable name after 'change'")
             self._consume(":=", "expected ':=' after the name")
-            value = self._expression()
-
-            return Node("change", token, value=name.value, children=[value])
+            return Node("change", token, value=name.value, children=[self._expression()])
 
         if self._match("EMIT"):
             token = self._previous()
             return Node("emit", token, children=[self._expression()])
-
         if self._match("YIELD"):
             token = self._previous()
             if self._check("NEWLINE") or self._check(";") or self._check("}") or self._check("EOF"):
                 return Node("yield", token)
             return Node("yield", token, children=[self._expression()])
+        if self._match("THROW"):
+            token = self._previous()
+            if self._check("NEWLINE") or self._check(";") or self._check("}") or self._check("EOF"):
+                raise self._error(token, "expected a value after 'throw'")
+            return Node("throw", token, children=[self._expression()])
+        if self._match("LET"):
+            token = self._previous()
+            pattern = self._pattern()
+            self._consume(":=", "expected ':=' after let pattern")
+            value = self._expression()
+            if not self._match("ELSE"):
+                raise self._error(self._peek(), "let pattern binding requires an 'else' fallback block")
+            fallback = self._block()
+            return Node("let_else", token, value=pattern, children=[value, fallback])
+        if self._match("MATCH"):
+            return self._match_statement(self._previous())
         if self._match("CRAFT", "SCENARIO"):
             return self._function_declaration(self._previous())
         if self._match("CONTINUE"):
@@ -177,10 +276,8 @@ class Parser:
             return Node("continue", token)
         if self._match("WHEN"):
             return self._when(self._previous())
-
         if self._match("EACH"):
             return self._each(self._previous())
-
         if self._match("LOOP"):
             token = self._previous()
             self._consume("WHILE", "expected 'while' after 'loop'")
@@ -193,6 +290,7 @@ class Parser:
             return Node("while", token, children=[condition, body])
         if self._match("ATTEMPT"):
             return self._attempt(self._previous())
+
         expression = self._expression()
         return Node("expression", expression.token, children=[expression])
 
@@ -215,6 +313,33 @@ class Parser:
         return Node("match", token, children=[subject, *cases])
 
     def _pattern(self) -> Any:
+        if self._pattern_depth >= MAX_PATTERN_DEPTH:
+            raise self._error(
+                self._peek(), f"pattern nesting limit ({MAX_PATTERN_DEPTH}) exceeded"
+            )
+        self._pattern_depth += 1
+        try:
+            pattern = self._pattern_inner()
+            names = self._pattern_names(pattern)
+            if len(names) != len(set(names)):
+                raise self._error(self._previous(), "pattern binding names must be unique")
+            return pattern
+        finally:
+            self._pattern_depth -= 1
+
+    def _pattern_names(self, pattern: Any) -> list[str]:
+        if not isinstance(pattern, tuple) or not pattern:
+            return []
+        if pattern[0] == "bind":
+            return [pattern[1]]
+        if pattern[0] in {"list", "variant"}:
+            values = pattern[1] if pattern[0] == "list" else pattern[2]
+            return [name for item in values for name in self._pattern_names(item)]
+        if pattern[0] == "map":
+            return [name for _key, item in pattern[1] for name in self._pattern_names(item)]
+        return []
+
+    def _pattern_inner(self) -> Any:
         if self._match("NUMBER"):
             token = self._previous()
             return ("literal", float(token.value) if "." in token.value else int(token.value))
@@ -232,6 +357,8 @@ class Parser:
             name = self._previous().value
             if name == "_":
                 return ("wildcard",)
+            if name == "None":
+                return ("variant", "None", ())
             if self._match("("):
                 items = []
                 self._skip_newlines()
@@ -275,7 +402,15 @@ class Parser:
             return ("map", tuple(items))
         raise self._error(self._peek(), "expected a literal, binding, list, map or variant pattern")
 
-    def _function_declaration(self, token: Token) -> Node:
+    def _function_declaration(
+        self, token: Token, mood_modifiers: list[str] | None = None
+    ) -> Node:
+        selected_modifiers = tuple(mood_modifiers or ())
+        try:
+            mood_profile = build_mood_profile(selected_modifiers)
+        except ValueError as error:
+            raise self._error(token, f"invalid mood modifiers: {error}") from error
+
         name = self._consume("IDENT", "expected a function name after 'craft'")
 
         type_parameters: list[str] = []
@@ -338,13 +473,20 @@ class Parser:
             self._consume(")", "expected ')' after effects")
             effects = tuple(declared_effects)
 
-        body = self._block()
+        previous_loop_depth = self.loop_depth
+        self.loop_depth = 0
+        try:
+            body = self._block()
+        finally:
+            self.loop_depth = previous_loop_depth
         metadata = {
             "type_parameters": tuple(type_parameters),
             "trait_bounds": trait_bounds,
             "parameter_types": tuple(parameter_types),
             "return_type": return_type,
             "effects": effects,
+            "mood_modifiers": selected_modifiers,
+            "mood_profile": mood_profile,
         }
         return Node("function", token, value=(name.value, params), children=[body], metadata=metadata)
 
@@ -358,8 +500,8 @@ class Parser:
 
         name = self._consume("IDENT", "expected a type name")
         type_name = name.value
-        arguments: list[str] = []
         if self._match("<"):
+            arguments: list[str] = []
             self._skip_newlines()
             if self._check(">"):
                 raise self._error(self._peek(), "generic type arguments cannot be empty")
@@ -411,57 +553,51 @@ class Parser:
             raise self._error(self._peek(), f"block nesting limit ({MAX_BLOCK_DEPTH}) exceeded")
         self._block_depth += 1
         try:
-            return self._block_inner()
+            self._consume("{", "expected '{' to start a block")
+            statements = self._parse_statements("}")
+            closing = self._consume("}", "expected '}' after block")
+            return Node("block", closing, children=statements, end_token=closing)
         finally:
             self._block_depth -= 1
 
-    def _block_inner(self) -> Node:
-        self._consume("{", "expected '{' to start a block")
-        statements: list[Node] = []
+    def _attempt(self, token: Token) -> Node:
+        body = self._block()
+        recover_name = "failure"
+        recover = None
+        final_block = None
+
+        boundary = self.current
         self._skip_newlines()
         if self._match("RECOVER"):
             recover_name = self._consume(
                 "IDENT", "expected an error binding after 'recover'"
             ).value
-            recover = self._block()
+            recover_block = self._block()
+            boundary = self.current
+
+        boundary = self.current
+        self._skip_newlines()
+        if self._match("FINALLY"):
+            final_block = self._block()
             boundary = self.current
         else:
             self.current = boundary
 
-        self._skip_newlines()
-        if self._match("FINALLY"):
-            final_block = self._block()
-        else:
-            self.current = boundary
-
-        if recover is None and final_block is None:
+        if recover_block is None and final_block is None:
             raise self._error(
                 self._peek(), "an attempt block needs a 'recover' or 'finally' clause"
             )
 
         children = [body]
-        if recover is not None:
-            children.append(recover)
+        if recover_block is not None:
+            children.append(recover_block)
         if final_block is not None:
             children.append(final_block)
         return Node(
-            "attempt", token,
-            value=(recover_name, recover is not None, final_block is not None),
+            "attempt",
+            token,
+            value=(recover_name, recover_block is not None, final_block is not None),
             children=children,
-        )
-
-    def _block(self) -> Node:
-        opening = self._consume("{", "expected '{' to start a block")
-        statements = self._parse_statements("}")
-        closing = self._consume("}", "expected '}' after block")
-        # Preserve the historical node.token = closing-brace convention while
-        # retaining the opening brace for complete source-span construction.
-        return Node(
-            "block",
-            closing,
-            children=statements,
-            end_token=closing,
-            start_token=opening,
         )
 
     def _expression(self, minimum: int = 1) -> Node:
@@ -497,7 +633,7 @@ class Parser:
                 closing = self._consume("]", "expected ']' after index")
                 left = Node(
                     "index", token, children=[left, index],
-                    span=Span.cover(left.span, token.span, closing.span),
+                    span=_cover_spans(left.span, token.span, closing.span),
                 )
                 continue
 
@@ -541,7 +677,7 @@ class Parser:
         closing = self._consume(")", "expected ')' after arguments")
         return Node(
             "call", token, children=[callee, *arguments],
-            span=Span.cover(callee.span, token.span, closing.span),
+            span=_cover_spans(callee.span, token.span, closing.span),
         )
 
     def _prefix(self) -> Node:
@@ -567,6 +703,8 @@ class Parser:
                 expression = self._expression()
                 closing = self._consume(")", "expected ')' after expression")
                 expression.span = Span.cover(token.span, expression.span, closing.span)
+                expression.start_token = token
+                expression.end_token = closing
                 return expression
 
             if token.kind in {"TRUE", "FALSE"}:
@@ -586,31 +724,33 @@ class Parser:
             token = self._previous()
             items: list[Node] = []
             self._skip_newlines()
-
             if not self._check("]"):
                 while True:
-                    key = self._advance()
-                    if key.kind not in {"IDENT", "STRING"}:
-                        raise self._error(key, "map keys must be names or text literals")
-                    self._consume(":", "expected ':' after map key")
-                    value = self._expression()
-                    entries.append(Node("map_entry", key, value=key.value, children=[value]))
+                    items.append(self._expression())
                     self._skip_newlines()
-
                     if not self._match(","):
                         break
-
                     self._skip_newlines()
+            closing = self._consume("]", "expected ']' after list")
+            return Node(
+                "list",
+                token,
+                children=items,
+                end_token=closing,
+                span=Span.cover(token.span, *(item.span for item in items), closing.span),
+            )
 
-            self._consume("]", "expected ']' after list")
-            return Node("list", token, children=items)
         if self._match("{"):
             token = self._previous()
             entries: list[Node] = []
             self._skip_newlines()
             if not self._check("}"):
                 while True:
-                    key = self._expression()
+                    if self._check("IDENT") or self._check("STRING"):
+                        key_token = self._advance()
+                        key = Node("literal", key_token, value=key_token.value)
+                    else:
+                        key = self._expression()
                     self._consume(":", "expected ':' between dictionary key and value")
                     value = self._expression()
                     entries.extend((key, value))
@@ -618,11 +758,15 @@ class Parser:
                     if not self._match(",", ";"):
                         break
                     self._skip_newlines()
-            closing = self._consume("]", "expected ']' after list")
+            closing = self._consume("}", "expected '}' after map")
             return Node(
-                "list", token, children=items,
-                span=Span.cover(token.span, *(item.span for item in items), closing.span),
+                "map",
+                token,
+                children=entries,
+                end_token=closing,
+                span=Span.cover(token.span, *(item.span for item in entries), closing.span),
             )
+
         raise self._error(self._peek(), "expected an expression")
 
     def _statement_end(self) -> None:
@@ -687,4 +831,10 @@ class Parser:
 
 def parse(source: str, filename: str = "<memory>", syntax: str | None = None) -> Node:
     """Parse one source file through its selected surface syntax and shared AST."""
-    return Parser(tokenize(source, filename, syntax=syntax), filename).parse()
+    routed_mode = syntax or "classic"
+    source_buffer = SourceBuffer.from_text(source, filename, routed_mode)
+    return Parser(
+        tokenize(source, filename, syntax=syntax),
+        filename,
+        source_buffer=source_buffer,
+    ).parse()

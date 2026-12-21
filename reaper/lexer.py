@@ -31,7 +31,8 @@ MAX_NUMERIC_LITERAL_CHARS = 256
 KEYWORDS = {
     "make", "vary", "reg", "change", "craft", "scenario", "yield", "emit", "when",
     "otherwise", "each", "in", "loop", "while", "continue", "true", "false",
-    "nothing", "and", "or", "not", "import", "export", "as",
+    "nothing", "and", "or", "not", "import", "export", "as", "match", "case",
+    "if", "attempt", "recover", "finally", "throw", "let", "else",
 }
 
 # Exact Russian spellings map to canonical REAPER keyword spellings.
@@ -307,10 +308,20 @@ class Lexer:
         byte_start = self.byte_index
         while self._peek().isdigit():
             self._advance()
+            if self.index - start > MAX_NUMERIC_LITERAL_CHARS:
+                raise LexError(
+                    f"{self.filename}:{start_line}:{start_column}: numeric literal exceeds "
+                    f"the {MAX_NUMERIC_LITERAL_CHARS}-character limit"
+                )
         if self._peek() == "." and self._peek(1).isascii() and self._peek(1).isdigit():
             self._advance()
             while self._peek().isdigit():
                 self._advance()
+                if self.index - start > MAX_NUMERIC_LITERAL_CHARS:
+                    raise LexError(
+                        f"{self.filename}:{start_line}:{start_column}: numeric literal exceeds "
+                        f"the {MAX_NUMERIC_LITERAL_CHARS}-character limit"
+                    )
         self._append_token(Token(
             "NUMBER", self.source[start:self.index], start_line, start_column,
             self._span(start, byte_start, start_line, start_column),
@@ -345,6 +356,17 @@ class Lexer:
         ))
 
     def _glyph_operator(self) -> None:
+        triplet = self.source[self.index:self.index + 3]
+        if token_is_reserved(triplet) and self._triplet_is_balanced_delimiters(triplet):
+            start_line, start_column = self.line, self.column
+            start, byte_start = self.index, self.byte_index
+            for _ in range(3):
+                self._advance()
+            self._append_token(Token(
+                "CATALOG_OPERATOR", triplet, start_line, start_column,
+                self._span(start, byte_start, start_line, start_column),
+            ))
+            return
         glyph = match_glyph(self.source, self.index)
         if glyph is None or not self._triplet_is_balanced_delimiters(glyph):
             self._operator_or_punctuation()

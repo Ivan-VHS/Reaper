@@ -1,0 +1,509 @@
+{
+  "schema": "reaper.five-language-convergence.v1",
+  "version": "1.0.0",
+  "date": "2026-12-09",
+  "canonical_language": "Reaper",
+  "source_extension": ".rpr",
+  "capability_count": 70,
+  "policy": {
+    "mode": "capability-adoption-not-language-embedding",
+    "grammar_v1_unchanged": true,
+    "semantic_core_v1_unchanged": true,
+    "pipeline_operator": "::",
+    "foreign_runtime_embedding": "not-default",
+    "automatic_toolchain_install": false,
+    "automatic_toolchain_execution": false,
+    "host_authority": "explicit-versioned-capabilities",
+    "promotion_rule": "implemented-requires-source-contract-runtime-or-backend-tests-and-target-evidence"
+  },
+  "status_vocabulary": [
+    "implemented",
+    "partial",
+    "specified",
+    "planned",
+    "missing",
+    "not_applicable"
+  ],
+  "profiles": [
+    {
+      "id": "csharp",
+      "name": "C#",
+      "role": "managed application language capability reference",
+      "integration_boundary": ".NET host adapters through versioned C ABI or IPC; no implicit CLR in core",
+      "existing_reaper_evidence": [
+        "docs/POLYGLOT_CAPABILITY_LAYER.md: partial type inference and diagnostics",
+        "reaper/typecheck.py: conservative AST checker"
+      ],
+      "features": [
+        {
+          "id": "csharp.types.nominal",
+          "name": "Nominal static types and sound conversions",
+          "status": "partial",
+          "acceptance": "Typed AST, declaration signatures, conversion diagnostics and cross-backend type tests"
+        },
+        {
+          "id": "csharp.records.structs",
+          "name": "Value structs, immutable records and equality contracts",
+          "status": "specified",
+          "acceptance": "Parser, layout/type semantics, equality and copy/move conformance"
+        },
+        {
+          "id": "csharp.classes",
+          "name": "Reference classes, constructors, visibility and controlled inheritance",
+          "status": "specified",
+          "acceptance": "Object layout, initialization, dispatch and lifecycle tests"
+        },
+        {
+          "id": "csharp.interfaces",
+          "name": "Interfaces and explicit/implicit conformance",
+          "status": "specified",
+          "acceptance": "Coherent method lookup, ambiguity diagnostics and conformance tests"
+        },
+        {
+          "id": "csharp.generics",
+          "name": "Generic methods/types, constraints and variance rules",
+          "status": "planned",
+          "acceptance": "Constraint solver, substitution, monomorphization and negative ambiguity tests"
+        },
+        {
+          "id": "csharp.properties",
+          "name": "Computed properties, accessors and indexers",
+          "status": "specified",
+          "acceptance": "Accessor effects, mutability checks, index bounds and evaluation-order tests"
+        },
+        {
+          "id": "csharp.delegates-events",
+          "name": "Typed delegates, callbacks and lifecycle-safe events",
+          "status": "specified",
+          "acceptance": "Callable type checking, subscription ownership and deterministic unsubscribe tests"
+        },
+        {
+          "id": "csharp.linq",
+          "name": "LINQ-style lazy query operators and query composition",
+          "status": "specified",
+          "acceptance": "Typed iterator/query IR, laziness, ordering and reference/native parity"
+        },
+        {
+          "id": "csharp.patterns",
+          "name": "Type, property, tuple and relational pattern matching",
+          "status": "specified",
+          "acceptance": "Exhaustiveness and unreachable-case diagnostics plus runtime fixtures"
+        },
+        {
+          "id": "csharp.async",
+          "name": "Task/Future, async/await and cancellation",
+          "status": "planned",
+          "acceptance": "Typed future state machine, executor contract, cancellation and cleanup tests"
+        },
+        {
+          "id": "csharp.exceptions",
+          "name": "Typed error boundaries and host exception translation",
+          "status": "specified",
+          "acceptance": "Result/error mapping, no unwinding across FFI and profile-specific rejection"
+        },
+        {
+          "id": "csharp.metadata",
+          "name": "Attributes, static reflection and generated bindings",
+          "status": "planned",
+          "acceptance": "Deterministic metadata schema, bounded compile-time inspection and reproducible generation"
+        },
+        {
+          "id": "csharp.spans",
+          "name": "Span/Memory-like borrowed contiguous views",
+          "status": "specified",
+          "acceptance": "Bounds, lifetime, aliasing, pinning and no-hidden-allocation tests"
+        },
+        {
+          "id": "csharp.expression-trees",
+          "name": "Typed expression trees and compiler-time transforms",
+          "status": "planned",
+          "acceptance": "Typed AST transform API, verifier, provenance and deterministic build tests"
+        }
+      ]
+    },
+    {
+      "id": "sql",
+      "name": "SQL",
+      "role": "relational data model, query language and transaction capability reference",
+      "integration_boundary": "typed Reaper query IR plus explicit database providers; SQL dialects remain adapters",
+      "existing_reaper_evidence": [
+        "docs/RESOURCE_HANDLE_IO_SQLITE_IR_RUNTIME_V1.md: specified resource handles, typed statements, SQLite and transaction model",
+        "include/reaper/resource_runtime.h: resource ABI declarations"
+      ],
+      "features": [
+        {
+          "id": "sql.schema-ddl",
+          "name": "Typed schemas, DDL, tables, columns and schema evolution",
+          "status": "specified",
+          "acceptance": "Schema type checker, migration plan, constraints and provider conformance"
+        },
+        {
+          "id": "sql.dml",
+          "name": "Insert, update, delete and merge/upsert",
+          "status": "specified",
+          "acceptance": "Prepared parameter binding, affected-row semantics and transaction tests"
+        },
+        {
+          "id": "sql.select",
+          "name": "Typed projection, filter, ordering, offset and limit",
+          "status": "specified",
+          "acceptance": "Typed query AST, null semantics, deterministic ordering and row decoding"
+        },
+        {
+          "id": "sql.joins",
+          "name": "Inner, outer, cross, correlated and lateral joins",
+          "status": "specified",
+          "acceptance": "Join cardinality/nullability rules and provider differential fixtures"
+        },
+        {
+          "id": "sql.aggregates",
+          "name": "Aggregate functions, grouping and having",
+          "status": "specified",
+          "acceptance": "Aggregate typing, empty-set semantics and numeric overflow tests"
+        },
+        {
+          "id": "sql.cte",
+          "name": "Common table expressions and recursive CTEs",
+          "status": "planned",
+          "acceptance": "Cycle/recursion limits, recursive typing and bounded execution tests"
+        },
+        {
+          "id": "sql.windows",
+          "name": "Window functions, partitions, frames and ranking",
+          "status": "planned",
+          "acceptance": "Frame semantics, deterministic ordering and provider conformance"
+        },
+        {
+          "id": "sql.set-operations",
+          "name": "Union, intersect, except and relational set semantics",
+          "status": "specified",
+          "acceptance": "Column-shape unification, duplicate semantics and type tests"
+        },
+        {
+          "id": "sql.subqueries",
+          "name": "Scalar, exists, in, correlated and lateral subqueries",
+          "status": "specified",
+          "acceptance": "Correlation scope, null behavior and query-plan validation"
+        },
+        {
+          "id": "sql.transactions",
+          "name": "ACID transactions, isolation, commit, rollback and savepoints",
+          "status": "specified",
+          "acceptance": "Failure atomicity, isolation contract, resource cleanup and concurrency tests"
+        },
+        {
+          "id": "sql.constraints",
+          "name": "Primary/foreign keys, unique, check and not-null constraints",
+          "status": "specified",
+          "acceptance": "Schema validation and provider-backed positive/negative tests"
+        },
+        {
+          "id": "sql.indexes-views",
+          "name": "Indexes, views, materialized views and query plans",
+          "status": "planned",
+          "acceptance": "DDL migration, planner evidence and supported-provider tests"
+        },
+        {
+          "id": "sql.prepared",
+          "name": "Prepared statements and typed parameter/result contracts",
+          "status": "specified",
+          "acceptance": "No string interpolation, parameter type validation and row-shape tests"
+        },
+        {
+          "id": "sql.migrations",
+          "name": "Versioned, deterministic and reversible schema migrations",
+          "status": "specified",
+          "acceptance": "Migration fingerprint, rollback, drift and reproducibility tests"
+        },
+        {
+          "id": "sql.triggers-routines",
+          "name": "Triggers and stored routines behind provider contracts",
+          "status": "planned",
+          "acceptance": "Declared effects, transaction ownership and dialect isolation tests"
+        },
+        {
+          "id": "sql.json-temporal-spatial",
+          "name": "JSON, temporal, spatial and binary database types",
+          "status": "planned",
+          "acceptance": "Versioned codecs, precision contracts and provider-specific capability tests"
+        },
+        {
+          "id": "sql.full-text",
+          "name": "Full-text indexes and search queries",
+          "status": "planned",
+          "acceptance": "Provider capability negotiation, tokenizer identity and result conformance"
+        }
+      ]
+    },
+    {
+      "id": "javascript",
+      "name": "JavaScript",
+      "role": "functional, dynamic-data and event-driven application capability reference",
+      "integration_boundary": "bounded hosted dynamic profile and explicit browser, Node or WASM host bindings",
+      "existing_reaper_evidence": [
+        "docs/REAPER_SEMANTIC_CORE_V1.md: lexical scope and function capture semantics",
+        "docs/MULTI_SYNTAX_RUNTIME.md: isolated hosted-language surface; not Reaper JavaScript execution"
+      ],
+      "features": [
+        {
+          "id": "javascript.closures",
+          "name": "First-class functions, lexical closures and higher-order composition",
+          "status": "partial",
+          "acceptance": "Closure capture semantics, mutable capture rules and treewalk/VM/native parity"
+        },
+        {
+          "id": "javascript.dynamic-values",
+          "name": "Explicit dynamic Value type at hosted boundaries",
+          "status": "specified",
+          "acceptance": "Tagged-value algebra, checked conversions and capability-safe serialization"
+        },
+        {
+          "id": "javascript.objects",
+          "name": "Object/record literals, computed keys and safe destructuring",
+          "status": "specified",
+          "acceptance": "Canonical object layout, key validation and source-span diagnostics"
+        },
+        {
+          "id": "javascript.spread",
+          "name": "Rest/spread and immutable collection composition",
+          "status": "specified",
+          "acceptance": "Copy/move cost model, bounded iteration and deterministic key collision rules"
+        },
+        {
+          "id": "javascript.structural-types",
+          "name": "Structural type inference and shape contracts",
+          "status": "planned",
+          "acceptance": "Sound width/row rules, module boundary checks and ambiguity diagnostics"
+        },
+        {
+          "id": "javascript.iterators",
+          "name": "Iterable, iterator, generator and lazy pipeline semantics",
+          "status": "specified",
+          "acceptance": "Iterator state machine, early close, ownership and bounded-step tests"
+        },
+        {
+          "id": "javascript.promises",
+          "name": "Promise/Future composition and typed async results",
+          "status": "planned",
+          "acceptance": "Future state machine, cancellation, deterministic scheduler and rejection handling"
+        },
+        {
+          "id": "javascript.event-loop",
+          "name": "Event-loop-compatible hosted executor",
+          "status": "planned",
+          "acceptance": "Explicit executor selection, fairness, reentrancy and deterministic fake-clock tests"
+        },
+        {
+          "id": "javascript.modules",
+          "name": "Module graph, explicit imports and exports",
+          "status": "partial",
+          "acceptance": "Cycle detection, visibility, package resolution and import compatibility tests"
+        },
+        {
+          "id": "javascript.json-regex",
+          "name": "JSON codecs, regular expressions and structured text processing",
+          "status": "specified",
+          "acceptance": "Unicode, parser bounds, regex limits and round-trip fixtures"
+        },
+        {
+          "id": "javascript.typed-arrays",
+          "name": "Typed arrays, byte views and zero-copy buffers",
+          "status": "specified",
+          "acceptance": "Alignment, endianness, lifetimes, bounds and aliasing tests"
+        },
+        {
+          "id": "javascript.wasm-host",
+          "name": "WASM/browser/server API host adapters",
+          "status": "planned",
+          "acceptance": "Versioned imports/exports, capability declarations and sandbox conformance"
+        },
+        {
+          "id": "javascript.decorators",
+          "name": "Static annotations and decorator-like metadata transforms",
+          "status": "planned",
+          "acceptance": "Hygienic typed-AST transformation, deterministic ordering and no runtime ambient hooks"
+        }
+      ]
+    },
+    {
+      "id": "rust",
+      "name": "Rust",
+      "role": "memory-safe systems programming and zero-cost abstraction reference",
+      "integration_boundary": "Reaper-owned ownership/IR semantics; Rust artifacts only through reviewed native adapters",
+      "existing_reaper_evidence": [
+        "docs/POLYGLOT_CAPABILITY_LAYER.md: partial resource/ownership runtime foundation; static borrow checking absent",
+        "docs/REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md: ownership, lifetimes and no-runtime target requirements"
+      ],
+      "features": [
+        {
+          "id": "rust.ownership",
+          "name": "Single-owner values and move semantics",
+          "status": "specified",
+          "acceptance": "Use-after-move rejection, ownership transfer and MIR ownership verification"
+        },
+        {
+          "id": "rust.borrowing",
+          "name": "Shared and exclusive borrow checking",
+          "status": "specified",
+          "acceptance": "Aliasing rejection, nested borrow rules and negative borrow fixtures"
+        },
+        {
+          "id": "rust.lifetimes",
+          "name": "Static lifetime/region checking and escape prevention",
+          "status": "specified",
+          "acceptance": "Outlives constraints, owner escape rejection and lifetime diagnostics"
+        },
+        {
+          "id": "rust.drop",
+          "name": "Deterministic destruction and cleanup CFG",
+          "status": "specified",
+          "acceptance": "Exactly-once cleanup, unwind policy and all-exit-path tests"
+        },
+        {
+          "id": "rust.adts",
+          "name": "Structs, enums, payload variants and exhaustive match",
+          "status": "specified",
+          "acceptance": "Layout, pattern exhaustiveness and unreachable branch diagnostics"
+        },
+        {
+          "id": "rust.traits",
+          "name": "Traits, associated types/constants and constrained generics",
+          "status": "specified",
+          "acceptance": "Coherence, substitution, ambiguity rejection and monomorphization tests"
+        },
+        {
+          "id": "rust.const-generics",
+          "name": "Compile-time values in types and fixed-size storage",
+          "status": "planned",
+          "acceptance": "Bounded const evaluator, target-size validation and deterministic compilation"
+        },
+        {
+          "id": "rust.no-std",
+          "name": "Freestanding core/alloc/hosted library separation",
+          "status": "specified",
+          "acceptance": "No allocator/runtime symbol leakage and freestanding link tests"
+        },
+        {
+          "id": "rust.unsafe",
+          "name": "Local unsafe blocks with explicit safety contracts",
+          "status": "specified",
+          "acceptance": "Unsafe precondition validation, audit metadata and safe-boundary tests"
+        },
+        {
+          "id": "rust.pointers-layout",
+          "name": "Raw pointers, repr/layout, MaybeUninit and pinning",
+          "status": "specified",
+          "acceptance": "Alignment, initialization, ABI, pin invariants and UB-focused tests"
+        },
+        {
+          "id": "rust.concurrency",
+          "name": "Atomics, memory orderings and Send/Sync-like traits",
+          "status": "planned",
+          "acceptance": "Data-race model, legal orderings and target atomic conformance"
+        },
+        {
+          "id": "rust.async",
+          "name": "Futures, async state machines and cancellation safety",
+          "status": "planned",
+          "acceptance": "Borrow-across-await validation, cancellation cleanup and executor tests"
+        },
+        {
+          "id": "rust.macros",
+          "name": "Hygienic macros and typed token-tree transforms",
+          "status": "planned",
+          "acceptance": "Expansion limits, hygiene, provenance and deterministic build fixtures"
+        },
+        {
+          "id": "rust.ffi",
+          "name": "Versioned C ABI and explicit unsafe interop",
+          "status": "partial",
+          "acceptance": "ABI layout checks, ownership transfer and opt-in native FFI tests"
+        }
+      ]
+    },
+    {
+      "id": "swift",
+      "name": "Swift",
+      "role": "value-oriented application and structured-concurrency capability reference",
+      "integration_boundary": "Reaper-owned values and ownership; Swift host/client bridge only through versioned C ABI",
+      "existing_reaper_evidence": [
+        "docs/NATIVE_POLYGLOT_TOOLCHAIN_V1.md: Swift 6 package and XCTest over the declared C ABI",
+        "docs/POLYGLOT_CAPABILITY_LAYER.md: static type and ownership inspirations; not Swift frontend support"
+      ],
+      "features": [
+        {
+          "id": "swift.value-semantics",
+          "name": "Value-first structs, enums, tuples and copy-on-write collections",
+          "status": "specified",
+          "acceptance": "Value/reference identity rules, copy-on-write observability and backend parity"
+        },
+        {
+          "id": "swift.protocols",
+          "name": "Protocols, extensions and associated types",
+          "status": "specified",
+          "acceptance": "Protocol witness resolution, constrained extensions and ambiguity tests"
+        },
+        {
+          "id": "swift.generics",
+          "name": "Generic constraints, specialization and inference",
+          "status": "planned",
+          "acceptance": "Substitution, witness metadata and monomorphization tests"
+        },
+        {
+          "id": "swift.optionals",
+          "name": "Optional values and exhaustive absence handling",
+          "status": "partial",
+          "acceptance": "Flow-sensitive refinement, nil rejection and Option ABI tests"
+        },
+        {
+          "id": "swift.result-errors",
+          "name": "Result values and typed throwing boundaries",
+          "status": "specified",
+          "acceptance": "Typed error propagation and host exception mapping tests"
+        },
+        {
+          "id": "swift.closures",
+          "name": "Closures with explicit capture and escaping rules",
+          "status": "specified",
+          "acceptance": "Capture ownership, escape analysis and retain-cycle prevention"
+        },
+        {
+          "id": "swift.properties",
+          "name": "Computed properties, observers and key paths",
+          "status": "specified",
+          "acceptance": "Accessor effects, key-path typing and source mapping"
+        },
+        {
+          "id": "swift.property-wrappers-builders",
+          "name": "Property wrappers and result-builder-like typed DSLs",
+          "status": "planned",
+          "acceptance": "Compile-time expansion, composition ordering and generated type-check tests"
+        },
+        {
+          "id": "swift.concurrency",
+          "name": "Async/await, task groups, actors and isolation",
+          "status": "planned",
+          "acceptance": "Actor isolation, Sendable checks, cancellation and deterministic scheduling"
+        },
+        {
+          "id": "swift.serialization",
+          "name": "Schema-driven Codable-like serialization",
+          "status": "specified",
+          "acceptance": "Stable encoding, schema evolution and round-trip tests"
+        },
+        {
+          "id": "swift.arc-interop",
+          "name": "Explicit bridge to ARC-managed Swift values",
+          "status": "partial",
+          "acceptance": "C ABI ownership wrappers, retain/release pairing and no Swift ABI assumptions"
+        },
+        {
+          "id": "swift.c-abi",
+          "name": "C ABI host/client bridge",
+          "status": "partial",
+          "acceptance": "Versioned headers, null/overflow tests and Swift package integration"
+        }
+      ]
+    }
+  ]
+}
