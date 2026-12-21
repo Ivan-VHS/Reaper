@@ -159,7 +159,7 @@
       "support": "runtime"
     },
     {
-      "source": "сполучити",
+      "source": "визначити",
       "canonical": "let",
       "support": "runtime"
     },
@@ -409,7 +409,7 @@
       "support": "lexical_reserved"
     },
     {
-      "source": "сполучення",
+      "source": "визначення",
       "canonical": "let",
       "support": "lexical_reserved"
     },
