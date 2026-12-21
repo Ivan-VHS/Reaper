@@ -1,0 +1,13 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-lexer-c17-integrity",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "c",
+    "reaper"
+  ],
+  "rationale": "Restore the Reaper lexer and its native C17 regression harness without changing the language's public token contract."
+}

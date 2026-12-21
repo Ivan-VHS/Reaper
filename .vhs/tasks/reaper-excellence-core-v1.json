@@ -1,0 +1,13 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-excellence-core-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "c",
+  "selected_languages": [
+    "c",
+    "reaper"
+  ],
+  "rationale": "Reaper owns language semantics and the excellence charter; C17 implements the bounded native optimizer fast path and its regression tests. The existing IR verifier supplies the topological-order contract."
+}

@@ -1,0 +1,48 @@
+name: Reaper bytecode VM v1
+
+on:
+  push:
+    branches: [main, "feat/**", "integration/**"]
+    paths:
+      - "selfhost/bytecode.rpr"
+      - "selfhost/bytecode_vm.rpr"
+      - "selfhost/bytecode_vm_tests.rpr"
+      - ".github/workflows/reaper-bytecode-vm.yml"
+  pull_request:
+    paths:
+      - "selfhost/bytecode.rpr"
+      - "selfhost/bytecode_vm.rpr"
+      - "selfhost/bytecode_vm_tests.rpr"
+      - ".github/workflows/reaper-bytecode-vm.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bytecode-vm:
+    name: Expression bytecode VM (${{ matrix.engine }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [treewalk, vm]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install bootstrap Reaper driver
+        run: python -m pip install -e .
+      - name: Check Reaper VM conformance source
+        run: python -m reaper --check selfhost/bytecode_vm_tests.rpr
+      - name: Execute bytecode VM positive and negative cases
+        shell: bash
+        run: |
+          if [ "${{ matrix.engine }}" = "vm" ]; then
+            python -m reaper --engine vm selfhost/bytecode_vm_tests.rpr | tee bytecode-vm.txt
+          else
+            python -m reaper selfhost/bytecode_vm_tests.rpr | tee bytecode-vm.txt
+          fi
+          grep -qx "SELFHOST_BYTECODE_VM_OK" bytecode-vm.txt

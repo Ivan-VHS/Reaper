@@ -1,0 +1,128 @@
+{
+  "schema": "reaper.rforge.framework-facade.v2",
+  "version": "2.0.0",
+  "language": "Reaper .rpr",
+  "public_framework_count": 6,
+  "public_frameworks": [
+    {
+      "id": "jora.framework.kapsul.v1",
+      "name": "Kapsul",
+      "role": "application_composition"
+    },
+    {
+      "id": "jora.framework.estromo.v1",
+      "name": "ESTROMO",
+      "role": "workflow_orchestration"
+    },
+    {
+      "id": "jora.framework.pzero.v1",
+      "name": "PZERO",
+      "role": "security_and_trust"
+    },
+    {
+      "id": "jora.framework.odin-odin.v1",
+      "name": "Odin-Odin",
+      "role": "neural_and_model_runtime"
+    },
+    {
+      "id": "jora.framework.hwgx.v1",
+      "name": "HWGX",
+      "role": "hardware_and_media_backends"
+    },
+    {
+      "id": "jora.framework.zozo.v1",
+      "name": "Zozo",
+      "role": "application_experience"
+    }
+  ],
+  "legacy_profiles_archive": "examples/rforge/frameworks.v1.json",
+  "legacy_profile_ownership": [
+    {
+      "id": "plague",
+      "owner_framework_id": "jora.framework.kapsul.v1"
+    },
+    {
+      "id": "outbreak",
+      "owner_framework_id": "jora.framework.kapsul.v1"
+    },
+    {
+      "id": "pestilence",
+      "owner_framework_id": "jora.framework.kapsul.v1"
+    },
+    {
+      "id": "malady",
+      "owner_framework_id": "jora.framework.kapsul.v1"
+    },
+    {
+      "id": "epidemic",
+      "owner_framework_id": "jora.framework.hwgx.v1"
+    },
+    {
+      "id": "miasma",
+      "owner_framework_id": "jora.framework.hwgx.v1"
+    },
+    {
+      "id": "pandemic",
+      "owner_framework_id": "jora.framework.estromo.v1"
+    },
+    {
+      "id": "fever",
+      "owner_framework_id": "jora.framework.estromo.v1"
+    },
+    {
+      "id": "scourge",
+      "owner_framework_id": "jora.framework.estromo.v1"
+    },
+    {
+      "id": "bane",
+      "owner_framework_id": "jora.framework.estromo.v1"
+    },
+    {
+      "id": "blight",
+      "owner_framework_id": "jora.framework.pzero.v1"
+    },
+    {
+      "id": "curse",
+      "owner_framework_id": "jora.framework.pzero.v1"
+    },
+    {
+      "id": "calamity",
+      "owner_framework_id": "jora.framework.hwgx.v1"
+    },
+    {
+      "id": "menace",
+      "owner_framework_id": "jora.framework.hwgx.v1"
+    },
+    {
+      "id": "affliction",
+      "owner_framework_id": "jora.framework.zozo.v1"
+    },
+    {
+      "id": "cataclysm",
+      "owner_framework_id": "jora.framework.zozo.v1"
+    },
+    {
+      "id": "infestation",
+      "owner_framework_id": "jora.framework.kapsul.v1"
+    },
+    {
+      "id": "devastation",
+      "owner_framework_id": "jora.framework.kapsul.v1"
+    },
+    {
+      "id": "contagion",
+      "owner_framework_id": "jora.framework.hwgx.v1"
+    },
+    {
+      "id": "desolation",
+      "owner_framework_id": "jora.framework.hwgx.v1"
+    }
+  ],
+  "validation": {
+    "legacy_profile_count": 20,
+    "unique_public_framework_ids": 6,
+    "every_legacy_profile_has_owner": true,
+    "runtime_smoke": "tests/rforge/frameworks_smoke.rpr"
+  },
+  "maturity": "reference_runtime_descriptors; runtime evidence is tracked separately"
+}

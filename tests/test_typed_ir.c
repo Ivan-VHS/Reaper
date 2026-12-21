@@ -236,6 +236,51 @@ static void u32_typed_arithmetic_is_verified(void) {
     assert(error.code == REAPER_TIR_ERROR_VALUE);
 }
 
+static void parameter_ranges_must_partition_table(void) {
+    ReaperTypedIrError error;
+    ReaperTypedIrParameter parameters[] = {
+        { 9u, "left", 1u, 3u },
+        { 11u, "right", 1u, 3u }
+    };
+    ReaperTypedIrBlock parameter_blocks[] = {
+        { 10u, 9u, 0u, 0u, REAPER_TIR_TERM_RETURN, REAPER_TIR_NO_ID,
+          REAPER_TIR_NO_ID, REAPER_TIR_NO_ID, 3u },
+        { 12u, 11u, 0u, 0u, REAPER_TIR_TERM_RETURN, REAPER_TIR_NO_ID,
+          REAPER_TIR_NO_ID, REAPER_TIR_NO_ID, 3u }
+    };
+    ReaperTypedIrFunction parameter_functions[] = {
+        { 9u, "first", 0u, 0u, 1u, 0u, 1u, 10u, 3u },
+        { 11u, "second", 0u, 1u, 1u, 1u, 1u, 12u, 3u }
+    };
+    ReaperTypedIrModule parameter_module = module;
+    parameter_module.parameters = parameters;
+    parameter_module.parameter_count = 2u;
+    parameter_module.values = NULL;
+    parameter_module.value_count = 0u;
+    parameter_module.blocks = parameter_blocks;
+    parameter_module.block_count = 2u;
+    parameter_module.functions = parameter_functions;
+    parameter_module.function_count = 2u;
+
+    assert(reaper_typed_ir_verify(&parameter_module, &error));
+
+    parameter_functions[1].first_parameter = 0u;
+    assert(!reaper_typed_ir_verify(&parameter_module, &error));
+    assert(error.code == REAPER_TIR_ERROR_PARAMETER);
+    assert(strstr(error.message, "contiguous") != NULL);
+
+    parameter_functions[1].first_parameter = 2u;
+    parameter_functions[1].parameter_count = 0u;
+    assert(!reaper_typed_ir_verify(&parameter_module, &error));
+    assert(error.code == REAPER_TIR_ERROR_PARAMETER);
+    assert(strstr(error.message, "contiguous") != NULL);
+
+    parameter_functions[1].first_parameter = 1u;
+    assert(!reaper_typed_ir_verify(&parameter_module, &error));
+    assert(error.code == REAPER_TIR_ERROR_PARAMETER);
+    assert(strstr(error.message, "do not cover") != NULL);
+}
+
 int main(void) {
     valid_module_and_source_map();
     source_map_rejects_out_of_range_and_duplicate_spans();
@@ -244,6 +289,7 @@ int main(void) {
     by_value_cycles_are_rejected_but_pointer_recursion_is_allowed();
     target_pointer_layout_must_match();
     u32_typed_arithmetic_is_verified();
-    puts("canonical typed IR tests: 7 groups passed");
+    parameter_ranges_must_partition_table();
+    puts("canonical typed IR tests: 8 groups passed");
     return 0;
 }
