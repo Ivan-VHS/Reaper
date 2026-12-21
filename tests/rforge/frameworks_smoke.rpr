@@ -22,6 +22,7 @@ import "../../frameworks/rforge/infestation_concrete_cosmos.rpr" as infestation
 import "../../frameworks/rforge/devastation_cosmos_concrete.rpr" as devastation
 import "../../frameworks/rforge/contagion_base_space.rpr" as contagion
 import "../../frameworks/rforge/desolation_space_base.rpr" as desolation
+import "../../frameworks/rforge/legacy_all.v1.rpr" as legacy_framework_collection
 import "../../frameworks/rforge/all.rpr" as framework_collection
 
 # Plague — Soft Frame
@@ -145,10 +146,18 @@ assert(desolation["desolation_local_to_world"](2, 10, 3) == 16, "Desolation loca
 assert(desolation["desolation_world_to_local"](16, 10, 3) == 2, "Desolation world-to-local")
 assert(desolation["desolation_base_compatible"](1, 3), "Desolation base")
 
-# Aggregate collection import surface
-assert(size(framework_collection["framework_ids"]()) == 20, "RForge inventory size")
-assert(framework_collection["framework_exists"]("plague.soft_frame"), "RForge lookup")
-assert(framework_collection["framework_pair_members"](3)[1] == "miasma.native_framework", "RForge pair lookup")
-assert(framework_collection["framework_id_at"](19) == "desolation.space_base", "RForge indexed lookup")
+# Legacy profile archive remains available for direct module tests.
+assert(size(legacy_framework_collection["framework_ids"]()) == 20, "legacy RForge inventory size")
+assert(legacy_framework_collection["framework_exists"]("plague.soft_frame"), "legacy RForge lookup")
+assert(legacy_framework_collection["framework_pair_members"](3)[1] == "miasma.native_framework", "legacy RForge pair lookup")
+assert(legacy_framework_collection["framework_id_at"](19) == "desolation.space_base", "legacy RForge indexed lookup")
 
-emit "RForge framework smoke suite: 84 assertions ready."
+# The current public RForge facade exposes only the final six Jora families.
+assert(size(framework_collection["framework_ids"]()) == 6, "RForge public family count")
+assert(framework_collection["framework_exists"]("jora.framework.kapsul.v1"), "Kapsul public lookup")
+assert(framework_collection["framework_exists"]("jora.framework.odin-odin.v1"), "Odin-Odin public lookup")
+assert(framework_collection["framework_id_at"](5) == "jora.framework.zozo.v1", "Zozo public lookup")
+assert(size(framework_collection["legacy_profile_ownership"]()) == 20, "legacy RForge profile ownership map")
+assert(framework_collection["validate_framework_facade"](), "RForge family facade validation")
+
+emit "RForge legacy module smoke suite plus six-family public facade: PASS."
