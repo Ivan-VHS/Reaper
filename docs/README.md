@@ -47,7 +47,7 @@ The root [README](../README.md) describes the language, current implementation m
 - [Syntax v2 Task 02](REAPER_SYNTAX_V2_TASK_02_DELIMITERS_AND_AGGREGATES_RU.md) — parentheses, brackets, braces, tuples, slices, maps, records, lambdas and block expressions.
 - [Syntax v2 Task 03](REAPER_SYNTAX_V2_TASK_03_CONTROL_AND_COMPOSITION_RU.md) — match, guard, scoped resources, defer, recovery and transactions.
 - [KA — Код українською v1](KA_UKRAINIAN_CODING_PROFILE_V1.md) — Ukrainian Reaper syntax profile, `.ka` extension, exact keyword aliases and Unicode identifiers.
-- [Q-baka syntax federation](QBAKA_SYNTAX_FEDERATION.md) — compose versioned syntax vocabularies with conflict checks and one canonical Reaper interpretation path.
+- [Foreign-source file migration v1](FOREIGN_SOURCE_FILE_MIGRATION_V1.md) — repository routing, preserved interfaces and evidence gates for moving executable behavior into internal languages.
 - [Features and maturity](FEATURES.md) — implemented, partial, experimental and planned language surfaces.
 - [AFFECT expressive-state extension v1](AFFECTIVE_STATE_EXTENSION_V1.md) — versioned affective-state records, bounded modifiers, regulation, transitions, explicit stimulus response and derived tone/expression metadata.
 - [Conformance corpus](../conformance/README.md) — versioned positive/negative cases, expected behavior and stable diagnostics.
