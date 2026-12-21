@@ -65,7 +65,7 @@ The default CPU reference renderer remains available without external dependenci
 - tint and straight-alpha source-over blending;
 - surface clipping and preflight validation.
 
-When SDL2 is available, the optional hyr-sdl target provides an accelerated SDL renderer. It requires the SDL renderer to report the accelerated flag and fails closed otherwise. It creates a resizable native host window, polls keyboard/mouse/wheel/quit input, uploads texture registry entries and presents the same HYR draw list through SDL textures and draw calls. It can open an SDL audio device for the native PCM mixer callback.
+When SDL2 is available, the optional hyr-sdl target provides an accelerated SDL renderer. It requires the SDL renderer to report the accelerated flag and fails closed otherwise. It creates a resizable native host window, polls keyboard/mouse/wheel/quit input and up to four SDL game controllers (buttons and axes), uploads texture registry entries and presents the same HYR draw list through SDL textures and draw calls. It can open an SDL audio device for the native PCM mixer callback.
 
 This target is an accelerated 2D presentation backend. It is not a direct Vulkan, Direct3D 12 or Metal device/queue implementation; it does not provide 3D mesh pipelines, compute shaders, ray tracing, shader compilation, descriptor heaps, explicit GPU fences or GPU resource recovery. SDL2 selects its platform renderer implementation. The CPU renderer remains the deterministic reference path.
 
@@ -93,7 +93,7 @@ The optional hyr-codecs target uses libpng, libjpeg and libwebp to decode in-mem
 
 The existing BMP importer still decodes uncompressed 24-bit and 32-bit BI_RGB data to ARGB8888. The texture registry also accepts already decoded ARGB8888 from any trusted host decoder.
 
-The codec adapter deliberately uses established system libraries rather than embedding three independent codec implementations. The caller converts decoded RGBA8 into the HYR texture registry's ARGB8888 layout or passes RGBA8 directly to Reaper Sprite Forge.
+The codec adapter deliberately uses established system libraries rather than embedding three independent codec implementations. The caller can use hyr_rgba8_to_argb8888 to convert decoded RGBA8 into the HYR texture registry's ARGB8888 layout, or pass RGBA8 directly to Reaper Sprite Forge.
 
 Supported by the optional adapter: PNG, JPEG and WebP. Not included: GIF, AVIF, TIFF, TGA, DDS, KTX, video codecs, filesystem enumeration, archive mounting, asset signing or remote downloads.
 
@@ -109,9 +109,9 @@ This is not yet a graphical scene editor: there is no viewport dock, hierarchy p
 
 ## Rollback and network boundary
 
-hyr_rollback_buffer is a caller-owned ring of up to 256 snapshots. It captures and restores exact tick states and can discard snapshots after a correction point. hyr_input_timeline stores a bounded, per-player sequence-checked input history ordered by tick and player.
+hyr_rollback_buffer is a caller-owned ring of up to 256 snapshots. It captures and restores exact tick states and can discard snapshots after a correction point. hyr_input_timeline stores a bounded, per-player sequence-checked input history ordered by tick and player. The versioned HYRNET1 packet encoder/decoder serializes up to 64 ordered frames with a session identifier, packet sequence, fixed little-endian fields and CRC32 validation. It rejects malformed ordering, wrong sessions, truncation and corrupted payloads before exposing frames.
 
-These primitives are useful for local replay and a future rollback session coordinator. They do not implement a network transport. They do not encrypt or authenticate packets, establish sessions, handle NAT traversal, estimate jitter, predict missing input, negotiate versions, or automatically replay a game-specific command stream after restore. The host/network adapter must authenticate peers, validate packet payloads and deliver deterministic input frames to the timeline. Reaper game policy decides how those frames affect a match.
+These primitives are useful for local replay and a future rollback session coordinator. They do not implement a network transport. They do not encrypt or authenticate packets, establish sessions, handle NAT traversal, estimate jitter, predict missing input, negotiate versions, or automatically replay a game-specific command stream after restore. The host/network adapter must authenticate peers, enforce replay protection on packet sequence values, validate peer permissions and deliver decoded deterministic input frames to the timeline. CRC32 only detects accidental corruption; it is not authentication. Reaper game policy decides how those frames affect a match.
 
 The state hash is a deterministic divergence diagnostic. It is not an anti-cheat proof, MAC, signature or remote trust mechanism.
 
