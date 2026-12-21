@@ -63,15 +63,13 @@ async function runBrowser(name, browserType, baseUrl) {
   const browser = await browserType.launch({ headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    await page.goto(baseUrl, { waitUntil: "load" });
-    await page.evaluate(async renderPlan => {
+    await page.addInitScript(() => {
       window.reaperEvents = [];
-      window.reaperMount = window.ReaperWeb.mount(
-        document.querySelector("[data-reaper-app-root]"),
-        renderPlan,
-        { dispatch: event => window.reaperEvents.push(event) }
-      );
-    }, plan);
+      window.addEventListener("reaper:action", event => window.reaperEvents.push(event.detail));
+    });
+    await page.goto(baseUrl, { waitUntil: "load" });
+    await page.waitForFunction(() => Boolean(window.ReaperApp && window.ReaperApp.root),
+      null, { timeout: 15000 });
 
     const heading = page.getByRole("heading", { name: "Renderer safety test" });
     await heading.waitFor({ state: "visible" });
@@ -96,7 +94,7 @@ async function runBrowser(name, browserType, baseUrl) {
     assert.equal(await page.locator("#search").count(), 0, name + ": node ids stay data-bound");
     assert.equal(await page.locator("[data-rpr-node=search]").inputValue(), "initial",
       name + ": the signal's initial value is applied");
-    const signalUpdated = await page.evaluate(() => window.reaperMount.setSignal("query", "updated"));
+    const signalUpdated = await page.evaluate(() => window.ReaperApp.setSignal("query", "updated"));
     assert.equal(signalUpdated, true);
     assert.equal(await page.locator("[data-rpr-node=search]").inputValue(), "updated",
       name + ": signal updates reconcile a bound property");
@@ -120,7 +118,7 @@ async function runBrowser(name, browserType, baseUrl) {
       .evaluate(element => getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/).length);
     assert.equal(wideGridColumns, 2, name + ": wide grid restores two columns");
 
-    const navigation = await page.evaluate(() => window.reaperMount.navigate("/details"));
+    const navigation = await page.evaluate(() => window.ReaperApp.navigate("/details"));
     assert.equal(navigation, true);
     assert.equal(await page.locator("[data-rpr-node=detail-screen]").isVisible(), true,
       name + ": route targets become visible");
@@ -165,7 +163,7 @@ async function runBrowser(name, browserType, baseUrl) {
     assert.equal(wasm.smokeStatus, 0, name + ": WebAssembly backend executes its plan self-check");
     assert.equal(wasm.invalidPointerStatus, 1, name + ": invalid linear-memory offsets fail closed");
 
-    await page.evaluate(() => window.reaperMount.unmount());
+    await page.evaluate(() => window.ReaperApp.unmount());
     assert.equal(await page.locator("[data-reaper-app-root] > *").count(), 0,
       name + ": unmount releases the DOM subtree");
   } finally {
