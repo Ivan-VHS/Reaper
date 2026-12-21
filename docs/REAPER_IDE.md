@@ -47,9 +47,9 @@ The Windows Studio editor also reuses the canonical `LanguageService` directly:
 - **F12** navigates to a declaration in that document.
 - **Find references** highlights lexical occurrences and lists their line/column positions.
 - **Ctrl+Shift+R** renames lexical occurrences in the current document after a confirmation prompt.
-- **Ctrl+K** opens the existing command palette; **Ctrl+Alt+K** opens the CODEX-66 capability browser.
+- **Ctrl+K** opens the existing command palette; **Ctrl+Alt+K** opens the VHS-66 capability browser.
 
-F12, Find references and workspace-symbol search can inspect all currently open buffers (up to 512 documents and 8 million characters). Results remain lexical: they do not provide cross-file type resolution, disk crawling, AST-safe refactoring, cloud AI generation, or an automatic code execution step. Rename remains limited to the current document. JavaScript files continue to use NOO TAH rather than the REAPER language completion service. The CODEX-66 catalogue labels each feature as implemented, partial, planned or unsupported and exports a versioned JSON snapshot; exporting does not activate any feature.
+F12, Find references and workspace-symbol search can inspect all currently open buffers (up to 512 documents and 8 million characters). Results remain lexical: they do not provide cross-file type resolution, disk crawling, AST-safe refactoring, cloud AI generation, or an automatic code execution step. Rename remains limited to the current document. JavaScript files continue to use NOO TAH rather than the REAPER language completion service. The VHS-66 catalogue labels each feature as implemented, partial, planned or unsupported and exports a versioned JSON snapshot; exporting does not activate any feature.
 
 ## Architecture
 
@@ -78,6 +78,14 @@ LSP advertises only implemented handlers. Document edits use UTF-16 positions an
 - A capability is shipped only when its handler and regression tests exist.
 
 
+## Reaper Studio visual UI Builder
+
+Reaper Studio includes an AST-backed visual Builder for declarative screen descriptions stored in an ordinary `.rpr` file. Open it from **UI/UX Builder** or press **Ctrl+Shift+B**. Its component tree, canvas selection, basic property inspector and add/reorder/delete actions edit a top-level `make ui := { ... }` declaration; a validated edit updates only that source range in the editor buffer. The main IDE remains responsible for saving the file.
+
+The v1 model and schema are documented in [REAPER_UI_BUILDER_V1.md](REAPER_UI_BUILDER_V1.md). The Builder currently supports containers, text, buttons, inputs, checkboxes, sliders and spacers. The preview offers nominal desktop/tablet/mobile widths but is a Tk canvas approximation, not a production layout engine. Code-to-canvas refresh is explicit rather than live. UI controls are design data and do not yet execute application actions.
+
+ReaperUXFlow, ReaperDataUI and ReaperQualityForge are not represented as implemented services: route graphs, runtime data binding/offline simulation, automated contrast/touch/localization analysis and native rendering remain separate workstreams. The Builder must continue to report those gaps rather than presenting visual controls as working features.
+
 ## Systems and hardware workspace roadmap
 
 Reaper Studio is being reoriented around firmware and systems projects. The existing editor, command palette, LSP and DAP remain the current desktop foundation. A Systems / Hardware menu and command-palette action now show the bundled MCU profiles and the exact hardware-access boundary; the deeper hardware panels below remain roadmap capabilities unless explicitly marked otherwise.
@@ -102,3 +110,10 @@ Do not present target selection, live register inspection, firmware flashing, or
 The executable v1 contracts live in [HARDWARE_WORKSPACE_V1.md](HARDWARE_WORKSPACE_V1.md) and selfhost/hardware_workspace.rpr. The Reaper source validates target tuples, MCU manifests, memory maps and linker-section placements, resource ceilings, annotated inspection IR, simulator argv plans, captured debugger snapshots, and hardware authorization preflight records. The regression fixtures are Reaper source executed by tests/test_hardware_workspace.py.
 
 The implementation is intentionally not a privileged adapter: it does not map physical addresses, execute QEMU, connect to a debug probe, flash a board, or enforce OS-level authorization. The compiler inspector consumes an explicit inspection interchange rather than claiming that the current native backend emits all typed ownership/effect data. See the contract document for exact data shapes and verification boundaries.
+
+
+## Linux UIO physical MMIO transport
+
+The checked native C MMIO descriptors now have a Linux UIO transport in `include/reaper/hardware_uio.h` and `src/hardware_uio.c`. It opens one explicitly named `/dev/uioN`, verifies the character-device identity and selected sysfs map, derives the granted physical range from `addr + offset` and `size - offset`, and maps only the pages needed for that grant. Writes require an explicit `REAPER_HW_CAP_MMIO_WRITE` grant and writable device-node permissions; there is no `/dev/mem` fallback.
+
+This is a native host transport, not a Reaper-language built-in and not a generic MCU programmer. The selected kernel driver must be reviewed to confirm it registers a `UIO_MEM_PHYS` map; UIO sysfs does not expose the memory type. The transport does not add SWD/JTAG, CMSIS-DAP, ST-Link/J-Link, flashing, interrupts or DMA. CI uses a file-backed mapping and does not claim hardware-in-the-loop qualification. See [Linux UIO physical MMIO backend](LINUX_UIO_HARDWARE_BACKEND.md).
