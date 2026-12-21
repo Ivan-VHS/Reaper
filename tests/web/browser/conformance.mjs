@@ -106,6 +106,9 @@ async function runBrowser(name, browserType, baseUrl) {
     const compactDirection = await page.locator("[data-rpr-node=main-row]")
       .evaluate(element => getComputedStyle(element).flexDirection);
     assert.equal(compactDirection, "column", name + ": compact layout stacks rows");
+    const compactGridColumns = await page.locator("[data-rpr-node=tile-grid]")
+      .evaluate(element => getComputedStyle(element).gridTemplateColumns.trim().split(/\\s+/).length);
+    assert.equal(compactGridColumns, 1, name + ": compact grid collapses to one column");
 
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.waitForFunction(() =>
@@ -113,6 +116,9 @@ async function runBrowser(name, browserType, baseUrl) {
     const wideDirection = await page.locator("[data-rpr-node=main-row]")
       .evaluate(element => getComputedStyle(element).flexDirection);
     assert.equal(wideDirection, "row", name + ": wide layout restores horizontal rows");
+    const wideGridColumns = await page.locator("[data-rpr-node=tile-grid]")
+      .evaluate(element => getComputedStyle(element).gridTemplateColumns.trim().split(/\\s+/).length);
+    assert.equal(wideGridColumns, 2, name + ": wide grid restores two columns");
 
     const navigation = await page.evaluate(() => window.reaperMount.navigate("/details"));
     assert.equal(navigation, true);
