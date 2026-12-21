@@ -25,10 +25,9 @@ Write code that reads like careful, idiomatic work maintained by a person.
 - Never claim self-hosting, backend parity, real hardware access or completion without fresh build/test evidence.
 - Keep main protected. Use focused branches and reviewable pull requests; do not bypass required checks or approvals.
 
-## Architectural naming
+## Ivan-VHS naming
 
-Apply [Infernal Style naming standard](docs/INFERNAL_NAMING_STANDARD.md) to code and repository structure. For every candidate rename, record the A/B/C alternatives, selected name, rationale, compatibility impact and verification. Preserve established language conventions, public contracts and repository-specific boundaries; do not rename for decoration.
-
+Apply the [Ivan-VHS Naming Standard v1](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_NAMING_STANDARD_V1.md) to code and repository structure. For each candidate rename, record A/B/C alternatives, the selected name, rationale, semantic invariant, compatibility impact, affected callers and verification. Preserve established language idioms, domain terminology, public contracts and repository-specific boundaries; do not rename for decoration.
 ## VHS three-workstream routing (mandatory)
 
 Use the [VHS Language Work Router v1](https://github.com/Ivan-VHS/Reaper/blob/main/docs/LANGUAGE_WORK_ROUTER_V1.md) and its [machine-readable registry](https://github.com/Ivan-VHS/Reaper/blob/main/.vhs/language-work-router.v1.json) as the authoritative task selector across Pytyliki, OPlague, VentuSample, Reaper and Ynifed.
