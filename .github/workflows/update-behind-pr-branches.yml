@@ -3,11 +3,10 @@ name: Update Behind Pull Request Branches
 on:
   push:
     branches: [main]
-  schedule:
-    - cron: "11 */6 * * *"
-  pull_request_target:
+  push:
     branches: [main]
-    types: [opened, reopened]
+  schedule:
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 # Updating a same-repository PR branch requires write access to contents
@@ -40,6 +39,32 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
+          WORKFLOW_CATALOG=""
+
+          dispatch_required_workflows() {
+            local pr_number="$1"
+            local head_branch="$2"
+            local policy_base64 policy_json required_workflows
+            policy_base64="$(gh api "repos/$GITHUB_REPOSITORY/contents/.github/auto-merge-omega-policy.v1.json" --jq '.content')"
+            policy_json="$(printf '%s' "$policy_base64" | base64 --decode)"
+            required_workflows="$(jq -r '.required_workflows[]' <<< "$policy_json")"
+            if [[ -z "$WORKFLOW_CATALOG" ]]; then
+              WORKFLOW_CATALOG="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows?per_page=100")"
+            fi
+
+            while IFS= read -r required_workflow; do
+              [[ -n "$required_workflow" ]] || continue
+              local workflow_id
+              workflow_id="$(jq -rs --arg name "$required_workflow" '[.[] | .workflows[]? | select(.name == $name and .state == "active") | .id] | first // empty' <<< "$WORKFLOW_CATALOG")"
+              if [[ -z "$workflow_id" ]]; then
+                echo "ERROR PR #$pr_number: required workflow is missing or inactive: $required_workflow" >&2
+                return 1
+              fi
+              echo "DISPATCH PR #$pr_number: $required_workflow on $head_branch"
+              gh workflow run "$workflow_id" --ref "$head_branch"
+            done <<< "$required_workflows"
+          }
 
           update_pr() {
             local number="$1"
