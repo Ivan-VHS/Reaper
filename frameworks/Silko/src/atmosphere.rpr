@@ -1,0 +1,286 @@
+# Silko v1: explicit inherited context and evidence-aware semantic projection.
+# The Hōrai inspiration is literary and interpretive; no hidden state or host authority is introduced.
+
+export make SILKO_SCHEMA := "reaper.silko.framework.v1"
+export make SILKO_FRAGMENT_SCHEMA := "reaper.silko.memory-fragment.v1"
+export make SILKO_LENS_SCHEMA := "reaper.silko.perception-lens.v1"
+export make SILKO_ATMOSPHERE_SCHEMA := "reaper.silko.atmosphere.v1"
+export make SILKO_PROJECTION_SCHEMA := "reaper.silko.context-projection.v1"
+export make SILKO_MAX_FRAGMENTS := 128
+export make SILKO_MAX_PROJECTION := 32
+
+export craft silko_text_valid(value, maximum) {
+    yield kind(value) == "text" and size(trim(value)) > 0 and size(value) <= maximum
+}
+
+export craft silko_number_in_range(value, minimum, maximum) {
+    yield kind(value) == "number" and value >= minimum and value <= maximum
+}
+
+export craft silko_integer_in_range(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+export craft silko_tags_valid(tags) {
+    when kind(tags) != "list" { yield false }
+    when size(tags) == 0 or size(tags) > 64 { yield false }
+
+    vary index := 0
+    loop while index < size(tags) {
+        when not silko_text_valid(tags[index], 64) { yield false }
+        vary other := index + 1
+        loop while other < size(tags) {
+            when tags[index] == tags[other] { yield false }
+            change other := other + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft silko_evidence_state_valid(state) {
+    yield state == "verified" or
+          state == "attested" or
+          state == "interpretive" or
+          state == "ideal" or
+          state == "unknown"
+}
+
+export craft silko_fragment_create(identifier, source_ref, lineage, revision, weight, tags, claim, evidence_state) {
+    yield [
+        SILKO_FRAGMENT_SCHEMA,
+        identifier,
+        source_ref,
+        lineage,
+        revision,
+        weight,
+        tags,
+        claim,
+        evidence_state
+    ]
+}
+
+export craft silko_fragment_valid(fragment) {
+    when kind(fragment) != "list" or size(fragment) != 9 { yield false }
+    when fragment[0] != SILKO_FRAGMENT_SCHEMA { yield false }
+    when not silko_text_valid(fragment[1], 128) { yield false }
+    when not silko_text_valid(fragment[2], 512) { yield false }
+    when not silko_text_valid(fragment[3], 128) { yield false }
+    when not silko_integer_in_range(fragment[4], 0, 1000000) { yield false }
+    when not silko_number_in_range(fragment[5], 0, 100) { yield false }
+    when not silko_tags_valid(fragment[6]) { yield false }
+    when not silko_text_valid(fragment[7], 2048) { yield false }
+    when not silko_evidence_state_valid(fragment[8]) { yield false }
+    yield true
+}
+
+export craft silko_lens_create(temporal_depth, spatial_scale, inheritance_sensitivity) {
+    yield [
+        SILKO_LENS_SCHEMA,
+        temporal_depth,
+        spatial_scale,
+        inheritance_sensitivity
+    ]
+}
+
+export craft silko_lens_valid(lens) {
+    when kind(lens) != "list" or size(lens) != 4 { yield false }
+    when lens[0] != SILKO_LENS_SCHEMA { yield false }
+    when not silko_integer_in_range(lens[1], 0, 100) { yield false }
+    when not silko_integer_in_range(lens[2], 0, 100) { yield false }
+    when not silko_integer_in_range(lens[3], 0, 100) { yield false }
+    yield true
+}
+
+export craft silko_fragment_find(fragments, identifier) {
+    when kind(fragments) != "list" { yield ["ERR", "fragments_not_list"] }
+    vary index := 0
+    loop while index < size(fragments) {
+        when silko_fragment_valid(fragments[index]) and fragments[index][1] == identifier {
+            yield ["OK", index, fragments[index]]
+        }
+        change index := index + 1
+    }
+    yield ["NOT_FOUND", -1, []]
+}
+
+export craft silko_atmosphere_valid(atmosphere) {
+    when kind(atmosphere) != "list" or size(atmosphere) != 4 { yield false }
+    when atmosphere[0] != SILKO_ATMOSPHERE_SCHEMA { yield false }
+    when not silko_text_valid(atmosphere[1], 128) { yield false }
+    when kind(atmosphere[2]) != "list" or size(atmosphere[2]) > SILKO_MAX_FRAGMENTS { yield false }
+    when not silko_lens_valid(atmosphere[3]) { yield false }
+
+    vary index := 0
+    loop while index < size(atmosphere[2]) {
+        when not silko_fragment_valid(atmosphere[2][index]) { yield false }
+        vary other := index + 1
+        loop while other < size(atmosphere[2]) {
+            when atmosphere[2][index][1] == atmosphere[2][other][1] { yield false }
+            change other := other + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft silko_atmosphere_create(identifier, fragments, lens) {
+    when not silko_text_valid(identifier, 128) { yield ["ERR", "invalid_atmosphere_id"] }
+    when kind(fragments) != "list" { yield ["ERR", "fragments_not_list"] }
+    when size(fragments) > SILKO_MAX_FRAGMENTS { yield ["ERR", "fragment_limit_exceeded"] }
+    when not silko_lens_valid(lens) { yield ["ERR", "invalid_perception_lens"] }
+
+    make candidate := [SILKO_ATMOSPHERE_SCHEMA, identifier, fragments, lens]
+    when not silko_atmosphere_valid(candidate) { yield ["ERR", "invalid_atmosphere"] }
+    yield ["OK", candidate]
+}
+
+export craft silko_affinity(left_tags, right_tags) {
+    when not silko_tags_valid(left_tags) or not silko_tags_valid(right_tags) {
+        yield ["ERR", "invalid_tag_set"]
+    }
+    vary matched := []
+    vary index := 0
+    loop while index < size(left_tags) {
+        when contains(right_tags, left_tags[index]) {
+            change matched := push(matched, left_tags[index])
+        }
+        change index := index + 1
+    }
+    yield ["OK", size(matched), matched]
+}
+
+export craft silko_resonance_score(query_tags, fragment, inheritance_sensitivity) {
+    when not silko_fragment_valid(fragment) { yield ["ERR", "invalid_fragment"] }
+    when not silko_tags_valid(query_tags) { yield ["ERR", "invalid_query_tags"] }
+    when not silko_integer_in_range(inheritance_sensitivity, 0, 100) {
+        yield ["ERR", "invalid_inheritance_sensitivity"]
+    }
+
+    make affinity := silko_affinity(query_tags, fragment[6])
+    when affinity[0] != "OK" { yield affinity }
+    make union_size := size(query_tags) + size(fragment[6]) - affinity[1]
+    when union_size == 0 { yield ["OK", 0, []] }
+
+    make jaccard := affinity[1] / union_size
+    make score := jaccard * fragment[5] * inheritance_sensitivity / 100
+    yield ["OK", score, affinity[2]]
+}
+
+export craft silko_contextualize(atmosphere, subject_id, subject_tags, result_limit) {
+    when not silko_atmosphere_valid(atmosphere) { yield ["ERR", "invalid_atmosphere"] }
+    when not silko_text_valid(subject_id, 128) { yield ["ERR", "invalid_subject_id"] }
+    when not silko_tags_valid(subject_tags) { yield ["ERR", "invalid_subject_tags"] }
+    when not silko_integer_in_range(result_limit, 1, SILKO_MAX_PROJECTION) {
+        yield ["ERR", "invalid_projection_limit"]
+    }
+
+    vary selected := []
+    vary index := 0
+    loop while index < size(atmosphere[2]) {
+        make fragment := atmosphere[2][index]
+        make score := silko_resonance_score(subject_tags, fragment, atmosphere[3][3])
+        when score[0] == "OK" and score[1] > 0 and size(selected) < result_limit {
+            change selected := push(selected, [
+                fragment[1],
+                score[1],
+                fragment[2],
+                fragment[3],
+                fragment[4],
+                fragment[8],
+                fragment[7],
+                score[2]
+            ])
+        }
+        change index := index + 1
+    }
+
+    yield ["OK", [
+        SILKO_PROJECTION_SCHEMA,
+        subject_id,
+        atmosphere[1],
+        selected,
+        atmosphere[3],
+        "read_only",
+        "source_order"
+    ]]
+}
+
+export craft silko_evidence_summary(fragments) {
+    when kind(fragments) != "list" { yield ["ERR", "fragments_not_list"] }
+    vary verified := 0
+    vary attested := 0
+    vary interpretive := 0
+    vary ideal := 0
+    vary unknown := 0
+    each fragment in fragments {
+        when not silko_fragment_valid(fragment) { yield ["ERR", "invalid_fragment"] }
+        when fragment[8] == "verified" { change verified := verified + 1 }
+        when fragment[8] == "attested" { change attested := attested + 1 }
+        when fragment[8] == "interpretive" { change interpretive := interpretive + 1 }
+        when fragment[8] == "ideal" { change ideal := ideal + 1 }
+        when fragment[8] == "unknown" { change unknown := unknown + 1 }
+    }
+    yield ["OK", [verified, attested, interpretive, ideal, unknown]]
+}
+
+export craft silko_fact_policy(fragment) {
+    when not silko_fragment_valid(fragment) { yield ["ERR", "invalid_fragment"] }
+    when fragment[8] == "verified" { yield ["ALLOW_CANDIDATE", "verified_label_declared"] }
+    when fragment[8] == "attested" { yield ["REVIEW", "attested_not_independently_verified"] }
+    when fragment[8] == "ideal" { yield ["DENY_AS_FACT", "ideal_is_not_operational_fact"] }
+    when fragment[8] == "interpretive" { yield ["INTERPRETATION", "preserve_as_interpretation"] }
+    yield ["UNRESOLVED", "evidence_unknown"]
+}
+
+# A small, traceable seed derived from the supplied literary chapter "Хёрай".
+# These are interpretive data records, not claims about Japanese doctrine or empirical reality.
+export craft silko_horai_seed() {
+    yield [
+        silko_fragment_create(
+            "horai.ideal-paradise",
+            "source:horai/chapter:horai",
+            "horai-literary-context",
+            1,
+            100,
+            ["ideal", "myth", "paradise"],
+            "Traditional descriptions portray Hōrai as free from illness, death, hunger, and winter.",
+            "ideal"
+        ),
+        silko_fragment_create(
+            "horai.reality-boundary",
+            "source:horai/chapter:horai",
+            "horai-literary-context",
+            1,
+            100,
+            ["reality", "boundary", "mortality"],
+            "The chapter rejects a literal reading of Hōrai as deathless or seasonless.",
+            "attested"
+        ),
+        silko_fragment_create(
+            "horai.inherited-atmosphere",
+            "source:horai/chapter:horai",
+            "horai-literary-context",
+            1,
+            100,
+            ["atmosphere", "inheritance", "perception", "time", "space"],
+            "The central wonder is an inherited atmosphere that reshapes perception of time, space, and feeling.",
+            "interpretive"
+        ),
+        silko_fragment_create(
+            "horai.human-ideal",
+            "source:horai/chapter:horai",
+            "horai-literary-context",
+            1,
+            90,
+            ["ethos", "selflessness", "beauty", "affection", "generation"],
+            "The ideal is carried through selfless conduct, beauty, affection, and continuity between generations.",
+            "interpretive"
+        )
+    ]
+}
+
+export craft silko_horai_atmosphere() {
+    make lens := silko_lens_create(80, 70, 100)
+    yield silko_atmosphere_create("horai-literary-atmosphere", silko_horai_seed(), lens)
+}
