@@ -110,7 +110,7 @@ class AutoTeacher:
         max_samples: int = 100_000,
         max_features: int = 4_096,
     ) -> None:
-        if max_epochs < 1 or batch_size < 1 or patience < 0:
+        if max_epochs < 1 or max_epochs > 5000 or batch_size < 1 or batch_size > 4096 or patience < 0:
             raise ValueError("training budgets must be positive and patience non-negative")
         if not 0.05 <= validation_fraction <= 0.5:
             raise ValueError("validation_fraction must be between 0.05 and 0.5")
@@ -268,8 +268,9 @@ class AutoTeacher:
         sequence_length = int(options.get("sequence_length", DEFAULT_SEQUENCE_LENGTH))
         if sequence_length < 1 or x.shape[1] % sequence_length:
             raise ValueError("feature width must be divisible by the recurrent sequence_length")
-        model_input_size = x.shape[1] // sequence_length if model_name.casefold().replace(" ", "-") == "chinch-sopio-m" else x.shape[1]
-        if model_name.casefold() in {"chinch-sopio-m", "chinch sopio-m"}:
+        is_recurrent = model_name.casefold().replace(" ", "-") in {"chinch-sopio-m", "chinch-sopio_m"}
+        model_input_size = x.shape[1] // sequence_length if is_recurrent else x.shape[1]
+        if is_recurrent:
             options.setdefault("sequence_length", sequence_length)
         options.setdefault("seed", self.seed)
         output_size = 1
@@ -300,7 +301,7 @@ class AutoTeacher:
                 validation_x = Tensor(validation_data[0])
                 validation_rows = validation_x.shape[0]
             plan = self._make_plan(model, model_name, task, train_x.shape[0], validation_rows, options)
-            before = self._som_error(model, validation_x or train_x) if validation_x is not None else self._som_error(model, train_x)
+            before = self._som_error(model, validation_x if validation_x is not None else train_x)
             history = model.fit(
                 train_x,
                 epochs=plan.epochs,
@@ -338,6 +339,8 @@ class AutoTeacher:
                 raise ValueError("supervised validation data must include targets")
             if validation_x is not None and validation_x.shape[1] != x.shape[1]:
                 raise ValueError("validation feature width must match training feature width")
+            if validation_x is not None and not isinstance(model, JJUUy) and validation_y.shape[0] != validation_x.shape[0]:
+                raise ValueError("validation input and target row counts must match")
             plan = self._make_plan(model, model_name, task, train_x.shape[0], validation_rows, options)
             selected_loss = "mse" if isinstance(model, JJUUy) else plan.loss
             before_target = train_x if isinstance(model, JJUUy) else train_y
@@ -422,13 +425,40 @@ class AutoTeacher:
         }
 
 
+def run_self_test() -> dict[str, Any]:
+    """Exercise the automatic teacher against all eight local model families."""
+    inputs = [[float(index), float(index % 3)] for index in range(8)]
+    targets = [[2.0 * row[0] - 0.5 * row[1]] for row in inputs]
+    report = AutoTeacher(max_epochs=2, batch_size=4, patience=1).teach_stack(
+        inputs, targets, task="regression"
+    )
+    if report["models_trained"] != 8:
+        raise RuntimeError("AutoTeacher self-test did not cover all eight models")
+    failed = [
+        name for name, result in report["results"].items()
+        if result["status"] != "completed"
+        or not math.isfinite(result["metric_after"])
+    ]
+    if failed:
+        raise RuntimeError("AutoTeacher self-test failed for: " + ", ".join(failed))
+    return {
+        "status": "passed",
+        "teacher": "Reaper AutoTeacher v1",
+        "models_trained": report["models_trained"],
+        "model_metrics": {
+            name: result["metric_after"]
+            for name, result in report["results"].items()
+        },
+    }
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="reaper-neural-teacher",
         description="Train Reaper's local neural stack on an explicit JSON dataset.",
     )
-    parser.add_argument("command", choices=("train",), nargs="?", default="train")
-    parser.add_argument("--data", required=True, help="local JSON file with inputs and optional targets")
+    parser.add_argument("command", choices=("train", "self-test"), nargs="?", default="train")
+    parser.add_argument("--data", default=None, help="local JSON file with inputs and optional targets")
     parser.add_argument("--model", default="all", help="model name or all (default: all)")
     parser.add_argument("--task", choices=("regression", "classification"), default="regression")
     parser.add_argument("--epochs", type=int, default=120)
@@ -437,8 +467,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=73)
     parser.add_argument("--checkpoint-dir", default=None)
     args = parser.parse_args(argv)
+    if args.command == "self-test":
+        try:
+            print(json.dumps(run_self_test(), ensure_ascii=False, indent=2, allow_nan=False))
+            return 0
+        except Exception as error:
+            parser.exit(1, f"reaper-neural-teacher self-test failed: {error}\\n")
     try:
-        payload = json.loads(Path(args.data).read_text(encoding="utf-8"))
+        if args.data is None:
+            raise ValueError("--data is required for the train command")
+        data_path = Path(args.data)
+        if data_path.stat().st_size > 16 * 1024 * 1024:
+            raise ValueError("dataset JSON exceeds the 16 MiB CLI input limit")
+        payload = json.loads(data_path.read_text(encoding="utf-8"))
         if not isinstance(payload, dict) or "inputs" not in payload:
             raise ValueError("dataset JSON must be an object with an 'inputs' array")
         teacher = AutoTeacher(
