@@ -351,7 +351,7 @@ class RVoidCodeRuntime:
                 continue
             if self.token_count + len(tokens) + 1 > MAX_TOKENS:
                 raise RVoidError(f"training corpus exceeds {MAX_TOKENS} tokens")
-            if self.document_count + docs + 1 > MAX_DOCUMENTS:
+            if self.document_count + 1 > MAX_DOCUMENTS:
                 raise RVoidError(f"cumulative model exceeds {MAX_DOCUMENTS} training documents")
 
             sequence = [BOS, *tokens, EOS]
