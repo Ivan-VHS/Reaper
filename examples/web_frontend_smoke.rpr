@@ -57,6 +57,17 @@ assert(app[0], "complete Reaper web application is valid")
 make summary := web["inspect"](app[1])
 assert(summary[0] and summary[1][2][1] == 1, "application exposes its signal count")
 
+make compiled_plan := web["render_plan"](app[1])
+assert(compiled_plan[0], "validated Reaper application compiles to a render plan")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "render plan has a versioned schema")
+assert(compiled_plan[1][1] == "reaper.frontend.smoke", "render plan preserves application identity")
+assert(compiled_plan[1][2][0][0] == "set_global_style", "global semantic style is emitted first")
+assert(compiled_plan[1][2][1][0] == "create_node", "root node is emitted before children")
+assert(compiled_plan[1][2][1][1] == "home-screen", "root node identity is preserved")
+assert(compiled_plan[1][2][2][0] == "set_property", "root properties are retained")
+assert(compiled_plan[1][2][2][2] == "role", "property names remain semantic")
+assert(size(compiled_plan[1][2]) >= 10, "render plan includes children, styles and handlers")
+
 # Reject raw CSS and executable-JavaScript escape hatches.
 make raw_css := web["style"]([["font-size", "22px"]])
 assert(not raw_css[0], "raw CSS properties are not part of the Reaper UI contract")
