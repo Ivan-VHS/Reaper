@@ -1,33 +1,3 @@
-# Reaper — Complete Product System
+# Product System
 
-## Product identity and main application
-
-**Reaper** is the programming language, compiler toolchain and developer environment. **Reaper Studio** is its main user-facing application for editing, diagnostics, checking, building, running, debugging and project navigation. CLI, Studio, LSP and DAP clients must share the same compiler services.
-
-## Complete toolchain and application stack
-
-```text
-Reaper Studio — workspace, editor, diagnostics, debugger, inspectors
-  ├─ Project and package browser
-  ├─ Formatter, linter and refactoring tools
-  ├─ Build / run / test controls
-  └─ Language and debug views
-Application services — workspace, task runner, project model, diagnostics
-Language frameworks — LSP, DAP, formatter, test and package APIs
-Compiler — Flow Frontend → Meaning → FlowIR → Verifier → Lowering
-Runtime and standard library — collections, strings, iterators, I/O and effects
-Target packs — ABI, object format, linker, runtime and platform adapters
-Host integration — terminal, filesystem, process and editor bridges
-```
-
-## Ownership
-
-The frontend owns lexing, parsing and recovery. Meaning owns symbols, types, effects and stable diagnostics. FlowIR owns typed intermediate representation. Verifier owns structural and capability invariants. Target packs own lowering and platform contracts. Studio is a client of these APIs, not a second compiler.
-
-## Visual system
-
-Use the shared Ivan-VHS black / white / yellow design tokens. Studio owns project navigation, editor tabs, command palette, diagnostics, build output, debugger panes and settings. Preserve code contrast, clear diagnostic severity, keyboard-first work, resizable panes, high-DPI scaling and accessible focus.
-
-## Boundaries and completion
-
-DAK owns OS/kernel policy; Pytyliki owns hardware characterization; VentuSample owns audio/DSP; OPlague owns supported driver lifecycle. Integrate through versioned contracts. A feature is complete only with API/grammar, implementation, positive and negative tests, diagnostics, docs, target compatibility and reproducible build evidence. The exact language spelling is **Reaper**.
+The canonical product definition, application stack, domain model, ownership boundaries and completion gates are maintained in [ARCHITECTURE.md](ARCHITECTURE.md). This file remains as a compatibility entry point for existing links; do not duplicate the system description here.

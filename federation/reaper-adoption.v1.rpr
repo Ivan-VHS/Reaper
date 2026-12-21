@@ -1,0 +1,52 @@
+# Local adoption profile for the Reaper language authority.
+make local_profile := [
+    "vhs.reaper.repository_adoption.v1",
+    "Ivan-VHS/Reaper",
+    "Language Engineering",
+    "language_authority",
+    "Canonical grammar, compiler policy, Typed IR, verifier, reference runtime, standard library, bootstrap, LSP, DAP and developer tooling.",
+    "Reaper owns language semantics. Pytyliki owns bounded native mechanisms. Domain implementations stay in their owning repositories.",
+    "authority_partial_native_backend",
+    "P0 inventory -> P1 contracts -> P2 executable source and tests -> P3 differential parity -> P4 human-reviewed promotion",
+    "Do not claim complete self-hosting, native backend parity or production readiness without fresh build and test evidence."
+]
+
+export craft local_profile_valid(candidate) {
+    when kind(candidate) != "list" {
+        yield false
+    }
+    when size(candidate) != 9 {
+        yield false
+    }
+    when candidate[0] != "vhs.reaper.repository_adoption.v1" {
+        yield false
+    }
+    when candidate[1] != "Ivan-VHS/Reaper" {
+        yield false
+    }
+    when candidate[2] != "Language Engineering" and
+         candidate[2] != "Hardware & Native Engineering" and
+         candidate[2] != "Domain & Integration Engineering" {
+        yield false
+    }
+    when kind(candidate[3]) != "text" or candidate[3] == "" {
+        yield false
+    }
+    when kind(candidate[4]) != "text" or candidate[4] == "" {
+        yield false
+    }
+    when kind(candidate[5]) != "text" or candidate[5] == "" {
+        yield false
+    }
+    when kind(candidate[6]) != "text" or candidate[6] == "" {
+        yield false
+    }
+    when kind(candidate[7]) != "text" or candidate[7] == "" {
+        yield false
+    }
+    yield kind(candidate[8]) == "text" and candidate[8] != ""
+}
+
+assert(local_profile_valid(local_profile), "the Reaper repository profile must be complete")
+assert(not local_profile_valid([]), "an empty profile must fail closed")
+emit "REAPER_ADOPTION_REAPER:PASS"
