@@ -368,22 +368,30 @@
     },
     {
       "id": "MOST-EFF-002",
-      "name": "structured runtime error handling with attempt, recover and finally",
+      "name": "typed runtime failure taxonomy with attempt, selective recover and finally",
       "area": "execution",
       "status": "implemented",
       "depends_on": [
         "MOST-SYN-001"
       ],
       "acceptance": [
-        "explicit-throw-statement",
+        "explicit-throw-raise-fail-aliases",
+        "typed-failure-constructors",
+        "distinct-stable-diagnostic-codes",
+        "retryability-severity-and-action-metadata",
+        "failure-metadata-accessors",
         "parser-positive",
         "parser-negative",
-        "recover-error-binding",
+        "selective-recovery-first-match",
+        "catch-all-recovery-last",
+        "recover-error-binding-string-compatibility",
         "finally-on-success",
         "finally-on-error",
         "finally-on-function-return",
         "treewalk-vm-parity",
-        "execution-limit-not-catchable"
+        "execution-limit-not-catchable",
+        "operational-screwup-classification",
+        "english-and-russian-keyword-aliases"
       ]
     },
     {

@@ -12,8 +12,7 @@ from typing import Any, Callable
 from . import algebra
 from . import embedded
 
-from .errors import ExecutionLimitError, ReaperRuntimeError
-from .system_functions import OverrideAuthority, ReaperSystemFunctions, WorkerBudgetExceeded
+from .errors import FAILURE_KINDS, ExecutionLimitError, FailureContext, ReaperRuntimeError
 from .fixed_width import fixed_integer_bounds, fixed_integer_fits, is_fixed_integer_type
 from .mood import result_contract_expectation
 
@@ -513,6 +512,16 @@ class Interpreter:
             raise _ReturnSignal(value)
         elif node.kind == "throw":
             value = self._evaluate(children[0], environment)
+            if isinstance(value, FailureContext):
+                raise self._error(
+                    node.token,
+                    str(value),
+                    kind=value.kind,
+                    code=value.code,
+                    retryable=value.retryable,
+                    severity=value.severity,
+                    action=value.action,
+                )
             raise self._error(node.token, f"thrown: {self._display(value)}")
         elif node.kind == "function":
             name, parameters = node.value
@@ -525,22 +534,26 @@ class Interpreter:
                 ),
             )
         elif node.kind == "attempt":
-            recover_name, has_recover, has_final = node.value
-            cursor = 1
-            recover_block = children[cursor] if has_recover else None
-            if has_recover:
-                cursor += 1
-            final_block = children[cursor] if has_final else None
+            handler_specs, has_final = node.value
+            handlers = []
+            for index, (kind, name) in enumerate(handler_specs):
+                handlers.append((kind, name, children[index + 1]))
+            final_block = children[-1] if has_final else None
             try:
                 try:
                     return self._execute_block(children[0], environment)
                 except ExecutionLimitError:
                     raise
                 except ReaperRuntimeError as error:
-                    if recover_block is None:
+                    selected = next(
+                        (item for item in handlers if item[0] is None or item[0] == error.kind),
+                        None,
+                    )
+                    if selected is None:
                         raise
+                    _kind, recover_name, recover_block = selected
                     recovery_scope = Environment(environment)
-                    recovery_scope.define(recover_name, str(error))
+                    recovery_scope.define(recover_name, error.as_failure_context())
                     return self._execute_block(recover_block, recovery_scope)
             finally:
                 if final_block is not None:
@@ -994,39 +1007,46 @@ class Interpreter:
         register("maza_refresh", self.maza.refresh, 1, 1)
         register("maza_detach", self.maza.detach, 1, 1)
 
-        register(
-            "ommatidator",
-            lambda value, facets: diptera_runtime.ommatidator(
-                value, facets, self.max_collection_items
-            ),
-            2,
-            2,
-        )
-        register(
-            "saccadator",
-            lambda current, candidate, reason: diptera_runtime.saccadator(
-                current, candidate, reason, self.max_text_length
-            ),
-            3,
-            3,
-        )
-        register(
-            "tarsator",
-            lambda value: diptera_runtime.tarsator(value, self.max_text_length),
-            1,
-            1,
-        )
-        register("halterator", diptera_runtime.halterator, 3, 3)
-        register("proboscidator", diptera_runtime.proboscidator, 2, 3)
-        register("refluxator", diptera_runtime.refluxator, 3, 3)
-        register(
-            "dipteral_pool",
-            lambda values, workers: diptera_runtime.dipteral_pool(
-                values, workers, self.max_collection_items
-            ),
-            2,
-            2,
-        )
+        def require_failure_context(value: Any) -> FailureContext:
+            if not isinstance(value, FailureContext):
+                raise TypeError("expected a failure value bound by a recover clause")
+            return value
+
+        def raise_failure(kind: str, message: Any) -> Any:
+            spec = FAILURE_KINDS[kind]
+            token = self._active_token or Token("BUILTIN", kind, 1, 1)
+            raise self._error(
+                token,
+                f"{kind}: {self._display(message)}",
+                kind=kind,
+                code=spec["code"],
+                retryable=spec["retryable"],
+                severity=spec["severity"],
+                action=spec["action"],
+            )
+
+        for failure_kind in FAILURE_KINDS:
+            register(
+                failure_kind,
+                lambda message, selected=failure_kind: raise_failure(selected, message),
+                1,
+                1,
+            )
+
+        register("error_kind", lambda value: require_failure_context(value).kind, 1, 1)
+        register("error_code", lambda value: require_failure_context(value).code, 1, 1)
+        register("error_retryable", lambda value: require_failure_context(value).retryable, 1, 1)
+        register("error_severity", lambda value: require_failure_context(value).severity, 1, 1)
+        register("error_action", lambda value: require_failure_context(value).action, 1, 1)
+
+        def make_stream(value: Any) -> StreamValue:
+            source = sequence(value)
+            token = self._active_token or Token("BUILTIN", "stream", 1, 1)
+            return StreamValue(
+                source,
+                max_items=self.max_collection_items,
+                on_step=lambda: self._tick(token),
+            )
 
         def sequence(value: Any) -> Any:
             if not isinstance(value, (list, tuple, str, range)):
@@ -2651,6 +2671,11 @@ class Interpreter:
         message: str,
         *,
         span: Span | None = None,
+        kind: str = "error",
+        code: str = "RPR-R0001",
+        retryable: bool = False,
+        severity: str = "error",
+        action: str = "inspect",
     ) -> ReaperRuntimeError:
         selected_span = span
         if selected_span is None:
@@ -2658,10 +2683,14 @@ class Interpreter:
         mode = selected_span.syntax_mode if selected_span is not None else self.syntax_mode
         return ReaperRuntimeError(
             f"{self.filename}:{token.line}:{token.column}: {message}",
-            code="RPR-R0001",
+            code=code,
             stage="runtime",
             span=selected_span,
             syntax_mode=mode,
+            kind=kind,
+            retryable=retryable,
+            severity=severity,
+            action=action,
         )
 
 

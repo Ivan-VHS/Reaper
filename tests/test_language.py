@@ -6,7 +6,7 @@ from reaper import ExecutionLimitError, Interpreter, LexError, ParseError, Reape
 from reaper.lexer import tokenize
 from reaper.parser import parse
 from reaper.operator_registry import OPERATOR_COUNT, operator_catalog, glyph_for_id, operator_by_glyph
-from reaper.mood import MOOD_MODIFIERS, mood_modifier_family
+from reaper.diagnostic_catalog import diagnose_exception
 
 
 class LexerTests(unittest.TestCase):
@@ -387,6 +387,113 @@ class RuntimeTests(unittest.TestCase):
             output: list[str] = []
             Interpreter(output=output.append).run(source, engine=engine)
             self.assertEqual(output, ["true"], engine)
+
+    def test_typed_recovery_matches_only_its_failure_kind_in_both_engines(self) -> None:
+        source = """
+        attempt {
+            glitch("temporary upstream timeout")
+        } recover bug bug_failure {
+            emit "wrong-handler"
+        } recover glitch failure {
+            emit error_kind(failure)
+            emit error_code(failure)
+            emit error_retryable(failure)
+            emit error_severity(failure)
+            emit error_action(failure)
+        } recover failure {
+            emit "catch-all"
+        } finally {
+            emit "cleanup"
+        }
+        """
+        expected = [
+            "glitch",
+            "RPR-G0100",
+            "true",
+            "warning",
+            "retry-with-bounded-backoff",
+            "cleanup",
+        ]
+        for engine in ("treewalk", "vm"):
+            output: list[str] = []
+            Interpreter(output=output.append).run(source, engine=engine)
+            self.assertEqual(output, expected, engine)
+
+    def test_typed_failure_constructors_have_distinct_semantics(self) -> None:
+        cases = {
+            "error": ("RPR-R0100", "false", "inspect"),
+            "bug": ("RPR-B0100", "false", "inspect-source"),
+            "mistake": ("RPR-M0100", "false", "correct-input"),
+            "fault": ("RPR-F0100", "true", "restore-resource-or-environment"),
+            "flaw": ("RPR-L0100", "false", "review-invariant-or-design"),
+            "defect": ("RPR-D0100", "false", "repair-component-contract"),
+            "blunder": ("RPR-U0100", "false", "correct-call-sequence"),
+            "screwup": ("RPR-S0100", "false", "correct-procedure"),
+            "issue": ("RPR-I0100", "false", "triage-condition"),
+        }
+        for kind, (code, retryable, action) in cases.items():
+            source = f'''
+            attempt {{ {kind}("sample {kind}") }}
+            recover {kind} failure {{
+                emit error_kind(failure)
+                emit error_code(failure)
+                emit error_retryable(failure)
+                emit error_action(failure)
+            }}
+            '''
+            for engine in ("treewalk", "vm"):
+                output: list[str] = []
+                Interpreter(output=output.append).run(source, engine=engine)
+                self.assertEqual(output, [kind, code, retryable, action], (kind, engine))
+
+    def test_typed_failure_codes_and_severities_reach_diagnostic_catalog(self) -> None:
+        expected = {
+            "error": ("RPR-R0100", "error"),
+            "bug": ("RPR-B0100", "error"),
+            "glitch": ("RPR-G0100", "warning"),
+            "mistake": ("RPR-M0100", "error"),
+            "fault": ("RPR-F0100", "error"),
+            "flaw": ("RPR-L0100", "error"),
+            "defect": ("RPR-D0100", "error"),
+            "blunder": ("RPR-U0100", "error"),
+            "screwup": ("RPR-S0100", "error"),
+            "issue": ("RPR-I0100", "warning"),
+        }
+        for kind, (code, severity) in expected.items():
+            with self.assertRaises(ReaperRuntimeError) as raised:
+                Interpreter().run(f'{kind}("diagnostic check")')
+            diagnostic = diagnose_exception(raised.exception)
+            self.assertEqual(diagnostic.code, code, kind)
+            self.assertEqual(diagnostic.severity, severity, kind)
+
+    def test_typed_recovery_does_not_swallow_other_failure_kinds(self) -> None:
+        for engine in ("treewalk", "vm"):
+            output: list[str] = []
+            with self.assertRaisesRegex(ReaperRuntimeError, "glitch: offline"):
+                Interpreter(output=output.append).run(
+                    'attempt { glitch("offline") } recover bug failure { emit "wrong" } '
+                    'finally { emit "cleanup" }',
+                    engine=engine,
+                )
+            self.assertEqual(output, ["cleanup"], engine)
+
+    def test_typed_recovery_catch_all_must_be_last(self) -> None:
+        with self.assertRaisesRegex(ParseError, "catch-all"):
+            parse(
+                'attempt { bug("x") } recover failure { emit "all" } '
+                'recover bug specific { emit "bug" }'
+            )
+
+    def test_raise_and_fail_are_english_aliases_for_throw(self) -> None:
+        for keyword in ("raise", "fail"):
+            for engine in ("treewalk", "vm"):
+                output: list[str] = []
+                source = f'''
+                attempt {{ {keyword} "manual failure" }}
+                recover failure {{ emit error_kind(failure) }}
+                '''
+                Interpreter(output=output.append).run(source, engine=engine)
+                self.assertEqual(output, ["error"], (keyword, engine))
 
     def test_throw_requires_a_value(self) -> None:
         with self.assertRaisesRegex(ParseError, "expected a value after 'throw'"):

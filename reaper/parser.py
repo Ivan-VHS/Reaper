@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from .errors import ParseError
+from .errors import FAILURE_KINDS, ParseError
 from .lexer import Token, tokenize
 from .source import SourceSpan, Span
 from .source_profile import localize_parse_message, span_for_token
@@ -260,17 +260,6 @@ class Parser:
             if self._check("NEWLINE") or self._check(";") or self._check("}") or self._check("EOF"):
                 raise self._error(token, "expected a value after 'throw'")
             return Node("throw", token, children=[self._expression()])
-        if self._match("LET"):
-            token = self._previous()
-            pattern = self._pattern()
-            self._consume(":=", "expected ':=' after let pattern")
-            value = self._expression()
-            if not self._match("ELSE"):
-                raise self._error(self._peek(), "let pattern binding requires an 'else' fallback block")
-            fallback = self._block()
-            return Node("let_else", token, value=pattern, children=[value, fallback])
-        if self._match("MATCH"):
-            return self._match_statement(self._previous())
         if self._match("CRAFT", "SCENARIO"):
             return self._function_declaration(self._previous())
         if self._match("CONTINUE"):
@@ -546,6 +535,55 @@ class Parser:
             self.loop_depth -= 1
         return Node("each", token, value=name.value, children=[iterable, body])
 
+    def _attempt(self, token: Token) -> Node:
+        body = self._block()
+        handlers: list[tuple[str | None, str, Node]] = []
+        boundary = self.current
+
+        while True:
+            self._skip_newlines()
+            if not self._match("RECOVER"):
+                self.current = boundary
+                break
+
+            first = self._consume("IDENT", "expected an error name or failure kind after 'recover'")
+            kind: str | None = None
+            name = first
+            if first.value in FAILURE_KINDS and self._check("IDENT"):
+                kind = first.value
+                name = self._consume("IDENT", "expected a binding name after the failure kind")
+
+            handler = self._block()
+            handlers.append((kind, name.value, handler))
+            boundary = self.current
+
+        self._skip_newlines()
+        final_block = None
+        if self._match("FINALLY"):
+            final_block = self._block()
+        else:
+            self.current = boundary
+
+        if not handlers and final_block is None:
+            raise self._error(
+                self._peek(), "an attempt block needs a 'recover' or 'finally' clause"
+            )
+
+        if any(kind is None for kind, _name, _block in handlers[:-1]):
+            raise self._error(
+                token, "a catch-all 'recover name' clause must be the last recovery clause"
+            )
+
+        children = [body, *(block for _kind, _name, block in handlers)]
+        if final_block is not None:
+            children.append(final_block)
+        return Node(
+            "attempt",
+            token,
+            value=(tuple((kind, name) for kind, name, _block in handlers), final_block is not None),
+            children=children,
+        )
+
     def _block(self) -> Node:
         if self._block_depth >= MAX_BLOCK_DEPTH:
             raise self._error(self._peek(), f"block nesting limit ({MAX_BLOCK_DEPTH}) exceeded")
@@ -558,44 +596,16 @@ class Parser:
         finally:
             self._block_depth -= 1
 
-    def _attempt(self, token: Token) -> Node:
-        body = self._block()
-        recover_name = "failure"
-        recover = None
-        final_block = None
-
-        boundary = self.current
-        self._skip_newlines()
-        if self._match("RECOVER"):
-            recover_name = self._consume(
-                "IDENT", "expected an error binding after 'recover'"
-            ).value
-            recover_block = self._block()
-            boundary = self.current
-
-        boundary = self.current
-        self._skip_newlines()
-        if self._match("FINALLY"):
-            final_block = self._block()
-            boundary = self.current
-        else:
-            self.current = boundary
-
-        if recover_block is None and final_block is None:
-            raise self._error(
-                self._peek(), "an attempt block needs a 'recover' or 'finally' clause"
-            )
-
-        children = [body]
-        if recover_block is not None:
-            children.append(recover_block)
-        if final_block is not None:
-            children.append(final_block)
+    def _block_inner(self) -> Node:
+        opening = self._consume("{", "expected '{' to start a block")
+        statements = self._parse_statements("}")
+        closing = self._consume("}", "expected '}' after block")
         return Node(
-            "attempt",
-            token,
-            value=(recover_name, recover_block is not None, final_block is not None),
-            children=children,
+            "block",
+            closing,
+            children=statements,
+            end_token=closing,
+            start_token=opening,
         )
 
     def _expression(self, minimum: int = 1) -> Node:
