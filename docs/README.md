@@ -13,8 +13,7 @@
 
 ## Executable implementation
 
-- [REAPER 456 NeuroFabric v1](REAPER_456_NEUROFABRIC_V1.md) — deterministic cognitive orchestration for Reaper neurofunctions, including event routing, effect contracts, state transactions and trace journal.
-
+- [Global Native Builder NeuroForge 456](GLOBAL_NATIVE_BUILDER_NEUROFORGE_456_V1.md) — 456 Reaper-callable automations across 24 subsystems, deterministic native ranking and an explicit preview/commit boundary.
 - [Executable LCO and Digital Estate policy v1](EXECUTABLE_LCO_DN_POLICY_V1.md) — native Reaper workflow contracts plus fail-closed Python policy evaluation.
 
 

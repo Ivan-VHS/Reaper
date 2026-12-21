@@ -269,16 +269,19 @@ target_include_directories(reaper_lineage PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/inc
 add_library(reaper_architecture STATIC src/architecture.c)
 target_include_directories(reaper_architecture PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
-target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-
-add_library(reaper_intent STATIC src/intent.c)
-target_include_directories(reaper_intent PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+# Bounded deterministic intent ranking and preview preparation for the global builder.
+add_library(reaper_global_builder_neuro STATIC src/global_builder_neuro.c)
+target_include_directories(reaper_global_builder_neuro PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_global_builder_neuro PRIVATE /W4)
+else()
+    target_compile_options(reaper_global_builder_neuro PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
 
 set(_reaper_static_leaf_targets
     reaper_locale_tag reaper_source_extension reaper_capability_suite reaper_hardware
     reaper_system_features reaper_evolution reaper_lineage
-    reaper_architecture reaper_snapshot_audit reaper_ide_source
+    reaper_architecture reaper_snapshot_audit reaper_global_builder_neuro
 )
 set_target_properties(${_reaper_static_leaf_targets} PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
@@ -313,7 +316,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_source_extension reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
+target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_global_builder_neuro)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -479,7 +482,7 @@ endif()
 set(_reaper_native_leaf_targets
  reaper_hardware reaper_locale_tag reaper_evolution reaper_prism_plan reaper_token_catalog
  reaper_capability_suite reaper_lineage reaper_architecture
- reaper_snapshot_audit reaper_system_features reaper_volt15 reaper_intrinsics reaper_tensor_compute reaper_core
+ reaper_snapshot_audit reaper_system_features reaper_volt15 reaper_intrinsics reaper_global_builder_neuro reaper_core
 )
 if(MSVC)
  foreach(target IN LISTS _reaper_native_leaf_targets)
@@ -773,6 +776,11 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-command-palette-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-command-palette-tests)
  add_test(NAME native-command-palette COMMAND reaper-command-palette-tests)
+
+ add_executable(reaper-global-builder-neuro-tests tests/test_global_builder_neuro.c)
+ target_link_libraries(reaper-global-builder-neuro-tests PRIVATE reaper_global_builder_neuro)
+ reaper_enable_native_test_assertions(reaper-global-builder-neuro-tests)
+ add_test(NAME native-global-builder-neuroforge COMMAND reaper-global-builder-neuro-tests)
  add_executable(reaper-lineage-tests tests/test_lineage.c)
  target_link_libraries(reaper-lineage-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-lineage-tests)
