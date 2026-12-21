@@ -151,18 +151,6 @@ Never move a row to Delivered because a registry, design, README, schema or gene
 
 **Acceptance:** Reaper-native examples and negative planner fixtures pass; graph order is deterministic; permissions remain ungranted; current output remains `plan_only` until the source-emission and package ABIs are implemented.
 
-### R11 — Neural AutoTeacher and model-stack curriculum
-
-**Status: Partial; Python reference supervisor is implemented.**
-
-- Diagnose explicitly supplied datasets, enforce bounded row/feature/epoch budgets and report constant or badly scaled features.
-- Route each v1 model to its valid learning mode: supervised, self-supervised reconstruction or unsupervised competitive learning.
-- Use explicit task selection for regression versus classification, deterministic holdout validation, early stopping and optional atomic JSON checkpoints.
-- Keep dataset content out of checkpoint metadata; persist a fingerprint and metrics only.
-- Keep resume-state/optimizer persistence, curriculum search, data-loader streaming, GPU/native execution, Reaper source syntax and Studio controls as future separately tested gates.
-
-**Acceptance:** the focused AutoTeacher test file and its stack self-test must pass; the self-test must train all eight model families; resource-limit and malformed-data tests must pass. Broader backend maturity remains Partial until independently qualified.
-
 ### R10 — Neural learning and local training
 
 **Status: Partial; Python CPU reference engine only.**
@@ -172,6 +160,18 @@ Never move a row to Delivered because a registry, design, README, schema or gene
 - Keep native C17/GPU kernels, `.rpr` syntax, Studio controls and VM parity as separate gated deliverables; do not infer them from the Python API.
 
 **Acceptance:** `python -m unittest discover -s tests -p 'test_neural.py' -v` and `python -m reaper.neural self-test` pass on supported Python versions; malformed dimensions/checkpoints fail closed; broader backend status remains Partial until independently qualified.
+
+### R11 — Neural AutoTeacher and model-stack supervision
+
+**Status: Partial; Python reference supervisor is implemented.**
+
+- Diagnose explicit datasets, enforce row/feature/tensor-value and training-step budgets, and report constant or badly scaled features.
+- Route each v1 model to its valid learning mode: supervised, self-supervised reconstruction or unsupervised competitive learning.
+- Use explicit task selection for regression versus classification, deterministic holdout validation, early stopping and optional atomic JSON checkpoints.
+- Keep dataset content out of checkpoint metadata; persist a fingerprint and metrics only.
+- Keep optimizer-state resume, adaptive hyperparameter search, streaming data loaders, GPU/native execution, Reaper source syntax and Studio controls as future separately tested gates.
+
+**Acceptance:** python -m unittest discover -s tests -p 'test_neural_teacher.py' -v and python -m reaper.neural_teacher self-test must pass; the self-test must train all eight model families; resource-limit and malformed-data tests must pass. Broader backend maturity remains Partial until independently qualified.
 
 ## Not a Reaper workstream
 
