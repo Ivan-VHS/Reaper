@@ -146,6 +146,18 @@ def project_from_payload(payload: Any) -> dict[str, Any]:
         )),
         "theme": dict(zip(THEME_FIELDS, colors)),
     }
+    for index, node in enumerate(nodes):
+        text_value = node.get("text", "")
+        message_value = node.get("event_message", "")
+        if not isinstance(text_value, str) or len(text_value.encode("utf-8")) > 127:
+            raise GuiBuilderRprError(
+                f"node {index} text exceeds the 127-byte native UTF-8 capacity"
+            )
+        if not isinstance(message_value, str) or len(message_value.encode("utf-8")) > 512:
+            raise GuiBuilderRprError(
+                f"node {index} event message exceeds the 512-byte native UTF-8 capacity"
+            )
+
     try:
         validate_project(project)
         resolve_project_layout(project)
