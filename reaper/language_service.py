@@ -312,9 +312,6 @@ class LanguageService:
         ranked = sorted(names, key=lambda n:(not n.startswith(prefix),
                          -SequenceMatcher(None,prefix,n).ratio(), n.casefold()))
         return [{"label":n,"kind":names[n],"sortText":f"{i:04d}"} for i,n in enumerate(ranked[:100])]
-    def workspace_symbols(self, query="", limit=1000):
-        """Return declarations from currently open documents in stable order.
-
     def _analysis_for(self, snapshot):
         with self._lock:
             current = self._docs.get(snapshot.uri)
@@ -414,27 +411,9 @@ class LanguageService:
         result = self.result(uri) or self.analyze(uri)
         return next((s for s in result.symbols if s.name == name), None)
 
-    def workspace_definitions(self, query="", limit=1000):
-        """Return matching declarations from all open editor buffers."""
+    def workspace_definition_search(self, query="", limit=1000):
+        """Search declarations across open editor buffers without crawling disk."""
         return [symbol for _snapshot, symbol in self.workspace_symbols(query, limit)]
-
-    def workspace_references(self, name):
-        """Return matching identifier spans from all open editor buffers."""
-        if not isinstance(name, str) or not name:
-            raise ValueError("workspace reference name must be non-empty text")
-        with self._lock:
-            snapshots = tuple(sorted(
-                self._docs.values(), key=lambda snapshot: snapshot.uri.casefold()
-            ))
-        references = []
-        for snapshot in snapshots:
-            analysis = _scan(snapshot)
-            references.extend(
-                (snapshot.uri, span)
-                for value, span in analysis.identifiers
-                if value == name
-            )
-        return references
     def references(self, uri, name):
         result = self.result(uri) or self.analyze(uri)
         return [span for value,span in result.identifiers if value == name]
