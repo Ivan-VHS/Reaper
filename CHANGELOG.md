@@ -4,6 +4,8 @@ Notable changes to Reaper are recorded here. This file records delivered behavio
 
 ## [Unreleased]
 
+- Added the local knowledge graph, project-specific learning paths, glossary and offline knowledge CLI; the repository-completeness workflow now validates these contracts.
+
 ### Added
 - Evidence-driven Product Portfolio Backend v1 in Reaper, with numbered project decomposition, quality/execution/commercial maturity scoring, actionable gaps, audience segments, and proposed Core/Professional/Enterprise packaging.
 - Local loopback-only portfolio HTTP API and `reaper portfolio` / `reaper-portfolio` commands for report, project lookup, cost-derived target pricing and unit-economics scenarios.
