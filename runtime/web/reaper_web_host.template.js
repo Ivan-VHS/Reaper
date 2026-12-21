@@ -617,9 +617,23 @@
         exports.reaper_web_wasm_plan_smoke() !== 0) {
       fail("WebAssembly render-plan self-check failed");
     }
+    if (!(exports.memory instanceof global.WebAssembly.Memory) ||
+        typeof exports.reaper_web_wasm_layout_ptr !== "function" ||
+        typeof exports.reaper_web_wasm_layout_count !== "function") {
+      fail("WebAssembly memory layout contract is incomplete");
+    }
+    const layoutPointer = exports.reaper_web_wasm_layout_ptr();
+    const layoutCount = exports.reaper_web_wasm_layout_count();
+    const layoutEnd = layoutPointer + layoutCount * Uint32Array.BYTES_PER_ELEMENT;
+    if (!Number.isSafeInteger(layoutEnd) || layoutPointer <= 0 ||
+        layoutEnd > exports.memory.buffer.byteLength || layoutCount !== 48) {
+      fail("WebAssembly memory layout table is invalid");
+    }
+    const layout = Array.from(new Uint32Array(exports.memory.buffer, layoutPointer, layoutCount));
     return Object.freeze({
       exports,
-      memory: exports.memory || null,
+      memory: exports.memory,
+      layout: Object.freeze(layout),
       abiVersion: 1,
       buildPlan(offsets) {
         if (!offsets || typeof exports.reaper_web_wasm_plan_build !== "function") {
