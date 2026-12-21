@@ -87,6 +87,18 @@ static void test_native_ast_to_typed_hir(void) {
         reaper_tokens_free(&tokens);
     }
 
+    {
+        ReaperCompilerIrNode before[32];
+        memset(nodes, 0xa5, sizeof nodes);
+        memcpy(before, nodes, sizeof nodes);
+        assert(!lower_source_to_hir("1 + unknown_name", "transactional.rpr",
+            nodes, 32u, &hir, &error));
+        assert(memcmp(nodes, before, sizeof nodes) == 0);
+        assert(hir.nodes == NULL && hir.length == 0u);
+        assert(hir.stage == REAPER_COMPILER_IR_INVALID);
+        assert(strstr(error.message, "identifier") != NULL);
+    }
+
     assert(lower_source_to_hir("-1.5 * 2.0", "decimal.rpr",
         nodes, 32u, &hir, &error));
     assert(hir.length == 4u);

@@ -1,0 +1,49 @@
+# NEXT-10 — Reaper Web Frontend
+
+**Task:** reaper-web-frontend-foundation-v1  
+**Repository:** Ivan-VHS/Reaper  
+**Primary stream:** Language Engineering  
+**Branch:** feature/reaper-web-frontend-foundation  
+**Status:** foundation implemented in source; integration verification and compiler/browser stages remain open.
+
+## Outcome
+
+Let Reaper .rpr own the full application frontend: semantic components, styles, state, events, routing and application behavior. The user should not have to author or maintain an HTML/CSS/JavaScript application frontend. A generated minimal browser host bridge is acceptable and necessary for browser APIs; it is toolchain output, not a second application language.
+
+## Ten-stage forecast
+
+| # | Stage / outcome | Dependency and evidence gate | Risk / contingency | Confidence | Status |
+|---:|---|---|---|---|---|
+| 1 | Inspect compiler, grammar, DOM and web-target contracts | Read AGENTS.md, frontend pipeline, grammar, DOM source, CMake and workstream map | Existing web notes may be stale; verify against source | High | Verified |
+| 2 | Freeze the first source and safety contract | Keep existing .rpr syntax; reject raw CSS/JS; use semantic styles and stable handler symbols | Avoid introducing an unimplemented syntax dialect | High | Verified |
+| 3 | Add Reaper-native descriptor model and example | dom/web/frontend.rpr; positive and negative cases in examples/web_frontend_smoke.rpr and Python harness | Reference runtime may expose unsupported edge syntax; fix to current grammar | Medium | Implemented; harness execution pending |
+| 4 | Add native browser event boundary | C17 mailbox + header + regression fixture; strict compile and execution | Queue is intentionally single-owner; threaded delivery needs a separate synchronization contract | High | Verified locally; CMake CI pending |
+| 5 | Register feature, task, docs and build targets | Feature registry, project contract, task manifest, CMake install/test and this contract | Keep status partial until renderer and WASM exist | High | Implemented; CI pending |
+| 6 | Lower Reaper descriptors into typed UI IR | UI node IDs, types, properties, event signatures, signal references and source spans verified before codegen | Existing general compiler pipeline is bounded; implement only a verified slice | Medium | Predicted |
+| 7 | Define typed browser host ABI and WASM import profile | Versioned browser host functions, memory ownership, payload layout, capability IDs and error mapping | DOM is not directly callable from WASM; retain a narrow generated host adapter | Medium | Predicted |
+| 8 | Generate the browser host bootstrap and semantic-style output | Deterministic build output; generated host handles DOM, events, styles and teardown | Do not require application-owned JavaScript or npm frameworks | Medium | Predicted |
+| 9 | Add browser end-to-end and accessibility conformance | Real browser execution, keyboard/focus/ARIA, resizing, routes, event ordering and failures | Browser matrix may be unavailable in local CI; separate portable unit and browser suites | Medium | Predicted |
+| 10 | Prove frontend replacement and publish maturity evidence | Build at least one useful app from .rpr only; no authored HTML/CSS/JS; backend parity and clean build report | Keep legacy web code only as a migration fixture; never claim completion on descriptor validation alone | Medium | Predicted |
+
+## Known / inferred / unknown
+
+### Known
+
+- Reaper is the canonical owner of general application logic and language semantics.
+- Current .rpr grammar already has functions, imports, lists, conditionals and loops; this increment does not add grammar keywords.
+- The existing compiler pipeline is a bounded slice and does not yet provide Reaper-to-WASM application code generation.
+- The new C17 event mailbox compiled locally with -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror and its regression executable passed.
+- CMake integration and the reference-runtime source harness have been added to the feature branch.
+
+### Inferred
+
+- A generated JavaScript host bridge is the practical browser boundary for WebAssembly, but application-authored logic and UI remain Reaper.
+- Direct DOM updates plus a typed event queue can satisfy the no-framework requirement without introducing a competing UI runtime.
+
+### Unknown
+
+- Full Reaper-authored typed UI IR emission and compiler integration.
+- A production WASM backend and target-runtime parity.
+- The exact browser-host ABI and generated bootstrap shape.
+- Cross-browser renderer behavior, accessibility completeness and performance under real applications.
+- The Reaper .rpr smoke fixture has not yet been run against a clean checkout in this environment; the CI result is required before marking that stage verified.
