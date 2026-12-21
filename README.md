@@ -137,18 +137,6 @@ This repository follows the [IVHS Triad 22 color system](design-system/IVHS_COLO
 - [Native migration status](docs/REAPER_NATIVE_MIGRATION_INDEX_V1.md) — cross-repository Python-exit gates and verified boundaries.
 - [FAQ](FAQ.md) — answers to common beginner questions and project boundaries.
 
-## Language Platform v2
+## Compute Fabric
 
-The v2 bootstrap platform adds a single compile envelope for type/effect analysis and
-Typed AST v2, a capability-gated runtime adapter, and a root-confined workspace manifest.
-It preserves the existing .rpr surface and explicitly stages native/IR parity rather
-than claiming it prematurely. Start with
-[the Language Platform v2 specification](docs/REAPER_LANGUAGE_PLATFORM_V2.md) and the
-[test suite](tests/test_language_platform_v2.py).
-
-Run the bootstrap tools from a checkout:
-
-    python -m reaper.platform_v2 check examples/platform_v2/main.rpr
-    python -m reaper.platform_v2 run examples/platform_v2/main.rpr
-    python -m reaper.platform_v2 project-check examples/platform_v2
-
+- [Reaper Compute Fabric v1](docs/REAPER_COMPUTE_FABRIC_V1.md) — bounded C17 graph/tensor runtime, autodifferentiation, Q4/Q6 quantization and KV-cache primitives.
