@@ -1,0 +1,14 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "ui-ux-foundation-frameworks-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "c",
+    "reaper",
+    "python"
+  ],
+  "rationale": "Reaper owns UI policy and framework semantics; C17 provides bounded host geometry and contrast primitives, with Python conformance tests for the reference runtime."
+}
