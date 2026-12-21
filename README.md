@@ -3,6 +3,8 @@
 > **Product system:** [PRODUCT_SYSTEM.md](PRODUCT_SYSTEM.md)
 > **Competitive readiness:** [COMPETITIVE_READINESS.md](COMPETITIVE_READINESS.md) · [Ecosystem program](docs/ECOSYSTEM_COMPETITIVE_READINESS.md)
 
+> **Product naming:** [Ivan-VHS Product Naming Standard](docs/PRODUCT_NAMING_STANDARD.md)
+
 **Главный центр приложения:** [Control Center](control-center/) · [Карта системы](CONTROL_CENTER.md).
 
 

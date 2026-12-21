@@ -30,7 +30,7 @@ python -m reaper --check --syntax-only targets/dak/boot_contract_v1.rpr
 python -m reaper targets/dak/boot_contract_v1.rpr
 ```
 
-The DAK superproject runs the same fixture matrix beside the C implementation. Its CTest bridge compares the exact status stream from the Reaper reference runtime, the Reaper native executable and a C harness linked to `dak_boot_contract`.
+The DAK repository runs the same fixture matrix beside the C implementation. Its CTest bridge compares the exact status stream from the Reaper reference runtime, the Reaper native executable and a C harness linked to `dak_boot_contract`.
 
 ## Deliberate boundary
 

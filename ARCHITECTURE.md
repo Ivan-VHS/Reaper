@@ -24,7 +24,11 @@ Source → Tokens → Syntax → Resolved Model → Typed FlowIR
 
 ## Execution and target model
 
-Use explicit compiler sessions: immutable inputs, target profile, granted capabilities, diagnostics and artifacts. Results distinguish success, diagnostics, unsupported target, denied effect and resource limit. Parsing never performs the I/O declared by source. Effects are checked at execution boundaries. Stable diagnostic codes are shared by CLI, Studio, LSP and tests.
+- **Reaper owns** the language grammar, type system, standard library, IR, diagnostics, compiler, debugger protocols and language package formats.
+- **Pytyliki owns** live host characterization. Reaper may consume a validated `hardware-profile.v1` as optional compilation input; it must not duplicate processor probing or benchmark collection.
+- **DAK owns** kernel and OS policy. Reaper owns the DAK target backend and DABI64 code-generation contract, but not the kernel implementation.
+- **VentuSample owns** DSP and audio runtime. Reaper may provide an expression or automation language integration; it must not grow a second audio engine.
+- **Ynifed owns** decision/archive semantics and domain query meaning. Reaper may compile its declared language profile, but Ynifed-specific business rules stay in Ynifed.
 
 Backends consume validated target facts and use only declared ISA/ABI capabilities; runtime hardware discovery belongs to Pytyliki. AOT is the default. Any future JIT is a separate sandboxed mode with explicit policy and measurement. HopeYouRise owns game-domain content and orchestration as an application; rendering, windows, input and GPU calls are provided through explicit native backend adapters and versioned contracts.
 
