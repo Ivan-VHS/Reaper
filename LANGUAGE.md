@@ -42,7 +42,7 @@ The design contract defines three context-sensitive backend markers: `-` binds a
 
 ## МОСТ
 
-The alias registry contains 54 exact Russian mappings: 21 runtime-supported aliases and 33 lexically reserved aliases. Reserved aliases do not imply parser or runtime support. No stemming, inflection guessing or synonym resolution is performed. See [МОСТ implementation status](docs/MOST_IMPLEMENTATION_STATUS.md) and [alias registry](language/most_keyword_aliases.json).
+МОСТ v1.0 is the stable Russian source profile selected by `.most`: 102 exact aliases, of which 39 are accepted by the current reference grammar and 63 remain lexer-reserved. It supports Unicode identifiers and exact lexical matching only. KA v1.0 is the stable Ukrainian profile selected by `.ka`, with 29 exact executable aliases and Unicode identifiers. Both profiles share the same Reaper parser, AST, type rules, semantic IR and runtime. See [МОСТ status](docs/MOST_IMPLEMENTATION_STATUS.md), [МОСТ registry](language/most_keyword_aliases.json), and [KA profile](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md).
 
 ## Implementation boundary
 
