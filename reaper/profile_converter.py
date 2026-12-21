@@ -59,7 +59,7 @@ def convert_source(source: str, filename: str, target_profile_id: str, *,
     if target_profile_id == "ka":
         reverse.update({"make":"нехай", "vary":"змінна", "change":"змінити", "craft":"функція",
             "yield":"повернути", "emit":"вивести", "when":"якщо", "otherwise":"інакше",
-            "each":"для_кожного", "in":"серед", "loop":"цикл", "while":"поки",
+            "each":"для", "in":"у", "loop":"цикл", "while":"поки",
             "continue":"продовжити", "true":"істина", "false":"хиба", "nothing":"нічого",
             "and":"і", "or":"або", "not":"не", "import":"імпорт", "export":"експорт", "as":"як"})
     keyword_kinds = {value.upper() for value in aliases.values()}
