@@ -116,6 +116,16 @@ Or launch the desktop entry point from the checkout:
 python reaper_desktop.py
 ~~~
 
+## Reaper Chat
+
+Reaper Studio includes **Reaper Chat**, a fully local programming workbench. Open it from **Инструменты → Reaper Chat** or press **Ctrl+Alt+I**. It uses Reaper's own language parser, type checker, symbol index, formatter and bounded code recipes. Prompts and source context stay inside the Reaper process; the feature has no external provider, network client, model endpoint or API-key setting.
+
+The local engine inspects and explains Reaper source, reports syntax/type diagnostics, indexes symbols, formats source and produces parser-validated Reaper function recipes. It also embeds **RVoid Code v1**, a trainable offline 8-token-context source model with a local intent classifier. RVoid can be trained on a user-selected local source tree and can continue an explicit source prefix; the full generated program is checked by Reaper's Parser and TypeChecker before preview. The model artifact is stored in the user's local data directory and integrity-checked on load.
+
+RVoid Code v1 is a compact statistical source model, not yet the larger decoder-only Transformer architecture. Full Transformer inference, neural backpropagation training, production tokenizer and general natural-language-to-code synthesis remain separate milestones. Unsupported requests are not answered with fabricated code. Generated code is previewed before explicit insertion or saving and is never executed automatically.
+
+See [Reaper Chat mode v1](docs/REAPER_CHAT_MODE_V1.md) and [RVoid Code Runtime v1](domains/rvoid/docs/RVOID_CODE_RUNTIME_V1.md) for the local architecture, capability boundary and tests.
+
 ## IVHS-Installer
 
 The first-party application installer discovers versioned releases, verifies SHA-256 metadata, then hands installation to the DAK host broker for publisher-attestation verification, native admission, explicit approval and transactional per-user installation.

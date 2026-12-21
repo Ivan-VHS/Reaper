@@ -32,6 +32,7 @@ Both services use Content-Length framed JSON-RPC over stdin/stdout. Stdout is re
 | DAP transport | Implemented | Framed request/response/events |
 | Breakpoints and stepping | Implemented | Statement-boundary debugger; next and step-in share granularity |
 | Stack and locals | Implemented | Existing runtime debugger snapshots |
+| Studio local code assistant | Implemented, bounded local recipes | Canonical parser/type checker, symbol index, formatter, verified Reaper-function recipes and explicit insert/save |
 | Conditional breakpoints / evaluate / step-out | Not implemented | Not advertised as supported |
 | Local inferred-type diagnostics | Partial — integrated | Shared AST checker feeds Studio, `reaper --check` and LSP; unresolved module/host values remain `Any` |
 | Native C17 language service | Partial — source index | C17 UTF-8 validation and byte / UTF-16 conversion; semantic/LSP parity is not implied |
@@ -88,6 +89,16 @@ Reaper Studio includes an AST-backed visual Builder for declarative screen descr
 The v1 model and schema are documented in [REAPER_UI_BUILDER_V1.md](REAPER_UI_BUILDER_V1.md). The Builder currently supports containers, text, buttons, inputs, checkboxes, sliders and spacers. The preview offers nominal desktop/tablet/mobile widths but is a Tk canvas approximation, not a production layout engine. Code-to-canvas refresh is explicit rather than live. UI controls are design data and do not yet execute application actions.
 
 ReaperUXFlow, ReaperDataUI and ReaperQualityForge are not represented as implemented services: route graphs, runtime data binding/offline simulation, automated contrast/touch/localization analysis and native rendering remain separate workstreams. The Builder must continue to report those gaps rather than presenting visual controls as working features.
+
+## Reaper Chat integration
+
+Reaper Chat is a Studio window opened from **Инструменты → Reaper Chat** or **Ctrl+Alt+I**. It is local-only: no provider endpoint, HTTP client, API key, external model or internet permission is present in the feature.
+
+The local pipeline routes the request by deterministic intent rules, optionally analyzes the current editor selection (or document) through the existing language service, and uses the canonical Reaper parser, type checker, symbol index and formatter. A small set of versioned source recipes can generate supported Reaper functions; every generated fragment is parsed and type-checked before it appears in the code preview. The user can insert it into the selected editor range, replace the full buffer after confirmation, or save it as a new file.
+
+This is a bounded local coding workbench with an embedded RVoid Code v1 model. RVoid has a lossless source tokenizer, a trainable three-token-context next-token model, a local Naive Bayes intent classifier, bounded local project training and SHA-256-verified JSON model artifacts. The user can train it from the Studio chat and use it to continue a source prefix; the completed text is validated by Parser and TypeChecker before preview.
+
+RVoid Code v1 is a statistical source model, not a decoder-only Transformer. The repository still lacks full Transformer tensor execution, trained neural Transformer weights, production tokenizer and robust natural-language-to-arbitrary-code synthesis. Reaper AI Primitives v1 and Neural Systems v1 provide deterministic numerical primitives and dense-network inference/training, but this repository does not yet ship trained RVoid Code weights, a production tokenizer, Transformer tensor runtime or autoregressive decoder. Unsupported requests are surfaced as unsupported rather than answered with fake implementations. The assistant does not execute generated code. See [Reaper Chat mode v1](REAPER_CHAT_MODE_V1.md).
 
 ## Systems and hardware workspace roadmap
 

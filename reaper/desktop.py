@@ -177,6 +177,12 @@ class ReaperStudio(tk.Tk):
 
         tools_menu = tk.Menu(menu, tearoff=False)
         tools_menu.add_command(
+            label="Reaper Chat — ИИ-помощник по коду…",
+            command=self.open_chat_assistant,
+            accelerator="Ctrl+Alt+I",
+        )
+        tools_menu.add_separator()
+        tools_menu.add_command(
             label="Визуальный GUI Builder…",
             command=self.open_gui_builder,
             accelerator="Ctrl+Shift+G",
@@ -191,6 +197,7 @@ class ReaperStudio(tk.Tk):
             label="Открыть Kaskad Research Workbench…",
             command=self.open_kaskad_workspace,
         )
+        menu.add_cascade(label="Инструменты", menu=tools_menu)
         menu.add_cascade(label="Математические исследования", menu=research_menu)
         view_menu = tk.Menu(menu, tearoff=False)
         for mode, label in (
@@ -242,6 +249,7 @@ class ReaperStudio(tk.Tk):
             ("Инспекция AST", self.inspect_ast),
             ("Запустить программу", self.run_source),
             ("Запустить отладку", self.debug_source),
+            ("Reaper Chat — ИИ пишет код по запросу", self.open_chat_assistant),
             ("Увеличить текст редактора", lambda: self.adjust_editor_font(1)),
             ("Уменьшить текст редактора", lambda: self.adjust_editor_font(-1)),
             ("Сбросить размер текста", self.reset_editor_font),
@@ -394,6 +402,27 @@ class ReaperStudio(tk.Tk):
         window.update_idletasks()
         window.geometry(f"+{self.winfo_rootx() + 120}+{self.winfo_rooty() + 100}")
 
+    def open_chat_assistant(self) -> None:
+        """Open the local-only Reaper Chat code assistant."""
+        existing = getattr(self, "_chat_window", None)
+        if existing is not None:
+            try:
+                if existing.window.winfo_exists():
+                    existing.window.lift()
+                    existing.window.focus_force()
+                    return
+            except tk.TclError:
+                self._chat_window = None
+        try:
+            from reaper.chat_assistant_ui import ReaperChatWindow
+            self._chat_window = ReaperChatWindow(self)
+        except (ImportError, tk.TclError) as error:
+            messagebox.showerror(
+                "Reaper Chat",
+                f"Не удалось открыть ИИ-помощник: {error}",
+                parent=self,
+            )
+
     def open_gui_builder(self) -> None:
         """Open the visual RGUI designer without interrupting the code editor."""
         existing = getattr(self, "_gui_builder_window", None)
@@ -447,6 +476,7 @@ class ReaperStudio(tk.Tk):
             ("Создать", self.new_file), ("Открыть", self.open_file),
             ("GUI Builder", self.open_gui_builder), ("Папка", self.open_folder),
             ("Kaskad", self.open_kaskad_workspace), ("Сохранить", self.save_file),
+            ("Reaper Chat", self.open_chat_assistant),
         ):
             ttk.Button(bar, text=label, command=command, style="Toolbar.TButton").pack(side="left", padx=(0, 4))
         ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=7)
@@ -611,6 +641,7 @@ class ReaperStudio(tk.Tk):
             "<Control-minus>": lambda: self.adjust_editor_font(-1),
             "<Control-0>": self.reset_editor_font,
             "<Control-comma>": self.show_motion_settings,
+            "<Control-Alt-i>": self.open_chat_assistant,
         }
         for sequence, callback in bindings.items():
             self.bind_all(sequence, lambda _event, fn=callback: (fn(), "break")[1])

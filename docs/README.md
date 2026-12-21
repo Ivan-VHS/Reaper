@@ -43,6 +43,8 @@ The root [README](../README.md) describes the language, current implementation m
 
 The Python tree-walk runtime is a temporary compatibility implementation and differential oracle. It is not the semantic authority. Native C17, typed IR, VM and self-hosting milestones remain independently gated.
 
+- [RVoid Code Runtime v1](../domains/rvoid/docs/RVOID_CODE_RUNTIME_V1.md) — offline trainable source-token model, local project training, verified model artifacts and Reaper-native admission contract.
+
 ## Compiler and runtime
 
 - [Reaper Game Engine Policy v1](REAPER_GAME_ENGINE_POLICY_V1.md) — pure validation for DAK game-runtime commands, Q16.16 values, bounded batches, world generations and fixed-step admission; native simulation remains DAK-owned.

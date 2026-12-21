@@ -131,6 +131,16 @@ The v1 architecture contract fixes RMSNorm, RoPE, grouped-query attention (GQA) 
 
 Reaper owns model descriptors, task policy, prompt/context contracts, routing, safety decisions and conformance logic. Dense tensor kernels, optimized attention, GPU execution, tokenizer throughput and high-volume serving require a separately verified native backend/host ABI. The existing Reaper Neural Systems v1 module implements bounded dense-network inference and SGD; it is not a Transformer or an LLM.
 
+The Reaper-native metadata and admission contract lives in domains/rvoid/stdlib/rvoid_code_runtime.rpr, with an executable conformance fixture at domains/rvoid/examples/rvoid_code_runtime.rpr. The Python host module performs tokenization, project training, artifact I/O and source continuation; the Reaper contract checks local-only model identity, tokenizer compatibility, execution budgets and artifact admission.
+
+## RVoid Code local runtime v1
+
+Reaper now includes an executable offline source-token model in reaper/rvoid_runtime.py. RVoid Code v1 trains a bounded eight-token-context next-token model from a user-selected local source tree, and includes a local multinomial Naive Bayes request-intent classifier. It can tokenize source losslessly, complete an explicit source prefix, persist and reload a bounded JSON artifact, and verify the artifact's canonical SHA-256 before inference.
+
+The Studio chat exposes a local **Обучить RVoid на проекте** action. Training excludes known build/vendor folders, symlinks, non-source files, oversized files and files matching the credential-like secret detector. The CLI is reaper-rvoid info, reaper-rvoid train --root <folder> and reaper-rvoid complete --source <file>. Model artifacts are kept in the user's local Reaper data directory.
+
+This is a real trainable local statistical language model, not a transformer decoder. The architecture descriptor in rvoid_model.rpr still does not allocate tensors, execute attention or load a checkpoint. RVoid Code v1 therefore supports short-range source continuation, not reliable general-purpose natural-language-to-program generation. See [RVoid Code Runtime v1](docs/RVOID_CODE_RUNTIME_V1.md).
+
 ## Compatibility goals
 
 The product API should converge on one stable conversation contract with explicit capability negotiation:
@@ -200,3 +210,8 @@ python -m reaper --engine vm domains/rvoid/examples/rvoid_learning.rpr
 Expected markers: `REAPER_RVOID_CORE:PASS`, `REAPER_RVOID_TRANSFORMER:PASS` and `REAPER_RVOID_LEARNING:PASS`.
 
 Passing fixtures proves the Reaper contracts and deterministic policy calculations only. They do not prove a model can generate text or that a provider is running.
+
+
+## Decoder-only Transformer
+
+See [RVoid Transformer v1](docs/RVOID_TRANSFORMER_V1.md) for the offline decoder, local training, checkpoint format, Reaper Chat integration, and CLI.
