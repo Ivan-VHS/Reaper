@@ -1,8 +1,8 @@
 # Duck desktop and boot policy contracts v1
 
 **Status:** contract design; Reaper source modules and exports are not yet delivered.  
-**Canonical system architecture:** [Duck native desktop and DuckBoot architecture v1](https://github.com/Ivan-VHS/DAK/blob/main/docs/DESKTOP_AND_DUCKBOOT_ARCHITECTURE_V1.md).  
-**Language owner:** Reaper owns deterministic policy, validation and service orchestration. Duck owns native privileged mechanisms and their enforcement.
+**Canonical system architecture:** [DAK native desktop and DAKBoot architecture v1](https://github.com/Ivan-VHS/DAK/blob/main/docs/DESKTOP_AND_DAKBOOT_ARCHITECTURE_V1.md).  
+**Language owner:** Reaper owns deterministic policy, validation and service orchestration. DAK owns native privileged mechanisms and their enforcement.
 
 ## 1. Boundary
 
