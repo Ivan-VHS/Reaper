@@ -2,12 +2,33 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from .errors import ParseError
 from .lexer import Token, tokenize
 from .source import SourceSpan
+from .source_profile import localize_parse_message, span_for_token
+
+
+MAX_BLOCK_DEPTH = 128
+MAX_EXPRESSION_DEPTH = 128
+
+
+def _cover_source_spans(*spans: SourceSpan | None) -> SourceSpan | None:
+    """Combine source spans from one file into one half-open source range."""
+    present = [span for span in spans if isinstance(span, SourceSpan)]
+    if not present:
+        return None
+    first = min(present, key=lambda span: (span.start, span.byte_start))
+    last = max(present, key=lambda span: (span.end, span.byte_end))
+    if any(span.source_id != first.source_id for span in present):
+        return None
+    return SourceSpan(
+        first.start, last.end,
+        first.line, first.column, last.end_line, last.end_column,
+        first.byte_start, last.byte_end, first.source_id,
+    )
 
 
 @dataclass(slots=True)
@@ -17,11 +38,24 @@ class Node:
     value: Any = None
     children: list["Node"] | None = None
     metadata: dict[str, Any] | None = None
+    end_token: Token | None = field(default=None, repr=False, compare=False)
+    start_token: Token | None = field(default=None, repr=False, compare=False)
+    _span_override: SourceSpan | None = field(default=None, repr=False, compare=False)
 
     @property
     def span(self) -> SourceSpan | None:
-        """Return the originating token span when the lexer supplies one."""
+        """Return the complete source range when opening and closing tokens exist."""
+        if self._span_override is not None:
+            return self._span_override
+        start = getattr(self.start_token, "span", None) if self.start_token is not None else None
+        end = getattr(self.end_token, "span", None) if self.end_token is not None else None
+        if start is not None and end is not None:
+            return _cover_source_spans(start, end)
         return getattr(self.token, "span", None)
+
+    @span.setter
+    def span(self, value: SourceSpan | None) -> None:
+        self._span_override = value
 
 
 _PRECEDENCE = {
@@ -52,6 +86,7 @@ class Parser:
         self.current = 0
         self._expression_depth = 0
         self._block_depth = 0
+        self.loop_depth = 0
 
     def parse(self) -> Node:
         statements = self._parse_statements("EOF")
@@ -492,7 +527,7 @@ class Parser:
                 closing = self._consume("]", "expected ']' after index")
                 left = Node(
                     "index", token, children=[left, index],
-                    span=Span.cover(left.span, token.span, closing.span),
+                    _span_override=_cover_source_spans(left.span, token.span, closing.span),
                 )
                 continue
 
@@ -536,7 +571,7 @@ class Parser:
         closing = self._consume(")", "expected ')' after arguments")
         return Node(
             "call", token, children=[callee, *arguments],
-            span=Span.cover(callee.span, token.span, closing.span),
+            _span_override=_cover_source_spans(callee.span, token.span, closing.span),
         )
 
     def _prefix(self) -> Node:
@@ -561,7 +596,7 @@ class Parser:
             if token.kind == "(":
                 expression = self._expression()
                 closing = self._consume(")", "expected ')' after expression")
-                expression.span = Span.cover(token.span, expression.span, closing.span)
+                expression.span = _cover_source_spans(token.span, expression.span, closing.span)
                 return expression
 
             if token.kind in {"TRUE", "FALSE"}:
@@ -581,31 +616,41 @@ class Parser:
             token = self._previous()
             items: list[Node] = []
             self._skip_newlines()
-
             if not self._check("]"):
                 while True:
-                    key = self._advance()
-                    if key.kind not in {"IDENT", "STRING"}:
-                        raise self._error(key, "map keys must be names or text literals")
-                    self._consume(":", "expected ':' after map key")
-                    value = self._expression()
-                    entries.append(Node("map_entry", key, value=key.value, children=[value]))
+                    items.append(self._expression())
                     self._skip_newlines()
-
-                    if not self._match(","):
+                    if not self._match(",", ";"):
                         break
-
                     self._skip_newlines()
+            closing = self._consume("]", "expected ']' after list")
+            return Node("list", token, children=items, end_token=closing)
 
-            self._consume("]", "expected ']' after list")
-            return Node("list", token, children=items)
         if self._match("{"):
             token = self._previous()
             entries: list[Node] = []
             self._skip_newlines()
             if not self._check("}"):
                 while True:
-                    key = self._expression()
+                    if self._match("["):
+                        key = self._expression()
+                        self._consume("]", "expected ']' after computed map key")
+                    elif self._match("IDENT"):
+                        key_token = self._previous()
+                        key = Node("literal", key_token, value=key_token.value)
+                    elif self._match("STRING", "NUMBER", "TRUE", "FALSE", "NOTHING"):
+                        key_token = self._previous()
+                        if key_token.kind == "STRING":
+                            key_value: Any = key_token.value
+                        elif key_token.kind == "NUMBER":
+                            key_value: Any = float(key_token.value) if "." in key_token.value else int(key_token.value)
+                        elif key_token.kind in {"TRUE", "FALSE"}:
+                            key_value = key_token.kind == "TRUE"
+                        else:
+                            key_value = None
+                        key = Node("literal", key_token, value=key_value)
+                    else:
+                        key = self._expression()
                     self._consume(":", "expected ':' between dictionary key and value")
                     value = self._expression()
                     entries.extend((key, value))
@@ -613,10 +658,11 @@ class Parser:
                     if not self._match(",", ";"):
                         break
                     self._skip_newlines()
-            closing = self._consume("]", "expected ']' after list")
+            closing = self._consume("}", "expected '}' after map")
             return Node(
-                "list", token, children=items,
-                span=Span.cover(token.span, *(item.span for item in items), closing.span),
+                "map", token, children=entries, end_token=closing,
+                start_token=token,
+                _span_override=_cover_source_spans(token.span, *(item.span for item in entries), closing.span),
             )
         raise self._error(self._peek(), "expected an expression")
 

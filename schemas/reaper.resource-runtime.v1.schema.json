@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:reaper:resource-runtime:v1",
+  "title": "Reaper Resource Runtime Contract v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "runtime_abi", "status", "handle_layout", "resource_types", "handle_flags", "path_policy", "ir_opcodes", "effects", "sqlite_policy", "vertical_slices"],
+  "properties": {
+    "schema": { "const": "reaper.resource-runtime.v1" },
+    "runtime_abi": { "const": 1 },
+    "status": { "enum": ["architecture-contract", "alpha-contract", "alpha-implemented", "beta-implemented", "gamma-implemented"] },
+    "handle_layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fields", "generation_bits", "generation_zero_invalid", "generation_wrap", "ptr_is_opaque", "registry_validation_required"],
+      "properties": {
+        "fields": { "const": ["generation", "ptr", "type_tag", "flags"] },
+        "generation_bits": { "const": 64 },
+        "generation_zero_invalid": { "const": true },
+        "generation_wrap": { "const": "fail-closed" },
+        "ptr_is_opaque": { "const": true },
+        "registry_validation_required": { "const": true }
+      }
+    },
+    "resource_types": {
+      "type": "array",
+      "minItems": 5,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "type_tag", "linear", "close_operation"],
+        "properties": {
+          "name": { "enum": ["File", "DbConn", "DbStmt", "MemoryRegion", "IoFuture"] },
+          "type_tag": { "enum": ["IO_FILE", "DB_CONN", "DB_STMT", "MEMORY_REGION", "IO_FUTURE"] },
+          "linear": { "type": "boolean" },
+          "close_operation": { "type": "string" }
+        }
+      }
+    },
+    "handle_flags": { "type": "array", "uniqueItems": true, "items": { "enum": ["OPEN", "READABLE", "WRITABLE", "TRANSACTION_ACTIVE", "MAPPED", "ASYNC_PENDING"] } },
+    "path_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["distinct_type", "reject_nul", "reject_parent_components", "rooted_resolution", "windows_default_max_utf16_units", "validation_failure"],
+      "properties": {
+        "distinct_type": { "const": true },
+        "reject_nul": { "const": true },
+        "reject_parent_components": { "const": true },
+        "rooted_resolution": { "const": true },
+        "windows_default_max_utf16_units": { "const": 260 },
+        "validation_failure": { "const": "PactResult::Err" }
+      }
+    },
+    "ir_opcodes": {
+      "type": "array",
+      "minItems": 16,
+      "uniqueItems": true,
+      "items": {
+        "enum": ["HANDLE_ACQUIRE", "HANDLE_RELEASE", "HANDLE_CHECK", "PATH_VALIDATE", "STREAM_READ_BLOCKING", "STREAM_WRITE_BLOCKING", "STREAM_READ_ASYNC", "STREAM_WRITE_ASYNC", "MAP_REGION", "DB_PREPARE", "DB_BIND", "DB_STEP", "DB_FINALIZE", "TX_BEGIN", "TX_COMMIT", "TX_ROLLBACK"]
+      }
+    },
+    "effects": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+    "sqlite_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["linkage", "source", "extension_loading", "compile_time_schema", "initial_sql_subset", "runtime_prepare"],
+      "properties": {
+        "linkage": { "const": "static-amalgamation" },
+        "source": { "const": "sqlite3.c+sqlite3.h" },
+        "extension_loading": { "const": "disabled" },
+        "compile_time_schema": { "const": true },
+        "initial_sql_subset": { "type": "array", "items": { "enum": ["SELECT", "INSERT"] } },
+        "runtime_prepare": { "const": true }
+      }
+    },
+    "vertical_slices": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["phase", "deliverables", "acceptance"],
+        "properties": {
+          "phase": { "enum": ["Alpha", "Beta", "Gamma"] },
+          "deliverables": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+          "acceptance": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

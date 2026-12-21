@@ -80,5 +80,7 @@
       "area": "Localization and observability",
       "planned_source_lines": 2000
     }
-  ]
+  ],
+  "functional_layer": "experience.rpr",
+  "completion_note": "Pure domain decisions only; UI, persistence and host effects remain separate verified integrations."
 }

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 import json
+import math
 import os
 from pathlib import Path
 import tkinter as tk
@@ -238,8 +239,8 @@ class DraperyAccent(tk.Canvas):
         )
 
 
-class MotionController:
-    """Runs short, non-blocking Tk window feedback without touching worker timing."""
+class Spring1D:
+    """Bounded spring integrator used by non-blocking Tk window feedback."""
 
     def __init__(
         self, initial: float = 0.0, stiffness: float = 240.0,
@@ -340,6 +341,7 @@ class MotionController:
             return
         progress = min(1.0, elapsed_ms / max(1, self.duration_ms))
         try:
+            alpha = 0.94 + 0.06 * ease_out(progress)
             self.root.attributes("-alpha", alpha)
         except (tk.TclError, TypeError):
             self._enabled = False

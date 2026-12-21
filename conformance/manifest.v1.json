@@ -2,7 +2,7 @@
   "schema": "reaper.conformance/v1",
   "semantic_core": "reaper.semantic-core/v1",
   "suite_version": "1.0.0",
-  "description": "Initial seed corpus. This is not a complete language coverage claim.",
+  "description": "Seed corpus with native C17 operand-valued short-circuit, loop-condition and fixed-width conformance; this is not a complete language coverage claim.",
   "cases": [
     {
       "id": "ast-ir-basic-output",
@@ -144,22 +144,67 @@
     },
     {
       "id": "short-circuit-operands",
-      "source": "emit 0 or 5\nemit 1 and 7\nemit false and (1 // 0 == 0)\nemit 0 and 99\n",
+      "source": "vary left := 0\nvary one := 1\nemit 0 or 5\nemit 1 and 7\nemit false and (1 // 0 == 0)\nemit 0 and 99\nemit 0 or one\nemit left or 9\nemit one and 8\n",
       "features": [
         "short-circuit",
         "operand-valued-boolean-operators",
-        "division-by-zero-avoidance"
+        "division-by-zero-avoidance",
+        "i64-typed-operands",
+        "contextual-integer-literals"
       ],
       "expected_stdout": [
         "5",
         "7",
         "false",
-        "0"
+        "0",
+        "1",
+        "9",
+        "8"
       ],
       "expected_exit_code": 0,
       "native": {
-        "supported": false,
-        "reason": "native lowering does not yet preserve operand-valued and/or semantics and must reject these expressions"
+        "supported": true,
+        "reason": "native C17 lowering now preserves the selected scalar operand and evaluates the right operand only in the required branch"
+      }
+    },
+    {
+      "id": "short-circuit-loop-condition",
+      "source": "vary index := 0\nloop while index < 3 and (10 // (3 - index) > 0) {\n    change index := index + 1\n}\nemit index\n",
+      "features": [
+        "short-circuit",
+        "loop-while",
+        "condition-re-evaluation",
+        "division-by-zero-avoidance"
+      ],
+      "expected_stdout": [
+        "3"
+      ],
+      "expected_exit_code": 0,
+      "native": {
+        "supported": true,
+        "reason": "native C17 emits the lazy condition prelude inside each loop iteration and skips the right operand when the left operand is falsey"
+      }
+    },
+    {
+      "id": "short-circuit-fixed-width",
+      "source": "make byte: u8 := 0\nmake one: i8 := 1\nmake zero: u8 := 0\nmake unsigned_one: u8 := 1\nemit byte or 5\nemit one and 7\nemit zero and (unsigned_one // zero)\nemit byte or unsigned_one\n",
+      "features": [
+        "short-circuit",
+        "fixed-width-integers",
+        "u8",
+        "i8",
+        "operand-valued-logical-operators"
+      ],
+      "expected_stdout": [
+        "5",
+        "7",
+        "0",
+        "1"
+      ],
+      "expected_exit_code": 0,
+      "native": {
+        "supported": true,
+        "reason": "native C17 supports matching fixed-width scalar operands and skips the division-by-zero right operand when the u8 left operand is falsey"
       }
     },
     {
@@ -306,6 +351,26 @@
       "native": {
         "supported": false,
         "reason": "The current native AOT subset does not support imported modules and list-valued interval records."
+      }
+    },
+    {
+      "id": "game-forge-domain-registry",
+      "source": "import \"../backend/game_forge.rpr\" as game\nassert(game[\"game_forge_validate\"](), \"Game Forge registry must validate\")\nmake catalog := game[\"game_forge_catalog\"]()\nassert(size(catalog) == 24, \"Game Forge registry must contain 24 subsystems\")\nmake order := game[\"game_forge_dependency_order\"](catalog)\nassert(size(order) == 24, \"all Game Forge subsystems must have a dependency order\")\nassert(game[\"game_forge_profile_valid\"](120, 65536, 4096, 8192, 65536), \"standard bounded profile must pass\")\nassert(game[\"game_forge_tick_budget_valid\"](120, 8333), \"120 Hz tick budget must fit\")\nassert(game[\"game_forge_sequence_accept\"](41, 42), \"increasing replay sequence must pass\")\nemit \"game-forge:24\"\n",
+      "features": [
+        "game-domain-registry",
+        "dependency-order",
+        "bounded-profile-policy",
+        "fixed-tick-budget",
+        "monotonic-event-sequence",
+        "module-import"
+      ],
+      "expected_stdout": [
+        "game-forge:24"
+      ],
+      "expected_exit_code": 0,
+      "native": {
+        "supported": false,
+        "reason": "The current native AOT profile does not support the imported list/catalog source surface used by this domain contract."
       }
     }
   ]

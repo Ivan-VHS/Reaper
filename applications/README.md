@@ -1,4 +1,4 @@
-# Six Reaper applications for DAK
+# Six Reaper application foundations for DAK
 
 ## 🧸 Kids’ Corner
 
@@ -18,29 +18,46 @@ Six independent Reaper-language application foundations live here:
 | Pomni | Notes, tasks, reminders and personal knowledge |
 | LoLo | Local communication, consent-aware drafts and branch-preserving thread archive |
 | PePe | File and digital-asset organization |
-| Hyper-kinetic Charge | Read-only telemetry and safe performance recommendations |
-| Judo | Permission review and security posture reporting |
+| Hyper-kinetic Charge | Telemetry, performance recommendations and approved profile controls |
+| Judo | Permission review, capability-change requests and security-posture reporting |
 
-## Layout
+## Layout and ownership
 
 Each product owns its own directory and versioned application contract:
 
-- domain.rpr — pure, deterministic domain and policy functions;
-- main.rpr — runnable local demonstration;
-- checks.rpr — small PASS/FAIL smoke scenarios;
-- application.contract.json — source target, maturity, safety boundaries and planned line budget.
+- `domain.rpr` — pure, deterministic domain and policy functions;
+- `main.rpr` — local demonstration entry point;
+- `checks.rpr` — small PASS/FAIL smoke scenarios;
+- `application.contract.json` — source target, maturity, safety boundaries and planned line budget.
 
 LoLo additionally defines threads.rpr, threads.checks.rpr and the v1 thread archive schema. The persistent HARW storage adapter, content-addressed blob store and source-specific import adapters remain planned; the policy fixture does not claim that real conversation exports are already imported.
 
 ## Source target
 
-The target is 20,000 Reaper source lines per product (120,000 across the six applications). The first increment is deliberately a compact foundation, not padded code. Current source counts must be recorded from the actual files and CI, not guessed from the target.
+The planning target is 20,000 Reaper source lines per product (120,000 across the six applications). The first increment is deliberately a compact foundation, not padded code. Current source counts must be measured from actual files and CI, never inferred from the target.
+
+## Folder Command Decks
+
+Each application folder has a tailored `COMMAND_DECK.md` with the same three-region operator contract:
+
+| Application | Capability Index and workbench contract |
+|---|---|
+| Hyper-kinetic Charge | [COMMAND_DECK.md](hyper_kinetic_charge/COMMAND_DECK.md) |
+| Judo | [COMMAND_DECK.md](judo/COMMAND_DECK.md) |
+| LoLo | [COMMAND_DECK.md](lolo/COMMAND_DECK.md) |
+| Omni | [COMMAND_DECK.md](omni/COMMAND_DECK.md) |
+| PePe | [COMMAND_DECK.md](pepe/COMMAND_DECK.md) |
+| Pomni | [COMMAND_DECK.md](pomni/COMMAND_DECK.md) |
+| Reaper Studio Experience | [COMMAND_DECK.md](studio_experience/COMMAND_DECK.md) |
+| VHS Foundry | [COMMAND_DECK.md](vhs_foundry/COMMAND_DECK.md) |
+
+These are design/contract documents, not implemented native screens. Their state panels must preserve the distinction between Observed, Derived, Pending and Unknown evidence.
 
 ## Runtime boundaries
 
-This increment does not claim to provide a native DAK GUI, persistent storage, DOM service lifecycle, background tasks, network transport, filesystem indexing, live hardware telemetry, performance tuning, or privilege changes. The application code currently works with deterministic values supplied by the caller.
+This increment does not provide a native DAK GUI, persistent storage, DOM service lifecycle, background tasks, network transport, filesystem indexing, live hardware telemetry, performance tuning or privilege changes. Application code currently works with deterministic values supplied by the caller.
 
-System effects must be introduced through versioned DOM/DAK host contracts with explicit capabilities, user consent, quotas, diagnostics and failure handling. No application may silently fall back to ambient filesystem, network, process, device or privilege access.
+System effects must be introduced through versioned DOM/DAK host contracts with explicit capabilities, user consent, quotas, diagnostics and failure handling. No application may fall back to ambient filesystem, network, process, device or privilege access.
 
 ## Validation status
 

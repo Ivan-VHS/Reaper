@@ -1,0 +1,237 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/reaper.content-suite-records.v1.schema.json",
+  "title": "Reaper Content Suite Shared Records v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "version", "records"],
+  "properties": {
+    "schema": { "const": "reaper.content-suite-records/v1" },
+    "version": { "const": 1 },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10000,
+      "items": { "$ref": "#/$defs/record" }
+    }
+  },
+  "$defs": {
+    "record": {
+      "oneOf": [
+        { "$ref": "#/$defs/project" },
+        { "$ref": "#/$defs/asset" },
+        { "$ref": "#/$defs/operation" },
+        { "$ref": "#/$defs/job" },
+        { "$ref": "#/$defs/plugin" },
+        { "$ref": "#/$defs/snapshot" }
+      ]
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "value"],
+      "properties": {
+        "type": { "const": "project" },
+        "value": {
+          "type": "array",
+          "minItems": 7,
+          "maxItems": 7,
+          "prefixItems": [
+            { "const": "reaper.content.project/v1" },
+            { "type": "string", "minLength": 1, "maxLength": 128 },
+            { "type": "string", "enum": ["publish", "visual", "audio", "motion", "foundry"] },
+            { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            {
+              "type": "array", "maxItems": 128,
+              "items": {
+                "type": "array", "minItems": 2, "maxItems": 2,
+                "prefixItems": [
+                  { "type": "string", "minLength": 1, "maxLength": 128 },
+                  { "type": "string", "minLength": 1, "maxLength": 2048 }
+                ],
+                "items": false
+              }
+            },
+            { "type": ["string", "null"], "maxLength": 512 }
+          ],
+          "items": false
+        }
+      }
+    },
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "value"],
+      "properties": {
+        "type": { "const": "asset" },
+        "value": {
+          "type": "array",
+          "minItems": 10,
+          "maxItems": 10,
+          "prefixItems": [
+            { "const": "reaper.content.asset/v1" },
+            { "type": "string", "minLength": 1, "maxLength": 128 },
+            { "type": "string", "minLength": 1, "maxLength": 128 },
+            { "type": "string", "enum": ["document", "font", "raster", "vector", "raw", "model_3d", "cad", "audio", "midi", "video", "animation", "code", "archive", "knowledge", "credential", "other"] },
+            { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+            { "type": "string", "pattern": "^[A-Fa-f0-9]{64}$" },
+            { "type": "string", "minLength": 1, "maxLength": 128 },
+            {
+              "type": "array", "maxItems": 256,
+              "items": {
+                "type": "array", "minItems": 2, "maxItems": 2,
+                "prefixItems": [
+                  { "type": "string", "minLength": 1, "maxLength": 128 },
+                  { "type": "string", "minLength": 1, "maxLength": 2048 }
+                ],
+                "items": false
+              }
+            },
+            {
+              "type": "array", "maxItems": 128, "uniqueItems": true,
+              "items": { "type": "string", "minLength": 1, "maxLength": 96 }
+            },
+            { "type": "string", "minLength": 1, "maxLength": 512 }
+          ],
+          "items": false
+        }
+      }
+    },
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "value"],
+      "properties": {
+        "type": { "const": "operation" },
+        "value": {
+          "type": "array",
+          "minItems": 12,
+          "maxItems": 12,
+          "prefixItems": [
+            { "const": "reaper.content.operation/v1" },
+            { "type": "string", "minLength": 1, "maxLength": 128 },
+            { "type": "string", "minLength": 1, "maxLength": 128 },
+            { "type": "integer", "minimum": 1, "maximum": 65535 },
+            { "type": "string", "enum": ["publish", "visual", "audio", "motion", "foundry"] },
+            { "type": "string", "minLength": 1, "maxLength": 128 },
+            {
+              "type": "array", "maxItems": 4096, "uniqueItems": true,
+              "items": { "type": "string", "minLength": 1, "maxLength": 128 }
+            },
+            { "type": ["integer", "null"], "minimum": 0, "maximum": 9007199254740991 },
+            {
+              "type": "array", "minItems": 1, "maxItems": 20, "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "enum": ["metadata_read", "metadata_write", "document_layout", "font_compile", "image_process", "raw_develop", "vector_render", "geometry_compute", "audio_process", "audio_device", "video_decode", "video_encode", "timeline_edit", "composite", "gpu_compute", "process_launch", "container_control", "secret_access", "filesystem_read", "filesystem_write"]
+              }
+            },
+            {
+              "type": "array", "maxItems": 32, "uniqueItems": true,
+              "items": { "type": "string", "minLength": 1, "maxLength": 128 }
+            },
+            { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+            {
+              "type": "array", "minItems": 4, "maxItems": 4,
+              "prefixItems": [
+                { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+                { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+                { "type": "integer", "minimum": 1, "maximum": 65536 },
+                { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
+              ],
+              "items": false
+            }
+          ],
+          "items": false
+        }
+      }
+    },
+    "job": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "value"],
+      "properties": {
+        "type": { "const": "job" },
+        "value": {
+          "type": "array",
+          "minItems": 7,
+          "maxItems": 7,
+          "prefixItems": [
+            { "const": "reaper.content.job/v1" },
+            { "type": "string", "minLength": 1, "maxLength": 128 },
+            { "type": "string", "minLength": 1, "maxLength": 128 },
+            { "type": "string", "enum": ["queued", "running", "cancelling", "cancelled", "failed", "completed"] },
+            { "type": "number", "minimum": 0, "maximum": 100 },
+            { "type": ["string", "null"], "maxLength": 512 },
+            {
+              "type": "array", "maxItems": 256, "uniqueItems": true,
+              "items": { "type": "string", "minLength": 1, "maxLength": 1024 }
+            }
+          ],
+          "items": false
+        }
+      }
+    },
+    "plugin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "value"],
+      "properties": {
+        "type": { "const": "plugin" },
+        "value": {
+          "type": "array",
+          "minItems": 9,
+          "maxItems": 9,
+          "prefixItems": [
+            { "const": "reaper.content.plugin/v1" },
+            { "type": "string", "minLength": 1, "maxLength": 128 },
+            { "type": "string", "minLength": 1, "maxLength": 128 },
+            { "type": "string", "minLength": 1, "maxLength": 64 },
+            { "type": "string", "minLength": 1, "maxLength": 128 },
+            {
+              "type": "array", "maxItems": 32, "uniqueItems": true,
+              "items": { "type": "string", "minLength": 1, "maxLength": 128 }
+            },
+            {
+              "type": "array", "minItems": 1, "maxItems": 128,
+              "items": { "type": "string", "pattern": "^[A-Fa-f0-9]{64}$" }
+            },
+            { "type": "string", "enum": ["untrusted", "reviewed", "trusted", "revoked"] },
+            {
+              "type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true,
+              "items": { "type": "string", "minLength": 1, "maxLength": 128 }
+            }
+          ],
+          "items": false
+        }
+      }
+    },
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "value"],
+      "properties": {
+        "type": { "const": "snapshot" },
+        "value": {
+          "type": "array",
+          "minItems": 7,
+          "maxItems": 7,
+          "prefixItems": [
+            { "const": "reaper.content.snapshot/v1" },
+            { "type": "string", "minLength": 1, "maxLength": 128 },
+            { "type": "string", "minLength": 1, "maxLength": 128 },
+            { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+            { "type": "string", "pattern": "^[A-Fa-f0-9]{64}$" },
+            {
+              "type": "array", "maxItems": 100000, "uniqueItems": true,
+              "items": { "type": "string", "minLength": 1, "maxLength": 128 }
+            },
+            { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
+          ],
+          "items": false
+        }
+      }
+    }
+  }
+}

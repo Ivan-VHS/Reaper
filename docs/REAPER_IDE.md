@@ -84,14 +84,21 @@ Reaper Studio is being reoriented around firmware and systems projects. The exis
 
 | Workspace area | Intended behavior | Maturity |
 |---|---|---|
-| Target and board profiles | target triple, CPU features, ABI, memory regions, linker script and toolchain fingerprint | planned |
-| Hardware manifest | typed peripheral/register metadata, address space, width, endian, reset value and access policy | planned |
-| Memory map | Flash/SRAM/ROM/MMIO/reserved ranges, section placement and overlap diagnostics | planned |
-| Compiler inspector | typed IR, CFG, ownership/effect view, assembly/object output and source mapping | planned |
-| Resource budgets | stack, heap, static sections, interrupt stack and DMA region budgets | planned |
-| Simulator and debugger | QEMU/vendor simulator launch, register views, memory inspection and probe-specific debug adapters | planned |
-| Hardware authorization | explicit per-project capabilities, adapter identity, privilege boundary and auditable actions | planned |
+| Target and board profiles | Executable Reaper target tuple with triple, CPU features, ABI, toolchain fingerprint and memory regions | implemented contract; no target-qualified backend claim |
+| Hardware manifest | Typed peripheral/register descriptors with address space, width, endian, reset value, access and capability policy | implemented Reaper validation; no physical mapping |
+| Memory map | Flash/SRAM/ROM/MMIO/reserved/DMA ranges, section placement and overlap diagnostics | implemented Reaper validation |
+| Compiler inspector | Typed inspection-IR projection, CFG leaders, ownership/effect annotations, source spans and artifact metadata | implemented inspection contract; not native backend output |
+| Resource budgets | Stack, heap, static sections, interrupt stack and DMA ceilings versus measured usage | implemented Reaper validation |
+| Simulator and debugger | Shell-free fake-bus/QEMU launch plans and captured register/memory snapshot inspection | implemented plan/snapshot contract; no process launch or live probe |
+| Hardware authorization | Per-project capability/action policy, adapter identity, privilege mode and preflight audit events | implemented preflight contract; host OS/driver remains authority |
 | Hardware overview | MCU profile table and clear available/unsupported hardware status | implemented Studio panel; informational only |
 | MMIO descriptor API | checked C descriptors and callback dispatch with fake-bus tests | implemented native C API; no physical mapping |
 
 Do not present target selection, live register inspection, firmware flashing, or physical-device debugging as shipped Studio features until each has a working adapter and automated/manual qualification evidence. The desktop must show when a feature is simulated, delegated to a platform tool, experimental or unavailable.
+
+
+## Reaper-language hardware workspace contract
+
+The executable v1 contracts live in [HARDWARE_WORKSPACE_V1.md](HARDWARE_WORKSPACE_V1.md) and selfhost/hardware_workspace.rpr. The Reaper source validates target tuples, MCU manifests, memory maps and linker-section placements, resource ceilings, annotated inspection IR, simulator argv plans, captured debugger snapshots, and hardware authorization preflight records. The regression fixtures are Reaper source executed by tests/test_hardware_workspace.py.
+
+The implementation is intentionally not a privileged adapter: it does not map physical addresses, execute QEMU, connect to a debug probe, flash a board, or enforce OS-level authorization. The compiler inspector consumes an explicit inspection interchange rather than claiming that the current native backend emits all typed ownership/effect data. See the contract document for exact data shapes and verification boundaries.

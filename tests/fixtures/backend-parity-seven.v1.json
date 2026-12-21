@@ -1,0 +1,77 @@
+{
+  "schema": "reaper.backend-parity-suite/v1",
+  "version": 1,
+  "contract": "reaper.semantic-core/v1",
+  "comparison": {
+    "reference_runtime": "treewalk",
+    "bytecode_vm": "vm",
+    "native_c17": "compile_source",
+    "normalized_fields": [
+      "status",
+      "value_type",
+      "value",
+      "error",
+      "ordered_output",
+      "side_effects"
+    ]
+  },
+  "native_policy": "unsupported features must produce a source-located NativeCompileError; diagnostics are not value-parity passes",
+  "scenarios": [
+    {
+      "id": "hello",
+      "source": "examples/hello.rpr",
+      "reference": "execute",
+      "bytecode": "execute",
+      "native": "explicit_diagnostic",
+      "native_boundary": "text(value) is outside the current native AOT intrinsic set"
+    },
+    {
+      "id": "collections",
+      "source": "examples/02-collections/functional_pipeline.rpr",
+      "reference": "execute",
+      "bytecode": "execute",
+      "native": "explicit_diagnostic",
+      "native_boundary": "functional pipeline callbacks and map/keep/fold are not implemented by the native AOT subset"
+    },
+    {
+      "id": "control_flow",
+      "source": "examples/01-basics/control_flow.rpr",
+      "reference": "execute",
+      "bytecode": "execute",
+      "native": "explicit_diagnostic",
+      "native_boundary": "each/range iteration is outside the current native scalar statement subset"
+    },
+    {
+      "id": "text_processing",
+      "source": "examples/03-text/text_processing.rpr",
+      "reference": "execute",
+      "bytecode": "execute",
+      "native": "explicit_diagnostic",
+      "native_boundary": "Unicode-aware text transform and predicate built-ins are not part of native AOT v1"
+    },
+    {
+      "id": "modules",
+      "source": "examples/modules/main.rpr",
+      "reference": "execute",
+      "bytecode": "execute",
+      "native": "explicit_diagnostic",
+      "native_boundary": "module import/export loading is not implemented by native AOT v1"
+    },
+    {
+      "id": "resource_reader",
+      "source": "examples/04-resources/read_fixture.rpr",
+      "reference": "execute",
+      "bytecode": "execute",
+      "native": "explicit_diagnostic",
+      "native_boundary": "with_file and resource capability management are not implemented by native AOT v1"
+    },
+    {
+      "id": "device_audit",
+      "source": "examples/device_audit.rpr",
+      "reference": "execute",
+      "bytecode": "execute",
+      "native": "explicit_diagnostic",
+      "native_boundary": "read_json, write_json and the OPlague host audit effects are outside native AOT v1"
+    }
+  ]
+}

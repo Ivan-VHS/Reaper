@@ -161,3 +161,37 @@ The first-party catalogue now contains 21 canonical capability packs across docu
 For formulas above 12 components, every graph variant adds domain cluster gateways and routes component membership through those gateways. Capability providers are indexed once and each consumed capability resolves to at most four deterministic local providers. This avoids all-pairs capability scans and bounds the direct integration neighbourhood. Per-generation limits are finite: 24 components, 128 graph nodes, 512 edges, six variants and the existing request/output byte limits.
 
 When `language_targets` is `auto`, Reaper remains the generated core. Additional targets are selected from declared component preferences (Python for text/data/content work, Rust for systems/media work, TypeScript for selected visual interfaces). Toolchain presence is reported separately; all additional targets stay `adapter_pending` until a tested generator backend exists. Selection does not imply that an auxiliary source module has been generated.
+
+
+## Evidence-based completeness audit and safe repair
+
+Jora provides two additional commands:
+
+\`\`\`sh
+reaper jora audit --project ./MyApplication
+reaper jora audit --project ./MyApplication --requirements ./requirements.json
+
+# Dry-run only: show which generator-owned artifacts are missing
+reaper jora repair --project ./MyApplication
+
+# Explicitly create only missing deterministic artifacts
+reaper jora repair --project ./MyApplication --apply
+\`\`\`
+
+The canonical requirements contract is \`reaper.jora.requirements.v1\`; see \`schemas/jora.requirements.v1.schema.json\` and \`examples/jora/application-requirements.example.json\`. A project may contain \`jora.requirements.json\`, or a caller may supply a separate requirements file. Each requirement has a stable ID, kind, priority, linked component IDs and acceptance criteria. Each criterion declares its verification mode and optional project-relative evidence paths.
+
+The audit separates three independent states:
+
+| State | Meaning |
+|---|---|
+| \`structural_status\` | Canonical manifest validity, expected file presence, safe project inventory and generator-owned scaffold structure |
+| \`functional_status\` | Whether every selected component is implemented, the manifest explicitly permits installation, executable capabilities are declared and Reaper static validation passes |
+| \`release_status\` | Functional readiness plus a supplied requirements contract whose every acceptance criterion has verified evidence |
+
+An evidence file existing is not proof that its test passed. \`artifact\` criteria verify the presence of declared project files. \`reaper_static\` criteria run Reaper's parser and type checker. Unit-test, integration-test, manual-review and platform-CI evidence remains \`evidence_present_unverified\` until a future trusted result provider is connected.
+
+Repair is deliberately narrower than application synthesis. It can deterministically recreate missing Jora-owned entry-point scaffolds, component contract files, locale dictionaries, graph exports, graph diagrams, lock metadata and README. It cannot infer domain behavior, implement editors/translators/media engines, create passing tests, resolve platform-specific unknowns, replace a malformed canonical manifest or overwrite an existing file. \`--apply\` is explicit; without it, the command is read-only. Project symlinks, path traversal, non-regular files and bounded-inventory violations block repair.
+
+A structurally complete Jora package remains a scaffold unless its modules have real implementations and verified runtime/package evidence. This increment does not change the existing \`installable=false\` or \`executable_capabilities=[]\` contracts for specification-only packs. It does not execute generated code, build scripts or application processes.
+
+The audit also compares the generated files against their deterministic Jora output. It reports modified generator-owned artifacts as conflicts (structural status `inconsistent`) and never replaces them. Missing artifacts may still be recreated independently; a repair result remains partial while modified files need review. VCS metadata directories (`.git`, `.hg`, `.svn`) are excluded from the package-file quota, while symlinked VCS directories are still rejected.
