@@ -3,8 +3,8 @@
   "version": 1,
   "reviewed_on": "2026-12-21",
   "repository": "Ivan-VHS/Reaper",
-  "status": "planned",
-  "evidence_policy": "A module is not delivered by this manifest. Delivery requires source, tests and required CI evidence under docs/IMPLEMENTATION_ROADMAP.md and reaper/improvement_review.py.",
+  "status": "implementation-committed-ci-pending",
+  "evidence_policy": "A delivered claim requires source, tests and required CI evidence; this branch contains the source/test implementation, but CI must pass before release status is promoted.",
   "diagnostic_compatibility": {
     "preserve_existing_namespaced_families": true,
     "rejected_flat_pattern": "^RPR-[0-9]{4}$",
@@ -14,215 +14,150 @@
     {
       "id": "RPR-01",
       "name": "Backend Conformance Gate",
-      "state": "partial",
-      "decision": "Extend existing conformance corpus and CI with one evidence-backed feature-by-backend matrix."
+      "state": "implemented-on-branch",
+      "files": [
+        "reaper/backend_conformance.py",
+        "reaper/backend_capabilities.v1.json",
+        "reaper/conformance_cli.py",
+        "tests/test_improvement_modules.py"
+      ]
     },
     {
       "id": "RPR-02",
       "name": "Diagnostic Contract",
-      "state": "existing-foundation",
-      "decision": "Harden the current stable diagnostic registry and adapter parity; do not renumber codes."
+      "state": "implemented-on-branch",
+      "files": [
+        "reaper/diagnostic_contract.py",
+        "tests/test_improvement_modules.py"
+      ]
     },
     {
       "id": "RPR-03",
       "name": "Pure Effect Policy",
-      "state": "partial",
-      "decision": "Consolidate effect vocabularies and enforce strict pure-only analysis over existing inference."
+      "state": "implemented-on-branch",
+      "files": [
+        "reaper/pure_effect_policy.py",
+        "tests/test_pure_effect_policy.py"
+      ]
     },
     {
       "id": "RPR-04",
       "name": "Bidirectional .rpr/.ka Converter",
-      "state": "planned",
-      "decision": "Use exact token spans, the existing profile aliases and canonical AST round-trip checks."
+      "state": "implemented-on-branch",
+      "files": [
+        "reaper/profile_converter.py",
+        "reaper/profile_converter_cli.py",
+        "tests/test_profile_converter.py"
+      ]
     },
     {
       "id": "RPR-05",
       "name": "Pipeline Trace for DAP",
-      "state": "partial",
-      "decision": "Extend RuntimeDebugger with opt-in bounded :: stage observations."
+      "state": "implemented-on-branch",
+      "files": [
+        "reaper/pipeline_trace.py",
+        "reaper/runtime.py",
+        "reaper/dap.py",
+        "tests/test_pipeline_trace_dap.py"
+      ]
     }
   ],
   "modules": [
     {
       "id": "M01",
       "name": "Backend Conformance Gate",
-      "epics": [
-        "RPR-01"
-      ],
-      "state": "planned",
-      "depends_on": [],
+      "state": "implemented-on-branch",
       "files": [
+        "reaper/backend_conformance.py",
         "reaper/backend_capabilities.v1.json",
-        "reaper/conformance_gate.py",
-        "tests/test_conformance_gate.py"
-      ],
-      "gate": "Every implemented feature/target state has executable evidence; unsupported lowering fails closed."
+        "reaper/conformance_cli.py"
+      ]
     },
     {
       "id": "M02",
       "name": "Diagnostic Contract",
-      "epics": [
-        "RPR-02"
-      ],
-      "state": "hardening",
-      "depends_on": [
-        "M01"
-      ],
+      "state": "implemented-on-branch",
       "files": [
-        "reaper/diagnostic_contract.py",
-        "reaper/diagnostics.py",
-        "reaper/diagnostic_catalog.py",
-        "tests/test_diagnostic_contract.py"
-      ],
-      "gate": "Unique stable namespaced IDs, valid spans and severity, CLI/LSP/DAP parity."
+        "reaper/diagnostic_contract.py"
+      ]
     },
     {
       "id": "M03",
       "name": "Pure Effect Policy",
-      "epics": [
-        "RPR-03"
-      ],
-      "state": "consolidation",
-      "depends_on": [],
+      "state": "implemented-on-branch",
       "files": [
-        "reaper/effect_registry.v1.json",
-        "reaper/pure_policy.py",
-        "reaper/effects.py",
-        "reaper/typecheck.py",
-        "reaper/platform_v2/effects.py",
-        "tests/test_pure_policy.py"
-      ],
-      "gate": "One effect vocabulary, direct/transitive/callback/import/dynamic closure, strict pure-mode rejection."
+        "reaper/pure_effect_policy.py"
+      ]
     },
     {
       "id": "M04",
       "name": "Profile Converter",
-      "epics": [
-        "RPR-04"
-      ],
-      "state": "planned",
-      "depends_on": [
-        "M01",
-        "M02"
-      ],
+      "state": "implemented-on-branch",
       "files": [
         "reaper/profile_converter.py",
-        "reaper/profile_converter_cli.py",
-        "tests/test_profile_converter.py"
-      ],
-      "gate": "Token-safe bidirectional conversion with parse validation and unchanged canonical AST fingerprint."
+        "reaper/profile_converter_cli.py"
+      ]
     },
     {
       "id": "M05",
       "name": "Pipeline Trace for DAP",
-      "epics": [
-        "RPR-05"
-      ],
-      "state": "planned",
-      "depends_on": [
-        "M02",
-        "M03"
-      ],
+      "state": "implemented-on-branch",
       "files": [
         "reaper/pipeline_trace.py",
         "reaper/runtime.py",
-        "reaper/debugger.py",
-        "reaper/dap.py",
-        "tests/test_pipeline_trace.py"
-      ],
-      "gate": "Opt-in bounded stage trace, pre-storage redaction, read-only DAP view and deterministic cleanup."
+        "reaper/dap.py"
+      ]
     },
     {
       "id": "M06",
       "name": "Cross-module CI and release gate",
-      "epics": [
-        "RPR-01",
-        "RPR-02",
-        "RPR-03",
-        "RPR-04",
-        "RPR-05"
-      ],
-      "state": "planned",
-      "depends_on": [
-        "M01",
-        "M02",
-        "M03",
-        "M04",
-        "M05"
-      ],
+      "state": "implemented-on-branch-ci-pending",
       "files": [
-        "tests/test_reaper_improvement_contracts.py",
         ".github/workflows/reaper-improvements.yml",
-        "docs/FEATURES.md"
-      ],
-      "gate": "All new contracts are verified by tests and existing make verify-all remains authoritative."
+        "tests/test_improvement_modules.py",
+        "tests/test_profile_converter.py",
+        "tests/test_pure_effect_policy.py",
+        "tests/test_pipeline_trace_dap.py"
+      ]
     }
   ],
   "implementation_waves": [
     {
       "id": "W1",
       "name": "Foundation",
-      "modules": [
-        "M01",
-        "M02",
-        "M03",
-        "M04",
-        "M05"
-      ]
+      "state": "source-added"
     },
     {
       "id": "W2",
       "name": "Contracts",
-      "modules": [
-        "M01",
-        "M02",
-        "M03",
-        "M04",
-        "M05"
-      ]
+      "state": "source-added"
     },
     {
       "id": "W3",
       "name": "Pipelines",
-      "modules": [
-        "M01",
-        "M03",
-        "M04",
-        "M05"
-      ]
+      "state": "source-added"
     },
     {
       "id": "W4",
       "name": "Effects",
-      "modules": [
-        "M03"
-      ]
+      "state": "source-added"
     },
     {
       "id": "W5",
       "name": "Security",
-      "modules": [
-        "M03",
-        "M05"
-      ]
+      "state": "source-added"
     },
     {
       "id": "W6",
       "name": "Scale",
-      "modules": [
-        "M01",
-        "M02",
-        "M04",
-        "M05",
-        "M06"
-      ]
+      "state": "CI-pending"
     }
   ],
   "non_claims": [
-    "No claim that the proposed modules have already been implemented.",
-    "No claim that the native C17 backend has full language parity.",
-    "No claim that VOLT//15 is a general-purpose backend.",
-    "No claim that static effect analysis is an OS-level sandbox.",
-    "No claim that every :: stage is currently exposed through DAP."
+    "Full repository make verify-all has not yet been executed in this environment.",
+    "Native C17 is not a full-language compiler.",
+    "VOLT//15 remains an intrinsic-gated target.",
+    "Static pure policy is not an operating-system sandbox.",
+    "Pipeline trace is implemented on the Python tree-walk execution path; other backends need separate instrumentation."
   ]
 }
