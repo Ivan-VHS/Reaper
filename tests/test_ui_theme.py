@@ -39,12 +39,25 @@ def test_every_palette_meets_stage_0_1_text_contrast():
 
 def test_mora_glass_material_tokens_are_stable():
     palette = PALETTES["mora"]
-    assert palette["glass"] == "#181511"
-    assert palette["glass_elevated"] == "#25201A"
-    assert palette["glass_border"] == "#5A4937"
-    assert palette["gold_glint"] == "#E8BE76"
-    assert palette["progress_track"] == "#3C332A"
-    assert palette["progress_fill"] == "#E8BE76"
+    assert palette["glass"] == "#26343D"
+    assert palette["glass_top"] == "#40545F"
+    assert palette["glass_bottom"] == "#1A2932"
+    assert palette["glass_border"] == "#657985"
+    assert palette["glass_glint"] == "#9FC5D2"
+    assert palette["metal_top"] == "#3B444B"
+    assert palette["metal_bottom"] == "#1A2025"
+    assert palette["metal_highlight"] == "#82909A"
+    assert palette["editor_bg"] == "#101519"
+    assert palette["editor_gutter"] == "#1B242A"
+    assert palette["signal_top"] == "#FFF1B5"
+    assert palette["signal_bottom"] == "#DDAF28"
+    assert palette["gold_glint"] == "#FFD700"
+    assert palette["progress_track"] == "#292B2F"
+    assert palette["progress_fill"] == "#FFE600"
+    assert palette["surface_low"] == "#0D0E0F"
+    assert palette["surface_high"] == "#262626"
+    assert palette["edge_light"] == "#34373D"
+    assert palette["edge_shadow"] == "#080808"
 
 def test_native_backdrop_uses_windows_mica_with_portable_fallback():
     assert native_backdrop_policy("win32") == "mica"
@@ -54,11 +67,13 @@ def test_native_backdrop_uses_windows_mica_with_portable_fallback():
         assert apply_native_backdrop(object()) is False
 
 
-def test_mora_theme_uses_warm_industrial_glass_roles():
-    palette = palette_for("mora")
-    assert palette["bg"] == "#0C0B09"
-    assert palette["surface"] == "#181511"
-    assert palette["brand"] == "#E8BE76"
-    assert palette["glass_border"] == "#5A4937"
-    assert palette["success"] == "#8FC6A0"
-    assert palette["error"] == "#E8897D"
+
+def test_all_theme_profiles_have_complete_tactile_material_tokens():
+    required = {
+        "metal_shadow", "metal_edge", "metal_top", "metal_bottom",
+        "metal_highlight", "metal_lowlight", "glass", "glass_top",
+        "glass_bottom", "glass_border", "glass_glint", "editor_bg",
+        "editor_rim", "editor_gutter", "signal_top", "signal_bottom",
+    }
+    for name, palette in PALETTES.items():
+        assert required.issubset(palette), name
