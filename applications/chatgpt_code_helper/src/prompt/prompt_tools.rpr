@@ -13,7 +13,7 @@ export craft contains_secret_marker(value) {
 }
 
 export craft render_file_context(path, body) {
-    yield "Файл \`" ++ path ++ "\`:\n\`\`\`\n" ++ body ++ "\n\`\`\`"
+    yield "Файл `" ++ path ++ "`:\n```\n" ++ body ++ "\n```"
 }
 
 # Prompt assembly with explicit character budget.
