@@ -1,0 +1,249 @@
+{
+  "schema": "vhs.language-adapters.v1",
+  "version": "1.0.0",
+  "canonical_ir": "vhs.ir.v2",
+  "snapshot_date": "2026-12-09",
+  "status_values": [
+    "implemented",
+    "partial",
+    "specified",
+    "planned"
+  ],
+  "rule": "Catalog presence is not implementation. 'Executable' requires a passing frontend, semantics bridge, verifier, selected backend and differential conformance evidence.",
+  "languages": [
+    {
+      "id": "reaper",
+      "status": "partial",
+      "owner": "Ivan-VHS/Reaper",
+      "frontend": "Reaper lexer/parser and compiler pipeline",
+      "semantic_bridge": "Reaper source semantics to typed CFG; v2 producer pending",
+      "preserve": [
+        ":: evaluation and argument insertion",
+        "explicit effects",
+        "bounded runtime",
+        "stable diagnostics"
+      ]
+    },
+    {
+      "id": "csharp",
+      "status": "planned",
+      "owner": "Ivan-VHS/SAM",
+      "frontend": "Roslyn compiler API",
+      "semantic_bridge": "CLR type layout, GC references, delegates, exceptions and async state machines",
+      "preserve": [
+        "value/reference distinction",
+        "generics",
+        "exception filters",
+        "async/await"
+      ]
+    },
+    {
+      "id": "typescript",
+      "status": "planned",
+      "owner": "Ivan-VHS/SAM",
+      "frontend": "TypeScript compiler API plus JavaScript semantic bridge",
+      "semantic_bridge": "ECMAScript runtime semantics rather than TypeScript static types alone",
+      "preserve": [
+        "dynamic values",
+        "coercion",
+        "prototype/property behavior",
+        "promises",
+        "exceptions"
+      ]
+    },
+    {
+      "id": "go",
+      "status": "planned",
+      "owner": "Ivan-VHS/SAM",
+      "frontend": "go/types and Go compiler export/SSA data",
+      "semantic_bridge": "goroutines, channels, defer/panic/recover and Go memory model",
+      "preserve": [
+        "goroutine lifecycle",
+        "channel ordering",
+        "interface dispatch",
+        "defer order"
+      ]
+    },
+    {
+      "id": "rust",
+      "status": "partial",
+      "owner": "Ivan-VHS/OPlague and Ivan-VHS/SAM",
+      "frontend": "rustc HIR/MIR or compiler-driver adapter",
+      "semantic_bridge": "ownership, lifetimes, drop elaboration, panic strategy and unsafe boundaries",
+      "preserve": [
+        "move semantics",
+        "borrow checking",
+        "trait dispatch",
+        "drop order"
+      ]
+    },
+    {
+      "id": "kotlin",
+      "status": "planned",
+      "owner": "Ivan-VHS/SAM",
+      "frontend": "Kotlin compiler IR",
+      "semantic_bridge": "JVM/Native representation, nullability and coroutine state",
+      "preserve": [
+        "nullable types",
+        "coroutine cancellation",
+        "inline/value classes",
+        "exceptions"
+      ]
+    },
+    {
+      "id": "swift",
+      "status": "planned",
+      "owner": "Ivan-VHS/SAM",
+      "frontend": "Swift SIL",
+      "semantic_bridge": "value semantics, ARC, exclusivity and async execution",
+      "preserve": [
+        "ARC retain/release",
+        "copy-on-write",
+        "exclusivity",
+        "throws/async"
+      ]
+    },
+    {
+      "id": "php",
+      "status": "planned",
+      "owner": "Ivan-VHS/SAM",
+      "frontend": "PHP parser/AST and runtime opcode adapter",
+      "semantic_bridge": "dynamic values, references, array/key rules, generators and exceptions",
+      "preserve": [
+        "runtime coercions",
+        "references",
+        "generator suspension",
+        "exception behavior"
+      ]
+    },
+    {
+      "id": "sql",
+      "status": "planned",
+      "owner": "Ivan-VHS/SAM and Ivan-VHS/MEMENTO",
+      "frontend": "dialect-aware SQL parser and query planner",
+      "semantic_bridge": "relational algebra, three-valued logic, collation and transactions",
+      "preserve": [
+        "NULL semantics",
+        "dialect identity",
+        "transaction isolation",
+        "parameter types"
+      ]
+    },
+    {
+      "id": "bash",
+      "status": "planned",
+      "owner": "Ivan-VHS/SAM",
+      "frontend": "Bash AST/parser plus execution contract",
+      "semantic_bridge": "expansion, pipelines, subshells, traps and process/file effects",
+      "preserve": [
+        "quoting and expansion",
+        "pipeline status",
+        "redirections",
+        "environment and process behavior"
+      ]
+    },
+    {
+      "id": "lua",
+      "status": "planned",
+      "owner": "Ivan-VHS/SAM",
+      "frontend": "Lua parser/bytecode adapter",
+      "semantic_bridge": "tables, metatables, closures, coroutines and garbage collection",
+      "preserve": [
+        "metamethod dispatch",
+        "dynamic tables",
+        "coroutine yield",
+        "GC reachability"
+      ]
+    },
+    {
+      "id": "zig",
+      "status": "planned",
+      "owner": "Ivan-VHS/SAM",
+      "frontend": "Zig compiler semantic/IR adapter",
+      "semantic_bridge": "allocator parameters, error unions, comptime and target-specific pointers",
+      "preserve": [
+        "explicit allocation",
+        "error unions",
+        "comptime branch",
+        "ABI layout"
+      ]
+    },
+    {
+      "id": "haskell",
+      "status": "planned",
+      "owner": "Ivan-VHS/SAM",
+      "frontend": "GHC Core/STG adapter",
+      "semantic_bridge": "lazy evaluation, type classes, pure values and explicit effect sequencing",
+      "preserve": [
+        "laziness",
+        "thunks",
+        "IO sequencing",
+        "algebraic data types"
+      ]
+    },
+    {
+      "id": "erlang",
+      "status": "planned",
+      "owner": "Ivan-VHS/SAM",
+      "frontend": "BEAM abstract code/SSA adapter",
+      "semantic_bridge": "isolated processes, mailboxes, links/monitors and supervision",
+      "preserve": [
+        "message ordering",
+        "actor isolation",
+        "supervision semantics",
+        "immutable values"
+      ]
+    },
+    {
+      "id": "malbolge",
+      "status": "planned",
+      "owner": "Ivan-VHS/SAM",
+      "frontend": "strict Malbolge source decoder and bounded VM adapter",
+      "semantic_bridge": "exact instruction, memory mutation and execution budget semantics",
+      "preserve": [
+        "instruction semantics",
+        "self-modifying memory",
+        "deterministic step budget",
+        "no unsafe host effects"
+      ]
+    },
+    {
+      "id": "c",
+      "status": "partial",
+      "owner": "Ivan-VHS/Reaper, Ivan-VHS/Pytyliki, Ivan-VHS/DAK",
+      "frontend": "Clang-compatible AST/IR adapter plus C ABI",
+      "semantic_bridge": "integer widths, UB policy, aliasing, atomics and target ABI",
+      "preserve": [
+        "undefined-behavior boundary",
+        "volatile/MMIO isolation",
+        "C ABI"
+      ]
+    },
+    {
+      "id": "cpp",
+      "status": "partial",
+      "owner": "Ivan-VHS/VentuSample and Ivan-VHS/DAK",
+      "frontend": "Clang-compatible AST/IR adapter",
+      "semantic_bridge": "object lifetime, templates, exceptions, RAII, coroutines and atomics",
+      "preserve": [
+        "constructor/destructor order",
+        "RAII cleanup",
+        "exception propagation",
+        "ABI identity"
+      ]
+    },
+    {
+      "id": "python",
+      "status": "partial",
+      "owner": "Ivan-VHS/Reaper and domain repositories",
+      "frontend": "Python AST/bytecode semantic adapter",
+      "semantic_bridge": "dynamic objects, exceptions, generators, async and reflection",
+      "preserve": [
+        "dynamic dispatch",
+        "exception identity",
+        "generator suspension",
+        "host effects"
+      ]
+    }
+  ]
+}

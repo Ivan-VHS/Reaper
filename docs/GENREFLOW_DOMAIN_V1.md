@@ -13,7 +13,7 @@
 | Reaper | Genre semantics, composition contracts, source/IR policy, compiler orchestration and Studio integration boundary | DSP kernels copied from VentuSample; audio device drivers |
 | VentuSample | Offline MIDI import, deterministic audio/sample processing, WAV pack and DSP implementation | Genre-language parser or canonical genre law definitions |
 | Pytyliki | Bounded native mechanisms and optional read-only audio analysis | A second musical compiler or duplicate VentuSample DSP modules |
-| DAK | Duck OS audio/MIDI admission policy and future native device/runtime enforcement | A host DAW, hidden audio capture or implicit playback |
+| DAK | DAK audio/MIDI admission policy and future native device/runtime enforcement | A host DAW, hidden audio capture or implicit playback |
 | OPlague | Plugin trust, provenance and sandbox policies | GENREFLOW semantics or audio renderer |
 | Kaskad | Mathematical research and proof work | Runtime music generation |
 

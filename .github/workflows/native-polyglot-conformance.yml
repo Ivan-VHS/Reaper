@@ -1,0 +1,73 @@
+name: Native polyglot conformance
+
+on:
+  push:
+    paths:
+      - ".github/workflows/native-polyglot-conformance.yml"
+      - "examples/native-languages/**"
+      - "docs/NATIVE_POLYGLOT_TOOLCHAIN_V1.md"
+  pull_request:
+    paths:
+      - ".github/workflows/native-polyglot-conformance.yml"
+      - "examples/native-languages/**"
+      - "docs/NATIVE_POLYGLOT_TOOLCHAIN_V1.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  embedded-c-and-assembly:
+    name: Embedded C, GNU AS, NASM and Cortex-M4 compile
+    runs-on: ubuntu-latest
+    env:
+      IVHS_C_STANDARD: "17"
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install native toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes cmake ninja-build nasm clang
+
+      - name: Configure native fixtures
+        run: >-
+          cmake -S examples/native-languages
+          -B build/native-languages
+          -G Ninja
+          -DCMAKE_BUILD_TYPE=Release
+          -DIVHS_C_STANDARD="$IVHS_C_STANDARD"
+
+      - name: Build C and x86-64 assembly
+        run: cmake --build build/native-languages --parallel 2
+
+      - name: Run ABI and boundary tests
+        run: ctest --test-dir build/native-languages --output-on-failure
+
+      - name: Cross-compile freestanding Cortex-M4 C and assembly
+        run: |
+          clang --target=arm-none-eabi -mcpu=cortex-m4 -mthumb \
+            -ffreestanding -std="c$IVHS_C_STANDARD" -Wall -Wextra -Werror \
+            -I examples/native-languages/embedded-c/include \
+            -c examples/native-languages/embedded-c/ivhs_native.c \
+            -o "$RUNNER_TEMP/ivhs-native-cortex-m4.o"
+          clang --target=arm-none-eabi -mcpu=cortex-m4 -mthumb \
+            -c examples/native-languages/assembly/arm/cortex_m4_barrier.S \
+            -o "$RUNNER_TEMP/ivhs-cortex-m4-barrier.o"
+
+  swift-6:
+    name: Swift 6, SwiftPM and C ABI interoperability
+    runs-on: macos-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Report Swift toolchain
+        run: swift --version
+
+      - name: Run Swift and C interoperability tests
+        run: swift test --package-path examples/native-languages
+
+      - name: Run Swift interoperability demo
+        run: swift run --package-path examples/native-languages ivhs-native-demo

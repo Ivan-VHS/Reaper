@@ -24,7 +24,7 @@
       "prefixItems": [
         { "type": "string", "enum": ["publish", "visual", "audio", "motion", "foundry"] },
         { "type": "string", "minLength": 1, "maxLength": 96 },
-        { "type": "string", "enum": ["reaper+external-engines", "ventusample", "reaper+duckos"] },
+        { "type": "string", "enum": ["reaper+external-engines", "ventusample", "reaper+dak"] },
         { "type": "string", "enum": ["planned", "partial", "implemented"] },
         { "type": "string", "enum": ["local-tool-adapters-required", "offline-engine-adapters-required", "federation-reconciliation-required", "media-engine-adapters-required", "os-capability-adapters-required"] },
         {
