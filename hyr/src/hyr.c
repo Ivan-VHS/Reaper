@@ -113,7 +113,15 @@ HyrStatus hyr_world_state_hash(const HyrWorld *w, uint64_t *out_hash) {
         if (slot->active > 2u || (slot->active == 1u &&
             (slot->pixels == NULL || slot->generation == 0u ||
              slot->width == 0u || slot->height == 0u ||
-             slot->pitch_pixels < slot->width))) {
+             slot->width > HYR_MAX_TEXTURE_DIMENSION ||
+             slot->height > HYR_MAX_TEXTURE_DIMENSION ||
+             slot->pitch_pixels < slot->width ||
+             slot->pitch_pixels > HYR_MAX_TEXTURE_DIMENSION ||
+             (uint64_t)slot->width * slot->height > HYR_MAX_TEXTURE_PIXELS ||
+             (size_t)slot->pitch_pixels > SIZE_MAX / (size_t)slot->height ||
+             (size_t)slot->pitch_pixels * slot->height > SIZE_MAX / sizeof(uint32_t) ||
+             (size_t)slot->pitch_pixels * slot->height * sizeof(uint32_t) >
+                slot->buffer_bytes))) {
             return HYR_INVALID;
         }
         hash_u32(&hash, (uint32_t)i);
@@ -163,11 +171,34 @@ HyrStatus hyr_world_state_hash(const HyrWorld *w, uint64_t *out_hash) {
         hash_u32(&hash, e->sprite.source_y);
         hash_u32(&hash, e->sprite.source_width);
         hash_u32(&hash, e->sprite.source_height);
+        if (e->active == 1u &&
+            (((e->flags & F_TRANSFORM) != 0u &&
+              (e->transform.sx < 0 || e->transform.sy < 0 ||
+               e->transform.sx > INT32_C(64) * HYR_Q16_ONE ||
+               e->transform.sy > INT32_C(64) * HYR_Q16_ONE)) ||
+             ((e->flags & F_VELOCITY) != 0u &&
+              (e->velocity.rx <= -(int64_t)w->tick_hz ||
+               e->velocity.rx >= (int64_t)w->tick_hz ||
+               e->velocity.ry <= -(int64_t)w->tick_hz ||
+               e->velocity.ry >= (int64_t)w->tick_hz)) ||
+             ((e->flags & F_BODY) != 0u &&
+              (e->body.half_w < 0 || e->body.half_h < 0 ||
+               e->body.layer_mask == 0u)) ||
+             ((e->flags & F_SPRITE) != 0u &&
+              (e->sprite.width <= 0 || e->sprite.height <= 0 ||
+               e->sprite.width > (int32_t)HYR_MAX_TEXTURE_DIMENSION ||
+               e->sprite.height > (int32_t)HYR_MAX_TEXTURE_DIMENSION)))) {
+            return HYR_INVALID;
+        }
         hash_u32(&hash, w->rigid_bodies[i].type);
         hash_u32(&hash, (uint32_t)w->rigid_bodies[i].inverse_mass);
         hash_u32(&hash, (uint32_t)w->rigid_bodies[i].restitution);
         hash_u32(&hash, (uint32_t)w->rigid_bodies[i].friction);
-        if (w->rigid_bodies[i].type > HYR_RIGID_BODY_KINEMATIC ||
+        if ((w->rigid_bodies[i].type == HYR_RIGID_BODY_NONE &&
+             (w->rigid_bodies[i].inverse_mass != 0 ||
+              w->rigid_bodies[i].restitution != 0 ||
+              w->rigid_bodies[i].friction != 0)) ||
+            w->rigid_bodies[i].type > HYR_RIGID_BODY_KINEMATIC ||
             (w->rigid_bodies[i].type == HYR_RIGID_BODY_STATIC &&
              (w->rigid_bodies[i].inverse_mass != 0 ||
               w->rigid_bodies[i].restitution < 0 ||
