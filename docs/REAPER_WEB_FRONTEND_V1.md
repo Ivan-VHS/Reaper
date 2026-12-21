@@ -3,7 +3,7 @@
 **Contract:** reaper.web.frontend/v1  
 **Canonical source:** Reaper .rpr  
 **Workstream:** Language Engineering  
-**Status:** partial foundation; browser renderer, WASM backend and generated host bridge are not yet implemented.
+**Status:** partial end-to-end browser slice; .rpr export, generated DOM host, semantic responsive CSS, a C17 WASI render-plan module and a three-engine Playwright gate are present in source. Native .rpr AOT/WASM lowering, in-browser Reaper handler execution and passing CI evidence are still open.
 
 ## 1. Product goal
 
@@ -90,7 +90,7 @@ make action := web["node"](
 )
 ~~~
 
-A handler is an ASCII Reaper symbol, not a string of executable JavaScript. The current constructor checks the symbol shape. Resolving it against the compiled application symbol table and dispatching it in a browser runtime are subsequent compiler/host integration gates.
+A handler is an ASCII Reaper symbol, not a string of executable JavaScript. The constructor checks the symbol shape. The generated browser host validates and dispatches these names only through an explicitly supplied host callback. The browser fixture uses a recording callback to verify event delivery; it does not yet resolve the symbol against a compiled Reaper function table or execute the Reaper function inside the browser. That requires a versioned event ABI, handler-signature/effect verification and an executable Reaper runtime/backend in the browser.
 
 No new syntax is required for this API. The language's existing craft, make, vary, change, yield, imports, lists and function-call forms are sufficient for the initial Reaper source surface.
 
@@ -106,7 +106,7 @@ This makes it possible for the compiler/runtime to choose a rendering strategy w
 - layout, alignment, overflow, motion and typography are explicit values;
 - component styles can be scoped by node/component identity in a future renderer.
 
-The current Reaper module validates the token/property vocabulary and basic value domains. It does not yet generate CSS, compute a browser cascade, or render a component. Those remain backend work; the existence of a style descriptor is not evidence of browser rendering.
+The current Reaper module validates the token/property vocabulary and basic value domains. The generated host stylesheet maps the supported semantic subset to scoped CSS variables, layout primitives and responsive rules; unsupported CSS properties and arbitrary selector/source fragments remain rejected. The browser host applies only the declared semantic style set. This is not a complete implementation of the CSS cascade, arbitrary CSS interoperability or every responsive layout primitive.
 
 ## 4. State, events and host boundary
 
@@ -145,24 +145,27 @@ This increment adds:
 
 | Surface | Status in this branch |
 |---|---|
-| Reaper UI node/property/style/event descriptors | Partial: source module and smoke example added |
-| Reaper application, signal binding and route descriptors | Partial: validation implemented in Reaper source |
-| Duplicate node IDs, duplicate style/property/event keys and bounded tree validation | Implemented in the source validator; reference-runtime execution still needs CI confirmation |
-| Inline JavaScript and arbitrary CSS rejection | Implemented in descriptor validation |
-| C17 host event mailbox | Implemented, bounded and covered by native C regression tests |
-| C17 host-neutral render-plan ABI | Implemented: deterministic typed operations, bounded caller-owned storage, source spans and validation; covered by `tests/test_web_plan.c` |
-| CMake build/install integration | Render-plan library and CTest target are registered; full root configure/build has not yet been run |
-| Typed UI IR and compiler lowering | Not implemented |
-| WebAssembly code generation for Reaper applications | Not implemented |
-| Generated browser host bridge / DOM renderer | Not implemented |
-| Browser integration, accessibility and visual regression suite | Not implemented |
-| Full replacement of HTML/CSS/JS application source | Target outcome, not yet achieved by this foundation increment |
+| Reaper UI node/property/style/event descriptors | Implemented in dom/web/frontend.rpr; reference-runtime smoke and package tests are registered |
+| Reaper application, signal binding and route descriptors | Implemented and revalidated at the render_plan boundary |
+| .rpr descriptor to serialized render plan | Partial: tools/compile_web_app.py executes the existing tree-walk reference runtime and exports the versioned JSON plan; this is not native compiler lowering |
+| C17 host-neutral render-plan ABI | Implemented: deterministic typed operations, bounded caller-owned storage, source spans and validation; native regression test in tests/test_web_plan.c |
+| C17 WASI render-plan module | Implemented as a bounded C backend for caller-populated typed records, with linear-memory checks and exported ABI layout; actual WASI compilation/browser execution is pending CI |
+| Generated browser package | Implemented by tools/generate_web_host.py; emits the HTML entry shell, host bridge, stylesheet and hashed package manifest |
+| DOM renderer and event bridge | Partial: detached-tree validation, safe DOM construction, text/property/style application, events, signal updates, routes, resizing and teardown; Reaper handler resolution/execution is still a host integration gate |
+| Semantic CSS and responsive layout | Partial: finite semantic token map, flex/grid/stack rules, compact/medium/wide viewport handling, focus and reduced-motion support |
+| Playwright browser conformance | Runner and CI job added for Chromium, Firefox and WebKit; no passing browser result is claimed until the workflow finishes |
+| CMake package/WASM targets | Optional reaper-web-package and reaper-web-wasm targets are registered; WASI SDK is required for the latter |
+| Reaper-native typed UI IR and .rpr AOT lowering | Not implemented |
+| WebAssembly code generation and execution of Reaper application logic | Not implemented |
+| Full replacement of arbitrary XML/HTML/CSS/JS application sources | Target outcome, not yet achieved |
 
-The C event mailbox and the standalone render-plan unit test have been locally compiled and tested with strict C17 diagnostics; the render-plan test also passes AddressSanitizer and UndefinedBehaviorSanitizer in the isolated test harness. The root CMake graph now declares the previously referenced `reaper_web_frontend` library and registers the render-plan CTest target, but a clean root configure/build and CI run are still required.
+The first native render-plan regression was previously compiled with strict C17 diagnostics, ASan and UBSan and passed in an isolated harness. The current branch adds a Reaper source exporter, generated browser package, DOM host bridge, WASI build script and Playwright browser matrix. These newly added stages have not been executed in a clean checkout yet; CI must supply the first end-to-end evidence.
 
-The render-plan API consumes a caller-provided, pre-order typed C view of UI nodes. It emits deterministic host-neutral operations for node creation, text, typed properties, semantic styles, event bindings and parent-child attachment. It checks node identity and tree shape, source spans, UTF-8, URL schemes, input types, style tokens and numeric ranges, duplicate fields, handler IDs, resource limits and output capacity before emission. It uses caller-owned storage, allocates no memory and leaves the instruction buffer unchanged on failure.
+tools/compile_web_app.py runs the existing Python tree-walk reference runtime with explicit step, call-depth, collection, text, heap, resource and FFI limits, then serializes the Reaper render_plan result. The manifest deliberately marks this artifact as reference-runtime output and native_aot=false. It is a source-to-plan integration slice, not the compiler's typed UI IR or native Reaper code generation.
 
-This is not yet the missing compiler integration: the API does not parse `.rpr`, lower the Reaper descriptor model into this C view, resolve Reaper handler symbols, create DOM nodes, generate a browser host bridge or emit WebAssembly. The renderer and browser/WASM stages remain open.
+The browser host validates the full plan before mounting. It creates nodes with createElement, renders text with textContent, applies only fixed properties and semantic style tokens, binds events to stable Reaper symbol names, applies signal values, switches declared routes, observes viewport width and supports deterministic unmount. It does not use innerHTML or eval. Event execution remains injected through an explicit host callback; the browser test currently records dispatch rather than running Reaper application functions. The package stylesheet provides the implemented semantic layout subset, not a general CSS cascade.
+
+The WASI target compiles the C17 plan validator and mailbox into a browser-loadable module. It exports a versioned ABI and a C layout table, checks top-level and nested linear-memory ranges, and includes an executable plan smoke entry point. It is not a WebAssembly compiler for .rpr: callers still have to populate the C typed records, and the new .rpr JSON plan is not yet lowered into those records. The Playwright runner is configured to test the generated package and WASM module in Chromium, Firefox and WebKit, but those browser results remain pending CI.
 
 ## 7. Completion gates
 
@@ -197,4 +200,20 @@ cmake --build build --target reaper-web-frontend-tests
 ctest --test-dir build -R native-web-frontend-event-queue --output-on-failure
 ~~~
 
-These commands validate the descriptor foundation and event mailbox only. They do not validate a browser renderer or WASM output, which do not exist yet.
+Build the browser package and compile the Reaper browser fixture:
+
+~~~sh
+python tools/generate_web_host.py --output-dir build/web
+python tools/compile_web_app.py examples/web_browser_conformance.rpr --output-dir build/web
+~~~
+
+Build and test the WASI module (requires WASI SDK 35.0 on PATH or WASI_SDK_PATH):
+
+~~~sh
+python tools/build_web_wasm.py --output-dir build/web
+npm install --no-save --package-lock=false playwright@1.66.1
+npx playwright install --with-deps chromium firefox webkit
+node tests/web/browser/conformance.mjs
+~~~
+
+The browser test checks safe text rendering, named event dispatch, signal updates, internal routes, responsive row layout, failure-atomic URL rejection, WASM ABI layout and its plan smoke test. The same commands are assembled in .github/workflows/reaper-web-conformance.yml. A clean run of that workflow is still required before claiming browser parity or production readiness.
