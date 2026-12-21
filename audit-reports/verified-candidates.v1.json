@@ -1,0 +1,308 @@
+{
+  "schema": "ivan-vhs.verified-replacement-candidates.v1",
+  "captured_at": "2026-12-10",
+  "repository_branch": "main",
+  "evidence_rule": "A candidate is included only where an exact repository source or build-manifest line was fetched. Line numbers bind to the listed blob SHA and may move in later commits.",
+  "status": "initial-confirmed-samples-not-exhaustive",
+  "items": [
+    {
+      "id": "RPR-FFI-001",
+      "repo": "Ivan-VHS/Reaper",
+      "path": "reaper/native.py",
+      "blob_sha": "19d5d9dc2f7368dfd9e5e60ea5ee13170f05f56f",
+      "lines": [
+        20,
+        31,
+        158,
+        277
+      ],
+      "kind": "dynamic_library_load",
+      "candidate": "Python ctypes.CDLL",
+      "scope": "native_abi_adapter",
+      "priority": "high",
+      "classification": "python-runtime-specific-adapter",
+      "replacement": "Reaper native FFI loader/host bridge",
+      "compatibility": "Preserve Pytyliki ABI v1 symbol names, calling convention, structure layouts and explicit trusted-library path policy.",
+      "notes": "Do not remove while the Python host is still used; first prove native Reaper host calls have parity."
+    },
+    {
+      "id": "RPR-FFI-002",
+      "repo": "Ivan-VHS/Reaper",
+      "path": "reaper/ffi.py",
+      "blob_sha": "ca24ab10e7b633ad62e33ae77f7d41f518ab303d",
+      "lines": [
+        172
+      ],
+      "kind": "dynamic_library_load",
+      "candidate": "Python ctypes.CDLL",
+      "scope": "native_abi_adapter",
+      "priority": "high",
+      "classification": "python-runtime-specific-adapter",
+      "replacement": "Reaper native FFI loader/host bridge",
+      "compatibility": "Preserve exported ABI and explicit library path checks."
+    },
+    {
+      "id": "RPR-UI-001",
+      "repo": "Ivan-VHS/Reaper",
+      "path": "reaper/desktop.py",
+      "blob_sha": "fa51a8699a16184b7d01ce552c872bea9741c5b7",
+      "lines": [
+        15,
+        16,
+        17
+      ],
+      "kind": "ui_framework",
+      "candidate": "Tkinter",
+      "scope": "desktop_runtime",
+      "priority": "high",
+      "classification": "framework-replacement-candidate",
+      "replacement": "Reaper Studio native UI host",
+      "compatibility": "Keyboard input, text editing, DPI, accessibility, focus, file dialogs, clipboard and window lifecycle."
+    },
+    {
+      "id": "RPR-DB-001",
+      "repo": "Ivan-VHS/Reaper",
+      "path": "reaper/backend_store.py",
+      "blob_sha": "4c39983062ec13fef6d865ae7b9eed93c21a50ba",
+      "lines": [
+        7
+      ],
+      "kind": "database_access",
+      "candidate": "sqlite3",
+      "scope": "local_backend_persistence",
+      "priority": "medium",
+      "classification": "storage-provider",
+      "replacement": "Reaper Store/RIFT storage adapter",
+      "compatibility": "Review database schema, transactions, migrations and existing user data before changing the store format."
+    },
+    {
+      "id": "KON-DB-001",
+      "repo": "Ivan-VHS/Reaper",
+      "path": "kontexa/provider.py",
+      "blob_sha": "8d0df2fe45e70815e0154e14749f560ac624b8be",
+      "lines": [
+        6
+      ],
+      "kind": "database_access",
+      "candidate": "sqlite3",
+      "scope": "local_provider_cache",
+      "priority": "medium",
+      "classification": "storage-provider",
+      "replacement": "Kontexa-owned native cache store or shared RIFT adapter",
+      "compatibility": "Cache invalidation, atomicity and on-disk migration required."
+    },
+    {
+      "id": "PYT-UI-001",
+      "repo": "Ivan-VHS/Pytyliki",
+      "path": "desktop/pytyliki_desktop.py",
+      "blob_sha": "2dcb147cbaae6258c112a307ed8d5dac9f6a3b5e",
+      "lines": [
+        16,
+        17,
+        18
+      ],
+      "kind": "ui_framework",
+      "candidate": "Tkinter",
+      "scope": "desktop_runtime",
+      "priority": "high",
+      "classification": "framework-replacement-candidate",
+      "replacement": "Pytyliki native Win32 workbench host",
+      "compatibility": "Preserve all current CLI command behavior and accessible desktop workflows."
+    },
+    {
+      "id": "OPL-UI-001",
+      "repo": "Ivan-VHS/OPlague",
+      "path": "apps/desktop/Cargo.toml",
+      "blob_sha": "d3b8a73be496742a38a2e1e5bfdf6fb8db30a505",
+      "lines": [
+        10,
+        15
+      ],
+      "kind": "ui_framework",
+      "candidate": "Slint 1.19.0 and slint-build",
+      "scope": "desktop_runtime_and_build",
+      "priority": "high",
+      "classification": "framework-runtime-and-build-dependency",
+      "replacement": "OPL View Runtime and native platform backend",
+      "compatibility": "Preserve UI behavior, keyboard/mouse/touch, text, accessibility, HiDPI, rendering and deployment contracts."
+    },
+    {
+      "id": "VS-UI-001",
+      "repo": "Ivan-VHS/VentuSample",
+      "path": "CMakeLists.txt",
+      "blob_sha": "f23010bb80ca71db80b0faf8056a065ca37fbf08",
+      "lines": [
+        180,
+        181,
+        206
+      ],
+      "kind": "ui_framework",
+      "candidate": "Qt 6 Widgets",
+      "scope": "desktop_runtime_and_build",
+      "priority": "high",
+      "classification": "framework-runtime-and-build-dependency",
+      "replacement": "Ventu Native Surface",
+      "compatibility": "Preserve workstation commands, rendering/input behavior and platform integration."
+    },
+    {
+      "id": "VS-COMPAT-001",
+      "repo": "Ivan-VHS/VentuSample",
+      "path": "CMakeLists.txt",
+      "blob_sha": "f23010bb80ca71db80b0faf8056a065ca37fbf08",
+      "lines": [
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        48
+      ],
+      "kind": "first_party_source_reuse",
+      "candidate": "src/compat/pytyliki-dsp",
+      "scope": "linked_native_library",
+      "priority": "high",
+      "classification": "first-party-cross-repository-code-coupling-not-third-party",
+      "replacement": "Ventu DSP Kernel modules owned by VentuSample",
+      "compatibility": "Differential PCM/WAV/MIDI/resampler and spectral test vectors; avoid breaking Pytyliki ownership."
+    },
+    {
+      "id": "MEM-UI-001",
+      "repo": "Ivan-VHS/MEMENTO",
+      "path": "apps/desktop/CMakeLists.txt",
+      "blob_sha": "e19a370c4128ba24fc532ff512e673d2d33ea00c13f715dca7218045fb1fb6fc",
+      "lines": [
+        13,
+        21
+      ],
+      "kind": "ui_framework",
+      "candidate": "Qt 6.4 Widgets",
+      "scope": "desktop_runtime_and_build",
+      "priority": "high",
+      "classification": "framework-runtime-and-build-dependency",
+      "replacement": "MORA native host surface",
+      "compatibility": "Preserve the MEMENTO RIFT record model, editing flows, accessibility and local data."
+    },
+    {
+      "id": "YNI-PROOF-001",
+      "repo": "Ivan-VHS/Ynifed",
+      "path": "pyproject.toml",
+      "blob_sha": "82801d1057b51b6d3204be66fe72711c458e09da81684a5f73fc76bde9268ac7",
+      "lines": [
+        29
+      ],
+      "kind": "formal_solver",
+      "candidate": "Optional z3-solver >=4.13,<5",
+      "scope": "optional_proof_extra",
+      "priority": "high",
+      "classification": "optional-formal-backend",
+      "replacement": "Ynifed Proof Core for a declared decidable subset",
+      "compatibility": "Do not claim Z3 parity. Keep PROVEN / REFUTED / UNKNOWN and add independent certificates or counterexamples."
+    },
+    {
+      "id": "DAK-COMP-001",
+      "repo": "Ivan-VHS/DAK",
+      "path": "native/desktop/compositor/meson.build",
+      "blob_sha": "66a18f94427f860828070840b1c315f1b1758d99",
+      "lines": [
+        5,
+        6,
+        7,
+        8
+      ],
+      "kind": "platform_graphics_dependency",
+      "candidate": "wayland-server, wayland-protocols >=1.41, wlroots-0.19 >=0.19.2, threads",
+      "scope": "desktop_compositor_build",
+      "priority": "critical",
+      "classification": "protocol-and-platform-adapter-dependency",
+      "replacement": "DAK compositor and owned rendering/platform adapters",
+      "compatibility": "Retain Wayland wire protocol and client compatibility; threads is an OS/runtime primitive, not a one-for-one feature drop-in."
+    },
+    {
+      "id": "DAK-SHELL-001",
+      "repo": "Ivan-VHS/DAK",
+      "path": "native/desktop/shell/meson.build",
+      "blob_sha": "bc1ebf5c80ef60b5b5e82e09bfbf7f7fe41b3b87",
+      "lines": [
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "kind": "platform_graphics_dependency",
+      "candidate": "wayland-client, wayland-egl, egl, glesv2, wayland-protocols",
+      "scope": "desktop_shell_build",
+      "priority": "critical",
+      "classification": "protocol-and-platform-adapter-dependency",
+      "replacement": "DAK Shell graphics and Wayland client backend",
+      "compatibility": "Preserve Wayland, EGL and GLES API/protocol compatibility where external clients and drivers depend on it."
+    },
+    {
+      "id": "SAM-TOOLS-001",
+      "repo": "Ivan-VHS/SAM",
+      "path": "scripts/fleet_automerge.sh",
+      "blob_sha": "2412b4736bbb767d444b0242caac1f2fd62c0f75cdbaa99be6432a23f3b307b2",
+      "lines": [
+        17,
+        26,
+        27,
+        38,
+        39,
+        42,
+        43,
+        44,
+        45,
+        46,
+        53,
+        69,
+        75,
+        82,
+        92,
+        97,
+        104,
+        106,
+        109
+      ],
+      "kind": "external_tool_invocation",
+      "candidate": "jq and GitHub CLI gh",
+      "scope": "production_merge_controller",
+      "priority": "critical",
+      "classification": "provider_cli_adapters",
+      "replacement": "SAM native GitHub provider + JSON parser",
+      "compatibility": "Preserve GitHub REST/GraphQL semantics, check/review gating, idempotent auto-merge requests and fail-closed behavior. Never bypass repository rules."
+    },
+    {
+      "id": "SAM-DB-001",
+      "repo": "Ivan-VHS/SAM",
+      "path": "Makefile",
+      "blob_sha": "5e3075fbf8c6c04a5649d9af97a41966dad5bbb6bdd691884b25b5b9bb82b146",
+      "lines": [
+        38,
+        39,
+        40,
+        41
+      ],
+      "kind": "external_tool_invocation",
+      "candidate": "psql client against SAM_DATABASE_URL",
+      "scope": "schema_and_integration_tests",
+      "priority": "medium",
+      "classification": "database_toolchain",
+      "replacement": "Native migration/schema verification harness",
+      "compatibility": "PostgreSQL protocol and SQL schema remain external compatibility contracts while PostgreSQL is a supported deployment backend."
+    }
+  ],
+  "limitations": [
+    "This register is a verified sample of exact call/declaration locations; it is not every call in all repositories.",
+    "A package declaration does not by itself prove a production runtime call.",
+    "The DAK Wayland/EGL dependencies are platform integration and protocol boundaries, not simply removable libraries.",
+    "VentuSample's Pytyliki DSP source tree is first-party code reuse, not a third-party dependency.",
+    "No dependency in this register has been removed by this audit increment."
+  ]
+}

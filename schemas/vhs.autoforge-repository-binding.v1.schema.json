@@ -30,23 +30,28 @@
     },
     "repository": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+      "pattern": "^Ivan-VHS/[A-Za-z0-9._-]+$"
     },
     "profile_id": {
-      "type": "string",
-      "pattern": "^[a-z0-9][a-z0-9-]{1,63}$"
+      "enum": [
+        "reaper",
+        "pytyliki",
+        "oplague",
+        "ventusample",
+        "dak",
+        "kaskad",
+        "ynifed",
+        "memento"
+      ]
     },
     "registry_uri": {
-      "type": "string",
-      "format": "uri"
+      "const": "https://raw.githubusercontent.com/Ivan-VHS/Reaper/main/federation/autoforge-ecosystem.v1.json"
     },
     "adoption_standard_uri": {
-      "type": "string",
-      "format": "uri"
+      "const": "https://raw.githubusercontent.com/Ivan-VHS/Reaper/main/docs/AUTOFORGE_ECOSYSTEM_HARDENING_V1.md"
     },
     "engine_id": {
-      "type": "string",
-      "pattern": "^[a-z0-9][a-z0-9-]{1,63}$"
+      "const": "plaguecore-v1"
     },
     "execution": {
       "type": "object",
@@ -58,29 +63,16 @@
       ],
       "properties": {
         "default_mode": {
-          "enum": [
-            "observe",
-            "propose",
-            "apply"
-          ]
+          "const": "observe"
         },
         "enabled_modes": {
-          "type": "array",
-          "minItems": 1,
-          "uniqueItems": true,
-          "items": {
-            "enum": [
-              "observe",
-              "propose",
-              "apply"
-            ]
-          }
+          "const": [
+            "observe",
+            "propose"
+          ]
         },
         "apply_status": {
-          "enum": [
-            "blocked_without_host_adapter",
-            "ready_with_verified_adapter"
-          ]
+          "const": "blocked_without_host_adapter"
         }
       }
     },
@@ -99,8 +91,7 @@
       ],
       "properties": {
         "default_branch": {
-          "type": "string",
-          "minLength": 1
+          "const": "main"
         },
         "protected_branch_required": {
           "const": true
@@ -126,66 +117,7 @@
       }
     },
     "source_mutation_enabled": {
-      "type": "boolean"
+      "const": false
     }
-  },
-  "allOf": [
-    {
-      "if": {
-        "properties": {
-          "source_mutation_enabled": {
-            "const": true
-          }
-        },
-        "required": [
-          "source_mutation_enabled"
-        ]
-      },
-      "then": {
-        "properties": {
-          "execution": {
-            "properties": {
-              "default_mode": {
-                "const": "apply"
-              },
-              "enabled_modes": {
-                "contains": {
-                  "const": "apply"
-                }
-              },
-              "apply_status": {
-                "const": "ready_with_verified_adapter"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "execution": {
-            "properties": {
-              "default_mode": {
-                "const": "apply"
-              }
-            },
-            "required": [
-              "default_mode"
-            ]
-          }
-        },
-        "required": [
-          "execution"
-        ]
-      },
-      "then": {
-        "properties": {
-          "source_mutation_enabled": {
-            "const": true
-          }
-        }
-      }
-    }
-  ]
+  }
 }

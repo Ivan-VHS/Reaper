@@ -134,6 +134,12 @@ verify_examples() {
   done
 
   "$PYTHON" -m reaper --check "$ROOT/federation/ivan-vhs-six-repo.v1.rpr"
+  "$PYTHON" -m reaper --check "$ROOT/domains/akira/conformance.rpr"
+
+  "$PYTHON" -m reaper "$ROOT/domains/akira/conformance.rpr" | tee akira-world-treewalk.out
+  grep -qx 'AKIRA_WORLD_POLICY_V1:PASS' akira-world-treewalk.out
+  "$PYTHON" -m reaper --engine vm "$ROOT/domains/akira/conformance.rpr" | tee akira-world-vm.out
+  grep -qx 'AKIRA_WORLD_POLICY_V1:PASS' akira-world-vm.out
 
   "$PYTHON" -m reaper "$ROOT/examples/semantic_vocabulary.rpr" | tee semantic-vocabulary-treewalk.out
   grep -qx 'REAPER_SEMANTIC_VOCABULARY_V1:PASS' semantic-vocabulary-treewalk.out
@@ -218,6 +224,8 @@ else
   run_stage "markdown-links" "$PYTHON" .github/scripts/check_readme_links.py
   run_stage "markdown-inventory" "$PYTHON" tools/validate_markdown_inventory.py
   run_stage "markdown-inventory-tests" "$PYTHON" -m unittest discover -s tests -p test_markdown_inventory.py -v
+  run_stage "platform-capability-matrix" "$PYTHON" scripts/validate_platform_matrix.py
+  run_stage "platform-capability-matrix-tests" "$PYTHON" -m unittest tests.test_platform_matrix -v
   run_stage "visual-canon" "$PYTHON" tools/validate_visual_canon.py reaper/ui_theme.py
   run_stage "most-function-contracts" "$PYTHON" tools/validate_most_functions.py
   run_stage "engineering-evolution-contract" "$PYTHON" tools/validate_engineering_evolution.py
@@ -239,6 +247,7 @@ else
   fi
 
   run_stage "semantic-core-conformance" "$PYTHON" -m unittest tests.test_conformance -v
+  run_stage "typed-binding-conformance" "$PYTHON" -m unittest tests.test_typed_bindings tests.test_typecheck -v
   run_stage "lsp-dap-ide-protocols" "$PYTHON" -m unittest tests.test_ide_protocols tests.test_language_service tests.test_ide_support -v
   run_stage "complete-reference-test-suite" "$PYTHON" -m unittest discover -s tests -v
   run_function_stage "executable-examples" verify_examples
