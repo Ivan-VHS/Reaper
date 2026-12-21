@@ -1233,6 +1233,8 @@ if(REAPER_BUILD_TESTS)
     add_test(NAME native-hope-you-rise-presentation COMMAND reaper-hope-you-rise-presentation-tests)
 endif()
 
+add_subdirectory(studio/native)
+
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
 install(TARGETS reaper_bua reaper_typed_registry ARCHIVE DESTINATION lib)
 install(FILES include/reaper/bua.h include/reaper/bua_core.h DESTINATION include/reaper)
@@ -1252,4 +1254,5 @@ install(FILES include/reaper/hope_you_rise_presentation.h DESTINATION include/re
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_toolforge ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
-install(FILES include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ka_profile.h DESTINATION include/reaper)
+install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
+install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/studio_shell.h DESTINATION include/reaper)
