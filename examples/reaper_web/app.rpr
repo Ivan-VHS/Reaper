@@ -1,0 +1,39 @@
+# A complete small Reaper web application. All application behavior is .rpr.
+import "stdlib/web.rpr" as web
+
+craft home(request) {
+    yield web["view"](
+        "index.html",
+        [
+            ["title", "Reaper Web Runtime"],
+            ["message", "This page is rendered by a Reaper handler."]
+        ],
+        200
+    )
+}
+
+craft greet(request) {
+    yield web["view"](
+        "hello.html",
+        [["name", request["params"]["name"]]],
+        200
+    )
+}
+
+craft echo(request) {
+    yield web["json"](
+        [
+            ["echo", request["json"]],
+            ["query", request["query"]]
+        ],
+        200
+    )
+}
+
+craft web_routes() {
+    yield [
+        ["GET", "/", "home"],
+        ["GET", "/hello/{name}", "greet"],
+        ["POST", "/echo", "echo"]
+    ]
+}

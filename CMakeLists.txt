@@ -1206,6 +1206,11 @@ if(REAPER_BUILD_TESTS)
     target_link_libraries(reaper-web-frontend-tests PRIVATE reaper_web_frontend)
     reaper_enable_native_test_assertions(reaper-web-frontend-tests)
     add_test(NAME native-web-frontend-event-queue COMMAND reaper-web-frontend-tests)
+
+    add_executable(reaper-http-request-tests tests/test_http_request.c)
+    target_link_libraries(reaper-http-request-tests PRIVATE reaper_http_request)
+    reaper_enable_native_test_assertions(reaper-http-request-tests)
+    add_test(NAME native-http-request-line-and-head COMMAND reaper-http-request-tests)
 endif()
 
 if(REAPER_BUILD_TESTS)

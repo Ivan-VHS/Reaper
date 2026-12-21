@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-web-runtime-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": ["reaper", "c"],
+  "rationale": "Reaper owns web application behavior, route contracts and response semantics. C17 provides a bounded HTTP request-head parser; the Python reference host adapts trusted .rpr applications to loopback sockets without adding PHP as a runtime dependency."
+}

@@ -64,6 +64,16 @@ emit doubled
 
 A construct not implemented by a particular backend must not be assumed to work merely because it parses in another tool.
 
+## Reaper Web Runtime
+
+Build server-side web applications in .rpr: route handlers, JSON endpoints, HTML/text responses, escaped server-rendered templates, static assets, bearer authentication and host-granted capabilities. The reference host has no PHP dependency and runs only on numeric loopback addresses.
+
+~~~sh
+reaper-web serve examples/reaper_web/app.rpr
+~~~
+
+This is a Reaper web application stack, not a PHP syntax interpreter or Composer-compatible drop-in. See [Reaper Web Runtime v1](docs/REAPER_WEB_RUNTIME_V1.md) for the application model, security boundary and feature gaps.
+
 ## Implementation status
 
 | Surface | Current role | Qualification boundary |
