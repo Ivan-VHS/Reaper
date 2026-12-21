@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en" data-mora-theme="dark" data-mora-accent="harper">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light"><title>MORA — Reaper Studio interface specimen</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="components.css">
+<style>
+body{min-height:100vh}.specimen{max-width:1600px;margin:auto}.hero{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-bottom:20px}
+.hero h1{margin:0;font-size:clamp(25px,3vw,40px);letter-spacing:-.035em}.hero p{max-width:640px;color:var(--mora-text-secondary);line-height:1.55}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}.metrics strong{display:block;font-size:26px;margin-top:8px;font-variant-numeric:tabular-nums}
+.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sample-code{overflow:auto;padding:12px;border:1px solid var(--mora-border);border-radius:8px;background:var(--mora-editor);font:13px/1.7 var(--mora-font-code)}
+@media(max-width:639px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.hide-mobile{display:none}}
+</style></head>
+<body><div class="mora-app">
+<header><div class="mora-titlebar"><span class="mora-titlebar__brand">◈ MORA / REAPER STUDIO</span><span class="mora-titlebar__context">LEGACY MEMORY · MODERN WORKSPACE</span><div class="mora-window-controls"><button class="mora-window-control" aria-label="Minimize">–</button><button class="mora-window-control" aria-label="Maximize">□</button><button class="mora-window-control mora-window-control--close" aria-label="Close">×</button></div></div>
+<div class="mora-command-header"><strong>Workbench overview</strong><div class="controls"><label for="theme">Theme</label><select class="mora-select" id="theme" style="width:auto;min-height:36px"><option value="dark">MORA Dark</option><option value="light">MORA Light</option><option value="high-contrast">High contrast</option></select><label for="accent">Accent</label><select class="mora-select" id="accent" style="width:auto;min-height:36px"><option value="harper">Harper</option><option value="cable">Cable</option><option value="ging">Ging</option><option value="shanks">Shanks</option><option value="mora">MORA</option></select></div></div></header>
+<div class="mora-workspace specimen">
+<nav class="mora-rail" aria-label="Primary navigation"><a class="mora-rail__item is-active" aria-current="page" href="#overview"><span>▦</span>Today</a><a class="mora-rail__item" href="#projects"><span>▣</span>Projects</a><a class="mora-rail__item" href="#files"><span>▤</span>Files</a><a class="mora-rail__item" href="#settings"><span>⚙</span>Settings</a></nav>
+<main class="mora-main">
+<section class="hero"><div><h1>Command center</h1><p>A focused workbench with Pocket command grammar, XP-era tactile affordances and contemporary responsive behavior.</p></div><button class="mora-button mora-button--primary">＋ Create workspace</button></section>
+<section class="mora-grid">
+<article class="mora-card mora-card--command mora-span-3"><div class="mora-label">ACTIVE PROJECTS</div><strong class="mora-metric">12</strong><span class="mora-badge mora-badge--success">+2 this week</span></article>
+<article class="mora-card mora-span-3"><div class="mora-label">BUILD HEALTH</div><strong class="mora-metric">98.6%</strong><span class="mora-badge mora-badge--success">Nominal</span></article>
+<article class="mora-card mora-span-3"><div class="mora-label">OPEN REVIEWS</div><strong class="mora-metric">04</strong><span class="mora-badge mora-badge--warning">2 need attention</span></article>
+<article class="mora-card mora-span-3"><div class="mora-label">SYNC STATUS</div><strong class="mora-metric">Online</strong><span class="mora-badge mora-badge--info">Last sync 09:41</span></article>
+<article class="mora-card mora-span-8"><div class="mora-card__header"><div><h2 class="mora-card__title">Project activity</h2><p class="mora-card__description">A glanceable task summary, not an endless feed.</p></div><button class="mora-button">View all</button></div>
+<div class="mora-list"><div class="mora-list__row" aria-selected="true"><span>◈</span><strong>Reaper syntax fabric</strong><span class="mora-badge mora-badge--success">Verified</span><span class="mora-list__meta">09:22</span></div><div class="mora-list__row"><span>▣</span><strong>MORA design tokens</strong><span class="mora-badge mora-badge--warning">In review</span><span class="mora-list__meta">08:54</span></div><div class="mora-list__row"><span>▤</span><strong>Mobile command shell</strong><span class="mora-badge mora-badge--info">Draft</span><span class="mora-list__meta">Yesterday</span></div></div></article>
+<article class="mora-card mora-span-4"><div class="mora-card__header"><div><h2 class="mora-card__title">Inspector</h2><p class="mora-card__description">Contextual, never competing with the task.</p></div></div><div class="mora-field"><label for="project">Active surface</label><select class="mora-select" id="project"><option>Reaper Studio</option><option>MORA Mobile shell</option></select><span class="mora-helper">Host renderer owns native input and accessibility behavior.</span></div><hr style="border:0;border-top:1px solid var(--mora-border);margin:16px 0"><div class="mora-label">SYNTAX SPECTRUM</div><div class="sample-code"><span class="mora-token--declaration">make</span> <span>count</span> <span class="mora-token--operator">:=</span> <span class="mora-token--number">42</span><br><span class="mora-token--control">emit</span> <span class="mora-token--string">"MORA"</span> <span class="mora-token--comment"># local comment</span></div></article>
+</section></main>
+<aside class="mora-inspector"><h2 class="mora-card__title">Context inspector</h2><p class="mora-card__description">On desktop this panel stays beside the task. At tablet width it collapses to a drawer; on mobile it becomes a sheet or detail route.</p><hr style="border:0;border-top:1px solid var(--mora-border)"><div class="mora-field"><span class="mora-label">Input modes</span><span class="mora-chip">Mouse · Keyboard · Touch · Pen</span></div></aside>
+</div>
+<div class="mora-commandbar" role="toolbar" aria-label="Context commands"><button class="mora-button mora-commandbar__softkey">Back</button><span class="mora-commandbar__spacer"></span><button class="mora-button mora-commandbar__softkey mora-button--quiet">More</button><button class="mora-button mora-button--primary mora-commandbar__softkey">Open</button></div>
+<nav class="mora-mobilebar" aria-label="Mobile navigation"><button class="mora-mobilebar__item" aria-current="page"><span>▦</span>Today</button><button class="mora-mobilebar__item"><span>▣</span>Projects</button><button class="mora-mobilebar__item"><span>▤</span>Files</button><button class="mora-mobilebar__item"><span>⚙</span>Settings</button></nav>
+<div class="mora-statusbar"><span>Ready · Reaper Studio</span><span>Secure session · 09:41</span></div>
+<div class="mora-taskbar"><button class="mora-start">Start</button><button class="mora-taskbar__item">Workbench</button><button class="mora-taskbar__item">Reaper Studio</button><span style="margin-left:auto">◉ 09:41</span></div>
+</div>
+<script>
+const root=document.documentElement;
+document.getElementById("theme").addEventListener("change",event=>root.dataset.moraTheme=event.target.value);
+document.getElementById("accent").addEventListener("change",event=>root.dataset.moraAccent=event.target.value);
+</script></body></html>
