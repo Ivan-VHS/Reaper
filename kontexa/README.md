@@ -1,5 +1,7 @@
 # Kontexa
 
+**An Ivan-VHS project.**
+
 **Kontexa** is a local-first, context-aware translator for long technical, analytical and Markdown documents. It preserves document structure, protects code and embedded markup, applies a controlled glossary, and checks translated output for structural, numeric and terminology drift.
 
 Kontexa is an independent application distributed alongside the Reaper toolchain. It is not a Reaper plugin, does not compile `.rpr` files and does not depend on the Reaper language runtime.
@@ -13,7 +15,7 @@ Kontexa is an independent application distributed alongside the Reaper toolchain
 | Additional imports | `.rst`, `.html`, `.htm` are accepted as text; specialised AST round-trip is not claimed |
 | Output | Markdown/text translation, source export, quality report JSON |
 | Languages | 30 common language presets plus a custom language name |
-| Translation engine | User-configured OpenAI-compatible Chat Completions endpoint |
+| Translation engine | User-configured VHS Chat Completions endpoint using the /v1/chat/completions request shape |
 | Provider transport | HTTPS for remote endpoints; HTTP only for loopback services |
 | Runtime | Python 3.10+ standard library; browser UI uses local HTML/CSS/JavaScript assets |
 | Dependencies | No third-party Python runtime dependencies |
@@ -27,12 +29,24 @@ The document limit is a local input contract, not a guarantee that one provider 
 - Reversible Structural Shield for fenced and indented code, multi-backtick code spans, HTML comments/tags and raw code/script/style/preformatted regions, templates, placeholders, URLs, link destinations, table separators and structural Markdown markers.
 - Whole-document context graph, per-segment context passport and rolling memory across the previous five translated segments.
 - Glossary candidate extraction and explicit rules: hard lock, preferred/allowed term and do-not-translate.
-- OpenAI-compatible provider adapter for hosted HTTPS services and local loopback endpoints such as Ollama-compatible servers.
+- VHS Chat Completions provider for hosted HTTPS services and local loopback endpoints such as Ollama-compatible servers.
 - SQLite delta cache keyed by segment, neighboring context, document context, language pair, glossary, style, domain, model and provider endpoint.
 - Deterministic checks for protected-token multiplicity, numeric/unit markers and glossary locks. Heuristic checks flag negation, references and likely ambiguities for review.
 - Optional back-translation/tone audit and 2–3 contextual alternatives for selected ambiguous phrases.
 - Local browser history, document map, progress/cancellation controls and machine-readable quality report.
 - Strict input validation, loopback-only API, same-origin checks, Content Security Policy and no-follow provider HTTP transport.
+
+## Linguistics workbench (0.3.0)
+
+The workspace adds a **Языковая лаборатория** view with local and provider-assisted operations.
+
+- Local: Unicode tokenization with code-point offsets, lexical/script profile, NFC/NFD/NFKC/NFKD normalization, Ukrainian/Russian transliteration profiles, approximate reverse transliteration, literal concordance, and per-code-point Unicode inspection.
+- Locale preview: browser-native Intl formatting for dates, number/currency formats, plural categories and selected time zones, plus LTR/RTL and vertical-writing preview.
+- Provider-assisted: translation, localization, morphology, syntax, lexical/phraseological analysis, semantics, pragmatics/discourse, text-based phonetic/IPA analysis, proofreading, tone/style transfer, summary, paraphrase, glossary suggestions, entity annotation, classification/intent, tagging, subtitle formatting, dubbing adaptation, transcript cleanup and constrained generation.
+- Model outputs use a bounded JSON contract and are explicitly marked for human review. Probabilistic linguistic interpretation is not presented as proof.
+- Audio recognition and speech synthesis adapters are not connected. Speech-related features in this release are text workflows only; exact timecodes and lip-sync are never fabricated.
+
+Advanced model-assisted tasks accept up to 20,000 characters each. Use document translation for long-form content.
 
 ## Install and run
 
@@ -125,3 +139,10 @@ Kontexa now adds counterpoint chronology for recurring lexical motifs across sec
 A configured provider can generate four counterfactual translation branches (literal, idiomatic, subtext, terminological), each with explicit gains, losses and adjacent-text effects. Branches are review-only and never auto-applied. The editor must select the target range and confirm replacement.
 
 Approved voice, motif, rhythm, compensation, gap and register decisions form a local resonance contract. They are passed into translation context and cache identity. The local decision log supports revocation and restoring the previous snapshot. See [Cognitive Layer v1](../docs/KONTEXA_COGNITIVE_LAYER_V1.md) for the contract and evidence boundaries.
+
+
+## Reaper domain backend
+
+With the full Reaper distribution installed, translation request acceptance is executed by `kontexa/reaper/translation_policy.v1.rpr` through Reaper's bounded reference runtime. The host validates untrusted JSON types and owns HTTP, provider I/O, SQLite, process lifecycle and secrets; Reaper owns the product-level document, language-pair and segment-size decision. Runtime mode is reported by `GET /api/backend` and `GET /api/health`.
+
+The standalone Kontexa wheel remains independent. Without Reaper installed it uses an explicitly reported compatibility validator. The feature map distinguishes implemented, partial and planned categories; it does not claim audio, camera, OCR, embedded offline MT or other roadmap-only behavior as shipped.
