@@ -1,0 +1,13 @@
+# Local native builds and generated binaries
+build/
+native/build/
+.cache/
+.chatgpt-code-helper-cache.json
+*.so
+*.dll
+*.dylib
+*.obj
+*.o
+*.a
+*.lib
+*.exe
