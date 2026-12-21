@@ -139,7 +139,7 @@ class ReaperChatAssistant:
             self.rvoid = RVoidCodeRuntime.bootstrap()
 
     def train_project(self, root: str, *, output_path: str | None = None):
-        """Learn from an explicitly selected local project and persist RVoid weights."""
+        """Learn from an explicitly selected local project and persist the RVoid model artifact."""
         report = self.rvoid.train_directory(root, append=True)
         path = self.rvoid.save(output_path)
         return report, path, self.rvoid.info()
@@ -151,7 +151,7 @@ class ReaperChatAssistant:
             "индексация символов и функций в открытом исходнике",
             "детерминированное форматирование Reaper-кода",
             "генерация проверяемых шаблонов: функция, факториал, Фибоначчи, квадрат, сумма, приветствие",
-            "локальная обучаемая RVoid Code модель с лексическим токенизатором и 3-токенным контекстом",
+            "локальная обучаемая RVoid Code модель с лексическим токенизатором и 8-токенным контекстом",
             "обучение RVoid на исходниках выбранного проекта без отправки данных наружу",
             "локальная Naive Bayes модель классификации намерений",
             "верифицируемая SHA-256 сериализация весов и загрузка локального артефакта",
