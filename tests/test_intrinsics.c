@@ -124,6 +124,36 @@ static void unsafe_and_target_boundaries_are_enforced(void) {
                    &plan, &error) == REAPER_INTRINSIC_TARGET_DENIED);
 }
 
+static void volt15_uses_the_bounded_native_runtime_route(void) {
+    ReaperIntrinsicPlan plan;
+    ReaperIntrinsicError error;
+    const uint64_t effects =
+        REAPER_INTRINSIC_EFFECT_MEMORY_READ |
+        REAPER_INTRINSIC_EFFECT_MEMORY_WRITE;
+
+    assert(resolve("volt15.execute", 3U, 0U, REAPER_INTRINSIC_TARGET_HOSTED,
+                   effects, REAPER_INTRINSIC_CAP_MEMORY_ACCESS,
+                   &plan, &error) == REAPER_INTRINSIC_OK);
+    assert(plan.intrinsic->id == REAPER_INTRINSIC_VOLT15_EXECUTE);
+    assert(plan.backend == REAPER_INTRINSIC_BACKEND_RUNTIME);
+    assert(plan.status == REAPER_INTRINSIC_STATUS_NATIVE_RUNTIME);
+    assert(plan.host_operation == REAPER_SYSTEM_OP_INVALID);
+    assert(strcmp(plan.lowering, "runtime.reaper_volt15.execute.v1") == 0);
+
+    assert(resolve("volt15.execute", 3U, 0U, REAPER_INTRINSIC_TARGET_HOSTED,
+                   REAPER_INTRINSIC_EFFECT_MEMORY_READ,
+                   REAPER_INTRINSIC_CAP_MEMORY_ACCESS,
+                   &plan, &error) == REAPER_INTRINSIC_EFFECT_DENIED);
+    assert(resolve("volt15.execute", 3U, 0U, REAPER_INTRINSIC_TARGET_HOSTED,
+                   effects, 0U, &plan, &error) == REAPER_INTRINSIC_CAPABILITY_DENIED);
+    assert(resolve("volt15.execute", 3U, 0U, REAPER_INTRINSIC_TARGET_WASM32,
+                   effects, REAPER_INTRINSIC_CAP_MEMORY_ACCESS,
+                   &plan, &error) == REAPER_INTRINSIC_TARGET_DENIED);
+    assert(resolve("volt15.execute", 2U, 0U, REAPER_INTRINSIC_TARGET_HOSTED,
+                   effects, REAPER_INTRINSIC_CAP_MEMORY_ACCESS,
+                   &plan, &error) == REAPER_INTRINSIC_VALUE_ARITY);
+}
+
 static void metadata_and_result_names_are_stable(void) {
     assert(strcmp(reaper_intrinsic_domain_name(REAPER_INTRINSIC_DOMAIN_MEMORY),
                   "memory") == 0);
@@ -131,6 +161,10 @@ static void metadata_and_result_names_are_stable(void) {
                   "pytyliki") == 0);
     assert(strcmp(reaper_intrinsic_status_name(REAPER_INTRINSIC_STATUS_NOT_IMPLEMENTED),
                   "not-implemented") == 0);
+    assert(strcmp(reaper_intrinsic_status_name(REAPER_INTRINSIC_STATUS_NATIVE_RUNTIME),
+                  "native-runtime") == 0);
+    assert(strcmp(reaper_intrinsic_domain_name(REAPER_INTRINSIC_DOMAIN_PRESENTATION),
+                  "presentation") == 0);
     assert(strcmp(reaper_intrinsic_result_name(REAPER_INTRINSIC_EFFECT_DENIED),
                   "effect-denied") == 0);
 }
@@ -141,7 +175,8 @@ int main(void) {
     host_operations_route_through_existing_system_abi();
     compiler_and_ir_intrinsics_validate_signatures();
     unsafe_and_target_boundaries_are_enforced();
+    volt15_uses_the_bounded_native_runtime_route();
     metadata_and_result_names_are_stable();
-    puts("native intrinsic backend tests: 6 groups passed (50 intrinsics)");
+    puts("native intrinsic backend tests: 7 groups passed (51 intrinsics)");
     return 0;
 }

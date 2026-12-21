@@ -109,7 +109,13 @@ typedef enum {
     REAPER_TIR_OP_ADD_I64,
     REAPER_TIR_OP_SUB_I64,
     REAPER_TIR_OP_MUL_I64,
-    REAPER_TIR_OP_COPY
+    REAPER_TIR_OP_COPY,
+    REAPER_TIR_OP_CONST_U32,
+    REAPER_TIR_OP_ADD_U32,
+    REAPER_TIR_OP_SUB_U32,
+    REAPER_TIR_OP_MUL_U32,
+    REAPER_TIR_OP_DIV_U32,
+    REAPER_TIR_OP_PARAMETER
 } ReaperTypedIrOpcode;
 
 typedef struct {
@@ -192,7 +198,9 @@ typedef struct {
  * Verify Canonical Typed IR v1 before optimization or target lowering.
  * SourceMap offsets are UTF-8 byte offsets; line/column coordinates are
  * one-based Unicode code-point positions. Value operands are SSA references
- * to earlier values in the same basic block in v1.
+ * to earlier values in the same basic block in v1. PARAMETER values have no
+ * SSA operands and select an ordinal from their owning function's parameter
+ * table; their result type must match that parameter's type.
  */
 int reaper_typed_ir_verify(
     const ReaperTypedIrModule *module,

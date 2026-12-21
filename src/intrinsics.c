@@ -276,7 +276,14 @@ static const ReaperIntrinsicInfo INTRINSICS[] = {
          REAPER_INTRINSIC_DOMAIN_META, 1, 1, 0, 0, TARGETS_ALL,
          0, 0, REAPER_INTRINSIC_BACKEND_OPTIMIZER,
          REAPER_INTRINSIC_STATUS_IR_LOWERING_DEFINED, REAPER_SYSTEM_OP_INVALID,
-         "optimizer.inline.hint", 0)
+         "optimizer.inline.hint", 0),
+    INTR(REAPER_INTRINSIC_VOLT15_EXECUTE, "volt15.execute",
+         "execute(module_id: U32, context: &Volt15Context, output: &mut Volt15Result) -> Volt15Status",
+         REAPER_INTRINSIC_DOMAIN_PRESENTATION, 3, 3, 0, 0, TARGETS_HOST,
+         REAPER_INTRINSIC_EFFECT_MEMORY_READ | REAPER_INTRINSIC_EFFECT_MEMORY_WRITE,
+         REAPER_INTRINSIC_CAP_MEMORY_ACCESS, REAPER_INTRINSIC_BACKEND_RUNTIME,
+         REAPER_INTRINSIC_STATUS_NATIVE_RUNTIME, REAPER_SYSTEM_OP_INVALID,
+         "runtime.reaper_volt15.execute.v1", REAPER_INTRINSIC_FLAG_SIDE_EFFECT)
 };
 
 static void clear_error(ReaperIntrinsicError *error) {
@@ -393,6 +400,7 @@ const char *reaper_intrinsic_domain_name(ReaperIntrinsicDomain domain) {
     case REAPER_INTRINSIC_DOMAIN_IO: return "io";
     case REAPER_INTRINSIC_DOMAIN_CONCURRENCY: return "concurrency";
     case REAPER_INTRINSIC_DOMAIN_META: return "meta";
+    case REAPER_INTRINSIC_DOMAIN_PRESENTATION: return "presentation";
     default: return "invalid";
     }
 }
@@ -419,6 +427,7 @@ const char *reaper_intrinsic_status_name(ReaperIntrinsicStatus status) {
     case REAPER_INTRINSIC_STATUS_HOST_ABI_ROUTE: return "host-abi-route";
     case REAPER_INTRINSIC_STATUS_ADAPTER_REQUIRED: return "adapter-required";
     case REAPER_INTRINSIC_STATUS_NOT_IMPLEMENTED: return "not-implemented";
+    case REAPER_INTRINSIC_STATUS_NATIVE_RUNTIME: return "native-runtime";
     default: return "invalid";
     }
 }

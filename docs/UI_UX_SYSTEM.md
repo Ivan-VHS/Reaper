@@ -1,6 +1,6 @@
 # Reaper Studio UI/UX system
 
-**Status:** implemented in the Tkinter desktop workbench. The language runtime and CLI remain UI-independent.
+**Status:** the Tkinter desktop workbench is implemented. The FractalContext backend contract is implemented; binding it to Studio pointer events and visible cascades remains a separate UI integration step. The language runtime and CLI remain UI-independent.
 
 ## Product surface
 
@@ -31,11 +31,44 @@ Reaper Studio is a programming workbench for the MOST/Reaper language. Its core 
 - Support long lines, horizontal scrolling, large output and multi-size windows.
 - Keep reduced visual noise and stable contrast ahead of blur, glass or animated transitions.
 
+## FractalContext backend contract (v1)
+
+The Python module reaper/context_fractal.py provides the deterministic, UI-independent model for a two-level contextual scene. Its public entry points are ContextFractalEngine.build(), expand() and resolve(), with convenience functions build_context_scene() and expand_context_scene().
+
+### Scene model
+
+1. **Root scene (depth 1)** always contains the four ordered axes: action, relations, transform and state.
+2. **Micro-scene (depth 2)** is selected from one root axis and is terminal. Its children are concrete action descriptors; attempting to expand it again raises ContextDepthError.
+3. The object adapter supplies a bounded ContextSnapshot: stable ID for the selected object/range, object kind, document revision, selected-text shape and readiness/counter data for local indexes. Supported first-version kinds are text, code, table column, media and generic objects.
+4. Text actions adapt to granularity. Word-sized selections expose synonym/register/translation actions; ranges and blocks expose condensation, outlining, claim extraction and tone transformations. Code, table and media contexts have their own action catalogues.
+
+### Preview and action safety
+
+- Preview descriptors are read-only metadata built from the supplied local snapshot (for example, relation/source/history counts or a table-column profile). The backend does not run the action while constructing a preview.
+- Resolving a menu selection produces a typed ActionIntent, not an execution. It includes the action/effect, target identity, expected document revision, confirmation requirement, host capabilities and deterministic idempotency key.
+- resolve() rechecks the canonical session and child scene, the expected document revision and the active selected-object/range ID. It rejects document edits with StaleContextError and selection changes with StaleContextTargetError, including when the document revision is unchanged. A UI or domain adapter must refresh the scene instead of applying an intent to stale selection state.
+- Effects are policy-gated. External effects are denied by default; for example, column export requires both an explicit external-effect allowance and a trusted filesystem.write capability.
+- Selected text stays in the in-process session and is not serialized into scenes or action intents. Inputs, counters, object identifiers and per-scene action counts are bounded.
+
+### Integration boundary
+
+This increment implements the backend model and its tests. It does not yet bind right-click/hover events in reaper/desktop.py, draw the cascading panels, implement pointer-trajectory grace periods, or provide the actual handlers for each action. The Studio adapter must keep Tk operations on the UI thread, route long-running work through its existing worker/queue boundary, localize the label_key/description_key values, and treat the returned intent as a request for a separately authorized handler. Hover delays, keyboard traversal, focus semantics and reduced-motion timing belong to that adapter, not to the context engine.
+
+### Verification
+
+Run the focused backend contract tests from the repository root:
+
+~~~sh
+python -m unittest discover -s tests -p 'test_context_fractal.py' -v
+~~~
+
+These tests cover the four-axis root, exactly two levels, type/granularity adaptation, preview metadata, missing-index and capability gates, stale revisions and selection targets, forged-scene rejection, deterministic intents, bounded input and selection-text non-disclosure. Passing this focused suite does not by itself verify Studio UI integration or the full Reaper test suite.
+
 ## Shared visual contract
 
-The authoritative light/dark semantic values are defined in [ANATIDAE_DESKTOP_DESIGN_SYSTEM.md](ANATIDAE_DESKTOP_DESIGN_SYSTEM.md). This document does not define a competing palette. Editor, output, variables, call stack, menus, selection and focus use the same white-blue-red semantic roles while preserving code-specific typography and syntax readability.
+The shared [Ivan-VHS Technical Atlas Visual System](https://github.com/Ivan-VHS/DAK/blob/main/docs/TECHNICAL_ATLAS_VISUAL_SYSTEM_V1.md) defines semantic colors, spacing, technical labels, opaque surfaces, callout geometry and accessibility rules. Reaper's adapter remains editor-first: source text is dominant, while diagnostics, output, variables and call stack remain secondary but immediately reachable. The legacy Mora atmospheric preset remains available as an optional compatibility choice; it is not the default visual grammar.
 
-The Anatidae vocabulary maps to a calm editor-first surface, directional command grouping and quiet state feedback. It does not add mascots, whimsical labels or decorative motion.
+The interface standard is presentation-only. It does not define the language, alter parser/compiler/runtime semantics or change execution permissions.
 
 ## Related repositories
 
@@ -51,7 +84,7 @@ The Anatidae vocabulary maps to a calm editor-first surface, directional command
 
 ## Stage 0.5 — Product Experience
 
-The lifecycle vocabulary is defined by the [Product Stage Naming Standard](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/STAGE_NAMING_STANDARD.md). The shared interaction and accessibility foundation is [Duck UI/UX Foundation — Stage 0.1](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/UI_UX_STAGE_0_1.md); Reaper's toolkit-specific implementation notes are in [Reaper UI/UX Profile — Stage 0.5](UI_UX_PROFILE_STAGE_0_5.md). Theme palettes now expose semantic Success/Warning/Error/Info roles and are rejected when required WCAG AA text pairs fall below 4.5:1. Automated checks cover every supported palette. Full keyboard walkthrough, 200% scaling and long-session ergonomics remain release-level manual checks.
+The lifecycle vocabulary is defined by the [Product Stage Naming Standard](https://github.com/Ivan-VHS/DAK/blob/main/docs/STAGE_NAMING_STANDARD.md). The shared interaction and accessibility foundation is [DAK UI/UX Foundation — Stage 0.1](https://github.com/Ivan-VHS/DAK/blob/main/docs/UI_UX_STAGE_0_1.md); Reaper's toolkit-specific implementation notes are in [Reaper UI/UX Profile — Stage 0.5](UI_UX_PROFILE_STAGE_0_5.md). Theme palettes now expose semantic Success/Warning/Error/Info roles and are rejected when required WCAG AA text pairs fall below 4.5:1. Automated checks cover every supported palette. Full keyboard walkthrough, 200% scaling and long-session ergonomics remain release-level manual checks.
 
 ## UI/UX 2026 convergence
 

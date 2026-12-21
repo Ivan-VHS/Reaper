@@ -1,4 +1,4 @@
-"""CODEX-66 capability catalogue for Reaper Studio.
+"""VHS-66 capability catalogue for Reaper Studio.
 
 The catalogue separates shipped behavior from partial protocol support and
 planned work. It is metadata only: listing a capability never enables code.
@@ -28,7 +28,7 @@ STATUS_LABELS = {
 
 
 @dataclass(frozen=True, slots=True)
-class CodexFeature:
+class VHSFeature:
     id: str
     category: str
     title: str
@@ -36,6 +36,10 @@ class CodexFeature:
     summary: str
     evidence: str
     action: str | None = None
+
+
+# Legacy import alias; serialized schema IDs remain unchanged.
+CodexFeature = VHSFeature
 
 
 _ROWS = (
@@ -224,7 +228,7 @@ _ROWS = (
      "show_motion_settings"),
     ("54", "perf-ergo", "Поиск по 66 возможностям", "implemented",
      "Поиск, фильтр категорий и просмотр зрелости функций.",
-     "Нативный CODEX-66 каталог; статусы основаны на коде, не на рекламных обещаниях.",
+     "Нативный VHS-66 каталог; статусы основаны на коде, не на рекламных обещаниях.",
      "show_codex66"),
     ("55", "perf-ergo", "Изменяемая компоновка Studio", "implemented",
      "Разделители панелей и размер главного окна можно менять.",
@@ -263,28 +267,28 @@ _ROWS = (
     ("65", "sec-collab", "Журнал действий IDE", "planned",
      "Локальный audit trail действий редактора и расширений.",
      "Постоянный audit log UI/service пока не реализован."),
-    ("66", "sec-collab", "Экспорт CODEX-66 в JSON", "implemented",
+    ("66", "sec-collab", "Экспорт VHS-66 в JSON", "implemented",
      "Экспортирует весь каталог, статусы и границы возможностей.",
      "Экспорт является документационным снимком; он не активирует функции.",
      "export_catalog"),
 )
 
-FEATURES = tuple(CodexFeature(*row) for row in _ROWS)
+FEATURES = tuple(VHSFeature(*row) for row in _ROWS)
 CATEGORY_LABELS = dict(CATEGORIES)
 
 
-def validate_catalog(features: Iterable[CodexFeature] = FEATURES) -> int:
+def validate_catalog(features: Iterable[VHSFeature] = FEATURES) -> int:
     items = tuple(features)
     ids = [item.id for item in items]
     if len(items) != 66 or ids != [f"{number:02d}" for number in range(1, 67)]:
-        raise ValueError("CODEX-66 must contain ordered, unique IDs 01 through 66")
+        raise ValueError("VHS-66 must contain ordered, unique IDs 01 through 66")
     if any(item.category not in CATEGORY_LABELS for item in items):
-        raise ValueError("CODEX-66 contains an unknown category")
+        raise ValueError("VHS-66 contains an unknown category")
     if any(item.status not in STATUS_LABELS for item in items):
-        raise ValueError("CODEX-66 contains an unknown maturity status")
+        raise ValueError("VHS-66 contains an unknown maturity status")
     per_category = {key: sum(item.category == key for item in items) for key, _ in CATEGORIES}
     if set(per_category.values()) != {11}:
-        raise ValueError("Each CODEX-66 category must contain exactly 11 capabilities")
+        raise ValueError("Each VHS-66 category must contain exactly 11 capabilities")
     return len(items)
 
 
@@ -292,8 +296,8 @@ def search_features(
     query: str = "",
     category: str = "all",
     status: str = "all",
-    features: Iterable[CodexFeature] = FEATURES,
-) -> tuple[CodexFeature, ...]:
+    features: Iterable[VHSFeature] = FEATURES,
+) -> tuple[VHSFeature, ...]:
     needle = str(query or "").strip().casefold()
     result = []
     for feature in features:
@@ -311,7 +315,7 @@ def search_features(
     return tuple(result)
 
 
-def status_counts(features: Iterable[CodexFeature] = FEATURES) -> dict[str, int]:
+def status_counts(features: Iterable[VHSFeature] = FEATURES) -> dict[str, int]:
     counts = {key: 0 for key in STATUS_LABELS}
     for feature in features:
         counts[feature.status] += 1

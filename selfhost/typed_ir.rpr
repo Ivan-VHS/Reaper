@@ -1,6 +1,7 @@
-# Canonical typed IR v1. Span and SourceMap travel with every node.
-# Byte offsets are not fabricated: v1 preserves exact lexer line/column coordinates
-# until the bootstrap token contract carries source offsets.
+# Canonical typed IR v1.
+# Every node is an atomic, typed value/operation with explicit effects and provenance.
+# Linear v1 def-use is ordered: operands must be produced by an earlier node.
+# This contract does not claim CFG dominance or general SSA semantics.
 
 export craft source_span(source_name, start_line, start_column, end_line, end_column) {
     yield ["SPAN_V1", source_name, start_line, start_column, end_line, end_column]
@@ -93,6 +94,72 @@ export craft typed_ir_has_node(nodes, node_id) {
     yield false
 }
 
+export craft typed_ir_find_node(nodes, node_id) {
+    each node in nodes {
+        when size(node) == 8 and node[0] == "TIR_NODE_V1" and node[1] == node_id {
+            yield [true, node]
+        }
+    }
+    yield [false, nothing]
+}
+
+export craft typed_ir_operation_known(operation) {
+    yield operation == "const" or operation == "copy" or operation == "add" or operation == "sub" or operation == "mul" or operation == "compare" or operation == "call" or operation == "field_load" or operation == "field_store" or operation == "aggregate_build" or operation == "phi" or operation == "return"
+}
+
+export craft typed_ir_operation_has_result(operation) {
+    yield operation != "field_store" and operation != "return"
+}
+
+export craft typed_ir_operation_arity_valid(operation, operand_count) {
+    when operation == "const" { yield operand_count == 0 }
+    when operation == "copy" or operation == "field_load" { yield operand_count == 1 }
+    when operation == "add" or operation == "sub" or operation == "mul" or operation == "compare" or operation == "field_store" {
+        yield operand_count == 2
+    }
+    when operation == "call" { yield operand_count >= 1 }
+    when operation == "aggregate_build" { yield true }
+    when operation == "phi" { yield operand_count >= 2 }
+    when operation == "return" { yield operand_count <= 1 }
+    yield false
+}
+
+export craft typed_ir_effect_known(effect) {
+    yield effect == "io" or effect == "mmio" or effect == "irq" or effect == "dma" or effect == "clock" or effect == "process" or effect == "network" or effect == "unsafe" or effect == "alloc" or effect == "panic"
+}
+
+export craft typed_ir_effects_valid(effects) {
+    vary seen := []
+    each effect in effects {
+        when not typed_ir_effect_known(effect) { yield false }
+        when typed_ir_contains(seen, effect) { yield false }
+        change seen := push(seen, effect)
+    }
+    yield true
+}
+
+export craft typed_ir_operand_types_valid(node, operands) {
+    when node[2] == "copy" or node[2] == "add" or node[2] == "sub" or node[2] == "mul" or node[2] == "phi" or node[2] == "return" {
+        each operand in operands {
+            when operand[3] != node[3] { yield false }
+        }
+    }
+    when node[2] == "compare" {
+        when size(operands) != 2 { yield false }
+        when operands[0][3] != operands[1][3] or node[3] != "bool" { yield false }
+    }
+    yield true
+}
+
+export craft typed_ir_inherited_effects_valid(node, operands) {
+    each operand in operands {
+        each inherited_effect in operand[4] {
+            when not typed_ir_contains(node[4], inherited_effect) { yield false }
+        }
+    }
+    yield true
+}
+
 export craft typed_ir_validate(module) {
     when size(module) != 6 or module[0] != "TIR_MODULE_V1" {
         yield [false, "RPR-TIR-0002", "expected TIR_MODULE_V1"]
@@ -109,6 +176,7 @@ export craft typed_ir_validate(module) {
     }
 
     vary seen_ids := []
+    vary defined_nodes := []
     each node in module[4] {
         when size(node) != 8 or node[0] != "TIR_NODE_V1" {
             yield [false, "RPR-TIR-0006", "typed IR contains a malformed node"]
@@ -120,6 +188,31 @@ export craft typed_ir_validate(module) {
             yield [false, "RPR-TIR-0008", "typed IR node ids must be unique"]
         }
         change seen_ids := push(seen_ids, node[1])
+
+        when not typed_ir_operation_known(node[2]) {
+            yield [false, "RPR-TIR-0017", "unsupported typed IR operation: " ++ node[2]]
+        }
+        when not typed_ir_effects_valid(node[4]) {
+            vary duplicate_effect := false
+            vary seen_effects := []
+            each effect in node[4] {
+                when not typed_ir_effect_known(effect) {
+                    yield [false, "RPR-TIR-0018", "typed IR contains an unknown effect: " ++ effect]
+                }
+                when typed_ir_contains(seen_effects, effect) {
+                    change duplicate_effect := true
+                }
+                change seen_effects := push(seen_effects, effect)
+            }
+            when duplicate_effect {
+                yield [false, "RPR-TIR-0019", "effect sets must contain unique effect names"]
+            }
+            yield [false, "RPR-TIR-0018", "typed IR effect set is invalid"]
+        }
+        when not typed_ir_operation_arity_valid(node[2], size(node[6])) {
+            yield [false, "RPR-TIR-0020", "typed IR operation has an invalid operand count: " ++ node[2]]
+        }
+
         make checked_span := source_span_validate(node[5])
         when not checked_span[0] { yield checked_span }
         when node[5][1] != module[2] {
@@ -130,6 +223,39 @@ export craft typed_ir_validate(module) {
         when mapped_span[1] != node[5] {
             yield [false, "RPR-TIR-0012", "SourceMap Span differs from the node Span"]
         }
+
+        vary operand_nodes := []
+        each operand_id in node[6] {
+            make prior := typed_ir_find_node(defined_nodes, operand_id)
+            when not prior[0] {
+                when typed_ir_has_node(module[4], operand_id) {
+                    yield [false, "RPR-TIR-0021", "linear typed IR cannot use a node before its definition"]
+                }
+                yield [false, "RPR-TIR-0015", "typed IR operand refers to an unknown node"]
+            }
+            when not typed_ir_operation_has_result(prior[1][2]) {
+                yield [false, "RPR-TIR-0023", "a non-value operation cannot be used as an operand"]
+            }
+            change operand_nodes := push(operand_nodes, prior[1])
+        }
+
+        when not typed_ir_operand_types_valid(node, operand_nodes) {
+            yield [false, "RPR-TIR-0022", "typed IR operand types do not satisfy the operation contract"]
+        }
+        when not typed_ir_inherited_effects_valid(node, operand_nodes) {
+            yield [false, "RPR-TIR-0024", "typed IR node omits effects inherited from an operand"]
+        }
+        change defined_nodes := push(defined_nodes, node)
+    }
+
+    vary source_index := 0
+    loop while source_index < size(module[4]) {
+        make node := module[4][source_index]
+        make entry := source_map[2][source_index]
+        when size(entry) != 3 or entry[0] != "SOURCE_MAP_ENTRY_V1" or entry[1] != node[1] or entry[2] != node[5] {
+            yield [false, "RPR-TIR-0025", "SourceMap entries must preserve typed node order and identity"]
+        }
+        change source_index := source_index + 1
     }
 
     each entry in source_map[2] {
@@ -138,13 +264,6 @@ export craft typed_ir_validate(module) {
         }
         when not typed_ir_has_node(module[4], entry[1]) {
             yield [false, "RPR-TIR-0014", "SourceMap refers to a node outside the module"]
-        }
-    }
-    each node in module[4] {
-        each operand in node[6] {
-            when not typed_ir_has_node(module[4], operand) {
-                yield [false, "RPR-TIR-0015", "typed IR operand refers to an unknown node"]
-            }
         }
     }
     yield [true, module, ""]
