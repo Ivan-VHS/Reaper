@@ -104,6 +104,17 @@ jobs:
       - name: Validate engineering evolution contract
         run: python tools/validate_engineering_evolution.py
 
+      - name: Validate repository-language symbiosis registry and local profile
+        run: node tools/validate_repo_lang_symbiosis.mjs --profile .reaper/symbiosis.profile.v1.json
+      - name: Validate Reaper-native symbiosis policy
+        run: python -m reaper --check selfhost/repo_lang_symbiosis.rpr
+      - name: Execute symbiosis policy on tree-walk and VM
+        run: |
+          python -m reaper selfhost/repo_lang_symbiosis.rpr | tee symbiosis-treewalk.txt
+          grep -qx "REPO_LANG_SYMBIOSIS_V1:PASS" symbiosis-treewalk.txt
+          python -m reaper --engine vm selfhost/repo_lang_symbiosis.rpr | tee symbiosis-vm.txt
+          grep -qx "REPO_LANG_SYMBIOSIS_V1:PASS" symbiosis-vm.txt
+
       - name: Test Jora and HARVEST source-pack integration
         run: python -m unittest tests.test_jora -v
       - name: Validate and execute Reaper-native Generative Studios
