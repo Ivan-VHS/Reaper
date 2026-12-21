@@ -736,10 +736,14 @@ class Parser:
                 span=Span.cover(token.span, *(item.span for item in items), closing.span),
             )
 
+            closing = self._consume("]", "expected ']' after list")
+            return Node("list", token, children=items, end_token=closing)
+
         if self._match("{"):
             token = self._previous()
             entries: list[Node] = []
             self._skip_newlines()
+
             if not self._check("}"):
                 while True:
                     if self._check("IDENT") or self._check("STRING"):
@@ -754,15 +758,9 @@ class Parser:
                     if not self._match(",", ";"):
                         break
                     self._skip_newlines()
-            closing = self._consume("}", "expected '}' after map")
-            return Node(
-                "map",
-                token,
-                children=entries,
-                end_token=closing,
-                span=Span.cover(token.span, *(item.span for item in entries), closing.span),
-            )
 
+            closing = self._consume("}", "expected '}' after map")
+            return Node("map", token, children=entries, end_token=closing)
         raise self._error(self._peek(), "expected an expression")
 
     def _statement_end(self) -> None:

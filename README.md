@@ -115,7 +115,7 @@ See [AETHER-2X power policy ABI](docs/AETHER_2X_POWER_CONTROL.md).
 
 ## Documentation and contribution
 
-- [Multi-language native expansion](docs/REAPER_MULTILANGUAGE_NATIVE_EXPANSION_V1_RU.md)
+- [Executable ecosystem adapters v1](docs/ECOSYSTEM_EXECUTABLE_ADAPTERS_V1.md)
 - [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
 - [Five-language convergence](docs/REAPER_FIVE_LANGUAGE_CONVERGENCE_V1_RU.md)
 - [Feature matrix](docs/FEATURES.md)
