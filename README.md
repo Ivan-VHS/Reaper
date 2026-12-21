@@ -9,13 +9,11 @@
 
 Reaper is a systems programming language with its own UTF-8 source format (.rpr), semantic specification, diagnostics and developer tools. Programs are modelled as typed flows: data movement, state transitions, invariants and effects are intended to be visible and checkable rather than hidden inside host-language conventions.
 
-The language is defined by the **Semantic Core** and its versioned conformance corpus. A parser, runtime, compiler prototype or editor may implement part of that definition, but no implementation gets to redefine the language by itself.
+## Desktop build and release
 
-<p align="center"><img src="assets/reaper-hero.svg" alt="Reaper flow-first language and execution pipeline" width="100%"></p>
+[**Reaper Studio Windows x64 build workflow**](.github/workflows/desktop-build.yml) · [GitHub Releases](https://github.com/Ivan-VHS/Reaper/releases)
 
-[Start with the Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) · [Feature matrix](docs/FEATURES.md) · [Conformance corpus](conformance/README.md) · [Build and verify](#build-and-verify) · [Studio / IDE](docs/REAPER_IDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Documentation index](docs/README.md)
-
-Open the **Native Workbench** from View, the toolbar, or **Ctrl+Alt+W** for a live AST inspector, source-flow view, type/theme quality report, Reaper language templates and bounded source/AST exports. The workbench is native Tkinter UI and delegates parsing, type checking, execution and debugging to existing Reaper services. Its ZIP output is a source archive, not a compiled binary. It also opens a separate native **UI Builder** with editable component layers, a property inspector, interactive Tk preview, locale/device/theme controls, and versioned `.reaper-ui.json` documents (kept separate from Reaper grammar).
+The desktop workflow tests and packages the standalone Reaper Studio IDE; `v*` tags publish `Reaper-Studio-windows-x64.zip` to a GitHub Release. Reaper Studio runs the existing language runtime and keeps execution, debugging and editor interactions on their documented host paths. As of 2026-12-09, the published Releases page contains only a source-only preview and no attached Windows binary.
 
 
 - **Flow-oriented composition.** The pipeline operator makes the movement of values between operations explicit.
