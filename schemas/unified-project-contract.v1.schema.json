@@ -31,6 +31,7 @@
       "properties": {
         "id": {
           "enum": [
+            "dak",
             "reaper",
             "pytyliki",
             "oplague",
@@ -43,7 +44,7 @@
         },
         "repository": {
           "type": "string",
-          "pattern": "^Ivan-VHS/(Pytyliki|Reaper|OPlague)$"
+          "pattern": "^Ivan-VHS/(DAK|Pytyliki|Reaper|OPlague)$"
         },
         "summary": {
           "type": "string",
@@ -192,12 +193,14 @@
         ],
         "properties": {
           "project": {
+            "description": "Use dak for the DAK operating system. Legacy duckos is accepted for v1 compatibility.",
             "enum": [
+              "dak",
               "reaper",
               "pytyliki",
               "oplague",
               "ventusample",
-              "duckos"
+              "dak"
             ]
           },
           "interface": {

@@ -1,4 +1,4 @@
-"""Bounded, deterministic concatenation and explicit function composition.
+"""Deterministic concatenation and explicit function composition.
 
 These are library primitives; they are not implicit language built-ins and do
 not grant host I/O, network, subprocess, or filesystem effects.
@@ -12,22 +12,19 @@ T = TypeVar("T")
 U = TypeVar("U")
 V = TypeVar("V")
 
-DEFAULT_MAX_ITEMS = 100_000
-DEFAULT_MAX_TEXT_LENGTH = 1_000_000
-DEFAULT_MAX_KEYS = 100_000
-
-
-def _positive_limit(value: int, name: str) -> None:
+def _positive_limit(value: int | None, name: str) -> None:
+    if value is None:
+        return
     if isinstance(value, bool) or not isinstance(value, int):
-        raise TypeError(f"{name} must be an integer")
+        raise TypeError(f"{name} must be an integer or None")
     if value <= 0:
         raise ValueError(f"{name} must be positive")
 
 
-def concat(*parts: Iterable[T], max_items: int = DEFAULT_MAX_ITEMS) -> tuple[T, ...]:
+def concat(*parts: Iterable[T], max_items: int | None = None) -> tuple[T, ...]:
     """Concatenate iterable parts in their supplied order into an immutable tuple.
 
-    The operation is eager and bounded. It never changes the input collections.
+    The operation is eager and may be given an explicit item budget. Inputs are not changed.
     """
     _positive_limit(max_items, "max_items")
     result: list[T] = []
@@ -37,7 +34,7 @@ def concat(*parts: Iterable[T], max_items: int = DEFAULT_MAX_ITEMS) -> tuple[T, 
         except TypeError as error:
             raise TypeError("each concatenation part must be iterable") from error
         for item in iterator:
-            if len(result) >= max_items:
+            if max_items is not None and len(result) >= max_items:
                 raise ValueError(f"concatenation exceeds max_items={max_items}")
             result.append(item)
     return tuple(result)
@@ -46,7 +43,7 @@ def concat(*parts: Iterable[T], max_items: int = DEFAULT_MAX_ITEMS) -> tuple[T, 
 def concat_text(
     *parts: str,
     separator: str = "",
-    max_length: int = DEFAULT_MAX_TEXT_LENGTH,
+    max_length: int | None = None,
 ) -> str:
     """Join text fragments in order after validating the complete output size."""
     _positive_limit(max_length, "max_length")
@@ -57,9 +54,9 @@ def concat_text(
         if not isinstance(part, str):
             raise TypeError("all text fragments must be strings")
         total += len(part)
-        if total > max_length:
+        if max_length is not None and total > max_length:
             raise ValueError(f"text concatenation exceeds max_length={max_length}")
-    if total > max_length:
+    if max_length is not None and total > max_length:
         raise ValueError(f"text concatenation exceeds max_length={max_length}")
     return separator.join(parts)
 
@@ -67,7 +64,7 @@ def concat_text(
 def merge_mappings(
     *mappings: Mapping[Any, T],
     on_conflict: str = "error",
-    max_keys: int = DEFAULT_MAX_KEYS,
+    max_keys: int | None = None,
 ) -> dict[Any, T]:
     """Merge mappings in order with an explicit key-conflict policy.
 
@@ -89,7 +86,7 @@ def merge_mappings(
                     continue
                 result[key] = value
                 continue
-            if len(result) >= max_keys:
+            if max_keys is not None and len(result) >= max_keys:
                 raise ValueError(f"mapping merge exceeds max_keys={max_keys}")
             result[key] = value
     return result
