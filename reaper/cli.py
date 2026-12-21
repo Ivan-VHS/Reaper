@@ -100,12 +100,18 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--architecture-profile", choices=("pytyliki", "reaper", "oplague"), help="rank target architectures for a project profile")
     parser.add_argument("--available-architectures", action="store_true", help="show only architecture toolchain candidates found on PATH")
     parser.add_argument("--architectures-json", action="store_true", help="emit the architecture matrix as JSON")
-    parser.add_argument("--systems-ecosystems", action="store_true", help="list the unified ISA, language, HDL, VM and specialized ecosystem matrix")
-    parser.add_argument("--ecosystem-profile", choices=("reaper", "pytyliki", "oplague"), help="rank ecosystem entries for a project profile")
-    parser.add_argument("--ecosystem-category", choices=("isa", "system-language", "hdl", "vm-bytecode", "specialized"), help="filter the ecosystem catalogue by category")
-    parser.add_argument("--ecosystem", metavar="TARGET", help="select one exact ecosystem target by ID or name")
-    parser.add_argument("--available-ecosystems", action="store_true", help="show only ecosystem toolchain candidates found on PATH")
-    parser.add_argument("--ecosystems-json", action="store_true", help="emit the ecosystem matrix as JSON")
+    parser.add_argument("--systems-ecosystems", action="store_true", help="list the 40 registered low-level ecosystems")
+    parser.add_argument("--ecosystem-profile", choices=ECOSYSTEM_PROFILES, help="rank low-level ecosystems for a project profile")
+    parser.add_argument("--ecosystem-category", choices=ECOSYSTEM_CATEGORIES, help="filter ecosystems by category")
+    parser.add_argument("--ecosystem", metavar="NAME", help="select one ecosystem by name or identifier")
+    parser.add_argument("--available-ecosystems", action="store_true", help="show only candidate ecosystem toolchains found on PATH")
+    parser.add_argument("--ecosystems-json", action="store_true", help="emit the systems-ecosystem matrix as JSON")
+    parser.add_argument("--target-info", action="store_true", help="print host architecture metadata and current backend capabilities as JSON")
+    parser.add_argument("--architecture", dest="architecture_profile", choices=("pytyliki", "reaper", "oplague"), help="alias for --architecture-profile")
+    parser.add_argument("--backend", choices=("py", "native", "auto"), help="execution backend: Python tree-walk, native C17, or native with an explicitly authorized fallback")
+    parser.add_argument("--allow-fallback", action="store_true", help="allow --backend=auto to fall back only when source is outside the native compiler subset")
+    parser.add_argument("--operators", action="store_true", help="print the symbolic operator catalogue")
+    parser.add_argument("--operators-json", action="store_true", help="emit the symbolic operator catalogue as JSON")
     parser.add_argument("--catalog", action="store_true", help="print the reserved symbolic-token catalogue as JSON")
     parser.add_argument("--catalog-group", choices=CATALOG_GROUPS, help="filter --catalog by domain")
     parser.add_argument("--catalog-token", metavar="LEXEME", help="show metadata for one token lexeme")
@@ -127,9 +133,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     arguments = sys.argv[1:] if argv is None else argv
-    if arguments and arguments[0] == "review-proposal":
-        from .improvement_review import main as improvement_review_main
-        return improvement_review_main(arguments[1:])
+    if arguments and arguments[0] == "extensions":
+        from .extension_cli import main as extensions_main
+        return extensions_main(arguments[1:])
     if arguments and arguments[0] == "--explain":
         if len(arguments) != 2:
             print("Usage: python -m reaper --explain RPR-E0013", file=sys.stderr)

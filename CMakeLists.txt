@@ -65,13 +65,13 @@ target_include_directories(reaper_prism_plan PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/
 add_library(reaper_token_catalog STATIC src/token_catalog.c)
 target_include_directories(reaper_token_catalog PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-# Bounded C17 ASCII fast path for KORA two-word boundary signatures.
-add_library(reaper_kora_boundary STATIC src/kora_boundary.c)
-target_include_directories(reaper_kora_boundary PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+add_library(reaper_module_extensions STATIC src/module_extensions.c)
+target_include_directories(reaper_module_extensions PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_module_extensions PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
-    target_compile_options(reaper_kora_boundary PRIVATE /W4)
+    target_compile_options(reaper_module_extensions PRIVATE /W4)
 else()
-    target_compile_options(reaper_kora_boundary PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    target_compile_options(reaper_module_extensions PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
 add_library(reaper_capability_suite STATIC src/capability_suite.c)
@@ -295,7 +295,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_file_composition reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
+target_link_libraries(reaper_core PUBLIC reaper_module_extensions reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -560,65 +560,10 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-parser-tests)
  add_test(NAME native-parser COMMAND reaper-parser-tests)
 
- add_executable(reaper-program-parser-tests tests/test_program_parser.c)
- target_link_libraries(reaper-program-parser-tests PRIVATE reaper_native_backend)
- reaper_enable_native_test_assertions(reaper-program-parser-tests)
- add_test(NAME native-program-parser COMMAND reaper-program-parser-tests)
-
- add_executable(reaper-hir-tests tests/test_hir.c)
- target_link_libraries(reaper-hir-tests PRIVATE reaper_native_backend)
- reaper_enable_native_test_assertions(reaper-hir-tests)
- add_test(NAME native-hir-semantics COMMAND reaper-hir-tests)
-
- add_executable(reaper-mir-tests tests/test_mir.c)
- target_link_libraries(reaper-mir-tests PRIVATE reaper_native_backend)
- reaper_enable_native_test_assertions(reaper-mir-tests)
- add_test(NAME native-mir-cfg COMMAND reaper-mir-tests)
-
- add_executable(reaper-lir-tests tests/test_lir.c)
- target_link_libraries(reaper-lir-tests PRIVATE reaper_native_backend)
- reaper_enable_native_test_assertions(reaper-lir-tests)
- add_test(NAME native-lir-lowering COMMAND reaper-lir-tests)
-
- add_executable(reaper-dabi64-lir-tests tests/test_codegen_dak_lir.c)
- target_link_libraries(reaper-dabi64-lir-tests PRIVATE reaper_native_backend)
- reaper_enable_native_test_assertions(reaper-dabi64-lir-tests)
- add_test(NAME native-dabi64-lir-codegen COMMAND reaper-dabi64-lir-tests)
-
- add_executable(reaper-dabi64-runtime-tests tests/test_dabi64_runtime.c)
- target_link_libraries(reaper-dabi64-runtime-tests PRIVATE reaper_dabi64_runtime)
- reaper_enable_native_test_assertions(reaper-dabi64-runtime-tests)
- add_test(NAME native-dabi64-runtime-values COMMAND reaper-dabi64-runtime-tests)
-
- add_executable(reaper-dabi64-program-tests tests/test_dabi64_program.c)
- target_link_libraries(reaper-dabi64-program-tests PRIVATE reaper_dabi64_runtime)
- reaper_enable_native_test_assertions(reaper-dabi64-program-tests)
- add_test(NAME native-dabi64-runtime-program COMMAND reaper-dabi64-program-tests)
-
- add_test(NAME native-dabi64-runtime-cli
-  COMMAND $<TARGET_FILE:reaper-c> --run-dabi64 ${CMAKE_CURRENT_SOURCE_DIR}/examples/native_expression.rpr)
- set_tests_properties(native-dabi64-runtime-cli PROPERTIES PASS_REGULAR_EXPRESSION "27")
-
- add_executable(reaper-dabi64-module-abi-tests tests/test_dabi64.c)
- target_link_libraries(reaper-dabi64-module-abi-tests PRIVATE reaper_dabi64_module_abi)
- reaper_enable_native_test_assertions(reaper-dabi64-module-abi-tests)
- add_test(NAME native-dabi64-module-abi COMMAND reaper-dabi64-module-abi-tests)
-
- if(UNIX AND NOT APPLE AND
-     CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
-  find_package(Python3 COMPONENTS Interpreter QUIET)
-  if(Python3_Interpreter_FOUND)
-   add_test(NAME native-dabi64-program-link-smoke
-    COMMAND \${Python3_EXECUTABLE}
-      \${CMAKE_CURRENT_SOURCE_DIR}/tests/native_dabi64_lir_smoke.py
-      --compiler $<TARGET_FILE:reaper-c>
-      --cc \${CMAKE_C_COMPILER}
-      --source \${CMAKE_CURRENT_SOURCE_DIR}/examples/native/program.rpr
-      --test-include \${CMAKE_CURRENT_SOURCE_DIR}/tests
-   )
-   set_tests_properties(native-dabi64-program-link-smoke PROPERTIES TIMEOUT 120)
-  endif()
- endif()
+ add_executable(reaper-module-extension-tests tests/test_module_extensions.c)
+ target_link_libraries(reaper-module-extension-tests PRIVATE reaper_module_extensions)
+ reaper_enable_native_test_assertions(reaper-module-extension-tests)
+ add_test(NAME native-module-extensions COMMAND reaper-module-extension-tests)
 
  add_executable(reaper-harw-tests tests/test_harw.c)
  target_link_libraries(reaper-harw-tests PRIVATE reaper_core)

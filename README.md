@@ -115,6 +115,7 @@ See [AETHER-2X power policy ABI](docs/AETHER_2X_POWER_CONTROL.md).
 - [Five-language convergence](docs/REAPER_FIVE_LANGUAGE_CONVERGENCE_V1_RU.md)
 - [Feature matrix](docs/FEATURES.md)
 - [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
+- [Multi-level extensions and neurofunction synthesis](docs/MULTI_LEVEL_EXTENSIONS_AND_NEURO_SYNTHESIS_V1.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Conformance corpus](conformance/README.md)
 - [Q-baka syntax federation](docs/QBAKA_SYNTAX_FEDERATION.md) — compose and install compatible syntax profiles.
