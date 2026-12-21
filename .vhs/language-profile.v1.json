@@ -18,14 +18,14 @@
   },
   "execution_policy": {
     "default_mode": "inspect",
-    "unknown_adapter": "deny_execution",
-    "foreign_code": "adapter_required"
+    "unknown_adapter": "external_process_only_with_qualified_supervisor",
+    "foreign_code": "adapter_required_for_integration"
   },
   "preservation": [
     "Do not delete, rename or translate an existing source file solely to make its extension or language uniform.",
     "Do not add a third general-purpose product implementation language.",
     "Preserve public APIs, file formats, ABI, source maps, numeric behavior, data provenance and domain-specific semantics.",
-    "Treat unverified foreign-language modules as inspect-only.",
+    "Do not import, lower or embed unverified foreign-language modules; a separate explicit external-process run is permitted only through a qualified supervisor and a locally installed matching runtime.",
     "Promote a migration only after behavior parity, negative/boundary tests and target-runtime evidence."
   ],
   "role": "language_platform_compiler_runtime_and_foundry",
