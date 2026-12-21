@@ -35,7 +35,7 @@ class AutoTeacherTests(unittest.TestCase):
         teacher = AutoTeacher(max_epochs=3)
         result = teacher.teach("JJUUy", self.inputs)
         self.assertEqual(result.plan["learning_mode"], "self-supervised")
-        self.assertIn("input reconstruction", " ".join(result.plan["notes"]))
+        self.assertIn("reconstructs its input", " ".join(result.plan["notes"]))
 
     def test_soni_spros_ignores_labels_and_measures_quantization_error(self):
         teacher = AutoTeacher(max_epochs=3)
