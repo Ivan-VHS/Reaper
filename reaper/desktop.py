@@ -142,22 +142,16 @@ class ReaperStudio(tk.Tk):
         )
 
     def _build_brand_strip(self) -> None:
-        """Render a restrained instrument signal rail instead of a flag-like banner."""
-        palette = getattr(self, "_dak_palette", {})
-        strip = tk.Frame(
-            self, height=4, background=palette.get("elevated", "#1F1F1F"),
-            bd=0, highlightthickness=0,
-        )
+        """Paint Reaper's MORA gold/mint identity without changing editor layout."""
+        strip = tk.Frame(self, height=4, bd=0, highlightthickness=0, background="#0B0C0E")
         strip.pack(fill="x")
         strip.pack_propagate(False)
-        tk.Frame(
-            strip, width=84, background=palette.get("brand", "#FFE600"),
-            bd=0, highlightthickness=0,
-        ).pack(side="left", fill="y")
-        tk.Frame(
-            strip, width=2, background=palette.get("gold_glint", "#FFD700"),
-            bd=0, highlightthickness=0,
-        ).pack(side="left", fill="y")
+        tk.Frame(strip, background="#D7A34A", bd=0, highlightthickness=0).pack(
+            side="left", fill="both", expand=True
+        )
+        tk.Frame(strip, background="#86B7AA", bd=0, highlightthickness=0, width=44).pack(
+            side="right", fill="y"
+        )
 
     def _build_menu(self) -> None:
         menu = tk.Menu(self)
@@ -287,11 +281,7 @@ class ReaperStudio(tk.Tk):
 
         settings_menu = tk.Menu(menu, tearoff=False)
         for mode, label in (
-            ("system", "Системная"), ("light", "Светлая"), ("dark", "Тёмная"),
-            ("dawn", "Рассвет"), ("sunset", "Закат"), ("night", "Ночь"),
-            ("ghost-cable-dark", "Ghost Cable — тёмная"),
-            ("ghost-cable-light", "Ghost Cable — светлая"),
-            ("ghost-cable-contrast", "Ghost Cable — высокая контрастность"),
+            ("light", "MORA Light"), ("dark", "MORA Dark"),
         ):
             settings_menu.add_radiobutton(
                 label=label,
