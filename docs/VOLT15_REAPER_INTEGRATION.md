@@ -1,91 +1,133 @@
-# VOLT//15 integration for Reaper
+# VOLT//15 — native Reaper backend integration
 
-**Contracts:** volt15.result/v1 and volt15.report/v1
-**Implementation:** stdlib/volt15.rpr
-**Interactive entry point:** examples/volt15_cli.rpr
+**Backend ABI:** `reaper.volt15/v1`
+**Intrinsic:** `volt15.execute` (intrinsic catalogue ABI v1, entry 51)
+**Implementation:** `src/volt15.c`, `src/volt15_intrinsic.c`
+**Public contract:** `include/reaper/volt15.h`
+**Native tests:** `tests/test_volt15_native.c`
 
-VOLT//15 is integrated as a Reaper library, not as a second C runtime. The original fifteen concepts are retained as deterministic computational modules. Their layout scores are illustrative indices: they are neither browser measurements nor performance telemetry from a running UI.
+VOLT//15 is implemented as a native C17 backend service inside Reaper's compiler/runtime ownership boundary. The C11 sample's CLI is not embedded as a second application runtime. The native service provides fifteen bounded handlers, a stable metadata/function registry, authorization-gated intrinsic dispatch and caller-buffer report serialization.
 
-## Language-native mapping
+## Backend placement
 
-| C11 sketch | Reaper implementation |
+```text
+Reaper host / native runtime caller
+        |
+        | Volt15Context + target + effect mask + capability mask
+        v
+Reaper intrinsic resolver
+        |
+        | volt15.execute / arity / target / effects / capability
+        v
+Reaper native VOLT//15 dispatch adapter
+        |
+        v
+15-entry immutable function-pointer registry
+        |
+        +--> bounded module handler
+        |
+        v
+versioned Volt15Result (caller-owned)
+        |
+        +--> JSON / HTML serializer into caller-owned buffer
+```
+
+The native execution library is a CMake static target `reaper_volt15`, linked into `reaper_core`. The intrinsic catalogue and dispatch adapter are built in `reaper_intrinsics`, which depends on `reaper_volt15`. The public `.rpr` parser and C17 scalar compiler are not claimed to compile arbitrary VOLT15 module source: the current native frontend does not yet lower general collections, strings, user functions or loops. A backend intrinsic contract is therefore exposed as a host/runtime dispatch boundary, not misrepresented as completed source-to-machine lowering.
+
+## Public C ABI
+
+`include/reaper/volt15.h` exposes:
+
+- `reaper_volt15_context_init` — initialize ABI v1 context and default seed 2026.
+- `reaper_volt15_module_count`, `module_at`, `find_id`, `find_slug`, `find_selector` — stable registry access.
+- `reaper_volt15_module_matches` — bounded ASCII case-insensitive metadata search.
+- `reaper_volt15_execute` / `execute_by_slug` — execute one handler.
+- `reaper_volt15_execute_all` — run matching handlers in registry order, committing the result array only when all selected handlers succeed.
+- `reaper_volt15_execute_authorized` — resolve `volt15.execute` through the canonical intrinsic catalogue before invoking the native handler.
+- `reaper_volt15_render_json` / `render_html` — serialize validated result values into caller-owned buffers.
+- `reaper_volt15_status_name` — stable status labels.
+
+The ABI is versioned and size-tagged. The caller owns every context, result array and serializer buffer. Handlers do not open files, read process arguments, allocate heap memory or keep mutable global state. Export is a pure buffer-serialization operation; the host retains ownership of file I/O.
+
+### Authorization contract
+
+The registered intrinsic requires:
+
+| Field | Requirement |
 |---|---|
-| VoltModule array and function pointers | Reaper list of metadata maps containing first-class craft function values |
-| VoltCtx struct | Explicit function arguments (selector, param, seed, query) and map-shaped reports |
-| VoltResult struct | Versioned map with schema, module identity, category, score, status and summary |
-| --list / --category | catalog(query); empty query returns the full catalog |
-| --run id or slug | run_one(selector, param, seed) |
-| --run all | run_all(query, param, seed) |
-| C-side JSON/HTML writers | Reaper's bounded write_json and explicit with_file/file_write effects |
-| atof / atoi fallbacks | Explicit number / to_int conversion and per-module range policy |
-| Fixed seed | Seed argument normalized to an integer; deterministic handlers |
+| Intrinsic | `volt15.execute` |
+| Value arity | exactly 3 (module ID, context, output) |
+| Target | hosted |
+| Effects | `memory.read` + `memory.write` |
+| Capability | `memory.access` |
+| Route | `runtime.reaper_volt15.execute.v1` |
+| Status | `native-runtime` |
 
-The library uses the existing .rpr grammar and module loader. It adds no lexer keyword, parser production, native ABI or implicit host authority. File output happens only when save_json or save_html is called.
+The native adapter calls `reaper_intrinsic_resolve` first. Target, effects and capabilities are checked before invoking any module handler. It does not request or manufacture grants. Missing authority returns a dedicated VOLT15 status and leaves the output untouched.
 
-## Public API
+```c
+ReaperVolt15Context context;
+ReaperVolt15Result result;
+ReaperVolt15Error error;
 
-Import the library from a Reaper source file:
+reaper_volt15_context_init(&context);
+context.param = "0.85";
 
-    import "../stdlib/volt15.rpr" as volt15
+ReaperVolt15Status status = reaper_volt15_execute_authorized(
+    6U,
+    &context,
+    REAPER_INTRINSIC_TARGET_HOSTED,
+    REAPER_INTRINSIC_EFFECT_MEMORY_READ |
+        REAPER_INTRINSIC_EFFECT_MEMORY_WRITE,
+    REAPER_INTRINSIC_CAP_MEMORY_ACCESS,
+    &result,
+    &error
+);
+```
 
-- module_count() — number of registered modules.
-- catalog(query) — public metadata only; case-insensitive search over slug, title, category, archetype and focus.
-- run_one(selector, param, seed) — run by integer ID, decimal-text ID or slug.
-- run_all(query, param, seed) — run all matches in registry order.
-- build_report(results) — aggregate deterministic result maps.
-- render_html(results) — render an escaped HTML report string.
-- save_json(path, results) / save_html(path, results) — explicitly persist a report.
+This C ABI is the current backend boundary. A future source-language binding must lower typed operands to this contract and preserve the same authority checks; the current native scalar AOT frontend does not yet provide that lowering.
 
-The imported functions are accessed through the module map, for example volt15["run_all"]("", nothing, 2026).
+## The fifteen native modules
 
-param may be nothing or text/number. Numeric handlers accept numeric text; textual handlers retain it as text. An empty query selects all modules. The default seed is 2026 when nothing or empty text is supplied.
-
-## Module catalog
-
-| ID | Slug | Category | Adapted role |
+| ID | Slug | Category | Native operation |
 |---:|---|---|---|
-| 01 | split-hero | layout | asymmetric split and contrast index |
-| 02 | bento-grid | telemetry | grid density and seeded load index |
-| 03 | manifest-rail | workflow | stable manifest index from tag length and seed |
-| 04 | swiss-editorial | typography | 12-column layout and readability index |
-| 05 | command-hud | interaction | query-sized command workload estimate |
-| 06 | param-sandbox | interaction | bounded parameter mapped by quadratic ease-out |
-| 07 | timeline-track | planning | milestone count and cadence index |
-| 08 | compare-matrix | analysis | weighted contrast/speed score |
-| 09 | inspector-rail | inspection | bounded token count and sync index |
-| 10 | spatial-canvas | layout | bounded depth-layer model |
-| 11 | ticker-stream | stream | bounded marquee-speed input |
-| 12 | diff-comparator | analysis | absolute visual delta and stability index |
-| 13 | disclosure-stack | content | selected row and focus index |
-| 14 | poster-cover | typography | bounded scale and capped impact index |
-| 15 | switchboard | orchestration | master mode and registry summary |
+| 01 | `split-hero` | layout | split ratio, pane widths and contrast index |
+| 02 | `bento-grid` | telemetry | grid dimensions, cell count and seeded load index |
+| 03 | `manifest-rail` | workflow | FNV-1a checksum and manifest index |
+| 04 | `swiss-editorial` | typography | line-height and readability index |
+| 05 | `command-hud` | interaction | query length and seeded command match count |
+| 06 | `param-sandbox` | interaction | clamped sine-out slider mapping |
+| 07 | `timeline-track` | planning | milestone count and cadence index |
+| 08 | `compare-matrix` | analysis | contrast/speed weighted score |
+| 09 | `inspector-rail` | inspection | token count and sync-rate index |
+| 10 | `spatial-canvas` | layout | bounded layer count and depth index |
+| 11 | `ticker-stream` | stream | bounded marquee speed |
+| 12 | `diff-comparator` | analysis | absolute visual delta and stability index |
+| 13 | `disclosure-stack` | content | expanded row and focus index |
+| 14 | `poster-cover` | typography | type scale and capped impact index |
+| 15 | `switchboard` | orchestration | mode selection and 15-module palette summary |
 
-## Run it
+The formulas and defaults from the supplied C11 implementation are preserved, including the FNV-1a checksum and sine-out easing. FNV-1a is a non-cryptographic checksum, not an authenticity or security guarantee. Scores are illustrative layout/workload indices; they are not measured UI latency, accessibility conformance, frame pacing or hardware telemetry.
 
-Check and launch the interactive selector:
+## Bounds, determinism and failure behavior
 
-    python -m reaper --check examples/volt15_cli.rpr
-    python -m reaper examples/volt15_cli.rpr
+- At most 15 module results are produced per call.
+- Parameter and filter text are limited to 127 bytes.
+- Numeric parameters are parsed as finite ASCII decimal values; trailing garbage, NaN, infinity and out-of-range magnitudes are rejected.
+- Each module preserves the source sketch's own default/fallback behavior after parsing.
+- Seed is an explicit 32-bit context value, defaulting to 2026.
+- Results use fixed-size NUL-terminated fields and a version/size header.
+- A single-handler output is written only on success.
+- Batch dispatch is transactional: insufficient result capacity or one failed handler leaves the destination array unchanged and sets result count to zero.
+- JSON escapes quotes, slashes and control bytes. HTML escapes ampersand, angle brackets, quotes and apostrophes.
+- Serializers support a sizing pass. Insufficient output capacity is detected before writing; partial reports are not emitted.
 
-Choose list, run or all. run accepts an ID or slug and an optional module parameter. all accepts an optional search/category filter. Run/export operations offer JSON or HTML output to volt15-report.json or volt15-report.html beside the entry script.
+## Build and verification
 
-The language contract does not define a general process-argument vector for .rpr programs, so the front end is intentionally interactive instead of pretending that C-style --run flags are already a Reaper builtin. The public functions remain composable from other .rpr programs and the REPL.
+```sh
+cmake -S . -B build -DREAPER_BUILD_TESTS=ON
+cmake --build build --target reaper_volt15 reaper_intrinsics reaper-volt15-backend-tests reaper-intrinsic-tests --parallel
+ctest --test-dir build --output-on-failure -R 'native-volt15-backend|native-intrinsic-backend'
+```
 
-## Fidelity and safety decisions
-
-- The registry uses callable Reaper values; no C pointers or manually managed allocation are needed.
-- All fifteen handlers are deterministic and side-effect-free. Export functions are the only report-persistence boundary.
-- The source's C11 sin-based curve is expressed as a portable quadratic ease-out because the standard Reaper math surface used here does not expose that exact sin contract. Its metric is explicitly named in the summary.
-- The original FNV checksum is not reproduced with a non-cryptographic approximation. Module 03 reports a deterministic index, not a checksum or integrity proof.
-- score is a demonstration score copied/adapted from the source sketch's heuristics. It must not be interpreted as measured latency, contrast accessibility, frame rate, readability, or real system load.
-- HTML text fields are escaped before insertion. JSON goes through Reaper's bounded, atomic write_json builtin.
-- Registry filters return public metadata without internal callable handler values, keeping exports JSON-safe.
-
-## Verification
-
-The integration tests exercise both reference engines (tree-walk and bytecode VM), all fifteen handlers, slug/ID dispatch, deterministic seeds, filtering, report aggregation, JSON/HTML persistence and HTML escaping:
-
-    python -m unittest tests.test_volt15 -v
-    python -m reaper --check examples/volt15_cli.rpr
-
-A Reaper language change is not required: this is an application-library vertical slice over the existing grammar, runtime and module capability boundary.
+The focused native suite covers all fifteen handlers, default scores, FNV output, sine easing, seed determinism, ID/slug lookup, filtering, strict numeric parsing, ABI version checks, transactional failures, caller-buffer sizing, JSON/HTML escaping, invalid result rejection and intrinsic target/effect/capability denial. Passing this suite verifies the native backend slice only; it does not certify general-purpose Reaper source lowering or full cross-backend parity.

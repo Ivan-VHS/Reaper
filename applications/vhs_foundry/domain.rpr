@@ -1,3 +1,4 @@
+import "../../stdlib/saas_common.rpr" as saas
 # VHS Foundry — deterministic admission and language-state policy.
 # This module evaluates metadata only. It does not load adapters or execute code.
 
@@ -78,4 +79,12 @@ export craft import_admission(metadata_valid, provenance_present, source_within_
     } otherwise {
         yield "DENY_INVALID_METADATA"
     }
+}
+
+# SaaS Common v1 bridge: required adapter metadata and constrained identifiers.
+export craft saas_adapter_metadata_valid(payload, required_keys) {
+    yield result_is_ok(saas["validate_required_fields"](payload, required_keys))
+}
+export craft saas_adapter_slug_valid(slug) {
+    yield saas["is_valid_slug"](slug)
 }

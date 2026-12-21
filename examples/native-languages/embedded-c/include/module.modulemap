@@ -1,0 +1,4 @@
+module IVHSNative {
+    header "ivhs_native.h"
+    export *
+}

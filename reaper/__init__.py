@@ -52,7 +52,7 @@ from .clife import (
     save_snapshot, transition_steps,
 )
 from .runtime import Interpreter, run
-from .ir import CanonicalIR, IRVerificationError, lower as lower_to_ir
+from .ir import CanonicalIR, IRVerificationError, SourceMapEntry, lower as lower_to_ir
 from .source import LineIndex, SourceSpan, Span, format_source_diagnostic
 from .semantic_ir import (
     FunctionSignature, IRCall, IRDiagnostic, IRIndex, IRIntrinsic, IRList,
@@ -105,7 +105,7 @@ __all__ = [
     "decompose_sequence", "distribute_weighted", "divide_fraction",
     "euclidean_divmod", "factor_pairs", "recombine", "run", "split_evenly",
     "TOKEN_CATALOG_SIZE", "token_catalog", "token_info", "token_is_reserved",
-    "CanonicalIR", "IRVerificationError", "lower_to_ir", "BytecodeProgram",
+    "CanonicalIR", "IRVerificationError", "SourceMapEntry", "lower_to_ir", "BytecodeProgram",
     "SourceSpan", "Span", "LineIndex", "format_source_diagnostic",
     "SemanticIR", "SemanticIRVerificationError", "IRNode", "IRVar", "IRLiteral",
     "IRIntrinsic", "IRList", "IRIndex", "IRCall", "NodeOrigin", "FunctionSignature",
@@ -113,13 +113,19 @@ __all__ = [
     "typecheck_ir", "verify_semantic_ir", "SemanticAnalysisResult",
     "analyze_expression_source",
     "VirtualMachine", "assemble_bytecode", "ModuleCycleError", "ModuleError",
+    "VHSIRDiagnostic", "VHSIRExecutionError", "VHSIRExecutionResult",
+    "VHSIRVerificationReport", "verify_vhs_ir_module", "execute_vhs_ir_module",
     "ModuleLoader", "MemoryManager", "HeapLimitError", "RegionError",
     "ResourceManager", "ResourceHandle", "CAbiLibrary", "NativeFunction",
     "PytylikiBridge", "FfiError", "RuntimeDebugger", "DebugSnapshot",
     "DebuggerStopped", "EmbeddedTarget", "embedded_targets", "embedded_profile",
     "embedded_toolchain", "embedded_inspect", "embedded_build_plan", "SyntaxProfile",
     "SyntaxProfileError", "available_syntax_profiles", "get_syntax_profile",
-    "register_syntax_profile", "resolve_syntax_profile", "__version__",
+    "register_syntax_profile", "resolve_syntax_profile",
+    "CLifeError", "CLifeSnapshot", "FaultType", "AwakeningBranch",
+    "FaultEvent", "RuntimeState", "save_snapshot", "load_snapshot",
+    "restore_snapshot", "branch_awakening", "handle_fault", "transition_steps",
+    "__version__",
 ]
 
 

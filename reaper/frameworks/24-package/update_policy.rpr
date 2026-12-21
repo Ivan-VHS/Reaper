@@ -1,0 +1,166 @@
+# UpdatePolicy — deterministic release admission and A/B transaction planning.
+# Reaper computes policy decisions; DAK's native AUR C adapter performs trust,
+# durable WAL, slot I/O and boot-control effects under explicit capabilities.
+
+# Manifest: [package_id, version[3], architecture, sequence, payload_bytes,
+#            sha256, security_epoch, signer, signature_state, base_version[3]].
+export craft valid_update_manifest(manifest) {
+    when kind(manifest) != "list" or size(manifest) != 10 {
+        yield false
+    }
+    when kind(manifest[0]) != "text" or size(trim(manifest[0])) == 0 or
+         kind(manifest[1]) != "list" or kind(manifest[2]) != "text" or
+         kind(manifest[3]) != "number" or kind(manifest[4]) != "number" or
+         kind(manifest[5]) != "text" or kind(manifest[6]) != "number" or
+         kind(manifest[7]) != "text" or kind(manifest[8]) != "text" or
+         kind(manifest[9]) != "list" {
+        yield false
+    }
+    when not valid_update_version(manifest[1]) or
+         not valid_update_version(manifest[9]) {
+        yield false
+    }
+    when manifest[3] % 1 != 0 or manifest[3] <= 0 or
+         manifest[4] % 1 != 0 or manifest[4] <= 0 or
+         manifest[6] % 1 != 0 or manifest[6] < 0 {
+        yield false
+    }
+    when not starts_with(manifest[5], "sha256:") or
+         size(manifest[5]) != 71 or size(trim(manifest[7])) == 0 {
+        yield false
+    }
+    yield contains(["verified", "unverified", "revoked"], manifest[8])
+}
+
+export craft valid_update_version(version) {
+    when kind(version) != "list" or size(version) != 3 {
+        yield false
+    }
+    each part in version {
+        when kind(part) != "number" or part % 1 != 0 or part < 0 {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft update_version_compare(left, right) {
+    when not valid_update_version(left) or not valid_update_version(right) {
+        yield "invalid"
+    }
+    each index in [0, 1, 2] {
+        when left[index] > right[index] {
+            yield "newer"
+        }
+        when left[index] < right[index] {
+            yield "older"
+        }
+    }
+    yield "equal"
+}
+
+# current: [architecture, version[3], release_sequence, security_epoch,
+#           available_bytes, active_slot].
+export craft update_admission(manifest, current) {
+    when kind(current) != "list" or size(current) != 6 {
+        yield "reject-current-state"
+    }
+    when not valid_update_manifest(manifest) {
+        yield "reject-manifest"
+    }
+    when manifest[8] == "revoked" {
+        yield "reject-revoked-key-or-release"
+    }
+    when manifest[8] != "verified" {
+        yield "reject-unverified-signature"
+    }
+    when manifest[2] != current[0] {
+        yield "reject-architecture"
+    }
+    when manifest[3] <= current[2] {
+        yield "reject-sequence-replay"
+    }
+    when manifest[6] < current[3] {
+        yield "reject-security-epoch-downgrade"
+    }
+    when update_version_compare(manifest[1], current[1]) != "newer" {
+        yield "reject-version-downgrade"
+    }
+    when update_version_compare(manifest[9], current[1]) != "equal" {
+        yield "reject-base-version-mismatch"
+    }
+    when manifest[4] > current[4] {
+        yield "reject-insufficient-inactive-slot-space"
+    }
+    when current[5] != "A" and current[5] != "B" {
+        yield "reject-active-slot"
+    }
+    yield "admit-inactive-slot-staging"
+}
+
+export craft update_inactive_slot(active_slot) {
+    when active_slot == "A" {
+        yield "B"
+    }
+    when active_slot == "B" {
+        yield "A"
+    }
+    yield ""
+}
+
+# AUR transaction lifecycle. A boot failure can only roll back from pending.
+export craft update_transition_allowed(current, next) {
+    when current == "idle" and next == "verified" {
+        yield true
+    }
+    when current == "verified" and next == "staging" {
+        yield true
+    }
+    when current == "staging" and next == "prepared" {
+        yield true
+    }
+    when current == "prepared" and next == "boot_pending" {
+        yield true
+    }
+    when current == "boot_pending" and next == "confirmed" {
+        yield true
+    }
+    when current == "boot_pending" and next == "rollback_pending" {
+        yield true
+    }
+    when current == "rollback_pending" and next == "rolled_back" {
+        yield true
+    }
+    when current == "staging" and next == "aborted" {
+        yield true
+    }
+    when current == "prepared" and next == "aborted" {
+        yield true
+    }
+    yield false
+}
+
+export craft update_boot_policy(candidate_verified, running_slot,
+                                candidate_slot, health, attempts, limit) {
+    when not candidate_verified or candidate_slot == running_slot {
+        yield "reject-candidate-slot"
+    }
+    when kind(attempts) != "number" or kind(limit) != "number" or
+         attempts % 1 != 0 or limit % 1 != 0 or attempts < 0 or
+         limit <= 0 or attempts > limit {
+        yield "reject-attempt-counter"
+    }
+    when health == "healthy" {
+        yield "confirm-candidate-good"
+    }
+    when health == "failed" and attempts >= limit {
+        yield "restore-last-known-good"
+    }
+    when health == "failed" {
+        yield "retry-with-bounded-attempt"
+    }
+    when health == "pending" {
+        yield "await-health-confirmation"
+    }
+    yield "reject-health-state"
+}

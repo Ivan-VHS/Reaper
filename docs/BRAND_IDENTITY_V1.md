@@ -68,6 +68,14 @@ Name the exact language phase, target and supported subset. Distinguish normativ
 - A specification or conformance fixture does not by itself prove a production implementation.
 - Presentation changes must not alter source syntax, diagnostics, compiler semantics or execution behaviour.
 
+## Imperial Noir & Glass portfolio layer
+
+Reaper may use the Ivan-VHS Imperial Noir material language for application chrome: near-black workspace (`#050505`), opaque editor/panel surfaces (`#101010`), elevated graphite (`#181818`), fine neutral borders and a restrained gold edge (`#FFD700`) for a shared active-plane cue. This is a surface treatment, not a replacement of Reaper's own chartreuse language accent, violet semantic/navigation accent or status colours.
+
+Use translucent glass only for transient shell chrome, command/context bars and non-critical inspectors. The source editor, terminal, diagnostics, debugger state, diffs and compiler output remain opaque and high-contrast. Never put blur, glow, texture or moving reflections behind code or line-level evidence. A solid fallback is required when native material support is absent.
+
+Borrow the reference's hierarchy—persistent context, one dominant work surface, compact metadata, labelled object actions and a related-items rail—only where it improves a real IDE workflow. The editor remains the primary surface; diagnostics and execution evidence remain directly inspectable. Do not copy media-player controls, thumbnails or promotional ratings into the developer workbench.
+
 ## Source of truth
 
 [Brand tokens](brand-system.v1.json) · [Design map](DESIGN_MAP_V1.md) · [Map data](design-map.v1.json) · [Vector map](../assets/identity/design-map.svg) · [CSS tokens](../assets/identity/tokens.css).
