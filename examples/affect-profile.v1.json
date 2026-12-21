@@ -1,0 +1,11 @@
+{
+  "schema": "vhs.affect-profile.v1",
+  "profile_id": "calm_focus",
+  "warmth": 72,
+  "intensity": 36,
+  "restraint": 80,
+  "clarity": 94,
+  "selection": "user_explicit",
+  "semantic_lock": true,
+  "deterministic_preview": true
+}
