@@ -134,6 +134,18 @@ jobs:
 
       - name: Run Semantic Core conformance seed (treewalk, VM, AST/IR goldens, native subset)
         run: python -m unittest tests.test_conformance -v
+
+      - name: Validate nine-repository Reaper ecosystem portfolio
+        run: python -m reaper --check examples/ecosystem_portfolio_smoke.rpr
+      - name: Execute ecosystem portfolio on reference runtime
+        run: |
+          python -m reaper examples/ecosystem_portfolio_smoke.rpr | tee ecosystem-portfolio-reference.txt
+          grep -qx "REAPER_ECOSYSTEM_PORTFOLIO_V1:PASS" ecosystem-portfolio-reference.txt
+      - name: Execute ecosystem portfolio on bytecode VM
+        run: |
+          python -m reaper --engine vm examples/ecosystem_portfolio_smoke.rpr | tee ecosystem-portfolio-vm.txt
+          grep -qx "REAPER_ECOSYSTEM_PORTFOLIO_V1:PASS" ecosystem-portfolio-vm.txt
+
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
       - name: Validate Reaper legacy-retirement gate

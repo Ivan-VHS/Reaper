@@ -520,8 +520,9 @@
     },
     {
       "repository": "Ivan-VHS/SAM",
-      "role": "merge-queue automation, state machines, risk policy and neural-contract workflows",
+      "role": "merge-queue mediation, CI admission policy and cross-language neural orchestration",
       "source_languages": [
+        "Reaper",
         "Go",
         "Python",
         "C",
@@ -529,55 +530,42 @@
         "Erlang",
         "Haskell",
         "Kotlin",
-        "Lua",
+        "Malbolge",
         "PHP",
         "Rust",
         "Swift",
-        "TypeScript",
-        "Zig",
-        "Reaper",
-        "MB/custom DSL"
+        "SQL",
+        "Lua"
       ],
       "namespaces": [
-        "std.queue",
-        "std.automation",
+        "std.merge_queue",
         "std.neuro"
       ],
-      "adapter_maturity": "contract-only",
+      "adapter_maturity": "partial",
       "source_anchors": [
         "README.md",
-        "cmd/",
-        "src/",
+        "policy/",
+        "cmd/mq-orchestrator/",
         "neuro/",
-        "lua/",
-        "sql/",
-        "tests/"
+        "src/",
+        "sql/"
       ],
       "capabilities": [
         {
-          "id": "queue.merge_orchestration",
-          "maturity": "planned",
-          "effects": [
-            "database.local",
-            "process.spawn"
-          ],
-          "contract": "Reaper-owned merge queue orchestration with preserved ordering, idempotency and external SCM contracts"
-        },
-        {
-          "id": "queue.state_machine",
-          "maturity": "planned",
+          "id": "merge_queue.admission",
+          "maturity": "partial",
           "effects": [
             "pure"
           ],
-          "contract": "Deterministic merge-slot and risk state machines with differential fixtures"
+          "contract": "Reaper domain contract validates CI state, human approvals, review-thread resolution, blocking labels, draft state, auto-merge intent and merge-method eligibility; GitHub mutations remain in the SAM controller"
         },
         {
-          "id": "neuro.contract_policy",
-          "maturity": "contract-only",
+          "id": "neuro.reference_contracts",
+          "maturity": "partial",
           "effects": [
             "pure"
           ],
-          "contract": "Reaper neural-contract policy modules and versioned JSON contracts; no model execution is implied"
+          "contract": "bounded deterministic neural model contracts remain separate from provider execution, device access and host orchestration"
         }
       ]
     }
