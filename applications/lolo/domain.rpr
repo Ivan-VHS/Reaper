@@ -39,3 +39,41 @@ export craft saas_safe_message_preview(raw_text) {
 export craft saas_outbound_rate_check(bucket, now_epoch, max_requests, window_sec) {
     yield saas["check_rate_limit"](bucket, now_epoch, max_requests, window_sec)
 }
+# Conversational intent is supplied by the bounded linguistic-pragmatics adapter.
+# A negative hope is not an explicit refusal and never grants sending consent.
+export craft reply_permission_decision(intent_code: text, explicit_consent: bool) -> text {
+    when explicit_consent {
+        yield "EXPLICIT_CONSENT"
+    } otherwise {
+        when intent_code == "POLITE_NEGATIVE_EXPECTATION" {
+            yield "CLARIFICATION_REQUIRED"
+        } otherwise {
+            yield "CONSENT_REQUIRED"
+        }
+    }
+}
+
+export craft outbound_decision_from_reply(reply_signal: text, recipient_allowed: bool, content_allowed: bool, online: bool, queue_open: bool) -> text {
+    when reply_signal == "EXPLICIT_CONSENT" {
+        yield outbound_decision(true, recipient_allowed, content_allowed, online, queue_open)
+    } otherwise {
+        when reply_signal == "CLARIFICATION_REQUIRED" {
+            yield "CLARIFICATION_REQUIRED"
+        } otherwise {
+            yield "CONSENT_REQUIRED"
+        }
+    }
+}
+# Context resolution and delivery permission remain separate inputs.
+export craft reply_delivery_decision(intent_code: text, antecedent_resolved: bool, explicit_consent: bool) -> text {
+    when explicit_consent {
+        yield "EXPLICIT_CONSENT"
+    }
+    when intent_code == "POLITE_NEGATIVE_EXPECTATION" {
+        when antecedent_resolved {
+            yield "NEGATIVE_PREFERENCE_RECORDED"
+        }
+        yield "CLARIFICATION_REQUIRED"
+    }
+    yield "CONSENT_REQUIRED"
+}

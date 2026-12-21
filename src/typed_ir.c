@@ -538,8 +538,13 @@ static int verify_functions_and_blocks(
                       "typed IR requires functions and basic blocks");
     }
 
+    size_t expected_first_parameter = 0u;
     for (size_t i = 0u; i < module->function_count; ++i) {
         const ReaperTypedIrFunction *function = &module->functions[i];
+        if ((size_t)function->first_parameter != expected_first_parameter) {
+            return reject(error, REAPER_TIR_ERROR_PARAMETER, i,
+                          "function parameter ranges must be contiguous, ordered and non-overlapping");
+        }
         if (function->name == NULL || function->name[0] == '\0' ||
             find_type(module, function->return_type_id) == NULL ||
             find_span(&module->source_map, function->span_id) == NULL ||
@@ -595,6 +600,11 @@ static int verify_functions_and_blocks(
                 }
             }
         }
+        expected_first_parameter += function->parameter_count;
+    }
+    if (expected_first_parameter != module->parameter_count) {
+        return reject(error, REAPER_TIR_ERROR_PARAMETER, expected_first_parameter,
+                      "function parameter ranges do not cover the parameter table");
     }
 
     for (size_t i = 0u; i < module->block_count; ++i) {
@@ -740,6 +750,24 @@ static int verify_values(
                               "COPY requires one earlier local value of the same type");
             }
             break;
+        case REAPER_TIR_OP_PARAMETER: {
+            const ReaperTypedIrFunction *function =
+                find_function(module, block->function_id);
+            if (function == NULL || value->lhs != REAPER_TIR_NO_ID ||
+                value->rhs != REAPER_TIR_NO_ID || value->immediate < 0 ||
+                (uint64_t)value->immediate >= function->parameter_count) {
+                return reject(error, REAPER_TIR_ERROR_VALUE, i,
+                              "PARAMETER must reference an in-range function parameter without SSA operands");
+            }
+            size_t parameter_index =
+                (size_t)function->first_parameter + (size_t)value->immediate;
+            if (parameter_index >= module->parameter_count ||
+                module->parameters[parameter_index].type_id != value->type_id) {
+                return reject(error, REAPER_TIR_ERROR_VALUE, i,
+                              "PARAMETER result type must match its declared function parameter");
+            }
+            break;
+        }
         default:
             return reject(error, REAPER_TIR_ERROR_VALUE, i,
                           "unsupported typed IR value opcode");
@@ -900,6 +928,7 @@ const char *reaper_typed_ir_opcode_name(ReaperTypedIrOpcode opcode) {
     case REAPER_TIR_OP_SUB_U32: return "sub.u32";
     case REAPER_TIR_OP_MUL_U32: return "mul.u32";
     case REAPER_TIR_OP_DIV_U32: return "div.u32";
+    case REAPER_TIR_OP_PARAMETER: return "parameter";
     default: return "invalid";
     }
 }

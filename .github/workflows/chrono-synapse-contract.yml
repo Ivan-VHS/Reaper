@@ -1,0 +1,66 @@
+name: CHRONO-SYNAPSE policy contract
+
+on:
+  pull_request:
+    paths:
+      - "applications/chrono_synapse/**"
+      - "schemas/chrono-synapse-sensor-packet.v1.schema.json"
+      - "docs/CHRONO_SYNAPSE_V1.md"
+      - ".github/workflows/chrono-synapse-contract.yml"
+  push:
+    branches: [main, "feat/**", "feature/**"]
+    paths:
+      - "applications/chrono_synapse/**"
+      - "schemas/chrono-synapse-sensor-packet.v1.schema.json"
+      - "docs/CHRONO_SYNAPSE_V1.md"
+      - ".github/workflows/chrono-synapse-contract.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  policy-reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Validate CHRONO-SYNAPSE Reaper sources
+        run: |
+          set -euo pipefail
+          python -m reaper --check applications/chrono_synapse/domain.rpr
+          python -m reaper --check applications/chrono_synapse/main.rpr
+          python -m reaper --check applications/chrono_synapse/checks.rpr
+      - name: Execute consent and capability policy fixtures
+        run: |
+          set -euo pipefail
+          python -m reaper applications/chrono_synapse/checks.rpr | tee chrono-policy-reference.txt
+          grep -qx "PASS chrono.local_consent" chrono-policy-reference.txt
+          grep -qx "PASS chrono.default_off" chrono-policy-reference.txt
+          grep -qx "PASS chrono.no_global_hooks" chrono-policy-reference.txt
+          grep -qx "PASS chrono.no_content" chrono-policy-reference.txt
+          grep -qx "PASS chrono.peer_replay_gate" chrono-policy-reference.txt
+          grep -qx "PASS chrono.audio_rt_allocation_gate" chrono-policy-reference.txt
+      - name: Execute policy fixtures on the bytecode VM
+        run: |
+          set -euo pipefail
+          python -m reaper --engine vm applications/chrono_synapse/checks.rpr | tee chrono-policy-vm.txt
+          grep -qx "PASS chrono.local_consent" chrono-policy-vm.txt
+          grep -qx "PASS chrono.default_off" chrono-policy-vm.txt
+          grep -qx "PASS chrono.no_global_hooks" chrono-policy-vm.txt
+          grep -qx "PASS chrono.no_content" chrono-policy-vm.txt
+          grep -qx "PASS chrono.peer_replay_gate" chrono-policy-vm.txt
+          grep -qx "PASS chrono.audio_rt_allocation_gate" chrono-policy-vm.txt
+      - name: Validate versioned JSON contracts
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          json.loads(Path("applications/chrono_synapse/application.contract.json").read_text(encoding="utf-8"))
+          packet = json.loads(Path("schemas/chrono-synapse-sensor-packet.v1.schema.json").read_text(encoding="utf-8"))
+          assert packet["additionalProperties"] is False
+          assert packet["properties"]["entropy_q15"]["maximum"] == 32768
+          print("CHRONO_SYNAPSE_JSON_CONTRACTS:PASS")
+          PY
