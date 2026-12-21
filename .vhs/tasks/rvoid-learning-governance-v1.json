@@ -1,0 +1,13 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "rvoid-learning-governance-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "reaper",
+    "c"
+  ],
+  "rationale": "Reaper owns the RVoid learning-governance policy and executable data/evaluation contracts; C17 provides the mandatory checked Q16.16 implementation anchor and regression-tested native primitive."
+}

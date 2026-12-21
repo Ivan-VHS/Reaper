@@ -32,6 +32,21 @@ class ExpressiveLanguageTests(unittest.TestCase):
         """
         self.assert_both_engines(source, ["large=42", "small=3", "error=offline"])
 
+    def test_option_variants_and_capitalized_constructors(self) -> None:
+        source = """
+        craft unwrap_or(value) {
+            match value {
+                case Some(payload) { yield payload }
+                case None { yield "empty" }
+            }
+        }
+        emit unwrap_or(Some("present"))
+        emit unwrap_or(None())
+        emit unwrap_or(some("lowercase"))
+        emit unwrap_or(none())
+        """
+        self.assert_both_engines(source, ["present", "empty", "lowercase", "empty"])
+
     def test_match_list_and_map_destructuring(self) -> None:
         source = """
         match [7, 9] {

@@ -1,0 +1,41 @@
+name: Reaper ecosystem migration inventory
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - "migration/reaper-ecosystem-3045.rpr"
+      - "migration/reaper-ecosystem-3045.inventory.v1.json"
+      - "reaper/**"
+      - ".github/workflows/reaper-ecosystem-migration-inventory.yml"
+  pull_request:
+    paths:
+      - "migration/reaper-ecosystem-3045.rpr"
+      - "migration/reaper-ecosystem-3045.inventory.v1.json"
+      - "reaper/**"
+      - ".github/workflows/reaper-ecosystem-migration-inventory.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify-inventory:
+    name: Verify 3,045-file Reaper inventory
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Reaper bootstrap package
+        run: python -m pip install -e .
+      - name: Check migration ledger syntax and semantics
+        run: python -m reaper --check migration/reaper-ecosystem-3045.rpr
+      - name: Execute migration ledger on tree-walk runtime
+        run: |
+          python -m reaper migration/reaper-ecosystem-3045.rpr | tee migration-ledger-treewalk.txt
+          grep -qx "REAPER_ECOSYSTEM_3045_INVENTORY:PASS" migration-ledger-treewalk.txt
+      - name: Execute migration ledger on bytecode VM
+        run: |
+          python -m reaper --engine vm migration/reaper-ecosystem-3045.rpr | tee migration-ledger-vm.txt
+          grep -qx "REAPER_ECOSYSTEM_3045_INVENTORY:PASS" migration-ledger-vm.txt

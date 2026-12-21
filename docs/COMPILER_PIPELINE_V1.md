@@ -1,8 +1,8 @@
 # Reaper compiler pipeline v1
 
-**Status:** experimental; CFG/C17 release-candidate increment in active PR, not a stable release  
-**Entry points:** selfhost/compiler.rpr — exported compile_source(source, source_id) and compile_c17(source, source_id)  
-**Conformance fixture:** `selfhost/compiler_pipeline.rpr`
+**Status:** experimental; self-hosted execution-kernel increment, not a stable release  
+**Entry points:** `selfhost/compiler.rpr`, `selfhost/execution_kernel.rpr`  
+**Conformance fixtures:** `selfhost/compiler_pipeline.rpr`, `selfhost/execution_kernel_tests.rpr`, `selfhost/execution_kernel_v2_tests.rpr`, `selfhost/execution_kernel_native_smoke_v2.rpr`
 
 This implementation connects existing Reaper-written frontend, Typed AST, IR-verifier and optimizer modules into one deterministic compile operation. It is a deliberately bounded vertical slice, not a claim that every Reaper language feature or target backend is complete.
 
@@ -21,8 +21,10 @@ This implementation connects existing Reaper-written frontend, Typed AST, IR-ver
   -> IR verification
   -> constant folding + dead-code elimination
   -> IR verification
-  -> multi-block CFG projection
-  -> verified host C17 source emission (explicit opt-in)
+  -> multi-block verified CFG
+       -> Reaper-authored IR VM (`vm_core.rpr` + `runtime_core.rpr`)
+       -> Reaper-authored x86-64 System V GAS assembly (`native_backend_core.rpr`)
+       -> verified host C17 source emission (explicit opt-in)
 ```
 
 The pipeline is implemented in Reaper source. The existing lexer, parser, Typed AST validator, IR verifier and optimizer were split into reusable core modules; their original self-check fixtures remain as small import-based wrappers.
@@ -39,12 +41,17 @@ The current end-to-end compiler accepts:
 - text, boolean and unit literals as values;
 - integer +, -, *, // and % expressions;
 - scalar comparisons ==, !=, <, <=, >, >= over same-type i64 or bool operands;
-- when/otherwise and loop while control flow;
+- `when`/`otherwise` and `loop while` control flow;
+- `break` and `continue` inside `loop while` and `each`, lowered to explicit CFG jumps;
+- `each item in [i64, ...]` over homogeneous fixed `Array<i64>` literals;
+- `match` over `i64`/`bool` subjects with scalar literal `case` arms and optional final `otherwise`;
+- `defer { ... }` blocks executed in LIFO order on lexical block exit, function `yield`, `break` and `continue`;
+- top-level `craft` functions with up to six `i64` parameters, direct statically resolved calls, recursion and `i64` `yield` results;
 - expression statements, whose unused pure results can be eliminated.
 
 Names resolve in declaration order. Declarations inside a conditional or loop block are local to that block and do not escape it; shadowing an existing name is currently rejected. Binding types are inferred from their initializer. Assignment requires a mutable binding and an exact type match; there are no implicit numeric conversions in this slice.
 
-The parser recognizes a wider grammar than this compiler backend. Syntax such as functions, calls, lists, conditionals, loops, imports and exports is rejected by semantic lowering with an explicit unsupported-feature diagnostic. `yield` is rejected at module scope because the language only permits it inside `craft` functions, and function lowering is not part of this pipeline slice. Decimal literals are also rejected for this backend. A recognized token or parsed AST node does not imply executable compiler support.
+This is an experimental execution slice, not the full language. Imports/exports, `each` over runtime collections or ranges, dynamic calls, indirect/function-value calls, aggregate values other than fixed `Array<i64>`, text operations, closures, variadic functions and more than six function parameters remain unsupported. `match` patterns are scalar literals only; guards, ranges, destructuring and value-producing match expressions are not implemented. `defer` bodies cannot themselves `yield`, `break` or `continue`. Function parameters and return values are `i64`; every function must statically yield on all recognized paths. Decimal literals remain outside this native compiler slice. A recognized token or parsed AST node does not imply support by every backend.
 
 ## Stage contracts
 
@@ -55,9 +62,9 @@ The parser recognizes a wider grammar than this compiler backend. Syntax such as
 | Semantic model | Ordered symbol table; branch/loop-local declarations, duplicate, unresolved, immutable-write, condition and assignment-type checks |
 | Typed AST | `reaper.typed-ast.v1`; every emitted name has a binding ID, every node has a type, effects and a bounded span |
 | HIR | `reaper.hir.v1`; typed source-level tree, preserving node identity and source spans |
-| MIR | `reaper.ir.v1`; verified basic block with typed instructions and explicit terminator |
-| CFG | `reaper.cfg.v1`; block-to-successor projection from the verified MIR |
-| Optimization | Constant folding and conservative liveness-based DCE remain enabled for the one-block SSA-like subset. Multi-block CFG currently takes a verified identity pass; branch-sensitive folding/DCE is withheld until dataflow and dominance are implemented. |
+| MIR | `reaper.ir.v1`; verified multi-block module with typed instructions, explicit terminators and optional function table `[name, parameter_binding_ids, entry_block_id, result_type]` |
+| CFG | `reaper.cfg.v1`; block-to-successor projection from the verified MIR, including loop-control edges |
+| Optimization | Constant folding/DCE remain enabled for the one-block SSA-like subset. Multi-block CFG and function modules take a verified identity pass; branch-sensitive folding/DCE is withheld until dataflow and dominance are implemented. |
 
 The straight-line lowering emits uniquely named temporaries and retains the existing linear optimizer. CFG lowering uses explicit memory slots for mutable bindings and block-local temporaries; control-flow edges are explicit and verified, so no implicit phi nodes are introduced. The verifier checks unique slots, slot references, local def-use ordering and successor existence. Full dominance proofs, branch-sensitive SSA construction and phi elimination are still not implemented.
 
@@ -65,7 +72,7 @@ Source spans in this bootstrap slice use code-point offsets, matching the curren
 
 ## Diagnostics
 
-The entry point returns `["OK", pipeline]` or a structured error beginning with `["ERR", code, message, line, column]`.
+The compiler entry point returns `["OK", pipeline]` or a structured error beginning with `["ERR", code, message, line, column]`.
 
 | Code | Meaning |
 |---|---|
@@ -74,12 +81,16 @@ The entry point returns `["OK", pipeline]` or a structured error beginning with 
 | `RPR-E2001` | Parser error |
 | `RPR-E3101`–`RPR-E3107` | Name, declaration, mutability, type, feature or integer-literal error |
 | `RPR-E3108` | `yield` used at module scope; function lowering is not supported yet |
+| `RPR-E3112` | `break` or `continue` used outside a loop or from inside a deferred cleanup body |
+| `RPR-E3120`–`RPR-E3129` | Array/each, statically resolved call and scalar match semantic errors |
+| `RPR-E3130`–`RPR-E3134` | Craft function declaration, parameter and guaranteed-return errors |
+| `RPR-E4107` | Loop-control node reached CFG lowering without an active loop |
 | `RPR-E3199` | Internal Typed AST construction/validation failure |
 | `RPR-E4101`–`RPR-E4105` | Typed AST to MIR lowering or MIR verification failure |
 | `RPR-E4201` / `RPR-E4202` | Optimizer input/output verification failure |
 | `RPR-E4301` | CFG projection failure |
 
-The pipeline is bounded to one million source code points. The lexer retains its own token/source limits. Linear optimization is finite; multi-block optimization is currently an identity pass that preserves verified CFG topology. C17 source output is bounded to 4 MiB.
+The pipeline is bounded to one million source code points. The lexer retains its own token/source limits. Linear optimization is finite; multi-block optimization is currently an identity pass that preserves verified CFG topology. C17 source and native assembly output are each bounded to 4 MiB.
 
 ## Result layout
 
@@ -99,10 +110,10 @@ On success, the second result item is a versioned array:
 | 9 | Optimization counts: `[before, after, folded, removed]` |
 | 10 | Semantic symbol table: `[binding_id, name, inferred_type, mutable]` |
 
-compile_source constructs and verifies IR. compile_c17 returns the versioned reaper.c17-artifact.v1 envelope containing source identity, verified IR, generated C17 source, CFG and optimization counts. The C17 emitter generates source only; the selected host C compiler performs machine-code generation and supplies the process ABI.
+compile_source constructs and verifies IR. For function-bearing modules the `reaper.ir.v1` envelope has a fifth function-table field; function entries refer to blocks in the same module. The Reaper-written `kernel_run` entry passes verified optimized IR to `vm_execute`, which returns `reaper.vm-result.v2`. `kernel_emit_native` passes that same IR to `native_emit`, which returns `reaper.native-assembly.v2` GAS text for x86-64 System V ELF. Both native and C17 emitters return source artifacts; a host C compiler or assembler/linker still creates the executable.
 
 ## Explicitly not implemented
 
-This increment adds no instruction selection, target machine IR, register allocation, spilling, x86_64/ARM64/RISC-V encoding, ELF/PE/Mach-O/COFF writers, relocations, symbol resolution, static/dynamic linking, executable loading or target runtime ABI. Generated C17 is compiled by a host toolchain; that is not Reaper-native machine-code generation or proof of cross-target ABI conformance. The C17 emitter currently accepts only i64/bool constants, scalar arithmetic/comparisons, slots, branches, loops and integer/bool emit; text emission and aggregates fail closed.
+The Reaper-authored VM executes verified scalar CFGs, inline fixed `Array<i64>` values, bounds-checked array reads, function frames and recursive direct calls. The x86-64 System V backend emits corresponding assembly for those same IR operations, with stack-resident values, up to six `i64` register arguments, function prologues/returns, array backing cells and bounds traps. The backend is a source emitter, not a native object writer: register allocation, relocations, symbol tables, ELF/PE/Mach-O/COFF writers, linking and loading, DAK DABI64, Windows x64 and other architectures are not implemented. The C17 emitter remains a separate bounded backend and is not the lowering path for the new v2 VM/native slices. Text values and general aggregates remain unsupported.
 
-The next compiler gates are: canonical UTF-8 byte spans and source maps; functions, parameters, calls and broader lexical scopes; dominance and branch-sensitive SSA/phi; effect-aware CFG optimization; typed target-independent machine IR; and native object emission/linking/loading behind independently qualified ABI contracts.
+The next compiler gates are: canonical UTF-8 byte spans and source maps; richer function signatures, function values, indirect calls and closures; general collections and aggregate ABI rules; dominance and branch-sensitive SSA/phi; effect-aware CFG optimization; typed target-independent machine IR; register allocation; and native object emission/linking/loading behind independently qualified ABI contracts.
