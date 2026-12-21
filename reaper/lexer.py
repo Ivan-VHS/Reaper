@@ -32,6 +32,7 @@ KEYWORDS = {
     "make", "vary", "morph", "reg", "change", "craft", "scenario", "yield", "emit", "when",
     "otherwise", "each", "in", "loop", "while", "continue", "true", "false",
     "nothing", "and", "or", "not", "import", "export", "as",
+    "attempt", "recover", "finally", "throw",
 }
 
 # Exact Russian spellings map to canonical REAPER keyword spellings.
@@ -83,8 +84,8 @@ class Token:
 class Lexer:
     """Convert source text into a profile-aware, position-aware token stream."""
 
-    _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", ".."}
-    _ONE_CHAR = set("+-*/%<>(){}[],;>")
+    _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", "..", "+-", "--", "=+"}
+    _ONE_CHAR = set("+-*/%<>(){}[],;.")
     _GLYPH_CHARS = frozenset(GLYPH_ALPHABET)
 
     def __init__(self, source: str, filename: str = "<memory>", syntax: str | None = None) -> None:
@@ -307,10 +308,20 @@ class Lexer:
         byte_start = self.byte_index
         while self._peek().isdigit():
             self._advance()
+            if self.index - start > MAX_NUMERIC_LITERAL_CHARS:
+                raise LexError(
+                    f"{self.filename}:{start_line}:{start_column}: numeric literal exceeds "
+                    f"the {MAX_NUMERIC_LITERAL_CHARS}-character limit"
+                )
         if self._peek() == "." and self._peek(1).isascii() and self._peek(1).isdigit():
             self._advance()
             while self._peek().isdigit():
                 self._advance()
+                if self.index - start > MAX_NUMERIC_LITERAL_CHARS:
+                    raise LexError(
+                        f"{self.filename}:{start_line}:{start_column}: numeric literal exceeds "
+                        f"the {MAX_NUMERIC_LITERAL_CHARS}-character limit"
+                    )
         self._append_token(Token(
             "NUMBER", self.source[start:self.index], start_line, start_column,
             self._span(start, byte_start, start_line, start_column),
@@ -369,10 +380,30 @@ class Lexer:
             self._span(start, byte_start, start_line, start_column),
         ))
 
+    def _is_function_return_arrow(self) -> bool:
+        """Distinguish a craft return-type arrow from the flow-first arrow."""
+        if not self.tokens or self.tokens[-1].kind != ")":
+            return False
+        for token in reversed(self.tokens):
+            if token.kind in {"{", "}", ";"}:
+                return False
+            if token.kind == "CRAFT":
+                return True
+        return False
+
     def _operator_or_punctuation(self) -> None:
         start_line, start_column = self.line, self.column
         start, byte_start = self.index, self.byte_index
         triplet = self.source[self.index:self.index + 3]
+        # ZDMO's allocation sigil is a real executable token, not a catalog glyph.
+        if triplet == "=$=":
+            for _ in range(3):
+                self._advance()
+            self._append_token(Token(
+                "=$=", triplet, start_line, start_column,
+                self._span(start, byte_start, start_line, start_column),
+            ))
+            return
         # A catalogue lexeme must not swallow adjacent delimiters that close
         # a currently open list, call, or block (for example, []] or ]]]).
         if token_is_reserved(triplet) and self._triplet_is_balanced_delimiters(triplet):
@@ -385,6 +416,15 @@ class Lexer:
             return
 
         pair = self._peek() + self._peek(1)
+        if pair == "->" and self._is_function_return_arrow():
+            self._advance()
+            self._advance()
+            self._append_token(Token(
+                "->", "->", start_line, start_column,
+                self._span(start, byte_start, start_line, start_column),
+            ))
+            return
+
         if pair in {"->", "|>"}:
             mode, _locale = self._profile_at(self.index)
             line_start = self.source.rfind("\n", 0, self.index) + 1
