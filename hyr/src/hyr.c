@@ -16,6 +16,7 @@ HyrStatus hyr_world_init(HyrWorld *w, uint64_t world_id, uint32_t hz) {
     memset(w, 0, sizeof(*w));
     w->world_id = world_id; w->tick_hz = hz;
     for (size_t i=0; i<HYR_MAX_ENTITIES; ++i) w->entities[i].generation=1u;
+    for (size_t i=0; i<HYR_MAX_TEXTURES; ++i) w->textures[i].generation=1u;
     return HYR_OK;
 }
 HyrStatus hyr_entity_create(HyrWorld *w, HyrHandle *out) {
@@ -56,6 +57,8 @@ HyrStatus hyr_body_set(HyrWorld *w,HyrHandle h,HyrBody b) {
 HyrStatus hyr_sprite_set(HyrWorld *w,HyrHandle h,HyrSprite s) {
     HyrEntity *e=resolve(w,h); if (!e) return HYR_STALE;
     if (s.width<=0 || s.height<=0 || s.width>16384 || s.height>16384) return HYR_INVALID;
+    s.texture_index=0u; s.texture_generation=0u;
+    s.source_x=0u; s.source_y=0u; s.source_width=0u; s.source_height=0u;
     e->sprite=s; e->flags|=F_SPRITE; return HYR_OK;
 }
 
@@ -92,11 +95,28 @@ HyrStatus hyr_world_state_hash(const HyrWorld *w, uint64_t *out_hash) {
         return HYR_INVALID;
     }
 
-    hash_u32(&hash, UINT32_C(1)); /* Hash schema version. */
+    hash_u32(&hash, UINT32_C(2)); /* Hash schema version. */
     hash_u64(&hash, w->world_id);
     hash_u32(&hash, w->tick_hz);
     hash_u64(&hash, w->tick);
     hash_u64(&hash, w->accumulator);
+
+    for (i = 0u; i < HYR_MAX_TEXTURES; ++i) {
+        const HyrTextureSlot *slot = &w->textures[i];
+        if (slot->active > 2u || (slot->active == 1u &&
+            (slot->pixels == NULL || slot->generation == 0u ||
+             slot->width == 0u || slot->height == 0u ||
+             slot->pitch_pixels < slot->width))) {
+            return HYR_INVALID;
+        }
+        hash_u32(&hash, (uint32_t)i);
+        hash_u32(&hash, slot->generation);
+        hash_u32(&hash, slot->active);
+        hash_u32(&hash, slot->width);
+        hash_u32(&hash, slot->height);
+        hash_u32(&hash, slot->pitch_pixels);
+        hash_u64(&hash, slot->content_hash);
+    }
 
     for (i = 0u; i < HYR_MAX_ENTITIES; ++i) {
         const HyrEntity *e = &w->entities[i];
@@ -130,6 +150,26 @@ HyrStatus hyr_world_state_hash(const HyrWorld *w, uint64_t *out_hash) {
         hash_u32(&hash, (uint32_t)e->sprite.width);
         hash_u32(&hash, (uint32_t)e->sprite.height);
         hash_u32(&hash, (uint32_t)e->sprite.layer);
+        hash_u32(&hash, e->sprite.texture_index);
+        hash_u32(&hash, e->sprite.texture_generation);
+        hash_u32(&hash, e->sprite.source_x);
+        hash_u32(&hash, e->sprite.source_y);
+        hash_u32(&hash, e->sprite.source_width);
+        hash_u32(&hash, e->sprite.source_height);
+        if (e->active == 1u && (e->flags & UINT32_C(8)) != 0u &&
+            e->sprite.texture_generation != 0u) {
+            const HyrSprite *sprite = &e->sprite;
+            const HyrTextureSlot *texture;
+            if (sprite->texture_index >= HYR_MAX_TEXTURES) return HYR_INVALID;
+            texture = &w->textures[sprite->texture_index];
+            if (texture->active != 1u || texture->generation != sprite->texture_generation ||
+                sprite->source_width == 0u || sprite->source_height == 0u ||
+                sprite->source_x > texture->width || sprite->source_y > texture->height ||
+                sprite->source_width > texture->width - sprite->source_x ||
+                sprite->source_height > texture->height - sprite->source_y) {
+                return HYR_INVALID;
+            }
+        }
     }
 
     *out_hash = hash;
@@ -158,15 +198,25 @@ static HyrStatus tick(HyrWorld *w) {
     ++w->tick; return HYR_OK;
 }
 HyrStatus hyr_advance(HyrWorld *w,uint64_t ns,uint32_t max_steps,HyrReport *out) {
-    if(!w || !w->tick_hz || !out || !max_steps || max_steps>64u || ns>UINT64_C(250000000)) return HYR_INVALID;
+    HyrWorld staged;
+    if(!w || !w->world_id || !w->tick_hz || w->tick_hz>1000u || !out ||
+       !max_steps || max_steps>64u || ns>UINT64_C(250000000)) return HYR_INVALID;
+    if(w->accumulator>UINT64_C(64000000000)) return HYR_INVALID;
     if(ns>UINT64_MAX/w->tick_hz) return HYR_OVERFLOW;
     uint64_t add=ns*w->tick_hz, max=(uint64_t)64u*TICK_UNITS;
-    if(w->accumulator>max || add>max-w->accumulator) return HYR_CAPACITY;
-    w->accumulator+=add; uint32_t steps=0;
-    while(w->accumulator>=TICK_UNITS && steps<max_steps) {
-        HyrStatus s=tick(w); if(s!=HYR_OK) return s;
-        w->accumulator-=TICK_UNITS; ++steps;
+    if(add>max-w->accumulator) return HYR_CAPACITY;
+
+    /* Commit the frame only after every fixed tick in this call succeeds. */
+    staged=*w;
+    staged.accumulator+=add;
+    uint32_t steps=0u;
+    while(staged.accumulator>=TICK_UNITS && steps<max_steps) {
+        HyrStatus status=tick(&staged);
+        if(status!=HYR_OK) return status;
+        staged.accumulator-=TICK_UNITS;
+        ++steps;
     }
+    *w=staged;
     *out=(HyrReport){steps,w->tick,w->accumulator/TICK_UNITS};
     return HYR_OK;
 }
