@@ -5,6 +5,7 @@
 #include "hyr/hyr_scene.h"
 
 #include <assert.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -183,6 +184,57 @@ static void test_scene_save_load_and_editor_history(void) {
     assert(source_hash == destination_hash);
 }
 
+static void test_network_packet_round_trip_and_rejection(void) {
+    HyrNetInputFrame source[3] = {
+        {10u, 1u, 0u, 0x10u, INT16_MIN, INT16_MAX},
+        {10u, 1u, 1u, 0x20u, 1234, -2345},
+        {11u, 2u, 0u, 0x40u, -300, 900}
+    };
+    HyrNetInputFrame decoded[3];
+    HyrNetInputFrame untouched[3] = {
+        {99u, 99u, 7u, 99u, 99, 99},
+        {99u, 99u, 7u, 99u, 99, 99},
+        {99u, 99u, 7u, 99u, 99, 99}
+    };
+    uint8_t packet[HYR_NET_PACKET_MAX_BYTES];
+    size_t required = 0u;
+    size_t count = 0u;
+    HyrNetPacketInfo info;
+
+    assert(hyr_net_input_packet_encode(
+        77u, 5u, source, 3u, packet, sizeof(packet), &required) == HYR_OK);
+    assert(required == HYR_NET_PACKET_HEADER_BYTES +
+        3u * HYR_NET_PACKET_FRAME_BYTES + HYR_NET_PACKET_TRAILER_BYTES);
+    assert(hyr_net_input_packet_decode(
+        packet, required, 77u, decoded, 3u, &count, &info) == HYR_OK);
+    assert(count == 3u && info.session_id == 77u &&
+        info.packet_sequence == 5u && info.frame_count == 3u);
+    assert(decoded[0].tick == 10u && decoded[0].player_id == 0u);
+    assert(decoded[0].axis_x == INT16_MIN && decoded[0].axis_y == INT16_MAX);
+    assert(decoded[1].buttons == 0x20u && decoded[1].axis_x == 1234);
+    assert(decoded[2].tick == 11u && decoded[2].sequence == 2u);
+
+    count = 0u;
+    assert(hyr_net_input_packet_decode(
+        packet, required, 77u, untouched, 2u, &count, &info) == HYR_BUFFER_SMALL);
+    assert(count == 3u && untouched[0].tick == 99u);
+    assert(hyr_net_input_packet_decode(
+        packet, required, 78u, decoded, 3u, &count, &info) == HYR_STALE);
+
+    packet[HYR_NET_PACKET_HEADER_BYTES + 3u] ^= 0x01u;
+    assert(hyr_net_input_packet_decode(
+        packet, required, 77u, decoded, 3u, &count, &info) == HYR_INVALID);
+
+    {
+        HyrNetInputFrame unsorted[2] = {
+            {11u, 1u, 0u, 0u, 0, 0},
+            {10u, 2u, 1u, 0u, 0, 0}
+        };
+        assert(hyr_net_input_packet_encode(
+            77u, 6u, unsorted, 2u, packet, sizeof(packet), &required) == HYR_INVALID);
+    }
+}
+
 static void test_rollback_snapshots_and_network_input_timeline(void) {
     HyrWorld world;
     HyrHandle entity;
@@ -239,6 +291,7 @@ int main(void) {
     test_audio_mixer_and_voice_generations();
     test_scene_save_load_and_editor_history();
     test_rollback_snapshots_and_network_input_timeline();
+    test_network_packet_round_trip_and_rejection();
     puts("HYR physics/audio/scene/rollback tests: PASS");
     return 0;
 }

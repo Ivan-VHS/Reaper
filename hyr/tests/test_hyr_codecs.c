@@ -2,6 +2,7 @@
 
 #include <assert.h>
 #include <stdio.h>
+#include <stdint.h>
 #include <jpeglib.h>
 #include <png.h>
 #include <stdlib.h>
@@ -52,6 +53,7 @@ int main(void) {
     uint8_t png_bytes[256];
     uint8_t output[4] = {0u};
     HyrDecodedImageInfo info;
+    uint32_t argb_pixel = UINT32_C(0x12345678);
     size_t png_size;
     uint8_t *jpeg_bytes = NULL;
     size_t jpeg_size;
@@ -77,6 +79,15 @@ int main(void) {
     assert(hyr_image_decode_rgba8(
         HYR_IMAGE_WEBP, webp_bytes, webp_size, output, sizeof(output), &info) == HYR_OK);
     assert(memcmp(output, rgba, sizeof(rgba)) == 0);
+    assert(hyr_rgba8_to_argb8888(
+        output, sizeof(output), 1u, 1u, 4u,
+        &argb_pixel, sizeof(argb_pixel), 1u) == HYR_OK);
+    assert(argb_pixel == UINT32_C(0xfff02040));
+    argb_pixel = UINT32_C(0x12345678);
+    assert(hyr_rgba8_to_argb8888(
+        output, sizeof(output), 1u, 1u, 4u,
+        &argb_pixel, 0u, 1u) == HYR_BUFFER_SMALL);
+    assert(argb_pixel == UINT32_C(0x12345678));
     WebPFree(webp_bytes);
 
     memset(output, 0x5a, sizeof(output));
