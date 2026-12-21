@@ -1,0 +1,12 @@
+# Repository event text and files are untrusted external data.
+craft chatgpt_untrusted_inputs() {
+    yield ["issue_title", "issue_body", "pull_request_title", "pull_request_body", "comment_body", "branch_name", "commit_message", "repository_file_text", "workflow_log"]
+}
+
+craft chatgpt_minimum_context_fields() {
+    yield ["repository", "event_name", "event_action", "issue_or_pull_request_number", "title", "bounded_body_excerpt", "head_branch", "base_branch"]
+}
+
+craft chatgpt_private_data_never_send() {
+    yield ["secrets", "environment_values", "tokens", "private_keys", "cookies", "credential_files", "unrelated_repository_contents"]
+}

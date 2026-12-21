@@ -91,14 +91,14 @@ Run the Reaper front-end with `python -m reaper examples/apps/content_foundry.rp
 | `font` | CSS fallback stacks, local @font-face manifests and Unicode coverage ranges |
 | `svg` | Escaped SVG primitives for icons and simple illustrations |
 | `raster` | Deterministic procedural RGB PNG textures (solid, gradient, checker, stripes and noise) |
-| `audio` | Short 16-bit PCM WAV UI signals and SFX |
+| `audio` | No local renderer: route metadata identifies VentuSample as the exclusive audio owner |
 | `video` | FFmpeg argument-vector recipe with explicit approval; it is not executed |
 | `text` | Markdown, CSV, deterministic sample records, placeholder copy and caller-supplied dictionary substitutions |
 | `neural` | Local model-runtime discovery and explicit invocation-plan generation for Ollama/llama.cpp/ComfyUI tools |
 
-All built-in generation is standard-library-only, deterministic when a seed is supplied, and offline. Generated binary payloads are returned as base64 in the JSON result. The tool inventory only resolves executables on PATH; it does not probe versions, launch applications, download model weights, call hosted inference APIs, open sockets or modify source files.
+All built-in non-audio generation is standard-library-only, deterministic when a seed is supplied, and offline. Generated binary payloads are returned as base64 in the JSON result. Audio tools may appear in the PATH-only external tool inventory, but Reaper does not generate, process or dispatch audio. Audio requirements belong to VentuSample. The inventory does not probe versions, launch applications, download model weights, call hosted inference APIs, open sockets or modify source files.
 
-This is a practical content-production layer, not a claim that Reaper replaces a full interactive font editor, photo-retouching workstation, multi-track DAW, NLE, screen recorder or neural inference engine. Font binary compilation, advanced photo editing, full video rendering and actual model inference remain delegated to explicitly installed local tools and require a user-controlled host integration. Native C17 parity is not claimed; the application runs through the Python reference-runtime `app_run` service.
+This is a practical non-audio content-production layer, not a claim that Reaper replaces a full interactive font editor, photo-retouching workstation, multi-track DAW, NLE, screen recorder or neural inference engine. Audio is routed to VentuSample as domain owner; the Content Foundry audio renderer has been removed. Font binary compilation, advanced photo editing, full video rendering and actual model inference remain delegated to explicitly installed local tools and require a user-controlled host integration. Native C17 parity is not claimed; the application runs through the Python reference-runtime `app_run` service.
 
 
 ## Application Forge: requirement-to-evidence engineering

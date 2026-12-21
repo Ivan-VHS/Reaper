@@ -1,4 +1,4 @@
-# Reaper — Complete Product System
+# Product System
 
 ## Product identity and main application
 

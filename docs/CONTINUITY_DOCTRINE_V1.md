@@ -198,7 +198,7 @@ Keep device and driver-package inspection read-only. Treat package files, archiv
 ### VentuSample
 Keep audio generation deterministic and offline unless a separate real-time architecture is designed and verified. Preserve the C11/C++20 implementation boundary; do not add Python implementation or Python helper tooling. Validate PCM dimensions, sample counts, channel counts, sample rates, buffer bounds and DSP graph limits before allocation or rendering. Audio modules belong here, not in unrelated repositories.
 
-### Duck operating-system repository
+### DAK operating-system repository
 Keep kernel, boot chain, host tools, user-space services and desktop surfaces separate. Gate privileged operations through explicit capabilities. Define lifecycle and checked arithmetic for memory, IPC, storage, packages and drivers. Host simulations and browser surfaces are not evidence of kernel or hardware execution. Qualify every boot claim by exact image, firmware, architecture and tested path.
 
 ### Kaskad

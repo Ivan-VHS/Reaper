@@ -18,9 +18,9 @@ The registry is **not** a claim that all thirteen mechanisms are implemented. It
 
 The previous `core.*` names were proposal labels, not established Reaper exports. A repository search found no existing public symbols using those exact names, so this registry adopts the selected names directly. No compatibility aliases are needed for this proposal. Existing C symbols, DABI64 fields, capability bits and typed-registry keys remain unchanged.
 
-The naming review follows [Infernal Style](INFERNAL_NAMING_STANDARD.md): domain accuracy outranks visual novelty. The Infernal alternatives below are recorded but not selected where they add ornament rather than a real contract.
+The naming review follows the [Ivan-VHS Naming Standard v1](IVAN_VHS_NAMING_STANDARD_V1.md): domain accuracy outranks portfolio styling. The Ivan-VHS-branded alternatives below are recorded but not selected where they add a prefix without clarifying a shared contract.
 
-| Source ID | Previous name | A — Minimalist | B — Infernal alternative | C — Domain name | Selected |
+| Source ID | Previous name | A — Minimalist | B — Ivan-VHS portfolio alternative | C — Domain name | Selected |
 |---|---|---|---|---|---|
 | EXT-01 | `core.region` | `mem.arena` | `memory.region_pact` | `memory.arena` | **`memory.arena`** |
 | EXT-02 | `core.borrow` | `mem.life` | `memory.borrow_lease` | `memory.lifetime` | **`memory.lifetime`** |

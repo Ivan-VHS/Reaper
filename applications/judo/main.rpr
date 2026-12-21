@@ -1,13 +1,19 @@
 # Judo — permission review, capability-change proposals and security posture report.
 import "domain.rpr" as judo
+import "experience.rpr" as flow
 
 make score := 62
 make band := judo["risk_band"](score)
 make permission := judo["permission_decision"](true, true, false, false)
 make finding := judo["finding_label"](false, false)
+make exception := flow["exception_state"](true, true, false, false)
+make trust := flow["trust_decision"](true, true, true, false)
+make remediation := flow["remediation_readiness"](true, true, true, false)
 
 emit "Judo — permission and security review"
 emit "Open findings: 3 | risk: " ++ text(score) ++ " (" ++ band ++ ")"
 emit "Capability filesystem.read: " ++ permission
 emit "Finding JUDO-CAP-001: " ++ finding
+emit "Exception: " ++ exception ++ " | trust: " ++ trust
+emit "Remediation plan: " ++ remediation
 emit "Judo reports and recommends; it does not grant privileges or remediate silently"
