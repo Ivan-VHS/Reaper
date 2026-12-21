@@ -11,7 +11,9 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
+from .fixed_width import FIXED_INTEGER_RANGES, fixed_integer_fits, is_fixed_integer_type
 from .parser import Node, parse
+from .shellfish_taxonomy import SHELLFISH_FUNCTION_NAMES
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,6 +110,7 @@ _BUILTINS: dict[str, tuple[int, int | None, str]] = {
     "say": (1, None, "Nothing"),
     "ask": (1, 1, "Text"),
     "assert": (1, 2, "Nothing"),
+    "mood_of": (1, 1, "Map"),
 }
 
 _VALID_OPCODES = {
@@ -165,6 +168,8 @@ class TypeChecker:
             return left
         if left == "Any" or right == "Any":
             return "Any"
+        if is_fixed_integer_type(left) or is_fixed_integer_type(right):
+            return "Any"
         if {left, right} <= {"Integer", "Number"}:
             return "Number"
         if left.startswith("List[") and right.startswith("List["):
@@ -184,11 +189,38 @@ class TypeChecker:
         if create_scope:
             self.scopes.pop()
 
+    @staticmethod
+    def _integer_literal(node: Node) -> int | None:
+        if node.kind == "literal" and type(node.value) is int:
+            return node.value
+        if node.kind == "unary" and node.value == "-" and len(node.children or []) == 1:
+            value = TypeChecker._integer_literal((node.children or [])[0])
+            return -value if value is not None else None
+        return None
+
     def _statement(self, node: Node) -> None:
         children = node.children or []
         if node.kind == "declare":
-            name, mutable = node.value
+            name, mutable = node.value[:2]
+            declared_type = node.value[2] if len(node.value) > 2 else None
             value_type = self._infer(children[0])
+            if declared_type is not None:
+                if not is_fixed_integer_type(declared_type):
+                    self._error(node, "fixed-type-unsupported", f"unsupported fixed-width integer type '{declared_type}'")
+                else:
+                    literal = self._integer_literal(children[0])
+                    if literal is not None:
+                        if fixed_integer_fits(literal, declared_type):
+                            value_type = declared_type
+                        else:
+                            self._error(node, "fixed-type-range", f"integer literal is outside the {declared_type} range")
+                            value_type = declared_type
+                    elif value_type != declared_type:
+                        self._error(node, "fixed-type-initializer", f"cannot initialize {declared_type} with {value_type}")
+                        value_type = declared_type
+                    else:
+                        value_type = declared_type
+            self.node_types[id(node)] = value_type
             if name in self.scopes[-1]:
                 self._error(node, "duplicate-binding", f"'{name}' is already defined in this scope")
             else:
@@ -200,8 +232,15 @@ class TypeChecker:
                 self._error(node, "unknown-name", f"unknown name '{node.value}'")
             elif not binding.mutable:
                 self._error(node, "immutable-binding", f"'{node.value}' is immutable; declare it with 'vary'")
-            elif binding.type_name != "Any" and value_type != "Any" and self._unify(binding.type_name, value_type) == "Any":
-                self._error(node, "assignment-type", f"cannot assign {value_type} to {binding.type_name} binding '{node.value}'")
+            else:
+                literal = self._integer_literal(children[0])
+                if is_fixed_integer_type(binding.type_name) and literal is not None:
+                    if fixed_integer_fits(literal, binding.type_name):
+                        value_type = binding.type_name
+                    else:
+                        self._error(node, "fixed-type-range", f"integer literal is outside the {binding.type_name} range")
+                if binding.type_name != "Any" and value_type != "Any" and self._unify(binding.type_name, value_type) == "Any":
+                    self._error(node, "assignment-type", f"cannot assign {value_type} to {binding.type_name} binding '{node.value}'")
         elif node.kind == "function":
             name, parameters = node.value
             self.functions.setdefault(name, (len(parameters), "Any"))
@@ -269,14 +308,26 @@ class TypeChecker:
                 item_type = self._infer(item)
                 element_type = item_type if element_type == "Nothing" else self._unify(element_type, item_type)
             result = f"List[{element_type if element_type != 'Nothing' else 'Any'}]"
+        elif node.kind == "map":
+            if len(children) % 2:
+                self._error(node, "map-shape", "map entries must contain key/value pairs")
+            for item in children:
+                self._infer(item)
+            result = "Map"
         elif node.kind == "index":
             collection_type = self._infer(children[0])
             index_type = self._infer(children[1])
-            if index_type not in {"Any", "Integer"}:
-                self._error(node, "index-type", "sequence indexes must be whole numbers")
-            if collection_type.startswith("List["):
+            if collection_type == "Map":
+                if index_type not in {"Any", "Text"}:
+                    self._error(node, "index-type", "map indexes must be text")
+                result = "Any"
+            elif collection_type.startswith("List["):
+                if index_type not in {"Any", "Integer"}:
+                    self._error(node, "index-type", "sequence indexes must be whole numbers")
                 result = collection_type[5:-1]
             elif collection_type == "Text":
+                if index_type not in {"Any", "Integer"}:
+                    self._error(node, "index-type", "text indexes must be whole numbers")
                 result = "Text"
             elif collection_type == "Any":
                 result = "Any"
@@ -285,9 +336,11 @@ class TypeChecker:
                 result = "Any"
         elif node.kind == "unary":
             operand = self._infer(children[0])
-            if node.value == "-" and operand not in {"Any", "Integer", "Number"}:
+            if node.value == "-" and operand not in {"Any", "Integer", "Number"} and not is_fixed_integer_type(operand):
                 self._error(node, "unary-type", "unary '-' expects a number")
-            result = "Boolean" if node.value == "NOT" else "Number"
+            if node.value == "-" and operand in {"u8", "u16", "u32", "u64"}:
+                self._error(node, "unary-type", f"unary '-' is not valid for {operand}")
+            result = "Boolean" if node.value == "NOT" else (operand if is_fixed_integer_type(operand) else "Number")
         elif node.kind == "call":
             result = self._call_type(node)
         elif node.kind == "binary":
@@ -303,10 +356,30 @@ class TypeChecker:
                 left = self._infer(children[0])
                 right = self._infer(children[1])
                 if operator in {"+", "-", "*", "/", "//", "%", "**"}:
+                    left_literal = self._integer_literal(children[0])
+                    right_literal = self._integer_literal(children[1])
+                    if is_fixed_integer_type(left) and right == "Integer" and right_literal is not None:
+                        if fixed_integer_fits(right_literal, left):
+                            right = left
+                        else:
+                            self._error(node, "fixed-type-range", f"integer literal is outside the {left} range")
+                    elif is_fixed_integer_type(right) and left == "Integer" and left_literal is not None:
+                        if fixed_integer_fits(left_literal, right):
+                            left = right
+                        else:
+                            self._error(node, "fixed-type-range", f"integer literal is outside the {right} range")
+                    numeric = {"Any", "Integer", "Number", *FIXED_INTEGER_RANGES}
                     for operand in (left, right):
-                        if operand not in {"Any", "Integer", "Number"}:
+                        if operand not in numeric:
                             self._error(node, "numeric-operands", f"'{operator}' expects numeric operands, got {operand}")
-                    result = "Number" if operator == "/" or "Number" in {left, right} else "Integer"
+                    if is_fixed_integer_type(left) or is_fixed_integer_type(right):
+                        if left != right:
+                            self._error(node, "fixed-type-arithmetic", f"fixed-width arithmetic needs matching operands, got {left} and {right}")
+                            result = "Any"
+                        else:
+                            result = "Number" if operator == "/" else left
+                    else:
+                        result = "Number" if operator == "/" or "Number" in {left, right} else "Integer"
                 elif operator == "++":
                     if left not in {"Any", "Text"} or right not in {"Any", "Text"}:
                         self._error(node, "text-operands", "'++' joins text values only")
@@ -315,6 +388,7 @@ class TypeChecker:
                     compatible = (
                         left == "Any" or right == "Any"
                         or (left in {"Integer", "Number"} and right in {"Integer", "Number"})
+                        or (is_fixed_integer_type(left) and left == right)
                         or (left == right == "Text")
                     )
                     if not compatible:
@@ -347,6 +421,11 @@ class TypeChecker:
                 self._error(node, "builtin-argument", "sum() expects a list of numbers")
             if name == "number" and argument_types and argument_types[0] == "Boolean":
                 self._error(node, "builtin-argument", "number() does not convert booleans")
+            if name in SHELLFISH_FUNCTION_NAMES:
+                if argument_types and argument_types[0] not in {"Any", "Text"}:
+                    self._error(node, "builtin-argument", f"{name}() label must be Text")
+                if len(argument_types) > 1 and argument_types[1] not in {"Any", "Map", "Nothing"}:
+                    self._error(node, "builtin-argument", f"{name}() metadata must be a Map or nothing")
             return result
         if name in self.functions:
             arity, result = self.functions[name]
