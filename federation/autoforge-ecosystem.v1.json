@@ -1,0 +1,243 @@
+{
+  "schema": "vhs.autoforge.ecosystem.v1",
+  "version": "1.0.0",
+  "coordinator": "Ivan-VHS/Reaper",
+  "engine": {
+    "id": "plaguecore-v1",
+    "default_mode": "observe",
+    "enabled_modes": [
+      "observe",
+      "propose"
+    ],
+    "apply_status": "blocked_without_host_adapter",
+    "apply_enabled": false,
+    "policy_module": "plague/engine/policy.rpr",
+    "proposal_module": "plague/engine/evolution.rpr",
+    "apply_contract": "include/reaper/evolution_apply.h",
+    "host_adapter_status": "not_implemented",
+    "required_host_capabilities": [
+      "path_confinement",
+      "no_symlinks",
+      "atomic_replace",
+      "exact_revision_verification",
+      "cryptographic_repository_and_path_grants",
+      "sandboxed_registered_checks",
+      "no_network_execution",
+      "resource_limits",
+      "durable_audit",
+      "rollback",
+      "recovery_store",
+      "isolated_workspace",
+      "topic_branch_publication",
+      "conditional_ref_compare_and_swap"
+    ]
+  },
+  "branch_policy": {
+    "default_branch": "main",
+    "main_protected": true,
+    "write_target": "topic_branch_only",
+    "promotion": "pull_request",
+    "merge_authority": "human_maintainer",
+    "direct_push_main": false,
+    "force_push": false,
+    "protection_bypass": false
+  },
+  "transformation_policy": {
+    "semantic_rewrite": "typed_or_ast_only",
+    "raw_text_replacement": false,
+    "heuristic_identifier_renames": false,
+    "header_injection": false,
+    "magic_number_replacement": false,
+    "heuristic_type_injection": false,
+    "generated_files": "owner_generator_only",
+    "max_changed_files": 64,
+    "max_file_bytes": 4194304,
+    "max_total_bytes": 16777216
+  },
+  "denied_actions": [
+    "default_branch_write",
+    "force_push",
+    "branch_protection_bypass",
+    "self_approval",
+    "merge",
+    "release_publish",
+    "secret_access",
+    "untrusted_script_execution",
+    "device_or_firmware_mutation",
+    "unbounded_source_rewrite"
+  ],
+  "repositories": [
+    {
+      "id": "reaper",
+      "repository": "Ivan-VHS/Reaper",
+      "domain": "Language semantics, compiler/runtime, native toolchain, general product policy and cross-repository orchestration.",
+      "primary_language": "reaper",
+      "verification_workflows": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/repository-quality.yml",
+        ".github/workflows/backend-federation.yml",
+        ".github/workflows/workflow-static-analysis.yml"
+      ],
+      "invariants": [
+        "The Reaper Semantic Core and compiler conformance corpus remain normative.",
+        "Compiler passes require declared invariants, typed failure behavior and executed post-verification.",
+        "Repository apply remains blocked until concrete Git/workspace/sandbox adapters and the Reaper-to-native bridge are implemented and tested."
+      ],
+      "binding_path": ".vhs/autoforge.v1.json",
+      "source_authorities": [
+        "AGENTS.md"
+      ]
+    },
+    {
+      "id": "pytyliki",
+      "repository": "Ivan-VHS/Pytyliki",
+      "domain": "Bounded native systems, processor, memory, compute, ABI mechanisms and target-qualified hardware services.",
+      "primary_language": "pytyliki",
+      "verification_workflows": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/repository-quality.yml",
+        ".github/workflows/recursive-evolution.yml",
+        ".github/workflows/quality-repeatability-native.yml",
+        ".github/workflows/native-polyglot-conformance.yml"
+      ],
+      "invariants": [
+        "Pytyliki owns bounded native mechanisms; Reaper retains general policy and cross-project orchestration.",
+        "Trimatrix AutoForge is a deterministic planning catalogue, not a source mutator or repository adapter.",
+        "Hardware discovery is read-only by default; privileged writes require a separate capability and recovery contract."
+      ],
+      "binding_path": ".vhs/autoforge.v1.json",
+      "source_authorities": [
+        "AGENTS.md"
+      ]
+    },
+    {
+      "id": "oplague",
+      "repository": "Ivan-VHS/OPlague",
+      "domain": "Read-only device, driver, package and hardware-evidence inspection with bounded parsers.",
+      "primary_language": "opl-v1-or-oplag-by-artifact",
+      "verification_workflows": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/repository-quality.yml",
+        ".github/workflows/device-catalog-tests.yml",
+        ".github/workflows/opl-language.yml",
+        ".github/workflows/security-assurance.yml"
+      ],
+      "invariants": [
+        "Device, driver and package inspection remains strictly read-only; no install, load, unload, repair or firmware write.",
+        "INF, ZIP, UDRV, PE and SYS inputs remain untrusted and subject to path, size, decompression and recursion bounds.",
+        "Hardware identifier matches are candidate relationships, not compatibility certification or safety proof."
+      ],
+      "binding_path": ".vhs/autoforge.v1.json",
+      "source_authorities": [
+        "AGENTS.md"
+      ]
+    },
+    {
+      "id": "ventusample",
+      "repository": "Ivan-VHS/VentuSample",
+      "domain": "Deterministic offline audio generation, DSP graphs, rendering, samples and audio-pack provenance.",
+      "primary_language": "ventu-by-artifact",
+      "verification_workflows": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/repository-quality.yml",
+        ".github/workflows/native-audio-evidence.yml",
+        ".github/workflows/quality-repeatability-native.yml",
+        ".github/workflows/native-polyglot-conformance.yml"
+      ],
+      "invariants": [
+        "The audio engine remains offline unless a separate real-time architecture is explicitly designed and verified.",
+        "PCM dimensions, channel counts, sample rates, frame counts and byte arithmetic are validated before allocation or copying.",
+        "Render identity and golden audio evidence must retain source, preset, seed and engine-version provenance."
+      ],
+      "binding_path": ".vhs/autoforge.v1.json",
+      "source_authorities": [
+        "AGENTS.md"
+      ]
+    },
+    {
+      "id": "dak",
+      "repository": "Ivan-VHS/DAK",
+      "domain": "Operating system, kernel, boot, services, privileged enforcement, filesystem, package and desktop integration.",
+      "primary_language": "reaper-plus-pytyliki-native",
+      "verification_workflows": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/dak-verify.yml",
+        ".github/workflows/native-static-analysis.yml",
+        ".github/workflows/boot-image.yml",
+        ".github/workflows/repository-quality.yml"
+      ],
+      "invariants": [
+        "Kernel, host tools and user-space services remain separately qualified; host tests do not prove kernel execution.",
+        "Privileged device, storage, firmware and boot operations require explicit capabilities, audit and recovery contracts.",
+        "QEMU and ISO evidence names the exact image, firmware and target path and never implies general hardware support."
+      ],
+      "binding_path": ".vhs/autoforge.v1.json",
+      "source_authorities": [
+        "AGENTS.md"
+      ]
+    },
+    {
+      "id": "kaskad",
+      "repository": "Ivan-VHS/Kaskad",
+      "domain": "Mathematical corpus, exact computation, claims, proofs, counterexamples and reproducible research evidence.",
+      "primary_language": "mathematical-corpus",
+      "verification_workflows": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/foundation-validation.yml",
+        ".github/workflows/k3-contract-validation.yml",
+        ".github/workflows/scientific-review-gate.yml",
+        ".github/workflows/repository-quality.yml"
+      ],
+      "invariants": [
+        "Engineering automation must not rewrite definitions, proofs, theorem statements or epistemic status.",
+        "Exact discrete results use exact arithmetic; approximations declare precision, units, assumptions and error bounds.",
+        "Computational verification and finite enumeration are not promoted to mathematical proof."
+      ],
+      "binding_path": ".vhs/autoforge.v1.json",
+      "source_authorities": [
+        "AGENTS.md"
+      ]
+    },
+    {
+      "id": "ynifed",
+      "repository": "Ivan-VHS/Ynifed",
+      "domain": "Decision-context archive, YNI manifests, typed federation topology, lifecycle, temporal graph and provenance.",
+      "primary_language": "yni-c11-with-reaper-contracts",
+      "verification_workflows": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/native-c11-hardening.yml",
+        ".github/workflows/realization-audit.yml",
+        ".github/workflows/workstream-map-contract.yml"
+      ],
+      "invariants": [
+        "Ynifed records durable decision context and read-only impact paths; it is not a GitHub automation or repository-write agent.",
+        "YNI v1 introduces no network, credential, device, driver, repository-write or arbitrary-command effects.",
+        "Archive versioning, transaction/WAL behavior, provenance and audit-chain continuity remain intact."
+      ],
+      "binding_path": ".vhs/autoforge.v1.json",
+      "source_authorities": [
+        "AGENTS.md"
+      ]
+    },
+    {
+      "id": "memento",
+      "repository": "Ivan-VHS/MEMENTO",
+      "domain": "Local-first attention workspace, RIFT lifecycle, deterministic notification projections, Capsule persistence and Undo.",
+      "primary_language": "reaper-contracts-with-native-c-adapters",
+      "verification_workflows": [
+        ".github/workflows/rift.yml",
+        ".github/workflows/native-polyglot-conformance.yml",
+        ".github/workflows/realization-audit.yml"
+      ],
+      "invariants": [
+        "Notification projections remain pure functions of explicit inputs, including now_ms.",
+        "No hidden wall-clock reads, background polling or implicit remote push/transport is introduced.",
+        "Capsule persistence and Undo preserve complete state and relationships with interruption and failure-atomicity tests."
+      ],
+      "binding_path": ".vhs/autoforge.v1.json",
+      "source_authorities": [
+        "AGENTS.md"
+      ]
+    }
+  ]
+}

@@ -1,15 +1,18 @@
 """Bytecode assembler and stack virtual machine over Canonical IR."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from .debugger import DebuggerStopped
-from .errors import ReaperRuntimeError
+from .errors import ExecutionLimitError, FailureContext, ReaperRuntimeError
 from .ir import CanonicalIR, IRFunction, IRInstruction, verify
-from .runtime import Builtin, Environment, _is_register_number
+from .runtime import Builtin, Environment, _ReturnSignal, _is_register_number
 from .lexer import Token
+from .source import SourceSpan
+from .zdmo import member_value as zdmo_member
 from .ir import SourceMapEntry
+from .mood import build_mood_profile
 
 
 _OPCODES = {
@@ -17,7 +20,7 @@ _OPCODES = {
         "CONST", "LOAD", "DEFINE", "DEFINE_REGISTER", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
         "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
         "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
-        "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "EXPORT", "MAZA",
+        "CALL", "PIPE_CALL", "BINARY", "BUILD_MAP", "AND_JUMP", "OR_JUMP", "IMPORT", "EXPORT", "MAZA", "ATTEMPT", "THROW",
     ), start=1)
 }
 _OPCODE_NAMES = {value: key for key, value in _OPCODES.items()}
@@ -28,7 +31,7 @@ class BytecodeInstruction:
     opcode: int
     argument: Any
     token: Token
-    span: Span | None = None
+    span: SourceSpan | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,6 +39,7 @@ class BytecodeProgram:
     code: tuple[BytecodeInstruction, ...]
     source_name: str
     source_map: tuple[SourceMapEntry, ...] = ()
+    syntax_mode: str = "classic"
 
 
 @dataclass(slots=True)
@@ -45,6 +49,7 @@ class BytecodeFunction:
     parameters: tuple[str, ...]
     code: tuple[BytecodeInstruction, ...]
     closure: Environment
+    mood: dict[str, Any] = field(default_factory=dict)
 
 
 def assemble(module: CanonicalIR) -> BytecodeProgram:
@@ -57,12 +62,24 @@ def assemble(module: CanonicalIR) -> BytecodeProgram:
             if instruction.op == "MAKE_FUNCTION":
                 function = argument
                 argument = (function.name, function.parameters, encode(function.code))
+            elif instruction.op == "ATTEMPT":
+                body_code, handlers, final_code = argument
+                argument = (
+                    encode(body_code.code),
+                    tuple((kind, name, encode(handler.code)) for kind, name, handler in handlers),
+                    encode(final_code.code) if final_code is not None else None,
+                )
             result.append(BytecodeInstruction(
                 _OPCODES[instruction.op], argument, instruction.token, instruction.span
             ))
         return tuple(result)
 
-    return BytecodeProgram(encode(module.code), module.source_name, module.source_map)
+    return BytecodeProgram(
+        encode(module.code),
+        module.source_name,
+        module.source_map,
+        module.syntax_mode,
+    )
 
 
 class VirtualMachine:
@@ -90,9 +107,13 @@ class VirtualMachine:
         self.interpreter.call_stack.append(function.name)
         try:
             try:
-                return self._execute(function.code, local, allow_return=True)
+                result = self._execute(function.code, local, allow_return=True)
             except _VMReturn as returned:
-                return returned.value
+                result = returned.value
+            result = self.interpreter.memory.track(result)
+            return self.interpreter._enforce_mood_contract(
+                function.name, function.mood, result, token
+            )
         finally:
             self.interpreter.call_stack.pop()
             self.interpreter.call_depth -= 1
@@ -136,8 +157,15 @@ class VirtualMachine:
                 stack.append(environment.get(instruction.argument))
             elif name == "DEFINE":
                 value = stack.pop()
-                variable, mutable = instruction.argument
-                environment.define(variable, self.interpreter.memory.track(value), mutable)
+                definition = instruction.argument
+                variable, mutable = definition[:2]
+                fixed_type = definition[2] if len(definition) > 2 else None
+                environment.define(
+                    variable,
+                    self.interpreter.memory.track(value),
+                    mutable,
+                    fixed_type=fixed_type,
+                )
             elif name == "DEFINE_REGISTER":
                 value = stack.pop()
                 if not _is_register_number(value):
@@ -160,10 +188,23 @@ class VirtualMachine:
                 raise _VMReturn(self.interpreter.memory.track(value))
             elif name == "THROW":
                 value = stack.pop()
+                if isinstance(value, FailureContext):
+                    raise self.interpreter._error(
+                        token,
+                        str(value),
+                        kind=value.kind,
+                        code=value.code,
+                        retryable=value.retryable,
+                        severity=value.severity,
+                        action=value.action,
+                    )
                 raise self.interpreter._error(token, f"thrown: {self.interpreter._display(value)}")
             elif name == "MAKE_FUNCTION":
-                function_name, parameters, function_code = instruction.argument
-                stack.append(BytecodeFunction(function_name, parameters, function_code, environment))
+                function_name, parameters, function_code, mood_modifiers = instruction.argument
+                stack.append(BytecodeFunction(
+                    function_name, parameters, function_code, environment,
+                    mood=build_mood_profile(mood_modifiers),
+                ))
             elif name == "JUMP_IF_FALSE":
                 if not self.interpreter._truthy(stack.pop()):
                     ip = instruction.argument
@@ -218,6 +259,12 @@ class VirtualMachine:
                 for index in range(0, len(flattened), 2):
                     result[flattened[index]] = flattened[index + 1]
                 stack.append(self.interpreter.memory.track(result))
+            elif name == "MEMBER":
+                owner = stack.pop()
+                try:
+                    stack.append(zdmo_member(owner, instruction.argument, self.interpreter.steps))
+                except KeyError as error:
+                    raise self.interpreter._error(token, f"unknown member '{instruction.argument}'") from error
             elif name == "INDEX":
                 index = stack.pop()
                 collection = stack.pop()
@@ -263,21 +310,26 @@ class VirtualMachine:
                 else:
                     stack.pop()
             elif name == "ATTEMPT":
-                recover_name, body_code, recover_code, final_code = instruction.argument
+                body_code, handlers, final_code = instruction.argument
                 try:
                     try:
-                        self._execute(body_code, Environment(environment), allow_return)
+                        self._execute(body_code, environment, allow_return)
                     except ExecutionLimitError:
                         raise
                     except ReaperRuntimeError as error:
-                        if recover_code is None:
+                        selected = next(
+                            (item for item in handlers if item[0] is None or item[0] == error.kind),
+                            None,
+                        )
+                        if selected is None:
                             raise
+                        _kind, recover_name, recover_code = selected
                         recovery_environment = Environment(environment)
-                        recovery_environment.define(recover_name, str(error))
+                        recovery_environment.define(recover_name, error.as_failure_context())
                         self._execute(recover_code, recovery_environment, allow_return)
                 finally:
                     if final_code is not None:
-                        self._execute(final_code, Environment(environment), allow_return)
+                        self._execute(final_code, environment, allow_return)
             elif name == "IMPORT":
                 specifier, alias = instruction.argument
                 exports = self.interpreter.module_loader.load(specifier, self.interpreter.filename)

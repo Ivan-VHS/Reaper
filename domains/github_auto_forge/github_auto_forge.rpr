@@ -1,0 +1,42 @@
+# Public GitHub Auto-Forge Reaper module.
+# It prepares and validates plans; it has no ambient filesystem, process, shell or network authority.
+import "plan.rpr" as plan
+import "target_router.rpr" as router
+import "patch_guard.rpr" as patch_guard
+import "release_gate.rpr" as release_gate
+
+export make GITHUB_AUTO_FORGE_SCHEMA := "reaper.github-auto-forge.v1"
+export make GITHUB_AUTO_FORGE_MATURITY := "reaper-native-policy-and-planning;host-adapter-required"
+
+export craft forge_plan_new(repository, base_branch, target, mode, goal, max_rounds, dry_run, auto_push, open_pr, human_approval_required, allow_create_repository) {
+    yield plan["forge_plan_new"](repository, base_branch, target, mode, goal, max_rounds, dry_run, auto_push, open_pr, human_approval_required, allow_create_repository)
+}
+
+export craft forge_plan_validate(value) { yield plan["forge_plan_validate"](value) }
+export craft forge_target_contract(target) { yield router["forge_target_contract"](target) }
+export craft forge_check_summary(checks) { yield plan["forge_check_summary"](checks) }
+export craft forge_check_summary_valid(summary) { yield plan["forge_check_summary_valid"](summary) }
+
+export craft forge_decide(plan_value, checks) {
+    make summary := plan["forge_check_summary"](checks)
+    yield plan["forge_plan_decision"](plan_value, summary)
+}
+
+export craft forge_path_risk(path_segments) { yield patch_guard["forge_path_risk"](path_segments) }
+export craft forge_release_gate(evidence) { yield release_gate["forge_release_gate"](evidence) }
+
+# Immutable report shape; this does not claim a host-side action was performed.
+export craft forge_report(plan_value, check_summary, decision, release_result) {
+    make validation := plan["forge_plan_validate"](plan_value)
+    yield [
+        "reaper.github-auto-forge.report.v1",
+        validation[0],
+        plan_value[1],
+        plan_value[3],
+        decision[0],
+        check_summary,
+        release_result[1],
+        release_result[2],
+        "no-host-side-operation-performed"
+    ]
+}

@@ -4,14 +4,17 @@ Notable changes to Reaper are recorded here. This file records delivered behavio
 
 ## [Unreleased]
 
+- Added the local knowledge graph, project-specific learning paths, glossary and offline knowledge CLI; the repository-completeness workflow now validates these contracts.
+
 ### Added
-- No release entries yet.
+- Offline-first Reaper package tooling v1: strict source manifests, local dependency resolution, deterministic lockfiles, reproducible `.rpk` bundles and atomic content-addressed cache installation.
+- Shared C17/Python package-tree SHA-256 contract with native and Python regression tests.
 
 ### Changed
-- No release entries yet.
+- No compatibility changes to the Reaper language or runtime contracts.
 
 ### Fixed
-- No release entries yet.
+- Updated stale top-level CLife re-exports to match the current checkpoint/recovery module, removing an import-time package failure that blocked Reaper CLI and package consumers.
 
 ### Security
-- No release entries yet.
+- Portfolio discovery reads bounded local JSON manifests only; it does not execute inspected project code, make network calls, or collect telemetry. The HTTP service refuses non-loopback bind addresses.

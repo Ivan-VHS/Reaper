@@ -1,0 +1,40 @@
+{
+  "task": "scaffold",
+  "project": {
+    "id": "visual-workbench",
+    "name": "Visual Workbench",
+    "domain": "visual",
+    "version": "0.1.0",
+    "language": "reaper",
+    "targets": ["windows-x86_64", "linux-x86_64"]
+  },
+  "requirements": [
+    {
+      "id": "svg-export",
+      "title": "Export safe SVG assets",
+      "description": "Create deterministic SVG assets from declared primitive shapes and escape untrusted text.",
+      "capability_id": "visual.svg-primitives",
+      "priority": "high",
+      "acceptance": [
+        "Valid SVG is emitted for supported primitives.",
+        "Untrusted text is escaped and cannot introduce script elements.",
+        "Dimensions and element counts remain within declared limits."
+      ]
+    },
+    {
+      "id": "layered-raster-editing",
+      "title": "Layered raster editing",
+      "description": "Provide non-destructive layers, masks, selections, filters and project history.",
+      "priority": "critical",
+      "acceptance": [
+        "Layers persist with stable identifiers.",
+        "Masks and filters can be edited without destroying source pixels.",
+        "Undo and redo restore exact project states."
+      ]
+    }
+  ],
+  "inventory": {
+    "artifacts": [],
+    "checks": []
+  }
+}

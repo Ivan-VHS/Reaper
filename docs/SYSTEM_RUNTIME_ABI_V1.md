@@ -10,18 +10,20 @@ Reaper exposes a capability-gated host dispatch boundary. A trusted adapter may 
 
 ## Operation catalogue
 
-The native capability suite has 108 registrations. System Runtime API v1 now declares 84 host operations in 14 domains. The combined declared surface is 192 registry entries. This is an API-surface count, not evidence that kernel services, drivers or source bindings exist for every operation.
+The native capability suite has 108 registrations. System Runtime ABI v1 also has a broader declared host-operation surface. This C17 host-dispatch catalogue now exposes 67 stable operations after the additive game-host extension. Catalogue cardinality is API surface, not evidence that a kernel service, driver, real-time callback or Reaper source binding exists for every entry.
 
 | Domain | Operations | Capability |
 |---|---|---|
 | Process | process.spawn, process.wait, process.signal, process.exit, process.current_id, process.parent_id | PROCESS_CONTROL or PROCESS_INSPECT per operation |
 | Thread | thread.spawn, thread.join, thread.detach, thread.yield, thread.sleep, thread.set_priority | THREAD_CONTROL |
 | Synchronization | sync.mutex_create, sync.mutex_lock, sync.mutex_unlock, sync.semaphore_post, sync.semaphore_wait, sync.event_signal | SYNC |
-| Filesystem | fs.open, fs.read, fs.write, fs.seek, fs.stat, fs.close | FS_HANDLE, FS_READ or FS_WRITE per operation |
+| Filesystem | fs.open, fs.read, fs.write, fs.seek, fs.stat, fs.close, fs.sync, fs.sync_directory, fs.atomic_replace | FS_HANDLE, FS_READ or FS_WRITE per operation |
 | Clock and timers | clock.monotonic_ns, clock.realtime_ns, timer.create, timer.wait, clock.sleep_until, clock.deadline_after | CLOCK |
 | Networking | net.socket_open, net.connect, net.send, net.receive, net.shutdown, net.resolve | NETWORK |
 | Cryptography | crypto.random_fill, crypto.sha256, crypto.hmac_sha256, crypto.constant_time_equal, crypto.zeroize, crypto.key_import | CRYPTO |
 | Desktop | desktop.output.enumerate, desktop.surface.create, desktop.surface.commit, desktop.window.create, desktop.window.configure, desktop.window.destroy, desktop.window.focus, desktop.input.read, desktop.session.switch, desktop.notification.post | Narrow DESKTOP_* capabilities per operation |
+| GPU | gpu.device.enumerate, gpu.resource.create, gpu.resource.destroy, gpu.command.submit, gpu.fence.wait | GPU_INFO, GPU_RESOURCE or GPU_SUBMIT per operation |
+| Audio | audio.device.enumerate, audio.stream.open, audio.stream.start, audio.stream.pause, audio.stream.submit, audio.stream.drain, audio.stream.close | AUDIO_DEVICE |
 
 Existing operation IDs remain stable. Desktop operations use additive ID ranges. The exported catalogue functions enumerate all 84 operations.
 
@@ -56,6 +58,10 @@ A host should grant the smallest possible mask. Zero grants are valid. There is 
 | DESKTOP_INPUT_READ | Read input events already routed to the caller's focused seat/window; never read global raw input |
 | DESKTOP_SESSION_CONTROL | Request workspace/session transitions allowed by the session policy |
 | DESKTOP_NOTIFICATION_POST | Post user notifications; does not confer trusted/system notification priority |
+| GPU_INFO | Enumerate approved GPU devices and read bounded capability metadata |
+| GPU_RESOURCE | Create/destroy caller-owned GPU resources through the trusted adapter |
+| GPU_SUBMIT | Submit bounded command batches and wait on caller-owned fences; never reset a device |
+| AUDIO_DEVICE | Enumerate and operate the caller's granted audio-device streams |
 
 A host should grant the smallest possible mask. A zero mask is valid. There is no implicit grant, global fallback, shell execution, environment-based library search or automatic privilege escalation.
 
@@ -67,11 +73,22 @@ A host should grant the smallest possible mask. A zero mask is valid. There is n
 4. Network access is denied unless NETWORK is granted. The adapter applies endpoint policy, bounded DNS, connection and I/O timeouts, and maximum message sizes.
 5. crypto.random_fill must use a cryptographically secure host source. It must fail closed; it must never silently substitute a time-seeded PRNG.
 6. Key material must not be copied into logs or diagnostics. Adapters define key lifetime and zeroization guarantees. A successful crypto.zeroize is a host contract, not a guarantee made by ordinary C memset.
-7. The system ABI does not grant MMIO, DMA, IRQ, port I/O, firmware flashing or driver installation. Those remain separate hardware/driver capabilities and trusted platform operations.
+7. GPU enumeration, resource operations and command submission are separate capabilities. Handles are opaque, generation-qualified and process-owned; the host validates resource sizes, command buffers, queue ownership and fence lifetime. No GPU reset or driver control is exposed.
+8. Audio stream operations are host-dispatched descriptors. The host owns the real-time callback, device clock, period scheduling, underrun/overrun recovery and device close. Reaper must not block a real-time callback or pass unbounded PCM buffers.
+9. fs.sync must not report success until the adapter's documented durability boundary is reached. fs.sync_directory is required when the storage platform needs directory metadata durability after replacement. fs.atomic_replace must be handle/root scoped and atomic on the selected volume.
+10. The system ABI does not grant MMIO, DMA, IRQ, port I/O, firmware flashing or driver installation. Those remain separate hardware/driver capabilities and trusted platform operations.
+
+## Game GPU, audio and durable-storage host operations
+
+The GPU operation IDs provide a narrow adapter boundary for device enumeration, caller-owned resource lifecycle, command submission and fence waits. Actual graphics API state, command validation, synchronization and presentation remain in a target-qualified GPU adapter; desktop surface presentation continues through desktop.surface.commit. No GPU operation grants reset, clock tuning or driver installation.
+
+Audio operations describe device enumeration and stream lifecycle. The platform owns the real-time callback, sample conversion and actual device I/O. Reaper submits bounded period descriptors with a stream generation and monotonically increasing sequence; the host rejects stale handles, unsupported formats, oversized periods and deadline-invalid work.
+
+Durable storage adds fs.sync, fs.sync_directory and fs.atomic_replace. A successful write is not a durable commit. Reaper's snapshot protocol must wait for file sync, atomic replacement and any required directory sync before publishing a committed generation. The host defines the actual power-loss durability guarantee.
 
 ## Desktop and window-system calls
 
-The desktop operations are an additive, capability-gated request surface for a native DuckOS desktop host or a reviewed host adapter. They do not make a hosted Reaper process a window manager and do not grant direct access to a framebuffer, GPU device, keyboard controller or raw input stream.
+The desktop operations are an additive, capability-gated request surface for a native DAK desktop host or a reviewed host adapter. They do not make a hosted Reaper process a window manager and do not grant direct access to a framebuffer, GPU device, keyboard controller or raw input stream.
 
 - Output enumeration returns stable output identities, logical/physical bounds, scale, transform and supported presentation modes. The caller receives metadata only.
 - Surface creation binds an opaque surface handle to the authenticated caller identity, output generation, dimensions, pixel format and a declared memory quota. The platform validates multiplication, stride, buffer ownership and generation.
@@ -81,7 +98,7 @@ The desktop operations are an additive, capability-gated request surface for a n
 - Session switch is a request evaluated by the Reaper session policy and the native session manager. It does not directly change user identity or terminate arbitrary processes.
 - Notification post permits ordinary notifications. The broker reserves system origin, system priority and protected surfaces for native trusted services.
 
-All operation payloads are bounded, versioned records. The host must reject unknown required schema versions, stale generations, replayed sequence numbers, cross-client handles and incomplete state transitions. DABI64 wire layouts and the DuckOS IPC envelope are defined by the DuckOS repository and are not inferred from this operation catalogue. A capability name in Reaper is a preflight boundary; actual access control remains the responsibility of the native host and kernel.
+All operation payloads are bounded, versioned records. The host must reject unknown required schema versions, stale generations, replayed sequence numbers, cross-client handles and incomplete state transitions. DABI64 wire layouts and the DAK IPC envelope are defined by the DAK repository and are not inferred from this operation catalogue. A capability name in Reaper is a preflight boundary; actual access control remains the responsibility of the native host and kernel.
 8. Callbacks are synchronous and must not retain caller-owned buffers. Long-running operations need adapter-defined cancellation/deadline payloads and bounded completion semantics.
 
 ## Language and compiler boundary
@@ -94,7 +111,7 @@ This release provides the host operation catalogue and DABI64 desktop message va
     cmake --build build --parallel
     ctest --test-dir build --output-on-failure
 
-The native-system-abi test covers catalogue cardinality and lookup, ABI/version/size checks, unknown capability rejection, desktop operation lookup, per-operation desktop capability denial before host dispatch, pointer/length validation, one MiB bounds, successful bounded dispatch, host failure and over-reported output lengths. Tests use a fake adapter; they do not invoke real processes, open files, access networks or manipulate devices.
+The native-system-abi test covers catalogue cardinality and lookup, ABI/version/size checks, unknown capability rejection, desktop operation lookup, per-operation desktop capability denial before host dispatch, pointer/length validation, one MiB bounds, successful bounded dispatch, host failure and over-reported output lengths. It also checks the additive GPU, audio and durable-filesystem operation IDs and verifies that missing capability grants are rejected before host dispatch. Tests use a fake adapter; they do not invoke real processes, open files, access networks or manipulate devices.
 
 ## Adoption gates
 

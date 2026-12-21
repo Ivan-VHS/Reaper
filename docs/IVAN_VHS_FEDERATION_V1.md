@@ -4,6 +4,8 @@
 **Canonical coordinator language:** Reaper (.rpr).  
 **Repositories in scope:** DAK, Reaper, Pytyliki, OPlague, VentuSample and Kaskad.
 
+> **Scope note — 2026-12-09:** This is a deliberately bounded six-repository v1 federation subgraph, not a complete inventory of the linked GitHub account. The current account inventory contains eight repositories. Ynifed and MEMENTO are not participants in this v1 topology; adding either requires a versioned v2 contract, explicit ownership/edge definitions, updated machine-readable manifests and new conformance fixtures. Do not change the 30-edge v1 graph in place.
+
 ## 1. Purpose
 
 This contract consolidates repository identity, inter-repository relationships, compatibility boundaries, synchronization policy and release gates into one inspectable model.
@@ -16,7 +18,7 @@ It covers each repository as a whole: source, modules, tests, documentation, sch
 
 | Stable ID | Repository | Ownership boundary |
 |---|---|---|
-| `dak` | [Ivan-VHS/DAK](https://github.com/Ivan-VHS/DAK) | Operating system and platform; kernel and user space remain separated |
+| `dak` | [Ivan-VHS/DAK](https://github.com/Ivan-VHS/DAK) | Duck product and platform (DAK is the repository identity); kernel and user space remain separated |
 | `reaper` | [Ivan-VHS/Reaper](https://github.com/Ivan-VHS/Reaper) | Systems language, compiler/toolchain contracts and federation policy |
 | `pytyliki` | [Ivan-VHS/Pytyliki](https://github.com/Ivan-VHS/Pytyliki) | Native C11 systems workstation and bounded read-only diagnostics |
 | `oplague` | [Ivan-VHS/OPlague](https://github.com/Ivan-VHS/OPlague) | Read-only device/driver inventory and evidence |
@@ -64,7 +66,7 @@ The current federation files do not yet describe one consistent six-repository g
 - Reaper, Pytyliki, OPlague and VentuSample carry OCTA-8 profiles whose base mesh contains four projects.
 - DAK's `federation/integration-graph.v1.json` lists DAK as the host but only four peer projects, and its repository pin list does not include Kaskad.
 - The mirrored OCTA-8 files disagree on the maturity of the VentuSample-to-Reaper pack path. This design marks it `specified_only` until a Reaper-side consumer is demonstrated.
-- Existing DAK contracts still contain the legacy `DuckOS` / `duckos.*` namespace. The DAK-to-Reaper inventory edge remains `partial` until the canonical DAK namespace is propagated with compatibility evidence.
+- Existing DAK contracts still contain the legacy `DAK` / `dak.*` namespace. The DAK-to-Reaper inventory edge remains `partial` until the canonical DAK namespace is propagated with compatibility evidence.
 - Kaskad's project contract explicitly limits cross-repository relationships to mathematics. Its proposed Reaper relationship is therefore an exchange of mathematical artifacts only—not a software, build, runtime or hardware dependency.
 
 These differences must be resolved through focused, reviewable changes. This contract does not silently rewrite the historical manifests or claim that their consumers have already migrated.

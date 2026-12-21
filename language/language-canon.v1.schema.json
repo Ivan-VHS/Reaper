@@ -126,7 +126,8 @@
         "prefix_operators",
         "non_canonical_pipe_spellings",
         "non_pipe_tokens",
-        "native_only_or_unconfirmed_operator_spellings"
+        "native_only_or_unconfirmed_operator_spellings",
+        "structural_markers"
       ],
       "properties": {
         "canonical_keywords": {
@@ -252,6 +253,64 @@
           "items": {
             "type": "string",
             "minLength": 1
+          }
+        },
+        "structural_markers": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "specification",
+            "status",
+            "markers"
+          ],
+          "properties": {
+            "specification": {
+              "const": "docs/BACKEND_STRUCTURAL_MARKERS_V1.md"
+            },
+            "status": {
+              "const": "specified"
+            },
+            "markers": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "lexeme",
+                  "role",
+                  "context",
+                  "status",
+                  "semantics"
+                ],
+                "properties": {
+                  "lexeme": {
+                    "type": "string",
+                    "enum": [
+                      "-",
+                      ":",
+                      "--"
+                    ]
+                  },
+                  "role": {
+                    "type": "string",
+                    "minLength": 3
+                  },
+                  "context": {
+                    "type": "string",
+                    "minLength": 5
+                  },
+                  "status": {
+                    "const": "specified"
+                  },
+                  "semantics": {
+                    "type": "string",
+                    "minLength": 40
+                  }
+                }
+              }
+            }
           }
         }
       }

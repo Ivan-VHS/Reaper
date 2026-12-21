@@ -22,5 +22,35 @@
     "arbitrary source execution from mobile request",
     "untrusted host calls",
     "privileged syscall implied by policy result"
-  ]
+  ],
+  "readiness": "reference-contract-existing",
+  "product": {
+    "name": "Reaper",
+    "repository": "Ivan-VHS/Reaper",
+    "role": "Typed policy and language contract; mobile source editing is not yet a shipped surface"
+  },
+  "platforms": {
+    "dak_anthem": {
+      "status": "catalogue-only",
+      "delivery": "DAK ANTHEM shell catalogue; native host required for connected services"
+    },
+    "android": {
+      "status": "responsive-web-profile",
+      "delivery": "Browser/PWA surface; no Android system privileges"
+    },
+    "ios": {
+      "status": "responsive-web-profile",
+      "delivery": "Safari-compatible web surface where supported; no iOS entitlements"
+    },
+    "linux_mobile": {
+      "status": "responsive-web-profile",
+      "delivery": "Responsive browser surface; native integration is separate"
+    }
+  },
+  "permissions": [],
+  "limits": {
+    "max_payload_bytes": 16384,
+    "background_execution": false,
+    "source_execution": false
+  }
 }

@@ -9,11 +9,33 @@ from reaper.apps import ApplicationInputError, describe_app, list_apps, run_app
 
 
 class ReaperApplicationSuiteTests(unittest.TestCase):
-    def test_registry_has_all_sixteen_handlers(self):
+    def test_registry_has_all_nineteen_handlers(self):
         catalog = list_apps()
         self.assertEqual(catalog["schema"], "reaper.application-suite.v1")
-        self.assertEqual(catalog["count"], 16)
-        self.assertEqual(len({item["id"] for item in catalog["applications"]}), 16)
+        self.assertEqual(catalog["count"], 19)
+        self.assertEqual(len({item["id"] for item in catalog["applications"]}), 19)
+
+    def test_application_forge_is_registered_and_executes_catalog(self):
+        result = run_app("application_forge", {"task": "catalog"})
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["app_id"], "application_forge")
+        self.assertEqual(result["result"]["schema"], "reaper.application-forge.catalog.v1")
+        self.assertEqual(
+            [item["id"] for item in result["result"]["domains"]],
+            ["publish", "visual", "audio", "motion", "foundry"],
+        )
+
+    def test_workspace_apply_is_registered_with_create_only_scope(self):
+        info = describe_app("workspace_apply")
+        self.assertEqual(info["scope"], "explicit-create-only-file-materialization-no-process-execution")
+        with self.assertRaises(ApplicationInputError):
+            run_app("workspace_apply", {})
+
+    def test_workspace_verify_is_registered_and_documented_as_not_sandboxed(self):
+        info = describe_app("workspace_verify")
+        self.assertEqual(info["scope"], "explicit-plan-bound-build-test-execution-not-sandboxed")
+        with self.assertRaises(ApplicationInputError):
+            run_app("workspace_verify", {})
 
     def test_describe_rejects_unknown_application(self):
         with self.assertRaises(ApplicationInputError):
@@ -93,11 +115,30 @@ class ReaperApplicationSuiteTests(unittest.TestCase):
         self.assertNotIn("super-secret-value", json.dumps(result))
         self.assertIn("[REDACTED]", json.dumps(result))
 
-    def test_latency_probe_uses_nearest_rank_percentiles(self):
+    def test_latency_probe_uses_reaper_nearest_rank_and_rejects_bad_samples(self):
         result = run_app("latency_probe", {"samples_ms": [4, 1, 3, 2, 5]})["result"]
-        self.assertEqual(result["p50_ms"], 3)
-        self.assertEqual(result["p95_ms"], 5)
-        self.assertEqual(result["p99_ms"], 5)
+        self.assertEqual(result["count"], 5)
+        self.assertEqual(result["rejected"], 0)
+        self.assertEqual(result["min_ms"], 1.0)
+        self.assertEqual(result["p50_ms"], 3.0)
+        self.assertEqual(result["p95_ms"], 5.0)
+        self.assertEqual(result["p99_ms"], 5.0)
+        self.assertEqual(result["max_ms"], 5.0)
+        self.assertEqual(result["quantile_method"], "nearest_rank")
+
+        mixed = run_app("latency_probe", {
+            "samples_ms": [100, 0, 50, -1, True, 5, float("inf")],
+        })["result"]
+        self.assertEqual(mixed["count"], 4)
+        self.assertEqual(mixed["rejected"], 3)
+        self.assertEqual(mixed["min_ms"], 0.0)
+        self.assertEqual(mixed["p50_ms"], 5.0)
+        self.assertEqual(mixed["p95_ms"], 100.0)
+        self.assertEqual(mixed["p99_ms"], 100.0)
+        self.assertEqual(mixed["max_ms"], 100.0)
+
+        with self.assertRaisesRegex(ApplicationInputError, "empty_samples"):
+            run_app("latency_probe", {"samples_ms": [-1, True]})
 
     def test_dag_runner_returns_stable_dependency_order(self):
         result = run_app("dag_runner", {"tasks": [
@@ -222,7 +263,7 @@ class ReaperApplicationSuiteTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parents[1] / "examples" / "apps"
         wrappers = sorted(root.glob("*.rpr"))
-        self.assertEqual(len(wrappers), 16)
+        self.assertEqual(len(wrappers), 17)
         for wrapper in wrappers:
             tree = parse(wrapper.read_text(encoding="utf-8"), str(wrapper))
             checked = TypeChecker(str(wrapper)).check(tree)

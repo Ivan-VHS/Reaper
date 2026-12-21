@@ -23,4 +23,4 @@ The `impact.sound` lexicon is static written vocabulary for semantic categorizat
 
 ## Allowed audio repositories
 
-Audio device and kernel sound facilities belong in DuckOS. Creative audio production/sample playback remains in VentuSample. Reaper must not introduce dependencies on either sound subsystem.
+Audio device and kernel sound facilities belong in DAK. Creative audio production/sample playback remains in VentuSample. Reaper must not introduce dependencies on either sound subsystem.

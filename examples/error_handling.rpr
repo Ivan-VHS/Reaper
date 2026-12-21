@@ -1,9 +1,13 @@
-# Structured error handling in Reaper.
+# Typed failure recovery in Reaper.
 attempt {
-    emit "starting"
-    throw "manual failure"
+    glitch("temporary upstream timeout")
+} recover glitch failure {
+    emit error_kind(failure)
+    emit error_code(failure)
+    emit error_retryable(failure)
+    emit error_action(failure)
 } recover failure {
-    emit contains(failure, "thrown: manual failure")
+    emit "unclassified runtime failure"
 } finally {
     emit "cleanup"
 }

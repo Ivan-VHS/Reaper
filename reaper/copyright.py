@@ -18,7 +18,7 @@ from typing import Any
 SPDX_RE = re.compile(r"SPDX-License-Identifier:\s*([^\r\n*]+)", re.IGNORECASE)
 COPYRIGHT_RE = re.compile(r"(?:copyright|©|\(c\))", re.IGNORECASE)
 SOURCE_EXTENSIONS = {
-    ".rpr", ".py", ".pyi", ".c", ".h", ".cc", ".cpp", ".cxx", ".hpp",
+    ".rpr", ".ka", ".py", ".pyi", ".c", ".h", ".cc", ".cpp", ".cxx", ".hpp",
     ".rs", ".zig", ".d", ".di", ".nim", ".adb", ".ads", ".mod", ".obn",
     ".v", ".vh", ".sv", ".svh", ".vhd", ".vhdl", ".scala", ".sc", ".bsv",
     ".wat", ".ll", ".bc", ".java", ".kt", ".smali", ".lua", ".fs", ".forth",

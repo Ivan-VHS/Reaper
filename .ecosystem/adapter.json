@@ -1,0 +1,23 @@
+{
+  "schema": "ecosystem.adapter.v1",
+  "repository": "Ivan-VHS/Reaper",
+  "account": "Ivan-VHS",
+  "controlPlane": "Ivan-VHS/SAM",
+  "adapter": "reaper-seed-differential",
+  "role": "Deterministic reference/native conformance across fixed seeds",
+  "inputs": [
+    "fixed Seed",
+    "reference runtime output",
+    "C17 native output"
+  ],
+  "outputs": [
+    "differential report",
+    "mismatch table",
+    "exit code"
+  ],
+  "nativeStandard": [
+    "C17"
+  ],
+  "runtimeStatus": "shared-contract-consumer-pending",
+  "contractsVersion": "1.0.0"
+}
