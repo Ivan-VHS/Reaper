@@ -16,7 +16,7 @@ from .glyphs import ALPHABET as GLYPH_ALPHABET, match_glyph
 from .token_catalog import token_is_reserved
 from .syntax_profiles import (
     MOST_UK_KEYWORD_ALIASES,
-    REAPER_KEYWORD_ALIASES as KEYWORD_ALIASES,
+    MOST_RU_KEYWORD_ALIASES as KEYWORD_ALIASES,
     resolve_syntax_profile,
 )
 

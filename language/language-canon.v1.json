@@ -191,12 +191,23 @@
     {
       "id": "most-ru",
       "kind": "exact-keyword-alias",
-      "status": "partial",
+      "status": "current",
       "alias_registry": "language/most_keyword_aliases.json",
-      "alias_count": 54,
-      "runtime_alias_count": 21,
-      "lexical_reserved_alias_count": 33,
+      "alias_count": 102,
+      "runtime_alias_count": 39,
+      "lexical_reserved_alias_count": 63,
       "normalization": "Exact mapping to canonical Reaper keyword spellings; no stemming, inflection or synonym inference."
+    },
+    {
+      "id": "ka",
+      "kind": "exact-keyword-alias",
+      "status": "current",
+      "selection": "Automatically selected for .ka; explicit selection remains available.",
+      "alias_registry": "language/ka_keyword_aliases.json",
+      "alias_count": 29,
+      "runtime_alias_count": 29,
+      "lexical_reserved_alias_count": 0,
+      "normalization": "Exact Ukrainian spellings map to canonical Reaper tokens; Unicode identifiers are preserved without transliteration."
     }
   ],
   "semantic_invariants": [

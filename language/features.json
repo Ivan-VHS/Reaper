@@ -850,6 +850,22 @@
         "explicit-dispatch-conflict-policy",
         "deterministic-dispatch-table"
       ]
+    },
+    {
+      "id": "KA-UK-LEX-001",
+      "name": "Stable Ukrainian KA source profile",
+      "area": "syntax",
+      "status": "implemented",
+      "depends_on": [
+        "MOST-SYN-002"
+      ],
+      "acceptance": [
+        "ka-extension-selection",
+        "29-executable-aliases",
+        "unicode-identifiers",
+        "native-c17-profile-routing",
+        "shared-ast-ir-runtime-parity"
+      ]
     }
   ],
   "profile": "МОСТ — exact Russian keyword aliases; no separate parser, semantics, runtime or backend"

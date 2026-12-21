@@ -308,6 +308,35 @@ static const ReaperKeywordAlias ukrainian_aliases[] = {
     {"як", "as"},
     {"продовжити", "continue"}
 };
+
+static int alias_in_table(const char *word, const ReaperKeywordAlias *aliases, size_t count)
+{
+    for (size_t index = 0u; index < count; ++index) {
+        if (strcmp(word, aliases[index].alias) == 0) return 1;
+    }
+    return 0;
+}
+
+static int is_canonical_keyword(const char *word)
+{
+    return is_keyword(word) &&
+        !alias_in_table(word, russian_aliases, sizeof russian_aliases / sizeof russian_aliases[0]) &&
+        !alias_in_table(word, ukrainian_aliases, sizeof ukrainian_aliases / sizeof ukrainian_aliases[0]);
+}
+
+static int is_keyword_for_profile(const char *word, ReaperLexProfile profile)
+{
+    if (profile == REAPER_LEX_PROFILE_LEGACY_UNION) return is_keyword(word);
+    if (is_canonical_keyword(word)) return 1;
+    if (profile == REAPER_LEX_PROFILE_MOST_RU) {
+        return alias_in_table(word, russian_aliases, sizeof russian_aliases / sizeof russian_aliases[0]);
+    }
+    if (profile == REAPER_LEX_PROFILE_KA) {
+        return alias_in_table(word, ukrainian_aliases, sizeof ukrainian_aliases / sizeof ukrainian_aliases[0]);
+    }
+    return 0;
+}
+
 const char *reaper_token_canonical_text(const ReaperToken *token){
  if(!token||!token->text)return "";
  if(token->kind!=REAPER_TOK_KEYWORD)return token->text;
@@ -563,14 +592,20 @@ static int is_pair_operator(const char *source)
     return 0;
 }
 
-int reaper_lex(
+int reaper_lex_with_profile(
     const char *source,
+    ReaperLexProfile profile,
     ReaperTokenArray *out,
     ReaperLexError *error
 )
 {
     if (source == NULL || out == NULL) {
         return fail(error, 1u, 1u, "source and output are required");
+    }
+    if (profile != REAPER_LEX_PROFILE_MOST_RU &&
+        profile != REAPER_LEX_PROFILE_KA &&
+        profile != REAPER_LEX_PROFILE_LEGACY_UNION) {
+        return fail(error, 1u, 1u, "unsupported syntax profile");
     }
 
     memset(out, 0, sizeof *out);
@@ -827,7 +862,7 @@ int reaper_lex(
             memcpy(word, identifier_start, identifier_length);
             word[identifier_length] = '\0';
 
-            kind = is_keyword(word)
+            kind = is_keyword_for_profile(word, profile)
                 ? REAPER_TOK_KEYWORD
                 : REAPER_TOK_IDENTIFIER;
             free(word);
@@ -991,6 +1026,36 @@ out_of_memory:
         column,
         "out of memory while tokenizing source"
     );
+}
+
+
+static int extension_equals(const char *left, const char *right)
+{
+    if (left == NULL || right == NULL) return 0;
+    while (*left != '\0' && *right != '\0') {
+        if (tolower((unsigned char)*left) != tolower((unsigned char)*right)) return 0;
+        ++left;
+        ++right;
+    }
+    return *left == '\0' && *right == '\0';
+}
+
+int reaper_lex_for_extension(
+    const char *source, const char *extension,
+    ReaperTokenArray *out, ReaperLexError *error
+)
+{
+    ReaperLexProfile profile;
+    if (extension_equals(extension, ".most")) profile = REAPER_LEX_PROFILE_MOST_RU;
+    else if (extension_equals(extension, ".ka")) profile = REAPER_LEX_PROFILE_KA;
+    else if (extension_equals(extension, ".rpr")) profile = REAPER_LEX_PROFILE_LEGACY_UNION;
+    else return fail(error, 1u, 1u, "unsupported source extension");
+    return reaper_lex_with_profile(source, profile, out, error);
+}
+
+int reaper_lex(const char *source, ReaperTokenArray *out, ReaperLexError *error)
+{
+    return reaper_lex_with_profile(source, REAPER_LEX_PROFILE_LEGACY_UNION, out, error);
 }
 
 void reaper_tokens_free(ReaperTokenArray *tokens)

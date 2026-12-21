@@ -23,7 +23,8 @@
 | Processor Kernel v1 | Reaper lifecycle state machine, bounded cooperative scheduler, deterministic trace/replay, version/target contracts, action pulse, DAG compaction and structured table export | partial; reference-runtime model, no native SMP scheduler or privileged CPU execution |
 | Processor Kernel v1 | Reaper lifecycle state machine, bounded cooperative scheduler, deterministic trace/replay, version/target contracts, action pulse, DAG compaction and structured table export | partial; reference-runtime example, no native SMP scheduler or privileged CPU execution |
 | LSP semantic tokens and diagnostics | lexical highlighting plus local inferred-type diagnostics from the reference AST checker | stdio LSP; UTF-16 positions; no cross-file type inference |
-| МОСТ | 54 aliases: 21 executable, 33 reserved | mixed |
+| МОСТ | Stable `.most` profile; 102 aliases: 39 executable, 63 reserved; Unicode identifiers | implemented surface profile; reserved forms fail closed |
+| KA | Stable `.ka` profile; 29 executable Ukrainian aliases; Unicode identifiers | implemented surface profile; shared Reaper semantics |
 | QCS | separate lexer/parser/JSON AST | validation tool |
 | THESIS | versioned assertion/evidence graph | no auto-verification |
 | Pytyliki | optional C ABI metric calls | explicit trusted path |

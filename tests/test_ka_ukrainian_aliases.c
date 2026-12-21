@@ -41,6 +41,29 @@ static const UkrainianAliasCase cases[] = {
     {"продовжити", "continue"}
 };
 
+static void checks_strict_profile_routing(void)
+{
+    struct ProfileCase { const char *extension; const char *source; ReaperTokenKind kind; const char *canonical; };
+    static const struct ProfileCase cases[] = {
+        {".most", "объявить value := 1", REAPER_TOK_KEYWORD, "make"},
+        {".ka", "нехай value := 1", REAPER_TOK_KEYWORD, "make"},
+        {".most", "нехай value := 1", REAPER_TOK_IDENTIFIER, "нехай"},
+        {".ka", "объявить value := 1", REAPER_TOK_IDENTIFIER, "объявить"}
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
+        ReaperTokenArray tokens = {0};
+        ReaperLexError error = {{0}, 0u, 0u};
+        assert(reaper_lex_for_extension(cases[i].source, cases[i].extension, &tokens, &error));
+        assert(tokens.length >= 2u && tokens.items[0].kind == cases[i].kind);
+        assert(strcmp(reaper_token_canonical_text(&tokens.items[0]), cases[i].canonical) == 0);
+        reaper_tokens_free(&tokens);
+    }
+    ReaperTokenArray tokens = {0};
+    ReaperLexError error = {{0}, 0u, 0u};
+    assert(!reaper_lex_for_extension("make x := 1", ".unknown", &tokens, &error));
+    assert(strcmp(error.message, "unsupported source extension") == 0);
+}
+
 int main(void)
 {
     for (size_t index = 0; index < sizeof cases / sizeof cases[0]; ++index) {

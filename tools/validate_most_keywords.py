@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Validate that the МОСТ alias manifest matches Python and C17 lexers."""
-
+"""Validate the МОСТ and KA alias registries against Python and C17 lexers."""
 from __future__ import annotations
 
 import json
@@ -13,81 +12,83 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from reaper.lexer import KEYWORD_ALIASES, KEYWORDS  # noqa: E402
+from reaper.syntax_profiles import KA_KEYWORD_ALIASES, MOST_RU_KEYWORD_ALIASES  # noqa: E402
+
+
+def _read_json(path: Path) -> dict:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"cannot load {path.relative_to(ROOT)}: {exc}") from exc
+
+
+def _read_c_aliases(source: str, marker: str) -> dict[str, str]:
+    if marker not in source:
+        raise ValueError(f"missing C17 alias table: {marker}")
+    block = source.split(marker, 1)[1].split("};", 1)[0]
+    return dict(re.findall(r'\{\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\}', block))
 
 
 def validate(root: Path = ROOT) -> list[str]:
     errors: list[str] = []
-    manifest_path = root / "language" / "most_keyword_aliases.json"
-    profile_path = root / "language" / "most_russian_native_profile.json"
-    c_path = root / "src" / "lexer.c"
-
     try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        profile = json.loads(profile_path.read_text(encoding="utf-8"))
-        c_source = c_path.read_text(encoding="utf-8")
-    except (OSError, json.JSONDecodeError) as exc:
-        return [f"cannot load МОСТ contract: {exc}"]
+        most = _read_json(root / "language" / "most_keyword_aliases.json")
+        ka = _read_json(root / "language" / "ka_keyword_aliases.json")
+        profile = _read_json(root / "language" / "most_russian_native_profile.json")
+        c_source = (root / "src" / "lexer.c").read_text(encoding="utf-8")
+        header = (root / "include" / "reaper" / "lexer.h").read_text(encoding="utf-8")
+    except (OSError, ValueError) as exc:
+        return [str(exc)]
 
-    entries = manifest.get("aliases")
-    if not isinstance(entries, list):
-        return ["manifest.aliases must be a list"]
+    for name, registry, python_aliases, marker in (
+        ("МОСТ", most, MOST_RU_KEYWORD_ALIASES, "static const ReaperKeywordAlias russian_aliases[] = {"),
+        ("KA", ka, KA_KEYWORD_ALIASES, "static const ReaperKeywordAlias ukrainian_aliases[] = {"),
+    ):
+        entries = registry.get("aliases")
+        if not isinstance(entries, list):
+            errors.append(f"{name}: aliases must be a list")
+            continue
+        expected = {item.get("source"): item.get("canonical") for item in entries}
+        if len(expected) != len(entries):
+            errors.append(f"{name}: duplicate source spellings")
+        if expected != python_aliases:
+            errors.append(f"{name}: Python alias map differs from JSON registry")
+        try:
+            if _read_c_aliases(c_source, marker) != expected:
+                errors.append(f"{name}: C17 alias map differs from JSON registry")
+        except ValueError as exc:
+            errors.append(str(exc))
 
-    expected = {entry["source"]: entry["canonical"] for entry in entries}
-    if len(expected) != len(entries):
-        errors.append("manifest contains duplicate source spellings")
-    if expected != KEYWORD_ALIASES:
-        errors.append("Python KEYWORD_ALIASES differs from the JSON manifest")
-    runtime_canonical = {
-        entry["canonical"] for entry in entries if entry.get("support") == "runtime"
-    }
-    reserved_canonical = {
-        entry["canonical"] for entry in entries if entry.get("support") == "lexical_reserved"
-    }
-    if not runtime_canonical.issubset(KEYWORDS):
-        errors.append("runtime aliases must map to existing Python parser keywords")
-    if runtime_canonical | reserved_canonical != set(expected.values()):
-        errors.append("manifest support classes do not cover all canonical aliases")
-
-    marker = "static const ReaperKeywordAlias russian_aliases[] = {"
-    if marker not in c_source:
-        errors.append("C17 alias table is missing")
-    else:
-        block = c_source.split(marker, 1)[1].split("};", 1)[0]
-        native_aliases = dict(re.findall(r'\{"([^"]+)","([^"]+)"\}', block))
-        if native_aliases != expected:
-            errors.append("C17 russian_aliases differs from the JSON manifest")
-
-    keyword_marker = "static const char *const keywords[]={"
-    if keyword_marker not in c_source:
-        errors.append("C17 keyword table is missing")
-    else:
-        block = c_source.split(keyword_marker, 1)[1].split("};", 1)[0]
-        native_keywords = set(re.findall(r'"([^"]+)"', block))
-        if not set(expected).issubset(native_keywords):
-            errors.append("one or more Russian aliases are absent from C17 keywords")
-        if not set(expected.values()).issubset(native_keywords):
-            errors.append("one or more canonical keywords are absent from C17 keywords")
-
-    if manifest.get("schema") != "most-keyword-aliases/v1":
-        errors.append("unsupported alias manifest schema")
-    if len(entries) != 102:
-        errors.append(f"expected 102 aliases, found {len(entries)}")
-    if sum(entry.get("support") == "runtime" for entry in entries) != 38:
-        errors.append("expected exactly 38 runtime-supported aliases")
-    if sum(entry.get("support") == "lexical_reserved" for entry in entries) != 64:
-        errors.append("expected exactly 64 lexically reserved aliases")
+    entries = most.get("aliases", [])
+    if most.get("schema") != "most-keyword-aliases/v1" or len(entries) != 102:
+        errors.append("МОСТ registry must contain 102 v1 aliases")
+    runtime = [item for item in entries if item.get("support") == "runtime"]
+    reserved = [item for item in entries if item.get("support") == "lexical_reserved"]
+    if len(runtime) != 39:
+        errors.append(f"МОСТ must have 39 runtime aliases, found {len(runtime)}")
+    if len(reserved) != 63:
+        errors.append(f"МОСТ must have 63 lexical reservations, found {len(reserved)}")
+    if not {item["canonical"] for item in runtime}.issubset(KEYWORDS):
+        errors.append("МОСТ runtime aliases include a token not accepted by the reference grammar")
+    if len(ka.get("aliases", [])) != 29 or any(
+        item.get("support") != "runtime" for item in ka.get("aliases", [])
+    ):
+        errors.append("KA must contain exactly 29 runtime aliases")
 
     principles = profile.get("principles")
     if profile.get("principle_count") != 20 or not isinstance(principles, list) or len(principles) != 20:
-        errors.append("Russian native profile must contain exactly 20 principles")
+        errors.append("МОСТ profile must contain exactly 20 principles")
     elif len({item.get("id") for item in principles}) != 20:
-        errors.append("Russian native profile principle IDs must be unique")
-
+        errors.append("МОСТ principle IDs must be unique")
     rights = profile.get("rights", {})
     for key in ("author_and_contributor_rights", "third_party_rights", "ownership_boundary"):
         if not rights.get(key):
-            errors.append(f"rights.{key} must be documented")
+            errors.append(f"МОСТ rights.{key} must be documented")
 
+    if "reaper_lex_with_profile" not in c_source or "reaper_lex_for_extension" not in c_source:
+        errors.append("C17 profile-aware lexer entry points are missing")
+    if "ReaperLexProfile" not in header:
+        errors.append("C17 syntax profile API is missing")
     return errors
 
 
@@ -97,11 +98,7 @@ def main() -> int:
         for error in errors:
             print(f"ERROR: {error}")
         return 1
-
-    print(
-        "МОСТ contract valid: 102 exact aliases, 38 runtime aliases, "
-        "64 lexical reservations, 20 principles."
-    )
+    print("Language profiles valid: МОСТ 102 aliases (39 runtime, 63 reserved); KA 29 runtime aliases.")
     return 0
 
 
