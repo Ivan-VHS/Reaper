@@ -5,13 +5,15 @@ Notable changes to Reaper are recorded here. This file records delivered behavio
 ## [Unreleased]
 
 ### Added
-- No release entries yet.
+- Evidence-driven Product Portfolio Backend v1 in Reaper, with numbered project decomposition, quality/execution/commercial maturity scoring, actionable gaps, audience segments, and proposed Core/Professional/Enterprise packaging.
+- Local loopback-only portfolio HTTP API and `reaper portfolio` / `reaper-portfolio` commands for report, project lookup, cost-derived target pricing and unit-economics scenarios.
+- Versioned portfolio-report and unit-economics response schemas plus regression tests.
 
 ### Changed
-- No release entries yet.
+- No compatibility changes to the Reaper language or runtime contracts.
 
 ### Fixed
-- No release entries yet.
+- Updated stale top-level CLife re-exports to match the current checkpoint/recovery module, removing an import-time package failure that blocked Reaper CLI and package consumers.
 
 ### Security
-- No release entries yet.
+- Portfolio discovery reads bounded local JSON manifests only; it does not execute inspected project code, make network calls, or collect telemetry. The HTTP service refuses non-loopback bind addresses.

@@ -1,6 +1,6 @@
-# Reaper — Flow-First Systems Language
+# Reaper
 
-**Make execution explicit. Give every effect a contract. Verify semantics before trusting a backend.**
+> **Product system:** [PRODUCT_SYSTEM.md](PRODUCT_SYSTEM.md)
 
 Reaper is a systems programming language with its own UTF-8 source format (.rpr), semantic specification, diagnostics and developer tools. Programs are modelled as typed flows: data movement, state transitions, invariants and effects are intended to be visible and checkable rather than hidden inside host-language conventions.
 
@@ -35,7 +35,7 @@ The project is actively evolving. The distinctions below matter when choosing Re
 
 The Python tree-walk runtime is retained as a temporary compatibility implementation and differential reference. It is not the normative definition of Reaper and should not be mistaken for the final production runtime. Native implementations must establish compatibility with tests rather than inherit it by assertion.
 
-## Build and verify
+## Requirements and installation
 
 Run the repository verification entry point from the project root:
 
@@ -53,7 +53,7 @@ The ecosystem's canonical theme names are **MORA Light** and **MORA Dark**. Thei
 
 ![Reaper Studio](assets/screenshots/reaper-studio.png)
 
-## Engineering boundaries
+Use python -m reaper --help for the complete option list. Native FFI loading is opt-in through --allow-native-ffi; load only trusted libraries.
 
 - The Semantic Core and conformance data define language behavior; a backend cannot silently change it.
 - Native support is limited to its verified subset. Do not infer complete language parity from a successful build.

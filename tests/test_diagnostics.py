@@ -16,6 +16,16 @@ class DiagnosticCatalogTests(unittest.TestCase):
         self.assertIn("delimiter", item["help"])
         self.assertIsNone(explain_diagnostic("RPR-E9999"))
 
+    def test_ukrainian_diagnostic_catalog_and_source_inference(self):
+        item = explain_diagnostic("RPR-E0013", "uk")
+        self.assertIsNotNone(item)
+        self.assertIn("синтаксис", item["title"])
+        self.assertIn("Перевірте", item["help"])
+        error = LexError("помилка", locale="uk")
+        self.assertIn("Перевірте", diagnose_exception(error).help)
+        self.assertIn("Перевірте", diagnose_exception(ParseError("failure"), "main.ka").help)
+        self.assertEqual(len(diagnostic_definitions("uk")), len(diagnostic_definitions()))
+
     def test_parse_diagnostic_preserves_source_range(self):
         item = diagnose_exception(ParseError("examples/flow.rpr:7:12: expected a closing brace"), "fallback.rpr")
         payload = item.to_dict()
