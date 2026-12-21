@@ -1,7 +1,7 @@
 # Reaper-native conformance fixtures for Studio Adaptive Experience v1.
 
-assert(studio_adaptive_contract_valid(), "all 25 adaptive experience contracts must be registered")
-assert(size(studio_adaptive_feature_catalog()) == 25, "feature catalog must contain 25 contracts")
+assert(studio_adaptive_contract_valid(), "all 32 adaptive experience contracts must be registered")
+assert(size(studio_adaptive_feature_catalog()) == 32, "feature catalog must contain 32 contracts")
 
 # 01 Ephemeral UI: completing a task destroys its controls.
 make transient_controls := [
@@ -187,5 +187,89 @@ make wal_journal_with_newer := [wal_published_result[1], wal_second_durable[1]]
 assert(studio_wal_journal_valid(wal_journal_with_newer), "monotonic multi-entry WAL rejected")
 assert(not studio_wal_journal_valid([wal_published_result[1], [wal_second_durable[1][0], wal_second_durable[1][1], 1, wal_second_durable[1][3], wal_second_durable[1][4], wal_second_durable[1][5], wal_second_durable[1][6], wal_second_durable[1][7], wal_second_durable[1][8], wal_second_durable[1][9], wal_second_durable[1][10], wal_second_durable[1][11], false, false]]), "non-monotonic Lamport timestamp accepted")
 assert(studio_universal_rollback_plan(wal_journal_with_newer, 1)[0] == "ERR", "stale rollback bypassed newer mutation")
+
+
+# 26 Data sovereignty: child capabilities cannot escape owner, resource or operation bounds.
+make root_capability := ["reaper.studio.data-capability.v1", "cap:root", "user:alice", "app:editor", "vault:project-1", ["read", "write", "export"], 200000, true, "active", 1, ""]
+assert(studio_capability_valid(root_capability), "valid owner-issued capability rejected")
+make child_capability_result := studio_capability_attenuate(root_capability, "app:editor", "app:preview", "vault:project-1", ["read"], 150000, 100000)
+assert(child_capability_result[0] == "OK" and studio_capability_valid(child_capability_result[1]), "valid attenuated capability rejected")
+assert(child_capability_result[1][2] == "user:alice" and child_capability_result[1][7] == false, "delegation must preserve owner and remove further delegation")
+assert(studio_capability_attenuate(root_capability, "app:editor", "app:bad", "vault:other", ["read"], 150000, 100000)[0] == "ERR", "resource scope escalation accepted")
+assert(studio_capability_attenuate(root_capability, "app:editor", "app:bad", "vault:project-1", ["delete"], 150000, 100000)[0] == "ERR", "operation escalation accepted")
+assert(studio_capability_attenuate(root_capability, "app:editor", "app:bad", "vault:project-1", ["read"], 150000.5, 100000)[0] == "ERR", "fractional capability expiry accepted")
+assert(studio_capability_attenuate(root_capability, "app:other", "app:bad", "vault:project-1", ["read"], 150000, 100000)[0] == "ERR", "non-holder delegated a capability")
+make revoked_capability := studio_capability_revoke(child_capability_result[1], "user:alice")
+assert(revoked_capability[0] == "OK" and revoked_capability[1][8] == "revoked", "owner revocation failed")
+
+# 27 Attention projection compacts low-priority detail while preserving pinned/essential items.
+make attention_items := [
+    ["task:critical", 100, true, false, "Critical task", "Critical"],
+    ["task:pinned", 80, false, true, "Pinned reference", "Pinned"],
+    ["task:normal", 60, false, false, "Normal task", "Normal"],
+    ["task:minor", 10, false, false, "Minor detail", "Minor"]
+]
+make attention_projection := studio_attention_projection(attention_items, 1)
+assert(attention_projection[0] == "OK" and size(attention_projection[1][1]) == 3 and size(attention_projection[1][2]) == 1, "attention projection did not preserve critical and pinned nodes")
+assert(attention_projection[1][2][0][1] == "Minor", "collapsed node must retain its compact label")
+assert(studio_attention_projection([attention_items[3], attention_items[0]], 1)[0] == "ERR", "unsorted priority inputs accepted")
+
+# 28 Algorithmic transparency exposes every contribution and permits user weight changes.
+make algorithm_signals := [
+    ["recent_context", 60, 1, "Edited in the active project recently"],
+    ["semantic_match", 40, 0.5, "Shares two project tags"]
+]
+make explanation_result := studio_algorithm_explanation_build("Show the most relevant project", algorithm_signals)
+assert(explanation_result[0] == "OK" and studio_algorithm_explanation_valid(explanation_result[1]), "algorithm explanation rejected")
+assert(explanation_result[1][3] == 80, "weighted explanation total is incorrect")
+make adjusted_explanation := studio_algorithm_explanation_adjust(explanation_result[1], "semantic_match", 100)
+assert(adjusted_explanation[0] == "OK" and adjusted_explanation[1][3] == 110, "user weight adjustment did not recalculate score")
+assert(studio_algorithm_explanation_adjust(explanation_result[1], "unknown_rule", 10)[0] == "ERR", "unknown algorithm rule was adjustable")
+
+# 29 Synthetic silence suppresses passive effects at the policy boundary.
+make silence_result := studio_silence_zone_create("zone:writing", true)
+assert(silence_result[0] == "OK" and studio_silence_zone_valid(silence_result[1]), "valid silence zone rejected")
+assert(studio_silence_gate(silence_result[1], "notification", false)[0] == "SUPPRESS", "silence zone allowed notifications")
+assert(studio_silence_gate(silence_result[1], "analytics", false)[0] == "SUPPRESS", "silence zone allowed analytics")
+assert(studio_silence_gate(silence_result[1], "local_explicit_action", true)[0] == "ALLOW", "silence zone blocked explicit local user action")
+assert(studio_silence_gate(silence_result[1], "local_explicit_action", false)[0] == "SUPPRESS", "non-explicit local action bypassed silence")
+
+# 30 Temporal branches support optimistic merge previews and detect divergent edits.
+make branch_base := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+make branch_value := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+make current_value := "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+make temporal_branch_result := studio_temporal_branch_create(
+    "branch:experiment", "workspace:editor", "snapshot:base", branch_base,
+    [["file:one", branch_base, branch_value]]
+)
+assert(temporal_branch_result[0] == "OK" and studio_temporal_branch_valid(temporal_branch_result[1]), "valid temporal branch rejected")
+make merge_preview := studio_temporal_branch_merge_preview(temporal_branch_result[1], [["file:one", branch_base]])
+assert(merge_preview[0] == "OK" and merge_preview[1][4] == "preview_only" and size(merge_preview[1][3]) == 1, "clean branch merge preview failed")
+make conflict_preview := studio_temporal_branch_merge_preview(temporal_branch_result[1], [["file:one", current_value]])
+assert(conflict_preview[0] == "CONFLICT" and size(conflict_preview[1][2]) == 1, "divergent branch edit was not surfaced as a conflict")
+
+# 31 Offline and resource degradation keeps the core alive and sheds optional work.
+make offline_profile := studio_service_degradation_profile(false, 8, false)
+assert(offline_profile[0] == "OK" and offline_profile[1][1] == "recovery_only" and offline_profile[1][2] and not offline_profile[1][3] and not offline_profile[1][4], "graceful degradation did not preserve the core")
+
+
+# 32 Semantic intent review confirms understood consequences and goal alignment, not a bare click.
+make semantic_effects := [
+    ["delete-old-archive", "delete", "file:archive-old", "Free 2 GiB; break the historical link from project X", "dependency_break", 2147483648, true],
+    ["compress-assets", "compress", "file:large-assets", "Reduce archive size with a reversible quality trade-off", "resource_cost", 734003200, false]
+]
+make semantic_review_result := studio_intent_semantic_review(
+    "Clean the archive without breaking active projects",
+    "Free space while preserving links to current projects",
+    semantic_effects
+)
+assert(semantic_review_result[0] == "OK" and studio_intent_semantic_review_valid(semantic_review_result[1]), "semantic intent review creation failed")
+make semantic_partial := studio_intent_semantic_confirm(semantic_review_result[1], ["delete-old-archive"], true, true)
+assert(semantic_partial[0] == "PENDING", "partial consequence acknowledgement bypassed semantic confirmation")
+make semantic_mismatch := studio_intent_semantic_confirm(semantic_review_result[1], ["delete-old-archive", "compress-assets"], false, true)
+assert(semantic_mismatch[0] == "REJECTED" and semantic_mismatch[1][4] == "rejected_as_misaligned", "goal mismatch was not rejected")
+make semantic_approved := studio_intent_semantic_confirm(semantic_review_result[1], ["delete-old-archive", "compress-assets"], true, true)
+assert(semantic_approved[0] == "OK" and semantic_approved[1][4] == "confirmed_for_host", "fully understood and aligned intent was not confirmed")
+assert(studio_intent_semantic_confirm(semantic_review_result[1], ["unknown-effect"], true, true)[0] == "ERR", "unknown consequence acknowledgement accepted")
 
 emit "REAPER_STUDIO_ADAPTIVE_EXPERIENCE_V1_OK"

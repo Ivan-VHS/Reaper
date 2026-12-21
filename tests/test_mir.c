@@ -72,7 +72,7 @@ static void lowers_functions_calls_and_pipeline(void) {
     assert(compile_mir(source, &hir, &mir, &error));
     assert(mir.function_count == 3U);
     assert(mir.functions[0].id == 0U);
-    assert(strcmp(mir.functions[0].name, "duck_main") == 0);
+    assert(strcmp(mir.functions[0].name, "dak_main") == 0);
     assert(mir.functions[0].parameter_count == 0U);
     assert(mir.functions[1].parameter_count == 1U);
     assert(mir.functions[2].parameter_count == 2U);

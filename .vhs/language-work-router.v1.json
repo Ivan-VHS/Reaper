@@ -145,11 +145,13 @@
       },
       "routing": {
         "language-engineering": "Own OPL/OPLAG syntax, static manifest validation and OPlague-specific inspection-language semantics; Reaper remains the cross-project policy/orchestration language.",
-        "hardware-native-engineering": "Use only for read-only inventory, device/package metadata inspection, hardware-ID candidates and evidence reports. Delegate bounded generic native mechanisms to Pytyliki.",
-        "domain-integration-engineering": "Own device/driver evidence workflows and local inspection UX; do not turn evidence into an installation or device-mutation path."
+        "hardware-native-engineering": "Own Windows user-mode PnP and Driver Store transaction orchestration through the guarded OPlague service; delegate bounded generic native mechanisms to Pytyliki.",
+        "domain-integration-engineering": "Primary owner for device/driver evidence, guarded transaction workflows, user approval UX, audit and recovery navigation."
       },
       "boundaries": [
-        "Never install, remove, enable, unload, modify or execute driver/device payloads from OPlague.",
+        "OPL .opl and OPLAG .oplag remain declarative and separate; neither gets arbitrary host-write or direct driver-mutation effects.",
+        "Windows device/Driver Store writes are allowed only through the dedicated OPlague transaction service with exact target, expiring typed confirmation, already elevated session, native allowlist validation, backup, post-state verification and audit.",
+        "Never use wildcard targets, forced deletion, signature-enforcement weakening or imported payload execution; firmware, raw device IOCTL and kernel-driver development are outside this management scope.",
         "A hardware-ID match is a candidate, not compatibility certification; unknown telemetry remains unknown."
       ],
       "local_map_path": ".vhs/workstream-map.v1.json"
