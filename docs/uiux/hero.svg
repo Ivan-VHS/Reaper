@@ -1,27 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-labelledby="title desc">
-<title id="title">REAPER — FLOW-FIRST LANGUAGE · STUDIO · TOOLCHAIN</title>
-<desc id="desc">Compose transformations. Inspect contracts. Build with clarity.. Part of the Ivan-VHS repository ecosystem.</desc>
-<defs>
-  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#050505"/><stop offset=".55" stop-color="#111315"/><stop offset="1" stop-color="#1F1F1F"/></linearGradient>
-  <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#FFFFFF" stroke-opacity=".055" stroke-width="1"/></pattern>
-  <linearGradient id="edge" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFE600" stop-opacity=".9"/><stop offset="1" stop-color="#FFE600" stop-opacity="0"/></linearGradient>
-</defs>
-<rect width="1200" height="320" fill="url(#bg)"/>
-<rect width="1200" height="320" fill="url(#grid)"/>
-<path d="M0 0 H1200 V8 H0Z" fill="#FFE600"/>
-<path d="M0 312 H1200 V320 H0Z" fill="#FFE600"/>
-<path d="M0 0 L210 0 L0 210Z" fill="#FFE600" opacity=".055"/>
-<path d="M720 0 H770 L570 320 H520Z M790 0 H820 L620 320 H590Z" fill="#FFE600" opacity=".06"/>
-<rect x="42" y="40" width="7" height="240" fill="#FFE600"/>
-<text x="78" y="68" fill="#FFE600" font-family="Inter,Arial,sans-serif" font-size="17" font-weight="700" letter-spacing="3">UTKA / ENGINEERING</text>
-<text x="78" y="163" fill="#FFFFFF" font-family="Inter,Arial,sans-serif" font-size="86" font-weight="900" letter-spacing="-2">REAPER</text>
-<text x="82" y="207" fill="#FFE600" font-family="Inter,Arial,sans-serif" font-size="20" font-weight="800" letter-spacing="1.8">FLOW-FIRST LANGUAGE · STUDIO · TOOLCHAIN</text>
-<text x="82" y="249" fill="#D4D4D4" font-family="Inter,Arial,sans-serif" font-size="18">Compose transformations. Inspect contracts. Build with clarity.</text>
-<path d="M82 272 H760" stroke="url(#edge)" stroke-width="3"/>
-<text x="82" y="297" fill="#737373" font-family="IBM Plex Mono,Consolas,monospace" font-size="12" letter-spacing="2">UNIFIED UI/UX 2026 · 50 PRODUCT PATTERNS · ACCESSIBLE BY DESIGN</text>
-<rect x="865" y="35" width="290" height="250" rx="18" fill="#050505" stroke="#FFE600" stroke-opacity=".7" stroke-width="2"/>
-<rect x="880" y="50" width="260" height="220" rx="12" fill="url(#grid)" stroke="#FFFFFF" stroke-opacity=".12"/>
-<path d="M930 80 H1070 L1120 130 L1070 180 H930" fill="none" stroke="#FFE600" stroke-width="8"/><path d="M955 115 H1030 M955 155 H1008" stroke="#FFFFFF" stroke-width="7"/><path d="M1040 100 L1100 160 M1100 100 L1040 160" stroke="#FFE600" stroke-width="7"/><text x="1030" y="244" fill="#FFFFFF" font-size="21" font-family="monospace" text-anchor="middle">::  { }  →</text>
-<circle cx="892" cy="63" r="3" fill="#FFE600"/><circle cx="907" cy="63" r="3" fill="#FFFFFF" opacity=".6"/><circle cx="922" cy="63" r="3" fill="#FFFFFF" opacity=".3"/>
-<text x="1140" y="295" fill="#737373" font-family="IBM Plex Mono,Consolas,monospace" font-size="11" text-anchor="end">IVHS / REAPER</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-labelledby="t d">
+<title id="t">REAPER — FLOW FOUNDRY</title><desc id="d">A programming language workbench showing source syntax composed through typed flow into a target artifact, with explicit diagnostic rails.</desc>
+<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#1B1425"/><stop offset="1" stop-color="#30243C"/></linearGradient><pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#F3E5C8" stroke-opacity=".07"/></pattern></defs>
+<rect width="1200" height="320" fill="url(#bg)"/><rect width="1200" height="320" fill="url(#grid)"/>
+<path d="M0 0H1200V6H0Z" fill="#E7B84B"/>
+<text x="58" y="58" fill="#E7B84B" font-family="JetBrains Mono,Consolas,monospace" font-size="13" letter-spacing="3">FLOW FOUNDRY / SYSTEMS LANGUAGE</text>
+<text x="54" y="142" fill="#F3E5C8" font-family="Inter,Arial,sans-serif" font-size="80" font-weight="800" letter-spacing="-4">Reaper</text>
+<text x="59" y="183" fill="#B7B1D0" font-family="Inter,Arial,sans-serif" font-size="20">Source becomes explicit, typed and traceable.</text>
+<text x="59" y="229" fill="#D4C7B3" font-family="JetBrains Mono,Consolas,monospace" font-size="12">SOURCE .rpr  →  SEMANTICS  →  VERIFIED LOWERING</text>
+<path d="M58 255H690" stroke="#6A7DE4" stroke-width="2"/><path d="M58 255H310" stroke="#E7B84B" stroke-width="3"/>
+<text x="59" y="282" fill="#B7B1D0" font-family="JetBrains Mono,Consolas,monospace" font-size="10" letter-spacing="2">COMPOSITION GLYPH :: · ORDERED TRANSFORMS · DIAGNOSTIC PROVENANCE</text>
+<g transform="translate(744 35)">
+  <rect x="0" y="0" width="410" height="250" fill="#1B1425" stroke="#6A7DE4" stroke-width="2"/>
+  <rect x="12" y="12" width="386" height="226" fill="#120E19" stroke="#30243C"/>
+  <rect x="22" y="24" width="112" height="188" fill="#30243C" stroke="#B6583F"/>
+  <text x="34" y="46" fill="#E7B84B" font-family="JetBrains Mono,monospace" font-size="10">SOURCE</text>
+  <g font-family="JetBrains Mono,monospace" font-size="11"><text x="34" y="76" fill="#B7B1D0">fn main</text><text x="34" y="98" fill="#F3E5C8">value ::</text><text x="34" y="120" fill="#B6583F">  check</text><text x="34" y="142" fill="#F3E5C8">  lower</text><text x="34" y="164" fill="#B7B1D0">end</text></g>
+  <path d="M145 118H177M166 108L177 118L166 128" fill="none" stroke="#E7B84B" stroke-width="3"/>
+  <rect x="185" y="50" width="95" height="136" fill="#30243C" stroke="#6A7DE4" stroke-width="2"/>
+  <text x="232" y="75" text-anchor="middle" fill="#E7B84B" font-family="JetBrains Mono,monospace" font-size="9">TYPED</text><text x="232" y="96" text-anchor="middle" fill="#F3E5C8" font-family="JetBrains Mono,monospace" font-size="10">FLOW</text>
+  <path d="M198 113H266M198 131H266M198 149H266" stroke="#6A7DE4" stroke-width="3"/>
+  <path d="M286 118H316M305 108L316 118L305 128" fill="none" stroke="#E7B84B" stroke-width="3"/>
+  <rect x="323" y="67" width="65" height="102" fill="#F3E5C8" stroke="#B6583F" stroke-width="2"/>
+  <text x="355" y="104" text-anchor="middle" fill="#1B1425" font-family="JetBrains Mono,monospace" font-size="9">TARGET</text><path d="M337 118H373M337 131H365" stroke="#6A7DE4" stroke-width="2"/>
+  <path d="M22 220H388" stroke="#B6583F" stroke-width="2"/><circle cx="31" cy="220" r="4" fill="#B6583F"/><text x="44" y="224" fill="#B7B1D0" font-family="JetBrains Mono,monospace" font-size="9">DIAGNOSTIC / SOURCE LOCATION / FIX</text>
+</g>
 </svg>

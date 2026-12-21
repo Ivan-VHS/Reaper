@@ -24,9 +24,9 @@ Reaper owns:
 - OS service policy, capability admission, session and shell behavior;
 - Kaskad's optional research-record orchestration, without changing scientific source material.
 
-Pytyliki owns the native mechanism behind explicit contracts: bounded memory, numeric/DSP kernels, processor and device access, MMIO/DMA/IRQ, storage and transport primitives, and target-specific native execution.
+Pytyliki remains the owner of its existing native repository and ABI history during the migration, but it is not a second target source language. All repository-owned behavior—including bounded memory, numeric/DSP kernels, processor/device discovery, storage, transport and system services—must be re-expressed as Reaper modules. Native hardware access is supplied through Reaper compiler intrinsics and explicit host/ABI adapters with bounded capabilities. Hand-authored C/ASM and other native-language sources are temporary bootstrap/compatibility inputs only.
 
-Reaper must not bypass a Pytyliki capability boundary to access physical devices, privileged memory, firmware, kernel state or native libraries.
+Reaper code must not bypass its declared host/ABI capability boundary to access physical devices, privileged memory, firmware, kernel state or native libraries.
 
 ## 3. Canonical compiler and runtime architecture
 
@@ -63,7 +63,7 @@ Until parity is demonstrated:
 - do not add new domain features exclusively to a legacy implementation;
 - do not describe a partial native backend or a Reaper syntax fixture as a complete compiler/runtime;
 - every remaining legacy component must have an owner, replacement slice, parity gate and retirement condition;
-- new executable product logic and new canonical language tests are written in Reaper or Pytyliki only.
+- new executable product logic, system behavior and canonical language tests are written in Reaper only.
 
 Declarative build/workflow configuration, JSON schemas/data, Markdown, examples embedded as documentation and other non-executable artifacts are not competing application-language implementations. Workflow helpers and executable validators must not grow into a third runtime.
 

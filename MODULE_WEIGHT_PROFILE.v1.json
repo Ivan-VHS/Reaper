@@ -1,0 +1,217 @@
+{
+  "schema": "ivan-vhs.module-weight-profile.v1",
+  "version": 1,
+  "project": {
+    "id": "reaper",
+    "repository": "Ivan-VHS/Reaper",
+    "domain": "Flow-first programming language, compiler, runtime, standard library, frameworks and developer tooling."
+  },
+  "objective": "Increase every language layer as one verifiable compiler product. Reaper remains the single source of truth for grammar, type/effect semantics, FlowIR, target packs and language tooling.",
+  "weighting": {
+    "scale": "1-5; 5 is highest architectural criticality and engineering priority, not a claim about current implementation quality",
+    "dimensions": [
+      {
+        "id": "functional_depth",
+        "weight": 25
+      },
+      {
+        "id": "contract_integrity",
+        "weight": 20
+      },
+      {
+        "id": "tests_and_conformance",
+        "weight": 20
+      },
+      {
+        "id": "reliability_and_safety",
+        "weight": 15
+      },
+      {
+        "id": "operations_and_observability",
+        "weight": 10
+      },
+      {
+        "id": "documentation_and_examples",
+        "weight": 10
+      }
+    ],
+    "maturity_states": [
+      "specified",
+      "implemented",
+      "tested",
+      "integrated",
+      "release_verified"
+    ],
+    "evidence_rule": "A module advances to a maturity state only when the corresponding implementation, automated checks and reproducible evidence exist. Documentation alone never proves implementation."
+  },
+  "module_completion_contract": [
+    "One stable owner and a narrow responsibility; no duplicate domain engine in another repository.",
+    "A versioned public contract for inputs, outputs, errors, state transitions and compatibility.",
+    "Bounded resource use, explicit cancellation and deterministic behavior wherever the domain permits it.",
+    "Positive, negative, boundary, malformed-input and regression tests.",
+    "Failure recovery and migration behavior documented and tested where persistent state exists.",
+    "Structured diagnostics and traceable evidence for operationally significant actions.",
+    "A runnable example and user-facing documentation tied to the actual implementation.",
+    "CI verifies the module's build, tests, contracts and package boundaries."
+  ],
+  "scoring_rule": "Priority weight and implementation maturity are separate fields. Do not invent a current percentage or mark a module release_verified until CI and release evidence prove it.",
+  "baseline_status": "not_scored",
+  "modules": [
+    {
+      "id": "frontend",
+      "name": "Flow Frontend — lexer, parser and source profiles",
+      "path": "language",
+      "weight": 5,
+      "purpose": "Turn .rpr and supported source profiles into span-preserving syntax with useful recovery.",
+      "uplift": [
+        "Unify token and AST source-span contracts.",
+        "Add error recovery that retains later valid declarations.",
+        "Test Unicode identifiers, escapes, comments and malformed nesting.",
+        "Version the grammar and publish machine-readable conformance cases.",
+        "Keep KA keywords as a source profile over the same canonical semantics."
+      ],
+      "exit_gate": "All supported syntax has grammar, AST shape, source locations, diagnostics and positive/negative conformance vectors.",
+      "maturity": "not_scored"
+    },
+    {
+      "id": "semantic-meaning",
+      "name": "Meaning — name, type and effect semantics",
+      "path": "src",
+      "weight": 5,
+      "purpose": "Resolve names and overloads and validate types, contracts and effects.",
+      "uplift": [
+        "Formalize coercion, overload, generic and inference precedence.",
+        "Implement noun/adjective/verb and semantic-role conversion as explicit typed transformations, not ad-hoc syntax rewriting.",
+        "Add composable style profiles with precedence, conflict resolution and compatibility diagnostics.",
+        "Track effect capabilities and ownership through semantic analysis.",
+        "Create golden tests for accepted, rejected and ambiguous programs."
+      ],
+      "exit_gate": "Every semantic rule has normative wording, implementation and paired positive/negative tests.",
+      "maturity": "not_scored"
+    },
+    {
+      "id": "flow-ir",
+      "name": "FlowIR — typed intermediate representation",
+      "path": "backend",
+      "weight": 5,
+      "purpose": "Represent ordered transformations, control flow, values and effects independently of source syntax.",
+      "uplift": [
+        "Define stable node kinds, type metadata and source provenance.",
+        "Add verifier invariants for control-flow edges, ownership and effect annotations.",
+        "Provide deterministic serialization and inspection output.",
+        "Add IR transformation tests and round-trip fixtures.",
+        "Reject malformed or unsupported IR before lowering."
+      ],
+      "exit_gate": "FlowIR has a documented versioned contract and verifier coverage for every node family.",
+      "maturity": "not_scored"
+    },
+    {
+      "id": "verifier-and-lowering",
+      "name": "Verifier and lowering pipeline",
+      "path": "freestanding",
+      "weight": 5,
+      "purpose": "Prove target constraints before converting FlowIR into target artifacts.",
+      "uplift": [
+        "Split structural verification from target capability verification.",
+        "Add explicit integer-width, alignment, calling-convention and relocation checks.",
+        "Report unsupported operations with stable diagnostic codes.",
+        "Test lowering against golden object and ABI fixtures.",
+        "Preserve source-to-artifact mapping for debugging."
+      ],
+      "exit_gate": "No target artifact is emitted from unverified or unsupported IR.",
+      "maturity": "not_scored"
+    },
+    {
+      "id": "target-packs",
+      "name": "Target Packs — ABI, object and linker integration",
+      "path": "include",
+      "weight": 5,
+      "purpose": "Define target-specific ABI and code-generation requirements, including DABI64.",
+      "uplift": [
+        "Version target triples and ABI feature sets.",
+        "Complete ELF writer and relocatable-object validation incrementally.",
+        "Specify symbol, relocation, section and alignment behavior.",
+        "Add deterministic linker/loader interoperability fixtures.",
+        "Keep OS kernel implementation outside Reaper while owning compiler-side DAK target contracts."
+      ],
+      "exit_gate": "Every advertised target has an ABI contract, object tests, runtime compatibility statement and a reproducible build.",
+      "maturity": "not_scored"
+    },
+    {
+      "id": "runtime-stdlib",
+      "name": "Runtime and standard library",
+      "path": "reaper",
+      "weight": 5,
+      "purpose": "Provide the reference execution model and foundational data/I/O services.",
+      "uplift": [
+        "Define checked collection, string, iterator and numeric APIs.",
+        "Make allocation, ownership and failure semantics explicit.",
+        "Separate pure operations from I/O and process effects.",
+        "Add deterministic runtime conformance tests and leak/error checks.",
+        "Keep Python reference behavior aligned with native implementations."
+      ],
+      "exit_gate": "Every public runtime API has contract, error model, conformance tests and a documented compatibility level.",
+      "maturity": "not_scored"
+    },
+    {
+      "id": "framework-registry",
+      "name": "Framework Registry and domain frameworks",
+      "path": "frameworks",
+      "weight": 4,
+      "purpose": "Keep frameworks discoverable, composable and versioned without creating competing runtimes.",
+      "uplift": [
+        "Require each framework to declare purpose, public API, dependencies and lifecycle.",
+        "Validate manifests against the registry schema and reject duplicate IDs.",
+        "Add examples and contract tests for each framework family.",
+        "Implement dependency resolution and compatibility diagnostics.",
+        "Register the requested Flow123, RepRep, Beppo Grillo, Silican, So Sweetie, Pacific Planet, JUI-fennemen, HlopCHINSO, BARRE and Treath profiles with explicit maturity labels before treating them as supported."
+      ],
+      "exit_gate": "A framework is supported only when its manifest, implementation, tests, examples and compatibility metadata agree.",
+      "maturity": "not_scored"
+    },
+    {
+      "id": "style-system",
+      "name": "Style System — language profiles and transformations",
+      "path": "frameworks",
+      "weight": 4,
+      "purpose": "Compose the language's five named expressive styles and further profiles under one deterministic system.",
+      "uplift": [
+        "Define style metadata, transformation stages and precedence.",
+        "Make style transformations reversible or explain irreversible lowering.",
+        "Validate conflicts between styles and semantic constraints.",
+        "Provide shared conformance fixtures across all style combinations.",
+        "Keep formatting style separate from executable semantics unless explicitly declared."
+      ],
+      "exit_gate": "Style selection is deterministic, inspectable and cannot silently change program meaning.",
+      "maturity": "not_scored"
+    },
+    {
+      "id": "studio-tooling",
+      "name": "Studio, LSP, DAP and project tooling",
+      "path": "editors",
+      "weight": 4,
+      "purpose": "Expose compiler services to editors and command-line workflows.",
+      "uplift": [
+        "Use one diagnostic and source-map contract across CLI, LSP and Studio.",
+        "Add cancellation and incremental invalidation for large workspaces.",
+        "Make formatter, refactor and code-action behavior semantics-aware.",
+        "Test debugger stepping and variable inspection against reference programs.",
+        "Package toolchain versions and project metadata reproducibly."
+      ],
+      "exit_gate": "Every editor operation invokes shared compiler services and is covered by protocol-level tests.",
+      "maturity": "not_scored"
+    }
+  ],
+  "cross_cutting_requirements": [
+    "A module's priority weight is not a measured maturity score.",
+    "No module is considered complete solely because a directory, manifest, mockup or roadmap exists.",
+    "Cross-repository dependencies use versioned contracts and explicit producer/consumer ownership.",
+    "Build and test commands must be taken from the repository's actual toolchain; do not assume a universal build command."
+  ],
+  "exclusions": [
+    "Do not place device drivers, DSP engines or OS kernel services inside Reaper.",
+    "Framework declarations are not implementation evidence; maturity must be earned by tests and usable artifacts."
+  ],
+  "cleanup_targets": [],
+  "review_note": "This profile records a concrete uplift target. Existing implementation maturity must be assessed from code, CI and release evidence before it is upgraded."
+}

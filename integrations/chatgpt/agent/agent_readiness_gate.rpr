@@ -1,0 +1,8 @@
+# Ready-for-review is a separate gate from human approval and auto-merge.
+craft chatgpt_agent_ready_gate() {
+    yield ["agent_branch_pr_only", "not_already_ready", "all_checks_completed", "all_check_conclusions_success", "checks_bound_to_current_head_sha"]
+}
+
+craft chatgpt_agent_ready_effect() {
+    yield "mark_ready_for_human_review_without_approval"
+}
