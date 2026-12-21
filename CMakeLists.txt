@@ -770,4 +770,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
  install(TARGETS reaper_hardware_uio ARCHIVE DESTINATION lib)
 endif()
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
-install(FILES include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/typed_ir.h include/reaper/backend.h include/reaper/import.h DESTINATION include/reaper)
+install(FILES include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h DESTINATION include/reaper)
+
+# C11 access catalogue and registry consistency test.
+add_subdirectory(native/function_access)

@@ -1,84 +1,57 @@
 {
   "schema": "mora.theme.v1",
-  "name": "MORA",
-  "version": 3,
-  "designManifest": "Future Dirty Swag & Uptown Bounce 2026",
+  "name": "Reaper Warm Editorial",
+  "version": 2,
   "palettes": {
     "dark": {
-      "page": "#0B0C0E",
-      "canvas": "#101216",
-      "shell": "#15181D",
-      "surface": "#181B20",
-      "elevated": "#252A32",
-      "text": "#F5F1E8",
-      "secondary": "#D7D0C5",
-      "muted": "#B4AA9B",
-      "brand": "#D7A34A",
-      "brandHover": "#F0C26B",
-      "onBrand": "#1A1308",
-      "secondaryAccent": "#86B7AA",
-      "onSecondaryAccent": "#0D1B16",
-      "border": "#45454A",
-      "selection": "#3D2C17",
-      "danger": "#E17470",
-      "onDanger": "#270D0A",
-      "success": "#7EC49A",
-      "warning": "#E7B65F",
-      "error": "#E17470",
-      "info": "#86B8D9",
-      "glass": "#181B20E8",
-      "glassBorder": "#D7A34A42"
+      "page": "#211913",
+      "canvas": "#211913",
+      "shell": "#2D211B",
+      "surface": "#33261D",
+      "elevated": "#493326",
+      "text": "#FFF3E2",
+      "secondary": "#E7D2B8",
+      "muted": "#C4A98A",
+      "brand": "#D58B3D",
+      "brandHover": "#EAA653",
+      "onBrand": "#211913",
+      "secondaryAccent": "#38BDF8",
+      "onSecondaryAccent": "#07111F",
+      "border": "#75543A",
+      "selection": "#60442E",
+      "danger": "#FF2A2A",
+      "onDanger": "#FFFFFF",
+      "success": "#22C55E",
+      "warning": "#F59E0B",
+      "error": "#FF2A2A",
+      "info": "#38BDF8",
+      "glass": "#2D211BCC",
+      "glassBorder": "#D8C0A024"
     },
     "light": {
-      "page": "#EDE7DC",
-      "canvas": "#F4EFE6",
-      "shell": "#251E18",
-      "surface": "#F8F4EC",
-      "elevated": "#FFFDF8",
-      "text": "#272018",
-      "secondary": "#51463B",
-      "muted": "#706255",
-      "brand": "#835719",
-      "brandHover": "#A6752C",
+      "page": "#F5F0E8",
+      "canvas": "#F5F0E8",
+      "shell": "#5C4539",
+      "surface": "#FFF9F1",
+      "elevated": "#E9E0D3",
+      "text": "#2D211B",
+      "secondary": "#5C4539",
+      "muted": "#806B59",
+      "brand": "#805F00",
+      "brandHover": "#624800",
       "onBrand": "#FFFFFF",
       "secondaryAccent": "#3E756B",
       "onSecondaryAccent": "#FFFFFF",
-      "border": "#D5C7B4",
-      "selection": "#EBDCC5",
-      "danger": "#AA4541",
+      "border": "#D5C6B7",
+      "selection": "#F2E4B3",
+      "danger": "#B42332",
       "onDanger": "#FFFFFF",
-      "success": "#286D4B",
-      "warning": "#805414",
-      "error": "#AA4541",
-      "info": "#285C82",
-      "glass": "#FAF6EAE8",
-      "glassBorder": "#6D5A402D"
-    }
-  },
-  "productAccents": {
-    "reaper": {
-      "brand": "#D7A34A",
-      "secondary": "#9D8AD7"
-    },
-    "pytyliki": {
-      "brand": "#D7A34A",
-      "secondary": "#77C8D0"
-    },
-    "dak": {
-      "brand": "#D7A34A",
-      "secondary": "#9D8AD7"
-    },
-    "oplague": {
-      "brand": "#86B8D9",
-      "secondary": "#E17470"
-    },
-    "ventusample": {
-      "brand": "#B59AE8",
-      "secondary": "#86B7AA"
-    },
-    "kaskad": {
-      "brand": "#A9C88F",
-      "secondary": "#D7A34A"
+      "success": "#147A47",
+      "warning": "#805F00",
+      "error": "#B42332",
+      "info": "#245F9E",
+      "glass": "#FFF9F1E8",
+      "glassBorder": "#5C453924"
     }
   },
   "material": {
