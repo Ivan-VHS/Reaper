@@ -8,9 +8,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import random
 from collections import Counter
-import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Sequence
@@ -111,13 +111,15 @@ class AutoTeacher:
         checkpoint_dir: str | Path | None = None,
         max_samples: int = 100_000,
         max_features: int = 4_096,
+        max_training_steps: int = 200_000,
+        max_tensor_values: int = 1_000_000,
     ) -> None:
         if max_epochs < 1 or max_epochs > 5000 or batch_size < 1 or batch_size > 4096 or patience < 0:
             raise ValueError("training budgets must be positive and patience non-negative")
         if not 0.05 <= validation_fraction <= 0.5:
             raise ValueError("validation_fraction must be between 0.05 and 0.5")
-        if max_samples < 2 or max_features < 1:
-            raise ValueError("dataset limits are too small")
+        if max_samples < 2 or max_features < 1 or max_training_steps < 1 or max_tensor_values < 1:
+            raise ValueError("dataset and training limits must be positive")
         self.seed = int(seed)
         self.max_epochs = int(max_epochs)
         self.batch_size = int(batch_size)
@@ -126,11 +128,14 @@ class AutoTeacher:
         self.checkpoint_dir = Path(checkpoint_dir) if checkpoint_dir is not None else None
         self.max_samples = int(max_samples)
         self.max_features = int(max_features)
+        self.max_training_steps = int(max_training_steps)
+        self.max_tensor_values = int(max_tensor_values)
 
     def diagnose(self, inputs: Any, targets: Any | None = None) -> dict[str, Any]:
         x = inputs if isinstance(inputs, Tensor) else Tensor(inputs)
         if x.shape[0] > self.max_samples or x.shape[1] > self.max_features:
             raise ValueError("dataset exceeds configured AutoTeacher safety limits")
+        total_values = x.shape[0] * x.shape[1]
         columns = list(zip(*x.data))
         ranges = [max(col) - min(col) for col in columns]
         nonzero = [value for value in ranges if value > 0.0]
@@ -147,10 +152,15 @@ class AutoTeacher:
             y = targets if isinstance(targets, Tensor) else Tensor(targets)
             if y.shape[0] != x.shape[0]:
                 raise ValueError("input and target row counts must match")
+            if y.shape[1] > self.max_features:
+                raise ValueError("target width exceeds configured AutoTeacher safety limits")
+            total_values += y.shape[0] * y.shape[1]
             report["target_columns"] = y.shape[1]
             report["target_ranges"] = [
                 max(col) - min(col) for col in zip(*y.data)
             ]
+        if total_values > self.max_tensor_values:
+            raise ValueError("dataset exceeds configured AutoTeacher tensor-value budget")
         return report
 
     @staticmethod
@@ -165,7 +175,7 @@ class AutoTeacher:
         return hashlib.sha256(encoded).hexdigest()
 
     def _split(
-        self, inputs: Tensor, targets: Tensor | None
+        self, inputs: Tensor, targets: Tensor | None, *, stratify: bool = False
     ) -> tuple[Tensor, Tensor | None, Tensor | None, Tensor | None, int]:
         count = inputs.shape[0]
         if count < 6:
@@ -239,20 +249,31 @@ class AutoTeacher:
         options: dict[str, Any],
     ) -> TeachingPlan:
         notes: list[str] = []
+        effective_batch = min(self.batch_size, max(1, samples))
+        if isinstance(model, SoniSpros):
+            work_per_epoch = max(1, samples * model.units)
+        else:
+            work_per_epoch = max(1, math.ceil(samples / effective_batch))
+            work_per_epoch *= max(1, len(getattr(model, "members", [])))
+        planned_epochs = min(
+            self.max_epochs, max(1, self.max_training_steps // work_per_epoch)
+        )
+        if planned_epochs < self.max_epochs:
+            notes.append("Epoch count reduced to stay within the configured training-step budget.")
         if isinstance(model, SoniSpros):
             return TeachingPlan(
                 name, "unsupervised", "clustering", "quantization_error",
-                "competitive", self.max_epochs, samples, 0.35, 0,
+                "competitive", planned_epochs, effective_batch, 0.35, 0,
                 validation_rows, self.seed,
-                ("Soni Spros uses competitive learning; labels are not consumed.",),
+                tuple(notes + ["Soni Spros uses competitive learning; labels are not consumed."]),
             )
         if isinstance(model, JJUUy):
             return TeachingPlan(
                 name, "self-supervised", "reconstruction", "mse", "adam",
-                self.max_epochs, min(self.batch_size, samples), 0.015,
+                planned_epochs, effective_batch, 0.015,
                 self.patience if validation_rows else 0, validation_rows,
                 self.seed,
-                ("JJUUy reconstructs its input; no external labels are required.",),
+                tuple(notes + ["JJUUy reconstructs its input; no external labels are required."]),
             )
         selected_task = "classification" if task == "classification" else "regression"
         loss = "cross_entropy" if selected_task == "classification" else "mse"
@@ -264,7 +285,7 @@ class AutoTeacher:
             notes.append("No held-out validation rows; early stopping is disabled.")
         return TeachingPlan(
             name, "supervised", selected_task, loss, "adam",
-            self.max_epochs, min(self.batch_size, samples), learning_rate,
+            planned_epochs, effective_batch, learning_rate,
             self.patience if validation_rows else 0, validation_rows,
             self.seed, tuple(notes),
         )
@@ -293,6 +314,19 @@ class AutoTeacher:
         model_input_size = x.shape[1] // sequence_length if is_recurrent else x.shape[1]
         if is_recurrent:
             options.setdefault("sequence_length", sequence_length)
+        for option_name in ("hidden_size", "latent_size", "units"):
+            if option_name in options and (
+                not isinstance(options[option_name], int)
+                or options[option_name] < 1
+                or options[option_name] > 256
+            ):
+                raise ValueError(f"{option_name} must be an integer between 1 and 256")
+        if "members" in options and (
+            not isinstance(options["members"], int)
+            or options["members"] < 2
+            or options["members"] > 8
+        ):
+            raise ValueError("members must be an integer between 2 and 8")
         options.setdefault("seed", self.seed)
         output_size = 1
         if y is not None:
