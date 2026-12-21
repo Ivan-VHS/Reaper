@@ -1,3 +1,33 @@
 /* Reaper semantic identity tokens v1.0.0; presentation only. */
-@layer tokens{:root,[data-theme="dark"]{color-scheme:dark;--color-canvas:#0D1117;--color-surface:#151C24;--color-elevated:#1D2732;--color-text:#F3F5F7;--color-secondary:#CED7E0;--color-muted:#AAB6C2;--color-border:#344453;--color-brand:#B9E46D;--color-on-brand:#182012;--color-brand-subtle:#29361C;--color-accent:#9290FF;--color-success:#76C79F;--color-warning:#E9B46B;--color-danger:#E17878;--color-info:#82BCE0;--color-focus:#D1F59B;--space-unit:4px;--radius-control:8px;--radius-card:12px;--radius-panel:16px;--focus-width:2px;--target-min:44px;--font-ui:Inter,"Segoe UI",Arial,sans-serif;--font-display:"Space Grotesk",Inter,"Segoe UI",sans-serif;--font-code:"JetBrains Mono","Cascadia Code",Consolas,monospace}[data-theme="light"]{color-scheme:light;--color-canvas:#F3F5F2;--color-surface:#FFFFFF;--color-elevated:#FFFFFF;--color-text:#202B25;--color-secondary:#3C4A42;--color-muted:#66746B;--color-border:#D5DED6;--color-brand:#486D1C;--color-on-brand:#FFFFFF;--color-brand-subtle:#E9F1D8;--color-accent:#4F4AA8;--color-success:#286B4D;--color-warning:#87520C;--color-danger:#A43E46;--color-info:#246D9D;--color-focus:#486D1C;}
+@layer tokens{:root,[data-theme="dark"]{color-scheme:dark;--color-canvas:#0D1117;--color-surface:#151C24;--color-elevated:#1D2732;--color-text:#F3F5F7;--color-secondary:#CED7E0;--color-muted:#AAB6C2;--color-border:#344453;--color-brand:#B9E46D;--color-on-brand:#182012;--color-brand-subtle:#29361C;--color-accent:#9290FF;--color-success:#76C79F;--color-warning:#E9B46B;--color-danger:#E17878;--color-info:#82BCE0;--color-focus:#D1F59B;--space-unit:4px;--radius-control:8px;--radius-card:12px;--radius-panel:16px;--focus-width:2px;--target-min:44px;--font-ui:Inter,"Segoe UI",Arial,sans-serif;--font-display:"Space Grotesk",Inter,"Segoe UI",sans-serif;--font-code:"JetBrains Mono","Cascadia Code",Consolas,monospace}[data-theme="light"]{color-scheme:light;--color-canvas:#F3F5F2;--color-surface:#FFFFFF;--color-elevated:#FFFFFF;--color-text:#202B25;--color-secondary:#3C4A42;--color-muted:#66746B;--color-border:#D5DED6;--color-brand:#486D1C;--color-on-brand:#FFFFFF;--color-brand-subtle:#E9F1D8;--color-accent:#4F4AA8;--color-success:#286B4D;--color-warning:#87520C;--color-danger:#A43E46;--color-info:#246D9D;--color-focus:#486D1C;}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* 1993–2026 visual grammar: semantic overlays; the Reaper identity remains lime / mineral / violet. */
+@layer tokens {
+  :root, [data-theme="dark"] {
+    --color-signal-cyan: #82C9DB;
+    --color-signal-amber: #E9B46B;
+    --color-metal-frame: #26323D;
+    --color-metal-edge: #536575;
+    --color-glass: rgba(21, 28, 36, .84);
+    --color-grid: rgba(130, 201, 219, .08);
+    --shape-frame-cut: 10px;
+    --shape-control-cut: 5px;
+    --depth-frame: 0 18px 48px rgba(0, 0, 0, .32), inset 0 1px rgba(255,255,255,.05);
+    --motion-feedback: 120ms;
+    --motion-panel: 200ms;
+    --motion-context: 320ms;
+  }
+  [data-theme="light"] {
+    --color-signal-cyan: #246D83;
+    --color-signal-amber: #87520C;
+    --color-metal-frame: #D5DED6;
+    --color-metal-edge: #AAB6C2;
+    --color-glass: rgba(255,255,255,.88);
+    --color-grid: rgba(36, 109, 131, .06);
+    --depth-frame: 0 14px 36px rgba(32,43,37,.10), inset 0 1px #fff;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-feedback: 1ms; --motion-panel: 1ms; --motion-context: 1ms; }
+}

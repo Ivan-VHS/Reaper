@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/reaper.content-suite.v1.schema.json",
+  "title": "Reaper Offline Content Suite v1",
+  "description": "Wire representation for the five-application catalog validated by domains/content_suite/contract.rpr.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "version", "applications"],
+  "properties": {
+    "schema": { "const": "reaper.content-suite/v1" },
+    "version": { "const": 1 },
+    "applications": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": { "$ref": "#/$defs/application" }
+    }
+  },
+  "$defs": {
+    "application": {
+      "type": "array",
+      "minItems": 7,
+      "maxItems": 7,
+      "prefixItems": [
+        { "type": "string", "enum": ["publish", "visual", "audio", "motion", "foundry"] },
+        { "type": "string", "minLength": 1, "maxLength": 96 },
+        { "type": "string", "enum": ["reaper+external-engines", "ventusample", "reaper+dak"] },
+        { "type": "string", "enum": ["planned", "partial", "implemented"] },
+        { "type": "string", "enum": ["local-tool-adapters-required", "offline-engine-adapters-required", "federation-reconciliation-required", "media-engine-adapters-required", "os-capability-adapters-required"] },
+        {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "maxLength": 96 }
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": { "type": "string", "minLength": 1, "maxLength": 160 }
+        }
+      ],
+      "items": false
+    }
+  }
+}

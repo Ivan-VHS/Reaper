@@ -1,0 +1,199 @@
+{
+  "schema": "vhs.ecosystem-adoption.v1",
+  "version": "1.0.0",
+  "canonical_ir": "vhs.ir.v2",
+  "snapshot_date": "2026-12-09",
+  "status_values": [
+    "implemented",
+    "partial",
+    "specified",
+    "planned"
+  ],
+  "repositories": [
+    {
+      "repository": "Ivan-VHS/Reaper",
+      "role": "canonical language, IR contract, semantic verifier and compiler coordination",
+      "source_languages": [
+        "Reaper",
+        "C17",
+        "Python"
+      ],
+      "surfaces": [
+        "selfhost/",
+        "language-fabric/",
+        "src/",
+        "include/",
+        "conformance/"
+      ],
+      "current_status": "partial",
+      "next_gate": "v2 producer and complete structural/type/effect/dominance verifier; preserve v1"
+    },
+    {
+      "repository": "Ivan-VHS/Pytyliki",
+      "role": "native verifier, fixed-storage validation, host ABI and target primitives",
+      "source_languages": [
+        "C11",
+        "Reaper",
+        "Python"
+      ],
+      "surfaces": [
+        "src/vhs_ir_verify.c",
+        "src/vhs_ir_verify.h",
+        "language/",
+        "conformance/"
+      ],
+      "current_status": "partial",
+      "next_gate": "independent v2 verifier, dominance/block-argument checks and verifier parity corpus"
+    },
+    {
+      "repository": "Ivan-VHS/SAM",
+      "role": "polyglot language adapter catalog and language-specific fixtures",
+      "source_languages": [
+        "C#",
+        "TypeScript",
+        "Erlang",
+        "Haskell",
+        "Kotlin",
+        "Malbolge",
+        "PHP",
+        "Rust",
+        "Swift",
+        "Zig",
+        "Lua",
+        "SQL",
+        "Bash",
+        "Go (planned)"
+      ],
+      "surfaces": [
+        "src/csharp/",
+        "src/ts/",
+        "src/erlang/",
+        "src/haskell/",
+        "src/kotlin/",
+        "src/malbolge/",
+        "src/php/",
+        "src/rust/",
+        "src/swift/",
+        "src/zig/",
+        "lua/",
+        "sql/",
+        "scripts/"
+      ],
+      "current_status": "specified",
+      "next_gate": "one verified adapter per language with authoritative toolchain, source maps and differential tests"
+    },
+    {
+      "repository": "Ivan-VHS/DAK",
+      "role": "OS runtime, kernel-facing boundaries, DABI64 and native target integration",
+      "source_languages": [
+        "C",
+        "C++",
+        "Reaper",
+        "Python",
+        "JavaScript"
+      ],
+      "surfaces": [
+        "kernel/",
+        "native/",
+        "runtime/",
+        "src/abi/",
+        "tests/",
+        "*.rpr"
+      ],
+      "current_status": "partial",
+      "next_gate": "verified DABI64 backend profile and explicit system capabilities; do not imply all kernel features are executable"
+    },
+    {
+      "repository": "Ivan-VHS/VentuSample",
+      "role": "audio-domain graph, DSP execution, offline rendering and realtime qualification",
+      "source_languages": [
+        "C11",
+        "C++20",
+        "Python",
+        "Reaper"
+      ],
+      "surfaces": [
+        "src/",
+        "src/native_dsp/",
+        "integrations/",
+        "examples/"
+      ],
+      "current_status": "specified",
+      "next_gate": "audio operation registry, offline VM/native parity, then independent realtime deadline/allocation/locking tests"
+    },
+    {
+      "repository": "Ivan-VHS/OPlague",
+      "role": "read-only device/package inspection and source-attributed evidence",
+      "source_languages": [
+        "Rust",
+        "Python",
+        "Reaper"
+      ],
+      "surfaces": [
+        "src/",
+        "crates/",
+        "oplague/",
+        "oplag/",
+        "tests/"
+      ],
+      "current_status": "specified",
+      "next_gate": "Rust semantic adapter and read-only inspection effects; imported payloads stay non-executable"
+    },
+    {
+      "repository": "Ivan-VHS/Kaskad",
+      "role": "mathematical language, symbolic models, numerical execution and verification",
+      "source_languages": [
+        "Python",
+        "C",
+        "Reaper"
+      ],
+      "surfaces": [
+        "src/",
+        "formal/",
+        "research/",
+        "examples/",
+        "tests/"
+      ],
+      "current_status": "specified",
+      "next_gate": "typed math operations and numerical backend with separate proof/evaluation evidence"
+    },
+    {
+      "repository": "Ivan-VHS/Ynifed",
+      "role": "YNI/YNF context, policy and decision snapshots",
+      "source_languages": [
+        "C11",
+        "Python",
+        "YNI",
+        "YNF"
+      ],
+      "surfaces": [
+        "language/",
+        "src/",
+        "native/",
+        "examples/",
+        "tests/"
+      ],
+      "current_status": "specified",
+      "next_gate": "classify executable language constructs separately from immutable policy/snapshot data"
+    },
+    {
+      "repository": "Ivan-VHS/MEMENTO",
+      "role": "RIFT source workflows, persistence and query integration",
+      "source_languages": [
+        "C11",
+        "C++17",
+        "Python",
+        "RIFT",
+        "Reaper"
+      ],
+      "surfaces": [
+        "rift/",
+        "native/",
+        "apps/",
+        "tests/"
+      ],
+      "current_status": "specified",
+      "next_gate": "RIFT frontend, typed query/persistence effects and transaction-safe lowering"
+    }
+  ]
+}

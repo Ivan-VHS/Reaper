@@ -152,7 +152,34 @@
       "||",
       "+%",
       "+|"
-    ]
+    ],
+    "structural_markers": {
+      "specification": "docs/BACKEND_STRUCTURAL_MARKERS_V1.md",
+      "status": "specified",
+      "markers": [
+        {
+          "lexeme": "-",
+          "role": "backend-binding",
+          "context": "function-declaration suffix",
+          "status": "specified",
+          "semantics": "Binds a logical function to one explicit registered backend implementation target; expression subtraction and unary negation remain unchanged."
+        },
+        {
+          "lexeme": ":",
+          "role": "aggregate-constructor",
+          "context": "expression prefix before a sequence or named-cluster delimiter",
+          "status": "specified",
+          "semantics": "Introduces a statically shaped sequence aggregate or named cluster for type-directed array, tuple, slice or record layout; type annotations and map separators remain unchanged."
+        },
+        {
+          "lexeme": "--",
+          "role": "class-stack-prefix",
+          "context": "expression prefix before an ordered class-reference sequence",
+          "status": "specified",
+          "semantics": "Introduces an immutable, statically resolved class-composition stack with deterministic layout constraints and method-dispatch precedence; it is not double negation."
+        }
+      ]
+    }
   },
   "profiles": [
     {
@@ -207,7 +234,7 @@
     {
       "id": "native-aot",
       "status": "partial",
-      "scope": "Bounded scalar source subset lowered to generated C17 and compiled by a host toolchain; not full language parity or a freestanding DuckOS backend."
+      "scope": "Bounded scalar source subset lowered to generated C17 and compiled by a host toolchain; not full language parity or a freestanding DAK backend."
     },
     {
       "id": "qcs",

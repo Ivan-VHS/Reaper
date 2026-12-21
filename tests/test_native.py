@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from reaper import native
+from reaper import FfiError, Interpreter, PytylikiBridge, native
 
 
 class FakeFunction:

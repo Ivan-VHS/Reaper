@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - "reaper/native.py"
+      - "reaper/ffi.py"
       - "tests/test_pytyre_live.py"
       - ".github/workflows/pytyre-pytyliki-integration.yml"
       - "contracts/pytyre.reciprocal.v1.json"
