@@ -1,0 +1,7 @@
+# Emit x86-64 System V assembly for the complete v2 fixture.
+import "execution_kernel.rpr" as kernel
+
+make source := "craft add(left, right) {\n    yield left + right\n}\n\ncraft factorial(value) {\n    when value <= 1 {\n        yield 1\n    } otherwise {\n        yield value * factorial(value - 1)\n    }\n}\n\nvary total := 0\neach item in [1, 2, 3, 4] {\n    change total := total + item\n}\n\nmatch total {\n    case 9 {\n        emit add(total, 1)\n    }\n    case 10 {\n        emit add(total, 2)\n    }\n    otherwise {\n        emit 0\n    }\n}\n\nemit factorial(5)\n\nvary cleanup_value := 7\ndefer {\n    emit cleanup_value\n}\ndefer {\n    emit 1\n}\ndefer {\n    emit 2\n}\nemit 99\n"
+make artifact := kernel["kernel_emit_native"](source, "memory:execution-kernel-v2-native-smoke")
+assert(artifact[0] == "OK", "native backend failed to emit the v2 program")
+emit artifact[1][3][2]

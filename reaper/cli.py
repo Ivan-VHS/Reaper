@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import subprocess
 import sys
 import tempfile
 import time
@@ -27,7 +26,6 @@ from .systems_ecosystems import CATEGORIES as ECOSYSTEM_CATEGORIES, PROJECT_PROF
 from .systems_ecosystems import main as systems_ecosystems_main
 from .token_catalog import CATALOG_GROUPS, catalog_summary, token_catalog, token_info
 from .products import ProductError, get_product, list_products
-from .plugins import PluginError, PluginManager
 from .syntax_profiles import available_syntax_profiles
 from .targets import detect_target
 
@@ -38,7 +36,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--steps", type=int, default=1_000_000, help="maximum execution steps (default: 1000000)")
     parser.add_argument("--items", type=int, default=100_000, help="maximum items in any collection (default: 100000)")
     parser.add_argument("--text-length", type=int, default=1_000_000, help="maximum text length in characters (default: 1000000)")
-    parser.add_argument("--version", action="version", version="Reaper 0.1.0")
+    parser.add_argument("--version", action="version", version="Reaper 0.2.0")
     parser.add_argument(
         "--syntax", choices=tuple(item.profile_id for item in available_syntax_profiles()),
         help="explicit source syntax profile; by default the file extension selects it",
@@ -59,6 +57,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--cc", metavar="COMPILER", help="GCC/Clang-compatible compiler for --native; use MinGW-w64 for windows-x64")
     parser.add_argument("--optimization", choices=("0", "1", "2", "3", "s"), default="2", help="native build optimization level (default: 2)")
     parser.add_argument("--cache-dir", type=Path, metavar="PATH", help="opt in to a verified content-addressed native build cache")
+    parser.add_argument("--include-dir", action="append", default=[], metavar="PATH", help="add a C header search directory for --native")
+    parser.add_argument("--library-dir", action="append", default=[], metavar="PATH", help="add a native library search directory for --native")
+    parser.add_argument("--link-library", action="append", default=[], metavar="NAME", help="link a native library by name (for example sqlite3)")
 
     parser.add_argument("--module-graph", action="store_true", help="print the transitive Reaper module graph as JSON without executing code")
     parser.add_argument("--heap-bytes", type=int, default=64 * 1024 * 1024, help="managed heap ceiling in bytes")
@@ -66,13 +67,30 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--capsule-root", metavar="PATH", help="enable explicit local snapshot storage for capsule_* builtins")
     parser.add_argument("--capsule-max-bytes", type=int, default=8 * 1024 * 1024, help="maximum bytes per capsule snapshot (default: 8388608)")
     parser.add_argument("--capsule-snapshots", type=int, default=16, help="maximum retained snapshots per capsule (default: 16)")
+    parser.add_argument("--operators", action="store_true", help="list the built-in operator catalogue")
+    parser.add_argument("--operators-json", action="store_true", help="emit the built-in operator catalogue as JSON")
     parser.add_argument("--systems", action="store_true", help="list the 20 engineering system contracts")
+    parser.add_argument("--operators", action="store_true", help="list the registered symbolic operators")
+    parser.add_argument("--operators-json", action="store_true", help="emit the registered symbolic operators as JSON")
     parser.add_argument("--embedded-targets", action="store_true", help="print Embedded C target profiles as JSON")
     parser.add_argument("--systems-languages", action="store_true", help="list the 66 systems-language capability profiles")
     parser.add_argument("--language-profile", choices=("pytyliki", "reaper", "oplague"), help="rank systems languages for a project profile")
     parser.add_argument("--available-languages", action="store_true", help="show only candidate toolchains found on PATH")
     parser.add_argument("--systems-json", action="store_true", help="emit the systems-language matrix as JSON")
+
+    parser.add_argument("--systems-ecosystems", action="store_true", help="list the systems ecosystem catalogue")
+    parser.add_argument("--ecosystem-profile", choices=ECOSYSTEM_PROFILES, help="rank ecosystems for a project profile")
+    parser.add_argument("--ecosystem-category", choices=ECOSYSTEM_CATEGORIES, help="filter by ecosystem category")
+    parser.add_argument("--ecosystem", metavar="TARGET", help="select one exact systems ecosystem target")
+    parser.add_argument("--available-ecosystems", action="store_true", help="show only ecosystems with available local toolchains")
+    parser.add_argument("--ecosystems-json", action="store_true", help="emit the systems ecosystem matrix as JSON")
     parser.add_argument("--systems-architectures", action="store_true", help="list the 14 CPU, MCU and virtual-ISA architecture profiles")
+    parser.add_argument("--systems-ecosystems", action="store_true", help="list the 40 low-level ecosystem profiles")
+    parser.add_argument("--ecosystem-profile", choices=ECOSYSTEM_PROFILES, help="rank ecosystem entries for a project profile")
+    parser.add_argument("--ecosystem-category", choices=ECOSYSTEM_CATEGORIES, help="filter ecosystem entries by category")
+    parser.add_argument("--ecosystem", metavar="ID_OR_NAME", help="show a single ecosystem entry")
+    parser.add_argument("--available-ecosystems", action="store_true", help="show only ecosystem toolchains found on PATH")
+    parser.add_argument("--ecosystems-json", action="store_true", help="emit ecosystem matrix as JSON")
     parser.add_argument("--architecture-profile", choices=("pytyliki", "reaper", "oplague"), help="rank target architectures for a project profile")
     parser.add_argument("--available-architectures", action="store_true", help="show only architecture toolchain candidates found on PATH")
     parser.add_argument("--architectures-json", action="store_true", help="emit the architecture matrix as JSON")
@@ -87,10 +105,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--backend", choices=("py", "native", "auto"), help="execution backend: Python tree-walk, native C17, or native with an explicitly authorized fallback")
     parser.add_argument("--allow-fallback", action="store_true", help="allow --backend=auto to fall back only when source is outside the native compiler subset")
     parser.add_argument("--operators", action="store_true", help="list the registered symbolic operator catalogue")
-    parser.add_argument("--operators-json", action="store_true", help="emit the registered symbolic operator catalogue as JSON")
+    parser.add_argument("--operators-json", action="store_true", help="emit the operator catalogue as JSON")
     parser.add_argument("--catalog", action="store_true", help="print the reserved symbolic-token catalogue as JSON")
     parser.add_argument("--catalog-group", choices=CATALOG_GROUPS, help="filter --catalog by domain")
     parser.add_argument("--catalog-token", metavar="LEXEME", help="show metadata for one token lexeme")
+    parser.add_argument("--language-capabilities", action="store_true", help="show the evidence-backed language capability profile as JSON")
+    parser.add_argument("--language-capability", metavar="QUERY", help="search capability IDs, mechanisms and trait labels")
     parser.add_argument("--frameworks", action="store_true", help="list the unified Reaper framework portfolio")
     parser.add_argument("--framework-info", metavar="NAME_OR_ID", help="show one framework module or integration-surface entry")
     parser.add_argument("--framework-search", metavar="QUERY", help="search framework names, IDs, responsibilities and integration surfaces")
@@ -109,6 +129,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     arguments = sys.argv[1:] if argv is None else argv
+    if arguments and arguments[0] == "extensions":
+        from .extension_cli import main as extensions_main
+        return extensions_main(arguments[1:])
     if arguments and arguments[0] == "--explain":
         if len(arguments) != 2:
             print("Usage: python -m reaper --explain RPR-E0013", file=sys.stderr)
@@ -141,6 +164,9 @@ def main(argv: list[str] | None = None) -> int:
     if arguments and arguments[0] == "embedded":
         from .embedded import main as embedded_main
         return embedded_main(arguments[1:])
+    if arguments and arguments[0] == "ecosystem":
+        from .ecosystem import main as ecosystem_main
+        return ecosystem_main(arguments[1:])
     if arguments and arguments[0] == "interop":
         from .interop import main as interop_main
         return interop_main(arguments[1:])
@@ -169,6 +195,37 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(arguments)
     if args.allow_fallback and args.backend != "auto":
         parser.error("--allow-fallback requires --backend=auto")
+    if args.language_capabilities or args.language_capability is not None:
+        if args.language_capabilities and args.language_capability is not None:
+            parser.error("--language-capabilities and --language-capability are mutually exclusive")
+        if any((
+            args.source, args.audit_log, args.verify_audit_log, args.repl, args.check,
+            args.evolve, args.module_graph, args.native, args.emit_c, args.backend,
+        )):
+            parser.error("language capability inspection cannot be combined with source execution, compilation or audit options")
+        try:
+            from .language_profile import (
+                LanguageProfileError, capability_catalog, search_capabilities,
+            )
+            if args.language_capabilities:
+                result = capability_catalog()
+            else:
+                matches = search_capabilities(args.language_capability)
+                result = {
+                    "query": args.language_capability,
+                    "count": len(matches),
+                    "results": matches,
+                }
+                if not matches:
+                    print(f"reaper: no language capability matches {args.language_capability!r}", file=sys.stderr)
+                    return 1
+                if len(matches) == 1:
+                    result["result"] = matches[0]
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
+        except (LanguageProfileError, ValueError) as error:
+            print(f"reaper: language capability profile unavailable: {error}", file=sys.stderr)
+            return 2
     if args.target_info:
         if args.source or args.check or args.backend or args.native or args.emit_c:
             parser.error("--target-info cannot be combined with source execution or compilation")
@@ -185,6 +242,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--optimization requires --native")
     if args.cache_dir is not None and args.native is None:
         parser.error("--cache-dir requires --native")
+    if (args.include_dir or args.library_dir or args.link_library) and args.native is None:
+        parser.error("--include-dir, --library-dir and --link-library require --native")
     if native_requested:
         conflicting_mode = any((
             args.check, args.repl, args.evolve, args.audit_log, args.verify_audit_log,
@@ -237,8 +296,9 @@ def main(argv: list[str] | None = None) -> int:
                     compiler=args.cc,
                     optimization=args.optimization,
                     cache_dir=args.cache_dir,
-                    target=args.target,
-                    syntax=args.syntax,
+                    include_dirs=tuple(args.include_dir),
+                    library_dirs=tuple(args.library_dir),
+                    link_libraries=tuple(args.link_library),
                 )
                 artifact_format = "PE32+" if args.target == "windows-x64" else "host"
                 if args.json:
@@ -345,6 +405,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     if args.plugins or args.plugin_info or args.run_plugin:
+        from .plugins import PluginError, PluginManager
         if args.source or args.audit_log or args.verify_audit_log:
             parser.error("plugin host commands cannot be combined with a source or audit-log option")
         if sum(bool(value) for value in (args.plugins, args.plugin_info, args.run_plugin)) != 1:

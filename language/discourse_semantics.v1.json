@@ -1,0 +1,143 @@
+{
+  "schema": "reaper.discourse-semantics.v1",
+  "version": 1,
+  "module": "stdlib/discourse.rpr",
+  "source_profile": "reaper.syntax/implemented-v1",
+  "pipeline_operator": "::",
+  "value": {
+    "tag": "DISCOURSE_V1",
+    "slots": [
+      "tag",
+      "version",
+      "message_id",
+      "core",
+      "current_body",
+      "facets",
+      "route",
+      "amendments",
+      "preamble",
+      "jurisdiction",
+      "landing",
+      "hum"
+    ],
+    "slot_count": 12,
+    "result_tag": "DISCOURSE_RESULT_V1",
+    "result_slots": [
+      "tag",
+      "ok",
+      "value",
+      "diagnostic_code",
+      "message"
+    ],
+    "immutable_transformations": true
+  },
+  "operators": [
+    {
+      "id": "facetator",
+      "protocol_name": "Фасетатор",
+      "record": [
+        "facet_id",
+        "angle",
+        "observation"
+      ],
+      "max_items": 64,
+      "unique_by": "facet_id"
+    },
+    {
+      "id": "vetograph",
+      "protocol_name": "Ветограф",
+      "modes": [
+        "preliminary",
+        "suspensive",
+        "deflect"
+      ],
+      "states": [
+        "allowed",
+        "vetoed",
+        "deferred",
+        "deflected"
+      ],
+      "requires_explicit_reason": true,
+      "deflection_requires_alternate_route": true,
+      "requires_non_empty_reason": true
+    },
+    {
+      "id": "amendment_walk",
+      "protocol_name": "Поправкоход",
+      "record": [
+        "AMEND_V1",
+        "expected_current",
+        "replacement",
+        "reason"
+      ],
+      "max_history": 32,
+      "preserves_original_core": true,
+      "rejects_stale_expected_value": true
+    },
+    {
+      "id": "preambulator",
+      "protocol_name": "Преамбулятор",
+      "max_items": 16,
+      "unique": true,
+      "max_principle_characters": 512
+    },
+    {
+      "id": "jurisdictioner",
+      "protocol_name": "Юрисдикционер",
+      "max_topics": 64,
+      "max_domain_characters": 128,
+      "explicit_scope_is_closed": true,
+      "empty_topic_list_allowed_only_for_domain": "general"
+    },
+    {
+      "id": "sublanding",
+      "protocol_name": "Субпосадочник",
+      "min_step_budget": 1,
+      "max_step_budget": 64,
+      "unit": "logical_steps",
+      "expires_and_clears_at_zero": true
+    },
+    {
+      "id": "hum_regulator",
+      "protocol_name": "Гул-регулятор",
+      "modes": [
+        "off",
+        "steady",
+        "modulated"
+      ],
+      "density_range": [
+        0,
+        100
+      ],
+      "cadence_range": [
+        0,
+        100
+      ],
+      "active_values_must_be_nonzero": true,
+      "audio_generation": false
+    }
+  ],
+  "limits": {
+    "message_id_characters": 64,
+    "body_characters": 4096,
+    "facet_count": 64,
+    "amendment_count": 32,
+    "preamble_count": 16,
+    "topic_count": 64,
+    "landing_steps": 64
+  },
+  "effects": {
+    "filesystem": false,
+    "network": false,
+    "process": false,
+    "device": false,
+    "audio_output": false
+  },
+  "maturity": {
+    "reference_runtime": "implemented",
+    "bytecode_vm": "conformance_fixture",
+    "native_c17": "bounded_envelope_validation_only",
+    "native_semantic_lowering": "not_implemented",
+    "self_hosted_frontend": "not_claimed"
+  }
+}
