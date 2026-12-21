@@ -538,7 +538,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps(run_self_test(), ensure_ascii=False, indent=2, allow_nan=False))
             return 0
         except Exception as error:
-            parser.exit(1, f"reaper-neural-teacher self-test failed: {error}\\n")
+            parser.exit(1, f"reaper-neural-teacher self-test failed: {error}\n")
     try:
         if args.data is None:
             raise ValueError("--data is required for the train command")
