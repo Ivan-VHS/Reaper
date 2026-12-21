@@ -148,6 +148,12 @@ class RVoidTrainingAndInferenceTests(unittest.TestCase):
         with self.assertRaises(RVoidError):
             model.generate("x", top_k=0)
 
+    def test_prompt_token_budget_is_enforced(self):
+        model = RVoidCodeRuntime.bootstrap()
+        oversized = "identifier " * 9000
+        with self.assertRaises(RVoidError):
+            model.generate(oversized, max_tokens=1)
+
     def test_untrained_model_cannot_generate_or_save(self):
         model = RVoidCodeRuntime()
         with self.assertRaises(RVoidError):
