@@ -32,7 +32,9 @@ Never move a row to Delivered because a registry, design, README, schema or gene
 | Jora factory | Deterministic request validation, catalogue/composition and scaffold generation | `docs/JORA_APPLICATION_FACTORY.md`, CLI tests; generated packs remain non-installable |
 | Rivet assembly | Partial Reaper-native dependency and contract planner for frameworks/multitools | `rivet/engine.rpr`, `rivet/catalog.rpr`, `examples/rivet/`; no source emitter or package backend |
 | Federation | Versioned metadata/adapters for OPlague, VentuSample and optional Pytyliki ABI | Federation manifests and integration tests |
-| МОСТ | 21 executable aliases and 33 reserved aliases | `docs/MOST_IMPLEMENTATION_STATUS.md`, registry validator |\n| Framework programme | 330 Reaper `.rpr` modules: 5 in batch 01 and 325 indexed modules across domains 02–66 | `reaper/frameworks/`, `framework-index.v1.json`, `tests/test_framework_programme.py`; feature branch CI pending |
+| МОСТ | Stable `.most` profile; 102 exact aliases (39 reference-runtime, 63 reserved), Unicode identifiers | `docs/MOST_IMPLEMENTATION_STATUS.md`, registry validator |
+| KA | Stable `.ka` profile; 29 executable Ukrainian aliases, Unicode identifiers | `docs/KA_UKRAINIAN_CODING_PROFILE_V1.md`, syntax/profile conformance tests |
+| Framework programme | 330 Reaper `.rpr` modules: 5 in batch 01 and 325 indexed modules across domains 02–66 | `reaper/frameworks/`, `framework-index.v1.json`, `tests/test_framework_programme.py`; feature branch CI pending |
 
 ## Workstreams and acceptance gates
 
@@ -58,6 +60,7 @@ Never move a row to Delivered because a registry, design, README, schema or gene
 - Scenario Flow v1 is implemented in the reference frontend/runtime: `scenario` declarations share `craft` call semantics, `reg` is a scoped numeric binding, `continue` unwinds lexical scopes, and `...` / `..` create bounded inclusive integer ranges. The native C17 track remains outside this feature claim until it has matching parser, lowering and parity fixtures.
 - SEAM Core v1 is a Reaper-source standard-library module for versioned state/revision transitions, immutable root identity, module-contract and bridge checks, explicit effect preflight, structural checkpoints and bounded event folding. It is reference-runtime-only; checkpoints are not cryptographically authenticated and effect grants are not host-enforced by the library.
 - RFS-01 BlockPulse is implemented as a deterministic Reaper-source model: bounded spatial nodes and links, pressure reinforcement, structural gate-key matching, source-truth signal filtering, phase thresholds, immutable-root pulse validation, late-join synchronization and tension balancing. It performs no physical/network effects; native C17 and self-hosted parity remain incomplete.
+- AFFECT v1 is an importable Reaper-source expressive-state module with validated versioned state/modifier records, bounded transforms, regulation, sensitivity tuning, interpolation, explicit stimulus response and derived expression metadata. It does not infer human emotions or diagnose people; native C17 and VM parity remain unimplemented.
 
 **Acceptance:** grammar fixtures, parser negative cases, stable diagnostics, tree-walk/VM conformance cases and migration notes pass on all supported Python versions. Scenario Flow v1 additionally requires inclusive-range bounds, loop-scope unwinding and register type/runtime rejection fixtures. SEAM additionally requires its Reaper-source conformance fixture to execute from the existing reference-runtime harness, covering state revision/root invariants, bridge compatibility, effect denial and event-folding bounds. RFS-01 additionally requires its fixture to validate malformed node/link records, pressure bounds, key mismatch, signal filtering, root preservation, synchronization limits and deterministic tension updates.
 
@@ -78,7 +81,7 @@ Never move a row to Delivered because a registry, design, README, schema or gene
 
 **Status: Partial for capability contracts and bounded validators; execution adapters remain Planned.**
 
-- The approved downstream DuckOS integration is tracked as a separate host-call contract in `docs/DUCKOS_SYSTEM_SERVICE_CONTRACTS.md` and `language/duckos_system_services.v1.json`. The manifest is contract-only; it does not make Reaper or DuckOS operations callable.
+- The approved downstream DAK integration is tracked as a separate host-call contract in `docs/DAK_SYSTEM_SERVICE_CONTRACTS.md` and `language/dak_system_services.v1.json`. The manifest is contract-only; it does not make Reaper or DAK operations callable.
 - Keep kernel/HAL primitives, user-mode service orchestration, compute runtimes and build tools in separate ownership and privilege domains.
 
 - Define allocator ownership, lifetime, overflow, failure and cleanup semantics before implementing memory arenas.
@@ -88,7 +91,7 @@ Never move a row to Delivered because a registry, design, README, schema or gene
 - Keep MMIO behind a separate opt-in privileged adapter; the normal interpreter/compiler must not map physical addresses.
 - Require exact device/architecture/ABI identity and independent package/signature verification in any future driver-facing service.
 
-**Acceptance:** sanitizer-backed ownership tests, fault-injection, host-effect denial tests, ABI compatibility tests and a dedicated hardware/emulator gate. Adapter-backed operation tests must run in a controlled host or DuckOS test environment. Reference-runtime tests alone do not qualify native memory or hardware behavior.
+**Acceptance:** sanitizer-backed ownership tests, fault-injection, host-effect denial tests, ABI compatibility tests and a dedicated hardware/emulator gate. Adapter-backed operation tests must run in a controlled host or DAK test environment. Reference-runtime tests alone do not qualify native memory or hardware behavior.
 
 ### R5 — Studio and language services
 
@@ -149,7 +152,7 @@ Never move a row to Delivered because a registry, design, README, schema or gene
 
 ## Not a Reaper workstream
 
-A public hosted API, cloud deployment and production hosted control plane are not current Reaper product targets. Kernel drivers, privileged device services and production system orchestration are downstream DuckOS responsibilities under an explicitly approved integration contract; they are not implicit features of the default Reaper runtime.
+A public hosted API, cloud deployment and production hosted control plane are not current Reaper product targets. Kernel drivers, privileged device services and production system orchestration are downstream DAK responsibilities under an explicitly approved integration contract; they are not implicit features of the default Reaper runtime.
 
 ## Change protocol
 
@@ -166,3 +169,10 @@ For each capability change, update together: owning source, regression tests, fe
 - SaaS hosting, Unreal integration, network tunnels, privileged system controls and native loading remain contract boundaries; no hosted service, Unreal plugin, tunnel transport, driver or privileged executor is claimed.
 
 Evidence: [framework collection](../frameworks/rforge/README.md), [machine-readable catalogue](../examples/rforge/frameworks.v1.json), [smoke suite](../tests/rforge/frameworks_smoke.rpr).
+
+
+## 2026-12-09 — candidate implementation sync (not yet accepted)
+
+- PR [#718](https://github.com/Ivan-VHS/Reaper/pull/718) validates the derived base/remainder fields in a partition plan before calculating any range.
+- Corrupt plans are rejected without modifying caller output parameters; tests cover altered base and remainder values.
+- **Status:** implementation is on the review branch. Native AOT, module import/export, dynamic collection values and the other explicitly documented runtime boundaries remain unchanged. Do not promote the broader native milestone based on this bounded fix.

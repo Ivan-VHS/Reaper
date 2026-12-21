@@ -1,0 +1,143 @@
+# Reaper-owned request and command policy for the deterministic Sprite Forge.
+# Pixel decoding and RGBA8 processing are provided by the bounded C17 module.
+
+export make SPRITE_FORGE_SCHEMA := "reaper.sprite-forge.v1"
+export make SPRITE_FORGE_MAX_REFERENCES := 32
+export make SPRITE_FORGE_MAX_SOURCES := 128
+export make SPRITE_FORGE_MAX_DIMENSION := 4096
+export make SPRITE_FORGE_MAX_SAFE_INTEGER := 9007199254740991
+export make SPRITE_FORGE_ENGINE_COMMAND_SCHEMA := "dak.game-engine-command.v1"
+
+export craft sprite_forge_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 {
+        yield false
+    }
+    yield value >= minimum and value <= maximum
+}
+
+# Image descriptor: [source_key, width, height, stride_bytes, "rgba8"].
+export craft sprite_forge_image_valid(image) {
+    when kind(image) != "list" or size(image) != 5 {
+        yield false
+    }
+    when kind(image[0]) != "text" or image[0] == "" or image[4] != "rgba8" {
+        yield false
+    }
+    when not sprite_forge_integer_between(image[1], 1, SPRITE_FORGE_MAX_DIMENSION) or
+         not sprite_forge_integer_between(image[2], 1, SPRITE_FORGE_MAX_DIMENSION) or
+         not sprite_forge_integer_between(image[3], image[1] * 4, SPRITE_FORGE_MAX_DIMENSION * 4) {
+        yield false
+    }
+    yield true
+}
+
+export craft sprite_forge_images_valid(images, minimum_count, maximum_count) {
+    when kind(images) != "list" or
+         not sprite_forge_integer_between(minimum_count, 1, SPRITE_FORGE_MAX_SOURCES) or
+         not sprite_forge_integer_between(maximum_count, minimum_count, SPRITE_FORGE_MAX_SOURCES) or
+         size(images) < minimum_count or size(images) > maximum_count {
+        yield false
+    }
+    each image in images {
+        when not sprite_forge_image_valid(image) {
+            yield false
+        }
+    }
+    yield true
+}
+
+# Options: [canvas_width, canvas_height, fit_mode, filter, style_strength_permille].
+export craft sprite_forge_options_valid(options) {
+    when kind(options) != "list" or size(options) != 5 {
+        yield false
+    }
+    when not sprite_forge_integer_between(options[0], 1, SPRITE_FORGE_MAX_DIMENSION) or
+         not sprite_forge_integer_between(options[1], 1, SPRITE_FORGE_MAX_DIMENSION) or
+         not sprite_forge_integer_between(options[4], 0, 1000) {
+        yield false
+    }
+    when options[2] != "contain" and options[2] != "cover" {
+        yield false
+    }
+    when options[3] != "nearest" and options[3] != "bilinear" {
+        yield false
+    }
+    yield true
+}
+
+# Request: [schema, reference_images, source_images, options].
+export craft sprite_forge_request_valid(request) {
+    when kind(request) != "list" or size(request) != 4 or
+         request[0] != SPRITE_FORGE_SCHEMA {
+        yield false
+    }
+    when not sprite_forge_images_valid(
+        request[1], 1, SPRITE_FORGE_MAX_REFERENCES) {
+        yield false
+    }
+    when not sprite_forge_images_valid(
+        request[2], 1, SPRITE_FORGE_MAX_SOURCES) {
+        yield false
+    }
+    yield sprite_forge_options_valid(request[3])
+}
+
+# Create the existing DAK sprite.set command after the host registers a forged asset.
+# This remains a declarative command; the game runtime revalidates it before use.
+export craft sprite_forge_engine_command(
+    world_generation, sequence, tick_index, entity_handle,
+    asset_id, tint_argb, layer) {
+    when not sprite_forge_integer_between(
+        world_generation, 1, SPRITE_FORGE_MAX_SAFE_INTEGER) or
+         not sprite_forge_integer_between(
+        sequence, 1, SPRITE_FORGE_MAX_SAFE_INTEGER) or
+         not sprite_forge_integer_between(
+        tick_index, 0, SPRITE_FORGE_MAX_SAFE_INTEGER) {
+        yield []
+    }
+    when kind(entity_handle) != "list" or size(entity_handle) != 2 or
+         not sprite_forge_integer_between(entity_handle[0], 0, 1048575) or
+         not sprite_forge_integer_between(entity_handle[1], 1, 4294967295) {
+        yield []
+    }
+    when not sprite_forge_integer_between(
+        asset_id, 1, SPRITE_FORGE_MAX_SAFE_INTEGER) or
+         not sprite_forge_integer_between(tint_argb, 0, 4294967295) or
+         not sprite_forge_integer_between(layer, -32768, 32767) {
+        yield []
+    }
+    yield [
+        SPRITE_FORGE_ENGINE_COMMAND_SCHEMA,
+        world_generation,
+        sequence,
+        tick_index,
+        "sprite.set",
+        entity_handle,
+        [asset_id, tint_argb, layer]
+    ]
+}
+
+export craft sprite_forge_engine_command_valid(command, expected_world_generation) {
+    when kind(command) != "list" or size(command) != 7 {
+        yield false
+    }
+    when command[0] != SPRITE_FORGE_ENGINE_COMMAND_SCHEMA or
+         command[1] != expected_world_generation or
+         command[4] != "sprite.set" or
+         kind(command[6]) != "list" or size(command[6]) != 3 {
+        yield false
+    }
+    when not sprite_forge_integer_between(expected_world_generation, 1, SPRITE_FORGE_MAX_SAFE_INTEGER) or
+         not sprite_forge_integer_between(command[2], 1, SPRITE_FORGE_MAX_SAFE_INTEGER) or
+         not sprite_forge_integer_between(command[3], 0, SPRITE_FORGE_MAX_SAFE_INTEGER) {
+        yield false
+    }
+    when kind(command[5]) != "list" or size(command[5]) != 2 or
+         not sprite_forge_integer_between(command[5][0], 0, 1048575) or
+         not sprite_forge_integer_between(command[5][1], 1, 4294967295) {
+        yield false
+    }
+    yield sprite_forge_integer_between(command[6][0], 1, SPRITE_FORGE_MAX_SAFE_INTEGER) and
+        sprite_forge_integer_between(command[6][1], 0, 4294967295) and
+        sprite_forge_integer_between(command[6][2], -32768, 32767)
+}

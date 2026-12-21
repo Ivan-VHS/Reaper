@@ -5,6 +5,7 @@ import unittest
 
 from reaper.ir import lower
 from reaper.lexer import tokenize
+from reaper.vm import assemble
 from reaper.parser import parse
 
 
@@ -52,6 +53,21 @@ class SourceSpanTests(unittest.TestCase):
             [entry["instruction"] for entry in document["source_map"]],
             list(range(len(module.code))),
         )
+
+    def test_lowering_builds_typed_source_map_and_vm_carries_syntax_profile(self):
+        source = "@use mode=flow locale=uk\nemit 7\n"
+        module = lower(parse(source, "profiled.rpr"), "profiled.rpr")
+
+        self.assertEqual(module.syntax_mode, "flow")
+        self.assertTrue(module.source_map)
+        self.assertTrue(all(entry.scope for entry in module.source_map))
+        self.assertTrue(all(entry.instruction_index >= 0 for entry in module.source_map))
+        self.assertEqual(module.code[0].syntax_mode, "flow")
+        self.assertEqual(module.code[0].locale, "uk")
+
+        program = assemble(module)
+        self.assertEqual(program.source_map, module.source_map)
+        self.assertEqual(program.syntax_mode, "flow")
 
     def test_control_flow_patching_does_not_discard_source_spans(self):
         source = "when true {\n    emit 1\n}\n"

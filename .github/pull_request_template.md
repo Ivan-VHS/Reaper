@@ -49,3 +49,32 @@ Do not claim self-hosting or backend parity from reference-runtime success alone
 - Rollback or feature-gating behavior:
 - [ ] No semantic authority is transferred to bootstrap code.
 - [ ] Exact head-SHA CI and independent review pass before merge.
+
+### 7. Documentation synchronization
+- Normative source/spec/grammar pages affected:
+- Reference docs, examples, diagnostics, schemas and migration notes updated:
+- README locale(s) affected, if any:
+- Documentation index/topic hub updated for new, renamed or retired pages:
+- [ ] Documented commands and examples were checked against the current implementation.
+- [ ] The relevant maturity label is accurate: specified / planned / partial / implemented / verified.
+- [ ] No documentation update is required; reason:
+
+
+## Design & UX review (required when a user-facing surface changes)
+
+**Design impact:** (choose `UI` or `None`)  
+**Surface(s) / affected screen(s):**  
+**Evidence (screenshots, recording, test output, or justified N/A):**  
+
+<!-- DESIGN_REVIEW_CHECKLIST:START -->
+- [ ] **DR-01 Contrast and semantic color:** text, controls, overlays and status cues remain legible.
+- [ ] **DR-02 Visual hierarchy and noise:** composition is clear; palette, tags and translucency stay controlled.
+- [ ] **DR-03 Typography and localization:** glyphs, wrapping, numeric alignment, long content and 200% zoom are checked.
+- [ ] **DR-04 Interaction and accessibility:** real controls, visible focus, keyboard order/shortcuts and 44×44 pt touch targets are checked where applicable.
+- [ ] **DR-05 Product states and recovery:** loading, empty, error, disabled and success states plus safe retry/undo are covered.
+- [ ] **DR-06 Motion:** Reduce Motion is respected and animation never blocks input.
+- [ ] **DR-07 Responsive and performance:** supported compact/wide layouts, 16:9 4K/1080p, DPI scaling and long-content behavior are checked.
+- [ ] **DR-08 Evidence and trust:** screenshots/tests or justified N/A are supplied; privacy, fallback and content provenance are checked.
+<!-- DESIGN_REVIEW_CHECKLIST:END -->
+
+See [DESIGN_REVIEW.md](../DESIGN_REVIEW.md) for the complete criteria, matrix and review protocol. For non-UI changes, set Design impact to `None` and explain briefly if the changed paths look like UI sources.

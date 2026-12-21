@@ -19,6 +19,13 @@ class MostRussianNativeProfileTests(unittest.TestCase):
         self.assertEqual(len({item["id"] for item in principles}), 20)
         self.assertEqual(profile["principle_count"], 20)
 
+    def test_ka_registry_is_complete_and_runtime_supported(self) -> None:
+        manifest = json.loads((ROOT / "language" / "ka_keyword_aliases.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(manifest["aliases"]), 29)
+        self.assertTrue(all(item["support"] == "runtime" for item in manifest["aliases"]))
+        from reaper.syntax_profiles import KA_KEYWORD_ALIASES
+        self.assertEqual(KA_KEYWORD_ALIASES, {item["source"]: item["canonical"] for item in manifest["aliases"]})
+
     def test_profile_preserves_project_and_third_party_rights(self) -> None:
         profile = json.loads(
             (ROOT / "language" / "most_russian_native_profile.json").read_text(encoding="utf-8")
@@ -34,8 +41,10 @@ class MostRussianNativeProfileTests(unittest.TestCase):
         )
         runtime = [item for item in manifest["aliases"] if item["support"] == "runtime"]
         reserved = [item for item in manifest["aliases"] if item["support"] == "lexical_reserved"]
-        self.assertEqual(len(runtime), 38)
-        self.assertEqual(len(reserved), 64)
+        self.assertEqual(len(runtime), 39)
+        self.assertEqual(len(reserved), 63)
+        from reaper.lexer import KEYWORDS
+        self.assertTrue({item['canonical'] for item in runtime}.issubset(KEYWORDS))
 
 
 if __name__ == "__main__":

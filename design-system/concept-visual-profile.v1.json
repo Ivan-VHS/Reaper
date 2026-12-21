@@ -1,0 +1,44 @@
+{
+  "schema": "ivhs.concept-visual-profile.v1",
+  "profile_version": "1.0.0",
+  "repository": "Ivan-VHS/Reaper",
+  "product_surface": "language-studio",
+  "default_family": "neonpulse",
+  "available_families": [
+    "aether",
+    "neonpulse",
+    "bioroot",
+    "chronos",
+    "voxel",
+    "origami"
+  ],
+  "enabled_mechanics": [
+    "accordion-pipeline",
+    "docs-files-folio",
+    "multi-tool-pocket"
+  ],
+  "application_patterns": [
+    "compiler-stage-inspector",
+    "diagnostic-folders",
+    "debugger-watch-pockets",
+    "project-folio",
+    "plugin-inspector"
+  ],
+  "invariants": {
+    "preserve_existing_brand_palette": true,
+    "preserve_status_and_data_visualization_semantics": true,
+    "preserve_accessible_focus_and_keyboard_navigation": true,
+    "honor_reduced_motion": true,
+    "keep_domain_workers_and_real_time_paths_free_of_presentation_code": true
+  },
+  "do_not_do": [
+    "source editor remains opaque and low-noise",
+    "syntax and diagnostic semantics never use decorative colour",
+    "motion never blocks compilation or debugging"
+  ],
+  "adapters": {
+    "web": "design-system/concept-visual-system.v1.css",
+    "qt": "design-system/concept-visual-system.v1.qss",
+    "tkinter": "design-system/concept_tk.py"
+  }
+}
