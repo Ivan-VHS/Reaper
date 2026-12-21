@@ -1,3 +1,5 @@
+> Historical v2 specification. The current implementation and API are documented in [HYR Engine v3](HYR_ENGINE_V3.md). The v2 capability claims below are retained as an immutable design snapshot.
+
 # HYR Engine v2 — Native runtime and texture pipeline
 
 **Product:** HopeYouRise  
