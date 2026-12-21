@@ -1,0 +1,226 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Ivan-VHS/Reaper/main/schemas/ivan-vhs.repository-architecture.v1.schema.json",
+  "title": "Ivan-VHS Repository Architecture Profile v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "portfolio",
+    "repository",
+    "product",
+    "primary_domain",
+    "architecture_mode",
+    "core",
+    "layers",
+    "integrations",
+    "naming",
+    "guardrails"
+  ],
+  "properties": {
+    "schema": {
+      "const": "ivan-vhs.repository-architecture.v1"
+    },
+    "version": {
+      "const": "1.0.0"
+    },
+    "portfolio": {
+      "const": "Ivan-VHS"
+    },
+    "repository": {
+      "type": "string",
+      "pattern": "^Ivan-VHS/[A-Za-z0-9_.-]+$"
+    },
+    "product": {
+      "type": "string",
+      "minLength": 1
+    },
+    "primary_domain": {
+      "type": "string",
+      "minLength": 1
+    },
+    "architecture_mode": {
+      "enum": [
+        "layered_monolith",
+        "domain_workbench",
+        "knowledge_system",
+        "control_plane",
+        "operating_system",
+        "educational_system"
+      ]
+    },
+    "core": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "responsibility",
+        "owner"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "responsibility": {
+          "type": "string",
+          "minLength": 1
+        },
+        "owner": {
+          "const": "local_repository"
+        }
+      }
+    },
+    "layers": {
+      "type": "array",
+      "minItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "fit",
+          "status",
+          "path_anchors",
+          "responsibility",
+          "next_action"
+        ],
+        "properties": {
+          "id": {
+            "enum": [
+              "foundation",
+              "contracts",
+              "systems",
+              "frameworks",
+              "subroutines",
+              "applications",
+              "tools",
+              "design",
+              "coordination",
+              "flagship",
+              "delivery"
+            ]
+          },
+          "fit": {
+            "enum": [
+              "native",
+              "adapted",
+              "not_applicable"
+            ]
+          },
+          "status": {
+            "enum": [
+              "mapped",
+              "planned",
+              "not_applicable"
+            ]
+          },
+          "path_anchors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          },
+          "responsibility": {
+            "type": "string",
+            "minLength": 1
+          },
+          "next_action": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "integrations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "peer",
+          "direction",
+          "artifact",
+          "transfer_mode",
+          "maturity",
+          "effect"
+        ],
+        "properties": {
+          "peer": {
+            "type": "string",
+            "pattern": "^Ivan-VHS/[A-Za-z0-9_.-]+$"
+          },
+          "direction": {
+            "enum": [
+              "incoming",
+              "outgoing",
+              "bidirectional"
+            ]
+          },
+          "artifact": {
+            "type": "string",
+            "minLength": 1
+          },
+          "transfer_mode": {
+            "enum": [
+              "versioned_contract",
+              "reference_artifact",
+              "workflow",
+              "knowledge_pattern"
+            ]
+          },
+          "maturity": {
+            "enum": [
+              "existing_contract",
+              "candidate",
+              "reference_only",
+              "not_applicable"
+            ]
+          },
+          "effect": {
+            "enum": [
+              "artifact_only",
+              "read_only",
+              "bounded_compute",
+              "user_authorized_action"
+            ]
+          }
+        }
+      }
+    },
+    "naming": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "standard",
+        "wordmark",
+        "reserved_prefix",
+        "preserve_domain_vocabulary"
+      ],
+      "properties": {
+        "standard": {
+          "const": "Ivan-VHS Naming Standard v1"
+        },
+        "wordmark": {
+          "const": "Ivan-VHS"
+        },
+        "reserved_prefix": {
+          "const": "VHS"
+        },
+        "preserve_domain_vocabulary": {
+          "const": true
+        }
+      }
+    },
+    "guardrails": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}
