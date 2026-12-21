@@ -18,12 +18,15 @@ make row_style := web["style"]([
 ])
 assert(row_style[0], "responsive row style is valid")
 
-make title := web["text_node"](
+make title := web["node"](
+    "heading",
     "title",
-    "<script>window.reaperInjected = true</script>",
-    shared_style[1]
+    [["text", "<script>window.reaperInjected = true</script>"], ["accessible_name", "Renderer safety test"]],
+    shared_style[1],
+    [],
+    []
 )
-assert(title[0], "heading text is represented as data")
+assert(title[0], "heading text and accessible name are represented as data")
 
 make run_event := web["event"]("click", "run_action")
 assert(run_event[0], "button handler is a Reaper symbol")
@@ -61,13 +64,16 @@ make detail_link := web["node"](
 )
 assert(detail_link[0], "internal route link validates")
 
+make detail_copy := web["text_node"]("detail-copy", "Details panel", shared_style[1])
+assert(detail_copy[0], "detail route content validates")
+
 make detail_screen := web["node"](
     "screen",
     "detail-screen",
     [],
     shared_style[1],
     [],
-    [web["text_node"]("detail-copy", "Details panel", shared_style[1])[1]]
+    [detail_copy[1]]
 )
 assert(detail_screen[0], "detail route screen validates")
 
