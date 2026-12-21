@@ -1,6 +1,20 @@
 # Reaper documentation
 
+## Controlled architecture
+
+- [Controlled Implosion Standard v1](CONTROLLED_IMPLOSION_V1.md) — semantic-core convergence, explicit effects and backend conformance.
+
+## Documentation governance
+
+- [Unified documentation standard](UNIFIED_DOCUMENTATION_STANDARD.md) — shared terminology, evidence and consolidation policy.
+- [Documentation control](DOCUMENTATION_CONTROL.md) — Reaper-specific language, ABI, runtime and publication gates.
+- [Compression and integrity](DOCUMENTATION_COMPRESSION_STANDARD.md) — lossless documentation editing.
+
+
 ## Executable implementation
+
+- [Four-Lens Improvement Guard v1](NEURO_IMPROVEMENT_GUARD_V1.md) — evidence-backed proposal review, uncertainty/counter-evidence, cost budgets, source provenance and human-review-only promotion.
+
 
 - [Executable LCO and Digital Estate policy v1](EXECUTABLE_LCO_DN_POLICY_V1.md) — native Reaper workflow contracts plus fail-closed Python policy evaluation.
 
@@ -9,20 +23,31 @@ The root [README](../README.md) describes the language, current implementation m
 
 ## Domain workflow profiles
 
+- [Akira World IR v1](AKIRA_WORLD_IR_V1_RU.md) — Reaper-domain policy, C17 JSON loader/verifier, stable-ID lookup API, CLI validator and continuity-aware Story IR for the manga and film.
+
 - [Digital Necropolis domain contract v2](DIGITAL_NECROPOLIS_DOMAIN_V2.md) — typed workflows for post-mortem digital estate, consent directives, archive provenance, derived persona manifests, scoped agent capabilities and erasure/revocation.
 
 - [Crystalline Pact Alpha-Genesis domain mapping](LIFE_CONTINUITY_DOMAIN_V1.md#crystalline-pact-alpha-genesis-profile) — typed, read-only SASV workflow IR, concept annotations and governance invariants; central ontology: [Kaskad CP v1](https://github.com/Ivan-VHS/Kaskad/blob/main/docs/CRYSTALLINE_PACT_ALPHA_GENESIS_V1.md).
 
 - [Life Continuity Observatory domain contract v1](LIFE_CONTINUITY_DOMAIN_V1.md) — read-only typed workflow profile for synchronized climate, thermal, water, sensor and biological research observations; no new language syntax or device-control effects are implied.
 - [RVoid — Hymn to the Silicon Void](../domains/rvoid/README.md) — Reaper-native AI assistant architecture, deterministic model routing and the staged Transformer implementation roadmap.
+- [RVoid Learning Governance v1](../domains/rvoid/docs/LEARNING_GOVERNANCE_V1.md) — dataset consent/redaction and split admission, candidate evaluation gates and checked Q16.16 numeric boundary; no trainer is claimed.
 
 ## Language authority
 
+- [REPO-LANG-SYMBIOSIS v1](REPO_LANGUAGE_SYMBIOSIS_V1.md) — ten-repository portfolio contracts, staged language extension and explicit integration graph.
+
 - [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md) — normative behavior for the currently supported `.rpr` language slice.
 - [Universal language expansion v1](REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md) — target design for a general-purpose `.rpr` language, native systems programming, kernel/firmware, hosted applications, runtime profiles and complete backend gates; specification only.
+- [Biomimetic polyglot language fabric v1](BIOMIMETIC_POLYGLOT_FABRIC_V1.md) — bounded OmniCore intake, Reaper MLP profile advice, independent evidence feedback and repository language ownership; no foreign execution is implied.
 - [Language grammar v1](REAPER_LANGUAGE_GRAMMAR_V1.md) — lexer profile and accepted grammar.
+- [Expanded grammar v2 proposal](REAPER_GRAMMAR_V2_EXPANDED_RU.md) — opt-in expressive profile with typed delimiters, aggregates, match, resource scopes and explicit semantic/lowering gates; specification only.
+- [Syntax v2 Task 01](REAPER_SYNTAX_V2_TASK_01_LEXICAL_AND_OPERATORS_RU.md) — lexical forms, operators, precedence and evaluation contracts.
+- [Syntax v2 Task 02](REAPER_SYNTAX_V2_TASK_02_DELIMITERS_AND_AGGREGATES_RU.md) — parentheses, brackets, braces, tuples, slices, maps, records, lambdas and block expressions.
+- [Syntax v2 Task 03](REAPER_SYNTAX_V2_TASK_03_CONTROL_AND_COMPOSITION_RU.md) — match, guard, scoped resources, defer, recovery and transactions.
 - [KA — Код українською v1](KA_UKRAINIAN_CODING_PROFILE_V1.md) — Ukrainian Reaper syntax profile, `.ka` extension, exact keyword aliases and Unicode identifiers.
 - [Features and maturity](FEATURES.md) — implemented, partial, experimental and planned language surfaces.
+- [AFFECT expressive-state extension v1](AFFECTIVE_STATE_EXTENSION_V1.md) — versioned affective-state records, bounded modifiers, regulation, transitions, explicit stimulus response and derived tone/expression metadata.
 - [Conformance corpus](../conformance/README.md) — versioned positive/negative cases, expected behavior and stable diagnostics.
 - [Semantic Core migration roadmap](REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md) — staged acceptance gates for compiler and runtime work.
 - [Spec v1.0](SPEC-REAPER-v1.0.md) and [Plan IR schema](../spec/reaper-plan-ir.v1.schema.json) — versioned language/IR interchange boundary.
@@ -31,31 +56,36 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 
 ## Compiler and runtime
 
+- [Reaper Game Script Sandbox Admission Policy v1](REAPER_GAME_SCRIPT_SANDBOX_POLICY_V1.md) — exact gameplay capability allowlist and bounded memory/instruction/stack/command/host-call admission; sandbox executor remains a separate implementation gate.
 - [Reaper Game Engine Policy v1](REAPER_GAME_ENGINE_POLICY_V1.md) — pure validation for DAK game-runtime commands, Q16.16 values, bounded batches, world generations and fixed-step admission; native simulation remains DAK-owned.
-
+- [Понбл Fighter Profile v1](PONBL_FIGHTER_PROFILE_V1.md) — simultaneous two-fighter action admission, deterministic presentation ordering and bounded visual cue records; no renderer or combat outcome resolver is claimed.
 - [DAK AETHER-PULSE policy profile v1](DAK_AETHER_PULSE_POLICY_PROFILE_V1.md) — DAK-owned pure Reaper policy over bounded local performance aggregates; no new language syntax or ambient system effects.
 - [Reaper Game Forge v1](REAPER_GAME_FORGE_V1.md) — 24 game-domain contracts, deterministic dependency validation, bounded tick/profile policies and explicit Pytyliki/platform-host ownership; not a game-engine runtime.
 - [Architecture](ARCHITECTURE.md) — ownership and dependency direction.
 - [Reaper IR v1](REAPER_IR_V1.md) — current basic-block representation and verifier boundary.
 - [Typed compiler IR](NATIVE_IR_EXECUTION.md) — HIR/MIR/LIR contracts and native-emission limits.
+- [Native SQLite database facade v1](STANDARD_DATABASE_V1.md) — opaque C ABI handles, parameter binding, copied result rows, managed transactions, optional SQLite build and the remaining Reaper-source FFI gates.
 - [Execution Trace v1](REAPER_EXECUTION_TRACE_V1.md) — bounded source-mapped evidence stream; backend emission hooks remain incomplete.
 - [Reaper System Features](REAPER_SYSTEM_FEATURES_V1.md) — bounded systems-language contracts and maturity.
 - [DABI64 Desktop Host](DABI64_DESKTOP_HOST_V1.md) — desktop ABI and host-provider boundary.
 - [Native Store Intrinsics v1 RFC](RFC_NATIVE_STORE_V1.md) — proposed `store.*` API, StoreHost ABI, SQLite adapter profile and conformance gates; specification only.
 - [Hardware Workspace v1](HARDWARE_WORKSPACE_V1.md) — executable Reaper contracts for target profiles, manifests, memory maps, resource budgets, inspection IR, simulator plans, captured debugging and authorization preflight.
+- [Firmware Backend v1](REAPER_FIRMWARE_BACKEND_V1.md) — fifteen Reaper firmware domains and a versioned, capability-gated adapter ABI for full-image update, read-back and rollback.
 
 ## Developer experience
 
 - [Studio Adaptive Experience v1](STUDIO_ADAPTIVE_EXPERIENCE_V1.md) — 25 executable Reaper policy contracts for contextual UI, spatial behavior, multimodal interaction, privacy, snapshots, eco-rendering and WAL-gated rollback.
-- [Studio Dimension Constructors v1](STUDIO_DIMENSION_CONSTRUCTORS_V1.md) — twenty Reaper-native semantic UI constructors with C17 geometry primitives, accessibility, responsive layout and host capability boundaries.
+- [Studio UI Constructors v1](STUDIO_UI_V1.md) — twenty Reaper-native semantic UI constructors with C17 geometry primitives, accessibility, responsive layout and host capability boundaries.
 - [Studio Experience Engine 2026](REAPER_STUDIO_EXPERIENCE_ENGINE_2026.md) — shared Studio shell, semantic view model and evidence-governed experience evolution.
 
 - [Studio and IDE](REAPER_IDE.md) — current LSP/DAP transport and supported protocol slice.
+- [Reaper Studio UI Builder v1](REAPER_UI_BUILDER_V1.md) — AST-backed declarative screen design stored in ordinary `.rpr` source; current v1 scope and explicit runtime/layout gaps.
 - [Examples](../examples/README.md) — runnable and illustrative language examples with implementation boundaries.
 - [Applications](../applications/README.md) — application-layer source and build guidance.
 - [Frameworks](../frameworks/README.md) — framework catalogue and maturity.
 - [Kontexa](../kontexa/README.md) — documentation translation subsystem.
 - [PLAGUE](PLAGUE.md) — repository evolution framework and bounded automation policy.
+- [Prism / Base / Delocator Plan v1](PLAGUE_PRISM_DELOCATOR_V1.md) — Reaper-native descriptor validation, lazy saturation closure, deterministic dependency planning and bounded Base lifecycle transitions.
 
 ## Verification and governance
 
@@ -116,6 +146,7 @@ For the currently supported `.rpr` slice, the normative sources are [Semantic Co
 - [Dependency-First Flow v1](DEPENDENCY_FIRST_FLOW_V1.md) — Reaper's flow-first source contract, typed dependency identities, deterministic planning and provenance explanations.
 - [Semantic Hypergraph and Source Map](SEMANTIC_HYPERGRAPH_AND_SOURCE_MAP.md) — typed graph sidecar, content addressing, validation and implementation boundaries.
 - [Foundational frameworks 1–5](FOUNDATIONAL_FRAMEWORKS_V1.md) — executable Reaper contracts for Framework frame, Platform, Environment, Infrastructure and Architecture.
+- [Environment Modifier+ v1](ENVIRONMENT_MODIFIER_PLUS_V1.md) — explicit task-to-environment adaptation plans, approval gates, preview, verification and rollback.
 - [Workframe creation and autoscaling v1](WORKFRAME_AUTOSCALING_V1.md) — 60 versioned frame/workframe kinds, deterministic plan generation and bounded scaling.
 - [Hardware language track](HARDWARE_LANGUAGE.md)
 - [Processor Engineering Platform v1](PROCESSOR_ENGINEERING_PLATFORM.md) — processor project manifests, Pytyliki host evidence, target/ABI resource admission and the scalar-C17 host AOT workbench boundary.
@@ -125,6 +156,7 @@ For the currently supported `.rpr` slice, the normative sources are [Semantic Co
 - [Processor Fabric typed IR v1](PROCESSOR_FABRIC_TYPED_IR.md) — Reaper-owned type/effect/ownership binding and verified SemanticGraph sidecar; distinct from stack VM bytecode.
 - [Typed Registry v1](TYPED_REGISTRY.md) — Reaper-native type, layout, platform, ABI, effect and capability contracts.
 - [Neural Systems Contract v1](NEURAL_SYSTEMS_CONTRACT_V1.md) — bounded dense neural inference/training, deterministic contracts and the twenty-profile architecture catalog.
+- [Neuro Hardware Functions v1](NEURO_HARDWARE_FUNCTIONS_V1.md) — deterministic thermal, PCB, power-budget, compatibility, trace-debugging and aggregation functions.
 - [RVoid Transformer Architecture v1](../domains/rvoid/docs/TRANSFORMER_ARCHITECTURE_V1.md) — decoder-only Transformer model descriptor, GQA/RMSNorm/RoPE/SwiGLU shape constraints, parameter estimation and artifact-binding boundary.
 - [System Runtime ABI v1](SYSTEM_RUNTIME_ABI_V1.md)
 - [DABI64 Desktop Host v1](DABI64_DESKTOP_HOST_V1.md)

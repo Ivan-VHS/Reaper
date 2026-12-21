@@ -448,6 +448,19 @@
         "docs/ENGINE_FOUNDRY_V1.md",
         "tests/test_self_hosting.py"
       ]
+    },
+    {
+      "id": "engineering.improvement-review-four-lens.v1",
+      "status": "implemented",
+      "summary": "Deterministic, read-only proposal review with four engineering lenses: semantic evidence and bounded scope, alternatives and counter-evidence, complexity and benchmark policy, provenance/compatibility/tests/rollback; optional local Git HEAD and SHA-256 verification. Passing means eligible for human review only; patch generation, patch application, model inference and merge automation are not implemented.",
+      "evidence": [
+        "reaper/improvement_review.py",
+        "tests/test_improvement_review.py",
+        "schemas/improvement-proposal.v1.schema.json",
+        "examples/improvement-proposal.v1.json",
+        "docs/NEURO_IMPROVEMENT_GUARD_V1.md",
+        "reaper/cli.py"
+      ]
     }
   ],
   "interfaces": [
