@@ -89,6 +89,14 @@ class SourceSpanTests(unittest.TestCase):
         self.assertIsNotNone(function["argument"]["span"])
         self.assertTrue(function["argument"]["code"])
 
+    def test_ascii_identifier_and_numeric_continuations_are_enforced(self):
+        from reaper import LexError
+
+        with self.assertRaises(LexError):
+            tokenize("make valueé := 1")
+        with self.assertRaises(LexError):
+            tokenize("emit 1٢")
+
     def test_legacy_tokens_without_spans_remain_supported(self):
         from reaper.lexer import Token
 
