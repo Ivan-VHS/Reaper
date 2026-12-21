@@ -152,27 +152,10 @@ Do not add syntax just to increase feature counts. Do not treat a grammar docume
 
 ## 8. Safety, maturity and preservation
 
-- Hardware discovery and measurement are read-only by default.
-- MMIO, DMA, firmware, privileged device access and physical writes require separate capability design, explicit authorization, target qualification and a recovery plan.
-- OPlague remains read-only. OPL/OPLAG validation is not driver installation, payload execution or compatibility certification.
-- Oplag v1 is static manifest generation, not cloud deployment or a live network service.
-- VentuSample remains an offline audio product unless a separately designed and verified real-time subsystem exists.
-- Ynifed's Python host adapter remains within the documented SQLite/filesystem/Git compatibility boundary.
-- Existing domain-owned implementations stay in place until replacement behavior, numerical results, malformed inputs, resource limits and compatibility pass independent gates.
-- A contract, schema, catalogue item or roadmap entry never changes a feature's maturity by itself.
+A routing change is complete only when the central router and all five local workstream maps validate against their schemas, all five repository `AGENTS.md` files reference the same authority and local map, the four-language federation remains intact, and each selected implementation is verified with the owning repository's tests. This initial change installs the routing contract and repository instructions; it does not claim that missing compilers, adapters or hardware backends have been implemented.
 
-## 9. Acceptance cases and CI
+## 9. Relationship to ADP domain ownership
 
-The machine-readable registry contains twelve canonical routing cases, including generic hardware, DAK OS integration, Oplag cloud work, Ventu syntax, Reaper compiler work, Ynifed language/archive work and the OPL inspection DSL. The Reaper test suite asserts that each case selects the expected language, repository and primary workstream.
+This document remains the authority for language-work routing within its declared scope. It is not a complete repository dependency graph and does not own peer product domains. For the wider ten-repository ownership catalogue, default-deny relationships, anti-duplication rules and repository-specific boundaries, follow the [Adaptive Distillation and Domain Ownership Standard v1](ADAPTIVE_DISTILLATION_AND_DOMAIN_OWNERSHIP_V1.md) and its [machine-readable registry](../.vhs/adaptive-distillation-ownership.v1.json).
 
-Each repository also validates its local workstream map against the same mirrored JSON Schema. The central router and the five local maps must remain structurally compatible.
-
-A routing contract is accepted when:
-- the central registry validates against its JSON Schema;
-- all five local maps validate against byte-identical copies of the local schema;
-- all five AGENTS files point to the same router and local map;
-- the five language identities and embedded-surface distinctions remain explicit;
-- every canonical acceptance case has a unique and correct primary owner;
-- no maturity or safety boundary is silently upgraded.
-
-The router is consumed by repository instructions and CI. It does not itself run as a resident process, deploy code, access devices or automatically execute a language backend.
+ADP does not expand the Ynifed six-member YNI manifest or its thirty directed non-self pairs. YNI graph semantics remain owned by Ynifed and any graph change requires its own versioned manifest change.

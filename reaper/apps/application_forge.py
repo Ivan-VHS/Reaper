@@ -80,11 +80,6 @@ _CAPABILITY_RECIPES: dict[str, dict[str, Any]] = {
         "summary": "Deterministic procedural PNG patterns; no layered raster editor, RAW developer or painting engine.",
         "payload": {"task": "raster", "width": 64, "height": 64, "pattern": "gradient", "seed": 42},
     },
-    "audio.ui-sfx-wav": {
-        "domain": "audio", "task": "audio", "maturity": "bounded",
-        "summary": "Short mono PCM WAV signals/SFX; not a DAW, multitrack editor, MIDI sequencer or DSP plugin host.",
-        "payload": {"task": "audio", "preset": "confirm", "sample_rate": 16000},
-    },
     "motion.ffmpeg-render-plan": {
         "domain": "motion", "task": "video", "maturity": "plan_only",
         "summary": "FFmpeg argv recipe only; no execution, timeline editor, compositor or renderer invocation.",
