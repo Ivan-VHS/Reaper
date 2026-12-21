@@ -140,6 +140,7 @@ CLASSIC_KEYWORD_ALIASES = {
     "let": "make", "var": "vary", "set": "change",
     "fn": "craft", "return": "yield", "print": "emit",
     "if": "when", "else": "otherwise", "for": "each",
+    "raise": "throw", "fail": "throw",
 }
 
 MOST_UK_KEYWORD_ALIASES = {
@@ -264,11 +265,11 @@ CORE_KEYWORDS = frozenset({
     "make", "vary", "change", "craft", "yield", "emit", "when",
     "otherwise", "each", "in", "loop", "while", "true", "false",
     "nothing", "and", "or", "not", "import", "export", "as",
-    "module", "pub", "fn", "struct", "enum", "trait", "impl", "type",
+    "morph", "module", "pub", "fn", "struct", "enum", "trait", "impl", "type",
     "const", "let", "mut", "return", "if", "else", "match", "region",
     "raw", "arena", "signal", "async", "await", "test", "comptime",
     "requires", "ensures", "unsafe", "extern", "drop", "where", "for",
-    "break", "continue", "defer",
+    "break", "continue", "defer", "attempt", "recover", "finally", "throw",
 })
 
 _PROFILES: dict[str, SyntaxProfile] = {}
@@ -333,6 +334,8 @@ def resolve_syntax_profile(
     filename: str | None = None,
 ) -> SyntaxProfile:
     """Prefer explicit selection, then a registered extension; never inspect content."""
+    # Load installed Q-baka manifests before resolving IDs or extensions.
+    _ensure_qbaka_profiles_loaded()
     if isinstance(syntax, SyntaxProfile):
         return syntax
     if syntax is not None:
@@ -347,7 +350,18 @@ def resolve_syntax_profile(
     return get_syntax_profile("reaper")
 
 
+def _ensure_qbaka_profiles_loaded() -> None:
+    """Load safe, data-only Q-baka profiles without creating an import cycle."""
+    try:
+        from .qbaka import ensure_installed_profiles
+        ensure_installed_profiles()
+    except ImportError:
+        # The resolver remains usable in reduced bootstrap builds.
+        pass
+
+
 def available_syntax_profiles() -> tuple[SyntaxProfile, ...]:
+    _ensure_qbaka_profiles_loaded()
     with _LOCK:
         return tuple(_PROFILES[key] for key in sorted(_PROFILES))
 
@@ -382,7 +396,7 @@ register_syntax_profile(SyntaxProfile(
 register_syntax_profile(SyntaxProfile(
     "most-uk", "0.1.0", (".most-uk",), MOST_UK_KEYWORD_ALIASES,
     "Ukrainian MOST surface vocabulary mapped to canonical Reaper tokens.",
-    locale="uk",
+    locale="uk", unicode_identifiers=True,
 ))
 register_syntax_profile(SyntaxProfile(
     "ka", "1.1.0", (".ka",), KA_KEYWORD_ALIASES,

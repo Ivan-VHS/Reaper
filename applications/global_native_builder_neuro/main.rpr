@@ -1,0 +1,14 @@
+# Run: python -m reaper applications/global_native_builder_neuro/main.rpr
+import "domain.rpr" as builder
+
+make report := builder["builder_neuro_report"]()
+
+emit "REAPER GLOBAL NATIVE BUILDER — NEUROFORGE 456"
+emit "Callable functions: " ++ text(builder["function_count"]())
+emit "Reasoning and automation families: " ++ text(builder["family_count"]())
+emit "Catalog contract: " ++ text(builder["catalog_valid"]())
+emit "Execution policy: deterministic proposals; host commit is explicit"
+
+each item in report {
+    emit item[0] ++ " = " ++ text(item[1])
+}
