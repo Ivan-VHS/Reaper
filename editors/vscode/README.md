@@ -1,34 +1,48 @@
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="../../assets/readme/hero-banner-dark.svg"><source media="(prefers-color-scheme: light)" srcset="../../assets/readme/hero-banner-light.svg"><img src="../../assets/readme/hero-banner-light.svg" alt="Інструменти мови Reaper" width="720"></picture></p>
+# Reaper VS Code extension
+
+The extension adds Reaper language support to Visual Studio Code. This README is text-first; the repository no longer carries decorative hero artwork.
 
 # Підтримка мов Reaper у Visual Studio Code
 
-This extension folder provides syntax-only editor support for canonical Reaper `.rpr` sources, the compatible `.most` alias extension and GENREFLOW `.gen` sources. The existing `most` VS Code language ID intentionally retains both `.rpr` and `.most` extensions for compatibility, while its TextMate scope is `source.reaper`; this changes syntax coloring without changing file ownership.
+Ця тека містить синтаксичну підтримку VS Code для `.ka`, `.rpr`, `.most` і `.gen`: реєстрацію мов, дужки, коментарі, рядки, відступи та граматики TextMate.
 
-## Ghost & Cable theme
+**KA (Код українською)** має окремий ідентифікатор `ka`, розширення `.ka`, українські ключові слова й власну граматику TextMate. KA використовує спільний парсер і семантику Reaper.
 
-[MORA visual system](../../design-system/mora/README.md) · [Reaper semantic syntax guide](../../docs/REAPER_MORA_SYNTAX.md) · [Reaper README](../../README.md) · [Studio and IDE contract](../../docs/REAPER_IDE.md) · [Feature and maturity matrix](../../docs/FEATURES.md) · [GENREFLOW domain](../../domains/genreflow/README.md)
+GENREFLOW має окремий ідентифікатор `genreflow`, розширення `.gen` та граматику для музичних структур. Реєстрація Reaper/MOST продовжує обслуговувати `.rpr` і `.most`.
 
-## MORA editor themes
+[Головний README Reaper](../../README.md) · [Контракт Studio та IDE](../../docs/REAPER_IDE.md) · [Матриця можливостей](../../docs/FEATURES.md) · [Профіль KA](../../docs/KA_UKRAINIAN_CODING_PROFILE_V1.md) · [GENREFLOW](../../domains/genreflow/README.md)
 
-Choose **MORA Dark** or **MORA Light** from **Preferences: Color Theme**. Both themes share the Reaper semantic token scopes and editor chrome system. The existing **MOST White Red Blue** theme remains available. The `.rpr` and `.most` extensions remain registered to the existing `most` language ID for compatibility.
+## Підтримка KA
 
 Файли `.ka` підсвічуються як україномовний профіль Reaper. Граматика розпізнає коментарі, рядки, числа, типи, оператори та українські ключові слова. Підтримка редактора відповідає за підсвічування й редагування; вона не є окремим компілятором і не запускає код автоматично.
 
-1. Open this directory in VS Code.
-2. Run `Developer: Install Extension from Location...` and choose this directory, or press `F5` to launch an Extension Development Host.
-3. Open a `.rpr` file and select `Reaper` as its language mode if VS Code has not detected it.
-4. Select `Reaper — Ghost & Cable` in the color-theme picker.
+## Підтримка GENREFLOW
 
-The extension is a syntax/theme package. It does not automatically start the Reaper language server, compiler, debugger or runtime. Those services retain their separate contracts.
+Граматика GENREFLOW підсвічує оголошення жанрів, секції композиції, часові й акустичні одиниці, музичні ролі, назви ладів, зерна та оператори потоку. Це лише редакторське представлення. C17-компілятор початкового рівня й доменний контракт Reaper розміщено в `domains/genreflow/`; граматика не заявляє про повний семантичний аналіз, живу діагностику чи генерацію MIDI у VS Code.
 
-## Supported surfaces
+## Встановлення та розробка
 
-| Surface | Included integration | Boundary |
+Відкрийте цю теку як каталог розробки розширень у VS Code. Перед пакуванням перевірте `package.json` і налаштування граматик. Публікація в Marketplace не заявляється.
+
+## Межі можливостей
+
+| Поверхня | Доступно | Не входить до цього розширення |
 |---|---|---|
-| VS Code | `.rpr` language ID, TextMate grammar, dark theme | No automatically activated LSP client |
-| TextMate-compatible editors | Shared TextMate grammar | Each editor must load the grammar bundle |
-| Browser | Separate optional browser extension | User must install/enable the extension |
-| Terminal and static docs | Pygments lexer/style and Sublime syntax for `bat` | Pygments must be installed and configured |
-| GitHub | Linguist contribution guidance | GitHub does not load an arbitrary grammar from a project repository |
+| Реєстрація мов | `.ka`, `.rpr`, `.most`, `.gen` | Виконання програм |
+| Синтаксичне представлення | Коментарі, рядки, дужки, відступи, граматики TextMate | Семантичний AST і міжфайловий аналіз типів |
+| Інструменти мови | Окремі служби Reaper через stdio | Автоматично активований VS Code LSP-клієнт |
 
-See [REAPER_SYNTAX_DISTRIBUTION.md](../../docs/REAPER_SYNTAX_DISTRIBUTION.md) for setup instructions and platform limits.
+## Служби Reaper
+
+Основний пакет Reaper надає локальні служби через stdio:
+
+- `reaper-lsp` — діагностика документа, доповнення, підказки, символи, лексична навігація та форматування в реалізованому піднаборі.
+- `reaper-dap` — підтримувані точки зупинки на рядках і покрокове виконання операторів.
+
+Ці служби не упаковані як клієнт VS Code у цій теці та не активуються автоматично. Не слід заявляти міжфайлове виведення типів, рефакторинг AST, умовні точки зупинки, обчислення довільних виразів, профілювання або повну паритетність нативного C17.
+
+## Безпека та доступність
+
+Підсвічування синтаксису не надає дозволів на виконання, обладнання чи драйвери. Правила граматики мають відповідати канонічному контракту мови. Зберігайте доступність клавіатурної навігації, тем і допоміжних технологій; не запускайте файли проєкту під час синтаксичного підсвічування.
+
+**Правило супроводу:** фактичну поверхню розширення визначають вихідний код, маніфест і тести. Пункти дорожньої карти не розширюють наявні можливості.
