@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 from pathlib import Path
@@ -18,6 +19,11 @@ PLAN_SCHEMA = "reaper.web.render-plan.v1"
 
 def digest(content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
+
+
+def integrity(content: bytes) -> str:
+    value = base64.b64encode(hashlib.sha256(content).digest()).decode("ascii")
+    return "sha256-" + value
 
 
 def generate(output_dir: Path) -> dict[str, object]:
@@ -122,16 +128,21 @@ def generate(output_dir: Path) -> dict[str, object]:
     (output_dir / "reaper_web_bootstrap.js").write_bytes(bootstrap_source)
     (output_dir / "reaper_web_host.css").write_bytes(style_source)
 
-    index = """<!doctype html>
+    host_integrity = integrity(generated_host)
+    bootstrap_integrity = integrity(bootstrap_source)
+    styles_integrity = integrity(style_source)
+
+    index = f"""<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="reaper-web-plan" content="reaper.web.render-plan.v1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https:; font-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'">
   <title>Reaper Application</title>
-  <link rel="stylesheet" href="./reaper_web_host.css">
-  <script defer src="./reaper_web_host.js"></script>
-  <script defer src="./reaper_web_bootstrap.js"></script>
+  <link rel="stylesheet" href="./reaper_web_host.css" integrity="{styles_integrity}" crossorigin="anonymous">
+  <script defer src="./reaper_web_host.js" integrity="{host_integrity}" crossorigin="anonymous"></script>
+  <script defer src="./reaper_web_bootstrap.js" integrity="{bootstrap_integrity}" crossorigin="anonymous"></script>
 </head>
 <body>
   <div id="reaper-app" data-reaper-app-root></div>
