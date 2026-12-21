@@ -150,14 +150,19 @@ This increment adds:
 | Duplicate node IDs, duplicate style/property/event keys and bounded tree validation | Implemented in the source validator; reference-runtime execution still needs CI confirmation |
 | Inline JavaScript and arbitrary CSS rejection | Implemented in descriptor validation |
 | C17 host event mailbox | Implemented, bounded and covered by native C regression tests |
-| CMake build/install integration | Added; full repository CMake build not yet run in this environment |
+| C17 host-neutral render-plan ABI | Implemented: deterministic typed operations, bounded caller-owned storage, source spans and validation; covered by `tests/test_web_plan.c` |
+| CMake build/install integration | Render-plan library and CTest target are registered; full root configure/build has not yet been run |
 | Typed UI IR and compiler lowering | Not implemented |
 | WebAssembly code generation for Reaper applications | Not implemented |
 | Generated browser host bridge / DOM renderer | Not implemented |
 | Browser integration, accessibility and visual regression suite | Not implemented |
 | Full replacement of HTML/CSS/JS application source | Target outcome, not yet achieved by this foundation increment |
 
-The C event mailbox is locally compiled and tested with strict C17 diagnostics. The Reaper source smoke test is registered through the existing reference-runtime test harness; it has not yet been executed in a clean repository checkout in this environment.
+The C event mailbox and the standalone render-plan unit test have been locally compiled and tested with strict C17 diagnostics; the render-plan test also passes AddressSanitizer and UndefinedBehaviorSanitizer in the isolated test harness. The root CMake graph now declares the previously referenced `reaper_web_frontend` library and registers the render-plan CTest target, but a clean root configure/build and CI run are still required.
+
+The render-plan API consumes a caller-provided, pre-order typed C view of UI nodes. It emits deterministic host-neutral operations for node creation, text, typed properties, semantic styles, event bindings and parent-child attachment. It checks node identity and tree shape, source spans, UTF-8, URL schemes, input types, style tokens and numeric ranges, duplicate fields, handler IDs, resource limits and output capacity before emission. It uses caller-owned storage, allocates no memory and leaves the instruction buffer unchanged on failure.
+
+This is not yet the missing compiler integration: the API does not parse `.rpr`, lower the Reaper descriptor model into this C view, resolve Reaper handler symbols, create DOM nodes, generate a browser host bridge or emit WebAssembly. The renderer and browser/WASM stages remain open.
 
 ## 7. Completion gates
 
