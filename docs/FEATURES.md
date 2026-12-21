@@ -26,6 +26,7 @@
 | Reaper Game Engine Logic v1 | 25 Reaper functions for bounded fixed-step, collision, input, hitstop, animation, render/audio intents, replay, rollback, snapshots, scripts, AI, progression and telemetry | executable pure logic/validation; host device and privileged mechanisms remain external |
 | Reaper Game Native Mechanisms v1 | Fixed-point OBB rigid-body solver plus Reaper GPU, audio, focused input, network, HMAC and durable-store contracts; C17 host ABI adds capability-gated GPU/audio/sync operations | Reaper solver executable in the reference tree-walk/VM; native device and OS adapters are not yet qualified |
 | Quotas/resources | steps, calls, collections, text, heap, open handles | reference runtime |
+| File format registry | suffix/basename metadata, Reaper builtins, C17 lookup ABI | implemented metadata slice; parser/tool adapters and full native source lowering pending |
 | Execution Trace v1 | bounded source-mapped C17 event ledger for compiler/runtime stages | implemented native API; frontend/VM/backend emission hooks pending |
 | Division | Euclidean divmod, quotient/remainder, divisibility | implemented |
 | Seadlow Abstract Image Field v1 | decoded grayscale raster to occupancy, density, dominant-direction and interference bitplanes; aggregate counters validated with popcount | native C17 API integrated into core; no OCR, no source-language builtin, no image decoder |
