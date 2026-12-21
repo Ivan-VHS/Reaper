@@ -51,10 +51,16 @@ def generate(output_dir: Path) -> dict[str, object]:
     });
     if (!manifestResponse.ok) throw new Error("Reaper package manifest could not be loaded");
     const manifest = await manifestResponse.json();
+    if (!manifest || manifest.schema !== "reaper.web.package.v1" ||
+        manifest.render_plan_schema !== "reaper.web.render-plan.v1") {
+      throw new Error("Reaper package manifest schema is unsupported");
+    }
     const entry = manifest.render_plan;
     if (!entry || entry.schema !== "reaper.web.render-plan.v1" ||
         typeof entry.path !== "string" || entry.path.length === 0 ||
-        entry.path.startsWith("/") || entry.path.split("/").includes("..")) {
+        entry.path.startsWith("/") || entry.path.includes("\\\\") ||
+        entry.path.split("/").includes("..") ||
+        typeof entry.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(entry.sha256)) {
       throw new Error("Reaper render plan is missing or invalid; build the .rpr application first");
     }
 
@@ -64,9 +70,21 @@ def generate(output_dir: Path) -> dict[str, object]:
     }
     const planResponse = await global.fetch(planUrl.href, { credentials: "same-origin" });
     if (!planResponse.ok) throw new Error("Reaper render plan could not be loaded");
-    const plan = await planResponse.json();
-    if (plan[0] !== "reaper.web.render-plan.v1") {
-      throw new Error("Reaper render plan schema is unsupported");
+    const planBytes = await planResponse.arrayBuffer();
+    if (!global.crypto || !global.crypto.subtle || typeof global.TextDecoder !== "function") {
+      throw new Error("Reaper package integrity verification is not available in this browser");
+    }
+    const digestBytes = await global.crypto.subtle.digest("SHA-256", planBytes);
+    const actualDigest = Array.from(new Uint8Array(digestBytes), byte =>
+      byte.toString(16).padStart(2, "0")).join("");
+    if (actualDigest !== entry.sha256) {
+      throw new Error("Reaper render plan failed SHA-256 integrity verification");
+    }
+    const planText = new global.TextDecoder("utf-8", { fatal: true }).decode(planBytes);
+    const plan = JSON.parse(planText);
+    if (plan[0] !== "reaper.web.render-plan.v1" ||
+        plan[1] !== entry.application_id) {
+      throw new Error("Reaper render plan schema/application identity does not match the manifest");
     }
 
     const dispatch = event => {
