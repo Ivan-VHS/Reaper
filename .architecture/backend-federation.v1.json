@@ -134,7 +134,7 @@
       "binding_id": "RPR-FED-003",
       "repository": "Ivan-VHS/DAK",
       "role": "os_runtime",
-      "domain": "duckos-services",
+      "domain": "dak-services",
       "adapter": "dak.os-services",
       "transports": [
         "local_IPC",
@@ -150,9 +150,9 @@
         "capability_gated_services"
       ],
       "evidence": [
-        "duckos/services/ipc_contract.rpr",
-        "duckos/services/supervisor.rpr",
-        "duckos/storage/journal.rpr",
+        "dak/services/ipc_contract.rpr",
+        "dak/services/supervisor.rpr",
+        "dak/storage/journal.rpr",
         ".github/workflows/reaper-contracts.yml"
       ]
     },

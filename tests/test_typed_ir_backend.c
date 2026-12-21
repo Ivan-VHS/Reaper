@@ -83,7 +83,12 @@ static void test_manifest_and_verified_typed_ir_emission(void) {
         REAPER_BACKEND_TIR_OP_ADD_I64 |
         REAPER_BACKEND_TIR_OP_SUB_I64 |
         REAPER_BACKEND_TIR_OP_MUL_I64 |
-        REAPER_BACKEND_TIR_OP_COPY;
+        REAPER_BACKEND_TIR_OP_COPY |
+        REAPER_BACKEND_TIR_OP_CONST_U32 |
+        REAPER_BACKEND_TIR_OP_ADD_U32 |
+        REAPER_BACKEND_TIR_OP_SUB_U32 |
+        REAPER_BACKEND_TIR_OP_MUL_U32 |
+        REAPER_BACKEND_TIR_OP_DIV_U32;
     ReaperImportError error;
     char generated[8192];
     size_t generated_bytes = 0u;

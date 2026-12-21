@@ -1,0 +1,9 @@
+{
+  "task": "raster",
+  "width": 64,
+  "height": 64,
+  "pattern": "noise",
+  "color_a": "#152238",
+  "color_b": "#63B3A4",
+  "seed": 42
+}

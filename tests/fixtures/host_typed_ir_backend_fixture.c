@@ -19,6 +19,22 @@ static int reaper_tir_mul_i64(int64_t a, int64_t b, int64_t *out) {
     }
     *out = a * b; return 1;
 }
+static int reaper_tir_add_u32(uint32_t a, uint32_t b, uint32_t *out) {
+    if (a > UINT32_MAX - b) return 0;
+    *out = a + b; return 1;
+}
+static int reaper_tir_sub_u32(uint32_t a, uint32_t b, uint32_t *out) {
+    if (a < b) return 0;
+    *out = a - b; return 1;
+}
+static int reaper_tir_mul_u32(uint32_t a, uint32_t b, uint32_t *out) {
+    if (b != 0u && a > UINT32_MAX / b) return 0;
+    *out = a * b; return 1;
+}
+static int reaper_tir_div_u32(uint32_t a, uint32_t b, uint32_t *out) {
+    if (b == 0u) return 0;
+    *out = a / b; return 1;
+}
 
 int reaper_generated_typed_ir_entry(int64_t *result) {
     if (result == 0) return 0;

@@ -19,7 +19,7 @@ Run the executable source-language seed corpus:
 python -m unittest tests.test_conformance -v
 ```
 
-The existing harness runs fixtures on the tree-walk compatibility implementation and bytecode VM, checks normalized AST/IR golden snapshots, and compiles/runs only fixtures whose manifest explicitly marks native support.
+The existing harness runs fixtures on the tree-walk compatibility implementation and bytecode VM, checks normalized AST/IR golden snapshots, and compiles/runs only fixtures whose manifest explicitly marks native support. The added Game Forge case is native-unsupported because its imported list/catalog surface is outside the scalar AOT subset.
 
 ## Plan IR v1 suite
 

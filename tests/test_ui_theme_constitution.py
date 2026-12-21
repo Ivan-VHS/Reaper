@@ -20,9 +20,9 @@ class UiThemeConstitutionTests(unittest.TestCase):
             self.assertGreaterEqual(contrast_ratio(palette["on_red"], palette["red"]), 4.5)
 
     def test_atmospheric_profiles_are_resolved(self) -> None:
-        self.assertEqual(palette_for("dawn")["bg"], "#F3F6FA")
-        self.assertEqual(palette_for("sunset")["bg"], "#F5EFE8")
-        self.assertEqual(palette_for("night")["bg"], "#081522")
+        self.assertEqual(palette_for("dawn")["bg"], "#FCFBF7")
+        self.assertEqual(palette_for("sunset")["bg"], "#FCFBF7")
+        self.assertEqual(palette_for("night")["bg"], "#050505")
 
     def test_invalid_color_is_rejected(self) -> None:
         with self.assertRaises(ValueError):
@@ -35,16 +35,16 @@ class UiThemeConstitutionTests(unittest.TestCase):
     def test_shared_mora_tokens_are_used_for_light_and_dark(self) -> None:
         expected = {
             "light": {
-                "bg": "#F5F3FA", "surface": "#FFFFFF", "elevated": "#ECE9F5",
-                "fg": "#211F31", "secondary": "#4E4B63", "muted": "#66627A",
-                "blue": "#5B43B5", "blue_hover": "#49359D", "red": "#A91F49",
-                "border": "#D6D0E7", "selection": "#E6E0F7",
+                "bg": "#FCFBF7", "surface": "#FFFFFF", "elevated": "#F2F2F0",
+                "fg": "#0A0A0A", "secondary": "#2E2E2E", "muted": "#4A4A4A",
+                "blue": "#FFE600", "blue_hover": "#E09F00", "red": "#FF7D78",
+                "border": "#D4D4D4", "selection": "#FFF9B0",
             },
             "dark": {
-                "bg": "#10142A", "surface": "#191E39", "elevated": "#252B4B",
-                "fg": "#F5F4FF", "secondary": "#D5D6EB", "muted": "#A8ADC8",
-                "blue": "#A78BFA", "blue_hover": "#C1AEFF", "red": "#FF8EAC",
-                "border": "#3B4262", "selection": "#353054",
+                "bg": "#050505", "surface": "#141414", "elevated": "#1F1F1F",
+                "fg": "#FFFFFF", "secondary": "#F5EED6", "muted": "#D4D4D4",
+                "blue": "#FFE600", "blue_hover": "#E09F00", "red": "#FFC400",
+                "border": "#4A4A4A", "selection": "#2E2E2E",
             },
         }
         for mode, tokens in expected.items():

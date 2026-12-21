@@ -16,7 +16,12 @@ static const ReaperTypedIrBackendManifest typed_ir_host_manifest = {
     REAPER_TIR_BACKEND_OP_BIT(REAPER_TIR_OP_ADD_I64) |
     REAPER_TIR_BACKEND_OP_BIT(REAPER_TIR_OP_SUB_I64) |
     REAPER_TIR_BACKEND_OP_BIT(REAPER_TIR_OP_MUL_I64) |
-    REAPER_TIR_BACKEND_OP_BIT(REAPER_TIR_OP_COPY),
+    REAPER_TIR_BACKEND_OP_BIT(REAPER_TIR_OP_COPY) |
+    REAPER_TIR_BACKEND_OP_BIT(REAPER_TIR_OP_CONST_U32) |
+    REAPER_TIR_BACKEND_OP_BIT(REAPER_TIR_OP_ADD_U32) |
+    REAPER_TIR_BACKEND_OP_BIT(REAPER_TIR_OP_SUB_U32) |
+    REAPER_TIR_BACKEND_OP_BIT(REAPER_TIR_OP_MUL_U32) |
+    REAPER_TIR_BACKEND_OP_BIT(REAPER_TIR_OP_DIV_U32),
     REAPER_BACKEND_TIR_TERM_RETURN,
     1u
 };
@@ -104,9 +109,10 @@ const ReaperTypedIrBackendManifest *reaper_backend_host_c17_typed_ir_manifest(vo
 
 /*
  * This is a deliberately bounded v1 lowering boundary:
- * one parameter-free function, one basic block, an i64 return, and the
- * verified CONST/ADD/SUB/MUL/COPY value operations. Machine code and the
- * process ABI remain the responsibility of the selected host C compiler.
+ * one parameter-free function and one basic block, returning i64 or u32.
+ * The verified value subset is i64 CONST/ADD/SUB/MUL/COPY plus u32
+ * CONST/ADD/SUB/MUL/DIV/COPY. Machine code and the process ABI remain the
+ * responsibility of the selected host C compiler.
  */
 ReaperImportStatus reaper_backend_host_c17_emit_typed_ir(
     const ReaperTypedIrModule *module,
@@ -158,12 +164,14 @@ ReaperImportStatus reaper_backend_host_c17_emit_typed_ir(
         typed_ir_find_type(module, function->return_type_id);
     if (function->block_count != 1u || function->entry_block_id != block->id ||
         block->terminator != REAPER_TIR_TERM_RETURN ||
-        return_type == NULL || return_type->kind != REAPER_TIR_TYPE_I64) {
+        return_type == NULL ||
+        (return_type->kind != REAPER_TIR_TYPE_I64 &&
+         return_type->kind != REAPER_TIR_TYPE_U32)) {
         return typed_backend_fail(
             error,
             REAPER_IMPORT_UNSUPPORTED,
             0u,
-            "host C17 Typed IR backend supports only a single-block i64 return",
+            "host C17 Typed IR backend supports only single-block i64 or u32 returns",
             output,
             output_capacity
         );
@@ -202,6 +210,22 @@ ReaperImportStatus reaper_backend_host_c17_emit_typed_ir(
         "        if ((b > 0 && a < INT64_MIN / b) || (b < 0 && a < INT64_MAX / b)) return 0;\n"
         "    }\n"
         "    *out = a * b; return 1;\n"
+        "}\n"
+        "static int reaper_tir_add_u32(uint32_t a, uint32_t b, uint32_t *out) {\n"
+        "    if (a > UINT32_MAX - b) return 0;\n"
+        "    *out = a + b; return 1;\n"
+        "}\n"
+        "static int reaper_tir_sub_u32(uint32_t a, uint32_t b, uint32_t *out) {\n"
+        "    if (a < b) return 0;\n"
+        "    *out = a - b; return 1;\n"
+        "}\n"
+        "static int reaper_tir_mul_u32(uint32_t a, uint32_t b, uint32_t *out) {\n"
+        "    if (b != 0u && a > UINT32_MAX / b) return 0;\n"
+        "    *out = a * b; return 1;\n"
+        "}\n"
+        "static int reaper_tir_div_u32(uint32_t a, uint32_t b, uint32_t *out) {\n"
+        "    if (b == 0u) return 0;\n"
+        "    *out = a / b; return 1;\n"
         "}\n\n"
         "int reaper_generated_typed_ir_entry(int64_t *result) {\n"
         "    if (result == 0) return 0;\n")) {
@@ -212,6 +236,18 @@ ReaperImportStatus reaper_backend_host_c17_emit_typed_ir(
 
     for (size_t i = 0u; i < module->value_count; ++i) {
         const ReaperTypedIrValue *value = &module->values[i];
+        const ReaperTypedIrType *value_type =
+            typed_ir_find_type(module, value->type_id);
+        const char *c_type;
+        if (value_type == NULL ||
+            (value_type->kind != REAPER_TIR_TYPE_I64 &&
+             value_type->kind != REAPER_TIR_TYPE_U32)) {
+            return typed_backend_fail(error, REAPER_IMPORT_UNSUPPORTED, i,
+                                      "host C17 Typed IR backend supports only i64 and u32 values",
+                                      output, output_capacity);
+        }
+        c_type = value_type->kind == REAPER_TIR_TYPE_U32 ? "uint32_t" : "int64_t";
+
         if (value->opcode == REAPER_TIR_OP_CONST_I64) {
             char literal[64];
             if (!format_i64(value->immediate, literal, sizeof(literal)) ||
@@ -221,11 +257,19 @@ ReaperImportStatus reaper_backend_host_c17_emit_typed_ir(
                                           "typed C17 output buffer is too small",
                                           output, output_capacity);
             }
+        } else if (value->opcode == REAPER_TIR_OP_CONST_U32) {
+            if (!append_format(output, output_capacity, &used,
+                               "    uint32_t v%zu = UINT32_C(%" PRIu32 ");\n",
+                               i, (uint32_t)value->immediate)) {
+                return typed_backend_fail(error, REAPER_IMPORT_CAPACITY_EXCEEDED, i,
+                                          "typed C17 output buffer is too small",
+                                          output, output_capacity);
+            }
         } else if (value->opcode == REAPER_TIR_OP_COPY) {
             size_t operand = typed_ir_find_value_index(module, value->lhs);
             if (operand == SIZE_MAX ||
                 !append_format(output, output_capacity, &used,
-                               "    int64_t v%zu = v%zu;\n", i, operand)) {
+                               "    %s v%zu = v%zu;\n", c_type, i, operand)) {
                 return typed_backend_fail(error, REAPER_IMPORT_CAPACITY_EXCEEDED, i,
                                           "typed C17 output buffer is too small",
                                           output, output_capacity);
@@ -235,6 +279,10 @@ ReaperImportStatus reaper_backend_host_c17_emit_typed_ir(
             if (value->opcode == REAPER_TIR_OP_ADD_I64) helper = "reaper_tir_add_i64";
             else if (value->opcode == REAPER_TIR_OP_SUB_I64) helper = "reaper_tir_sub_i64";
             else if (value->opcode == REAPER_TIR_OP_MUL_I64) helper = "reaper_tir_mul_i64";
+            else if (value->opcode == REAPER_TIR_OP_ADD_U32) helper = "reaper_tir_add_u32";
+            else if (value->opcode == REAPER_TIR_OP_SUB_U32) helper = "reaper_tir_sub_u32";
+            else if (value->opcode == REAPER_TIR_OP_MUL_U32) helper = "reaper_tir_mul_u32";
+            else if (value->opcode == REAPER_TIR_OP_DIV_U32) helper = "reaper_tir_div_u32";
             if (helper == NULL) {
                 return typed_backend_fail(error, REAPER_IMPORT_UNSUPPORTED, i,
                                           "host C17 backend does not implement this Typed IR opcode",
@@ -244,9 +292,9 @@ ReaperImportStatus reaper_backend_host_c17_emit_typed_ir(
             size_t rhs = typed_ir_find_value_index(module, value->rhs);
             if (lhs == SIZE_MAX || rhs == SIZE_MAX ||
                 !append_format(output, output_capacity, &used,
-                               "    int64_t v%zu;\n"
+                               "    %s v%zu;\n"
                                "    if (!%s(v%zu, v%zu, &v%zu)) return 0;\n",
-                               i, helper, lhs, rhs, i)) {
+                               c_type, i, helper, lhs, rhs, i)) {
                 return typed_backend_fail(error, REAPER_IMPORT_CAPACITY_EXCEEDED, i,
                                           "typed C17 output buffer is too small",
                                           output, output_capacity);
@@ -255,7 +303,9 @@ ReaperImportStatus reaper_backend_host_c17_emit_typed_ir(
     }
 
     if (!append_format(output, output_capacity, &used,
-                       "    *result = v%zu;\n    return 1;\n}\n",
+                       return_type->kind == REAPER_TIR_TYPE_U32
+                           ? "    *result = (int64_t)v%zu;\n    return 1;\n}\n"
+                           : "    *result = v%zu;\n    return 1;\n}\n",
                        return_value_index)) {
         return typed_backend_fail(error, REAPER_IMPORT_CAPACITY_EXCEEDED,
                                   module->value_count,

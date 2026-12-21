@@ -5,7 +5,7 @@
 **Language authority:** Reaper Semantic Core and its versioned conformance corpus  
 **Compiler source owner:** Reaper  
 **Native mechanism/evidence partner:** Pytyliki  
-**Primary native system target:** x86-64, including DuckOS DABI64  
+**Primary native system target:** x86-64, including DAK DABI64  
 **Compatibility rule:** existing v1 programs and public contracts are preserved until a versioned migration proves parity
 
 ## 1. Executive decision
@@ -53,7 +53,7 @@ The following components already exist, but they are not one complete backend:
 |---|---|---|
 | Reaper-native compiler pipeline | Lexer/parser, top-level resolution/type checks, Typed AST, HIR, one-block IR verification, constant folding and DCE for a bounded straight-line slice | Full lexical resolution, functions, closures, control-flow CFG, complete effects and complete grammar |
 | Typed IR / HIR / MIR / LIR modules | Versioned source provenance and a bounded linear lowering chain | Complete CFG/SSA, dominance, phi/block-argument resolution, optimization, register allocation and final machine emission |
-| C17 native compiler | Connected frontend through HIR/MIR/LIR to DuckOS DABI64 assembly for a bounded scalar subset | Collections, strings, captures, generic monomorphization, ownership/drop, complete runtime calls, direct object writer and linker |
+| C17 native compiler | Connected frontend through HIR/MIR/LIR to DAK DABI64 assembly for a bounded scalar subset | Collections, strings, captures, generic monomorphization, ownership/drop, complete runtime calls, direct object writer and linker |
 | Scalar AOT compatibility path | A Python-hosted path that emits C17 and delegates to a host C compiler | It is not a self-hosted or direct native backend and must not be the final production path |
 | Backend Foundations registry | Reaper-authored catalog and dependency validation for backend contracts | The registry does not implement the mechanisms or imply compiler bindings |
 | Bytecode VM | Separate execution path with its own existing representation | It must consume bytecode derived from the same verified canonical IR as native compilation |
@@ -263,7 +263,7 @@ The first qualified targets are:
 
 1. host x86-64 System V ABI;
 2. host x86-64 Windows ABI;
-3. DuckOS x86-64 DABI64 v1, kept distinct from System V;
+3. DAK x86-64 DABI64 v1, kept distinct from System V;
 4. AArch64 AAPCS64 after aggregate/variadic/stack rules pass conformance;
 5. RISC-V64 LP64D after target-specific instruction and ABI tests;
 6. WASM/WASI only as an independently qualified sandboxed target.
@@ -295,7 +295,7 @@ The object writer is a separate backend component. It owns section construction,
 
 Initial object format order:
 
-- ELF64 relocatable objects for Linux and DuckOS;
+- ELF64 relocatable objects for Linux and DAK;
 - COFF/PE objects for Windows;
 - Mach-O only when a supported Apple target and CI runner are available.
 
@@ -329,7 +329,7 @@ Every ABI plan carries target identity, ABI name/version, argument index, type/l
 
 C ABI is the first general external boundary. FFI declarations specify symbol name, ABI, target, parameter/return layout, ownership, nullability, mutability, thread-safety and effects. Safe wrappers validate sizes, alignment, pointer provenance and ownership. Unsafe calls remain visibly marked and cannot inherit capabilities implicitly.
 
-DuckOS DABI64 remains a separate custom ABI. It must not be conflated with SysV AMD64 merely because both use x86-64 registers. Its existing v1 frame and result contract remains pinned until a versioned successor is accepted.
+DAK DABI64 remains a separate custom ABI. It must not be conflated with SysV AMD64 merely because both use x86-64 registers. Its existing v1 frame and result contract remains pinned until a versioned successor is accepted.
 
 ## 10. Optimization and compilation modes
 
@@ -422,7 +422,7 @@ The compiler records timings, allocation counts, cache hits/misses, pass counts 
 | P3 — bytecode convergence | Generate bytecode from verified MIR and run the complete Semantic Core corpus | VM and reference oracle agree for claimed support |
 | P4 — complete MIR | CFG/SSA, dominance, block arguments, effects, memory/ownership facts and verifier | All MIR invariants pass after each pass |
 | P5 — native LIR | Legalization, virtual registers, liveness, allocation, spills and frame layout | LIR is fully verified; no code emission from unverified IR |
-| P6 — qualified x86-64 | System V, Windows and DuckOS DABI64 call/return paths | ABI vectors and end-to-end executable tests pass |
+| P6 — qualified x86-64 | System V, Windows and DAK DABI64 call/return paths | ABI vectors and end-to-end executable tests pass |
 | P7 — object/link | ELF64 writer, relocations, linker adapter and artifact verification | Executable runs in the declared target environment |
 | P8 — runtime parity | Text, collections, Result/Option, allocator, drop, panic and FFI | VM/native differential corpus passes |
 | P9 — bootstrap | R0 → R1 → R2 → R3 deterministic rebuild | Clean-checkout bootstrap gate passes |
@@ -449,7 +449,7 @@ The self-hosted compiler/backend is complete only when all of the following are 
 - Compiler frontend, semantic passes, IR verifier, optimizers, bytecode generator and target planning are written in Reaper.
 - R0 → R1 → R2 → R3 bootstrap passes on a clean checkout.
 - VM and native backends consume the same verified MIR contract and agree on the full corpus they claim to support.
-- At least one general host target and DuckOS DABI64 are fully ABI-qualified, linked and executed.
+- At least one general host target and DAK DABI64 are fully ABI-qualified, linked and executed.
 - Object files, relocations, debug/source maps and runtime dependencies are verified.
 - No production path depends on Python-generated C or a second semantic implementation.
 - OPL/K3 migration has preserved their intentionally restricted semantics; Iron Syntax remains a validator rather than an invented runtime.

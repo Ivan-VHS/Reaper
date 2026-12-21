@@ -699,6 +699,16 @@ static int verify_values(
                               "CONST_I64 must define i64 without operands");
             }
             break;
+        case REAPER_TIR_OP_CONST_U32:
+            if (type->kind != REAPER_TIR_TYPE_U32 ||
+                value->lhs != REAPER_TIR_NO_ID ||
+                value->rhs != REAPER_TIR_NO_ID ||
+                value->immediate < 0 ||
+                (uint64_t)value->immediate > UINT32_MAX) {
+                return reject(error, REAPER_TIR_ERROR_VALUE, i,
+                              "CONST_U32 must define an in-range u32 without operands");
+            }
+            break;
         case REAPER_TIR_OP_ADD_I64:
         case REAPER_TIR_OP_SUB_I64:
         case REAPER_TIR_OP_MUL_I64:
@@ -708,6 +718,18 @@ static int verify_values(
                 lhs->type_id != value->type_id || rhs->type_id != value->type_id) {
                 return reject(error, REAPER_TIR_ERROR_VALUE, i,
                               "integer arithmetic requires two earlier local i64 operands");
+            }
+            break;
+        case REAPER_TIR_OP_ADD_U32:
+        case REAPER_TIR_OP_SUB_U32:
+        case REAPER_TIR_OP_MUL_U32:
+        case REAPER_TIR_OP_DIV_U32:
+            if (type->kind != REAPER_TIR_TYPE_U32 ||
+                !value_is_prior_local(module, i, value->lhs, value->block_id, &lhs) ||
+                !value_is_prior_local(module, i, value->rhs, value->block_id, &rhs) ||
+                lhs->type_id != value->type_id || rhs->type_id != value->type_id) {
+                return reject(error, REAPER_TIR_ERROR_VALUE, i,
+                              "u32 arithmetic requires two earlier local u32 operands");
             }
             break;
         case REAPER_TIR_OP_COPY:
@@ -873,6 +895,11 @@ const char *reaper_typed_ir_opcode_name(ReaperTypedIrOpcode opcode) {
     case REAPER_TIR_OP_SUB_I64: return "sub.i64";
     case REAPER_TIR_OP_MUL_I64: return "mul.i64";
     case REAPER_TIR_OP_COPY: return "copy";
+    case REAPER_TIR_OP_CONST_U32: return "const.u32";
+    case REAPER_TIR_OP_ADD_U32: return "add.u32";
+    case REAPER_TIR_OP_SUB_U32: return "sub.u32";
+    case REAPER_TIR_OP_MUL_U32: return "mul.u32";
+    case REAPER_TIR_OP_DIV_U32: return "div.u32";
     default: return "invalid";
     }
 }

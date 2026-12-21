@@ -1,6 +1,6 @@
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="../../assets/readme/hero-banner-dark.svg"><source media="(prefers-color-scheme: light)" srcset="../../assets/readme/hero-banner-light.svg"><img src="../../assets/readme/hero-banner-light.svg" alt="Reaper language tooling" width="720"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="../../assets/readme/hero-banner-dark.svg"><source media="(prefers-color-scheme: light)" srcset="../../assets/readme/hero-banner-light.svg"><img src="../../assets/readme/hero-banner-light.svg" alt="Інструменти мови Reaper" width="720"></picture></p>
 
-# Reaper syntax support for Visual Studio Code
+# Підтримка мов Reaper у Visual Studio Code
 
 This extension folder provides syntax-only editor support for canonical Reaper `.rpr` sources, the compatible `.most` alias extension and GENREFLOW `.gen` sources. The existing `most` VS Code language ID intentionally retains both `.rpr` and `.most` extensions for compatibility, while its TextMate scope is `source.reaper`; this changes syntax coloring without changing file ownership.
 
@@ -8,7 +8,7 @@ This extension folder provides syntax-only editor support for canonical Reaper `
 
 Select **Reaper — Ghost & Cable** from `Preferences: Color Theme`. The palette combines the Illusive Man's near-black tailoring and cold blue eye-light with Cable's graphite cybernetics, tactical olive, worn steel and amber hardware. Supported syntax constructs and catalog-only reserved words intentionally use different colors.
 
-## Install and develop
+Файли `.ka` підсвічуються як україномовний профіль Reaper. Граматика розпізнає коментарі, рядки, числа, типи, оператори та українські ключові слова. Підтримка редактора відповідає за підсвічування й редагування; вона не є окремим компілятором і не запускає код автоматично.
 
 1. Open this directory in VS Code.
 2. Run `Developer: Install Extension from Location...` and choose this directory, or press `F5` to launch an Extension Development Host.

@@ -1,27 +1,58 @@
-# Reaper — Flow-First Systems Language
+# Reaper
 
-**Make execution explicit. Give every effect a contract. Verify semantics before trusting a backend.**
+> **Product system:** [PRODUCT_SYSTEM.md](PRODUCT_SYSTEM.md)
 
-Reaper is a flow-first systems language with its own source syntax (`.rpr`), language semantics, diagnostics and developer tooling. It is designed around typed operations, explicit effects, invariants and inspectable execution—not around disguising a host-language script as a new language.
+**Главный центр приложения:** [Control Center](control-center/) · [Карта системы](CONTROL_CENTER.md).
 
-The language definition lives in the Semantic Core and its conformance corpus. Compiler prototypes, reference tools and editor surfaces are implementation paths; none of them independently defines the language.
 
-[Build and verify](#build-and-verify) · [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) · [Language features](docs/FEATURES.md) · [Conformance corpus](conformance/README.md) · [Architecture](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md) · [Documentation index](docs/README.md)
+[Build and verify](#build-and-verify) · [Product Portfolio Backend](docs/PRODUCT_PORTFOLIO_BACKEND_V1.md) · [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) · [Language features](docs/FEATURES.md) · [Conformance corpus](conformance/README.md) · [Architecture](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md) · [Documentation index](docs/README.md)
 
-## Language contract
+**Visual atlas:** [Identity Profile](docs/visual-atlas/IDENTITY.md) · [Repository Atlas (SVG)](docs/visual-atlas/atlas.svg) · [Tooling Map (SVG)](docs/visual-atlas/TOOLING.svg). · [Studio Tactile Instrument System](docs/REAPER_STUDIO_TACTILE_HYBRID_V1.md)
 
-Reaper treats a program as a typed flow whose operations, state transitions and effects can be inspected and checked. Core design elements include:
 
-- **Flow-oriented composition.** Pipelines make data movement and stage ordering explicit.
-- **Typed semantics.** The Semantic Core defines the supported source forms and their meaning independently of one implementation.
-- **Contracts and invariants.** Preconditions, postconditions and invariant checks are part of program behavior, not informal comments.
-- **Explicit effects and boundaries.** State, I/O and privileged operations require defined ownership and declared contracts.
-- **Source-aware diagnostics.** Errors retain locations and structured diagnostic identity.
-- **Conformance before parity claims.** A backend is compatible only for the cases actually covered by the conformance corpus.
+**A flow-first language, semantic core and multi-surface compiler toolchain.**
 
-## Toolchain and current maturity
+Reaper is a programming language for expressing ordered data transformations, typed contracts and explicit effect boundaries. Source files use the .rpr extension. The Ukrainian KA source profile uses .ka files while sharing canonical language semantics.
 
-| Surface | Current status | Boundary |
+[Project quality contract](docs/PROJECT_QUALITY_V1.md) · [Language features](docs/FEATURES.md) · [Полная спецификация языка](docs/REAPER_LANGUAGE_COMPLETE_SPEC_V1_RU.md) · [Stream Processing profile](docs/REAPER_STREAM_PROCESSING_V1.md) (specified proposal) · [Intent Acquisition Framework v1](docs/INTENT_ACQUISITION_FRAMEWORK_V1.md) · [Architecture](docs/ARCHITECTURE.md) · [Studio and IDE](docs/REAPER_IDE.md)
+
+## Reaper Studio — visual preview
+
+![Reaper Studio IDE preview](assets/screenshots/reaper-studio.png)
+
+## Desktop application
+
+[**Download Reaper Studio — Windows x64**](https://github.com/Ivan-VHS/Reaper/releases)
+
+The release ZIP contains the standalone Reaper Studio desktop IDE. Version tags (v*) trigger the Windows build and attach Reaper-Studio-windows-x64.zip to the GitHub Release. Reaper Studio runs the existing language runtime and keeps execution, debugging and editor interactions on their documented host paths.
+
+
+## Language model
+
+- **Flow composition:** the :: operator composes transformations in an explicit order.
+- **Contracts:** supported constructs express preconditions, postconditions and state invariants.
+- **Effects:** I/O, state changes and privileged operations have explicit boundaries.
+- **Diagnostics:** stable diagnostic codes and source locations serve CLI and editor workflows.
+- **Execution:** the Python reference runtime is the behavioral reference for the supported language slice.
+- **KA profile:** Ukrainian keywords and Unicode identifiers map to the same canonical semantics.
+
+Example:
+
+~~~rpr
+craft double(value) {
+    yield value * 2
+}
+
+make values := [1, 2, 3, 4, 5]
+make doubled := values :: map(double)
+emit doubled
+~~~
+
+A construct not implemented by a particular backend must not be assumed to work merely because it parses in another tool.
+
+## Implementation status
+
+| Surface | Current role | Qualification boundary |
 |---|---|---|
 | Source language, lexer/parser, semantic contracts and diagnostics | **IMPLEMENTED** | The normative supported slice is defined by the Semantic Core and conformance data |
 | CLI, REPL, Windows Studio foundation, LSP and DAP services | **PARTIAL / AVAILABLE** | Developer surfaces exist; their feature coverage is tracked separately |
@@ -29,33 +60,65 @@ Reaper treats a program as a typed flow whose operations, state transitions and 
 | VOLT//15 native backend | **IMPLEMENTED SLICE** | Fifteen native handlers and an intrinsic-gated runtime ABI; general `.rpr` source lowering is not yet available |
 | Bytecode VM and typed IR pipeline | **IN PROGRESS** | Only documented and verified stages should be treated as executable guarantees |
 | Privileged hardware services and target-qualified backends | **NOT COMPLETE** | A prototype, manifest or policy declaration is not hardware execution evidence |
+| Firmware update transaction service | **IMPLEMENTED ADAPTER SLICE** | Full-image backup/write/read-back/rollback is available through an explicit trusted adapter; no production device adapter or physical-board qualification is implied |
 | Jora application scaffolding and product catalogs | **PARTIAL / SPECIFICATION** | Scaffolding and catalogs do not imply installable, complete editors |
 
-A legacy/reference execution path remains in the repository for compatibility and bootstrap work. It is not the normative language definition or the production runtime authority. Production semantics are governed by Reaper's own specifications and conformance evidence; the native implementation must earn parity through tests rather than inherit it by assertion.
+A successful native build proves only the targets and cases exercised by that build. It does not establish full .rpr compatibility or parity with the Python reference runtime.
 
-## Build and verify
+## Requirements and installation
 
-Use the repository's combined verification entry point:
+- Python 3.10 or newer for the package and reference runtime.
+- CMake 3.16 or newer and a C17-capable compiler for native targets.
+- Git.
 
-```sh
+Install from the repository root:
+
+~~~sh
+python -m pip install -e .
+~~~
+
+Check a source file without executing it:
+
+~~~sh
+python -m reaper --check examples/flow.rpr
+~~~
+
+Run a reference-runtime program:
+
+~~~sh
+python -m reaper examples/flow.rpr
+~~~
+
+Open Reaper Studio:
+
+~~~sh
+reaper-studio
+~~~
+
+Or launch the desktop entry point from the checkout:
+
+~~~sh
+python reaper_desktop.py
+~~~
+
+## Verify the repository
+
+~~~sh
 make verify-all
-```
+~~~
 
-It runs the configured reference/compatibility checks and native CTest suite. For the language contract, begin with the [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) and run the relevant [conformance corpus](conformance/README.md). A successful test run proves only the tested cases; it does not certify untested backends or privileged effects.
+The repository verification entry point is [scripts/verify-all.sh](scripts/verify-all.sh). Its output and the CI workflow identify the checks exercised on the current commit.
 
-## Reaper Studio and developer UI
+The Makefile also exposes the standard CMake flow:
 
-The repository includes a captured view of Reaper Studio. The terminal and toolchain illustrations are supplemental previews; they are not claims that every compiler stage or backend is complete.
+~~~sh
+make build
+make test
+~~~
 
-![Reaper Studio UI screenshot](assets/screenshots/reaper-studio.png)
+## CLI reference
 
-![Reaper terminal preview](assets/reaper-terminal-preview.svg)
-
-![Reaper toolchain preview](assets/reaper-toolchain-preview.svg)
-
-## Architecture map
-
-| Concern | Canonical reference |
+| Command or option | Purpose |
 |---|---|
 | Source syntax, types and semantics | [Semantic Core v1](docs/REAPER_SEMANTIC_CORE_V1.md) |
 | Supported features and limitations | [Feature matrix](docs/FEATURES.md) |
@@ -65,14 +128,49 @@ The repository includes a captured view of Reaper Studio. The terminal and toolc
 | Windows developer environment | [Studio / IDE](docs/REAPER_IDE.md) |
 | Architectural decisions | [ADRs](docs/adr/README.md) |
 | VOLT//15 native runtime/backend | [Backend integration](docs/VOLT15_REAPER_INTEGRATION.md) · [Intrinsic catalogue](docs/SYSTEM_INTRINSICS_BACKEND_V1.md) |
+| Firmware domains and update backend | [Firmware Backend v1](docs/REAPER_FIRMWARE_BACKEND_V1.md) · [Domain registry](backend/firmware_domains.rpr) |
 
-## Engineering boundaries
+Use python -m reaper --help for the complete option list. Native FFI loading is opt-in through --allow-native-ffi; load only trusted libraries.
 
-- Reaper's semantics are not defined by a Python, C17 or JavaScript reference implementation.
-- Native backend support is limited to the verified subset; do not claim complete language parity without conformance evidence.
-- DABI64, processor services and hardware operations require their own versioned contracts, implementation and target-specific verification.
-- Proposals, manifests, catalogs and roadmaps describe intended structure; they are not proof that a feature ships.
+## Compiler data flow
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing syntax, semantics, IR, runtime or backends. Report vulnerabilities through [SECURITY.md](SECURITY.md). Reaper is distributed under the [Apache-2.0 License](LICENSE).
+~~~text
+.rpr / .ka source
+        |
+        v
+ lexer -> parser -> AST -> semantic checks
+                              |
+                 +------------+------------+
+                 v                         v
+        Python reference runtime    native C17 subset
+                 |                         |
+                 +------ diagnostics ------+
+~~~
 
-**Explicit semantics. Inspectable execution. Versioned contracts. No claim beyond evidence.**
+## Documentation and contribution
+
+- [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
+- [Feature matrix](docs/FEATURES.md)
+- [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Conformance corpus](conformance/README.md)
+- [KA source profile](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md)
+- [Studio guide](docs/REAPER_IDE.md)
+- [Documentation index](docs/README.md)
+- [Unified documentation standard](docs/UNIFIED_DOCUMENTATION_STANDARD.md)
+- [Documentation control](docs/DOCUMENTATION_CONTROL.md)
+- [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+Preserve syntax, semantic, IR, runtime and backend contracts when changing the language. Reaper is distributed under [Apache-2.0](LICENSE).
+
+The [Intent Acquisition Framework v1](docs/INTENT_ACQUISITION_FRAMEWORK_V1.md) documents bounded retrieval, independent stem/steam/stream channels, Cartesian expansion, completeness and effect-free function contracts, with a matching C17 API.
+
+## FAQ
+
+This repository follows the [IVHS Triad 22 color system](design-system/IVHS_COLOR_SYSTEM_V1.md). Validate the canonical 22-color token contract with `python design-system/validate_palette.py`.
+
+
+## New contributor resources
+
+- [Getting started](GETTING_STARTED.md) — build, run, and verify the first supported workflow.
+- [FAQ](FAQ.md) — answers to common beginner questions and project boundaries.
