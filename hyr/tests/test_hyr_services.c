@@ -184,6 +184,47 @@ static void test_scene_save_load_and_editor_history(void) {
     assert(source_hash == destination_hash);
 }
 
+static void test_world_hash_rejects_corrupt_descriptors(void) {
+    HyrWorld world;
+    HyrHandle entity;
+    uint64_t hash = 0u;
+
+    assert(hyr_world_init(&world, 506u, 60u) == HYR_OK);
+    assert(hyr_entity_create(&world, &entity) == HYR_OK);
+    assert(hyr_transform_set(&world, entity, (HyrTransform){
+        0, 0, HYR_Q16_ONE, HYR_Q16_ONE
+    }) == HYR_OK);
+    assert(hyr_world_state_hash(&world, &hash) == HYR_OK);
+
+    world.entities[entity.index].transform.sx = INT32_C(65) * HYR_Q16_ONE;
+    assert(hyr_world_state_hash(&world, &hash) == HYR_INVALID);
+    world.entities[entity.index].transform.sx = HYR_Q16_ONE;
+
+    world.entities[entity.index].velocity.rx = (int64_t)world.tick_hz;
+    assert(hyr_world_state_hash(&world, &hash) == HYR_INVALID);
+    world.entities[entity.index].velocity.rx = 0;
+
+    world.rigid_bodies[entity.index].type = HYR_RIGID_BODY_DYNAMIC;
+    world.rigid_bodies[entity.index].inverse_mass = HYR_Q16_ONE;
+    assert(hyr_world_state_hash(&world, &hash) == HYR_INVALID);
+}
+
+static void test_scene_save_rejects_output_aliasing_world(void) {
+    HyrWorld world;
+    uint64_t before_hash;
+    uint64_t after_hash;
+    size_t required = 0u;
+    uint8_t *aliased_output;
+
+    assert(hyr_world_init(&world, 507u, 60u) == HYR_OK);
+    assert(hyr_world_state_hash(&world, &before_hash) == HYR_OK);
+    aliased_output = (uint8_t *)(void *)&world;
+    assert(hyr_scene_save(
+        &world, aliased_output, sizeof(world), &required) == HYR_INVALID);
+    assert(hyr_world_state_hash(&world, &after_hash) == HYR_OK);
+    assert(before_hash == after_hash);
+}
+
 static void test_network_packet_round_trip_and_rejection(void) {
     HyrNetInputFrame source[3] = {
         {10u, 1u, 0u, 0x10u, INT16_MIN, INT16_MAX},
@@ -292,6 +333,8 @@ int main(void) {
     test_scene_save_load_and_editor_history();
     test_rollback_snapshots_and_network_input_timeline();
     test_network_packet_round_trip_and_rejection();
+    test_world_hash_rejects_corrupt_descriptors();
+    test_scene_save_rejects_output_aliasing_world();
     puts("HYR physics/audio/scene/rollback tests: PASS");
     return 0;
 }

@@ -256,6 +256,21 @@ static void test_shared_draw_list_is_stable_and_capacity_safe(void) {
            commands[1].entity_generation == back.generation);
 }
 
+static void test_draw_list_rejects_aliasing_world_storage(void) {
+    HyrWorld world;
+    size_t required = 0u;
+    HyrDrawCommand *commands = (HyrDrawCommand *)(void *)&world;
+    size_t *required_alias = (size_t *)(void *)&world;
+
+    assert(hyr_world_init(&world, UINT64_C(81), 60u) == HYR_OK);
+    assert(hyr_build_draw_list(
+        &world, (HyrCamera){0, 0, HYR_Q16_ONE},
+        commands, 1u, &required) == HYR_INVALID);
+    assert(hyr_build_draw_list(
+        &world, (HyrCamera){0, 0, HYR_Q16_ONE},
+        NULL, 0u, required_alias) == HYR_INVALID);
+}
+
 int main(void) {
     test_bmp_24_bit_row_orientation_and_bounds();
     test_bmp_32_bit_alpha_policy_and_bad_offset();
@@ -263,6 +278,7 @@ int main(void) {
     test_texture_capacity_and_invalid_crop();
     test_advance_commits_all_fixed_ticks_atomically();
     test_shared_draw_list_is_stable_and_capacity_safe();
+    test_draw_list_rejects_aliasing_world_storage();
     puts("HYR texture pipeline and atomic simulation tests: PASS");
     return 0;
 }
