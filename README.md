@@ -200,6 +200,8 @@ The catalogue expresses learning and capability contracts; it does not claim eve
 - [Native migration status](docs/REAPER_NATIVE_MIGRATION_INDEX_V1.md) — cross-repository Python-exit gates and verified boundaries.
 - [FAQ](FAQ.md) — answers to common beginner questions and project boundaries.
 
-## Compute Fabric
 
-- [Reaper Compute Fabric v1](docs/REAPER_COMPUTE_FABRIC_V1.md) — bounded C17 graph/tensor runtime, autodifferentiation, Q4/Q6 quantization and KV-cache primitives.
+## Application consolidation
+
+- [Application consolidation contract](docs/APP_CONSOLIDATION_V1.md)
+- [Machine-readable application manifest](docs/application-consolidation.v1.json)
