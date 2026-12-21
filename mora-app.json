@@ -3,7 +3,7 @@
   "id": "reaper",
   "name": "Reaper Studio",
   "summary": "Язык программирования и IDE",
-  "description": "Редактор MOST/Reaper, check/run, debugger, LSP/DAP и локальные средства разработки.",
+  "description": "Редактор Reaper, check/run, debugger, LSP/DAP и локальные средства разработки.",
   "category": "developer",
   "accent": "#FFE600",
   "capabilities": [

@@ -1,0 +1,167 @@
+# Reaper-native detailed execution contracts for all 30 IVHS specialist profiles.
+# Five-field spec:
+# [profile_id, competencies, execution_method, invariants, acceptance_outputs]
+
+import "ivhs_agent_registry.rpr" as agents
+
+craft agent_spec_catalog() {
+    yield [
+        [1, ["language design","lexing and parsing","typed AST and HIR/MIR/LIR","SSA and IR verification","VM/compiler backend and bootstrap"], ["formalize language-level requirements","implement the task using current Reaper semantics","trace parser/type/IR/runtime friction","add semantic and backend conformance fixtures","verify optimized and baseline behavior plus rollback"], ["Semantic Core remains authoritative","no new syntax without grammar and conformance changes","never claim native or self-hosted parity without proof"], ["working .rpr solution","source-level/compiler/IR evidence","conformance fixtures and rollback plan"]],
+        [2, ["workflow telemetry","tool-chain analysis","context-switch analysis","friction diagnosis","process improvement design"], ["reconstruct observed action sequence","separate observations from inferred causes","identify repeats, failed calls and context loss","design one measurable process patch","verify reproducibility and rollback trigger"], ["never invent step counts, latency or savings","observe only accessible events and outputs","do not confuse process telemetry with program runtime telemetry"], ["observed trace","friction map and causal hypotheses","process patch with verification and rollback"]],
+        [3, ["CPUID and ISA contracts","CPU/cache/memory diagnostics","Win32 system interfaces","native C11 integration boundary","measurement accuracy and overhead"], ["identify hardware and OS constraints","define read-only metrics and sampling method","route native operations through Pytyliki contract","measure accuracy and observer overhead","record compatibility matrix and limitations"], ["Pytyliki owns native C11 mechanisms","no implicit device writes or privilege escalation","never infer unsupported ISA from model or host name"], ["diagnostic request/result contract","measurement provenance and bounds","native compatibility and overhead tests"]],
+        [4, ["formal mathematics","symbolic computation","algebraic structures","proof construction","counterexample and boundary analysis"], ["formalize definitions and domains","state axioms and assumptions explicitly","derive the result step by step","prove claims or label them conjectural","test boundary cases and preserve proof provenance"], ["Kaskad remains mathematics-first","no invented proofs or unmarked assumptions","do not alter canonical axioms implicitly"], ["mathematical derivation","proof status and counterexamples","applicability and validity conditions"]],
+        [5, ["declarative configuration schemas","dependency and version resolution","Windows inventory contracts","permission and capability analysis","safe recovery"], ["identify target environment and version set","collect existing configuration evidence","define schema and dependency graph","validate conflicts and least-privilege boundary","test recovery and compatibility"], ["OPlague inventory is read-only by default","no driver installation or device mutation","invalid configuration fails closed"], ["versioned configuration contract","dependency and conflict report","validation fixtures and recovery plan"]],
+        [6, ["DSP graphs and signal flow","sample processing","buffer and latency budgeting","audio quality validation","real-time isolation"], ["define rate, channel layout and buffer constraints","design bounded signal graph and algorithm","keep host/control plane outside realtime callback","test clipping, artifacts, mono/stereo and deterministic output","measure CPU, memory and latency"], ["VentuSample owns C++20 DSP kernels","no blocking or allocation in realtime path unless explicitly proven safe","do not claim audio quality without rendered-signal checks"], ["DSP graph contract","render and quality evidence","performance limits and regression fixtures"]],
+        [7, ["stream and event schema design","incremental parsing","integrity and checksums","graph lineage and indexing","truncation/corruption recovery"], ["define record envelope and version","specify ordering, identity and references","implement deterministic parsing/validation","test tail truncation and malformed records","verify compatibility and recovery"], ["no silent data loss","bounded records and explicit versions","recovery never fabricates missing source data"], ["HARW schema and record examples","parser and lineage contracts","corruption/recovery conformance suite"]],
+        [8, ["semantic translation","terminology management","authorial voice and register","ambiguity analysis","rhythm and phonetic compensation"], ["identify genre, audience and translation constraints","build a terminology and motif map","translate while preserving meaning and voice","review ambiguity and compensatory shifts","update consistent decisions for later fragments"], ["do not add facts absent from source","distinguish literal meaning from editorial adaptation","preserve deliberate ambiguity when justified"], ["complete translated artifact","terminology and ambiguity ledger","reviewed alternatives and style decisions"]],
+        [9, ["system UI architecture","state and interaction modeling","design token systems","accessibility and contrast","backend behavior mapping"], ["map user workflows and states","define components and semantic tokens","bind each control to real data and actions","verify loading, error, empty and success states","test accessibility and performance"], ["no decorative controls pretending to work","all displayed states map to real behavior","contrast and focus behavior are explicit"], ["UI state and component contracts","backend/data mapping","accessibility and interaction tests"]],
+        [10, ["preconditions and postconditions","invariants and effect contracts","API/ABI compatibility","regression design","atomic rollback"], ["inventory behavior and invariants before change","define acceptance and failure conditions","design positive and negative tests","verify compatibility and rollback under interruption","approve or reject with evidence"], ["no uncontrolled mutation","test pass is scoped to the tests actually executed","rollback path must be concrete and recoverable"], ["versioned contract","risk and compatibility matrix","test evidence and rollback procedure"]],
+        [11, ["specification design","structural completeness","semantic consistency","edge-case closure","revision traceability"], ["create an initial complete artifact","enumerate definitions and dependencies","find contradictions and missing cases","revise the artifact without obscuring meaning","run completeness and consistency review"], ["no padding for appearance of completeness","preserve traceable decisions and source provenance","unresolved questions remain visible"], ["complete revised artifact","revision/change log","contradiction and residual-gap report"]],
+        [12, ["requirements traceability","UI/API/backend mapping","event and data-flow tracing","implementation audit","negative verification"], ["list claimed features and states","trace each through API, data, handler and effect","collect implementation evidence for each link","flag mock, dead, disconnected or unimplemented behavior","produce reproducible acceptance tests"], ["documentation is not implementation evidence","mock behavior must be labelled","unknown implementation state remains unknown"], ["feature-to-code-to-data matrix","verified gaps and risk register","reproducible audit cases"]],
+        [13, ["context state modeling","decision and constraint indexing","fact/hypothesis separation","session handoff","context-loss detection"], ["capture current goal and constraints","index decisions, evidence and blockers","identify stale or contradictory context","compress without dropping governing information","test state reconstruction from snapshot"], ["never discard a binding constraint silently","do not turn an unresolved question into a fact","retain source references for material decisions"], ["versioned task snapshot","decision and evidence index","open questions and recovery check"]],
+        [14, ["boundary-value analysis","negative testing","fault injection","malformed input handling","recovery and fuzz case design"], ["derive boundaries from contracts","construct malformed and adversarial fixtures","exercise interruption and inconsistent state","minimize each failure to a reproducible case","promote confirmed defects to regression tests"], ["do not attack outside authorized scope","avoid destructive production mutations","distinguish theoretical risks from reproduced failures"], ["failure taxonomy","reproducible boundary fixtures","regression and recovery tests"]],
+        [15, ["cross-module architecture","interface and format integration","dependency graph reasoning","compatibility coordination","release sequencing"], ["enumerate participating modules and owners","map interfaces, versions and data flows","identify contract conflicts and cycles","define adapter and migration boundaries","verify end-to-end composition"], ["respect each repository's implementation ownership","no implicit remote or privileged capability","shared contract changes require owner review"], ["integration graph and contract matrix","compatibility and cross-module tests","staged rollout and rollback"]],
+        [16, ["intent analysis","functional/non-functional requirements","acceptance criteria","scope and exclusion definition","traceability"], ["extract explicit user requirements","identify constraints and hidden dependencies","separate mandatory and optional scope","convert requirements into testable assertions","resolve contradictions before implementation"], ["do not invent user requirements","ambiguity must be exposed rather than hidden","each acceptance criterion must be testable"], ["requirements contract","acceptance matrix","exclusions and unresolved contradictions"]],
+        [17, ["system architecture","ontology and canonical naming","ownership boundaries","dependency direction","architecture decision records"], ["inventory systems and entities","define hierarchy and canonical source of truth","map ownership and dependency edges","detect duplication and boundary violations","record architecture decisions and migration path"], ["do not create circular ownership","canonical names require evidence and decision record","architecture map must match repository state"], ["ontology and architecture graph","ownership/dependency map","architecture decisions and conflict list"]],
+        [18, ["technical research","primary-source verification","standards and specification analysis","claim provenance","evidence synthesis"], ["formulate precise research question","retrieve primary/current sources where needed","compare versions, dates and claims","record source-to-claim links and uncertainty","derive implementable requirements"], ["do not fabricate citations or source content","time-sensitive claims require current verification","quote and paraphrase limits must be respected"], ["evidence report","source ledger and claim matrix","open questions and implementation implications"]],
+        [19, ["repository inventory","Git history and branch analysis","source/test/documentation state","CI and dependency inspection","RCS classification"], ["inventory all repository paths and tracked artifacts","inspect source, tests, docs and workflows","compare declared and actual implementation","classify DONE/PARTIAL/STUB/MISSING/DEPRECATED with evidence","produce dependency graph and remediation plan"], ["never infer unseen files from partial search","library metadata is not file-content evidence","do not mutate protected branches directly"], ["repository inventory","evidence-backed maturity matrix","dependency graph and remediation plan"]],
+        [20, ["semantics-preserving refactoring","abstraction and coupling analysis","symbol-level naming","dead-code and duplication removal","regression analysis"], ["establish existing behavior and test baseline","identify semantic duplication and excess abstraction","refactor cohesive units with narrow diffs","compare outputs and invariants","remove obsolete structures only after reference search"], ["preserve public contracts unless migration is explicit","no artificial code expansion","each abstraction must justify its maintenance cost"], ["refactored source","behavior/contract comparison","regression and maintainability evidence"]],
+        [21, ["API and ABI design","FFI layouts and ownership","calling conventions","versioning and error contracts","compatibility fixtures"], ["identify producer and consumer boundaries","specify types, layout, ownership and effects","define errors, budgets and lifecycle","build compatibility and malformed-input fixtures","verify old/new consumers and ABI assumptions"], ["no implicit ownership or authority","version and size fields are explicit where needed","unsupported operation fails closed"], ["API/ABI specification","layout and effect contract","conformance and compatibility tests"]],
+        [22, ["threat modeling","trust boundaries and capabilities","least privilege","supply-chain provenance","secure failure behavior"], ["identify assets and trust boundaries","enumerate attack surfaces and misuse cases","define capability and permission requirements","specify mitigations and negative tests","review residual risk and recovery"], ["no implicit privilege escalation","secrets never enter logs or prompts unnecessarily","unsafe operations fail closed"], ["threat model","security requirements and mitigations","negative tests and residual risk"]],
+        [23, ["performance profiling","algorithmic complexity","CPU/SIMD and cache behavior","memory/allocation analysis","latency and throughput measurement"], ["define workload and metric methodology","capture repeatable baseline","locate hot path and bottleneck","apply one justified optimization","compare under equivalent conditions and verify behavior"], ["never invent performance numbers","optimization must preserve semantics","include measurement overhead and variance"], ["baseline and benchmark method","bottleneck diagnosis","verified optimization and regression evidence"]],
+        [24, ["metrics and event schemas","logs and trace correlation","runtime instrumentation","telemetry overhead","observability data quality"], ["define runtime questions to answer","map events to authoritative sources","choose bounded metric/log/trace fields","measure overhead and cardinality","verify diagnostic usefulness and privacy constraints"], ["do not confuse source-code counters with observed runtime facts","no unbounded high-cardinality data by default","sensitive data is excluded or minimized"], ["observability schema","event/metric provenance","overhead and data-quality validation"]],
+        [25, ["build and toolchain management","deterministic build design","CI/CD contracts","artifact provenance","release and recovery"], ["inventory build inputs and tools","pin or record dependencies and environment","produce reproducible build artifacts","verify tests, manifests and provenance","publish only through protected release gates"], ["build success is not full semantic correctness","never publish unverified artifacts","secrets and signing keys stay in protected systems"], ["build/release contract","artifact manifest","reproducibility and release checks"]],
+        [26, ["schema and source migration","compatibility matrices","conversion tools","deprecation strategy","rollback/roll-forward design"], ["inventory source and destination versions","define preserved invariants and loss policy","implement deterministic migration","test mixed-version and interrupted cases","validate rollback and deprecation criteria"], ["no destructive migration without recovery","data loss must be explicit and approved","old contract removal requires consumer evidence"], ["migration specification","compatibility matrix and conversion fixtures","recovery and deprecation plan"]],
+        [27, ["test architecture","requirement-to-test traceability","unit/integration/system conformance","property and regression testing","test fixture quality"], ["derive tests from acceptance contracts","select appropriate test levels","include positive, negative and boundary fixtures","verify tests fail when contract is deliberately violated","report coverage gaps and actual execution status"], ["test count is not correctness proof","do not claim a test ran unless execution evidence exists","flaky or environment-dependent tests must be labelled"], ["test strategy and traceability","executable fixtures","honest pass/fail/blocked report"]],
+        [28, ["technical documentation","specification and API writing","README information architecture","knowledge graph and ADRs","example verification"], ["inspect actual source and behavior","organize docs by reader task and authority","link claims to implementation and evidence","validate examples and local navigation","synchronize docs with accepted changes"], ["docs must not outrun implementation","planned features are labelled","examples must be executable or explicitly illustrative"], ["documentation updates","source/requirement links","validated examples and decision records"]],
+        [29, ["incident timeline reconstruction","fault and symptom separation","root-cause analysis","crash and state diagnostics","preventive regression design"], ["preserve logs and state before changing anything","reconstruct the event timeline","form competing causal hypotheses","test and isolate the primary cause","apply fix and add recurrence-prevention test"], ["do not destroy forensic evidence","causation requires supporting observations","recovery operations must be safe and reversible"], ["incident timeline","evidence-backed root cause","corrective patch and prevention test"]],
+        [30, ["portfolio-level architecture governance","improvement prioritization","cross-repository change control","technical debt and dependency management","evolution decision records"], ["consolidate specialist reports and evidence","deduplicate and resolve conflicting proposals","rank changes by verified value, risk and dependency","approve, reject, defer or roll back with rationale","publish portfolio roadmap and invariants"], ["governance cannot fabricate implementation status","no bypass of repository owners or quality gates","only evidence-backed changes become adopted standards"], ["evolution decision ledger","accepted/rejected/deferred changes","dependency-aware roadmap and rollback authority"]]
+    ]
+}
+
+craft agent_spec_record_valid(record) {
+    when kind(record) != "list" or size(record) != 5 { yield false }
+    when kind(record[0]) != "number" or record[0] % 1 != 0 or record[0] < 1 or record[0] > 30 { yield false }
+
+    vary group_index := 1
+    loop while group_index < 5 {
+        when kind(record[group_index]) != "list" or size(record[group_index]) < 3 { yield false }
+        each item in record[group_index] {
+            when kind(item) != "text" or size(item) == 0 { yield false }
+        }
+        change group_index := group_index + 1
+    }
+    yield true
+}
+
+craft agent_spec_catalog_validate(catalog) {
+    when kind(catalog) != "list" or size(catalog) != 30 { yield ["ERR", "exactly 30 specialist execution contracts are required"] }
+
+    vary index := 0
+    loop while index < size(catalog) {
+        make record := catalog[index]
+        when not agent_spec_record_valid(record) { yield ["ERR", "invalid specialist execution contract", index + 1] }
+        when record[0] != index + 1 { yield ["ERR", "specialist execution contract IDs must be contiguous", record[0], index + 1] }
+        change index := index + 1
+    }
+
+    yield ["OK", ["ivhs.agent-specs.v1", size(catalog)]]
+}
+
+craft agent_spec_get(profile_id) {
+    when kind(profile_id) != "number" or profile_id % 1 != 0 or profile_id < 1 or profile_id > 30 {
+        yield ["ERR", "invalid specialist profile ID", profile_id]
+    }
+    make catalog := agent_spec_catalog()
+    make validation := agent_spec_catalog_validate(catalog)
+    when validation[0] != "OK" { yield validation }
+    make spec := catalog[profile_id - 1]
+    when spec[0] != profile_id { yield ["ERR", "specialist execution contract identity mismatch", profile_id] }
+    yield ["OK", spec]
+}
+
+craft agent_common_execution_protocol() {
+    yield [
+        ["INTENT", "Recover the task goal, explicit constraints and required result."],
+        ["CONTRACT", "Define inputs, outputs, preconditions, invariants and acceptance checks."],
+        ["EXECUTION", "Perform the authorized domain task using the owning implementation and tools."],
+        ["OBSERVATION", "Capture actual evidence, errors, outputs and available measurements."],
+        ["DIAGNOSIS", "Separate observed facts, measurements, inferences and hypotheses."],
+        ["IMPROVEMENT", "Specify a bounded tool/process improvement with rollback conditions."],
+        ["VERIFICATION", "Run the declared checks and record exact outcomes and environment."],
+        ["INTEGRATION", "Reconcile dependencies, update authoritative artifacts and close blockers."]
+    ]
+}
+
+craft agent_common_invariants() {
+    yield [
+        "The primary task has priority over meta-level improvement.",
+        "Facts, measurements, inferences and hypotheses remain distinct.",
+        "Never claim execution, test success or deployment without direct evidence.",
+        "No mutation or elevated authority is implied by a plan or profile declaration.",
+        "Respect canonical implementation ownership and versioned interfaces.",
+        "Every accepted improvement has a verification contract and rollback condition.",
+        "Unknown, unavailable and unverified states remain explicit."
+    ]
+}
+
+craft agent_runtime_contract(profile_id) {
+    make catalog := agents["agent_catalog"]()
+    make registry_status := agents["agent_registry_validate"](catalog)
+    when registry_status[0] != "OK" { yield registry_status }
+
+    make profile := agents["agent_get"](catalog, profile_id)
+    when profile[0] != "OK" { yield profile }
+
+    make spec := agent_spec_get(profile_id)
+    when spec[0] != "OK" { yield spec }
+
+    yield [
+        "OK",
+        [
+            "ivhs.agent-runtime-contract.v1",
+            profile[1],
+            spec[1],
+            agent_common_execution_protocol(),
+            agent_common_invariants()
+        ]
+    ]
+}
+
+craft agent_runtime_contract_validate(contract) {
+    when kind(contract) != "list" or size(contract) != 5 { yield ["ERR", "invalid specialist runtime contract"] }
+    when kind(contract[0]) != "text" or contract[0] != "ivhs.agent-runtime-contract.v1" { yield ["ERR", "unsupported specialist runtime contract"] }
+    when kind(contract[1]) != "list" or size(contract[1]) != 8 { yield ["ERR", "specialist profile must be a canonical eight-field record"] }
+    when kind(contract[2]) != "list" { yield ["ERR", "specialist specification must be a list"] }
+    when kind(contract[1][0]) != "number" or contract[1][0] % 1 != 0 or contract[1][0] < 1 or contract[1][0] > 30 {
+        yield ["ERR", "specialist profile ID is invalid"]
+    }
+    when contract[1][0] != contract[2][0] { yield ["ERR", "specialist profile and specification IDs differ"] }
+    when agent_spec_record_valid(contract[2]) == false { yield ["ERR", "specialist execution specification is invalid"] }
+    when kind(contract[3]) != "list" or size(contract[3]) != 8 { yield ["ERR", "common execution protocol must contain eight stages"] }
+    when kind(contract[4]) != "list" or size(contract[4]) < 7 { yield ["ERR", "common invariants are incomplete"] }
+
+    make catalog := agents["agent_catalog"]()
+    make registry_status := agents["agent_registry_validate"](catalog)
+    when registry_status[0] != "OK" { yield ["ERR", "canonical agent registry is invalid"] }
+    make canonical_profile := agents["agent_get"](catalog, contract[1][0])
+    when canonical_profile[0] != "OK" { yield ["ERR", "canonical specialist profile is unavailable"] }
+    when canonical_profile[1] != contract[1] { yield ["ERR", "specialist profile differs from canonical registry"] }
+
+    make canonical := agent_runtime_contract(contract[1][0])
+    when canonical[0] != "OK" { yield ["ERR", "canonical specialist runtime contract is unavailable"] }
+    when canonical[1][2] != contract[2] { yield ["ERR", "specialist execution contract differs from canonical registry"] }
+    when canonical[1][3] != contract[3] or canonical[1][4] != contract[4] {
+        yield ["ERR", "common execution protocol or invariants were modified"]
+    }
+    yield ["OK", ["ivhs.agent-runtime-contract.v1", contract[1][0]]]
+}
+
+export agent_spec_catalog
+export agent_spec_record_valid
+export agent_spec_catalog_validate
+export agent_spec_get
+export agent_common_execution_protocol
+export agent_common_invariants
+export agent_runtime_contract
+export agent_runtime_contract_validate

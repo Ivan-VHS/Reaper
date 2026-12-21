@@ -1,0 +1,21 @@
+schema_version = 1
+
+[terms.source_profile]
+name = "Source profile"
+definition = "A declared source-file extension and syntax/compatibility profile, including the .rpr and .ka language surfaces."
+
+[terms.semantic_core]
+name = "Semantic core"
+definition = "The canonical definition of language meaning, independent from a particular editor, backend or host runtime."
+
+[terms.operator_compose]
+name = "Composition operator"
+definition = "The Reaper language's explicit composition operator and its grammar and type constraints."
+
+[terms.intermediate_representation]
+name = "Intermediate representation"
+definition = "A compiler-owned representation between source parsing and execution or code generation."
+
+[terms.diagnostic_id]
+name = "Stable diagnostic identifier"
+definition = "A stable error or warning code used consistently by the compiler, tooling, tests and documentation."
