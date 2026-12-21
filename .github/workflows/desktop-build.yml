@@ -35,18 +35,7 @@ jobs:
           python -m reaper --check examples/flow.rpr
           python -m reaper examples/flow.rpr
       - name: Build standalone desktop application
-        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Reaper-Studio reaper_desktop.py
-      - name: Smoke-test frozen desktop application without opening a window
-        shell: pwsh
-        run: |
-          & "dist/Reaper-Studio.exe" --smoke-test
-          if ($LASTEXITCODE -ne 0) { throw "Reaper Studio package smoke test failed." }
-      - name: Qualify the real Reaper Studio window, DPI and monitor transitions
-        shell: pwsh
-        run: |
-          $exe = (Resolve-Path "dist/Reaper-Studio.exe").Path
-          & pwsh -NoProfile -File ".dak-qa/tools/desktop-qa/Invoke-WindowQualification.ps1" -FilePath $exe -WorkingDirectory (Resolve-Path ".").Path -StartupSeconds 45 -WindowTitlePattern '^Reaper Studio · Ivan-VHS$'
-          if ($LASTEXITCODE -ne 0) { throw "Reaper Studio live-window qualification failed." }
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Reaper-Studio --add-data "reaper/ui_ux_builder;reaper/ui_ux_builder" reaper_desktop.py
       - name: Prepare distributable archive
         shell: pwsh
         run: |

@@ -104,7 +104,7 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 - [Graphics Minimums v1](GRAPHICS_MINIMUMS_V1.md) — 22 compact Reaper-native visual atoms for renderer-independent scene composition and native-host embedding.
 - [System Graphics Minimums v1](SYSTEM_GRAPHICS_MINIMUMS_V1.md) — 23 system-level Reaper widgets including windows, title bars, rows, text lines, buttons, inputs, menus, dialogs and notifications.
 - [Studio Experience Engine 2026](REAPER_STUDIO_EXPERIENCE_ENGINE_2026.md) — shared Studio shell, semantic view model and evidence-governed experience evolution.
-- [Studio Portfolio Workspace v1](REAPER_STUDIO_PORTFOLIO_WORKSPACE_V1.md) — native Reaper control room for nine linked repositories, maturity-aware capabilities and explicit local host adapters.
+- [UI/UX Builder v1](UI_UX_BUILDER_V1_RU.md) — Reaper-authored project tree, responsive layout, visual canvas, inspector, accessibility checks and declarative .rpr export.
 
 - [Studio and IDE](REAPER_IDE.md) — current LSP/DAP transport and supported protocol slice.
 - [Reaper Studio Backend v1](REAPER_STUDIO_BACKEND_V1.md) — local-first project/document services, Reaper-owned operation policy, capability truth and native-host integration gates.

@@ -67,33 +67,8 @@ packages = [
 ]
 
 [tool.setuptools.package-data]
-"reaper" = [
-  "systems_architectures.json",
-  "systems_languages.json",
-  "token_catalog.json",
-  "atomic_quantum_catalogue.v1.json",
-  "mathematical_research.v1.json",
-]
-"reaper.apps" = [
-  "manifest.json",
-  "offline_content_catalog.v1.json",
-]
-"reaper.kora" = [
-  "manifest.json",
-]
-"reaper.harvest_bundle" = [
-  "chunk-*.b64",
-]
-"reaper.frameworks" = [
-  "skeleton/*.rpr",
-]
-"reaper.security" = [
-  "*.json",
-]
-"kontexa" = [
-  "README.md",
-  "jora.manifest.json",
-  "web/*.html",
-  "web/*.css",
-  "web/*.js",
-]
+"reaper" = ["systems_architectures.json", "systems_languages.json", "token_catalog.json", "atomic_quantum_catalogue.v1.json", "mathematical_research.v1.json", "ui_ux_builder/*.rpr"]
+"reaper.apps" = ["manifest.json", "offline_content_catalog.v1.json"]
+"reaper.kora" = ["manifest.json"]
+"reaper.harvest_bundle" = ["chunk-*.b64"]
+"kontexa" = ["README.md", "jora.manifest.json", "web/*.html", "web/*.css", "web/*.js"]

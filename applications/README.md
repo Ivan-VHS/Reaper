@@ -1,6 +1,6 @@
 # Reaper application foundations and experiences
 
-This directory contains six independent Reaper-language application foundations with deterministic domain functions and local demonstrations. MEMENTO is a focused, installable browser experience built over Pomni; it does not create a second canonical notes domain or claim to be a native DAK application.
+This directory contains six independent Reaper-language application foundations. They are starter projects with deterministic domain functions and local demonstrations, not completed or installable applications. The directory also contains Reaper-native developer tools, which are documented separately and are not counted as product applications.
 
 | Product | Responsibility |
 |---|---|
@@ -64,19 +64,6 @@ The foundation `checks.rpr` files define smoke-check scenarios; their execution 
 A descriptor, payload validator or smoke scenario is not proof of an operational DAK application.
 
 
-**Additional workbench:** VHS Foundry (`applications/vhs_foundry/`) must save user-owned project manifests, workspace drafts and adapter configuration. Its imported-source inspection remains an operation-level boundary; the persistent adapter store and project-editing GUI remain explicitly pending.
+## Reaper developer tools
 
-## Writable workflows required for every Reaper application
-
-Each of these six application foundations MUST own useful writable state. The following are required product workflows, not a claim that their persistence adapters are already implemented; the current contracts list local storage adapters as pending.
-
-| Application | Required writable state |
-|---|---|
-| Omni | Workspaces, registry annotations, saved routing profiles, user preferences and recovery snapshots. |
-| Pomni | Notes, tasks, reminders, calendar entries, tags, collections and personal knowledge records. |
-| LoLo | Contact profiles, conversation drafts, local outbox entries, sharing decisions and archived threads. |
-| PePe | Asset collections, tags, metadata annotations, saved searches, organization rules and export manifests. |
-| Hyper-kinetic Charge | User-owned performance profiles, benchmark history, saved comparisons and operator notes; host telemetry remains read-only input. |
-| Judo | Security review cases, permission annotations, capability-change proposals, incident notes and exported reports; proposals do not grant privileges by themselves. |
-
-A product's host-facing or diagnostic input may be read-only while its own workspace remains writable. The missing persistence adapters are capability-level implementation gaps, not permission to ship a globally read-only app.
+- **UI/UX Builder** — visual component canvas, Reaper-validated project model, accessibility checks, portable .uix.json files and declarative .rpr export. See [UI/UX Builder v1](../docs/UI_UX_BUILDER_V1_RU.md).
