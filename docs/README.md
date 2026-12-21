@@ -20,6 +20,8 @@ Start with the [project README](../README.md) for current implementation status.
 - [Language + Studio productization v1](REAPER_LANGUAGE_STUDIO_PRODUCTIZATION_V1_RU.md) — Reaper-specific architecture for the canonical frontend, verified compiler pipeline, LSP/DAP, native Studio, ecosystem boundaries and one-pass verification.
 
 
+- [MEMENTO — Living Stickers v1](MEMENTO_LIVING_STICKERS_V1.md) — local-first desktop/mobile PWA, SQLite/WAL persistence, linked sticker lifecycle, recurrence and reminder boundaries.
+
 - [Executable LCO and Digital Estate policy v1](EXECUTABLE_LCO_DN_POLICY_V1.md) — native Reaper workflow contracts plus fail-closed Python policy evaluation.
 
 The root [README](../README.md) describes the language, current implementation maturity, build entry point and engineering boundaries. The [Reaper Studio screenshot](../assets/screenshots/reaper-studio.png) shows the editor/workbench UI; terminal and toolchain illustrations remain supplementary previews, not proof of backend completeness.

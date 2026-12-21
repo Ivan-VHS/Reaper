@@ -145,6 +145,39 @@ python -m reaper applications/generative/workbench.rpr
 python -m unittest tests.test_generative_studios -v
 ```
 
+It runs the configured reference/compatibility checks and native CTest suite. For the language contract, begin with the [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) and run the relevant [conformance corpus](conformance/README.md). A successful test run proves only the tested cases; it does not certify untested backends or privileged effects.
+
+## Reaper Studio and developer UI
+
+Reaper Studio uses the shared [Technical Atlas visual standard](https://github.com/Ivan-VHS/DAK/blob/main/docs/TECHNICAL_ATLAS_VISUAL_SYSTEM_V1.md) as a presentation contract while keeping source editing, diagnostics, execution output and debugger context in their existing editor-first hierarchy. The capture below is the repository's existing Studio screenshot; current live captures are also produced by the dedicated Windows screenshot workflow.
+
+
+The repository includes a captured view of Reaper Studio. The terminal and toolchain illustrations are supplemental previews; they are not claims that every compiler stage or backend is complete.
+
+![Reaper Studio UI screenshot](assets/screenshots/reaper-studio.png)
+
+![Reaper terminal preview](assets/reaper-terminal-preview.svg)
+
+![Reaper toolchain preview](assets/reaper-toolchain-preview.svg)
+
+## MEMENTO — Living Stickers
+
+MEMENTO is a local-first desktop/mobile PWA for evolving notes. Stickers carry lifecycle state, scheduled return moments, typed relationships, recurrence and a per-card event trail. The Reaper application layer exposes it as `reaper-memento`; the SQLite store uses WAL and full synchronous commits. See [MEMENTO v1](docs/MEMENTO_LIVING_STICKERS_V1.md) for launch instructions, release identity, security and notification boundaries.
+
+## Architecture map
+
+| Concern | Canonical reference |
+|---|---|
+| Source syntax, types and semantics | [Semantic Core v1](docs/REAPER_SEMANTIC_CORE_V1.md) |
+| Supported features and limitations | [Feature matrix](docs/FEATURES.md) |
+| Conformance cases and expected behavior | [Conformance corpus](conformance/README.md) |
+| Compiler/runtime stage ownership | [Architecture](docs/ARCHITECTURE.md) |
+| Reaper-authored CFG compiler and host C17 candidate profile | [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md) · [Release candidate scope](docs/REAPER_COMPILER_RELEASE_CANDIDATE_V1.md) |
+| Execution evidence and stage traces | [Execution Trace v1](docs/REAPER_EXECUTION_TRACE_V1.md) |
+| Windows developer environment | [Studio / IDE](docs/REAPER_IDE.md) |
+| Architectural decisions | [ADRs](docs/adr/README.md) |
+| VOLT//15 native runtime/backend | [Backend integration](docs/VOLT15_REAPER_INTEGRATION.md) · [Intrinsic catalogue](docs/SYSTEM_INTRINSICS_BACKEND_V1.md) |
+| DuckOS desktop/mobile policy slice (reference runtime + VM; not a native OS) | [Cross-platform policy v1](docs/DUCKOS_CROSS_PLATFORM_RUNTIME_V1.md) · [Reaper source modules](targets/duckos/) |
 
 ## Engineering boundaries
 

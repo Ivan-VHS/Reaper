@@ -7,8 +7,7 @@ Notable changes to Reaper are recorded here. This file records delivered behavio
 - Added the local knowledge graph, project-specific learning paths, glossary and offline knowledge CLI; the repository-completeness workflow now validates these contracts.
 
 ### Added
-- Offline-first Reaper package tooling v1: strict source manifests, local dependency resolution, deterministic lockfiles, reproducible `.rpk` bundles and atomic content-addressed cache installation.
-- Shared C17/Python package-tree SHA-256 contract with native and Python regression tests.
+- MEMENTO 1.0.0: local-first living stickers, SQLite/WAL store, PWA shell, lifecycle transitions, linked dependencies, recurring cycles, history and authenticated HTTPS LAN mode.
 
 ### Changed
 - No compatibility changes to the Reaper language or runtime contracts.
