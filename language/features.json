@@ -850,6 +850,28 @@
         "explicit-dispatch-conflict-policy",
         "deterministic-dispatch-table"
       ]
+    },
+    {
+      "id": "RPR-MOD-001",
+      "name": "semantic declaration modifiers (Sanctity and Departure families)",
+      "area": "semantics",
+      "status": "specified",
+      "depends_on": [
+        "MOST-SYN-002",
+        "MOST-EFF-001",
+        "MOST-TYP-001",
+        "MOST-MEM-001"
+      ],
+      "acceptance": [
+        "modifier-prefix-parser-positive",
+        "unknown-and-duplicate-modifier-negative",
+        "canonical-modifier-set-and-source-spans",
+        "effect-capability-conflict-verifier",
+        "treewalk-vm-parity",
+        "native-backend-explicit-support-or-rejection",
+        "function-and-class-target-contracts",
+        "formatter-lsp-diagnostics"
+      ]
     }
   ],
   "profile": "МОСТ — exact Russian keyword aliases; no separate parser, semantics, runtime or backend"
