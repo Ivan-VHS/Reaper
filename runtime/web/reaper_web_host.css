@@ -56,9 +56,10 @@
 [data-rpr-layout="grid"] {
   display: grid;
   grid-template-columns: repeat(
-    auto-fit,
+    var(--rpr-grid-columns, auto-fit),
     minmax(min(100%, 15rem), 1fr)
   );
+  grid-template-rows: repeat(var(--rpr-grid-rows, 1), minmax(0, auto));
 }
 [data-rpr-layout="row"] {
   display: flex;
