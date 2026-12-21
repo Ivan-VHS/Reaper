@@ -46,7 +46,7 @@ EXCLUDED_DIRECTORIES = frozenset({
 })
 SECRET_PATTERN = re.compile(
     r"(?i)(?:api[_-]?key|secret|password|access[_-]?token|private[_-]?key)"
-    r"\s*[:=]\s*['\"][^'\"]{8,}['\"]"
+    r"\s*(?::=|=|:)\s*['\"][^'\"]{8,}['\"]"
 )
 TOKEN_PATTERN = re.compile(
     r"\r\n|\n|[^\S\n]+|[A-Za-z_][A-Za-z0-9_]*|[^\W\d]\w*|"
@@ -441,7 +441,7 @@ class RVoidCodeRuntime:
                             skipped += 1
                             continue
                         raw = handle.read(MAX_FILE_BYTES + 1)
-                    if not raw or len(raw) > MAX_FILE_BYTES:
+                    if not raw or len(raw) != details.st_size or len(raw) > MAX_FILE_BYTES:
                         skipped += 1
                         continue
                     source = raw.decode("utf-8")
