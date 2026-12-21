@@ -17,6 +17,7 @@ from .language_service import LanguageService
 from .parser import parse
 from .errors import ReaperError
 from .typecheck import TypeChecker
+from .rvoid_runtime import RVoidCodeRuntime, RVoidError, default_model_path
 
 
 MAX_PROMPT_CHARS = 16_000
@@ -127,9 +128,21 @@ def _function_body(prompt: str) -> tuple[str, str]:
 
 
 class ReaperChatAssistant:
-    """Offline assistant using the canonical Reaper frontend and verified recipes."""
+    """Offline assistant combining Reaper language services with RVoid Code."""
 
     VERSION = "reaper.local-code-assistant.v1"
+
+    def __init__(self) -> None:
+        try:
+            self.rvoid = RVoidCodeRuntime.load(default_model_path())
+        except (OSError, RVoidError):
+            self.rvoid = RVoidCodeRuntime.bootstrap()
+
+    def train_project(self, root: str):
+        """Learn from an explicitly selected local project and persist RVoid weights."""
+        report = self.rvoid.train_directory(root, append=True)
+        path = self.rvoid.save()
+        return report, path, self.rvoid.info()
 
     def capabilities(self) -> tuple[str, ...]:
         return (
@@ -138,6 +151,11 @@ class ReaperChatAssistant:
             "индексация символов и функций в открытом исходнике",
             "детерминированное форматирование Reaper-кода",
             "генерация проверяемых шаблонов: функция, факториал, Фибоначчи, квадрат, сумма, приветствие",
+            "локальная обучаемая RVoid Code модель с лексическим токенизатором и 3-токенным контекстом",
+            "обучение RVoid на исходниках выбранного проекта без отправки данных наружу",
+            "локальная Naive Bayes модель классификации намерений",
+            "верифицируемая SHA-256 сериализация весов и загрузка локального артефакта",
+            "продолжение Reaper-кода с проверкой полного результата через Parser и TypeChecker",
             "проверка сгенерированного фрагмента перед показом",
             "никаких сетевых запросов, API-ключей или внешних AI-провайдеров",
         )
@@ -238,7 +256,42 @@ class ReaperChatAssistant:
             return AssistantReply(
                 "Reaper Chat работает полностью локально. Доступные функции:\n- "
                 + "\n- ".join(self.capabilities())
-                + "\n\nПолноценная генеративная Transformer-модель и обученные веса в текущем репозитории пока не поставляются.",
+                + "\n\nRVoid Code v1: " + str(self.rvoid.info()) + "\n"
+                + "Это локальная обучаемая статистическая языковая модель для продолжения исходников, "
+                + "а не Transformer. Для запуска полного RVoid Transformer потребуются отдельные tensor kernels, "
+                + "checkpoint loader и реальные обученные веса.",
+            )
+
+        intent, confidence = self.rvoid.classify_intent(request)
+        if intent == "continue" or _contains(text, "продолжи код", "дополни код", "продолжение кода", "continue code", "complete source"):
+            if not source.strip():
+                return AssistantReply(
+                    "Для продолжения RVoid нужен исходный код в редакторе. Выделите незавершённый фрагмент или откройте файл.",
+                )
+            try:
+                generated = self.rvoid.complete(source, max_tokens=96, temperature=0.0, top_k=16)
+            except RVoidError as error:
+                return AssistantReply("RVoid не смог продолжить исходник: " + str(error))
+            candidate = source + generated.text
+            if not generated.text.strip():
+                return AssistantReply(
+                    "RVoid не нашёл подходящего продолжения в текущей локальной модели. "
+                    "Обучите модель на проекте с похожим кодом или добавьте больше контекста.",
+                )
+            validation_error = self._validate_generated(candidate, source_name or "<rvoid-continuation>")
+            if validation_error:
+                return AssistantReply(
+                    "RVoid сгенерировал продолжение, но Parser/TypeChecker его отклонили. "
+                    "Ничего не применено. Диагностика:\n" + validation_error,
+                )
+            filename = source_name.replace("\\", "/").rsplit("/", 1)[-1] if source_name else "continued.rpr"
+            return AssistantReply(
+                f"RVoid Code v1 локально продолжил исходник ({generated.token_count} токенов; "
+                f"intent confidence {confidence:.2f}). Полный текст прошёл Parser и TypeChecker. "
+                "Проверьте результат в предпросмотре.",
+                candidate,
+                filename,
+                "reaper",
             )
 
         if _contains(text, "формат", "format code", "форматируй"):
@@ -300,9 +353,10 @@ class ReaperChatAssistant:
             return AssistantReply(
                 "Я локально вижу текущий документ. " + self._summary(analysis)
                 + "\n\nПока доступны проверка, структурное объяснение, индекс символов, форматирование и проверяемые Reaper-рецепты. "
-                + "Для произвольной генерации по любому описанию нужна собственная обученная RVoid Code модель; её веса и полноценный Transformer runtime пока отсутствуют в репозитории.",
+                + "RVoid Code v1 уже встроен локально: статистическая модель обучается на исходниках проекта и умеет продолжать код. "
+                + "Это ещё не полноценная генеративная Transformer-модель; произвольную генерацию из описания она пока не гарантирует.",
             )
         return AssistantReply(
             "Запрос обработан локальным маршрутизатором Reaper. Для безопасной генерации сейчас поддерживаются проверяемые рецепты Reaper-функций и анализ открытого исходника. "
-            "Уточните алгоритм или откройте файл в Studio. Произвольная генеративная модель RVoid Code пока не поставляется."
+            "RVoid Code v1 может продолжать исходный код после локального обучения. Для генерации по произвольному описанию используйте поддерживаемые рецепты Reaper; большой Transformer RVoid пока не реализован."
         )
