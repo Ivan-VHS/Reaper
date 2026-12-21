@@ -40,7 +40,7 @@
       "brand": "#805F00",
       "brandHover": "#624800",
       "onBrand": "#FFFFFF",
-      "secondaryAccent": "#245F9E",
+      "secondaryAccent": "#3E756B",
       "onSecondaryAccent": "#FFFFFF",
       "border": "#D5C6B7",
       "selection": "#F2E4B3",
@@ -55,50 +55,66 @@
     }
   },
   "material": {
-    "style": "imperial-glass",
-    "surfaceOpacity": 0.78,
-    "elevatedOpacity": 0.88,
-    "backdropBlurPx": 18,
-    "backdropSaturationPercent": 140,
-    "borderOpacity": 0.14
+    "style": "smoked-walnut-brushed-metal-dense-glass",
+    "surfaceOpacity": 0.94,
+    "elevatedOpacity": 0.98,
+    "backdropBlurPx": 14,
+    "backdropSaturationPercent": 125,
+    "borderOpacity": 0.24,
+    "bevel": {
+      "topHighlight": "#FFFFFF18",
+      "bottomShadow": "#00000065",
+      "edgeWidthPx": 1
+    }
   },
   "shape": {
-    "windowRadius": 20,
-    "cardRadius": 16,
-    "controlRadius": 10
+    "windowRadius": 18,
+    "panelRadius": 14,
+    "cardRadius": 10,
+    "controlRadius": 8,
+    "smallRadius": 6,
+    "bevelDepthPx": 2
   },
   "gridPx": 8,
   "spacing": [
     4,
     8,
+    12,
     16,
     24,
     32,
     40,
-    48
+    48,
+    64
   ],
   "interaction": {
     "minimumTargetPx": 44,
     "focusRingPx": 2,
-    "focusColor": "#FFD700"
+    "keyboardFocusOffsetPx": 3,
+    "pressedOffsetPx": 1
   },
   "motion": {
-    "fastMs": 120,
-    "standardMs": 180,
-    "spatialMs": 240,
+    "fastMs": 90,
+    "standardMs": 150,
+    "spatialMs": 210,
     "reducedMotionMs": 0,
     "ecoVisualsMaxMs": 80,
     "spring": {
-      "stiffness": 360,
-      "damping": 30,
-      "mass": 1
+      "stiffness": 420,
+      "damping": 32,
+      "mass": 1,
+      "maximumDurationMs": 280
+    },
+    "curves": {
+      "uptown": "cubic-bezier(0.22, 1.2, 0.36, 1)",
+      "settle": "cubic-bezier(0.2, 0.72, 0.2, 1)"
     }
   },
   "typography": {
     "ui": "Inter",
-    "display": "Inter",
+    "display": "Space Grotesk",
     "code": "JetBrains Mono",
     "fallback": "Segoe UI, SF Pro Display, system-ui"
   },
-  "defaultPalette": "dark"
+  "defaultPalette": "light"
 }

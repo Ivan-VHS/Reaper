@@ -104,6 +104,30 @@ class NativeCompilerCliTests(unittest.TestCase):
             self.assertIn("C compiler failed", errors.getvalue())
             self.assertNotIn("falling back to Python", errors.getvalue())
 
+    def test_native_linker_options_are_forwarded(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="reaper-native-cli-link-") as folder:
+            root = Path(folder)
+            source = root / "program.rpr"
+            output_path = root / ("program.exe" if os.name == "nt" else "program")
+            source.write_text("emit 2 + 3\n", encoding="utf-8")
+            with patch("reaper.native_compiler.build_executable", return_value=output_path) as build:
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    result = main([
+                        str(source), "--native", str(output_path),
+                        "--include-dir", str(root), "--library-dir", str(root),
+                        "--link-library", "sqlite3",
+                    ])
+            self.assertEqual(result, 0, output.getvalue())
+            self.assertEqual(build.call_args.kwargs["include_dirs"], (str(root),))
+            self.assertEqual(build.call_args.kwargs["library_dirs"], (str(root),))
+            self.assertEqual(build.call_args.kwargs["link_libraries"], ("sqlite3",))
+
+    def test_linker_options_require_native_build(self) -> None:
+        with self.assertRaises(SystemExit) as error:
+            main(["--link-library", "sqlite3"])
+        self.assertEqual(error.exception.code, 2)
+
     def test_native_flag_builds_executable(self) -> None:
         try:
             find_c_compiler()
@@ -121,6 +145,36 @@ class NativeCompilerCliTests(unittest.TestCase):
             self.assertEqual(run.returncode, 0, run.stderr)
             self.assertEqual(run.stdout, "5\n")
 
+
+    def test_windows_target_requires_native_output(self) -> None:
+        with self.assertRaises(SystemExit) as error:
+            main(["--target", "windows-x64"])
+        self.assertEqual(error.exception.code, 2)
+
+    def test_build_subcommand_uses_windows_x64_target(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="reaper-build-command-") as folder:
+            source = Path(folder) / "program.rpr"
+            output = Path(folder) / "program.exe"
+            source.write_text("emit 42\n", encoding="utf-8")
+            with patch("reaper.native_compiler.build_executable", return_value=output) as build:
+                result = main([
+                    "build", str(source), "--target", "windows-x64",
+                    "--output", str(output), "--cc", "x86_64-w64-mingw32-gcc",
+                ])
+            self.assertEqual(result, 0)
+            self.assertEqual(Path(build.call_args.args[1]), output)
+            self.assertEqual(build.call_args.kwargs["target"], "windows-x64")
+            self.assertEqual(build.call_args.kwargs["compiler"], "x86_64-w64-mingw32-gcc")
+
+    def test_build_subcommand_defaults_windows_output_to_exe(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="reaper-build-default-") as folder:
+            source = Path(folder) / "program.rpr"
+            expected = source.with_suffix(".exe")
+            source.write_text("emit 42\n", encoding="utf-8")
+            with patch("reaper.native_compiler.build_executable", return_value=expected) as build:
+                result = main(["build", str(source), "--target", "windows-x64"])
+            self.assertEqual(result, 0)
+            self.assertEqual(Path(build.call_args.args[1]), expected)
 
 if __name__ == "__main__":
     unittest.main()

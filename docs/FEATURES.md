@@ -3,6 +3,7 @@
 | Component | Current scope | Status |
 |---|---|---|
 | Python runtime | lexer, parser, interpreter, CLI, REPL, modules | available |
+| AFFECT expressive-state extension | Versioned state/modifier records, validation, bounded transforms, regulation, sensitivity tuning, transitions, stimulus response, tone and expression profiles | Reaper-source reference-runtime module; native C17/VM parity pending |
 | Reaper Pattern System (RPS) | pattern values, transactional captures, scans, text transformations and bounded tables | design proposal; not implemented |
 | Static type analysis | conservative AST inference, numeric/operator checks, collection/index checks, mutability and call-arity diagnostics | partial; built into `reaper --check`, Studio and LSP; static-only, no source execution |
 | Engine Foundry | twenty Reaper engine profile operations, bounded caller-owned registry, lifecycle gates and cooperative reference dispatch | reference-runtime partial; native/privileged backends pending |

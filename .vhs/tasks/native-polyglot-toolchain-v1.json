@@ -1,0 +1,14 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "native-polyglot-toolchain-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "c",
+  "selected_languages": [
+    "c",
+    "assembly",
+    "swift"
+  ],
+  "rationale": "User-authorized C, assembly and Swift toolchain fixtures add real compile, ABI, boundary and interoperability checks while preserving this repository's product and safety boundaries."
+}

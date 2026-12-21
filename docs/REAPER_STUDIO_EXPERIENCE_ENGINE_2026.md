@@ -74,6 +74,10 @@ The Studio shell is represented by an executable Reaper view-model module. Each 
 
 This is the programmatic view contract the native renderer will consume. It is not a pixel renderer; input delivery, window creation, native painting and accessibility-tree export remain host responsibilities.
 
+## Dimension-oriented construction layer
+
+The [Studio Dimension Constructors v1](STUDIO_DIMENSION_CONSTRUCTORS_V1.md) module adds twenty executable Reaper constructors for range, extent, stretch, duration, interval, scope, reach, breadth, width, distance, expanse, length, coverage, spread, scale, amplitude, sweep, expansion, traversal and extension surfaces. Each returns a validated semantic blueprint with declared constraints and a required host capability. The C17 `reaper_ui_extent` leaf library supplies shared geometry, snapping, interval/rectangle tests, responsive breakpoints, motion budgets and grid planning. Neither layer paints pixels nor dispatches host actions; those remain native adapter responsibilities.
+
 ## Evidence and graph truth
 
 Graph edge records use the positional shape:
