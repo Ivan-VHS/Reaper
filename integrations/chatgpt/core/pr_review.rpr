@@ -1,0 +1,12 @@
+# Pull request analysis dimensions and blocking signals.
+craft chatgpt_pr_review_dimensions() {
+    yield ["correctness", "security", "regressions", "tests", "compatibility", "performance", "scope", "maintainability"]
+}
+
+craft chatgpt_pr_review_blockers() {
+    yield ["unverified_behavior_claim", "missing_boundary_test", "secret_exposure", "unsafe_side_effect", "public_contract_break", "unknown_required_check"]
+}
+
+craft chatgpt_pr_review_states() {
+    yield ["informational", "needs_attention", "blocking_candidate", "unknown"]
+}
