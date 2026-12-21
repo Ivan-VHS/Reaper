@@ -209,6 +209,7 @@ See [AETHER-2X power policy ABI](docs/AETHER_2X_POWER_CONTROL.md).
 - [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
 - [Multi-level extensions and neurofunction synthesis](docs/MULTI_LEVEL_EXTENSIONS_AND_NEURO_SYNTHESIS_V1.md)
 - [Architecture](docs/ARCHITECTURE.md)
+- [Compass Navigation System v1](docs/COMPASS_NAVIGATION_SYSTEM_V1.md) — 45 component host model, navigation contracts and bounded C17 bearing primitives.
 - [Conformance corpus](conformance/README.md)
 - [Q-baka syntax federation](docs/QBAKA_SYNTAX_FEDERATION.md) — compose and install compatible syntax profiles.
 - [KA source profile](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md)
