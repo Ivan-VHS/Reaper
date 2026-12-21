@@ -217,124 +217,6 @@
       ]
     },
     {
-      "id": "MOST-RU-LEX-001",
-      "name": "Russian canonical keyword vocabulary",
-      "area": "syntax",
-      "status": "implemented",
-      "depends_on": [],
-      "acceptance": [
-        "native-lexer-positive",
-        "russian-identifiers-remain-identifiers",
-        "ci"
-      ]
-    },
-    {
-      "id": "MOST-RU-UTF8-001",
-      "name": "Validated UTF-8 and NFC source normalization",
-      "area": "syntax",
-      "status": "planned",
-      "depends_on": [
-        "MOST-RU-LEX-001"
-      ],
-      "acceptance": [
-        "utf8-negative",
-        "nfc-equivalence",
-        "unicode-source-spans"
-      ]
-    },
-    {
-      "id": "MOST-RU-GRM-001",
-      "name": "Shared REAPER declaration and block grammar for Russian aliases",
-      "area": "syntax",
-      "status": "planned",
-      "depends_on": [
-        "MOST-RU-LEX-001"
-      ],
-      "acceptance": [
-        "parser-positive",
-        "parser-negative",
-        "source-span"
-      ]
-    },
-    {
-      "id": "MOST-RU-MOR-001",
-      "name": "Separate Russian morphology resolver (excluded; exact aliases only)",
-      "area": "resolver",
-      "status": "deprecated",
-      "depends_on": [],
-      "acceptance": [
-        "paradigm-positive",
-        "unknown-form-negative",
-        "collision-negative"
-      ]
-    },
-    {
-      "id": "MOST-RU-RES-001",
-      "name": "Separate MOST intent resolver (excluded; use REAPER name resolution)",
-      "area": "resolver",
-      "status": "deprecated",
-      "depends_on": [],
-      "acceptance": [
-        "unique-resolution",
-        "ambiguous-resolution-negative",
-        "source-map"
-      ]
-    },
-    {
-      "id": "MOST-RU-DIA-001",
-      "name": "Separate MOST dialect grammar (excluded; use REAPER modules and namespaces)",
-      "area": "modules",
-      "status": "deprecated",
-      "depends_on": [],
-      "acceptance": [
-        "scope-isolation",
-        "import-compatibility",
-        "edition-migration"
-      ]
-    },
-    {
-      "id": "MOST-RU-PRO-001",
-      "name": "Optional speech input remains an external REAPER IDE/host adapter",
-      "area": "host",
-      "status": "planned",
-      "depends_on": [
-        "MOST-RU-GRM-001"
-      ],
-      "acceptance": [
-        "transcript-confirmation",
-        "ambiguity-rejection",
-        "semantic-independence"
-      ]
-    },
-    {
-      "id": "MOST-RU-META-001",
-      "name": "Shared REAPER token/source mapping for Russian aliases",
-      "area": "tooling",
-      "status": "planned",
-      "depends_on": [
-        "MOST-RU-LEX-001"
-      ],
-      "acceptance": [
-        "deterministic-symbol-table",
-        "typed-metadata",
-        "source-map"
-      ]
-    },
-    {
-      "id": "MOST-RU-COMPAT-001",
-      "name": "Executable Russian aliases for the reference interpreter subset",
-      "area": "syntax",
-      "status": "implemented",
-      "depends_on": [
-        "MOST-RU-LEX-001"
-      ],
-      "acceptance": [
-        "russian-lexer-aliases",
-        "russian-program-executes",
-        "runtime-regression"
-      ]
-    },
-    {
       "id": "MOST-SYN-003",
       "name": "modern let, const and mut declarations with assignment",
       "area": "syntax",
@@ -486,22 +368,30 @@
     },
     {
       "id": "MOST-EFF-002",
-      "name": "structured runtime error handling with attempt, recover and finally",
+      "name": "typed runtime failure taxonomy with attempt, selective recover and finally",
       "area": "execution",
       "status": "implemented",
       "depends_on": [
         "MOST-SYN-001"
       ],
       "acceptance": [
-        "explicit-throw-statement",
+        "explicit-throw-raise-fail-aliases",
+        "typed-failure-constructors",
+        "distinct-stable-diagnostic-codes",
+        "retryability-severity-and-action-metadata",
+        "failure-metadata-accessors",
         "parser-positive",
         "parser-negative",
-        "recover-error-binding",
+        "selective-recovery-first-match",
+        "catch-all-recovery-last",
+        "recover-error-binding-string-compatibility",
         "finally-on-success",
         "finally-on-error",
         "finally-on-function-return",
         "treewalk-vm-parity",
-        "execution-limit-not-catchable"
+        "execution-limit-not-catchable",
+        "operational-screwup-classification",
+        "english-and-russian-keyword-aliases"
       ]
     },
     {
@@ -622,7 +512,7 @@
       "depends_on": [
         "REAPER-NCS-001",
         "REAPER-SYS-006",
-        "REAPER-STD-003"
+        "MOST-STD-003"
       ],
       "acceptance": [
         "bound-artifact-required",
@@ -797,58 +687,129 @@
       ]
     },
     {
-      "id": "REAPER-BSM-001",
-      "name": "contextual function-to-backend implementation binding with hyphen marker",
-      "area": "compiler",
+      "id": "RUPTURE-LEX-001",
+      "name": "Rupture profile-local symbolic lexer",
+      "area": "syntax",
       "status": "specified",
-      "depends_on": [
-        "MOST-SYN-002",
-        "REAPER-PEW-003"
-      ],
+      "depends_on": [],
       "acceptance": [
-        "versioned-function-header-grammar",
-        "backend-target-resolution",
-        "duplicate-binding-rejection",
-        "canonical-signature-and-abi-parity",
-        "no-backend-fallback",
-        "reference-vm-native-conformance"
+        "compound-prefix-maximal-munch",
+        "unknown-symbol-negative",
+        "utf8-byte-codepoint-span",
+        "crlf-source-map"
       ]
     },
     {
-      "id": "REAPER-BSM-002",
-      "name": "typed aggregate and named-cluster constructor with colon marker",
-      "area": "types",
+      "id": "RUPTURE-PARSE-001",
+      "name": "Rupture lossless parser and CST",
+      "area": "syntax",
       "status": "specified",
-      "depends_on": [
-        "MOST-TYP-001",
-        "REAPER-PEW-003"
-      ],
+      "depends_on": [],
       "acceptance": [
-        "sequence-and-record-shape",
-        "element-and-field-type-checks",
-        "deterministic-layout",
-        "alignment-and-size-overflow",
-        "ownership-and-lifetime",
-        "bounded-storage",
-        "typed-ir-verification"
+        "parser-positive",
+        "parser-negative",
+        "token-order-roundtrip",
+        "bounded-recovery"
       ]
     },
     {
-      "id": "REAPER-BSM-003",
-      "name": "static class-composition stack prefix with double-hyphen marker",
+      "id": "RUPTURE-AST-001",
+      "name": "Rupture canonical symbolic AST producer",
       "area": "compiler",
       "status": "specified",
-      "depends_on": [
-        "MOST-TYP-001",
-        "REAPER-PEW-003"
-      ],
+      "depends_on": [],
       "acceptance": [
-        "static-class-resolution",
-        "composition-order",
-        "duplicate-and-cycle-rejection",
-        "layout-compatibility",
-        "explicit-dispatch-conflict-policy",
-        "deterministic-dispatch-table"
+        "ast-schema-validation",
+        "stable-node-ids",
+        "source-provenance",
+        "deterministic-serialization"
+      ]
+    },
+    {
+      "id": "RUPTURE-MATH-001",
+      "name": "Versioned mathematical descriptor registry",
+      "area": "registry",
+      "status": "specified",
+      "depends_on": [],
+      "acceptance": [
+        "known-namespace",
+        "unknown-symbol-negative",
+        "descriptor-maturity-gate"
+      ]
+    },
+    {
+      "id": "RUPTURE-GEO-001",
+      "name": "Typed geometric spaces and transforms",
+      "area": "geometry",
+      "status": "specified",
+      "depends_on": [],
+      "acceptance": [
+        "dimension-check",
+        "unit-check",
+        "finite-coordinate",
+        "metric-validity"
+      ]
+    },
+    {
+      "id": "RUPTURE-OP-001",
+      "name": "Typed operation family registry",
+      "area": "registry",
+      "status": "specified",
+      "depends_on": [],
+      "acceptance": [
+        "signature-check",
+        "effect-denial",
+        "unknown-operation-negative"
+      ]
+    },
+    {
+      "id": "RUPTURE-ACT-001",
+      "name": "Ordered typed action-chain composer",
+      "area": "compiler",
+      "status": "specified",
+      "depends_on": [],
+      "acceptance": [
+        "action-order",
+        "adjacent-type-continuity",
+        "resource-budget",
+        "cancellation"
+      ]
+    },
+    {
+      "id": "RUPTURE-ASM-001",
+      "name": "Deterministic symbolic assembly manifests",
+      "area": "assembly",
+      "status": "specified",
+      "depends_on": [],
+      "acceptance": [
+        "manifest-schema",
+        "dependency-closure",
+        "cycle-negative",
+        "canonical-digest"
+      ]
+    },
+    {
+      "id": "RUPTURE-LOW-001",
+      "name": "Rupture verified lowering adapter",
+      "area": "compiler",
+      "status": "specified",
+      "depends_on": [],
+      "acceptance": [
+        "typed-ir-verification",
+        "source-map-preservation",
+        "unsupported-backend-rejection"
+      ]
+    },
+    {
+      "id": "RUPTURE-CONF-001",
+      "name": "Deterministic Rupture conformance generator",
+      "area": "testing",
+      "status": "specified",
+      "depends_on": [],
+      "acceptance": [
+        "stable-case-id",
+        "seed-reproducibility",
+        "positive-negative-boundary-coverage"
       ]
     }
   ],

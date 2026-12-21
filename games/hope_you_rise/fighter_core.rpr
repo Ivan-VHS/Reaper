@@ -1,0 +1,339 @@
+# HopeYouRise Fighter Core v1.
+# Deterministic combat policy for a real-time 2D fighting game.
+# Rendering, device input and native physics remain explicit backend responsibilities.
+
+export make HY_FIGHTER_COMBAT_SCHEMA := "hope-you-rise.fighter-combat/v1"
+export make HY_FIGHTER_MAX_HEALTH := 1000
+export make HY_FIGHTER_MAX_METER := 1000
+export make HY_FIGHTER_MAX_BUFFER_FRAMES := 12
+export make HY_FIGHTER_MAX_COMBO_HITS := 100
+
+# Move record:
+# [id, startup, active, recovery, damage, hitstun, blockstun, chip,
+#  meter_cost, meter_gain, hitstop, pushback, cancel_start, cancel_end,
+#  attack_class, cancel_targets]
+export craft hy_fighter_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 {
+        yield false
+    }
+    yield value >= minimum and value <= maximum
+}
+
+export craft hy_fighter_move_valid(move) {
+    when kind(move) != "list" or size(move) != 16 {
+        yield false
+    }
+    when kind(move[0]) != "text" or size(move[0]) == 0 {
+        yield false
+    }
+    when not hy_fighter_integer_between(move[1], 1, 90) or
+         not hy_fighter_integer_between(move[2], 1, 30) or
+         not hy_fighter_integer_between(move[3], 0, 120) or
+         not hy_fighter_integer_between(move[4], 0, 1000) or
+         not hy_fighter_integer_between(move[5], 0, 180) or
+         not hy_fighter_integer_between(move[6], 0, 180) or
+         not hy_fighter_integer_between(move[7], 0, 1000) or
+         not hy_fighter_integer_between(move[8], 0, HY_FIGHTER_MAX_METER) or
+         not hy_fighter_integer_between(move[9], 0, HY_FIGHTER_MAX_METER) or
+         not hy_fighter_integer_between(move[10], 0, 30) or
+         not hy_fighter_integer_between(move[11], 0, 512) or
+         not hy_fighter_integer_between(move[12], 0, 240) or
+         not hy_fighter_integer_between(move[13], 0, 240) {
+        yield false
+    }
+    when move[7] > move[4] {
+        yield false
+    }
+    when not contains(["high", "mid", "low", "overhead", "throw", "projectile"], move[14]) {
+        yield false
+    }
+    when kind(move[15]) != "list" or size(unique(move[15])) != size(move[15]) {
+        yield false
+    }
+    each cancel_target in move[15] {
+        when kind(cancel_target) != "text" or
+             not contains(["normal", "special", "super"], cancel_target) {
+            yield false
+        }
+    }
+    when move[12] == 0 or move[13] == 0 {
+        when move[12] != move[13] {
+            yield false
+        }
+    } otherwise {
+        when move[12] > move[13] or
+             move[13] > move[1] + move[2] + move[3] {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft hy_fighter_attack_phase(frame, move) {
+    when not hy_fighter_move_valid(move) or
+         not hy_fighter_integer_between(frame, 1, 240) {
+        yield "invalid"
+    }
+    when frame <= move[1] {
+        yield "startup"
+    }
+    when frame <= move[1] + move[2] {
+        yield "active"
+    }
+    when frame <= move[1] + move[2] + move[3] {
+        yield "recovery"
+    }
+    yield "done"
+}
+
+export craft hy_fighter_cancel_allowed(frame, move, cancel_kind, hit_confirmed) {
+    when not hy_fighter_move_valid(move) or
+         not hy_fighter_integer_between(frame, 1, 240) or
+         kind(hit_confirmed) != "boolean" {
+        yield false
+    }
+    when not contains(move[15], cancel_kind) or move[12] == 0 {
+        yield false
+    }
+    when frame < move[12] or frame > move[13] {
+        yield false
+    }
+    make phase := hy_fighter_attack_phase(frame, move)
+    when phase == "recovery" {
+        yield true
+    }
+    when phase == "active" and hit_confirmed {
+        yield true
+    }
+    yield false
+}
+
+export craft hy_fighter_guard_covers(attack_class, guard_mode) {
+    when not contains(["high", "mid", "low", "overhead", "throw", "projectile"], attack_class) or
+         not contains(["none", "standing", "crouching", "air"], guard_mode) {
+        yield false
+    }
+    when attack_class == "throw" or guard_mode == "none" or guard_mode == "air" {
+        yield false
+    }
+    when guard_mode == "standing" {
+        yield contains(["high", "mid", "overhead", "projectile"], attack_class)
+    }
+    when guard_mode == "crouching" {
+        yield contains(["mid", "low", "projectile"], attack_class)
+    }
+    yield false
+}
+
+export craft hy_fighter_combo_scale_percent(combo_hits) {
+    when not hy_fighter_integer_between(combo_hits, 0, HY_FIGHTER_MAX_COMBO_HITS) {
+        yield 0
+    }
+    when combo_hits == 0 { yield 100 }
+    when combo_hits == 1 { yield 80 }
+    when combo_hits == 2 { yield 65 }
+    when combo_hits == 3 { yield 50 }
+    when combo_hits == 4 { yield 40 }
+    when combo_hits == 5 { yield 35 }
+    yield 30
+}
+
+# AABB rectangles use half-open edges: touching edges do not count as a hit.
+# Local rectangles are mirrored around the fighter origin when facing left.
+export craft hy_fighter_rect_valid(rect) {
+    when kind(rect) != "list" or size(rect) != 4 {
+        yield false
+    }
+    each coordinate in rect {
+        when not hy_fighter_integer_between(coordinate, -4096, 4096) {
+            yield false
+        }
+    }
+    yield rect[2] > rect[0] and rect[3] > rect[1]
+}
+
+export craft hy_fighter_rect_overlaps(first_rect, second_rect) {
+    when not hy_fighter_rect_valid(first_rect) or
+         not hy_fighter_rect_valid(second_rect) {
+        yield false
+    }
+    yield first_rect[0] < second_rect[2] and
+        second_rect[0] < first_rect[2] and
+        first_rect[1] < second_rect[3] and
+        second_rect[1] < first_rect[3]
+}
+
+export craft hy_fighter_rect_to_world(origin_x, origin_y, facing, local_rect) {
+    when not hy_fighter_integer_between(origin_x, -1048576, 1048576) or
+         not hy_fighter_integer_between(origin_y, -1048576, 1048576) or
+         not hy_fighter_rect_valid(local_rect) or
+         (facing != 1 and facing != -1) {
+        yield []
+    }
+    when facing == 1 {
+        yield [
+            origin_x + local_rect[0],
+            origin_y + local_rect[1],
+            origin_x + local_rect[2],
+            origin_y + local_rect[3]
+        ]
+    }
+    yield [
+        origin_x - local_rect[2],
+        origin_y + local_rect[1],
+        origin_x - local_rect[0],
+        origin_y + local_rect[3]
+    ]
+}
+
+export craft hy_fighter_contact_confirmed(frame, move,
+                                           attacker_x, attacker_y, attacker_facing, hitbox,
+                                           defender_x, defender_y, defender_facing, hurtbox) {
+    when not hy_fighter_move_valid(move) or
+         hy_fighter_attack_phase(frame, move) != "active" {
+        yield false
+    }
+    make world_hitbox := hy_fighter_rect_to_world(
+        attacker_x, attacker_y, attacker_facing, hitbox
+    )
+    make world_hurtbox := hy_fighter_rect_to_world(
+        defender_x, defender_y, defender_facing, hurtbox
+    )
+    when size(world_hitbox) != 4 or size(world_hurtbox) != 4 {
+        yield false
+    }
+    yield hy_fighter_rect_overlaps(world_hitbox, world_hurtbox)
+}
+
+# Result:
+# [outcome, defender_hp_after, damage, hitstun, blockstun,
+#  attacker_meter_gain, hitstop, pushback]
+# The native simulation supplies the already-confirmed contact result.
+export craft hy_fighter_resolve_attack(move, defender_hp, defender_max_hp,
+                                       guard_mode, combo_hits, hit_confirmed) {
+    when not hy_fighter_move_valid(move) or
+         not hy_fighter_integer_between(defender_max_hp, 1, HY_FIGHTER_MAX_HEALTH) or
+         not hy_fighter_integer_between(defender_hp, 0, defender_max_hp) or
+         not hy_fighter_integer_between(combo_hits, 0, HY_FIGHTER_MAX_COMBO_HITS) or
+         not contains(["none", "standing", "crouching", "air"], guard_mode) or
+         kind(hit_confirmed) != "boolean" {
+        yield []
+    }
+    when not hit_confirmed {
+        yield ["miss", defender_hp, 0, 0, 0, 0, 0, 0]
+    }
+
+    when hy_fighter_guard_covers(move[14], guard_mode) {
+        vary chip := move[7]
+        when chip > defender_hp { change chip := defender_hp }
+        make hp_after_block := defender_hp - chip
+        yield [
+            "block",
+            hp_after_block,
+            chip,
+            0,
+            move[6],
+            move[9] // 2,
+            move[10],
+            move[11]
+        ]
+    }
+
+    make scale := hy_fighter_combo_scale_percent(combo_hits)
+    vary damage := (move[4] * scale) // 100
+    when move[4] > 0 and damage == 0 {
+        change damage := 1
+    }
+    when damage > defender_hp {
+        change damage := defender_hp
+    }
+    yield [
+        "hit",
+        defender_hp - damage,
+        damage,
+        move[5],
+        0,
+        move[9],
+        move[10],
+        move[11]
+    ]
+}
+
+export craft hy_fighter_move_affordable(move, current_meter) {
+    when not hy_fighter_move_valid(move) or
+         not hy_fighter_integer_between(current_meter, 0, HY_FIGHTER_MAX_METER) {
+        yield false
+    }
+    yield current_meter >= move[8]
+}
+
+export craft hy_fighter_pay_move(move, current_meter) {
+    when not hy_fighter_move_valid(move) or
+         not hy_fighter_integer_between(current_meter, 0, HY_FIGHTER_MAX_METER) {
+        yield []
+    }
+    when current_meter < move[8] {
+        yield [false, current_meter]
+    }
+    yield [true, current_meter - move[8]]
+}
+
+export craft hy_fighter_meter_after_event(current_meter, maximum_meter, delta) {
+    when not hy_fighter_integer_between(maximum_meter, 1, HY_FIGHTER_MAX_METER) or
+         not hy_fighter_integer_between(current_meter, 0, maximum_meter) or
+         not hy_fighter_integer_between(delta, -HY_FIGHTER_MAX_METER, HY_FIGHTER_MAX_METER) {
+        yield -1
+    }
+    vary next_meter := current_meter + delta
+    when next_meter < 0 { change next_meter := 0 }
+    when next_meter > maximum_meter { change next_meter := maximum_meter }
+    yield next_meter
+}
+
+export craft hy_fighter_input_buffer_fresh(event_tick, current_tick, buffer_frames) {
+    when not hy_fighter_integer_between(event_tick, 0, 9007199254740991) or
+         not hy_fighter_integer_between(current_tick, 0, 9007199254740991) or
+         not hy_fighter_integer_between(buffer_frames, 1, HY_FIGHTER_MAX_BUFFER_FRAMES) {
+        yield false
+    }
+    when event_tick > current_tick {
+        yield false
+    }
+    yield current_tick - event_tick <= buffer_frames
+}
+
+export craft hy_fighter_stage_clamp(position, stage_left, stage_right, fighter_half_width) {
+    when not hy_fighter_integer_between(position, -1048576, 1048576) or
+         not hy_fighter_integer_between(stage_left, -1048576, 1048576) or
+         not hy_fighter_integer_between(stage_right, -1048576, 1048576) or
+         not hy_fighter_integer_between(fighter_half_width, 0, 4096) or
+         stage_right - stage_left < fighter_half_width * 2 {
+        yield nothing
+    }
+    when position < stage_left + fighter_half_width {
+        yield stage_left + fighter_half_width
+    }
+    when position > stage_right - fighter_half_width {
+        yield stage_right - fighter_half_width
+    }
+    yield position
+}
+
+export craft hy_fighter_round_outcome(first_hp, second_hp, timer_frames) {
+    when not hy_fighter_integer_between(first_hp, 0, HY_FIGHTER_MAX_HEALTH) or
+         not hy_fighter_integer_between(second_hp, 0, HY_FIGHTER_MAX_HEALTH) or
+         not hy_fighter_integer_between(timer_frames, 0, 36000) {
+        yield "invalid"
+    }
+    when first_hp == 0 and second_hp == 0 {
+        yield "draw"
+    }
+    when first_hp == 0 { yield "second_wins" }
+    when second_hp == 0 { yield "first_wins" }
+    when timer_frames == 0 {
+        when first_hp > second_hp { yield "first_wins" }
+        when second_hp > first_hp { yield "second_wins" }
+        yield "draw"
+    }
+    yield "continue"
+}

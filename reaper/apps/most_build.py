@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .common import ApplicationInputError, require_integer, require_object, require_text
+from .application_input import ApplicationInputError, require_integer, require_object, require_text
 
 _SHA256 = re.compile(r"^[0-9a-fA-F]{64}$")
 

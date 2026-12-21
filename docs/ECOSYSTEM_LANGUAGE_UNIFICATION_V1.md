@@ -105,6 +105,10 @@ Use `std.records.rift` for typed task, memo and alert records, and `std.workspac
 
 Preserve schema versions, optimistic revision checks, terminal lifecycle rules and snapshot recovery behavior. Local persistence is not cloud synchronization. Clock-based notification projection must remain separate from delivery or scheduling until an explicit host adapter exists.
 
+### 4.8 SAM — neural events and memory records
+
+Use `std.neuro` for bounded neural-event envelopes and typed memory-record validation. The first Reaper adapter checks record shape, bounded scores and deterministic weighted aggregation. SAM retains ownership of its Go orchestrator, Python cognitive engine, native C memory layer, Lua support and persistence contracts. Passing a Reaper record check does not execute, train or reproduce the SAM cognitive runtime.
+
 ## 5. Shared types and effects
 
 The shared vocabulary in the machine-readable map is the compatibility boundary, not a demand that every product use the same internal representation.
