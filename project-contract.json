@@ -24,6 +24,20 @@
   },
   "capabilities": [
     {
+      "id": "games.reaper-retro.v1",
+      "status": "partial",
+      "summary": "Native C17 CHIP-8 interpreter behind a versioned reaper-retro-c/v1 ABI, a Tkinter Retro Studio workbench, bounded ROM loading and CPU/debug inspection. Game Boy, NES, SNES, Sega, Atari and arcade cores, host audio output, save states and gamepad discovery remain planned.",
+      "evidence": [
+        "include/reaper/retro.h",
+        "src/retro_chip8.c",
+        "reaper/retro.py",
+        "reaper/retro_studio.py",
+        "tests/test_retro_chip8.c",
+        "tests/test_retro_host.py",
+        "docs/REAPER_RETRO_V1.md"
+      ]
+    },
+    {
       "id": "processor.control-plane.v1",
       "status": "implemented",
       "summary": "Executable Reaper processor-control contracts plus a native C17 control library for topology, scheduling policy, affinity, core/thread lifecycle, verification evidence, revision admission, bounded debug capture and capability-gated platform callbacks. It does not supply the platform-specific privileged driver or complete language compiler parity.",
@@ -403,31 +417,6 @@
       ]
     },
     {
-      "id": "audio.loudness-report-consumer.v1",
-      "status": "partial",
-      "summary": "Reaper reference-runtime module validates Pytyliki's versioned EBU R128 report and creates an analysis-only target-gain estimate; native compiler/VM parity and true-peak safety are not claimed.",
-      "evidence": [
-        "stdlib/audio_loudness.rpr",
-        "examples/audio_loudness_policy.rpr",
-        "schemas/pytyliki.audio-loudness.v1.schema.json",
-        "docs/AUDIO_LOUDNESS_INTEROP_V1.md",
-        ".github/workflows/audio-loudness-policy.yml"
-      ]
-    },
-    {
-      "id": "music.genre-descriptor.v1",
-      "status": "partial",
-      "summary": "Native C17 descriptor frontend parses bounded genre declarations and validates tempo, meter, groove, energy, texture, role and seed contracts; deterministic blending and descriptor distance are implemented. General AST/runtime integration, musical event compilation, MIDI export and DSP rendering remain incomplete.",
-      "evidence": [
-        "include/reaper/music_genre.h",
-        "src/music_genre.c",
-        "tests/test_music_genre.c",
-        "docs/MUSIC_GENRE_LANGUAGE_V1.md",
-        "examples/music/neo_dipset.genre.rpr",
-        "schemas/music-genre-profile.v1.schema.json"
-      ]
-    },
-    {
       "id": "repository-os.semantic-ontology.v1",
       "status": "partial",
       "summary": "Reaper-native Repository OS ontology and policy contract with executable validation for evidence-backed contracts/history, architecture and package dependency graphs, KnowledgeIR, PlanIR, package repository metadata, artifact provenance references, snapshot ancestry, lifecycle transitions and gated auto-promotion; persistent inventory, cryptographic verification, package/recovery services and provider adapters remain peer/runtime work.",
@@ -594,28 +583,6 @@
       ]
     },
     {
-      "id": "pytyliki.audio-loudness.v1",
-      "format": "Versioned JSON report with milli-LUFS values, explicit validity flags and integrated gate counts",
-      "direction": "consumes",
-      "status": "partial",
-      "evidence": [
-        "stdlib/audio_loudness.rpr",
-        "examples/audio_loudness_policy.rpr",
-        "schemas/pytyliki.audio-loudness.v1.schema.json",
-        "docs/AUDIO_LOUDNESS_INTEROP_V1.md"
-      ]
-    },
-    {
-      "id": "reaper.music-genre-descriptor.v1",
-      "format": "Bounded Reaper genre declaration and versioned native C API",
-      "direction": "provides",
-      "status": "partial",
-      "evidence": [
-        "include/reaper/music_genre.h",
-        "docs/MUSIC_GENRE_LANGUAGE_V1.md"
-      ]
-    },
-    {
       "id": "reaper.repository-os.v1",
       "format": "Versioned repository ontology, KnowledgeIR, PlanIR and explicit .rpr policy-validation records",
       "direction": "provides",
@@ -675,14 +642,6 @@
       "status": "optional",
       "opt_in": true,
       "summary": "Validates Pytyliki's versioned 51-symbol kernel manifest against Reaper's canonical typed catalog and prepares bounded call plans; direct C ABI dispatch remains a separate integration step."
-    },
-    {
-      "project": "pytyliki",
-      "interface": "pytyliki.audio-loudness.v1",
-      "mode": "json-file",
-      "status": "optional",
-      "opt_in": true,
-      "summary": "Consumes a caller-selected Pytyliki EBU R128 JSON report. Reaper validates the report and returns a gain estimate without modifying audio."
     }
   ],
   "safety_boundaries": [
@@ -706,7 +665,6 @@
     "Bounded vertical self-composition for deterministic compiler and data-flow transformation pipelines.",
     "Stable architecture concept IDs, layer metadata and bounded dependency graph validation.",
     "Explicit stdlib/system.rpr APIs for bounded system operations, revision guards, local telemetry and reversible migration preflight.",
-    "Native genre descriptor HIR seed with deterministic validation, blending, metric distance and role contracts.",
     "Versioned governance-domain framework APIs built on explicit authority, provenance, result, source-span and effect/capability contracts.",
     "language.stream-processing.proposal.v1: Reaper Stream Processing v1: proposed flow syntax, ten-stage symbolic registry and `reaper.stream-flow.v1` source graph; specified only, not part of Semantic Core v1 grammar."
   ]

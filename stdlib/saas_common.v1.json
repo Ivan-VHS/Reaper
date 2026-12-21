@@ -1,0 +1,62 @@
+{
+  "schema": "reaper.saas-common-library/v1",
+  "version": "1.0.0",
+  "module": "stdlib/saas_common.rpr",
+  "language": "reaper",
+  "source_contract": "reaper.semantic-core/v1",
+  "purpose": "deterministic SaaS domain helpers",
+  "runtime_profiles": {
+    "reference_treewalk": "implemented",
+    "bytecode_vm": "implemented",
+    "native_c17": "unsupported_by_current_runtime_subset"
+  },
+  "host_capabilities": [],
+  "effects": ["local_value_construction", "explicit_in_memory_map_mutation"],
+  "groups": [
+    {
+      "id": "validation_sanitization",
+      "range": "01-08",
+      "exports": ["normalize_email", "is_valid_slug", "sanitize_text", "is_strong_password", "validate_required_fields", "clamp_number", "normalize_phone", "is_valid_uuid_shape"]
+    },
+    {
+      "id": "authorization_sessions_tenancy",
+      "range": "09-16",
+      "exports": ["has_permission", "require_tenant_access", "is_session_active", "build_session_record", "mask_api_key", "is_ip_allowed", "merge_user_permissions", "can_impersonate"]
+    },
+    {
+      "id": "billing_quotas_pricing",
+      "range": "17-25",
+      "exports": ["calculate_prorated_amount", "apply_discount_cents", "calculate_tax_cents", "calculate_invoice_totals", "is_subscription_billable", "check_quota_usage", "calculate_seat_upgrade_cost", "split_revenue_share", "format_currency_cents"]
+    },
+    {
+      "id": "rate_limits_retries_queues",
+      "range": "26-32",
+      "exports": ["check_rate_limit", "compute_backoff_ms", "should_retry_status", "enqueue_job", "dequeue_next_job", "mark_job_failed", "deduplicate_events"]
+    },
+    {
+      "id": "pagination_search_projection",
+      "range": "33-39",
+      "exports": ["paginate_items", "build_cursor_page", "filter_active_records", "search_records_by_query", "count_records_by_status", "pick_public_fields", "sort_records_by_field"]
+    },
+    {
+      "id": "feature_flags_configuration_experiments",
+      "range": "40-44",
+      "exports": ["is_feature_enabled", "assign_experiment_bucket", "merge_tenant_config", "get_config_int", "is_maintenance_active"]
+    },
+    {
+      "id": "audit_webhooks_telemetry",
+      "range": "45-50",
+      "exports": ["build_audit_entry", "format_audit_summary", "build_webhook_envelope", "filter_webhook_subscriptions", "compute_sla_bps", "summarize_tenant_health"]
+    }
+  ],
+  "security_contract": {
+    "no_ambient_io": true,
+    "no_ambient_network": true,
+    "no_ambient_clock": true,
+    "no_crypto_implementation": true,
+    "sanitize_text_is_contextual_html_escape_only": true,
+    "empty_ip_allowlist_policy": "allow_all",
+    "tenant_feature_allowlists": "restrictive",
+    "queue_and_rate_limit_state": "caller_owned_in_memory_values"
+  }
+}
