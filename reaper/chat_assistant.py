@@ -138,10 +138,10 @@ class ReaperChatAssistant:
         except (OSError, RVoidError):
             self.rvoid = RVoidCodeRuntime.bootstrap()
 
-    def train_project(self, root: str):
+    def train_project(self, root: str, *, output_path: str | None = None):
         """Learn from an explicitly selected local project and persist RVoid weights."""
         report = self.rvoid.train_directory(root, append=True)
-        path = self.rvoid.save()
+        path = self.rvoid.save(output_path)
         return report, path, self.rvoid.info()
 
     def capabilities(self) -> tuple[str, ...]:
