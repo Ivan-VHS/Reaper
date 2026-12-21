@@ -27,7 +27,7 @@ The `::` composition operator and the `.rpr` source profile remain central langu
 
 - **Reaper owns** the language grammar, type system, standard library, IR, diagnostics, compiler, debugger protocols and language package formats.
 - **Pytyliki owns** live host characterization. Reaper may consume a validated `hardware-profile.v1` as optional compilation input; it must not duplicate processor probing or benchmark collection.
-- **Duck owns** kernel and OS policy. Reaper owns the Duck target backend and DABI64 code-generation contract, but not the kernel implementation.
+- **DAK owns** kernel and OS policy. Reaper owns the DAK target backend and DABI64 code-generation contract, but not the kernel implementation.
 - **VentuSample owns** DSP and audio runtime. Reaper may provide an expression or automation language integration; it must not grow a second audio engine.
 - **Ynifed owns** decision/archive semantics and domain query meaning. Reaper may compile its declared language profile, but Ynifed-specific business rules stay in Ynifed.
 
@@ -56,3 +56,8 @@ Backends are capability-driven. A target advertises ABI and instruction features
 - Documentation examples are compile-and-run conformance tests.
 
 This document defines the target architecture, not a claim that all paths already conform.
+
+
+## Ivan-VHS portfolio architecture
+
+This repository follows the [Ivan-VHS System Architecture v1](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_SYSTEM_ARCHITECTURE_V1.md). Its local layer and ownership map is recorded in [docs/REAPER_ARCHITECTURE_PROFILE_V1.md](docs/REAPER_ARCHITECTURE_PROFILE_V1.md), with the machine-readable profile at [.vhs/repository-architecture.v1.json](.vhs/repository-architecture.v1.json). These are architecture and path maps, not claims that every planned capability is already implemented.

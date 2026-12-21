@@ -2,6 +2,9 @@
 
 **Normative specification:** [Reaper Language Canon v1](docs/LANGUAGE_CANON.md)  
 **Machine-readable contract:** [language/language-canon.v1.json](language/language-canon.v1.json)
+**Evolution capability profile:** [Reaper Evolution Profile v1](docs/REAPER_EVOLUTION_PROFILE_V1.md) · [machine-readable inventory](reaper/evolution_profile.v1.json)
+
+Inspect the versioned capability map with `python -m reaper --language-capabilities`; search a capability or Russian trait with `python -m reaper --language-capability QUERY`. Each entry states its maturity, implementation mechanism, evidence and scope limit.
 
 Reaper is one language with one semantic core. The canonical source extension is `.rpr`; the canonical flow operator is `::`. The Russian МОСТ layer supplies exact aliases for the same Reaper tokens and does not create a second grammar.
 
@@ -10,8 +13,12 @@ Reaper is one language with one semantic core. The canonical source extension is
 | Syntax | Meaning |
 |---|---|
 | `craft name(args) { ... }` | function |
+| `happy craft name(args) { ... }` | function with a truthy-result contract |
+| `superhappy craft name(args) { ... }` | function with an exact-true result contract |
 | `make name := value` | immutable binding |
+| `make name: u32 := value` | immutable fixed-width integer binding (checked) |
 | `vary name := value` | mutable binding |
+| `vary name: i16 := value` | mutable fixed-width integer binding (checked) |
 | `change name := value` | reassignment |
 | `yield value` | function result |
 | `emit value` | explicit console output |
@@ -34,11 +41,31 @@ From lowest to highest: `::`, `or`, `and`, comparisons, `++`, `+ -`, `* / // %`,
 
 `|>` and `~>` are not pipeline aliases. `->` is not a pipeline operator. C17 lexer/parser recognition of additional spellings does not make those spellings part of the reference language.
 
+## Dual-anchor Prism runtime v1
+
+The reference runtime exposes the bounded two-anchor Prism API through ordinary
+built-ins: `osnova(...)`, `vtoraya(...)`, `prism(...)`, `saturate(...)`,
+`project_slice(...)`, `refract(...)`, `synthesize(...)`, `guard_step(...)`, and the binding,
+composition, inspection and rollback helpers. Both anchors are mandatory;
+secondary capabilities are explicit Reaper callables. The API is available
+through the common interpreter call path for tree-walk and VM execution. This
+does not add Prism grammar productions or imply native `.rpr` compiler
+lowering. See [Prism Dual-Anchor Runtime v1](docs/PRISM_DUAL_ANCHOR_RUNTIME_V1.md)
+and [the executable example](examples/prism_dual_anchor.rpr).
+
 ## Backend structural markers — specified
 
 The design contract defines three context-sensitive backend markers: `-` binds a function declaration to a backend target, `:` introduces a typed aggregate/cluster, and `--` prefixes a class-composition stack. Their exact contracts are in [Backend Structural Markers v1](docs/BACKEND_STRUCTURAL_MARKERS_V1.md).
 
 **These forms are design-only and are not accepted by the current parser.** Existing subtraction, type annotations, map separators, collection literals and `::` flow semantics remain unchanged until a versioned grammar and backend conformance release promotes the feature.
+
+
+## Semantic declaration modifiers — specified
+
+Reaper's modifier proposal defines two composable families: **Sanctity** (purity, determinism, capabilities, ABI and verification contracts) and **Departure** (single-use calls, async tasks, cancellation, ownership transfer, rollback, disposal and scope teardown). Canonical spellings include `holy`, `sacred`, `godly`, `journey`, `retreat`, `migration` and `taking_leave`.
+
+The modifier syntax and all 40 contracts are specified in [Semantic Declaration Modifiers v1](docs/REAPER_SEMANTIC_MODIFIERS_V1.md). **This is a design contract only:** current `.rpr` source does not yet accept modifier prefixes, and class declarations remain a separate implementation milestone.
+
 
 ## МОСТ
 
@@ -94,3 +121,20 @@ Canonical Reaper source uses lower-case English ASCII keywords and ASCII identif
 The Ivan-VHS repositories share **one canonical Reaper grammar** for new general-purpose logic and orchestration. Domain capabilities are exposed through typed, versioned adapters rather than promoted to new keywords. The first eight-repository inventory and its maturity labels are in [Cross-Repository Language Unification v1](docs/ECOSYSTEM_LANGUAGE_UNIFICATION_V1.md) and [the machine-readable domain map](language/ecosystem-domain-map.v1.json).
 
 The `std.*` names in that map are contract identifiers, not a claim that all namespaces can already be imported. Current executable slices remain limited to the implementations and ABI bridges explicitly marked implemented or partial. OPL/OPLAG, YNI/YNF and RIFT keep their owner-specific formats; Reaper adapters normalize their data into canonical Reaper types and IR.
+
+## Language Platform v2
+
+The additive Language Platform v2 integration connects the lexer/parser, typed declaration
+metadata, type analysis, transitive effect checks, typed-AST interchange and policy-driven
+workspace runtime. It retains the current .rpr grammar profile and treats new type/effect
+forms as supported only where parser and conformance fixtures exist. See
+[Reaper Language Platform v2](docs/REAPER_LANGUAGE_PLATFORM_V2.md), the
+[core-v2 EBNF](language/syntax.core-v2.ebnf) and the
+[Typed AST v2 schema](language/typed_ast.v2.schema.json).
+
+The bootstrap API is available through:
+
+    python -m reaper.platform_v2 check path/to/program.rpr
+    python -m reaper.platform_v2 run path/to/program.rpr
+    python -m reaper.platform_v2 project-check path/to/project
+
