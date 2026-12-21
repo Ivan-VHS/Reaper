@@ -1,0 +1,83 @@
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from tools.compile_web_app import compile_plan
+from tools.generate_web_host import generate
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class WebPackageTests(unittest.TestCase):
+    def test_reaper_source_compiles_to_the_browser_plan(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="reaper-web-") as temporary:
+            output_dir = Path(temporary)
+            generate(output_dir)
+            plan_path = compile_plan(
+                ROOT / "examples" / "web_browser_conformance.rpr",
+                "compiled_plan",
+                output_dir,
+            )
+
+            plan_bytes = plan_path.read_bytes()
+            plan = json.loads(plan_bytes.decode("utf-8"))
+            self.assertEqual(plan[0], "reaper.web.render-plan.v1")
+            self.assertEqual(plan[1], "browser.conformance")
+
+            instructions = plan[2]
+            opcodes = [instruction[0] for instruction in instructions]
+            self.assertIn("create_node", opcodes)
+            self.assertIn("set_property", opcodes)
+            self.assertIn("set_style", opcodes)
+            self.assertIn("bind_event", opcodes)
+            self.assertIn("append_child", opcodes)
+            self.assertIn("bind_signal", opcodes)
+            self.assertIn("register_route", opcodes)
+
+            handlers = [
+                instruction[3]
+                for instruction in instructions
+                if instruction[0] == "bind_event"
+            ]
+            self.assertEqual(handlers, ["run_action", "search_changed"])
+
+            manifest = json.loads(
+                (output_dir / "reaper_web_package.v1.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(manifest["render_plan"]["application_id"], "browser.conformance")
+            self.assertEqual(
+                manifest["render_plan"]["sha256"],
+                hashlib.sha256(plan_bytes).hexdigest(),
+            )
+            self.assertFalse(manifest["render_plan"]["native_aot"])
+            self.assertIn("host", manifest)
+            self.assertIn("styles", manifest)
+
+    def test_generated_browser_package_uses_runtime_sources_only(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="reaper-web-host-") as temporary:
+            output_dir = Path(temporary)
+            manifest = generate(output_dir)
+
+            self.assertTrue((output_dir / "index.html").is_file())
+            self.assertTrue((output_dir / "reaper_web_host.js").is_file())
+            self.assertTrue((output_dir / "reaper_web_host.css").is_file())
+            self.assertEqual(manifest["render_plan_schema"], "reaper.web.render-plan.v1")
+
+            host = (output_dir / "reaper_web_host.js").read_text(encoding="utf-8")
+            self.assertIn("createElement", host)
+            self.assertIn("textContent", host)
+            self.assertNotIn("innerHTML", host)
+            self.assertNotIn("eval(", host)
+
+            index = (output_dir / "index.html").read_text(encoding="utf-8")
+            self.assertIn("reaper_web_host.js", index)
+            self.assertIn("reaper_web_host.css", index)
+
+
+if __name__ == "__main__":
+    unittest.main()
