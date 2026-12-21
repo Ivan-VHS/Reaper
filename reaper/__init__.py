@@ -47,27 +47,13 @@ from .result import (
 )
 from .evolution import EvolutionEngine, EvolutionReport
 from .clife import (
-    AwakeningBranch,
-    CLifeError,
-    FaultEvent,
-    FaultType,
-    RuntimeState,
-    Snapshot as CLifeSnapshot,
-    branch_awakening,
-    handle_fault,
-    load_snapshot,
-    restore_snapshot,
-    save_snapshot,
-    transition_steps,
-)
-from .transactions import (
-    RuntimeTransaction,
-    Snapshot,
-    TransactionConflict,
-    TransactionError,
-    TransactionLimitError,
+    CLifeError, ClifeError, Snapshot, RuntimeState, FaultEvent, FaultType,
+    AwakeningBranch, save_snapshot, load_snapshot, restore_snapshot,
+    branch_awakening, handle_fault, transition_steps,
 )
 from .runtime import Interpreter, run
+from .neuro456 import Neuro456, Neuro456Error
+from .system_functions import OverrideAuthority, ReaperSystemFunctions, SystemFunctionError
 from .ir import CanonicalIR, IRVerificationError, SourceMapEntry, lower as lower_to_ir
 from .source import LineIndex, SourceSpan, Span, format_source_diagnostic
 from .semantic_ir import (
@@ -92,6 +78,7 @@ from .vhs_ir_v2 import (
     execute_module as execute_vhs_ir_module,
     verify_module as verify_vhs_ir_module,
 )
+from .vm import BytecodeProgram, VirtualMachine, assemble as assemble_bytecode
 from .modules import ModuleCycleError, ModuleError, ModuleLoader
 from .memory import HeapLimitError, MemoryManager, RegionError
 from .resources import ResourceHandle, ResourceManager
@@ -105,16 +92,24 @@ from .token_catalog import (
 )
 from .thesis import ThesisLedger, ThesisLedgerError
 from .embedded import (
-    EmbeddedTarget,
-    embedded_build_plan,
-    embedded_inspect,
-    embedded_profile,
-    embedded_targets,
-    embedded_toolchain,
+    EmbeddedTarget, embedded_targets, embedded_profile, embedded_toolchain,
+    embedded_inspect, embedded_build_plan,
+)
+from .functionalitet import (
+    FUNCTIONALITET_SCHEMA, FunctionalitetError, FunctionalitetKind,
+    FunctionalitetRegistry, FunctionalitetSpec, build_functionalitet,
+    functionalitet_kinds, normalize_functionalitet_kind,
 )
 from .syntax_profiles import (
     SyntaxProfile, SyntaxProfileError, available_syntax_profiles,
     get_syntax_profile, register_syntax_profile, resolve_syntax_profile,
+)
+from .source_extensions import (
+    CompositionArtifact, EssenceRule, SourceExtensionError,
+    assign_two_letter_by_essence, compose_extension_codes,
+    get_composition_extension, get_extension_pairs, get_two_letter_ext,
+    infer_two_letter_by_essence, merge_reaper_sources,
+    sum_two_exts_into_four, tag_reaper_source_file,
 )
 
 __version__ = "0.1.0"
@@ -126,6 +121,9 @@ __all__ = [
     "result_and_then", "result_recover", "request_context", "context_get",
     "context_with", "context_to_map", "RuntimeTransaction", "Snapshot", "TransactionConflict", "TransactionError", "TransactionLimitError", "EvolutionEngine", "EvolutionReport",
     "ThesisLedger", "ThesisLedgerError",
+    "CLifeError", "ClifeError", "FaultType", "AwakeningBranch", "RuntimeState",
+    "FaultEvent", "save_snapshot", "load_snapshot", "restore_snapshot",
+    "branch_awakening", "handle_fault", "transition_steps",
     "accumulate", "aggregate", "amplify", "cartesianize", "combine", "compute",
     "compound", "convolve", "couple", "cross_multiply", "expand", "exponentiate",
     "factor", "fuse", "multiply", "pair", "product", "scale",
@@ -134,6 +132,7 @@ __all__ = [
     "combination_count", "percent_of", "plan_gift",
     "compose", "concat", "concat_text", "merge_mappings", "pipe",
     "Interpreter", "LexError", "ParseError", "ReaperError", "ReaperRuntimeError",
+    "Neuro456", "Neuro456Error", "OverrideAuthority", "ReaperSystemFunctions", "SystemFunctionError",
     "decompose_sequence", "distribute_weighted", "divide_fraction",
     "euclidean_divmod", "factor_pairs", "recombine", "run", "split_evenly",
     "TOKEN_CATALOG_SIZE", "token_catalog", "token_info", "token_is_reserved",
@@ -151,17 +150,30 @@ __all__ = [
     "VHSIRDiagnostic", "VHSIRExecutionError", "VHSIRExecutionResult",
     "VHSIRVerificationReport", "verify_vhs_ir_module", "execute_vhs_ir_module",
     "ModuleLoader", "MemoryManager", "HeapLimitError", "RegionError",
+    "CompositionArtifact", "EssenceRule", "SourceExtensionError",
+    "assign_two_letter_by_essence", "compose_extension_codes",
+    "get_composition_extension", "get_extension_pairs", "get_two_letter_ext",
+    "infer_two_letter_by_essence", "merge_reaper_sources",
+    "sum_two_exts_into_four", "tag_reaper_source_file",
     "ResourceManager", "ResourceHandle", "CAbiLibrary", "NativeFunction",
     "PytylikiBridge", "FfiError", "RuntimeDebugger", "DebugSnapshot",
     "DebuggerStopped", "EmbeddedTarget", "embedded_targets", "embedded_profile",
     "embedded_toolchain", "embedded_inspect", "embedded_build_plan", "SyntaxProfile",
     "SyntaxProfileError", "available_syntax_profiles", "get_syntax_profile",
     "register_syntax_profile", "resolve_syntax_profile",
+    "QbakaEngine", "QbakaError", "QbakaProposal", "ensure_installed_profiles",
     "CLifeError", "CLifeSnapshot", "FaultType", "AwakeningBranch",
     "FaultEvent", "RuntimeState", "save_snapshot", "load_snapshot",
     "restore_snapshot", "branch_awakening", "handle_fault", "transition_steps",
     "__version__",
 ]
+
+
+_VM_EXPORTS = {
+    "BytecodeProgram": "BytecodeProgram",
+    "VirtualMachine": "VirtualMachine",
+    "assemble_bytecode": "assemble",
+}
 
 
 _GIFT_PLANNER_EXPORTS = {
@@ -175,4 +187,7 @@ def __getattr__(name: str):
     if name in _GIFT_PLANNER_EXPORTS:
         from . import gift_planner
         return getattr(gift_planner, name)
+    if name in _VM_EXPORTS:
+        from . import vm
+        return getattr(vm, _VM_EXPORTS[name])
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
