@@ -1,369 +1,199 @@
-"""Regression tests for Reaper's scholastic reasoning contracts."""
 from __future__ import annotations
 
+import inspect
 import unittest
-
+from reaper.runtime import Interpreter
+from reaper.compiler import _BUILTINS, compile_source
+from reaper.language_service import BUILTINS as LANGUAGE_BUILTINS
 from reaper.scholastic import (
-    Disputation, DisputationStatus, EpistemicStatus, FALLACIES, Objection,
-    Proof, ProofPremise, ProofStep, Proposition, Quality, Quantity, ScholasticError,
-    Syllogism, Term, TermKind, diagnose_fallacies, load_proof_json, logical_square,
-    proof_to_json, validate_proof, parse_formula, evaluate_formula,
-    formula_entails, formula_variables,
+    ScholasticError,
+    parse_formula,
+    scholastic_argument_report,
+    scholastic_assume,
+    scholastic_axiom,
+    scholastic_contradiction,
+    scholastic_context,
+    scholastic_determine,
+    scholastic_explain,
+    scholastic_imp_intro,
+    scholastic_modus_ponens,
+    scholastic_or_elim,
+    scholastic_not_intro,
+    scholastic_objection,
+    scholastic_question,
+    scholastic_reply,
+    scholastic_respondeo,
+    scholastic_sed_contra,
+    scholastic_theorem,
+    scholastic_verify,
 )
 
 
-def term(identifier: str, label: str) -> Term:
-    return Term(identifier, label, f"Declared meaning of {label}", TermKind.CONCEPT)
+class ScholasticFormulaTests(unittest.TestCase):
+    def test_operator_precedence_and_unicode_aliases(self) -> None:
+        formula = parse_formula("P and Q -> not R")
+        self.assertEqual(formula.render(), "((P ∧ Q) → ¬R)")
+        self.assertEqual(parse_formula("P → Q").render(), "(P → Q)")
+        self.assertEqual(parse_formula('"Socrates is mortal"').render(), "Socrates is mortal")
+
+    def test_rejects_incomplete_and_unknown_formula_tokens(self) -> None:
+        for source in ("P ->", "and P", "P @ Q", "(P and Q"):
+            with self.subTest(source=source):
+                with self.assertRaises(ScholasticError):
+                    parse_formula(source)
 
 
-class FormulaTests(unittest.TestCase):
-    def test_modus_ponens_is_entailment(self) -> None:
-        self.assertTrue(formula_entails(["P", "P -> Q"], "Q"))
+class ScholasticProofTests(unittest.TestCase):
+    def test_modus_ponens_produces_verifiable_certificate(self) -> None:
+        context = scholastic_context()
+        context = scholastic_axiom(context, "p", "P")
+        context = scholastic_axiom(context, "p_implies_q", "P -> Q")
+        context = scholastic_modus_ponens(context, "q", "p_implies_q", "p")
 
-    def test_affirming_the_consequent_is_not_entailment(self) -> None:
-        self.assertFalse(formula_entails(["P -> Q", "Q"], "P"))
+        certificate = scholastic_theorem(context, "Modus ponens", "q")
 
-    def test_disjunctive_syllogism_is_entailment(self) -> None:
-        self.assertTrue(formula_entails(["P or Q", "not P"], "Q"))
+        self.assertTrue(scholastic_verify(certificate))
+        self.assertEqual(scholastic_explain(certificate)["formula"], "Q")
+        self.assertEqual(certificate.schema, "reaper.scholastic.proof/v1")
 
-    def test_double_negation_is_entailment(self) -> None:
-        self.assertTrue(formula_entails(["not not P"], "P"))
+    def test_implication_introduction_discharges_used_assumption(self) -> None:
+        context = scholastic_context()
+        context = scholastic_assume(context, "p_assumption", "P")
+        context = scholastic_imp_intro(context, "identity", "p_assumption", "p_assumption")
+        certificate = scholastic_theorem(context, "Identity", "identity")
+        self.assertEqual(certificate.formula.render(), "(P → P)")
+        self.assertTrue(scholastic_verify(certificate))
 
-    def test_conjunction_simplification_is_entailment(self) -> None:
-        self.assertTrue(formula_entails(["P and Q"], "P"))
+    def test_implication_introduction_cannot_discharge_unused_assumption(self) -> None:
+        context = scholastic_assume(scholastic_context(), "p_assumption", "P")
+        context = scholastic_axiom(context, "q_axiom", "Q")
+        with self.assertRaisesRegex(ScholasticError, "used by the consequence"):
+            scholastic_imp_intro(context, "invalid", "p_assumption", "q_axiom")
 
-    def test_tautology_without_premises(self) -> None:
-        self.assertTrue(formula_entails([], "P or not P"))
+    def test_negation_introduction_requires_real_contradiction(self) -> None:
+        context = scholastic_context()
+        context = scholastic_assume(context, "p_assumption", "P")
+        context = scholastic_axiom(context, "not_p_axiom", "not P")
+        context = scholastic_contradiction(context, "clash", "p_assumption", "not_p_axiom")
+        context = scholastic_not_intro(context, "not_p", "p_assumption", "clash")
+        certificate = scholastic_theorem(context, "Negation", "not_p")
+        self.assertEqual(certificate.formula.render(), "¬P")
+        self.assertTrue(scholastic_verify(certificate))
 
-    def test_non_tautology_without_premises(self) -> None:
-        self.assertFalse(formula_entails([], "P"))
+    def test_theorem_rejects_open_assumptions(self) -> None:
+        context = scholastic_assume(scholastic_context(), "open_p", "P")
+        with self.assertRaisesRegex(ScholasticError, "undischarged assumptions"):
+            scholastic_theorem(context, "Not yet a theorem", "open_p")
 
-    def test_operator_precedence(self) -> None:
-        tree = parse_formula("P or Q and R")
-        variables = formula_variables(tree)
-        self.assertEqual(variables, frozenset({"P", "Q", "R"}))
-        self.assertTrue(evaluate_formula(tree, {"P": True, "Q": False, "R": False}))
-        self.assertFalse(evaluate_formula(tree, {"P": False, "Q": True, "R": False}))
+    def test_disjunction_elimination_discharges_both_branches(self) -> None:
+        context = scholastic_context()
+        context = scholastic_axiom(context, "pq", "P or Q")
+        context = scholastic_axiom(context, "p_to_r", "P -> R")
+        context = scholastic_axiom(context, "q_to_r", "Q -> R")
+        context = scholastic_assume(context, "assume_p", "P")
+        context = scholastic_modus_ponens(context, "r_from_p", "p_to_r", "assume_p")
+        context = scholastic_assume(context, "assume_q", "Q")
+        context = scholastic_modus_ponens(context, "r_from_q", "q_to_r", "assume_q")
+        context = scholastic_or_elim(context, "r", "pq", "assume_p", "r_from_p", "assume_q", "r_from_q")
+        certificate = scholastic_theorem(context, "Disjunction elimination", "r")
+        self.assertEqual(certificate.formula.render(), "R")
+        self.assertTrue(scholastic_verify(certificate))
 
-    def test_parentheses_override_precedence(self) -> None:
-        self.assertTrue(formula_entails(["(P or Q) and not P"], "Q"))
+    def test_formula_parser_rejects_excessive_nesting(self) -> None:
+        with self.assertRaisesRegex(ScholasticError, "nesting limit"):
+            parse_formula("not " * 129 + "P")
+    def test_modus_ponens_rejects_mismatched_antecedent(self) -> None:
+        context = scholastic_axiom(scholastic_context(), "imp", "P -> Q")
+        context = scholastic_axiom(context, "r", "R")
+        with self.assertRaisesRegex(ScholasticError, "does not match"):
+            scholastic_modus_ponens(context, "bad", "imp", "r")
 
-    def test_equivalence_is_symmetric(self) -> None:
-        self.assertTrue(formula_entails(["P <-> Q"], "Q -> P"))
+    def test_certificate_digest_detects_tampering(self) -> None:
+        from dataclasses import replace
 
-    def test_unmatched_parenthesis_is_rejected(self) -> None:
-        with self.assertRaises(ScholasticError):
-            parse_formula("(P and Q")
-
-    def test_invalid_formula_character_is_rejected(self) -> None:
-        with self.assertRaises(ScholasticError):
-            parse_formula("P @ Q")
-
-    def test_truth_table_variable_limit_is_enforced(self) -> None:
-        expression = " and ".join(f"P{i}" for i in range(17))
-        with self.assertRaises(ScholasticError):
-            parse_formula(expression)
-
-
-class TermTests(unittest.TestCase):
-    def test_term_rejects_empty_identifier(self) -> None:
-        with self.assertRaises(ScholasticError):
-            term("", "person")
-
-    def test_term_rejects_control_characters(self) -> None:
-        with self.assertRaises(ScholasticError):
-            Term("person", "person", "bad\x00definition")
-
-    def test_term_trims_display_label(self) -> None:
-        self.assertEqual(term("human", " human ").label, "human")
-
-    def test_term_rejects_overlong_definition(self) -> None:
-        with self.assertRaises(ScholasticError):
-            Term("human", "human", "x" * 1001)
-
-
-class PropositionTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.human = term("human", "human")
-        self.mortal = term("mortal", "mortal")
-
-    def make(self, quantity: Quantity, quality: Quality, identifier: str = "p") -> Proposition:
-        return Proposition(identifier, self.human, self.mortal, quantity, quality)
-
-    def test_four_categorical_forms(self) -> None:
-        self.assertEqual(self.make(Quantity.UNIVERSAL, Quality.AFFIRMATIVE).form, "A")
-        self.assertEqual(self.make(Quantity.UNIVERSAL, Quality.NEGATIVE).form, "E")
-        self.assertEqual(self.make(Quantity.PARTICULAR, Quality.AFFIRMATIVE).form, "I")
-        self.assertEqual(self.make(Quantity.PARTICULAR, Quality.NEGATIVE).form, "O")
-
-    def test_conversion_of_e_and_i(self) -> None:
-        for quantity in (Quantity.UNIVERSAL, Quantity.PARTICULAR):
-            original = self.make(quantity, Quality.NEGATIVE if quantity is Quantity.UNIVERSAL
-                                 else Quality.AFFIRMATIVE)
-            converted = original.conversion("converted")
-            self.assertEqual(converted.subject.term_id, original.predicate.term_id)
-            self.assertEqual(converted.predicate.term_id, original.subject.term_id)
-            self.assertEqual(converted.status, EpistemicStatus.DERIVED)
-
-    def test_a_conversion_is_not_allowed_without_limitation(self) -> None:
-        with self.assertRaises(ScholasticError):
-            self.make(Quantity.UNIVERSAL, Quality.AFFIRMATIVE).conversion("bad")
-
-    def test_obversion_changes_quality_and_complements_predicate(self) -> None:
-        original = self.make(Quantity.UNIVERSAL, Quality.AFFIRMATIVE)
-        obverse = original.obvert("obverse")
-        self.assertEqual(obverse.quality, Quality.NEGATIVE)
-        self.assertEqual(obverse.predicate.term_id, "not:mortal")
-        self.assertEqual(obverse.quantity, original.quantity)
-
-    def test_logical_square(self) -> None:
-        proposition = self.make(Quantity.UNIVERSAL, Quality.AFFIRMATIVE)
-        self.assertEqual(logical_square(proposition)["contradictory"], "O")
-        self.assertEqual(logical_square(proposition)["contrary"], "E")
-
-    def test_self_predication_is_rejected(self) -> None:
-        with self.assertRaises(ScholasticError):
-            Proposition("bad", self.human, self.human, Quantity.UNIVERSAL, Quality.AFFIRMATIVE)
+        context = scholastic_axiom(scholastic_context(), "p", "P")
+        certificate = scholastic_theorem(context, "P", "p")
+        changed = replace(certificate, theorem="Changed title")
+        self.assertTrue(scholastic_verify(certificate))
+        self.assertFalse(scholastic_verify(changed))
 
 
-class ProofTests(unittest.TestCase):
-    def valid_proof(self) -> Proof:
-        return Proof(
-            proof_id="proof.mortality",
-            title="A small valid inference",
-            premises=(
-                ProofPremise("p1", "Every human is mortal", EpistemicStatus.DEFINITION,
-                             expression="H -> M"),
-                ProofPremise("p2", "Socrates is human", EpistemicStatus.OBSERVED,
-                             "sample://soc", "S"),
-                ProofPremise("p3", "If Socrates is human then Socrates is mortal",
-                             EpistemicStatus.AXIOM, expression="S -> M"),
-            ),
-            steps=(
-                ProofStep("s1", "modus_ponens", ("p2", "p3"), "c1",
-                          "Socrates is mortal", "Apply the conditional.", "M"),
-            ),
-            target_id="c1",
-            target_statement="Socrates is mortal",
+class ScholasticDisputationTests(unittest.TestCase):
+    def test_complete_question_objection_response_and_determination(self) -> None:
+        context = scholastic_axiom(scholastic_context(), "p", "P")
+        certificate = scholastic_theorem(context, "Thesis", "p")
+
+        question = scholastic_question("Is the thesis established?", "P")
+        question = scholastic_objection(question, "objection-1", "An objection is raised.")
+        question = scholastic_sed_contra(question, "counterpoint-1", "A contrary authority is cited.")
+        question = scholastic_respondeo(question, "The central response resolves the distinction.")
+        question = scholastic_reply(question, "objection-1", "The objection is answered.")
+        question = scholastic_determine(question, certificate)
+
+        report = scholastic_argument_report(question)
+        self.assertEqual(report["status"], "determined")
+        self.assertEqual(report["thesis"], "P")
+        self.assertEqual(len(report["replies"]), 1)
+
+    def test_determined_question_is_immutable(self) -> None:
+        certificate = scholastic_theorem(
+            scholastic_axiom(scholastic_context(), "p", "P"), "Thesis", "p"
         )
-
-    def test_valid_proof_is_complete(self) -> None:
-        report = validate_proof(self.valid_proof())
-        self.assertTrue(report.valid)
-        self.assertTrue(report.complete)
-        self.assertTrue(report.supported)
-        self.assertTrue(report.established)
-        self.assertEqual(report.conclusion_id, "c1")
-
-    def test_false_conclusion_is_rejected_by_truth_table(self) -> None:
-        proof = Proof(
-            "proof.invalid.logic", "Invalid inference",
-            (
-                ProofPremise("conditional", "If P then Q", EpistemicStatus.AXIOM,
-                             expression="P -> Q"),
-                ProofPremise("consequent", "Q", EpistemicStatus.AXIOM,
-                             expression="Q"),
-            ),
-            (
-                ProofStep("s1", "modus_ponens", ("conditional", "consequent"),
-                          "conclusion", "P", conclusion_expression="P"),
-            ),
-            "conclusion", "P",
-        )
-        report = validate_proof(proof)
-        self.assertFalse(report.valid)
-        self.assertTrue(any("not entailed" in error for error in report.errors))
-
-    def test_missing_symbolic_expression_is_not_claimed_as_formal_proof(self) -> None:
-        proof = Proof(
-            "proof.unchecked", "No formula annotations",
-            (ProofPremise("p", "P", EpistemicStatus.AXIOM),),
-            (ProofStep("s", "double_negation", ("p",), "q", "P"),),
-            "q", "P",
-        )
-        report = validate_proof(proof)
-        self.assertTrue(report.valid)
-        self.assertFalse(report.supported)
-        self.assertTrue(any("formal entailment was not checked" in item
-                            for item in report.warnings))
-
-    def test_unknown_premise_blocks_step(self) -> None:
-        proof = Proof(
-            "proof.bad", "Forward reference",
-            (ProofPremise("p", "P", EpistemicStatus.AXIOM),),
-            (ProofStep("s", "modus_ponens", ("p", "later"), "c", "Q"),),
-            "c", "Q",
-        )
-        report = validate_proof(proof)
-        self.assertFalse(report.valid)
-        self.assertTrue(any("later" in error for error in report.errors))
-
-    def test_unsupported_premise_never_establishes_target(self) -> None:
-        proof = Proof(
-            "proof.assumed", "Assumed starting point",
-            (ProofPremise("p", "P", EpistemicStatus.ASSUMED),),
-            (ProofStep("s", "double_negation", ("p",), "q", "P"),),
-            "q", "P",
-        )
-        report = validate_proof(proof)
-        self.assertTrue(report.valid)
-        self.assertFalse(report.established)
-        self.assertTrue(report.warnings)
-
-    def test_rule_arity_is_checked(self) -> None:
-        proof = Proof(
-            "proof.arity", "Wrong arity",
-            (ProofPremise("p", "P", EpistemicStatus.AXIOM),),
-            (ProofStep("s", "modus_ponens", ("p",), "q", "Q"),),
-            "q", "Q",
-        )
-        self.assertFalse(validate_proof(proof).valid)
-
-    def test_duplicate_conclusion_is_rejected(self) -> None:
-        proof = Proof(
-            "proof.duplicate", "Duplicate id",
-            (ProofPremise("p", "P", EpistemicStatus.AXIOM),),
-            (ProofStep("s", "double_negation", ("p",), "p", "P"),),
-            "p", "P",
-        )
-        self.assertFalse(validate_proof(proof).valid)
-
-    def test_json_round_trip(self) -> None:
-        proof = self.valid_proof()
-        encoded = proof_to_json(proof, validate_proof(proof))
-        decoded = load_proof_json(encoded)
-        self.assertEqual(decoded, proof)
-        self.assertEqual(validate_proof(decoded).to_dict(),
-                         validate_proof(proof).to_dict())
-
-    def test_unknown_json_schema_is_rejected(self) -> None:
-        with self.assertRaises(ScholasticError):
-            load_proof_json('{"schema":"v0","proof":{}}')
-
-    def test_malformed_json_is_rejected(self) -> None:
-        with self.assertRaises(ScholasticError):
-            load_proof_json("{not-json")
+        question = scholastic_question("Question", "P")
+        question = scholastic_respondeo(question, "Response.")
+        question = scholastic_determine(question, certificate)
+        with self.assertRaisesRegex(ScholasticError, "cannot be changed"):
+            scholastic_objection(question, "late-objection", "Too late.")
+    def test_determination_rejects_unanswered_objections(self) -> None:
+        context = scholastic_axiom(scholastic_context(), "p", "P")
+        certificate = scholastic_theorem(context, "Thesis", "p")
+        question = scholastic_question("Question", "P")
+        question = scholastic_objection(question, "objection-1", "Unanswered.")
+        question = scholastic_respondeo(question, "Response.")
+        with self.assertRaisesRegex(ScholasticError, "every objection"):
+            scholastic_determine(question, certificate)
 
 
-class SyllogismTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.human = term("human", "human")
-        self.mortal = term("mortal", "mortal")
-        self.socrates = term("socrates", "Socrates")
+class ScholasticRuntimeIntegrationTests(unittest.TestCase):
+    SOURCE = """\
+make ctx0 := scholastic_context()
+make ctx1 := scholastic_axiom(ctx0, "p", "P")
+make ctx2 := scholastic_axiom(ctx1, "p_implies_q", "P -> Q")
+make ctx3 := scholastic_modus_ponens(ctx2, "q", "p_implies_q", "p")
+make certificate := scholastic_theorem(ctx3, "Q follows from P", "q")
+emit scholastic_verify(certificate)
+emit scholastic_normalize("Q")
+"""
 
-    def proposition(self, identifier: str, subject: Term, predicate: Term,
-                    form: str) -> Proposition:
-        values = {
-            "A": (Quantity.UNIVERSAL, Quality.AFFIRMATIVE),
-            "E": (Quantity.UNIVERSAL, Quality.NEGATIVE),
-            "I": (Quantity.PARTICULAR, Quality.AFFIRMATIVE),
-            "O": (Quantity.PARTICULAR, Quality.NEGATIVE),
-        }
-        quantity, quality = values[form]
-        return Proposition(identifier, subject, predicate, quantity, quality,
-                            EpistemicStatus.DEFINITION)
+    EXPECTED = {
+        "scholastic_normalize", "scholastic_context", "scholastic_assume",
+        "scholastic_axiom", "scholastic_truth", "scholastic_modus_ponens",
+        "scholastic_and_intro", "scholastic_and_left", "scholastic_and_right",
+        "scholastic_or_left", "scholastic_or_right", "scholastic_or_elim",
+        "scholastic_imp_intro", "scholastic_contradiction", "scholastic_not_intro",
+        "scholastic_ex_falso", "scholastic_iff_intro", "scholastic_iff_left",
+        "scholastic_iff_right", "scholastic_theorem", "scholastic_verify",
+        "scholastic_explain", "scholastic_steps", "scholastic_question",
+        "scholastic_objection", "scholastic_sed_contra", "scholastic_respondeo",
+        "scholastic_reply", "scholastic_determine", "scholastic_argument_report",
+    }
 
-    def test_barbara_mood_is_valid(self) -> None:
-        syllogism = Syllogism(
-            "barbara", "AAA", 1,
-            self.proposition("major", self.human, self.mortal, "A"),
-            self.proposition("minor", self.socrates, self.human, "A"),
-            self.proposition("conclusion", self.socrates, self.mortal, "A"),
-        )
-        valid, errors = syllogism.validate()
-        self.assertTrue(valid, errors)
+    def test_runtime_registers_the_scholastic_surface(self) -> None:
+        source = inspect.getsource(Interpreter._install_builtins)
+        for name in self.EXPECTED:
+            with self.subTest(name=name):
+                self.assertIn('register("' + name + '"', source)
 
-    def test_malformed_mood_is_rejected_without_crashing(self) -> None:
-        syllogism = Syllogism(
-            "short-mood", "AA", 1,
-            self.proposition("major", self.human, self.mortal, "A"),
-            self.proposition("minor", self.socrates, self.human, "A"),
-            self.proposition("conclusion", self.socrates, self.mortal, "A"),
-        )
-        valid, errors = syllogism.validate()
-        self.assertFalse(valid)
-        self.assertTrue(any("exactly three" in error for error in errors))
+    def test_static_checker_has_signatures_for_the_scholastic_surface(self) -> None:
+        unit = compile_source(self.SOURCE, strict=True)
+        self.assertEqual(unit.format_version, 1)
+        self.assertTrue(self.EXPECTED.issubset(_BUILTINS))
+        self.assertEqual(_BUILTINS["scholastic_context"], (0, 0, "ProofContext"))
+        self.assertEqual(_BUILTINS["scholastic_or_elim"], (7, 7, "ProofContext"))
+        self.assertEqual(_BUILTINS["scholastic_verify"], (1, 1, "Boolean"))
 
-    def test_figure_one_requires_correct_middle_term_positions(self) -> None:
-        syllogism = Syllogism(
-            "wrong-figure", "AAA", 1,
-            self.proposition("major", self.mortal, self.human, "A"),
-            self.proposition("minor", self.socrates, self.human, "A"),
-            self.proposition("conclusion", self.socrates, self.mortal, "A"),
-        )
-        valid, errors = syllogism.validate()
-        self.assertFalse(valid)
-        self.assertTrue(any("positions" in error for error in errors))
-
-    def test_middle_term_must_be_distributed(self) -> None:
-        syllogism = Syllogism(
-            "undistributed-middle", "AAA", 1,
-            self.proposition("major", self.human, self.mortal, "A"),
-            self.proposition("minor", self.socrates, self.human, "A"),
-            self.proposition("conclusion", self.socrates, self.mortal, "A"),
-        )
-        valid, errors = syllogism.validate()
-        self.assertTrue(valid, errors)
-
-    def test_invalid_mood_is_rejected(self) -> None:
-        syllogism = Syllogism(
-            "invalid", "AEE", 1,
-            self.proposition("major", self.human, self.mortal, "A"),
-            self.proposition("minor", self.socrates, self.human, "E"),
-            self.proposition("conclusion", self.socrates, self.mortal, "E"),
-        )
-        self.assertFalse(syllogism.validate()[0])
-
-    def test_term_count_must_be_three(self) -> None:
-        repeated = self.proposition("minor", self.socrates, self.mortal, "A")
-        syllogism = Syllogism(
-            "bad-terms", "AAA", 1,
-            self.proposition("major", self.human, self.mortal, "A"),
-            repeated,
-            self.proposition("conclusion", self.socrates, self.mortal, "A"),
-        )
-        self.assertFalse(syllogism.validate()[0])
-
-
-class DisputationTests(unittest.TestCase):
-    def test_answered_objection_requires_response(self) -> None:
-        with self.assertRaises(ScholasticError):
-            Objection("obj", "Counterclaim", "thesis",
-                      status=DisputationStatus.ANSWERED)
-
-    def test_distinguished_objection_requires_distinction(self) -> None:
-        with self.assertRaises(ScholasticError):
-            Objection("obj", "Counterclaim", "thesis",
-                      status=DisputationStatus.DISTINGUISHED)
-
-    def test_open_objection_keeps_disputation_unresolved(self) -> None:
-        disputation = Disputation("d1", "Thesis",
-                                  (Objection("obj1", "Objection", "thesis"),))
-        self.assertEqual(disputation.unresolved, ("obj1",))
-        self.assertFalse(disputation.resolved)
-
-    def test_resolved_objection_and_determination(self) -> None:
-        objection = Objection("obj1", "Objection", "thesis",
-                              status=DisputationStatus.ANSWERED,
-                              response="The objection is answered.")
-        disputation = Disputation("d2", "Thesis", (objection,),
-                                  determination="The thesis stands within its scope.")
-        self.assertTrue(disputation.resolved)
-
-
-class FallacyTests(unittest.TestCase):
-    def test_catalogue_has_remediation_for_every_entry(self) -> None:
-        results = diagnose_fallacies(FALLACIES, "The supplied argument.")
-        self.assertEqual(len(results), len(FALLACIES))
-        self.assertTrue(all(item.remediation for item in results))
-
-    def test_unknown_fallacy_is_rejected(self) -> None:
-        with self.assertRaises(ScholasticError):
-            diagnose_fallacies(["invented"], "Argument")
-
-    def test_duplicate_fallacy_ids_are_collapsed(self) -> None:
-        results = diagnose_fallacies(["equivocation", "equivocation"], "Argument")
-        self.assertEqual(len(results), 1)
+    def test_language_service_exposes_scholastic_completions(self) -> None:
+        self.assertTrue(self.EXPECTED.issubset(LANGUAGE_BUILTINS))
 
 
 if __name__ == "__main__":

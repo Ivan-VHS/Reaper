@@ -17,15 +17,8 @@ IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|[^\W\d]\w*", re.UNICODE)
 DECLARATIONS = {"make","vary","reg","craft","scenario","fn","let","const","struct","enum","type"}
 DECL_ALIASES = {alias for alias, canonical in KEYWORD_ALIASES.items() if canonical in DECLARATIONS}
 DECL = re.compile(r"\b(" + "|".join(map(re.escape, sorted(DECLARATIONS | DECL_ALIASES))) + r")\s+([\w]+)")
-KEYWORDS = {"make","vary","change","craft","yield","emit","when","otherwise","each","in","loop","while","true","false","nothing","and","or","not","import","export","as","attempt","recover","finally","throw"} | set(KEYWORD_ALIASES) | set(KEYWORD_ALIASES.values())
-BUILTINS = {
-    "text", "number", "length", "range", "map", "keep", "fold", "sum",
-    "min", "max", "sort", "reverse", "unique", "join", "split",
-    "maza_status", "maza_links", "maza_refresh", "maza_detach",
-    "error", "bug", "glitch", "mistake", "fault", "flaw", "defect",
-    "blunder", "screwup", "issue", "error_kind", "error_code", "error_retryable",
-    "error_severity", "error_action",
-}
+KEYWORDS = {"make","vary","change","craft","yield","emit","when","otherwise","each","in","loop","while","true","false","nothing","and","or","not","import","export","as"} | set(KEYWORD_ALIASES) | set(KEYWORD_ALIASES.values())
+BUILTINS = {"text","number","length","range","map","keep","fold","sum","min","max","sort","reverse","unique","join","split","maza_status","maza_links","maza_refresh","maza_detach","scholastic_normalize","scholastic_context","scholastic_assume","scholastic_axiom","scholastic_truth","scholastic_modus_ponens","scholastic_and_intro","scholastic_and_left","scholastic_and_right","scholastic_or_left","scholastic_or_right","scholastic_or_elim","scholastic_imp_intro","scholastic_contradiction","scholastic_not_intro","scholastic_ex_falso","scholastic_iff_intro","scholastic_iff_left","scholastic_iff_right","scholastic_theorem","scholastic_verify","scholastic_explain","scholastic_steps","scholastic_question","scholastic_objection","scholastic_sed_contra","scholastic_respondeo","scholastic_reply","scholastic_determine","scholastic_argument_report"}
 
 @dataclass(frozen=True, slots=True)
 class Span:
