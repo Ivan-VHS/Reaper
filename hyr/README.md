@@ -28,7 +28,7 @@ Two backends execute the same list:
 - hyr_render — deterministic CPU reference renderer with nearest-neighbour texture sampling, tint, alpha blending and surface clipping.
 - Optional hyr-sdl — SDL2 accelerated 2D presenter with texture uploads, resizable host window, keyboard/mouse/wheel/quit input and presentation.
 
-The SDL2 backend requires SDL to report its accelerated renderer flag. It fails closed instead of pretending that software fallback is GPU acceleration. It is not a direct Vulkan/D3D12/Metal implementation, a 3D mesh pipeline or a GPU compute API.
+The SDL2 backend requires SDL to report its accelerated renderer flag. It fails closed instead of pretending that software fallback is GPU acceleration. It also discovers up to four SDL game controllers and exposes their buttons/axes. The interactive scene viewport supports click selection, move via arrows/WASD/gamepad, a selection outline and Ctrl+Z/Ctrl+Y. It is not a direct Vulkan/D3D12/Metal implementation, a 3D mesh pipeline or a GPU compute API.
 
 ## Physics
 
@@ -54,7 +54,7 @@ The optional codec target is omitted at configure time when the required develop
 
 ## Scenes, editing, save/load
 
-hyr_scene_editor exposes generation-safe selection and a bounded 64-command transform undo/redo model. It is the engine-side editing model, not a finished graphical editor or standalone editor executable.
+hyr_scene_editor exposes generation-safe selection and a bounded 64-command transform undo/redo model. The optional SDL2 host adds a viewport interaction layer (select, move, selection outline, undo/redo). It is not a complete standalone editor executable with outliner, inspector, asset/material browser or prefab tools.
 
 hyr_scene_save/load use an explicit versioned little-endian scene representation and CRC32 corruption check. Texture content identities are saved instead of process pointers; matching textures must be registered before loading. CRC32 is not cryptographic authentication. Raw HyrWorld memory is never a persistent save format.
 
@@ -62,7 +62,7 @@ hyr_scene_save/load use an explicit versioned little-endian scene representation
 
 hyr_rollback_buffer stores caller-owned world snapshots; hyr_input_timeline stores bounded, sequence-checked per-player input frames in tick/player order. Hosts must retain texture and audio memory referenced by retained snapshots/voices.
 
-These are local rollback and deterministic-input primitives. They do not provide sockets, encryption, peer identity, packet authentication, NAT traversal, jitter management, automatic prediction or a complete online match coordinator. The host/network adapter authenticates peers and submits validated frames; Reaper game policy consumes them.
+These are local rollback and deterministic-input primitives. HYR also provides a versioned little-endian input-frame packet encoder/decoder with session ID, packet sequence, bounded payload size and CRC32 corruption detection. They do not provide sockets, encryption, peer identity, cryptographic packet authentication, NAT traversal, jitter management, packet replay protection state or a complete online match coordinator. The host/network adapter authenticates peers and submits validated frames; Reaper game policy consumes them.
 
 ## Build the standalone engine
 
