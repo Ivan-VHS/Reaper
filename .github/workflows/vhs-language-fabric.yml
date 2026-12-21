@@ -1,0 +1,87 @@
+name: VHS language fabric conformance
+
+on:
+  pull_request:
+    paths:
+      - "vhs/**"
+      - ".github/workflows/vhs-language-fabric.yml"
+  push:
+    branches: ["feat/**"]
+    paths:
+      - "vhs/**"
+      - ".github/workflows/vhs-language-fabric.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  cross-repository-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Ivan-VHS/Pytyliki
+          ref: feat/vhs-language-stack-v1
+          path: _deps/Pytyliki
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Ivan-VHS/OPlague
+          ref: feat/vhs-language-stack-v1
+          path: _deps/OPlague
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Ivan-VHS/VentuSample
+          ref: feat/vhs-language-stack-v1
+          path: _deps/VentuSample
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Ivan-VHS/DAK
+          ref: feat/vhs-language-stack-v1
+          path: _deps/DAK
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Ivan-VHS/Kaskad
+          ref: feat/vhs-language-stack-v1
+          path: _deps/Kaskad
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify Reaper capability fabric
+        run: |
+          python -m reaper --check vhs/tests/language_capabilities.rpr
+          python -m reaper vhs/tests/language_capabilities.rpr | tee vhs-reaper.txt
+          grep -qx "VHS_LANGUAGE_CAPABILITY_FABRIC_OK" vhs-reaper.txt
+      - name: Verify Pytyliki native memory policy
+        run: |
+          python -m reaper --check _deps/Pytyliki/vhs/tests/native_services.rpr
+          python -m reaper _deps/Pytyliki/vhs/tests/native_services.rpr | tee vhs-pytyliki.txt
+          grep -qx "PYT_NATIVE_CAPABILITY_GATE_OK" vhs-pytyliki.txt
+      - name: Verify OPlague read-only inspection policy
+        run: |
+          python -m reaper --check _deps/OPlague/vhs/tests/inspection_policy.rpr
+          python -m reaper _deps/OPlague/vhs/tests/inspection_policy.rpr | tee vhs-oplague.txt
+          grep -qx "OPL_READ_ONLY_INSPECTION_POLICY_OK" vhs-oplague.txt
+      - name: Verify VentuSample Sonic Language
+        run: |
+          python -m reaper --check _deps/VentuSample/vhs/tests/sonic_language.rpr
+          python -m reaper _deps/VentuSample/vhs/tests/sonic_language.rpr | tee vhs-ventu.txt
+          grep -qx "VENTUSAMPLE_SONIC_LANGUAGE_OK" vhs-ventu.txt
+      - name: Verify DAK system capability router
+        run: |
+          python -m reaper --check _deps/DAK/vhs/tests/system_router.rpr
+          python -m reaper _deps/DAK/vhs/tests/system_router.rpr | tee vhs-dak.txt
+          grep -qx "DAK_SYSTEM_CAPABILITY_ROUTER_OK" vhs-dak.txt
+      - name: Verify Kaskad exact K3 arithmetic
+        run: |
+          python -m reaper --check _deps/Kaskad/vhs/tests/k3_exact.rpr
+          python -m reaper _deps/Kaskad/vhs/tests/k3_exact.rpr | tee vhs-kaskad.txt
+          grep -qx "KASKAD_K3_EXACT_ARITHMETIC_OK" vhs-kaskad.txt
