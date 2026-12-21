@@ -5,6 +5,12 @@ on:
     branches: [main, "feat/**", "integration/**"]
     paths:
       - "selfhost/compiler.rpr"
+      - "selfhost/cfg_dominance.rpr"
+      - "selfhost/cfg_dominance_tests.rpr"
+      - "src/cfg_dominance.c"
+      - "include/reaper/cfg_dominance.h"
+      - "tests/test_cfg_dominance.c"
+      - "CMakeLists.txt"
       - "selfhost/compiler_pipeline.rpr"
       - "selfhost/runtime_core.rpr"
       - "selfhost/vm_core.rpr"
@@ -42,6 +48,12 @@ on:
       - ".github/workflows/typed-compiler-pipeline.yml"
   pull_request:
     paths:
+      - "selfhost/cfg_dominance.rpr"
+      - "selfhost/cfg_dominance_tests.rpr"
+      - "src/cfg_dominance.c"
+      - "include/reaper/cfg_dominance.h"
+      - "tests/test_cfg_dominance.c"
+      - "CMakeLists.txt"
       - "selfhost/compiler.rpr"
       - "selfhost/compiler_pipeline.rpr"
       - "selfhost/runtime_core.rpr"
@@ -94,6 +106,13 @@ jobs:
           python-version: "3.12"
       - name: Execute Canonical Typed IR and SourceMap checks
         run: python -m reaper selfhost/typed_ir_tests.rpr
+      - name: Execute Reaper CFG dominator analysis conformance
+        run: python -m reaper selfhost/cfg_dominance_tests.rpr
+      - name: Compile and execute the native C17 CFG dominator fixture
+        run: |
+          mkdir -p build
+          cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror -I include src/cfg_dominance.c tests/test_cfg_dominance.c -o build/reaper-cfg-dominance
+          ./build/reaper-cfg-dominance
       - name: Execute Reaper-authored CFG and C17 compiler conformance
         run: python -m reaper selfhost/compiler_pipeline.rpr
       - name: Execute Reaper-authored runtime, VM and x86-64 backend conformance

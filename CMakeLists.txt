@@ -282,9 +282,18 @@ reaper_add_source_module(reaper_ir_objects
     src/lower.c
 )
 
-# Canonical Typed IR verification is target-independent. Keep it separate
-# from the host-specific C17 emitter so other backends can reuse the verifier.
-add_library(reaper_typed_ir STATIC
+# Bounded caller-workspace CFG dominance analysis for canonical SSA verification.
+add_library(reaper_cfg_dominance STATIC src/cfg_dominance.c)
+target_include_directories(reaper_cfg_dominance PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_cfg_dominance PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_cfg_dominance PRIVATE /W4)
+else()
+    target_compile_options(reaper_cfg_dominance PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+# Independently buildable Canonical Typed IR verifier and bounded C17 source emitter.
+add_library(reaper_typed_ir_backend STATIC
     src/typed_ir.c
 )
 target_include_directories(reaper_typed_ir PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -433,7 +442,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_file_format reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
+target_link_libraries(reaper_core PUBLIC reaper_cfg_dominance reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -866,6 +875,11 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-typed-ir-v2-tests PRIVATE reaper_typed_ir_v2)
  reaper_enable_native_test_assertions(reaper-typed-ir-v2-tests)
  add_test(NAME native-typed-ir-v2-effects-capabilities COMMAND reaper-typed-ir-v2-tests)
+
+ add_executable(reaper-cfg-dominance-tests tests/test_cfg_dominance.c)
+ target_link_libraries(reaper-cfg-dominance-tests PRIVATE reaper_cfg_dominance)
+ reaper_enable_native_test_assertions(reaper-cfg-dominance-tests)
+ add_test(NAME native-cfg-dominance COMMAND reaper-cfg-dominance-tests)
 
  add_executable(reaper-typed-ir-backend-tests
   tests/test_typed_ir_backend.c
