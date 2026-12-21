@@ -319,6 +319,8 @@ class ReaperChatWindow:
         )
         if not filename:
             return
+        if not self.app._confirm_discard():
+            return
         path = Path(filename)
         try:
             path.write_text(self.current_code, encoding="utf-8", newline="\n")
