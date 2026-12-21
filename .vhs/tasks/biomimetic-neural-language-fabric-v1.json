@@ -1,0 +1,15 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "biomimetic-neural-language-fabric-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "c",
+    "reaper",
+    "python",
+    "bash"
+  ],
+  "rationale": "Reaper owns the polyglot language fabric and MLP advice; C17 validates changed language paths, Python exports bounded OmniCore features, and Reaper-native fixtures exercise local neural ranking and abstention."
+}
