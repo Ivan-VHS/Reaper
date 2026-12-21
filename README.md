@@ -60,4 +60,37 @@ Use python -m reaper --help for the complete option list. Native FFI loading is 
 - DABI64, processor services and hardware operations require their own versioned contracts, implementation and target-specific verification.
 - Catalogues, manifests, proposals and roadmaps describe intended structure; they are not proof that a feature ships.
 
-For changes, read [CONTRIBUTING.md](CONTRIBUTING.md). Security issues belong in [SECURITY.md](SECURITY.md). Reaper is distributed under the [Apache-2.0 License](LICENSE).
+~~~text
+.rpr / .ka source
+        |
+        v
+ lexer -> parser -> AST -> semantic checks
+                              |
+                 +------------+------------+
+                 v                         v
+        Python reference runtime    native C17 subset
+                 |                         |
+                 +------ diagnostics ------+
+~~~
+
+## Documentation and contribution
+
+- [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
+- [Feature matrix](docs/FEATURES.md)
+- [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Conformance corpus](conformance/README.md)
+- [KA source profile](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md)
+- [Studio guide](docs/REAPER_IDE.md)
+- [Documentation index](docs/README.md)
+- [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+Preserve syntax, semantic, IR, runtime and backend contracts when changing the language. Reaper is distributed under [Apache-2.0](LICENSE).
+
+## Shared visual system
+
+This repository follows the [IVHS Triad 22 color system](design-system/IVHS_COLOR_SYSTEM_V1.md). Validate the canonical 22-color token contract with `python design-system/validate_palette.py`.
+
+## Ecosystem mesh
+
+This repository participates in the reciprocal [Ivan-VHS eight-repository mesh](docs/IVAN_VHS_EIGHT_REPOSITORY_MESH_V1.md). The local peer profile defines its exports, imports and boundaries; runtime integration is claimed only after pair-level verification.
