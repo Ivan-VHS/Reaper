@@ -50,11 +50,12 @@ class ReaperChatWindow:
         header = ttk.Frame(root)
         header.pack(fill="x")
         ttk.Label(header, text="Reaper Chat", style="PaneTitle.TLabel").pack(side="left")
-        ttk.Button(
+        self.train_button = ttk.Button(
             header,
             text="Обучить RVoid на проекте…",
             command=self.train_on_project,
-        ).pack(side="right", padx=(0, 8))
+        )
+        self.train_button.pack(side="right", padx=(0, 8))
         ttk.Button(
             header,
             text="Возможности ядра",
@@ -128,10 +129,6 @@ class ReaperChatWindow:
             footer, text="Обработать запрос", command=self.send, style="Primary.TButton"
         )
         self.send_button.pack(side="right")
-        self.train_button = ttk.Button(
-            footer, text="Обучить RVoid", command=self.train_on_project
-        )
-        self.train_button.pack(side="right", padx=(0, 6))
 
     def _append_message(self, speaker: str, message: str) -> None:
         self.conversation.configure(state="normal")
