@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Ivan-VHS/Reaper/main/schemas/digital-necropolis.archive.v1.schema.json",
+  "title": "Digital Necropolis Archive Envelope v1",
+  "description": "A versioned, provenance-bound archive record. The envelope describes data artifacts and bounded worker replicas; it does not represent a human consciousness or person.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "version", "archive_id", "subject", "payload", "provenance", "authorization", "lifecycle", "integrity"],
+  "properties": {
+    "schema": { "const": "reaper.digital-necropolis.archive.v1" },
+    "version": { "const": "1.0.0" },
+    "archive_id": { "type": "string", "pattern": "^dn_[a-z0-9][a-z0-9._-]{7,119}$" },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "kind": {
+          "enum": ["machine_snapshot", "device_evidence", "driver_evidence", "audio_asset", "creative_session", "system_image", "service_state", "language_artifact", "execution_trace", "research_claim", "computational_experiment", "worker_profile"]
+        },
+        "label": { "type": "string", "maxLength": 160 },
+        "owner_principal": { "type": "string", "minLength": 1, "maxLength": 128 }
+      }
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider", "locator", "media_type", "size_bytes", "sha256", "domain_metadata"],
+      "properties": {
+        "provider": {
+          "enum": ["pytyliki.snapshot_store", "dak.archive_service", "oplague.evidence_store", "ventusample.asset_store", "kaskad.evidence_registry", "external.offline"]
+        },
+        "locator": { "type": "string", "minLength": 1, "maxLength": 1024 },
+        "media_type": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "size_bytes": { "type": "integer", "minimum": 0, "maximum": 5368709120 },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "domain_schema": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "domain_metadata": { "type": "object" }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "revision", "operation", "created_at"],
+      "properties": {
+        "repository": { "enum": ["Ivan-VHS/Reaper", "Ivan-VHS/Pytyliki", "Ivan-VHS/OPlague", "Ivan-VHS/VentuSample", "Ivan-VHS/DAK", "Ivan-VHS/Kaskad"] },
+        "revision": { "type": "string", "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$" },
+        "source_paths": { "type": "array", "maxItems": 128, "uniqueItems": true, "items": { "type": "string", "minLength": 1, "maxLength": 768 } },
+        "parent_archive_ids": { "type": "array", "maxItems": 64, "uniqueItems": true, "items": { "type": "string", "pattern": "^dn_[a-z0-9][a-z0-9._-]{7,119}$" } },
+        "operation": { "enum": ["capture", "import", "derive", "verify", "restore", "replicate", "migrate"] },
+        "created_at": { "type": "string", "format": "date-time" },
+        "actor": { "type": "string", "minLength": 1, "maxLength": 128 }
+      }
+    },
+    "authorization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["principal", "policy_id", "capabilities"],
+      "properties": {
+        "principal": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "policy_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "capabilities": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["read", "index", "verify", "derive", "restore", "replicate", "write", "delete", "execute", "network"] }
+        },
+        "authorization_basis": { "enum": ["owner_approval", "repository_policy", "license_or_contract", "system_policy", "legal_retention"] }
+      }
+    },
+    "lifecycle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "storage_class", "legal_hold"],
+      "properties": {
+        "state": { "enum": ["staged", "verified", "sealed", "replicated", "degraded", "restore_pending", "restored", "quarantined", "expired"] },
+        "storage_class": { "enum": ["hot", "warm", "cold", "offline"] },
+        "retain_until": { "type": ["string", "null"], "format": "date-time" },
+        "legal_hold": { "type": "boolean" },
+        "retention_policy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      }
+    },
+    "integrity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["algorithm", "digest", "verified_at", "result"],
+      "properties": {
+        "algorithm": { "const": "sha-256" },
+        "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "verified_at": { "type": "string", "format": "date-time" },
+        "result": { "enum": ["verified", "mismatch", "not_checked"] },
+        "signature_ref": { "type": "string", "maxLength": 512 }
+      }
+    },
+    "replica": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["worker_id", "purpose", "capabilities", "expires_at", "operation_quota"],
+      "properties": {
+        "worker_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "purpose": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "capabilities": { "type": "array", "uniqueItems": true, "items": { "enum": ["read", "index", "verify", "derive"] } },
+        "expires_at": { "type": "string", "format": "date-time" },
+        "operation_quota": { "type": "integer", "minimum": 1, "maximum": 1000000 },
+        "output_archive_ids": { "type": "array", "maxItems": 1024, "items": { "type": "string", "pattern": "^dn_[a-z0-9][a-z0-9._-]{7,119}$" } }
+      }
+    }
+  }
+}
