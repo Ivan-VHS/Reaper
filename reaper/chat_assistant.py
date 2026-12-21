@@ -405,13 +405,13 @@ class ReaperChatAssistant:
             if validation_error:
                 return AssistantReply(
                     "RVoid Transformer построил кандидата, но Reaper Parser/TypeChecker его отклонили. "
-                    "Ничего не вставлено и не сохранено. Диагностика:\\n" + validation_error
+                    "Ничего не вставлено и не сохранено. Диагностика:\n" + validation_error
                 )
             return AssistantReply(
                 f"RVoid Transformer сгенерировал целую программу локально ({generated_program.generated_tokens} байт-токенов). "
                 "Полный исходник принят Parser и TypeChecker. Это проверка структуры и типов, а не доказательство алгоритмической корректности; "
                 "проверьте программу и тесты в предпросмотре.",
-                code + "\\n",
+                code + "\n",
                 "generated_program.rpr",
                 "reaper",
             )
