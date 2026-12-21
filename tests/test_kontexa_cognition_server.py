@@ -68,7 +68,7 @@ class CognitiveApiTests(unittest.TestCase):
         with patch("kontexa.server.load_config", return_value={
             "base_url": "http://127.0.0.1:11434/v1", "model": "test-model",
             "api_key": "", "timeout": 20,
-        }), patch("kontexa.server.OpenAICompatibleProvider", FakeProvider):
+        }), patch("kontexa.server.VHSChatCompletionsProvider", FakeProvider):
             result = self.post_json("/api/branches", payload)
         self.assertTrue(result["requires_explicit_selection"])
         self.assertEqual([item["strategy"] for item in result["branches"]],

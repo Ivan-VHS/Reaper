@@ -120,7 +120,7 @@ class _Lowerer:
 
     def statement(self, node: Node) -> None:
         children = node.children or []
-        if node.kind in {"match", "let_else", "coalesce_change"}:
+        if node.kind in {"match", "let_else", "coalesce_change", "attempt", "throw"}:
             self.emit("EXEC_AST", node, node.token)
         elif node.kind == "declare":
             self.expression(children[0])
@@ -194,6 +194,39 @@ class _Lowerer:
             for _ in range(self.scope_depth - base_scope_depth):
                 self.emit("EXIT_SCOPE", None, node.token)
             self.emit("JUMP", target, node.token)
+        elif node.kind == "throw":
+            if len(children) != 1:
+                raise IRVerificationError("THROW requires exactly one value expression")
+            self.expression(children[0])
+            self.emit("THROW", None, node)
+        elif node.kind == "attempt":
+            recover_name, has_recover, has_final = node.value
+            cursor = 1
+            recover_block = children[cursor] if has_recover else None
+            if has_recover:
+                cursor += 1
+            final_block = children[cursor] if has_final else None
+
+            def lower_attempt_block(block: Node | None, label: str) -> IRFunction | None:
+                if block is None:
+                    return None
+                nested = _Lowerer(self.source_name)
+                nested.statements(block.children)
+                return IRFunction(
+                    label,
+                    (),
+                    tuple(nested.code),
+                    span=getattr(block, "span", None),
+                )
+
+            body_code = lower_attempt_block(children[0], "attempt_body")
+            recover_code = lower_attempt_block(recover_block, "attempt_recover")
+            final_code = lower_attempt_block(final_block, "attempt_finally")
+            self.emit(
+                "ATTEMPT",
+                (recover_name, body_code, recover_code, final_code),
+                node,
+            )
         elif node.kind == "expression":
             self.expression(children[0])
             self.emit("POP", None, node)
@@ -229,6 +262,10 @@ class _Lowerer:
             for item in children:
                 self.expression(item)
             self.emit("BUILD_LIST", len(children), node)
+        elif node.kind == "map":
+            for item in children:
+                self.expression(item)
+            self.emit("BUILD_MAP", len(children) // 2, node)
         elif node.kind == "index":
             self.expression(children[0])
             self.expression(children[1])
@@ -275,6 +312,27 @@ class _Lowerer:
 
 def _argument_data(value: Any) -> Any:
     """Convert IR operands to JSON data without repr()-based unstable fallbacks."""
+    if isinstance(value, Node):
+        token = value.token
+        return {
+            "kind": "ast",
+            "node_kind": value.kind,
+            "value": _argument_data(value.value),
+            "metadata": _argument_data(value.metadata or {}),
+            "children": [_argument_data(child) for child in (value.children or [])],
+            "token": {
+                "kind": token.kind,
+                "value": token.value,
+                "line": token.line,
+                "column": token.column,
+                "locale": token.locale,
+                "syntax_mode": token.syntax_mode,
+                "span": span_to_data(getattr(token, "span", None)),
+            },
+            "end_span": span_to_data(
+                getattr(value.end_token, "span", None)
+            ),
+        }
     if isinstance(value, IRFunction):
         return {
             "kind": "function",
@@ -329,7 +387,7 @@ _ALLOWED = {
     "CONST", "LOAD", "DEFINE", "DEFINE_REGISTER", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
     "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
     "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
-    "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "MAZA", "EXPORT",
+    "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "MAZA", "EXPORT", "EXEC_AST",
 }
 
 
@@ -350,6 +408,11 @@ def lower(tree: Node, source_name: str = "<memory>") -> CanonicalIR:
             if instruction.op == "MAKE_FUNCTION":
                 function = instruction.argument
                 map_code(function.code, function.name)
+            elif instruction.op == "ATTEMPT":
+                _, body, recover, final = instruction.argument
+                for nested in (body, recover, final):
+                    if nested is not None:
+                        map_code(nested.code, nested.name)
 
     map_code(code, "<module>")
     module = CanonicalIR(
@@ -480,6 +543,12 @@ def verify(module: CanonicalIR) -> None:
                 if len(set(function.parameters)) != len(function.parameters):
                     raise IRVerificationError(f"{where}: function parameter names must be unique")
                 check(function.code, function.name)
+
+            elif op == "EXEC_AST":
+                if not isinstance(argument, Node):
+                    raise IRVerificationError(f"{where}: EXEC_AST requires an AST node")
+                if argument.kind not in {"match", "let_else", "coalesce_change", "attempt", "throw"}:
+                    raise IRVerificationError(f"{where}: unsupported AST fallback node '{argument.kind}'")
 
             elif op == "IMPORT":
                 if not isinstance(argument, tuple) or len(argument) != 2:
