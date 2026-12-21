@@ -1,0 +1,21 @@
+# Reaper Diptera Syntax Runtime v1
+# Deterministic communication and triage primitives. No threads or host effects.
+
+make metrics := [0.73, 0.84, 0.45]
+make facets := ommatidator(metrics, 2)
+emit "facet_count = " ++ text(size(facets))
+emit facets[0]["count"]
+
+make transition := saccadator("connection_pool", "dns_timeout", "pool metrics did not reproduce the latency spike")
+emit transition["changed"]
+emit transition["to"]
+
+emit tarsator("  incident summary   \r\np99 increased")
+make stability := halterator(100, 102, 2)
+emit stability["stable"]
+
+emit proboscidator([10, 20, 30], "1", -1)
+emit refluxator(3, 100, 2000)
+
+make dispatch := dipteral_pool(["parse_trace", "check_dns", "inspect_gc"], 2)
+emit dispatch

@@ -1,0 +1,36 @@
+# REPO//FORGE 24X — executable policy smoke checks.
+# 24 representative checks spanning all five applications.
+import "atlas.rpr" as atlas
+import "docs_doctor.rpr" as docs
+import "proofbench.rpr" as proof
+import "pathway.rpr" as pathway
+import "release_bench.rpr" as release
+
+when atlas["node_id_valid"]("node-01") == true { emit "PASS atlas.node_id" } otherwise { emit "FAIL atlas.node_id" }
+when atlas["node_title_valid"]("Living Textbook") == true { emit "PASS atlas.title" } otherwise { emit "FAIL atlas.title" }
+when atlas["edge_not_self_referential"]("a", "a") == false { emit "PASS atlas.self_edge" } otherwise { emit "FAIL atlas.self_edge" }
+when atlas["graph_readiness"](4, 3, 0, 0) == true { emit "PASS atlas.readiness" } otherwise { emit "FAIL atlas.readiness" }
+when atlas["graph_health"](0, 0, 1) == "REVIEW" { emit "PASS atlas.health" } otherwise { emit "FAIL atlas.health" }
+
+when docs["document_extension_valid"]("mdx") == true { emit "PASS docs.extension" } otherwise { emit "FAIL docs.extension" }
+when docs["heading_level_valid"](7) == false { emit "PASS docs.heading_bound" } otherwise { emit "FAIL docs.heading_bound" }
+when docs["code_fence_balanced"](3, 3) == true { emit "PASS docs.fences" } otherwise { emit "FAIL docs.fences" }
+when docs["image_alt_required"]("diagram of graph") == true { emit "PASS docs.image_alt" } otherwise { emit "FAIL docs.image_alt" }
+when docs["documentation_gate"](0, 0, 0) == true { emit "PASS docs.gate" } otherwise { emit "FAIL docs.gate" }
+
+when proof["timeout_valid"](1500) == true { emit "PASS proof.timeout" } otherwise { emit "FAIL proof.timeout" }
+when proof["worker_policy_valid"](false, false) == true { emit "PASS proof.no_ambient_access" } otherwise { emit "FAIL proof.no_ambient_access" }
+when proof["worker_policy_valid"](true, false) == false { emit "PASS proof.network_denied" } otherwise { emit "FAIL proof.network_denied" }
+when proof["snippet_language_valid"]("reaper") == true { emit "PASS proof.reaper_snippet" } otherwise { emit "FAIL proof.reaper_snippet" }
+when proof["run_gate"](true, true, true) == true { emit "PASS proof.execution_gate" } otherwise { emit "FAIL proof.execution_gate" }
+
+when pathway["route_title_valid"]("Systems path") == true { emit "PASS pathway.title" } otherwise { emit "FAIL pathway.title" }
+when pathway["progress_percent"](3, 4) == 75 { emit "PASS pathway.progress" } otherwise { emit "FAIL pathway.progress" }
+when pathway["quiz_score_percent"](8, 10) == 80 { emit "PASS pathway.quiz_score" } otherwise { emit "FAIL pathway.quiz_score" }
+when pathway["review_card_valid"]("Front", "Back") == true { emit "PASS pathway.review_card" } otherwise { emit "FAIL pathway.review_card" }
+when pathway["learning_gate"](true, true, false) == false { emit "PASS pathway.gate" } otherwise { emit "FAIL pathway.gate" }
+
+when release["semver_shape_valid"]("1.2.3") == true { emit "PASS release.semver_shape" } otherwise { emit "FAIL release.semver_shape" }
+when release["bump_minor"](1, 2, 9) == [1, 3, 0] { emit "PASS release.bump_minor" } otherwise { emit "FAIL release.bump_minor" }
+when release["release_gate_ready"](4, 4, true) == true { emit "PASS release.gate" } otherwise { emit "FAIL release.gate" }
+when release["release_candidate_status"](true, true, false) == "NOT_READY" { emit "PASS release.artifact_gate" } otherwise { emit "FAIL release.artifact_gate" }
