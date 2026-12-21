@@ -30,6 +30,7 @@ The root [README](../README.md) describes the language, current implementation m
 - [Language grammar v1](REAPER_LANGUAGE_GRAMMAR_V1.md) — lexer profile and accepted grammar.
 - [KA — Код українською v1](KA_UKRAINIAN_CODING_PROFILE_V1.md) — Ukrainian Reaper syntax profile, `.ka` extension, exact keyword aliases and Unicode identifiers.
 - [Features and maturity](FEATURES.md) — implemented, partial, experimental and planned language surfaces.
+- [AFFECT expressive-state extension v1](AFFECTIVE_STATE_EXTENSION_V1.md) — versioned affective-state records, bounded modifiers, regulation, transitions, explicit stimulus response and derived tone/expression metadata.
 - [Conformance corpus](../conformance/README.md) — versioned positive/negative cases, expected behavior and stable diagnostics.
 - [Semantic Core migration roadmap](REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md) — staged acceptance gates for compiler and runtime work.
 - [Spec v1.0](SPEC-REAPER-v1.0.md) and [Plan IR schema](../spec/reaper-plan-ir.v1.schema.json) — versioned language/IR interchange boundary.
@@ -40,6 +41,8 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 
 - [Reaper Game Script Sandbox Admission Policy v1](REAPER_GAME_SCRIPT_SANDBOX_POLICY_V1.md) — exact gameplay capability allowlist and bounded memory/instruction/stack/command/host-call admission; sandbox executor remains a separate implementation gate.
 - [Reaper Game Engine Policy v1](REAPER_GAME_ENGINE_POLICY_V1.md) — pure validation for DAK game-runtime commands, Q16.16 values, bounded batches, world generations and fixed-step admission; native simulation remains DAK-owned.
+
+- [Reaper Unified Sprite Forge v1](REAPER_UNIFIED_SPRITE_FORGE_V1.md) — deterministic shared-palette sprite normalization, RGBA8 batch processing and the `sprite.set` asset-assignment boundary; renderer and file decoders remain host-owned.
 
 - [DAK AETHER-PULSE policy profile v1](DAK_AETHER_PULSE_POLICY_PROFILE_V1.md) — DAK-owned pure Reaper policy over bounded local performance aggregates; no new language syntax or ambient system effects.
 - [Reaper Game Forge v1](REAPER_GAME_FORGE_V1.md) — 24 game-domain contracts, deterministic dependency validation, bounded tick/profile policies and explicit Pytyliki/platform-host ownership; not a game-engine runtime.
