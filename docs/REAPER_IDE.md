@@ -32,7 +32,7 @@ Both services use Content-Length framed JSON-RPC over stdin/stdout. Stdout is re
 | DAP transport | Implemented | Framed request/response/events |
 | Breakpoints and stepping | Implemented | Statement-boundary debugger; next and step-in share granularity |
 | Stack and locals | Implemented | Existing runtime debugger snapshots |
-| Studio chat code drafting | Implemented, provider-configured | OpenAI-compatible chat, opt-in source context, reviewable code preview and explicit insert/save |
+| Studio local code assistant | Implemented, bounded local recipes | Canonical parser/type checker, symbol index, formatter, verified Reaper-function recipes and explicit insert/save |
 | Conditional breakpoints / evaluate / step-out | Not implemented | Not advertised as supported |
 | Local inferred-type diagnostics | Partial — integrated | Shared AST checker feeds Studio, `reaper --check` and LSP; unresolved module/host values remain `Any` |
 | Native C17 language service | Partial — source index | C17 UTF-8 validation and byte / UTF-16 conversion; semantic/LSP parity is not implied |
@@ -92,11 +92,11 @@ ReaperUXFlow, ReaperDataUI and ReaperQualityForge are not represented as impleme
 
 ## Reaper Chat integration
 
-Reaper Chat is a Studio window opened from **Инструменты → Reaper Chat** or **Ctrl+Alt+I**. It sends natural-language requests to a user-configured OpenAI-compatible Chat Completions endpoint. The current editor selection or complete editor buffer is included only when the user enables the context checkbox; a selection takes precedence.
+Reaper Chat is a Studio window opened from **Инструменты → Reaper Chat** or **Ctrl+Alt+I**. It is local-only: no provider endpoint, HTTP client, API key, external model or internet permission is present in the feature.
 
-The provider response is parsed into an explanation and a separate code draft. The draft is shown in a preview before the user chooses to insert it into the selected editor range, replace the full buffer after confirmation, or save it as a new file. Saving a draft opens the resulting file in Studio.
+The local pipeline routes the request by deterministic intent rules, optionally analyzes the current editor selection (or document) through the existing language service, and uses the canonical Reaper parser, type checker, symbol index and formatter. A small set of versioned source recipes can generate supported Reaper functions; every generated fragment is parsed and type-checked before it appears in the code preview. The user can insert it into the selected editor range, replace the full buffer after confirmation, or save it as a new file.
 
-The mode reuses Kontexa's HTTPS/loopback-only transport, redirect rejection and response-size guard. The model identifier and endpoint are stored in the per-user configuration file; the API key is memory-only unless the operating environment supplies it through REAPER_ASSISTANT_API_KEY. The assistant does not write files in the background or execute generated commands/code. Generated code remains untrusted and must be reviewed and checked by the user. See [Reaper Chat mode v1](REAPER_CHAT_MODE_V1.md).
+This is a bounded local coding workbench, not yet a free-form generative language model. Reaper AI Primitives v1 and Neural Systems v1 provide deterministic numerical primitives and dense-network inference/training, but this repository does not yet ship trained RVoid Code weights, a production tokenizer, Transformer tensor runtime or autoregressive decoder. Unsupported requests are surfaced as unsupported rather than answered with fake implementations. The assistant does not execute generated code. See [Reaper Chat mode v1](REAPER_CHAT_MODE_V1.md).
 
 ## Systems and hardware workspace roadmap
 
