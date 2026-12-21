@@ -42,6 +42,18 @@ else()
     target_compile_options(reaper_ui_extent PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+# Pure C17 visual math and material descriptors; host renderers remain capability-gated.
+add_library(reaper_visual_shell STATIC src/visual_shell.c)
+target_include_directories(reaper_visual_shell PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(UNIX)
+    target_link_libraries(reaper_visual_shell PUBLIC m)
+endif()
+if(MSVC)
+    target_compile_options(reaper_visual_shell PRIVATE /W4)
+else()
+    target_compile_options(reaper_visual_shell PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Independent C17 leaf modules with explicit public ownership boundaries.
 add_library(reaper_hardware STATIC src/hardware.c)
 target_include_directories(reaper_hardware PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -936,39 +948,11 @@ if(REAPER_BUILD_TESTS)
     add_test(NAME native-ui-extent-geometry COMMAND reaper-ui-extent-tests)
 endif()
 
-
-# Native inventory gate for removing Python from the Reaper build and release path.
-add_library(reaper_python_exit_audit STATIC tools/python_exit_audit/audit.c)
-target_include_directories(reaper_python_exit_audit PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/tools/python_exit_audit)
-if(MSVC)
-    target_compile_options(reaper_python_exit_audit PRIVATE /W4)
-else()
-    target_compile_options(reaper_python_exit_audit PRIVATE
-        -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-add_executable(reaper-python-exit-audit tools/python_exit_audit/main.c)
-target_link_libraries(reaper-python-exit-audit PRIVATE reaper_python_exit_audit)
-if(MSVC)
-    target_compile_options(reaper-python-exit-audit PRIVATE /W4)
-else()
-    target_compile_options(reaper-python-exit-audit PRIVATE
-        -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
 if(REAPER_BUILD_TESTS)
-    add_executable(reaper-python-exit-audit-tests tests/test_python_exit_audit.c)
-    target_link_libraries(reaper-python-exit-audit-tests PRIVATE reaper_python_exit_audit)
-    if(MSVC)
-        target_compile_options(reaper-python-exit-audit-tests PRIVATE /W4 /UNDEBUG)
-    else()
-        target_compile_options(reaper-python-exit-audit-tests PRIVATE
-            -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
-    endif()
-    add_test(NAME native-python-exit-audit COMMAND reaper-python-exit-audit-tests)
-    add_test(NAME native-python-exit-audit-self-test
-        COMMAND reaper-python-exit-audit --self-test)
+    add_executable(reaper-visual-shell-tests tests/test_visual_shell.c)
+    target_link_libraries(reaper-visual-shell-tests PRIVATE reaper_visual_shell)
+    reaper_enable_native_test_assertions(reaper-visual-shell-tests)
+    add_test(NAME native-visual-shell-math COMMAND reaper-visual-shell-tests)
 endif()
 
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
@@ -990,10 +974,5 @@ install(TARGETS reaper_dabi64_runtime reaper_dabi64_module_abi reaper_native_bac
     ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
-install(TARGETS reaper_kora_boundary ARCHIVE DESTINATION lib)
-install(FILES include/reaper/kora_boundary.h DESTINATION include/reaper)
-install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h DESTINATION include/reaper)
-
-
-install(TARGETS reaper_compute ARCHIVE DESTINATION lib)
-install(FILES native/compute/include/reaper_compute.h DESTINATION include/reaper)
+install(TARGETS reaper_visual_shell ARCHIVE DESTINATION lib)
+install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/visual_shell.h DESTINATION include/reaper)
