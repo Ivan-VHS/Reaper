@@ -833,9 +833,21 @@ def main(argv: list[str] | None = None) -> int:
             }, ensure_ascii=False, indent=2))
             return 0
 
-        model = RVoidCodeRuntime.load(args.model)
+        artifact_path = args.model.expanduser()
+        if artifact_path.is_file():
+            model = RVoidCodeRuntime.load(artifact_path)
+            artifact_state = "verified_local_artifact"
+        elif artifact_path == default_model_path():
+            model = RVoidCodeRuntime.bootstrap()
+            artifact_state = "bundled_seed_in_memory"
+        else:
+            raise RVoidError("requested RVoid model artifact does not exist")
+
         if args.command == "info":
-            print(json.dumps(model.info(), ensure_ascii=False, indent=2))
+            report = model.info()
+            report["artifact_state"] = artifact_state
+            report["artifact_path"] = str(artifact_path)
+            print(json.dumps(report, ensure_ascii=False, indent=2))
             return 0
 
         source_path = args.source.expanduser()
