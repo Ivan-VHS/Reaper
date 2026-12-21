@@ -509,21 +509,6 @@ const char *reaper_token_canonical_text(const ReaperToken *token){
   if(strcmp(token->text,ukrainian_aliases[i].alias)==0)return ukrainian_aliases[i].canonical;
  return token->text;
 }
-static int append_token(ReaperTokenArray *o,ReaperTokenKind k,const char *s,size_t n,size_t l,size_t c,size_t start_offset,size_t end_offset){
- if(o->length==o->capacity){size_t z=o->capacity?o->capacity*2:32;if(z<o->capacity||z>SIZE_MAX/sizeof *o->items)return 0;ReaperToken *p=realloc(o->items,z*sizeof *p);if(!p)return 0;o->items=p;o->capacity=z;}
- char *v=malloc(n+1);if(!v)return 0;memcpy(v,s,n);v[n]='\0';o->items[o->length++]=(ReaperToken){k,v,l,c,start_offset,end_offset};return 1;
-}
-static int fail(ReaperLexError *e,size_t l,size_t c,const char *m){if(e){snprintf(e->message,sizeof e->message,"%s",m);e->line=l;e->column=c;}return 0;}
-static int ident_start(unsigned char c){return isalpha(c)||c=='_'||c>=0x80;}
-static int ident_more(unsigned char c){return isalnum(c)||c=='_'||c>=0x80;}
-static int one_op(char c){return strchr("+-*/%<>(){}[],=:;.!?@|~&^",c)!=NULL;}
-static int glyph_char(char c){return c==':'||c==';'||c=='='||c=='+';}
-static int is_pair_operator(const char *p){
- static const char *const ops[]={"!=","<=",">=","//","**","??","+%","+|","->","=>","&&","||","<<",">>","&=","|="};
- for(size_t i=0;i<sizeof ops/sizeof ops[0];++i)if(p[0]==ops[i][0]&&p[1]==ops[i][1])return 1;
- return 0;
-}
-
 static int append_token(
     ReaperTokenArray *tokens,
     ReaperTokenKind kind,
@@ -533,11 +518,11 @@ static int append_token(
     size_t byte_end,
     size_t line,
     size_t column,
-    size_t start_offset,
-    size_t end_offset,
     int *limit_exceeded
 )
 {
+    (void)start_offset;
+    (void)end_offset;
     if (tokens->length >= REAPER_MAX_TOKENS) {
         if (limit_exceeded != NULL) {
             *limit_exceeded = 1;
@@ -825,8 +810,6 @@ int reaper_lex(
                     (size_t)(cursor - source) + 1u,
                     line,
                     column,
-                    (size_t)(cursor - source),
-                    (size_t)(cursor - source) + 1u,
                     &token_limit_exceeded)) {
                 goto out_of_memory;
             }
@@ -849,7 +832,6 @@ int reaper_lex(
             const char *string_start = cursor;
             const size_t string_line = line;
             const size_t string_column = column;
-            const size_t string_start_offset = (size_t)(cursor - source);
             char *decoded;
             size_t decoded_length = 0u;
             int closed = 0;
@@ -866,7 +848,6 @@ int reaper_lex(
                 if (*cursor == '"') {
                     ++cursor;
                     ++column;
-                    string_end = cursor;
                     closed = 1;
                     break;
                 }
@@ -937,7 +918,6 @@ int reaper_lex(
                 );
             }
 
-            const size_t string_end_offset = (size_t)(cursor - source);
             decoded[decoded_length] = '\0';
 
             if (!append_token(
@@ -949,8 +929,6 @@ int reaper_lex(
                     (size_t)(cursor - source),
                     string_line,
                     string_column,
-                    string_start_offset,
-                    string_end_offset,
                     &token_limit_exceeded)) {
                 free(decoded);
                 goto out_of_memory;
@@ -989,8 +967,6 @@ int reaper_lex(
                     (size_t)(cursor - source),
                     line,
                     number_column,
-                    (size_t)(number_start - source),
-                    (size_t)(cursor - source),
                     &token_limit_exceeded)) {
                 goto out_of_memory;
             }
@@ -1033,8 +1009,6 @@ int reaper_lex(
                     (size_t)(cursor - source),
                     line,
                     identifier_column,
-                    (size_t)(identifier_start - source),
-                    (size_t)(cursor - source),
                     &token_limit_exceeded)) {
                 goto out_of_memory;
             }
@@ -1065,8 +1039,6 @@ int reaper_lex(
                         (size_t)(cursor - source) + 3u,
                         line,
                         operator_column,
-                        (size_t)(cursor - source),
-                        (size_t)(cursor - source) + 3u,
                         &token_limit_exceeded)) {
                     goto out_of_memory;
                 }
@@ -1086,8 +1058,12 @@ int reaper_lex(
                     REAPER_TOK_OPERATOR,
                     cursor,
                     operator_length,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + operator_length,
                     line,
                     operator_column,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + operator_length,
                     &token_limit_exceeded)) {
                 goto out_of_memory;
             }
@@ -1107,8 +1083,6 @@ int reaper_lex(
                     (size_t)(cursor - source) + 2u,
                     line,
                     operator_column,
-                    (size_t)(cursor - source),
-                    (size_t)(cursor - source) + 2u,
                     &token_limit_exceeded)) {
                 goto out_of_memory;
             }
@@ -1133,8 +1107,6 @@ int reaper_lex(
                     (size_t)(cursor - source) + 1u,
                     line,
                     operator_column,
-                    (size_t)(cursor - source),
-                    (size_t)(cursor - source) + 1u,
                     &token_limit_exceeded)) {
                 goto out_of_memory;
             }
@@ -1157,8 +1129,6 @@ int reaper_lex(
             source_bytes,
             line,
             column,
-            source_bytes,
-            source_bytes,
             &token_limit_exceeded)) {
         goto out_of_memory;
     }
@@ -1224,5 +1194,4 @@ const char *reaper_token_kind_name(ReaperTokenKind kind)
         return "UNKNOWN";
     }
 }
-void reaper_tokens_free(ReaperTokenArray *t){if(!t)return;for(size_t i=0;i<t->length;++i)free(t->items[i].text);free(t->items);memset(t,0,sizeof *t);}
-const char *reaper_token_kind_name(ReaperTokenKind k){switch(k){case REAPER_TOK_EOF:return "EOF";case REAPER_TOK_NEWLINE:return "NEWLINE";case REAPER_TOK_IDENTIFIER:return "IDENT";case REAPER_TOK_KEYWORD:return "KEYWORD";case REAPER_TOK_NUMBER:return "NUMBER";case REAPER_TOK_STRING:return "STRING";case REAPER_TOK_OPERATOR:return "OPERATOR";case REAPER_TOK_CATALOG_OPERATOR:return "CATALOG_OPERATOR";case REAPER_TOK_PUNCTUATION:return "PUNCTUATION";default:return "UNKNOWN";}}
+

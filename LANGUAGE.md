@@ -44,6 +44,14 @@ The design contract defines three context-sensitive backend markers: `-` binds a
 
 **These forms are design-only and are not accepted by the current parser.** Existing subtraction, type annotations, map separators, collection literals and `::` flow semantics remain unchanged until a versioned grammar and backend conformance release promotes the feature.
 
+
+## Semantic declaration modifiers — specified
+
+Reaper's modifier proposal defines two composable families: **Sanctity** (purity, determinism, capabilities, ABI and verification contracts) and **Departure** (single-use calls, async tasks, cancellation, ownership transfer, rollback, disposal and scope teardown). Canonical spellings include `holy`, `sacred`, `godly`, `journey`, `retreat`, `migration` and `taking_leave`.
+
+The modifier syntax and all 40 contracts are specified in [Semantic Declaration Modifiers v1](docs/REAPER_SEMANTIC_MODIFIERS_V1.md). **This is a design contract only:** current `.rpr` source does not yet accept modifier prefixes, and class declarations remain a separate implementation milestone.
+
+
 ## МОСТ
 
 The alias registry contains 54 exact Russian mappings: 21 runtime-supported aliases and 33 lexically reserved aliases. Reserved aliases do not imply parser or runtime support. No stemming, inflection guessing or synonym resolution is performed. See [МОСТ implementation status](docs/MOST_IMPLEMENTATION_STATUS.md) and [alias registry](language/most_keyword_aliases.json).
@@ -92,3 +100,9 @@ The Void-Script bridge defines a staged, type-safe path for fixed-width bitwise 
 ## Mobile-keyboard source rule
 
 Canonical Reaper source uses lower-case English ASCII keywords and ASCII identifiers. Prefer word operators such as `and`, `or`, `not`, `implies` and named calls such as `compose(a, b)` over symbolic glyphs. Unicode is presentation-only for formulas; source comments and strings may remain UTF-8. See [Mobile-Keyboard Source Standard v1](docs/MOBILE_KEYBOARD_SOURCE_STANDARD_V1.md).
+
+## Cross-repository domain modules
+
+The Ivan-VHS repositories share **one canonical Reaper grammar** for new general-purpose logic and orchestration. Domain capabilities are exposed through typed, versioned adapters rather than promoted to new keywords. The first eight-repository inventory and its maturity labels are in [Cross-Repository Language Unification v1](docs/ECOSYSTEM_LANGUAGE_UNIFICATION_V1.md) and [the machine-readable domain map](language/ecosystem-domain-map.v1.json).
+
+The `std.*` names in that map are contract identifiers, not a claim that all namespaces can already be imported. Current executable slices remain limited to the implementations and ABI bridges explicitly marked implemented or partial. OPL/OPLAG, YNI/YNF and RIFT keep their owner-specific formats; Reaper adapters normalize their data into canonical Reaper types and IR.

@@ -15,6 +15,7 @@ from typing import Any
 from .errors import ReaperError
 from .parser import Node, parse
 from .fixed_width import fixed_integer_fits, is_fixed_integer_type
+from .shellfish_taxonomy import SHELLFISH_FUNCTION_NAMES
 
 def _integer_literal_value(node: Node) -> int | None:
     if node.kind == "literal" and isinstance(node.value, int) and not isinstance(node.value, bool):
@@ -32,6 +33,12 @@ NOTHING = "Nothing"
 NUMERIC = {"Int", "Float", "Number", "i8", "u8", "i16", "u16", "i32", "u32", "i64", "u64", "isize", "usize"}
 
 BUILTIN_ARITY: dict[str, tuple[int, int | None]] = {
+    "ok": (1, 2), "err": (1, 4), "some": (1, 1), "none": (0, 0),
+    "result_is_ok": (1, 1), "result_is_err": (1, 1),
+    "result_value": (1, 1), "result_error": (1, 1),
+    "option_is_some": (1, 1), "option_is_none": (1, 1),
+    "option_value": (1, 1), "option_or": (2, 2),
+    "map_ok": (2, 2), "map_err": (2, 2), "zip_ok": (2, 2), "zip3_ok": (3, 3),
     "divmod_euclidean": (2, 2), "euclidean_divmod": (2, 2),
     "quotient": (2, 2), "remainder": (2, 2), "is_divisible": (2, 2),
     "partition": (2, 2), "distribute": (2, 2), "proportional_split": (2, 2),
@@ -86,6 +93,8 @@ BUILTIN_RETURN: dict[str, str] = {
     "maza_refresh": "Map", "maza_detach": "Bool",
     "mood_of": "Map",
 }
+BUILTIN_ARITY.update({name: (1, 2) for name in SHELLFISH_FUNCTION_NAMES})
+BUILTIN_RETURN.update({name: "Map" for name in SHELLFISH_FUNCTION_NAMES})
 
 
 @dataclass(frozen=True, slots=True)
@@ -248,6 +257,83 @@ class TypeChecker:
         children = node.children or []
         if node.kind == "function":
             return
+        if node.kind == "match":
+            subject_type = self._expression(children[0])
+            covered_tags: set[str] = set()
+            covers_all = False
+            covers_true = False
+            covers_false = False
+            for case in children[1:]:
+                case_children = case.children or []
+                guarded = len(case_children) == 2
+                pattern = case.value
+                if not guarded and isinstance(pattern, tuple) and pattern:
+                    if pattern[0] in {"wildcard", "bind"}:
+                        covers_all = True
+                    elif pattern[0] == "variant":
+                        covered_tags.add(pattern[1])
+                    elif pattern[0] == "literal" and type(pattern[1]) is bool:
+                        if pattern[1]:
+                            covers_true = True
+                        else:
+                            covers_false = True
+
+                bindings = self._pattern_types(pattern, subject_type, case)
+                self.scopes.append({
+                    name: Binding(type_name, False)
+                    for name, type_name in bindings.items()
+                })
+                if guarded:
+                    guard, body = case_children
+                    guard_type = self._expression(guard)
+                    if guard_type not in {"Bool", ANY}:
+                        self._report(guard, "RPR-T0019", f"match guard must be Bool, not {guard_type}")
+                else:
+                    body = case_children[0]
+                self._visit_block_contents(body)
+                self.scopes.pop()
+
+            if not covers_all:
+                parts = self._generic_parts(subject_type)
+                required_tags: set[str] = set()
+                if parts and parts[0] == "Result" and len(parts[1]) == 2:
+                    required_tags = {"Ok", "Err"}
+                elif parts and parts[0] == "Option" and len(parts[1]) == 1:
+                    required_tags = {"Some", "None"}
+                if required_tags and not required_tags.issubset(covered_tags):
+                    missing = ", ".join(sorted(required_tags - covered_tags))
+                    self._report(node, "RPR-T0021", f"match is not exhaustive; missing {missing}")
+                elif subject_type == "Bool" and not (covers_true and covers_false):
+                    self._report(node, "RPR-T0021", "match is not exhaustive; missing a boolean case")
+            return
+        if node.kind == "let_else":
+            subject_type = self._expression(children[0])
+            bindings = self._pattern_types(node.value, subject_type, node)
+            for name, type_name in bindings.items():
+                if name in self.scopes[-1]:
+                    self._report(node, "RPR-T0020", f"'{name}' is already declared in this scope")
+                else:
+                    self.scopes[-1][name] = Binding(type_name, False)
+            self._nested_block(children[1])
+            return
+        if node.kind == "attempt":
+            recover_name, has_recover, has_finally = node.value
+            body = children[0]
+            self._nested_block(body)
+            index = 1
+            if has_recover:
+                recover_scope = {recover_name: Binding("Text", False)}
+                self.scopes.append(recover_scope)
+                self._visit_block_contents(children[index])
+                self.scopes.pop()
+                index += 1
+            if has_finally:
+                self._nested_block(children[index])
+            return
+        if node.kind == "throw":
+            if children:
+                self._expression(children[0])
+            return
         if node.kind == "declare":
             name, mutable = node.value[:2]
             declared_type = node.value[2] if len(node.value) > 2 else None
@@ -339,6 +425,49 @@ class TypeChecker:
         if node.kind == "block":
             self._nested_block(node)
             return
+
+    def _pattern_types(self, pattern: Any, subject_type: str, node: Node) -> dict[str, str]:
+        """Infer conservative immutable binding types for a parsed pattern."""
+        if not isinstance(pattern, tuple) or not pattern:
+            return {}
+        kind = pattern[0]
+        if kind == "bind":
+            return {pattern[1]: subject_type}
+        if kind in {"wildcard", "literal"}:
+            return {}
+        if kind == "list":
+            element_type = self._element_type(subject_type, node)
+            result: dict[str, str] = {}
+            for item in pattern[1]:
+                result.update(self._pattern_types(item, element_type, node))
+            return result
+        if kind == "map":
+            if subject_type not in {"Map", ANY}:
+                self._report(node, "RPR-T0022", f"map pattern cannot match a value of type {subject_type}")
+            result = {}
+            for _key, item in pattern[1]:
+                result.update(self._pattern_types(item, ANY, node))
+            return result
+        if kind == "variant":
+            tag, items = pattern[1], pattern[2]
+            parts = self._generic_parts(subject_type)
+            if tag in {"Ok", "Err"} and parts and parts[0] == "Result" and len(parts[1]) == 2:
+                payload_type = parts[1][0] if tag == "Ok" else parts[1][1]
+            elif tag in {"Some", "None"} and parts and parts[0] == "Option" and len(parts[1]) == 1:
+                payload_type = parts[1][0]
+            elif subject_type == ANY:
+                payload_type = ANY
+            else:
+                self._report(
+                    node, "RPR-T0018",
+                    f"variant pattern '{tag}' cannot match a value of type {subject_type}",
+                )
+                payload_type = ANY
+            result = {}
+            for item in items:
+                result.update(self._pattern_types(item, payload_type, node))
+            return result
+        return {}
 
     def _nested_block(self, node: Node) -> None:
         self.scopes.append({})
@@ -467,13 +596,13 @@ class TypeChecker:
             self._check_builtin_arguments(node, name, argument_types)
             self._check_builtin_effect(node, name)
 
-            if name == "ok":
+            if name in {"ok", "Ok"}:
                 return f"Result<{argument_types[0] if argument_types else ANY}, Any>"
-            if name == "err":
+            if name in {"err", "Err"}:
                 return f"Result<Any, {argument_types[0] if argument_types else ANY}>"
-            if name == "some":
+            if name in {"some", "Some"}:
                 return f"Option<{argument_types[0] if argument_types else ANY}>"
-            if name == "none":
+            if name in {"none", "None"}:
                 return "Option[Any]"
             if name in {"result_is_ok", "result_is_err", "option_is_some", "option_is_none"}:
                 return "Bool"
@@ -505,7 +634,7 @@ class TypeChecker:
                 right = self._generic_parts(argument_types[1])
                 if left and right and left[0] == right[0] == "Result":
                     return "Result<List[Any], Any>"
-                return "Result<List[Any]>, Any>"
+                return "Result<List[Any], Any>"
             if name == "zip3_ok":
                 return "Result<List[Any], Any>"
             if name == "push" and argument_types:
@@ -638,6 +767,53 @@ class TypeChecker:
             return type_name in primitive
         return False
 
+    def _result_call_type(
+        self,
+        name: str,
+        argument_nodes: list[Node],
+        argument_types: list[str],
+        call_node: Node,
+    ) -> str | None:
+        """Infer Result/Option return types for call and pipe expressions."""
+        if name == "ok":
+            return f"Result<{argument_types[0] if argument_types else ANY}, Any>"
+        if name == "err":
+            return f"Result<Any, {argument_types[0] if argument_types else ANY}>"
+        if name == "some":
+            return f"Option<{argument_types[0] if argument_types else ANY}>"
+        if name == "none":
+            return "Option[Any]"
+        if name in {"result_is_ok", "result_is_err", "option_is_some", "option_is_none"}:
+            return "Bool"
+        if name in {"result_value", "result_error", "option_value"} and argument_types:
+            parts = self._generic_parts(argument_types[0])
+            if name == "result_value":
+                return parts[1][0] if parts and parts[0] == "Result" and len(parts[1]) == 2 else ANY
+            if name == "result_error":
+                return parts[1][1] if parts and parts[0] == "Result" and len(parts[1]) == 2 else ANY
+            return parts[1][0] if parts and parts[0] == "Option" and len(parts[1]) == 1 else ANY
+        if name == "option_or" and len(argument_types) == 2:
+            parts = self._generic_parts(argument_types[0])
+            value_type = parts[1][0] if parts and parts[0] == "Option" else ANY
+            return self._unify(value_type, argument_types[1])
+        if name == "map_ok" and len(argument_types) == 2:
+            parts = self._generic_parts(argument_types[0])
+            mapped = self._callback_return(argument_nodes[1])
+            if parts and parts[0] == "Result" and len(parts[1]) == 2:
+                return f"Result<{mapped}, {parts[1][1]}>"
+            return "Result[Any, Any]"
+        if name == "map_err" and len(argument_types) == 2:
+            parts = self._generic_parts(argument_types[0])
+            mapped = self._callback_return(argument_nodes[1])
+            if parts and parts[0] == "Result" and len(parts[1]) == 2:
+                return f"Result<{parts[1][0]}, {mapped}>"
+            return "Result[Any, Any]"
+        if name == "zip_ok" and len(argument_types) == 2:
+            return "Result<List[Any], Any>"
+        if name == "zip3_ok":
+            return "Result<List[Any], Any>"
+        return None
+
     def _flow_type(self, left_node: Node, right_node: Node, left_type: str) -> str:
         # A line-leading flow step may use a bare callee (-> sum) or a normal
         # call (-> map(callback)); runtime composition injects the left value
@@ -697,6 +873,19 @@ class TypeChecker:
     def _check_builtin_arguments(self, node: Node, name: str, types: list[str]) -> None:
         if not types:
             return
+        if name in SHELLFISH_FUNCTION_NAMES:
+            if types[0] not in {"Text", ANY}:
+                self._report(
+                    node, "RPR-T0005",
+                    f"{name}() label must be Text, got {types[0]}",
+                )
+            if len(types) > 1:
+                metadata_type = types[1]
+                if metadata_type not in {"Map", NOTHING, ANY} and not metadata_type.startswith("Map["):
+                    self._report(
+                        node, "RPR-T0008",
+                        f"{name}() metadata must be a Map or nothing, got {metadata_type}",
+                    )
         sequence_builtins = {
             "size", "first", "rest", "sum", "sorted", "sort_by", "map", "keep",
             "filter", "fold", "reduce", "chunk", "take", "drop", "flatten",
@@ -731,9 +920,20 @@ class TypeChecker:
         if name == "duck_adapt" and any(item not in {"Map", ANY} for item in types[:2]):
             self._report(node, "RPR-T0008", "duck_adapt() expects source and defaults to be Maps")
 
-        if name in {"is_ok", "is_err", "result_value", "result_error", "result_context", "result_or", "result_map", "result_and_then", "result_recover"} and types:
-            if types[0] != ANY and not types[0].startswith("Result["):
-                self._report(node, "RPR-T0011", f"{name}() expects a Result, got {types[0]}")
+        result_builtins = {
+            "is_ok", "is_err", "result_is_ok", "result_is_err", "result_value",
+            "result_error", "result_context", "result_or", "result_map",
+            "result_and_then", "result_recover", "map_ok", "map_err", "zip_ok", "zip3_ok",
+        }
+        if name in result_builtins and types:
+            checked_types = types if name in {"zip_ok", "zip3_ok"} else types[:1]
+            for value_type in checked_types:
+                if value_type != ANY and not value_type.startswith(("Result<", "Result[")):
+                    self._report(node, "RPR-T0011", f"{name}() expects a Result, got {value_type}")
+
+        if name in {"option_is_some", "option_is_none", "option_value", "option_or"} and types:
+            if types[0] != ANY and not types[0].startswith(("Option<", "Option[")):
+                self._report(node, "RPR-T0011", f"{name}() expects an Option, got {types[0]}")
 
         if name == "ok" and len(types) > 1 and types[1] not in {"Context", "Optional[Context]", ANY}:
             self._report(node, "RPR-T0012", f"ok() context must be Context, got {types[1]}")
