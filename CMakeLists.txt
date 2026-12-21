@@ -118,6 +118,9 @@ if(REAPER_BUILD_WEB_WASM)
         COMMENT "Building the Reaper WebAssembly render-plan backend"
         VERBATIM
     )
+    if(REAPER_BUILD_WEB_PACKAGE)
+        add_dependencies(reaper-web-wasm reaper-web-app)
+    endif()
 endif()
 
 # Bounded, allocation-free HTTP/1.1 request-line parsing for native adapters.
