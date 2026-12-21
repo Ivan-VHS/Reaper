@@ -1,0 +1,183 @@
+#include "hyr/hyr.h"
+#include "hyr/hyr_audio.h"
+#include "hyr/hyr_physics.h"
+#include "hyr/hyr_rollback.h"
+#include "hyr/hyr_scene.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+static void test_aabb_impulse_and_position_correction(void) {
+    HyrWorld world;
+    HyrHandle left;
+    HyrHandle right;
+    HyrPhysicsReport report;
+    HyrBody body = {HYR_Q16_ONE, HYR_Q16_ONE, 1u, 1u};
+    HyrRigidBody dynamic_body = {
+        HYR_RIGID_BODY_DYNAMIC, HYR_Q16_ONE, 0, HYR_Q16_ONE / 8
+    };
+    HyrPair pair;
+    size_t required = 0u;
+
+    assert(hyr_world_init(&world, 501u, 60u) == HYR_OK);
+    assert(hyr_entity_create(&world, &left) == HYR_OK);
+    assert(hyr_entity_create(&world, &right) == HYR_OK);
+    assert(hyr_transform_set(&world, left, (HyrTransform){
+        0, 0, HYR_Q16_ONE, HYR_Q16_ONE
+    }) == HYR_OK);
+    assert(hyr_transform_set(&world, right, (HyrTransform){
+        HYR_Q16_ONE + HYR_Q16_ONE / 2, 0, HYR_Q16_ONE, HYR_Q16_ONE
+    }) == HYR_OK);
+    assert(hyr_body_set(&world, left, body) == HYR_OK);
+    assert(hyr_body_set(&world, right, body) == HYR_OK);
+    assert(hyr_rigidbody_set(&world, left, dynamic_body) == HYR_OK);
+    assert(hyr_rigidbody_set(&world, right, dynamic_body) == HYR_OK);
+    assert(hyr_velocity_set(&world, left, HYR_Q16_ONE, 0) == HYR_OK);
+    assert(hyr_velocity_set(&world, right, -HYR_Q16_ONE, 0) == HYR_OK);
+
+    assert(hyr_collide_aabb(&world, &pair, 1u, &required) == HYR_OK);
+    assert(required == 1u && pair.a == left.index && pair.b == right.index);
+    assert(hyr_physics_solve(
+        &world, 4u, 0, HYR_Q16_ONE, &report) == HYR_OK);
+    assert(report.candidate_pairs == 1u);
+    assert(report.resolved_contacts >= 1u);
+    assert(world.entities[left.index].transform.x < 0);
+    assert(world.entities[right.index].transform.x > HYR_Q16_ONE);
+    assert(world.entities[left.index].velocity.x_per_sec == 0);
+    assert(world.entities[right.index].velocity.x_per_sec == 0);
+}
+
+static void test_static_body_is_not_integrated(void) {
+    HyrWorld world;
+    HyrHandle floor;
+    HyrBody body = {HYR_Q16_ONE, HYR_Q16_ONE, 1u, 1u};
+    HyrRigidBody fixed = {HYR_RIGID_BODY_STATIC, 0, 0, 0};
+    HyrReport report;
+
+    assert(hyr_world_init(&world, 502u, 60u) == HYR_OK);
+    assert(hyr_entity_create(&world, &floor) == HYR_OK);
+    assert(hyr_transform_set(&world, floor, (HyrTransform){
+        0, 0, HYR_Q16_ONE, HYR_Q16_ONE
+    }) == HYR_OK);
+    assert(hyr_body_set(&world, floor, body) == HYR_OK);
+    assert(hyr_rigidbody_set(&world, floor, fixed) == HYR_OK);
+    assert(hyr_velocity_set(&world, floor, HYR_Q16_ONE, 0) == HYR_OK);
+    assert(hyr_advance(&world, UINT64_C(16666667), 2u, &report) == HYR_OK);
+    assert(world.entities[floor.index].transform.x == 0);
+}
+
+static void test_audio_mixer_and_voice_generations(void) {
+    HyrAudioMixer mixer;
+    const int16_t samples[] = {10000, -10000, 20000, -20000};
+    HyrAudioClip clip = {samples, 4u, 48000u, 1u};
+    HyrAudioVoiceHandle voice;
+    int16_t output[8] = {0};
+
+    assert(hyr_audio_mixer_init(&mixer, 48000u) == HYR_AUDIO_OK);
+    assert(hyr_audio_play(&mixer, &clip, 32767, 0, 0u, &voice) == HYR_AUDIO_OK);
+    assert(hyr_audio_mix_i16(&mixer, output, 2u) == HYR_AUDIO_OK);
+    assert(output[0] > 9900 && output[0] <= 10000);
+    assert(output[1] == output[0]);
+    assert(output[2] < -9900 && output[2] >= -10000);
+    assert(output[3] == output[2]);
+    assert(hyr_audio_stop(&mixer, voice) == HYR_AUDIO_OK);
+    assert(hyr_audio_stop(&mixer, voice) == HYR_AUDIO_STALE);
+    {
+        HyrAudioVoiceHandle replacement;
+        assert(hyr_audio_play(&mixer, &clip, 32767, -32768, 1u, &replacement) == HYR_AUDIO_OK);
+        assert(replacement.index == voice.index);
+        assert(replacement.generation != voice.generation);
+        assert(hyr_audio_voice_set_mix(&mixer, replacement, 20000, 32767) == HYR_AUDIO_OK);
+    }
+}
+
+static void test_scene_save_load_and_editor_history(void) {
+    HyrWorld source;
+    HyrWorld destination;
+    HyrHandle entity;
+    HyrSceneEditor editor;
+    HyrTransform first = {HYR_Q16_ONE, 2 * HYR_Q16_ONE, HYR_Q16_ONE, HYR_Q16_ONE};
+    HyrTransform second = {3 * HYR_Q16_ONE, 4 * HYR_Q16_ONE, 2 * HYR_Q16_ONE, 2 * HYR_Q16_ONE};
+    uint8_t encoded[HYR_SCENE_SAVE_BYTES];
+    size_t required = 0u;
+    uint64_t source_hash;
+    uint64_t destination_hash;
+
+    assert(hyr_world_init(&source, 503u, 60u) == HYR_OK);
+    assert(hyr_world_init(&destination, 503u, 30u) == HYR_OK);
+    assert(hyr_entity_create(&source, &entity) == HYR_OK);
+    assert(hyr_transform_set(&source, entity, first) == HYR_OK);
+    assert(hyr_velocity_set(&source, entity, HYR_Q16_ONE / 2, 0) == HYR_OK);
+
+    assert(hyr_scene_editor_init(&editor, &source) == HYR_OK);
+    assert(hyr_scene_editor_select(&editor, entity) == HYR_OK);
+    assert(hyr_scene_editor_transform(&editor, second) == HYR_OK);
+    assert(source.entities[entity.index].transform.x == second.x);
+    assert(hyr_scene_editor_undo(&editor) == HYR_OK);
+    assert(source.entities[entity.index].transform.x == first.x);
+    assert(hyr_scene_editor_redo(&editor) == HYR_OK);
+    assert(source.entities[entity.index].transform.x == second.x);
+
+    assert(hyr_scene_save(&source, NULL, 0u, &required) == HYR_BUFFER_SMALL);
+    assert(required == HYR_SCENE_SAVE_BYTES);
+    assert(hyr_scene_save(&source, encoded, sizeof(encoded), &required) == HYR_OK);
+    assert(hyr_scene_load(&destination, encoded, required, 503u) == HYR_OK);
+    assert(hyr_world_state_hash(&source, &source_hash) == HYR_OK);
+    assert(hyr_world_state_hash(&destination, &destination_hash) == HYR_OK);
+    assert(source_hash == destination_hash);
+
+    encoded[50] ^= 1u;
+    assert(hyr_scene_load(&destination, encoded, required, 503u) == HYR_INVALID);
+    assert(hyr_world_state_hash(&destination, &destination_hash) == HYR_OK);
+    assert(source_hash == destination_hash);
+}
+
+static void test_rollback_snapshots_and_network_input_timeline(void) {
+    HyrWorld world;
+    HyrHandle entity;
+    HyrReport report;
+    HyrRollbackEntry rollback_storage[4];
+    HyrRollbackBuffer rollback;
+    HyrNetInputFrame frame_storage[8];
+    HyrInputTimeline timeline;
+    HyrNetInputFrame frame;
+    HyrNetInputFrame found;
+
+    assert(hyr_world_init(&world, 504u, 60u) == HYR_OK);
+    assert(hyr_entity_create(&world, &entity) == HYR_OK);
+    assert(hyr_transform_set(&world, entity, (HyrTransform){
+        0, 0, HYR_Q16_ONE, HYR_Q16_ONE
+    }) == HYR_OK);
+    assert(hyr_velocity_set(&world, entity, HYR_Q16_ONE, 0) == HYR_OK);
+    assert(hyr_rollback_init(&rollback, rollback_storage, 4u, 504u) == HYR_OK);
+    assert(hyr_rollback_capture(&rollback, &world) == HYR_OK);
+    assert(hyr_advance(&world, UINT64_C(16666667), 2u, &report) == HYR_OK);
+    assert(hyr_rollback_capture(&rollback, &world) == HYR_OK);
+    assert(world.tick == 1u);
+    assert(hyr_rollback_restore(&rollback, &world, 0u) == HYR_OK);
+    assert(world.tick == 0u && world.entities[entity.index].transform.x == 0);
+    assert(hyr_rollback_discard_after(&rollback, 0u) == HYR_OK);
+    assert(hyr_rollback_restore(&rollback, &world, 1u) == HYR_STALE);
+
+    assert(hyr_input_timeline_init(&timeline, frame_storage, 8u) == HYR_OK);
+    frame = (HyrNetInputFrame){10u, 1u, 1u, 0x10u, 100, -100};
+    assert(hyr_input_timeline_submit(&timeline, frame) == HYR_OK);
+    frame = (HyrNetInputFrame){9u, 1u, 0u, 0x20u, 0, 0};
+    assert(hyr_input_timeline_submit(&timeline, frame) == HYR_OK);
+    assert(hyr_input_timeline_get(&timeline, 10u, 1u, &found) == HYR_OK);
+    assert(found.buttons == 0x10u && found.sequence == 1u);
+    assert(hyr_input_timeline_submit(&timeline, frame) == HYR_STALE);
+    assert(hyr_input_timeline_discard_before(&timeline, 10u) == HYR_OK);
+    assert(timeline.count == 1u && timeline.frames[0].tick == 10u);
+}
+
+int main(void) {
+    test_aabb_impulse_and_position_correction();
+    test_static_body_is_not_integrated();
+    test_audio_mixer_and_voice_generations();
+    test_scene_save_load_and_editor_history();
+    test_rollback_snapshots_and_network_input_timeline();
+    puts("HYR physics/audio/scene/rollback tests: PASS");
+    return 0;
+}
