@@ -110,6 +110,18 @@ class RVoidTrainingAndInferenceTests(unittest.TestCase):
             with self.assertRaises(RVoidError):
                 RVoidCodeRuntime.load(link)
 
+    def test_retraining_same_project_does_not_double_count_same_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "main.rpr").write_text("craft echo(value) {\n    yield value\n}\n", encoding="utf-8")
+            model = RVoidCodeRuntime.bootstrap()
+            first = model.train_directory(root)
+            digest = model.digest()
+            second = model.train_directory(root)
+            self.assertEqual(first.documents, 1)
+            self.assertEqual(second.documents, 0)
+            self.assertEqual(model.digest(), digest)
+
     def test_directory_training_skips_secret_material_and_non_source_files(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
