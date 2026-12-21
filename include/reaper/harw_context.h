@@ -11,8 +11,6 @@
 extern "C" {
 #endif
 
-#define REAPER_HARW_CONTEXT_MAX_SCHEMAS 256u
-
 typedef struct {
     ReaperHarwDictionary dictionary;
     ReaperHarwSchema *schemas;
@@ -26,7 +24,7 @@ void reaper_harw_context_free(ReaperHarwContext *context);
 
 /* Apply one fully decoded record in stream order. dict/schema records update
  * context; doc/event records resolve dictionary refs and validate the active
- * schema named in the record header. All changes are monotonic and bounded. */
+ * schema named in the record header. Registries grow to available allocator capacity. */
 int reaper_harw_context_process_record(ReaperHarwContext *context,
                                       const ReaperHarwRecord *record,
                                       const void *payload,
