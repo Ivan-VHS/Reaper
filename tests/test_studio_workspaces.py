@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import unittest
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 from reaper.studio_workspaces import (
     STUDIO_WORKSPACES,
@@ -28,6 +28,16 @@ class StudioWorkspacesTests(unittest.TestCase):
     def test_unknown_workspace_is_rejected(self) -> None:
         with self.assertRaises(KeyError):
             get_workspace("not-a-real-workspace")
+
+    def test_registered_source_paths_exist_in_repository(self) -> None:
+        repository_root = Path(__file__).resolve().parents[1]
+        missing = [
+            source_path
+            for workspace in STUDIO_WORKSPACES
+            for source_path in workspace.source_paths
+            if not (repository_root / source_path).is_file()
+        ]
+        self.assertEqual(missing, [])
 
     def test_source_paths_are_repository_relative_and_normalized(self) -> None:
         for workspace in STUDIO_WORKSPACES:
