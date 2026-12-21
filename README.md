@@ -116,6 +116,14 @@ Or launch the desktop entry point from the checkout:
 python reaper_desktop.py
 ~~~
 
+## Reaper Chat
+
+Reaper Studio includes **Reaper Chat**, a provider-configured programming assistant. Open it from **Инструменты → Reaper Chat** or press **Ctrl+Alt+I**. Describe the code you need in natural language, optionally share the selected source or current editor file as context, then review the generated code before inserting it or saving it as a new file.
+
+Configure an OpenAI-compatible Chat Completions endpoint and model in the chat settings. Hosted endpoints must use HTTPS; loopback HTTP endpoints are supported for local model servers. The API key remains in the chat window's memory and is not written to the settings file. Editor source is not sent unless the context checkbox is explicitly enabled. Reaper Chat never silently edits project files or runs generated code.
+
+See [Reaper Chat mode v1](docs/REAPER_CHAT_MODE_V1.md) for configuration, privacy boundaries and tests.
+
 ## IVHS-Installer
 
 The first-party application installer discovers versioned releases, verifies SHA-256 metadata, then hands installation to the DAK host broker for publisher-attestation verification, native admission, explicit approval and transactional per-user installation.
