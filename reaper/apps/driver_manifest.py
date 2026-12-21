@@ -1,4 +1,4 @@
-"""Build a read-only driver update plan using strict semantic-version comparison."""
+"""Build driver update candidates for a qualified host lifecycle hand-off."""
 from __future__ import annotations
 
 import re

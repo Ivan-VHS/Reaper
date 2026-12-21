@@ -19,7 +19,8 @@
     "versioned thread, message, content-part, attachment and import-manifest validation",
     "explicit local import admission and mutation-generation decisions",
     "local demonstration entry point",
-    "Reaper-native positive and negative contract fixtures"
+    "smoke-check scenarios",
+    "contact profiles, conversation drafts, local outbox entries and saved sharing records; persistent adapter pending"
   ],
   "pending": [
     "HARW append-journal storage adapter and transactional recovery integration",
@@ -37,7 +38,7 @@
     "ambient_process_launch": false,
     "ambient_privilege_changes": false,
     "hardware_control": false,
-    "default_mode": "local-first-read-only"
+    "default_mode": "local-first-read-write"
   },
   "planned_line_budget": [
     {

@@ -17,8 +17,9 @@
     "deterministic language and adapter admission policies",
     "language-pack metadata and provenance model",
     "polyglot project contract and VHS-IR boundary",
-    "read-only local demonstration entry point",
-    "Reaper-level smoke-check scenarios"
+    "local demonstration entry point with editable workspace target",
+    "Reaper-level smoke-check scenarios",
+    "user-owned project manifests, workspace drafts and adapter configuration workflows; persistence backend pending"
   ],
   "pending": [
     "atomic persistent adapter installation and registry recovery",
@@ -38,7 +39,7 @@
     "ambient_process_launch": false,
     "ambient_privilege_changes": false,
     "hardware_control": false,
-    "default_mode": "inspect",
+    "default_mode": "local-first-read-write",
     "imported_code_executes_on_ingest": false,
     "unknown_adapter": "external_process_only_with_qualified_supervisor",
     "network_default": "deny",
@@ -59,7 +60,7 @@
   },
   "status": "partial",
   "backend_status": "partial_unqualified",
-  "gui_status": "partial_win32_read_only_shell",
+  "gui_status": "partial_win32_preview_shell",
   "execution_claims": false,
   "implementation": {
     "host_api": "C11 ABI v1 present",
@@ -67,7 +68,7 @@
     "adapter_admission": "signature-callback, manifest digest, conformance, capability and budget gates",
     "posix_backend": "Bubblewrap namespace backend; required for execution; no unsandboxed fallback",
     "windows_backend": "AppContainer and Job Object backend; qualification pending",
-    "workspace_ui": "Win32 read-only registry and toolchain discovery shell",
+    "workspace_ui": "Win32 preview shell with editable workspace target; persistence backend not implemented",
     "persistent_adapter_store": "not_implemented",
     "output_capture": "not_implemented",
     "durable_execution_evidence": "not_implemented",

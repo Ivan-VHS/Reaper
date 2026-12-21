@@ -61,9 +61,9 @@ The wrapper is a Reaper program, while the domain handler is a standard-library 
 - Telemetry, log, table, latency, ledger, physics and moderation tools are offline JSON transforms.
 - Secret Patrol only scans text included in the request; it does not recursively traverse the host filesystem.
 - Game Tuner returns a recommendation and does not alter scheduler, frame rate or device state.
-- API Gateway defaults to a route/idempotency plan. With `execute: true`, it dispatches only an exact registered first-party Reaper app handler; it does not create a network listener. The caller receives a cache entry to persist for replay protection.
-- DAG Runner defaults to dependency ordering only. With `execute: true` and an explicit approval object (`approved`, `scope: registered-app-handlers`, `acknowledged_risks`), it executes registered first-party app handlers in deterministic serial order. It never launches shell commands or arbitrary callbacks; each handler enforces its own side-effect policy.
-- Driver Manifest produces update candidates and a structured hand-off. OPlague owns a separate Windows-only, explicit-approval install/update adapter; Reaper's manifest tool never initiates driver changes.
+- API Gateway creates a route/idempotency plan and does not listen on sockets or dispatch handlers.
+- DAG Runner orders tasks but never executes task callbacks or shell commands.
+- Driver Manifest produces update candidates and a structured hand-off; the JSON handler itself does not install, enable, unload or sign drivers. Those changes belong to a separately approved and qualified host lifecycle adapter.
 - MOST Build validates artifact metadata; it is not a MOST compiler or release signer.
 - Brainfuck VM has bounded tape memory, instruction steps and output.
 - `app_run` executes only the registered first-party handler selected by an exact application ID. It does not load plugins or arbitrary Python modules.
@@ -86,8 +86,8 @@ Run the Reaper front-end with `python -m reaper examples/apps/content_foundry.rp
 | Task | Built-in result |
 |---|---|
 | `catalog` | Supported tasks and resource limits |
-| `toolchain` | PATH-only discovery for FontForge, Inkscape, GIMP, Krita, Blender, FFmpeg, Audacity, OBS, office/document tools and optional local neural runtimes |
-| `route` | Deterministic keyword routing; audio requests identify VentuSample as owner without cross-repository dispatch |
+| `toolchain` | Local tool discovery for FontForge, Inkscape, GIMP, Krita, Blender, FFmpeg, Audacity, OBS, office/document tools and optional local neural runtimes |
+| `route` | Deterministic keyword routing to a built-in task and any discovered local editor |
 | `font` | CSS fallback stacks, local @font-face manifests and Unicode coverage ranges |
 | `svg` | Escaped SVG primitives for icons and simple illustrations |
 | `raster` | Deterministic procedural RGB PNG textures (solid, gradient, checker, stripes and noise) |
@@ -110,4 +110,21 @@ The scaffold is returned as JSON content with per-file SHA-256 digests. It is no
 Run `python -m reaper examples/apps/application_forge.rpr` and provide `examples/apps/fixtures/application_forge.json` when prompted. See `docs/REAPER_APPLICATION_FORGE_V1.md` for the request contract, evidence semantics, safety limits and DAK ANTHEM integration boundary.
 
 
-Application Forge's source catalog is included as package data. It contains 50 distinct tool profiles and 200 capability statements extracted from the supplied Autarky encyclopedia, distributed across `publish`, `visual`, `audio`, `motion` and `foundry`. The audio entries are requirements/reference metadata only: VentuSample owns audio implementation. Use `task: decompose` with a project domain to expand profiles for planning, or pass `source_tool_ids` to select a narrower scope. The result contains stable source-tool/feature IDs and a follow-on `analyze` request.
+Application Forge's source catalog is included as package data. It contains 50 distinct tool profiles and 200 capability statements extracted from the supplied Autarky encyclopedia, distributed across `publish`, `visual`, `audio`, `motion` and `foundry`. Use `task: decompose` with a project domain to expand all profiles in that domain, or pass `source_tool_ids` to select a narrower scope. The result contains stable source-tool/feature IDs and a follow-on `analyze` request.
+
+## Writable outputs for every first-party application service
+
+The application suite has no app-wide read-only mode. Every registered service returns a domain result that the CLI can commit atomically with the user-selected --output path. The service's inputs may be inspected without mutation; its result is a writable artifact that can be saved, versioned, compared or used by the next workflow.
+
+| Service group | Writable result |
+|---|---|
+| Telemetry, logs, latency and source indexing | Validation reports, grouped log reports, percentile reports and source indexes |
+| Game tuning, physics and moderation | Saved profile recommendations, calculation results and assessment reports |
+| Tables, ledger and API routing | Normalized tables, reconciliation reports and route/idempotency manifests |
+| Secret and driver inspection | Redacted findings and driver-update candidate manifests for a separately approved host adapter |
+| DAG Runner and MOST Build | Dependency manifests and artifact preflight reports; task execution and compilation remain separate capabilities |
+| Brainfuck VM | Bounded program output and execution receipt |
+| Content Foundry | Generated asset payloads and manifests, saved by the caller to the selected output location |
+| Application Forge | Project scaffolds; workspace_apply writes approved files, and workspace_verify saves bounded verification reports |
+
+The workspace_apply service is the explicit file-materialization path for approved scaffolds. Other services do not silently write outside a caller-selected output path. If an output adapter is missing for a particular frontend, that adapter is a capability-level implementation gap; it must not be used to classify the application as read-only.

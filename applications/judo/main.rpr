@@ -1,4 +1,4 @@
-# Judo — read-only permission review and security posture report.
+# Judo — permission review, capability-change proposals and security posture report.
 import "domain.rpr" as judo
 import "experience.rpr" as flow
 

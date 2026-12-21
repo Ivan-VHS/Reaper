@@ -2,17 +2,16 @@
 
 This directory contains six core Reaper-language application foundations plus three separately scoped Reaper shell/policy workspaces. They are starter foundations with deterministic domain functions and local demonstrations, not completed or installable applications.
 
+**Application access policy:** no product is assigned a blanket `read-only` mode. Applications are intended to create and update their own managed state and outputs through declared host capabilities. Inspection operations may remain read-only; device, driver, process, network and privileged system changes use separate typed, user-approved host actions and remain unavailable until their adapters are implemented and qualified.
+
 | Product | Responsibility |
 |---|---|
 | Omni | Unified workspace, registry and service overview |
 | Pomni | Notes, tasks, reminders and personal knowledge |
 | LoLo | Local communication, consent-aware drafts and branch-preserving thread archive |
 | PePe | File and digital-asset organization |
-| Hyper-kinetic Charge | Read-only telemetry and safe performance recommendations |
-| Judo | Permission review and security-posture reporting |
-| Reaper Studio Experience | Design-system profiles, responsive constructors and evidence-governed evolution |
-| VHS Foundry | Language intake, adapter registry, provenance and sandbox-gated execution planning |
-| MEMENTO | Local-first reminder, digest and attention-policy workspace |
+| Hyper-kinetic Charge | Telemetry, performance recommendations and approved profile controls |
+| Judo | Permission review, capability-change requests and security-posture reporting |
 
 ## Layout and ownership
 
@@ -58,4 +57,28 @@ LoLo's new threads.checks.rpr fixture runs in the dedicated LoLo Thread Archive 
 
 ## Status vocabulary
 
-DONE requires shipped behavior and relevant passing verification. PARTIAL means a bounded slice or contract is delivered while the application backend remains incomplete. STUB is placeholder behavior, MISSING is not present, and DEPRECATED is superseded. A descriptor, payload validator or smoke scenario is not proof of an operational DAK application.
+- `DONE` — shipped behavior with relevant passing verification.
+- `PARTIAL` — a bounded slice or contract is delivered; the application backend remains incomplete.
+- `STUB` — placeholder behavior.
+- `MISSING` — not present.
+- `DEPRECATED` — superseded.
+
+A descriptor, payload validator or smoke scenario is not proof of an operational DAK application.
+
+
+**Additional workbench:** VHS Foundry (`applications/vhs_foundry/`) must save user-owned project manifests, workspace drafts and adapter configuration. Its imported-source inspection remains an operation-level boundary; the persistent adapter store and project-editing GUI remain explicitly pending.
+
+## Writable workflows required for every Reaper application
+
+Each of these six application foundations MUST own useful writable state. The following are required product workflows, not a claim that their persistence adapters are already implemented; the current contracts list local storage adapters as pending.
+
+| Application | Required writable state |
+|---|---|
+| Omni | Workspaces, registry annotations, saved routing profiles, user preferences and recovery snapshots. |
+| Pomni | Notes, tasks, reminders, calendar entries, tags, collections and personal knowledge records. |
+| LoLo | Contact profiles, conversation drafts, local outbox entries, sharing decisions and archived threads. |
+| PePe | Asset collections, tags, metadata annotations, saved searches, organization rules and export manifests. |
+| Hyper-kinetic Charge | User-owned performance profiles, benchmark history, saved comparisons and operator notes; host telemetry remains read-only input. |
+| Judo | Security review cases, permission annotations, capability-change proposals, incident notes and exported reports; proposals do not grant privileges by themselves. |
+
+A product's host-facing or diagnostic input may be read-only while its own workspace remains writable. The missing persistence adapters are capability-level implementation gaps, not permission to ship a globally read-only app.

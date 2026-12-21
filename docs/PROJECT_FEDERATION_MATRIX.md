@@ -4,8 +4,8 @@
 |---|---|---|
 | Reaper | language, CLI, orchestration | bounded JSON workflows |
 | Pytyliki | C11 processor, memory and metric core | C ABI v1 |
-| OPlague | read-only device/driver diagnostics | versioned snapshots |
-| VentuSample | offline audio/DSP product, graph/render behavior, presets and audio state | versioned `RPR-FED-005 / ventusample.audio` backend contract; Reaper owns orchestration only |
+| OPlague | device/driver evidence plus controlled lifecycle workflows | versioned snapshots and typed change requests |
+| VentuSample | independent desktop application | no Reaper runtime interface |
 
 | Pair | Contract | Status |
 |---|---|---|
