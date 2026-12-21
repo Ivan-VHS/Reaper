@@ -1917,31 +1917,25 @@ class Interpreter:
         register("octa8_assert_kind", _octa8.octa8_assert_kind, 2, 2)
         register("octa8_map", octa8_map_language, 2, 2)
 
-        from .prism import PrismRuntime
+        from . import octa8_v2 as _octa8_v2
 
-        self._prism_runtime = PrismRuntime(
-            invoke=lambda function, arguments: self._call(
-                function, arguments, Token("BUILTIN", "prism", 1, 1)
-            ),
-            require_callable=callback,
-            max_steps=self.max_steps,
-            max_collection_items=self.max_collection_items,
-            max_text_length=self.max_text_length,
-        )
-        register("osnova", self._prism_runtime.osnova, 0, 1)
-        register("vtoraya", self._prism_runtime.vtoraya, 1, 1)
-        register("prism", self._prism_runtime.prism, 3, 4)
-        register("bind_secondary", self._prism_runtime.bind_secondary, 3, 3)
-        register("saturate", self._prism_runtime.saturate, 2, 2)
-        register("project_slice", self._prism_runtime.project_slice, 3, 3)
-        register("refract", self._prism_runtime.refract, 2, 3)
-        register("synthesize", self._prism_runtime.synthesize, 2, 2)
-        register("guard_step", self._prism_runtime.guard_step, 3, 4)
-        register("weave_functions", self._prism_runtime.weave_functions, 2, 2)
-        register("compose_prisms", self._prism_runtime.compose_prisms, 2, 2)
-        register("inspect_saturation", self._prism_runtime.inspect_saturation, 1, 1)
-        register("diff_against_osnova", self._prism_runtime.diff_against_osnova, 1, 1)
-        register("rollback_to_osnova", self._prism_runtime.rollback_to_osnova, 1, 1)
+        def octa8_v2_map_language(envelope: Any, function: Any) -> dict[str, Any]:
+            callback(function)
+            return _octa8_v2.octa8_v2_map(
+                envelope,
+                lambda value: self._call(function, [value], Token("BUILTIN", "octa8_v2_map", 1, 1)),
+            )
+
+        register("octa8_v2_pack", _octa8_v2.octa8_v2_pack, 1, 2)
+        register("octa8_v2_validate", _octa8_v2.octa8_v2_validate, 1, 1)
+        register("octa8_v2_unpack", _octa8_v2.octa8_v2_unpack, 1, 1)
+        register("octa8_v2_digest", _octa8_v2.octa8_v2_digest, 1, 1)
+        register("octa8_v2_map", octa8_v2_map_language, 2, 2)
+        register("octa8_v2_to_json", _octa8_v2.octa8_v2_to_json, 1, 1)
+        register("octa8_v2_from_json", _octa8_v2.octa8_v2_from_json, 1, 2)
+        register("octa8_typed", _octa8_v2.octa8_typed, 2, 4)
+        register("octa8_annotate", _octa8_v2.octa8_annotate, 2, 3)
+        register("octa8_ref", _octa8_v2.octa8_ref, 1, 1)
 
     @staticmethod
     def _require_pytyliki(value: Any) -> PytylikiBridge:
