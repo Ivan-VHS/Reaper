@@ -41,6 +41,15 @@ else()
     target_compile_options(reaper_ui_extent PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+# Deterministic shared-palette sprite normalization for the game-asset host.
+add_library(reaper_sprite_forge STATIC src/sprite_forge.c)
+target_include_directories(reaper_sprite_forge PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_sprite_forge PRIVATE /W4)
+else()
+    target_compile_options(reaper_sprite_forge PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Independent C17 leaf modules with explicit public ownership boundaries.
 add_library(reaper_hardware STATIC src/hardware.c)
 target_include_directories(reaper_hardware PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -262,6 +271,36 @@ else()
 endif()
 
 # Shared ABI for opt-in host bridges such as OPlague's explicit-path ctypes adapter.
+# Bounded processor backends. Keep ISA encoding, linking, emulation and
+# combinational RTL/formal services as independently testable static leaves.
+function(reaper_add_processor_leaf target)
+    add_library(${target} STATIC ${ARGN})
+    target_include_directories(${target} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
+                                  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    set_target_properties(${target} PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4)
+    else()
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    endif()
+endfunction()
+
+reaper_add_processor_leaf(reaper_processor_assembler
+    src/processor_backend_status.c
+    src/processor_rv32_assembler.c
+    src/processor_rv32_source.c
+)
+reaper_add_processor_leaf(reaper_processor_linker src/processor_rv32_linker.c)
+target_link_libraries(reaper_processor_linker PUBLIC reaper_processor_assembler)
+reaper_add_processor_leaf(reaper_processor_emulator src/processor_rv32_emulator.c)
+target_link_libraries(reaper_processor_emulator PUBLIC reaper_processor_assembler)
+
+reaper_add_processor_leaf(reaper_processor_logic src/processor_logic_net.c)
+reaper_add_processor_leaf(reaper_processor_rtl src/processor_rtl_backend.c)
+target_link_libraries(reaper_processor_rtl PUBLIC reaper_processor_logic)
+reaper_add_processor_leaf(reaper_processor_formal src/processor_formal_backend.c)
+target_link_libraries(reaper_processor_formal PUBLIC reaper_processor_logic)
+
 add_library(reaper_ffi_shared SHARED src/ffi.c)
 target_include_directories(reaper_ffi_shared PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(reaper_ffi_shared PRIVATE reaper_core)
@@ -312,6 +351,11 @@ if(REAPER_BUILD_TESTS)
    target_compile_options(${target} PRIVATE -UNDEBUG)
   endif()
  endfunction()
+ add_executable(reaper-sprite-forge-tests tests/test_sprite_forge.c)
+ target_link_libraries(reaper-sprite-forge-tests PRIVATE reaper_sprite_forge)
+ reaper_enable_native_test_assertions(reaper-sprite-forge-tests)
+ add_test(NAME native-sprite-forge-v1 COMMAND reaper-sprite-forge-tests)
+
  add_executable(reaper-martial-tests tests/test_martial.c)
  target_link_libraries(reaper-martial-tests PRIVATE reaper_martial)
  reaper_enable_native_test_assertions(reaper-martial-tests)
