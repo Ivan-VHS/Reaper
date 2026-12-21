@@ -203,6 +203,8 @@ See [AETHER-2X power policy ABI](docs/AETHER_2X_POWER_CONTROL.md).
 
 - [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
 - [Language Experience Profile](docs/REAPER_LANGUAGE_EXPERIENCE_PROFILE_V1_RU.md) — the unified quality bar for simplicity, learnability, expressiveness, flow, and evidence-based maturity.
+- [P0–P4 Language Platform](docs/REAPER_COMPILER_CONTRACTS_V2_RU.md) — unified types, diagnostics, Typed AST/IR, developer experience, Hollow, streams, macros and self-hosting roadmap.
+- [Getting started (Russian)](docs/REAPER_GETTING_STARTED_RU.md) — first runnable .rpr programs.
 - [Feature matrix](docs/FEATURES.md)
 - [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
 - [Multi-level extensions and neurofunction synthesis](docs/MULTI_LEVEL_EXTENSIONS_AND_NEURO_SYNTHESIS_V1.md)
