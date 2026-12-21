@@ -25,7 +25,6 @@ from .neural import (
     save_checkpoint,
 )
 
-DEFAULT_MODELS = tuple(item["name"] for item in model_catalog())
 DEFAULT_SEQUENCE_LENGTH = 1
 
 
@@ -212,7 +211,7 @@ class AutoTeacher:
         validation_x = inputs.rows(validation_indices)
         train_y = targets.rows(training_indices) if targets is not None else None
         validation_y = targets.rows(validation_indices) if targets is not None else None
-        return train_x, train_y, validation_x, validation_y, validation_count
+        return train_x, train_y, validation_x, validation_y, len(validation_indices)
 
     @staticmethod
     def _classification_labels(targets: Tensor) -> list[int]:
@@ -354,6 +353,9 @@ class AutoTeacher:
             train_x, _, validation_x, _, validation_rows = self._split(x, None)
             if validation_data is not None:
                 validation_x = Tensor(validation_data[0])
+                self.diagnose(validation_x)
+                if validation_x.shape[1] != x.shape[1]:
+                    raise ValueError("validation feature width must match training feature width")
                 validation_rows = validation_x.shape[0]
             plan = self._make_plan(model, model_name, task, train_x.shape[0], validation_rows, options)
             before = self._som_error(model, validation_x if validation_x is not None else train_x)
@@ -388,6 +390,7 @@ class AutoTeacher:
                     if validation_data[1] is not None
                     else (validation_x if isinstance(model, JJUUy) else None)
                 )
+                self.diagnose(validation_x, validation_y)
                 validation_rows = validation_x.shape[0]
             if isinstance(model, JJUUy):
                 train_y = None
