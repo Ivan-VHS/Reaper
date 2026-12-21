@@ -118,11 +118,11 @@ python reaper_desktop.py
 
 ## Reaper Chat
 
-Reaper Studio includes **Reaper Chat**, a provider-configured programming assistant. Open it from **Инструменты → Reaper Chat** or press **Ctrl+Alt+I**. Describe the code you need in natural language, optionally share the selected source or current editor file as context, then review the generated code before inserting it or saving it as a new file.
+Reaper Studio includes **Reaper Chat**, a fully local programming workbench. Open it from **Инструменты → Reaper Chat** or press **Ctrl+Alt+I**. It uses Reaper's own language parser, type checker, symbol index, formatter and bounded code recipes. Prompts and source context stay inside the Reaper process; the feature has no external provider, network client, model endpoint or API-key setting.
 
-Configure an OpenAI-compatible Chat Completions endpoint and model in the chat settings. Hosted endpoints must use HTTPS; loopback HTTP endpoints are supported for local model servers. The API key remains in the chat window's memory and is not written to the settings file. Editor source is not sent unless the context checkbox is explicitly enabled. Reaper Chat never silently edits project files or runs generated code.
+The current local engine can inspect and explain open Reaper source, report syntax/type diagnostics, list symbols, format source and produce a small set of parser-validated Reaper function recipes. It does **not** yet ship a trained autoregressive RVoid Code model or full Transformer inference, so unsupported free-form requests are reported honestly instead of being answered with fabricated code. Generated code is previewed before explicit insertion or saving and is never executed automatically.
 
-See [Reaper Chat mode v1](docs/REAPER_CHAT_MODE_V1.md) for configuration, privacy boundaries and tests.
+See [Reaper Chat mode v1](docs/REAPER_CHAT_MODE_V1.md) for the local architecture, current capability boundary and tests.
 
 ## IVHS-Installer
 
