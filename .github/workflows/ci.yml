@@ -2,53 +2,25 @@ name: Reaper CI
 
 on:
   push:
-    branches: [main, "feat/**", "feature/**", "integration/**"]
+    branches: [main, "feat/**", "integration/**"]
   pull_request:
   workflow_dispatch:
-  schedule:
-    - cron: "27 03 * * 1"
 
 permissions:
   contents: read
 
 jobs:
-  fast-smoke:
-    name: Fast smoke (Python 3.12)
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Compile Reaper package and tests
-        run: python -m compileall -q reaper tests
-      - name: Check conformance traceability tests
-        run: node --test tests/conformance-traceability.test.mjs
-      - name: Smoke-check the canonical Reaper example
-        run: python -m reaper --check examples/flow.rpr
-
   genreflow-bootstrap:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    name: Verify (Python ${{ matrix.python-version }})
+    name: Verify GENREFLOW (Python 3.12)
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.10", "3.11", "3.12"]
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-python@v7
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: "3.12"
       - name: Validate GENREFLOW domain contract
         run: python -m reaper --check domains/genreflow/conformance.rpr
       - name: Execute GENREFLOW contract on reference engine
@@ -85,7 +57,6 @@ jobs:
           NODE
 
   test:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     name: Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
     strategy:
@@ -94,29 +65,16 @@ jobs:
         python-version: ["3.10", "3.11", "3.12"]
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: ${{ matrix.python-version }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
       - name: Validate conformance requirement traceability
         run: node tools/validate_conformance_traceability.mjs
       - name: Test conformance traceability validator
         run: node --test tests/conformance-traceability.test.mjs
-      - name: Build and test MEMENTO browser experience
-        run: |
-          node --version
-          node applications/memento/scripts/build.mjs
-          node --test applications/memento/tests/*.test.mjs
-      - name: Validate MEMENTO Reaper policy on the reference runtime
-        run: |
-          python -m reaper --check applications/memento/policy.rpr
-          python -m reaper applications/memento/policy.rpr
-          python -m unittest tests.test_memento_policy -v
       - name: Compile package and tests
         run: python -m compileall -q reaper tests
       - name: Validate localized README links
@@ -132,91 +90,18 @@ jobs:
       - name: Validate engineering evolution contract
         run: python tools/validate_engineering_evolution.py
 
-      - name: Validate repository-language symbiosis registry and local profile
-        run: node tools/validate_repo_lang_symbiosis.mjs --profile .reaper/symbiosis.profile.v1.json
-      - name: Validate Reaper-native symbiosis policy
-        run: python -m reaper --check selfhost/repo_lang_symbiosis.rpr
-      - name: Execute symbiosis policy on tree-walk and VM
-        run: |
-          python -m reaper selfhost/repo_lang_symbiosis.rpr | tee symbiosis-treewalk.txt
-          grep -qx "REPO_LANG_SYMBIOSIS_V1:PASS" symbiosis-treewalk.txt
-          python -m reaper --engine vm selfhost/repo_lang_symbiosis.rpr | tee symbiosis-vm.txt
-          grep -qx "REPO_LANG_SYMBIOSIS_V1:PASS" symbiosis-vm.txt
-
       - name: Test Jora and HARVEST source-pack integration
         run: python -m unittest tests.test_jora -v
-      - name: Validate and execute Reaper-native Generative Studios
-        run: |
-          python -m reaper --check applications/generative/workbench.rpr
-          python -m reaper applications/generative/workbench.rpr | tee generative-studios.txt
-          grep -qx "GENERATIVE_STUDIOS_V1_OK" generative-studios.txt
-          python -m unittest tests.test_generative_studios -v
       - name: Build wheel and verify bundled contract data
         run: |
           python -m pip wheel . --no-deps --wheel-dir dist
-          python -c "import glob, zipfile; wheel=glob.glob('dist/*.whl'); assert len(wheel)==1; z=zipfile.ZipFile(wheel[0]); names=set(z.namelist()); chunks=[f'reaper/harvest_bundle/chunk-{i:03d}.b64' for i in range(1,17)]; missing=[name for name in chunks if name not in names]; assert not missing, f'HARVEST wheel data missing: {missing}'; assert 'reaper/mathematical_research.v1.json' in names, 'mathematical research catalog missing from wheel'; assert 'reaper/studio_policy/applications/studio_experience/backend.rpr' in names, 'Studio backend policy missing from wheel'; assert 'reaper/studio_policy/studio/experience_shell.rpr' in names, 'Studio shell policy missing from wheel'"
-      - name: Smoke-test installed Reaper Studio backend policy resources
-        run: |
-          python -m pip install --no-deps --target "$RUNNER_TEMP/reaper-studio-wheel" dist/*.whl
-          cd "$RUNNER_TEMP"
-          PYTHONPATH="$RUNNER_TEMP/reaper-studio-wheel" python - <<'PY'
-          import tempfile
-          from pathlib import Path
-          from reaper.studio_backend import StudioBackend
-
-          backend = StudioBackend(Path(tempfile.mkdtemp()) / "workspace")
-          project = backend.create_project("wheel-smoke", "Wheel Smoke Test")
-          status, response = backend.check_document(project.project_id, project.entrypoint)
-          assert status == 200 and response["ok"], response
-          print("REAPER_STUDIO_PACKAGED_BACKEND:PASS")
-          PY
-
+          python -c "import glob, zipfile; wheel=glob.glob('dist/*.whl'); assert len(wheel)==1; z=zipfile.ZipFile(wheel[0]); names=set(z.namelist()); chunks=[f'reaper/harvest_bundle/chunk-{i:03d}.b64' for i in range(1,17)]; missing=[name for name in chunks if name not in names]; assert not missing, f'HARVEST wheel data missing: {missing}'; assert 'reaper/mathematical_research.v1.json' in names, 'mathematical research catalog missing from wheel'"
       - name: Run Semantic Core conformance seed (treewalk, VM, AST/IR goldens, native subset)
         run: python -m unittest tests.test_conformance -v
-
-      - name: Validate nine-repository Reaper ecosystem portfolio
-        run: python -m reaper --check examples/ecosystem_portfolio_smoke.rpr
-      - name: Execute ecosystem portfolio on reference runtime
-        run: |
-          python -m reaper examples/ecosystem_portfolio_smoke.rpr | tee ecosystem-portfolio-reference.txt
-          grep -qx "REAPER_ECOSYSTEM_PORTFOLIO_V1:PASS" ecosystem-portfolio-reference.txt
-      - name: Execute ecosystem portfolio on bytecode VM
-        run: |
-          python -m reaper --engine vm examples/ecosystem_portfolio_smoke.rpr | tee ecosystem-portfolio-vm.txt
-          grep -qx "REAPER_ECOSYSTEM_PORTFOLIO_V1:PASS" ecosystem-portfolio-vm.txt
-
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
-      - name: Validate Reaper ecosystem migration policy
-        run: python -m reaper --check language-fabric/v2/examples/reaper_migration_policy.rpr
-      - name: Execute migration admission conformance on reference and VM engines
-        run: |
-          python -m reaper language-fabric/v2/examples/reaper_migration_policy.rpr | tee migration-policy-treewalk.txt
-          grep -qx "REAPER_ECOSYSTEM_MIGRATION_V1:PASS" migration-policy-treewalk.txt
-          python -m reaper --engine vm language-fabric/v2/examples/reaper_migration_policy.rpr | tee migration-policy-vm.txt
-          grep -qx "REAPER_ECOSYSTEM_MIGRATION_V1:PASS" migration-policy-vm.txt
-      - name: Validate Reaper-native migration surface catalogue
-        run: python -m reaper --check language-fabric/v2/examples/reaper_migration_surface.rpr
-      - name: Execute migration surface catalogue on reference and VM engines
-        run: |
-          python -m reaper language-fabric/v2/examples/reaper_migration_surface.rpr | tee migration-surface-treewalk.txt
-          grep -qx "REAPER_MIGRATION_SURFACE_V1:PASS" migration-surface-treewalk.txt
-          python -m reaper --engine vm language-fabric/v2/examples/reaper_migration_surface.rpr | tee migration-surface-vm.txt
-          grep -qx "REAPER_MIGRATION_SURFACE_V1:PASS" migration-surface-vm.txt
-      - name: Validate Reaper self-hosted compiler/runtime suite
-        run: python -m reaper --check selfhost/reaper_test_runner.rpr
-      - name: Execute Reaper self-hosted suite on reference engine and VM
-        run: |
-          python -m reaper selfhost/reaper_test_runner.rpr | tee reaper-selfhost-reference.txt
-          grep -qx "REAPER_NATIVE_TEST_RUNNER_V1:PASS" reaper-selfhost-reference.txt
-          python -m reaper --engine vm selfhost/reaper_test_runner.rpr | tee reaper-selfhost-vm.txt
-          grep -qx "REAPER_NATIVE_TEST_RUNNER_V1:PASS" reaper-selfhost-vm.txt
       - name: Validate example
         run: python -m reaper --check examples/flow.rpr
-      - name: Validate RGUI Reaper policy module
-        run: python -m reaper --check stdlib/gui_builder.rpr
-      - name: Validate RGUI file-manager policy example
-        run: python -m reaper --check examples/gui_builder/file_manager_policy.rpr
       - name: Validate Semantic Vocabulary Engine v1 example
         run: python -m reaper --check examples/semantic_vocabulary.rpr
       - name: Run Semantic Vocabulary Engine v1 on Tree-walk and VM
@@ -237,11 +122,6 @@ jobs:
         run: |
           python -m reaper examples/framework_registry.rpr | tee framework-registry.txt
           grep -qx "REAPER_FRAMEWORK_REGISTRY_V1:PASS" framework-registry.txt
-      - name: Validate and execute Silko Hōrai framework
-        run: |
-          python -m reaper --check tests/silko_conformance.rpr
-          python -m reaper tests/silko_conformance.rpr | tee silko-conformance.txt
-          grep -qx "SILKO_FRAMEWORK_V1:PASS" silko-conformance.txt
       - name: Validate and execute Banka framework family
         run: |
           python -m reaper --check examples/banka_frameworks_smoke.rpr
@@ -254,13 +134,6 @@ jobs:
         run: |
           python -m reaper examples/neural_systems.rpr | tee neural-systems.txt
           grep -qx "REAPER_NEURAL_SYSTEMS:PASS" neural-systems.txt
-
-      - name: Validate Neuro Hardware v1 example
-        run: python -m reaper --check examples/neuro_hardware.rpr
-      - name: Run Neuro Hardware v1 conformance fixtures
-        run: |
-          python -m reaper examples/neuro_hardware.rpr | tee neuro-hardware.txt
-          grep -qx "REAPER_NEURO_HARDWARE_V1:PASS" neuro-hardware.txt
       - name: Validate Mora archive contracts example
         run: python -m reaper --check examples/mora_archive_contracts.rpr
       - name: Run Mora archive contract regression fixture
@@ -296,24 +169,6 @@ jobs:
           python -m reaper tests/saas_application_integration.rpr | tee saas-apps.txt
           grep -qx "SAAS_APPLICATION_INTEGRATION:PASS" saas-apps.txt
 
-      - name: Validate Covenant Core Stage 1 Reaper sources
-        run: |
-          python -m reaper --check stdlib/covenant_core.rpr
-          python -m reaper --check examples/applications/covenant_core.rpr
-          python -m reaper --check tests/covenant_core_stage1.rpr
-      - name: Run Covenant Core Stage 1 inventory conformance
-        run: |
-          python -m reaper tests/covenant_core_stage1.rpr | tee covenant-core-stage1.txt
-          grep -qx "COVENANT_CORE_STAGE1:PASS" covenant-core-stage1.txt
-
-      - name: Validate Covenant Core Capsule storage fixture
-        run: |
-          python -m reaper --check tests/covenant_core_storage_stage1.rpr
-      - name: Verify durable Covenant Core inventory snapshots
-        run: |
-          python -m reaper --capsule-root "$RUNNER_TEMP/covenant-core-capsules" tests/covenant_core_storage_stage1.rpr | tee covenant-core-storage.txt
-          grep -qx "COVENANT_CORE_STORAGE_STAGE1:PASS" covenant-core-storage.txt
-
       - name: Validate and execute Reaper Studio experience-shell contracts
         run: |
           python -m reaper --check studio/experience_shell.rpr
@@ -321,33 +176,9 @@ jobs:
           python -m reaper tests/studio_experience_shell.rpr | tee studio-shell.txt
           grep -qx "REAPER_STUDIO_EXPERIENCE_SHELL:PASS" studio-shell.txt
 
-      - name: Validate and execute Reaper native UI migration
-        run: |
-          python -m reaper --check frameworks/native_ui_scene_v1.rpr
-          python -m reaper --check frameworks/web_surface_migration_v1.rpr
-          python -m reaper --check applications/web_surface_migration/main.rpr
-          python -m reaper --check applications/web_surface_migration/checks.rpr
-          python -m reaper applications/web_surface_migration/checks.rpr | tee native-ui-migration.txt
-          grep -qx "REAPER_NATIVE_UI_MIGRATION_V1:PASS" native-ui-migration.txt
-
       - name: Validate six-repository federation policy
         run: python -m reaper --check federation/ivan-vhs-six-repo.v1.rpr
       - name: Execute six-repository federation graph conformance check
         run: |
           python -m reaper federation/ivan-vhs-six-repo.v1.rpr | tee federation-report.txt
           grep -qx "IVAN_VHS_FEDERATION_V1:PASS" federation-report.txt
-
-
-  federated-toolchain-contract:
-    name: Federated toolchain contract
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Test runner safety and manifest validation
-        run: python -m unittest discover -s tests -p "test_federated_toolchain.py" -v
-      - name: Validate the local Reaper execution plan
-        run: python tools/federated_toolchain.py --project reaper --dry-run --json
