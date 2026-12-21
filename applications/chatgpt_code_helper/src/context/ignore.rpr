@@ -1,0 +1,29 @@
+# Deterministic directory and suffix filtering for workspace scans.
+
+export craft default_ignored_dirs() {
+    yield [".git", ".hg", ".svn", "node_modules", "target", "dist", "build", "__pycache__", ".venv", "venv", ".cache"]
+}
+
+export craft is_ignored_path(relative_path, extra_patterns) {
+    when kind(relative_path) != "text" { yield true }
+    make normalized := replace(relative_path, "\\", "/")
+    each directory in default_ignored_dirs() {
+        when normalized == directory or starts_with(normalized, directory ++ "/") or contains(normalized, "/" ++ directory ++ "/") {
+            yield true
+        }
+    }
+    each pattern in extra_patterns {
+        make clean := trim(pattern)
+        when size(clean) == 0 or starts_with(clean, "#") {
+        } otherwise {
+            when ends_with(clean, "/") and contains(normalized, clean) { yield true }
+            when starts_with(clean, "*.") {
+                make suffix := replace(clean, "*", "", 1)
+                when ends_with(normalized, suffix) { yield true }
+            } otherwise {
+                when normalized == clean or ends_with(normalized, "/" ++ clean) { yield true }
+            }
+        }
+    }
+    yield false
+}
