@@ -1,6 +1,7 @@
 # Kontexa
 
-**An Ivan-VHS project.**
+**Maintainer:** Ivan-VHS  
+**Engineering standard:** [Ivan-VHS Engineering Standard](../docs/IVAN_VHS_ENGINEERING_STANDARD.md)
 
 **Kontexa** is a local-first, context-aware translator for long technical, analytical and Markdown documents. It preserves document structure, protects code and embedded markup, applies a controlled glossary, and checks translated output for structural, numeric and terminology drift.
 
@@ -15,7 +16,7 @@ Kontexa is an independent application distributed alongside the Reaper toolchain
 | Additional imports | `.rst`, `.html`, `.htm` are accepted as text; specialised AST round-trip is not claimed |
 | Output | Markdown/text translation, source export, quality report JSON |
 | Languages | 30 common language presets plus a custom language name |
-| Translation engine | User-configured VHS Chat Completions endpoint using the /v1/chat/completions request shape |
+| Translation engine | User-configured Chat Completions API endpoint |
 | Provider transport | HTTPS for remote endpoints; HTTP only for loopback services |
 | Runtime | Python 3.10+ standard library; browser UI uses local HTML/CSS/JavaScript assets |
 | Dependencies | No third-party Python runtime dependencies |
@@ -29,7 +30,7 @@ The document limit is a local input contract, not a guarantee that one provider 
 - Reversible Structural Shield for fenced and indented code, multi-backtick code spans, HTML comments/tags and raw code/script/style/preformatted regions, templates, placeholders, URLs, link destinations, table separators and structural Markdown markers.
 - Whole-document context graph, per-segment context passport and rolling memory across the previous five translated segments.
 - Glossary candidate extraction and explicit rules: hard lock, preferred/allowed term and do-not-translate.
-- VHS Chat Completions provider for hosted HTTPS services and local loopback endpoints such as Ollama-compatible servers.
+- Chat Completions provider adapter for hosted HTTPS services and local loopback endpoints such as Ollama-compatible servers.
 - SQLite delta cache keyed by segment, neighboring context, document context, language pair, glossary, style, domain, model and provider endpoint.
 - Deterministic checks for protected-token multiplicity, numeric/unit markers and glossary locks. Heuristic checks flag negation, references and likely ambiguities for review.
 - Optional back-translation/tone audit and 2–3 contextual alternatives for selected ambiguous phrases.

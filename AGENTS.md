@@ -113,15 +113,15 @@ Treat every incoming user message as actionable repository work, not as a chat-o
 - If access, missing source, permissions, safety constraints or a genuine technical blocker prevents a code change, inspect as far as possible, produce the most useful executable artifact that can be grounded in available evidence, and state the exact blocker. Never pretend that a repository was changed.
 - A chat response without a repository-side implementation is not a completed engineering task. Keep commentary brief; let the code and verification be the main deliverables.
 
-## ADP domain ownership and boundary enforcement (mandatory)
+## Ivan-VHS implementation and documentation standard
 
-Treat `docs/REPOSITORY_BOUNDARIES_ADP_V1.md` as this repository's local ownership manifest and the [Adaptive Distillation and Domain Ownership Standard v1](https://github.com/Ivan-VHS/Reaper/blob/adp/domain-boundaries-20261213/docs/ADAPTIVE_DISTILLATION_AND_DOMAIN_OWNERSHIP_V1.md) as the cross-project authority.
+Read `IVAN_VHS_ENGINEERING_STANDARD.md` before making substantial changes in this repository.
 
-- This repository owns only the artifacts listed under **Owns** in its local boundary document.
-- Route every non-trivial task to exactly one primary repository. Add a secondary repository only for a named, versioned producer/consumer contract.
-- The default relationship between repositories is `none`; no all-to-all dependency graph is implied.
-- Do not copy peer source trees, create shadow schemas/runtimes, mutate peer databases or introduce undocumented runtime dependencies.
-- Do not create generic mirrored directories or retain duplicate domain modules merely because a neighbor has them.
-- When a feature belongs to another owner, route it there; implement only a thin local adapter when the contract explicitly permits it.
-- Ownership transfers require the canonical policy/registry, producer-consumer contracts and affected local boundary documents to change together in a reviewed operation.
-- Never claim a planned/specification-only edge is implemented. Record source revision, interface version and verification evidence for accepted cross-repository artifacts.
+- Keep the repository's own language, architecture and interface contracts. Do not force a shared stack or generic framework onto the project.
+- Prefer direct, readable, idiomatic code; short functions; early validation; explicit resource and permission boundaries; and comments that explain intent.
+- Work in bounded vertical slices. Record acceptance criteria, affected paths, dependencies, build/test commands and known limits before expanding scope.
+- Keep active work limited to one verifiable stage. Track later ideas separately as Now / Next / Later; do not turn every idea into an immediate dependency.
+- Update tests, manifests, examples and documentation together when behavior or public contracts change.
+- Documentation must reflect the current source. Separate implemented, tested, planned and unsupported behavior; never claim a feature is complete without evidence.
+- Give direct, reasoned feedback. State technical risks and failed checks plainly; do not replace verification with agreement or promotional language.
+- Use Ivan-VHS as author/maintainer identity only for work actually owned or maintained by Ivan-VHS. Preserve third-party credits, licenses and contribution history.

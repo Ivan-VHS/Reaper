@@ -5,7 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import threading
 import unittest
 
-from kontexa.provider import VHSChatCompletionsProvider, ProviderError
+from kontexa.provider import ChatCompletionsProvider, ProviderError
 
 
 class ProviderContractTests(unittest.TestCase):
@@ -47,23 +47,23 @@ class ProviderContractTests(unittest.TestCase):
         cls.server.server_close()
         cls.thread.join(timeout=2)
 
-    def test_vhs_chat_completions_contract(self):
-        provider = VHSChatCompletionsProvider(base_url=self.base_url, model="stub-model")
+    def test_chat_completions_contract(self):
+        provider = ChatCompletionsProvider(base_url=self.base_url, model="stub-model")
         text = provider.translate([{"role": "user", "content": "hello"}])
         self.assertEqual(text, "Перевод готов.")
         self.assertTrue(provider.endpoint.endswith("/v1/chat/completions"))
 
     def test_plain_http_is_rejected_for_non_loopback(self):
         with self.assertRaises(ProviderError):
-            VHSChatCompletionsProvider(base_url="http://example.com/v1", model="m")
+            ChatCompletionsProvider(base_url="http://example.com/v1", model="m")
 
     def test_https_remote_provider_is_accepted(self):
-        provider = VHSChatCompletionsProvider(base_url="https://api.example.com/v1", model="m")
+        provider = ChatCompletionsProvider(base_url="https://api.example.com/v1", model="m")
         self.assertEqual(provider.endpoint, "https://api.example.com/v1/chat/completions")
 
     def test_provider_redirects_are_rejected_without_forwarding_credentials(self):
         before = self.server.RequestHandlerClass.redirect_target_calls
-        provider = VHSChatCompletionsProvider(
+        provider = ChatCompletionsProvider(
             base_url=self.base_url.replace("/v1", "/redirect/v1"),
             model="test-model",
             api_key="must-not-leave-origin",
