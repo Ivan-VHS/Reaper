@@ -179,23 +179,83 @@ PALETTES.update({
 
 
 def _install_semantic_status_tokens() -> None:
-    """Apply the canonical 22-color system to every persisted theme name."""
-    for theme_name, palette in PALETTES.items():
-        dark = _relative_luminance(palette["bg"]) < 0.18
-        palette.update({
-            "success": "#2EAD68" if dark else "#187A45",
-            "warning": "#FFD700" if dark else "#8A5A00",
-            "error": "#FF6B72" if dark else "#B5122D",
-            "info": "#6CA8FF" if dark else "#0039A6",
-        })
-        palette.update({
-            "brand": "#A78BFA" if dark else "#5B43B5",
-            "brand_hover": "#C1AEFF" if dark else "#49359D",
-            "on_brand": "#1D1730" if dark else "#FFFFFF",
-            "brand_secondary": "#38D4B7" if dark else "#006F68",
-            "on_brand_secondary": "#09231F" if dark else "#FFFFFF",
-        })
+    """Keep product accents and status meaning separate in every theme."""
+    light_themes = {"light", "dawn", "sunset"}
 
+    for theme_name, palette in PALETTES.items():
+        if theme_name == "mora":
+            # Mora is the DAK companion surface: restrained black, white and yellow.
+            # Red remains a real error/destructive signal; it is not another yellow.
+            palette.update({
+                "bg": "#050505",
+                "surface": "#111315",
+                "elevated": "#1A1C20",
+                "fg": "#F5F5F5",
+                "secondary": "#F5F5F5",
+                "muted": "#D8DADF",
+                "heading": "#FFFFFF",
+                "blue": "#FFD700",
+                "blue_hover": "#FFE36A",
+                "on_blue": "#0A0A0A",
+                "red": "#FF8179",
+                "red_hover": "#FF9A90",
+                "on_red": "#190B0B",
+                "border": "#34373D",
+                "focus": "#FFD700",
+                "selection": "#332A00",
+                "selection_fg": "#FFFFFF",
+                "disabled": "#979BA4",
+                "glass": "#111315",
+                "glass_elevated": "#1A1C20",
+                "glass_border": "#34373D",
+                "gold_glint": "#FFD700",
+                "progress_track": "#292B2F",
+                "progress_fill": "#FFD700",
+                "brand": "#FFD700",
+                "brand_hover": "#FFE36A",
+                "on_brand": "#0A0A0A",
+                "brand_secondary": "#CCA000",
+                "on_brand_secondary": "#0A0A0A",
+                "success": "#70D39A",
+                "warning": "#FFD700",
+                "error": "#FF8179",
+                "info": "#D8DADF",
+            })
+            continue
+
+        light = theme_name in light_themes
+        if light:
+            # The Reaper light family follows the cool porcelain / deep-blue atlas.
+            palette.update({
+                "blue": "#0039A6",
+                "blue_hover": "#0A1E46",
+                "on_blue": "#FFFFFF",
+                "red": "#B51A10",
+                "red_hover": "#D52B1E",
+                "on_red": "#FFFFFF",
+                "success": "#176B45",
+                "warning": "#825600",
+                "error": "#B51A10",
+                "info": "#0039A6",
+                "brand_secondary": "#0A1E46",
+                "on_brand_secondary": "#FFFFFF",
+            })
+        else:
+            # Keep each dark profile's own blue/red values from its palette.
+            palette.update({
+                "success": "#70D39A",
+                "warning": "#F0C56E",
+                "error": palette["red"],
+                "info": palette["blue"],
+                "brand_secondary": "#254A5E",
+                "on_brand_secondary": "#FFFFFF",
+            })
+
+        palette.update({
+            "brand": palette["blue"],
+            "brand_hover": palette["blue_hover"],
+            "on_brand": palette["on_blue"],
+        })
 
 def palette_contrast_issues(palette: dict[str, str]) -> list[str]:
     """Return WCAG AA text-pair violations for a semantic desktop palette."""
@@ -259,9 +319,9 @@ def _load_theme(app_key: str) -> str:
     try:
         payload = json.loads(_settings_path(app_key).read_text(encoding="utf-8"))
         theme = payload.get("theme") if isinstance(payload, dict) else None
-        return theme if theme in PALETTES else "triad-1-volcanic-amber"
+        return theme if theme in PALETTES else "night"
     except (OSError, ValueError, TypeError):
-        return "triad-1-volcanic-amber"
+        return "night"
 
 
 def _write_ui_settings(app_key: str, payload: dict[str, object]) -> None:
@@ -408,11 +468,8 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     """Apply and persist light/dark semantic tokens across all Studio surfaces."""
     mora_theme = os.environ.get("MORA_THEME_MODE", "").strip().casefold()
     inherited_theme = mora_theme if mora_theme in {"light", "dark"} else None
-    selected = resolve_theme(
-        explicit_theme=theme,
-        current_theme=getattr(root, "_dak_theme", None),
-        inherited_theme=inherited_theme,
-        saved_theme=_load_theme(app_key),
+    selected = theme if theme in PALETTES else (
+        inherited_theme or getattr(root, "_dak_theme", None) or _load_theme(app_key)
     )
     palette = dict(PALETTES[selected])
     persona_name = getattr(root, "_mora_persona_name", None) or _load_persona(app_key)
@@ -429,7 +486,7 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     root._dak_palette = dict(palette)  # type: ignore[attr-defined]
     try:
         root.configure(background=palette["bg"])
-        root.option_add("*Font", ("Segoe UI", 11))
+        root.option_add("*Font", ("Segoe UI", 10))
         for key, value in {
             "*Text.background": palette["surface"], "*Text.foreground": palette["fg"],
             "*Text.insertBackground": palette["fg"], "*Text.selectBackground": palette["selection"],
@@ -448,18 +505,18 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
             style.theme_use("clam")
     except tk.TclError:
         pass
-    style.configure(".", font=("Segoe UI", 11), background=palette["bg"], foreground=palette["fg"])
+    style.configure(".", font=("Segoe UI", 10), background=palette["bg"], foreground=palette["fg"])
     style.configure("TFrame", background=palette["bg"])
     style.configure("Pane.TFrame", background=palette["surface"])
     style.configure("TLabel", background=palette["bg"], foreground=palette["fg"])
-    style.configure("Title.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 24, "bold"))
-    style.configure("Section.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 15, "bold"), padding=(4, 5))
+    style.configure("Title.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 18, "bold"))
+    style.configure("Section.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 11, "bold"), padding=(4, 5))
     style.configure("Muted.TLabel", background=palette["bg"], foreground=palette["muted"])
     style.configure(
         "TButton", background=palette["surface"], foreground=palette["fg"],
         bordercolor=palette["border"], lightcolor=palette["surface"], darkcolor=palette["border"],
         borderwidth=1, relief="flat", focusthickness=2, focuscolor=palette["focus"],
-        padding=(14, 15),
+        padding=(10, 6),
     )
     style.map(
         "TButton",
@@ -470,7 +527,7 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     style.configure(
         "Primary.TButton", background=palette["brand"], foreground=palette["on_brand"],
         bordercolor=palette["brand"], lightcolor=palette["brand"], darkcolor=palette["brand"],
-        padding=(14, 15),
+        padding=(12, 7),
     )
     style.map(
         "Primary.TButton",
@@ -480,8 +537,8 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     )
     style.configure(
         "Danger.TButton", background=palette["surface"], foreground=palette["fg"],
-        bordercolor=palette["red"], lightcolor=edge_light, darkcolor=edge_shadow,
-        borderwidth=1, relief="raised", padding=(10, 7), font=("Segoe UI", 9, "bold"),
+        bordercolor=palette["red"], lightcolor=palette["surface"], darkcolor=palette["red"],
+        padding=(10, 6),
     )
     style.map(
         "Danger.TButton",
@@ -489,10 +546,10 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
         foreground=[("disabled", palette["disabled"]), ("!disabled", palette["fg"])],
         relief=[("pressed", "sunken"), ("!pressed", "raised")],
     )
-    style.configure("TEntry", fieldbackground=palette["surface"], foreground=palette["fg"], bordercolor=palette["border"], padding=(10, 10))
+    style.configure("TEntry", fieldbackground=palette["surface"], foreground=palette["fg"], bordercolor=palette["border"], padding=(8, 6))
     style.map("TEntry", fieldbackground=[("focus", palette["surface"])], bordercolor=[("focus", palette["focus"])])
     style.configure("TNotebook", background=palette["bg"], borderwidth=0, tabmargins=(0, 3, 0, 0))
-    style.configure("TNotebook.Tab", background=palette["elevated"], foreground=palette["secondary"], padding=(14, 14))
+    style.configure("TNotebook.Tab", background=palette["elevated"], foreground=palette["secondary"], padding=(12, 8))
     style.map(
         "TNotebook.Tab",
         background=[("selected", palette["surface"]), ("active", palette["selection"])],
@@ -501,12 +558,11 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     style.configure(
         "Treeview", background=palette["surface"], fieldbackground=palette["surface"],
         foreground=palette["fg"], rowheight=30, bordercolor=palette["border"], relief="flat",
-        font=("Cascadia Mono", 9),
     )
-    style.configure("Treeview.Heading", background=palette["elevated"], foreground=palette["fg"], font=("Segoe UI", 11, "bold"), padding=(9, 9))
+    style.configure("Treeview.Heading", background=palette["elevated"], foreground=palette["fg"], font=("Segoe UI", 10, "bold"), padding=(8, 6))
     style.map("Treeview", background=[("selected", palette["selection"])], foreground=[("selected", palette["selection_fg"])])
     style.configure("TLabelFrame", background=palette["bg"], foreground=palette["fg"], bordercolor=palette["border"])
-    style.configure("TLabelFrame.Label", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 9, "bold"))
+    style.configure("TLabelFrame.Label", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 10, "bold"))
     style.configure("TSeparator", background=palette["border"])
     style.configure("Horizontal.TProgressbar", background=palette["brand"], troughcolor=palette["progress_track"])
     _paint_native_widgets(root, palette)
@@ -522,10 +578,10 @@ def next_theme_mode(current: str) -> str:
 
 def toggle_theme(root: tk.Misc, app_key: str) -> str:
     current = getattr(root, "_dak_theme", _load_theme(app_key))
-    order = tuple(NATURAL_TRIADS)
-    if current not in order:
-        current = order[0]
-    next_mode = order[(order.index(current) + 1) % len(order)]
+    order = ("night", "dawn", "sunset", "mora")
+    if current in {"light", "dark"}:
+        current = "night" if current == "dark" else "dawn"
+    next_mode = order[(order.index(current) + 1) % len(order)] if current in order else order[0]
     return apply_theme(root, app_key, next_mode)
 
 

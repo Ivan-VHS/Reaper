@@ -34,25 +34,26 @@ class UiThemeConstitutionTests(unittest.TestCase):
         self.assertEqual(palette_for("system", system_dark=True)["mode"], "dark")
         self.assertEqual(palette_for("system", system_dark=False)["mode"], "light")
 
-    def test_shared_mora_tokens_are_used_for_light_and_dark(self) -> None:
-        expected = {
-            "light": {
-                "bg": "#F1F5F7", "surface": "#EDF4F7", "elevated": "#E4EDF1",
-                "fg": "#122D3C", "secondary": "#365666", "muted": "#526F7D",
-                "blue": "#5B43B5", "blue_hover": "#1F536A", "red": "#A44847",
-                "border": "#BFCDD3", "selection": "#D8E7ED",
-            },
-            "dark": {
-                "bg": "#081B29", "surface": "#102B3D", "elevated": "#17384B",
-                "fg": "#FFFFFF", "secondary": "#C6D5DE", "muted": "#A1B6C1",
-                "blue": "#7EB9D1", "blue_hover": "#9ACBE0", "red": "#FF9A90",
-                "border": "#3F6172", "selection": "#254A5E",
-            },
-        }
-        for mode, tokens in expected.items():
-            palette = palette_for(mode)
-            for token, value in tokens.items():
-                self.assertEqual(palette[token], value, f"{mode}.{token}")
+    def test_reaper_profiles_keep_product_and_status_colors_distinct(self) -> None:
+        light = palette_for("light")
+        dark = palette_for("dark")
+        mora = palette_for("mora")
+
+        self.assertEqual(light["blue"], "#0039A6")
+        self.assertEqual(light["red"], "#B51A10")
+        self.assertEqual(light["brand"], light["blue"])
+        self.assertEqual(dark["brand"], dark["blue"])
+        self.assertEqual(dark["error"], dark["red"])
+
+        self.assertEqual(mora["brand"], "#FFD700")
+        self.assertEqual(mora["red"], "#FF8179")
+        self.assertNotEqual(mora["warning"], mora["error"])
+
+        for palette in (light, dark, mora):
+            self.assertNotEqual(palette["brand"], palette["error"])
+            self.assertGreaterEqual(
+                contrast_ratio(palette["on_brand"], palette["brand"]), 4.5
+            )
 
     def test_focus_and_supporting_text_have_semantic_contrast(self) -> None:
         for palette in PALETTES.values():
