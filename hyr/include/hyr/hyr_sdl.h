@@ -3,6 +3,7 @@
 
 #include "hyr/hyr.h"
 #include "hyr/hyr_audio.h"
+#include "hyr/hyr_scene.h"
 #include <SDL.h>
 
 #ifdef __cplusplus
@@ -43,6 +44,8 @@ typedef struct HyrSdlHost {
     SDL_JoystickID controller_ids[HYR_SDL_MAX_CONTROLLERS];
     HyrSdlTextureCacheEntry textures[HYR_MAX_TEXTURES];
     HyrSdlInputState input;
+    uint8_t previous_keys[SDL_NUM_SCANCODES];
+    uint32_t previous_mouse_buttons;
     char renderer_name[64];
     uint32_t initialized;
     uint32_t audio_initialized;
@@ -74,6 +77,18 @@ HyrSdlStatus hyr_sdl_audio_start(HyrSdlHost *host, HyrAudioMixer *mixer);
 /* Use around mixer-control calls made while the SDL audio callback is active. */
 void hyr_sdl_audio_lock(HyrSdlHost *host);
 void hyr_sdl_audio_unlock(HyrSdlHost *host);
+/* Interactive viewport: click selects the topmost sprite, arrows/controller
+ * translate it, Ctrl+Z/Y undo/redo. snap_step_q16==0 selects a quarter unit. */
+HyrSdlStatus hyr_sdl_scene_editor_update(
+    HyrSdlHost *host,
+    HyrSceneEditor *editor,
+    HyrCamera camera,
+    int32_t snap_step_q16);
+HyrSdlStatus hyr_sdl_scene_editor_present(
+    HyrSdlHost *host,
+    HyrSceneEditor *editor,
+    HyrCamera camera,
+    uint32_t clear_argb);
 void hyr_sdl_host_close(HyrSdlHost *host);
 
 #ifdef __cplusplus

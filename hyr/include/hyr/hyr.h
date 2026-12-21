@@ -167,6 +167,8 @@ typedef struct HyrDrawCommand {
     uint32_t source_y;
     uint32_t source_width;
     uint32_t source_height;
+    uint32_t entity_index;
+    uint32_t entity_generation;
 } HyrDrawCommand;
 
 /* Canonical, endian-independent state hash v3 includes textures and rigid bodies. */

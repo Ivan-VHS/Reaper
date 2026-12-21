@@ -218,7 +218,7 @@ static void test_shared_draw_list_is_stable_and_capacity_safe(void) {
     HyrHandle back;
     HyrHandle front;
     HyrDrawCommand commands[HYR_MAX_ENTITIES];
-    HyrDrawCommand untouched = {99, 99, 99, 99, 99, 99u, 99u, 99u, 99u, 99u, 99u, 99u};
+    HyrDrawCommand untouched = {99, 99, 99, 99, 99, 99u, 99u, 99u, 99u, 99u, 99u, 99u, 99u, 99u};
     size_t required = 0u;
 
     assert(hyr_world_init(&world, UINT64_C(80), 60u) == HYR_OK);
@@ -248,8 +248,12 @@ static void test_shared_draw_list_is_stable_and_capacity_safe(void) {
     assert(required == 2u);
     assert(commands[0].layer == -2 && commands[0].x == 2 && commands[0].y == 2);
     assert(commands[0].width == 4 && commands[0].height == 4);
+    assert(commands[0].entity_index == front.index &&
+           commands[0].entity_generation == front.generation);
     assert(commands[1].layer == 5 && commands[1].x == 6 && commands[1].y == 6);
     assert(commands[1].width == 4 && commands[1].height == 4);
+    assert(commands[1].entity_index == back.index &&
+           commands[1].entity_generation == back.generation);
 }
 
 int main(void) {

@@ -106,7 +106,9 @@ HyrStatus hyr_build_draw_list(
             sprite->source_x,
             sprite->source_y,
             sprite->source_width,
-            sprite->source_height
+            sprite->source_height,
+            index,
+            entity->generation
         };
 
         /* Stable insertion sort: equal layers retain entity-slot order. */
