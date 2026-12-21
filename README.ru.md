@@ -1,5 +1,9 @@
 # Reaper
 
+![Reaper — Ivan-VHS portfolio hero](docs/uiux/hero.svg)
+
+**IVAN-VHS / IMPERIAL NOIR & GLASS.** Проект входит в инженерный портфель с общей визуальной оболочкой; идентичность языка Reaper, технические границы и фактическая зрелость остаются определяющими. [Стандарт портфельного бренда](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_PORTFOLIO_BRAND_STANDARD_V1.md).
+
 **Язык программирования с потоковой композицией, семантическим ядром и многоуровневым toolchain.**
 
 Reaper предназначен для описания последовательных преобразований данных, типизированных контрактов и явных границ эффектов. Основной формат исходников — .rpr. Украинский профиль KA использует расширение .ka и те же канонические семантические правила.
@@ -111,9 +115,22 @@ make test
 | --native PATH | Сборка поддерживаемого native subset |
 | --capsule-root PATH | Локальное хранилище Capsule |
 
-Полный список: python -m reaper --help. Загрузка native FFI включается явно через --allow-native-ffi; подключайте только доверенные библиотеки.
+## Reaper Generative Studios
+
+В репозитории добавлены пять Reaper-native движков генерации: [Glyphloom, Markforge, Surfacecraft, Diagramica и Kinetica](docs/GENERATIVE_STUDIOS_V1.md). Их исходники `.rpr` и контракты включены в пакет `reaper.generative`. Матрица покрытия связывает все 100 исходных идей с реальным статусом зрелости: запись в каталоге или метаданные не считаются полноценным редактором, рендерером или медиадвижком.
+
+Запуск общего workbench на reference runtime:
+
+```sh
+python -m reaper applications/generative/workbench.rpr
+python -m unittest tests.test_generative_studios -v
+```
+
+## Инженерные границы
 
 ## Архитектура и документация
+
+- [Стандарт качества языка Reaper 2027](docs/REAPER_2027_LANGUAGE_STANDARD.ru.md) — реестр 300 качеств, шесть инженерных ворот и уровни зрелости.
 
 - [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
 - [Матрица функций](docs/FEATURES.md)
@@ -131,3 +148,6 @@ make test
 
 - [Начало работы](GETTING_STARTED.ru.md)
 - [Частые вопросы](FAQ.ru.md)
+
+## Полнота инженерной организации репозитория
+Карта приёмки проекта по шкале 0→100: [профиль инженерной полноты](docs/REPOSITORY_ENGINEERING_COMPLETENESS_V1.md). Машинный контракт путей и workflow: [repository-completeness.v1.json](repository-completeness.v1.json). Проверка запускается командой `python tools/verify_repository_completeness.py`.

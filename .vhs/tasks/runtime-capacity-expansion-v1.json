@@ -1,0 +1,13 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "runtime-capacity-expansion-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "python",
+  "selected_languages": [
+    "python",
+    "c"
+  ],
+  "rationale": "Remove arbitrary language runtime and native collection ceilings while preserving ABI, input security and allocator boundaries."
+}

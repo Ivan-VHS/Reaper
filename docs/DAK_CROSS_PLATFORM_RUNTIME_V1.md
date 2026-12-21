@@ -1,9 +1,9 @@
-# DAK cross-platform desktop and mobile policy runtime v1
+# Duck cross-platform desktop and mobile policy runtime v1
 
 **Status:** Reaper reference-runtime and VM policy slice; native OS integration is not claimed.  
 **Language:** Reaper source (.rpr).  
 **Visual system:** MORA Light / MORA Dark.  
-**Target architecture:** DAK owns native kernel and device behavior; Reaper owns portable policy logic.
+**Target architecture:** Duck owns native kernel and device behavior; Reaper owns portable policy logic.
 
 ## Purpose
 
@@ -30,7 +30,7 @@ The modules are:
 - portable policy code and its tree-walk/VM conformance fixtures;
 - responsive presentation decisions shared through the MORA Light / MORA Dark visual identity.
 
-### DAK native platform owns
+### Duck native platform owns
 
 - bootloader handoff, kernel entry and privilege transitions;
 - memory mapping, page tables, scheduling and IPC execution;
@@ -62,7 +62,7 @@ Desktop profiles constrain layout mode, MORA theme, display scale, workspace cou
 
 ## Mobile policy
 
-Mobile profiles constrain viewport size, density, orientation, navigation mode, motion policy and surface memory budget. Viewport normalization is deterministic. App lifecycle transitions are explicit; background or suspended apps cannot receive touch events. Touch events require a foreground app and strictly increasing event sequence. Memory and CPU quotas are policy metadata; native DAK must enforce them independently.
+Mobile profiles constrain viewport size, density, orientation, navigation mode, motion policy and surface memory budget. Viewport normalization is deterministic. App lifecycle transitions are explicit; background or suspended apps cannot receive touch events. Touch events require a foreground app and strictly increasing event sequence. Memory and CPU quotas are policy metadata; Duck's native kernel must enforce them independently.
 
 ## Verification
 
@@ -73,15 +73,15 @@ Run:
     python -m reaper examples/dak_cross_platform_shell.rpr
     python -m reaper --engine vm examples/dak_cross_platform_shell.rpr
 
-The fixture verifies reference tree-walk and VM behavior only. It does not prove C17 AOT support, native object generation, syscall execution, hardware rendering, input delivery or an installable DAK image.
+The fixture verifies reference tree-walk and VM behavior only. It does not prove C17 AOT support, native object generation, syscall execution, hardware rendering, input delivery or an installable Duck image.
 
 ## Remaining system-level gaps
 
 1. Reaper OS-target type/effect/ownership checking at every privileged boundary.
-2. A versioned service-call IR and DAK provider ABI distinct from DABI64 user-entry/call-frame ABI.
-3. Complete typed CFG, freestanding object emission, relocation, linker and debug metadata for the DAK target.
+2. A versioned service-call IR and Duck platform-provider ABI (legacy DAK namespace), distinct from the DABI64 user-entry/call-frame ABI.
+3. Complete typed CFG, freestanding object emission, relocation, linker and debug metadata for the Duck target.
 4. Verified boot protocol, ELF loader, process/address-space manager, syscall dispatcher and kernel IPC.
-5. Memory manager, scheduler, VFS, network, power and device-management implementations in DAK native code.
+5. Memory manager, scheduler, VFS, network, power and device-management implementations in Duck native code.
 6. Display server/compositor, graphics API, accessibility bridge, input stack, desktop shell renderer and application lifecycle bridge.
 7. Mobile platform integration for power, sensors, touch, radio, camera and per-app sandboxing.
 8. MORA native clients, packaging, updates, recovery and accessibility validation.

@@ -10,7 +10,13 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "Apache-2.0" }
 authors = [{ name = "Ivan-VHS" }]
-keywords = ["translation", "markdown", "documents", "terminology", "local-first"]
+keywords = [
+  "translation",
+  "markdown",
+  "documents",
+  "terminology",
+  "local-first",
+]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Environment :: Web Environment",
@@ -35,4 +41,10 @@ package-dir = { "kontexa" = "." }
 include-package-data = true
 
 [tool.setuptools.package-data]
-kontexa = ["README.md", "jora.manifest.json", "web/*.html", "web/*.css", "web/*.js"]
+kontexa = [
+  "README.md",
+  "jora.manifest.json",
+  "web/*.html",
+  "web/*.css",
+  "web/*.js",
+]

@@ -1,0 +1,99 @@
+# REPO-LANG-SYMBIOSIS v1 policy validator.
+# Data-only contract check: no filesystem writes, GitHub access, dynamic grammar
+# mutation, foreign-code loading or privileged operations.
+
+make repo_ids := ["pytyliki", "reaper", "oplague", "ventusample", "duck", "kaskad", "memento", "sam", "ynifed", "kungen"]
+make repo_names := ["Pytyliki", "Reaper", "OPlague", "VentuSample", "Duck OS", "Kaskad", "MEMENTO", "SAM", "Ynifed", "KUNGEN"]
+
+make peers := [
+ ["reaper", "pytyliki", "native-ffi", "implemented"],
+ ["pytyliki", "reaper", "native-ffi", "implemented"],
+ ["reaper", "oplague", "bounded-json", "implemented"],
+ ["oplague", "reaper", "native-ffi", "partial"],
+ ["pytyliki", "oplague", "native-ffi", "implemented"],
+ ["oplague", "pytyliki", "native-ffi", "implemented"],
+ ["reaper", "ventusample", "bounded-json", "specified_only"],
+ ["ventusample", "reaper", "native-ffi", "partial"],
+ ["duck", "reaper", "bounded-json", "partial"],
+ ["reaper", "duck", "reaper-contract", "planned"],
+ ["duck", "pytyliki", "git-submodule-pin", "source_pinned_only"],
+ ["ventusample", "duck", "git-submodule-pin", "source_pinned_only"],
+ ["oplague", "duck", "bounded-json", "partial"],
+ ["reaper", "kaskad", "mathematical-artifact", "planned"],
+ ["kaskad", "reaper", "mathematical-artifact", "planned"],
+ ["reaper", "memento", "bounded-json", "planned"],
+ ["memento", "reaper", "bounded-json", "planned"],
+ ["reaper", "sam", "reaper-policy", "partial"],
+ ["sam", "reaper", "reaper-policy", "partial"],
+ ["reaper", "ynifed", "reaper-module", "partial"],
+ ["ynifed", "reaper", "reaper-module", "partial"],
+ ["reaper", "kungen", "knowledge-record", "specified_only"],
+ ["kungen", "reaper", "knowledge-record", "specified_only"]
+]
+
+craft contains(values, requested) {
+    vary index := 0
+    loop while index < size(values) {
+        when values[index] == requested { yield true }
+        change index := index + 1
+    }
+    yield false
+}
+
+craft maturity_valid(value) {
+    yield value == "implemented" or value == "partial" or value == "specified_only" or value == "planned"
+}
+
+craft peer_valid(peer) {
+    when size(peer) != 4 { yield false }
+    when not contains(repo_ids, peer[0]) or not contains(repo_ids, peer[1]) or peer[0] == peer[1] { yield false }
+    when not (peer[2] == "native-ffi" or peer[2] == "bounded-json" or peer[2] == "reaper-contract" or peer[2] == "git-submodule-pin" or peer[2] == "mathematical-artifact" or peer[2] == "reaper-module" or peer[2] == "knowledge-record" or peer[2] == "reaper-policy") { yield false }
+    when peer[3] == "source_pinned_only" { yield peer[2] == "git-submodule-pin" }
+    when not maturity_valid(peer[3]) { yield false }
+    when (peer[0] == "kaskad" or peer[1] == "kaskad") and peer[2] != "mathematical-artifact" { yield false }
+    yield true
+}
+
+craft registry_valid() {
+    when size(repo_ids) != 10 or size(repo_names) != 10 { yield false }
+    vary index := 0
+    loop while index < size(repo_ids) {
+        when not contains(repo_names, repo_names[index]) { yield false }
+        vary previous := 0
+        loop while previous < index {
+            when repo_ids[previous] == repo_ids[index] { yield false }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    when repo_names[4] != "Duck OS" or repo_names[1] != "Reaper" or repo_names[9] != "KUNGEN" { yield false }
+    change index := 0
+    loop while index < size(peers) {
+        when not peer_valid(peers[index]) { yield false }
+        change index := index + 1
+    }
+    yield size(peers) == 23
+}
+
+craft extension_proposal_valid(proposal) {
+    when size(proposal) != 7 { yield false }
+    when proposal[0] != "proposed" or proposal[1] != "reviewed-build-time" { yield false }
+    when proposal[2] != false { yield false }
+    when size(proposal[3]) != 40 and size(proposal[3]) != 64 { yield false }
+    when proposal[4] != "pure" { yield false }
+    when size(proposal[5]) == 0 or size(proposal[6]) == 0 { yield false }
+    yield true
+}
+
+make accepted_proposal := ["proposed", "reviewed-build-time", false, "0123456789012345678901234567890123456789", "pure", "RLS-TEST-001", "review-001"]
+make unsafe_live_patch := ["proposed", "live-runtime", true, "main", "privileged", "", ""]
+
+make policy_passes := registry_valid()
+    and extension_proposal_valid(accepted_proposal)
+    and not extension_proposal_valid(unsafe_live_patch)
+
+when policy_passes {
+    emit "REPO_LANG_SYMBIOSIS_V1:PASS"
+} otherwise {
+    emit "REPO_LANG_SYMBIOSIS_V1:FAIL"
+}

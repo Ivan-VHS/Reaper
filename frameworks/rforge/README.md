@@ -1,12 +1,15 @@
-# RForge framework collection
+# RForge legacy profile collection
+> **Current public API:** RForge now exposes the six canonical Jora framework families through `frameworks/rforge/all.rpr`. The former twenty profile modules remain implementation-level legacy assets and are available through `frameworks/rforge/legacy_all.v1.rpr`. Their names are not independently selectable public frameworks.
 
-**Contract:** `reaper.rforge.framework-catalog.v1`  
+
+**Public facade:** `reaper.rforge.framework-facade.v2`  
+**Legacy profile archive:** `reaper.rforge.framework-catalog.v1`  
 **Language:** Reaper `.rpr`  
 **Current runtime:** Reaper reference runtime  
 **Maturity:** source files present; runtime smoke execution pending  
 **Native AOT:** not supported for these modules by the current backend
 
-The collection contains twenty independently importable Reaper framework modules arranged in ten ordered mirror pairs. Each module exports a small, explicit API. The reverse member of a pair has a different composition emphasis; it is not an alias.
+The legacy implementation archive contains twenty independently importable Reaper profile modules arranged in ten ordered mirror pairs. These remain callable implementation modules with separate contracts, but the public selector exposes only the six final Jora families. Each old profile is assigned to one final family in `legacy_profile_ownership()`.
 
 ## Pair map
 
@@ -113,6 +116,12 @@ reaper tests/rforge/frameworks_smoke.rpr
 
 The smoke suite contains four positive/negative assertions for each framework plus four collection-level assertions (84 total). It has been authored but is not reported as passed until it runs in CI or on a Reaper runtime.
 
+## SaaS backend control-plane v1
+
+The standalone saas modules extend the Pestilence / Malady pair with tenant and subject binding, generation-bound sessions, role authorization, quota/rate admission, idempotency, job lifecycle and audit-record checks. They are tested by tests/rforge/saas_backend_tests.rpr.
+
+These are deterministic policy contracts, not a hosted service, identity provider, database, billing processor, worker queue or native sandbox. The existing Reaper backend remains loopback-local. See docs/RFORGE_SAAS_BACKEND_V1.md.
+
 ## Runtime and maturity boundaries
 
 - The source modules use the existing Reaper `.rpr` module/import/export surface.
@@ -121,6 +130,6 @@ The smoke suite contains four positive/negative assertions for each framework pl
 - The SaaS, tunnel and Unreal names describe contract domains. They do not imply hosted SaaS infrastructure, network tunnel creation or an Unreal Engine dependency.
 - The framework APIs are deterministic validation and composition primitives. Concrete storage, rendering, hosting, network transport, kernel and compiler backends remain explicit adapters or later implementation increments.
 
-The aggregate module `frameworks/rforge/all.rpr` imports all twenty frameworks and exports inventory, profile, lookup and pair-membership helpers.
+The legacy aggregate `frameworks/rforge/legacy_all.v1.rpr` preserves the twenty experimental profile imports and their inventory/pair helpers. The current public facade `frameworks/rforge/all.rpr` exposes the six final family IDs and a 20-entry legacy-profile ownership map.
 
-The machine-readable catalogue is `examples/rforge/frameworks.v1.json`; its schema is `schemas/rforge.framework-catalog.v1.schema.json`.
+The current six-family machine-readable catalogue is `examples/rforge/frameworks.v2.json`. The former twenty-profile catalogue remains as the explicitly non-public archive `examples/rforge/frameworks.v1.json`; its legacy schema is `schemas/rforge/framework-catalog.v1.schema.json`.

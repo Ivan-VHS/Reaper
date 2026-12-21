@@ -2,7 +2,7 @@
   "schema": "most-keyword-aliases/v1",
   "language": "МОСТ",
   "canonical_language": "REAPER",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "normalization": "curated exact-match spellings; no stemming, inflection guessing, transliteration or synonym inference",
   "aliases": [
     {
@@ -123,7 +123,7 @@
     {
       "source": "процедура",
       "canonical": "fn",
-      "support": "runtime"
+      "support": "lexical_reserved"
     },
     {
       "source": "структура",
@@ -153,32 +153,32 @@
     {
       "source": "константа",
       "canonical": "const",
-      "support": "runtime"
+      "support": "lexical_reserved"
     },
     {
       "source": "связать",
       "canonical": "let",
-      "support": "runtime"
+      "support": "lexical_reserved"
     },
     {
       "source": "изменяемый",
       "canonical": "mut",
-      "support": "runtime"
+      "support": "lexical_reserved"
     },
     {
       "source": "возврат",
       "canonical": "return",
-      "support": "runtime"
+      "support": "lexical_reserved"
     },
     {
       "source": "условие",
       "canonical": "if",
-      "support": "runtime"
+      "support": "lexical_reserved"
     },
     {
       "source": "альтернатива",
       "canonical": "else",
-      "support": "runtime"
+      "support": "lexical_reserved"
     },
     {
       "source": "выбор",
@@ -258,12 +258,12 @@
     {
       "source": "для_каждого",
       "canonical": "for",
-      "support": "runtime"
+      "support": "lexical_reserved"
     },
     {
       "source": "прервать",
       "canonical": "break",
-      "support": "runtime"
+      "support": "lexical_reserved"
     },
     {
       "source": "продолжить",

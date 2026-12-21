@@ -1,5 +1,6 @@
 # LoLo domain smoke checks. Expected output: four PASS lines.
 import "domain.rpr" as lolo
+import "experience.rpr" as flow
 
 when lolo["queue_has_room"](2, 4) == true { emit "PASS lolo.queue_room" } otherwise { emit "FAIL lolo.queue_room" }
 when lolo["queue_has_room"](4, 4) == false { emit "PASS lolo.queue_limit" } otherwise { emit "FAIL lolo.queue_limit" }
