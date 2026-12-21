@@ -1,0 +1,33 @@
+# HopeYouRise: one mixed 2D/3D scene and versioned render pipeline plan.
+import "../stdlib/hope_you_rise.rpr" as core
+import "../stdlib/hope_you_rise_pipeline.rpr" as hyr
+
+make identity := core["hyr_matrix4_identity"]()
+make world := [
+    hyr["HYRP_SCENE_SCHEMA"],
+    1,
+    [[0, 1], [1, 1]],
+    [identity, identity],
+    [100, 101],
+    [200, 201],
+    ["sprite", "mesh"],
+    [0, 1]
+]
+make pipeline := [
+    hyr["HYRP_PIPELINE_SCHEMA"],
+    "main-pbr",
+    "webgpu",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "reaper-shaderc-1",
+    "provider-1",
+    1,
+    1,
+    "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "queued"
+]
+
+assert(hyr["hyrp_scene_table_valid"](world, 1024), "mixed scene columns validate")
+assert(hyr["hyrp_pipeline_valid"](pipeline), "pipeline manifest validates")
+assert(hyr["hyrp_pipeline_transition_valid"]("queued", "compiling"), "provider may start background compilation")
+emit "HopeYouRise: scene and pipeline contracts ready"

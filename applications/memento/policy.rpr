@@ -1,0 +1,47 @@
+# MEMENTO normative reminder policy in Reaper.
+# Pure projection only: timestamp is always supplied by the caller.
+export make MAX_PRIORITY := 100
+export make MAX_SNOOZES := 20
+
+export craft bounded_priority(value) {
+    when kind(value) != "number" { yield 0 }
+    when value < 0 { yield 0 }
+    when value > MAX_PRIORITY { yield MAX_PRIORITY }
+    yield value
+}
+
+export craft evaluate_memento_record(record) {
+    when kind(record) != "list" or size(record) != 6 { yield ["invalid", "none", 0] }
+    when kind(record[0]) != "text" or kind(record[1]) != "number" or kind(record[2]) != "number" or kind(record[3]) != "number" or kind(record[4]) != "boolean" or kind(record[5]) != "boolean" {
+        yield ["invalid", "none", 0]
+    }
+    when record[2] < 0 or record[2] > MAX_PRIORITY or record[3] < 0 or record[3] > MAX_SNOOZES or record[3] % 1 != 0 {
+        yield ["invalid", "none", 0]
+    }
+    when record[0] == "done" { yield ["completed", "none", 0] }
+    when record[0] == "waiting" {
+        when record[1] <= 0 { yield ["waiting", "follow_up_due", bounded_priority(record[2] + 10)] }
+        yield ["waiting", "dependency_hold", 0]
+    }
+    when record[0] == "blocked" { yield ["waiting", "dependency_hold", 0] }
+    when record[0] == "paused" { yield ["paused", "none", 0] }
+    when record[0] == "inbox" { yield ["inbox", "none", 0] }
+    when record[0] != "active" { yield ["invalid", "none", 0] }
+    when record[3] >= 3 and record[1] <= 120 { yield ["friction", "replan", 0] }
+    when record[4] != true { yield ["consent_required", "none", 0] }
+    when record[5] == true { yield ["quiet_hours", "defer", 0] }
+    when record[1] < 0 { yield ["overdue", "return_now", bounded_priority(record[2] + 40)] }
+    when record[1] <= 15 { yield ["imminent", "gentle_nudge", bounded_priority(record[2] + 25)] }
+    when record[1] <= 120 { yield ["upcoming", "heads_up", bounded_priority(record[2] + 10)] }
+    yield ["settled", "none", record[2]]
+}
+
+export craft notification_visible(created_ms, expires_ms, now_ms, dismissed) {
+    when kind(created_ms) != "number" or kind(expires_ms) != "number" or kind(now_ms) != "number" or kind(dismissed) != "boolean" { yield false }
+    when created_ms < 0 or expires_ms < created_ms or now_ms < 0 { yield false }
+    yield created_ms <= now_ms and expires_ms > now_ms and dismissed == false
+}
+
+export craft background_polling_allowed() { yield false }
+export craft remote_delivery_claim_allowed() { yield false }
+export craft hidden_clock_access_allowed() { yield false }

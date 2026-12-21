@@ -1,0 +1,18 @@
+# BUA text domain: language aliases, locale resolution and terminology.
+import "../../frameworks/Lokaliza/src/locale.rpr" as locale
+import "../../frameworks/most.rpr" as language_aliases
+
+export locale
+export language_aliases
+
+export craft text_locale_negotiate(available, requested, fallback) {
+    yield locale["locale_negotiate"](requested, available, fallback)
+}
+
+export craft text_locale_valid(tag) {
+    yield locale["locale_tag_parse"](tag)
+}
+
+export craft text_alias_canonical(word) {
+    yield language_aliases["canonical"](word)
+}
