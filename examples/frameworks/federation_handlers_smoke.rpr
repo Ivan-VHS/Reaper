@@ -30,13 +30,13 @@ craft numeric_key(value) { yield value }
 craft recover_value(code, details) { yield "recovered:" ++ code }
 craft map_error(code) { yield "mapped:" ++ code }
 
-# 001 CodexNo — catalogue lookups and semver comparison.
-assert(codex["lookup_symbol"]([["sym.main", "main"]], "sym.main")[0], "CodexNo lookup_symbol")
-assert(codex["inspect_feature"]([["feature.a", "A", "implemented", ["desktop"]]], "feature.a")[0], "CodexNo inspect_feature")
-assert(codex["list_contracts"]([["contract.a", "v1", 2]])[0], "CodexNo list_contracts")
-assert(codex["describe_framework"]([[["codex-no", "CodexNo"]], "codex-no"])[0], "CodexNo describe_framework")
-assert(codex["compare_versions"]([1, 0, 0], [1, 0, 1])[0], "CodexNo compare_versions")
-assert(codex["export_catalog"]([["codex-no", "v1"]])[0], "CodexNo export_catalog")
+# 001 VHS Forge — catalogue lookups and semver comparison.
+assert(codex["lookup_symbol"]([["sym.main", "main"]], "sym.main")[0], "VHS Forge lookup_symbol")
+assert(codex["inspect_feature"]([["feature.a", "A", "implemented", ["desktop"]]], "feature.a")[0], "VHS Forge inspect_feature")
+assert(codex["list_contracts"]([["contract.a", "v1", 2]])[0], "VHS Forge list_contracts")
+assert(codex["describe_framework"]([[["codex-no", "VHS Forge"]], "codex-no"])[0], "VHS Forge describe_framework")
+assert(codex["compare_versions"]([1, 0, 0], [1, 0, 1])[0], "VHS Forge compare_versions")
+assert(codex["export_catalog"]([["codex-no", "v1"]])[0], "VHS Forge export_catalog")
 
 # 002 Joint Baby — explicit ABI and value descriptors; no foreign code execution.
 assert(joint["bind_language"]("Reaper", "C17", ["cabi"])[0], "Joint Baby bind_language")
