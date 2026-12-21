@@ -5,10 +5,11 @@
 import "./foundation.rpr" as foundation
 import "./governance.rpr" as governance
 import "./workframe_autoscaling.rpr" as workframe
+import "./banka/catalog.rpr" as banka
 
 export make FRAMEWORK_REGISTRY_SCHEMA := "reaper.framework-registry.v1"
 export make FRAMEWORK_REGISTRY_VERSION := 1
-export make FRAMEWORK_REGISTRY_COUNT := 24
+export make FRAMEWORK_REGISTRY_COUNT := 39
 
 export craft framework_registry_catalog() {
     vary rows := []
@@ -28,14 +29,14 @@ export craft framework_registry_catalog() {
 
     each row in governance["governance_frameworks"]() {
         change rows := push(rows, [
-            row[0],
-            row[1],
-            row[2],
-            row[3],
-            row[4],
-            row[5],
-            row[6],
+            row[0], row[1], row[2], row[3], row[4], row[5], row[6],
             "docs/GOVERNANCE_FRAMEWORKS_V1.md"
+        ])
+    }
+
+    each row in banka["banka_frameworks"]() {
+        change rows := push(rows, [
+            row[0], row[1], row[2], "banka-domains", row[4], row[5], row[6], row[7]
         ])
     }
 
@@ -52,6 +53,10 @@ export craft framework_registry_governance() {
 
 export craft framework_registry_workframe_kinds() {
     yield workframe["workframe_catalog"]()
+}
+
+export craft framework_registry_banka() {
+    yield banka["banka_frameworks"]()
 }
 
 export craft framework_registry_find(identifier) {
@@ -95,6 +100,9 @@ export craft framework_registry_validate() {
         change valid := false
     }
     when not workframe["workframe_catalog_valid"]() {
+        change valid := false
+    }
+    when not banka["banka_validate_catalog"]() {
         change valid := false
     }
 

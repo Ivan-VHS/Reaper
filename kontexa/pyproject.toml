@@ -35,4 +35,4 @@ package-dir = { "kontexa" = "." }
 include-package-data = true
 
 [tool.setuptools.package-data]
-kontexa = ["README.md", "jora.manifest.json", "web/*.html", "web/*.css", "web/*.js"]
+kontexa = ["README.md", "jora.manifest.json", "features.v1.json", "reaper/*.rpr", "web/*.html", "web/*.css", "web/*.js"]

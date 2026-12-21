@@ -171,7 +171,7 @@ The CLI commands execute Reaper source through the current reference runtime/VM.
 | Project/layer | Ownership |
 |---|---|
 | Reaper | Canonical contract schema, policy semantics, source locations, diagnostics and future typed IR lowering |
-| Duck OS | Future host-owned process/runtime adapter, resource enforcement, storage and capabilities; no privileges are granted by a Reaper manifest |
+| DAK | Future host-owned process/runtime adapter, resource enforcement, storage and capabilities; no privileges are granted by a Reaper manifest |
 | Pytyliki | Future explicit hardware/accelerator observation and ABI evidence; it does not own model data consent or learning policy |
 | V.E.R.S.E. / RFS-01 | May become an expressive composition profile over the same Reaper contract values; it does not get a second model registry, type system or runtime |
 
@@ -190,6 +190,6 @@ Cross-project adapters remain planned until their own versioned interfaces, secu
 | Model training or federated optimizer | Not implemented |
 | Network transport, encryption and peer authentication | Not implemented by this module |
 | Native C17 compiler/runtime parity | Not implemented |
-| Duck and Pytyliki adapters | Planned, separate contracts required |
+| DAK and Pytyliki adapters | Planned, separate contracts required |
 
 Do not mark an end-to-end neural capability delivered until a real adapter exists and passes artifact integrity, model-format compatibility, output correctness, bounded-resource, privacy, isolation, determinism and rollback tests.

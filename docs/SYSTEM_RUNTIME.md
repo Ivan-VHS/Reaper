@@ -62,7 +62,7 @@ Implemented bounded primitives:
 - Package installation is not a shell command. Never interpolate package names into `system()`; use a package adapter with canonical manifests, signatures, atomic staging, rollback and downgrade policy.
 - Cross compilation uses argument vectors and pinned toolchain identities. The API does not select GCC by default and does not call `make` through a shell.
 
-No Linux-specific path such as `/dev/kvm` or `/dev/npu0` is part of the language contract. Linux adapters may be implemented as optional backends, but DuckOS uses its own ABI and subsystem contracts.
+No Linux-specific path such as `/dev/kvm` or `/dev/npu0` is part of the language contract. Linux adapters may be implemented as optional backends, but DAK uses its own ABI and subsystem contracts.
 
 ## Reaper source compatibility
 

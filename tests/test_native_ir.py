@@ -3,6 +3,7 @@ from __future__ import annotations
 import unittest
 
 from reaper.native_ir import (
+    NATIVE_IR_VERSION,
     NativeIRModule,
     NativeIRValue,
     NativeType,
@@ -12,15 +13,40 @@ from reaper.native_ir import (
     allocate_registers,
     optimize_native_ir,
     ownership_drop_plan,
+    serialize_native_ir,
     verify_native_ir,
 )
 
 
 class NativeTypedIRTests(unittest.TestCase):
+    def test_fixed_width_type_extension_uses_native_ir_v2(self) -> None:
+        self.assertEqual(NATIVE_IR_VERSION, 2)
+        module = NativeIRModule((
+            NativeIRValue(0, "CONST", NativeType.U8, symbol="7"),
+        ), "native-ir-v2.rpr")
+        self.assertEqual(serialize_native_ir(module)["version"], 2)
+        legacy_module = NativeIRModule((
+            NativeIRValue(0, "CONST", NativeType.U8, symbol="7"),
+        ), "native-ir-v1.rpr", version=1)
+        with self.assertRaisesRegex(NativeIRVerificationError, "unsupported native IR version"):
+            verify_native_ir(legacy_module)
+
     def test_runtime_call_table_has_unique_stable_ids_and_c_symbols(self) -> None:
         self.assertEqual(len(RUNTIME_CALLS), len(set(RUNTIME_CALLS)))
         self.assertEqual(RUNTIME_CALLS["i64.add"].c_symbol, "rpr_add")
         self.assertEqual(RUNTIME_CALLS["array.release"].argument_ownership, (Ownership.OWNED,))
+
+    def test_verifier_accepts_fixed_width_scalar_values(self) -> None:
+        for native_type in (
+            NativeType.I8, NativeType.U8, NativeType.I16, NativeType.U16,
+            NativeType.I32, NativeType.U32, NativeType.U64,
+        ):
+            with self.subTest(native_type=native_type):
+                verify_native_ir(NativeIRModule((
+                    NativeIRValue(0, "CONST", native_type, symbol="1"),
+                    NativeIRValue(1, "CONST", native_type, symbol="2"),
+                    NativeIRValue(2, "BINARY", native_type, (0, 1)),
+                ), "fixed-width.rpr"))
 
     def test_verifier_checks_ssa_order_and_runtime_signatures(self) -> None:
         values = (
