@@ -45,7 +45,7 @@ The shared spacing scale is 4, 8, 12, 16, 24, 32 and 48 pixels. The preferred in
 
 ### Mora Revival and semantic colors
 
-Mora Revival is the shared Reaper shell surface: workspace #050505, primary surface #101010, elevated surface #171717, white primary text, muted metadata, quiet #343434 borders and gold #FFD700 actions. Reaper Studio keeps its own #A78BFA product accent and #55C9B5 syntax/secondary accent. The Reaper product accent does not replace Mora action tokens.
+Mora Revival is the shared Reaper Studio presentation-token profile, not the Duck OS MORA desktop shell, window manager, compositor or session service: workspace #050505, primary surface #101010, elevated surface #171717, white primary text, muted metadata, quiet #343434 borders and gold #FFD700 actions. Reaper Studio keeps its own #A78BFA product accent and #55C9B5 syntax/secondary accent. The Reaper product accent does not replace Mora action tokens.
 
 Success #6EDAA3, warning #FFD700, error #FF7777 and information #79B8FF are separate semantic states. Every state also has a text or icon cue; color alone is insufficient. Syntax highlighting remains owned by the language service.
 
@@ -74,9 +74,9 @@ The Studio shell is represented by an executable Reaper view-model module. Each 
 
 This is the programmatic view contract the native renderer will consume. It is not a pixel renderer; input delivery, window creation, native painting and accessibility-tree export remain host responsibilities.
 
-## Dimension-oriented construction layer
+## Studio UI constructors
 
-The [Studio Dimension Constructors v1](STUDIO_DIMENSION_CONSTRUCTORS_V1.md) module adds twenty executable Reaper constructors for range, extent, stretch, duration, interval, scope, reach, breadth, width, distance, expanse, length, coverage, spread, scale, amplitude, sweep, expansion, traversal and extension surfaces. Each returns a validated semantic blueprint with declared constraints and a required host capability. The C17 `reaper_ui_extent` leaf library supplies shared geometry, snapping, interval/rectangle tests, responsive breakpoints, motion budgets and grid planning. Neither layer paints pixels nor dispatches host actions; those remain native adapter responsibilities.
+The [Studio UI Constructors v1](STUDIO_UI_V1.md) module adds twenty executable Reaper constructors for range, extent, stretch, duration, interval, scope, reach, breadth, width, distance, expanse, length, coverage, spread, scale, amplitude, sweep, expansion, traversal and extension surfaces. Each returns a validated semantic blueprint with declared constraints and a required host capability. The C17 `reaper_ui_extent` leaf library supplies shared geometry, snapping, interval/rectangle tests, responsive breakpoints, motion budgets and grid planning. Neither layer paints pixels nor dispatches host actions; those remain native adapter responsibilities.
 
 ## Evidence and graph truth
 

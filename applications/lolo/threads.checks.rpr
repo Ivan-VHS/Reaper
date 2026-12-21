@@ -1,0 +1,47 @@
+# LoLo Thread Archive v1 — deterministic positive and negative fixtures.
+import "threads.rpr" as archive
+
+make valid_thread := ["thread-1", "Systems design", "2026-12-02T10:00:00Z", "2026-12-02T10:05:00Z", "active", ["message-1"], ["user-1", "assistant"], "source-1", 1, "-"]
+make valid_message := ["message-1", "thread-1", "-", "branch-main", 1, "user", "user", "-", "2026-12-02T10:00:00Z", "2026-12-02T10:00:00Z", "complete", [], [], "source-1", "-"]
+make valid_part := ["part-1", "text", "text/plain", "preserve the original text", "-", "source-1", 0, "-"]
+make source_digest := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+make valid_attachment := ["attachment-1", "thread-1", "message-1", "diagram.png", "image/png", 4096, source_digest, "blob:sha256:0123456789abcdef", "source-1", "available"]
+make valid_import := ["import-1", "chatgpt", "json", source_digest, 1, 2, 1, true, true, "staged"]
+
+assert(archive["validate_thread"](valid_thread)[1], "valid thread was rejected")
+assert(archive["validate_message"](valid_message)[1], "valid message was rejected")
+assert(archive["validate_content_part"](valid_part)[1], "valid content part was rejected")
+assert(archive["validate_attachment"](valid_attachment)[1], "valid attachment was rejected")
+assert(archive["validate_import_manifest"](valid_import)[1], "valid import manifest was rejected")
+assert(archive["validate_parent_link"]("message-2", "message-1", "thread-1", "thread-1")[1], "same-thread parent edge was rejected")
+assert(archive["validate_parent_link"]("message-1", "-", "thread-1", "-")[1], "root message was rejected")
+
+make invalid_thread := ["thread-2", "Broken", "2026-12-02T10:00:00Z"]
+assert(not archive["validate_thread"](invalid_thread)[1], "short thread tuple was accepted")
+make invalid_message := ["message-2", "thread-1", "-", "branch-main", 2, "speaker", "analysis", "-", "2026-12-02T10:00:00Z", "2026-12-02T10:00:00Z", "complete", [], [], "source-1", "-"]
+assert(not archive["validate_message"](invalid_message)[1], "unknown message role was accepted")
+make invalid_part := ["part-2", "executable", "application/octet-stream", "", "-", "-", 0, "-"]
+assert(not archive["validate_content_part"](invalid_part)[1], "unknown content part kind was accepted")
+make invalid_attachment := ["attachment-2", "thread-1", "message-1", "bad.bin", "application/octet-stream", 4096, "short", "blob:invalid", "source-1", "available"]
+assert(not archive["validate_attachment"](invalid_attachment)[1], "invalid attachment digest was accepted")
+assert(not archive["validate_parent_link"]("message-1", "message-1", "thread-1", "thread-1")[1], "self-parent edge was accepted")
+assert(not archive["validate_parent_link"]("message-2", "message-1", "thread-2", "thread-1")[1], "cross-thread parent edge was accepted")
+
+assert(archive["thread_state"](true, false, false, 0, 2) == "CONFLICT", "conflict must dominate thread state")
+assert(archive["thread_state"](false, true, false, 2, 2) == "ARCHIVED", "archive state must dominate unread state")
+assert(archive["thread_state"](false, false, false, 3, 3) == "UNREAD", "unread state was not detected")
+assert(archive["thread_state"](false, false, false, 0, 0) == "EMPTY", "empty thread state was not detected")
+
+assert(archive["import_decision"](false, true, true, true, true, false) == "CONSENT_REQUIRED", "import without consent was allowed")
+assert(archive["import_decision"](true, false, true, true, true, false) == "LOCAL_SOURCE_REQUIRED", "non-local source was allowed")
+assert(archive["import_decision"](true, true, true, true, true, true) == "DUPLICATE_NOOP", "duplicate import was not idempotent")
+assert(archive["import_decision"](true, true, true, true, true, false) == "READY_FOR_STAGING", "valid local import was rejected")
+
+assert(archive["mutation_decision"]("message.append", 4, 4, true, true) == "ALLOW_LOCAL_MUTATION", "approved local append was rejected")
+assert(archive["mutation_decision"]("message.append", 3, 4, true, true) == "STALE_GENERATION", "stale generation was accepted")
+assert(archive["mutation_decision"]("message.retract", 4, 4, false, true) == "USER_APPROVAL_REQUIRED", "unapproved mutation was accepted")
+assert(archive["mutation_decision"]("thread.archive", 4, 4, true, false) == "LOCAL_ONLY_REQUIRED", "remote mutation was accepted")
+assert(not archive["pagination_valid"](1001, 0), "unbounded page size was accepted")
+assert(archive["pagination_valid"](100, 200), "valid page window was rejected")
+
+emit "LOLO_THREAD_BACKEND_V1:PASS"

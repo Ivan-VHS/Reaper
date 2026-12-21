@@ -288,15 +288,15 @@ class TranslationPipelineTests(unittest.TestCase):
         self.assertFalse(any(item["code"] == "glossary_lock_mismatch" for item in report.warnings))
 
     def test_do_not_translate_terms_are_restored_exactly_and_longest_lock_wins(self):
-        source = "OpenAI Gateway uses OpenAI."
+        source = "Atlas Gateway uses Atlas."
         translated, report = translate_document(
             source, provider=_EchoProvider(), source_lang="English", target_lang="Ukrainian",
             glossary=[
-                {"source": "OpenAI", "target": "OpenAI", "mode": "do_not_translate"},
-                {"source": "OpenAI Gateway", "target": "Шлюз OpenAI", "mode": "hard_lock"},
+                {"source": "Atlas", "target": "Atlas", "mode": "do_not_translate"},
+                {"source": "Atlas Gateway", "target": "Шлюз Atlas", "mode": "hard_lock"},
             ],
         )
-        self.assertEqual(translated, "Шлюз OpenAI uses OpenAI.")
+        self.assertEqual(translated, "Шлюз Atlas uses Atlas.")
         self.assertEqual(report.glossary_matches, 3)
         self.assertEqual(report.glossary_expected, 3)
 
