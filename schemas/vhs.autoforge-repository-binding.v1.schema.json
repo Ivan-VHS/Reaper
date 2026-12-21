@@ -1,0 +1,191 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Ivan-VHS/Reaper/main/schemas/vhs.autoforge-repository-binding.v1.schema.json",
+  "title": "VHS AutoForge Repository Binding v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "$schema",
+    "schema",
+    "version",
+    "repository",
+    "profile_id",
+    "registry_uri",
+    "adoption_standard_uri",
+    "engine_id",
+    "execution",
+    "branch_policy",
+    "source_mutation_enabled"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "format": "uri"
+    },
+    "schema": {
+      "const": "vhs.autoforge.repository-binding.v1"
+    },
+    "version": {
+      "const": "1.0.0"
+    },
+    "repository": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+    },
+    "profile_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,63}$"
+    },
+    "registry_uri": {
+      "type": "string",
+      "format": "uri"
+    },
+    "adoption_standard_uri": {
+      "type": "string",
+      "format": "uri"
+    },
+    "engine_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,63}$"
+    },
+    "execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "default_mode",
+        "enabled_modes",
+        "apply_status"
+      ],
+      "properties": {
+        "default_mode": {
+          "enum": [
+            "observe",
+            "propose",
+            "apply"
+          ]
+        },
+        "enabled_modes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "observe",
+              "propose",
+              "apply"
+            ]
+          }
+        },
+        "apply_status": {
+          "enum": [
+            "blocked_without_host_adapter",
+            "ready_with_verified_adapter"
+          ]
+        }
+      }
+    },
+    "branch_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "default_branch",
+        "protected_branch_required",
+        "write_target",
+        "promotion",
+        "merge_authority",
+        "direct_push_main",
+        "force_push",
+        "bypass_branch_protection"
+      ],
+      "properties": {
+        "default_branch": {
+          "type": "string",
+          "minLength": 1
+        },
+        "protected_branch_required": {
+          "const": true
+        },
+        "write_target": {
+          "const": "topic_branch_only"
+        },
+        "promotion": {
+          "const": "pull_request"
+        },
+        "merge_authority": {
+          "const": "human_maintainer"
+        },
+        "direct_push_main": {
+          "const": false
+        },
+        "force_push": {
+          "const": false
+        },
+        "bypass_branch_protection": {
+          "const": false
+        }
+      }
+    },
+    "source_mutation_enabled": {
+      "type": "boolean"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "source_mutation_enabled": {
+            "const": true
+          }
+        },
+        "required": [
+          "source_mutation_enabled"
+        ]
+      },
+      "then": {
+        "properties": {
+          "execution": {
+            "properties": {
+              "default_mode": {
+                "const": "apply"
+              },
+              "enabled_modes": {
+                "contains": {
+                  "const": "apply"
+                }
+              },
+              "apply_status": {
+                "const": "ready_with_verified_adapter"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "execution": {
+            "properties": {
+              "default_mode": {
+                "const": "apply"
+              }
+            },
+            "required": [
+              "default_mode"
+            ]
+          }
+        },
+        "required": [
+          "execution"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source_mutation_enabled": {
+            "const": true
+          }
+        }
+      }
+    }
+  ]
+}

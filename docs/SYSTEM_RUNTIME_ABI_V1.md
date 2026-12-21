@@ -71,7 +71,7 @@ A host should grant the smallest possible mask. A zero mask is valid. There is n
 
 ## Desktop and window-system calls
 
-The desktop operations are an additive, capability-gated request surface for a native DuckOS desktop host or a reviewed host adapter. They do not make a hosted Reaper process a window manager and do not grant direct access to a framebuffer, GPU device, keyboard controller or raw input stream.
+The desktop operations are an additive, capability-gated request surface for a native DAK desktop host or a reviewed host adapter. They do not make a hosted Reaper process a window manager and do not grant direct access to a framebuffer, GPU device, keyboard controller or raw input stream.
 
 - Output enumeration returns stable output identities, logical/physical bounds, scale, transform and supported presentation modes. The caller receives metadata only.
 - Surface creation binds an opaque surface handle to the authenticated caller identity, output generation, dimensions, pixel format and a declared memory quota. The platform validates multiplication, stride, buffer ownership and generation.
@@ -81,7 +81,7 @@ The desktop operations are an additive, capability-gated request surface for a n
 - Session switch is a request evaluated by the Reaper session policy and the native session manager. It does not directly change user identity or terminate arbitrary processes.
 - Notification post permits ordinary notifications. The broker reserves system origin, system priority and protected surfaces for native trusted services.
 
-All operation payloads are bounded, versioned records. The host must reject unknown required schema versions, stale generations, replayed sequence numbers, cross-client handles and incomplete state transitions. DABI64 wire layouts and the DuckOS IPC envelope are defined by the DuckOS repository and are not inferred from this operation catalogue. A capability name in Reaper is a preflight boundary; actual access control remains the responsibility of the native host and kernel.
+All operation payloads are bounded, versioned records. The host must reject unknown required schema versions, stale generations, replayed sequence numbers, cross-client handles and incomplete state transitions. DABI64 wire layouts and the DAK IPC envelope are defined by the DAK repository and are not inferred from this operation catalogue. A capability name in Reaper is a preflight boundary; actual access control remains the responsibility of the native host and kernel.
 8. Callbacks are synchronous and must not retain caller-owned buffers. Long-running operations need adapter-defined cancellation/deadline payloads and bounded completion semantics.
 
 ## Language and compiler boundary

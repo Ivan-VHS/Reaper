@@ -1,18 +1,18 @@
-# Reaper policy runtime contract for DuckOS BAV
+# Reaper policy runtime contract for DAK BAV
 
 **Contract ID:** `reaper.bav-red-sparrow-policy.v1`  
-**Canonical policy:** [DuckOS BAV Red Sparrow doctrine](https://github.com/Ivan-VHS/DuckOS/blob/main/security/bav/defender-doctrine.v1.json)  
+**Canonical policy:** [DAK BAV Red Sparrow doctrine](https://github.com/Ivan-VHS/DAK/blob/main/security/bav/defender-doctrine.v1.json)  
 **Status:** `specified` — no BAV evaluator, malware scanner, containment service or kernel enforcement is claimed.
 
 ## 1. Responsibility
 
-Reaper is the intended deterministic/native policy-validation and evaluation path for DuckOS BAV. It may validate the canonical policy, normalize local text evidence, classify sensitive topic/context combinations and emit an auditable review record.
+Reaper is the intended deterministic/native policy-validation and evaluation path for DAK BAV. It may validate the canonical policy, normalize local text evidence, classify sensitive topic/context combinations and emit an auditable review record.
 
 It must not become a weapon-system interface. BAV and Reaper do not design, construct, calculate, target, guide, launch, intercept or control weapons; do not connect to military networks or hardware; and do not make operational or use-of-force decisions.
 
 ## 2. Canonical input and compatibility
 
-The DuckOS policy is the single source of truth:
+The DAK policy is the single source of truth:
 
 - `security/bav/defender-doctrine.v1.json`
 - `schemas/bav-defender-doctrine.v1.schema.json`
@@ -67,7 +67,7 @@ The eventual ABI must define integer widths, string encoding, ownership/lifetime
 - Repeated evaluation of the same bytes, policy and evaluator version must produce the same semantic findings.
 - Errors must preserve safe diagnostics without exposing internal secrets or untrusted control sequences.
 
-The current Python reference runtime and partial native C17 compiler are not equivalent to a native BAV runtime. A Reaper implementation must be authored in Reaper for the DuckOS-native path, with native output parity tested against explicit contract fixtures; a Python prototype must not be presented as native integration.
+The current Python reference runtime and partial native C17 compiler are not equivalent to a native BAV runtime. A Reaper implementation must be authored in Reaper for the DAK-native path, with native output parity tested against explicit contract fixtures; a Python prototype must not be presented as native integration.
 
 ## 6. Layered architecture target
 
@@ -77,7 +77,7 @@ The current Python reference runtime and partial native C17 compiler are not equ
 4. **Context evaluator:** operational-language, defensive-context, negation and quotation evidence.
 5. **Evidence ledger:** hashes, paths, line numbers, policy/evaluator versions and request IDs.
 6. **Review broker:** returns a review record to the authorized local BAV UI; it does not take destructive action.
-7. **Future containment broker:** separate native DuckOS capability, disabled until a distinct threat policy, consent/authority model, audit and reversible recovery are independently specified and verified.
+7. **Future containment broker:** separate native DAK capability, disabled until a distinct threat policy, consent/authority model, audit and reversible recovery are independently specified and verified.
 
 ## 7. Acceptance tests before implementation can be promoted
 
@@ -95,5 +95,5 @@ The current Python reference runtime and partial native C17 compiler are not equ
 
 ## 8. Maturity
 
-This document specifies a future capability only. The Reaper repository currently has a Python reference runtime and a partial native C17 track. Neither is evidence of a completed native BAV policy engine. Promotion to `implemented` requires source, tests, a supported build target, registered contracts and a real DuckOS adapter. Promotion to `verified` requires reproducible acceptance evidence on the declared target.
+This document specifies a future capability only. The Reaper repository currently has a Python reference runtime and a partial native C17 track. Neither is evidence of a completed native BAV policy engine. Promotion to `implemented` requires source, tests, a supported build target, registered contracts and a real DAK adapter. Promotion to `verified` requires reproducible acceptance evidence on the declared target.
 

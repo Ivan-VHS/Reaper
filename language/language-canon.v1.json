@@ -234,7 +234,7 @@
     {
       "id": "native-aot",
       "status": "partial",
-      "scope": "Bounded scalar source subset lowered to generated C17 and compiled by a host toolchain; not full language parity or a freestanding DuckOS backend."
+      "scope": "Bounded scalar source subset lowered to generated C17 and compiled by a host toolchain; not full language parity or a freestanding DAK backend."
     },
     {
       "id": "qcs",
