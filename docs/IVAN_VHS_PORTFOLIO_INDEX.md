@@ -60,11 +60,21 @@ For the exact supported targets and optional dependencies, follow the repository
 6. Never claim that a release, CI job, platform or hardware path is verified unless the corresponding artifact or successful run is available.
 7. Use the canonical names **DAK** for the operating-system project and **Reaper** for the programming language.
 
-## Language and repository navigation
+## Localized README navigation
 
-- [English](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_PORTFOLIO_INDEX.md)
-- [Русский](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_PORTFOLIO_INDEX.md)
-- [Українська](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_PORTFOLIO_INDEX.md)
-- [简体中文](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_PORTFOLIO_INDEX.md)
+The project landing pages remain independently maintained. Use the corresponding root README for translated product instructions; not every repository publishes every language.
 
-The index is maintained centrally; repository-specific details remain in each project's own documentation.
+| Project | English / primary | Русский | Українська | 简体中文 |
+|---|---|---|---|---|
+| DAK | [README](https://github.com/Ivan-VHS/DAK/blob/main/README.md) | [README.ru](https://github.com/Ivan-VHS/DAK/blob/main/README.ru.md) | [README.uk](https://github.com/Ivan-VHS/DAK/blob/main/README.uk.md) | [README.zh-CN](https://github.com/Ivan-VHS/DAK/blob/main/README.zh-CN.md) |
+| Reaper | [README](https://github.com/Ivan-VHS/Reaper/blob/main/README.md) | [README.ru](https://github.com/Ivan-VHS/Reaper/blob/main/README.ru.md) | [README.uk](https://github.com/Ivan-VHS/Reaper/blob/main/README.uk.md) | [README.zh-CN](https://github.com/Ivan-VHS/Reaper/blob/main/README.zh-CN.md) |
+| Pytyliki | [README](https://github.com/Ivan-VHS/Pytyliki/blob/main/README.md) | [README.ru](https://github.com/Ivan-VHS/Pytyliki/blob/main/README.ru.md) | [README.uk](https://github.com/Ivan-VHS/Pytyliki/blob/main/README.uk.md) | [README.zh-CN](https://github.com/Ivan-VHS/Pytyliki/blob/main/README.zh-CN.md) |
+| OPlague | [README](https://github.com/Ivan-VHS/OPlague/blob/main/README.md) | [README.ru](https://github.com/Ivan-VHS/OPlague/blob/main/README.ru.md) | [README.uk](https://github.com/Ivan-VHS/OPlague/blob/main/README.uk.md) | [README.zh-CN](https://github.com/Ivan-VHS/OPlague/blob/main/README.zh-CN.md) |
+| VentuSample | [README](https://github.com/Ivan-VHS/VentuSample/blob/main/README.md) | [README.ru](https://github.com/Ivan-VHS/VentuSample/blob/main/README.ru.md) | [README.uk](https://github.com/Ivan-VHS/VentuSample/blob/main/README.uk.md) | [README.zh-CN](https://github.com/Ivan-VHS/VentuSample/blob/main/README.zh-CN.md) |
+| Kaskad | [README](https://github.com/Ivan-VHS/Kaskad/blob/main/README.md) · [README.en](https://github.com/Ivan-VHS/Kaskad/blob/main/README.en.md) | [README.ru](https://github.com/Ivan-VHS/Kaskad/blob/main/README.ru.md) | [README.uk](https://github.com/Ivan-VHS/Kaskad/blob/main/README.uk.md) | [README.zh-CN](https://github.com/Ivan-VHS/Kaskad/blob/main/README.zh-CN.md) |
+| Ynifed | [README](https://github.com/Ivan-VHS/Ynifed/blob/main/README.md) | [README.ru](https://github.com/Ivan-VHS/Ynifed/blob/main/README.ru.md) | [README.uk](https://github.com/Ivan-VHS/Ynifed/blob/main/README.uk.md) | [README.zh-CN](https://github.com/Ivan-VHS/Ynifed/blob/main/README.zh-CN.md) |
+| MEMENTO | [README](https://github.com/Ivan-VHS/MEMENTO/blob/main/README.md) | [README.ru](https://github.com/Ivan-VHS/MEMENTO/blob/main/README.ru.md) | [README.uk](https://github.com/Ivan-VHS/MEMENTO/blob/main/README.uk.md) | [README.zh-CN](https://github.com/Ivan-VHS/MEMENTO/blob/main/README.zh-CN.md) |
+| SAM | [README](https://github.com/Ivan-VHS/SAM/blob/main/README.md) | [README.ru](https://github.com/Ivan-VHS/SAM/blob/main/README.ru.md) | [README.uk](https://github.com/Ivan-VHS/SAM/blob/main/README.uk.md) | [README.zh-CN](https://github.com/Ivan-VHS/SAM/blob/main/README.zh-CN.md) |
+| Kungen | [README](https://github.com/Ivan-VHS/Kungen/blob/main/README.md) | [README](https://github.com/Ivan-VHS/Kungen/blob/main/README.md) | — | — |
+
+This index is maintained centrally; product-specific setup, API references and detailed limitations remain in each project's own documentation.
