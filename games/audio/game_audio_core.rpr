@@ -30,6 +30,7 @@ export craft game_audio_cue_valid(cue, max_entities, max_assets) {
     when cue[0] != GAME_AUDIO_SCHEMA or
          not game_audio_integer_between(cue[1], 1, 9007199254740991) or
          not game_audio_integer_between(cue[2], 0, 9007199254740991) or
+         not game_audio_integer_between(max_entities, 1, GAME_AUDIO_MAX_ENTITIES) or
          not game_audio_integer_between(max_assets, 1, GAME_AUDIO_MAX_ENTITIES) or
          not game_audio_integer_between(cue[3], 1, max_assets) or
          not game_audio_entity_valid(cue[4], cue[5], max_entities) or
