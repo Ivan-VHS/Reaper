@@ -17,6 +17,9 @@ on:
       - ".github/workflows/hope-you-rise.yml"
   pull_request:
     paths:
+      - "applications/hope_you_rise/audio_policy.rpr"
+      - "tests/test_hope_you_rise_audio.py"
+      - "docs/HOPE_YOU_RISE_AUDIO_RUNTIME_V1.md"
       - "stdlib/hope_you_rise*.rpr"
       - "tests/test_hope_you_rise*.py"
       - "tests/test_streaming_runtime.py"
