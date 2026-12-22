@@ -168,6 +168,7 @@ typedef struct HyrAudio {
     HyrAudioProfile profile;
     float filter_left;
     float filter_right;
+    float limiter_gain;
     float held_left;
     float held_right;
     uint32_t rate_phase;
