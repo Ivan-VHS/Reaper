@@ -10,6 +10,7 @@
 #define CMD_STOP_ALL 5u
 #define CMD_BUS 6u
 #define CMD_PROFILE 7u
+#define CMD_VOICE_GAIN 8u
 #define Q32_ONE UINT64_C(4294967296)
 #define Q16_MIN UINT32_C(8192)
 #define Q16_MAX UINT32_C(524288)
@@ -288,6 +289,34 @@ HyrAudioStatus hyr_audio_stop(HyrAudio *audio, uint64_t request_id) {
     return enqueue(audio, command);
 }
 
+HyrAudioStatus hyr_audio_set_voice_gain(HyrAudio *audio, uint64_t request_id, float gain,
+                                            uint32_t ramp_frames) {
+    HyrAudioCommand command;
+    if (audio == NULL || audio->abi_version != HYR_AUDIO_ABI_VERSION || request_id == 0u ||
+        !float_in_range(gain, 0.0f, AUDIO_MAX_GAIN) ||
+        ramp_frames > audio->sample_rate_hz * 60u) return HYR_AUDIO_INVALID;
+    memset(&command, 0, sizeof(command));
+    command.type = CMD_VOICE_GAIN;
+    command.request_id = request_id;
+    command.data.voice_gain.gain = gain;
+    command.data.voice_gain.ramp_frames = ramp_frames;
+    command.data.voice_gain.release_when_silent = 0u;
+    return enqueue(audio, command);
+}
+
+HyrAudioStatus hyr_audio_fade_out(HyrAudio *audio, uint64_t request_id, uint32_t release_frames) {
+    HyrAudioCommand command;
+    if (audio == NULL || audio->abi_version != HYR_AUDIO_ABI_VERSION || request_id == 0u ||
+        release_frames > audio->sample_rate_hz * 60u) return HYR_AUDIO_INVALID;
+    memset(&command, 0, sizeof(command));
+    command.type = CMD_VOICE_GAIN;
+    command.request_id = request_id;
+    command.data.voice_gain.gain = 0.0f;
+    command.data.voice_gain.ramp_frames = release_frames;
+    command.data.voice_gain.release_when_silent = 1u;
+    return enqueue(audio, command);
+}
+
 HyrAudioStatus hyr_audio_pause(HyrAudio *audio, uint64_t request_id, uint8_t paused) {
     HyrAudioCommand command;
     if (request_id == 0u || paused > 1u) return HYR_AUDIO_INVALID;
@@ -372,6 +401,7 @@ static void command_apply(HyrAudio *audio, const HyrAudioCommand *command) {
                                command->data.play.pitch_q16 * UINT64_C(65536)) /
                               audio->sample_rate_hz;
             voice->gain = command->data.play.gain;
+            voice->gain_target = voice->gain;
             voice->pan = command->data.play.pan;
             voice->loop = command->data.play.loop;
             voice->priority = command->data.play.priority;
@@ -381,6 +411,7 @@ static void command_apply(HyrAudio *audio, const HyrAudioCommand *command) {
             voice->is_stream = 1u;
             voice->step_q32 = Q32_ONE;
             voice->gain = command->data.stream.gain;
+            voice->gain_target = voice->gain;
             voice->pan = command->data.stream.pan;
             voice->priority = command->data.stream.priority;
             voice->bus = command->data.stream.bus;
@@ -391,6 +422,25 @@ static void command_apply(HyrAudio *audio, const HyrAudioCommand *command) {
             if (voice->active != 0u && voice->request_id == command->request_id) {
                 if (command->type == CMD_STOP) voice_release(voice);
                 else voice->paused = (uint8_t)command->flags;
+                break;
+            }
+        }
+    } else if (command->type == CMD_VOICE_GAIN) {
+        for (size_t i = 0u; i < HYR_AUDIO_MAX_VOICES; ++i) {
+            HyrAudioVoice *voice = &audio->voices[i];
+            if (voice->active != 0u && voice->request_id == command->request_id) {
+                voice->gain_target = command->data.voice_gain.gain;
+                voice->gain_ramp_remaining = command->data.voice_gain.ramp_frames;
+                voice->release_when_silent = command->data.voice_gain.release_when_silent;
+                if (voice->gain_ramp_remaining == 0u) {
+                    voice->gain = voice->gain_target;
+                    if (voice->release_when_silent != 0u && voice->gain_target == 0.0f) {
+                        voice_release(voice);
+                    }
+                } else {
+                    voice->gain_step = (voice->gain_target - voice->gain) /
+                                       (float)voice->gain_ramp_remaining;
+                }
                 break;
             }
         }
@@ -520,6 +570,16 @@ static void mix_voices(HyrAudio *audio, float *left, float *right) {
         else if (voice->pan > 0.0f) left_gain *= 1.0f - voice->pan;
         mix_l += voice_l * left_gain;
         mix_r += voice_r * right_gain;
+        if (voice->gain_ramp_remaining > 0u) {
+            voice->gain += voice->gain_step;
+            --voice->gain_ramp_remaining;
+            if (voice->gain_ramp_remaining == 0u) {
+                voice->gain = voice->gain_target;
+                if (voice->release_when_silent != 0u && voice->gain_target == 0.0f) {
+                    voice_release(voice);
+                }
+            }
+        }
     }
     *left = mix_l * audio->bus_smooth_gain[HYR_AUDIO_BUS_MASTER];
     *right = mix_r * audio->bus_smooth_gain[HYR_AUDIO_BUS_MASTER];
