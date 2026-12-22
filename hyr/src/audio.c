@@ -560,6 +560,17 @@ static void mix_voices(HyrAudio *audio, float *left, float *right) {
         float left_gain;
         float right_gain;
         if (voice->active == 0u || voice->paused != 0u) continue;
+        if (voice->gain_ramp_remaining > 0u) {
+            voice->gain += voice->gain_step;
+            --voice->gain_ramp_remaining;
+            if (voice->gain_ramp_remaining == 0u) {
+                voice->gain = voice->gain_target;
+                if (voice->release_when_silent != 0u && voice->gain_target == 0.0f) {
+                    voice_release(voice);
+                    continue;
+                }
+            }
+        }
         if (voice->is_stream != 0u) {
             if (!stream_voice_sample(audio, voice, &voice_l, &voice_r)) continue;
         } else {
@@ -573,16 +584,6 @@ static void mix_voices(HyrAudio *audio, float *left, float *right) {
         else if (voice->pan > 0.0f) left_gain *= 1.0f - voice->pan;
         mix_l += voice_l * left_gain;
         mix_r += voice_r * right_gain;
-        if (voice->gain_ramp_remaining > 0u) {
-            voice->gain += voice->gain_step;
-            --voice->gain_ramp_remaining;
-            if (voice->gain_ramp_remaining == 0u) {
-                voice->gain = voice->gain_target;
-                if (voice->release_when_silent != 0u && voice->gain_target == 0.0f) {
-                    voice_release(voice);
-                }
-            }
-        }
     }
     *left = mix_l * audio->bus_smooth_gain[HYR_AUDIO_BUS_MASTER];
     *right = mix_r * audio->bus_smooth_gain[HYR_AUDIO_BUS_MASTER];
