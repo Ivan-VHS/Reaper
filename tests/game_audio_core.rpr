@@ -1,4 +1,5 @@
 import "../games/audio/game_audio_core.rpr" as audio
+import "../backend/game_engine_logic.rpr" as backend_logic
 
 make light_hit := ["reaper.game-audio-cue/v1", 1, 16, 2002, 3, 2, 840, -250, 180, 2, 0]
 make no_entity_music := ["reaper.game-audio-cue/v1", 2, 16, 100, 4294967295, 0, 1000, 0, 10, 0, 1]
@@ -25,5 +26,19 @@ assert(audio["game_audio_duck_profile"]("idle") == [1000, 1000], "unclassified e
 
 make built := audio["game_audio_cue_build"](4, 22, 2001, [3, 2], 900, 100, "block", false, 64, 4096)
 assert(built == ["reaper.game-audio-cue/v1", 4, 22, 2001, 3, 2, 900, 100, 130, 2, 0], "builder emits the normalized DAK cue shape")
+
+
+make legacy_emit := [7, [3, 2], 2001, 900, 100]
+make bridged := backend_logic["game_logic_audio_cue_from_event"](
+    legacy_emit, 22, "block", false, 64, 4096)
+assert(bridged == ["reaper.game-audio-cue/v1", 7, 22, 2001, 3, 2, 810, 100, 130, 2, 0],
+       "legacy audio.emit is upgraded to a prioritized game-audio cue")
+assert(backend_logic["game_logic_audio_cue_valid"](bridged, 64, 4096),
+       "backend audio cue wrapper validates the normalized envelope")
+assert(backend_logic["game_logic_audio_cue_batch_valid"]([bridged], 32, 64, 4096),
+       "backend audio cue batches use the shared ordering contract")
+assert(backend_logic["game_logic_audio_cue_from_event"](
+       [8, [3, 0], 2001, 900, 100], 23, "damage", false, 64, 4096) == [],
+       "legacy event with a stale entity generation is rejected before conversion")
 
 emit "game-audio-core:PASS"
