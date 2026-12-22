@@ -61,11 +61,7 @@ export craft validate_portfolio(rows) {
         "Ivan-VHS/Kungen"
     ]
     each repository in required {
-        vary found := false
-        each row in rows {
-            when row[0] == repository { change found := true }
-        }
-        when not found { yield false }
+        when not contains(seen, repository) { yield false }
     }
     yield true
 }
@@ -77,6 +73,15 @@ export craft portfolio_contains_repository(rows, repository) {
         when row[0] == repository { yield true }
     }
     yield false
+}
+
+export craft portfolio_maturity(rows, repository) {
+    when not validate_portfolio(rows) { yield "invalid-portfolio" }
+    when kind(repository) != "text" or size(repository) == 0 { yield "invalid-repository" }
+    each row in rows {
+        when row[0] == repository { yield row[4] }
+    }
+    yield "unknown-repository"
 }
 
 export craft portfolio_tracked_file_count(rows) {
