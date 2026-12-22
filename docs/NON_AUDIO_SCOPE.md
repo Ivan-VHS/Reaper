@@ -24,3 +24,10 @@ The `impact.sound` lexicon is static written vocabulary for semantic categorizat
 ## Allowed audio repositories
 
 Audio device and kernel sound facilities belong in DAK. Creative audio production/sample playback remains in VentuSample. Reaper must not introduce dependencies on either sound subsystem.
+
+
+## Game audio cue policy
+
+The `games/audio` module is a game-domain policy layer, not an audio subsystem. It validates the versioned `reaper.game-audio-cue/v1` envelope, deterministic cue ordering, priority classes, bus identities and ducking decisions. It does not decode samples, own audio assets, allocate voices, mix PCM, access an audio device or play sound.
+
+DAK owns the native user-space PCM mixer and platform output adapters. Individual games own their music, voices and effects. VentuSample remains the creative audio-production and DSP workspace. Reaper's general-purpose runtime, compiler, IDE and Polyglot text tooling remain free of audio-device or playback dependencies.
