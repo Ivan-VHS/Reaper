@@ -3,7 +3,7 @@
 # mutation, foreign-code loading or privileged operations.
 
 make repo_ids := ["pytyliki", "reaper", "oplague", "ventusample", "duck", "kaskad", "memento", "sam", "ynifed", "kungen"]
-make repo_names := ["Pytyliki", "Reaper", "OPlague", "VentuSample", "DAK OS", "Kaskad", "MEMENTO", "SAM", "Ynifed", "KUNGEN"]
+make repo_names := ["Pytyliki", "Reaper", "OPlague", "VentuSample", "DAK", "Kaskad", "MEMENTO", "SAM", "Ynifed", "KUNGEN"]
 
 make peers := [
  ["reaper", "pytyliki", "native-ffi", "implemented"],
@@ -66,7 +66,7 @@ craft registry_valid() {
         }
         change index := index + 1
     }
-    when repo_names[4] != "DAK OS" or repo_names[1] != "Reaper" or repo_names[9] != "KUNGEN" { yield false }
+    when repo_names[4] != "DAK" or repo_names[1] != "Reaper" or repo_names[9] != "KUNGEN" { yield false }
     change index := 0
     loop while index < size(peers) {
         when not peer_valid(peers[index]) { yield false }
