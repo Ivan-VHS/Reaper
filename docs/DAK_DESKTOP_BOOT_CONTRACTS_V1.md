@@ -14,7 +14,7 @@ The current Reaper repository contains a Python reference runtime and a partial 
 
 ## 2. Contract namespace
 
-The following namespaces are reserved for the Duck platform integration. The DAK-prefixed strings below are versioned contract identifiers, not the user-facing product name.
+The following namespaces are reserved for the DAK platform integration. The DAK-prefixed strings below are versioned contract identifiers, not the user-facing product name.
 
 | Namespace | Owned decisions | Must not perform |
 |---|---|---|
@@ -160,11 +160,11 @@ Desktop tests additionally cover stale configure serials, zero/huge buffers, foc
 2. Add session, surface, window and adapter policy state machines.
 3. Add dry-run boot planner, trust-evidence evaluator and recovery policy.
 4. Add shared fixtures and equivalent tree-walk/VM tests.
-5. Export versioned data-only adapters for Duck host tests.
+5. Export versioned data-only adapters for DAK host tests.
 6. Connect the policy to native Duck only after the syscall, process, IPC, capability and memory contracts have enforceable implementations.
 7. Add native DABI64 bindings only after compiler parity, calling convention, ownership, error mapping and freestanding runtime support pass their own gates.
 
-Do not put guessed source syntax into this design document. The first implementation PR must follow the actual Reaper parser/runtime semantics and include executable tests. The second PR may bind the verified contracts to Duck native code. These are separate reviewable milestones.
+Do not put guessed source syntax into this design document. The first implementation PR must follow the actual Reaper parser/runtime semantics and include executable tests. The second PR may bind the verified contracts to DAK native code. These are separate reviewable milestones.
 
 ## 9. Status vocabulary
 

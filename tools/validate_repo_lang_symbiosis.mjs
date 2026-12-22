@@ -61,7 +61,7 @@ function validateProfile(p, where) {
   if (!record(e) || e.mode !== "proposal-first" || e.live_grammar_mutation !== false || e.apply_stage !== "reviewed-build-time") fail(where + ": task evolution must be proposal-first and reviewed-build-time");
   const required = ["base_revision","patch_sha256","conformance_test_ids","review_evidence_id"];
   if (!Array.isArray(e?.required_evidence) || required.some((v) => !e.required_evidence.includes(v))) fail(where + ": evolution evidence incomplete");
-  if (r?.id === "duck" && r.project_name !== "Duck OS") fail(where + ": system product name must be Duck OS");
+  if (r?.id === "duck" && r.project_name !== "DAK") fail(where + ": system product name must be DAK");
   if (r?.id === "reaper" && !p.language_surfaces.some((s) => s.name.startsWith("Reaper"))) fail(where + ": language must be named Reaper");
   if (r?.id === "kungen" && r.project_name !== "KUNGEN") fail(where + ": KUNGEN identity mismatch");
 }
