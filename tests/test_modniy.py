@@ -80,6 +80,14 @@ class ModniyRegistryTests(unittest.TestCase):
                 load_registry(path)
 
 
+    def test_oversized_registry_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "registry.json"
+            path.write_bytes(b"x" * (4 * 1024 * 1024 + 1))
+            with self.assertRaisesRegex(ModniyValidationError, "exceeds 4194304 bytes"):
+                load_registry(path)
+
+
 class ModniyMessageTests(unittest.TestCase):
     def valid_message(self) -> dict[str, object]:
         return {
