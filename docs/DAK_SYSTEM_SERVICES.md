@@ -1,4 +1,4 @@
-# Duck system services in Reaper
+# DAK system services in Reaper
 
 **Contract:** `ivan-vhs.dak-system-services.v1`  
 **Source language:** Reaper (`.rpr`)  
@@ -70,8 +70,8 @@ All twenty operations are currently **Planned** at the executable Reaper ABI lev
 |---:|---|---|
 | 126 | `container_spawn` | Use Duck process, namespace, mount, network and resource-control APIs—not Linux `clone` flags as an assumed ABI. Validate image metadata and root filesystem, establish isolation before untrusted execution, and supervise/reap the container process tree. |
 | 127 | `kvm_vm_create` | Expose a target-neutral hypervisor interface. Linux KVM is an optional host adapter only; Duck uses its own hypervisor backend. Validate CPU virtualization support, RAM budget, guest memory layout, vCPU lifecycle and disk/image ownership. |
-| 128 | `flatpak_install` | Treat Flatpak as an optional Linux compatibility/import format, not Duck's native package format. Verify repository trust and signatures, validate bundle metadata, extract transactionally and install under a sandbox policy. |
-| 129 | `pkg_install` | Resolve a package through Duck's native package service, verify repository metadata, package signature, dependencies and version constraints, then perform an atomic install/rollback. Never concatenate a package name into a shell command or invoke apt/dnf as the Duck package manager. |
+| 128 | `flatpak_install` | Treat Flatpak as an optional Linux compatibility/import format, not DAK's native package format. Verify repository trust and signatures, validate bundle metadata, extract transactionally and install under a sandbox policy. |
+| 129 | `pkg_install` | Resolve a package through DAK's native package service, verify repository metadata, package signature, dependencies and version constraints, then perform an atomic install/rollback. Never concatenate a package name into a shell command or invoke apt/dnf as the DAK package manager. |
 | 130 | `build_cross` | Resolve an explicit target triple, ABI, CPU feature set and pinned toolchain manifest; validate source/output paths; pass arguments without a shell; isolate build environment; record reproducible inputs and artifacts; return structured diagnostics and exit status. |
 
 ## Shared ABI rules
@@ -82,7 +82,7 @@ All twenty operations are currently **Planned** at the executable Reaper ABI lev
 - **Ownership:** handles, mappings, DMA buffers, fences, registrations and model storage have a single documented owner and deterministic release. No borrowed pointer may outlive its provider.
 - **Concurrency:** callbacks and ring buffers specify ordering, reentrancy and cancellation. IRQ context cannot allocate, block, parse or invoke a general service callback.
 - **Security:** deny by default, least privilege, signature verification for executable/firmware artifacts, bounded parsing, audit events and resource quotas.
-- **Portability:** no Linux syscall numbers, Linux-only flags, KVM descriptors, apt/dnf commands or POSIX daemon assumptions appear in the Duck platform ABI. Host adapters may implement compatible behavior behind separate contracts.
+- **Portability:** no Linux syscall numbers, Linux-only flags, KVM descriptors, apt/dnf commands or POSIX daemon assumptions appear in the DAK platform ABI. Host adapters may implement compatible behavior behind separate contracts.
 - **Failure:** initialization is transactional; on error, release resources in reverse acquisition order. Timeouts, queue saturation and device removal are normal typed outcomes.
 
 ## Implementation gates
@@ -99,4 +99,4 @@ No gate is complete because its API is named. Each gate requires the Reaper fron
 
 ## Known implementation boundary
 
-This integration adds the specification and machine-readable inventory only. DAK DABI64 v1 is being developed as a call-frame/value ABI, while the Duck kernel syscall dispatcher and service providers are not yet present on the current mainline; see the separate [DAK DABI64 draft](https://github.com/Ivan-VHS/DAK/pull/14). Reaper's native Duck-target compiler work is also tracked separately and is not yet a general system-call frontend; see [Reaper native compiler draft](https://github.com/Ivan-VHS/Reaper/pull/225). Neither draft is treated as proof of an implemented OS service. This integration does not add runtime stubs, pretend syscalls, unsafe FFI shortcuts, Linux compatibility shims or non-compiling `.rpr` examples. The next code change must begin at S0 and add one vertical slice end to end before marking any operation Partial or Delivered.
+This integration adds the specification and machine-readable inventory only. DAK DABI64 v1 is being developed as a call-frame/value ABI, while the DAK kernel syscall dispatcher and service providers are not yet present on the current mainline; see the separate [DAK DABI64 draft](https://github.com/Ivan-VHS/DAK/pull/14). Reaper's native Duck-target compiler work is also tracked separately and is not yet a general system-call frontend; see [Reaper native compiler draft](https://github.com/Ivan-VHS/Reaper/pull/225). Neither draft is treated as proof of an implemented OS service. This integration does not add runtime stubs, pretend syscalls, unsafe FFI shortcuts, Linux compatibility shims or non-compiling `.rpr` examples. The next code change must begin at S0 and add one vertical slice end to end before marking any operation Partial or Delivered.
