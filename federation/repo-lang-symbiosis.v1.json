@@ -337,7 +337,7 @@
       "repository": {
         "id": "duck",
         "full_name": "Ivan-VHS/DAK",
-        "project_name": "DAK OS"
+        "project_name": "DAK"
       },
       "role": "Experimental x86_64 operating-system foundation and host desktop surfaces",
       "language_surfaces": [
