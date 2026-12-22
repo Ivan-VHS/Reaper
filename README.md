@@ -22,9 +22,9 @@ Reaper is a programming language for expressing ordered data transformations, ty
 
 ## Desktop application
 
-[**Download Reaper Studio — Windows x64**](https://github.com/Ivan-VHS/Reaper/releases)
+[**GitHub Releases — no binary package currently published**](https://github.com/Ivan-VHS/Reaper/releases)
 
-Version tags (v*) publish both the standalone Reaper Studio desktop ZIP and a universal Python runtime wheel (reaper_lang-<version>-py3-none-any.whl). The wheel installs the reference CLI/runtime separately from Studio; Reaper Studio continues to use the same documented runtime and host paths.
+The `desktop-build.yml` workflow is configured to build a standalone Reaper Studio desktop ZIP and a universal Python runtime wheel (`reaper_lang-<version>-py3-none-any.whl`) for version tags (`v*`). The currently published Releases entry is `preview-2026-12-04` and has no attached assets (checked 2026-12-22), so neither binary package is currently downloadable. Install the Python reference runtime from source using the instructions below.
 
 
 ## IVHS-Installer
