@@ -60,6 +60,10 @@ For the exact supported targets and optional dependencies, follow the repository
 6. Never claim that a release, CI job, platform or hardware path is verified unless the corresponding artifact or successful run is available.
 7. Use the canonical names **DAK** for the operating-system project and **Reaper** for the programming language.
 
+## Component README catalog
+
+The portfolio also maintains a [catalog of nested component README files](IVAN_VHS_README_CATALOG.md). Use it to navigate component, integration, example and subproject documentation without copying those documents into a single oversized README.
+
 ## Localized README navigation
 
 The project landing pages remain independently maintained. Use the corresponding root README for translated product instructions; not every repository publishes every language.
