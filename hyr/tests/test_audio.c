@@ -138,6 +138,7 @@ static void test_voice_gain_ramp_and_fade_out(void) {
     assert(hyr_audio_fade_out(&audio, id, 16u) == HYR_AUDIO_OK);
     assert(hyr_audio_render_f32(&audio, output, 16u) == HYR_AUDIO_OK);
     assert(output[0] > output[30]);
+    assert(output[30] > -0.00001f && output[30] < 0.00001f);
     assert(atomic_load(&audio.active_voice_count) == 0u);
 }
 
