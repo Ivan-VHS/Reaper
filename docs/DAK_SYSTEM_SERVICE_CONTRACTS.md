@@ -15,8 +15,8 @@ The machine-readable registry is [`language/dak_system_services.v1.json`](../lan
 | Layer | Responsibility | Examples |
 |---|---|---|
 | Reaper language and compiler | Typed operation signatures, effects, capability requests, ABI validation and source diagnostics | Host-call declarations; target/effect checking |
-| Duck kernel and HAL | Privileged state transitions, address-space and DMA primitives, interrupt control, ACPI table discovery, isolation primitives | ACPI, device mappings, power-state handoff |
-| Duck system services | User-mode lifecycle orchestration, policy, persistence, scheduling and audit | Init, logging, device events, firmware broker, package transactions |
+| DAK kernel and HAL | Privileged state transitions, address-space and DMA primitives, interrupt control, ACPI table discovery, isolation primitives | ACPI, device mappings, power-state handoff |
+| DAK system services | User-mode lifecycle orchestration, policy, persistence, scheduling and audit | Init, logging, device events, firmware broker, package transactions |
 | Duck compute runtime | Model loading, tensor execution, NPU sessions and inference budgets | ONNX loader, NPU dispatch, encrypted inference |
 | Build and compatibility tools | Reproducible target builds and optional format adapters | Cross-compilation, Flatpak import bridge |
 
@@ -76,13 +76,13 @@ The host kernel or service decides whether to grant each capability. Reaper code
 - **Inference and ONNX:** reject unsupported graph operators rather than silently skipping them. Bound protobuf parsing, graph size, external tensor paths, scratch memory and execution time.
 - **Encrypted inference:** specify the cryptographic scheme, parameters, supported operations and threat model. A generic `he_matmul` call is not a privacy guarantee.
 - **Containers and VMs:** Linux `clone`, `chroot` and KVM are backend-specific mechanisms, not portable Reaper primitives. Duck requires its own versioned isolation and hypervisor adapters.
-- **Packages:** Flatpak is an optional compatibility import, not the Duck-native package format. Native installation requires trusted signatures, dependency resolution, a transaction journal and rollback; never fall back to arbitrary `apt`/`dnf` commands.
+- **Packages:** Flatpak is an optional compatibility import, not the DAK-native package format. Native installation requires trusted signatures, dependency resolution, a transaction journal and rollback; never fall back to arbitrary `apt`/`dnf` commands.
 - **Cross-compilation:** never concatenate untrusted strings into shell commands. Use an allowlisted toolchain profile and an argument vector, then record the target ABI, toolchain digest and artifact hashes.
 
 ## Integration sequence
 
 1. Freeze this host-call manifest and review the ABI, effects, capability names and ownership rules.
-2. Implement Duck kernel/HAL adapters for the privileged primitives; keep orchestration in user-mode services.
+2. Implement DAK kernel/HAL adapters for the privileged primitives; keep orchestration in user-mode services.
 3. Add Reaper compiler diagnostics for unknown effects, missing capabilities, wrong target, invalid ABI layout and unsafe handle use.
 4. Add a host-call dispatch table with version negotiation and fail-closed behavior. Do not add built-ins to the reference runtime until semantics and quotas are specified.
 5. Implement one vertical slice at a time, beginning with read-only discovery and bounded logging before device mutation, firmware updates, power control or hypervisor operations.
