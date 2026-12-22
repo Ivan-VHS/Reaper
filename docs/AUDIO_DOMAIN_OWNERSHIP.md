@@ -1,13 +1,17 @@
-# Reaper audio-domain ownership boundary
+# Audio-domain ownership boundary
 
-Reaper is the general-purpose language, compiler, runtime and tooling project. It no longer ships its own native C17 music-genre frontend, audio-loudness report consumer, or duplicate VentuSample pack auditor.
+VentuSample remains the canonical audio-production and offline DSP-authoring project. The game engine adds a narrowly scoped playback exception; it does not move general audio production back into Reaper.
 
-Ownership after consolidation:
+## Ownership
 
-- VentuSample owns offline audio generation, DSP, loudness analysis, pack manifests, genre profiles, and the retained Reaper-language loudness compatibility adapter under integrations/reaper/compat/.
-- Reaper owns language syntax/runtime and the generic ability to execute .rpr contracts. The GENREFLOW directory is retained as a language-domain fixture and MIDI interoperability example, not as an audio renderer or DSP backend.
-- Pytyliki owns bounded processor/system discovery and generic metrics. Its old audio-analysis implementation is no longer a capability of Pytyliki or a dependency of Reaper.
+- **VentuSample** owns offline music/SFX generation, DSP authoring and rendering, loudness analysis, pack manifests, genre profiles and PCM-ready content exports.
+- **HopeYouRise / HYR Audio** owns game-runtime voice playback, bounded PCM streaming consumption, game mix buses, voice priority, gain/pan and real-time sonic profiles for game effects/music. The mixer is a separate optional C17 library and is not part of the deterministic world tick.
+- **Reaper** owns language syntax/runtime and game cue/event policy. It does not become a DAW, audio device host, codec decoder or general-purpose audio renderer.
+- **DAK or another trusted platform host** owns device enumeration/open/start/pause/submit/drain/close, callback scheduling, PCM output conversion and device-loss recovery. Physical devices are never opened by the HYR library.
 
-Removed from Reaper: src/music_genre.c, include/reaper/music_genre.h, its native test and schema, the reaper/ventusample.py duplicate pack auditor, the duplicate pack schema/test, and the loudness policy copy. The Reaper-specific loudness adapter and historical report schema are retained by VentuSample as integration compatibility assets.
+The C17 audio callback consumes bounded commands from one SPSC queue and PCM from caller-owned rings. It must not allocate, access files/devices, lock, wait, log or call host services. Decoding, file I/O and asset access run in host workers before PCM is submitted.
 
-The general-purpose Reaper runtime remains free of an audio callback, sample renderer, plugin host, or audio device subsystem.
+## Compatibility
+
+The historic Reaper audio frontends and duplicate VentuSample tooling remain removed. The game-only mixer is not a replacement for VentuSample and does not duplicate its offline DSP graph, sample authoring or pack tooling. A content pack produced by VentuSample can be resolved by the game host and played through HYR Audio after decoding.
+
