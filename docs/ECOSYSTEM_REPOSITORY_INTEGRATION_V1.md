@@ -20,7 +20,7 @@ Reaper is the canonical owner of Reaper language semantics, compiler policy, sha
 |---|---|---|
 | Reaper | Canonical language and contract authority | Language semantics, compiler/runtime policy and federation |
 | Pytyliki | Delegated native provider | Bounded native mechanisms, ABI and target-specific services |
-| DAK | OS contract consumer | Duck OS kernel/user-space boundaries, IPC, VFS and storage |
+| DAK | OS contract consumer | DAK OS kernel/user-space boundaries, IPC, VFS and storage |
 | OPlague | Device-evidence adapter | Read-only device/package inspection and approved reversible local transactions |
 | VentuSample | Audio-domain adapter | Offline DSP, rendering, presets and audio-domain behavior |
 | Kaskad | Optional research support | Mathematical sources, definitions, proofs and claim status |
@@ -41,7 +41,7 @@ The standard requires readable idiomatic code, clear ownership, cohesive functio
 
 - **Reaper** owns new general product logic, shared policy semantics and cross-domain orchestration. Canonical Reaper source uses `.rpr` and the documented grammar; do not present unsupported syntax as compilable.
 - **Pytyliki** owns bounded native mechanisms and target-specific work. The existing C11 core remains its actual native baseline until a replacement toolchain demonstrates parity.
-- **DAK** owns Duck OS services and operating-system policy. Hardware, MMIO, DMA and IRQ operations require an OS-issued capability and a verified native adapter.
+- **DAK** owns DAK OS services and operating-system policy. Hardware, MMIO, DMA and IRQ operations require an OS-issued capability and a verified native adapter.
 - **OPlague** keeps OPL and OPLAG declarative surfaces distinct and inspection read-only by default. Device evidence is not authorization to mutate a driver or device.
 - **VentuSample** owns offline audio algorithms, graphs and rendering. Its existing C++20 implementation remains authoritative; new product functionality must not be implemented in Python. Real-time callbacks never inherit general control-plane I/O or blocking behavior.
 - **Kaskad** remains mathematics-first. Reaper may support typed records and reproducible reports, but it cannot change axioms, proofs, theorem statements or epistemic status. No mandatory third-language tooling or runtime dependency is added.

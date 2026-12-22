@@ -11,13 +11,13 @@ HopeYouRise is the game product. HYR is its standalone engine runtime. Reaper an
 | World, entity lifecycle, fixed tick, AABB pair query, software rendering | HYR | Standalone C17 library API |
 | Combat decisions, attack/cancel windows, contact adjudication and AI policy | Reaper | C17 policy library and `.rpr` contracts |
 | Sprite atlas/clip timing, animation events and presentation policy | Reaper + HYR renderer | Bounded atlas/presentation adapter |
-| Device input, monotonic clock, window/surface lifecycle, presentation and session rights | Duck host services | Versioned user-space host ABI |
-| Privileged device access, process lifecycle and memory isolation | Duck kernel, as native services mature | Kernel-owned capability and process services |
+| Device input, monotonic clock, window/surface lifecycle, presentation and session rights | DAK host services | Versioned user-space host ABI |
+| Privileged device access, process lifecycle and memory isolation | DAK kernel, as native services mature | Kernel-owned capability and process services |
 
 ## Frame pipeline
 
 ```text
-Duck host clock + input provider
+DAK host clock + input provider
             |
             v
 ordered / generation-bound input batch
@@ -45,8 +45,8 @@ The simulation must not acquire keyboard/controller state, open files, allocate 
 - HYR is independently buildable through its own CMake project and has a native C17 static-library target.
 - Reaper composes HYR with independently tested combat and sprite-presentation libraries and ships `.rpr` policy modules.
 - The canonical state hash is a replay divergence diagnostic. It is not a cryptographic attestation or anti-cheat proof.
-- Duck's adapter is a host-side contract; concrete input, window and present providers remain separate work.
-- Engine source remains a user-space dependency. It is not copied into or loaded by the Duck kernel.
+- DAK's adapter is a host-side contract; concrete input, window and present providers remain separate work.
+- Engine source remains a user-space dependency. It is not copied into or loaded by the DAK kernel.
 
 ## Maturity
 

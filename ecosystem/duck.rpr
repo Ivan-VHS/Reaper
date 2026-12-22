@@ -1,5 +1,5 @@
-# Duck platform adapter for the DAK repository.
-# Reaper validates plans; the Duck host owns kernel, driver and privileged effects.
+# DAK platform adapter for the DAK repository.
+# Reaper validates plans; the DAK host owns kernel, driver and privileged effects.
 
 export make REPOSITORY_ID := "duck"
 export make REPOSITORY_SCHEMA := "reaper.peer.duck.v2"
