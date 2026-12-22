@@ -1,5 +1,10 @@
 # Reaper documentation
 
+## Portfolio and cross-repository documentation
+
+- [Ivan-VHS project portfolio](IVAN_VHS_PORTFOLIO_INDEX.md) — one canonical map of all ten connected repositories, build/test entry points and cross-project ownership boundaries.
+- [Nested README catalog](IVAN_VHS_README_CATALOG.md) — navigation to all 315 component, integration, example and subproject README files across the portfolio.
+
 ## GitHub automation and engineering assistants
 
 - [GitHub Auto-Mentor & Forge v3.1](github_mentor_forge.rpr) — declarative Reaper policy for repository bootstrap, repair, CI/CD, review, issues, API safety, untrusted-content handling and release readiness. It requires a separate permission-scoped host adapter and does not execute GitHub operations itself.
