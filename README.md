@@ -190,7 +190,7 @@ cmake --build build/hyr --parallel
 ctest --test-dir build/hyr --output-on-failure
 ```
 
-The integrated Reaper build also exposes `reaper_hope_you_rise_combat` and `reaper_hope_you_rise_presentation`. DAK consumes HYR through a user-space host boundary for input, session rights and surface presentation. HYR is never a kernel module. Current engine limits and ownership boundaries are documented in [HYR Engine v1](docs/HYR_ENGINE_V1.md) and [HYR ecosystem adapters v1](docs/HYR_ECOSYSTEM_ADAPTERS_V1.md).
+The integrated Reaper build also exposes `reaper_hope_you_rise_combat` and `reaper_hope_you_rise_presentation`. DAK consumes HYR through a user-space host boundary for input, session rights and surface presentation. HYR is never a kernel module. Current engine limits and ownership boundaries are documented in [HYR Engine v1](docs/HYR_ENGINE_V1.md) and [HYR ecosystem adapters v1](docs/HYR_ECOSYSTEM_ADAPTERS_V1.md). The new [HYR Audio Engine v1](hyr/docs/AUDIO_ENGINE_V1.md) adds bounded realtime music/SFX mixing and DSP; the DAK integration boundary is documented in [HYR Audio Integration v1](docs/HYR_AUDIO_INTEGRATION_V1.md).
 
 ## Documentation and contribution
 
