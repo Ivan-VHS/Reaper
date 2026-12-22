@@ -137,6 +137,7 @@ HyrAudioStatus hyr_audio_init(HyrAudio *audio, HyrAudioConfig config) {
     audio->max_block_frames = config.max_block_frames;
     audio->next_request_id = 1u;
     audio->dither_state = UINT32_C(0x6d2b79f5);
+    audio->limiter_gain = 1.0f;
     for (size_t i = 0u; i < HYR_AUDIO_BUS_COUNT; ++i) {
         audio->bus_gain[i] = 1.0f;
         audio->bus_smooth_gain[i] = 1.0f;
@@ -625,6 +626,8 @@ static void process_profile(HyrAudio *audio, float left, float right, float *out
     float side;
     float alpha;
     float maximum;
+    float peak;
+    float target_gain;
     float previous_l = audio->filter_left;
     float previous_r = audio->filter_right;
     left = saturate(left, audio->profile.drive);
@@ -647,8 +650,22 @@ static void process_profile(HyrAudio *audio, float left, float right, float *out
     }
     audio->filter_left = previous_l + alpha * (left - previous_l);
     audio->filter_right = previous_r + alpha * (right - previous_r);
-    left = quantize(audio, audio->filter_left, audio->profile.bit_depth);
-    right = quantize(audio, audio->filter_right, audio->profile.bit_depth);
+    peak = audio->filter_left < 0.0f ? -audio->filter_left : audio->filter_left;
+    {
+        float right_peak = audio->filter_right < 0.0f ? -audio->filter_right : audio->filter_right;
+        if (right_peak > peak) peak = right_peak;
+    }
+    target_gain = peak > 0.975f ? 0.975f / peak : 1.0f;
+    if (target_gain < audio->limiter_gain) {
+        audio->limiter_gain = target_gain;
+    } else {
+        float release_step = 20.0f / (float)audio->sample_rate_hz;
+        if (release_step > 1.0f) release_step = 1.0f;
+        audio->limiter_gain += (target_gain - audio->limiter_gain) * release_step;
+        if (audio->limiter_gain > target_gain) audio->limiter_gain = target_gain;
+    }
+    left = quantize(audio, audio->filter_left * audio->limiter_gain, audio->profile.bit_depth);
+    right = quantize(audio, audio->filter_right * audio->limiter_gain, audio->profile.bit_depth);
     maximum = 0.98f;
     if (left > maximum || left < -maximum) atomic_fetch_add_explicit(&audio->clipped_samples, 1u, memory_order_relaxed);
     if (right > maximum || right < -maximum) atomic_fetch_add_explicit(&audio->clipped_samples, 1u, memory_order_relaxed);
