@@ -110,7 +110,11 @@ typedef struct HyrAudioVoice {
     uint64_t cursor_q32;
     uint64_t step_q32;
     float gain;
+    float gain_target;
+    float gain_step;
     float pan;
+    uint32_t gain_ramp_remaining;
+    uint8_t release_when_silent;
     uint8_t active;
     uint8_t paused;
     uint8_t loop;
@@ -128,6 +132,7 @@ typedef struct HyrAudioCommand {
         HyrAudioPlayDesc play;
         struct { HyrAudioStream *stream; float gain; float pan; uint8_t bus; uint8_t priority; } stream;
         struct { uint8_t bus; uint8_t muted; float gain; } bus;
+        struct { float gain; uint32_t ramp_frames; uint8_t release_when_silent; } voice_gain;
         HyrAudioProfile profile;
     } data;
 } HyrAudioCommand;
@@ -177,6 +182,8 @@ HyrAudioStatus hyr_audio_play_stream(HyrAudio *audio, HyrAudioStream *stream, ui
                                     uint8_t priority, float gain, float pan,
                                     uint64_t *out_request_id);
 HyrAudioStatus hyr_audio_stop(HyrAudio *audio, uint64_t request_id);
+HyrAudioStatus hyr_audio_set_voice_gain(HyrAudio *audio, uint64_t request_id, float gain, uint32_t ramp_frames);
+HyrAudioStatus hyr_audio_fade_out(HyrAudio *audio, uint64_t request_id, uint32_t release_frames);
 HyrAudioStatus hyr_audio_pause(HyrAudio *audio, uint64_t request_id, uint8_t paused);
 HyrAudioStatus hyr_audio_stop_all(HyrAudio *audio);
 HyrAudioStatus hyr_audio_set_bus(HyrAudio *audio, uint8_t bus, float gain, uint8_t muted);
