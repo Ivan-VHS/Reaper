@@ -1,6 +1,6 @@
 # HYR — HopeYouRise Engine
 
-HYR is a standalone, embeddable C17 2D game-runtime library. It is built independently from the Reaper language toolchain and can be hosted by Reaper, Duck or another application without granting the engine operating-system privileges.
+HYR is a standalone, embeddable C17 2D game-runtime library. It is built independently from the Reaper language toolchain and can be hosted by Reaper, DAK or another application without granting the engine operating-system privileges.
 
 ## Runtime core
 
@@ -10,30 +10,33 @@ HYR is a standalone, embeddable C17 2D game-runtime library. It is built indepen
 - Layer-masked AABB collision-pair reporting with explicit output-capacity reporting.
 - Deterministic ARGB8888 software rectangle renderer with camera transform, zoom, clipping, stable layer order and source-over alpha blending.
 - Canonical field-by-field FNV-1a state hash. The hash does not read struct padding and serializes integers in a fixed byte order, so identical logical states produce identical replay evidence on supported C implementations.
+- Separate \`hyr_audio\` runtime for game music, effects and platform-character profiles. It is not called from the simulation tick and does not own the physical audio device.
 
-The engine library itself is native C17. Reaper's `.rpr` modules define application/game policy and validation. Duck is a host and platform provider; the engine is not a kernel module.
+The engine library is native C17. Reaper's \`.rpr\` modules define application/game policy. DAK is a user-space host and platform provider; the engine is not a kernel module.
 
 ## Build HYR on its own
 
-```sh
-cmake -S hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release
+\`\`\`sh
+cmake -S hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
 cmake --build build/hyr --parallel
 ctest --test-dir build/hyr --output-on-failure
-```
+\`\`\`
 
-The same library is available as a subdirectory of the Reaper build. Its public API is in `hyr/include/hyr/hyr.h`.
+The same targets are available as a subdirectory of the Reaper build. Public headers are in \`hyr/include/hyr/\`.
 
 ## Integration boundary
 
-**HYR owns:** world state, entity lifecycle, fixed ticks, engine-level collision queries and software fallback rendering.
+**HYR owns:** world state, entity lifecycle, fixed ticks, engine-level collision queries, software fallback rendering and game audio mixing/effects.
 
-**Reaper owns:** game rules, move profiles, AI decision policy, application composition, script-level contracts and editor/debugger tooling.
+**Reaper owns:** game rules, combat/move profiles, AI decision policy, application composition, audio cue policy and script-level contracts.
 
-**Duck owns:** host process/session lifecycle, input-device acquisition, window/surface ownership, presentation, resource capabilities, packaging and recovery. Duck consumes HYR as an unprivileged user-space library; the kernel does not load game code.
+**VentuSample owns:** offline music/SFX generation, DSP authoring, pack manifests, loudness analysis and content exports. HYR consumes decoded PCM views/streams; it does not embed the VentuSample authoring application or codecs.
+
+**DAK / platform host owns:** process/session lifecycle, input-device acquisition, window/surface ownership, audio device and callback scheduling, output conversion, resource capabilities, packaging and recovery. The host feeds decoded music into caller-owned HYR stream rings and forwards rendered float32 frames to the approved device provider.
 
 ## Deliberate limits
 
-The current runtime is a bounded foundation, not a complete commercial engine. It does not yet include a general rigid-body solver, broad-phase spatial index, GPU renderer, texture decoder, audio mixer, asset pipeline, scene serializer, editor, network transport or rollback implementation. Collision detection reports candidate pairs; it does not move bodies or adjudicate combat. Reaper's combat policy and a trusted physics/contact provider remain separate.
+The current runtime is a bounded foundation, not a complete commercial engine. The audio module is a callback-safe mixer and profile processor, not a hardware emulator, plugin host, codec suite, speaker renderer or device driver. It does not provide cycle-accurate proprietary console DAC models, HRTF/3D spatialization, convolution reverb, native WASAPI/ALSA/CoreAudio/DAK device backends, or codec decoding. The host/asset pipeline owns decoding and device lifecycle. GPU rendering, texture decoding, scene serialization, editor integration, network transport and rollback remain separate work.
 
 ## Determinism contract
 
@@ -42,6 +45,5 @@ The current runtime is a bounded foundation, not a complete commercial engine. I
 - Entity handles include world ID, slot and generation.
 - Collision pair order is stable by entity slot.
 - State hashing is canonical and excludes memory padding.
-- Host input must be normalized, ordered and supplied for an identified simulation tick.
-
-A hash is a divergence detector, not an authentication signature or anti-cheat proof.
+- Audio commands are consumed at block boundaries through a single-producer/single-consumer queue; the callback does not access simulation state.
+- Audio output is not part of the deterministic world-state hash. Audio device scheduling and floating-point DSP are presentation behavior, not authoritative simulation state.
