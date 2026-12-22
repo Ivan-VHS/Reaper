@@ -157,7 +157,7 @@ def _validate_with_reaper(document: dict[str, Any]) -> tuple[bool, str]:
             'assert(builder["uiux_builder_contract_valid"](), "UI/UX module registry rejected")\n'
             f"make project := {wire}\n"
             'assert(builder["uiux_document_valid"](project), "invalid UI/UX project")\n'
-            f"make layout := builder[\\"uiux_layout_plan\\"](project, {width}, {height}, 1, {GRID_SIZE})\n"
+            f'make layout := builder["uiux_layout_plan"](project, {width}, {height}, 1, {GRID_SIZE})\n'
             'assert(layout[0] == "OK", "layout plan failed")\n'
             'make accessibility := builder["uiux_accessibility_lint"](project)\n'
             'assert(accessibility[0] == "OK", "accessibility analysis failed")\n'
