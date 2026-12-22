@@ -23,6 +23,10 @@ ctest --test-dir build/hyr --output-on-failure
 
 The same library is available as a subdirectory of the Reaper build. Its public API is in `hyr/include/hyr/hyr.h`.
 
+## Audio runtime
+
+HYR Audio is a separate C17 static library in `hyr/audio/`. It provides bounded SFX voices, decoded-PCM music streaming, a real-time-safe mixer path and platform-character DSP profiles. It never advances or mutates the deterministic world simulation. See [HYR Audio Engine v1](../docs/HYR_AUDIO_ENGINE_V1.md) and [the audio module README](audio/README.md).
+
 ## Integration boundary
 
 **HYR owns:** world state, entity lifecycle, fixed ticks, engine-level collision queries and software fallback rendering.
@@ -33,7 +37,7 @@ The same library is available as a subdirectory of the Reaper build. Its public 
 
 ## Deliberate limits
 
-The current runtime is a bounded foundation, not a complete commercial engine. It does not yet include a general rigid-body solver, broad-phase spatial index, GPU renderer, texture decoder, audio mixer, asset pipeline, scene serializer, editor, network transport or rollback implementation. Collision detection reports candidate pairs; it does not move bodies or adjudicate combat. Reaper's combat policy and a trusted physics/contact provider remain separate.
+The current runtime is a bounded foundation, not a complete commercial engine. It does not yet include a general rigid-body solver, broad-phase spatial index, GPU renderer, texture decoder, asset pipeline, scene serializer, editor, network transport or rollback implementation. HYR Audio supplies a mixer core, but native device backends and file codecs remain host-provider work. Collision detection reports candidate pairs; it does not move bodies or adjudicate combat. Reaper's combat policy and a trusted physics/contact provider remain separate.
 
 ## Determinism contract
 
