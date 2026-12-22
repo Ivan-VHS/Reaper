@@ -1,5 +1,5 @@
 # Reaper Ecosystem Portfolio v1.
-# One canonical Reaper source layer across the nine connected Ivan-VHS repositories.
+# One canonical Reaper source layer across the ten connected Ivan-VHS repositories.
 # Native implementations remain behind explicit, versioned adapters.
 
 export make ECOSYSTEM_PORTFOLIO_SCHEMA := "reaper.ecosystem-portfolio.v1"
@@ -9,15 +9,16 @@ export make ECOSYSTEM_PORTFOLIO_VERSION := 1
 #       tracked_files, recognized_source_files, existing_rpr_files].
 export craft portfolio_catalog() {
     yield [
-        ["Ivan-VHS/Reaper", "std.core", "language-compiler-runtime", ["Reaper", "Python", "C17"], "partial", 2518, 1487, 759],
-        ["Ivan-VHS/DAK", "std.system", "operating-system-kernel-services", ["Reaper", "C", "C++", "Assembly", "Python"], "partial", 2863, 1295, 234],
-        ["Ivan-VHS/Pytyliki", "std.hardware", "processor-hardware-native-diagnostics", ["Reaper", "C", "Python", "Rust", "Swift"], "partial", 1191, 551, 26],
-        ["Ivan-VHS/OPlague", "std.inspect", "read-only-security-device-evidence", ["Reaper", "Python", "Rust", "Swift", "C"], "partial", 706, 266, 11],
-        ["Ivan-VHS/VentuSample", "std.audio", "offline-audio-sample-dsp", ["Reaper", "C++", "C", "Python", "Lua"], "partial", 681, 263, 9],
-        ["Ivan-VHS/Kaskad", "std.math.k3", "exact-mathematics-research-evidence", ["Reaper", "C", "Python", "Swift"], "partial", 580, 78, 12],
-        ["Ivan-VHS/Ynifed", "std.repository", "repository-graph-decision-archive", ["Reaper", "Python", "C", "Swift"], "partial", 165, 83, 20],
-        ["Ivan-VHS/MEMENTO", "std.records.rift", "local-first-records-workspace", ["Reaper", "C", "C++", "Swift", "Python"], "partial", 105, 43, 9],
-        ["Ivan-VHS/SAM", "std.merge_queue", "merge-automation-neural-contracts", ["Reaper", "Go", "Python", "C", "C#", "Erlang", "Haskell", "Kotlin", "PHP", "Rust", "Swift", "SQL", "Lua"], "partial", 151, 68, 18]
+        ["Ivan-VHS/Reaper", "std.core", "language-compiler-runtime", ["Reaper", "Python", "Shell", "PowerShell", "C", "C/C header", "JavaScript", "Reaper KA", "Swift", "Assembly", "C++", "C#", "C++ header", "Java", "Lua"], "partial", 4892, 3012, 1718],
+        ["Ivan-VHS/DAK", "std.system", "operating-system-kernel-services", ["Shell", "Python", "Reaper", "Go", "Java", "C/C header", "C", "C++ header", "C++", "C#", "Assembly", "JavaScript", "PowerShell", "SQL", "Swift", "Kotlin", "Lua"], "partial", 5051, 2439, 546],
+        ["Ivan-VHS/Pytyliki", "std.hardware", "processor-hardware-native-diagnostics", ["Python", "Shell", "PowerShell", "Reaper", "C", "C/C header", "Rust", "Swift", "TypeScript", "JavaScript", "Assembly", "C++", "C#", "C++ header"], "partial", 1709, 775, 123],
+        ["Ivan-VHS/OPlague", "std.inspect", "read-only-security-device-evidence", ["Python", "Shell", "PowerShell", "Reaper", "C", "C/C header", "Rust", "JavaScript", "Swift", "Assembly", "C++", "C#", "C++ header"], "partial", 1207, 466, 112],
+        ["Ivan-VHS/VentuSample", "std.audio", "offline-audio-sample-dsp", ["Python", "Shell", "PowerShell", "Reaper", "C", "C/C header", "JavaScript", "C#", "Swift", "Assembly", "C++", "Lua", "Kotlin", "C++ header"], "partial", 1334, 585, 110],
+        ["Ivan-VHS/Kaskad", "std.math.k3", "exact-mathematics-research-evidence", ["Shell", "Python", "Reaper", "JavaScript", "C/C header", "Swift", "Assembly", "C++", "C#", "C", "C++ header"], "partial", 954, 256, 115],
+        ["Ivan-VHS/Ynifed", "std.repository", "repository-graph-decision-archive", ["Shell", "Python", "Reaper", "JavaScript", "C/C header", "Swift", "Assembly", "C++", "C#", "C", "C++ header"], "partial", 572, 262, 119],
+        ["Ivan-VHS/MEMENTO", "std.records.rift", "local-first-records-workspace", ["Shell", "Python", "Reaper", "C++", "C++ header", "JavaScript", "C/C header", "Swift", "Assembly", "C#", "C"], "partial", 458, 179, 101],
+        ["Ivan-VHS/SAM", "std.merge_queue", "merge-automation-neural-contracts", ["Shell", "Python", "Reaper", "C#", "C/C header", "C", "Go", "JavaScript", "Lua", "SQL", "C++", "C++ header", "Erlang", "Haskell", "Kotlin", "PHP", "Rust", "Swift", "TypeScript", "Zig"], "partial", 508, 231, 108],
+        ["Ivan-VHS/Kungen", "std.kungen", "karate-curriculum-and-safe-learning", ["Shell", "Python", "Reaper", "JavaScript"], "contract-only", 534, 102, 73]
     ]
 }
 
@@ -39,14 +40,43 @@ export craft valid_portfolio_row(row) {
 }
 
 export craft validate_portfolio(rows) {
-    when kind(rows) != "list" or size(rows) != 9 { yield false }
+    when kind(rows) != "list" or size(rows) != 10 { yield false }
     vary seen := []
     each row in rows {
         when not valid_portfolio_row(row) { yield false }
         when contains(seen, row[0]) { yield false }
         change seen := push(seen, row[0])
     }
+
+    vary required := [
+        "Ivan-VHS/Reaper",
+        "Ivan-VHS/DAK",
+        "Ivan-VHS/Pytyliki",
+        "Ivan-VHS/OPlague",
+        "Ivan-VHS/VentuSample",
+        "Ivan-VHS/Kaskad",
+        "Ivan-VHS/Ynifed",
+        "Ivan-VHS/MEMENTO",
+        "Ivan-VHS/SAM",
+        "Ivan-VHS/Kungen"
+    ]
+    each repository in required {
+        vary found := false
+        each row in rows {
+            when row[0] == repository { change found := true }
+        }
+        when not found { yield false }
+    }
     yield true
+}
+
+export craft portfolio_contains_repository(rows, repository) {
+    when not validate_portfolio(rows) { yield false }
+    when kind(repository) != "text" or size(repository) == 0 { yield false }
+    each row in rows {
+        when row[0] == repository { yield true }
+    }
+    yield false
 }
 
 export craft portfolio_tracked_file_count(rows) {
