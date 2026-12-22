@@ -114,12 +114,40 @@ static void test_capacity_and_validation(void) {
     assert(hyr_audio_render_f32(&audio, output, 65u) == HYR_AUDIO_INVALID);
 }
 
+static void test_voice_gain_ramp_and_fade_out(void) {
+    HyrAudio audio;
+    HyrAudioPlayDesc desc;
+    float pcm[512];
+    float output[32u * 2u];
+    uint64_t id;
+    for (size_t i = 0u; i < 512u; ++i) pcm[i] = 0.5f;
+    assert(hyr_audio_init(&audio, (HyrAudioConfig){48000u, 32u}) == HYR_AUDIO_OK);
+    memset(&desc, 0, sizeof(desc));
+    desc.clip = (HyrAudioClip){pcm, 512u, 48000u, 1u, HYR_AUDIO_PCM_F32, 0u};
+    desc.pitch_q16 = HYR_AUDIO_PITCH_ONE_Q16;
+    desc.gain = 1.0f;
+    desc.bus = HYR_AUDIO_BUS_MUSIC;
+    desc.loop = 1u;
+    assert(hyr_audio_play(&audio, desc, &id) == HYR_AUDIO_OK);
+    assert(hyr_audio_render_f32(&audio, output, 8u) == HYR_AUDIO_OK);
+    assert(output[0] > 0.45f);
+    assert(hyr_audio_set_voice_gain(&audio, id, 0.25f, 8u) == HYR_AUDIO_OK);
+    assert(hyr_audio_render_f32(&audio, output, 8u) == HYR_AUDIO_OK);
+    assert(output[0] > output[14]);
+    assert(output[14] > 0.12f && output[14] < 0.25f);
+    assert(hyr_audio_fade_out(&audio, id, 16u) == HYR_AUDIO_OK);
+    assert(hyr_audio_render_f32(&audio, output, 16u) == HYR_AUDIO_OK);
+    assert(output[0] > output[30]);
+    assert(atomic_load(&audio.active_voice_count) == 0u);
+}
+
 int main(void) {
     test_presets();
     test_playback_and_commands();
     test_loop_pause_stop_and_profile();
     test_streaming();
     test_capacity_and_validation();
+    test_voice_gain_ramp_and_fade_out();
     puts("HYR audio tests: PASS");
     return 0;
 }
