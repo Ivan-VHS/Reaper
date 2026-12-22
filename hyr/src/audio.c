@@ -239,9 +239,10 @@ static void apply_command(HyrAudioEngine *engine, const HyrAudioCommand *command
         voice->channels = clip->channels;
         voice->loop = clip->loop;
         voice->bus_id = command->data.play.bus_id;
+        voice->pitch_q16 = command->data.play.pitch_q16;
         voice->step_q32 = calculate_step(clip->sample_rate,
-                                         engine->config.sample_rate,
-                                         command->data.play.pitch_q16);
+                                         engine->profile_update_rate_hz,
+                                         voice->pitch_q16);
         voice->gain_target = command->data.play.gain;
         voice->gain = 0.0f;
         voice->pan_left = command->data.play.pan_left;
@@ -279,9 +280,10 @@ static void apply_command(HyrAudioEngine *engine, const HyrAudioCommand *command
         }
         voice = &engine->voices[command->id];
         if (voice->active != 0u) {
+            voice->pitch_q16 = command->data.voice.pitch_q16;
             voice->step_q32 = calculate_step(voice->sample_rate,
-                                             engine->config.sample_rate,
-                                             command->data.voice.pitch_q16);
+                                             engine->profile_update_rate_hz,
+                                             voice->pitch_q16);
             voice->gain_target = command->data.voice.gain;
             voice->pan_left = command->data.voice.pan_left;
             voice->pan_right = command->data.voice.pan_right;
@@ -311,6 +313,16 @@ static void apply_command(HyrAudioEngine *engine, const HyrAudioCommand *command
         engine->profile_saturation = command->data.profile.saturation;
         engine->profile_phase = engine->config.sample_rate -
                                 engine->profile_update_rate_hz;
+        {
+            uint32_t voice_id;
+            for (voice_id = 0u; voice_id < engine->config.max_voices; ++voice_id) {
+                HyrAudioVoiceState *voice = &engine->voices[voice_id];
+                if (voice->active != 0u) {
+                    voice->step_q32 = calculate_step(voice->sample_rate,
+                        engine->profile_update_rate_hz, voice->pitch_q16);
+                }
+            }
+        }
     } else {
         (void)atomic_fetch_add_explicit(&engine->invalid_commands, 1u,
                                         memory_order_relaxed);

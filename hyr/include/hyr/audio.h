@@ -1,12 +1,18 @@
 #ifndef HYR_AUDIO_H
 #define HYR_AUDIO_H
 
-#include <stdatomic.h>
 #include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
+#include <atomic>
+typedef std::atomic<uint_least32_t> HyrAtomicUint32;
+typedef std::atomic<uint_fast64_t> HyrAtomicUint64;
 extern "C" {
+#else
+#include <stdatomic.h>
+typedef atomic_uint_least32_t HyrAtomicUint32;
+typedef atomic_uint_fast64_t HyrAtomicUint64;
 #endif
 
 #define HYR_AUDIO_MAX_VOICES 64u
@@ -99,6 +105,7 @@ typedef struct HyrAudioVoiceState {
     const float *samples;
     uint64_t phase_q32;
     uint64_t step_q32;
+    uint32_t pitch_q16;
     uint32_t frame_count;
     uint32_t sample_rate;
     uint32_t channels;
@@ -125,12 +132,12 @@ typedef struct HyrAudioBusState {
 
 typedef struct HyrAudioEngine {
     HyrAudioConfig config;
-    atomic_uint_least32_t command_write;
-    atomic_uint_least32_t command_read;
-    atomic_uint_fast64_t rendered_frames;
-    atomic_uint_fast64_t voices_started;
-    atomic_uint_fast64_t commands_dropped;
-    atomic_uint_fast64_t invalid_commands;
+    HyrAtomicUint32 command_write;
+    HyrAtomicUint32 command_read;
+    HyrAtomicUint64 rendered_frames;
+    HyrAtomicUint64 voices_started;
+    HyrAtomicUint64 commands_dropped;
+    HyrAtomicUint64 invalid_commands;
     HyrAudioCommand commands[HYR_AUDIO_COMMAND_CAPACITY];
     HyrAudioVoiceState voices[HYR_AUDIO_MAX_VOICES];
     HyrAudioBusState buses[HYR_AUDIO_MAX_BUSES];

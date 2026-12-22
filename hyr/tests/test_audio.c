@@ -68,6 +68,27 @@ static void test_pan_and_profile_quantization(void) {
     assert(fabsf(scaled - quantized) < 0.015f);
 }
 
+
+static void test_low_rate_profile_preserves_music_duration(void) {
+    HyrAudioEngine engine;
+    HyrAudioConfig config = {48000u, 128u, 2u, 1u};
+    HyrAudioProfile profile = {24000u, 16u, 1.0f, 0.0f, 0.0f};
+    float samples[64];
+    float output[128];
+    HyrAudioClip clip = {samples, 64u, 48000u, 1u, 0u};
+    HyrAudioPlayParams params = {0u, 0u, 1.0f, 1.0f, 0.0f};
+    size_t i;
+
+    for (i = 0u; i < 64u; ++i) samples[i] = 0.25f;
+    assert(hyr_audio_init(&engine, config) == HYR_AUDIO_OK);
+    assert(hyr_audio_profile_set(&engine, profile) == HYR_AUDIO_OK);
+    assert(hyr_audio_play(&engine, clip, params) == HYR_AUDIO_OK);
+    assert(hyr_audio_render_f32(&engine, output, 128u, 128u) == HYR_AUDIO_OK);
+    assert(output[0] > 0.0f);
+    assert(output[126] == 0.0f);
+    assert(output[127] == 0.0f);
+}
+
 static void test_validation_and_queue_capacity(void) {
     HyrAudioEngine engine;
     HyrAudioConfig config = {48000u, 64u, 2u, 1u};
@@ -98,6 +119,7 @@ int main(void) {
     test_loop_mix_and_stats();
     test_bus_mute_and_voice_stop();
     test_pan_and_profile_quantization();
+    test_low_rate_profile_preserves_music_duration();
     test_validation_and_queue_capacity();
     puts("HYR audio tests: PASS");
     return 0;

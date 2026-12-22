@@ -29,7 +29,7 @@ Each voice supports one-shot or looping PCM clips, pitch, gain and pan/balance. 
 
 ## Platform character profiles
 
-A profile controls effective update rate, bit depth, low-pass cutoff, saturation and master gain. A phase accumulator holds output samples between effective updates to reproduce reduced-rate playback while the host continues to deliver its negotiated callback rate. This provides useful retro/past-generation character shaping and modern full-rate playback profiles. These are signal-character presets, not bit-exact emulations of a particular console DAC, codec, amplifier or hardware revision.
+A profile controls effective update rate, bit depth, low-pass cutoff, saturation and master gain. A phase accumulator holds output samples between effective updates while the resampler advances by the source-rate/effective-rate ratio, preserving clip duration as the update rate is reduced. This provides useful retro/past-generation character shaping and modern full-rate playback profiles. These are signal-character presets, not bit-exact emulations of a particular console DAC, codec, amplifier or hardware revision.
 
 ## Realtime rules and ownership
 
