@@ -10,6 +10,18 @@ from reaper.cli import main
 
 
 ROOT = Path(__file__).resolve().parents[1]
+EXPECTED_REPOSITORIES = {
+    "Ivan-VHS/Reaper",
+    "Ivan-VHS/DAK",
+    "Ivan-VHS/Pytyliki",
+    "Ivan-VHS/OPlague",
+    "Ivan-VHS/VentuSample",
+    "Ivan-VHS/Kaskad",
+    "Ivan-VHS/Ynifed",
+    "Ivan-VHS/MEMENTO",
+    "Ivan-VHS/SAM",
+    "Ivan-VHS/Kungen",
+}
 
 
 class EcosystemPortfolioTests(unittest.TestCase):
@@ -19,12 +31,16 @@ class EcosystemPortfolioTests(unittest.TestCase):
         )
         rows = inventory["repositories"]
         self.assertEqual(len(rows), 10)
+        self.assertEqual({row["repository"] for row in rows}, EXPECTED_REPOSITORIES)
+        self.assertEqual(len({row["repository"] for row in rows}), len(rows))
         self.assertEqual(inventory["totals"]["tracked_files"], 17219)
         self.assertEqual(inventory["totals"]["recognized_source_files"], 8307)
         self.assertEqual(inventory["totals"]["reaper_source_files"], 3125)
+        self.assertEqual(inventory["totals"]["non_reaper_source_files"], 5182)
         self.assertEqual(sum(row["tracked_files"] for row in rows), 17219)
         self.assertEqual(sum(row["source_files"] for row in rows), 8307)
         self.assertEqual(sum(row["reaper_files"] for row in rows), 3125)
+        self.assertEqual(sum(row["non_reaper_source_files"] for row in rows), 5182)
 
         kungen = next(row for row in rows if row["repository"] == "Ivan-VHS/Kungen")
         self.assertEqual(
