@@ -176,7 +176,8 @@ static int clip_valid(const HyrAudioClip *clip) {
 HyrAudioStatus hyr_audio_play(HyrAudio *audio, HyrAudioPlayDesc desc, uint64_t *out_request_id) {
     HyrAudioCommand command;
     uint64_t request_id;
-    if (audio == NULL || out_request_id == NULL || !clip_valid(&desc.clip) ||
+    if (audio == NULL || audio->abi_version != HYR_AUDIO_ABI_VERSION ||
+        out_request_id == NULL || !clip_valid(&desc.clip) ||
         desc.bus >= HYR_AUDIO_BUS_COUNT || desc.pitch_q16 < Q16_MIN || desc.pitch_q16 > Q16_MAX ||
         !float_in_range(desc.gain, 0.0f, AUDIO_MAX_GAIN) ||
         !float_in_range(desc.pan, -1.0f, 1.0f) || desc.loop > 1u) {
@@ -252,7 +253,8 @@ HyrAudioStatus hyr_audio_play_stream(HyrAudio *audio, HyrAudioStream *stream, ui
     HyrAudioCommand command;
     uint32_t expected = 0u;
     uint64_t request_id;
-    if (audio == NULL || stream == NULL || out_request_id == NULL || stream->samples == NULL ||
+    if (audio == NULL || audio->abi_version != HYR_AUDIO_ABI_VERSION ||
+        stream == NULL || out_request_id == NULL || stream->samples == NULL ||
         bus >= HYR_AUDIO_BUS_COUNT || !float_in_range(gain, 0.0f, AUDIO_MAX_GAIN) ||
         !float_in_range(pan, -1.0f, 1.0f) ||
         atomic_load_explicit(&stream->finished, memory_order_acquire) != 0u) {
@@ -655,7 +657,7 @@ static void process_profile(HyrAudio *audio, float left, float right, float *out
         float right_peak = audio->filter_right < 0.0f ? -audio->filter_right : audio->filter_right;
         if (right_peak > peak) peak = right_peak;
     }
-    target_gain = peak > 0.975f ? 0.975f / peak : 1.0f;
+    target_gain = peak > 0.95f ? 0.95f / peak : 1.0f;
     if (target_gain < audio->limiter_gain) {
         audio->limiter_gain = target_gain;
     } else {
