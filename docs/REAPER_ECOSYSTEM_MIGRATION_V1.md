@@ -40,7 +40,7 @@ The registry records source extensions, source role, owning repositories, a migr
 | Pytyliki | Product policy moves to Reaper; native mechanisms are called through versioned contracts | Bounded memory, ABI, processor and device mechanisms |
 | OPlague | Device/driver inspection policy, workflow and package rules | Explicit native Windows device and driver service boundary |
 | VentuSample | Project, preset, sample and offline-render orchestration | DSP kernels until numerical and real-time parity is measured |
-| DAK | Duck OS applications, user-space services and system policy | Kernel, boot, drivers and ISA-specific code until target parity |
+| DAK | DAK applications, user-space services and system policy | Kernel, boot, drivers and ISA-specific code until target parity |
 | Kaskad | Research tooling, computation orchestration and report generation | Formulas, proof evidence, citations and source provenance |
 | Ynifed | Decision and lifecycle workflows | Durable snapshots and audit data |
 | MEMENTO | RIFT/application workflow and typed persistence contracts | Transactional database and native persistence boundaries |
