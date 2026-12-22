@@ -43,6 +43,19 @@ ivhs-installer install-all
 
 The first catalog covers Reaper Studio, Pytyliki Workbench, OPlague Workbench, VentuSample, DAK Native Desktop, Kaskad Workbench, Ynifed Workbench and MEMENTO Desktop. Actual availability is determined from each repository's published release assets: a Windows-only package is never offered to Linux or macOS. The installer binary is built for Windows, Linux and macOS; other Python-supported hosts can use the source package when a matching application archive is published. See [IVHS-Installer v1](docs/IVHS_INSTALLER_V1.md) for the contract and current platform boundaries.
 
+
+
+### Host-broker integration and release gates
+
+The first-party application installer discovers versioned releases, verifies SHA-256 metadata, then hands installation to the DAK host broker for publisher-attestation verification, native admission, explicit approval and transactional per-user installation.
+
+- [IVHS-Installer architecture, trust model and platform matrix](docs/IVHS_INSTALLER_V1.md)
+- Standalone coordinator: `python tools/build_ivhs_installer_zipapp.py --output dist/ivhs-installer.pyz`
+- Portable commands: `host`, `catalog`, `plan`, `install`, `list`, `rollback`
+- Default install backend: DAK `dak-app` + C11 `dak_app_install_policy` + GitHub CLI `gh`
+
+Windows x64, Linux x86_64 and macOS arm64 package selectors are registered. A project/target is supported only after its release build, smoke test and GitHub artifact attestation pass; macOS notarization is a separate publisher requirement.
+
 ## Language model
 
 - **Flow composition:** the :: operator composes transformations in an explicit order.
@@ -118,16 +131,6 @@ Or launch the desktop entry point from the checkout:
 python reaper_desktop.py
 ~~~
 
-## IVHS-Installer
-
-The first-party application installer discovers versioned releases, verifies SHA-256 metadata, then hands installation to the DAK host broker for publisher-attestation verification, native admission, explicit approval and transactional per-user installation.
-
-- [IVHS-Installer architecture, trust model and platform matrix](docs/IVHS_INSTALLER_V1.md)
-- Standalone coordinator: `python tools/build_ivhs_installer_zipapp.py --output dist/ivhs-installer.pyz`
-- Portable commands: `host`, `catalog`, `plan`, `install`, `list`, `rollback`
-- Default install backend: DAK `dak-app` + C11 `dak_app_install_policy` + GitHub CLI `gh`
-
-Windows x64, Linux x86_64 and macOS arm64 package selectors are registered. A project/target is supported only after its release build, smoke test and GitHub artifact attestation pass; macOS notarization is a separate publisher requirement.
 ## Verify the repository
 
 ~~~sh
