@@ -141,6 +141,30 @@ static void test_voice_gain_ramp_and_fade_out(void) {
     assert(atomic_load(&audio.active_voice_count) == 0u);
 }
 
+
+static void test_master_peak_limiter(void) {
+    HyrAudio audio;
+    HyrAudioPlayDesc desc;
+    HyrAudioStats stats;
+    float pcm[64];
+    float output[64u * 2u];
+    uint64_t id;
+    for (size_t i = 0u; i < 64u; ++i) pcm[i] = 4.0f;
+    assert(hyr_audio_init(&audio, (HyrAudioConfig){48000u, 64u}) == HYR_AUDIO_OK);
+    memset(&desc, 0, sizeof(desc));
+    desc.clip = (HyrAudioClip){pcm, 64u, 48000u, 1u, HYR_AUDIO_PCM_F32, 0u};
+    desc.pitch_q16 = HYR_AUDIO_PITCH_ONE_Q16;
+    desc.gain = 1.0f;
+    desc.bus = HYR_AUDIO_BUS_SFX;
+    assert(hyr_audio_play(&audio, desc, &id) == HYR_AUDIO_OK);
+    assert(hyr_audio_render_f32(&audio, output, 64u) == HYR_AUDIO_OK);
+    for (size_t i = 0u; i < 128u; ++i) {
+        assert(output[i] <= 0.976f && output[i] >= -0.976f);
+    }
+    hyr_audio_stats_read(&audio, &stats);
+    assert(stats.clipped_samples == 0u);
+}
+
 int main(void) {
     test_presets();
     test_playback_and_commands();
@@ -148,6 +172,7 @@ int main(void) {
     test_streaming();
     test_capacity_and_validation();
     test_voice_gain_ramp_and_fade_out();
+    test_master_peak_limiter();
     puts("HYR audio tests: PASS");
     return 0;
 }
