@@ -9,6 +9,7 @@
 HYR Audio owns bounded game playback and real-time effects. It does not open devices, decode files, allocate memory in the callback, create threads, or call operating-system services.
 
 - Up to 64 fixed-capacity simultaneous voices, with priority-based voice stealing.
+- Per-voice gain ramps and fade-out/release commands support smooth OST crossfades, scene transitions and click-safe stops.
 - Interleaved PCM S16/F32 sample clips with linear or nearest-neighbour resampling, Q16.16 pitch control, looping, pause, stop, per-voice gain and pan.
 - Eight gain/mute buses: master, music, SFX, voice, ambience, UI, cinematic and auxiliary. Bus transitions are ramped to avoid abrupt fader changes.
 - Long-form music can be decoded by a worker and pushed as interleaved float32 frames into a caller-owned single-producer/single-consumer ring. Stream frames must already be at the engine's output sample rate.
