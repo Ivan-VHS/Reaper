@@ -7,6 +7,7 @@ make bad_entity := ["reaper.game-audio-cue/v1", 3, 17, 1001, 4294967295, 1, 800,
 
 assert(audio["game_audio_cue_valid"](light_hit, 64, 4096), "entity-bound combat cue is valid")
 assert(audio["game_audio_cue_valid"](no_entity_music, 64, 4096), "global music cue may omit an entity")
+assert(not audio["game_audio_cue_valid"](no_entity_music, 0, 4096), "global cues still require a valid entity-capacity bound")
 assert(not audio["game_audio_cue_valid"](bad_entity, 64, 4096), "invalid no-entity generation is rejected")
 assert(not audio["game_audio_cue_valid"]([ "reaper.game-audio-cue/v1", 1, 16, 2, 3, 2, 1200, 0, 10, 2, 0 ], 64, 4096), "volume over 1000 is rejected")
 assert(not audio["game_audio_cue_valid"]([ "wrong-schema", 1, 16, 2, 3, 2, 800, 0, 10, 2, 0 ], 64, 4096), "unknown cue schema is rejected")
