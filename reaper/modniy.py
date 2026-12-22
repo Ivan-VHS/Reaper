@@ -27,7 +27,7 @@ _ALLOWED_EFFECTS = {
 }
 _ALLOWED_MATURITY = {"planned", "specified_only", "implemented", "verified"}
 _ID = re.compile(r"^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$")
-_CONTRACT = re.compile(r"^org\\.ivanvhs\\.modniy\\.[a-z0-9.-]+/[0-9]+\\.[0-9]+$")
+_CONTRACT = re.compile(r"^org\.ivanvhs\.modniy\.[a-z0-9.-]+/[0-9]+\\.[0-9]+$")
 _SHA = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _REPOSITORY = re.compile(r"^Ivan-VHS/[A-Za-z0-9_.-]+$")
