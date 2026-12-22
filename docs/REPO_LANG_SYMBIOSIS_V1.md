@@ -48,7 +48,7 @@ This still supports self-hosting. Reaper-written compiler stages may replace ref
 | Pytyliki | C11 processor diagnostics and measurements | Native host facts and bounded measurement evidence |
 | OPlague | Read-only device/package inspection | Device and package evidence; no driver installation or mutation |
 | VentuSample | Offline audio generation and DSP | Deterministic offline control; no real-time DSP dependency |
-| DAK / Duck OS | Kernel and platform foundations, host shells | User-space contracts; no Reaper-granted kernel privilege |
+| DAK | Kernel and platform foundations, host shells | User-space contracts; no Reaper-granted kernel privilege |
 | Kaskad | K3 mathematics and research evidence | Mathematical artifacts only, never runtime/build/OS coupling |
 | MEMENTO | Local-first RIFT records | Typed records; MEMENTO remains persistence owner |
 | SAM | Fail-closed merge and queue policy | Reaper policy semantics; GitHub owns provider-side side effects |
@@ -59,7 +59,7 @@ The peer matrix distinguishes native FFI, bounded JSON, Reaper modules, policy c
 
 ## Relationship to Repository OS
 
-This standard extends the existing `reaper.repository-os/v1` model rather than creating another repository runtime. Reaper owns repository identity, contracts, evidence, KnowledgeIR, PlanIR and policy decisions. Pytyliki remains the bounded inventory/evidence collector. Duck OS remains responsible for system/platform authority and recovery. Specialist repositories retain their native engines.
+This standard extends the existing `reaper.repository-os/v1` model rather than creating another repository runtime. Reaper owns repository identity, contracts, evidence, KnowledgeIR, PlanIR and policy decisions. Pytyliki remains the bounded inventory/evidence collector. DAK OS remains responsible for system/platform authority and recovery. Specialist repositories retain their native engines.
 
 Reaper validates meaning and admissibility; it does not silently become a Git client, package manager, signer, driver installer or privileged executor. Cross-repository sync is conflict-aware and explicit; no last-writer-wins mutation is permitted.
 

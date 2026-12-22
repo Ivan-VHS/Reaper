@@ -11,7 +11,7 @@ The portfolio is a federated polyrepo system. It is not a monorepo and must not 
 A shared architecture is provided by contracts, schemas, versioned artifacts, release metadata and review policy—not by one mandatory runtime or a universal dependency on every repository.
 
 - **Reaper** owns the Reaper language, compiler/toolchain semantics and the declarative coordination rules it actually implements.
-- **DAK** owns Duck OS, including the kernel, boot path, user-space host and OS integration boundaries.
+- **DAK** owns DAK OS, including the kernel, boot path, user-space host and OS integration boundaries.
 - **Pytyliki** owns bounded processor/memory inspection, native C11 primitives and its evidence ABI.
 - **OPlague** owns read-only device, driver-package and telemetry inspection evidence.
 - **VentuSample** owns audio generation, sample processing and DSP. Its default processing model is deterministic and offline.
@@ -50,7 +50,7 @@ A contract should identify its owner, producer and consumer, version, data units
 
 ## 4. Safety and domain invariants
 
-- Duck OS kernel code does not load peer application code. User-space and kernel boundaries remain separate.
+- DAK OS kernel code does not load peer application code. User-space and kernel boundaries remain separate.
 - Pytyliki and OPlague inspection is read-only by default. A report or device match does not authorize firmware, driver, clock, voltage or device writes.
 - VentuSample remains offline-first. Live audio, device access and real-time callback work need their own reviewed service and timing contracts.
 - Kaskad proof, axiom and claim status remain Kaskad-owned. A finite computation or generated report is not a mathematical proof.
