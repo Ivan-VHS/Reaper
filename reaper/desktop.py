@@ -28,6 +28,7 @@ from reaper.parser import parse
 from reaper.runtime import Interpreter
 from reaper.debugger import DebuggerStopped, RuntimeDebugger
 from reaper.plugins import PluginError, PluginManager
+from reaper.products import list_products
 from reaper.ide_support import SOURCE_EXTENSIONS, highlight_spans, iter_project_entries, normalize_diagnostics
 from reaper.language_service import LanguageService
 from reaper.codex66 import export_json as export_codex66_json
@@ -35,6 +36,7 @@ from reaper.codex66_ui import Codex66Window
 from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences
 from reaper.ui_ux_builder import UIUXBuilderWindow
 from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
+from reaper.studio_workspaces import STUDIO_WORKSPACES, get_workspace
 
 APP_TITLE = "Reaper Studio · Ivan-VHS"
 EDITOR_FONT_MIN = 10
@@ -111,6 +113,7 @@ class ReaperStudio(tk.Tk):
         )
         style.configure("PaneTitle.TLabel", font=(heading_font, 18))
         style.configure("Toolbar.TButton", padding=(12, 9), focusthickness=3)
+        style.configure("StudioWorkspace.TNotebook.Tab", padding=(16, 9), font=("Segoe UI Semibold", 9))
 
     def _build_brand_strip(self) -> None:
         """Paint the shared white-blue-red identity without changing editor layout."""
@@ -254,6 +257,13 @@ class ReaperStudio(tk.Tk):
             ("Настройки движения", self.show_motion_settings),
             ("Переключить атмосферу", self.toggle_ui_theme),
         ]
+        commands.extend(
+            (
+                f"Открыть модуль: {workspace.title}",
+                lambda workspace_id=workspace.id: self.switch_workspace(workspace_id),
+            )
+            for workspace in STUDIO_WORKSPACES
+        )
         visible: list[tuple[str, Any]] = []
 
         def refresh(*_args: object) -> None:
@@ -464,8 +474,20 @@ class ReaperStudio(tk.Tk):
         ttk.Label(bar, textvariable=self.file_label, style="Muted.TLabel").pack(side="right", padx=8)
 
     def _build_workspace(self) -> None:
-        outer = ttk.Panedwindow(self, orient="horizontal")
-        outer.pack(fill="both", expand=True, padx=10, pady=(0, 8))
+        """Build one persistent page per Studio module; pages share the same host window."""
+        self.workspace_notebook = ttk.Notebook(self, style="StudioWorkspace.TNotebook")
+        self.workspace_notebook.pack(fill="both", expand=True, padx=10, pady=(0, 8))
+        self.workspace_notebook.enable_traversal()
+        self._workspace_pages: dict[str, ttk.Frame] = {}
+        self._active_workspace_id = "ide"
+        for workspace in STUDIO_WORKSPACES:
+            page = ttk.Frame(self.workspace_notebook)
+            self.workspace_notebook.add(page, text=workspace.tab_label)
+            self._workspace_pages[workspace.id] = page
+        self.workspace_notebook.bind("<<NotebookTabChanged>>", self._on_workspace_tab_changed)
+
+        outer = ttk.Panedwindow(self._workspace_pages["ide"], orient="horizontal")
+        outer.pack(fill="both", expand=True)
         project = ttk.Frame(outer, width=245)
         main = ttk.Frame(outer)
         outer.add(project, weight=1)
@@ -561,6 +583,175 @@ class ReaperStudio(tk.Tk):
         self.stack_view = tk.Listbox(stack_page, font=("Cascadia Code", 12))
         self.stack_view.pack(fill="both", expand=True)
 
+
+        self._build_engine_workspace(self._workspace_pages["engine"])
+        self._build_visual_workspace(self._workspace_pages["visual"])
+        self._build_runtime_workspace(self._workspace_pages["runtime"])
+        self._build_embedded_workspace(self._workspace_pages["embedded"])
+        self._build_products_workspace(self._workspace_pages["products"])
+        self._build_research_workspace(self._workspace_pages["research"])
+
+    def _build_module_catalog(self, page: ttk.Frame, workspace_id: str, cards: tuple) -> None:
+        """Render an honest module launchpad without fabricating unavailable services."""
+        workspace = get_workspace(workspace_id)
+        shell = ttk.Frame(page, padding=(14, 12))
+        shell.pack(fill="both", expand=True)
+        header = ttk.Frame(shell)
+        header.pack(fill="x", pady=(0, 10))
+        ttk.Label(header, text=workspace.title, style="PaneTitle.TLabel").pack(anchor="w")
+        ttk.Label(
+            header, text=workspace.description, style="Muted.TLabel",
+            wraplength=1120, justify="left",
+        ).pack(anchor="w", pady=(3, 0))
+
+        grid = ttk.Frame(shell)
+        grid.pack(fill="both", expand=True)
+        for column in range(2):
+            grid.columnconfigure(column, weight=1)
+        for index, card_data in enumerate(cards):
+            title, description, maturity, action_label, action = card_data
+            row, column = divmod(index, 2)
+            grid.rowconfigure(row, weight=1)
+            card = ttk.LabelFrame(grid, text=title, padding=(12, 10))
+            card.grid(row=row, column=column, sticky="nsew", padx=6, pady=6)
+            ttk.Label(
+                card, text=description, wraplength=455, justify="left",
+            ).pack(fill="x", expand=True, anchor="nw")
+            ttk.Label(
+                card, text=f"СОСТОЯНИЕ · {maturity}", style="Muted.TLabel",
+                wraplength=455, justify="left",
+            ).pack(fill="x", anchor="w", pady=(8, 6))
+            ttk.Button(
+                card, text=action_label, command=action, style="Toolbar.TButton",
+            ).pack(anchor="e")
+
+        ttk.Label(
+            shell, text="Модули переключаются без закрытия редактора и без потери открытого документа.",
+            style="Muted.TLabel",
+        ).pack(anchor="w", padx=6, pady=(5, 0))
+
+    def _build_engine_workspace(self, page: ttk.Frame) -> None:
+        self._build_module_catalog(page, "engine", (
+            ("Игровая логика", "Детерминированные игровые правила, fixed-step policy, collision/input contracts и replay logic.",
+             "Reaper source module", "Открыть логику", lambda: self._open_workspace_source("backend/game_engine_logic.rpr")),
+            ("2D Physics Solver", "Fixed-point OBB rigid-body solver: SAT contacts, angular impulses, friction и positional correction.",
+             "Reaper implementation", "Открыть solver", lambda: self._open_workspace_source("backend/game_physics_solver.rpr")),
+            ("GPU Renderer Path", "Проверка device/resource/frame/command descriptors. Реальное исполнение GPU-команд принадлежит доверенному native host.",
+             "Capability-gated host path", "Открыть GPU API", lambda: self._open_workspace_source("backend/game_gpu.rpr")),
+            ("Audio Device", "Контракты устройств и потоков. Реальные callbacks, clocking и PCM I/O принадлежат платформенному host.",
+             "Host adapter boundary", "Открыть Audio API", lambda: self._open_workspace_source("backend/game_audio_device.rpr")),
+            ("Focused Input", "Проверка событий клавиатуры/контроллера только для активной поверхности и с учётом focus generation.",
+             "Host input adapter boundary", "Открыть Input API", lambda: self._open_workspace_source("backend/game_input_service.rpr")),
+            ("Network & Replay", "Ограниченные сетевые сессии, sequence validation и replay policy через системный host.",
+             "Capability-gated network path", "Открыть Network API", lambda: self._open_workspace_source("backend/game_network_stack.rpr")),
+            ("Native Mechanisms Tests", "Проверочные сценарии для физики, GPU, аудио, input, network и durable snapshot contracts.",
+             "Executable Reaper fixture", "Открыть тесты", lambda: self._open_workspace_source("tests/game_native_mechanisms.rpr")),
+            ("Game Logic Tests", "Позитивные и негативные проверки игрового API, ограничений, геометрии и deterministic logic.",
+             "Executable Reaper fixture", "Открыть logic tests", lambda: self._open_workspace_source("tests/game_engine_logic.rpr")),
+            ("Engine Roadmap", "Каталог задач и критериев зрелости игрового направления; roadmap сам по себе не является runtime.",
+             "Policy / roadmap", "Открыть roadmap", lambda: self._open_workspace_source("backend/game_engine_roadmap_100.rpr")),
+            ("HYR Runtime", "Отдельная embeddable C17 2D runtime-библиотека. Открыть её архитектуру или просмотреть исходное дерево.",
+             "Separate engine runtime", "Открыть HYR README", lambda: self._open_workspace_source("hyr/README.md")),
+            ("HYR Source Tree", "Переключает дерево проекта на исходный каталог HYR; редактор и открытая вкладка сохраняются.",
+             "Project browser integration", "Открыть каталог HYR", lambda: self._open_workspace_folder("hyr")),
+        ))
+
+    def _build_visual_workspace(self, page: ttk.Frame) -> None:
+        self._build_module_catalog(page, "visual", (
+            ("RGUI Visual Builder", "Открывает существующий визуальный GUI designer и сохраняет его собственный жизненный цикл.",
+             "Available in Studio", "Запустить GUI Builder", self.open_gui_builder),
+            ("UI / UX Builder", "Визуальная сборка интерфейсов на существующем Reaper semantic model и host canvas.",
+             "Available in Studio", "Запустить UI / UX", self.show_uiux_builder),
+            ("Visual System", "Открыть единый visual contract Reaper Studio: панели, навигация, editor surfaces и состояния.",
+             "Design contract", "Открыть visual contract", lambda: self._open_workspace_source("docs/REAPER_STUDIO_VISUAL_SYSTEM_V1.md")),
+        ))
+
+    def _build_runtime_workspace(self, page: ttk.Frame) -> None:
+        self._build_module_catalog(page, "runtime", (
+            ("Reaper Runtime", "Проверка, запуск и инспекция AST выполняются существующим parser/typechecker/runtime.",
+             "Existing runtime", "Перейти к запуску", lambda: self._run_from_ide(self.run_source)),
+            ("Debugger", "Точки останова, step/continue, переменные и call stack через текущий cooperative debugger.",
+             "Existing debugger", "Начать отладку", lambda: self._run_from_ide(self.debug_source)),
+            ("Diagnostics", "Проверка синтаксиса и типов с выводом диагностик в общий output panel.",
+             "Existing language services", "Проверить исходник", lambda: self._run_from_ide(self.check_source)),
+            ("NOO TAH / Node.js", "Диагностика доступности Node.js/npm через существующий runtime adapter.",
+             "Optional local runtime", "Проверить Node.js", lambda: self._run_from_ide(self.noo_tah_doctor)),
+        ))
+
+    def _build_embedded_workspace(self, page: ttk.Frame) -> None:
+        self._build_module_catalog(page, "embedded", (
+            ("MCU Target Profiles", "Показывает поддерживаемые профили встроенных целей и доступные сведения о toolchain.",
+             "Target discovery", "Показать профили", lambda: self._run_from_ide(self.embedded_show_targets)),
+            ("C Source Inspection", "Запускает ограниченную инспекцию C-исходников текущего проекта.",
+             "Source inspection", "Инспектировать C", lambda: self._run_from_ide(self.embedded_inspect_project)),
+            ("Build Plan", "Формирует argv-style compile plan. Фактическая прошивка собирается только при наличии квалифицированного toolchain.",
+             "Build planning", "Сформировать план", lambda: self._run_from_ide(self.embedded_build)),
+        ))
+
+    def _build_products_workspace(self, page: ttk.Frame) -> None:
+        self._build_module_catalog(page, "products", (
+            ("Internal Products", "Открывает существующий каталог внутренних продуктов и их доменных назначений.",
+             "Product catalogue", "Открыть каталог", self.show_plugins),
+            ("Plugin Host API", "Открывает версионированный plugin host. Внешний Python-код требует явного trust decision и не является OS sandbox.",
+             "API / trust boundary", "Открыть Plugin API", lambda: self._open_workspace_source("reaper/plugins.py")),
+        ))
+
+    def _build_research_workspace(self, page: ttk.Frame) -> None:
+        self._build_module_catalog(page, "research", (
+            ("Kaskad Research Workbench", "Подключает выбранный локальный Kaskad repository через существующий Reaper frontend. Исходники не запускаются при открытии.",
+             "Local repository workflow", "Открыть Workbench", self.open_kaskad_workspace),
+        ))
+
+    def _run_from_ide(self, action) -> None:
+        self.switch_workspace("ide")
+        self.after_idle(action)
+
+    def _open_workspace_source(self, relative_path: str) -> None:
+        """Open a checked-in module in the canonical editor without discarding dirty work."""
+        path = (Path(__file__).resolve().parents[1] / relative_path).resolve()
+        if not path.is_file():
+            messagebox.showwarning(
+                "Reaper Studio", f"Файл модуля не найден: {relative_path}", parent=self,
+            )
+            return
+        if not self._confirm_discard():
+            return
+        self.switch_workspace("ide")
+        self._load_file(path)
+
+    def _open_workspace_folder(self, relative_path: str) -> None:
+        path = (Path(__file__).resolve().parents[1] / relative_path).resolve()
+        if not path.is_dir():
+            messagebox.showwarning(
+                "Reaper Studio", f"Каталог модуля не найден: {relative_path}", parent=self,
+            )
+            return
+        self.project_root = path
+        self._populate_project_tree()
+        self.switch_workspace("ide")
+        self.status.set(f"Проектный каталог: {path}")
+
+    def switch_workspace(self, workspace_id: str) -> bool:
+        """Select a persistent Studio page by its stable module ID."""
+        page = self._workspace_pages.get(workspace_id)
+        if page is None:
+            return False
+        self.workspace_notebook.select(page)
+        self._active_workspace_id = workspace_id
+        workspace = get_workspace(workspace_id)
+        if hasattr(self, "status"):
+            self.status.set(f"Рабочий модуль: {workspace.title}")
+        return True
+
+    def _on_workspace_tab_changed(self, _event: tk.Event | None = None) -> None:
+        selected = self.workspace_notebook.select()
+        for workspace_id, page in self._workspace_pages.items():
+            if str(page) == selected:
+                self._active_workspace_id = workspace_id
+                if hasattr(self, "status"):
+                    self.status.set(f"Рабочий модуль: {get_workspace(workspace_id).title}")
+                return
+
     def _build_statusbar(self) -> None:
         self.status = tk.StringVar(value="Готово · Reaper Studio")
         self.cursor_status = tk.StringVar(value="Стр. 1, Столб. 1")
@@ -614,6 +805,12 @@ class ReaperStudio(tk.Tk):
         }
         for sequence, callback in bindings.items():
             self.bind_all(sequence, lambda _event, fn=callback: (fn(), "break")[1])
+        for index, workspace in enumerate(STUDIO_WORKSPACES, start=1):
+            sequence = f"<Control-Alt-Key-{index}>"
+            self.bind_all(
+                sequence,
+                lambda _event, workspace_id=workspace.id: (self.switch_workspace(workspace_id), "break")[1],
+            )
 
     def apply_visual_theme(self) -> None:
         mode = self._theme_mode.get()
