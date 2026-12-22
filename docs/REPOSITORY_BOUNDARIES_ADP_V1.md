@@ -9,7 +9,7 @@
 
 ## Does not own
 - Pytyliki, OPL/OPLAG, VENTU/VAS or other peer language/domain semantics.
-- Duck OS kernel, MORA shell implementation, audio algorithms, device evidence, K3 mathematical truth, RIFT state or KUNGEN doctrine.
+- DAK kernel, MORA shell implementation, audio algorithms, device evidence, K3 mathematical truth, RIFT state or KUNGEN doctrine.
 - GitHub fleet merge side effects (SAM).
 
 ## Permitted collaboration

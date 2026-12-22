@@ -51,7 +51,7 @@ The shared spacing scale is 4, 8, 12, 16, 24, 32 and 48 pixels. The preferred in
 
 ### Mora Revival and semantic colors
 
-Mora Revival is the shared Reaper Studio presentation-token profile, not the Duck OS MORA desktop shell, window manager, compositor or session service: workspace #050505, primary surface #101010, elevated surface #171717, white primary text, muted metadata, quiet #343434 borders and gold #FFD700 actions. Reaper Studio keeps its own #A78BFA product accent and #55C9B5 syntax/secondary accent. The Reaper product accent does not replace Mora action tokens.
+Mora Revival is the shared Reaper Studio presentation-token profile, not the DAK MORA desktop shell, window manager, compositor or session service: workspace #050505, primary surface #101010, elevated surface #171717, white primary text, muted metadata, quiet #343434 borders and gold #FFD700 actions. Reaper Studio keeps its own #A78BFA product accent and #55C9B5 syntax/secondary accent. The Reaper product accent does not replace Mora action tokens.
 
 Success #6EDAA3, warning #FFD700, error #FF7777 and information #79B8FF are separate semantic states. Every state also has a text or icon cue; color alone is insufficient. Syntax highlighting remains owned by the language service.
 
