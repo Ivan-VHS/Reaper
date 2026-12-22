@@ -15,6 +15,7 @@ from typing import Any
 REGISTRY_SCHEMA = "ivan-vhs.modniy.registry/v1"
 MESSAGE_SCHEMA = "ivan-vhs.modniy.message/v1"
 MAX_MESSAGE_BYTES = 1_048_576
+MAX_REGISTRY_BYTES = 4 * 1024 * 1024
 _ALLOWED_TRANSPORTS = {"stdio", "unix-domain-socket", "windows-named-pipe"}
 _ALLOWED_EFFECTS = {
     "filesystem.read",
@@ -51,7 +52,12 @@ def _is_int(value: Any) -> bool:
 
 def _load_json(path: Path) -> Any:
     try:
-        return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_object, parse_constant=_reject_constant)
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("registry must be a regular non-symlink file")
+        raw = path.read_bytes()
+        if len(raw) > MAX_REGISTRY_BYTES:
+            raise ValueError(f"registry exceeds {MAX_REGISTRY_BYTES} bytes")
+        return json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object, parse_constant=_reject_constant)
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as error:
         raise ModniyValidationError(f"cannot load JSON from {path}: {error}") from error
 
