@@ -303,7 +303,7 @@ else()
 endif()
 
 # Independently buildable Canonical Typed IR verifier and bounded C17 source emitter.
-add_library(reaper_typed_ir_backend STATIC
+add_library(reaper_typed_ir STATIC
     src/typed_ir.c
 )
 target_include_directories(reaper_typed_ir PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
