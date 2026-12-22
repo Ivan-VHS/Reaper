@@ -15,7 +15,8 @@ HYR remains an independent C17 engine runtime. The ecosystem contributes bounded
 | Kaskad | Independent numeric oracle and property/conformance fixtures for fixed-point transforms, collision boundaries, replay hashes and deterministic AI scoring. | Future validation adapter; Kaskad results do not replace canonical HYR rules or authorize a runtime effect. |
 | MEMENTO | Save-slot metadata, immutable replay snapshots and versioned migration records. | Future persistence adapter after an atomic storage/journal provider and schema migration tests exist. No save-file writes are performed by the core engine. |
 | Ynifed | Versioned content/resource catalogs, asset identity, dependency and provenance metadata. | Future metadata adapter. HYR does not dynamically load or execute an asset/package from a catalog. |
-| VentuSample | Offline-generated music and sound-effect packs; sample-pack metadata can be referenced by game content. | Separate product and audio generation path. No audio engine or DSP module is embedded into HYR; runtime audio requires an independent reviewed provider. |
+| VentuSample | Offline authoring of music and sound-effect packs. | Content-authoring path only; runtime playback is owned by HYR Audio and does not link VentuSample. |
+| HYR Audio | Runtime mixing, SFX voice management, decoded-PCM music streaming and platform-character DSP. | Independent C17 user-space static library. Device APIs and codecs are injected through host/decoder providers. |
 | SAM | Optional author-time model/agent tooling for content drafts, test-case proposals and documentation. | No runtime dependency, autonomous code execution, or authority to modify assets/packages without explicit validation. |
 | DAK BAV / capability ledger | Host-side admission, mod/package scrutiny and generation-bound resource authorization. | Future live enforcement through Duck's process-owned broker. HYR's C API does not issue capabilities or implement antivirus policy. |
 
@@ -26,7 +27,7 @@ HYR remains an independent C17 engine runtime. The ecosystem contributes bounded
 3. Optional backends must match the canonical scalar/reference fixtures. A faster backend cannot silently change fixed-point results or collision ordering.
 4. Telemetry and benchmark evidence are read-only. Predictors and recommendations never mutate authoritative simulation state or grant privileges.
 5. Save, asset and mod systems validate provenance and schema before admission. Untrusted game content never becomes kernel code.
-6. Audio stays outside the HYR core and is provided through a distinct user-space audio interface; generated VentuSample packs are content, not a bundled audio subsystem.
+6. Audio DSP stays outside deterministic world simulation. HYR Audio mixes predecoded PCM in a separate user-space callback; device access and codecs remain replaceable host/decoder providers.
 
 ## Delivery stages
 
@@ -37,7 +38,7 @@ HYR remains an independent C17 engine runtime. The ecosystem contributes bounded
 | H2 | Duck user-space host bridge. | Host ABI tests pass; input/window/capability providers remain separately qualified. |
 | H3 | Pytyliki and Kaskad optional compute/numeric qualification. | Identical scalar conformance outputs and target evidence. |
 | H4 | MEMENTO/Ynifed save and resource metadata. | Transactional persistence, schema migration, provenance and restore tests. |
-| H5 | OPlague diagnostics, VentuSample content packs and optional multiplayer/rollback providers. | Read-only telemetry, independent audio lifecycle, authenticated transport and replay/rollback equivalence. |
+| H5 | HYR Audio host-device providers, codec/stream adapters, OPlague diagnostics and optional multiplayer/rollback providers. | Audio device-loss, latency, underrun and long-session tests pass; telemetry stays read-only; multiplayer/rollback is separately qualified. |
 
 ## Explicit non-goals
 
