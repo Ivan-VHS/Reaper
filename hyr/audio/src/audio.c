@@ -238,3 +238,268 @@ static void set_voice_ramp(HyrAudioVoice *voice, float target, uint32_t frames) 
         voice->gain_ramp_left = frames;
     }
 }
+
+static void start_voice(HyrAudioState *state, const HyrAudioCommand *command) {
+    uint32_t i;
+    const HyrAudioClip *clip = command->data.play.clip;
+    HyrAudioStream *stream = command->data.play.stream;
+    const HyrAudioVoiceParams params = command->data.play.params;
+    const uint32_t is_stream = command->type == AUDIO_COMMAND_PLAY_STREAM;
+    const uint32_t source_rate = is_stream != 0u
+        ? stream_state(stream)->sample_rate : clip->sample_rate;
+    const uint32_t source_channels = is_stream != 0u
+        ? stream_state(stream)->channels : (uint32_t)clip->channels;
+    HyrAudioVoice *voice = NULL;
+    for (i = 0u; i < state->max_voices; ++i) {
+        if (state->voices[i].active == 0u) {
+            voice = &state->voices[i];
+            break;
+        }
+    }
+    if (voice == NULL) {
+        if (is_stream != 0u)
+            atomic_store_explicit(&stream_state(stream)->consumer_claimed, 0u,
+                                  memory_order_release);
+        (void)atomic_fetch_add_explicit(&state->dropped_commands, 1u,
+                                        memory_order_relaxed);
+        return;
+    }
+    memset(voice, 0, sizeof(*voice));
+    voice->clip = clip;
+    voice->stream = stream;
+    voice->source_kind = is_stream != 0u ? HYR_AUDIO_SOURCE_STREAM : HYR_AUDIO_SOURCE_CLIP;
+    voice->id = command->voice_id;
+    voice->active = 1u;
+    voice->flags = params.flags;
+    voice->step = ((double)source_rate / (double)state->output_rate) *
+                  (double)params.pitch;
+    voice->gain = 0.0f;
+    voice->gain_target = params.gain;
+    voice->gain_step = params.gain / 64.0f;
+    voice->gain_ramp_left = 64u;
+    voice->drive = params.drive;
+    voice->pan_left = params.pan < 0.0f ? 1.0f : 1.0f - params.pan;
+    voice->pan_right = params.pan > 0.0f ? 1.0f : 1.0f + params.pan;
+    if (source_channels == 1u) {
+        voice->pan_left = sqrtf((1.0f - params.pan) * 0.5f);
+        voice->pan_right = sqrtf((1.0f + params.pan) * 0.5f);
+    }
+    voice->filter_alpha = params.lowpass_hz > 0.0f
+        ? filter_coefficient(params.lowpass_hz, state->output_rate) : 1.0f;
+}
+
+static void process_commands(HyrAudioState *state) {
+    HyrAudioCommand command;
+    while (command_pop(state, &command)) {
+        switch ((HyrAudioCommandType)command.type) {
+        case AUDIO_COMMAND_PLAY:
+        case AUDIO_COMMAND_PLAY_STREAM:
+            start_voice(state, &command);
+            break;
+        case AUDIO_COMMAND_STOP: {
+            HyrAudioVoice *voice = find_voice(state, command.voice_id);
+            if (voice != NULL) {
+                if (command.data.stop.fade_frames == 0u) {
+                    deactivate_voice(voice);
+                } else {
+                    voice->stop_when_silent = 1u;
+                    set_voice_ramp(voice, 0.0f, command.data.stop.fade_frames);
+                }
+            }
+            break;
+        }
+        case AUDIO_COMMAND_STOP_ALL: {
+            uint32_t i;
+            for (i = 0u; i < state->max_voices; ++i) {
+                HyrAudioVoice *voice = &state->voices[i];
+                if (voice->active == 0u) continue;
+                if (command.data.stop.fade_frames == 0u) {
+                    deactivate_voice(voice);
+                } else {
+                    voice->stop_when_silent = 1u;
+                    set_voice_ramp(voice, 0.0f, command.data.stop.fade_frames);
+                }
+            }
+            break;
+        }
+        case AUDIO_COMMAND_VOICE_GAIN: {
+            HyrAudioVoice *voice = find_voice(state, command.voice_id);
+            if (voice != NULL) set_voice_ramp(voice,
+                command.data.gain.gain, command.data.gain.ramp_frames);
+            break;
+        }
+        case AUDIO_COMMAND_MASTER_GAIN:
+            state->master_gain_target = command.data.gain.gain;
+            if (command.data.gain.ramp_frames == 0u) {
+                state->master_gain = state->master_gain_target;
+                state->master_gain_step = 0.0f;
+                state->master_ramp_left = 0u;
+            } else {
+                state->master_gain_step = (state->master_gain_target -
+                    state->master_gain) / (float)command.data.gain.ramp_frames;
+                state->master_ramp_left = command.data.gain.ramp_frames;
+            }
+            break;
+        case AUDIO_COMMAND_PROFILE:
+            apply_profile(state, (HyrAudioProfile)command.data.profile.profile);
+            break;
+        default:
+            break;
+        }
+    }
+}
+
+static float read_clip_sample(const HyrAudioClip *clip, uint64_t frame,
+                              uint8_t channel) {
+    return safe_sample(clip->samples[(size_t)(frame * clip->channels + channel)]);
+}
+
+static int stream_read_sample(HyrAudioStreamState *stream, uint64_t frame,
+                              uint32_t channel, float *out_sample) {
+    uint64_t write_frame = atomic_load_explicit(&stream->write_frames,
+                                                memory_order_acquire);
+    uint64_t read_frame = atomic_load_explicit(&stream->read_frames,
+                                               memory_order_relaxed);
+    if (frame < read_frame || frame >= write_frame) return 0;
+    *out_sample = safe_sample(stream->storage[
+        (size_t)((frame & stream->mask) * stream->channels + channel)]);
+    return 1;
+}
+
+static int voice_sample(HyrAudioState *state, HyrAudioVoice *voice,
+                        float *out_left, float *out_right) {
+    uint32_t channels;
+    float fraction;
+    float left_a, right_a, left_b, right_b;
+    float left, right;
+
+    if (voice->source_kind == HYR_AUDIO_SOURCE_STREAM) {
+        HyrAudioStreamState *stream = stream_state(voice->stream);
+        uint64_t read_frame = atomic_load_explicit(&stream->read_frames,
+                                                   memory_order_relaxed);
+        uint64_t write_frame = atomic_load_explicit(&stream->write_frames,
+                                                    memory_order_acquire);
+        uint64_t available = write_frame - read_frame;
+        uint64_t needed = (uint64_t)floor(voice->cursor + voice->step) + 2u;
+        uint64_t next_frame;
+        double next_phase;
+        uint64_t consumed;
+        uint32_t ended = atomic_load_explicit(&stream->finished,
+                                              memory_order_acquire);
+        channels = stream->channels;
+        if (available == 0u) {
+            if (ended != 0u) deactivate_voice(voice);
+            else if (state->stream_underruns != UINT32_MAX) ++state->stream_underruns;
+            if (voice->active == 0u) return 0;
+            left_a = 0.0f;
+            right_a = 0.0f;
+            left_b = 0.0f;
+            right_b = 0.0f;
+            left = 0.0f;
+            right = 0.0f;
+            goto process_voice_envelope;
+        }
+        if (ended == 0u && available < needed) {
+            if (state->stream_underruns != UINT32_MAX) ++state->stream_underruns;
+            left_a = 0.0f;
+            right_a = 0.0f;
+            left_b = 0.0f;
+            right_b = 0.0f;
+            left = 0.0f;
+            right = 0.0f;
+            goto process_voice_envelope;
+        }
+        next_frame = available > 1u ? read_frame + 1u : read_frame;
+        if (stream_read_sample(stream, read_frame, 0u, &left_a) == 0) return 0;
+        if (channels == 1u) {
+            right_a = left_a;
+            if (next_frame == read_frame) left_b = left_a;
+            else if (stream_read_sample(stream, next_frame, 0u, &left_b) == 0)
+                left_b = left_a;
+            right_b = left_b;
+        } else {
+            if (stream_read_sample(stream, read_frame, 1u, &right_a) == 0) return 0;
+            if (next_frame == read_frame) {
+                left_b = left_a;
+                right_b = right_a;
+            } else {
+                if (stream_read_sample(stream, next_frame, 0u, &left_b) == 0)
+                    left_b = left_a;
+                if (stream_read_sample(stream, next_frame, 1u, &right_b) == 0)
+                    right_b = right_a;
+            }
+        }
+        fraction = (float)voice->cursor;
+        left = left_a + (left_b - left_a) * fraction;
+        right = right_a + (right_b - right_a) * fraction;
+        next_phase = voice->cursor + voice->step;
+        consumed = (uint64_t)floor(next_phase);
+        if (consumed > available) consumed = available;
+        voice->cursor = next_phase - (double)consumed;
+        if (consumed > 0u) {
+            atomic_store_explicit(&stream->read_frames, read_frame + consumed,
+                                  memory_order_release);
+        }
+        if (ended != 0u && available <= consumed) {
+            voice->stop_when_silent = 2u;
+        }
+    } else {
+        const HyrAudioClip *clip = voice->clip;
+        uint64_t frame = (uint64_t)voice->cursor;
+        uint64_t next = frame + 1u;
+        channels = clip->channels;
+        if (frame >= clip->frame_count) {
+            if ((voice->flags & HYR_AUDIO_VOICE_LOOP) != 0u) {
+                voice->cursor = fmod(voice->cursor, (double)clip->frame_count);
+                frame = (uint64_t)voice->cursor;
+                next = frame + 1u;
+            } else {
+                deactivate_voice(voice);
+                return 0;
+            }
+        }
+        if (next >= clip->frame_count) {
+            next = (voice->flags & HYR_AUDIO_VOICE_LOOP) != 0u ? 0u : frame;
+        }
+        fraction = (float)(voice->cursor - (double)frame);
+        left_a = read_clip_sample(clip, frame, 0u);
+        left_b = read_clip_sample(clip, next, 0u);
+        if (channels == 1u) {
+            right_a = left_a;
+            right_b = left_b;
+        } else {
+            right_a = read_clip_sample(clip, frame, 1u);
+            right_b = read_clip_sample(clip, next, 1u);
+        }
+        left = left_a + (left_b - left_a) * fraction;
+        right = right_a + (right_b - right_a) * fraction;
+        voice->cursor += voice->step;
+    }
+
+process_voice_envelope:
+    if (voice->drive > 0.0f) {
+        float drive = 1.0f + voice->drive * 8.0f;
+        left = tanhf(left * drive) / tanhf(drive);
+        right = tanhf(right * drive) / tanhf(drive);
+    }
+    voice->filter_left += voice->filter_alpha * (left - voice->filter_left);
+    voice->filter_right += voice->filter_alpha * (right - voice->filter_right);
+    left = voice->filter_left;
+    right = voice->filter_right;
+    if (voice->gain_ramp_left > 0u) {
+        voice->gain += voice->gain_step;
+        --voice->gain_ramp_left;
+        if (voice->gain_ramp_left == 0u) voice->gain = voice->gain_target;
+    }
+    left *= voice->gain;
+    right *= voice->gain;
+    left *= voice->pan_left;
+    right *= voice->pan_right;
+    *out_left = left;
+    *out_right = right;
+    if (voice->stop_when_silent == 1u && voice->gain_ramp_left == 0u &&
+        voice->gain == 0.0f) deactivate_voice(voice);
+    else if (voice->stop_when_silent == 2u) deactivate_voice(voice);
+    (void)channels;
+    return 1;
+}
