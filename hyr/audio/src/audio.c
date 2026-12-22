@@ -440,66 +440,479 @@ static int voice_sample(HyrAudioState *state, HyrAudioVoice *voice,
             atomic_store_explicit(&stream->read_frames, read_frame + consumed,
                                   memory_order_release);
         }
-        if (ended != 0u && available <= consumed) {
+        if (ended != 0u && read_frame + consumed >= write_frame) {
+            /* Let the final sample ring out once, then retire the voice. */
             voice->stop_when_silent = 2u;
         }
     } else {
         const HyrAudioClip *clip = voice->clip;
-        uint64_t frame = (uint64_t)voice->cursor;
-        uint64_t next = frame + 1u;
+        uint64_t frame_a;
+        uint64_t frame_b;
         channels = clip->channels;
-        if (frame >= clip->frame_count) {
-            if ((voice->flags & HYR_AUDIO_VOICE_LOOP) != 0u) {
-                voice->cursor = fmod(voice->cursor, (double)clip->frame_count);
-                frame = (uint64_t)voice->cursor;
-                next = frame + 1u;
-            } else {
+        if (voice->cursor >= (double)clip->frame_count) {
+            if ((voice->flags & HYR_AUDIO_VOICE_LOOP) == 0u) {
                 deactivate_voice(voice);
                 return 0;
             }
+            voice->cursor = fmod(voice->cursor, (double)clip->frame_count);
         }
-        if (next >= clip->frame_count) {
-            next = (voice->flags & HYR_AUDIO_VOICE_LOOP) != 0u ? 0u : frame;
+        frame_a = (uint64_t)voice->cursor;
+        frame_b = frame_a + 1u;
+        if (frame_b >= clip->frame_count) {
+            frame_b = (voice->flags & HYR_AUDIO_VOICE_LOOP) != 0u ? 0u : frame_a;
         }
-        fraction = (float)(voice->cursor - (double)frame);
-        left_a = read_clip_sample(clip, frame, 0u);
-        left_b = read_clip_sample(clip, next, 0u);
+        fraction = (float)(voice->cursor - (double)frame_a);
         if (channels == 1u) {
-            right_a = left_a;
-            right_b = left_b;
+            left_a = read_clip_sample(clip, frame_a, 0u);
+            left_b = read_clip_sample(clip, frame_b, 0u);
+            left = left_a + (left_b - left_a) * fraction;
+            right = left;
         } else {
-            right_a = read_clip_sample(clip, frame, 1u);
-            right_b = read_clip_sample(clip, next, 1u);
+            left_a = read_clip_sample(clip, frame_a, 0u);
+            right_a = read_clip_sample(clip, frame_a, 1u);
+            left_b = read_clip_sample(clip, frame_b, 0u);
+            right_b = read_clip_sample(clip, frame_b, 1u);
+            left = left_a + (left_b - left_a) * fraction;
+            right = right_a + (right_b - right_a) * fraction;
         }
-        left = left_a + (left_b - left_a) * fraction;
-        right = right_a + (right_b - right_a) * fraction;
         voice->cursor += voice->step;
     }
 
 process_voice_envelope:
-    if (voice->drive > 0.0f) {
-        float drive = 1.0f + voice->drive * 8.0f;
-        left = tanhf(left * drive) / tanhf(drive);
-        right = tanhf(right * drive) / tanhf(drive);
-    }
-    voice->filter_left += voice->filter_alpha * (left - voice->filter_left);
-    voice->filter_right += voice->filter_alpha * (right - voice->filter_right);
-    left = voice->filter_left;
-    right = voice->filter_right;
-    if (voice->gain_ramp_left > 0u) {
+    if (voice->gain_ramp_left != 0u) {
         voice->gain += voice->gain_step;
         --voice->gain_ramp_left;
-        if (voice->gain_ramp_left == 0u) voice->gain = voice->gain_target;
+        if (voice->gain_ramp_left == 0u) {
+            voice->gain = voice->gain_target;
+            if (voice->stop_when_silent == 1u && voice->gain == 0.0f) {
+                deactivate_voice(voice);
+                return 0;
+            }
+        }
     }
+
     left *= voice->gain;
     right *= voice->gain;
-    left *= voice->pan_left;
-    right *= voice->pan_right;
-    *out_left = left;
-    *out_right = right;
-    if (voice->stop_when_silent == 1u && voice->gain_ramp_left == 0u &&
-        voice->gain == 0.0f) deactivate_voice(voice);
-    else if (voice->stop_when_silent == 2u) deactivate_voice(voice);
-    (void)channels;
+    if (voice->filter_alpha < 1.0f) {
+        voice->filter_left += voice->filter_alpha * (left - voice->filter_left);
+        voice->filter_right += voice->filter_alpha * (right - voice->filter_right);
+        left = voice->filter_left;
+        right = voice->filter_right;
+    }
+    if (voice->drive > 0.0f) {
+        float amount = 1.0f + voice->drive;
+        left = (left * amount) / (1.0f + voice->drive * fabsf(left));
+        right = (right * amount) / (1.0f + voice->drive * fabsf(right));
+    }
+    *out_left = left * voice->pan_left;
+    *out_right = right * voice->pan_right;
+    if (voice->stop_when_silent == 2u) deactivate_voice(voice);
     return 1;
+}
+
+static uint32_t random_next(HyrAudioState *state) {
+    state->random_state = state->random_state * UINT32_C(1664525) +
+                          UINT32_C(1013904223);
+    return state->random_state;
+}
+
+static float random_unit(HyrAudioState *state) {
+    return (float)(random_next(state) >> 8) / 16777216.0f;
+}
+
+static float quantize_sample(HyrAudioState *state, float value, uint8_t bits,
+                             uint8_t dither) {
+    float levels;
+    float step;
+    float shaped = value;
+    if (bits >= 24u) return clamp_float(value, -1.0f, 1.0f);
+    levels = (float)((UINT32_C(1) << bits) - 1u);
+    step = 2.0f / levels;
+    if (dither != 0u) {
+        shaped += (random_unit(state) - random_unit(state)) * step;
+    }
+    shaped = clamp_float(shaped, -1.0f, 1.0f);
+    return clamp_float(roundf((shaped + 1.0f) / step) * step - 1.0f,
+                       -1.0f, 1.0f);
+}
+
+static float limit_sample(float value) {
+    float magnitude = fabsf(value);
+    if (!isfinite(value)) return 0.0f;
+    if (magnitude <= 0.95f) return value;
+    magnitude = 1.0f - 0.05f / (1.0f + (magnitude - 0.95f) * 20.0f);
+    return copysignf(magnitude, value);
+}
+
+HyrAudioStatus hyr_audio_engine_init(HyrAudioEngine *engine,
+                                     const HyrAudioConfig *config) {
+    HyrAudioState *state;
+    if (engine == NULL || config == NULL ||
+        config->output_sample_rate < 8000u ||
+        config->output_sample_rate > 192000u ||
+        config->max_voices == 0u || config->max_voices > HYR_AUDIO_MAX_VOICES ||
+        !isfinite(config->master_gain) || config->master_gain < 0.0f ||
+        config->master_gain > HYR_AUDIO_MAX_GAIN || !profile_valid(config->profile))
+        return HYR_AUDIO_INVALID;
+    memset(engine, 0, sizeof(*engine));
+    state = audio_state(engine);
+    state->magic = HYR_AUDIO_STATE_MAGIC;
+    state->output_rate = config->output_sample_rate;
+    state->max_voices = config->max_voices;
+    atomic_init(&state->command_write, 0u);
+    atomic_init(&state->command_read, 0u);
+    atomic_init(&state->next_voice_id, 1u);
+    atomic_init(&state->dropped_commands, 0u);
+    state->master_gain = config->master_gain;
+    state->master_gain_target = config->master_gain;
+    state->random_state = UINT32_C(0x6d2b79f5);
+    apply_profile(state, config->profile);
+    return HYR_AUDIO_OK;
+}
+
+HyrAudioStatus hyr_audio_stream_init(HyrAudioStream *stream,
+                                     float *storage,
+                                     uint32_t capacity_frames,
+                                     uint32_t sample_rate,
+                                     uint8_t channels) {
+    HyrAudioStreamState *source;
+    if (stream == NULL || storage == NULL || capacity_frames < 2u ||
+        (capacity_frames & (capacity_frames - 1u)) != 0u ||
+        sample_rate < 8000u || sample_rate > 192000u ||
+        (channels != 1u && channels != 2u) ||
+        (size_t)capacity_frames > SIZE_MAX / ((size_t)channels * sizeof(float)))
+        return HYR_AUDIO_INVALID;
+    memset(stream, 0, sizeof(*stream));
+    source = stream_state(stream);
+    source->magic = HYR_AUDIO_STREAM_MAGIC;
+    source->storage = storage;
+    source->capacity_frames = capacity_frames;
+    source->mask = capacity_frames - 1u;
+    source->sample_rate = sample_rate;
+    source->channels = channels;
+    atomic_init(&source->write_frames, 0u);
+    atomic_init(&source->read_frames, 0u);
+    atomic_init(&source->finished, 0u);
+    atomic_init(&source->consumer_claimed, 0u);
+    if (atomic_is_lock_free(&source->write_frames) == 0 ||
+        atomic_is_lock_free(&source->read_frames) == 0 ||
+        atomic_is_lock_free(&source->finished) == 0 ||
+        atomic_is_lock_free(&source->consumer_claimed) == 0)
+        return HYR_AUDIO_INVALID;
+    return HYR_AUDIO_OK;
+}
+
+HyrAudioStatus hyr_audio_stream_write(HyrAudioStream *stream,
+                                      const float *samples,
+                                      uint32_t frame_count,
+                                      uint32_t *out_written_frames) {
+    HyrAudioStreamState *source = stream_state(stream);
+    uint64_t write_frame;
+    uint64_t read_frame;
+    uint64_t used;
+    uint32_t writable;
+    uint32_t count;
+    uint32_t frame;
+    if (source == NULL || source->magic != HYR_AUDIO_STREAM_MAGIC ||
+        out_written_frames == NULL || (frame_count != 0u && samples == NULL) ||
+        atomic_load_explicit(&source->finished, memory_order_acquire) != 0u)
+        return HYR_AUDIO_INVALID;
+    write_frame = atomic_load_explicit(&source->write_frames, memory_order_relaxed);
+    read_frame = atomic_load_explicit(&source->read_frames, memory_order_acquire);
+    used = write_frame - read_frame;
+    if (used > source->capacity_frames ||
+        write_frame > UINT64_MAX - frame_count) return HYR_AUDIO_CAPACITY;
+    writable = source->capacity_frames - (uint32_t)used;
+    count = frame_count < writable ? frame_count : writable;
+    for (frame = 0u; frame < count; ++frame) {
+        uint32_t channel;
+        size_t target = (size_t)(((write_frame + frame) & source->mask) * source->channels);
+        size_t input = (size_t)frame * source->channels;
+        for (channel = 0u; channel < source->channels; ++channel)
+            source->storage[target + channel] = safe_sample(samples[input + channel]);
+    }
+    atomic_store_explicit(&source->write_frames, write_frame + count,
+                          memory_order_release);
+    *out_written_frames = count;
+    return count == frame_count ? HYR_AUDIO_OK : HYR_AUDIO_BUFFER_SMALL;
+}
+
+HyrAudioStatus hyr_audio_stream_end(HyrAudioStream *stream) {
+    HyrAudioStreamState *source = stream_state(stream);
+    if (source == NULL || source->magic != HYR_AUDIO_STREAM_MAGIC)
+        return HYR_AUDIO_INVALID;
+    atomic_store_explicit(&source->finished, 1u, memory_order_release);
+    return HYR_AUDIO_OK;
+}
+
+uint32_t hyr_audio_stream_buffered_frames(const HyrAudioStream *stream) {
+    const HyrAudioStreamState *source = stream_state_const(stream);
+    uint64_t write_frame;
+    uint64_t read_frame;
+    uint64_t available;
+    if (source == NULL || source->magic != HYR_AUDIO_STREAM_MAGIC) return 0u;
+    write_frame = atomic_load_explicit(&source->write_frames, memory_order_acquire);
+    read_frame = atomic_load_explicit(&source->read_frames, memory_order_acquire);
+    available = write_frame - read_frame;
+    if (available > source->capacity_frames) return 0u;
+    return (uint32_t)available;
+}
+
+static int clip_valid(const HyrAudioClip *clip) {
+    return clip != NULL && clip->samples != NULL && clip->frame_count > 0u &&
+           clip->frame_count <= (uint64_t)(SIZE_MAX / (2u * sizeof(float))) &&
+           clip->sample_rate >= 8000u && clip->sample_rate <= 192000u &&
+           (clip->channels == 1u || clip->channels == 2u);
+}
+
+static int params_valid(HyrAudioVoiceParams params, uint32_t output_rate) {
+    return isfinite(params.gain) && params.gain >= 0.0f &&
+           params.gain <= HYR_AUDIO_MAX_GAIN && isfinite(params.pitch) &&
+           params.pitch >= HYR_AUDIO_MIN_PITCH && params.pitch <= HYR_AUDIO_MAX_PITCH &&
+           isfinite(params.pan) && params.pan >= -1.0f && params.pan <= 1.0f &&
+           isfinite(params.lowpass_hz) && params.lowpass_hz >= 0.0f &&
+           params.lowpass_hz <= (float)output_rate * 0.5f &&
+           isfinite(params.drive) && params.drive >= 0.0f && params.drive <= 8.0f &&
+           (params.flags & ~((uint32_t)HYR_AUDIO_VOICE_LOOP)) == 0u;
+}
+
+HyrAudioStatus hyr_audio_play(HyrAudioEngine *engine,
+                              const HyrAudioClip *clip,
+                              HyrAudioVoiceParams params,
+                              HyrAudioVoiceId *out_voice_id) {
+    HyrAudioState *state = audio_state(engine);
+    HyrAudioCommand command;
+    uint32_t voice_id;
+    if (state == NULL || state->magic != HYR_AUDIO_STATE_MAGIC ||
+        out_voice_id == NULL || !clip_valid(clip) ||
+        !params_valid(params, state->output_rate)) return HYR_AUDIO_INVALID;
+    voice_id = atomic_fetch_add_explicit(&state->next_voice_id, 1u,
+                                         memory_order_relaxed);
+    if (voice_id == 0u) {
+        voice_id = atomic_fetch_add_explicit(&state->next_voice_id, 1u,
+                                             memory_order_relaxed);
+    }
+    memset(&command, 0, sizeof(command));
+    command.type = AUDIO_COMMAND_PLAY;
+    command.voice_id = voice_id;
+    command.data.play.clip = clip;
+    command.data.play.stream = NULL;
+    command.data.play.params = params;
+    if (command_push(state, &command) != HYR_AUDIO_OK) return HYR_AUDIO_QUEUE_FULL;
+    *out_voice_id = voice_id;
+    return HYR_AUDIO_OK;
+}
+
+HyrAudioStatus hyr_audio_play_stream(HyrAudioEngine *engine,
+                                     HyrAudioStream *stream,
+                                     HyrAudioVoiceParams params,
+                                     HyrAudioVoiceId *out_voice_id) {
+    HyrAudioState *state = audio_state(engine);
+    HyrAudioStreamState *source = stream_state(stream);
+    HyrAudioCommand command;
+    uint32_t voice_id;
+    uint32_t expected = 0u;
+    if (state == NULL || state->magic != HYR_AUDIO_STATE_MAGIC ||
+        source == NULL || source->magic != HYR_AUDIO_STREAM_MAGIC ||
+        out_voice_id == NULL || !params_valid(params, state->output_rate) ||
+        atomic_load_explicit(&source->finished, memory_order_acquire) != 0u)
+        return HYR_AUDIO_INVALID;
+    if (!atomic_compare_exchange_strong_explicit(&source->consumer_claimed,
+            &expected, 1u, memory_order_acq_rel, memory_order_acquire))
+        return HYR_AUDIO_CAPACITY;
+    voice_id = atomic_fetch_add_explicit(&state->next_voice_id, 1u,
+                                         memory_order_relaxed);
+    if (voice_id == 0u) {
+        voice_id = atomic_fetch_add_explicit(&state->next_voice_id, 1u,
+                                             memory_order_relaxed);
+    }
+    memset(&command, 0, sizeof(command));
+    command.type = AUDIO_COMMAND_PLAY_STREAM;
+    command.voice_id = voice_id;
+    command.data.play.stream = stream;
+    command.data.play.params = params;
+    if (command_push(state, &command) != HYR_AUDIO_OK) {
+        atomic_store_explicit(&source->consumer_claimed, 0u, memory_order_release);
+        return HYR_AUDIO_QUEUE_FULL;
+    }
+    *out_voice_id = voice_id;
+    return HYR_AUDIO_OK;
+}
+
+HyrAudioStatus hyr_audio_stop(HyrAudioEngine *engine,
+                              HyrAudioVoiceId voice_id,
+                              uint32_t fade_frames) {
+    HyrAudioState *state = audio_state(engine);
+    HyrAudioCommand command;
+    if (state == NULL || state->magic != HYR_AUDIO_STATE_MAGIC || voice_id == 0u)
+        return HYR_AUDIO_INVALID;
+    memset(&command, 0, sizeof(command));
+    command.type = AUDIO_COMMAND_STOP;
+    command.voice_id = voice_id;
+    command.data.stop.fade_frames = fade_frames;
+    return command_push(state, &command);
+}
+
+HyrAudioStatus hyr_audio_stop_all(HyrAudioEngine *engine, uint32_t fade_frames) {
+    HyrAudioState *state = audio_state(engine);
+    HyrAudioCommand command;
+    if (state == NULL || state->magic != HYR_AUDIO_STATE_MAGIC) return HYR_AUDIO_INVALID;
+    memset(&command, 0, sizeof(command));
+    command.type = AUDIO_COMMAND_STOP_ALL;
+    command.data.stop.fade_frames = fade_frames;
+    return command_push(state, &command);
+}
+
+HyrAudioStatus hyr_audio_set_voice_gain(HyrAudioEngine *engine,
+                                        HyrAudioVoiceId voice_id,
+                                        float gain,
+                                        uint32_t ramp_frames) {
+    HyrAudioState *state = audio_state(engine);
+    HyrAudioCommand command;
+    if (state == NULL || state->magic != HYR_AUDIO_STATE_MAGIC || voice_id == 0u ||
+        !isfinite(gain) || gain < 0.0f || gain > HYR_AUDIO_MAX_GAIN)
+        return HYR_AUDIO_INVALID;
+    memset(&command, 0, sizeof(command));
+    command.type = AUDIO_COMMAND_VOICE_GAIN;
+    command.voice_id = voice_id;
+    command.data.gain.gain = gain;
+    command.data.gain.ramp_frames = ramp_frames;
+    return command_push(state, &command);
+}
+
+HyrAudioStatus hyr_audio_set_master_gain(HyrAudioEngine *engine,
+                                        float gain,
+                                        uint32_t ramp_frames) {
+    HyrAudioState *state = audio_state(engine);
+    HyrAudioCommand command;
+    if (state == NULL || state->magic != HYR_AUDIO_STATE_MAGIC ||
+        !isfinite(gain) || gain < 0.0f || gain > HYR_AUDIO_MAX_GAIN)
+        return HYR_AUDIO_INVALID;
+    memset(&command, 0, sizeof(command));
+    command.type = AUDIO_COMMAND_MASTER_GAIN;
+    command.data.gain.gain = gain;
+    command.data.gain.ramp_frames = ramp_frames;
+    return command_push(state, &command);
+}
+
+HyrAudioStatus hyr_audio_set_profile(HyrAudioEngine *engine,
+                                     HyrAudioProfile profile) {
+    HyrAudioState *state = audio_state(engine);
+    HyrAudioCommand command;
+    if (state == NULL || state->magic != HYR_AUDIO_STATE_MAGIC || !profile_valid(profile))
+        return HYR_AUDIO_INVALID;
+    memset(&command, 0, sizeof(command));
+    command.type = AUDIO_COMMAND_PROFILE;
+    command.data.profile.profile = (uint32_t)profile;
+    return command_push(state, &command);
+}
+
+HyrAudioStatus hyr_audio_render(HyrAudioEngine *engine,
+                                float *stereo_output,
+                                uint32_t frame_count,
+                                HyrAudioStats *out_stats) {
+    HyrAudioState *state = audio_state(engine);
+    uint32_t frame;
+    uint32_t active_count = 0u;
+    float peak = 0.0f;
+    if (state == NULL || state->magic != HYR_AUDIO_STATE_MAGIC ||
+        stereo_output == NULL || out_stats == NULL || frame_count == 0u)
+        return HYR_AUDIO_INVALID;
+
+    process_commands(state);
+    for (frame = 0u; frame < frame_count; ++frame) {
+        float left = 0.0f;
+        float right = 0.0f;
+        uint32_t voice_index;
+        for (voice_index = 0u; voice_index < state->max_voices; ++voice_index) {
+            HyrAudioVoice *voice = &state->voices[voice_index];
+            float voice_left = 0.0f;
+            float voice_right = 0.0f;
+            if (voice->active == 0u) continue;
+            if (voice_sample(state, voice, &voice_left, &voice_right)) {
+                left += voice_left;
+                right += voice_right;
+            }
+        }
+
+        if (state->master_ramp_left != 0u) {
+            state->master_gain += state->master_gain_step;
+            --state->master_ramp_left;
+            if (state->master_ramp_left == 0u)
+                state->master_gain = state->master_gain_target;
+        }
+        left *= state->master_gain;
+        right *= state->master_gain;
+
+        if (state->profile_spec.mono != 0u) {
+            float mono = (left + right) * 0.5f;
+            left = mono;
+            right = mono;
+        } else if (state->profile_spec.stereo_width != 1.0f) {
+            float mid = (left + right) * 0.5f;
+            float side = (left - right) * 0.5f * state->profile_spec.stereo_width;
+            left = mid + side;
+            right = mid - side;
+        }
+
+        state->profile_phase += (float)state->profile_spec.target_sample_rate /
+                                (float)state->output_rate;
+        if (state->profile_phase >= 1.0f) {
+            state->profile_phase -= floorf(state->profile_phase);
+            state->held_left = left;
+            state->held_right = right;
+        }
+        left = state->held_left;
+        right = state->held_right;
+
+        if (state->profile_alpha < 1.0f) {
+            state->profile_filter_left_a += state->profile_alpha *
+                (left - state->profile_filter_left_a);
+            state->profile_filter_right_a += state->profile_alpha *
+                (right - state->profile_filter_right_a);
+            state->profile_filter_left_b += state->profile_alpha *
+                (state->profile_filter_left_a - state->profile_filter_left_b);
+            state->profile_filter_right_b += state->profile_alpha *
+                (state->profile_filter_right_a - state->profile_filter_right_b);
+            left = state->profile_filter_left_b;
+            right = state->profile_filter_right_b;
+        }
+
+        left = quantize_sample(state, left, state->profile_spec.bit_depth,
+                               state->profile_spec.dither);
+        if (state->profile_spec.mono != 0u) {
+            right = left;
+        } else {
+            right = quantize_sample(state, right, state->profile_spec.bit_depth,
+                                    state->profile_spec.dither);
+        }
+        left = limit_sample(left);
+        right = limit_sample(right);
+        stereo_output[(size_t)frame * 2u] = left;
+        stereo_output[(size_t)frame * 2u + 1u] = right;
+        if (fabsf(left) > peak) peak = fabsf(left);
+        if (fabsf(right) > peak) peak = fabsf(right);
+    }
+
+    for (frame = 0u; frame < state->max_voices; ++frame) {
+        if (state->voices[frame].active != 0u) ++active_count;
+    }
+    if (UINT64_MAX - state->rendered_frames < frame_count)
+        state->rendered_frames = UINT64_MAX;
+    else
+        state->rendered_frames += frame_count;
+    {
+        uint32_t write_index = atomic_load_explicit(&state->command_write,
+                                                    memory_order_acquire);
+        uint32_t read_index = atomic_load_explicit(&state->command_read,
+                                                   memory_order_acquire);
+        out_stats->rendered_frames = state->rendered_frames;
+        out_stats->active_voices = active_count;
+        out_stats->queued_commands = (uint32_t)(write_index - read_index);
+        out_stats->dropped_commands = atomic_load_explicit(&state->dropped_commands,
+                                                           memory_order_relaxed);
+        out_stats->peak = peak;
+        out_stats->stream_underruns = state->stream_underruns;
+    }
+    return HYR_AUDIO_OK;
 }
