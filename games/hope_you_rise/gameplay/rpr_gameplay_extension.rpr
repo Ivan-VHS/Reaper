@@ -1,0 +1,245 @@
+# HopeYouRise Gameplay RPR Pack v1.
+# Focused extension over the existing fighter and presentation contracts.
+# Native physics and the C17 match world remain authoritative.
+
+import "../fighter_core.rpr" as fighter
+import "../presentation.rpr" as presentation
+
+export make HY_RPR_PACK_SCHEMA := "hope-you-rise.gameplay-rpr-pack/v1"
+export make HY_RPR_PACK_TICK_RATE_HZ := 60
+export make HY_RPR_PACK_PLAYERS := 2
+export make HY_RPR_PACK_OFFLINE_ONLY := true
+export make HY_RPR_PACK_MAX_HISTORY := 32
+export make HY_RPR_PACK_MAX_ROUNDS := 5
+
+export craft hy_pack_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+export craft hy_pack_profile_valid(tick_rate_hz, players, offline_only, network_required) {
+    yield tick_rate_hz == HY_RPR_PACK_TICK_RATE_HZ and
+        players == HY_RPR_PACK_PLAYERS and offline_only == true and
+        network_required == false
+}
+
+# Input history item: [sequence, tick, direction_1_to_9, button_mask].
+export craft hy_pack_input_history_valid(events) {
+    when kind(events) != "list" or size(events) > HY_RPR_PACK_MAX_HISTORY { yield false }
+    vary previous_sequence := 0
+    vary previous_tick := 0
+    each event in events {
+        when kind(event) != "list" or size(event) != 4 or
+             not hy_pack_integer_between(event[0], 1, 9007199254740991) or
+             not hy_pack_integer_between(event[1], 0, 9007199254740991) or
+             not hy_pack_integer_between(event[2], 1, 9) or
+             not hy_pack_integer_between(event[3], 0, 63) or
+             event[0] <= previous_sequence or event[1] < previous_tick {
+            yield false
+        }
+        change previous_sequence := event[0]
+        change previous_tick := event[1]
+    }
+    yield true
+}
+
+export craft hy_pack_motion_matches(events, directions, button_mask, current_tick) {
+    when not hy_pack_input_history_valid(events) or
+         kind(directions) != "list" or size(directions) < 2 or size(directions) > 8 or
+         not hy_pack_integer_between(button_mask, 0, 63) or
+         not hy_pack_integer_between(current_tick, 0, 9007199254740991) or
+         size(events) < size(directions) {
+        yield false
+    }
+    make start_index := size(events) - size(directions)
+    vary index := 0
+    loop while index < size(directions) {
+        when events[start_index + index][2] != directions[index] { yield false }
+        when index == size(directions) - 1 and
+             events[start_index + index][3] != button_mask { yield false }
+        when index > 0 and
+             events[start_index + index][1] - events[start_index + index - 1][1] > 8 {
+            yield false
+        }
+        change index := index + 1
+    }
+    yield events[size(events) - 1][1] <= current_tick and
+        current_tick - events[size(events) - 1][1] <= 12
+}
+
+# Cancel route: [from_id, to_id, confirm_kind, open_frame, close_frame].
+export craft hy_pack_cancel_route_valid(route, move_ids) {
+    when kind(route) != "list" or size(route) != 5 or
+         kind(move_ids) != "list" or size(unique(move_ids)) != size(move_ids) {
+        yield false
+    }
+    when kind(route[0]) != "text" or kind(route[1]) != "text" or
+         route[0] == route[1] or
+         not contains(move_ids, route[0]) or not contains(move_ids, route[1]) or
+         not contains(["always", "on_hit", "on_block", "on_counter"], route[2]) {
+        yield false
+    }
+    yield hy_pack_integer_between(route[3], 1, 240) and
+        hy_pack_integer_between(route[4], route[3], 240)
+}
+
+export craft hy_pack_cancel_admissible(route, frame, contact_kind) {
+    when kind(route) != "list" or size(route) != 5 or
+         not hy_pack_integer_between(frame, 1, 240) or
+         frame < route[3] or frame > route[4] {
+        yield false
+    }
+    when route[2] == "always" { yield true }
+    when route[2] == "on_hit" { yield contact_kind == "clean" }
+    when route[2] == "on_block" { yield contact_kind == "blocked" }
+    when route[2] == "on_counter" { yield contact_kind == "counter" }
+    yield false
+}
+
+export craft hy_pack_combo_damage(base_damage, combo_hits, proration_permille) {
+    when not hy_pack_integer_between(base_damage, 0, 1000) or
+         not hy_pack_integer_between(combo_hits, 0, 100) or
+         not hy_pack_integer_between(proration_permille, 0, 1000) {
+        yield -1
+    }
+    make scale := fighter["hy_fighter_combo_scale_percent"](combo_hits)
+    yield (base_damage * scale * proration_permille) // 100000
+}
+
+# Round state: [round_index, p1_wins, p2_wins, timer_ticks, phase].
+export craft hy_pack_round_state_valid(state, rounds_to_win) {
+    when kind(state) != "list" or size(state) != 5 or
+         not hy_pack_integer_between(rounds_to_win, 1, HY_RPR_PACK_MAX_ROUNDS) or
+         not hy_pack_integer_between(state[0], 1, 99) or
+         not hy_pack_integer_between(state[1], 0, rounds_to_win) or
+         not hy_pack_integer_between(state[2], 0, rounds_to_win) or
+         not hy_pack_integer_between(state[3], 0, 5940) or
+         not contains(["fight", "intermission", "complete"], state[4]) {
+        yield false
+    }
+    when state[1] >= rounds_to_win or state[2] >= rounds_to_win {
+        yield state[4] == "complete"
+    }
+    yield state[4] != "complete"
+}
+
+export craft hy_pack_round_tick(state, rounds_to_win, paused) {
+    when not hy_pack_round_state_valid(state, rounds_to_win) or kind(paused) != "boolean" {
+        yield []
+    }
+    when paused or state[4] != "fight" or state[3] == 0 { yield state }
+    yield [state[0], state[1], state[2], state[3] - 1, state[4]]
+}
+
+export craft hy_pack_round_finish(state, rounds_to_win, winner) {
+    when not hy_pack_round_state_valid(state, rounds_to_win) or
+         state[4] != "fight" or
+         not contains(["p1", "p2", "draw"], winner) {
+        yield []
+    }
+    vary p1 := state[1]
+    vary p2 := state[2]
+    when winner == "p1" { change p1 := p1 + 1 }
+    when winner == "p2" { change p2 := p2 + 1 }
+    vary phase := "intermission"
+    when p1 >= rounds_to_win or p2 >= rounds_to_win { change phase := "complete" }
+    yield [state[0], p1, p2, 0, phase]
+}
+
+# Presentation clip: [id, frame_count, fps, looping, events].
+# Event: [frame, kind, semantic_key]. This metadata never creates hitboxes.
+export craft hy_pack_animation_clip_valid(clip) {
+    when kind(clip) != "list" or size(clip) != 5 or
+         kind(clip[0]) != "text" or size(clip[0]) == 0 or
+         not hy_pack_integer_between(clip[1], 1, 65536) or clip[2] != 60 or
+         kind(clip[3]) != "boolean" or kind(clip[4]) != "list" {
+        yield false
+    }
+    vary previous_frame := -1
+    each event in clip[4] {
+        when kind(event) != "list" or size(event) != 3 or
+             not hy_pack_integer_between(event[0], 0, clip[1] - 1) or
+             event[0] < previous_frame or
+             not contains(["footstep", "voice", "effect", "camera", "pose"], event[1]) or
+             kind(event[2]) != "text" or size(event[2]) == 0 {
+            yield false
+        }
+        change previous_frame := event[0]
+    }
+    yield true
+}
+
+# Replay record: [sequence, tick, kind, player, payload].
+export craft hy_pack_replay_stream_valid(header, records) {
+    when kind(header) != "list" or size(header) != 5 or
+         header[0] != "hope-you-rise.offline-replay/v1" or
+         not hy_pack_integer_between(header[1], 0, 4294967295) or
+         header[2] != 60 or header[3] != 2 or header[4] != true or
+         kind(records) != "list" or size(records) > 1000000 {
+        yield false
+    }
+    vary previous_sequence := 0
+    vary previous_tick := 0
+    each record in records {
+        when kind(record) != "list" or size(record) != 5 or
+             not hy_pack_integer_between(record[0], 1, 9007199254740991) or
+             not hy_pack_integer_between(record[1], 0, 9007199254740991) or
+             not contains(["input", "step", "round", "match_end"], record[2]) or
+             not hy_pack_integer_between(record[3], 0, 2) or
+             kind(record[4]) != "text" or
+             record[0] <= previous_sequence or record[1] < previous_tick {
+            yield false
+        }
+        change previous_sequence := record[0]
+        change previous_tick := record[1]
+    }
+    yield true
+}
+
+export craft hy_pack_camera_center(first_x, second_x, stage_left, stage_right, viewport_width) {
+    when kind(first_x) != "number" or kind(second_x) != "number" or
+         stage_left >= stage_right or viewport_width <= 0 or
+         viewport_width > stage_right - stage_left {
+        yield []
+    }
+    make half_view := viewport_width // 2
+    make lower := stage_left + half_view
+    make upper := stage_right - half_view
+    make center := (first_x + second_x) // 2
+    when center < lower { yield lower }
+    when center > upper { yield upper }
+    yield center
+}
+
+export craft hy_pack_runtime_due_ticks(elapsed_ns) {
+    when not hy_pack_integer_between(elapsed_ns, 0, 250000000) { yield -1 }
+    yield (elapsed_ns * 60) // 1000000000
+}
+
+export craft hy_pack_ai_choose(distance_q16, attack_range_q16, opponent_recovery,
+                               self_recovery, incoming_threat, style) {
+    when not hy_pack_integer_between(distance_q16, 0, 16777216) or
+         not hy_pack_integer_between(attack_range_q16, 0, 16777216) or
+         not hy_pack_integer_between(opponent_recovery, 0, 240) or
+         not hy_pack_integer_between(self_recovery, 0, 240) or
+         kind(incoming_threat) != "boolean" or
+         not contains(["aggressor", "duelist", "breaker"], style) {
+        yield "wait"
+    }
+    when self_recovery > 0 { yield "wait" }
+    when incoming_threat { yield "block" }
+    when opponent_recovery > 0 and distance_q16 <= attack_range_q16 { yield "attack_heavy" }
+    when distance_q16 > attack_range_q16 { yield "approach" }
+    when style == "breaker" { yield "block" }
+    when style == "aggressor" { yield "attack_heavy" }
+    yield "attack_light"
+}
+
+export craft hy_pack_contract_valid() {
+    yield hy_pack_profile_valid(60, 2, true, false) and
+        presentation["hy_presentation_valid"](1280, 720) and
+        fighter["hy_fighter_combo_scale_percent"](0) == 100 and
+        hy_pack_combo_damage(100, 1, 1000) == 80 and
+        hy_pack_runtime_due_ticks(16666667) == 1 and
+        hy_pack_ai_choose(100, 120, 0, 0, false, "duelist") == "attack_light"
+}
