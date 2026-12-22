@@ -43,11 +43,13 @@ These are tracked-blob extension counts, not counts of reviewed, compiled, migra
 2. **Central Reaper contract:** update `reaper_ecosystem/portfolio_v1.rpr` to list all ten projects, enforce the ten-row portfolio, add a read-only repository-presence query and retain each domain's maturity boundary.
 3. **Inventory snapshot:** refresh `reaper_ecosystem/source_inventory.v1.json` from the inspected recursive Git trees, add Kungen and update the snapshot date/totals.
 4. **Executable fixture:** update `examples/ecosystem_portfolio_smoke.rpr` to assert ten rows, exact totals and Kungen registration.
-5. **Review and verification:** inspect the complete diff, run the focused portfolio test and smoke fixture through the reference runtime, then require the repository CI workflow to report the resulting branch/PR checks. Do not merge the PR or weaken branch protection.
+5. **Thread reconstruction:** add `docs/ECOSYSTEM_RECONSTRUCTION_BACKLOG_V1.md` to consolidate durable requirements by repository and cross-repository initiative, with provenance limits and explicit ownership boundaries.
+6. **Review and verification:** inspect the complete diff, run the focused portfolio test and smoke fixture through the reference runtime, then require the repository CI workflow to report the resulting branch/PR checks. Do not merge the PR or weaken branch protection.
 
 ## Acceptance criteria
 
 - All ten known repositories appear exactly once in the central Reaper portfolio and JSON inventory.
+- The reconstruction backlog separates retained conversation intent from verified implementation and names the owner of every workstream.
 - Portfolio and inventory totals agree: 17,219 tracked blobs, 8,307 recognized source files and 3,125 Reaper `.rpr` files.
 - Each inventory row's language counts sum to its recognized-source count; the Reaper language count equals the row's Reaper-file count.
 - Kungen's maturity remains `contract-only`; its karate-domain ownership and editorial/safety boundaries are retained.
