@@ -659,7 +659,10 @@ static void process_profile(HyrAudio *audio, float left, float right, float *out
     if (target_gain < audio->limiter_gain) {
         audio->limiter_gain = target_gain;
     } else {
-        float release_step = 20.0f / (float)audio->sample_rate_hz;
+        uint32_t process_rate = audio->profile.virtual_rate_hz;
+        float release_step;
+        if (process_rate > audio->sample_rate_hz) process_rate = audio->sample_rate_hz;
+        release_step = 20.0f / (float)process_rate;
         if (release_step > 1.0f) release_step = 1.0f;
         audio->limiter_gain += (target_gain - audio->limiter_gain) * release_step;
         if (audio->limiter_gain > target_gain) audio->limiter_gain = target_gain;
