@@ -96,13 +96,13 @@
         },
         {
           "name": "Language Server",
-          "path": "lsp",
+          "path": "src",
           "detail": "Диагностика, навигация и действия редактора. Следующий шаг: Гарантировать одинаковые diagnostic IDs и source spans с CLI/Studio.",
           "status": "partial"
         },
         {
           "name": "Debug Adapter",
-          "path": "dap",
+          "path": "src",
           "detail": "Пошаговая отладка и инспекция исполнения. Следующий шаг: Связать breakpoint/stack/variables с runtime events и покрыть протоколные сценарии.",
           "status": "partial"
         },
