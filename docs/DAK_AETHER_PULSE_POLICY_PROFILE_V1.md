@@ -7,7 +7,7 @@
 
 ## Purpose
 
-AETHER-PULSE uses Reaper only for deterministic policy over already-normalized, non-identifying operating-system performance aggregates. Duck owns the OS product, privileged capabilities, service lifecycle and all Duck-specific policy files. Reaper owns the language, compiler and runtime implementation.
+AETHER-PULSE uses Reaper only for deterministic policy over already-normalized, non-identifying operating-system performance aggregates. DAK owns the OS product, privileged capabilities, service lifecycle and all DAK-specific policy files. Reaper owns the language, compiler and runtime implementation.
 
 This profile does not move Duck-owned source into the Reaper repository and does not make AETHER-PULSE a generic Reaper subsystem.
 
@@ -28,7 +28,7 @@ The policy has no I/O, hardware, timer, network, process-inspection, scheduler, 
 
 No new `stream`, `flow`, sensor, system-service, kernel-hook or driver syntax is proposed. No new ambient capability is added to the Semantic Core. The profile does not use raw TSC/CNTVCT readings, Wi-Fi CSI, microphone/audio, magnetometer, clipboard, screen contents or process command lines.
 
-A Reaper policy result is a deterministic decision value, not an authorization token. Duck's native host boundary must independently validate caller identity, current capability generation, process ownership, user settings and bounds before any action.
+A Reaper policy result is a deterministic decision value, not an authorization token. DAK's native host boundary must independently validate caller identity, current capability generation, process ownership, user settings and bounds before any action.
 
 ## Compiler and maturity boundary
 

@@ -10,7 +10,7 @@
 
 This document defines what Reaper must provide to support Duck as a first-class systems-programming target. Duck remains the owner of operating-system behavior, kernel ABI, syscalls, services, device policy and boot lifecycle. Reaper remains the owner of language semantics, compiler, runtime, standard library, target descriptions and developer tooling.
 
-The relationship is deliberately one-way at the dependency level. Reaper must be useful as a general-purpose hosted and embedded language without Duck. Duck consumes a pinned Reaper SDK/toolchain and a versioned target profile; Reaper does not import DAK internals or require a DAK checkout to compile ordinary programs.
+The relationship is deliberately one-way at the dependency level. Reaper must be useful as a general-purpose hosted and embedded language without Duck. DAK consumes a pinned Reaper SDK/toolchain and a versioned target profile; Reaper does not import DAK internals or require a DAK checkout to compile ordinary programs.
 
 ## 2. Verified starting point
 
@@ -18,7 +18,7 @@ The Reaper main branch inspected on 24 November 2026 is 9cfb9f496e3f005ca65e15df
 
 The current language path is .rpr source → lexer/parser → Python reference runtime → CLI/Studio/LSP/DAP. The repository also contains Canonical IR, a bytecode VM, a conservative type checker, module/resource handling, an experimental scalar C17 AOT subset and a separate partial C17 frontend/IR/lowering path. The scalar AOT track emits C17 and uses a host C compiler; it is not a complete native object backend. The Python runtime remains authoritative for broad current semantics. Self-hosted lexer/parser examples cover a subset and do not establish a self-hosted compiler.
 
-These facts determine the migration order. Duck kernel contracts currently written in .rpr can be checked and executed on the reference runtime, but that is not the same as native kernel execution. Reaper must not advertise freestanding readiness until the exact compiler, ABI, linker and emulator gates below are passed.
+These facts determine the migration order. DAK kernel contracts currently written in .rpr can be checked and executed on the reference runtime, but that is not the same as native kernel execution. Reaper must not advertise freestanding readiness until the exact compiler, ABI, linker and emulator gates below are passed.
 
 ## 3. Reaper-side ownership
 
@@ -34,7 +34,7 @@ Reaper owns:
 - LSP/DAP/Studio integration for target-aware diagnostics and debugging;
 - toolchain lock, compiler provenance, reproducible build and self-host bootstrap.
 
-Duck owns boot protocol, kernel ABI, syscall numbering, process semantics, capabilities actually granted by the OS, VFS, device enumeration, driver loading, service manager, package policy and native user experience. A Reaper effect declaration does not grant a permission; the kernel capability broker remains authoritative.
+DAK owns boot protocol, kernel ABI, syscall numbering, process semantics, capabilities actually granted by the OS, VFS, device enumeration, driver loading, service manager, package policy and native user experience. A Reaper effect declaration does not grant a permission; the kernel capability broker remains authoritative.
 
 ## 4. Language edition and source compatibility
 
@@ -67,7 +67,7 @@ The required pipeline is:
 7. MIR/CFG with explicit control flow, drops, memory operations and atomics.
 8. Canonical IR verification independent of backend.
 9. Optimization passes with documented preconditions and postconditions.
-10. Target lowering for the selected Duck profile.
+10. Target lowering for the selected DAK profile.
 11. Object emission, relocation records and debug/source metadata.
 12. Linker integration with target linker script and startup objects.
 13. Artifact validation and deterministic build report.
@@ -78,7 +78,7 @@ The current stack-oriented Canonical IR and VM are useful migration foundations.
 
 ## 7. Native backend and object pipeline
 
-C17 generation remains a useful transitional host backend. It does not satisfy the Duck kernel target by itself. The next milestones are typed scalar parity, data structures, bounded collections, explicit error handling, module interfaces, target-aware layout, debug metadata and reproducible native host compilation.
+C17 generation remains a useful transitional host backend. It does not satisfy the DAK kernel target by itself. The next milestones are typed scalar parity, data structures, bounded collections, explicit error handling, module interfaces, target-aware layout, debug metadata and reproducible native host compilation.
 
 The native target pipeline must eventually produce a documented object format accepted by a pinned linker. The compiler or linker adapter must support section layout, symbols, relocations, alignment, entry symbols, debug information, stack metadata and target-specific calling conventions. A direct object writer is acceptable only after format conformance tests; a pinned external assembler/linker is acceptable as a temporary bridge if its version, arguments, inputs and outputs are verified.
 
@@ -94,7 +94,7 @@ A machine profile does not grant access to hardware. It only determines how code
 
 ## 9. ABI and module descriptors
 
-Reaper must distinguish generic native module ABI from Duck-specific driver ABI (legacy DAK namespace). Duck defines kernel ABI, syscall ABI and driver ABI. The Reaper compiler consumes those specifications and emits compatible modules.
+Reaper must distinguish generic native module ABI from DAK-specific driver ABI (legacy DAK namespace). Duck defines kernel ABI, syscall ABI and driver ABI. The Reaper compiler consumes those specifications and emits compatible modules.
 
 A module descriptor should bind:
 - module identity and semantic version;
@@ -145,7 +145,7 @@ The self-hosting lexer/parser samples are milestones, not proof of full compiler
 
 Reaper owns the canonical language corpus, parser fixtures, type/effect/ownership tests, IR verifier tests, VM/native parity tests, native target ABI fixtures, object/linker tests, self-hosting checks and toolchain provenance.
 
-Duck owns OS system tests, boot/driver/service tests and its application contracts. Duck CI checks every system .rpr file with the pinned Reaper toolchain, runs the kernel-policy contract suite on the reference runtime and VM, and adds native/emulator jobs only after the backend and target profile support them.
+DAK owns OS system tests, boot/driver/service tests and its application contracts. Duck CI checks every system .rpr file with the pinned Reaper toolchain, runs the kernel-policy contract suite on the reference runtime and VM, and adds native/emulator jobs only after the backend and target profile support them.
 
 Required cross-project evidence includes exact submodule commit, Reaper edition, IR version, target profile, ABI versions, compiler digest, test results and generated artifact hashes. A change to public language semantics, IR, ABI or module format must trigger appropriate tests on both repositories.
 
@@ -181,9 +181,9 @@ Deprecated runtime APIs remain available during a measured transition window. Re
 
 ## 17. Independence requirements
 
-Duck may contribute system use cases and request compiler features, but Reaper's public language design remains general. The compiler must not embed Duck-specific policy into generic type rules. Duck-specific intrinsics are delivered by the selected target profile and SDK package. Other targets can supply different providers under the same language-level effect contract.
+DAK may contribute system use cases and request compiler features, but Reaper's public language design remains general. The compiler must not embed DAK-specific policy into generic type rules. DAK-specific intrinsics are delivered by the selected target profile and SDK package. Other targets can supply different providers under the same language-level effect contract.
 
-Reaper CI remains runnable without the DAK repository source. Duck's build uses a pinned Reaper release and does not depend on Reaper's working directory, developer environment or mutable branch. No source is copied between the two repositories where a versioned API or package can serve as the boundary.
+Reaper CI remains runnable without the DAK repository source. DAK's build uses a pinned Reaper release and does not depend on Reaper's working directory, developer environment or mutable branch. No source is copied between the two repositories where a versioned API or package can serve as the boundary.
 
 ## 18. Implementation checklist
 
@@ -205,6 +205,6 @@ Reaper CI remains runnable without the DAK repository source. Duck's build uses 
 
 ## 19. Explicit non-goals
 
-This target profile does not claim that the current compiler emits a bootable Duck kernel; does not make every Reaper program privileged; does not require Duck for hosted Reaper programs; does not treat C17 emission as full native codegen; does not turn a capability declaration into a grant; does not equate a module descriptor with a loaded driver; and does not remove all C/assembly/JavaScript/HTML/CSS where those are the narrowest platform-specific or presentation boundaries.
+This target profile does not claim that the current compiler emits a bootable DAK kernel; does not make every Reaper program privileged; does not require Duck for hosted Reaper programs; does not treat C17 emission as full native codegen; does not turn a capability declaration into a grant; does not equate a module descriptor with a loaded driver; and does not remove all C/assembly/JavaScript/HTML/CSS where those are the narrowest platform-specific or presentation boundaries.
 
 The target is achieved by a sequence of independently verifiable engineering gates, not by changing a project description or replacing file extensions.

@@ -3,7 +3,7 @@
 **Contract:** `reaper.dak-system-profile/v1`  
 **Status:** proposed system-language profile; grammar and compiler support are not yet shipped  
 **Owner:** Reaper  
-**Target:** Duck kernel policy, system services, process contracts, security, storage, networking, graphics, audio admission and application orchestration  
+**Target:** DAK kernel policy, system services, process contracts, security, storage, networking, graphics, audio admission and application orchestration  
 **Compatibility:** extends the direction of Semantic Core v1 without silently changing it
 
 ## 1. Purpose and authority
@@ -280,12 +280,12 @@ The default policy is strict rejection of unsupported constructs. No silent fall
 
 ## 14. Current status
 
-This document specifies the Duck-oriented Reaper profile. It does not claim that the complete type/effect system, ownership analysis, target ABI or privileged Duck runtime is currently implemented. Existing Reaper policy contracts remain reference decisions until native enforcement exists.
+This document specifies the DAK-oriented Reaper profile. It does not claim that the complete type/effect system, ownership analysis, target ABI or privileged Duck runtime is currently implemented. Existing Reaper policy contracts remain reference decisions until native enforcement exists.
 
 
 
 
-## 15. Proposed Duck profile grammar
+## 15. Proposed DAK profile grammar
 
 This grammar is an extension proposal, not part of the currently accepted Reaper grammar or Semantic Core v1. It must receive a separate grammar/profile version before implementation.
 
@@ -362,7 +362,7 @@ The bootstrap chain must be explicit:
 2. native Pytyliki bootstrap target;
 3. Reaper frontend and verifier for the supported source subset;
 4. verified Reaper IR and native backend;
-5. reproducible Duck kernel/service artifacts;
+5. reproducible DAK kernel/service artifacts;
 6. image assembly, digest/provenance recording and QEMU boot verification.
 
 Self-hosting is a later evidence milestone, not a synonym for a source compiler written in Reaper. It requires a reproducible stage-0/stage-1 comparison and semantic conformance across the bootstrap boundary.

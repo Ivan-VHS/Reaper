@@ -25,7 +25,7 @@ The operating principle is **domain monopoly with federated cooperation**:
 There are three different authorities; they must not be collapsed into one:
 
 1. **Reaper owns this cross-project policy** and the general Reaper language/router semantics. It arbitrates routing and policy conflicts but does not own peer product domains.
-2. **Each domain repository owns its own product semantics and implementation.** Reaper cannot redefine Kaskad mathematics, Duck OS kernel behavior, Kungen curriculum, or any other peer domain.
+2. **Each domain repository owns its own product semantics and implementation.** Reaper cannot redefine Kaskad mathematics, DAK kernel behavior, Kungen curriculum, or any other peer domain.
 3. **Ynifed owns YNI federation-manifest semantics and the declared repository-edge ledger.** YNI describes explicit relationships; it does not execute peer code, merge source trees or perform GitHub writes.
 
 SAM owns automated fleet merge execution as a separate, narrow operational authority. That does not make SAM the owner of every repository's release or CI policy.
@@ -94,7 +94,7 @@ A root directory is justified only by a real local owner, local content and a lo
 - `federation/`: local producer/consumer contracts and local manifest fixtures only; the canonical graph and YNI semantics belong to Ynifed.
 - `integrations/`: thin adapters owned by the receiving repository; never a second implementation of the producer.
 - `automation/`: repository-local domain automation; fleet GitHub merge automation belongs to SAM.
-- `mora/`: only adapters or panels for the canonical Duck OS/MORA desktop; no competing shell, compositor or desktop-session source.
+- `mora/`: only adapters or panels for the canonical DAK/MORA desktop; no competing shell, compositor or desktop-session source.
 - `schemas/`: schemas for contracts owned locally, plus clearly pinned consumer fixtures; no shadow canonical schema.
 - `math/`: local mathematics only; Kaskad owns the K3 research system and its claims.
 - `design-system/`: local product identity and components, not a copied global design system unless a named versioned contract exists.
@@ -113,7 +113,7 @@ The policy coordinator does not become a universal runtime, plugin host, shared 
 | [Pytyliki](https://github.com/Ivan-VHS/Pytyliki) | Bounded native systems mechanisms, processor/ISA/SIMD facts, memory/ABI primitives and reproducible host measurements | Driver inventory/package verdicts, OS kernel policy, audio-domain DSP, general language semantics |
 | [OPlague](https://github.com/Ivan-VHS/OPlague) | Read-only device inventory, hardware-ID evidence, driver-package/signature metadata, OPL/OPLAG inspection workflows | Installing/loading/modifying drivers, firmware changes, general CPU benchmarking, kernel ownership |
 | [VentuSample](https://github.com/Ivan-VHS/VentuSample) | All audio-domain implementation: sample generation/chopping, DSP, sequencing, arrangement, audio routing, offline render and sample-pack contracts | General-purpose compiler, generic hardware inventory, OS kernel or cross-repository merge control |
-| [Duck OS repository](https://github.com/Ivan-VHS/DAK) | Duck OS boot/kernel/platform services, native OS contracts, device lifecycle, and the canonical MORA desktop/session shell | General-purpose language semantics, generic benchmark engine, driver-package inspection, audio product modules |
+| [DAK repository](https://github.com/Ivan-VHS/DAK) | DAK boot/kernel/platform services, native OS contracts, device lifecycle, and the canonical MORA desktop/session shell | General-purpose language semantics, generic benchmark engine, driver-package inspection, audio product modules |
 | [Kaskad](https://github.com/Ivan-VHS/Kaskad) | K3 mathematical definitions, notation, axioms, claims, proof records, counterexamples and scientific conclusions | General-purpose proof compiler, OS/runtime, generic developer tooling as the research source of truth |
 | [MEMENTO](https://github.com/Ivan-VHS/MEMENTO) | RIFT task/memo/alert contracts, attention-workspace lifecycle, deterministic projections, local persistence, recovery and undo | Inter-repository topology, fleet merge operations, general engineering-decision archive |
 | [Ynifed](https://github.com/Ivan-VHS/Ynifed) | YNI manifest grammar/validation, repository identities and directed-edge declarations, typed federation contracts, read-only reachability traces, and ecosystem engineering-decision records | Peer source trees, peer domain implementations, network/GitHub mutation, general-purpose language runtime, task/reminder lifecycle |
@@ -124,13 +124,13 @@ The policy coordinator does not become a universal runtime, plugin host, shared 
 
 When two repositories appear to own the same concept, the following boundaries apply:
 
-- **Processor capability and benchmark evidence:** Pytyliki. **Device/driver package facts:** OPlague. **Kernel/device lifecycle:** Duck OS.
+- **Processor capability and benchmark evidence:** Pytyliki. **Device/driver package facts:** OPlague. **Kernel/device lifecycle:** DAK.
 - **General-purpose language semantics:** Reaper. **Specialist language/domain rules:** the repository listed as their owner in this table. Reaper may provide syntax/runtime support without owning the domain meaning.
 - **Audio, DSP, sample and arrangement behavior:** VentuSample only. Other repositories must not grow parallel audio modules.
 - **K3 mathematics and the truth status of claims:** Kaskad. Compiler output and finite computation are supporting evidence, not proof.
 - **Operational tasks, memos and alerts:** MEMENTO. **Architecture/federation decisions and repository-edge history:** Ynifed.
 - **Cross-repository routing policy:** Reaper. **YNI edge manifest:** Ynifed. **GitHub fleet auto-merge side effects:** SAM.
-- **MORA shell/session/compositor:** Duck OS. Other projects may contribute an adapter or panel, not a second desktop shell.
+- **MORA shell/session/compositor:** DAK. Other projects may contribute an adapter or panel, not a second desktop shell.
 - **Karate doctrine and methods:** Kungen. Other projects may help publish materials, but may not become a second curriculum or technical authority.
 
 If an ownership row must change, update this standard and registry in the same reviewed change as the producer/consumer contract and affected local boundary documents. No ownership transfer is implied by code appearing in another repository.
@@ -141,8 +141,8 @@ The registry contains the initial allowed lanes. The lanes are intentionally spa
 
 - Reaper supplies language/runtime, work-routing policy and shared typed orchestration/capability-admission contracts; it does not absorb peer product code or implement peer domain engines.
 - VentuSample may provide the versioned `RPR-FED-005 / ventusample.audio` backend contract to Reaper for bounded offline audio workflows. Reaper owns orchestration/admission; VentuSample alone owns audio algorithms, DSP graphs, rendering, presets and audio state. The binding is specified with a narrow existing-tested path, not evidence of full runtime parity. The Reaper Content Foundry renderer is not an alternate route and remains removed.
-- Pytyliki may supply bounded native primitives to Duck OS and, after parity evidence, to VentuSample or OPlague through explicit interfaces.
-- OPlague may supply read-only device/package evidence to Duck OS; it never controls device lifecycle.
+- Pytyliki may supply bounded native primitives to DAK and, after parity evidence, to VentuSample or OPlague through explicit interfaces.
+- OPlague may supply read-only device/package evidence to DAK; it never controls device lifecycle.
 - Kaskad may use Reaper workflow support and separately attributable finite-computation evidence; neither becomes a mathematical source of truth.
 - MEMENTO may run its documented Reaper reference examples; RIFT remains MEMENTO-owned.
 - Ynifed records and validates declared relationships but does not execute those relationships.
