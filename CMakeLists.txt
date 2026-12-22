@@ -6,6 +6,16 @@ set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
+# Define before any test target uses it; CMake functions are not hoisted.
+function(reaper_enable_native_test_assertions target)
+    # Keep assert-based checks active in Windows Release and all other configurations.
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(${target} PRIVATE -UNDEBUG)
+    endif()
+endfunction()
+
 # SHA-256 and repository content identity are independent C17 leaf modules.
 add_library(reaper_sha256 STATIC src/sha256.c)
 target_include_directories(reaper_sha256 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -662,14 +672,6 @@ if(REAPER_BUILD_TESTS)
     "-DREAPER_VLA_POLICY_OBJECT=${CMAKE_CURRENT_BINARY_DIR}/c17-vla-policy-probe.o"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_c17_vla_policy.cmake")
  endif()
- function(reaper_enable_native_test_assertions target)
-  # Keep assert-based checks active in Windows Release and all other configurations.
-  if(MSVC)
-   target_compile_options(${target} PRIVATE /UNDEBUG)
-  else()
-   target_compile_options(${target} PRIVATE -UNDEBUG)
-  endif()
- endfunction()
  add_executable(reaper-compiler-runtime-tests tests/test_compiler_runtime.c)
  target_link_libraries(reaper-compiler-runtime-tests PRIVATE reaper_compiler_runtime)
  reaper_enable_native_test_assertions(reaper-compiler-runtime-tests)
