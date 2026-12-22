@@ -1,8 +1,10 @@
-# HopeYouRise / HYR engine integration v1
+> Historical v1 design baseline. The current runtime contract is [HYR Engine v2](HYR_ENGINE_V2.md); use that document for the current API and supported capabilities.
+
+# HopeYouRise / HYR engine integration v1 — historical
 
 ## Product decision
 
-HopeYouRise is the game product. HYR is its standalone engine runtime. Reaper and Duck are consumers/providers around the engine, not owners of the HYR simulation core.
+HopeYouRise is the game product. HYR is its standalone engine runtime. Reaper and DAK are consumers/providers around the engine, not owners of the HYR simulation core.
 
 ## Responsibility map
 
@@ -11,13 +13,13 @@ HopeYouRise is the game product. HYR is its standalone engine runtime. Reaper an
 | World, entity lifecycle, fixed tick, AABB pair query, software rendering | HYR | Standalone C17 library API |
 | Combat decisions, attack/cancel windows, contact adjudication and AI policy | Reaper | C17 policy library and `.rpr` contracts |
 | Sprite atlas/clip timing, animation events and presentation policy | Reaper + HYR renderer | Bounded atlas/presentation adapter |
-| Device input, monotonic clock, window/surface lifecycle, presentation and session rights | Duck host services | Versioned user-space host ABI |
-| Privileged device access, process lifecycle and memory isolation | Duck kernel, as native services mature | Kernel-owned capability and process services |
+| Device input, monotonic clock, window/surface lifecycle, presentation and session rights | DAK host services | Versioned user-space host ABI |
+| Privileged device access, process lifecycle and memory isolation | DAK kernel, as native services mature | Kernel-owned capability and process services |
 
 ## Frame pipeline
 
 ```text
-Duck host clock + input provider
+DAK host clock + input provider
             |
             v
 ordered / generation-bound input batch
@@ -35,7 +37,7 @@ Reaper combat resolution against trusted contact evidence
 HYR software render or a qualified future renderer
             |
             v
-Duck-owned surface presentation
+DAK-owned surface presentation
 ```
 
 The simulation must not acquire keyboard/controller state, open files, allocate operating-system objects, create windows or make network requests. Those operations belong to explicit host adapters.
@@ -45,8 +47,8 @@ The simulation must not acquire keyboard/controller state, open files, allocate 
 - HYR is independently buildable through its own CMake project and has a native C17 static-library target.
 - Reaper composes HYR with independently tested combat and sprite-presentation libraries and ships `.rpr` policy modules.
 - The canonical state hash is a replay divergence diagnostic. It is not a cryptographic attestation or anti-cheat proof.
-- Duck's adapter is a host-side contract; concrete input, window and present providers remain separate work.
-- Engine source remains a user-space dependency. It is not copied into or loaded by the Duck kernel.
+- DAK's adapter is a host-side contract; concrete input, window and present providers remain separate work.
+- Engine source remains a user-space dependency. It is not copied into or loaded by the DAK kernel.
 
 ## Maturity
 
@@ -58,6 +60,6 @@ The simulation must not acquire keyboard/controller state, open files, allocate 
 | Canonical world-state hash | Implemented |
 | Combat decision/contact policy | Implemented as Reaper native policy; trusted physics evidence remains a host obligation |
 | Sprite clip/presentation policy | Implemented as Reaper native policy; pixel decoding/provider remains separate |
-| Duck input/window/present bridge | Host contract and adapter only |
+| DAK input/window/present bridge | Host contract and adapter only |
 | Native GPU, audio, scene/save, asset manager, editor, online PvP/rollback | Not yet implemented |
 

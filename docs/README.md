@@ -207,7 +207,9 @@ The Python reference runtime is the current behavioral baseline. Canonical IR an
 
 ## Game runtime
 
-- [HYR Engine v1](HYR_ENGINE_V1.md) — standalone C17 runtime, fixed-step simulation, deterministic state hash and ownership boundaries.
+- [HYR Engine v3](HYR_ENGINE_V3.md) — shared draw list, AABB physics solver, PCM mixer, scene save/edit model, rollback input timeline, SDL2 accelerated 2D host and optional PNG/JPEG/WebP codecs.
+- [HYR Engine v2](HYR_ENGINE_V2.md) — historical texture registry, BMP import and textured software-rendering increment.
+- [HYR Engine v1](HYR_ENGINE_V1.md) — historical baseline for the original fixed-step world and rectangle renderer.
 - [HopeYouRise / Reaper integration v1](HOPE_YOU_RISE_REAPER_INTEGRATION_V1.md) — combat, sprite-presentation and platform responsibility map.
 
 - [HYR ecosystem adapters v1](HYR_ECOSYSTEM_ADAPTERS_V1.md) — integration boundaries for Duck, Pytyliki, OPlague, Kaskad, MEMENTO, Ynifed, VentuSample and SAM.

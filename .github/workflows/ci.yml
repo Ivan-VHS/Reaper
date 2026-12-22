@@ -242,15 +242,20 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+      - name: Install HYR platform providers and image codecs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-dev libpng-dev libjpeg-dev libwebp-dev
       - name: Configure HYR and Reaper native policy tests
-        run: cmake -S . -B build-hyr -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON
+        run: cmake -S . -B build-hyr -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON -DHYR_ENABLE_SDL2_HOST=ON -DHYR_ENABLE_IMAGE_CODECS=ON
       - name: Build the standalone engine and integration libraries
         run: >
           cmake --build build-hyr --parallel 2 --target
-          hyr hyr-tests
+          hyr hyr-tests hyr-texture-tests hyr-services-tests
+          hyr-sdl hyr-codecs-tests
           reaper_hope_you_rise_combat reaper_hope_you_rise_presentation
           reaper-hyr-combat-tests reaper-hyr-presentation-tests
       - name: Run HYR and HopeYouRise native tests
         run: >
           ctest --test-dir build-hyr --output-on-failure
-          -R '^(hyr-core|hope-you-rise-combat-policy|hope-you-rise-sprite-presentation)$'
+          -R '^(hyr-core|hyr-texture-pipeline|hyr-services|hyr-codecs|hope-you-rise-combat-policy|hope-you-rise-sprite-presentation)$'
