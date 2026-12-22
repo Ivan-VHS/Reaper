@@ -8,7 +8,7 @@
     "library": "hyr"
   },
   "policy_owner": "reaper",
-  "host_owner": "duck",
+  "host_owner": "DAK",
   "runtime_boundary": "unprivileged-user-space",
   "tick_rate_hz": {
     "default": 60,
@@ -31,13 +31,19 @@
       "id": "presentation-policy",
       "owner": "reaper",
       "path": "presentation_policy.rpr"
+    },
+    {
+      "id": "audio-runtime",
+      "owner": "hyr",
+      "path": "../../hyr"
     }
   ],
   "capabilities_required": [
     "game.input.read",
     "game.simulation.advance",
     "graphics.surface.acquire",
-    "graphics.surface.present"
+    "graphics.surface.present",
+    "audio.output.f32_stereo"
   ],
   "kernel_loading": false,
   "automatic_execution": false

@@ -2,7 +2,7 @@
   "schema": "reaper.application.foundation.v1",
   "id": "reaper.hope_you_rise",
   "name": "HopeYouRise",
-  "purpose": "Deterministic real-time combat simulation with bounded CPU sprite and frame-animation presentation.",
+  "purpose": "Deterministic real-time combat simulation with bounded CPU sprite and frame-animation presentation. The HYR runtime also provides bounded real-time game-audio mixing and platform-style DSP profiles.",
   "source_language": "Reaper",
   "source_format": ".rpr",
   "source_files": [
@@ -19,7 +19,9 @@
     "bounded opponent behavior decisions and short-term action memory",
     "deterministic combat event stream",
     "bounded ARGB8888 sprite-atlas rendering with nearest-neighbour sampling",
-    "deterministic tick-driven animation clips and atomic frame-event delivery"
+    "deterministic tick-driven animation clips and atomic frame-event delivery",
+    "32-slot F32 stereo game-audio mixer with four buses and bounded real-time command admission",
+    "decoded PCM resampling, per-voice low-pass/saturation/bit-depth effects and platform output profiles"
   ],
   "native_implementation": {
     "language": "C17",
@@ -40,7 +42,8 @@
     "full animation graph, skeletal deformation and authored motion capture",
     "asset decoding, package streaming and resource residency",
     "persistent combat replay and versioned snapshots",
-    "native Reaper source conformance and cross-target numeric qualification"
+    "native Reaper source conformance and cross-target numeric qualification",
+    "platform-qualified DAK PCM provider, loopback, xrun/underrun and latency qualification"
   ],
   "presentation_implementation": {
     "language": "C17",
@@ -52,5 +55,13 @@
     ],
     "sampling": "nearest-neighbour",
     "ownership": "caller-owned atlas, animation and destination buffers"
+  },
+  "native_audio_implementation": {
+    "language": "C17",
+    "header": "../../hyr/include/hyr/audio.h",
+    "source": "../../hyr/src/audio.c",
+    "test": "../../hyr/tests/test_audio.c",
+    "output_format": "interleaved-f32-stereo",
+    "real_time_contract": "single-producer-single-consumer; no callback allocation or locks"
   }
 }
