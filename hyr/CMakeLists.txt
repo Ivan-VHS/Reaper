@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-    project(HopeYouRise VERSION 0.2.0 LANGUAGES C)
+    project(HopeYouRise VERSION 0.3.0 LANGUAGES C)
     include(CTest)
     set(HYR_ENABLE_TESTS ${BUILD_TESTING})
 else()
@@ -21,6 +21,17 @@ else()
     target_compile_options(hyr PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+# Optional game-audio runtime. It is separate from the deterministic world tick
+# and never acquires a physical audio device or calls host services.
+add_library(hyr_audio STATIC src/audio.c)
+target_include_directories(hyr_audio PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(hyr_audio PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(hyr_audio PRIVATE /W4 /sdl)
+else()
+    target_compile_options(hyr_audio PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 if(HYR_ENABLE_TESTS)
     add_executable(hyr-tests tests/test_hyr.c)
     target_link_libraries(hyr-tests PRIVATE hyr)
@@ -30,4 +41,18 @@ if(HYR_ENABLE_TESTS)
         target_compile_options(hyr-tests PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
     endif()
     add_test(NAME hyr-core COMMAND hyr-tests)
+
+    add_executable(hyr-audio-tests tests/test_audio.c)
+    target_link_libraries(hyr-audio-tests PRIVATE hyr_audio)
+    if(MSVC)
+        target_compile_options(hyr-audio-tests PRIVATE /W4 /UNDEBUG)
+    else()
+        target_compile_options(hyr-audio-tests PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+    endif()
+    add_test(NAME hyr-audio COMMAND hyr-audio-tests)
 endif()
+
+include(GNUInstallDirs)
+install(TARGETS hyr hyr_audio ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(FILES include/hyr/hyr.h include/hyr/audio.h
+        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/hyr)
