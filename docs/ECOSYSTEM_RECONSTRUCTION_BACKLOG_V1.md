@@ -11,6 +11,13 @@ This backlog is reconstructed from the conversation context and durable project 
 
 The repository contents and CI results remain the source of truth for implementation status. A request, design note, roadmap or Reaper contract is not evidence that a native backend, product workflow or runtime is complete.
 
+## Historical repository names not in the current connected portfolio
+
+A GitHub owner search during this reconstruction returned the ten repositories listed above. Older context also mentioned **SAMBU, ToolNG, ReaperCripple, Kloz, CO, SaintSI, Klipot, NUN, NUNLauncher, Fragile-Baby, Luci, Hellduck, BlopScore, 9circ and Jungelist-Massive**. These names are not present in the current connected owner-repository result and are therefore not included in today's inventory or modified by this change. Their current status (renamed, archived, private, transferred or unavailable) is unresolved; do not recreate or migrate them from memory alone.
+
+Other named initiatives such as **CineForge, DuckStory, UTKA, Modniy, BAV and Weelzevul** are preserved as product/initiative context, not assumed to be independent GitHub repositories. Weelzevul-era security work is grouped under the requested BAV consolidation for future auditing.
+
+
 ## Global invariants
 
 1. The operating-system project is named **DAK**. The programming language is named **Reaper**. Keep those spellings exact in product copy, source identifiers, documentation and UI.
