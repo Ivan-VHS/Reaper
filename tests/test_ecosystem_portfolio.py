@@ -18,10 +18,32 @@ class EcosystemPortfolioTests(unittest.TestCase):
             (ROOT / "reaper_ecosystem" / "source_inventory.v1.json").read_text(encoding="utf-8")
         )
         rows = inventory["repositories"]
-        self.assertEqual(len(rows), 9)
-        self.assertEqual(sum(row["tracked_files"] for row in rows), 8960)
-        self.assertEqual(sum(row["source_files"] for row in rows), 4134)
-        self.assertEqual(sum(row["reaper_files"] for row in rows), 1098)
+        self.assertEqual(len(rows), 10)
+        self.assertEqual(inventory["totals"]["tracked_files"], 17219)
+        self.assertEqual(inventory["totals"]["recognized_source_files"], 8307)
+        self.assertEqual(inventory["totals"]["reaper_source_files"], 3125)
+        self.assertEqual(sum(row["tracked_files"] for row in rows), 17219)
+        self.assertEqual(sum(row["source_files"] for row in rows), 8307)
+        self.assertEqual(sum(row["reaper_files"] for row in rows), 3125)
+
+        kungen = next(row for row in rows if row["repository"] == "Ivan-VHS/Kungen")
+        self.assertEqual(
+            kungen,
+            {
+                "repository": "Ivan-VHS/Kungen",
+                "tracked_files": 534,
+                "source_files": 102,
+                "reaper_files": 73,
+                "non_reaper_source_files": 29,
+                "languages": {
+                    "Shell": 3,
+                    "Python": 25,
+                    "Reaper": 73,
+                    "JavaScript": 1,
+                },
+            },
+        )
+
         for row in rows:
             self.assertEqual(
                 sum(row["languages"].values()),
@@ -31,6 +53,11 @@ class EcosystemPortfolioTests(unittest.TestCase):
             self.assertEqual(
                 row["languages"].get("Reaper", 0),
                 row["reaper_files"],
+                row["repository"],
+            )
+            self.assertEqual(
+                row["non_reaper_source_files"],
+                row["source_files"] - row["reaper_files"],
                 row["repository"],
             )
 
