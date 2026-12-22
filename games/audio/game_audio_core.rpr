@@ -56,43 +56,21 @@ export craft game_audio_batch_valid(cues, max_count, max_entities, max_assets) {
 }
 
 export craft game_audio_event_profile(event_class) {
-    when event_class == "music" {
-        yield [10, GAME_AUDIO_BUS_MUSIC, 1000]
-    }
-    when event_class == "ambience" {
-        yield [20, GAME_AUDIO_BUS_AMBIENCE, 850]
-    }
-    when event_class == "attack" {
-        yield [70, GAME_AUDIO_BUS_COMBAT, 820]
-    }
-    when event_class == "block" {
-        yield [130, GAME_AUDIO_BUS_COMBAT, 900]
-    }
-    when event_class == "damage" {
-        yield [180, GAME_AUDIO_BUS_COMBAT, 1000]
-    }
-    when event_class == "ko" {
-        yield [240, GAME_AUDIO_BUS_COMBAT, 1000]
-    }
-    when event_class == "ui" {
-        yield [120, GAME_AUDIO_BUS_UI, 850]
-    }
+    when event_class == "music" { yield [10, GAME_AUDIO_BUS_MUSIC, 1000] }
+    when event_class == "ambience" { yield [20, GAME_AUDIO_BUS_AMBIENCE, 850] }
+    when event_class == "attack" { yield [70, GAME_AUDIO_BUS_COMBAT, 820] }
+    when event_class == "block" { yield [130, GAME_AUDIO_BUS_COMBAT, 900] }
+    when event_class == "damage" { yield [180, GAME_AUDIO_BUS_COMBAT, 1000] }
+    when event_class == "ko" { yield [240, GAME_AUDIO_BUS_COMBAT, 1000] }
+    when event_class == "ui" { yield [120, GAME_AUDIO_BUS_UI, 850] }
     yield []
 }
 
 export craft game_audio_duck_profile(event_class) {
-    when event_class == "damage" {
-        yield [420, 700]
-    }
-    when event_class == "block" {
-        yield [680, 850]
-    }
-    when event_class == "ko" {
-        yield [250, 500]
-    }
-    when event_class == "attack" {
-        yield [820, 950]
-    }
+    when event_class == "damage" { yield [420, 700] }
+    when event_class == "block" { yield [680, 850] }
+    when event_class == "ko" { yield [250, 500] }
+    when event_class == "attack" { yield [820, 950] }
     yield [1000, 1000]
 }
 
@@ -107,6 +85,8 @@ export craft game_audio_cue_build(sequence, tick_index, asset_id, entity,
     when size(profile) != 3 {
         yield []
     }
+    make loop_value := 0
+    when loop { change loop_value := 1 }
     make cue := [
         GAME_AUDIO_SCHEMA,
         sequence,
@@ -118,7 +98,7 @@ export craft game_audio_cue_build(sequence, tick_index, asset_id, entity,
         pan_permille,
         profile[0],
         profile[1],
-        when loop { 1 } otherwise { 0 }
+        loop_value
     ]
     when game_audio_cue_valid(cue, max_entities, max_assets) {
         yield cue
