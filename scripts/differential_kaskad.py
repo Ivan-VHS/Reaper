@@ -199,7 +199,7 @@ def make_cases() -> list[dict[str, Any]]:
         ([], 0), ([1, 0, 50], 1), ([-1, 2], 3), ([1000, -1000], 0),
     ):
         add_case("shift", coefficients, positions)
-    for args in (([1], -1), ([True], 1), ("x", 1), ([1], 10001)):
+    for args in (([1], -1), ([True], 1), ("x", 1), ([1], True)):
         add_case("shift", *args)
     for value in (-1001, -7, -1, 0, 1, 3, 7, 999, 1000, 1001, 2, 5, 10):
         add_case("is_unit", value)
