@@ -41,6 +41,10 @@ int main(void) {
     request.operation = REAPER_PLATFORM_OP_FILE_OPEN_READ;
     assert(reaper_platform_call(&context, &request, &response) == REAPER_PLATFORM_OK && response.handle != 0u);
     file_handle = response.handle;
+    /* Process-level write permission must not upgrade a read-only handle. */
+    memset(&request, 0, sizeof request); memset(&response, 0, sizeof response);
+    request.operation = REAPER_PLATFORM_OP_FILE_WRITE; request.handle = file_handle;
+    assert(reaper_platform_call(&context, &request, &response) == REAPER_PLATFORM_PERMISSION_DENIED);
     memset(&request, 0, sizeof request); memset(&response, 0, sizeof response);
     request.operation = REAPER_PLATFORM_OP_FILE_READ; request.handle = file_handle;
     response.output = output; response.output_capacity = sizeof output;
