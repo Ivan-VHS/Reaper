@@ -117,7 +117,7 @@ class ReaperStudio(tk.Tk):
         strip = tk.Frame(self, height=5, bd=0, highlightthickness=0)
         strip.pack(fill="x")
         strip.pack_propagate(False)
-        for color in ("#0039A6", "#FFFFFF", "#D52B1E"):
+        for color in ("#080808", "#FFFFFF", "#FFD700"):
             tk.Frame(strip, background=color, bd=0, highlightthickness=0).pack(
                 side="left", fill="both", expand=True
             )
