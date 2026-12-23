@@ -17,8 +17,8 @@ make effects := [
 ]
 make capabilities := [
     "filesystem.read", "filesystem.write", "filesystem.metadata", "filesystem.rename",
-    "filesystem.stage", "filesystem.install", "resource.release",
-    "database.open", "database.query", "database.transaction",
+    "filesystem.stage", "filesystem.install", "resource.acquire", "resource.borrow",
+    "resource.release", "database.open", "database.query", "database.transaction",
     "network.connect", "network.send", "network.receive",
     "installer.verify.digest", "filesystem.rooted"
 ]
