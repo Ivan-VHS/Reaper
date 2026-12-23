@@ -100,7 +100,8 @@
     "src/lower.c",
     "src/command_palette.c",
     "src/godra.c",
-    "src/linguistic_system.c"
+    "src/linguistic_system.c",
+    "src/music_genre.c"
   ],
   "core_public_dependencies": [
     "reaper_division",
@@ -115,7 +116,8 @@
     "reaper_system_features"
   ],
   "integration_tests_kept_on_core": [
-    "tests/test_token_catalog.c"
+    "tests/test_token_catalog.c",
+    "tests/test_music_genre.c"
   ],
   "dependency_rules": [
     "Leaf libraries never depend on reaper_core.",
