@@ -150,6 +150,24 @@ export craft db_query_validate(schema, query) {
     when query[4] != schema[1] or query[5] != schema[2] {
         yield [false, "RPR-DB-0012", "query schema identity or version does not match the declared schema"]
     }
+    when kind(query[7]) != "list" or kind(query[8]) != "list" {
+        yield [false, "RPR-DB-0016", "typed parameter and result descriptors must be lists"]
+    }
+    # Validate all descriptor shapes before canonical SQL generation indexes them.
+    each parameter in query[7] {
+        when kind(parameter) != "list" or size(parameter) != 3 or
+             not _db_identifier_valid(parameter[0]) or not contains(DB_TYPES, parameter[1]) or
+             kind(parameter[2]) != "boolean" {
+            yield [false, "RPR-DB-0017", "typed SQL parameter descriptor is invalid"]
+        }
+    }
+    each output_column in query[8] {
+        when kind(output_column) != "list" or size(output_column) != 3 or
+             not _db_identifier_valid(output_column[0]) or not contains(DB_TYPES, output_column[1]) or
+             kind(output_column[2]) != "boolean" {
+            yield [false, "RPR-DB-0019", "typed result column descriptor is invalid"]
+        }
+    }
     when not _db_identifier_valid(query[6]) {
         yield [false, "RPR-DB-0013", "query table identity is invalid"]
     }
