@@ -5,14 +5,14 @@
 make HOST_GATEWAY_ABI := 1
 make HOST_GATEWAY_MAX_TIMEOUT_MS := 120000
 make HOST_GATEWAY_OPERATIONS := [
-    ["fs.open.read", "filesystem.v1", ["filesystem.read", "resource.acquire"], ["filesystem.read", "filesystem.rooted"], ["hosted", "simulator"], 30000],
-    ["fs.open.atomic_write", "filesystem.v1", ["filesystem.write", "resource.acquire"], ["filesystem.write", "filesystem.rooted", "filesystem.rename"], ["hosted", "simulator"], 30000],
-    ["fs.read.block", "filesystem.v1", ["filesystem.read", "resource.borrow", "blocking.io"], ["filesystem.read", "filesystem.rooted"], ["hosted", "simulator"], 30000],
-    ["fs.write.block", "filesystem.v1", ["filesystem.write", "resource.borrow", "blocking.io"], ["filesystem.write", "filesystem.rooted"], ["hosted", "simulator"], 30000],
+    ["fs.open.read", "filesystem.v1", ["filesystem.read", "resource.acquire"], ["filesystem.read", "filesystem.rooted", "resource.acquire"], ["hosted", "simulator"], 30000],
+    ["fs.open.atomic_write", "filesystem.v1", ["filesystem.write", "resource.acquire"], ["filesystem.write", "filesystem.rooted", "filesystem.rename", "resource.acquire"], ["hosted", "simulator"], 30000],
+    ["fs.read.block", "filesystem.v1", ["filesystem.read", "resource.borrow", "blocking.io"], ["filesystem.read", "filesystem.rooted", "resource.borrow"], ["hosted", "simulator"], 30000],
+    ["fs.write.block", "filesystem.v1", ["filesystem.write", "resource.borrow", "blocking.io"], ["filesystem.write", "filesystem.rooted", "resource.borrow"], ["hosted", "simulator"], 30000],
     ["fs.stat", "filesystem.v1", ["filesystem.metadata"], ["filesystem.metadata", "filesystem.rooted"], ["hosted", "simulator"], 30000],
     ["fs.rename.atomic", "filesystem.v1", ["filesystem.write"], ["filesystem.write", "filesystem.rename", "filesystem.rooted"], ["hosted", "simulator"], 30000],
     ["fs.close", "filesystem.v1", ["resource.release"], ["resource.release"], ["hosted", "simulator"], 30000],
-    ["db.open", "sqlite.v1", ["database.read", "resource.acquire"], ["database.open", "filesystem.rooted"], ["hosted", "simulator"], 30000],
+    ["db.open", "sqlite.v1", ["database.read", "resource.acquire"], ["database.open", "filesystem.rooted", "resource.acquire"], ["hosted", "simulator"], 30000],
     ["db.close", "sqlite.v1", ["resource.release"], ["resource.release"], ["hosted", "simulator"], 30000],
     ["db.prepare", "sqlite.v1", ["database.read"], ["database.query"], ["hosted", "simulator"], 30000],
     ["db.bind", "sqlite.v1", ["database.read"], ["database.query"], ["hosted", "simulator"], 30000],
