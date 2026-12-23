@@ -59,9 +59,27 @@ craft _installer_archive_suffix(name) {
 }
 
 craft _installer_url_trusted(url) {
+    when kind(url) != "text" or size(url) > 4096 { yield false }
     yield starts_with(url, "https://github.com/") or
           starts_with(url, "https://githubusercontent.com/") or
           starts_with(url, "https://release-assets.githubusercontent.com/")
+}
+
+craft _installer_asset_specificity(asset, host_profile) {
+    when not installer_asset_matches(asset, host_profile) { yield 0 }
+    when host_profile[1] == "x86_64" and (
+        contains(asset[0], "x64") or contains(asset[0], "amd64") or
+        contains(asset[0], "x86_64") or contains(asset[0], "x86-64")
+    ) { yield 2 }
+    when host_profile[1] == "arm64" and (
+        contains(asset[0], "arm64") or contains(asset[0], "aarch64")
+    ) { yield 2 }
+    when host_profile[1] == "x86" and (
+        contains(asset[0], "x86") or contains(asset[0], "i386") or contains(asset[0], "i686")
+    ) { yield 2 }
+    when host_profile[1] != "x86_64" and host_profile[1] != "arm64" and host_profile[1] != "x86" and
+         contains(asset[0], host_profile[1]) { yield 2 }
+    yield 1
 }
 
 export craft installer_catalog_validate(catalog) {
@@ -100,6 +118,9 @@ export craft installer_asset_matches(asset, host_profile) {
          not _installer_url_trusted(asset[2]) {
         yield false
     }
+    when asset[3] != nothing and (kind(asset[3]) != "text" or not _installer_digest_valid(asset[3])) {
+        yield false
+    }
     vary os_match := false
     when host_profile[0] == "windows" {
         change os_match := contains(asset[0], "windows") or contains(asset[0], "win-")
@@ -132,30 +153,60 @@ export craft installer_asset_matches(asset, host_profile) {
     yield os_match and arch_match
 }
 
+export craft installer_release_list_request(product, auth, request_id) {
+    when kind(product) != "list" or size(product) != 4 or
+         not _installer_id_valid(product[0]) or not _installer_repo_valid(product[2]) {
+        yield [false, "RPR-INSTALL-0004", "release lookup requires a validated product descriptor"]
+    }
+    yield host["host_request_make"](
+        "installer.release.list", request_id,
+        [product[2], 100, "published_at_desc", "drafts-excluded-by-policy"],
+        auth, 60000
+    )
+}
+
 export craft installer_release_choose(product, releases, host_profile, include_prereleases) {
-    when kind(product) != "list" or size(product) != 4 or not installer_host_valid(host_profile) or
+    when kind(product) != "list" or size(product) != 4 or
+         not _installer_id_valid(product[0]) or not _installer_repo_valid(product[2]) or
+         not installer_host_valid(host_profile) or
          kind(releases) != "list" or kind(include_prereleases) != "boolean" {
         yield [false, "RPR-INSTALL-0010", "release selection inputs are invalid"]
     }
-    # The caller supplies releases in newest-first published_at order.
+    vary best := nothing
+    vary best_date := ""
+    vary best_rank := 0
+    vary best_size := 0
     each release in releases {
         when kind(release) != "list" or size(release) != 5 {
             yield [false, "RPR-INSTALL-0011", "release record is malformed"]
         }
-        when kind(release[1]) != "boolean" or kind(release[2]) != "boolean" or kind(release[4]) != "list" {
-            yield [false, "RPR-INSTALL-0012", "release draft, prerelease or asset fields are invalid"]
+        when kind(release[1]) != "boolean" or kind(release[2]) != "boolean" or
+             kind(release[3]) != "text" or size(release[3]) == 0 or size(release[3]) > 64 or
+             kind(release[4]) != "list" {
+            yield [false, "RPR-INSTALL-0012", "release draft, prerelease, publication date or asset fields are invalid"]
         }
         when not release[1] and (include_prereleases or not release[2]) {
             when kind(release[0]) == "text" and size(release[0]) > 0 and size(release[0]) <= 128 {
                 each asset in release[4] {
-                    when installer_asset_matches(asset, host_profile) {
-                        yield [true, [product, release[0], release[2], release[3], asset]]
+                    make rank := _installer_asset_specificity(asset, host_profile)
+                    when rank > 0 {
+                        when best == nothing or release[3] > best_date or
+                             (release[3] == best_date and rank > best_rank) or
+                             (release[3] == best_date and rank == best_rank and asset[1] > best_size) {
+                            change best := [product, release[0], release[2], release[3], asset]
+                            change best_date := release[3]
+                            change best_rank := rank
+                            change best_size := asset[1]
+                        }
                     }
                 }
             }
         }
     }
-    yield [false, "RPR-INSTALL-0013", "no published compatible release asset was found"]
+    when best == nothing {
+        yield [false, "RPR-INSTALL-0013", "no published compatible release asset was found"]
+    }
+    yield [true, best]
 }
 
 export craft installer_archive_path_valid(member_name) {
