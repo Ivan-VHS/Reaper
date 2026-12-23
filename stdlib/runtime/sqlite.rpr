@@ -12,6 +12,7 @@ make DB_TYPES := ["i64", "text", "bool", "bytes"]
 make DB_MAX_TABLES := 128
 make DB_MAX_COLUMNS := 128
 make DB_MAX_QUERY_BYTES := 16384
+make DB_MAX_BLOB_BYTES := 1048576
 
 craft _db_identifier_valid(value) {
     when kind(value) != "text" or size(value) == 0 or size(value) > 64 {
@@ -59,7 +60,7 @@ craft _db_count_placeholders(sql) {
 }
 
 craft _db_bytes_valid(value) {
-    when kind(value) != "list" or size(value) > DB_MAX_QUERY_BYTES {
+    when kind(value) != "list" or size(value) > DB_MAX_BLOB_BYTES {
         yield false
     }
     each byte_value in value {
@@ -328,7 +329,7 @@ export craft db_bind_validate(query, index, type_name, value) {
         when type_name == "i64" and not (kind(value) == "number" and value % 1 == 0 and value >= -9223372036854775808 and value <= 9223372036854775807) {
             yield [false, "RPR-DB-0043", "i64 bind requires an integer value"]
         }
-        when type_name == "text" and kind(value) != "text" {
+        when type_name == "text" and (kind(value) != "text" or size(value) > DB_MAX_BLOB_BYTES) {
             yield [false, "RPR-DB-0044", "text bind requires text"]
         }
         when type_name == "bool" and kind(value) != "boolean" {
