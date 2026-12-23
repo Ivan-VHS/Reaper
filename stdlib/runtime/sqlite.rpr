@@ -58,6 +58,18 @@ craft _db_count_placeholders(sql) {
     yield count
 }
 
+craft _db_bytes_valid(value) {
+    when kind(value) != "list" or size(value) > DB_MAX_QUERY_BYTES {
+        yield false
+    }
+    each byte_value in value {
+        when kind(byte_value) != "number" or byte_value < 0 or byte_value > 255 or byte_value % 1 != 0 {
+            yield false
+        }
+    }
+    yield true
+}
+
 craft _db_select_sql(table_name, columns) {
     vary sql := "SELECT "
     vary index := 0
@@ -313,7 +325,7 @@ export craft db_bind_validate(query, index, type_name, value) {
     when value == nothing {
         when not parameter[2] { yield [false, "RPR-DB-0042", "NULL is not allowed by this parameter contract"] }
     } otherwise {
-        when type_name == "i64" and not (kind(value) == "number" and value % 1 == 0) {
+        when type_name == "i64" and not (kind(value) == "number" and value % 1 == 0 and value >= -9223372036854775808 and value <= 9223372036854775807) {
             yield [false, "RPR-DB-0043", "i64 bind requires an integer value"]
         }
         when type_name == "text" and kind(value) != "text" {
@@ -322,7 +334,7 @@ export craft db_bind_validate(query, index, type_name, value) {
         when type_name == "bool" and kind(value) != "boolean" {
             yield [false, "RPR-DB-0045", "bool bind requires a boolean"]
         }
-        when type_name == "bytes" and kind(value) != "list" {
+        when type_name == "bytes" and not _db_bytes_valid(value) {
             yield [false, "RPR-DB-0046", "bytes bind requires a byte list"]
         }
     }
@@ -342,8 +354,11 @@ export craft db_step_request(statement, query, bound_count, auth, request_id) {
     when kind(statement) != "list" or size(statement) != 5 or statement[0] != "REAPER_HANDLE_V1" or statement[3] != "DB_STMT" {
         yield [false, "RPR-DB-0050", "step requires a live DB_STMT handle"]
     }
+    when kind(query) != "list" or size(query) != 9 or query[0] != DB_QUERY_MAGIC {
+        yield [false, "RPR-DB-0051", "step query descriptor is invalid"]
+    }
     when kind(bound_count) != "number" or bound_count != size(query[7]) {
-        yield [false, "RPR-DB-0051", "all typed query parameters must be bound before step"]
+        yield [false, "RPR-DB-0052", "all typed query parameters must be bound before step"]
     }
     yield host["host_request_make"]("db.step", request_id, [statement, query[1], query[8]], auth, 30000)
 }
@@ -357,6 +372,28 @@ export craft db_statement_finalize_request(statement, auth, request_id) {
 
 export craft db_transaction_make(transaction_id, connection, depth) {
     yield [DB_TX_MAGIC, transaction_id, connection, "idle", depth, 0]
+}
+
+export craft db_transaction_statement_open(transaction) {
+    when kind(transaction) != "list" or size(transaction) != 6 or
+         transaction[0] != DB_TX_MAGIC or transaction[3] != "active" {
+        yield [false, "RPR-DB-0063", "statement can only be acquired by an active transaction"]
+    }
+    when kind(transaction[5]) != "number" or transaction[5] < 0 or transaction[5] >= 1024 {
+        yield [false, "RPR-DB-0064", "live statement budget is invalid or exhausted"]
+    }
+    yield [true, [DB_TX_MAGIC, transaction[1], transaction[2], "active", transaction[4], transaction[5] + 1]]
+}
+
+export craft db_transaction_statement_close(transaction) {
+    when kind(transaction) != "list" or size(transaction) != 6 or
+         transaction[0] != DB_TX_MAGIC or transaction[3] != "active" {
+        yield [false, "RPR-DB-0065", "statement can only be released by an active transaction"]
+    }
+    when kind(transaction[5]) != "number" or transaction[5] < 1 {
+        yield [false, "RPR-DB-0066", "transaction has no live statement to release"]
+    }
+    yield [true, [DB_TX_MAGIC, transaction[1], transaction[2], "active", transaction[4], transaction[5] - 1]]
 }
 
 export craft db_transaction_transition(transaction, action) {
