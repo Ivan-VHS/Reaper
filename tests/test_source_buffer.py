@@ -35,7 +35,7 @@ class SourceBufferTests(unittest.TestCase):
         self.assertEqual(buffer.filename, "memory:flow.rpr")
 
     def test_unpaired_surrogates_do_not_break_byte_or_lsp_mapping(self) -> None:
-        index = LineIndex("\\ud800x")
+        index = LineIndex(chr(0xD800) + "x")
         self.assertEqual(index.byte_length, 4)
         self.assertEqual(index.byte_position(3), (1, 2))
         self.assertEqual(index.lsp_position(3), (0, 1))
