@@ -58,6 +58,34 @@ craft _db_count_placeholders(sql) {
     yield count
 }
 
+craft _db_select_sql(table_name, columns) {
+    vary sql := "SELECT "
+    vary index := 0
+    each column in columns {
+        when index > 0 { change sql := sql ++ ", " }
+        change sql := sql ++ column[0]
+        change index := index + 1
+    }
+    change sql := sql ++ " FROM " ++ table_name
+    yield sql
+}
+
+craft _db_insert_sql(table_name, parameters) {
+    vary columns := ""
+    vary values := ""
+    vary index := 0
+    each parameter in parameters {
+        when index > 0 {
+            change columns := columns ++ ", "
+            change values := values ++ ", "
+        }
+        change columns := columns ++ parameter[0]
+        change values := values ++ "?"
+        change index := index + 1
+    }
+    yield "INSERT INTO " ++ table_name ++ " (" ++ columns ++ ") VALUES (" ++ values ++ ")"
+}
+
 craft _db_sql_prefix_valid(kind_name, sql) {
     when kind_name == "select" {
         yield size(sql) >= 8 and sql[0] == "S" and sql[1] == "E" and sql[2] == "L" and
@@ -127,12 +155,20 @@ export craft db_query_validate(schema, query) {
     }
     make table_found := _db_find_table(schema, query[6])
     when not table_found[0] { yield [false, "RPR-DB-0014", "query references an undeclared table"] }
-    when not _db_sql_prefix_valid(query[2], query[3]) or contains(query[3], ";") or
-         contains(query[3], "--") or contains(query[3], "/*") or contains(query[3], "*/") or
-         contains(query[3], "SELECT *") or contains(query[3], "PRAGMA") or
-         contains(query[3], "ATTACH") or contains(query[3], "DETACH") or
-         contains(query[3], "load_extension") or contains(query[3], "'") or contains(query[3], "\"") {
-        yield [false, "RPR-DB-0015", "SQL is outside the deterministic single-statement v1 subset"]
+    when query[2] == "select" {
+        when size(query[7]) != 0 or size(query[8]) == 0 {
+            yield [false, "RPR-DB-0015", "SELECT v1 accepts projections only; predicates require a future typed query profile"]
+        }
+        when query[3] != _db_select_sql(query[6], query[8]) {
+            yield [false, "RPR-DB-0015", "SELECT SQL must exactly match the schema-derived canonical projection"]
+        }
+    } otherwise {
+        when size(query[8]) != 0 or size(query[7]) == 0 {
+            yield [false, "RPR-DB-0015", "INSERT v1 requires typed columns and cannot return rows"]
+        }
+        when query[3] != _db_insert_sql(query[6], query[7]) {
+            yield [false, "RPR-DB-0015", "INSERT SQL must exactly match its schema-derived typed columns"]
+        }
     }
     when kind(query[7]) != "list" or kind(query[8]) != "list" or
          _db_count_placeholders(query[3]) != size(query[7]) {
@@ -149,6 +185,12 @@ export craft db_query_validate(schema, query) {
             yield [false, "RPR-DB-0018", "duplicate SQL parameter name"]
         }
         change parameter_names := push(parameter_names, parameter[0])
+        when query[2] == "insert" {
+            make inserted_column := _db_find_column(table_found[1], parameter[0])
+            when not inserted_column[0] or inserted_column[1][1] != parameter[1] or inserted_column[1][2] != parameter[2] {
+                yield [false, "RPR-DB-0017", "INSERT parameter must match its declared schema column"]
+            }
+        }
     }
     each output_column in query[8] {
         when kind(output_column) != "list" or size(output_column) != 3 or
@@ -165,6 +207,52 @@ export craft db_query_validate(schema, query) {
         yield [false, "RPR-DB-0021", "INSERT v1 does not return rows"]
     }
     yield [true, "DB_QUERY_OK"]
+}
+
+export craft db_select_query_make(query_id, schema, table_name, selected_columns) {
+    make schema_check := db_schema_validate(schema)
+    when not schema_check[0] { yield schema_check }
+    when not _db_identifier_valid(query_id) or not _db_identifier_valid(table_name) or
+         kind(selected_columns) != "list" or size(selected_columns) == 0 or size(selected_columns) > DB_MAX_COLUMNS {
+        yield [false, "RPR-DB-0022", "SELECT identity, table or projection list is invalid"]
+    }
+    make found_table := _db_find_table(schema, table_name)
+    when not found_table[0] { yield [false, "RPR-DB-0023", "SELECT table is not declared in the schema"] }
+    vary output_columns := []
+    each column_name in selected_columns {
+        make found_column := _db_find_column(found_table[1], column_name)
+        when not found_column[0] { yield [false, "RPR-DB-0024", "SELECT projection contains an undeclared column"] }
+        when contains(output_columns, found_column[1]) { yield [false, "RPR-DB-0025", "SELECT projection contains duplicate columns"] }
+        change output_columns := push(output_columns, found_column[1])
+    }
+    make sql := _db_select_sql(table_name, output_columns)
+    make query := db_query_make(query_id, "select", sql, schema[1], schema[2], table_name, [], output_columns)
+    make checked := db_query_validate(schema, query)
+    when not checked[0] { yield checked }
+    yield [true, query]
+}
+
+export craft db_insert_query_make(query_id, schema, table_name, inserted_columns) {
+    make schema_check := db_schema_validate(schema)
+    when not schema_check[0] { yield schema_check }
+    when not _db_identifier_valid(query_id) or not _db_identifier_valid(table_name) or
+         kind(inserted_columns) != "list" or size(inserted_columns) == 0 or size(inserted_columns) > DB_MAX_COLUMNS {
+        yield [false, "RPR-DB-0026", "INSERT identity, table or column list is invalid"]
+    }
+    make found_table := _db_find_table(schema, table_name)
+    when not found_table[0] { yield [false, "RPR-DB-0027", "INSERT table is not declared in the schema"] }
+    vary parameters := []
+    each column_name in inserted_columns {
+        make found_column := _db_find_column(found_table[1], column_name)
+        when not found_column[0] { yield [false, "RPR-DB-0028", "INSERT contains an undeclared column"] }
+        when contains(parameters, found_column[1]) { yield [false, "RPR-DB-0029", "INSERT contains duplicate columns"] }
+        change parameters := push(parameters, found_column[1])
+    }
+    make sql := _db_insert_sql(table_name, parameters)
+    make query := db_query_make(query_id, "insert", sql, schema[1], schema[2], table_name, parameters, [])
+    make checked := db_query_validate(schema, query)
+    when not checked[0] { yield checked }
+    yield [true, query]
 }
 
 export craft db_connection_valid(connection) {
