@@ -123,3 +123,31 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
   .create-button,.primary-button,.quiet-button,.sort-button,.icon-button,.nav-item{transition:none!important}
   .create-button:hover,.primary-button:hover,.nav-item:active{transform:none}
 }
+
+/* MEMENTO — unified noir workspace finish. Personal category markers remain semantic. */
+:root,:root[data-theme="dark"],:root[data-theme="light"] { color-scheme:dark; --page:#080808; --surface:#141414; --surface-strong:#202020; --ink:#FFFFFF; --muted:#B8B8B8; --line:#303030; --line-strong:#494949; --accent:#FFD700; --accent-deep:#D6B400; --accent-soft:#2B2200; --shadow:0 18px 42px rgba(0,0,0,.28); }
+:where(.app-frame,.sidebar,.topbar,.main,.screen,.page,.workspace,.inspector,.focus-panel) { color:var(--ink); }
+.sidebar { background:linear-gradient(155deg,rgba(255,255,255,.045),transparent 36%),var(--surface); box-shadow:10px 0 32px rgba(0,0,0,.16),inset -1px 0 rgba(255,255,255,.035); }
+.topbar { background:rgba(8,8,8,.86); border-bottom:1px solid var(--line); backdrop-filter:blur(18px) saturate(120%); }
+.brand-mark { color:#080808; background:linear-gradient(145deg,#FFF1A3,#FFD700); box-shadow:0 8px 22px rgba(255,215,0,.14),inset 0 1px rgba(255,255,255,.55); }
+.create-button,.primary-button,.button.primary { color:#080808; background:var(--accent); border-color:var(--accent); box-shadow:0 8px 22px rgba(255,215,0,.13),inset 0 1px rgba(255,255,255,.38); }
+:where(.nav-item,.quiet-button,.sort-button,.icon-button,.search-box,.filter-chip,.view-switch button) { border-radius:10px; }
+.nav-item { min-height:44px; }
+.nav-item.active,.nav-item[aria-current="page"] { color:var(--accent); background:rgba(255,215,0,.09); box-shadow:inset 3px 0 var(--accent); }
+:where(.metric-card,.surface-panel,.component-card,.focus-panel,.inspector-panel,.settings-panel,.catalogue-panel,.thread-card,.entry-card,.memory-card) { border:1px solid var(--line); border-radius:15px; background:linear-gradient(145deg,rgba(255,255,255,.055),rgba(255,255,255,.012) 48%),var(--surface); box-shadow:0 14px 34px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.045); }
+:where(.metric-card,.surface-panel,.component-card,.focus-panel,.inspector-panel,.settings-panel,.catalogue-panel,.thread-card,.entry-card,.memory-card) :is(h2,h3) { color:var(--ink); text-wrap:balance; }
+:where(.search-box,input,textarea,select,.filter-input,.editor-input) { color:var(--ink); background:#0D0D0D; border:1px solid var(--line-strong); border-radius:10px; }
+:where(button,input,textarea,select,a,[tabindex]):focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+:where(.tab-list,[role="tablist"],.view-switch) { border:1px solid var(--line); border-radius:11px; background:#0D0D0D; padding:4px; gap:4px; }
+:where([role="tab"],.tab-list button,.view-switch button) { min-height:40px; border-radius:8px; }
+:where([role="tab"][aria-selected="true"],.tab-list button.active,.view-switch button.active) { color:#080808; background:var(--accent); font-weight:750; }
+:where(.modal,.dialog,[role="dialog"],dialog,.popover,.menu-panel) { color:var(--ink); background:linear-gradient(145deg,rgba(255,255,255,.07),rgba(255,255,255,.015)),#111; border:1px solid #4a4a4a; border-radius:16px; box-shadow:0 28px 70px rgba(0,0,0,.5),inset 0 1px rgba(255,255,255,.06); }
+dialog::backdrop,.modal-backdrop { background:rgba(0,0,0,.74); backdrop-filter:blur(8px); }
+:where(table,.data-table,.memory-table) { width:100%; border-collapse:separate; border-spacing:0; border:1px solid var(--line); border-radius:12px; background:#101010; overflow:hidden; }
+:where(thead th) { color:#fff; background:#1D1D1D; border-bottom:1px solid #494949; }
+:where(tbody tr:nth-child(even)) { background:rgba(255,255,255,.025); }
+:where(tbody tr:hover) { background:rgba(255,215,0,.055); }
+:where(th,td) { padding:10px 12px; }
+:where(.empty-state,.no-results,.empty-collection) { border:1px dashed #484848; border-radius:13px; color:var(--muted); }
+@media(max-width:1100px) { .app-frame { grid-template-columns:var(--sidebar) minmax(0,1fr); } }
+@media(prefers-reduced-motion:reduce) { :where(.nav-item,.create-button,.primary-button,.quiet-button,.sort-button,.icon-button) { transition:none!important; } }
