@@ -26,29 +26,29 @@ Use semantic names in code and design files. Product adapters may map these role
 
 | Role | Reference | Use |
 |---|---|---|
-| canvas | #0B0D10 | Main dark application background |
-| surface | #13171C | Primary work surface |
-| raised | #1A2027 | Menus, dialogs and elevated panels |
-| subtle | #202832 | Secondary background where contrast is maintained |
-| text-primary | #F5F7FA | Primary text on dark surfaces |
-| text-muted | #A9B2BC | Supporting text; review contrast for critical small labels |
-| border | #303943 | Quiet separators and control outlines |
-| accent | #F4D21F | Primary action, active navigation, selection and key emphasis |
-| focus | #FFE45E | Visible keyboard focus indicator |
-| success | #4FBF83 | Successful state |
-| warning | #E8AC47 | Caution and attention |
-| danger | #E45A5A | Error or destructive state |
-| info | #6CA9D9 | Informational state |
+| page / canvas | #050505 | Main dark application background |
+| surface | #111111 | Primary work surface |
+| elevated | #1C1C1C | Menus, dialogs and elevated panels |
+| surface-active | #252525 | Selected/active surfaces |
+| text | #F7F7F3 | Primary text on dark surfaces |
+| secondary / muted | #D0D0CB / #A5A5A0 | Supporting text and secondary hierarchy |
+| border / strong border | #303030 / #4A4A45 | Quiet separators and stronger control outlines |
+| brand / accent | #FFE600 | Primary action, active navigation, selection and key emphasis |
+| focus | #FFF26B | Visible keyboard focus indicator |
+| success | #DEDED8 | Neutral success token; pair with a label or icon |
+| warning | #FFE600 | Caution and attention; always add explicit text/icon |
+| danger | #BDBDB8 | Neutral danger token; destructive meaning must be explicit |
+| info | #D0D0CB | Neutral informational token; add an explicit label/icon |
 
-These are reference tokens, not permission to overwrite product-local palettes or measured data. A product may map these roles to its approved colors, provided text, focus and state contrast remain valid. Status meaning must never depend on color alone.
+The values above match the shared identity token file already present in the standard repositories at assets/identity/tokens.css. The portfolio's additive presentation layer is design-system/ivhs-concept-2027.css. These files are the implementation baseline; this document does not create a competing token set. Product adapters may map the roles to their approved palette where a documented identity exception applies. These tokens are not permission to overwrite product-local palettes or measured data. A product may map these roles to its approved colors, provided text, focus and state contrast remain valid. Status meaning must never depend on color alone.
 
-For light reading surfaces, use a near-white page, white content surface, near-black body text and a restrained darkened accent. Do not place white body text on yellow or use yellow as a small-text foreground.
+The shared light theme uses page #FFFFFF, canvas #FAFAFA, surface #FFFFFF, elevated #F2F2F2, active surface #E8E8E8, text #080808, muted #5F5F5F, border #D4D4D4, brand #B79F00 and focus #806D00. Do not place white body text on yellow or use yellow as a small-text foreground.
 
 ## 3. Typography
 
-- **Interface and navigation:** Inter or the platform's equivalent neutral sans-serif.
-- **Technical labels and compact UI:** IBM Plex Sans.
-- **Code, paths, identifiers and measured values:** JetBrains Mono or IBM Plex Mono.
+- **Interface and navigation:** Inter, Segoe UI Variable or the platform's native equivalent.
+- **Display headings:** Space Grotesk, with Inter as the fallback.
+- **Code, paths, identifiers and measured values:** IBM Plex Mono, JetBrains Mono or Cascadia Code.
 - **Long-form research:** Literata or PT Serif is permitted as a reading face; formulas and code remain in appropriate technical faces.
 - Keep display typography strong but short. Do not use decorative or script typefaces for controls, labels, body text or diagnostic data.
 
@@ -57,8 +57,8 @@ Use a consistent type scale with a compact body baseline, clear heading steps an
 ## 4. Geometry and layout
 
 - Base spacing unit: **4 px**. Preferred steps: **4, 8, 12, 16, 24, 32, 48 px**.
-- Common corner radii: **6 px** for controls, **10 px** for cards and **14 px** for large containers. Follow an existing product convention where established.
-- Frequent desktop actions should have a minimum target of **40 logical px**; touch targets should be **44 px** or larger where practical.
+- Common corner radii: **6 px** for controls, **10 px** for cards, **14 px** for panels and **16 px** for windows. Follow an existing product convention where established.
+- The shared minimum interaction target is **44 px** for desktop and touch surfaces unless a platform-specific control imposes a documented exception.
 - Use a consistent grid, aligned edges, predictable panel padding and readable line lengths.
 - Prefer one primary work surface, one contextual inspector and secondary navigation that can collapse. Remove panels that do not serve the product's main task.
 - Dense tables may be compact, but their controls, labels and state indicators must remain legible and operable.
@@ -85,7 +85,7 @@ Use native controls and platform accessibility features where they are the relia
 - Provide labels and accessible names for controls; pair icons with text when their meaning is not universal.
 - Do not encode severity, success, selection, proof status or measurement meaning by color alone.
 - Respect reduced-motion preferences. Motion should communicate state or spatial continuity, not decorate empty space.
-- Keep transitions short and purposeful (normally **120–180 ms**). Never make an operation depend on animation finishing.
+- Use the shared motion tokens: **120 ms** fast, **180 ms** standard and **260 ms** spatial. Never make an operation depend on animation finishing.
 - Loading, empty, failed, offline and permission-denied states must have distinct language and recovery guidance.
 - Preserve contrast for real data, waveforms, code, formulas and evidence. Do not recolor domain data to fit the shell.
 
