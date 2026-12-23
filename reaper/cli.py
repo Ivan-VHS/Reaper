@@ -50,6 +50,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--syntax-only", action="store_true", help="limit --check to lexer/parser validation and skip static type analysis")
     parser.add_argument("--repl", action="store_true", help="start the interactive Reaper prompt")
     parser.add_argument("--json", action="store_true", help="emit the run result and diagnostics as JSON")
+    parser.add_argument("--program-args-json", default="[]", metavar="JSON", help="JSON array of text arguments exposed to the running .rpr program via program_args()")
     parser.add_argument("--profile", action="store_true", help="report elapsed time and interpreter step count")
     parser.add_argument("--engine", choices=("treewalk", "vm"), default="treewalk", help="execution engine (default: treewalk)")
     parser.add_argument("--allow-native-ffi", action="store_true", help="allow loading native C ABI libraries")
@@ -174,6 +175,14 @@ def main(argv: list[str] | None = None) -> int:
         return multisyntax_main(arguments[1:])
     parser = build_parser()
     args = parser.parse_args(arguments)
+    try:
+        program_arguments = json.loads(args.program_args_json)
+        if not isinstance(program_arguments, list) or any(not isinstance(item, str) for item in program_arguments):
+            raise ValueError("expected a JSON array containing only text values")
+    except (json.JSONDecodeError, ValueError) as error:
+        parser.error(f"--program-args-json: {error}")
+    if program_arguments and not args.source:
+        parser.error("--program-args-json requires a Reaper source file")
     if args.allow_fallback and args.backend != "auto":
         parser.error("--allow-fallback requires --backend=auto")
     if args.target_info:
@@ -438,6 +447,7 @@ def main(argv: list[str] | None = None) -> int:
             capsule_root=args.capsule_root,
             max_capsule_bytes=args.capsule_max_bytes,
             max_capsule_snapshots=args.capsule_snapshots,
+            program_arguments=program_arguments,
         )
     if args.verify_audit_log:
         if args.source or args.audit_log:
@@ -671,7 +681,7 @@ def main(argv: list[str] | None = None) -> int:
             max_capsule_snapshots=args.capsule_snapshots,
         )
         try:
-            interpreter.run(source, str(path), engine=args.engine, syntax=args.syntax)
+            program_result = interpreter.run(source, str(path), engine=args.engine, syntax=args.syntax)
             profile_data = {
                 "elapsed_seconds": round(time.perf_counter() - started, 9),
                 "steps": interpreter.steps,
@@ -702,6 +712,8 @@ def main(argv: list[str] | None = None) -> int:
                 f"{profile_data['steps']} execution steps",
                 file=sys.stderr,
             )
+        if type(program_result) is int and 0 <= program_result <= 255:
+            return program_result
         return 0
     except AuditLogError as error:
         if args.json:
