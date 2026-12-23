@@ -8,3 +8,42 @@
 .ambiguity-card{border-top:1px solid #2d333b;padding-bottom:10px}.ambiguity-card:first-of-type{border-top:0}.ambiguity-action{margin:0 12px 8px 70px;height:28px}.ambiguity-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:0 12px 8px 70px}.alternative-option{background:#20262c;border:1px solid #39434a;border-radius:8px;padding:11px}.alternative-number{font:10px var(--mono);letter-spacing:2px;color:var(--accent);margin-bottom:7px}.alternative-option strong{font-size:11px;line-height:1.5;display:block}.alternative-option p{font-size:10px;line-height:1.5;color:#a7b1ba;margin:7px 0}.alternative-option small{font-size:10px;color:#7f8a94;line-height:1.5;display:block}.alternative-option .subtle-button{margin-top:9px;height:25px;font-size:12px}@media(max-width:600px){.ambiguity-options{grid-template-columns:1fr;padding-left:12px}.ambiguity-action{margin-left:12px}}
 
 .editor-panel.drag-active{outline:2px dashed var(--accent);outline-offset:-7px;background:rgba(157,178,132,.06)}
+
+
+/* UTKA Noir / Signal Yellow — Kontexa workspace default visual language. */
+:root{
+  color-scheme:dark;
+  --bg:#08090B;
+  --panel:#111318;
+  --panel-2:#191D24;
+  --line:rgba(244,244,240,.12);
+  --muted:#9298A2;
+  --muted-2:#B8BDC5;
+  --text:#F4F4F0;
+  --accent:#FFD600;
+  --accent-2:#FFF1A3;
+  --accent-dim:rgba(255,214,0,.09);
+  --blue:#A6BEDB;
+  --danger:#DF8880;
+  --amber:#FFD600;
+}
+body{
+  color:var(--text);
+  background:
+    radial-gradient(ellipse at 82% -22%,rgba(255,214,0,.065),transparent 38rem),
+    #08090B;
+}
+.sidebar{background:#0D0F13}
+.topbar{background:rgba(8,9,11,.86)}
+.nav-item.active{color:var(--accent-2);background:var(--accent-dim);box-shadow:inset 2px 0 var(--accent)}
+.live-dot{background:var(--accent);box-shadow:0 0 10px rgba(255,214,0,.35)}
+.workspace-chip{background:#14171D;border-color:rgba(255,255,255,.12)}
+.brand-mark i{background:var(--accent)}
+.primary-small,.translate-button{background:var(--accent);color:#08090B;border-color:var(--accent)}
+.primary-small:hover,.translate-button:hover{background:var(--accent-2);border-color:var(--accent-2)}
+.editor-panel,.source-panel,.target-panel,.cognitive-card,.table-card,.insight-card{
+  background:linear-gradient(145deg,#15191F,#0F1217);
+  border-color:rgba(255,255,255,.1);
+}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
