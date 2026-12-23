@@ -14,7 +14,7 @@
 
 - Shared direction: Noir × Signal Yellow × Editorial Tech.
 - Base spacing: 4 px; preferred steps 4, 8, 12, 16, 24, 32 and 48 px.
-- Common interaction targets: 40 logical px for frequent desktop actions and 44 px minimum where practical for touch.
+- Shared minimum interaction target: 44 px unless a platform-specific control imposes a documented exception.
 - Reduced motion must be respected; normal UI transitions are 120–180 ms and must not gate functionality.
 - The OS is named Duck in user-facing copy; the existing DAK repository slug and stable technical identifiers remain compatibility locators only.
 - Reaper retains its exact product spelling.
