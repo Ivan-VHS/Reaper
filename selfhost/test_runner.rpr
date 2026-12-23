@@ -1,0 +1,84 @@
+# Reaper-native deterministic test-runner contracts.
+# Discovery is static and allowlisted; arbitrary host filesystem tests are never loaded.
+
+export craft test_manifest_validate(manifest) {
+    when kind(manifest) != "list" or size(manifest) == 0 or size(manifest) > 512 {
+        yield [false, "RPR-TEST-0001", "manifest must contain 1..512 static test records"]
+    }
+    vary identifiers := []
+    each record in manifest {
+        when kind(record) != "list" or size(record) != 3 or
+             kind(record[0]) != "text" or size(record[0]) == 0 or size(record[0]) > 128 or
+             kind(record[1]) != "text" or not ends_with(record[1], ".rpr") or
+             kind(record[2]) != "boolean" {
+            yield [false, "RPR-TEST-0002", "test identity, Reaper source path or required flag is invalid"]
+        }
+        when contains(identifiers, record[0]) {
+            yield [false, "RPR-TEST-0003", "duplicate test identity"]
+        }
+        when starts_with(record[1], "/") or contains(record[1], "..") or contains(record[1], "\\") {
+            yield [false, "RPR-TEST-0004", "test source path must remain repository-relative"]
+        }
+        change identifiers := push(identifiers, record[0])
+    }
+    yield [true, "REAPER_TEST_MANIFEST_OK", identifiers]
+}
+
+export craft test_report_make(suite_id, manifest) {
+    make checked := test_manifest_validate(manifest)
+    when not checked[0] { yield checked }
+    when kind(suite_id) != "text" or size(suite_id) == 0 or size(suite_id) > 128 {
+        yield [false, "RPR-TEST-0005", "suite identity is invalid"]
+    }
+    yield [true, ["REAPER_TEST_REPORT_V1", suite_id, manifest, [], 0, 0, "running"]]
+}
+
+export craft test_report_record(report, test_id, status, diagnostic) {
+    when kind(report) != "list" or size(report) != 7 or report[0] != "REAPER_TEST_REPORT_V1" or report[6] != "running" {
+        yield [false, "RPR-TEST-0010", "test report is malformed or already finalized"]
+    }
+    when kind(test_id) != "text" or kind(diagnostic) != "text" or
+         status != "passed" and status != "failed" and status != "skipped" {
+        yield [false, "RPR-TEST-0011", "test outcome is invalid"]
+    }
+    vary known := false
+    each entry in report[2] {
+        when entry[0] == test_id { change known := true }
+    }
+    when not known { yield [false, "RPR-TEST-0012", "test is not in the static manifest"] }
+    vary results := report[3]
+    each result in results {
+        when result[0] == test_id { yield [false, "RPR-TEST-0013", "test result was already recorded"] }
+    }
+    vary passed := report[4]
+    vary failed := report[5]
+    when status == "passed" { change passed := passed + 1 }
+    when status == "failed" { change failed := failed + 1 }
+    change results := push(results, [test_id, status, diagnostic])
+    yield [true, ["REAPER_TEST_REPORT_V1", report[1], report[2], results, passed, failed, "running"]]
+}
+
+export craft test_report_finalize(report) {
+    when kind(report) != "list" or size(report) != 7 or report[0] != "REAPER_TEST_REPORT_V1" or report[6] != "running" {
+        yield [false, "RPR-TEST-0020", "test report cannot be finalized"]
+    }
+    vary missing := []
+    each entry in report[2] {
+        vary found := false
+        each result in report[3] {
+            when result[0] == entry[0] { change found := true }
+        }
+        when entry[2] and not found {
+            change missing := push(missing, entry[0])
+        }
+    }
+    when size(missing) > 0 {
+        yield [false, "RPR-TEST-0021", "required tests have no result", missing]
+    }
+    vary final_status := "passed"
+    when report[5] > 0 { change final_status := "failed" }
+    yield [true, [
+        "REAPER_TEST_REPORT_V1", report[1], report[2], report[3],
+        report[4], report[5], final_status
+    ]]
+}
