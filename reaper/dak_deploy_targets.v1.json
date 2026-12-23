@@ -1,0 +1,52 @@
+{
+  "schema": "dak.device-distribution.targets.v1",
+  "version": "1.0.0",
+  "publisher": "Ivan-VHS",
+  "targets": [
+    {
+      "id": "dak-stage1-iso",
+      "product": "DAK",
+      "name": "DAK Stage 1 desktop boot image",
+      "repository": "Ivan-VHS/DAK",
+      "release_api": "https://api.github.com/repos/Ivan-VHS/DAK/releases",
+      "target": "pc-x86_64",
+      "artifact": "DAK-Stage1-x86_64.iso",
+      "kind": "boot-iso",
+      "max_size_bytes": 6442450944,
+      "platforms": ["x86_64-pc"],
+      "maturity": "experimental",
+      "install_hint": "Write to removable media only after checking the device and following the DAK boot guide. This is a Stage 1 image, not a complete daily-driver installer.",
+      "notes": "DAK currently targets x86_64 PCs. No ARM, Apple Silicon, mobile firmware or universal device support is implied."
+    },
+    {
+      "id": "dak-anthem-pwa",
+      "product": "DAK ANTHEM",
+      "name": "DAK ANTHEM installable web app bundle",
+      "repository": "Ivan-VHS/DAK",
+      "release_api": "https://api.github.com/repos/Ivan-VHS/DAK/releases",
+      "target": "pwa-web",
+      "artifact": "DAK-ANTHEM-pwa.zip",
+      "kind": "pwa-bundle",
+      "max_size_bytes": 536870912,
+      "platforms": ["android-browser", "ios-ipados-browser", "desktop-browser"],
+      "maturity": "pwa",
+      "install_hint": "Host the extracted bundle over HTTPS, open it in a browser with PWA support, then use the browser's install or Add to Home Screen action.",
+      "notes": "A PWA is an application shell. It does not replace Android, iOS, the bootloader or the device firmware."
+    },
+    {
+      "id": "dak-anthem-android",
+      "product": "DAK ANTHEM",
+      "name": "DAK ANTHEM Android preview APK",
+      "repository": "Ivan-VHS/DAK",
+      "release_api": "https://api.github.com/repos/Ivan-VHS/DAK/releases",
+      "target": "android",
+      "artifact": "DAK-ANTHEM-android-debug-universal.apk",
+      "kind": "android-apk",
+      "max_size_bytes": 1073741824,
+      "platforms": ["android-arm64-v8a", "android-x86_64"],
+      "maturity": "debug-preview",
+      "install_hint": "Install only on a compatible Android device after reviewing the release notes and SHA-256 sidecar. This is a debug-signed preview APK, not a production-signed store release.",
+      "notes": "The current Android project declares minSdk 26 and ABI filters arm64-v8a and x86_64. Other Android ABIs are not claimed."
+    }
+  ]
+}
