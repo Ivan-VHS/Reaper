@@ -1,105 +1,142 @@
-# UI/UX 2026 — shared product interface contract
+# IVHS Unified UI/UX 2026 — shared product interface contract
 
-**Maintainer:** Ivan-VHS · **Product:** Reaper Studio  
-**Design language:** AETHER-ANAS / Dak — consistent white/blue/red identity adapted to native platform behavior.
+**Maintainer:** Ivan-VHS  
+**Status:** normative shared design and interaction contract  
+**Scope:** first-party desktop, web, mobile and documentation surfaces  
+**Canonical sources:** `design-system/IVHS_COLOR_SYSTEM_V1.md`, `design-system/ivhs-color-system-v1.json`, `design-system/TYPOGRAPHY_SYSTEM_V1.md`, `design-system/typography-v1.json`, and `docs/UTKA_UNIFIED_UI_UX_2026.md`.
 
-This is an implementation contract for an operational desktop tool. The next useful task should be obvious, information should stay legible, and visual feedback must never interrupt code execution or debugging.
+This contract aligns the visual grammar and interaction behavior of the portfolio. It does not make every product look or behave like the same application. Each product keeps its own purpose, information architecture, approved identity and domain vocabulary.
 
-## Semantic palette
+## 1. Design direction
 
-| Token | Value | Role |
+Use **IVHS Unified Design — Noir / White / Solar** as the shared foundation: quiet high-contrast workspaces, black/white/graphite structure, a deliberate solar-yellow action accent, precise editorial typography, clear grids and restrained visual effects.
+
+Real content and the primary task own the screen. Decorative chrome stays secondary. A code editor, evidence inspector, audio workstation, mathematical reader, operating-system desktop and learning environment must not be forced into the same layout.
+
+## 2. Source of truth and precedence
+
+Use the machine-readable color and typography files as token sources. CSS, Qt, Tk, native C, web and mobile resources are adapters, not competing token catalogs.
+
+When sources disagree, apply this order:
+1. Product truth, security boundaries, data meaning, safety and platform conventions.
+2. Shared interaction, accessibility, motion and layout contract.
+3. Canonical semantic tokens and typography roles.
+4. Product-owned identity profile and visual atlas.
+5. Optional decorative effects.
+
+Product-specific accents may map to shared semantic roles. They may not alter the meaning of success, warning, error, focus, selection, proof status, diagnostics, measurements or other domain signals. Do not invent brand colors or replace an established identity as a side effect of a component refresh.
+
+## 3. Shared visual foundation
+
+### Color
+Consume semantic roles such as `page`, `surface`, `raised`, `text`, `secondary`, `muted`, `border`, `brand`, `onBrand`, `focus`, `selection`, `success`, `warning`, `error` and `info`.
+
+- Support light and dark surfaces where the product and host platform require them.
+- Text on yellow uses dark ink; yellow is not used for sustained body copy.
+- Status is always communicated with text, icon, shape or pattern as well as color.
+- Never recolor charts, proof markings, measurements, waveforms, syntax meaning, evidence severity or user-authored media to match a theme.
+- Verify contrast on the actual foreground/background pair; a token is not automatically accessible on every surface.
+
+### Typography
+Follow UTS-30 by semantic role:
+
+| Role | Preferred direction |
+|---|---|
+| Interface and controls | Inter |
+| Engineering hierarchy | IBM Plex Sans |
+| Long-form documentation | Source Sans 3 |
+| Research reading | Literata |
+| Source code and diagnostics | JetBrains Mono |
+| Measurements and tabular values | IBM Plex Mono |
+| Short display headlines | Archivo Black, sparingly |
+
+Provide script-safe system fallbacks. Decorative or handwritten faces are for short identity artwork only, never controls, code, diagnostics, evidence or long paragraphs. Verify licensing, availability and fallback on target platforms.
+
+### Geometry and density
+- Use a 4 px base spacing scale; preferred steps are 4, 8, 12, 16, 24, 32 and 48 px.
+- Keep 8 px as the common layout rhythm.
+- Use 40–44 logical px for frequent desktop actions and at least 44 px for touch actions where practical.
+- Dense data tables may be compact only when labels, hit targets and reading remain usable.
+- Align panels to a deliberate grid; avoid gratuitous nested cards and decorative dividers.
+
+## 4. Shared component and interaction grammar
+
+| Pattern | Shared behavior |
+|---|---|
+| Application shell | Shows product identity, current workspace and genuine session state |
+| Primary navigation | Stable order, visible location and predictable keyboard access |
+| Work surface | Gives the primary task the largest, clearest area |
+| Context inspector | Shows selected-object facts, provenance, units and status |
+| Context actions | Places labeled actions beside the object they affect |
+| Search and command entry | Makes scope visible and preserves queries across navigation |
+| Dialog and confirmation | Explains consequences and offers safe cancellation |
+| Feedback and status | Distinguishes idle, loading, stale, partial, success, warning and failure |
+| Empty state | Explains what is absent without fabricating records |
+| Data table | Keeps units, sorting, selection and row actions explicit |
+
+Interaction rules:
+- Keep one primary task surface, one contextual inspector and collapsible secondary tools where useful.
+- Show the scope of destructive actions before execution.
+- Preserve user work; provide undo or recovery when the data model supports it.
+- Announce completion only after the operation completes.
+- Never simulate telemetry, progress, online state, test results or backend availability.
+- Keyboard focus, hover, pressed, selected and disabled states are distinct.
+- Dialogs handle Escape safely and restore focus to the invoking control.
+- Prefer native platform controls where they improve accessibility, input behavior or reliability.
+
+## 5. Product profiles — shared grammar, separate jobs
+
+| Product | Primary surface | Product-specific responsibilities |
 |---|---|---|
-| page | #050505 | Stable tonic foundation |
-| surface | #101010 | Main work panels and editor |
-| elevated | #181818 | Secondary surfaces |
-| fg | #FFFFFF | Primary text and source content |
-| secondary | #D8D8D8 | Supporting content |
-| muted | #A3A3A3 | Hints and metadata |
-| brand | #FFD700 | Fifth / primary action signal |
-| brand_hover | #FFE36E | Action hover and focus emphasis |
-| on_brand | #070707 | Text on the gold action surface |
-| selection | #3B3000 | Selected content |
-| danger | #FF7777 | Critical/destructive states only |
-| success | #6EDAA3 | Successful operation |
-| info | #79B8FF | Informational state |
+| **DAK / Mora** | Desktop shell and system workspace | Desktop navigation, window management and OS state |
+| **Reaper** | Source-first editor and compiler workspace | Source readability, diagnostics, debugger and Check / Run / Debug distinctions |
+| **Pytyliki** | Native diagnostics and measurement workbench | Units, processor data, evidence provenance and truthful measurement state |
+| **OPlague** | Hardware evidence and lifecycle workbench | Read-only inspection versus explicitly approved system-changing actions |
+| **VentuSample** | Audio and sample-production workstation | Transport, tracks, mixer, waveforms, audio meters and media workflows |
+| **Kaskad** | Mathematical and research reading environment | Notation, assumptions, proof status, counterexamples and source attribution |
+| **SAM** | Repository and merge-control console | Eligibility, CI, reviews, queue state and audit history |
+| **KUNGEN** | Learning, reference and practice environment | Lesson progression, technique terminology and instructional hierarchy |
 
-Black and white carry the stable workspace and content hierarchy. Yellow is reserved for primary action, selection emphasis and keyboard focus. Red, green and blue retain their established status meanings; tonal styling never overrides diagnostic severity.
+The common system does not authorize feature migration between products. Audio-engine and audio-production modules belong only to VentuSample. Other products may reference media when required, but must not acquire audio subsystems as a consequence of visual convergence.
 
-## Audio-derived tonal grammar
+## 6. Accessibility, responsiveness and motion
 
-The two supplied audio versions produce different but related chromatic centres: the first is strongly consistent with C natural minor; the second moves toward a G-minor centre and contains more mixed sections. Treat this as a visual design reference, not a claim that every section uses one static chord.
+Target WCAG 2.2 AA:
+- 4.5:1 contrast for normal text and 3:1 for large text and essential non-text control boundaries.
+- Full keyboard operation, visible focus, meaningful accessible names and correct label/control associations.
+- Logical focus order, focus restoration and screen-reader announcements for completed actions.
+- No state conveyed by color, hover or motion alone.
+- Validate 100%, 125%, 150% and 200% scaling, narrow layouts, localization expansion and keyboard-only operation.
+- Respect OS high-contrast, text-scaling and reduced-motion settings.
 
-| Harmonic role | C-minor reference | G-minor reference | UI responsibility |
-|---|---|---|---|
-| Tonic | C | G | Stable page, shell and navigation foundation |
-| Minor third | Eb | Bb | Secondary information plane and supporting hierarchy |
-| Perfect fifth | G | D | Primary action, selected state and focus accent |
+Motion budget:
 
-The palette remains stable when the harmonic centre changes: the note's *function* transfers, not its literal colour. Never apply note colours to syntax, severity or numerical data where that would override their domain semantics.
-
-The source rhythm suggests a 4/4 framework with a 16-step subdivision. At the faster version's approximate 152 BPM, one sixteenth-note spans about 99 ms; around 74 BPM it spans about 203 ms. Use this as a timing reference only: acknowledgement remains 0–40 ms, hover/focus 80–140 ms, pane transitions 160–240 ms, and context transitions 260–380 ms. UI animation never drives or follows the audio engine, debugger, compiler or worker timing. Reduced Motion and Eco remain authoritative.
-
-## Hierarchy and density
-
-- Editor-first: source text is primary; output, variables and debugger panes remain secondary but quickly reachable.
-- Keep Check, Run, Debug, Continue, Step and Stop as distinct operations.
-- Use an 8 px spacing rhythm, persistent labels and explicit units.
-- Prefer 40–44 px action targets; dense tables may use 34–36 px rows where readable.
-- Use native system fonts for controls and monospace typography for source and diagnostics.
-
-## Accessibility and input
-
-- Give interactive controls meaningful accessible names and visible keyboard focus.
-- Preserve Ctrl+O, Ctrl+S, F5, Shift+F5 and F9, plus native text-selection and navigation behavior.
-- Target 4.5:1 contrast for normal text and 3:1 for focus; aim for 7:1 for primary body text where practical.
-- Reduced Motion overrides Expressive Motion; Eco suppresses nonessential visual work. Honor native OS settings and `UI_REDUCED_MOTION`.
-- Never use color, hover or motion as the only signal.
-
-## Motion 2026
-
-| Event | Timing |
+| Event | Target |
 |---|---:|
 | Direct acknowledgement | 0–40 ms |
-| Hover/focus/state | 80–140 ms |
+| Hover, focus and small state change | 80–140 ms |
 | Pane transition | 160–240 ms |
 | Context transition | 260–380 ms |
-| Reduced-motion replacement | ≤80 ms |
+| Reduced-motion replacement | No spatial movement; retained fades at most 80 ms |
 
-Expressive Motion may scale supported transitions by 1.35×, capped at 380 ms. Reduced Motion removes spatial movement and caps retained fades at 80 ms; Eco follows the same conservative path. Animation remains on the UI thread and never changes runtime, worker, build or debugger timing.
+Motion is feedback, not decoration. Avoid perpetual animation, flashing, ambient particles, parallax and blur over source, logs, measurements, evidence, formulas or waveforms. Eco mode suppresses nonessential refresh and visual effects. Presentation code never enters DSP, compiler, kernel, hardware inspection, merge-policy, proof-validation or other domain-critical worker paths.
 
-## Responsive and high-DPI
+## 7. Reaper Studio native implementation
 
-Reflow panes rather than hide essential actions. Validate narrow/wide layouts, keyboard-only operation, and 100%, 125%, 150% and 200% scaling. Manual monitor review remains an acceptance item until performed.
+Reaper Studio remains a native Tk desktop application. Use native host controls, keyboard focus, text selection, menus and file dialogs. Do not replace the desktop entry point with HTML, a browser shell or a WebView.
 
-## Product-specific implementation
+Keep the editor-first hierarchy: source text is primary; output, variables, debugger context and secondary tools remain reachable without dominating the workspace. Preserve Check, Run, Debug, Continue, Step and Stop as distinct operations, along with Ctrl+O, Ctrl+S, F5, Shift+F5 and F9. Visual work must not alter language semantics, runtime scheduling, compiler behavior, embedded builds or debugger timing.
 
-Reaper Studio is an editor-first Tkinter IDE. Source readability, output, variable inspection, debugger context and keyboard-first commands outrank decorative dashboards. Preserve Check / Run / Debug distinctions and shortcuts. Apply shared tokens to ttk and classic Tk surfaces. Motion must not affect language runtime, workers, embedded builds or debugger paths.
+## 8. Adoption and verification
 
-## Engineering references
+This document is a design contract, not a claim that every pattern is already implemented. A product reports a pattern as implemented only when the relevant screen, code path and test evidence exist.
 
-- [Qt Accessibility](https://doc.qt.io/qt-6/accessible.html) · [Qt High DPI](https://doc.qt.io/qt-6/highdpi.html)
-- [WCAG 2.2 Focus Appearance](https://www.w3.org/WAI/WCAG22/Understanding/focus-appearance.html)
-- [Microsoft Windows app design](https://learn.microsoft.com/windows/apps/design/)
+For each adopted surface:
+1. Map controls to semantic tokens and shared component behavior.
+2. Preserve the product's own visual identity and domain semantics.
+3. Test normal, hover, pressed, selected, disabled, focus, warning and error states.
+4. Check contrast, keyboard-only use, scaling, localization and reduced motion.
+5. Run existing tests and native desktop smoke checks.
+6. Compare before/after captures at the same viewport and record deferred work.
 
-These references define targets, not unverified test claims.
-
-
-## Native desktop rule
-
-Reaper Studio remains a native Tk desktop application. Use host-native controls,
-keyboard focus, text selection, menus and file dialogs; do not replace the
-desktop entry point with HTML, a browser shell or a WebView. Public web pages and
-explicit browser previews are separate products, not evidence of a native app.
-Future Mora workbench panels must use native host-panel surfaces and retain
-their owning repository's data, security and lifecycle contracts. A panel marked
-`specified, not activated` is not an implemented GUI.
-
-Dark and default Studio surfaces use `#050505`, `#101010` and `#181818`.
-Reaper retains blue for actions/navigation and red for critical operations. Keep
-the editor opaque and source-first; do not place blur, parallax or ambient motion
-over source, diagnostics or debugger state.
-
-
-## MORA appearance normalization
-
-Reaper exposes exactly two selectable appearance modes: `MORA Light` and `MORA Dark`. Historical settings `mora`/`night` resolve to Dark; `dawn`/`sunset` resolve to Light. These labels are migration aliases only and are not separate UI presets. The active session choice takes precedence over a new startup hand-off, while `MORA_THEME_MODE` supplies the initial mode before saved defaults.
+A visual refresh must not silently rename repositories, packages, executables, public symbols, ABI entries, file formats, CLI flags, environment variables, diagnostic codes, database fields or persisted values. Compatibility changes require a separate versioned migration with tests and rollback behavior.
