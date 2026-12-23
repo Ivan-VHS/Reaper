@@ -1,0 +1,458 @@
+# Kaskad K3 pure algorithms — Reaper implementation v1.
+#
+# Scope: finite integer arithmetic in radix 1000, canonical K3 text,
+# coefficient normalization, exact residues and divisibility metrics.
+#
+# Every public operation returns [true, value] or [false, error_kind].
+# This explicit result envelope lets the differential harness compare
+# Python exceptions and Reaper results without weakening either contract.
+#
+# Python remains the oracle until the differential and integration gates pass.
+
+export make K3_RADIX := 1000
+export make K3_MAX_GROUPS := 10000
+
+craft k3_integer(value) {
+    yield kind(value) == "number" and value % 1 == 0
+}
+
+craft k3_decimal_text(value) {
+    when kind(value) != "text" or size(value) == 0 {
+        yield false
+    }
+    vary remainder := value
+    each digit in ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"] {
+        change remainder := replace(remainder, digit, "")
+    }
+    yield size(remainder) == 0
+}
+
+export craft k3_evaluate_coefficients(coefficients) {
+    when kind(coefficients) != "list" {
+        yield [false, "type_error"]
+    }
+    when size(coefficients) > K3_MAX_GROUPS {
+        yield [false, "value_error"]
+    }
+    vary total := 0
+    each index in range(0, size(coefficients)) {
+        make coefficient := coefficients[index]
+        when not k3_integer(coefficient) {
+            yield [false, "type_error"]
+        }
+        change total := total + coefficient * (K3_RADIX ** index)
+    }
+    yield [true, total]
+}
+
+export craft k3_to_groups(value) {
+    when not k3_integer(value) {
+        yield [false, "type_error"]
+    }
+    vary magnitude := value
+    when magnitude < 0 {
+        change magnitude := 0 - magnitude
+    }
+    when magnitude == 0 {
+        yield [true, [0]]
+    }
+    vary groups := []
+    loop while magnitude > 0 {
+        change groups := push(groups, magnitude % K3_RADIX)
+        change magnitude := magnitude // K3_RADIX
+    }
+    when size(groups) > K3_MAX_GROUPS {
+        yield [false, "value_error"]
+    }
+    yield [true, groups]
+}
+
+export craft k3_format(value) {
+    when not k3_integer(value) {
+        yield [false, "type_error"]
+    }
+    make grouped := k3_to_groups(value)
+    when not grouped[0] {
+        yield grouped
+    }
+    make groups := grouped[1]
+    make implicit_low_zero := value != 0 and groups[0] == 0
+    vary last_index := size(groups) - 1
+    when implicit_low_zero {
+        change last_index := last_index - 1
+    }
+    vary high_to_low := []
+    each index in range(last_index, -1, -1) {
+        change high_to_low := push(high_to_low, text(groups[index]))
+    }
+    vary result := join("k", high_to_low)
+    when implicit_low_zero {
+        change result := result ++ "k"
+    }
+    when value < 0 {
+        change result := "-" ++ result
+    }
+    yield [true, result]
+}
+
+export craft k3_parse(word) {
+    when kind(word) != "text" {
+        yield [false, "type_error"]
+    }
+    when size(word) == 0 {
+        yield [false, "value_error"]
+    }
+    vary negative := starts_with(word, "-")
+    vary body := word
+    when negative {
+        change body := replace(word, "-", "", 1)
+    }
+    when size(body) == 0 {
+        yield [false, "value_error"]
+    }
+    when body == "0" {
+        when negative {
+            yield [false, "value_error"]
+        }
+        yield [true, 0]
+    }
+
+    make implicit_low_zero := ends_with(body, "k")
+    vary parts := split(body, "k")
+    when implicit_low_zero {
+        change parts := take(parts, size(parts) - 1)
+    }
+    when size(parts) == 0 or size(parts) > K3_MAX_GROUPS {
+        yield [false, "value_error"]
+    }
+
+    vary magnitude := 0
+    each index in range(0, size(parts)) {
+        make part := parts[index]
+        when size(part) == 0 or size(part) > 3 or not k3_decimal_text(part) {
+            yield [false, "value_error"]
+        }
+        make group := to_int(part, -1)
+        when group < 0 or text(group) != part {
+            yield [false, "value_error"]
+        }
+        when index == 0 and group == 0 {
+            yield [false, "value_error"]
+        }
+        change magnitude := magnitude * K3_RADIX + group
+    }
+    when not implicit_low_zero and size(parts) > 0 {
+        make last_group := to_int(parts[size(parts) - 1], -1)
+        when last_group == 0 {
+            yield [false, "value_error"]
+        }
+    }
+    when implicit_low_zero {
+        change magnitude := magnitude * K3_RADIX
+    }
+    when negative {
+        change magnitude := 0 - magnitude
+    }
+    yield [true, magnitude]
+}
+
+export craft k3_parse_pad(word) {
+    when kind(word) != "text" {
+        yield [false, "type_error"]
+    }
+    when size(word) == 0 {
+        yield [false, "value_error"]
+    }
+    vary negative := starts_with(word, "-")
+    vary body := word
+    when negative {
+        change body := replace(word, "-", "", 1)
+    }
+    when size(body) == 0 {
+        yield [false, "value_error"]
+    }
+    when body == "0" {
+        when negative {
+            yield [false, "value_error"]
+        }
+        yield [true, 0]
+    }
+
+    make implicit_low_zero := ends_with(body, "k")
+    vary parts := split(body, "k")
+    when implicit_low_zero {
+        change parts := take(parts, size(parts) - 1)
+    }
+    when size(parts) == 0 or size(parts) > K3_MAX_GROUPS {
+        yield [false, "value_error"]
+    }
+    vary magnitude := 0
+    each index in range(0, size(parts)) {
+        make part := parts[index]
+        when size(part) == 0 or size(part) > 3 or not k3_decimal_text(part) {
+            yield [false, "value_error"]
+        }
+        make group := to_int(part, -1)
+        when group < 0 or group > 999 {
+            yield [false, "value_error"]
+        }
+        when index == 0 and group == 0 {
+            yield [false, "value_error"]
+        }
+        change magnitude := magnitude * K3_RADIX + group
+    }
+    when not implicit_low_zero {
+        make last_group := to_int(parts[size(parts) - 1], -1)
+        when last_group == 0 {
+            yield [false, "value_error"]
+        }
+    }
+    when implicit_low_zero {
+        change magnitude := magnitude * K3_RADIX
+    }
+    when negative {
+        change magnitude := 0 - magnitude
+    }
+    yield [true, magnitude]
+}
+
+export craft k3_parse_raw(word) {
+    when kind(word) != "text" {
+        yield [false, "type_error"]
+    }
+    when size(word) == 0 or starts_with(word, "-") {
+        yield [false, "value_error"]
+    }
+    make parts := split(word, "k")
+    when size(parts) == 0 or size(parts) > K3_MAX_GROUPS {
+        yield [false, "value_error"]
+    }
+    vary groups := []
+    each index in range(0, size(parts)) {
+        make part := parts[index]
+        when size(part) == 0 or size(part) > 3 or not k3_decimal_text(part) {
+            yield [false, "value_error"]
+        }
+        make group := to_int(part, -1)
+        when group < 0 or group > 999 or text(group) != part {
+            yield [false, "value_error"]
+        }
+        when index == 0 and group == 0 and size(parts) > 1 {
+            yield [false, "value_error"]
+        }
+        change groups := push(groups, group)
+    }
+    yield [true, groups]
+}
+
+export craft k3_normalize(coefficients) {
+    make evaluated := k3_evaluate_coefficients(coefficients)
+    when not evaluated[0] {
+        yield evaluated
+    }
+    yield k3_format(evaluated[1])
+}
+
+export craft k3_add(left_word, right_word) {
+    make left := k3_parse(left_word)
+    when not left[0] { yield left }
+    make right := k3_parse(right_word)
+    when not right[0] { yield right }
+    yield k3_format(left[1] + right[1])
+}
+
+export craft k3_subtract(left_word, right_word) {
+    make left := k3_parse(left_word)
+    when not left[0] { yield left }
+    make right := k3_parse(right_word)
+    when not right[0] { yield right }
+    yield k3_format(left[1] - right[1])
+}
+
+export craft k3_multiply(left_word, right_word) {
+    make left := k3_parse(left_word)
+    when not left[0] { yield left }
+    make right := k3_parse(right_word)
+    when not right[0] { yield right }
+    yield k3_format(left[1] * right[1])
+}
+
+export craft k3_compare(left_word, right_word) {
+    make left := k3_parse(left_word)
+    when not left[0] { yield left }
+    make right := k3_parse(right_word)
+    when not right[0] { yield right }
+    when left[1] < right[1] { yield [true, -1] }
+    when left[1] > right[1] { yield [true, 1] }
+    yield [true, 0]
+}
+
+export craft k3_divmod_radix(value) {
+    when not k3_integer(value) {
+        yield [false, "type_error"]
+    }
+    yield [true, [value // K3_RADIX, value % K3_RADIX]]
+}
+
+export craft k3_residue(value, depth) {
+    when not k3_integer(value) or not k3_integer(depth) {
+        yield [false, "type_error"]
+    }
+    when depth < 0 or depth > K3_MAX_GROUPS {
+        yield [false, "value_error"]
+    }
+    yield [true, value % (K3_RADIX ** depth)]
+}
+
+export craft k3_congruent_mod_radix_power(left, right, depth) {
+    when not k3_integer(left) or not k3_integer(right) or not k3_integer(depth) {
+        yield [false, "type_error"]
+    }
+    when depth < 0 or depth > K3_MAX_GROUPS {
+        yield [false, "value_error"]
+    }
+    yield [true, (left - right) % (K3_RADIX ** depth) == 0]
+}
+
+export craft k3_valuation_1000(value) {
+    when not k3_integer(value) {
+        yield [false, "type_error"]
+    }
+    when value == 0 {
+        yield [true, "infinity"]
+    }
+    vary magnitude := value
+    when magnitude < 0 {
+        change magnitude := 0 - magnitude
+    }
+    vary depth := 0
+    loop while magnitude % K3_RADIX == 0 {
+        change magnitude := magnitude // K3_RADIX
+        change depth := depth + 1
+    }
+    yield [true, depth]
+}
+
+export craft k3_distance_1000(left, right) {
+    when not k3_integer(left) or not k3_integer(right) {
+        yield [false, "type_error"]
+    }
+    make difference := left - right
+    when difference == 0 {
+        yield [true, [0, 1]]
+    }
+    make depth_result := k3_valuation_1000(difference)
+    when not depth_result[0] {
+        yield depth_result
+    }
+    yield [true, [1, K3_RADIX ** depth_result[1]]]
+}
+
+export craft k3_depth(value) {
+    make groups := k3_to_groups(value)
+    when not groups[0] {
+        yield groups
+    }
+    yield [true, size(groups[1])]
+}
+
+export craft k3_low_groups(value, count) {
+    when not k3_integer(value) or not k3_integer(count) {
+        yield [false, "type_error"]
+    }
+    when count < 0 or count > K3_MAX_GROUPS {
+        yield [false, "value_error"]
+    }
+    vary magnitude := value
+    when magnitude < 0 {
+        change magnitude := 0 - magnitude
+    }
+    vary groups := []
+    each _index in range(0, count) {
+        change groups := push(groups, magnitude % K3_RADIX)
+        change magnitude := magnitude // K3_RADIX
+    }
+    yield [true, groups]
+}
+
+export craft k3_equal(left_word, right_word) {
+    make compared := k3_compare(left_word, right_word)
+    when not compared[0] {
+        yield compared
+    }
+    yield [true, compared[1] == 0]
+}
+
+export craft k3_shift_coefficients(coefficients, positions) {
+    when kind(coefficients) != "list" or not k3_integer(positions) {
+        yield [false, "type_error"]
+    }
+    when positions < 0 or positions > K3_MAX_GROUPS or size(coefficients) + positions > K3_MAX_GROUPS {
+        yield [false, "value_error"]
+    }
+    vary shifted := []
+    each _index in range(0, positions) {
+        change shifted := push(shifted, 0)
+    }
+    each coefficient in coefficients {
+        when not k3_integer(coefficient) {
+            yield [false, "type_error"]
+        }
+        change shifted := push(shifted, coefficient)
+    }
+    yield [true, shifted]
+}
+
+export craft k3_gcd(left, right) {
+    when not k3_integer(left) or not k3_integer(right) {
+        yield [false, "type_error"]
+    }
+    vary a := left
+    vary b := right
+    when a < 0 { change a := 0 - a }
+    when b < 0 { change b := 0 - b }
+    loop while b != 0 {
+        make remainder := a % b
+        change a := b
+        change b := remainder
+    }
+    yield [true, a]
+}
+
+export craft k3_is_unit_mod_radix(value) {
+    when not k3_integer(value) {
+        yield [false, "type_error"]
+    }
+    make divisor := k3_gcd(value, K3_RADIX)
+    yield [true, divisor[1] == 1]
+}
+
+export craft k3_modular_inverse_radix_power(value, depth) {
+    when not k3_integer(value) or not k3_integer(depth) {
+        yield [false, "type_error"]
+    }
+    when depth < 1 or depth > 1024 {
+        yield [false, "value_error"]
+    }
+    make modulus := K3_RADIX ** depth
+    vary old_r := modulus
+    vary new_r := value % modulus
+    vary old_t := 0
+    vary new_t := 1
+    loop while new_r != 0 {
+        make quotient := old_r // new_r
+        make next_r := old_r - quotient * new_r
+        make next_t := old_t - quotient * new_t
+        change old_r := new_r
+        change new_r := next_r
+        change old_t := new_t
+        change new_t := next_t
+    }
+    when old_r != 1 {
+        yield [false, "value_error"]
+    }
+    when old_t < 0 {
+        change old_t := old_t + modulus
+    }
+    yield [true, old_t]
+}
