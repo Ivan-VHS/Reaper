@@ -142,6 +142,26 @@ def palette_contrast_issues(palette: dict[str, str]) -> list[str]:
     return issues
 
 
+# Portfolio base surfaces: light and dark remain available, brand actions are always signal yellow.
+for _theme_name, _palette in PALETTES.items():
+    _light = _theme_name in {"light", "dawn", "sunset"}
+    if _light:
+        _palette.update({
+            "bg": "#FFFFFF", "surface": "#F5F5F5", "elevated": "#ECECEC",
+            "fg": "#080808", "secondary": "#303030", "muted": "#666666",
+            "heading": "#080808", "blue": "#FFD700", "blue_hover": "#B18F00",
+            "on_blue": "#080808", "border": "#D0D0D0", "focus": "#8C7200",
+            "selection": "#FFF1A3", "selection_fg": "#080808", "disabled": "#767676",
+        })
+    else:
+        _palette.update({
+            "bg": "#080808", "surface": "#141414", "elevated": "#202020",
+            "fg": "#FFFFFF", "secondary": "#E5E5E5", "muted": "#A6A6A6",
+            "heading": "#FFFFFF", "blue": "#FFD700", "blue_hover": "#FFE45C",
+            "on_blue": "#080808", "border": "#3A3A3A", "focus": "#FFD700",
+            "selection": "#2B2200", "selection_fg": "#FFFFFF", "disabled": "#858585",
+        })
+
 _install_semantic_status_tokens()
 
 
