@@ -3,7 +3,7 @@
 **Contract:** `reaper.native-host-gateway/v1`  
 **Owner:** Reaper language platform  
 **Source implementation:** `.rpr`  
-**Status:** Reaper-side request, validation and planning slice; native host dispatch is not yet integrated.
+**Status:** Reaper policy modules and a C17 Reaper-to-platform dispatcher are present; platform-specific system and vendor-library callbacks are still incomplete.
 
 This increment moves application decisions and service policy into Reaper source. It does not pretend that an `.rpr` request envelope performs a system call. The OS and vendor-library mechanisms remain behind a narrow, versioned host ABI until Reaper has a verified dispatcher.
 
@@ -22,7 +22,7 @@ Reaper owns:
 The native host adapter owns only mechanisms that require the operating system or a vendor engine:
 
 - opening a trusted root handle, POSIX `openat`/Win32 rooted handle operations, byte transfer, flush and atomic rename;
-- validating `reaper_handle_t` against the resource registry before every operation;
+- validating generation/type/rights for platform proxy handles in `platform_runtime.c`; the separate `resource_runtime.c` typed registry is now a built static library with lifecycle/borrow tests, but conversion from VM `Handle<T>` values into that registry is not yet wired;
 - invoking the pinned static SQLite engine and translating its result codes;
 - socket/TLS transport, certificate verification and bounded response streaming;
 - SHA-256, archive decompression and filesystem publication primitives;
@@ -32,7 +32,7 @@ The adapter must not choose a product, select a release, construct SQL, broaden 
 
 ## 2. Host gateway
 
-Source: `stdlib/runtime/host_gateway.rpr`
+Sources: `stdlib/runtime/host_gateway.rpr`, `include/reaper/host_gateway.h`, `src/reaper_host_gateway.c`
 
 The gateway defines an allowlisted operation catalogue and validates a request against the current authorization record. It rejects a request unless:
 
@@ -59,7 +59,7 @@ HOST_REQUEST_V1
   grant_id
 ```
 
-The response envelope is `HOST_RESULT_V1`. Its request ID must match the originating request. A successful result cannot also carry an error code; an error result must carry a stable Reaper error identifier. The gateway only validates these envelopes. It does not dispatch them yet.
+The response envelope is `HOST_RESULT_V1`. Its request ID must match the originating request. A successful result cannot also carry an error code; an error result must carry a stable Reaper error identifier. The C dispatcher maps the closed Reaper operation names to typed `ReaperPlatformOperation` IDs, then rechecks the exact effect set, capability set, adapter binding, runtime profile and timeout before calling `reaper_platform_call`. The platform runtime validates the current handle generation/type and checks that the rights attached to the opened handle contain the rights required by the current operation. A process-wide write grant can therefore not turn a read-only file handle into a writable handle.
 
 Filesystem operations additionally require the `filesystem.rooted` capability. A textual root identifier is not a filesystem sandbox by itself: the adapter must bind it to a trusted directory handle and prevent symlink/reparse-point escape.
 
@@ -79,7 +79,7 @@ File APIs create explicit host requests for:
 
 A block is either UTF-8 text or a byte list. Binary blocks preserve values 0–255; empty EOF blocks do not fabricate data. The Reaper layer checks offsets, lengths, integer overflow and progress. It does not treat the copied `flags` field in `reaper_handle_t` as a permission grant. The native resource registry remains authoritative for generation, type, rights and borrow state.
 
-**Not yet implemented:** actual POSIX/Win32 rooted file operations, the dispatcher from Reaper VM host requests into the resource registry, atomic-write finalization, fsync/FlushFileBuffers policy and the platform conformance matrix.
+**Not yet implemented:** the VM builtin bridge that serializes a Reaper request into `ReaperHostGatewayRequestV1`; actual POSIX `openat`/Win32 rooted file callbacks; connecting VM `Handle<T>` ownership to `reaper_resource_registry_t`; atomic-write finalization; fsync/FlushFileBuffers policy; and a real Linux/Windows backend conformance matrix. The C dispatcher reaches the injectable platform runtime callback, not an OS implementation shipped by this PR.
 
 ## 4. SQLite service
 
@@ -92,7 +92,7 @@ The Reaper layer validates a declared schema before building a query descriptor.
 
 The validator compares the supplied SQL byte-for-byte with the canonical form, checks result-column types/nullability, bind count and parameter types, and rejects arbitrary SQL text. Integer binds are bounded to signed i64; byte binds validate every octet. The transaction state contract blocks commit while statement resources remain live and requires statements to be accounted for before normal completion.
 
-**Not yet implemented:** a pinned SQLite amalgamation, static CMake linkage, actual `sqlite3_prepare_v3`/`sqlite3_bind_*`/`sqlite3_step`/`sqlite3_finalize` dispatch, schema-version verification against a live database, cleanup lowering for every compiler exit edge, SAVEPOINT nesting and rollback integration. The current Reaper code constructs policy and typed requests; it is not an SQLite engine.
+**Not yet implemented:** a pinned SQLite amalgamation, a production static SQLite adapter, actual `sqlite3_prepare_v3`/`sqlite3_bind_*`/`sqlite3_step`/`sqlite3_finalize` calls, schema-version verification against a live database, cleanup lowering for every compiler exit edge, SAVEPOINT nesting and rollback integration. The new C dispatcher routes typed database operations to the platform callback and uses distinct `DB_CONN`/`DB_STMT` handles; the callback is still a platform integration point, not a SQLite engine.
 
 ## 5. HTTPS service
 
@@ -132,6 +132,8 @@ The following Reaper test programs are added:
 - `selfhost/runtime_services_tests.rpr`
 - `selfhost/bootstrap_driver_tests.rpr`
 - `selfhost/test_runner_tests.rpr`
+- `tests/test_resource_runtime_registry.c`
+- `tests/test_reaper_host_gateway.c`
 
 They are statically imported by `selfhost/reaper_test_runner.rpr` and invoked by the main CI workflow.
 
@@ -149,12 +151,14 @@ python -m reaper selfhost/reaper_test_runner.rpr
 
 A passing run proves the Reaper source contracts exercised by the reference host. It does not prove native host dispatch, static SQLite linkage, POSIX/Win32 parity or self-hosting closure.
 
+The native C test suite also exercises the resource registry and the C host dispatcher: read-only handles cannot be elevated by process-wide grants, SQLite connection/statement handles are generation-checked, and denied effects/adapters/profiles/time budgets do not reach the platform callback. The platform callback is mocked in these tests; no real OS file operation or SQLite engine is claimed.
+
 ## 9. Completion gates
 
 | Slice | Required evidence before it is called implemented |
 |---|---|
-| Host gateway | VM-to-host dispatch, grant revalidation, request/result ABI tests and denial-path tests |
-| Filesystem | Root-handle confinement, byte-exact read/write, stale handle and borrow checks, atomic-write recovery on Windows and POSIX |
+| Host gateway | VM builtin serialization into the C dispatcher; a production callback registry; request/result correlation and grant expiry enforcement during long operations |
+| Filesystem | Root-handle confinement in real POSIX/Win32 callbacks, byte-exact read/write, stale resource-registry handles, borrow integration, atomic-write recovery on Windows and POSIX |
 | SQLite | Pinned source digest/license, static-link evidence, typed CRUD, schema drift rejection, transaction rollback tests and no shared SQLite dependency |
 | HTTPS | Verified TLS peer identity, host allowlist enforcement, size/deadline/cancellation tests and redirect re-admission |
 | Installer | Real release download, SHA-256 verification, archive traversal/symlink/zip-bomb fuzz corpus, staging rollback and atomic publish tests |
