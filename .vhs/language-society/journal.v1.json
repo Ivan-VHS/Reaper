@@ -60,9 +60,70 @@
       "sequence": 1,
       "task_id": "language-society-task-loop-v1",
       "task_kind": "code"
+    },
+    {
+      "checks": [
+        {
+          "command": "gcc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror; run Seadlow span test executable",
+          "id": "c17-span-tests-gcc",
+          "status": "passed"
+        },
+        {
+          "command": "gcc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror -fsanitize=address,undefined; run Seadlow span test executable",
+          "id": "c17-span-tests-asan-ubsan",
+          "status": "passed"
+        },
+        {
+          "command": "clang -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror; run Seadlow span test executable",
+          "id": "c17-span-tests-clang",
+          "status": "passed"
+        },
+        {
+          "command": "Python static check: 35 sequential unique C35-01..C35-35 records",
+          "id": "catalogue-static-shape",
+          "status": "passed"
+        },
+        {
+          "command": "python -m unittest tests.test_carmack_35_solutions -v; local run stopped before discovery because the Reaper checkout is not mounted (ModuleNotFoundError: No module named 'tests')",
+          "id": "reaper-treewalk-vm",
+          "status": "unknown"
+        },
+        {
+          "command": "cmake configure/build and ctest --test-dir build --output-on-failure; full repository checkout unavailable",
+          "id": "cmake-ctest-integration",
+          "status": "skipped"
+        }
+      ],
+      "event_hash": "5c18dbc0de062a375988ac4fc6ca198fd9deafebd35ac0c0928dbed0f38f096b",
+      "insights": [
+        "No repeated pattern is established yet; preserve the observation and collect more verified task evidence."
+      ],
+      "manifest_sha256": "c8ea163379b7a059eb1e89419b164c777af82eb7cb953e13d2c6cad12fb0fb07",
+      "observations": [
+        "The Reaper catalogue preserves all 35 ordered ideas with stable IDs, applicability profiles, owner boundaries, maturity and cautions; only C35-07 is marked implemented-c17.",
+        "The C17 scanline primitive passed GCC, Clang and AddressSanitizer/UndefinedBehaviorSanitizer focused tests; GPU rendering, texture/material execution, network transport and VR presentation remain unverified host/backend capabilities.",
+        "The Reaper tree-walk/VM and integrated CMake/CTest checks could not be executed without a repository checkout; those checks are registered for CI and remain pending."
+      ],
+      "outcome": "partial",
+      "previous_hash": "938be3b01fc017e2625dc86bc5214b3a711ad6d1e8189a5b87bd65160ff02cac",
+      "primary_language": "reaper",
+      "primary_workstream": "domain-integration-engineering",
+      "recorded_at": "2026-12-23T15:33:09+00:00",
+      "repository": "Ivan-VHS/Reaper",
+      "result_sha256": "9fe894dc3e05b8ec104aead067ef8e456bdb962d8eafc153d25d084cd750c493",
+      "revision": "50740d57b5787dd145f2210b2e7dfdb5cacf1402",
+      "schema": "reaper.language-society-event.v1",
+      "selected_languages": [
+        "reaper",
+        "c",
+        "python"
+      ],
+      "sequence": 2,
+      "task_id": "carmack-35-rendering-catalog",
+      "task_kind": "code"
     }
   ],
-  "head_hash": "938be3b01fc017e2625dc86bc5214b3a711ad6d1e8189a5b87bd65160ff02cac",
+  "head_hash": "5c18dbc0de062a375988ac4fc6ca198fd9deafebd35ac0c0928dbed0f38f096b",
   "schema": "reaper.language-society-journal.v1",
   "version": 1
 }
