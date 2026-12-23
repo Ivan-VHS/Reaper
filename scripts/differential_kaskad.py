@@ -46,7 +46,8 @@ def python_result(operation: str, arguments: list[Any]) -> list[Any]:
 
 
 def build_operations(reference_root: Path) -> None:
-    source_root = reference_root / "src"\n    sys.path.insert(0, str(source_root if source_root.is_dir() else reference_root))
+    source_root = reference_root / "src"
+    sys.path.insert(0, str(source_root if source_root.is_dir() else reference_root))
     from kaskad_k3 import (
         add, compare, divmod_radix, distance_1000, equal, evaluate_coefficients,
         format_k3, k3_depth, low_groups, multiply, normalize as k3_normalize,
