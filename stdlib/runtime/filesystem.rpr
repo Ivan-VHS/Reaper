@@ -137,6 +137,20 @@ export craft fs_write_block_request(handle, offset, data, auth, request_id) {
     yield host["host_request_make"]("fs.write.block", request_id, [handle, offset, data, format], auth, 30000)
 }
 
+export craft fs_rename_atomic_request(source_path, target_path, auth, request_id) {
+    when not fs_path_valid(source_path) or not fs_path_valid(target_path) {
+        yield [false, "RPR-FS-0025", "rename requires two validated REAPER_PATH_V1 values"]
+    }
+    when source_path[1] != target_path[1] {
+        yield [false, "RPR-FS-0026", "atomic rename requires source and target under the same trusted root"]
+    }
+    yield host["host_request_make"](
+        "fs.rename.atomic", request_id,
+        [source_path, target_path, "same-directory-stage-required"],
+        auth, 30000
+    )
+}
+
 export craft fs_stat_request(path_value, auth, request_id) {
     when not fs_path_valid(path_value) {
         yield [false, "RPR-FS-0018", "stat requires a validated REAPER_PATH_V1"]
