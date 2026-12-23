@@ -63,7 +63,7 @@ Keep the brand separate from its category or application surface. Use clear desc
 
 Use **Studio** for an editing or creative production surface, **Workbench** for a technical inspection/configuration surface, and **Control Center** for a product's central navigation or status surface. These suffixes describe an application surface; they do not silently rename the underlying product.
 
-Do not prepend DAK to independent product names. Reaper, Pytyliki, OPlague, VentuSample, Kaskad, Ynifed, MEMENTO, SAM and KUNGEN remain independent identities.
+Do not prepend Duck to independent product names. Reaper, Pytyliki, OPlague, VentuSample, Kaskad, Ynifed, MEMENTO, SAM and KUNGEN remain independent identities.
 
 ## 4. Identifier conventions
 
@@ -86,7 +86,7 @@ Choose names that communicate the actual domain role, state, unit or operation. 
 
 ## 5. Compatibility and migration
 
-Established technical uses of the word `duck` are not alternative OS names. Preserve the standard term **duck typing**, the Reaper structural-inspection profile and its `duck_*` built-ins. Preserve the existing `ReaperDuck*` C ABI symbol family until a separately versioned ABI migration is designed; these public symbols are compatibility identifiers, not the DAK product spelling.
+Established technical uses of the word `duck` are not alternative OS names. Preserve the standard term **duck typing**, the Reaper structural-inspection profile and its `duck_*` built-ins. Preserve the existing `ReaperDuck*` C ABI symbol family until a separately versioned ABI migration is designed; these public symbols are compatibility identifiers, not the Duck product spelling.
 
 The machine identifiers `dak` and legacy `duckos` remain schema/compatibility values only; neither changes the user-facing product name **Duck**. Preserve existing producer/consumer compatibility during any separately reviewed migration.
 
