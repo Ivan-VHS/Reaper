@@ -47,10 +47,6 @@ class DiagnosticCatalogTests(unittest.TestCase):
         self.assertEqual(diagnose_exception(LexError("bad token")).code, "RPR-E0001")
         self.assertEqual(diagnose_exception(ExecutionLimitError("step limit")).code, "RPR-E0101")
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class DiagnosticSpanContractTests(unittest.TestCase):
     def test_offset_spans_require_a_complete_integer_pair(self):
         from reaper.diagnostic_contract import (
@@ -89,3 +85,7 @@ class DiagnosticSpanContractTests(unittest.TestCase):
         })
         self.assertEqual(record.span["start"], 2)
         self.assertEqual(record.span["end"], 5)
+
+
+if __name__ == "__main__":
+    unittest.main()
