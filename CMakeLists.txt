@@ -274,6 +274,7 @@ reaper_add_source_module(reaper_frontend_objects
     src/typed_expression.c
     src/token_catalog.c
     src/ast_json.c
+    src/music_genre.c
 )
 
 reaper_add_source_module(reaper_ir_objects
@@ -731,6 +732,10 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-lexer-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-lexer-tests)
  add_test(NAME native-lexer COMMAND reaper-lexer-tests)
+ add_executable(reaper-music-genre-tests tests/test_music_genre.c)
+ target_link_libraries(reaper-music-genre-tests PRIVATE reaper_core)
+ reaper_enable_native_test_assertions(reaper-music-genre-tests)
+ add_test(NAME native-music-genre-v1 COMMAND reaper-music-genre-tests)
  add_executable(reaper-typed-expression-tests tests/test_typed_expression.c)
  target_link_libraries(reaper-typed-expression-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-typed-expression-tests)
