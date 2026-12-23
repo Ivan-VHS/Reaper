@@ -55,7 +55,7 @@ PALETTES: dict[str, dict[str, str]] = {
     },
     "mora": {
         "canvas": "#050505", "surface": "#111111", "elevated": "#1B1B1B",
-        "text": "#FFFFFF", "muted": "#B6B6B6", "accent": "#FFD700",
+        "text": "#FFFFFF", "muted": "#B6B6B6", "accent": "#FFE600",
         "border": "#3A3A3A", "danger": "#FF7777", "on_accent": "#090909",
     },
 }
@@ -111,8 +111,8 @@ def _default_document(project_id: str = "interface.main", title: str = "Untitled
         "width": 1280,
         "height": 800,
         "revision": 1,
-        "theme": "dark",
-        "tokens": dict(PALETTES["dark"]),
+        "theme": "mora",
+        "tokens": dict(PALETTES["mora"]),
         "nodes": [
             {
                 "id": "root", "parent": "", "type": "canvas", "label": title,
