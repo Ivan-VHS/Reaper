@@ -1,62 +1,87 @@
-/* MORA v3 — Future Dirty Swag & Uptown Bounce 2026. Semantic tokens only. */
-@layer tokens {
-  :root, [data-theme="dark"] {
-    color-scheme: dark;
-    --color-page:#0B0C0E; --color-canvas:#101216; --color-shell:#15181D;
-    --color-surface:#181B20; --color-elevated:#252A32;
-    --color-text:#F5F1E8; --color-secondary:#D7D0C5; --color-muted:#B4AA9B;
-    --color-border:#45454A; --color-brand:#D7A34A; --color-on-brand:#1A1308;
-    --color-brand-subtle:#3D2C17; --color-accent:#86B7AA;
-    --color-success:#7EC49A; --color-warning:#E7B65F; --color-danger:#E17470; --color-info:#86B8D9;
-    --color-focus:#86B7AA; --color-glass:#181B20E8; --color-glass-border:#D7A34A42;
-    --space-unit:4px; --radius-control:8px; --radius-card:10px; --radius-panel:14px; --radius-window:18px;
-    --bevel-top:rgba(255,255,255,.09); --bevel-bottom:rgba(0,0,0,.42);
-    --motion-fast:90ms; --motion-standard:150ms; --motion-spatial:210ms;
-    --ease-uptown:cubic-bezier(.22,1.2,.36,1); --ease-settle:cubic-bezier(.2,.72,.2,1);
-    --focus-width:2px; --target-min:44px;
-    --font-ui:Inter,"Segoe UI",Arial,sans-serif; --font-display:"Space Grotesk",Inter,"Segoe UI",sans-serif;
-    --font-code:"JetBrains Mono","Cascadia Code",Consolas,monospace;
-  }
-  [data-theme="light"] {
-    color-scheme:light;
-    --color-page:#EDE7DC; --color-canvas:#F4EFE6; --color-shell:#251E18;
-    --color-surface:#F8F4EC; --color-elevated:#FFFDF8;
-    --color-text:#272018; --color-secondary:#51463B; --color-muted:#706255;
-    --color-border:#D5C7B4; --color-brand:#835719; --color-on-brand:#FFFFFF;
-    --color-brand-subtle:#EBDCC5; --color-accent:#3E756B;
-    --color-success:#286D4B; --color-warning:#805414; --color-danger:#AA4541; --color-info:#285C82;
-    --color-focus:#3E756B; --color-glass:#FAF6EAE8; --color-glass-border:#6D5A402D;
-    --bevel-top:rgba(255,255,255,.82); --bevel-bottom:rgba(65,45,25,.16);
-  }
+/* IVHS identity tokens — shared black / white / signal-yellow palette. */
+:root,[data-theme="dark"] {
+  color-scheme: dark;
+  --color-page:#050505;
+  --color-canvas:#050505;
+  --color-surface:#111111;
+  --color-elevated:#1c1c1c;
+  --color-surface-active:#252525;
+  --color-text:#f7f7f3;
+  --color-secondary:#d0d0cb;
+  --color-muted:#a5a5a0;
+  --color-border:#303030;
+  --color-border-strong:#4a4a45;
+  --color-brand:#ffe600;
+  --color-on-brand:#050505;
+  --color-brand-subtle:rgba(255,230,0,.12);
+  --color-accent:#ffe600;
+  --color-success:#deded8;
+  --color-warning:#ffe600;
+  --color-danger:#bdbdb8;
+  --color-info:#d0d0cb;
+  --color-focus:#fff26b;
+  --color-glass:rgba(12,12,12,.92);
+  --color-glass-border:rgba(255,230,0,.2);
+  --ivhs-canvas:#050505;
+  --ivhs-surface:#111111;
+  --ivhs-surface-raised:#1c1c1c;
+  --ivhs-text:#f7f7f3;
+  --ivhs-text-muted:#a5a5a0;
+  --ivhs-border:#303030;
+  --ivhs-accent:#ffe600;
+  --ivhs-focus:#fff26b;
+  --space-unit:4px;
+  --radius-control:6px;
+  --radius-card:10px;
+  --radius-panel:14px;
+  --radius-window:16px;
+  --focus-width:2px;
+  --target-min:44px;
+  --font-ui:Inter,"Segoe UI Variable","Segoe UI",Arial,sans-serif;
+  --font-display:"Space Grotesk",Inter,"Segoe UI",sans-serif;
+  --font-code:"JetBrains Mono","Cascadia Code",Consolas,monospace;
+  --motion-fast:120ms;
+  --motion-standard:180ms;
+  --motion-spatial:260ms;
+  --ease-standard:cubic-bezier(.2,.72,.2,1);
 }
-@media (prefers-reduced-motion:reduce) {
-  *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; }
+[data-theme="light"] {
+  color-scheme:light;
+  --color-page:#ffffff;
+  --color-canvas:#fafafa;
+  --color-surface:#ffffff;
+  --color-elevated:#f2f2f2;
+  --color-surface-active:#e8e8e8;
+  --color-text:#080808;
+  --color-secondary:#2d2d2d;
+  --color-muted:#5f5f5f;
+  --color-border:#d4d4d4;
+  --color-border-strong:#a6a6a6;
+  --color-brand:#b79f00;
+  --color-on-brand:#050505;
+  --color-brand-subtle:#fff8b8;
+  --color-accent:#b79f00;
+  --color-success:#292929;
+  --color-warning:#806d00;
+  --color-danger:#505050;
+  --color-info:#424242;
+  --color-focus:#806d00;
+  --color-glass:rgba(255,255,255,.94);
+  --color-glass-border:rgba(0,0,0,.16);
+  --ivhs-canvas:#fafafa;
+  --ivhs-surface:#ffffff;
+  --ivhs-surface-raised:#f2f2f2;
+  --ivhs-text:#080808;
+  --ivhs-text-muted:#5f5f5f;
+  --ivhs-border:#d4d4d4;
+  --ivhs-accent:#b79f00;
+  --ivhs-focus:#806d00;
 }
-
-
-/* Retro-future shell materials — Reaper brand and editor syntax stay unchanged. */
-@layer tokens {
-  :root, [data-theme="dark"] {
-    --color-frame: #111923;
-    --color-metal: #26323D;
-    --color-metal-edge: #536575;
-    --color-metal-glint: rgba(224, 238, 248, .12);
-    --color-glass-chrome: rgba(21, 28, 36, .84);
-    --color-chrome-shadow: 0 18px 48px rgba(0, 0, 0, .32), inset 0 1px rgba(255,255,255,.05);
-    --color-command-surface: #1A232D;
-    --color-command-hover: #263441;
-    --shape-window-radius: 12px;
-    --shape-toolbar-radius: 8px;
-    --target-softkey: 44px;
-  }
-  [data-theme="light"] {
-    --color-frame: #E7EDF0;
-    --color-metal: #D5DED6;
-    --color-metal-edge: #AAB6C2;
-    --color-metal-glint: rgba(255,255,255,.72);
-    --color-glass-chrome: rgba(255,255,255,.9);
-    --color-chrome-shadow: 0 14px 36px rgba(32,43,37,.10), inset 0 1px #fff;
-    --color-command-surface: #EAF0F2;
-    --color-command-hover: #DCE7E9;
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after {
+    scroll-behavior:auto!important;
+    animation-duration:.01ms!important;
+    animation-iteration-count:1!important;
+    transition-duration:.01ms!important;
   }
 }
