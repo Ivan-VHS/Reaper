@@ -13,7 +13,7 @@ export make K3_RADIX := 1000
 export make K3_MAX_GROUPS := 10000
 
 craft k3_integer(value) {
-    yield kind(value) == "number" and value % 1 == 0
+    yield kind(value) == "number" and value % 1 == 0 and text(value) == text(to_int(value))
 }
 
 craft k3_decimal_text(value) {
@@ -58,11 +58,11 @@ export craft k3_to_groups(value) {
     }
     vary groups := []
     loop while magnitude > 0 {
+        when size(groups) >= K3_MAX_GROUPS {
+            yield [false, "value_error"]
+        }
         change groups := push(groups, magnitude % K3_RADIX)
         change magnitude := magnitude // K3_RADIX
-    }
-    when size(groups) > K3_MAX_GROUPS {
-        yield [false, "value_error"]
     }
     yield [true, groups]
 }
