@@ -1,0 +1,57 @@
+# HopeYouRise game audio policy v1.
+# The native HYR module executes the bounded mixer; Reaper owns cue policy.
+
+export make HYR_AUDIO_SCHEMA := "hope-you-rise.audio/v1"
+export make HYR_AUDIO_MAX_VOICES := 64
+export make HYR_AUDIO_MAX_COMMANDS := 256
+export make HYR_AUDIO_BUSES := [
+    "master", "music", "sfx", "voice",
+    "ambience", "ui", "cinematic", "aux"
+]
+export make HYR_AUDIO_PROFILES := [
+    "native", "handheld_8bit", "home_16bit",
+    "optical_32bit", "early_3d", "modern", "nextgen"
+]
+export make HYR_AUDIO_EVENT_KINDS := [
+    "music_start", "music_stop", "music_transition",
+    "sfx_play", "voice_play", "ambience_start",
+    "ambience_stop", "bus_gain", "profile_change"
+]
+
+export craft hyr_audio_profile_valid(profile_id) {
+    yield contains(HYR_AUDIO_PROFILES, profile_id)
+}
+
+export craft hyr_audio_bus_valid(bus_id) {
+    yield contains(HYR_AUDIO_BUSES, bus_id)
+}
+
+export craft hyr_audio_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+# Event: [schema, sequence, tick, kind, cue_id, bus, priority, gain_milli, pan_milli].
+export craft hyr_audio_event_valid(event) {
+    when kind(event) != "list" or size(event) != 9 { yield false }
+    when event[0] != HYR_AUDIO_SCHEMA or
+         not hyr_audio_integer_between(event[1], 1, 9007199254740991) or
+         not hyr_audio_integer_between(event[2], 0, 9007199254740991) or
+         not contains(HYR_AUDIO_EVENT_KINDS, event[3]) or
+         kind(event[4]) != "text" or size(event[4]) == 0 or
+         not hyr_audio_bus_valid(event[5]) or
+         not hyr_audio_integer_between(event[6], 0, 255) or
+         not hyr_audio_integer_between(event[7], 0, 4000) or
+         not hyr_audio_integer_between(event[8], -1000, 1000) {
+        yield false
+    }
+    yield true
+}
+
+export craft hyr_audio_sequence_accept(previous_sequence, next_sequence) {
+    when not hyr_audio_integer_between(previous_sequence, 0, 9007199254740991) or
+         not hyr_audio_integer_between(next_sequence, 1, 9007199254740991) {
+        yield false
+    }
+    yield next_sequence > previous_sequence
+}

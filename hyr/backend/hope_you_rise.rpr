@@ -1,18 +1,19 @@
 # HopeYouRise / HYR Reaper policy adapter.
-# Reaper owns game-domain policy; the C17 module owns bounded runtime execution.
+# Reaper owns game-domain policy; C17 modules own bounded runtime execution.
 import "../../stdlib/game_engine.rpr" as game_engine
 import "../../backend/game_forge.rpr" as game_forge
 
 export make HYR_SCHEMA := "hope-you-rise.engine/v1"
 export make HYR_SUPPORTED_MODULES := [
     "world.identity", "entity.lifecycle", "simulation.fixed_tick",
-    "physics.aabb_pairs", "render.software_argb8888"
+    "physics.aabb_pairs", "render.software_argb8888",
+    "audio.mix", "audio.streaming", "audio.platform_profiles"
 ]
 
 export craft hyr_contract_valid() {
     yield game_forge["game_forge_validate"]() and
         size(game_forge["game_forge_catalog"]()) == 24 and
-        size(HYR_SUPPORTED_MODULES) == 5
+        size(HYR_SUPPORTED_MODULES) == 8
 }
 
 export craft hyr_profile_valid(tick_rate_hz, max_substeps, max_backlog_ticks, max_frame_delta_ns) {

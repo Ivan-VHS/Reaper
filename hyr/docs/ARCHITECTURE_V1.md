@@ -2,61 +2,43 @@
 
 ## Decision
 
-HopeYouRise is the game and HYR is its standalone engine runtime. Reaper and Duck are consumers/providers around the engine, not owners of the HYR simulation core.
+HopeYouRise is the game product and HYR is its standalone C17 runtime. HYR owns the bounded game audio mixer as a separate runtime library. Reaper owns game cue/trigger policy; VentuSample owns offline audio creation and DSP authoring; the platform host owns physical device I/O and callback scheduling.
 
 ## Responsibility map
 
 | Layer | Canonical owner | Contract |
 |---|---|---|
-| World, entity lifecycle, fixed tick, AABB pair query, software rendering | HYR | C17 library API |
-| Combat decision rules, attack/cancel windows, contact adjudication, AI policy | Reaper | C17 bounded domain library plus `.rpr` policy contracts |
-| Sprite atlas/clip timing, animation events and presentation policy | Reaper + HYR renderer | bounded atlas/presentation adapter |
-| Device input, monotonic clock, window/surface lifecycle, present, session rights | Duck host services | versioned host callback ABI |
-| Privileged device access, memory isolation and process lifecycle | Duck kernel, when implemented | kernel-owned capability and process services |
+| World, entity lifecycle, fixed tick, AABB query and software fallback rendering | HYR | C17 library API |
+| Game audio voices, music stream ring, buses, real-time mix and platform sonic profiles | HYR Audio | Optional C17 \`hyr_audio\` library; separate from the simulation tick |
+| Game cue IDs, event sequencing and per-state music/SFX policy | Reaper | \`.rpr\` application policy |
+| Offline music/SFX generation, sample authoring, pack metadata and loudness analysis | VentuSample | Offline build/content pipeline; produces PCM-ready assets and manifests |
+| Audio device discovery/open/start/pause/submit/drain/close and callback scheduling | DAK or other trusted host | Capability-gated host adapter; never inside HYR |
+| Combat decisions, attack/cancel windows, contact adjudication and AI policy | Reaper | C17 policy library and \`.rpr\` contracts |
+| Sprite atlas/clip timing and presentation policy | Reaper + HYR renderer | Bounded presentation adapter |
+| Input, clock, windows, surfaces, process/session rights and packaging | DAK host services | Versioned user-space ABI |
 
-## Frame pipeline
+## Frame and audio pipelines
 
-```text
-Duck host clock + input provider
-            |
-            v
-ordered / generation-bound input batch
-            |
-            v
-Reaper policy admission and fixed-tick decisions
-            |
-            v
-HYR world advance / collision candidate query
-            |
-            v
-Reaper combat resolution against trusted contact evidence
-            |
-            v
-HYR software render or qualified future renderer
-            |
-            v
-Duck-owned surface presentation
-```
+\`\`\`text
+Host clock/input -> Reaper policy -> HYR world -> Reaper combat resolution -> HYR render -> host present
 
-The simulation must not read keyboard/controller state, open files, allocate OS objects, create windows or make network requests. Those operations belong to explicit host adapters.
+Game events / Reaper cue policy -> HYR audio command queue -> voice mixer -> profile DSP -> float32 stereo block -> host device callback
+Worker thread / VentuSample asset export -> PCM decode/resample -> caller-owned stream ring ----^
+\`\`\`
 
-## Current delivery
+The simulation does not read input devices, open files, allocate OS objects, create windows or make network requests. The audio callback does not read simulation state, perform I/O, allocate, lock, wait, log or invoke host callbacks. The host owns both input acquisition and the physical audio device.
 
-- HYR is independently buildable through its own CMake project and has a native C17 static library target.
-- Reaper composes HYR with independently tested combat and sprite-presentation libraries and ships `.rpr` combat/presentation policy modules.
-- The state hash is a deterministic replay diagnostic. It is not a cryptographic attestation.
-- Duck has a user-space host bridge contract and conformance tests. It does not load HYR into the kernel or claim a running native game session.
+## Audio real-time boundary
+
+The command queue and each stream ring are SPSC. There is one control producer and one audio consumer; each stream ring has one decoder producer and one active playback voice. The callback only reads prevalidated metadata and caller-owned PCM memory. Buffers remain alive and immutable for the duration of playback. Atomics on the callback path are checked for lock-free support during initialization. A target that cannot guarantee this is rejected instead of silently falling back to a blocking lock.
 
 ## Maturity
 
 | Capability | Status |
 |---|---|
-| Fixed-step world and entity lifecycle | implemented in HYR |
-| AABB candidate query | implemented in HYR; no response solver |
-| Software rectangle fallback renderer | implemented in HYR; no texture backend |
-| Canonical world-state hash | implemented in HYR |
-| Combat decision/contact policy | implemented as Reaper native policy library; trusted physics evidence remains a host obligation |
-| Sprite clip/presentation policy | implemented as Reaper native policy library; pixel decoding/provider remains separate |
-| Duck input/window/present host adapter | host bridge only; concrete providers remain required |
-| Native GPU, audio, scene/save, asset manager, editor, online PvP/rollback | roadmap / not claimed |
-
+| Fixed-step world, entities, AABB candidate query and canonical state hash | Implemented in HYR |
+| CPU software rectangle renderer | Implemented in HYR; no GPU backend |
+| Combat and sprite policy | Implemented as Reaper native adapters |
+| Audio voice mixer, SPSC commands, PCM streaming ring, buses and profile DSP | Implemented in \`hyr_audio\`; native device provider is external |
+| Audio codecs, asset cooking, device backends and deadline qualification per target | Host/asset-pipeline work; not claimed by this library |
+| Native GPU, scene/save, editor, online PvP/rollback | Separate roadmap work |

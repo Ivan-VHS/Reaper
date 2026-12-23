@@ -2,51 +2,40 @@
 
 ## Product decision
 
-HopeYouRise is the game product. HYR is its standalone engine runtime. Reaper and Duck are consumers/providers around the engine, not owners of the HYR simulation core.
+HopeYouRise is the game product and HYR is its standalone C17 runtime. HYR Audio is a separate optional game playback library; it does not change the deterministic simulation or grant HYR device access.
 
 ## Responsibility map
 
 | Layer | Canonical owner | Contract |
 |---|---|---|
-| World, entity lifecycle, fixed tick, AABB pair query, software rendering | HYR | Standalone C17 library API |
-| Combat decisions, attack/cancel windows, contact adjudication and AI policy | Reaper | C17 policy library and `.rpr` contracts |
+| World, entity lifecycle, fixed tick, AABB query, software rendering | HYR | Standalone C17 library API |
+| Game audio voices, music PCM stream ring, buses and platform sonic profiles | HYR Audio | Optional C17 static library \`hyr_audio\` |
+| Game cue rules and event-to-asset policy | Reaper | C17 policy library and \`.rpr\` contracts |
+| Offline music/SFX creation, DSP authoring, pack cooking and loudness analysis | VentuSample | Offline content pipeline; supplies decoded/PCM-ready assets |
+| Physical audio devices, callbacks, decode workers, output conversion and recovery | DAK/platform host | Capability-gated user-space adapter |
+| Combat decisions, attack/cancel windows, contact adjudication and AI policy | Reaper | C17 policy library and \`.rpr\` contracts |
 | Sprite atlas/clip timing, animation events and presentation policy | Reaper + HYR renderer | Bounded atlas/presentation adapter |
-| Device input, monotonic clock, window/surface lifecycle, presentation and session rights | Duck host services | Versioned user-space host ABI |
-| Privileged device access, process lifecycle and memory isolation | Duck kernel, as native services mature | Kernel-owned capability and process services |
+| Input, clock, windows, surface presentation and session rights | DAK host services | Versioned user-space host ABI |
 
-## Frame pipeline
+## Runtime pipeline
 
-```text
-Duck host clock + input provider
-            |
-            v
-ordered / generation-bound input batch
-            |
-            v
-Reaper policy admission and fixed-tick decisions
-            |
-            v
-HYR world advance / collision candidate query
-            |
-            v
-Reaper combat resolution against trusted contact evidence
-            |
-            v
-HYR software render or a qualified future renderer
-            |
-            v
-Duck-owned surface presentation
-```
+\`\`\`text
+Host clock/input -> Reaper policy -> HYR world -> Reaper combat -> HYR renderer -> DAK present
 
-The simulation must not acquire keyboard/controller state, open files, allocate operating-system objects, create windows or make network requests. Those operations belong to explicit host adapters.
+Game events -> Reaper cue policy -> bounded HYR audio command queue
+PCM asset worker -> stream ring -> HYR voice mixer -> bus gain -> platform profile DSP
+             -> float32 stereo block -> DAK/platform device callback
+\`\`\`
+
+The simulation must not acquire input or audio devices, open files, allocate operating-system objects, create windows or make network requests. The audio callback must not read simulation state, perform I/O, allocate, lock, wait, log or invoke host callbacks.
 
 ## Current delivery
 
-- HYR is independently buildable through its own CMake project and has a native C17 static-library target.
-- Reaper composes HYR with independently tested combat and sprite-presentation libraries and ships `.rpr` policy modules.
-- The canonical state hash is a replay divergence diagnostic. It is not a cryptographic attestation or anti-cheat proof.
-- Duck's adapter is a host-side contract; concrete input, window and present providers remain separate work.
-- Engine source remains a user-space dependency. It is not copied into or loaded by the Duck kernel.
+- HYR has an independently buildable C17 world/render static library.
+- \`hyr_audio\` is an independently buildable optional C17 static library with a fixed voice pool, SPSC control queue, PCM clip playback, a caller-owned streaming ring, eight buses and runtime platform-character profiles.
+- Reaper owns game event/cue policy; VentuSample owns offline audio authoring and content production.
+- DAK owns the physical audio-device lifecycle and callback scheduler. HYR writes float32 stereo blocks only.
+- The canonical simulation state hash does not include audio state or device output.
 
 ## Maturity
 
@@ -54,10 +43,10 @@ The simulation must not acquire keyboard/controller state, open files, allocate 
 |---|---|
 | Fixed-step world and entity lifecycle | Implemented in HYR |
 | AABB candidate query | Implemented; no response solver |
-| Software rectangle fallback renderer | Implemented; no texture backend |
+| Software rectangle fallback renderer | Implemented; no texture/GPU backend |
 | Canonical world-state hash | Implemented |
-| Combat decision/contact policy | Implemented as Reaper native policy; trusted physics evidence remains a host obligation |
-| Sprite clip/presentation policy | Implemented as Reaper native policy; pixel decoding/provider remains separate |
-| Duck input/window/present bridge | Host contract and adapter only |
-| Native GPU, audio, scene/save, asset manager, editor, online PvP/rollback | Not yet implemented |
-
+| Combat decision/contact policy | Reaper native policy; trusted physics evidence is a host obligation |
+| Sprite clip/presentation policy | Reaper native policy; decoded texture provider remains external |
+| Game audio mixer, SPSC command queue, PCM stream ring, eight buses, sonic profile DSP | Implemented in \`hyr_audio\`; native device provider and asset decoder are external |
+| Target deadline, underrun, device-loss and long-duration qualification | Per-platform acceptance work remains required |
+| Native GPU, scene/save, asset manager, editor and rollback | Separate roadmap work |

@@ -180,17 +180,17 @@ Use python -m reaper --help for the complete option list. Native FFI loading is 
 
 ## HYR / HopeYouRise standalone game engine
 
-HYR is an independently buildable C17 2D runtime in `hyr/`. Reaper composes it with separately tested combat and sprite-presentation policy libraries; the game rules remain in Reaper contracts rather than being hard-coded into the operating system.
+HYR is an independently buildable C17 2D runtime in `hyr/`, with a separate `hyr_audio` game playback/mixing library for streamed music, SFX, voice buses and retro-to-next-gen sonic profiles. Reaper composes it with combat, sprite-presentation and audio-cue policy. See [HopeYouRise Game Audio Integration v1](docs/HOPE_YOU_RISE_AUDIO_V1.md) and [HYR Game Audio Runtime v1](hyr/AUDIO_ENGINE_V1.md).
 
 Build the engine alone:
 
 ```sh
-cmake -S hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release
+cmake -S hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
 cmake --build build/hyr --parallel
 ctest --test-dir build/hyr --output-on-failure
 ```
 
-The integrated Reaper build also exposes `reaper_hope_you_rise_combat` and `reaper_hope_you_rise_presentation`. DAK consumes HYR through a user-space host boundary for input, session rights and surface presentation. HYR is never a kernel module. Current engine limits and ownership boundaries are documented in [HYR Engine v1](docs/HYR_ENGINE_V1.md) and [HYR ecosystem adapters v1](docs/HYR_ECOSYSTEM_ADAPTERS_V1.md).
+The standalone HYR build exposes `hyr`, `hyr_audio`, `hyr-tests` and `hyr-audio-tests`. The integrated Reaper build also exposes `reaper_hope_you_rise_combat` and `reaper_hope_you_rise_presentation`. DAK consumes HYR through a user-space host boundary for input, session rights and surface presentation. HYR is never a kernel module. Current engine limits and ownership boundaries are documented in [HYR Engine v1](docs/HYR_ENGINE_V1.md) and [HYR ecosystem adapters v1](docs/HYR_ECOSYSTEM_ADAPTERS_V1.md).
 
 ## Documentation and contribution
 
