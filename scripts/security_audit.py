@@ -25,14 +25,19 @@ MAX_FILE_BYTES = 3 * 1024 * 1024
 
 # These patterns detect high-confidence credential material. Finding reports
 # intentionally contain no matched text, tokens, snippets or secret values.
+PRIVATE_KEY_BLOCK_PATTERN = re.compile(
+    r"-----BEGIN (?:(?:RSA|EC|OPENSSH|DSA|ENCRYPTED) )?PRIVATE KEY-----[ \t]*\r?\n"
+    r"(?:[A-Za-z0-9+/]{40,}={0,2}[ \t]*\r?\n)+"
+    r"-----END (?:(?:RSA|EC|OPENSSH|DSA|ENCRYPTED) )?PRIVATE KEY-----"
+)
+
 SECRET_PATTERNS = (
-    ("private-key-material", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----")),
     ("github-token", re.compile(r"\bgh[pousr]_[A-Za-z0-9_]{30,}\b")),
     ("aws-access-key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
     ("slack-token", re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{20,}\b")),
     ("stripe-live-secret", re.compile(r"\bsk_live_[A-Za-z0-9]{20,}\b")),
     ("generic-hardcoded-credential", re.compile(
-        r"""(?i)\b(?:api[_-]?key|client[_-]?secret|access[_-]?token|password|passwd)\b\s*[:=]\s*["']([^"'\\s]{16,})["']"""
+        r"""(?i)\b(?:api[_-]?key|client[_-]?secret|access[_-]?token|password|passwd)\b\s*[:=]\s*["']([^"'\s]{16,})["']"""
     )),
 )
 PLACEHOLDERS = (
@@ -63,6 +68,12 @@ def _is_placeholder(value: str) -> bool:
 
 def scan_text(text: str, relative_path: str) -> list[dict[str, object]]:
     findings: list[dict[str, object]] = []
+    for match in PRIVATE_KEY_BLOCK_PATTERN.finditer(text):
+        line_number = text.count("\n", 0, match.start()) + 1
+        findings.append({
+            "rule": "private-key-material", "severity": "critical", "category": "secret",
+            "path": relative_path, "line": line_number,
+        })
     for line_number, line in enumerate(text.splitlines(), 1):
         for rule, pattern in SECRET_PATTERNS:
             match = pattern.search(line)
