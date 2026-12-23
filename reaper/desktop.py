@@ -100,20 +100,26 @@ class ReaperStudio(tk.Tk):
             style.theme_use("clam")
         except tk.TclError:
             pass
-        style.configure("Treeview", rowheight=36)
+        # Shared concept geometry: calm surfaces, tactile controls and
+        # generous reading rhythm. Palette ownership stays in ui_theme.py.
+        style.configure("TButton", padding=(15, 10), borderwidth=1, focusthickness=2)
+        style.map("TButton", relief=[("pressed", "sunken"), ("!pressed", "flat")])
+        style.configure("TLabelFrame", padding=(14, 12), borderwidth=1)
+        style.configure("Treeview", rowheight=42, borderwidth=0, relief="flat")
         style.configure(
             "PaneTitle.TLabel",
-            font=("Segoe UI Semibold", 16),
-            padding=(0, 4),
+            font=("Segoe UI Semibold", 17),
+            padding=(0, 7),
         )
         style.configure(
             "Toolbar.TButton",
-            padding=(14, 10),
+            padding=(15, 11),
             font=("Segoe UI Semibold", 10),
-            focusthickness=3,
+            focusthickness=2,
         )
-        style.configure("TNotebook.Tab", padding=(14, 9))
-        style.configure("Treeview.Heading", padding=(10, 8))
+        style.configure("TNotebook", padding=4)
+        style.configure("TNotebook.Tab", padding=(16, 11), borderwidth=0)
+        style.configure("Treeview.Heading", padding=(12, 10), relief="flat")
     def _build_brand_strip(self) -> None:
         """Draw a restrained IVHS Triad signature above the Studio workspace."""
         strip = tk.Frame(self, height=4, bd=0, highlightthickness=0)
