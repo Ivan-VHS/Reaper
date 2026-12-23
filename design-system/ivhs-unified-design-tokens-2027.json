@@ -36,10 +36,18 @@
     }
   },
   "semantic_status": {
-    "success": "#267A52",
-    "warning": "#8A5A00",
-    "danger": "#B83232",
-    "info": "#245D91"
+    "noir": {
+      "success": "#6EDAA3",
+      "warning": "#FFC400",
+      "danger": "#FF7777",
+      "info": "#79B8FF"
+    },
+    "editorial": {
+      "success": "#267A52",
+      "warning": "#8A5A00",
+      "danger": "#B83232",
+      "info": "#245D91"
+    }
   },
   "geometry": {
     "base_unit_px": 4,
