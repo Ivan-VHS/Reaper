@@ -1,0 +1,163 @@
+# Reaper native service runtime conformance tests v1.
+# The tests exercise Reaper-owned policy and request construction only.
+# No real file, database, network or package installation is performed.
+
+import "../stdlib/runtime/host_gateway.rpr" as host
+import "../stdlib/runtime/filesystem.rpr" as filesystem
+import "../stdlib/runtime/sqlite.rpr" as sqlite
+import "../stdlib/runtime/network.rpr" as network
+import "../stdlib/runtime/installer.rpr" as installer
+
+make effects := [
+    "filesystem.read", "filesystem.write", "filesystem.metadata", "filesystem.rename",
+    "filesystem.stage", "filesystem.install", "resource.acquire", "resource.borrow",
+    "resource.release", "blocking.io", "database.read", "database.write",
+    "database.transaction", "network.connect", "network.send", "network.receive",
+    "crypto.hash"
+]
+make capabilities := [
+    "filesystem.read", "filesystem.write", "filesystem.metadata", "filesystem.rename",
+    "filesystem.stage", "filesystem.install", "resource.release",
+    "database.open", "database.query", "database.transaction",
+    "network.connect", "network.send", "network.receive",
+    "installer.verify.digest"
+]
+make adapters := ["filesystem.v1", "sqlite.v1", "https.v1", "crypto.v1"]
+make auth := host["host_auth_make"](
+    "test-grant-v1", "hosted", effects, effects, effects, [],
+    capabilities, adapters, 60000
+)
+assert(host["host_auth_validate"](auth)[0], "complete host grant must validate")
+
+# Filesystem: Path construction is rooted and rejects traversal/absolute forms.
+make safe_path := filesystem["fs_path_make"]("project-data", "logs/reaper.log")
+assert(safe_path[0], "valid repository-relative path must be admitted")
+assert(filesystem["fs_path_valid"](safe_path[1]), "constructed Path must validate")
+assert(not filesystem["fs_path_make"]("project-data", "../escape.txt")[0], "parent traversal must fail")
+assert(not filesystem["fs_path_make"]("project-data", "/etc/passwd")[0], "absolute path must fail")
+assert(not filesystem["fs_path_make"]("project-data", "logs//app.log")[0], "empty path component must fail")
+assert(not filesystem["fs_path_make"]("project-data", "logs/./app.log")[0], "dot path component must fail")
+
+make open_read := filesystem["fs_open_read_request"](safe_path[1], auth, "fs-open-1")
+assert(open_read[0], "read-open request should be admitted by matching effects")
+assert(host["host_request_validate"](open_read[1], auth)[0], "host request must match its registered operation")
+
+make denied_auth := host["host_auth_make"](
+    "denied-grant-v1", "hosted",
+    ["filesystem.read", "resource.acquire"],
+    ["filesystem.read", "resource.acquire"],
+    ["filesystem.read", "resource.acquire"],
+    [],
+    ["filesystem.read"],
+    ["filesystem.v1"],
+    30000
+)
+make denied_write := filesystem["fs_open_atomic_write_request"](safe_path[1], denied_auth, "fs-write-denied")
+assert(not denied_write[0], "write request must not borrow undeclared filesystem.write effect")
+
+make file_handle := ["REAPER_HANDLE_V1", 4, 1, "IO_FILE", 1]
+make file_block := ["FS_BLOCK_V1", 4, 0, "header", false, "utf8"]
+assert(filesystem["fs_block_result_validate"](file_handle, 0, file_block, 64)[0], "valid file block must pass")
+make fake_eof := ["FS_BLOCK_V1", 4, 0, "fabricated", true, "bytes"]
+assert(not filesystem["fs_block_result_validate"](file_handle, 0, fake_eof, 64)[0], "EOF must not carry fabricated bytes")
+
+# SQLite: schema-bound query descriptors, parameter types and transaction states.
+make schema := [
+    "REAPER_DB_SCHEMA_V1",
+    "telemetry",
+    1,
+    [["users", [["id", "i64", false], ["name", "text", false]]]]
+]
+assert(sqlite["db_schema_validate"](schema)[0], "valid typed SQLite schema must validate")
+
+make select_query := sqlite["db_query_make"](
+    "users-by-id", "select", "SELECT id FROM users WHERE id = ?",
+    "telemetry", 1, "users",
+    [["id", "i64", false]],
+    [["id", "i64", false]]
+)
+assert(sqlite["db_query_validate"](schema, select_query)[0], "typed SELECT descriptor must validate")
+assert(sqlite["db_bind_validate"](select_query, 0, "i64", 42)[0], "matching i64 parameter must validate")
+assert(not sqlite["db_bind_validate"](select_query, 0, "text", "42")[0], "mismatched parameter type must fail")
+assert(not sqlite["db_bind_validate"](select_query, 1, "i64", 42)[0], "out-of-range bind index must fail")
+
+make bad_query := sqlite["db_query_make"](
+    "unsafe-select", "select", "SELECT * FROM users; DROP TABLE users",
+    "telemetry", 1, "users", [], []
+)
+assert(not sqlite["db_query_validate"](schema, bad_query)[0], "multi-statement SQL must fail closed")
+
+make connection := ["REAPER_HANDLE_V1", 7, 1, "DB_CONN", 0]
+make transaction := sqlite["db_transaction_make"]("telemetry-tx-1", connection, 0)
+make begun := sqlite["db_transaction_transition"](transaction, "begin")
+assert(begun[0] and begun[1][3] == "active", "transaction must enter active state")
+make committed := sqlite["db_transaction_transition"](begun[1], "commit")
+assert(committed[0] and committed[1][3] == "committed", "transaction must commit with no live statements")
+make rolled_back := sqlite["db_transaction_transition"](begun[1], "rollback")
+assert(rolled_back[0] and rolled_back[1][3] == "rolled_back", "abnormal transaction exit must roll back")
+
+# HTTPS: exact allowlist, explicit TLS and manual redirect validation.
+make endpoint := network["net_endpoint_make"]("api.github.com", ["api.github.com"])
+assert(endpoint[0], "allowlisted HTTPS endpoint must validate")
+assert(not network["net_endpoint_make"]("example.invalid", ["api.github.com"])[0], "unlisted endpoint must fail")
+make https_request := network["net_request_make"](
+    endpoint[1], ["api.github.com"], "GET",
+    "/repos/Ivan-VHS/Reaper/releases?per_page=10", "",
+    4096, 5000
+)
+assert(https_request[0], "bounded HTTPS request should validate")
+make https_host_request := network["net_host_request"](https_request[1], auth, "release-list-1")
+assert(https_host_request[0], "HTTPS request should map to an explicit host request")
+assert(host["host_request_validate"](https_host_request[1], auth)[0], "HTTPS host request must be registry-valid")
+make tls_response := ["REAPER_HTTPS_RESPONSE_V1", 200, [], "{}", "", true]
+assert(network["net_response_validate"](tls_response, 4096)[0], "verified TLS response must validate")
+make redirect_response := ["REAPER_HTTPS_RESPONSE_V1", 302, [], "", "https://other.invalid/", true]
+assert(not network["net_response_validate"](redirect_response, 4096)[0], "redirect must require a new grant")
+
+# Installer: catalog, exact platform markers, archive and manifest safety.
+make catalog := [
+    ["reaper-studio", "Reaper Studio", "Ivan-VHS/Reaper", "Reaper language and developer environment."],
+    ["ventusample", "VentuSample", "Ivan-VHS/VentuSample", "Audio sample design."]
+]
+assert(installer["installer_catalog_validate"](catalog)[0], "allowlisted product catalog must validate")
+make product := catalog[0]
+make host_profile := ["windows", "x86_64"]
+make digest := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+make asset := [
+    "ivhs-reaper-studio-windows-x64.zip",
+    1024,
+    "https://github.com/Ivan-VHS/Reaper/releases/download/v1/ivhs-reaper-studio-windows-x64.zip",
+    digest
+]
+assert(installer["installer_asset_matches"](asset, host_profile), "matching platform release asset must be admitted")
+make releases := [["v1", false, false, "2026-12-23T00:00:00Z", [asset]]]
+make selection := installer["installer_release_choose"](product, releases, host_profile, false)
+assert(selection[0] and selection[1][1] == "v1", "newest compatible stable release must be selected")
+assert(not installer["installer_asset_matches"](
+    ["app.zip", 1024, asset[2], digest], host_profile
+), "unmarked archive must not be assumed portable")
+
+assert(installer["installer_archive_path_valid"]("bin/Reaper-Studio.exe"), "safe archive path must validate")
+assert(not installer["installer_archive_path_valid"]("../escape.exe"), "archive traversal must fail")
+assert(not installer["installer_archive_path_valid"]("/absolute.exe"), "absolute archive path must fail")
+make safe_member := ["file", "bin/Reaper-Studio.exe", 4096, "regular"]
+assert(installer["installer_archive_member_validate"](safe_member, 0, 0)[0], "bounded regular file entry must pass")
+make linked_member := ["symlink", "bin/link", 20, "link"]
+assert(not installer["installer_archive_member_validate"](linked_member, 0, 0)[0], "archive links must fail")
+make app_manifest := [
+    "IVHS_APP_V1", "Ivan-VHS", "reaper-studio", "Ivan-VHS/Reaper",
+    "v1", "windows", "x86_64", "bin/Reaper-Studio.exe"
+]
+assert(installer["installer_manifest_validate"](app_manifest, product, "v1", host_profile)[0], "matching IVHS manifest must validate")
+assert(not installer["installer_manifest_validate"](app_manifest, product, "v2", host_profile)[0], "release tag mismatch must fail")
+
+# The installer creates plans; it does not execute scripts or install payloads.
+make staging_path := filesystem["fs_path_make"]("install-stage", "downloads/reaper.zip")
+make target_path := filesystem["fs_path_make"]("programs", "reaper-studio/v1")
+make install_plan := installer["installer_plan_make"](
+    selection[1], [staging_path[1], target_path[1]], host_profile, auth, "install-run-1"
+)
+assert(install_plan[0], "valid installation must produce an explicit host plan")
+assert(not install_plan[1][4], "installer plan must never execute package scripts")
+
+emit "REAPER_RUNTIME_SERVICES_V1:PASS"
