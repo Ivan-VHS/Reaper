@@ -207,7 +207,7 @@ int main(void) {
     init_response(&response, output, sizeof output);
     assert(reaper_host_gateway_call_v1(&platform, &grant, &request, &response) == REAPER_HOST_GATEWAY_OK);
     assert(response.handle == 0U);
-    assert(host.close_count == 1U);
+    assert(host.last_operation == REAPER_PLATFORM_OP_DATABASE_FINALIZE);
 
     /* The statement handle is now stale, even if copied by the caller. */
     init_request(&request, "db.step", 8U, REAPER_HOST_EFFECT_DATABASE_READ, 5000U);
@@ -257,6 +257,12 @@ int main(void) {
     request.platform_handle = connection;
     init_response(&response, output, sizeof output);
     assert(reaper_host_gateway_call_v1(&platform, &grant, &request, &response) == REAPER_HOST_GATEWAY_OK);
+    init_request(&request, "db.tx.begin", 14U,
+        REAPER_HOST_EFFECT_DATABASE_TRANSACTION | REAPER_HOST_EFFECT_DATABASE_WRITE, 5000U);
+    request.platform_handle = connection;
+    init_response(&response, output, sizeof output);
+    assert(reaper_host_gateway_call_v1(&platform, &grant, &request, &response) == REAPER_HOST_GATEWAY_PLATFORM_FAILURE);
+    assert(response.platform_status == REAPER_PLATFORM_STALE_HANDLE);
     puts("Reaper host gateway ABI v1: PASS");
     return 0;
 }
