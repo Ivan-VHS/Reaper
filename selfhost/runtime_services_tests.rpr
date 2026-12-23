@@ -70,22 +70,24 @@ make schema := [
 ]
 assert(sqlite["db_schema_validate"](schema)[0], "valid typed SQLite schema must validate")
 
-make select_query := sqlite["db_query_make"](
-    "users-by-id", "select", "SELECT id FROM users WHERE id = ?",
-    "telemetry", 1, "users",
-    [["id", "i64", false]],
-    [["id", "i64", false]]
-)
+make select_result := sqlite["db_select_query_make"]( "users-list", schema, "users", ["id", "name"] )
+assert(select_result[0], "schema-derived SELECT projection must validate")
+make select_query := select_result[1]
 assert(sqlite["db_query_validate"](schema, select_query)[0], "typed SELECT descriptor must validate")
-assert(sqlite["db_bind_validate"](select_query, 0, "i64", 42)[0], "matching i64 parameter must validate")
-assert(not sqlite["db_bind_validate"](select_query, 0, "text", "42")[0], "mismatched parameter type must fail")
-assert(not sqlite["db_bind_validate"](select_query, 1, "i64", 42)[0], "out-of-range bind index must fail")
 
-make bad_query := sqlite["db_query_make"](
+make insert_result := sqlite["db_insert_query_make"]("user-insert", schema, "users", ["id", "name"])
+assert(insert_result[0], "schema-derived INSERT column list must validate")
+make insert_query := insert_result[1]
+assert(sqlite["db_bind_validate"](insert_query, 0, "i64", 42)[0], "matching i64 parameter must validate")
+assert(sqlite["db_bind_validate"](insert_query, 1, "text", "Ada")[0], "matching text parameter must validate")
+assert(not sqlite["db_bind_validate"](insert_query, 0, "text", "42")[0], "mismatched parameter type must fail")
+assert(not sqlite["db_bind_validate"](insert_query, 2, "i64", 42)[0], "out-of-range bind index must fail")
+
+make arbitrary_query := sqlite["db_query_make"](
     "unsafe-select", "select", "SELECT * FROM users; DROP TABLE users",
-    "telemetry", 1, "users", [], []
+    "telemetry", 1, "users", [], [["id", "i64", false]]
 )
-assert(not sqlite["db_query_validate"](schema, bad_query)[0], "multi-statement SQL must fail closed")
+assert(not sqlite["db_query_validate"](schema, arbitrary_query)[0], "arbitrary SQL must fail canonical query verification")
 
 make connection := ["REAPER_HANDLE_V1", 7, 1, "DB_CONN", 0]
 make transaction := sqlite["db_transaction_make"]("telemetry-tx-1", connection, 0)
