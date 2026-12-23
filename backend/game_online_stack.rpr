@@ -1,0 +1,286 @@
+# Unified Reaper game-online orchestration policy v1.
+# Pure policy facade: sockets, cryptography and durable I/O stay in trusted host providers.
+
+import "../backend/game_network_stack.rpr" as network
+import "../backend/game_crypto_auth.rpr" as crypto
+import "../backend/game_engine_logic.rpr" as logic
+import "../backend/game_durable_store.rpr" as store
+
+export make GAME_ONLINE_SCHEMA := "reaper.game-online/v1"
+export make GAME_ONLINE_PROFILE_SCHEMA := "reaper.game-online-profile/v1"
+export make GAME_ONLINE_SESSION_SCHEMA := "reaper.game-online-session/v1"
+export make GAME_ONLINE_HANDSHAKE_SCHEMA := "reaper.game-online-handshake/v1"
+export make GAME_ONLINE_INPUT_SCHEMA := "reaper.game-input-batch/v1"
+export make GAME_ONLINE_MAX_PEERS := 256
+export make GAME_ONLINE_MAX_INPUT_BATCH := 1024
+
+export make GAME_ONLINE_STATES := [
+    "created", "resolving", "connecting", "authenticating",
+    "synchronizing", "ready", "reconnecting", "closing",
+    "closed", "failed"
+]
+
+# Profile:
+# [schema, transport_profile, tick_hz, input_delay, rollback_window,
+#  rollback_capacity, max_entities, max_peers, snapshot_interval_ticks,
+#  max_snapshot_bytes, opaque_crypto_key_handle]
+export craft game_online_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 11 {
+        yield false
+    }
+    when profile[0] != GAME_ONLINE_PROFILE_SCHEMA or
+         not network["game_net_session_valid"](profile[1]) or
+         not logic["game_logic_integer_between"](profile[2], 1, 1000) or
+         not logic["game_logic_rollback_profile_valid"](
+             profile[3], profile[4], profile[5], 240
+         ) or
+         not logic["game_logic_integer_between"](profile[6], 1, 1048576) or
+         not logic["game_logic_integer_between"](profile[7], 2, GAME_ONLINE_MAX_PEERS) or
+         not logic["game_logic_integer_between"](profile[8], 1, 1000000) or
+         not logic["game_logic_integer_between"](profile[9], 1, 1073741824) or
+         not crypto["game_crypto_key_handle_valid"](profile[10]) {
+        yield false
+    }
+    yield profile[1][4] <= network["GAME_NET_MAX_PACKET_BYTES"] and
+        profile[9] <= store["GAME_STORE_MAX_SNAPSHOT_BYTES"] and
+        profile[1][9] == "established"
+}
+
+export craft game_online_state_valid(state) {
+    yield contains(GAME_ONLINE_STATES, state)
+}
+
+export craft game_online_state_transition_valid(current_state, next_state) {
+    when current_state == "created" {
+        yield next_state == "resolving" or next_state == "closing" or next_state == "failed"
+    }
+    when current_state == "resolving" {
+        yield next_state == "connecting" or next_state == "closing" or next_state == "failed"
+    }
+    when current_state == "connecting" {
+        yield next_state == "authenticating" or next_state == "closing" or next_state == "failed"
+    }
+    when current_state == "authenticating" {
+        yield next_state == "synchronizing" or next_state == "closing" or next_state == "failed"
+    }
+    when current_state == "synchronizing" {
+        yield next_state == "ready" or next_state == "closing" or next_state == "failed"
+    }
+    when current_state == "ready" {
+        yield next_state == "reconnecting" or next_state == "closing" or next_state == "failed"
+    }
+    when current_state == "reconnecting" {
+        yield next_state == "resolving" or next_state == "authenticating" or
+            next_state == "closing" or next_state == "failed"
+    }
+    when current_state == "closing" {
+        yield next_state == "closed" or next_state == "failed"
+    }
+    when current_state == "failed" {
+        yield next_state == "closing" or next_state == "closed"
+    }
+    yield false
+}
+
+export craft game_online_transport_transition_valid(current_state, next_state) {
+    yield network["game_net_session_transition_valid"](current_state, next_state)
+}
+
+# Session:
+# [schema, session_id, local_peer, remote_peer, world_generation, state,
+#  last_local_send_sequence, seen_remote_sequences, highest_remote_sequence,
+#  local_tick, last_remote_tick, last_remote_input_sequence, last_nonce]
+export craft game_online_session_valid(session, profile) {
+    when not game_online_profile_valid(profile) or
+         kind(session) != "list" or size(session) != 13 {
+        yield false
+    }
+    when session[0] != GAME_ONLINE_SESSION_SCHEMA or
+         kind(session[1]) != "text" or size(session[1]) == 0 or
+         kind(session[2]) != "text" or size(session[2]) == 0 or
+         kind(session[3]) != "text" or size(session[3]) == 0 or
+         session[2] == session[3] or
+         not logic["game_logic_integer_between"](session[4], 1, 9007199254740991) or
+         not game_online_state_valid(session[5]) or
+         not logic["game_logic_integer_between"](session[6], 0, 9007199254740991) or
+         kind(session[7]) != "list" or size(session[7]) > profile[1][7] or
+         not logic["game_logic_integer_between"](session[8], 0, 9007199254740991) or
+         not logic["game_logic_integer_between"](session[9], 0, 9007199254740991) or
+         not logic["game_logic_integer_between"](session[10], 0, 9007199254740991) or
+         not logic["game_logic_integer_between"](session[11], 0, 9007199254740991) or
+         not crypto["game_crypto_hex_digest_valid"](session[12]) or
+         size(unique(session[7])) != size(session[7]) {
+        yield false
+    }
+    when session[5] == "ready" and profile[1][9] != "established" {
+        yield false
+    }
+    when session[10] > session[9] + profile[5] or
+         session[11] > session[8] {
+        yield false
+    }
+    each sequence in session[7] {
+        when not logic["game_logic_integer_between"](sequence, 1, session[8]) or
+             session[8] - sequence >= profile[1][7] {
+            yield false
+        }
+    }
+    yield true
+}
+
+# Handshake:
+# [schema, session_id, local_peer, remote_peer, protocol_major, protocol_minor,
+#  tick_hz, world_generation, nonce_hex, opaque_key_handle]
+export craft game_online_handshake_valid(handshake, profile) {
+    when not game_online_profile_valid(profile) or
+         kind(handshake) != "list" or size(handshake) != 10 {
+        yield false
+    }
+    when handshake[0] != GAME_ONLINE_HANDSHAKE_SCHEMA or
+         kind(handshake[1]) != "text" or size(handshake[1]) == 0 or
+         kind(handshake[2]) != "text" or size(handshake[2]) == 0 or
+         kind(handshake[3]) != "text" or size(handshake[3]) == 0 or
+         handshake[2] == handshake[3] or
+         not logic["game_logic_integer_between"](handshake[4], 1, 255) or
+         not logic["game_logic_integer_between"](handshake[5], 0, 255) or
+         handshake[6] != profile[2] or
+         not logic["game_logic_integer_between"](handshake[7], 1, 9007199254740991) or
+         not crypto["game_crypto_hex_digest_valid"](handshake[8]) or
+         handshake[9] != profile[10] {
+        yield false
+    }
+    yield true
+}
+
+# The crypto request and result must refer to the exact packet, peer and session.
+export craft game_online_auth_exchange_valid(request, result, packet, profile) {
+    when not game_online_profile_valid(profile) or
+         kind(packet) != "list" or size(packet) != 9 or
+         not crypto["game_crypto_auth_request_valid"](request) or
+         not crypto["game_crypto_auth_result_valid"](result, request) {
+        yield false
+    }
+    yield request[2] == profile[10] and
+        request[3] == packet[1] and
+        request[4] == packet[2] and
+        request[5] == packet[3] and
+        request[6] == packet[7] and
+        request[7] == packet[8] and
+        request[8] == profile[10][1]
+}
+
+# Replay state: [seen_sequence_list, highest_sequence].
+# Returns [accepted, updated_seen_sequence_list, updated_highest_sequence].
+export craft game_online_packet_accept(packet, profile, session,
+                                       replay_state, auth_request, auth_result) {
+    when not game_online_profile_valid(profile) or
+         not game_online_session_valid(session, profile) or
+         session[5] != "ready" or
+         kind(replay_state) != "list" or size(replay_state) != 2 or
+         kind(replay_state[0]) != "list" or
+         not logic["game_logic_integer_between"](replay_state[1], 0, 9007199254740991) {
+        yield [false, [], 0]
+    }
+    when not network["game_net_packet_valid"](packet, profile[1]) or
+         not game_online_auth_exchange_valid(auth_request, auth_result, packet, profile) or
+         packet[1] != session[1] or
+         packet[2] != session[3] or
+         packet[4] > session[6] or
+         packet[5] > session[9] + profile[5] {
+        yield [false, replay_state[0], replay_state[1]]
+    }
+    make replay := network["game_net_replay_window_accept"](
+        replay_state[0], replay_state[1], packet[3], profile[1][7]
+    )
+    yield [replay[0], replay[1], replay[2]]
+}
+
+# Input batch:
+# [schema, session_id, peer_id, world_generation, [[sequence, tick, input_code], ...]]
+export craft game_online_input_batch_valid(batch, session, profile) {
+    when not game_online_session_valid(session, profile) or
+         session[5] != "ready" or
+         kind(batch) != "list" or size(batch) != 5 {
+        yield false
+    }
+    when batch[0] != GAME_ONLINE_INPUT_SCHEMA or
+         batch[1] != session[1] or
+         batch[2] != session[3] or
+         batch[3] != session[4] or
+         not logic["game_logic_input_events_valid"](batch[4], GAME_ONLINE_MAX_INPUT_BATCH) {
+        yield false
+    }
+    vary earliest_tick := 0
+    when session[9] > profile[5] {
+        change earliest_tick := session[9] - profile[5]
+    }
+    vary latest_tick := session[9] + profile[5]
+    each event in batch[4] {
+        when event[0] <= session[11] or
+             event[1] < earliest_tick or event[1] > latest_tick or
+             event[1] < session[10] {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft game_online_replay_batch_valid(records, profile, session) {
+    when not game_online_session_valid(session, profile) or
+         session[5] != "ready" {
+        yield false
+    }
+    yield logic["game_logic_replay_batch_valid"](records, 1024)
+}
+
+export craft game_online_rollback_profile_valid(profile) {
+    when not game_online_profile_valid(profile) {
+        yield false
+    }
+    yield logic["game_logic_rollback_profile_valid"](
+        profile[3], profile[4], profile[5], 240
+    )
+}
+
+export craft game_online_snapshot_admissible(snapshot, profile, session) {
+    when not game_online_session_valid(session, profile) or
+         session[5] != "ready" or
+         not logic["game_logic_snapshot_envelope_valid"](
+             snapshot, profile[6], profile[9]
+         ) {
+        yield false
+    }
+    vary earliest_tick := 0
+    when session[9] > profile[5] {
+        change earliest_tick := session[9] - profile[5]
+    }
+    yield snapshot[3] >= earliest_tick and snapshot[3] <= session[9]
+}
+
+export craft game_online_snapshot_commit_admissible(transaction,
+                                                     observed_state,
+                                                     synced_file,
+                                                     replaced,
+                                                     synced_directory) {
+    yield store["game_store_commit_admissible"](
+        transaction, observed_state, synced_file, replaced, synced_directory
+    )
+}
+
+export craft game_online_retry_delay_ms(attempt, base_delay_ms, maximum_delay_ms) {
+    yield network["game_net_retry_delay_ms"](attempt, base_delay_ms, maximum_delay_ms)
+}
+
+export craft game_online_network_host_result_valid(result, operation,
+                                                   socket_handle, sequence) {
+    yield network["game_net_host_result_valid"](result, operation, socket_handle, sequence)
+}
+
+export craft game_online_auth_host_result_valid(result, request) {
+    yield crypto["game_crypto_auth_result_valid"](result, request)
+}
+
+export craft game_online_store_host_result_valid(result, operation,
+                                                 transaction_id, generation) {
+    yield store["game_store_host_result_valid"](result, operation, transaction_id, generation)
+}
