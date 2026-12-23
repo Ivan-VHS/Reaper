@@ -10,6 +10,10 @@ This catalogue translates the supplied 35-item engineering list into the current
 
 The catalogue is deliberately honest about maturity. A record is a description and routing contract unless its status says otherwise. It does not install a GPU renderer, texture streamer, network stack, VR compositor, WAD/PK3 loader or engine runtime.
 
+## Engine implementation
+
+The offline C17 engine adoption is tracked separately in [HYR Carmack-era technique adoption v1](../hyr/docs/CARMACK_35_ENGINE_ADOPTION_V1.md). The Reaper module remains the policy/reference catalogue; HYR owns its standalone software-rendering and game-runtime mechanisms.
+
 ## Reaper source integration
 
 The source of truth is backend/carmack_35_solutions.rpr. It uses export make, export craft, lists, when, each and the established function-call model. The module keyword, let, pipeline declarations and |> composition from the supplied sketch are not part of the implemented .rpr grammar and are therefore not used. The canonical composition operator remains ::.
