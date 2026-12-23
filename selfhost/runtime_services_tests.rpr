@@ -41,6 +41,10 @@ assert(not filesystem["fs_path_make"]("project-data", "logs/./app.log")[0], "dot
 make open_read := filesystem["fs_open_read_request"](safe_path[1], auth, "fs-open-1")
 assert(open_read[0], "read-open request should be admitted by matching effects")
 assert(host["host_request_validate"](open_read[1], auth)[0], "host request must match its registered operation")
+make rename_target := filesystem["fs_path_make"]("project-data", "logs/reaper.next.log")
+make rename_request := filesystem["fs_rename_atomic_request"](safe_path[1], rename_target[1], auth, "fs-rename-1")
+assert(rename_request[0], "same-root atomic rename request must validate")
+assert(host["host_request_validate"](rename_request[1], auth)[0], "atomic rename must use the registered host operation")
 make host_ok := ["HOST_RESULT_V1", open_read[1][2], "ok", "none", 0, ["opaque-handle"], 0]
 assert(host["host_result_validate"](open_read[1], host_ok)[0], "host response must preserve its request identity")
 make host_wrong_id := ["HOST_RESULT_V1", "another-request", "ok", "none", 0, ["opaque-handle"], 0]
@@ -79,6 +83,10 @@ make schema := [
     [["users", [["id", "i64", false], ["name", "text", false]]]]
 ]
 assert(sqlite["db_schema_validate"](schema)[0], "valid typed SQLite schema must validate")
+make database_path := filesystem["fs_path_make"]("project-data", "state/sam.sqlite")
+make database_open := sqlite["db_open_request"](database_path[1], schema, auth, "db-open-1")
+assert(database_open[0], "SQLite open must require a validated rooted path and explicit adapter")
+assert(host["host_request_validate"](database_open[1], auth)[0], "SQLite open must use the registered host operation")
 
 make select_result := sqlite["db_select_query_make"]( "users-list", schema, "users", ["id", "name"] )
 assert(select_result[0], "schema-derived SELECT projection must validate")
@@ -113,6 +121,9 @@ make committed := sqlite["db_transaction_transition"](closed_statement[1], "comm
 assert(committed[0] and committed[1][3] == "committed", "transaction must commit after all statements close")
 make rolled_back := sqlite["db_transaction_transition"](begun[1], "rollback")
 assert(rolled_back[0] and rolled_back[1][3] == "rolled_back", "abnormal transaction exit must roll back")
+make close_connection := sqlite["db_close_request"](connection, auth, "db-close-1")
+assert(close_connection[0], "SQLite connection close must be an explicit request")
+assert(host["host_request_validate"](close_connection[1], auth)[0], "SQLite close must use the registered host operation")
 
 # HTTPS: exact allowlist, explicit TLS and manual redirect validation.
 make endpoint := network["net_endpoint_make"]("api.github.com", ["api.github.com"])
