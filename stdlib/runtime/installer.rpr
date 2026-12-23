@@ -6,6 +6,7 @@ import "host_gateway.rpr" as host
 import "filesystem.rpr" as filesystem
 
 make INSTALLER_PUBLISHER := "Ivan-VHS"
+make INSTALLER_MAX_PATH_BYTES := 4096
 make INSTALLER_MAX_DOWNLOAD_BYTES := 2147483648
 make INSTALLER_MAX_EXPANDED_BYTES := 8589934592
 make INSTALLER_MAX_ENTRIES := 100000
@@ -158,7 +159,7 @@ export craft installer_release_choose(product, releases, host_profile, include_p
 }
 
 export craft installer_archive_path_valid(member_name) {
-    when kind(member_name) != "text" or size(member_name) == 0 or size(member_name) > FS_PATH_MAX_BYTES {
+    when kind(member_name) != "text" or size(member_name) == 0 or size(member_name) > INSTALLER_MAX_PATH_BYTES {
         yield false
     }
     when member_name[0] == "/" or member_name[0] == "\\" or contains(member_name, "\\") or contains(member_name, ":") {
@@ -223,15 +224,16 @@ export craft installer_manifest_validate(manifest, product, release_tag, host_pr
     yield [true, "INSTALL_MANIFEST_OK", manifest[7]]
 }
 
-export craft installer_plan_make(selection, destination, auth, request_prefix) {
+export craft installer_plan_make(selection, destination, host_profile, auth, request_prefix) {
     when kind(selection) != "list" or size(selection) != 5 or
          kind(destination) != "list" or size(destination) != 2 or
          not filesystem["fs_path_valid"](destination[0]) or
-         not filesystem["fs_path_valid"](destination[1]) {
+         not filesystem["fs_path_valid"](destination[1]) or
+         not installer_host_valid(host_profile) {
         yield [false, "RPR-INSTALL-0040", "install selection or staging/target paths are invalid"]
     }
     make asset := selection[4]
-    when not installer_asset_matches(asset, destination[1]) {
+    when not installer_asset_matches(asset, host_profile) {
         yield [false, "RPR-INSTALL-0041", "selected release asset does not match its host platform"]
     }
     make download := host["host_request_make"](
