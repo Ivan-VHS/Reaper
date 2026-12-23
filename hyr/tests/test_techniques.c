@@ -114,6 +114,9 @@ static void test_pvs_transitive_visibility(void) {
     assert(hyr_pvs_visible(pvs, 3u, 1u, 0u, 2u));
     assert(hyr_pvs_visible(pvs, 3u, 1u, 1u, 2u));
     assert(!hyr_pvs_visible(pvs, 3u, 1u, 2u, 0u));
+    uint64_t aliased[3] = {adjacency[0], adjacency[1], adjacency[2]};
+    assert(hyr_pvs_build(aliased, 3u, aliased, 3u) == HYR_OK);
+    assert(hyr_pvs_visible(aliased, 3u, 1u, 0u, 2u));
     assert(hyr_pvs_build(adjacency, 3u, pvs, 2u) == HYR_BUFFER_SMALL);
 }
 
@@ -170,6 +173,9 @@ static void test_bezier_tessellation(void) {
     assert(points[0].x == 0 && points[0].y == 0);
     assert(points[2].x == 32768 && points[2].y == 49152);
     assert(points[4].x == 65536 && points[4].y == 0);
+    HyrPoint2 aliased[5] = {control[0], control[1], control[2], control[3], {0, 0}};
+    assert(hyr_bezier_cubic(aliased, 4u, aliased, 5u, &required) == HYR_OK);
+    assert(aliased[0].x == 0 && aliased[4].x == 65536);
     assert(hyr_bezier_cubic(control, 4u, points, 4u, &required) == HYR_BUFFER_SMALL);
 }
 
