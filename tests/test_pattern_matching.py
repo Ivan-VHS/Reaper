@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from pathlib import Path
 
 from reaper import Interpreter, ParseError, ReaperRuntimeError
 from reaper.lexer import tokenize
@@ -129,6 +130,19 @@ emit result_label(err("offline"))
 """),
             ["large", "small", "empty", "ok-42", "error-offline"],
         )
+
+    def test_idea_matrix_workbench_example_runs_end_to_end(self) -> None:
+        example = Path(__file__).resolve().parents[1] / "examples" / "pattern_matching_workbench.rpr"
+        output: list[str] = []
+        Interpreter(output=output.append).run(
+            example.read_text(encoding="utf-8"),
+            filename=str(example),
+            engine="treewalk",
+        )
+        self.assertEqual(output[0], "=== REAPER IDEA MATRIX ===")
+        self.assertIn("combinations: 18", output[2])
+        self.assertIn("sampled: 7", output[3])
+        self.assertIn("must-build", output[7])
 
     def test_no_matching_arm_fails_explicitly(self) -> None:
         with self.assertRaisesRegex(ReaperRuntimeError, "no match case accepted"):
