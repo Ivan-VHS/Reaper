@@ -354,6 +354,75 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     style.configure("TLabelFrame.Label", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 12, "bold"))
     style.configure("TSeparator", background=palette["border"])
     style.configure("Horizontal.TProgressbar", background=palette["brand"], troughcolor=palette["elevated"])
+    style.configure(
+        "TCombobox",
+        fieldbackground=palette["surface"], background=palette["elevated"],
+        foreground=palette["fg"], bordercolor=palette["border"],
+        arrowcolor=palette["brand"], padding=(9, 7),
+    )
+    style.map(
+        "TCombobox",
+        fieldbackground=[("readonly", palette["surface"]), ("focus", palette["surface"])],
+        foreground=[("readonly", palette["fg"]), ("disabled", palette["disabled"])],
+        bordercolor=[("focus", palette["focus"])],
+    )
+    style.configure(
+        "TSpinbox",
+        fieldbackground=palette["surface"], background=palette["elevated"],
+        foreground=palette["fg"], bordercolor=palette["border"],
+        arrowcolor=palette["brand"], padding=(8, 6),
+    )
+    style.map(
+        "TSpinbox",
+        fieldbackground=[("readonly", palette["surface"]), ("focus", palette["surface"])],
+        foreground=[("disabled", palette["disabled"])],
+        bordercolor=[("focus", palette["focus"])],
+    )
+    for widget_style in ("TCheckbutton", "TRadiobutton"):
+        style.configure(
+            widget_style,
+            background=palette["bg"], foreground=palette["fg"],
+            indicatorcolor=palette["surface"], padding=(5, 6),
+        )
+        style.map(
+            widget_style,
+            background=[("active", palette["bg"])],
+            foreground=[("disabled", palette["disabled"]), ("active", palette["heading"])],
+            indicatorcolor=[("selected", palette["brand"]), ("active", palette["elevated"])],
+        )
+    style.configure(
+        "TScale",
+        background=palette["bg"], troughcolor=palette["elevated"],
+        bordercolor=palette["border"], lightcolor=palette["brand"],
+        darkcolor=palette["border"],
+    )
+    style.configure(
+        "TScrollbar",
+        background=palette["elevated"], troughcolor=palette["bg"],
+        bordercolor=palette["border"], arrowcolor=palette["secondary"],
+    )
+    style.configure("Card.TFrame", background=palette["surface"], borderwidth=1, relief="solid")
+    style.configure(
+        "CardTitle.TLabel", background=palette["surface"],
+        foreground=palette["heading"], font=("Segoe UI", 12, "bold"),
+    )
+    style.configure(
+        "Status.TLabel", background=palette["bg"],
+        foreground=palette["muted"], font=("Segoe UI", 9),
+    )
+    style.configure(
+        "Toolbar.TFrame", background=palette["elevated"], borderwidth=1,
+        relief="solid",
+    )
+    style.configure(
+        "Toolbar.TButton", padding=(12, 9),
+        background=palette["elevated"], foreground=palette["fg"],
+    )
+    style.map(
+        "Toolbar.TButton",
+        background=[("pressed", palette["selection"]), ("active", palette["surface"])],
+        foreground=[("active", palette["heading"])],
+    )
     _paint_native_widgets(root, palette)
     root._anatidae_native_backdrop = apply_native_backdrop(root)  # type: ignore[attr-defined]
     _save_theme(app_key, selected)
