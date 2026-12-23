@@ -42,8 +42,7 @@ export craft game_online_profile_valid(profile) {
         yield false
     }
     yield profile[1][4] <= network["GAME_NET_MAX_PACKET_BYTES"] and
-        profile[9] <= store["GAME_STORE_MAX_SNAPSHOT_BYTES"] and
-        profile[1][9] == "established"
+        profile[9] <= store["GAME_STORE_MAX_SNAPSHOT_BYTES"]
 }
 
 export craft game_online_state_valid(state) {
@@ -185,12 +184,15 @@ export craft game_online_packet_accept(packet, profile, session,
     when session[9] > profile[5] {
         change earliest_tick := session[9] - profile[5]
     }
-    when not network["game_net_packet_valid"](packet, profile[1]) or
+    when replay_state[0] != session[7] or replay_state[1] != session[8] or
+         profile[1][9] != "established" or
+         not network["game_net_packet_valid"](packet, profile[1]) or
          not game_online_auth_exchange_valid(auth_request, auth_result, packet, profile) or
          packet[1] != session[1] or
          packet[2] != session[3] or
          packet[4] > session[6] or
          packet[5] < earliest_tick or
+         packet[5] < session[10] or
          packet[5] > session[9] + profile[5] {
         yield [false, replay_state[0], replay_state[1]]
     }
@@ -198,6 +200,35 @@ export craft game_online_packet_accept(packet, profile, session,
         replay_state[0], replay_state[1], packet[3], profile[1][7]
     )
     yield [replay[0], replay[1], replay[2]]
+}
+
+# Apply only a successfully admitted packet to the caller-owned session value.
+# The returned session is the next canonical replay/tick state.
+export craft game_online_session_apply_packet(session, profile, packet, accept_result) {
+    when not game_online_session_valid(session, profile) or
+         kind(accept_result) != "list" or size(accept_result) != 3 or
+         accept_result[0] != true or
+         kind(accept_result[1]) != "list" or
+         not logic["game_logic_integer_between"](accept_result[2], 0, 9007199254740991) or
+         kind(packet) != "list" or size(packet) != 9 or
+         packet[1] != session[1] or packet[2] != session[3] or
+         not contains(accept_result[1], packet[3]) or
+         accept_result[2] < packet[3] {
+        yield []
+    }
+    vary remote_tick := session[10]
+    when packet[5] > remote_tick {
+        change remote_tick := packet[5]
+    }
+    make updated := [
+        session[0], session[1], session[2], session[3], session[4], session[5],
+        session[6], accept_result[1], accept_result[2], session[9],
+        remote_tick, session[11], session[12]
+    ]
+    when not game_online_session_valid(updated, profile) {
+        yield []
+    }
+    yield updated
 }
 
 # Input batch:
