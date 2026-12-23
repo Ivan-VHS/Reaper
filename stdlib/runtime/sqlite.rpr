@@ -302,6 +302,13 @@ export craft db_open_request(path_value, schema, auth, request_id) {
     yield host["host_request_make"]("db.open", request_id, [path_value, schema[1], schema[2], "extensions-disabled", "foreign-keys-on"], auth, 30000)
 }
 
+export craft db_close_request(connection, auth, request_id) {
+    when not db_connection_valid(connection) {
+        yield [false, "RPR-DB-0032", "close requires a live DB_CONN handle"]
+    }
+    yield host["host_request_make"]("db.close", request_id, [connection], auth, 30000)
+}
+
 export craft db_prepare_request(connection, schema, query, auth, request_id) {
     when not db_connection_valid(connection) {
         yield [false, "RPR-DB-0031", "prepare requires a live DB_CONN handle"]
