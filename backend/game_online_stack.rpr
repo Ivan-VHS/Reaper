@@ -105,7 +105,7 @@ export craft game_online_session_valid(session, profile) {
          not logic["game_logic_integer_between"](session[6], 0, 9007199254740991) or
          kind(session[7]) != "list" or size(session[7]) > profile[1][7] or
          not logic["game_logic_integer_between"](session[8], 0, 9007199254740991) or
-         not logic["game_logic_integer_between"](session[9], 0, 9007199254740991) or
+         not logic["game_logic_integer_between"](session[9], 0, 9007199254740991 - profile[5]) or
          not logic["game_logic_integer_between"](session[10], 0, 9007199254740991) or
          not logic["game_logic_integer_between"](session[11], 0, 9007199254740991) or
          not crypto["game_crypto_hex_digest_valid"](session[12]) or
@@ -181,11 +181,16 @@ export craft game_online_packet_accept(packet, profile, session,
          not logic["game_logic_integer_between"](replay_state[1], 0, 9007199254740991) {
         yield [false, [], 0]
     }
+    vary earliest_tick := 0
+    when session[9] > profile[5] {
+        change earliest_tick := session[9] - profile[5]
+    }
     when not network["game_net_packet_valid"](packet, profile[1]) or
          not game_online_auth_exchange_valid(auth_request, auth_result, packet, profile) or
          packet[1] != session[1] or
          packet[2] != session[3] or
          packet[4] > session[6] or
+         packet[5] < earliest_tick or
          packet[5] > session[9] + profile[5] {
         yield [false, replay_state[0], replay_state[1]]
     }
