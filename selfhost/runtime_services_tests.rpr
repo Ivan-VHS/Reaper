@@ -20,7 +20,7 @@ make capabilities := [
     "filesystem.stage", "filesystem.install", "resource.release",
     "database.open", "database.query", "database.transaction",
     "network.connect", "network.send", "network.receive",
-    "installer.verify.digest"
+    "installer.verify.digest", "filesystem.rooted"
 ]
 make adapters := ["filesystem.v1", "sqlite.v1", "https.v1", "crypto.v1"]
 make auth := host["host_auth_make"](
