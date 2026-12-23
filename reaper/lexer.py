@@ -17,7 +17,6 @@ from .token_catalog import token_is_reserved
 from .unicode_xid import is_xid_continue, is_xid_start
 from .syntax_profiles import (
     MOST_UK_KEYWORD_ALIASES,
-    MOST_RU_KEYWORD_ALIASES as KEYWORD_ALIASES,
     resolve_syntax_profile,
 )
 
