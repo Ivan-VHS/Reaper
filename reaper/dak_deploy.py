@@ -199,6 +199,11 @@ def resolve_target(
     target = next((row for row in rows if row["id"] == target_id), None)
     if target is None:
         raise DeployError(f"unknown target id: {target_id}")
+    if (
+        target.get("repository") != "Ivan-VHS/DAK"
+        or target.get("release_api") != "https://api.github.com/repos/Ivan-VHS/DAK/releases"
+    ):
+        raise DeployError("target repository or release endpoint is outside the DAK allowlist")
 
     release_rows = _fetch_releases(target["release_api"]) if releases is None else releases
     if not isinstance(release_rows, list):
