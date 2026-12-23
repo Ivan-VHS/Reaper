@@ -33,7 +33,7 @@ KEYWORDS = {
     "make", "vary", "reg", "change", "craft", "scenario", "yield", "emit", "when",
     "otherwise", "each", "in", "loop", "while", "break", "continue", "true", "false",
     "nothing", "and", "or", "not", "import", "export", "as",
-    "attempt", "recover", "finally", "throw",
+    "attempt", "recover", "finally", "throw", "match", "case", "if",
 }
 
 # Exact Russian spellings map to canonical REAPER keyword spellings.
