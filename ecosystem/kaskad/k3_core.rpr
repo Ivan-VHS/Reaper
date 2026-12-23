@@ -77,12 +77,13 @@ export craft k3_format(value) {
     }
     make groups := grouped[1]
     make implicit_low_zero := value != 0 and groups[0] == 0
-    vary last_index := size(groups) - 1
+    make last_index := size(groups) - 1
+    vary first_index := 0
     when implicit_low_zero {
-        change last_index := last_index - 1
+        change first_index := 1
     }
     vary high_to_low := []
-    each index in range(last_index, -1, -1) {
+    each index in range(last_index, first_index - 1, -1) {
         change high_to_low := push(high_to_low, text(groups[index]))
     }
     vary result := join("k", high_to_low)
