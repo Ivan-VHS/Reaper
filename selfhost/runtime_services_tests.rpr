@@ -41,6 +41,10 @@ assert(not filesystem["fs_path_make"]("project-data", "logs/./app.log")[0], "dot
 make open_read := filesystem["fs_open_read_request"](safe_path[1], auth, "fs-open-1")
 assert(open_read[0], "read-open request should be admitted by matching effects")
 assert(host["host_request_validate"](open_read[1], auth)[0], "host request must match its registered operation")
+make host_ok := ["HOST_RESULT_V1", open_read[1][2], "ok", "none", 0, ["opaque-handle"], 0]
+assert(host["host_result_validate"](open_read[1], host_ok)[0], "host response must preserve its request identity")
+make host_wrong_id := ["HOST_RESULT_V1", "another-request", "ok", "none", 0, ["opaque-handle"], 0]
+assert(not host["host_result_validate"](open_read[1], host_wrong_id)[0], "mismatched host response identity must fail")
 
 make denied_auth := host["host_auth_make"](
     "denied-grant-v1", "hosted",
@@ -54,12 +58,18 @@ make denied_auth := host["host_auth_make"](
 )
 make denied_write := filesystem["fs_open_atomic_write_request"](safe_path[1], denied_auth, "fs-write-denied")
 assert(not denied_write[0], "write request must not borrow undeclared filesystem.write effect")
+assert(not filesystem["fs_open_read_request"](safe_path[1], denied_auth, "fs-read-no-root-grant")[0],
+    "rooted file access must require an explicit filesystem.rooted capability")
 
 make file_handle := ["REAPER_HANDLE_V1", 4, 1, "IO_FILE", 1]
 make file_block := ["FS_BLOCK_V1", 4, 0, "header", false, "utf8"]
 assert(filesystem["fs_block_result_validate"](file_handle, 0, file_block, 64)[0], "valid file block must pass")
 make fake_eof := ["FS_BLOCK_V1", 4, 0, "fabricated", true, "bytes"]
 assert(not filesystem["fs_block_result_validate"](file_handle, 0, fake_eof, 64)[0], "EOF must not carry fabricated bytes")
+make binary_block := ["FS_BLOCK_V1", 4, 0, [0, 1, 127, 255], false, "bytes"]
+assert(filesystem["fs_block_result_validate"](file_handle, 0, binary_block, 64)[0], "binary file block must preserve arbitrary byte values")
+make binary_eof := ["FS_BLOCK_V1", 4, 4, [], true, "bytes"]
+assert(filesystem["fs_block_result_validate"](file_handle, 4, binary_eof, 64)[0], "binary EOF must use an empty byte list")
 
 # SQLite: schema-bound query descriptors, parameter types and transaction states.
 make schema := [
