@@ -66,11 +66,11 @@ make duplicate_accept := online["game_online_session_receive"](packet, profile, 
 assert(not duplicate_accept[0], "duplicate packet sequence must be rejected against the updated session state")
 assert(not online["game_online_packet_accept"]([
     "reaper.game-packet/v1", "other-session", "peer-remote",
-    2, 10, 30, "input", 48, packet_tag
+    1, 10, 30, "input", 48, packet_tag
 ], profile, session, [[], 0], auth_request, auth_result)[0], "cross-session packet must be rejected")
 assert(not online["game_online_packet_accept"]([
     "reaper.game-packet/v1", "session-1", "peer-remote",
-    2, 10, 10, "input", 48, packet_tag
+    1, 10, 10, "input", 48, packet_tag
 ], profile, session, [[], 0], auth_request, auth_result)[0], "packet tick outside rollback horizon must be rejected")
 
 make input_batch := [
@@ -82,6 +82,10 @@ assert(not online["game_online_input_batch_valid"]([
     "reaper.game-input-batch/v1", "session-1", "peer-remote", 6,
     [[1, 30, 65]]
 ], session, profile), "input from another world generation must be rejected")
+assert(not online["game_online_input_batch_valid"]([
+    "reaper.game-input-batch/v1", "session-1", "peer-remote", 7,
+    [[1, 10, 65]]
+], session, profile), "remote input outside rollback horizon must be rejected")
 
 make snapshot := [
     "reaper.game-snapshot/v1", 1, 1, 30, 2, 128,
