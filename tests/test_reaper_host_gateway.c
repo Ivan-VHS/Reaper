@@ -272,11 +272,11 @@ int main(void) {
 
     assert(reaper_platform_close(&platform, read_handle) == REAPER_PLATFORM_OK);
     assert(reaper_platform_close(&platform, write_handle) == REAPER_PLATFORM_OK);
-    init_request(&request, "db.close", 13U, REAPER_HOST_EFFECT_RESOURCE_RELEASE, 5000U);
+    init_request(&request, "db.close", 15U, REAPER_HOST_EFFECT_RESOURCE_RELEASE, 5000U);
     request.platform_handle = connection;
     init_response(&response, output, sizeof output);
     assert(reaper_host_gateway_call_v1(&platform, &grant, &request, &response) == REAPER_HOST_GATEWAY_OK);
-    init_request(&request, "db.tx.begin", 14U,
+    init_request(&request, "db.tx.begin", 16U,
         REAPER_HOST_EFFECT_DATABASE_TRANSACTION | REAPER_HOST_EFFECT_DATABASE_WRITE, 5000U);
     request.platform_handle = connection;
     init_response(&response, output, sizeof output);
