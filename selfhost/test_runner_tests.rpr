@@ -30,4 +30,10 @@ make complete_report := test_runner["test_report_record"](after_vm[1], "optional
 make final_report := test_runner["test_report_finalize"](complete_report[1])
 assert(final_report[0] and final_report[1][6] == "failed", "failed test must fail the finalized suite")
 
+make mandatory := [["critical-check", "selfhost/critical-check.rpr", true]]
+make mandatory_report := test_runner["test_report_make"]("required-skip", mandatory)
+make skipped_required := test_runner["test_report_record"](mandatory_report[1], "critical-check", "skipped", "not run")
+make blocked_skip := test_runner["test_report_finalize"](skipped_required[1])
+assert(not blocked_skip[0] and blocked_skip[1] == "RPR-TEST-0021", "required skipped test must block finalization")
+
 emit "REAPER_TEST_RUNNER_CONTRACT_V1:PASS"
