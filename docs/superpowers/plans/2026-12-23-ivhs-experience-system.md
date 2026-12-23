@@ -45,8 +45,8 @@
 **Files:**
 - Create: docs/IVHS_EXPERIENCE_PROFILE.md in each accessible repository.
 
-- [ ] **Step 1:** Map each product's core task, layout, accent rules and non-negotiable domain semantics.
-- [ ] **Step 2:** Link every profile to the canonical design system and existing local identity specifications.
+- [x] **Step 1:** Map each product's core task, layout, accent rules and non-negotiable domain semantics.
+- [x] **Step 2:** Link every profile to the canonical design system and existing local identity specifications.
 
 ### Task 3: Integrate the standard into product entry points
 
@@ -55,13 +55,23 @@
 - Modify: Reaper's docs/PRODUCT_NAMING_STANDARD.md and docs/IVAN_VHS_PORTFOLIO_INDEX.md.
 - Modify: Duck repository's README.md and docs/DAK_PRODUCT_IDENTITY_V1.md.
 
-- [ ] **Step 1:** Add clear links to the shared design authority and local experience profile near the README title.
-- [ ] **Step 2:** Align user-visible OS naming with Duck while leaving technical compatibility identifiers and the repository slug intact.
-- [ ] **Step 3:** Preserve accurate implementation and release-status statements.
+- [x] **Step 1:** Add clear links to the shared design authority and local experience profile near the README title.
+- [x] **Step 2:** Align user-visible OS naming with Duck while leaving technical compatibility identifiers and the repository slug intact.
+- [x] **Step 3:** Preserve accurate implementation and release-status statements.
 
 ### Task 4: Validate and prepare review
 
-- [ ] **Step 1:** Check that all eight available repositories have the profile and README links.
-- [ ] **Step 2:** Check all internal and cross-repository links, headings, naming and product-specific exceptions.
-- [ ] **Step 3:** Inspect every branch diff against the untouched main branch and open one reviewable PR per repository.
-- [ ] **Step 4:** Report PRs and CI state without claiming checks have passed before GitHub reports their results.
+- [x] **Step 1:** Check that all eight available repositories have the profile and README links.
+- [x] **Step 2:** Check all internal and cross-repository links, headings, naming and product-specific exceptions.
+- [x] **Step 3:** Inspect every branch diff against the untouched main branch and open one reviewable PR per repository.
+- [x] **Step 4:** Report PRs and CI state without claiming checks have passed before GitHub reports their results.
+
+
+## Validation record
+
+- The eight repository READMEs link to both the shared design specification and their local profile.
+- All eight local profiles link to the canonical specification.
+- The contents of assets/identity/tokens.css and design-system/ivhs-concept-2027.css were compared across all eight repositories and match. All eight Control Center entry pages load the shared presentation stylesheet.
+- Main branches were inspected for overlapping paths before review. Seven original PRs reported mergeable after GitHub refreshed the metadata. The Duck PR was recreated from current main as PR #832 after the earlier stale-base PR #816 was closed; PR #832 later reported mergeable.
+- PRs: Pytyliki #729, Reaper #1088, OPlague #589, VentuSample #571, Duck #832, Kaskad #474, SAM #179 and Kungen #176.
+- GitHub Actions had queued or pending workflows when inspected. This documentation pass does not claim application builds or test suites passed; no runtime source was changed.
