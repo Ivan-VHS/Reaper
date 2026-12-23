@@ -113,7 +113,7 @@ ReaperHostGatewayStatus reaper_host_gateway_call_v1(
         request->request_id == 0U || request->runtime_profile == 0U ||
         (request->runtime_profile & (request->runtime_profile - 1U)) != 0U ||
         (request->payload_bytes > 0U && request->payload == NULL) ||
-        (request->output_capacity > 0U && response->output == NULL)) {
+        (response->output_capacity > 0U && response->output == NULL)) {
         return fail(response, REAPER_HOST_GATEWAY_INVALID_ARGUMENT);
     }
     if (request->payload_bytes > grant->max_payload_bytes ||
