@@ -10,4 +10,4 @@ Ownership after consolidation:
 
 Removed from Reaper: src/music_genre.c, include/reaper/music_genre.h, its native test and schema, the reaper/ventusample.py duplicate pack auditor, the duplicate pack schema/test, and the loudness policy copy. The Reaper-specific loudness adapter and historical report schema are retained by VentuSample as integration compatibility assets.
 
-The general-purpose Reaper runtime remains free of an audio callback, sample renderer, plugin host, or audio device subsystem.
+The general-purpose Reaper runtime remains free of a global audio callback, sample renderer, plugin host, or audio device subsystem. The standalone HopeYouRise/HYR game runtime is the explicit bounded exception: it owns game-specific PCM mixing and DSP in user space. DAK owns the PCM endpoint; VentuSample continues to own offline generation, mastering and asset preparation.
