@@ -2,6 +2,8 @@
 
 > Portfolio map: [Ivan-VHS project portfolio](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_PORTFOLIO_INDEX.md).
 
+> **Design convergence:** [IVHS Visual Convergence 2027](https://github.com/Ivan-VHS/Reaper/blob/main/docs/PORTFOLIO_DESIGN_CONVERGENCE_2027.md) · [Product naming](https://github.com/Ivan-VHS/Reaper/blob/main/docs/PRODUCT_NAMING_STANDARD.md)
+
 > **Product system:** [PRODUCT_SYSTEM.md](PRODUCT_SYSTEM.md)
 
 **Главный центр приложения:** [Control Center](control-center/) · [Карта системы](CONTROL_CENTER.md).
@@ -41,13 +43,13 @@ ivhs-installer install reaper-studio
 ivhs-installer install-all
 ```
 
-The first catalog covers Reaper Studio, Pytyliki Workbench, OPlague Workbench, VentuSample, DAK Native Desktop, Kaskad Workbench, Ynifed Workbench and MEMENTO Desktop. Actual availability is determined from each repository's published release assets: a Windows-only package is never offered to Linux or macOS. The installer binary is built for Windows, Linux and macOS; other Python-supported hosts can use the source package when a matching application archive is published. See [IVHS-Installer v1](docs/IVHS_INSTALLER_V1.md) for the contract and current platform boundaries.
+The first catalog covers Reaper Studio, Pytyliki Workbench, OPlague Workbench, VentuSample, Duck Native Desktop, Kaskad Workbench, Ynifed Workbench and MEMENTO Desktop. Actual availability is determined from each repository's published release assets: a Windows-only package is never offered to Linux or macOS. The installer binary is built for Windows, Linux and macOS; other Python-supported hosts can use the source package when a matching application archive is published. See [IVHS-Installer v1](docs/IVHS_INSTALLER_V1.md) for the contract and current platform boundaries.
 
 
 
 ### Host-broker integration and release gates
 
-The first-party application installer discovers versioned releases, verifies SHA-256 metadata, then hands installation to the DAK host broker for publisher-attestation verification, native admission, explicit approval and transactional per-user installation.
+The first-party application installer discovers versioned releases, verifies SHA-256 metadata, then hands installation to the Duck host broker for publisher-attestation verification, native admission, explicit approval and transactional per-user installation.
 
 - [IVHS-Installer architecture, trust model and platform matrix](docs/IVHS_INSTALLER_V1.md)
 - Standalone coordinator: `python tools/build_ivhs_installer_zipapp.py --output dist/ivhs-installer.pyz`
@@ -190,7 +192,7 @@ cmake --build build/hyr --parallel
 ctest --test-dir build/hyr --output-on-failure
 ```
 
-The integrated Reaper build also exposes `reaper_hope_you_rise_combat` and `reaper_hope_you_rise_presentation`. DAK consumes HYR through a user-space host boundary for input, session rights and surface presentation. HYR is never a kernel module. Current engine limits and ownership boundaries are documented in [HYR Engine v1](docs/HYR_ENGINE_V1.md) and [HYR ecosystem adapters v1](docs/HYR_ECOSYSTEM_ADAPTERS_V1.md).
+The integrated Reaper build also exposes `reaper_hope_you_rise_combat` and `reaper_hope_you_rise_presentation`. Duck consumes HYR through a user-space host boundary for input, session rights and surface presentation. HYR is never a kernel module. Current engine limits and ownership boundaries are documented in [HYR Engine v1](docs/HYR_ENGINE_V1.md) and [HYR ecosystem adapters v1](docs/HYR_ECOSYSTEM_ADAPTERS_V1.md).
 
 ## Documentation and contribution
 
