@@ -289,9 +289,9 @@ jobs:
               ],
           }
           (root / "RELEASE-MANIFEST.json").write_text(
-              json.dumps(manifest, indent=2) + "\\n", encoding="utf-8"
+              json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
           )
-          with (root / "SHA256SUMS.txt").open("w", encoding="ascii", newline="\\n") as stream:
+          with (root / "SHA256SUMS.txt").open("w", encoding="ascii", newline="\n") as stream:
               for path in sorted(p for p in root.rglob("*") if p.is_file() and p.name != "SHA256SUMS.txt"):
                   digest = hashlib.sha256(path.read_bytes()).hexdigest()
                   stream.write(f"{digest}  {path.relative_to(root).as_posix()}\\n")
