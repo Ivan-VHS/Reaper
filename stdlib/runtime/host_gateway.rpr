@@ -5,14 +5,14 @@
 make HOST_GATEWAY_ABI := 1
 make HOST_GATEWAY_MAX_TIMEOUT_MS := 120000
 make HOST_GATEWAY_OPERATIONS := [
-    ["fs.open.read", "filesystem.v1", ["filesystem.read", "resource.acquire"], ["filesystem.read"], ["hosted", "simulator"], 30000],
-    ["fs.open.atomic_write", "filesystem.v1", ["filesystem.write", "resource.acquire"], ["filesystem.write"], ["hosted", "simulator"], 30000],
-    ["fs.read.block", "filesystem.v1", ["filesystem.read", "resource.borrow", "blocking.io"], ["filesystem.read"], ["hosted", "simulator"], 30000],
-    ["fs.write.block", "filesystem.v1", ["filesystem.write", "resource.borrow", "blocking.io"], ["filesystem.write"], ["hosted", "simulator"], 30000],
-    ["fs.stat", "filesystem.v1", ["filesystem.metadata"], ["filesystem.metadata"], ["hosted", "simulator"], 30000],
-    ["fs.rename.atomic", "filesystem.v1", ["filesystem.write"], ["filesystem.write", "filesystem.rename"], ["hosted", "simulator"], 30000],
+    ["fs.open.read", "filesystem.v1", ["filesystem.read", "resource.acquire"], ["filesystem.read", "filesystem.rooted"], ["hosted", "simulator"], 30000],
+    ["fs.open.atomic_write", "filesystem.v1", ["filesystem.write", "resource.acquire"], ["filesystem.write", "filesystem.rooted", "filesystem.rename"], ["hosted", "simulator"], 30000],
+    ["fs.read.block", "filesystem.v1", ["filesystem.read", "resource.borrow", "blocking.io"], ["filesystem.read", "filesystem.rooted"], ["hosted", "simulator"], 30000],
+    ["fs.write.block", "filesystem.v1", ["filesystem.write", "resource.borrow", "blocking.io"], ["filesystem.write", "filesystem.rooted"], ["hosted", "simulator"], 30000],
+    ["fs.stat", "filesystem.v1", ["filesystem.metadata"], ["filesystem.metadata", "filesystem.rooted"], ["hosted", "simulator"], 30000],
+    ["fs.rename.atomic", "filesystem.v1", ["filesystem.write"], ["filesystem.write", "filesystem.rename", "filesystem.rooted"], ["hosted", "simulator"], 30000],
     ["fs.close", "filesystem.v1", ["resource.release"], ["resource.release"], ["hosted", "simulator"], 30000],
-    ["db.open", "sqlite.v1", ["database.read", "resource.acquire"], ["database.open"], ["hosted", "simulator"], 30000],
+    ["db.open", "sqlite.v1", ["database.read", "resource.acquire"], ["database.open", "filesystem.rooted"], ["hosted", "simulator"], 30000],
     ["db.prepare", "sqlite.v1", ["database.read"], ["database.query"], ["hosted", "simulator"], 30000],
     ["db.bind", "sqlite.v1", ["database.read"], ["database.query"], ["hosted", "simulator"], 30000],
     ["db.step", "sqlite.v1", ["database.read"], ["database.query"], ["hosted", "simulator"], 30000],
@@ -22,11 +22,11 @@ make HOST_GATEWAY_OPERATIONS := [
     ["db.tx.rollback", "sqlite.v1", ["database.transaction", "database.write"], ["database.transaction"], ["hosted", "simulator"], 30000],
     ["net.https.request", "https.v1", ["network.connect", "network.send", "network.receive"], ["network.connect", "network.send", "network.receive"], ["hosted", "simulator"], 60000],
     ["installer.release.list", "https.v1", ["network.connect", "network.receive"], ["network.connect", "network.receive"], ["hosted", "simulator"], 60000],
-    ["installer.asset.download", "https.v1", ["network.connect", "network.receive", "filesystem.write"], ["network.connect", "network.receive", "filesystem.stage"], ["hosted", "simulator"], 60000],
+    ["installer.asset.download", "https.v1", ["network.connect", "network.receive", "filesystem.write"], ["network.connect", "network.receive", "filesystem.stage", "filesystem.rooted"], ["hosted", "simulator"], 60000],
     ["installer.asset.verify", "crypto.v1", ["crypto.hash"], ["installer.verify.digest"], ["hosted", "simulator"], 30000],
-    ["installer.archive.extract.safe", "filesystem.v1", ["filesystem.write"], ["filesystem.stage"], ["hosted", "simulator"], 60000],
-    ["installer.publish.atomic", "filesystem.v1", ["filesystem.write", "filesystem.rename"], ["filesystem.install"], ["hosted", "simulator"], 30000],
-    ["installer.record", "filesystem.v1", ["filesystem.write"], ["filesystem.install"], ["hosted", "simulator"], 30000]
+    ["installer.archive.extract.safe", "filesystem.v1", ["filesystem.write"], ["filesystem.stage", "filesystem.rooted"], ["hosted", "simulator"], 60000],
+    ["installer.publish.atomic", "filesystem.v1", ["filesystem.write", "filesystem.rename"], ["filesystem.install", "filesystem.rooted"], ["hosted", "simulator"], 30000],
+    ["installer.record", "filesystem.v1", ["filesystem.write"], ["filesystem.install", "filesystem.rooted"], ["hosted", "simulator"], 30000]
 ]
 
 craft _host_text_list_valid(values, maximum) {
