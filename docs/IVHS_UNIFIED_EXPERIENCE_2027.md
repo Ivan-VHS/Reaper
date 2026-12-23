@@ -139,6 +139,8 @@ Trust is part of the visual system: display real timestamps, units, source and f
 | **OPlague** | Device graph, package evidence, change plans and recovery | Inspection is non-mutating; privileged lifecycle actions require approval |
 | **VentuSample** | Dark production workspace, timeline, sampler, routing, meters and print queue | All audio/DSP ownership stays in VentuSample; waveform and spectral colors keep their meaning |
 | **Kaskad** | Research reading, exact notation, claim ledger and proof/evidence records | Proof status is distinct from conjecture and finite computation |
+| **Ynifed** | Decision archive, federation records and contract tooling | Decisions, schemas and proof/compiler experiments retain separate execution states |
+| **MEMENTO** | Local-first task and context workspace | Record provenance, workspace state and persistence boundaries remain explicit |
 | **SAM / Gatehouse** | Operational queue, eligibility reasons, source freshness and decision receipts | A requested auto-merge is not a completed merge |
 | **KUNGEN** | Curriculum, lesson and practice-oriented editorial learning surface | Preserve its authored brand identity and distinguish tradition, sourced history and original method |
 
