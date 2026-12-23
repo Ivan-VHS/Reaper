@@ -65,10 +65,16 @@ export craft test_report_finalize(report) {
     vary missing := []
     each entry in report[2] {
         vary found := false
+        vary passed := false
         each result in report[3] {
-            when result[0] == entry[0] { change found := true }
+            when result[0] == entry[0] {
+                change found := true
+                when result[1] == "passed" {
+                    change passed := true
+                }
+            }
         }
-        when entry[2] and not found {
+        when entry[2] and (not found or not passed) {
             change missing := push(missing, entry[0])
         }
     }
