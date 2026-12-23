@@ -6,19 +6,31 @@ on:
     tags: ["v*"]
     paths:
       - "ivhs_installer/**"
+      - "reaper/dak_deploy.py"
+      - "reaper/dak_deploy_targets.v1.json"
       - "scripts/name_ivhs_installer_binary.py"
       - "scripts/ivhs_installer_entry.py"
+      - "scripts/dak_deploy_entry.py"
       - "tests/test_ivhs_installer.py"
+      - "tests/test_dak_deploy.py"
       - "policy/ivhs_installer_v1.rpr"
+      - "policy/dak_device_deployment_v1.rpr"
+      - "docs/DAK_DEVICE_DEPLOYMENT_V1.md"
       - "pyproject.toml"
       - ".github/workflows/ivhs-installer.yml"
   pull_request:
     paths:
       - "ivhs_installer/**"
+      - "reaper/dak_deploy.py"
+      - "reaper/dak_deploy_targets.v1.json"
       - "scripts/ivhs_installer_entry.py"
       - "scripts/name_ivhs_installer_binary.py"
+      - "scripts/dak_deploy_entry.py"
       - "tests/test_ivhs_installer.py"
+      - "tests/test_dak_deploy.py"
       - "policy/ivhs_installer_v1.rpr"
+      - "policy/dak_device_deployment_v1.rpr"
+      - "docs/DAK_DEVICE_DEPLOYMENT_V1.md"
       - "pyproject.toml"
       - ".github/workflows/ivhs-installer.yml"
   workflow_dispatch:
@@ -34,22 +46,33 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
+        include:
+          - os: windows-latest
+            label: Windows
+          - os: ubuntu-latest
+            label: Linux
+          - os: macos-latest
+            label: macOS
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Run installer tests
-        run: python -m unittest discover -s tests -p "test_ivhs_installer.py" -v
+        run: |
+          python -m unittest discover -s tests -p "test_ivhs_installer.py" -v
+          python -m unittest discover -s tests -p "test_dak_deploy.py" -v
       - name: Check CLI
         run: |
           python -m ivhs_installer --version
           python -m ivhs_installer platform
           python -m ivhs_installer catalog
+          python -m reaper.dak_deploy catalog
+          python -m reaper.dak_deploy plan --all --json
 
   build:
-    name: Build standalone installer (${{ matrix.os }})
-    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    name: Build standalone download tools (${{ matrix.label }})
+    if: startsWith(${{ github.ref }}, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     needs: test
     runs-on: ${{ matrix.os }}
     strategy:
@@ -57,8 +80,11 @@ jobs:
       matrix:
         include:
           - os: windows-latest
+            label: Windows
           - os: ubuntu-latest
+            label: Linux
           - os: macos-latest
+            label: macOS
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -66,24 +92,31 @@ jobs:
           python-version: "3.12"
       - name: Install packager
         run: python -m pip install --upgrade pyinstaller
-      - name: Build one-file application
+      - name: Build IVHS-Installer
         run: >-
           python -m PyInstaller --noconfirm --clean --onefile
           --name IVHS-Installer
           --collect-data ivhs_installer scripts/ivhs_installer_entry.py
-      - name: Add host OS and architecture to artifact name
+      - name: Build DAK-Deploy
+        run: >-
+          python -m PyInstaller --noconfirm --clean --onefile
+          --name DAK-Deploy-${{ matrix.label }}
+          --collect-data reaper scripts/dak_deploy_entry.py
+      - name: Add host OS and architecture to IVHS artifact name
         run: python scripts/name_ivhs_installer_binary.py
-      - name: Upload standalone binary
+      - name: Upload standalone binaries
         uses: actions/upload-artifact@v4
         with:
-          name: IVHS-Installer-${{ runner.os }}
-          path: dist/IVHS-Installer-*
+          name: IVHS-Download-Tools-${{ matrix.label }}
+          path: |
+            dist/IVHS-Installer-*
+            dist/DAK-Deploy-*
           if-no-files-found: error
           retention-days: 30
 
   publish:
-    name: Attach standalone installers to GitHub Release
-    if: startsWith(github.ref, 'refs/tags/')
+    name: Attach standalone tools to GitHub Release
+    if: startsWith(${{ github.ref }}, 'refs/tags/')
     needs: build
     runs-on: ubuntu-latest
     permissions:
