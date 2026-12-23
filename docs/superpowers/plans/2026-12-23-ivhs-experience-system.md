@@ -72,6 +72,6 @@
 - The eight repository READMEs link to both the shared design specification and their local profile.
 - All eight local profiles link to the canonical specification.
 - The contents of assets/identity/tokens.css and design-system/ivhs-concept-2027.css were compared across all eight repositories and match. All eight Control Center entry pages load the shared presentation stylesheet.
-- Main branches were inspected for overlapping paths before review. Seven original PRs reported mergeable after GitHub refreshed the metadata. The Duck PR was recreated from current main as PR #832 after the earlier stale-base PR #816 was closed; PR #832 later reported mergeable.
+- Main branches were inspected for overlapping paths before review. The Duck PR was recreated from a fresh main-based branch as PR #832 after the earlier stale-base PR #816 was closed. GitHub mergeability metadata fluctuated during refresh, so no PR is treated as approved to merge from this pass.
 - PRs: Pytyliki #729, Reaper #1088, OPlague #589, VentuSample #571, Duck #832, Kaskad #474, SAM #179 and Kungen #176.
 - GitHub Actions had queued or pending workflows when inspected. This documentation pass does not claim application builds or test suites passed; no runtime source was changed.
