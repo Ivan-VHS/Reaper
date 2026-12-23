@@ -1,0 +1,345 @@
+# IVHS Installer v1 — Reaper-owned policy and transaction planner.
+# GitHub transport, hashing, archive decoding and atomic filesystem primitives
+# are explicit host adapter calls. Package scripts are never executed.
+
+import "host_gateway.rpr" as host
+import "filesystem.rpr" as filesystem
+
+make INSTALLER_PUBLISHER := "Ivan-VHS"
+make INSTALLER_MAX_PATH_BYTES := 4096
+make INSTALLER_MAX_DOWNLOAD_BYTES := 2147483648
+make INSTALLER_MAX_EXPANDED_BYTES := 8589934592
+make INSTALLER_MAX_ENTRIES := 100000
+make INSTALLER_CHECKSUM_MAX_BYTES := 1048576
+
+craft _installer_id_valid(value) {
+    when kind(value) != "text" or size(value) < 2 or size(value) > 64 {
+        yield false
+    }
+    each character in value {
+        when not (
+            (character >= "a" and character <= "z") or
+            (character >= "0" and character <= "9") or character == "-"
+        ) {
+            yield false
+        }
+    }
+    yield true
+}
+
+craft _installer_tag_valid(tag) {
+    when kind(tag) != "text" or size(tag) == 0 or size(tag) > 128 or tag == "." or tag == ".." {
+        yield false
+    }
+    each character in tag {
+        when not (
+            (character >= "a" and character <= "z") or
+            (character >= "A" and character <= "Z") or
+            (character >= "0" and character <= "9") or
+            character == "." or character == "_" or character == "+" or character == "-"
+        ) {
+            yield false
+        }
+    }
+    yield true
+}
+
+craft _installer_repo_valid(repository) {
+    when kind(repository) != "text" or size(repository) < 12 or size(repository) > 128 {
+        yield false
+    }
+    when repository[0] != "I" or repository[1] != "v" or repository[2] != "a" or
+         repository[3] != "n" or repository[4] != "-" or repository[5] != "V" or
+         repository[6] != "H" or repository[7] != "S" or repository[8] != "/" {
+        yield false
+    }
+    when contains(repository, "..") or contains(repository, " ") or contains(repository, "\\") {
+        yield false
+    }
+    yield true
+}
+
+craft _installer_digest_valid(digest) {
+    when kind(digest) != "text" or size(digest) != 64 { yield false }
+    each character in digest {
+        when not ((character >= "0" and character <= "9") or (character >= "a" and character <= "f")) {
+            yield false
+        }
+    }
+    yield true
+}
+
+craft _installer_archive_suffix(name) {
+    yield ends_with(name, ".zip") or ends_with(name, ".tar") or ends_with(name, ".tar.gz") or
+          ends_with(name, ".tgz") or ends_with(name, ".tar.bz2") or ends_with(name, ".tbz2") or
+          ends_with(name, ".tar.xz") or ends_with(name, ".txz")
+}
+
+craft _installer_url_trusted(url) {
+    when kind(url) != "text" or size(url) > 4096 { yield false }
+    # The manifest asset URL is the canonical github.com release URL.
+    # CDN redirects are followed only by the trusted host adapter after revalidation.
+    yield starts_with(url, "https://github.com/")
+}
+
+craft _installer_asset_url_matches(product, tag, asset) {
+    when kind(product) != "list" or size(product) != 4 or
+         kind(asset) != "list" or size(asset) != 4 or
+         not _installer_repo_valid(product[2]) or not _installer_tag_valid(tag) {
+        yield false
+    }
+    make expected := "https://github.com/" ++ product[2] ++ "/releases/download/" ++ tag ++ "/" ++ asset[0]
+    yield asset[2] == expected
+}
+
+craft _installer_asset_specificity(asset, host_profile) {
+    when not installer_asset_matches(asset, host_profile) { yield 0 }
+    when host_profile[1] == "x86_64" and (
+        contains(asset[0], "x64") or contains(asset[0], "amd64") or
+        contains(asset[0], "x86_64") or contains(asset[0], "x86-64")
+    ) { yield 2 }
+    when host_profile[1] == "arm64" and (
+        contains(asset[0], "arm64") or contains(asset[0], "aarch64")
+    ) { yield 2 }
+    when host_profile[1] == "x86" and (
+        contains(asset[0], "x86") or contains(asset[0], "i386") or contains(asset[0], "i686")
+    ) { yield 2 }
+    when host_profile[1] != "x86_64" and host_profile[1] != "arm64" and host_profile[1] != "x86" and
+         contains(asset[0], host_profile[1]) { yield 2 }
+    yield 1
+}
+
+export craft installer_catalog_validate(catalog) {
+    when kind(catalog) != "list" or size(catalog) == 0 or size(catalog) > 256 {
+        yield [false, "RPR-INSTALL-0001", "catalog must contain 1..256 products"]
+    }
+    vary ids := []
+    each product in catalog {
+        when kind(product) != "list" or size(product) != 4 or
+             not _installer_id_valid(product[0]) or kind(product[1]) != "text" or size(product[1]) == 0 or
+             not _installer_repo_valid(product[2]) or kind(product[3]) != "text" {
+            yield [false, "RPR-INSTALL-0002", "product identity, repository or description is invalid"]
+        }
+        when contains(ids, product[0]) {
+            yield [false, "RPR-INSTALL-0003", "duplicate product identity"]
+        }
+        change ids := push(ids, product[0])
+    }
+    yield [true, "INSTALL_CATALOG_OK", ids]
+}
+
+export craft installer_host_valid(host_profile) {
+    when kind(host_profile) != "list" or size(host_profile) != 2 {
+        yield false
+    }
+    yield kind(host_profile[0]) == "text" and size(host_profile[0]) > 0 and
+          kind(host_profile[1]) == "text" and size(host_profile[1]) > 0
+}
+
+export craft installer_asset_matches(asset, host_profile) {
+    when kind(asset) != "list" or size(asset) != 4 or not installer_host_valid(host_profile) {
+        yield false
+    }
+    when kind(asset[0]) != "text" or not _installer_archive_suffix(asset[0]) or
+         kind(asset[1]) != "number" or asset[1] < 1 or asset[1] > INSTALLER_MAX_DOWNLOAD_BYTES or
+         not _installer_url_trusted(asset[2]) {
+        yield false
+    }
+    when asset[3] != nothing and (kind(asset[3]) != "text" or not _installer_digest_valid(asset[3])) {
+        yield false
+    }
+    vary os_match := false
+    when host_profile[0] == "windows" {
+        change os_match := contains(asset[0], "windows") or contains(asset[0], "win-")
+    }
+    when host_profile[0] == "linux" {
+        change os_match := contains(asset[0], "linux")
+    }
+    when host_profile[0] == "macos" {
+        change os_match := contains(asset[0], "macos") or contains(asset[0], "darwin") or contains(asset[0], "osx")
+    }
+    when host_profile[0] != "windows" and host_profile[0] != "linux" and host_profile[0] != "macos" {
+        change os_match := contains(asset[0], host_profile[0])
+    }
+    vary arch_match := contains(asset[0], "universal")
+    when host_profile[1] == "x86_64" {
+        change arch_match := arch_match or contains(asset[0], "x64") or contains(asset[0], "amd64") or contains(asset[0], "x86_64")
+    }
+    when host_profile[1] == "arm64" {
+        change arch_match := arch_match or contains(asset[0], "arm64") or contains(asset[0], "aarch64")
+    }
+    when host_profile[1] == "x86" {
+        change arch_match := arch_match or contains(asset[0], "x86") or contains(asset[0], "i386") or contains(asset[0], "i686")
+    }
+    when host_profile[1] != "x86_64" and host_profile[1] != "arm64" and host_profile[1] != "x86" {
+        change arch_match := arch_match or contains(asset[0], host_profile[1])
+    }
+    when kind(asset[3]) == "text" and asset[3] != "" and not _installer_digest_valid(asset[3]) {
+        yield false
+    }
+    yield os_match and arch_match
+}
+
+export craft installer_release_list_request(product, auth, request_id) {
+    when kind(product) != "list" or size(product) != 4 or
+         not _installer_id_valid(product[0]) or not _installer_repo_valid(product[2]) {
+        yield [false, "RPR-INSTALL-0004", "release lookup requires a validated product descriptor"]
+    }
+    yield host["host_request_make"](
+        "installer.release.list", request_id,
+        [product[2], 100, "published_at_desc", "drafts-excluded-by-policy"],
+        auth, 60000
+    )
+}
+
+export craft installer_release_choose(product, releases, host_profile, include_prereleases) {
+    when kind(product) != "list" or size(product) != 4 or
+         not _installer_id_valid(product[0]) or not _installer_repo_valid(product[2]) or
+         not installer_host_valid(host_profile) or
+         kind(releases) != "list" or kind(include_prereleases) != "boolean" {
+        yield [false, "RPR-INSTALL-0010", "release selection inputs are invalid"]
+    }
+    vary best := nothing
+    vary best_date := ""
+    vary best_rank := 0
+    vary best_size := 0
+    each release in releases {
+        when kind(release) != "list" or size(release) != 5 {
+            yield [false, "RPR-INSTALL-0011", "release record is malformed"]
+        }
+        when kind(release[1]) != "boolean" or kind(release[2]) != "boolean" or
+             not _installer_tag_valid(release[0]) or
+             kind(release[3]) != "text" or size(release[3]) == 0 or size(release[3]) > 64 or
+             kind(release[4]) != "list" {
+            yield [false, "RPR-INSTALL-0012", "release draft, prerelease, publication date or asset fields are invalid"]
+        }
+        when not release[1] and (include_prereleases or not release[2]) {
+            when kind(release[0]) == "text" and size(release[0]) > 0 and size(release[0]) <= 128 {
+                each asset in release[4] {
+                    make rank := _installer_asset_specificity(asset, host_profile)
+                    when rank > 0 and _installer_asset_url_matches(product, release[0], asset) {
+                        when best == nothing or release[3] > best_date or
+                             (release[3] == best_date and rank > best_rank) or
+                             (release[3] == best_date and rank == best_rank and asset[1] > best_size) {
+                            change best := [product, release[0], release[2], release[3], asset]
+                            change best_date := release[3]
+                            change best_rank := rank
+                            change best_size := asset[1]
+                        }
+                    }
+                }
+            }
+        }
+    }
+    when best == nothing {
+        yield [false, "RPR-INSTALL-0013", "no published compatible release asset was found"]
+    }
+    yield [true, best]
+}
+
+export craft installer_archive_path_valid(member_name) {
+    when kind(member_name) != "text" or size(member_name) == 0 or size(member_name) > INSTALLER_MAX_PATH_BYTES {
+        yield false
+    }
+    when member_name[0] == "/" or member_name[0] == "\\" or contains(member_name, "\\") or contains(member_name, ":") {
+        yield false
+    }
+    vary segment := ""
+    vary index := 0
+    loop while index <= size(member_name) {
+        when index == size(member_name) or member_name[index] == "/" {
+            when segment == "" or segment == "." or segment == ".." {
+                yield false
+            }
+            change segment := ""
+        } otherwise {
+            when member_name[index] == "\n" or member_name[index] == "\r" {
+                yield false
+            }
+            change segment := segment ++ member_name[index]
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft installer_archive_member_validate(member, total_expanded_bytes, entry_count) {
+    when kind(member) != "list" or size(member) != 4 or
+         kind(member[1]) != "text" or kind(member[2]) != "number" or member[2] < 0 or
+         kind(total_expanded_bytes) != "number" or total_expanded_bytes < 0 or
+         kind(entry_count) != "number" or entry_count < 0 {
+        yield [false, "RPR-INSTALL-0020", "archive member metadata is malformed"]
+    }
+    when not installer_archive_path_valid(member[1]) {
+        yield [false, "RPR-INSTALL-0021", "archive member path escapes the staging root"]
+    }
+    when member[0] != "file" and member[0] != "directory" {
+        yield [false, "RPR-INSTALL-0022", "links and special archive entries are forbidden"]
+    }
+    when member[2] > INSTALLER_MAX_EXPANDED_BYTES or total_expanded_bytes > INSTALLER_MAX_EXPANDED_BYTES - member[2] or
+         entry_count >= INSTALLER_MAX_ENTRIES {
+        yield [false, "RPR-INSTALL-0023", "archive entry count or expanded byte budget exceeded"]
+    }
+    when member[0] == "directory" and member[2] != 0 {
+        yield [false, "RPR-INSTALL-0024", "directory entries must not carry payload bytes"]
+    }
+    yield [true, total_expanded_bytes + member[2], entry_count + 1]
+}
+
+export craft installer_manifest_validate(manifest, product, release_tag, host_profile) {
+    when kind(manifest) != "list" or size(manifest) != 8 or manifest[0] != "IVHS_APP_V1" {
+        yield [false, "RPR-INSTALL-0030", "standard package manifest is missing or malformed"]
+    }
+    when manifest[1] != INSTALLER_PUBLISHER or manifest[2] != product[0] or manifest[3] != product[2] or
+         manifest[4] != release_tag {
+        yield [false, "RPR-INSTALL-0031", "publisher, product, repository or release tag mismatch"]
+    }
+    when not installer_host_valid(host_profile) or manifest[5] != host_profile[0] or manifest[6] != host_profile[1] {
+        yield [false, "RPR-INSTALL-0032", "archive target does not match the current host"]
+    }
+    when not installer_archive_path_valid(manifest[7]) {
+        yield [false, "RPR-INSTALL-0033", "declared entrypoint is not a safe relative path"]
+    }
+    yield [true, "INSTALL_MANIFEST_OK", manifest[7]]
+}
+
+export craft installer_plan_make(selection, destination, host_profile, auth, request_prefix) {
+    when kind(selection) != "list" or size(selection) != 5 or
+         kind(destination) != "list" or size(destination) != 2 or
+         not filesystem["fs_path_valid"](destination[0]) or
+         not filesystem["fs_path_valid"](destination[1]) or
+         not installer_host_valid(host_profile) or kind(request_prefix) != "text" or
+         size(request_prefix) == 0 or size(request_prefix) > 96 {
+        yield [false, "RPR-INSTALL-0040", "install selection or staging/target paths are invalid"]
+    }
+    make asset := selection[4]
+    when not installer_asset_matches(asset, host_profile) or
+         not _installer_asset_url_matches(selection[0], selection[1], asset) {
+        yield [false, "RPR-INSTALL-0041", "selected release asset does not match its host platform, product repository or release tag"]
+    }
+    make download := host["host_request_make"](
+        "installer.asset.download", request_prefix ++ ".download",
+        [asset[2], asset[0], asset[1], destination[0]], auth, 60000
+    )
+    when not download[0] { yield download }
+    make verify := host["host_request_make"](
+        "installer.asset.verify", request_prefix ++ ".verify",
+        [destination[0], asset[3], "sha256", "require-publisher-digest-or-explicit-fallback"], auth, 30000
+    )
+    when not verify[0] { yield verify }
+    make extract := host["host_request_make"](
+        "installer.archive.extract.safe", request_prefix ++ ".extract",
+        [destination[0], destination[1], INSTALLER_MAX_EXPANDED_BYTES, INSTALLER_MAX_ENTRIES, "reject-links-special-files"], auth, 60000
+    )
+    when not extract[0] { yield extract }
+    make publish := host["host_request_make"](
+        "installer.publish.atomic", request_prefix ++ ".publish",
+        [destination[1], "preserve-existing-version", "same-filesystem-atomic-rename"], auth, 30000
+    )
+    when not publish[0] { yield publish }
+    yield [true, [
+        "IVHS_INSTALL_PLAN_V1", selection[0][0], selection[1],
+        [download[1], verify[1], extract[1], publish[1]],
+        false, "package scripts are never executed"
+    ]]
+}

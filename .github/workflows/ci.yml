@@ -111,6 +111,21 @@ jobs:
           "$venv/bin/reaper" --engine vm "$GITHUB_WORKSPACE/examples/flow.rpr"
       - name: Run Semantic Core conformance seed (treewalk, VM, AST/IR goldens, native subset)
         run: python -m unittest tests.test_conformance -v
+      - name: Validate and execute Reaper-native service runtime contracts
+        run: |
+          python -m reaper --check selfhost/runtime_services_tests.rpr
+          python -m reaper selfhost/runtime_services_tests.rpr | tee runtime-services.txt
+          grep -qx "REAPER_RUNTIME_SERVICES_V1:PASS" runtime-services.txt
+          python -m reaper --check selfhost/bootstrap_driver_tests.rpr
+          python -m reaper selfhost/bootstrap_driver_tests.rpr | tee bootstrap-driver.txt
+          grep -qx "REAPER_BOOTSTRAP_DRIVER_V1:PASS" bootstrap-driver.txt
+          python -m reaper --check selfhost/test_runner_tests.rpr
+          python -m reaper selfhost/test_runner_tests.rpr | tee reaper-test-runner.txt
+          grep -qx "REAPER_TEST_RUNNER_CONTRACT_V1:PASS" reaper-test-runner.txt
+          python -m reaper --check selfhost/reaper_test_runner.rpr
+          python -m reaper selfhost/reaper_test_runner.rpr | tee native-test-runner.txt
+          grep -qx "REAPER_NATIVE_TEST_RUNNER_V1:PASS" native-test-runner.txt
+          echo "Hosted execution above uses the Python reference host; it is not a native self-hosting proof."
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
       - name: Validate Reaper-native repository rule engine

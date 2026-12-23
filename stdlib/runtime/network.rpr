@@ -1,0 +1,103 @@
+# Reaper HTTPS client policy v1.
+# TLS, sockets and byte transport are host mechanisms; routing and admission remain Reaper-owned.
+
+import "host_gateway.rpr" as host
+
+make NET_MAX_REQUEST_BYTES := 1048576
+make NET_MAX_RESPONSE_BYTES := 16777216
+make NET_MAX_TIMEOUT_MS := 60000
+
+export craft net_endpoint_validate(endpoint, allowlist) {
+    when kind(endpoint) != "list" or size(endpoint) != 4 or endpoint[0] != "https" {
+        yield [false, "RPR-NET-0001", "only explicit HTTPS endpoints are admitted"]
+    }
+    when kind(endpoint[1]) != "text" or size(endpoint[1]) < 3 or size(endpoint[1]) > 253 or
+         kind(endpoint[2]) != "number" or endpoint[2] != 443 or kind(endpoint[3]) != "boolean" or not endpoint[3] {
+        yield [false, "RPR-NET-0002", "endpoint hostname, TLS flag or port is invalid"]
+    }
+    when not contains(allowlist, endpoint[1]) {
+        yield [false, "RPR-NET-0003", "destination is not present in the exact host allowlist"]
+    }
+    when contains(endpoint[1], "/") or contains(endpoint[1], "@") or contains(endpoint[1], ":") or
+         contains(endpoint[1], "..") or contains(endpoint[1], " ") {
+        yield [false, "RPR-NET-0004", "hostname contains an invalid authority component"]
+    }
+    yield [true, "NET_ENDPOINT_OK"]
+}
+
+export craft net_endpoint_make(hostname, allowlist) {
+    make endpoint := ["https", hostname, 443, true]
+    make checked := net_endpoint_validate(endpoint, allowlist)
+    when not checked[0] { yield checked }
+    yield [true, endpoint]
+}
+
+export craft net_path_valid(path) {
+    when kind(path) != "text" or size(path) == 0 or size(path) > 4096 or path[0] != "/" {
+        yield false
+    }
+    when contains(path, "://") or contains(path, "\\\\") or contains(path, "#") or
+         contains(path, "/../") or ends_with(path, "/..") or
+         contains(path, "/./") or ends_with(path, "/.") or
+         starts_with(path, "../") or path == "/.." or path == "/." or
+         contains(path, "%2e") or contains(path, "%2E") or
+         contains(path, "%2f") or contains(path, "%2F") or
+         contains(path, "%5c") or contains(path, "%5C") {
+        yield false
+    }
+    each character in path {
+        when character < " " {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft net_request_make(endpoint, allowlist, method, path, body, response_limit, timeout_ms) {
+    make endpoint_check := net_endpoint_validate(endpoint, allowlist)
+    when not endpoint_check[0] { yield endpoint_check }
+    when method != "GET" and method != "POST" {
+        yield [false, "RPR-NET-0010", "HTTP v1 allows GET and POST only"]
+    }
+    when not net_path_valid(path) {
+        yield [false, "RPR-NET-0011", "request path is invalid or contains header-injection characters"]
+    }
+    when kind(body) != "text" or size(body) > NET_MAX_REQUEST_BYTES or
+         kind(response_limit) != "number" or response_limit < 1 or response_limit > NET_MAX_RESPONSE_BYTES or response_limit % 1 != 0 or
+         kind(timeout_ms) != "number" or timeout_ms < 1 or timeout_ms > NET_MAX_TIMEOUT_MS or timeout_ms % 1 != 0 {
+        yield [false, "RPR-NET-0012", "request body, response budget or timeout is outside v1 limits"]
+    }
+    yield [true, [
+        "REAPER_HTTPS_REQUEST_V1", endpoint, method, path, body,
+        response_limit, timeout_ms, "manual_revalidate", true
+    ]]
+}
+
+export craft net_host_request(request, auth, request_id) {
+    when kind(request) != "list" or size(request) != 9 or request[0] != "REAPER_HTTPS_REQUEST_V1" {
+        yield [false, "RPR-NET-0020", "HTTPS request descriptor is malformed"]
+    }
+    yield host["host_request_make"](
+        "net.https.request", request_id,
+        [request[1], request[2], request[3], request[4], request[5], request[7], request[8]],
+        auth, request[6]
+    )
+}
+
+export craft net_response_validate(response, maximum_bytes) {
+    when kind(response) != "list" or size(response) != 6 or response[0] != "REAPER_HTTPS_RESPONSE_V1" {
+        yield [false, "RPR-NET-0030", "HTTPS response envelope is malformed"]
+    }
+    when kind(response[1]) != "number" or response[1] < 100 or response[1] > 599 or
+         kind(response[2]) != "list" or kind(response[3]) != "text" or size(response[3]) > maximum_bytes or
+         kind(response[4]) != "text" or kind(response[5]) != "boolean" {
+        yield [false, "RPR-NET-0031", "response status, headers, body or TLS evidence is invalid"]
+    }
+    when not response[5] {
+        yield [false, "RPR-NET-0032", "TLS peer verification is mandatory"]
+    }
+    when response[1] >= 300 and response[1] < 400 {
+        yield [false, "RPR-NET-0033", "redirect requires a newly validated endpoint and a new grant"]
+    }
+    yield [true, "NET_RESPONSE_OK", response[1], response[3]]
+}

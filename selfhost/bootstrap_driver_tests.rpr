@@ -1,0 +1,43 @@
+# Reaper bootstrap driver tests v1.
+import "bootstrap_driver.rpr" as bootstrap_driver
+
+make compiled := bootstrap_driver["bootstrap_compile"]("emit 42\n", "memory:bootstrap-compile")
+assert(compiled[0] == "OK", "Reaper bootstrap driver must compile the supported Reaper subset")
+assert(compiled[1][0] == "REAPER_BOOTSTRAP_COMPILE_V1", "compile envelope identity mismatch")
+
+make executed := bootstrap_driver["bootstrap_run"]("emit 40\nemit 2\n", "memory:bootstrap-run", 100, 8)
+assert(executed[0] == "OK", "Reaper bootstrap driver must execute through its VM")
+assert(executed[1][0] == "REAPER_BOOTSTRAP_RUN_V1", "execution envelope identity mismatch")
+assert(executed[1][2][1] == [40, 2], "bootstrap VM output mismatch")
+
+make native_plan := bootstrap_driver["bootstrap_native_plan"]("emit 7\n", "memory:bootstrap-native")
+assert(native_plan[0] == "OK", "supported scalar native plan must be emitted")
+assert(native_plan[1][0] == "REAPER_BOOTSTRAP_NATIVE_PLAN_V1", "native plan envelope identity mismatch")
+
+make blocked := bootstrap_driver["bootstrap_rebuild_evaluate"]("invalid")
+assert(blocked[0] == "BLOCKED" and blocked[1] == "RPR-BOOTDRV-0001", "malformed evidence must block release claims")
+
+make evidence := [
+    "REAPER_REBUILD_EVIDENCE_V1",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    true, true, true, true, []
+]
+make agreement := bootstrap_driver["bootstrap_rebuild_evaluate"](evidence)
+assert(agreement[0] == "REBUILD_AGREEMENT", "complete deterministic rebuild evidence must be reported")
+assert(agreement[0] != "SELF_CONTAINED", "bootstrap result must not overclaim release closure")
+
+make mismatch := [
+    "REAPER_REBUILD_EVIDENCE_V1",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    true, true, true, true, []
+]
+make mismatch_result := bootstrap_driver["bootstrap_rebuild_evaluate"](mismatch)
+assert(mismatch_result[0] == "BLOCKED" and mismatch_result[1] == "RPR-BOOTDRV-0004", "non-reproducible rebuild must be blocked")
+
+emit "REAPER_BOOTSTRAP_DRIVER_V1:PASS"
