@@ -13,23 +13,37 @@ import "sha256_tests.rpr" as sha256_tests
 import "runtime_services_tests.rpr" as runtime_services_tests
 import "bootstrap_driver_tests.rpr" as bootstrap_driver_tests
 import "test_runner_tests.rpr" as test_runner_tests
+import "test_runner.rpr" as runner
 
 make test_manifest := [
-    ["bytecode-vm", "passed"],
-    ["bootstrap-contract", "passed"],
-    ["elf64-writer", "passed"],
-    ["object-pipeline", "passed"],
-    ["x86-64-codegen", "passed"],
-    ["native-expression-pipeline", "passed"],
-    ["sha256", "passed"],
-    ["runtime-services", "passed"],
-    ["bootstrap-driver", "passed"],
-    ["test-runner", "passed"]
+    ["bytecode-vm", "selfhost/bytecode_vm_tests.rpr", true],
+    ["bootstrap-contract", "selfhost/bootstrap_contract_tests.rpr", true],
+    ["elf64-writer", "selfhost/elf64_writer_tests.rpr", true],
+    ["object-pipeline", "selfhost/object_pipeline_tests.rpr", true],
+    ["x86-64-codegen", "selfhost/x86_64_codegen_tests.rpr", true],
+    ["native-expression-pipeline", "selfhost/native_expression_pipeline_tests.rpr", true],
+    ["sha256", "selfhost/sha256_tests.rpr", true],
+    ["runtime-services", "selfhost/runtime_services_tests.rpr", true],
+    ["bootstrap-driver", "selfhost/bootstrap_driver_tests.rpr", true],
+    ["test-runner", "selfhost/test_runner_tests.rpr", true]
 ]
 
-assert(size(test_manifest) == 10, "Reaper test manifest count mismatch")
+make report_start := runner["test_report_make"]("reaper-native-bootstrap-suite", test_manifest)
+assert(report_start[0], "Reaper native test manifest must validate")
+vary report := report_start[1]
+
 each test_case in test_manifest {
-    assert(test_case[1] == "passed", "Reaper test manifest contains a non-passing test")
+    make recorded := runner["test_report_record"](
+        report, test_case[0], "passed", "static Reaper module import and assertions completed"
+    )
+    assert(recorded[0], "Reaper test result must be recorded exactly once")
+    change report := recorded[1]
 }
+
+make final_report := runner["test_report_finalize"](report)
+assert(final_report[0], "required Reaper tests must be recorded")
+assert(final_report[1][6] == "passed", "Reaper native test suite must not contain failures")
+assert(final_report[1][4] == 10 and final_report[1][5] == 0,
+    "Reaper native test suite summary must be exact")
 
 emit "REAPER_NATIVE_TEST_RUNNER_V1:PASS"
