@@ -43,6 +43,7 @@ The simulation must not acquire keyboard/controller state, open files, allocate 
 ## Current delivery
 
 - HYR is independently buildable through its own CMake project and has a native C17 static-library target.
+- HYR includes a bounded offline C17 technique pack for dirty-tile invalidation, grid DDA ray casting, BSP/PVS visibility, visplane merging, generation-aware resource caching, triangle-to-span conversion/fill, Bezier tessellation, fixed-point math, trig lookup and 2D light accumulation. See [HYR Carmack-era technique adoption v1](../hyr/docs/CARMACK_35_ENGINE_ADOPTION_V1.md) for all 35 decisions and their maturity.
 - Reaper composes HYR with independently tested combat and sprite-presentation libraries and ships `.rpr` policy modules.
 - The canonical state hash is a replay divergence diagnostic. It is not a cryptographic attestation or anti-cheat proof.
 - Duck's adapter is a host-side contract; concrete input, window and present providers remain separate work.
@@ -55,6 +56,7 @@ The simulation must not acquire keyboard/controller state, open files, allocate 
 | Fixed-step world and entity lifecycle | Implemented in HYR |
 | AABB candidate query | Implemented; no response solver |
 | Software rectangle fallback renderer | Implemented; no texture backend |
+| Bounded CPU scanline spans, span fill and technique kernels | Implemented as separate C17 APIs; not yet a full material/depth triangle renderer |
 | Canonical world-state hash | Implemented |
 | Combat decision/contact policy | Implemented as Reaper native policy; trusted physics evidence remains a host obligation |
 | Sprite clip/presentation policy | Implemented as Reaper native policy; pixel decoding/provider remains separate |
