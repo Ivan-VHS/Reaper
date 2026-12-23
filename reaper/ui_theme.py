@@ -14,28 +14,28 @@ from typing import Iterator
 THEME_ENV = "REAPER_UI_THEME"
 PALETTES: dict[str, dict[str, str]] = {
     "light": {
-        "bg": "#F1F5F7", "surface": "#EDF4F7", "elevated": "#E4EDF1",
-        "fg": "#122D3C", "secondary": "#365666", "muted": "#526F7D",
-        "heading": "#286783", "blue": "#5B43B5", "blue_hover": "#1F536A", "on_blue": "#FFFFFF",
-        "red": "#A44847", "red_hover": "#8F3A3A", "on_red": "#FFFFFF",
-        "border": "#BFCDD3", "focus": "#875B24",
-        "selection": "#D8E7ED", "selection_fg": "#122D3C", "disabled": "#6A7B83",
+        "bg": "#F2F3F0", "surface": "#FFFFFF", "elevated": "#E9ECE8",
+        "fg": "#151719", "secondary": "#41464B", "muted": "#626A70",
+        "heading": "#151719", "blue": "#B99200", "blue_hover": "#A78200", "on_blue": "#101109",
+        "red": "#A43E3B", "red_hover": "#862E2C", "on_red": "#FFFFFF",
+        "border": "#D8DDDA", "focus": "#765900",
+        "selection": "#F4E8B9", "selection_fg": "#2B2108", "disabled": "#687076",
     },
     "dark": {
-        "bg": "#081B29", "surface": "#102B3D", "elevated": "#17384B",
-        "fg": "#FFFFFF", "secondary": "#C6D5DE", "muted": "#A1B6C1",
-        "heading": "#FFFFFF", "blue": "#7EB9D1", "blue_hover": "#9ACBE0", "on_blue": "#08202C",
-        "red": "#FF9A90", "red_hover": "#FFC0B6", "on_red": "#071A2D",
-        "border": "#3F6172", "focus": "#8AB6FF",
-        "selection": "#254A5E", "selection_fg": "#FFFFFF", "disabled": "#A6A6A6",
+        "bg": "#08090B", "surface": "#12151A", "elevated": "#191D23",
+        "fg": "#F6F7F4", "secondary": "#D2D5D9", "muted": "#A5ABB4",
+        "heading": "#F6F7F4", "blue": "#FFE600", "blue_hover": "#FFF29A", "on_blue": "#101109",
+        "red": "#E37C78", "red_hover": "#F09B96", "on_red": "#111111",
+        "border": "#343941", "focus": "#FFE600",
+        "selection": "#3B3500", "selection_fg": "#FFFFFF", "disabled": "#7F8792",
     },
     "mora": {
-        "bg": "#050505", "surface": "#101010", "elevated": "#181818",
-        "fg": "#FFFFFF", "secondary": "#D8D8D8", "muted": "#A3A3A3",
-        "heading": "#FFFFFF", "blue": "#FFD700", "blue_hover": "#FFE36E", "on_blue": "#070707",
-        "red": "#FF7777", "red_hover": "#FF9A9A", "on_red": "#070707",
-        "border": "#343434", "focus": "#FFD700",
-        "selection": "#3B3000", "selection_fg": "#FFFFFF", "disabled": "#858585",
+        "bg": "#08090B", "surface": "#12151A", "elevated": "#191D23",
+        "fg": "#F6F7F4", "secondary": "#D2D5D9", "muted": "#A5ABB4",
+        "heading": "#F6F7F4", "blue": "#FFE600", "blue_hover": "#FFF29A", "on_blue": "#101109",
+        "red": "#E37C78", "red_hover": "#F09B96", "on_red": "#111111",
+        "border": "#343941", "focus": "#FFE600",
+        "selection": "#3B3500", "selection_fg": "#FFFFFF", "disabled": "#7F8792",
     },
 }
 
@@ -100,11 +100,21 @@ def _install_semantic_status_tokens() -> None:
         })
         if theme_name == "mora":
             palette.update({
-                "success": "#6EDAA3", "warning": "#FFD700",
-                "error": "#FF7777", "info": "#79B8FF",
-                "brand": "#FFD700", "brand_hover": "#FFE36E",
-                "on_brand": "#070707", "brand_secondary": "#79B8FF",
-                "on_brand_secondary": "#070707",
+                "success": "#78C69B", "warning": "#FFE600",
+                "error": "#E37C78", "info": "#9CBAD4",
+                "brand": "#FFE600", "brand_hover": "#FFF29A",
+                "on_brand": "#101109", "brand_secondary": "#D2D5D9",
+                "on_brand_secondary": "#101109",
+                "metal_shadow": "#050505", "metal_edge": "#4A4A4A",
+                "metal_highlight": "#D8D8D8", "metal_lowlight": "#111111",
+                "metal_lamp": "#FFE600", "signal_top": "#FFF29A",
+                "signal_bottom": "#FFE600", "signal_ink": "#101109",
+                "metal_top": "#2A2F35", "metal_bottom": "#14171A",
+                "editor_rim": "#343941", "editor_bg": "#0D0F12",
+                "surface_low": "#0D0F12", "glass": "#12151A",
+                "glass_top": "#242930", "glass_bottom": "#12151A",
+                "glass_glint": "#D8D8D8", "glass_border": "#4A4A4A",
+                "progress_track": "#252A31",
             })
             continue
 
