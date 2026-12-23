@@ -645,7 +645,7 @@ else()
  target_compile_options(reaper_compiler_runtime PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 add_executable(reaper-c src/main.c)
-target_link_libraries(reaper-c PRIVATE reaper_core)
+target_link_libraries(reaper-c PRIVATE reaper_core reaper_native_backend)
 add_executable(reaper-compose src/file_composition_cli.c)
 target_link_libraries(reaper-compose PRIVATE reaper_file_composition)
 add_executable(reaper-godra src/godra_cli.c)
@@ -654,6 +654,19 @@ add_executable(reaper-harw src/harw_cli.c)
 target_link_libraries(reaper-harw PRIVATE reaper_core)
 if(REAPER_BUILD_TESTS)
  enable_testing()
+ add_test(NAME native-reaper-c-program-check
+  COMMAND $<TARGET_FILE:reaper-c> --check-program
+   "${CMAKE_CURRENT_SOURCE_DIR}/examples/native/program.rpr")
+ add_test(NAME native-reaper-c-program-rejects-unknown-symbol
+  COMMAND $<TARGET_FILE:reaper-c> --check-program
+   "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/native_program_unknown_symbol.rpr")
+ set_tests_properties(native-reaper-c-program-rejects-unknown-symbol
+  PROPERTIES WILL_FAIL TRUE)
+ add_test(NAME native-reaper-c-dabi64-assembly
+  COMMAND $<TARGET_FILE:reaper-c> --emit-asm --target dak-dabi64-v1
+   "${CMAKE_CURRENT_SOURCE_DIR}/examples/native/program.rpr"
+   -o "${CMAKE_CURRENT_BINARY_DIR}/native-program.s")
+
  if(CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
   add_test(NAME native-c17-vla-policy
    COMMAND ${CMAKE_COMMAND}
