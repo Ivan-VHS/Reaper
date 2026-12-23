@@ -1,0 +1,190 @@
+# Reaper Native Host Gateway v1.
+# Reaper owns effects, capabilities, operation selection and request validation.
+# This module creates deterministic request envelopes; it never performs host I/O.
+
+make HOST_GATEWAY_ABI := 1
+make HOST_GATEWAY_MAX_TIMEOUT_MS := 120000
+make HOST_GATEWAY_OPERATIONS := [
+    ["fs.open.read", "filesystem.v1", ["filesystem.read", "resource.acquire"], ["filesystem.read"], ["hosted", "simulator"], 30000],
+    ["fs.open.atomic_write", "filesystem.v1", ["filesystem.write", "resource.acquire"], ["filesystem.write"], ["hosted", "simulator"], 30000],
+    ["fs.read.block", "filesystem.v1", ["filesystem.read", "resource.borrow", "blocking.io"], ["filesystem.read"], ["hosted", "simulator"], 30000],
+    ["fs.write.block", "filesystem.v1", ["filesystem.write", "resource.borrow", "blocking.io"], ["filesystem.write"], ["hosted", "simulator"], 30000],
+    ["fs.stat", "filesystem.v1", ["filesystem.metadata"], ["filesystem.metadata"], ["hosted", "simulator"], 30000],
+    ["fs.rename.atomic", "filesystem.v1", ["filesystem.write"], ["filesystem.write", "filesystem.rename"], ["hosted", "simulator"], 30000],
+    ["fs.close", "filesystem.v1", ["resource.release"], ["resource.release"], ["hosted", "simulator"], 30000],
+    ["db.open", "sqlite.v1", ["database.read", "resource.acquire"], ["database.open"], ["hosted", "simulator"], 30000],
+    ["db.prepare", "sqlite.v1", ["database.read"], ["database.query"], ["hosted", "simulator"], 30000],
+    ["db.bind", "sqlite.v1", ["database.read"], ["database.query"], ["hosted", "simulator"], 30000],
+    ["db.step", "sqlite.v1", ["database.read"], ["database.query"], ["hosted", "simulator"], 30000],
+    ["db.finalize", "sqlite.v1", ["resource.release"], ["database.query"], ["hosted", "simulator"], 30000],
+    ["db.tx.begin", "sqlite.v1", ["database.transaction", "database.write"], ["database.transaction"], ["hosted", "simulator"], 30000],
+    ["db.tx.commit", "sqlite.v1", ["database.transaction", "database.write"], ["database.transaction"], ["hosted", "simulator"], 30000],
+    ["db.tx.rollback", "sqlite.v1", ["database.transaction", "database.write"], ["database.transaction"], ["hosted", "simulator"], 30000],
+    ["net.https.request", "https.v1", ["network.connect", "network.send", "network.receive"], ["network.connect", "network.send", "network.receive"], ["hosted", "simulator"], 60000],
+    ["installer.release.list", "https.v1", ["network.connect", "network.receive"], ["network.connect", "network.receive"], ["hosted", "simulator"], 60000],
+    ["installer.asset.download", "https.v1", ["network.connect", "network.receive", "filesystem.write"], ["network.connect", "network.receive", "filesystem.stage"], ["hosted", "simulator"], 60000],
+    ["installer.asset.verify", "crypto.v1", ["crypto.hash"], ["installer.verify.digest"], ["hosted", "simulator"], 30000],
+    ["installer.archive.extract.safe", "filesystem.v1", ["filesystem.write"], ["filesystem.stage"], ["hosted", "simulator"], 60000],
+    ["installer.publish.atomic", "filesystem.v1", ["filesystem.write", "filesystem.rename"], ["filesystem.install"], ["hosted", "simulator"], 30000],
+    ["installer.record", "filesystem.v1", ["filesystem.write"], ["filesystem.install"], ["hosted", "simulator"], 30000]
+]
+
+craft _host_text_list_valid(values, maximum) {
+    when kind(values) != "list" or size(values) > maximum {
+        yield false
+    }
+    vary seen := []
+    each value in values {
+        when kind(value) != "text" or size(value) == 0 or size(value) > 128 {
+            yield false
+        }
+        when contains(seen, value) {
+            yield false
+        }
+        change seen := push(seen, value)
+    }
+    yield true
+}
+
+craft _host_subset(requested, available) {
+    each value in requested {
+        when not contains(available, value) {
+            yield false
+        }
+    }
+    yield true
+}
+
+craft _host_operation_find(name) {
+    each operation in HOST_GATEWAY_OPERATIONS {
+        when operation[0] == name {
+            yield [true, operation]
+        }
+    }
+    yield [false, nothing]
+}
+
+export craft host_auth_make(grant_id, profile, requested, granted, allowed, denied, capabilities, adapters, max_timeout_ms) {
+    yield [
+        "HOST_AUTH_V1", grant_id, profile, requested, granted, allowed,
+        denied, capabilities, adapters, max_timeout_ms
+    ]
+}
+
+export craft host_auth_validate(auth) {
+    when kind(auth) != "list" or size(auth) != 10 or auth[0] != "HOST_AUTH_V1" {
+        yield [false, "RPR-HOST-0001", "expected HOST_AUTH_V1 authorization"]
+    }
+    when kind(auth[1]) != "text" or size(auth[1]) == 0 or size(auth[1]) > 256 {
+        yield [false, "RPR-HOST-0002", "host grant identity is missing or invalid"]
+    }
+    when not contains(["hosted", "simulator", "kernel", "boot"], auth[2]) {
+        yield [false, "RPR-HOST-0003", "runtime profile is not recognized"]
+    }
+    when not _host_text_list_valid(auth[3], 64) or not _host_text_list_valid(auth[4], 64) or
+         not _host_text_list_valid(auth[5], 64) or not _host_text_list_valid(auth[6], 64) or
+         not _host_text_list_valid(auth[7], 64) or not _host_text_list_valid(auth[8], 32) {
+        yield [false, "RPR-HOST-0004", "effects, capabilities and adapters must be unique bounded text lists"]
+    }
+    when kind(auth[9]) != "number" or auth[9] < 1 or auth[9] > HOST_GATEWAY_MAX_TIMEOUT_MS or auth[9] % 1 != 0 {
+        yield [false, "RPR-HOST-0005", "authorization timeout budget is invalid"]
+    }
+    when not _host_subset(auth[3], auth[4]) or not _host_subset(auth[3], auth[5]) {
+        yield [false, "RPR-HOST-0006", "requested effects are not both granted and allowed"]
+    }
+    each denied_effect in auth[6] {
+        when contains(auth[3], denied_effect) {
+            yield [false, "RPR-HOST-0007", "a requested effect is explicitly denied"]
+        }
+    }
+    yield [true, "HOST_AUTH_OK"]
+}
+
+export craft host_operation_info(name) {
+    yield _host_operation_find(name)
+}
+
+export craft host_request_make(operation_name, request_id, payload, auth, timeout_ms) {
+    make checked_auth := host_auth_validate(auth)
+    when not checked_auth[0] {
+        yield checked_auth
+    }
+    make found := _host_operation_find(operation_name)
+    when not found[0] {
+        yield [false, "RPR-HOST-0010", "host operation is not registered"]
+    }
+    make operation := found[1]
+    when kind(request_id) != "text" or size(request_id) == 0 or size(request_id) > 128 {
+        yield [false, "RPR-HOST-0011", "request identity must be bounded non-empty text"]
+    }
+    when kind(payload) != "list" and kind(payload) != "map" {
+        yield [false, "RPR-HOST-0012", "host payload must be a structured list or map"]
+    }
+    when not _host_subset(operation[2], auth[3]) or not _host_subset(operation[2], auth[4]) or
+         not _host_subset(operation[2], auth[5]) {
+        yield [false, "RPR-HOST-0013", "operation effects were not declared, granted and allowed"]
+    }
+    when not _host_subset(operation[3], auth[7]) {
+        yield [false, "RPR-HOST-0014", "operation capability is not present in the host grant"]
+    }
+    when not contains(auth[8], operation[1]) {
+        yield [false, "RPR-HOST-0015", "required host adapter is unavailable"]
+    }
+    when not contains(operation[4], auth[2]) {
+        yield [false, "RPR-HOST-0016", "operation is not allowed in this runtime profile"]
+    }
+    when kind(timeout_ms) != "number" or timeout_ms < 1 or timeout_ms > operation[5] or timeout_ms > auth[9] or timeout_ms % 1 != 0 {
+        yield [false, "RPR-HOST-0017", "request timeout exceeds the operation or grant budget"]
+    }
+    yield [true, [
+        "HOST_REQUEST_V1", HOST_GATEWAY_ABI, request_id, operation_name,
+        operation[1], auth[2], operation[2], operation[3], timeout_ms, payload, auth[1]
+    ]]
+}
+
+export craft host_request_validate(request, auth) {
+    make checked_auth := host_auth_validate(auth)
+    when not checked_auth[0] { yield checked_auth }
+    when kind(request) != "list" or size(request) != 11 or request[0] != "HOST_REQUEST_V1" {
+        yield [false, "RPR-HOST-0020", "request envelope is malformed"]
+    }
+    when request[1] != HOST_GATEWAY_ABI or request[10] != auth[1] or request[5] != auth[2] {
+        yield [false, "RPR-HOST-0021", "request ABI, grant or profile identity mismatch"]
+    }
+    make found := _host_operation_find(request[3])
+    when not found[0] { yield [false, "RPR-HOST-0022", "request operation is not registered"] }
+    make operation := found[1]
+    when request[4] != operation[1] or request[6] != operation[2] or request[7] != operation[3] {
+        yield [false, "RPR-HOST-0023", "request adapter, effects or capabilities differ from registry"]
+    }
+    when not contains(operation[4], request[5]) or request[8] < 1 or request[8] > operation[5] or request[8] > auth[9] {
+        yield [false, "RPR-HOST-0024", "request profile or timeout is outside the operation contract"]
+    }
+    when not _host_subset(operation[2], auth[3]) or not _host_subset(operation[2], auth[4]) or
+         not _host_subset(operation[2], auth[5]) or not _host_subset(operation[3], auth[7]) {
+        yield [false, "RPR-HOST-0025", "current host grant no longer admits this request"]
+    }
+    when not contains(auth[8], operation[1]) {
+        yield [false, "RPR-HOST-0026", "required adapter is no longer available"]
+    }
+    yield [true, "HOST_REQUEST_VALID"]
+}
+
+export craft host_result_validate(request, result) {
+    when kind(request) != "list" or size(request) != 11 or request[0] != "HOST_REQUEST_V1" {
+        yield [false, "RPR-HOST-0030", "result has no valid originating request"]
+    }
+    when kind(result) != "list" or size(result) != 7 or result[0] != "HOST_RESULT_V1" or result[1] != request[2] {
+        yield [false, "RPR-HOST-0031", "host result identity or schema mismatch"]
+    }
+    when result[2] == "ok" {
+        when result[3] != "none" or kind(result[6]) != "number" or result[6] < 0 {
+            yield [false, "RPR-HOST-0032", "successful host result carries invalid error or byte metadata"]
+        }
+        yield [true, "HOST_RESULT_OK", result[5]]
+    }
+    when result[2] != "error" or kind(result[3]) != "text" or size(result[3]) == 0 {
+        yield [false, "RPR-HOST-0033", "host result status is not recognized"]
+    }
+    yield [true, "HOST_RESULT_ERROR", result[3], result[5]]
+}
