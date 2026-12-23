@@ -12,8 +12,8 @@ Status labels:
 
 | # | Construct | Status | Reaper behavior |
 |---:|---|---|---|
-| 1 | Pattern matching | Planned / parser helper only | `_match_statement` and `_pattern` helpers exist in `reaper/parser.py`, but `MATCH` is not dispatched from `_statement`; no accepted executable path is claimed |
-| 2 | Guard clauses | Planned | Match-case guard parsing depends on wiring the currently unreachable match parser helper and runtime path |
+| 1 | Pattern matching | Implemented / reference tree-walk | `match`/`case` dispatch is wired into the parser; literal, binding, wildcard, list, map and built-in Option/Result variant patterns execute in the Python tree-walk runtime; VM/native parity is not claimed |
+| 2 | Guard clauses | Implemented / reference tree-walk | `case pattern if guard { ... }` evaluates the guard after immutable arm-local bindings and continues in source order when it is false |
 | 3 | Ternary operator | Implemented | \`condition ? yes : no\`; branches are lazy |
 | 4 | Null coalescing | Implemented | \`value ?? fallback\`; fallback is evaluated only when value is \`nothing\` |
 | 5 | Null-coalescing assignment | Implemented | \`value ??= fallback\`; requires a mutable binding only when assignment is needed |
@@ -61,8 +61,8 @@ Status labels:
 | # | Construct | Status | Reaper behavior |
 |---:|---|---|---|
 | 34 | Algebraic data types | Partial | Runtime `Ok`/`Err`/`Some` and `OptionValue`/`ResultValue` exist; user-defined product/sum type declarations and complete static checking are not active |
-| 35 | Tagged unions | Partial | Built-in runtime variants have tags/payloads; user-defined union declarations and an executable exhaustive match path are not complete |
-| 36 | Destructuring | Partial | Let-else destructuring exists in the reference parser/runtime; match-based destructuring is not an executable path until `MATCH` is wired into the dispatcher |
+| 35 | Tagged unions | Partial | Built-in `Ok`/`Err`/`Some`/`None` variants are matchable; user-defined union declarations and full sealed-union analysis are not complete |
+| 36 | Destructuring | Implemented / bounded | Match arms destructure exact-length lists, required-key maps and built-in Result/Option payloads; arbitrary records and rest patterns are not included |
 | 37 | Spread / rest operators | Planned | No general \`...\` expansion |
 | 38 | Immutable updates | Partial | \`make\` bindings are immutable and functional helpers return new collections; there is no persistent immutable collection type |
 | 39 | Newtype / opaque types | Planned | No distinct nominal wrapper type declarations |
@@ -126,10 +126,7 @@ match Ok(42) {
 
 ## Compatibility boundary
 
-These additions are implemented in the Python reference runtime and are tested through both
-the tree-walk engine and the VM entry point. The VM currently delegates the new high-level
-AST forms to the same reference evaluator to preserve semantics. This does **not** claim
-native C17 parser/runtime parity. The native track remains a separate partial compiler until
+Pattern matching is implemented and tested through the Python tree-walk engine and the conservative type checker. It does **not** currently claim bytecode VM or native C17 parser/runtime parity. The native track remains a separate partial compiler until
 its own parser, IR, code generation and conformance tests implement these features.
 
 \`yield\` remains a function return, not a generator suspension. Async/concurrency words and
