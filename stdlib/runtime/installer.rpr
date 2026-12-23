@@ -93,8 +93,7 @@ craft _installer_asset_url_matches(product, tag, asset) {
 }
 
 craft _installer_asset_specificity(asset, host_profile) {
-    when not installer_asset_matches(asset, host_profile) or
-         not _installer_asset_url_matches(selection[0], selection[1], asset) { yield 0 }
+    when not installer_asset_matches(asset, host_profile) { yield 0 }
     when host_profile[1] == "x86_64" and (
         contains(asset[0], "x64") or contains(asset[0], "amd64") or
         contains(asset[0], "x86_64") or contains(asset[0], "x86-64")
@@ -314,8 +313,9 @@ export craft installer_plan_make(selection, destination, host_profile, auth, req
         yield [false, "RPR-INSTALL-0040", "install selection or staging/target paths are invalid"]
     }
     make asset := selection[4]
-    when not installer_asset_matches(asset, host_profile) {
-        yield [false, "RPR-INSTALL-0041", "selected release asset does not match its host platform"]
+    when not installer_asset_matches(asset, host_profile) or
+         not _installer_asset_url_matches(selection[0], selection[1], asset) {
+        yield [false, "RPR-INSTALL-0041", "selected release asset does not match its host platform, product repository or release tag"]
     }
     make download := host["host_request_make"](
         "installer.asset.download", request_prefix ++ ".download",
