@@ -53,7 +53,7 @@ make auth_result := [
 assert(online["game_online_auth_exchange_valid"](auth_request, auth_result, packet, profile), "authenticated packet must bind to the exact peer and sequence")
 make first_accept := online["game_online_packet_accept"](packet, profile, session, [[], 0], auth_request, auth_result)
 assert(first_accept[0] and first_accept[1] == [1] and first_accept[2] == 1, "first authenticated packet must enter replay window")
-make duplicate_accept := online["game_online_packet_accept"](packet, profile, session, first_accept[1:], auth_request, auth_result)
+make duplicate_accept := online["game_online_packet_accept"](packet, profile, session, [first_accept[1], first_accept[2]], auth_request, auth_result)
 assert(not duplicate_accept[0], "duplicate packet sequence must be rejected")
 assert(not online["game_online_packet_accept"]([
     "reaper.game-packet/v1", "other-session", "peer-remote",
