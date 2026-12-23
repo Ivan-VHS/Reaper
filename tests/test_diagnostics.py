@@ -49,3 +49,43 @@ class DiagnosticCatalogTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DiagnosticSpanContractTests(unittest.TestCase):
+    def test_offset_spans_require_a_complete_integer_pair(self):
+        from reaper.diagnostic_contract import (
+            DiagnosticContractError,
+            validate_diagnostic,
+        )
+
+        base = {"code": "RPR-E0001", "severity": "error", "message": "bad token"}
+        for span in (
+            {"start": 2},
+            {"end": 4},
+            {"start": 1.5, "end": 4},
+            {"start": 1, "end": True},
+            {"start": -1, "end": 2},
+            {"start": 4, "end": 3},
+        ):
+            with self.subTest(span=span):
+                with self.assertRaises(DiagnosticContractError):
+                    validate_diagnostic({**base, "span": span})
+
+    def test_valid_offset_span_and_editor_range_are_preserved(self):
+        from reaper.diagnostic_contract import validate_diagnostic
+
+        record = validate_diagnostic({
+            "code": "RPR-E0001",
+            "severity": "error",
+            "message": "bad token",
+            "span": {
+                "start": 2,
+                "end": 5,
+                "range": {
+                    "start": {"line": 0, "character": 2},
+                    "end": {"line": 0, "character": 5},
+                },
+            },
+        })
+        self.assertEqual(record.span["start"], 2)
+        self.assertEqual(record.span["end"], 5)
