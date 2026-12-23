@@ -8,7 +8,9 @@ on:
       - "schemas/reaper.resource-runtime.v1.schema.json"
       - "schemas/reaper.resource-ir.v2.schema.json"
       - "include/reaper/resource_runtime.h"
+      - "src/resource_runtime.c"
       - "tests/test_resource_runtime_abi.c"
+      - "tests/test_resource_runtime_registry.c"
       - "tests/test_resource_runtime_contract.py"
       - "docs/RESOURCE_HANDLE_IO_SQLITE_IR_RUNTIME_V1.md"
       - "CMakeLists.txt"
@@ -52,6 +54,6 @@ jobs:
       - name: Configure C17 ABI test
         run: cmake -S . -B build -DREAPER_BUILD_TESTS=ON
       - name: Compile resource runtime ABI layout checks
-        run: cmake --build build --target reaper-resource-runtime-abi-tests --parallel 2
+        run: cmake --build build --target reaper-resource-runtime-abi-tests reaper-resource-runtime-registry-tests --parallel 2
       - name: Execute resource runtime ABI checks
-        run: ctest --test-dir build --output-on-failure -R "^native-resource-runtime-abi-v1$"
+        run: ctest --test-dir build --output-on-failure -R "^native-resource-runtime-(abi|registry)-v1$"
