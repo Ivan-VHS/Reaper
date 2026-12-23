@@ -10,6 +10,9 @@ import "object_pipeline_tests.rpr" as object_pipeline_tests
 import "x86_64_codegen_tests.rpr" as x86_64_codegen_tests
 import "native_expression_pipeline_tests.rpr" as native_expression_pipeline_tests
 import "sha256_tests.rpr" as sha256_tests
+import "runtime_services_tests.rpr" as runtime_services_tests
+import "bootstrap_driver_tests.rpr" as bootstrap_driver_tests
+import "test_runner_tests.rpr" as test_runner_tests
 
 make test_manifest := [
     ["bytecode-vm", "passed"],
@@ -18,10 +21,13 @@ make test_manifest := [
     ["object-pipeline", "passed"],
     ["x86-64-codegen", "passed"],
     ["native-expression-pipeline", "passed"],
-    ["sha256", "passed"]
+    ["sha256", "passed"],
+    ["runtime-services", "passed"],
+    ["bootstrap-driver", "passed"],
+    ["test-runner", "passed"]
 ]
 
-assert(size(test_manifest) == 7, "Reaper test manifest count mismatch")
+assert(size(test_manifest) == 10, "Reaper test manifest count mismatch")
 each test_case in test_manifest {
     assert(test_case[1] == "passed", "Reaper test manifest contains a non-passing test")
 }
