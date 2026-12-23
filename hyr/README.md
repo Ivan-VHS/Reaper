@@ -1,6 +1,6 @@
 # HYR — HopeYouRise Engine
 
-HYR is a standalone, embeddable C17 2D game-runtime library. It is built independently from the Reaper language toolchain and can be hosted by Reaper, Duck or another application without granting the engine operating-system privileges.
+HYR is a standalone, embeddable C17 game-runtime and software-rendering library. It is built independently from the Reaper language toolchain and can be hosted by Reaper, Duck or another application without granting the engine operating-system privileges.
 
 ## Runtime core
 
@@ -9,6 +9,7 @@ HYR is a standalone, embeddable C17 2D game-runtime library. It is built indepen
 - Q16.16 fixed-step movement with a bounded accumulator and per-frame step budget.
 - Layer-masked AABB collision-pair reporting with explicit output-capacity reporting.
 - Deterministic ARGB8888 software rectangle renderer with camera transform, zoom, clipping, stable layer order and source-over alpha blending.
+- Native 2D/3D rendering extension with 12 2D and 13 3D algorithms. See [Render Plus v1](docs/RENDER_PLUS_V1.md) for the API, numeric contracts and limitations.
 - Canonical field-by-field FNV-1a state hash. The hash does not read struct padding and serializes integers in a fixed byte order, so identical logical states produce identical replay evidence on supported C implementations.
 
 The engine library itself is native C17. Reaper's `.rpr` modules define application/game policy and validation. Duck is a host and platform provider; the engine is not a kernel module.
@@ -21,11 +22,11 @@ cmake --build build/hyr --parallel
 ctest --test-dir build/hyr --output-on-failure
 ```
 
-The same library is available as a subdirectory of the Reaper build. Its public API is in `hyr/include/hyr/hyr.h`.
+The same library is available as a subdirectory of the Reaper build. The public APIs are in `hyr/include/hyr/hyr.h` and `hyr/include/hyr/hyr_render_plus.h`.
 
 ## Integration boundary
 
-**HYR owns:** world state, entity lifecycle, fixed ticks, engine-level collision queries and software fallback rendering.
+**HYR owns:** world state, entity lifecycle, fixed ticks, engine-level collision queries and CPU software rendering primitives.
 
 **Reaper owns:** game rules, move profiles, AI decision policy, application composition, script-level contracts and editor/debugger tooling.
 
@@ -33,7 +34,7 @@ The same library is available as a subdirectory of the Reaper build. Its public 
 
 ## Deliberate limits
 
-The current runtime is a bounded foundation, not a complete commercial engine. It does not yet include a general rigid-body solver, broad-phase spatial index, GPU renderer, texture decoder, audio mixer, asset pipeline, scene serializer, editor, network transport or rollback implementation. Collision detection reports candidate pairs; it does not move bodies or adjudicate combat. Reaper's combat policy and a trusted physics/contact provider remain separate.
+HYR is a bounded foundation, not a complete commercial engine. The new 3D path is a native CPU renderer and does not provide a Vulkan/Direct3D/Metal/WebGPU backend, window or swapchain presentation, texture decoding, asset streaming, a scene editor or a complete game pipeline. Collision detection reports candidate pairs; it does not move bodies or adjudicate combat. Reaper's combat policy and trusted physics/contact provider remain separate.
 
 ## Determinism contract
 
