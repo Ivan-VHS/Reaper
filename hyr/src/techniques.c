@@ -341,7 +341,7 @@ HyrStatus hyr_pvs_build(const uint64_t *adjacency, size_t clusters,
     const size_t words = (clusters + 63u) / 64u;
     const size_t needed = clusters * words;
     if (output_words < needed) return HYR_BUFFER_SMALL;
-    memcpy(output, adjacency, needed * sizeof output[0]);
+    memmove(output, adjacency, needed * sizeof output[0]);
     for (size_t row = 0u; row < clusters; ++row) {
         const size_t word = row / 64u;
         const unsigned shift = (unsigned)(row % 64u);
@@ -622,17 +622,18 @@ HyrStatus hyr_bezier_cubic(const HyrPoint2 control[4], uint32_t segments,
     HyrPoint2 *output, size_t capacity, size_t *required) {
     if (control == NULL || required == NULL || segments == 0u ||
         segments > HYR_TECH_MAX_BEZIER_SEGMENTS || (output == NULL && capacity != 0u)) return HYR_INVALID;
+    const HyrPoint2 points[4] = {control[0], control[1], control[2], control[3]};
     const size_t count = (size_t)segments + 1u;
     *required = count;
     if (capacity < count || output == NULL) return HYR_BUFFER_SMALL;
     for (uint32_t step = 0u; step <= segments; ++step) {
         const uint32_t t = (uint32_t)(((uint64_t)step * UINT64_C(65536)) / segments);
         HyrPoint2 a, b, c, d, e, point;
-        HyrStatus status = point_lerp(control[0], control[1], t, &a);
+        HyrStatus status = point_lerp(points[0], points[1], t, &a);
         if (status != HYR_OK) return status;
-        status = point_lerp(control[1], control[2], t, &b);
+        status = point_lerp(points[1], points[2], t, &b);
         if (status != HYR_OK) return status;
-        status = point_lerp(control[2], control[3], t, &c);
+        status = point_lerp(points[2], points[3], t, &c);
         if (status != HYR_OK) return status;
         status = point_lerp(a, b, t, &d);
         if (status != HYR_OK) return status;
