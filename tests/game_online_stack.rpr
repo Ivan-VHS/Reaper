@@ -10,6 +10,15 @@ make profile := [
     128, 8, 60, 65536, key_handle
 ]
 assert(online["game_online_profile_valid"](profile), "unified online profile must validate")
+make resolving_transport := [
+    "reaper.game-network/v1", "udp", "match.example", 27015,
+    1200, 1000, 1000, 64, 3, "created"
+]
+make resolving_profile := [
+    "reaper.game-online-profile/v1", resolving_transport, 60, 2, 8, 16,
+    128, 8, 60, 65536, key_handle
+]
+assert(online["game_online_profile_valid"](resolving_profile), "online profile must be valid before the socket is established")
 assert(not online["game_online_profile_valid"]([
     "reaper.game-online-profile/v1", transport, 60, 9, 8, 16,
     128, 8, 60, 65536, key_handle
@@ -51,10 +60,10 @@ make auth_result := [
     4, 2, "session-1", "peer-remote", 1, "trusted-keystore"
 ]
 assert(online["game_online_auth_exchange_valid"](auth_request, auth_result, packet, profile), "authenticated packet must bind to the exact peer and sequence")
-make first_accept := online["game_online_packet_accept"](packet, profile, session, [[], 0], auth_request, auth_result)
-assert(first_accept[0] and first_accept[1] == [1] and first_accept[2] == 1, "first authenticated packet must enter replay window")
-make duplicate_accept := online["game_online_packet_accept"](packet, profile, session, [first_accept[1], first_accept[2]], auth_request, auth_result)
-assert(not duplicate_accept[0], "duplicate packet sequence must be rejected")
+make first_accept := online["game_online_session_receive"](packet, profile, session, auth_request, auth_result)
+assert(first_accept[0] and first_accept[1][7] == [1] and first_accept[1][8] == 1, "first authenticated packet must atomically update session replay state")
+make duplicate_accept := online["game_online_session_receive"](packet, profile, first_accept[1], auth_request, auth_result)
+assert(not duplicate_accept[0], "duplicate packet sequence must be rejected against the updated session state")
 assert(not online["game_online_packet_accept"]([
     "reaper.game-packet/v1", "other-session", "peer-remote",
     2, 10, 30, "input", 48, packet_tag
