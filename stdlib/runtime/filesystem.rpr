@@ -8,6 +8,16 @@ make FS_BLOCK_MAX_BYTES := 1048576
 make FS_TOTAL_MAX_BYTES := 1073741824
 make FS_HANDLE_TYPE := "IO_FILE"
 
+craft _fs_byte_buffer_valid(value) {
+    when kind(value) != "list" or size(value) > FS_BLOCK_MAX_BYTES { yield false }
+    each byte_value in value {
+        when kind(byte_value) != "number" or byte_value < 0 or byte_value > 255 or byte_value % 1 != 0 {
+            yield false
+        }
+    }
+    yield true
+}
+
 craft _fs_root_valid(root_id) {
     when kind(root_id) != "text" or size(root_id) == 0 or size(root_id) > 64 {
         yield false
@@ -87,8 +97,8 @@ export craft fs_open_atomic_write_request(path_value, auth, request_id) {
 }
 
 export craft fs_read_block_request(handle, offset, block_bytes, auth, request_id) {
-    when not fs_handle_valid(handle) or handle[4] != 1 {
-        yield [false, "RPR-FS-0012", "read handle is invalid or not marked readable"]
+    when not fs_handle_valid(handle) {
+        yield [false, "RPR-FS-0012", "read handle is invalid"]
     }
     when kind(offset) != "number" or offset < 0 or offset % 1 != 0 or
          kind(block_bytes) != "number" or block_bytes < 1 or block_bytes > FS_BLOCK_MAX_BYTES or block_bytes % 1 != 0 {
@@ -101,17 +111,30 @@ export craft fs_read_block_request(handle, offset, block_bytes, auth, request_id
 }
 
 export craft fs_write_block_request(handle, offset, data, auth, request_id) {
-    when not fs_handle_valid(handle) or handle[4] != 2 {
-        yield [false, "RPR-FS-0015", "write handle is invalid or not marked writable"]
+    when not fs_handle_valid(handle) {
+        yield [false, "RPR-FS-0015", "write handle is invalid"]
     }
-    when kind(offset) != "number" or offset < 0 or offset % 1 != 0 or
-         kind(data) != "text" or size(data) == 0 or size(data) > FS_BLOCK_MAX_BYTES {
-        yield [false, "RPR-FS-0016", "write offset or data block is outside the v1 bounds"]
+    when kind(offset) != "number" or offset < 0 or offset % 1 != 0 {
+        yield [false, "RPR-FS-0016", "write offset must be a non-negative integer"]
     }
-    when offset > 9223372036854775807 - size(data) {
+    vary format := "utf8"
+    vary byte_count := 0
+    when kind(data) == "text" {
+        change byte_count := size(data)
+    } otherwise {
+        when not _fs_byte_buffer_valid(data) {
+            yield [false, "RPR-FS-0016", "write data must be UTF-8 text or a bounded byte list"]
+        }
+        change format := "bytes"
+        change byte_count := size(data)
+    }
+    when byte_count == 0 or byte_count > FS_BLOCK_MAX_BYTES {
+        yield [false, "RPR-FS-0016", "write block must contain 1..1 MiB of data"]
+    }
+    when offset > 9223372036854775807 - byte_count {
         yield [false, "RPR-FS-0017", "write offset arithmetic overflows"]
     }
-    yield host["host_request_make"]("fs.write.block", request_id, [handle, offset, data], auth, 30000)
+    yield host["host_request_make"]("fs.write.block", request_id, [handle, offset, data, format], auth, 30000)
 }
 
 export craft fs_stat_request(path_value, auth, request_id) {
@@ -132,18 +155,27 @@ export craft fs_block_result_validate(handle, offset, block, maximum_bytes) {
     when not fs_handle_valid(handle) or kind(block) != "list" or size(block) != 6 or block[0] != "FS_BLOCK_V1" {
         yield [false, "RPR-FS-0020", "file block response is malformed"]
     }
-    when block[1] != handle[1] or block[2] != offset or kind(block[3]) != "text" or
-         size(block[3]) > maximum_bytes or kind(block[4]) != "boolean" {
+    when block[1] != handle[1] or block[2] != offset or kind(block[4]) != "boolean" or
+         kind(maximum_bytes) != "number" or maximum_bytes < 1 or maximum_bytes > FS_BLOCK_MAX_BYTES {
         yield [false, "RPR-FS-0021", "file block identity, offset or size mismatch"]
+    }
+    when block[5] != "bytes" and block[5] != "utf8" {
+        yield [false, "RPR-FS-0024", "unsupported file block representation"]
+    }
+    when block[5] == "utf8" {
+        when kind(block[3]) != "text" or size(block[3]) > maximum_bytes {
+            yield [false, "RPR-FS-0021", "UTF-8 file block has the wrong type or size"]
+        }
+    } otherwise {
+        when not _fs_byte_buffer_valid(block[3]) or size(block[3]) > maximum_bytes {
+            yield [false, "RPR-FS-0021", "binary file block is not a bounded byte list"]
+        }
     }
     when block[4] and size(block[3]) != 0 {
         yield [false, "RPR-FS-0022", "EOF block must not fabricate payload bytes"]
     }
     when not block[4] and size(block[3]) == 0 {
         yield [false, "RPR-FS-0023", "non-EOF block must make forward progress"]
-    }
-    when block[5] != "bytes" and block[5] != "utf8" {
-        yield [false, "RPR-FS-0024", "unsupported file block representation"]
     }
     yield [true, "FS_BLOCK_OK", block[3], block[4]]
 }
