@@ -247,6 +247,11 @@ ReaperPlatformStatus reaper_platform_call(
     count_add(&context->calls_total, UINT64_C(1));
     count_add(&context->bytes_in, request->input_size);
     if (status != REAPER_PLATFORM_OK) return finish_call(context, status);
+    if (info != NULL &&
+        info->output_handle_kind != REAPER_PLATFORM_HANDLE_NONE &&
+        host_response.value == 0U) {
+        return finish_call(context, REAPER_PLATFORM_INVALID_ARGUMENT);
+    }
     if (host_response.output_size > response->output_capacity) {
         if (info != NULL && info->output_handle_kind != REAPER_PLATFORM_HANDLE_NONE && host_response.value != 0u) {
             ReaperPlatformRequest close_request;
