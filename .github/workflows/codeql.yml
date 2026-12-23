@@ -3,6 +3,7 @@ name: CodeQL Security Analysis
 on:
   push:
     branches:
+      - "security/**"
       - main
       - feat/mental-wellbeing-code-safety-v1
   pull_request:
