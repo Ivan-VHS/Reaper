@@ -133,7 +133,7 @@ Components consume named semantic roles rather than inline hex values:
 
 `page`, `surface`, `surfaceRaised`, `surfaceActive`, `text`, `textSecondary`, `textMuted`, `border`, `accent`, `onAccent`, `focus`, `selection`, `success`, `warning`, `danger` and `info`.
 
-Status is always conveyed with a label and/or icon/shape as well as color. Product accents never replace status semantics. Measurements, code syntax, proof states, driver severity, queue eligibility and audio data retain their domain-defined color and meaning.
+Status is always conveyed with a label and/or icon/shape as well as color. Status foregrounds are theme-specific: use the `noir` or `editorial` semantic status tokens against their matching surfaces so the same status remains legible in both modes. Product accents never replace status semantics. Measurements, code syntax, proof states, driver severity, queue eligibility and audio data retain their domain-defined color and meaning.
 
 ### 4.4 Interaction grammar
 
