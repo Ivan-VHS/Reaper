@@ -166,9 +166,48 @@
       "sequence": 3,
       "task_id": "hyr-carmack-35-engine-adoption",
       "task_kind": "code"
+    },
+    {
+      "checks": [
+        {
+          "command": "HYR standalone C17 GitHub Actions build-test workflow; the latest revision had no completed result when this record was written",
+          "id": "hyr-c17-aliased-buffer-tests",
+          "status": "unknown"
+        },
+        {
+          "command": "ctest --test-dir build/hyr --output-on-failure; not run locally because the repository checkout is not mounted in this execution environment",
+          "id": "hyr-ctest-suite",
+          "status": "unknown"
+        }
+      ],
+      "event_hash": "e767e5406a11620fb8e40b21678beba8e2c0f1e3ebc6e9990bf1034891962f40",
+      "insights": [
+        "No repeated pattern is established yet; preserve the observation and collect more verified task evidence."
+      ],
+      "manifest_sha256": "f7947561b6a95811f834aa2947629aab868b768072d88b7ac89983aacf90b01c",
+      "observations": [
+        "PVS closure now supports source/destination aliasing through overlap-safe copying and guarantees visibility of each cluster from itself.",
+        "Cubic Bezier tessellation copies the four control points before writing output, so caller-provided in-place buffers cannot mutate later interpolation inputs.",
+        "Regression cases cover both aliasing paths. The CI result remains pending; no local execution is claimed."
+      ],
+      "outcome": "partial",
+      "previous_hash": "76629223232fa96ce6c44ca150a3406c5150e4822de72bc3080b89810fc0d309",
+      "primary_language": "c",
+      "primary_workstream": "domain-integration-engineering",
+      "recorded_at": "2026-12-23T15:47:00+00:00",
+      "repository": "Ivan-VHS/Reaper",
+      "result_sha256": "f30645209584b17e20b6ca6b33107300aa61c614a7c6873a710d52e8048f5fb3",
+      "revision": "ebb420b93e08fe4d39210dbf10a53bfb1b45a04b",
+      "schema": "reaper.language-society-event.v1",
+      "selected_languages": [
+        "c"
+      ],
+      "sequence": 4,
+      "task_id": "hyr-carmack-35-hardening",
+      "task_kind": "code"
     }
   ],
-  "head_hash": "76629223232fa96ce6c44ca150a3406c5150e4822de72bc3080b89810fc0d309",
+  "head_hash": "e767e5406a11620fb8e40b21678beba8e2c0f1e3ebc6e9990bf1034891962f40",
   "schema": "reaper.language-society-journal.v1",
   "version": 1
 }
