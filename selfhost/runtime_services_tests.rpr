@@ -154,15 +154,22 @@ make universal_asset := [
     "https://github.com/Ivan-VHS/Reaper/releases/download/v2/ivhs-reaper-studio-windows-universal.zip",
     digest
 ]
+make exact_v2_asset := [
+    "ivhs-reaper-studio-windows-x64.zip",
+    1024,
+    "https://github.com/Ivan-VHS/Reaper/releases/download/v2/ivhs-reaper-studio-windows-x64.zip",
+    digest
+]
 make releases := [
     ["v1", false, false, "2026-12-01T00:00:00Z", [asset]],
-    ["v2", false, false, "2026-12-23T00:00:00Z", [universal_asset, asset]]
+    ["v2", false, false, "2026-12-23T00:00:00Z", [universal_asset, exact_v2_asset]]
 ]
 make release_request := installer["installer_release_list_request"](product, auth, "release-list-install")
 assert(release_request[0], "release lookup must pass through the HTTPS host gateway")
 make selection := installer["installer_release_choose"](product, releases, host_profile, false)
 assert(selection[0] and selection[1][1] == "v2", "newest compatible release must win independent of input ordering")
 assert(selection[1][4][0] == "ivhs-reaper-studio-windows-x64.zip", "exact architecture asset must outrank universal asset")
+assert(selection[1][4][2] == exact_v2_asset[2], "release asset URL must match the selected product repository and tag")
 assert(not installer["installer_asset_matches"](
     ["app.zip", 1024, asset[2], digest], host_profile
 ), "unmarked archive must not be assumed portable")
