@@ -214,7 +214,9 @@ Preserve syntax, semantic, IR, runtime and backend contracts when changing the l
 
 ## Shared visual system
 
-This repository follows the [IVHS Triad 22 color system](design-system/IVHS_COLOR_SYSTEM_V1.md). Validate the canonical 22-color token contract with `python design-system/validate_palette.py`.
+This repository follows the [IVHS Unified Visual System 2027](design-system/IVHS_UNIFIED_DESIGN_SYSTEM_2027.md): Neo-Industrial component grammar, Total Noir and Editorial Minimal presentation modes, and product-specific brand skins. The [machine-readable token map](design-system/ivhs-unified-design-tokens-2027.json) is the versioned semantic source for new adoption work.
+
+The [IVHS Triad 22 palette](design-system/IVHS_COLOR_SYSTEM_V1.md) remains the source color inventory. Validate that existing 22-color contract with `python design-system/validate_palette.py`.
 
 
 ## New contributor resources
