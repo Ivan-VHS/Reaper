@@ -1,4 +1,4 @@
-"""Dak white-blue-red theme primitives for Reaper Studio."""
+"""Mora noir and signal-yellow theme primitives for Reaper Studio."""
 from __future__ import annotations
 
 import ctypes
@@ -89,7 +89,7 @@ def contrast_ratio(foreground: str, background: str) -> float:
 
 
 def _install_semantic_status_tokens() -> None:
-    """Add distinct status roles while preserving Reaper's blue/red interaction identity."""
+    """Keep success, warning, error and info roles distinct from brand chrome."""
     for theme_name, palette in PALETTES.items():
         dark = theme_name in {"dark", "night", "mora"}
         palette.update({
@@ -102,9 +102,9 @@ def _install_semantic_status_tokens() -> None:
             palette.update({
                 "success": "#6EDAA3", "warning": "#FFD700",
                 "error": "#FF7777", "info": "#79B8FF",
-                "brand": "#FFD700", "brand_hover": "#FFE36E",
-                "on_brand": "#070707", "brand_secondary": "#79B8FF",
-                "on_brand_secondary": "#070707",
+                "brand": "#FFD700", "brand_hover": "#FFE45C",
+                "on_brand": "#080808", "brand_secondary": "#E5E5E5",
+                "on_brand_secondary": "#080808",
             })
             continue
 
