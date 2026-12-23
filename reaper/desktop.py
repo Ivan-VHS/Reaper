@@ -100,24 +100,26 @@ class ReaperStudio(tk.Tk):
             style.theme_use("clam")
         except tk.TclError:
             pass
-        style.configure("Treeview", rowheight=42)
-        try:
-            installed = {family.casefold(): family for family in tkfont.families(self)}
-        except tk.TclError:
-            installed = {}
-        heading_font = next(
-            (installed[name.casefold()] for name in ("Caveat", "Marck Script", "Lobster") if name.casefold() in installed),
-            "Segoe UI Semibold",
+        style.configure("Treeview", rowheight=36)
+        style.configure(
+            "PaneTitle.TLabel",
+            font=("Segoe UI Semibold", 16),
+            padding=(0, 4),
         )
-        style.configure("PaneTitle.TLabel", font=(heading_font, 18))
-        style.configure("Toolbar.TButton", padding=(12, 9), focusthickness=3)
-
+        style.configure(
+            "Toolbar.TButton",
+            padding=(14, 10),
+            font=("Segoe UI Semibold", 10),
+            focusthickness=3,
+        )
+        style.configure("TNotebook.Tab", padding=(14, 9))
+        style.configure("Treeview.Heading", padding=(10, 8))
     def _build_brand_strip(self) -> None:
-        """Paint the shared white-blue-red identity without changing editor layout."""
-        strip = tk.Frame(self, height=5, bd=0, highlightthickness=0)
+        """Draw a restrained IVHS Triad signature above the Studio workspace."""
+        strip = tk.Frame(self, height=4, bd=0, highlightthickness=0)
         strip.pack(fill="x")
         strip.pack_propagate(False)
-        for color in ("#0039A6", "#FFFFFF", "#D52B1E"):
+        for color in ("#0A0A0A", "#FFE600", "#FFFFFF"):
             tk.Frame(strip, background=color, bd=0, highlightthickness=0).pack(
                 side="left", fill="both", expand=True
             )
