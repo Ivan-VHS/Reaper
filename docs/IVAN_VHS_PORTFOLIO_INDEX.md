@@ -4,13 +4,13 @@
 
 **Maintainer namespace:** [Ivan-VHS on GitHub](https://github.com/Ivan-VHS)  
 **Programming language:** [Reaper](https://github.com/Ivan-VHS/Reaper)  
-**Operating-system project:** [DAK](https://github.com/Ivan-VHS/DAK)
+**Operating-system project:** [Duck](https://github.com/Ivan-VHS/DAK) (repository slug: `DAK`)
 
 ## Project map
 
 | Project | Scope | Canonical entry point |
 |---|---|---|
-| [DAK](https://github.com/Ivan-VHS/DAK) | Experimental x86_64 operating-system foundation, native platform contracts, host desktop and mobile shell. Kernel, host desktop and browser/PWA surfaces are distinct layers. | [README](https://github.com/Ivan-VHS/DAK#readme) · [Architecture](https://github.com/Ivan-VHS/DAK/blob/main/ARCHITECTURE.md) |
+| [Duck](https://github.com/Ivan-VHS/DAK) | Experimental x86_64 operating-system foundation, native platform contracts, host desktop and mobile shell. Kernel, host desktop and browser/PWA surfaces are distinct layers. | [README](https://github.com/Ivan-VHS/DAK#readme) · [Architecture](https://github.com/Ivan-VHS/DAK/blob/main/ARCHITECTURE.md) |
 | [Reaper](https://github.com/Ivan-VHS/Reaper) | Flow-first programming language, semantic front end, Python reference runtime, Studio and a partial native C17 toolchain. | [README](https://github.com/Ivan-VHS/Reaper#readme) · [Language guide](https://github.com/Ivan-VHS/Reaper/blob/main/LANGUAGE.md) |
 | [Pytyliki](https://github.com/Ivan-VHS/Pytyliki) | C11 processor and hardware diagnostics, bounded measurements, evidence reports and Workbench. The Pytyliki Core frontend is a bootstrap parser/type checker, not a completed native compiler/runtime. | [README](https://github.com/Ivan-VHS/Pytyliki#readme) · [Features](https://github.com/Ivan-VHS/Pytyliki/blob/main/docs/FEATURES.md) |
 | [OPlague](https://github.com/Ivan-VHS/OPlague) | Windows device inventory, driver-package inspection, evidence and controlled lifecycle workflows. Inspection is non-mutating; system-changing actions are approval-gated and host-dependent. | [README](https://github.com/Ivan-VHS/OPlague#readme) · [Makefile](https://github.com/Ivan-VHS/OPlague/blob/main/Makefile) |
@@ -31,7 +31,7 @@ Run commands from the root of the named repository. These are repository-defined
 | Reaper | `python -m pip install -e .` then `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON && cmake --build build --parallel && ctest --test-dir build --output-on-failure` | Python reference package plus separate C17 native tests. Backend parity is not implied. |
 | OPlague | `make check` | Runs the repository's Python and Rust checks, including Cargo tests, Clippy and desktop build. Requires the toolchains listed by the Makefile. |
 | VentuSample | `cmake -S . -B build-core -DCMAKE_BUILD_TYPE=Release -DVENTU_BUILD_DESKTOP=OFF -DVENTU_BUILD_TESTS=ON && cmake --build build-core --parallel && ctest --test-dir build-core --output-on-failure` | Portable C11/C++20 engine tests; no Qt required for this configuration. |
-| DAK | `cmake -S . -B build -DBUILD_TESTING=ON -DDAK_BUILD_NATIVE_MORA=OFF && cmake --build build --parallel && ctest --test-dir build --output-on-failure` | Host-side contract build; does not mean a complete bootable desktop OS is delivered. |
+| Duck | `cmake -S . -B build -DBUILD_TESTING=ON -DDAK_BUILD_NATIVE_MORA=OFF && cmake --build build --parallel && ctest --test-dir build --output-on-failure` | Host-side contract build; does not mean a complete bootable desktop OS is delivered. |
 | Kaskad | `python -m pip install -e .` and `cmake -S . -B build && cmake --build build --parallel && ctest --test-dir build --output-on-failure` | Python K3 reference and native utilities are separate surfaces. |
 | Ynifed | `python -m pip install -e .` and `cmake -S . -B build -DBUILD_TESTING=ON && cmake --build build --parallel && ctest --test-dir build --output-on-failure` | Install the optional `proof` extra only when using the Z3-backed proof adapter. |
 | MEMENTO | `cmake -S . -B build -DBUILD_TESTING=ON && cmake --build build --parallel && ctest --test-dir build --output-on-failure` | Native contract libraries. The optional Qt desktop is configured separately from `apps/desktop`. |
@@ -43,7 +43,7 @@ For the exact supported targets and optional dependencies, follow the repository
 ## Cross-repository architecture
 
 - **Reaper is the language/toolchain project.** Other repositories may carry Reaper integration contracts or examples, but their own native components retain their declared implementation language and ownership.
-- **DAK is the operating-system project.** Kernel foundation, native contracts, host desktop, browser shell and mobile PWA are separate execution surfaces. A host application or static preview is not evidence of kernel functionality.
+- **Duck is the operating-system project (repository slug: `DAK`).** Kernel foundation, native contracts, host desktop, browser shell and mobile PWA are separate execution surfaces. A host application or static preview is not evidence of kernel functionality.
 - **Pytyliki and OPlague cover different hardware concerns.** Pytyliki focuses on processor/system diagnostics and bounded measurement; OPlague focuses on device and driver inventory with a separately controlled Windows lifecycle path.
 - **VentuSample owns audio production functionality.** Audio generation, rendering, device playback and optional plug-in hosting must be documented according to their own verified targets.
 - **Kaskad, Ynifed and MEMENTO own distinct data models.** Mathematical claims, engineering decisions and task/context state must not be conflated or presented as one storage/runtime layer.
@@ -58,7 +58,7 @@ For the exact supported targets and optional dependencies, follow the repository
 4. Commands must be copied from current manifests, scripts or workflows. Label optional dependencies and host-specific requirements.
 5. Distinguish implemented and tested behavior from partial implementations, prototypes, examples, research, proposals and roadmap items.
 6. Never claim that a release, CI job, platform or hardware path is verified unless the corresponding artifact or successful run is available.
-7. Use the canonical names **DAK** for the operating-system project and **Reaper** for the programming language.
+7. Use the canonical names **Duck** for the operating system and **Reaper** for the programming language; `DAK` remains the repository slug.
 
 ## Component README catalog
 
@@ -70,7 +70,7 @@ The project landing pages remain independently maintained. Use the corresponding
 
 | Project | English | Русский | Українська | 简体中文 |
 |---|---|---|---|---|
-| DAK | [README](https://github.com/Ivan-VHS/DAK/blob/main/README.md) | [README.ru](https://github.com/Ivan-VHS/DAK/blob/main/README.ru.md) | [README.uk](https://github.com/Ivan-VHS/DAK/blob/main/README.uk.md) | [README.zh-CN](https://github.com/Ivan-VHS/DAK/blob/main/README.zh-CN.md) |
+| Duck | [README](https://github.com/Ivan-VHS/DAK/blob/main/README.md) | [README.ru](https://github.com/Ivan-VHS/DAK/blob/main/README.ru.md) | [README.uk](https://github.com/Ivan-VHS/DAK/blob/main/README.uk.md) | [README.zh-CN](https://github.com/Ivan-VHS/DAK/blob/main/README.zh-CN.md) |
 | Reaper | [README](https://github.com/Ivan-VHS/Reaper/blob/main/README.md) | [README.ru](https://github.com/Ivan-VHS/Reaper/blob/main/README.ru.md) | [README.uk](https://github.com/Ivan-VHS/Reaper/blob/main/README.uk.md) | [README.zh-CN](https://github.com/Ivan-VHS/Reaper/blob/main/README.zh-CN.md) |
 | Pytyliki | [README](https://github.com/Ivan-VHS/Pytyliki/blob/main/README.md) | [README.ru](https://github.com/Ivan-VHS/Pytyliki/blob/main/README.ru.md) | [README.uk](https://github.com/Ivan-VHS/Pytyliki/blob/main/README.uk.md) | [README.zh-CN](https://github.com/Ivan-VHS/Pytyliki/blob/main/README.zh-CN.md) |
 | OPlague | [README](https://github.com/Ivan-VHS/OPlague/blob/main/README.md) | [README.ru](https://github.com/Ivan-VHS/OPlague/blob/main/README.ru.md) | [README.uk](https://github.com/Ivan-VHS/OPlague/blob/main/README.uk.md) | [README.zh-CN](https://github.com/Ivan-VHS/OPlague/blob/main/README.zh-CN.md) |
