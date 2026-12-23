@@ -36,8 +36,19 @@ export craft net_path_valid(path) {
     when kind(path) != "text" or size(path) == 0 or size(path) > 4096 or path[0] != "/" {
         yield false
     }
-    when contains(path, "\r") or contains(path, "\n") or contains(path, "://") or contains(path, "\\") {
+    when contains(path, "://") or contains(path, "\\\\") or contains(path, "#") or
+         contains(path, "/../") or ends_with(path, "/..") or
+         contains(path, "/./") or ends_with(path, "/.") or
+         starts_with(path, "../") or path == "/.." or path == "/." or
+         contains(path, "%2e") or contains(path, "%2E") or
+         contains(path, "%2f") or contains(path, "%2F") or
+         contains(path, "%5c") or contains(path, "%5C") {
         yield false
+    }
+    each character in path {
+        when character < " " {
+            yield false
+        }
     }
     yield true
 }
@@ -85,7 +96,7 @@ export craft net_response_validate(response, maximum_bytes) {
     when not response[5] {
         yield [false, "RPR-NET-0032", "TLS peer verification is mandatory"]
     }
-    when response[1] >= 300 and response[1] < 400 and response[4] != "" {
+    when response[1] >= 300 and response[1] < 400 {
         yield [false, "RPR-NET-0033", "redirect requires a newly validated endpoint and a new grant"]
     }
     yield [true, "NET_RESPONSE_OK", response[1], response[3]]
