@@ -29,7 +29,7 @@ Online is an engine capability. Individual games consume the engine's optional h
 
 `[schema, transport_profile, tick_hz, input_delay, rollback_window, rollback_capacity, max_entities, max_peers, snapshot_interval_ticks, max_snapshot_bytes, opaque_key_handle]`
 
-The nested transport profile retains the existing `reaper.game-network/v1` schema. Profile admission checks transport bounds, tick rate, rollback capacity, entity/peer ceilings, snapshot size and an opaque key handle. It rejects a transport profile that is not established.
+The nested transport profile retains the existing `reaper.game-network/v1` schema. Profile admission checks transport bounds, tick rate, rollback capacity, entity/peer ceilings, snapshot size and an opaque key handle. It remains valid during setup; packet admission is separately gated on an established transport.
 
 ### Session
 
@@ -50,7 +50,7 @@ The handshake carries the negotiated protocol version, tick rate, world generati
 3. The HMAC request binds the same session, peer, sequence, payload size, digest and key generation.
 4. The trusted crypto host result verifies that exact request.
 5. Its acknowledgement and tick remain within local sequence/tick bounds.
-6. Its sequence is accepted by the bounded replay window.
+6. Its sequence is accepted by the bounded replay window, whose seen/highest values are stored in the canonical session record. The session receive operation returns the updated record atomically so a caller cannot reset replay protection by supplying a fresh window.
 
 A digest-shaped string is not proof of authentication. Only a trusted host crypto result can satisfy the authentication gate.
 
