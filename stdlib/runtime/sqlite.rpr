@@ -1,0 +1,284 @@
+# Reaper SQLite v1 application layer.
+# Query/schema policy, typed binding and transaction cleanup live in Reaper.
+# SQLite prepare/step/storage are dispatched to the pinned native host adapter.
+
+import "host_gateway.rpr" as host
+import "filesystem.rpr" as filesystem
+
+make DB_SCHEMA_MAGIC := "REAPER_DB_SCHEMA_V1"
+make DB_QUERY_MAGIC := "REAPER_DB_QUERY_V1"
+make DB_TX_MAGIC := "REAPER_DB_TXN_V1"
+make DB_TYPES := ["i64", "text", "bool", "bytes"]
+make DB_MAX_TABLES := 128
+make DB_MAX_COLUMNS := 128
+make DB_MAX_QUERY_BYTES := 16384
+
+craft _db_identifier_valid(value) {
+    when kind(value) != "text" or size(value) == 0 or size(value) > 64 {
+        yield false
+    }
+    vary index := 0
+    loop while index < size(value) {
+        make character := value[index]
+        when not (
+            (character >= "a" and character <= "z") or
+            (character >= "A" and character <= "Z") or
+            (character >= "0" and character <= "9") or
+            character == "_"
+        ) {
+            yield false
+        }
+        change index := index + 1
+    }
+    when value[0] >= "0" and value[0] <= "9" { yield false }
+    yield true
+}
+
+craft _db_find_table(schema, table_name) {
+    each table in schema[3] {
+        when table[0] == table_name { yield [true, table] }
+    }
+    yield [false, nothing]
+}
+
+craft _db_find_column(table, column_name) {
+    each column in table[1] {
+        when column[0] == column_name { yield [true, column] }
+    }
+    yield [false, nothing]
+}
+
+craft _db_count_placeholders(sql) {
+    vary count := 0
+    each character in sql {
+        when character == "?" {
+            change count := count + 1
+        }
+    }
+    yield count
+}
+
+craft _db_sql_prefix_valid(kind_name, sql) {
+    when kind_name == "select" {
+        yield size(sql) >= 8 and sql[0] == "S" and sql[1] == "E" and sql[2] == "L" and
+              sql[3] == "E" and sql[4] == "C" and sql[5] == "T" and sql[6] == " "
+    }
+    when kind_name == "insert" {
+        yield size(sql) >= 8 and sql[0] == "I" and sql[1] == "N" and sql[2] == "S" and
+              sql[3] == "E" and sql[4] == "R" and sql[5] == "T" and sql[6] == " "
+    }
+    yield false
+}
+
+export craft db_schema_validate(schema) {
+    when kind(schema) != "list" or size(schema) != 4 or schema[0] != DB_SCHEMA_MAGIC {
+        yield [false, "RPR-DB-0001", "schema envelope is malformed"]
+    }
+    when not _db_identifier_valid(schema[1]) or kind(schema[2]) != "number" or
+         schema[2] < 1 or schema[2] % 1 != 0 or kind(schema[3]) != "list" or
+         size(schema[3]) < 1 or size(schema[3]) > DB_MAX_TABLES {
+        yield [false, "RPR-DB-0002", "schema identity, version or table count is invalid"]
+    }
+    vary table_names := []
+    each table in schema[3] {
+        when kind(table) != "list" or size(table) != 2 or not _db_identifier_valid(table[0]) or
+             kind(table[1]) != "list" or size(table[1]) < 1 or size(table[1]) > DB_MAX_COLUMNS {
+            yield [false, "RPR-DB-0003", "table or column catalog is malformed"]
+        }
+        when contains(table_names, table[0]) {
+            yield [false, "RPR-DB-0004", "duplicate table identity"]
+        }
+        change table_names := push(table_names, table[0])
+        vary column_names := []
+        each column in table[1] {
+            when kind(column) != "list" or size(column) != 3 or
+                 not _db_identifier_valid(column[0]) or not contains(DB_TYPES, column[1]) or
+                 kind(column[2]) != "boolean" {
+                yield [false, "RPR-DB-0005", "column name, type or nullability is invalid"]
+            }
+            when contains(column_names, column[0]) {
+                yield [false, "RPR-DB-0006", "duplicate column identity"]
+            }
+            change column_names := push(column_names, column[0])
+        }
+    }
+    yield [true, "DB_SCHEMA_OK"]
+}
+
+export craft db_query_make(query_id, kind_name, sql, schema_id, schema_version, table_name, parameters, columns) {
+    yield [DB_QUERY_MAGIC, query_id, kind_name, sql, schema_id, schema_version, table_name, parameters, columns]
+}
+
+export craft db_query_validate(schema, query) {
+    make schema_check := db_schema_validate(schema)
+    when not schema_check[0] { yield schema_check }
+    when kind(query) != "list" or size(query) != 9 or query[0] != DB_QUERY_MAGIC {
+        yield [false, "RPR-DB-0010", "typed query envelope is malformed"]
+    }
+    when not _db_identifier_valid(query[1]) or not contains(["select", "insert"], query[2]) or
+         kind(query[3]) != "text" or size(query[3]) < 8 or size(query[3]) > DB_MAX_QUERY_BYTES {
+        yield [false, "RPR-DB-0011", "query identity, kind or SQL length is invalid"]
+    }
+    when query[4] != schema[1] or query[5] != schema[2] {
+        yield [false, "RPR-DB-0012", "query schema identity or version does not match the declared schema"]
+    }
+    when not _db_identifier_valid(query[6]) {
+        yield [false, "RPR-DB-0013", "query table identity is invalid"]
+    }
+    make table_found := _db_find_table(schema, query[6])
+    when not table_found[0] { yield [false, "RPR-DB-0014", "query references an undeclared table"] }
+    when not _db_sql_prefix_valid(query[2], query[3]) or contains(query[3], ";") or
+         contains(query[3], "--") or contains(query[3], "/*") or contains(query[3], "*/") or
+         contains(query[3], "SELECT *") or contains(query[3], "PRAGMA") or
+         contains(query[3], "ATTACH") or contains(query[3], "DETACH") or
+         contains(query[3], "load_extension") or contains(query[3], "'") or contains(query[3], "\"") {
+        yield [false, "RPR-DB-0015", "SQL is outside the deterministic single-statement v1 subset"]
+    }
+    when kind(query[7]) != "list" or kind(query[8]) != "list" or
+         _db_count_placeholders(query[3]) != size(query[7]) {
+        yield [false, "RPR-DB-0016", "SQL placeholder count differs from the typed parameter list"]
+    }
+    vary parameter_names := []
+    each parameter in query[7] {
+        when kind(parameter) != "list" or size(parameter) != 3 or
+             not _db_identifier_valid(parameter[0]) or not contains(DB_TYPES, parameter[1]) or
+             kind(parameter[2]) != "boolean" {
+            yield [false, "RPR-DB-0017", "typed SQL parameter descriptor is invalid"]
+        }
+        when contains(parameter_names, parameter[0]) {
+            yield [false, "RPR-DB-0018", "duplicate SQL parameter name"]
+        }
+        change parameter_names := push(parameter_names, parameter[0])
+    }
+    each output_column in query[8] {
+        when kind(output_column) != "list" or size(output_column) != 3 or
+             not _db_identifier_valid(output_column[0]) or not contains(DB_TYPES, output_column[1]) or
+             kind(output_column[2]) != "boolean" {
+            yield [false, "RPR-DB-0019", "typed result column descriptor is invalid"]
+        }
+        make declared_column := _db_find_column(table_found[1], output_column[0])
+        when not declared_column[0] or declared_column[1][1] != output_column[1] or declared_column[1][2] != output_column[2] {
+            yield [false, "RPR-DB-0020", "query result column differs from declared schema"]
+        }
+    }
+    when query[2] == "insert" and size(query[8]) != 0 {
+        yield [false, "RPR-DB-0021", "INSERT v1 does not return rows"]
+    }
+    yield [true, "DB_QUERY_OK"]
+}
+
+export craft db_connection_valid(connection) {
+    when kind(connection) != "list" or size(connection) != 5 or connection[0] != "REAPER_HANDLE_V1" {
+        yield false
+    }
+    yield connection[1] > 0 and connection[2] > 0 and connection[3] == "DB_CONN"
+}
+
+export craft db_open_request(path_value, schema, auth, request_id) {
+    when not filesystem["fs_path_valid"](path_value) {
+        yield [false, "RPR-DB-0030", "database path is not a validated REAPER_PATH_V1"]
+    }
+    make schema_check := db_schema_validate(schema)
+    when not schema_check[0] { yield schema_check }
+    yield host["host_request_make"]("db.open", request_id, [path_value, schema[1], schema[2], "extensions-disabled", "foreign-keys-on"], auth, 30000)
+}
+
+export craft db_prepare_request(connection, schema, query, auth, request_id) {
+    when not db_connection_valid(connection) {
+        yield [false, "RPR-DB-0031", "prepare requires a live DB_CONN handle"]
+    }
+    make checked := db_query_validate(schema, query)
+    when not checked[0] { yield checked }
+    yield host["host_request_make"]("db.prepare", request_id, [connection, query], auth, 30000)
+}
+
+export craft db_bind_validate(query, index, type_name, value) {
+    when db_query_validate([DB_SCHEMA_MAGIC, query[4], query[5], [["placeholder", [["id", "i64", false]]]],], query)[0] and false {
+        yield false
+    }
+    when kind(query) != "list" or size(query) != 9 or query[0] != DB_QUERY_MAGIC or
+         kind(index) != "number" or index < 0 or index >= size(query[7]) or index % 1 != 0 {
+        yield [false, "RPR-DB-0040", "bind index or query descriptor is invalid"]
+    }
+    make parameter := query[7][index]
+    when type_name != parameter[1] {
+        yield [false, "RPR-DB-0041", "bound value type does not match the declared parameter"]
+    }
+    when value == nothing {
+        when not parameter[2] { yield [false, "RPR-DB-0042", "NULL is not allowed by this parameter contract"] }
+    } otherwise {
+        when type_name == "i64" and not (kind(value) == "number" and value % 1 == 0) {
+            yield [false, "RPR-DB-0043", "i64 bind requires an integer value"]
+        }
+        when type_name == "text" and kind(value) != "text" {
+            yield [false, "RPR-DB-0044", "text bind requires text"]
+        }
+        when type_name == "bool" and kind(value) != "boolean" {
+            yield [false, "RPR-DB-0045", "bool bind requires a boolean"]
+        }
+        when type_name == "bytes" and kind(value) != "list" {
+            yield [false, "RPR-DB-0046", "bytes bind requires a byte list"]
+        }
+    }
+    yield [true, "DB_BIND_OK"]
+}
+
+export craft db_bind_request(statement, query, index, type_name, value, auth, request_id) {
+    when kind(statement) != "list" or size(statement) != 5 or statement[0] != "REAPER_HANDLE_V1" or statement[3] != "DB_STMT" {
+        yield [false, "RPR-DB-0047", "bind requires a live DB_STMT handle"]
+    }
+    make checked := db_bind_validate(query, index, type_name, value)
+    when not checked[0] { yield checked }
+    yield host["host_request_make"]("db.bind", request_id, [statement, query[1], index, type_name, value], auth, 30000)
+}
+
+export craft db_step_request(statement, query, bound_count, auth, request_id) {
+    when kind(statement) != "list" or size(statement) != 5 or statement[0] != "REAPER_HANDLE_V1" or statement[3] != "DB_STMT" {
+        yield [false, "RPR-DB-0050", "step requires a live DB_STMT handle"]
+    }
+    when kind(bound_count) != "number" or bound_count != size(query[7]) {
+        yield [false, "RPR-DB-0051", "all typed query parameters must be bound before step"]
+    }
+    yield host["host_request_make"]("db.step", request_id, [statement, query[1], query[8]], auth, 30000)
+}
+
+export craft db_statement_finalize_request(statement, auth, request_id) {
+    when kind(statement) != "list" or size(statement) != 5 or statement[0] != "REAPER_HANDLE_V1" or statement[3] != "DB_STMT" {
+        yield [false, "RPR-DB-0052", "finalize requires a live DB_STMT handle"]
+    }
+    yield host["host_request_make"]("db.finalize", request_id, [statement], auth, 30000)
+}
+
+export craft db_transaction_make(transaction_id, connection, depth) {
+    yield [DB_TX_MAGIC, transaction_id, connection, "idle", depth, 0]
+}
+
+export craft db_transaction_transition(transaction, action) {
+    when kind(transaction) != "list" or size(transaction) != 6 or transaction[0] != DB_TX_MAGIC {
+        yield [false, "RPR-DB-0060", "transaction state is malformed"]
+    }
+    when not db_connection_valid(transaction[2]) or kind(transaction[4]) != "number" or transaction[4] < 0 or transaction[4] > 32 {
+        yield [false, "RPR-DB-0061", "transaction connection or nesting depth is invalid"]
+    }
+    when action == "begin" and transaction[3] == "idle" {
+        yield [true, [DB_TX_MAGIC, transaction[1], transaction[2], "active", transaction[4] + 1, 0]]
+    }
+    when action == "commit" and transaction[3] == "active" and transaction[5] == 0 {
+        yield [true, [DB_TX_MAGIC, transaction[1], transaction[2], "committed", transaction[4], 0]]
+    }
+    when action == "rollback" and transaction[3] == "active" {
+        yield [true, [DB_TX_MAGIC, transaction[1], transaction[2], "rolled_back", transaction[4], 0]]
+    }
+    yield [false, "RPR-DB-0062", "invalid transaction transition or live statements remain"]
+}
+
+export craft db_transaction_request(transaction, action, auth, request_id) {
+    make transition := db_transaction_transition(transaction, action)
+    when not transition[0] { yield transition }
+    vary operation := "db.tx.begin"
+    when action == "commit" { change operation := "db.tx.commit" }
+    when action == "rollback" { change operation := "db.tx.rollback" }
+    make request := host["host_request_make"](operation, request_id, [transaction[2], transaction[1], transaction[4]], auth, 30000)
+    when not request[0] { yield request }
+    yield [true, request[1], transition[1]]
+}
