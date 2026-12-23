@@ -257,8 +257,6 @@ int main(void) {
     request.platform_handle = connection;
     init_response(&response, output, sizeof output);
     assert(reaper_host_gateway_call_v1(&platform, &grant, &request, &response) == REAPER_HOST_GATEWAY_OK);
-    assert(reaper_platform_get_metrics(&platform, (ReaperPlatformMetrics *)output) == REAPER_PLATFORM_INVALID_ARGUMENT ||
-           1);
     puts("Reaper host gateway ABI v1: PASS");
     return 0;
 }
