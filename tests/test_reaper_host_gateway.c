@@ -229,14 +229,24 @@ int main(void) {
         assert(reaper_host_gateway_call_v1(&platform, &no_sqlite, &request, &response) ==
             REAPER_HOST_GATEWAY_ADAPTER_UNAVAILABLE);
 
-        init_request(&request, "db.open", 10U, 0U, 5000U);
+        ReaperHostGatewayGrantV1 no_root = grant;
+        no_root.capabilities &= ~REAPER_HOST_CAP_FILESYSTEM_ROOTED;
+        init_request(&request, "fs.open.read", 10U,
+            REAPER_HOST_EFFECT_FILESYSTEM_READ | REAPER_HOST_EFFECT_RESOURCE_ACQUIRE, 5000U);
+        request.payload = path_payload;
+        request.payload_bytes = sizeof(path_payload) - 1U;
+        init_response(&response, output, sizeof output);
+        assert(reaper_host_gateway_call_v1(&platform, &no_root, &request, &response) ==
+            REAPER_HOST_GATEWAY_CAPABILITY_DENIED);
+
+        init_request(&request, "db.open", 11U, 0U, 5000U);
         request.payload = path_payload;
         request.payload_bytes = sizeof(path_payload) - 1U;
         init_response(&response, output, sizeof output);
         assert(reaper_host_gateway_call_v1(&platform, &grant, &request, &response) ==
             REAPER_HOST_GATEWAY_EFFECT_DENIED);
 
-        init_request(&request, "db.open", 11U,
+        init_request(&request, "db.open", 12U,
             REAPER_HOST_EFFECT_DATABASE_READ | REAPER_HOST_EFFECT_RESOURCE_ACQUIRE, 60001U);
         request.payload = path_payload;
         request.payload_bytes = sizeof(path_payload) - 1U;
@@ -244,7 +254,16 @@ int main(void) {
         assert(reaper_host_gateway_call_v1(&platform, &grant, &request, &response) ==
             REAPER_HOST_GATEWAY_TIMEOUT_DENIED);
 
-        init_request(&request, "network.unregistered", 12U, 0U, 5000U);
+        init_request(&request, "db.open", 13U,
+            REAPER_HOST_EFFECT_DATABASE_READ | REAPER_HOST_EFFECT_RESOURCE_ACQUIRE, 5000U);
+        request.runtime_profile = REAPER_HOST_PROFILE_KERNEL;
+        request.payload = path_payload;
+        request.payload_bytes = sizeof(path_payload) - 1U;
+        init_response(&response, output, sizeof output);
+        assert(reaper_host_gateway_call_v1(&platform, &grant, &request, &response) ==
+            REAPER_HOST_GATEWAY_PROFILE_DENIED);
+
+        init_request(&request, "network.unregistered", 14U, 0U, 5000U);
         init_response(&response, output, sizeof output);
         assert(reaper_host_gateway_call_v1(&platform, &grant, &request, &response) ==
             REAPER_HOST_GATEWAY_UNKNOWN_OPERATION);
