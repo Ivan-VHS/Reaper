@@ -42,5 +42,10 @@ jobs:
         run: cmake --build build/no-python --parallel 2
       - name: Run native CTest suite
         run: ctest --test-dir build/no-python --output-on-failure
+      - name: Exercise the Reaper-owned compiler while Python is absent
+        run: |
+          build/no-python/reaper-c --check-program examples/native/program.rpr
+          build/no-python/reaper-c --emit-asm --target dak-dabi64-v1 examples/native/program.rpr -o build/no-python/native-program.s
+          test -s build/no-python/native-program.s
       - name: Inventory remaining Python migration blockers
         run: git ls-files -z | build/no-python/reaper-python-exit-audit --root .
