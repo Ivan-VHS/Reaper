@@ -27,6 +27,23 @@ craft _installer_id_valid(value) {
     yield true
 }
 
+craft _installer_tag_valid(tag) {
+    when kind(tag) != "text" or size(tag) == 0 or size(tag) > 128 or tag == "." or tag == ".." {
+        yield false
+    }
+    each character in tag {
+        when not (
+            (character >= "a" and character <= "z") or
+            (character >= "A" and character <= "Z") or
+            (character >= "0" and character <= "9") or
+            character == "." or character == "_" or character == "+" or character == "-"
+        ) {
+            yield false
+        }
+    }
+    yield true
+}
+
 craft _installer_repo_valid(repository) {
     when kind(repository) != "text" or size(repository) < 12 or size(repository) > 128 {
         yield false
@@ -60,13 +77,24 @@ craft _installer_archive_suffix(name) {
 
 craft _installer_url_trusted(url) {
     when kind(url) != "text" or size(url) > 4096 { yield false }
-    yield starts_with(url, "https://github.com/") or
-          starts_with(url, "https://githubusercontent.com/") or
-          starts_with(url, "https://release-assets.githubusercontent.com/")
+    # The manifest asset URL is the canonical github.com release URL.
+    # CDN redirects are followed only by the trusted host adapter after revalidation.
+    yield starts_with(url, "https://github.com/")
+}
+
+craft _installer_asset_url_matches(product, tag, asset) {
+    when kind(product) != "list" or size(product) != 4 or
+         kind(asset) != "list" or size(asset) != 4 or
+         not _installer_repo_valid(product[2]) or not _installer_tag_valid(tag) {
+        yield false
+    }
+    make expected := "https://github.com/" ++ product[2] ++ "/releases/download/" ++ tag ++ "/" ++ asset[0]
+    yield asset[2] == expected
 }
 
 craft _installer_asset_specificity(asset, host_profile) {
-    when not installer_asset_matches(asset, host_profile) { yield 0 }
+    when not installer_asset_matches(asset, host_profile) or
+         not _installer_asset_url_matches(selection[0], selection[1], asset) { yield 0 }
     when host_profile[1] == "x86_64" and (
         contains(asset[0], "x64") or contains(asset[0], "amd64") or
         contains(asset[0], "x86_64") or contains(asset[0], "x86-64")
@@ -181,6 +209,7 @@ export craft installer_release_choose(product, releases, host_profile, include_p
             yield [false, "RPR-INSTALL-0011", "release record is malformed"]
         }
         when kind(release[1]) != "boolean" or kind(release[2]) != "boolean" or
+             not _installer_tag_valid(release[0]) or
              kind(release[3]) != "text" or size(release[3]) == 0 or size(release[3]) > 64 or
              kind(release[4]) != "list" {
             yield [false, "RPR-INSTALL-0012", "release draft, prerelease, publication date or asset fields are invalid"]
@@ -189,7 +218,7 @@ export craft installer_release_choose(product, releases, host_profile, include_p
             when kind(release[0]) == "text" and size(release[0]) > 0 and size(release[0]) <= 128 {
                 each asset in release[4] {
                     make rank := _installer_asset_specificity(asset, host_profile)
-                    when rank > 0 {
+                    when rank > 0 and _installer_asset_url_matches(product, release[0], asset) {
                         when best == nothing or release[3] > best_date or
                              (release[3] == best_date and rank > best_rank) or
                              (release[3] == best_date and rank == best_rank and asset[1] > best_size) {
@@ -280,7 +309,8 @@ export craft installer_plan_make(selection, destination, host_profile, auth, req
          kind(destination) != "list" or size(destination) != 2 or
          not filesystem["fs_path_valid"](destination[0]) or
          not filesystem["fs_path_valid"](destination[1]) or
-         not installer_host_valid(host_profile) {
+         not installer_host_valid(host_profile) or kind(request_prefix) != "text" or
+         size(request_prefix) == 0 or size(request_prefix) > 96 {
         yield [false, "RPR-INSTALL-0040", "install selection or staging/target paths are invalid"]
     }
     make asset := selection[4]
