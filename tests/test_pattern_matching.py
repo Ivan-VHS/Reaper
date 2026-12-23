@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from reaper import Interpreter, LexError, ParseError
+from reaper import Interpreter, ParseError, ReaperRuntimeError
 from reaper.lexer import tokenize
 from reaper.parser import parse
 from reaper.typecheck import check_source
@@ -131,7 +131,7 @@ emit result_label(err("offline"))
         )
 
     def test_no_matching_arm_fails_explicitly(self) -> None:
-        with self.assertRaisesRegex(Exception, "no match case accepted"):
+        with self.assertRaisesRegex(ReaperRuntimeError, "no match case accepted"):
             self.run_source("""
 match 5 {
     case 1 { emit "one" }
