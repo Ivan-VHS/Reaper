@@ -112,6 +112,7 @@ class Parser:
         self.current = 0
         self._expression_depth = 0
         self._block_depth = 0
+        self._pattern_depth = 0
         self.loop_depth = 0
 
     def parse(self) -> Node:
@@ -291,6 +292,8 @@ class Parser:
             finally:
                 self.loop_depth -= 1
             return Node("while", token, children=[condition, body])
+        if self._match("MATCH"):
+            return self._match_statement(self._previous())
         if self._match("ATTEMPT"):
             return self._attempt(self._previous())
 
