@@ -511,6 +511,16 @@ else()
  target_compile_options(reaper_system PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+# Shared C17 host bridge for provider-backed Engine Online sessions and bounded frames.
+add_library(reaper_engine_online STATIC src/engine_online.c)
+target_include_directories(reaper_engine_online PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_engine_online PUBLIC reaper_system)
+if(MSVC)
+ target_compile_options(reaper_engine_online PRIVATE /W4)
+else()
+ target_compile_options(reaper_engine_online PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 add_library(reaper_toolforge STATIC
     src/toolforge_plan.c
     src/toolforge_host.c
@@ -975,6 +985,11 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-system-tests PRIVATE reaper_system)
  reaper_enable_native_test_assertions(reaper-system-tests)
  add_test(NAME native-system-abi COMMAND reaper-system-tests)
+
+ add_executable(reaper-engine-online-tests tests/test_engine_online.c)
+ target_link_libraries(reaper-engine-online-tests PRIVATE reaper_engine_online)
+ reaper_enable_native_test_assertions(reaper-engine-online-tests)
+ add_test(NAME native-engine-online-host-bridge COMMAND reaper-engine-online-tests)
 
   add_executable(reaper-toolforge-plan-tests tests/test_toolforge_plan.c)
   target_link_libraries(reaper-toolforge-plan-tests PRIVATE reaper_toolforge)
