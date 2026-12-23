@@ -59,6 +59,10 @@ assert(not online["game_online_packet_accept"]([
     "reaper.game-packet/v1", "other-session", "peer-remote",
     2, 10, 30, "input", 48, packet_tag
 ], profile, session, [[], 0], auth_request, auth_result)[0], "cross-session packet must be rejected")
+assert(not online["game_online_packet_accept"]([
+    "reaper.game-packet/v1", "session-1", "peer-remote",
+    2, 10, 10, "input", 48, packet_tag
+], profile, session, [[], 0], auth_request, auth_result)[0], "packet tick outside rollback horizon must be rejected")
 
 make input_batch := [
     "reaper.game-input-batch/v1", "session-1", "peer-remote", 7,
@@ -78,6 +82,13 @@ assert(online["game_online_snapshot_admissible"](snapshot, profile, session), "s
 assert(not online["game_online_snapshot_admissible"]([
     "reaper.game-snapshot/v1", 1, 2, 10, 2, 128, "checksum"
 ], profile, session), "stale snapshot outside rollback horizon must be rejected")
+make transaction := [
+    "reaper.game-durable-store/v1", "txn-1", "game-1", 4, 5, 4,
+    1024, "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "idempotency-token-001", "directory_synced", "staging/txn-1.tmp"
+]
+assert(online["game_online_snapshot_commit_admissible"](transaction, "committed", true, true, true), "snapshot publication requires and accepts fully synced atomic commit")
+assert(not online["game_online_snapshot_commit_admissible"](transaction, "committed", true, true, false), "snapshot publication rejects missing directory sync")
 
 assert(online["game_online_retry_delay_ms"](3, 100, 800) == 800, "reconnect delay must remain capped")
 assert(online["game_online_rollback_profile_valid"](profile), "rollback capacity must cover configured delay and window")
