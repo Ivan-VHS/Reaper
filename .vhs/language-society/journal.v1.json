@@ -121,9 +121,54 @@
       "sequence": 2,
       "task_id": "carmack-35-rendering-catalog",
       "task_kind": "code"
+    },
+    {
+      "checks": [
+        {
+          "command": "GitHub Actions HYR standalone C17 run 51372291712 / build-test job 158720066511 remained queued when evidence was recorded",
+          "id": "hyr-standalone-c17",
+          "status": "unknown"
+        },
+        {
+          "command": "ctest --test-dir build/hyr --output-on-failure; not run locally because the repository checkout is not mounted in this execution environment",
+          "id": "hyr-technique-c-test",
+          "status": "unknown"
+        },
+        {
+          "command": "Root CMake configure/build and CTest; not run locally because the repository checkout is not mounted in this execution environment",
+          "id": "reaper-root-cmake-integration",
+          "status": "unknown"
+        }
+      ],
+      "event_hash": "76629223232fa96ce6c44ca150a3406c5150e4822de72bc3080b89810fc0d309",
+      "insights": [
+        "No repeated pattern is established yet; preserve the observation and collect more verified task evidence."
+      ],
+      "manifest_sha256": "d5b91f4343d0b218de8669e3c13840c6d2247537845f8a5a368e0634dc094c82",
+      "observations": [
+        "The HYR module now contains a 35-entry stable technique catalogue with explicit offline, host-backend, unsafe-legacy and VR applicability dispositions.",
+        "Added C17 APIs for dirty tiles, grid DDA, BSP ordering, visplane span merging, PVS closure, generation-aware resource caching, triangle spans/fill, Bezier tessellation, material metadata validation, Q16.16 math, a trig LUT, 2D lightmaps, asset descriptors and caller-supplied frame-budget metrics.",
+        "Networking and VR are not enabled in the offline runtime; self-modifying code remains disabled; GPU stencil shadows and actual shader execution remain host/backend work.",
+        "A dedicated HYR C17 regression executable and CTest registration are committed. GitHub Actions had not produced a final result at the time this record was written."
+      ],
+      "outcome": "partial",
+      "previous_hash": "5c18dbc0de062a375988ac4fc6ca198fd9deafebd35ac0c0928dbed0f38f096b",
+      "primary_language": "c",
+      "primary_workstream": "domain-integration-engineering",
+      "recorded_at": "2026-12-23T15:45:00+00:00",
+      "repository": "Ivan-VHS/Reaper",
+      "result_sha256": "2a541e9193c3a012295c8e0f1d6816a74a7bcfc65e234a27ddc46200f7479a8a",
+      "revision": "fc14c08413e57ba01b0f1edaca1df49597597764",
+      "schema": "reaper.language-society-event.v1",
+      "selected_languages": [
+        "c"
+      ],
+      "sequence": 3,
+      "task_id": "hyr-carmack-35-engine-adoption",
+      "task_kind": "code"
     }
   ],
-  "head_hash": "5c18dbc0de062a375988ac4fc6ca198fd9deafebd35ac0c0928dbed0f38f096b",
+  "head_hash": "76629223232fa96ce6c44ca150a3406c5150e4822de72bc3080b89810fc0d309",
   "schema": "reaper.language-society-journal.v1",
   "version": 1
 }
