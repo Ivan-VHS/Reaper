@@ -342,6 +342,11 @@ HyrStatus hyr_pvs_build(const uint64_t *adjacency, size_t clusters,
     const size_t needed = clusters * words;
     if (output_words < needed) return HYR_BUFFER_SMALL;
     memcpy(output, adjacency, needed * sizeof output[0]);
+    for (size_t row = 0u; row < clusters; ++row) {
+        const size_t word = row / 64u;
+        const unsigned shift = (unsigned)(row % 64u);
+        output[row * words + word] |= UINT64_C(1) << shift;
+    }
     const unsigned tail_bits = (unsigned)(clusters % 64u);
     if (tail_bits != 0u) {
         const uint64_t mask = (UINT64_C(1) << tail_bits) - UINT64_C(1);
