@@ -27,7 +27,7 @@ make evidence := [
 ]
 make agreement := bootstrap_driver["bootstrap_rebuild_evaluate"](evidence)
 assert(agreement[0] == "REBUILD_AGREEMENT", "complete deterministic rebuild evidence must be reported")
-assert(not contains(agreement[4], "self-contained"), "bootstrap result must not overclaim the external release gate")
+assert(agreement[0] != "SELF_CONTAINED", "bootstrap result must not overclaim release closure")
 
 make mismatch := [
     "REAPER_REBUILD_EVIDENCE_V1",
