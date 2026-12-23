@@ -193,8 +193,8 @@ export craft db_prepare_request(connection, schema, query, auth, request_id) {
 }
 
 export craft db_bind_validate(query, index, type_name, value) {
-    when db_query_validate([DB_SCHEMA_MAGIC, query[4], query[5], [["placeholder", [["id", "i64", false]]]],], query)[0] and false {
-        yield false
+    when kind(query) != "list" or size(query) != 9 or query[0] != DB_QUERY_MAGIC {
+        yield [false, "RPR-DB-0040", "bind query descriptor is invalid"]
     }
     when kind(query) != "list" or size(query) != 9 or query[0] != DB_QUERY_MAGIC or
          kind(index) != "number" or index < 0 or index >= size(query[7]) or index % 1 != 0 {
