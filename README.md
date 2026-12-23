@@ -151,6 +151,7 @@ make test
 | Command or option | Purpose |
 |---|---|
 | python -m reaper FILE.rpr | Execute through the reference runtime |
+| python -m reaper project check reaper.project.json | Statically validate a multi-file import closure and its effect policy |
 | --check / --lint | Parse and analyze without executing source |
 | --syntax-only | Limit checking to lexer and parser validation |
 | --engine treewalk / --engine vm | Select a reference execution engine |
@@ -195,6 +196,7 @@ The integrated Reaper build also exposes `reaper_hope_you_rise_combat` and `reap
 ## Documentation and contribution
 
 - [Reaper 2027 Language Quality Standard](docs/REAPER_2027_LANGUAGE_STANDARD.md) — 300 evidence-tracked qualities and six acceptance gates.
+- [Reaper Project Check v1](docs/REAPER_PROJECT_CHECK_V1.md) — non-executing checks for multi-file `.rpr` projects, import boundaries and effect policies.
 
 - [Reaper Improvement Modules v1](docs/REAPER_IMPROVEMENT_MODULES_V1.md) — backend conformance gate, diagnostic contracts, pure effects, .rpr/.ka conversion and bounded DAP pipeline trace.
 - [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
