@@ -78,7 +78,7 @@ The existing semantic-core v1 remains frozen. Pattern matching is an additive, s
 ## Verification commands
 
 ```sh
-python -m unittest tests.test_pattern_matching
+python -m unittest discover -s tests -p test_pattern_matching.py
 python -m reaper typecheck examples/pattern_matching_workbench.rpr
 python -m reaper run examples/pattern_matching_workbench.rpr
 ```
