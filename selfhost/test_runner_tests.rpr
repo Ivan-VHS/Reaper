@@ -1,0 +1,33 @@
+# Reaper-native test runner policy tests v1.
+import "test_runner.rpr" as test_runner
+
+make manifest := [
+    ["lexer", "selfhost/lexer.rpr", true],
+    ["vm", "selfhost/bytecode_vm_tests.rpr", true],
+    ["optional", "selfhost/optional-demo.rpr", false]
+]
+assert(test_runner["test_manifest_validate"](manifest)[0], "valid static test manifest must pass")
+
+make duplicate := [
+    ["lexer", "selfhost/lexer.rpr", true],
+    ["lexer", "selfhost/parser.rpr", true]
+]
+assert(not test_runner["test_manifest_validate"](duplicate)[0], "duplicate test id must fail")
+
+make unsafe_path := [["escape", "../outside.rpr", true]]
+assert(not test_runner["test_manifest_validate"](unsafe_path)[0], "path traversal in test manifest must fail")
+
+make report := test_runner["test_report_make"]("runtime-core", manifest)
+assert(report[0], "test report must be created")
+make after_lexer := test_runner["test_report_record"](report[1], "lexer", "passed", "")
+assert(after_lexer[0], "passing test record must be accepted")
+make after_vm := test_runner["test_report_record"](after_lexer[1], "vm", "failed", "fixture mismatch")
+assert(after_vm[0], "failed test must be recorded rather than dropped")
+make incomplete := test_runner["test_report_finalize"](after_vm[1])
+assert(not incomplete[0] and incomplete[1] == "RPR-TEST-0021", "required tests without outcomes must block finalization")
+
+make complete_report := test_runner["test_report_record"](after_vm[1], "optional", "skipped", "not selected")
+make final_report := test_runner["test_report_finalize"](complete_report[1])
+assert(final_report[0] and final_report[1][6] == "failed", "failed test must fail the finalized suite")
+
+emit "REAPER_TEST_RUNNER_CONTRACT_V1:PASS"
