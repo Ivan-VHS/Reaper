@@ -57,12 +57,12 @@ def audit(roots: dict[str, Path]) -> dict[str, Any]:
     if set(roots) != set(EXPECTED):
         problems.append("exactly the four registered repositories must be supplied")
 
-    # Use the current Pytyliki checkout for pull-request audits, not a second
-    # checkout of main that would hide the changes under review.
+    # Use the current repository checkout for pull-request audits, not a
+    # second checkout of main that would hide the candidate changes.
     central_root = Path(__file__).resolve().parents[1]
-    if central_root.name == "Pytyliki":
+    if central_root.name in EXPECTED:
         roots = dict(roots)
-        roots["Pytyliki"] = central_root
+        roots[central_root.name] = central_root
 
     try:
         scanner = load_module(
