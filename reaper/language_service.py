@@ -312,9 +312,6 @@ class LanguageService:
         ranked = sorted(names, key=lambda n:(not n.startswith(prefix),
                          -SequenceMatcher(None,prefix,n).ratio(), n.casefold()))
         return [{"label":n,"kind":names[n],"sortText":f"{i:04d}"} for i,n in enumerate(ranked[:100])]
-    def workspace_symbols(self, query="", limit=1000):
-        """Return declarations from currently open documents in stable order.
-
     def _analysis_for(self, snapshot):
         with self._lock:
             current = self._docs.get(snapshot.uri)
