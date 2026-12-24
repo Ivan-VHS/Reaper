@@ -288,6 +288,15 @@ make zdmo_right_result := parse_expression(zdmo_right_tokens)
 assert(zdmo_right_result[0] == "OK", "ZDMO right-associative parse failed")
 assert(zdmo_right_result[1][3][0] == "binary" and zdmo_right_result[1][3][1] == "=+", "ZDMO =+ must associate to the right")
 
+make zdmo_obscura_tokens := [
+    ["IDENT", "a", 1, 1], ["=$=", "=$=", 1, 3],
+    ["IDENT", "b", 1, 7], ["=$=", "=$=", 1, 9],
+    ["IDENT", "c", 1, 13], ["EOF", "", 1, 14]
+]
+make zdmo_obscura_result := parse_expression(zdmo_obscura_tokens)
+assert(zdmo_obscura_result[0] == "OK", "ZDMO =$= parse failed")
+assert(zdmo_obscura_result[1][3][0] == "binary" and zdmo_obscura_result[1][3][1] == "=$=", "ZDMO =$= must associate to the right")
+
 # Missing delimiters and trailing input must be rejected with source coordinates.
 make missing_close := parse_expression([
     ["(", "(", 3, 1], ["NUMBER", "1", 3, 2], ["EOF", "", 3, 3]
