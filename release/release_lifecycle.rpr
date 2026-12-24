@@ -229,6 +229,9 @@ craft release_deprecation_validate(record) {
     when not (warned[0] > introduced[0] or (warned[0] == introduced[0] and warned[1] > introduced[1])) {
         yield false
     }
+    when not (removed[0] > warned[0] or (removed[0] == warned[0] and removed[1] > warned[1])) {
+        yield false
+    }
     yield true
 }
 
