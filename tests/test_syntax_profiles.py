@@ -42,8 +42,8 @@ class SyntaxProfileTests(unittest.TestCase):
         self.assertEqual(resolve_syntax_profile(filename="main.most-uk").default_locale, "uk")
         self.assertEqual(resolve_syntax_profile(filename="main.ka").profile_id, "ka")
         self.assertEqual(resolve_syntax_profile(filename="main.ka").default_locale, "uk")
-        self.assertTrue(resolve_syntax_profile(filename="main.ka").unicode_identifiers)
-        self.assertFalse(resolve_syntax_profile(filename="main.rpr").unicode_identifiers)
+        self.assertTrue(profiles["ka"].unicode_identifiers)
+        self.assertFalse(profiles["reaper"].unicode_identifiers)
 
     def test_explicit_profile_overrides_extension_without_content_guessing(self) -> None:
         profile = resolve_syntax_profile("most-uk", "ordinary.rpr")
@@ -106,33 +106,18 @@ class SyntaxProfileTests(unittest.TestCase):
         self.assertEqual(tokens[1].kind, "IDENT")
         self.assertEqual(tokens[1].value, "сума")
 
-    def test_ka_pattern_matching_aliases_run_in_both_engines(self) -> None:
-        source = (
-            "нехай стан := істина\n"
-            "вибір стан {\n"
-            "    випадок істина за_умови стан { вивести \"так\" }\n"
-            "    випадок хиба { вивести \"ні\" }\n"
-            "}\n"
+        unicode_tokens = tokenize(
+            "нехай змінна_тест := 1\n"
+            "нехай функція_ґ := 2\n"
+            "нехай лічильник := 3",
+            "unicode.ka",
         )
-        with tempfile.TemporaryDirectory() as directory:
-            entry = Path(directory) / "match.ka"
-            for engine in ("treewalk", "vm"):
-                output: list[str] = []
-                Interpreter(output=output.append).run(source, str(entry), engine=engine)
-                self.assertEqual(output, ["так"], engine)
-        checked = check_source(source, "match.ka")
-        self.assertTrue(checked.ok, [item.message for item in checked.diagnostics])
-
-    def test_ka_recovery_aliases_execute_in_both_engines(self) -> None:
-        source = (
-            "спробувати { кинути \"boom\" }\n"
-            "обробити failure { вивести \"caught\" }\n"
-            "нарешті { вивести \"done\" }\n"
+        identifiers = [
+            token.value for token in unicode_tokens if token.kind == "IDENT"
+        ]
+        self.assertEqual(
+            identifiers, ["змінна_тест", "функція_ґ", "лічильник"]
         )
-        for engine in ("treewalk", "vm"):
-            output: list[str] = []
-            Interpreter(output=output.append).run(source, "recover.ka", engine=engine)
-            self.assertEqual(output, ["caught", "done"], engine)
 
     def test_classic_frontend_can_import_a_russian_most_module(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -235,6 +220,38 @@ class SyntaxProfileTests(unittest.TestCase):
                 "test-collision", "1", (".most",), {"let": "make"},
                 "Must not take ownership of an existing extension.",
             ))
+
+
+
+    def test_ka_pattern_matching_aliases_run_in_both_engines(self) -> None:
+        source = (
+            "нехай стан := істина\n"
+            "вибір стан {\n"
+            "    випадок істина за_умови стан { вивести \"так\" }\n"
+            "    випадок хиба { вивести \"ні\" }\n"
+            "}\n"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            entry = Path(directory) / "match.ka"
+            for engine in ("treewalk", "vm"):
+                output: list[str] = []
+                Interpreter(output=output.append).run(source, str(entry), engine=engine)
+                self.assertEqual(output, ["так"], engine)
+        checked = check_source(source, "match.ka")
+        self.assertTrue(checked.ok, [item.message for item in checked.diagnostics])
+
+
+
+    def test_ka_recovery_aliases_execute_in_both_engines(self) -> None:
+        source = (
+            "спробувати { кинути \"boom\" }\n"
+            "обробити failure { вивести \"caught\" }\n"
+            "нарешті { вивести \"done\" }\n"
+        )
+        for engine in ("treewalk", "vm"):
+            output: list[str] = []
+            Interpreter(output=output.append).run(source, "recover.ka", engine=engine)
+            self.assertEqual(output, ["caught", "done"], engine)
 
 
 if __name__ == "__main__":
