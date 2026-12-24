@@ -5,7 +5,7 @@
 export make REAPER_WEB_BACKEND_SCHEMA := "reaper.web-backend/v1"
 export make REAPER_WEB_BACKEND_VERSION := 1
 export make REAPER_WEB_BACKEND_ROUTE_COUNT := 6
-export make REAPER_WEB_BACKEND_FEATURE_COUNT := 19
+export make REAPER_WEB_BACKEND_FEATURE_COUNT := 23
 export make REAPER_WEB_BACKEND_NETWORK_BIND_POLICY := "numeric_loopback_only"
 export make REAPER_WEB_BACKEND_PUBLIC_LISTENER := false
 export make REAPER_WEB_BACKEND_EXECUTION_ENABLED_BY_DEFAULT := false
@@ -50,7 +50,11 @@ export craft backend_web_feature_catalog() {
         ["RPR-WEB-016", "observability.metrics", "compatibility", "reaper", "python-compatibility", "Bounded counters and rolling latency samples."],
         ["RPR-WEB-017", "api.openapi", "reaper_contract", "reaper", "reaper", "OpenAPI 3.1 description of the existing local API."],
         ["RPR-WEB-018", "files.safe_upload", "specified", "reaper", "platform-host", "Bounded upload, path admission and staged file writes."],
-        ["RPR-WEB-019", "deployment.local_profile", "reaper_contract", "reaper", "reaper", "Loopback-only local profile and explicit startup policy."]
+        ["RPR-WEB-019", "deployment.local_profile", "reaper_contract", "reaper", "reaper", "Loopback-only local profile and explicit startup policy."],
+        ["RPR-WEB-020", "http.request_head", "native_c17", "reaper", "reaper", "Bounded HTTP/1.1 header parsing with duplicate framing and body-budget rejection."],
+        ["RPR-WEB-021", "http.application_runtime", "compatibility", "reaper", "python-compatibility", "Runs trusted Reaper .rpr applications with bounded reference-runtime execution."],
+        ["RPR-WEB-022", "http.route_dispatch", "compatibility", "reaper", "python-compatibility", "Matches method and parameterized paths and builds typed request/response envelopes."],
+        ["RPR-WEB-023", "http.template_renderer", "compatibility", "reaper", "python-compatibility", "Renders confined UTF-8 templates with escaped placeholder substitution."]
     ]
 }
 
@@ -186,4 +190,7 @@ assert(not REAPER_WEB_BACKEND_EXECUTION_ENABLED_BY_DEFAULT, "source execution re
 assert(backend_web_route_find("/healthz")[3] == "none", "liveness must remain unauthenticated")
 assert(backend_web_route_find("/v1/run")[4] == "backend.execute", "runtime execution requires explicit authority")
 assert(backend_web_feature_find("http.transport")[2] == "compatibility", "the current transport remains a compatibility implementation")
+assert(backend_web_feature_find("http.request_head")[2] == "native_c17", "bounded HTTP header parsing is a native C17 feature")
+assert(backend_web_feature_find("http.application_runtime")[2] == "compatibility", "trusted .rpr handler execution remains reference-hosted")
+assert(backend_web_feature_find("http.template_renderer")[2] == "compatibility", "template rendering is a bounded compatibility-host feature")
 emit "REAPER_WEB_BACKEND_V1:PASS"

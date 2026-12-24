@@ -75,6 +75,86 @@ if(MSVC)
 else()
     target_compile_options(reaper_http_request PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
+
+# Native Reaper Web Runtime. SQLite is an optional build dependency for the wider
+# repository; when present, this enables a Python-free C17 HTTP host and native app ABI.
+option(REAPER_ENABLE_SQLITE "Build the native SQLite database and Reaper Web Runtime" ON)
+if(REAPER_ENABLE_SQLITE)
+    find_package(SQLite3 QUIET)
+    if(SQLite3_FOUND)
+        find_package(Threads REQUIRED)
+
+        add_library(reaper_std_database STATIC src/database.c)
+        target_include_directories(reaper_std_database PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+        target_link_libraries(reaper_std_database PUBLIC SQLite::SQLite3)
+        set_target_properties(reaper_std_database PROPERTIES POSITION_INDEPENDENT_CODE ON)
+        if(MSVC)
+            target_compile_options(reaper_std_database PRIVATE /W4)
+        else()
+            target_compile_options(reaper_std_database PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+        endif()
+
+        add_library(reaper_web_native SHARED src/web_native.c)
+        target_include_directories(reaper_web_native PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+        target_link_libraries(reaper_web_native PUBLIC reaper_http_request reaper_std_database Threads::Threads)
+        set_target_properties(reaper_web_native PROPERTIES
+            POSITION_INDEPENDENT_CODE ON
+            VERSION 1.0.0
+            SOVERSION 1
+            WINDOWS_EXPORT_ALL_SYMBOLS ON
+        )
+        if(WIN32)
+            target_link_libraries(reaper_web_native PUBLIC ws2_32 bcrypt)
+        endif()
+        if(MSVC)
+            target_compile_options(reaper_web_native PRIVATE /W4)
+        else()
+            target_compile_options(reaper_web_native PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+        endif()
+
+        add_executable(reaper-web-native src/web_native_cli.c)
+        target_link_libraries(reaper-web-native PRIVATE reaper_web_native ${CMAKE_DL_LIBS})
+        if(MSVC)
+            target_compile_options(reaper-web-native PRIVATE /W4)
+        else()
+            target_compile_options(reaper-web-native PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+        endif()
+
+        add_library(reaper-web-native-example MODULE examples/native_web_app.c)
+        target_link_libraries(reaper-web-native-example PRIVATE reaper_web_native)
+        set_target_properties(reaper-web-native-example PROPERTIES
+            PREFIX ""
+            OUTPUT_NAME "reaper-web-example"
+        )
+
+        install(TARGETS reaper_std_database ARCHIVE DESTINATION lib COMPONENT reaper-web)
+        install(TARGETS reaper_web_native
+            LIBRARY DESTINATION lib
+            RUNTIME DESTINATION bin
+            ARCHIVE DESTINATION lib
+            COMPONENT reaper-web
+        )
+        install(TARGETS reaper-web-native RUNTIME DESTINATION bin COMPONENT reaper-web)
+        install(TARGETS reaper-web-native-example
+            LIBRARY DESTINATION lib/reaper/web
+            RUNTIME DESTINATION lib/reaper/web
+            COMPONENT reaper-web
+        )
+        install(FILES include/reaper/database.h include/reaper/web_native.h DESTINATION include/reaper COMPONENT reaper-web)
+
+        if(UNIX AND NOT APPLE)
+            set_target_properties(reaper-web-native PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
+            set_target_properties(reaper_web_native PROPERTIES INSTALL_RPATH "$ORIGIN")
+            set_target_properties(reaper-web-native-example PROPERTIES INSTALL_RPATH "$ORIGIN/../..")
+        elseif(APPLE)
+            set_target_properties(reaper-web-native PROPERTIES INSTALL_RPATH "@loader_path/../lib")
+            set_target_properties(reaper_web_native PROPERTIES INSTALL_RPATH "@loader_path")
+            set_target_properties(reaper-web-native-example PROPERTIES INSTALL_RPATH "@loader_path/../..")
+        endif()
+    else()
+        message(WARNING "SQLite3 development files were not found; native database and web-runtime targets are disabled.")
+    endif()
+endif()
 target_include_directories(reaper_ui_extent PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(UNIX)
     target_link_libraries(reaper_ui_extent PUBLIC m)
@@ -1206,6 +1286,23 @@ if(REAPER_BUILD_TESTS)
     target_link_libraries(reaper-web-frontend-tests PRIVATE reaper_web_frontend)
     reaper_enable_native_test_assertions(reaper-web-frontend-tests)
     add_test(NAME native-web-frontend-event-queue COMMAND reaper-web-frontend-tests)
+
+    add_executable(reaper-http-request-tests tests/test_http_request.c)
+    target_link_libraries(reaper-http-request-tests PRIVATE reaper_http_request)
+    reaper_enable_native_test_assertions(reaper-http-request-tests)
+    add_test(NAME native-http-request-line-and-head COMMAND reaper-http-request-tests)
+
+    if(TARGET reaper_std_database)
+        add_executable(reaper-database-tests tests/test_database.c)
+        target_link_libraries(reaper-database-tests PRIVATE reaper_std_database)
+        reaper_enable_native_test_assertions(reaper-database-tests)
+        add_test(NAME native-database COMMAND reaper-database-tests)
+
+        add_executable(reaper-web-native-tests tests/test_web_native.c)
+        target_link_libraries(reaper-web-native-tests PRIVATE reaper_web_native Threads::Threads)
+        reaper_enable_native_test_assertions(reaper-web-native-tests)
+        add_test(NAME native-web-runtime-sessions-and-sockets COMMAND reaper-web-native-tests)
+    endif()
 endif()
 
 if(REAPER_BUILD_TESTS)

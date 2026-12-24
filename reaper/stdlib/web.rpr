@@ -1,0 +1,44 @@
+# Reaper Web Standard Library v1.
+# Host services are injected by the Reaper Web Runtime, never by application code.
+
+export make REAPER_WEB_RESPONSE_SCHEMA := "reaper.web.response/v1"
+
+export craft response(status, headers, body) {
+    yield [REAPER_WEB_RESPONSE_SCHEMA, status, headers, body]
+}
+
+export craft html(body, status) {
+    yield response(status, [["content-type", "text/html; charset=utf-8"]], body)
+}
+
+export craft text(body, status) {
+    yield response(status, [["content-type", "text/plain; charset=utf-8"]], body)
+}
+
+export craft json(value, status) {
+    yield response(
+        status,
+        [["content-type", "application/json; charset=utf-8"]],
+        __reaper_web_json_encode(value)
+    )
+}
+
+export craft redirect(location, status) {
+    yield response(status, [["location", location], ["content-type", "text/plain; charset=utf-8"]], "")
+}
+
+export craft view(template_name, values, status) {
+    yield response(
+        status,
+        [["content-type", "text/html; charset=utf-8"]],
+        __reaper_web_render_template(template_name, values)
+    )
+}
+
+export craft escape(value) {
+    yield __reaper_web_escape_html(value)
+}
+
+export craft no_content() {
+    yield response(204, [], "")
+}
