@@ -110,8 +110,8 @@ class SyntaxProfileTests(unittest.TestCase):
         source = (
             "нехай стан := істина\n"
             "вибір стан {\n"
-            "    case істина { вивести \"так\" }\n"
-            "    case хиба { вивести \"ні\" }\n"
+            "    випадок істина за_умови стан { вивести \"так\" }\n"
+            "    випадок хиба { вивести \"ні\" }\n"
             "}\n"
         )
         with tempfile.TemporaryDirectory() as directory:
@@ -122,6 +122,17 @@ class SyntaxProfileTests(unittest.TestCase):
                 self.assertEqual(output, ["так"], engine)
         checked = check_source(source, "match.ka")
         self.assertTrue(checked.ok, [item.message for item in checked.diagnostics])
+
+    def test_ka_recovery_aliases_execute_in_both_engines(self) -> None:
+        source = (
+            "спробувати { кинути \"boom\" }\n"
+            "обробити failure { вивести \"caught\" }\n"
+            "нарешті { вивести \"done\" }\n"
+        )
+        for engine in ("treewalk", "vm"):
+            output: list[str] = []
+            Interpreter(output=output.append).run(source, "recover.ka", engine=engine)
+            self.assertEqual(output, ["caught", "done"], engine)
 
     def test_classic_frontend_can_import_a_russian_most_module(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -163,8 +174,8 @@ class SyntaxProfileTests(unittest.TestCase):
         self.assertEqual(registry["schema"], "ka-keyword-aliases/v1")
         aliases = {item["source"]: item["canonical"] for item in registry["aliases"]}
         self.assertEqual(aliases, KA_KEYWORD_ALIASES)
-        self.assertEqual(len(aliases), 102)
-        self.assertEqual(sum(item["support"] == "runtime" for item in registry["aliases"]), 39)
+        self.assertEqual(len(aliases), 108)
+        self.assertEqual(sum(item["support"] == "runtime" for item in registry["aliases"]), 45)
         self.assertEqual(sum(item["support"] == "lexical_reserved" for item in registry["aliases"]), 63)
     def test_ka_vscode_language_registration_matches_profile(self) -> None:
         root = Path(__file__).resolve().parents[1]
