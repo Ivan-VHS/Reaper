@@ -1,0 +1,91 @@
+# Executable contract tests for Reaper release lifecycle policy.
+import "./release_lifecycle.rpr" as release
+
+assert(size(release["release_stage_order"]()) == 5, "release stage order must contain five stages")
+assert(release["release_stage_contract"]("ALPHA")[0] == "OK", "ALPHA contract missing")
+assert(release["release_stage_contract"]("UNKNOWN")[0] == "ERR", "unknown stage was accepted")
+
+make alpha_gates := [
+    ["frontend_green", "PASS", "ctest:native-frontend-golden"],
+    ["shared_diagnostics", "PASS", "diagnostics:canonical-client-contract"],
+    ["warnings_clean", "PASS", "compiler:wall-wextra-werror"]
+]
+assert(release["release_admission"]("ALPHA", [0, 4, 0], alpha_gates, 0, 0)[0] == "OK", "valid ALPHA admission rejected")
+assert(release["release_gates_validate"]("ALPHA", [["frontend_green", "PASS", "ctest"]])[0] == "ERR", "missing ALPHA gates were accepted")
+assert(release["release_gates_validate"]("ALPHA", [
+    ["frontend_green", "PASS", "ctest"],
+    ["frontend_green", "PASS", "ctest"]
+])[0] == "ERR", "duplicate gate was accepted")
+assert(release["release_gates_validate"]("ALPHA", [
+    ["frontend_green", "PASS", "ctest"],
+    ["shared_diagnostics", "SKIP", "not-run"],
+    ["warnings_clean", "PASS", "compiler"]
+])[0] == "ERR", "skipped gate was accepted")
+assert(release["release_admission"]("ALPHA", [1, 0, 0], alpha_gates, 0, 0)[0] == "ERR", "GA version was accepted for ALPHA")
+
+make beta_gates := [
+    ["mir_ssa_lowering", "PASS", "ci:mir-conformance"],
+    ["dabi64_ffi_contract", "PASS", "ci:dabi64-ffi"],
+    ["sanitizers_clean", "PASS", "ci:asan-ubsan"],
+    ["target_matrix", "PASS", "ci:target-matrix"],
+    ["pytyliki_smoke", "PASS", "ci:pytyliki-adapter"],
+    ["kaskad_smoke", "PASS", "ci:kaskad-adapter"],
+    ["dak_smoke", "PASS", "ci:dak-adapter"],
+    ["ventusample_smoke", "PASS", "ci:ventusample-adapter"]
+]
+assert(release["release_admission"]("BETA", [0, 5, 0], beta_gates, 0, 0)[0] == "OK", "valid BETA admission rejected")
+
+make rc_gates := [
+    ["stdlib_v1", "PASS", "stdlib:manifest-v1"],
+    ["cli_smoke", "PASS", "cli:help-check-run"],
+    ["lsp_smoke", "PASS", "lsp:stdio-smoke"],
+    ["no_p0_p1", "PASS", "triage:zero-open-p0-p1"],
+    ["reproducible_artifacts", "PASS", "build:double-build-hash-match"]
+]
+assert(release["release_admission"]("RC", [1, 0, 0], rc_gates, 0, 0)[0] == "OK", "valid RC admission rejected")
+assert(release["release_admission"]("RC", [1, 0, 0], rc_gates, 1, 0)[0] == "ERR", "RC with open P0 incident was admitted")
+
+make ga_gates := [
+    ["rc_cycle_passed", "PASS", "release:rc-qualification"],
+    ["docs_synchronized", "PASS", "docs:spec-grammar-migration"],
+    ["signed_binaries", "PASS", "attestation:publisher-signature"],
+    ["sbom", "PASS", "sbom:cyclonedx"],
+    ["sha256sums", "PASS", "sha256:all-assets"],
+    ["migration_notes", "PASS", "docs:migration-v1"]
+]
+assert(release["release_admission"]("GA", [1, 0, 0], ga_gates, 0, 0)[0] == "OK", "valid GA admission rejected")
+
+assert(release["release_semver_transition_valid"]([1, 2, 3], [2, 0, 0], "BREAKING"), "MAJOR transition rejected")
+assert(release["release_semver_transition_valid"]([1, 2, 3], [1, 3, 0], "FEATURE"), "MINOR transition rejected")
+assert(release["release_semver_transition_valid"]([1, 2, 3], [1, 2, 4], "FIX"), "PATCH transition rejected")
+assert(not release["release_semver_transition_valid"]([1, 2, 3], [1, 2, 4], "BREAKING"), "PATCH was classified as MAJOR")
+assert(not release["release_semver_transition_valid"]([1, 2, 3], [1, 3, 1], "FEATURE"), "MINOR transition must reset PATCH")
+assert(not release["release_semver_transition_valid"]([1, 2, 3], [1, 2, 2], "FIX"), "version downgrade was accepted")
+
+make backport := [
+    "RPR-INC-1042",
+    [1, 2, 4],
+    [1, 1, 9],
+    "tests/release/regression_1042.rpr",
+    true,
+    "abcdef0123456789"
+]
+assert(release["release_lts_backport_validate"](backport), "valid LTS backport rejected")
+assert(not release["release_lts_backport_validate"]([
+    "RPR-INC-1043", [1, 2, 4], [1, 1, 9], "", false, "abc"
+]), "incomplete LTS backport accepted")
+
+assert(release["release_deprecation_validate"]([[1, 0, 0], [1, 1, 0], [2, 0, 0]]), "valid deprecation cycle rejected")
+assert(not release["release_deprecation_validate"]([[1, 0, 0], [1, 0, 1], [1, 0, 2]]), "patch-only warning cycle was accepted")
+assert(not release["release_deprecation_validate"]([[1, 0, 0], [1, 1, 0], [1, 1, 0]]), "removal in warning release was accepted")
+
+assert(release["release_crash_intake_validate"]([true, "local", true, "reproducers/incident-1042.rpr"]), "valid local crash intake rejected")
+assert(not release["release_crash_intake_validate"]([false, "local", true, "incident.rpr"]), "crash intake without consent was accepted")
+assert(not release["release_crash_intake_validate"]([true, "remote", true, "incident.rpr"]), "remote crash upload was accepted")
+assert(not release["release_crash_intake_validate"]([true, "local", false, "incident.rpr"]), "unredacted crash intake was accepted")
+
+assert(release["release_incident_classify"]("compiler_ice")[1] == "HOTFIX", "compiler ICE not classified as hotfix")
+assert(release["release_incident_classify"]("abi_regression")[1] == "HOTFIX", "ABI regression not classified as hotfix")
+assert(size(release["release_integration_contracts"]()) == 5, "integration contract registry shape changed")
+
+emit "REAPER_RELEASE_LIFECYCLE_V1:PASS"
