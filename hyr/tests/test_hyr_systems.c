@@ -215,9 +215,10 @@ static void test_animation_clock(void)
             frames, events, 3u, 1u, (uint8_t)HYR_ANIM_PING_PONG, 0u
         };
         assert(hyr_anim_player_init(&ping_pong, &player) == HYR_ANIM_OK);
-        assert(hyr_anim_advance(&ping_pong, &player, 4u, output, 4u, &count) == HYR_ANIM_OK);
+        assert(hyr_anim_advance(&ping_pong, &player, 3u, output, 4u, &count) == HYR_ANIM_OK);
         assert(player.frame_index == 1u);
         assert(player.direction == -1);
+        assert(count == 3u);
     }
 
     assert(hyr_anim_advance(&once, &player, HYR_ANIM_MAX_ADVANCE_TICKS + 1u,
