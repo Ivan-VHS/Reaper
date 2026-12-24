@@ -424,7 +424,7 @@
     "contextual_tags": {
       "meta_prefix": "::#identifier",
       "domain_prefix": "::domain",
-      "position": "statement start after indentation",
+      "position": "::#identifier anywhere before comment processing; ::domain only at statement start after indentation",
       "semantics": "Lexical tags only; parser rejects them until a directive production is registered."
     },
     "reserved_compound_operators": [
