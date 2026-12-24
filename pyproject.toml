@@ -26,6 +26,7 @@ classifiers = [
 [project.scripts]
 reaper-compatibility = "reaper.compatibility:main"
 reaper = "reaper.cli:main"
+reaper-evolve-agent = "reaper.evolution_agent:main"
 reaper-os = "reaper.os_toolchain:main"
 reaper-lsp = "reaper.lsp:serve"
 reaper-dap = "reaper.dap:serve"
@@ -60,6 +61,7 @@ packages = ["reaper", "reaper.apps", "reaper.kora", "reaper.harvest_bundle", "ko
     "selfhost/typed_ast_core.rpr",
     "selfhost/ir_core.rpr",
     "selfhost/optimizer_core.rpr",
+    "selfhost/reaper_evolution_agent.rpr",
 ]
 "share/reaper/src" = ["src/compiler_runtime.c"]
 "share/reaper/include/reaper" = ["include/reaper/compiler_runtime.h"]

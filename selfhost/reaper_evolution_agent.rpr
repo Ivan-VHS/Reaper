@@ -1,0 +1,75 @@
+# Reaper-native validation contract for task-driven source evolution.
+# The host performs path, hash, type and transaction checks; this module owns
+# the stable Reaper-level proposal shape and its self-conformance fixture.
+
+craft evolution_agent_change_valid(change) {
+    when kind(change) != "list" or size(change) != 3 {
+        yield false
+    }
+    when kind(change[0]) != "text" or size(change[0]) == 0 {
+        yield false
+    }
+    when kind(change[1]) != "text" or size(change[1]) != 64 {
+        yield false
+    }
+    when kind(change[2]) != "text" {
+        yield false
+    }
+    yield true
+}
+
+craft evolution_agent_proposal_valid(proposal) {
+    when kind(proposal) != "list" or size(proposal) != 5 {
+        yield false
+    }
+    when proposal[0] != "reaper.rpr-evolution-proposal.v1" {
+        yield false
+    }
+    when kind(proposal[1]) != "text" or size(proposal[1]) < 3 or size(proposal[1]) > 96 {
+        yield false
+    }
+    when kind(proposal[2]) != "text" or size(proposal[2]) < 12 or size(proposal[2]) > 1024 {
+        yield false
+    }
+    when kind(proposal[3]) != "list" or size(proposal[3]) < 1 or size(proposal[3]) > 32 {
+        yield false
+    }
+    when kind(proposal[4]) != "list" or size(proposal[4]) > 64 {
+        yield false
+    }
+
+    each change in proposal[3] {
+        when not evolution_agent_change_valid(change) {
+            yield false
+        }
+    }
+    each check_path in proposal[4] {
+        when kind(check_path) != "text" or size(check_path) == 0 {
+            yield false
+        }
+    }
+    yield true
+}
+
+craft self_test() {
+    make valid_change := [
+        "selfhost/example.rpr",
+        "0000000000000000000000000000000000000000000000000000000000000000",
+        "emit 42"
+    ]
+    make valid_proposal := [
+        "reaper.rpr-evolution-proposal.v1",
+        "sample-change",
+        "A valid proposal for a Reaper source file.",
+        [valid_change],
+        []
+    ]
+    assert(evolution_agent_change_valid(valid_change), "change contract rejected valid input")
+    assert(evolution_agent_proposal_valid(valid_proposal), "proposal contract rejected valid input")
+    assert(not evolution_agent_proposal_valid(["wrong-schema"]), "proposal contract accepted malformed input")
+    yield true
+}
+
+export evolution_agent_change_valid
+export evolution_agent_proposal_valid
+export self_test

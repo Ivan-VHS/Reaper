@@ -1,0 +1,74 @@
+# A small, deterministic Reaper-native evolution task.
+# It removes spaces/tabs immediately before line endings or end-of-file.
+# It never creates files and preserves every other source character.
+
+craft rpr_strip_trailing_whitespace(source) {
+    vary output := ""
+    vary pending := ""
+    vary index := 0
+
+    loop while index < size(source) {
+        make character := source[index]
+        when character == " " or character == "\t" {
+            change pending := pending ++ character
+        } otherwise {
+            when character == "\n" or character == "\r" {
+                change pending := ""
+                change output := output ++ character
+            } otherwise {
+                change output := output ++ pending ++ character
+                change pending := ""
+            }
+        }
+        change index := index + 1
+    }
+
+    # Pending spaces at EOF are deliberately discarded.
+    yield output
+}
+
+craft self_test() {
+    assert(
+        rpr_strip_trailing_whitespace("first  \nsecond\t\n") == "first\nsecond\n",
+        "trailing spaces and tabs must be removed without changing line endings"
+    )
+    assert(
+        rpr_strip_trailing_whitespace("plain\ntext") == "plain\ntext",
+        "already clean source must remain byte-for-byte stable"
+    )
+    assert(
+        rpr_strip_trailing_whitespace("tail   ") == "tail",
+        "trailing spaces at end-of-file must be removed"
+    )
+    yield true
+}
+
+craft evolve(context) {
+    vary changes := []
+
+    each source_file in context["files"] {
+        when context["target"] == "" or source_file["path"] == context["target"] {
+            make original := source_file["source"]
+            make improved := rpr_strip_trailing_whitespace(original)
+            when improved != original and size(changes) < 32 {
+                change changes := push(changes, [
+                    source_file["path"],
+                    source_file["sha256"],
+                    improved
+                ])
+            }
+        }
+    }
+
+    when size(changes) == 0 {
+        yield nothing
+    }
+
+    yield [
+        "reaper.rpr-evolution-proposal.v1",
+        "normalize-rpr-trailing-whitespace",
+        "Remove trailing spaces and tabs from selected Reaper source files.",
+        changes,
+        []
+    ]
+}
