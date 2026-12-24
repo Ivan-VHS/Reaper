@@ -23,7 +23,8 @@ on:
       - ".github/auto-merge-omega-policy.v1.json"
       - ".github/workflows/merge-conveyor.yml"
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -74,6 +75,8 @@ jobs:
             .merge_method == "squash" and
             (.require_human_approval | type == "boolean") and
             (.require_copilot_approval | type == "boolean") and
+            (.require_policy_approval | type == "boolean") and
+            (.require_human_approval or .require_copilot_approval or .require_policy_approval) and
             .require_current_head_approval == true and
             .require_resolved_review_threads == true and
             ((.require_branch_protection // false) | type == "boolean") and
