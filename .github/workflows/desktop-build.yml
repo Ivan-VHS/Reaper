@@ -252,15 +252,16 @@ jobs:
         run: |
           mkdir -p package
           cp dist/Reaper-Studio README.md LICENSE package/
-          tar -czf Reaper-Studio-linux-x86_64.tar.gz -C package .
+          python scripts/ivhs_release.py package --source-dir package --output-dir dist/release-assets --product-id reaper-studio --name "Reaper Studio" --version "$GITHUB_REF_NAME" --platform linux-x64 --repository Ivan-VHS/Reaper --source-ref "$GITHUB_REF" --commit "$GITHUB_SHA" --entrypoint Reaper-Studio
+          cp dist/release-assets/ivhs-reaper-studio-linux-x64.zip Reaper-Studio-linux-x86_64.zip
       - name: Attest Linux application archive
         uses: actions/attest@v4
         with:
-          subject-path: Reaper-Studio-linux-x86_64.tar.gz
+          subject-path: Reaper-Studio-linux-x86_64.zip
       - uses: actions/upload-artifact@v7
         with:
           name: Reaper-Studio-linux-x86_64
-          path: Reaper-Studio-linux-x86_64.tar.gz
+          path: Reaper-Studio-linux-x86_64.zip
           if-no-files-found: error
           retention-days: 90
 
