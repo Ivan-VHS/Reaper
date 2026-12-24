@@ -160,8 +160,8 @@ static void test_collision_contacts(void)
         assert(hyr_aabb3_validate(&invalid) == HYR_COLLISION_INVALID);
     }
     {
-        const HyrAabb3 huge_left = {{INT32_MIN, 0, 0}, {INT32_MAX, Q16, Q16}};
-        const HyrAabb3 huge_right = {{INT32_MIN, 0, 0}, {INT32_MAX, Q16, Q16}};
+        const HyrAabb3 huge_left = {{INT32_MIN, INT32_MIN, INT32_MIN}, {INT32_MAX, INT32_MAX, INT32_MAX}};
+        const HyrAabb3 huge_right = {{INT32_MIN, INT32_MIN, INT32_MIN}, {INT32_MAX, INT32_MAX, INT32_MAX}};
         assert(hyr_aabb3_contact(&huge_left, &huge_right, &contact)
             == HYR_COLLISION_OVERFLOW);
     }
