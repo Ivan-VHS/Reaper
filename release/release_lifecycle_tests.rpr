@@ -1,4 +1,5 @@
 # Executable contract tests for Reaper release lifecycle policy.
+# Evidence references below are fixtures for rule validation, not release attestations.
 import "release_lifecycle.rpr" as release
 
 assert(size(release["release_stage_order"]()) == 5, "release stage order must contain five stages")
@@ -48,7 +49,7 @@ assert(release["release_admission"]("RC", [1, 0, 0], rc_gates, 1, 0)[0] == "ERR"
 make ga_gates := [
     ["rc_cycle_passed", "PASS", "release:rc-qualification"],
     ["docs_synchronized", "PASS", "docs:spec-grammar-migration"],
-    ["signed_binaries", "PASS", "attestation:publisher-signature"],
+    ["signed_binaries", "PASS", "signing:publisher-key-authenticode-apple"],
     ["sbom", "PASS", "sbom:cyclonedx"],
     ["sha256sums", "PASS", "sha256:all-assets"],
     ["migration_notes", "PASS", "docs:migration-v1"]
