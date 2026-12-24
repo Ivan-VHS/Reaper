@@ -23,8 +23,8 @@ class MostRussianNativeProfileTests(unittest.TestCase):
         manifest = json.loads((ROOT / "language" / "ka_keyword_aliases.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["schema"], "ka-keyword-aliases/v1")
         aliases = manifest["aliases"]
-        self.assertEqual(len(aliases), 102)
-        self.assertEqual(sum(item["support"] == "runtime" for item in aliases), 39)
+        self.assertEqual(len(aliases), 108)
+        self.assertEqual(sum(item["support"] == "runtime" for item in aliases), 45)
         self.assertEqual(sum(item["support"] == "lexical_reserved" for item in aliases), 63)
         from reaper.syntax_profiles import KA_KEYWORD_ALIASES
         self.assertEqual(KA_KEYWORD_ALIASES, {item["source"]: item["canonical"] for item in aliases})
