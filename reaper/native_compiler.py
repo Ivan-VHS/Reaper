@@ -944,6 +944,17 @@ rpr_cleanup:
             argument_type = self._native_ir_values[operands[0]].result_type
             if argument_type == NativeType.I64:
                 runtime_call_id = "string.from_i64"
+        elif node.kind == "call" and symbol in {"contains", "starts_with", "ends_with"} and operands:
+            argument_types = tuple(
+                self._native_ir_values[operand].result_type
+                for operand in operands
+            )
+            if argument_types == (NativeType.STRING, NativeType.STRING):
+                runtime_call_id = {
+                    "contains": "string.contains",
+                    "starts_with": "string.starts_with",
+                    "ends_with": "string.ends_with",
+                }[symbol]
         elif node.kind == "call" and symbol == "len" and operands:
             argument_type = self._native_ir_values[operands[0]].result_type.value
             runtime_call_id = {
@@ -1253,6 +1264,24 @@ rpr_cleanup:
                 if value_type == _I64:
                     return f"rpr_string_from_i64((int64_t)({value}))", _STRING
                 self._fail(node, "native text() supports string, bool, and i64 values")
+
+            if function_name in {"contains", "starts_with", "ends_with"}:
+                if len(arguments) != 2:
+                    self._fail(node, f"{function_name}() expects two text arguments")
+                value, value_type = self._compile_expression(arguments[0], scope)
+                probe, probe_type = self._compile_expression(arguments[1], scope)
+                if value_type != _STRING or probe_type != _STRING:
+                    self._fail(
+                        node,
+                        f"{function_name}() in native AOT currently accepts text and text; "
+                        "collection membership remains a separate runtime operation",
+                    )
+                helper = {
+                    "contains": "rpr_string_contains",
+                    "starts_with": "rpr_string_starts_with",
+                    "ends_with": "rpr_string_ends_with",
+                }[function_name]
+                return f"{helper}({value}, {probe})", _BOOL
 
             if function_name == "len":
                 if len(arguments) != 1:
