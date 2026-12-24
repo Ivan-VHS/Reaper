@@ -843,7 +843,7 @@ class Parser:
             if token.kind in {"TRUE", "FALSE"}:
                 return Node("literal", token, value=token.kind == "TRUE")
 
-            return Node("unary", token, value=token.kind, children=[self._expression(9)])
+            return Node("unary", token, value=token.kind, children=[self._expression(11)])
 
         if self._match("NOTHING"):
             token = self._previous()
