@@ -43,9 +43,10 @@
       "id": "token-catalog",
       "target": "reaper_token_catalog",
       "source": "src/token_catalog.c",
-      "test": "tests/test_token_catalog.c is aggregate-linked because it also invokes reaper_lex",
+      "test": "tests/test_token_catalog.c",
       "status": "extracted",
-      "depends_on": []
+      "depends_on": [],
+      "test_note": "Aggregate-linked because the test also invokes reaper_lex."
     },
     {
       "id": "capability-suite",
