@@ -2,37 +2,14 @@
 
 ## Repository map
 
-> One-screen navigation by functional area. Paths are unchanged; this map groups the existing tree.
+Compact navigation by function; all source paths remain unchanged.
 
-- **Language and runtime:** [reaper/](reaper/) · [src/](src/) · [include/](include/) · [stdlib/](stdlib/) · [language/](language/) · [language-fabric/](language-fabric/) · [selfhost/](selfhost/) · [freestanding/](freestanding/) · [targets/](targets/)
-- **Applications and IDE:** [applications/](applications/) · [studio/](studio/) · [editors/](editors/) · [backend/](backend/) · [frameworks/](frameworks/) · [games/](games/) · [mora/](mora/) · [mobile/](mobile/) · [mini-apps/](mini-apps/)
-- **Domain systems:** [domains/](domains/) · [hyr/](hyr/) · [plague/](plague/) · [kontexa/](kontexa/) · [harvest/](harvest/) · [rivet/](rivet/)
-- **Contracts:** [schemas/](schemas/) · [contracts/](contracts/) · [data/](data/) · [spec/](spec/)
-- **Verification:** [tests/](tests/) · [examples/](examples/) · [conformance/](conformance/)
-- **Docs and design:** [docs/](docs/) · [assets/](assets/) · [design-system/](design-system/) · [site/](site/)
-- **Tooling and CI:** [.github/](.github/) · [cmake/](cmake/) · [scripts/](scripts/) · [tools/](tools/)
-- **Integrations and governance:** [integrations/](integrations/) · [ecosystem/](ecosystem/) · [federation/](federation/) · [polyglot/](polyglot/) · [.architecture/](.architecture/) · [.vhs/](.vhs/) · [governance/](governance/) · [security/](security/) · [policy/](policy/)
-- **Root:** [CMakeLists.txt](CMakeLists.txt) · [Makefile](Makefile) · [main.rpr](main.rpr) · [checks.rpr](checks.rpr) · [LANGUAGE.md](LANGUAGE.md) · [LICENSE](LICENSE)
-> Portfolio map: [Ivan-VHS project portfolio](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_PORTFOLIO_INDEX.md).
-
-> **Product system:** [PRODUCT_SYSTEM.md](PRODUCT_SYSTEM.md)
-
-**Главный центр приложения:** [Control Center](control-center/) · [Карта системы](CONTROL_CENTER.md).
-
-
-![Reaper — Flow Foundry](docs/uiux/hero.svg)
-
-**Visual atlas:** [Identity Profile](docs/visual-atlas/IDENTITY.md) · [Repository Atlas (SVG)](docs/visual-atlas/atlas.svg) · [Tooling Map (SVG)](docs/visual-atlas/TOOLING.svg).
-
-
-**A flow-first language, semantic core and multi-surface compiler toolchain.**
-
-Reaper is a programming language for expressing ordered data transformations, typed contracts and explicit effect boundaries. Source files use the .rpr extension. The Ukrainian KA source profile uses .ka files while sharing canonical language semantics.
-
-[![CI](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml)
-[![Desktop build](https://github.com/Ivan-VHS/Reaper/actions/workflows/desktop-build.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/desktop-build.yml)
-[![CodeQL](https://github.com/Ivan-VHS/Reaper/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/codeql.yml)
-
+- **Language:** [reaper/](reaper/) · [src/](src/) · [include/](include/) · [stdlib/](stdlib/) · [language/](language/) · [language-fabric/](language-fabric/) · [selfhost/](selfhost/)
+- **Products:** [applications/](applications/) · [studio/](studio/) · [editors/](editors/) · [backend/](backend/) · [frameworks/](frameworks/) · [games/](games/)
+- **Domains + contracts:** [domains/](domains/) · [hyr/](hyr/) · [plague/](plague/) · [schemas/](schemas/) · [contracts/](contracts/) · [data/](data/) · [spec/](spec/)
+- **QA:** [tests/](tests/) · [examples/](examples/) · [conformance/](conformance/)
+- **Docs + UI:** [docs/](docs/) · [assets/](assets/) · [design-system/](design-system/) · [site/](site/) · [mora/](mora/)
+- **Tooling + policy:** [.github/](.github/) · [tools/](tools/) · [scripts/](scripts/) · [cmake/](cmake/) · [.architecture/](.architecture/) · [.vhs/](.vhs/)
 ## Desktop application
 
 [**GitHub Releases — no binary package currently published**](https://github.com/Ivan-VHS/Reaper/releases)
