@@ -551,8 +551,9 @@ static int is_pair_operator(const char *source)
     return 0;
 }
 
-int reaper_lex(
+static int reaper_lex_internal(
     const char *source,
+    int expressive_v2,
     ReaperTokenArray *out,
     ReaperLexError *error
 )
@@ -839,6 +840,27 @@ int reaper_lex(
 
         const size_t operator_column = column;
 
+        if (expressive_v2 && cursor[0] == '.' && cursor[1] == '.' &&
+            (cursor[2] == '<' || cursor[2] == '=')) {
+            if (!append_token(
+                    out,
+                    REAPER_TOK_OPERATOR,
+                    cursor,
+                    3u,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + 3u,
+                    line,
+                    operator_column,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + 3u,
+                    &token_limit_exceeded)) {
+                goto out_of_memory;
+            }
+            cursor += 3;
+            column += 3u;
+            continue;
+        }
+
         if (cursor[0] != '\0' &&
             cursor[1] != '\0' &&
             cursor[2] != '\0') {
@@ -982,6 +1004,24 @@ out_of_memory:
         column,
         "out of memory while tokenizing source"
     );
+}
+
+int reaper_lex(
+    const char *source,
+    ReaperTokenArray *out,
+    ReaperLexError *error
+)
+{
+    return reaper_lex_internal(source, 0, out, error);
+}
+
+int reaper_lex_expressive_v2(
+    const char *source,
+    ReaperTokenArray *out,
+    ReaperLexError *error
+)
+{
+    return reaper_lex_internal(source, 1, out, error);
 }
 
 void reaper_tokens_free(ReaperTokenArray *tokens)
