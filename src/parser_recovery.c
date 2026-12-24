@@ -183,7 +183,10 @@ static int parse_segment(
     }
     memcpy(slice_items, &tokens->items[start], count * sizeof *slice_items);
 
-    {
+    if (end < tokens->length &&
+        tokens->items[end].kind == REAPER_TOK_EOF) {
+        slice_items[count] = tokens->items[end];
+    } else {
         const ReaperToken *last = &tokens->items[end - 1U];
         const size_t width = utf8_column_width(last->text);
         size_t eof_column = last->column;
@@ -290,6 +293,13 @@ int reaper_parse_program_recovering(
         set_recovery_error(error,
             "a complete token stream ending in EOF is required");
         return 0;
+    }
+
+    for (size_t index = 0U; index < tokens->length; ++index) {
+        if (tokens->items[index].text == NULL) {
+            set_recovery_error(error, "token text must not be null");
+            return 0;
+        }
     }
 
     if (maximum_diagnostics == 0U) {
