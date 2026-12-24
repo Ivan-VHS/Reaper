@@ -1,5 +1,5 @@
 # Executable contract tests for Reaper release lifecycle policy.
-import "./release_lifecycle.rpr" as release
+import "release_lifecycle.rpr" as release
 
 assert(size(release["release_stage_order"]()) == 5, "release stage order must contain five stages")
 assert(release["release_stage_contract"]("ALPHA")[0] == "OK", "ALPHA contract missing")
@@ -75,9 +75,10 @@ assert(not release["release_lts_backport_validate"]([
     "RPR-INC-1043", [1, 2, 4], [1, 1, 9], "", false, "abc"
 ]), "incomplete LTS backport accepted")
 
-assert(release["release_deprecation_validate"]([[1, 0, 0], [1, 1, 0], [2, 0, 0]]), "valid deprecation cycle rejected")
+assert(release["release_deprecation_validate"]([[1, 0, 0], [1, 1, 0], [1, 2, 0]]), "valid deprecation cycle rejected")
 assert(not release["release_deprecation_validate"]([[1, 0, 0], [1, 0, 1], [1, 0, 2]]), "patch-only warning cycle was accepted")
 assert(not release["release_deprecation_validate"]([[1, 0, 0], [1, 1, 0], [1, 1, 0]]), "removal in warning release was accepted")
+assert(not release["release_deprecation_validate"]([[1, 0, 0], [1, 1, 0], [1, 1, 1]]), "patch removal after the warning was accepted")
 
 assert(release["release_crash_intake_validate"]([true, "local", true, "reproducers/incident-1042.rpr"]), "valid local crash intake rejected")
 assert(not release["release_crash_intake_validate"]([false, "local", true, "incident.rpr"]), "crash intake without consent was accepted")
