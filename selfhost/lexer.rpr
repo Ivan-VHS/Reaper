@@ -159,14 +159,36 @@ export craft tokenize(source) {
 
     craft scan_operator(start_line, start_column) {
         make triplet := current(0) ++ current(1) ++ current(2)
-        when char != "[" and char != "]" and char != "(" and char != ")" and char != "{" and char != "}" and char != "," and token_is_reserved(triplet) {
+        when triplet == "=$=" {
+            make ignored_first := advance()
+            make ignored_second := advance()
+            make ignored_third := advance()
+            yield ["OPERATOR", triplet, start_line, start_column]
+        } otherwise {
+            when triplet == "|>>" or triplet == "|=>" {
+                make ignored_first := advance()
+                make ignored_second := advance()
+                make ignored_third := advance()
+                yield ["ERROR", "unsupported operator sequence " ++ triplet, start_line, start_column]
+            } otherwise {
+                when char != "[" and char != "]" and char != "(" and char != ")" and char != "{" and char != "}" and char != "," and token_is_reserved(triplet) {
             make ignored_first := advance()
             make ignored_second := advance()
             make ignored_third := advance()
             yield ["CATALOG_OPERATOR", triplet, start_line, start_column]
         } otherwise {
             make pair := current(0) ++ current(1)
-            when pair == ":=" or pair == "==" or pair == "!=" or pair == "<=" or pair == ">=" or pair == "//" or pair == "**" or pair == "++" or pair == "::" or pair == "->" {
+            when pair == "-+" {
+                make ignored_first := advance()
+                make ignored_second := advance()
+                yield ["ERROR", "unsupported operator sequence '-+'; separate the operators with whitespace", start_line, start_column]
+            } otherwise {
+                when pair == "|>" {
+                    make ignored_first := advance()
+                    make ignored_second := advance()
+                    yield ["ERROR", "'|>' is not supported; use '::' for data flow", start_line, start_column]
+                } otherwise {
+                    when pair == ":=" or pair == "==" or pair == "!=" or pair == "<=" or pair == ">=" or pair == "//" or pair == "**" or pair == "++" or pair == "::" or pair == "->" or pair == "+-" or pair == "--" or pair == "=+" {
                 make ignored_first := advance()
                 make ignored_second := advance()
                 yield [pair, pair, start_line, start_column]
@@ -178,6 +200,8 @@ export craft tokenize(source) {
                 } otherwise {
                     make ignored := advance()
                     yield ["ERROR", "unexpected character " ++ char, start_line, start_column]
+                }
+                    }
                 }
             }
         }
