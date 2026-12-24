@@ -7,7 +7,7 @@ Compact navigation by function; all source paths remain unchanged.
 - **Language:** [reaper/](reaper/) · [src/](src/) · [include/](include/) · [stdlib/](stdlib/) · [language/](language/) · [language-fabric/](language-fabric/) · [selfhost/](selfhost/)
 - **Products:** [applications/](applications/) · [studio/](studio/) · [editors/](editors/) · [backend/](backend/) · [frameworks/](frameworks/) · [games/](games/)
 - **Domains + contracts:** [domains/](domains/) · [hyr/](hyr/) · [plague/](plague/) · [schemas/](schemas/) · [contracts/](contracts/) · [data/](data/) · [spec/](spec/)
-- **QA:** [tests/](tests/) · [examples/](examples/) · [conformance/](conformance/)
+- **QA:** [tests/](tests/) · [examples/](examples/) · [conformance/](conformance/) · [Unified Golden Runner](docs/GOLDEN_RUNNER_V1.md)
 - **Docs + UI:** [docs/](docs/) · [assets/](assets/) · [design-system/](design-system/) · [site/](site/) · [mora/](mora/)
 - **Tooling + policy:** [.github/](.github/) · [tools/](tools/) · [scripts/](scripts/) · [cmake/](cmake/) · [.architecture/](.architecture/) · [.vhs/](.vhs/)
 ## Desktop application
@@ -129,6 +129,15 @@ make verify-all
 ~~~
 
 The repository verification entry point is [scripts/verify-all.sh](scripts/verify-all.sh). Its output and the CI workflow identify the checks exercised on the current commit.
+
+All golden suites share one top-level command:
+
+~~~sh
+python scripts/golden_runner.py
+python scripts/golden_runner.py --json --output build/golden-report.json
+~~~
+
+See [Unified Golden Runner v1](docs/GOLDEN_RUNNER_V1.md) for the native C17, Reaper selfhost and semantic conformance suites included in the aggregate report.
 
 The Makefile also exposes the standard CMake flow:
 
