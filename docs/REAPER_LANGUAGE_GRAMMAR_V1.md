@@ -68,20 +68,25 @@ block               = "{", { NEWLINE }, [ statement,
 expression-statement = expression ;
 
 expression          = pipeline ;
-pipeline            = disjunction, { "::", disjunction } ;
+pipeline            = option-fallback, { "::", option-fallback } ;
+option-fallback     = disjunction, [ "??", option-fallback ] ;
 disjunction         = conjunction, { "or", conjunction } ;
 conjunction         = comparison, { "and", comparison } ;
-comparison          = concatenation, { ("==" | "!=" | "<" | "<=" | ">" | ">="),
-                                       concatenation } ;
+comparison          = range, { ("==" | "!=" | "<" | "<=" | ">" | ">=" | "in"), range } ;
+range               = concatenation, [ (".." | "..=" | "..<"), concatenation ] ;
 concatenation       = sum, { "++", sum } ;
 sum                 = product, { ("+" | "-"), product } ;
 product             = exponent, { ("*" | "/" | "//" | "%"), exponent } ;
 exponent            = unary, [ "**", exponent ] ;
 unary               = ("not" | "-"), unary | postfix ;
-postfix             = primary, { call-suffix | index-suffix } ;
+postfix             = primary, { call-suffix | index-suffix | member-suffix
+                               | safe-member-suffix | safe-index-suffix } ;
 call-suffix         = "(", [ arguments ], ")" ;
 arguments           = expression, { ",", expression } ;
 index-suffix        = "[", expression, "]" ;
+member-suffix       = ".", IDENT ;
+safe-member-suffix  = "?.", IDENT ;
+safe-index-suffix   = "?.", "[", expression, "]" ;
 
 primary             = NUMBER
                     | STRING
@@ -102,21 +107,23 @@ The parser has a few context-sensitive details that EBNF does not express:
 
 ## 3. Operator precedence and associativity
 
-Higher numbers bind more tightly. Calls and indexing are postfix forms and bind more tightly than every infix operator.
+Higher numbers bind more tightly. Calls, indexing and member access are postfix forms and bind more tightly than every infix operator.
 
 | Precedence | Operators | Associativity |
 |---:|---|---|
 | 1 | `::` | left |
-| 2 | `or` | left |
-| 3 | `and` | left |
-| 4 | `== != < <= > >=` | left |
-| 5 | `++` | left |
-| 6 | `+ -` | left |
-| 7 | `* / // %` | left |
-| 8 | `**` | right |
-| 9 | prefix `not -` | prefix; binds tighter than `**` in the current parser |
+| 2 | `??` | right |
+| 3 | `or` | left |
+| 4 | `and` | left |
+| 5 | `== != < <= > >= in` | left |
+| 6 | `.. ..= ..<` | non-associative |
+| 7 | `++` | left |
+| 8 | `+ -` | left |
+| 9 | `* / // %` | left |
+| 10 | `**` | right |
+| 11 | prefix `not -` | prefix; binds tighter than `**` |
 
-The current parser therefore parses `-2 ** 2` as `(-2) ** 2`. This is an explicit property of the implemented grammar profile, not an assumption based on another language's conventions.
+The current parser therefore parses `-2 ** 2` as `(-2) ** 2`. `?.`, `?.[index]`, calls and ordinary indexing bind more tightly than infix operators. The legacy `..` range remains inclusive; `..=` is the explicit inclusive spelling and `..<` is half-open.
 
 ## 4. Lexical rules
 
@@ -150,7 +157,9 @@ Unknown escapes and unterminated strings are lexical errors.
 
 ### Punctuation and operators
 
-Two-character tokens include `:=`, `==`, `!=`, `<=`, `>=`, `//`, `**`, `++` and `::`. Single-character tokens include `:` and `&` for type/reference annotations, arithmetic/comparison punctuation, delimiters, comma and `=`. The `->` spelling is context-sensitive: it is a function return-type separator after a `craft` signature, and a flow-first separator only in the flow profile. A catalogued three-character operator is reserved and rejected by the parser unless a later grammar version assigns it a production.
+Longest-match scanning runs before shorter punctuation tokens. Active compound forms include `?.`, `??`, `..=` and `..<`; `::` remains the only canonical pipeline operator. Two-character tokens also include `:=`, `==`, `!=`, `<=`, `>=`, `//`, `**` and `++`. Single-character tokens include `.`, `:` and `&` for member/type/reference punctuation, arithmetic/comparison punctuation, delimiters, comma and `=`. The `->` spelling is a function return-type separator after a `craft` signature and is not a pipeline alias.
+
+The lexer recognizes `::#name` and registered `::domain` tags as distinct contextual tokens; until directive productions are registered, the parser rejects them with a contextual-tag diagnostic. The lexer preserves `...`, `=>`, `|>>`, `|=>`, `-+`, `--`, `&&&`, `|||`, `<<<`, `>>>`, `::@`, `::*`, `::?` and `::!` as complete reserved tokens. The existing `:::` catalogue operator is also reserved. Reserved tokens are not executable merely because the lexer recognizes them.
 
 The lexer limits source input to 4,000,000 host-language characters and the token stream to 1,000,000 tokens.
 
