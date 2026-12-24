@@ -1,0 +1,57 @@
+# Reaper offline fighting policy conformance.
+import "../stdlib/offline_fighting.rpr" as fight
+
+assert(fight["offline_fighting_profile_valid"](60, 2, true, false))
+assert(fight["offline_fighting_profile_valid"](120, 2, true, false))
+assert(not fight["offline_fighting_profile_valid"](59, 2, true, true))
+assert(not fight["offline_fighting_profile_valid"](60, 3, true, false))
+assert(not fight["offline_fighting_profile_valid"](60, 2, false, false))
+
+make input_one := [1, 10, 0, 4]
+make input_two := [2, 10, 1, 32]
+make input_three := [3, 11, 0, 0]
+make input_stream := [input_one, input_two, input_three]
+assert(fight["offline_fighting_input_event_valid"](input_one, 2, 63))
+assert(fight["offline_fighting_input_stream_valid"](input_stream, 2, 63, 0, 0, 32))
+assert(not fight["offline_fighting_input_event_valid"]([4, 10, 2, 4], 2, 63))
+assert(not fight["offline_fighting_input_event_valid"]([4, 10, 0, 64], 2, 63))
+assert(not fight["offline_fighting_input_stream_valid"]([[2, 10, 0, 4], [1, 11, 1, 32]], 2, 63, 0, 0, 32))
+assert(not fight["offline_fighting_input_stream_valid"]([[1, 11, 0, 4], [2, 10, 1, 32]], 2, 63, 0, 0, 32))
+
+make header := ["reaper.offline-fighting/v1", 42, 60, 2, true, false]
+make records := [
+    [1, 0, "input", 0, 4],
+    [2, 0, "input", 1, 32],
+    [3, 1, "step", 2, 0],
+    [4, 2, "round", 2, 0]
+]
+assert(fight["offline_fighting_replay_header_valid"](header, 60))
+assert(fight["offline_fighting_replay_stream_valid"](header, records, 60, 63))
+assert(not fight["offline_fighting_replay_header_valid"](["reaper.offline-fighting/v1", 42, 60, 2, true, true], 60))
+assert(not fight["offline_fighting_replay_stream_valid"](header, [[2, 0, "input", 0, 4], [1, 1, "step", 2, 0]], 60, 63))
+assert(not fight["offline_fighting_replay_stream_valid"](header, [[1, 0, "connect", 2, 0]], 60, 63))
+
+assert(fight["offline_fighting_frame_budget_valid"](60, 16666667, 250000000, 4))
+assert(not fight["offline_fighting_frame_budget_valid"](60, 250000001, 250000000, 4))
+assert(not fight["offline_fighting_frame_budget_valid"](60, 16666667, 250000000, 17))
+assert(fight["offline_fighting_combo_damage"](100, 800) == 80)
+assert(fight["offline_fighting_combo_damage"](100, 0) == 0)
+assert(fight["offline_fighting_combo_damage"](100, 1001) == -1)
+
+make clip := ["ivan", "idle", 6, 60, true, [
+    [0, "pose", "idle"],
+    [2, "vfx", "dust"],
+    [4, "camera", "impact"]
+]]
+assert(fight["offline_fighting_animation_clip_valid"](clip, 60))
+assert(not fight["offline_fighting_animation_clip_valid"](["ivan", "idle", 6, 30, true, []], 60))
+assert(not fight["offline_fighting_animation_clip_valid"](["ivan", "idle", 6, 60, true, [[1, "voice", "line"]]], 60))
+assert(not fight["offline_fighting_animation_clip_valid"](["ivan", "idle", 6, 60, true, [[4, "pose", "late"], [2, "pose", "early"]]], 60))
+
+make camera_profile := [-65536, 65536, 32768, 1024, 8]
+assert(fight["offline_fighting_stage_profile_valid"](camera_profile))
+assert(fight["offline_fighting_stage_clamp_x"](-70000, -65536, 65536) == -65536)
+assert(fight["offline_fighting_camera_center"](-40000, 40000, camera_profile) == 0)
+assert(not fight["offline_fighting_stage_profile_valid"]([10, 5, 4, 1, 0]))
+
+emit "REAPER_OFFLINE_FIGHTING_V1:PASS"
