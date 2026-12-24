@@ -113,6 +113,22 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     arguments = sys.argv[1:] if argv is None else argv
+    # Stable verb aliases keep the public command surface predictable while
+    # preserving the long-standing option-based interface for existing scripts.
+    if arguments and arguments[0] == "run":
+        return main(arguments[1:])
+    if arguments and arguments[0] == "repl":
+        return main(["--repl", *arguments[1:]])
+    if arguments and arguments[0] == "fmt":
+        from .format_cli import main as format_main
+        return format_main(arguments[1:])
+    if arguments and arguments[0] == "lint":
+        return main(["--check", *arguments[1:]])
+    if arguments and arguments[0] == "check":
+        return main(["--check", *arguments[1:]])
+    if arguments and arguments[0] == "version":
+        print(f"Reaper {__version__}")
+        return 0
     if arguments and arguments[0] == "--explain":
         if len(arguments) != 2:
             print("Usage: python -m reaper --explain RPR-E0013", file=sys.stderr)
