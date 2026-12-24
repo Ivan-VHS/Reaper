@@ -1,27 +1,37 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-labelledby="t d">
-<title id="t">REAPER — FLOW FOUNDRY</title><desc id="d">A programming language workbench showing source syntax composed through typed flow into a target artifact, with explicit diagnostic rails.</desc>
-<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#1B1425"/><stop offset="1" stop-color="#30243C"/></linearGradient><pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#F3E5C8" stroke-opacity=".07"/></pattern></defs>
-<rect width="1200" height="320" fill="url(#bg)"/><rect width="1200" height="320" fill="url(#grid)"/>
-<path d="M0 0H1200V6H0Z" fill="#E7B84B"/>
-<text x="58" y="58" fill="#E7B84B" font-family="JetBrains Mono,Consolas,monospace" font-size="13" letter-spacing="3">FLOW FOUNDRY / SYSTEMS LANGUAGE</text>
-<text x="54" y="142" fill="#F3E5C8" font-family="Inter,Arial,sans-serif" font-size="80" font-weight="800" letter-spacing="-4">Reaper</text>
-<text x="59" y="183" fill="#B7B1D0" font-family="Inter,Arial,sans-serif" font-size="20">Source becomes explicit, typed and traceable.</text>
-<text x="59" y="229" fill="#D4C7B3" font-family="JetBrains Mono,Consolas,monospace" font-size="12">SOURCE .rpr  →  SEMANTICS  →  VERIFIED LOWERING</text>
-<path d="M58 255H690" stroke="#6A7DE4" stroke-width="2"/><path d="M58 255H310" stroke="#E7B84B" stroke-width="3"/>
-<text x="59" y="282" fill="#B7B1D0" font-family="JetBrains Mono,Consolas,monospace" font-size="10" letter-spacing="2">COMPOSITION GLYPH :: · ORDERED TRANSFORMS · DIAGNOSTIC PROVENANCE</text>
-<g transform="translate(744 35)">
-  <rect x="0" y="0" width="410" height="250" fill="#1B1425" stroke="#6A7DE4" stroke-width="2"/>
-  <rect x="12" y="12" width="386" height="226" fill="#120E19" stroke="#30243C"/>
-  <rect x="22" y="24" width="112" height="188" fill="#30243C" stroke="#B6583F"/>
-  <text x="34" y="46" fill="#E7B84B" font-family="JetBrains Mono,monospace" font-size="10">SOURCE</text>
-  <g font-family="JetBrains Mono,monospace" font-size="11"><text x="34" y="76" fill="#B7B1D0">fn main</text><text x="34" y="98" fill="#F3E5C8">value ::</text><text x="34" y="120" fill="#B6583F">  check</text><text x="34" y="142" fill="#F3E5C8">  lower</text><text x="34" y="164" fill="#B7B1D0">end</text></g>
-  <path d="M145 118H177M166 108L177 118L166 128" fill="none" stroke="#E7B84B" stroke-width="3"/>
-  <rect x="185" y="50" width="95" height="136" fill="#30243C" stroke="#6A7DE4" stroke-width="2"/>
-  <text x="232" y="75" text-anchor="middle" fill="#E7B84B" font-family="JetBrains Mono,monospace" font-size="9">TYPED</text><text x="232" y="96" text-anchor="middle" fill="#F3E5C8" font-family="JetBrains Mono,monospace" font-size="10">FLOW</text>
-  <path d="M198 113H266M198 131H266M198 149H266" stroke="#6A7DE4" stroke-width="3"/>
-  <path d="M286 118H316M305 108L316 118L305 128" fill="none" stroke="#E7B84B" stroke-width="3"/>
-  <rect x="323" y="67" width="65" height="102" fill="#F3E5C8" stroke="#B6583F" stroke-width="2"/>
-  <text x="355" y="104" text-anchor="middle" fill="#1B1425" font-family="JetBrains Mono,monospace" font-size="9">TARGET</text><path d="M337 118H373M337 131H365" stroke="#6A7DE4" stroke-width="2"/>
-  <path d="M22 220H388" stroke="#B6583F" stroke-width="2"/><circle cx="31" cy="220" r="4" fill="#B6583F"/><text x="44" y="224" fill="#B7B1D0" font-family="JetBrains Mono,monospace" font-size="9">DIAGNOSTIC / SOURCE LOCATION / FIX</text>
-</g>
-</svg>
+<title id="t">REAPER — Flow Foundry</title><desc id="d">A layered compiler foundry transforms source expressions through typed flow into a verified target artifact.</desc>
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#16101F"/><stop offset=".55" stop-color="#2A2038"/><stop offset="1" stop-color="#40304A"/></linearGradient>
+ <linearGradient id="paper" x2="1" y2="1"><stop stop-color="#FFF2D7"/><stop offset="1" stop-color="#B7A78E"/></linearGradient>
+ <linearGradient id="violet" x2="0" y2="1"><stop stop-color="#8C8EEB"/><stop offset="1" stop-color="#4A4C9A"/></linearGradient>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#FFE29B"/><stop offset="1" stop-color="#B47B2A"/></linearGradient>
+ <filter id="soft"><feGaussianBlur stdDeviation="12"/></filter>
+ <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#F3E5C8" stroke-opacity=".06"/></pattern>
+</defs>
+<rect width="1200" height="320" fill="url(#bg)"/><rect width="1200" height="320" fill="url(#grid)"/><path d="M0 0H1200V5H0Z" fill="#E7B84B"/>
+<text x="58" y="54" fill="#E7B84B" font-family="monospace" font-size="12" letter-spacing="3">FLOW FOUNDRY / SYSTEMS LANGUAGE</text>
+<text x="54" y="141" fill="#F3E5C8" font-family="Arial,sans-serif" font-size="80" font-weight="800" letter-spacing="-4">Reaper</text>
+<text x="60" y="183" fill="#C9C2DD" font-family="Arial,sans-serif" font-size="18">Source becomes explicit, typed and traceable.</text>
+<text x="60" y="228" fill="#D4C7B3" font-family="monospace" font-size="11" letter-spacing="1">SOURCE .rpr  →  SEMANTICS  →  VERIFIED LOWERING</text>
+<path d="M60 254H680" stroke="#6A7DE4" stroke-width="2"/><path d="M60 254H320" stroke="#E7B84B" stroke-width="4"/>
+<g transform="translate(725 25)">
+ <ellipse cx="214" cy="238" rx="210" ry="26" fill="#6A7DE4" opacity=".25" filter="url(#soft)"/>
+ <path d="M12 62L126 20L226 76L111 120Z" fill="#4B3A60" stroke="#8C82AC" stroke-width="2"/>
+ <path d="M12 62L111 120V239L12 178Z" fill="#21182B" stroke="#B6583F" stroke-width="2"/>
+ <path d="M111 120L226 76V195L111 239Z" fill="#2F2440" stroke="#6A7DE4" stroke-width="2"/>
+ <path d="M30 77L127 42L205 82L111 112Z" fill="#171220" stroke="#E7B84B" stroke-width="2"/>
+ <g font-family="monospace" font-size="10"><text x="53" y="83" fill="#E7B84B">craft</text><text x="53" y="96" fill="#F3E5C8">source ::</text><text x="53" y="109" fill="#B7B1D0">typed()</text></g>
+ <path d="M240 100C285 75 306 73 334 95S382 117 407 91" fill="none" stroke="#E7B84B" stroke-width="12" opacity=".8"/>
+ <path d="M240 120C286 96 305 95 334 116S381 137 407 111" fill="none" stroke="#6A7DE4" stroke-width="5"/>
+ <path d="M240 142C286 118 305 117 334 138S381 159 407 133" fill="none" stroke="#B6583F" stroke-width="3"/>
+ <g transform="translate(355 38)">
+  <path d="M0 14L70 0L112 24L42 40Z" fill="url(#paper)" stroke="#F3E5C8" stroke-width="2"/>
+  <path d="M0 14L42 40V164L0 138Z" fill="#B7A78E" stroke="#E7B84B" stroke-width="2"/>
+  <path d="M42 40L112 24V147L42 164Z" fill="url(#violet)" stroke="#6A7DE4" stroke-width="2"/>
+  <path d="M54 65L98 55M54 80L98 70M54 95L90 85" stroke="#F3E5C8" stroke-width="3" opacity=".8"/>
+  <path d="M54 114l9 9 18-24" fill="none" stroke="#E7B84B" stroke-width="4"/>
+ </g>
+ <g fill="#E7B84B"><circle cx="260" cy="198" r="5"/><circle cx="296" cy="183" r="4"/><circle cx="329" cy="193" r="5"/><circle cx="370" cy="178" r="4"/></g>
+ <path d="M252 220H460" stroke="#7C7598" stroke-width="1" stroke-dasharray="4 6"/>
+ <text x="255" y="244" fill="#C9C2DD" font-family="monospace" font-size="9" letter-spacing="1">IR → CHECK → TARGET</text>
+</g></svg>
