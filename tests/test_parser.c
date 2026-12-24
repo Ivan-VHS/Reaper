@@ -235,6 +235,7 @@ static void expressive_v2_parser_test(void)
 
     assert(!parse("a ?? b", &ast, &error));
     assert(!parse("1 ..< 4", &ast, &error));
+    assert(!parse_v2("1 ..< 2 ..= 3", &ast, &error));
 }
 
 static void zdmo_operator_precedence_test(void)
