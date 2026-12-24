@@ -16,6 +16,7 @@ from .errors import FAILURE_KINDS, ExecutionLimitError, FailureContext, ReaperRu
 from .fixed_width import fixed_integer_bounds, fixed_integer_fits, is_fixed_integer_type
 from .functionalitet import FunctionalitetRegistry
 from .mood import result_contract_expectation
+from .neuro456 import Neuro456
 
 
 class FixedInteger(int):
