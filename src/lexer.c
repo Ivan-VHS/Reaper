@@ -840,24 +840,25 @@ static int reaper_lex_internal(
 
         const size_t operator_column = column;
 
-        if (expressive_v2 && cursor[0] == '.' && cursor[1] == '.' &&
-            (cursor[2] == '<' || cursor[2] == '=')) {
+        if (expressive_v2 && cursor[0] == '.' && cursor[1] == '.') {
+            const size_t range_length =
+                cursor[2] == '<' || cursor[2] == '=' ? 3u : 2u;
             if (!append_token(
                     out,
                     REAPER_TOK_OPERATOR,
                     cursor,
-                    3u,
+                    range_length,
                     (size_t)(cursor - source),
-                    (size_t)(cursor - source) + 3u,
+                    (size_t)(cursor - source) + range_length,
                     line,
                     operator_column,
                     (size_t)(cursor - source),
-                    (size_t)(cursor - source) + 3u,
+                    (size_t)(cursor - source) + range_length,
                     &token_limit_exceeded)) {
                 goto out_of_memory;
             }
-            cursor += 3;
-            column += 3u;
+            cursor += range_length;
+            column += range_length;
             continue;
         }
 
