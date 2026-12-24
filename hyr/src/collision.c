@@ -1,6 +1,7 @@
 #include "hyr/hyr_collision.h"
 
 #include <limits.h>
+#include <stddef.h>
 
 #define HYR_COLLISION_Q16_ONE INT32_C(65536)
 
