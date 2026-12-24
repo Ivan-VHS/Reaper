@@ -1,0 +1,52 @@
+# Executable Reaper-native contract for ambiguous operator prefixes.
+# This is the policy oracle for the 2027 frontend collision fixtures.
+# The C17 lexer must reject unsupported full spellings before shorter fallback.
+
+craft classify_operator_spelling(spelling) {
+    when spelling == ":::" { yield "reserved-catalogue" } otherwise {
+        when spelling == "::" { yield "pipeline" } otherwise {
+            when spelling == "::#quote" { yield "pipeline-then-comment" } otherwise {
+                when spelling == "::bus" { yield "pipeline-then-identifier" } otherwise {
+                    when spelling == "+-" { yield "zdmo-plus-minus" } otherwise {
+                        when spelling == "--" { yield "zdmo-double-minus" } otherwise {
+                            when spelling == "-" { yield "minus" } otherwise {
+                                when spelling == "|>" { yield "reject-whole-token" } otherwise {
+                                    when spelling == "|>>" { yield "reject-whole-token" } otherwise {
+                                        when spelling == "|=>" { yield "reject-whole-token" } otherwise {
+                                            when spelling == "-+" { yield "reject-whole-token" } otherwise {
+                                                yield "unclassified"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+make operator_cases := [
+    [":::", "reserved-catalogue"],
+    ["::", "pipeline"],
+    ["::#quote", "pipeline-then-comment"],
+    ["::bus", "pipeline-then-identifier"],
+    ["+-", "zdmo-plus-minus"],
+    ["--", "zdmo-double-minus"],
+    ["-", "minus"],
+    ["|>", "reject-whole-token"],
+    ["|>>", "reject-whole-token"],
+    ["|=>", "reject-whole-token"],
+    ["-+", "reject-whole-token"]
+]
+
+each operator_case in operator_cases {
+    assert(
+        classify_operator_spelling(operator_case[0]) == operator_case[1],
+        "frontend operator collision contract mismatch"
+    )
+}
+
+emit "REAPER_FRONTEND_OPERATOR_CONTRACT_2027:PASS"

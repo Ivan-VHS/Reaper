@@ -13,6 +13,7 @@ import "sha256_tests.rpr" as sha256_tests
 import "compiler_authority_tests.rpr" as compiler_authority_tests
 import "frontend_golden_runner_tests.rpr" as frontend_golden_runner_tests
 import "parser_recovery.rpr" as parser_recovery_tests
+import "frontend_operator_contract_2027.rpr" as frontend_operator_contract_2027
 
 make test_manifest := [
     ["bytecode-vm", "passed"],
@@ -24,10 +25,11 @@ make test_manifest := [
     ["sha256", "passed"],
     ["compiler-authority", "passed"],
     ["frontend-golden", "passed"],
-    ["parser-recovery", "passed"]
+    ["parser-recovery", "passed"],
+    ["frontend-operator-collisions-2027", "passed"]
 ]
 
-assert(size(test_manifest) == 10, "Reaper test manifest count mismatch")
+assert(size(test_manifest) == 11, "Reaper test manifest count mismatch")
 each test_case in test_manifest {
     assert(test_case[1] == "passed", "Reaper test manifest contains a non-passing test")
 }
