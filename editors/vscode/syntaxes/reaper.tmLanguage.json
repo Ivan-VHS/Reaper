@@ -133,7 +133,7 @@
       "patterns": [
         {
           "name": "keyword.control.reaper",
-          "match": "\\b(?:yield|emit|when|otherwise|each|in|loop|while|continue|and|or|not|вернуть|вывести|если|иначе|для|в|цикл|пока|продолжить|и|или|не)\\b"
+          "match": "\\b(?:yield|emit|when|otherwise|match|case|if|each|in|loop|while|break|continue|and|or|not|вернуть|вывести|если|иначе|выбор|вибір|випадок|за_умови|для|в|цикл|пока|продолжить|и|или|не)\\b"
         }
       ]
     },
@@ -149,7 +149,7 @@
       "patterns": [
         {
           "name": "keyword.other.reserved.reaper",
-          "match": "\\b(?:module|pub|fn|struct|enum|trait|impl|type|const|let|mut|return|if|else|match|region|raw|arena|signal|async|await|test|comptime|requires|ensures|unsafe|extern|drop|where|for|break|continue|defer|attempt|recover|finally|throw|модуль|публичный|процедура|структура|перечисление|типаж|реализация|тип|константа|связать|изменяемый|возврат|условие|альтернатива|выбор|область|сырой|арена|сигнал|асинхронно|ожидать|тест|вычислить_при_сборке|требует|гарантирует|небезопасно|внешний|где|уничтожить|для_каждого|прервать|продолжить|отложить|попытка|обработать|наконец|бросить)\\b"
+          "match": "\\b(?:module|pub|fn|struct|enum|trait|impl|type|const|let|mut|return|else|region|raw|arena|signal|async|await|test|comptime|requires|ensures|unsafe|extern|drop|where|for|break|continue|defer|attempt|recover|finally|throw|модуль|публичный|процедура|структура|перечисление|типаж|реализация|тип|константа|связать|изменяемый|возврат|условие|альтернатива|выбор|область|сырой|арена|сигнал|асинхронно|ожидать|тест|вычислить_при_сборке|требует|гарантирует|небезопасно|внешний|где|уничтожить|для_каждого|прервать|продолжить|отложить|попытка|обработать|наконец|бросить)\\b"
         }
       ]
     },
