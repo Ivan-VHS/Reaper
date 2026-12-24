@@ -159,25 +159,51 @@ export craft tokenize(source) {
 
     craft scan_operator(start_line, start_column) {
         make triplet := current(0) ++ current(1) ++ current(2)
-        when char != "[" and char != "]" and char != "(" and char != ")" and char != "{" and char != "}" and char != "," and token_is_reserved(triplet) {
+        when triplet == "=$=" {
             make ignored_first := advance()
             make ignored_second := advance()
             make ignored_third := advance()
-            yield ["CATALOG_OPERATOR", triplet, start_line, start_column]
+            yield ["=$=", triplet, start_line, start_column]
         } otherwise {
-            make pair := current(0) ++ current(1)
-            when pair == ":=" or pair == "==" or pair == "!=" or pair == "<=" or pair == ">=" or pair == "//" or pair == "**" or pair == "++" or pair == "::" or pair == "->" {
+            when triplet == "|>>" or triplet == "|=>" {
                 make ignored_first := advance()
                 make ignored_second := advance()
-                yield [pair, pair, start_line, start_column]
+                make ignored_third := advance()
+                yield ["ERROR", "unsupported operator sequence " ++ triplet, start_line, start_column]
             } otherwise {
-                make char := current(0)
-                when char == "+" or char == "-" or char == "*" or char == "/" or char == "%" or char == "<" or char == ">" or char == "(" or char == ")" or char == "{" or char == "}" or char == "[" or char == "]" or char == "," or char == ":" or char == "=" {
-                    make ignored := advance()
-                    yield [char, char, start_line, start_column]
+                when char != "[" and char != "]" and char != "(" and char != ")" and char != "{" and char != "}" and char != "," and token_is_reserved(triplet) {
+                    make ignored_first := advance()
+                    make ignored_second := advance()
+                    make ignored_third := advance()
+                    yield ["CATALOG_OPERATOR", triplet, start_line, start_column]
                 } otherwise {
-                    make ignored := advance()
-                    yield ["ERROR", "unexpected character " ++ char, start_line, start_column]
+                    make pair := current(0) ++ current(1)
+                    when pair == "-+" {
+                        make ignored_first := advance()
+                        make ignored_second := advance()
+                        yield ["ERROR", "unsupported operator sequence '-+'; separate the operators with whitespace", start_line, start_column]
+                    } otherwise {
+                        when pair == "|>" {
+                            make ignored_first := advance()
+                            make ignored_second := advance()
+                            yield ["ERROR", "'|>' is not supported; use '::' for data flow", start_line, start_column]
+                        } otherwise {
+                            when pair == ":=" or pair == "==" or pair == "!=" or pair == "<=" or pair == ">=" or pair == "//" or pair == "**" or pair == "++" or pair == "::" or pair == "->" or pair == "+-" or pair == "--" or pair == "=+" {
+                                make ignored_first := advance()
+                                make ignored_second := advance()
+                                yield [pair, pair, start_line, start_column]
+                            } otherwise {
+                                make char := current(0)
+                                when char == "+" or char == "-" or char == "*" or char == "/" or char == "%" or char == "<" or char == ">" or char == "(" or char == ")" or char == "{" or char == "}" or char == "[" or char == "]" or char == "," or char == ":" or char == "=" {
+                                    make ignored := advance()
+                                    yield [char, char, start_line, start_column]
+                                } otherwise {
+                                    make ignored := advance()
+                                    yield ["ERROR", "unexpected character " ++ char, start_line, start_column]
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -305,5 +331,25 @@ assert(russian_keyword_tokens[1] == ["IDENT", "x", 1, 7], "Russian keyword ident
 make module_tokens := tokenize("import \"math.rpr\" as math")
 assert(module_tokens[0] == ["IMPORT", "import", 1, 1], "import keyword mismatch")
 assert(module_tokens[2] == ["AS", "as", 1, 19], "as keyword mismatch")
+
+make zdmo_tokens := tokenize("x +- y -- z =+ a =$=")
+assert(zdmo_tokens[1] == ["+-", "+-", 1, 3], "ZDMO plus-minus must remain one token")
+assert(zdmo_tokens[3] == ["--", "--", 1, 7], "ZDMO double-dash must remain one token")
+assert(zdmo_tokens[5] == ["=+", "=+", 1, 13], "ZDMO equal-plus must remain one token")
+assert(zdmo_tokens[7] == ["=$=", "=$=", 1, 18], "ZDMO allocation sigil must remain one token")
+
+make catalog_prefix := tokenize("x ::: y")
+assert(catalog_prefix[1][0] == "CATALOG_OPERATOR" and catalog_prefix[1][1] == ":::", "catalogue triple must win over the :: prefix")
+make comment_prefix := tokenize("x ::#quote")
+assert(comment_prefix[1][0] == "::" and comment_prefix[2][0] == "EOF", "hash must retain its comment meaning after ::")
+make domain_like := tokenize("x::bus")
+assert(domain_like[1][0] == "::" and domain_like[2] == ["IDENT", "bus", 1, 4], "domain-like text must remain pipeline plus identifier")
+
+make bad_dash_plus := tokenize("x -+ y")
+assert(bad_dash_plus[1][0] == "ERROR", "unsupported -+ must not split")
+make bad_pipe_run := tokenize("x |>> y")
+assert(bad_pipe_run[1][0] == "ERROR", "unsupported |>> must not split")
+make bad_pipe_assign := tokenize("x |=> y")
+assert(bad_pipe_assign[1][0] == "ERROR", "unsupported |=> must not split")
 
 emit "SELFHOST_LEXER_OK"

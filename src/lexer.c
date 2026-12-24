@@ -523,6 +523,9 @@ static int is_pair_operator(const char *source)
         "//",
         "**",
         "++",
+        "+-",
+        "--",
+        "=+",
         "??",
         "+%",
         "+|",
@@ -838,6 +841,52 @@ int reaper_lex(
         }
 
         const size_t operator_column = column;
+
+        /*
+         * Resolve known prefix collisions before the generic operator scanner.
+         * Reaper keeps :: as pipeline, ::: as a reserved catalogue token, and
+         * # as a line comment. Unsupported lookalikes must not split into
+         * shorter operators and acquire an accidental meaning.
+         */
+        if (byte == '-' && cursor[1] == '+') {
+            reaper_tokens_free(out);
+            return fail(
+                error, line, operator_column,
+                "unsupported operator sequence '-+'; separate the operators with whitespace"
+            );
+        }
+        if (byte == '|' && cursor[1] == '>') {
+            const char *message = cursor[2] == '>'
+                ? "unsupported operator sequence '|>>'"
+                : "'|>' is not supported; use '::' for data flow";
+            reaper_tokens_free(out);
+            return fail(error, line, operator_column, message);
+        }
+        if (byte == '|' && cursor[1] == '=' && cursor[2] == '>') {
+            reaper_tokens_free(out);
+            return fail(error, line, operator_column,
+                        "unsupported operator sequence '|=>'");
+        }
+        if (byte == '=' && (unsigned char)cursor[1] == 0x24u &&
+            cursor[2] == '=') {
+            if (!append_token(
+                    out,
+                    REAPER_TOK_OPERATOR,
+                    cursor,
+                    3u,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + 3u,
+                    line,
+                    operator_column,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + 3u,
+                    &token_limit_exceeded)) {
+                goto out_of_memory;
+            }
+            cursor += 3;
+            column += 3u;
+            continue;
+        }
 
         if (cursor[0] != '\0' &&
             cursor[1] != '\0' &&
