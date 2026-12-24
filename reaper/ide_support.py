@@ -16,7 +16,7 @@ KEYWORDS = frozenset({
     "each", "in", "loop", "while", "true", "false", "nothing", "and", "or",
     "not", "attempt", "recover", "finally", "throw", "raise", "fail", "module", "import", "as", "pub", "export", "fn", "struct", "enum",
     "trait", "impl", "type", "const", "let", "mut", "return", "if", "else",
-    "match", "region", "raw", "arena", "signal", "async", "await", "test",
+    "match", "case", "region", "raw", "arena", "signal", "async", "await", "test",
     "comptime", "requires", "ensures", "unsafe", "extern", "drop", "where",
     "for", "break", "continue", "defer", "пусть", "переменная", "изменить",
     "функция", "вернуть", "вывести", "если", "иначе", "для", "в", "цикл",
