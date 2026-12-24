@@ -158,6 +158,8 @@ jobs:
         self.assertIn("schemas/beelzebul.security.v1.schema.json", FEDERATION_FILES)
         self.assertNotIn("docs/BEELZEBUL.md", FEDERATION_FILES)
         self.assertNotIn(".github/workflows/beelzebul.yml", FEDERATION_FILES)
+        self.assertNotIn(".beelzebul/exceptions.v1.json", FEDERATION_FILES)
+        self.assertIn(".beelzebul/exceptions.v1.json", ADAPTER_FILES)
         self.assertIn("docs/BEELZEBUL.md", ADAPTER_FILES)
         self.assertIn(".github/workflows/beelzebul.yml", ADAPTER_FILES)
 
