@@ -192,6 +192,7 @@ The integrated Reaper build also exposes `reaper_hope_you_rise_combat` and `reap
 - [NEKA-27 Polyglot Profile](docs/NEKA27_POLYGLOT_INTEGRATION_V1.md) — 63-module normalized catalog, bounded epoch integration and explicit adapter maturity boundaries.
 - [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
 - [Feature matrix](docs/FEATURES.md)
+- [Complete Ivan-VHS application visual surface standard](docs/IVHS_COMPLETE_UI_SURFACE_STANDARD_V1.md) — screen inventory, shared UI grammar and acceptance criteria for every product.
 - [300-component language surface](docs/LANGUAGE_SURFACE_300_V1.md)
 - [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
 - [Architecture](docs/ARCHITECTURE.md)
