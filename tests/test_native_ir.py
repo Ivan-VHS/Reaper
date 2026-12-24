@@ -35,6 +35,17 @@ class NativeTypedIRTests(unittest.TestCase):
         self.assertEqual(len(RUNTIME_CALLS), len(set(RUNTIME_CALLS)))
         self.assertEqual(RUNTIME_CALLS["i64.add"].c_symbol, "rpr_add")
         self.assertEqual(RUNTIME_CALLS["array.release"].argument_ownership, (Ownership.OWNED,))
+        for call_id, symbol in (
+            ("string.contains", "rpr_string_contains"),
+            ("string.starts_with", "rpr_string_starts_with"),
+            ("string.ends_with", "rpr_string_ends_with"),
+        ):
+            descriptor = RUNTIME_CALLS[call_id]
+            self.assertEqual(descriptor.c_symbol, symbol)
+            self.assertEqual(
+                descriptor.argument_ownership, (Ownership.BORROWED, Ownership.BORROWED)
+            )
+            self.assertEqual(descriptor.result, NativeType.BOOL)
         self.assertEqual(RUNTIME_CALLS["string.from_i64"].result, NativeType.STRING)
         self.assertEqual(
             RUNTIME_CALLS["string.from_i64"].result_ownership, Ownership.BORROWED
