@@ -765,6 +765,12 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-parser-tests)
  add_test(NAME native-parser COMMAND reaper-parser-tests)
 
+ add_executable(reaper-frontend-golden-tests tests/golden_runner.c)
+ target_link_libraries(reaper-frontend-golden-tests PRIVATE reaper_core)
+ reaper_enable_native_test_assertions(reaper-frontend-golden-tests)
+ add_test(NAME native-frontend-golden COMMAND reaper-frontend-golden-tests)
+ add_test(NAME native-frontend-golden-json COMMAND reaper-frontend-golden-tests --json)
+
  add_executable(reaper-style-fabric-tests tests/test_style_fabric.c)
  target_link_libraries(reaper-style-fabric-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-style-fabric-tests)
