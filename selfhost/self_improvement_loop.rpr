@@ -1,0 +1,473 @@
+# Reaper-native bounded self-improvement coordinator.
+#
+# Proposal policy, lifecycle, evidence validation, deduplication and review output
+# live in Reaper. Git/worktree mutation and process execution are explicit host
+# effects: an authorized adapter returns attestations to this module.
+# This source never executes a candidate or grants ambient host authority.
+
+make SI_LOOP_SCHEMA := "reaper.self-improvement-loop.v1"
+make SI_PROPOSAL_SCHEMA := "reaper.patch-proposal.v1"
+make SI_MAX_CYCLES := 8
+make SI_MAX_FILES := 32
+make SI_MAX_PATCH_BYTES := 1000000
+make SI_MAX_CHANGED_LINES := 5000
+
+craft si_text_valid(value, maximum) {
+    when kind(value) != "text" { yield false }
+    when size(value) == 0 or size(value) > maximum { yield false }
+    yield true
+}
+
+craft si_hex_valid(value, expected_size) {
+    when kind(value) != "text" or size(value) != expected_size { yield false }
+    each character in value {
+        when not (
+            (character >= "0" and character <= "9") or
+            (character >= "a" and character <= "f")
+        ) { yield false }
+    }
+    yield true
+}
+
+craft si_revision_valid(value) {
+    yield si_hex_valid(value, 40) or si_hex_valid(value, 64)
+}
+
+craft si_has_suffix(value, suffix) {
+    when kind(value) != "text" or kind(suffix) != "text" { yield false }
+    when size(value) < size(suffix) { yield false }
+    make offset := size(value) - size(suffix)
+    vary index := 0
+    loop while index < size(suffix) {
+        when value[offset + index] != suffix[index] { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft si_starts_with(value, prefix) {
+    when kind(value) != "text" or kind(prefix) != "text" { yield false }
+    when size(value) < size(prefix) { yield false }
+    vary index := 0
+    loop while index < size(prefix) {
+        when value[index] != prefix[index] { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft si_contains(values, requested) {
+    when kind(values) != "list" { yield false }
+    each value in values {
+        when value == requested { yield true }
+    }
+    yield false
+}
+
+craft si_contains_text(value, requested) {
+    when kind(value) != "text" or kind(requested) != "text" { yield false }
+    when size(requested) == 0 or size(value) < size(requested) { yield false }
+    vary start := 0
+    loop while start <= size(value) - size(requested) {
+        vary matched := true
+        vary offset := 0
+        loop while offset < size(requested) {
+            when value[start + offset] != requested[offset] { change matched := false }
+            change offset := offset + 1
+        }
+        when matched { yield true }
+        change start := start + 1
+    }
+    yield false
+}
+
+craft si_path_valid(path, role) {
+    when not si_text_valid(path, 240) { yield false }
+    when not si_starts_with(path, "selfhost/") { yield false }
+    when not si_has_suffix(path, ".rpr") { yield false }
+    when si_contains_text(path, "//") or si_contains_text(path, "..") { yield false }
+    when si_contains_text(path, "\\") { yield false }
+    when si_contains_text(path, "\n") or si_contains_text(path, "\r") { yield false }
+    when role == "test" { yield si_has_suffix(path, "_tests.rpr") }
+    when role == "source" { yield not si_has_suffix(path, "_tests.rpr") }
+    yield false
+}
+
+craft si_check_record_valid(record) {
+    when kind(record) != "list" or size(record) != 3 { yield false }
+    when not si_text_valid(record[0], 96) or not si_text_valid(record[2], 2000) { yield false }
+    when kind(record[1]) != "text" { yield false }
+    yield record[1] == "passed" or record[1] == "failed" or
+          record[1] == "skipped" or record[1] == "unknown"
+}
+
+craft si_check_get(checks, check_id) {
+    when kind(checks) != "list" { yield ["ERR", "check set is not a list"] }
+    each record in checks {
+        when record[0] == check_id { yield ["OK", record] }
+    }
+    yield ["ERR", "required check is missing", check_id]
+}
+
+# Returns ["OK", all_passed, failed_or_skipped_ids].
+export craft si_check_assess(checks, required_ids) {
+    when kind(checks) != "list" or size(checks) > 32 {
+        yield ["ERR", "check evidence must be a list of at most 32 records"]
+    }
+    when kind(required_ids) != "list" or size(required_ids) == 0 {
+        yield ["ERR", "required check list is empty"]
+    }
+    vary index := 0
+    loop while index < size(checks) {
+        when not si_check_record_valid(checks[index]) {
+            yield ["ERR", "malformed check evidence", index]
+        }
+        vary prior := 0
+        loop while prior < index {
+            when checks[prior][0] == checks[index][0] {
+                yield ["ERR", "duplicate check identifier", checks[index][0]]
+            }
+            change prior := prior + 1
+        }
+        change index := index + 1
+    }
+    vary failed := []
+    each required_id in required_ids {
+        when not si_text_valid(required_id, 96) { yield ["ERR", "required check identifier is invalid"] }
+        make found := si_check_get(checks, required_id)
+        when found[0] != "OK" { yield found }
+        when found[1][1] != "passed" { change failed := push(failed, required_id) }
+    }
+    yield ["OK", size(failed) == 0, failed]
+}
+
+export craft si_baseline_required_checks() {
+    yield ["clean_checkout", "baseline_source_syntax", "baseline_regression_tests", "baseline_selfhost_suite"]
+}
+
+export craft si_candidate_required_checks() {
+    yield [
+        "patch_integrity",
+        "worktree_isolated",
+        "scope_integrity",
+        "source_syntax",
+        "regression_tests",
+        "selfhost_suite",
+        "changed_rpr_tests"
+    ]
+}
+
+# Proposal:
+# [schema, lowercase_sha256, summary, unified_diff_text, byte_count,
+#  changed_line_count, [[path, add|modify, source|test], ...]]
+export craft si_proposal_valid(proposal) {
+    when kind(proposal) != "list" or size(proposal) != 7 {
+        yield ["ERR", "RPR-SIE-0001", "proposal must contain seven fields"]
+    }
+    when proposal[0] != SI_PROPOSAL_SCHEMA {
+        yield ["ERR", "RPR-SIE-0002", "unsupported proposal schema"]
+    }
+    when not si_hex_valid(proposal[1], 64) {
+        yield ["ERR", "RPR-SIE-0003", "proposal digest must be lowercase SHA-256 hex"]
+    }
+    when not si_text_valid(proposal[2], 512) {
+        yield ["ERR", "RPR-SIE-0004", "proposal summary must contain 1..512 characters"]
+    }
+    when not si_text_valid(proposal[3], SI_MAX_PATCH_BYTES) {
+        yield ["ERR", "RPR-SIE-0005", "patch text is empty or exceeds 1 MiB"]
+    }
+    when si_contains_text(proposal[3], "GIT binary patch") {
+        yield ["ERR", "RPR-SIE-0006", "binary patches are not accepted"]
+    }
+    when kind(proposal[4]) != "number" or proposal[4] % 1 != 0 or
+         proposal[4] < size(proposal[3]) or proposal[4] > SI_MAX_PATCH_BYTES {
+        yield ["ERR", "RPR-SIE-0007", "patch byte count is outside the valid UTF-8 and 1 MiB bounds"]
+    }
+    when kind(proposal[5]) != "number" or proposal[5] % 1 != 0 or
+         proposal[5] < 1 or proposal[5] > SI_MAX_CHANGED_LINES {
+        yield ["ERR", "RPR-SIE-0008", "changed line count is outside the 5000-line budget"]
+    }
+    when kind(proposal[6]) != "list" or size(proposal[6]) < 2 or
+         size(proposal[6]) > SI_MAX_FILES {
+        yield ["ERR", "RPR-SIE-0009", "proposal must change 2..32 Reaper source and test files"]
+    }
+
+    vary source_count := 0
+    vary test_count := 0
+    vary paths := []
+    vary index := 0
+    loop while index < size(proposal[6]) {
+        make change_record := proposal[6][index]
+        when kind(change_record) != "list" or size(change_record) != 3 {
+            yield ["ERR", "RPR-SIE-0010", "change manifest row must contain path, operation and role"]
+        }
+        when not si_path_valid(change_record[0], change_record[2]) {
+            yield ["ERR", "RPR-SIE-0011", "only safe selfhost .rpr source and *_tests.rpr paths are accepted", change_record[0]]
+        }
+        when change_record[1] != "add" and change_record[1] != "modify" {
+            yield ["ERR", "RPR-SIE-0012", "only additions and modifications are accepted", change_record[0]]
+        }
+        when si_contains(paths, change_record[0]) {
+            yield ["ERR", "RPR-SIE-0013", "duplicate path in change manifest", change_record[0]]
+        }
+        change paths := push(paths, change_record[0])
+        when change_record[2] == "source" { change source_count := source_count + 1 }
+        when change_record[2] == "test" { change test_count := test_count + 1 }
+        change index := index + 1
+    }
+    when source_count == 0 or test_count == 0 {
+        yield ["ERR", "RPR-SIE-0014", "every proposal needs production .rpr code and a Reaper regression test"]
+    }
+    yield ["OK", size(paths)]
+}
+
+craft si_history_record_valid(record) {
+    when kind(record) != "list" or size(record) != 5 { yield false }
+    when kind(record[0]) != "number" or record[0] % 1 != 0 or record[0] < 1 { yield false }
+    when si_proposal_valid(record[1])[0] != "OK" { yield false }
+    when record[2] != "ACCEPTED" and record[2] != "REJECTED" and record[2] != "DUPLICATE" { yield false }
+    when not si_text_valid(record[4], 2000) { yield false }
+    when record[2] == "DUPLICATE" {
+        yield kind(record[3]) == "list" and size(record[3]) == 0
+    }
+    make assessment := si_check_assess(record[3], si_candidate_required_checks())
+    when assessment[0] != "OK" { yield false }
+    when record[2] == "ACCEPTED" { yield assessment[1] }
+    yield not assessment[1]
+}
+
+export craft si_loop_valid(loop_record) {
+    when kind(loop_record) != "list" or size(loop_record) != 13 { yield false }
+    when loop_record[0] != SI_LOOP_SCHEMA { yield false }
+    when not si_text_valid(loop_record[1], 96) or not si_revision_valid(loop_record[2]) { yield false }
+    when kind(loop_record[3]) != "number" or loop_record[3] % 1 != 0 or
+         loop_record[3] < 1 or loop_record[3] > SI_MAX_CYCLES { yield false }
+    when kind(loop_record[4]) != "number" or loop_record[4] % 1 != 0 or
+         loop_record[4] < 0 or loop_record[4] > loop_record[3] { yield false }
+    when loop_record[5] != "PROPOSE" and loop_record[5] != "VERIFY" and
+         loop_record[5] != "REVIEW" and loop_record[5] != "STOPPED" and
+         loop_record[5] != "NO_CHANGE" { yield false }
+    when kind(loop_record[6]) != "list" or kind(loop_record[7]) != "list" or
+         kind(loop_record[8]) != "list" { yield false }
+    when size(loop_record[6]) > size(loop_record[7]) or size(loop_record[7]) > loop_record[4] { yield false }
+    when kind(loop_record[10]) != "text" or kind(loop_record[11]) != "text" or
+         kind(loop_record[12]) != "list" { yield false }
+    make baseline_assessment := si_check_assess(loop_record[12], si_baseline_required_checks())
+    when baseline_assessment[0] != "OK" or not baseline_assessment[1] { yield false }
+
+    vary index := 0
+    loop while index < size(loop_record[7]) {
+        when not si_hex_valid(loop_record[7][index], 64) { yield false }
+        vary prior := 0
+        loop while prior < index {
+            when loop_record[7][prior] == loop_record[7][index] { yield false }
+            change prior := prior + 1
+        }
+        change index := index + 1
+    }
+
+    vary history_index := 0
+    loop while history_index < size(loop_record[8]) {
+        make history_record := loop_record[8][history_index]
+        when not si_history_record_valid(history_record) { yield false }
+        when history_record[0] > loop_record[4] { yield false }
+        when not si_contains(loop_record[7], history_record[1][1]) { yield false }
+        change history_index := history_index + 1
+    }
+
+    vary accepted_index := 0
+    loop while accepted_index < size(loop_record[6]) {
+        when not si_hex_valid(loop_record[6][accepted_index], 64) { yield false }
+        when not si_contains(loop_record[7], loop_record[6][accepted_index]) { yield false }
+        vary has_accepted_history := false
+        each history_record in loop_record[8] {
+            when history_record[1][1] == loop_record[6][accepted_index] and history_record[2] == "ACCEPTED" {
+                change has_accepted_history := true
+            }
+        }
+        when not has_accepted_history { yield false }
+        vary prior_accepted := 0
+        loop while prior_accepted < accepted_index {
+            when loop_record[6][prior_accepted] == loop_record[6][accepted_index] { yield false }
+            change prior_accepted := prior_accepted + 1
+        }
+        change accepted_index := accepted_index + 1
+    }
+
+    when loop_record[5] == "VERIFY" {
+        when size(loop_record[7]) == 0 { yield false }
+        when loop_record[9] == nothing or si_proposal_valid(loop_record[9])[0] != "OK" { yield false }
+        when loop_record[9][1] != loop_record[7][size(loop_record[7]) - 1] { yield false }
+        when size(loop_record[8]) != loop_record[4] - 1 { yield false }
+    } otherwise {
+        when loop_record[9] != nothing { yield false }
+        when size(loop_record[8]) != loop_record[4] { yield false }
+    }
+    when loop_record[5] == "REVIEW" and size(loop_record[6]) == 0 { yield false }
+    when loop_record[5] == "NO_CHANGE" and size(loop_record[6]) != 0 { yield false }
+    when loop_record[5] == "STOPPED" and size(loop_record[6]) != 0 { yield false }
+    yield true
+}
+
+export craft si_loop_new(loop_id, base_revision, max_cycles, baseline_checks) {
+    when not si_text_valid(loop_id, 96) {
+        yield ["ERR", "RPR-SIE-0020", "loop identifier must contain 1..96 characters"]
+    }
+    when not si_revision_valid(base_revision) {
+        yield ["ERR", "RPR-SIE-0021", "base revision must be a 40- or 64-character lowercase Git hash"]
+    }
+    when kind(max_cycles) != "number" or max_cycles % 1 != 0 or
+         max_cycles < 1 or max_cycles > SI_MAX_CYCLES {
+        yield ["ERR", "RPR-SIE-0022", "cycle budget must be between 1 and 8"]
+    }
+    make baseline := si_check_assess(baseline_checks, si_baseline_required_checks())
+    when baseline[0] != "OK" { yield baseline }
+    when not baseline[1] {
+        yield ["BLOCKED", "RPR-SIE-0023", "baseline checks failed; proposal generation must not start", baseline[2]]
+    }
+    yield ["OK", [
+        SI_LOOP_SCHEMA, loop_id, base_revision, max_cycles, 0, "PROPOSE",
+        [], [], [], nothing,
+        "Baseline passed; one bounded proposal may be requested.",
+        "", baseline_checks
+    ]]
+}
+
+export craft si_loop_prompt_context(loop_record) {
+    when not si_loop_valid(loop_record) { yield ["ERR", "RPR-SIE-0030", "invalid self-improvement loop state"] }
+    when loop_record[5] != "PROPOSE" { yield ["ERR", "RPR-SIE-0031", "loop is not waiting for a proposal"] }
+    when loop_record[4] >= loop_record[3] { yield ["ERR", "RPR-SIE-0032", "cycle budget is exhausted"] }
+    make accepted := si_loop_accepted_patches(loop_record)
+    when accepted[0] != "OK" { yield accepted }
+    yield ["OK", [
+        "reaper.self-improvement-context.v1",
+        loop_record[1], loop_record[4] + 1, loop_record[2],
+        loop_record[10], loop_record[7], accepted[1]
+    ]]
+}
+
+export craft si_loop_submit_candidate(loop_record, proposal) {
+    when not si_loop_valid(loop_record) { yield ["ERR", "RPR-SIE-0040", "invalid self-improvement loop state"] }
+    when loop_record[5] != "PROPOSE" { yield ["ERR", "RPR-SIE-0041", "candidate can only be submitted during PROPOSE"] }
+    when loop_record[4] >= loop_record[3] { yield ["ERR", "RPR-SIE-0042", "cycle budget is exhausted"] }
+    make proposal_check := si_proposal_valid(proposal)
+    when proposal_check[0] != "OK" { yield proposal_check }
+
+    make next_cycle := loop_record[4] + 1
+    when si_contains(loop_record[7], proposal[1]) {
+        make duplicate_history := push(
+            loop_record[8],
+            [next_cycle, proposal, "DUPLICATE", [], "Repeated proposal digest; the cycle was stopped."]
+        )
+        make terminal_phase := "STOPPED"
+        when size(loop_record[6]) > 0 { change terminal_phase := "REVIEW" }
+        yield ["STOPPED", [
+            loop_record[0], loop_record[1], loop_record[2], loop_record[3],
+            next_cycle, terminal_phase, loop_record[6], loop_record[7],
+            duplicate_history, nothing,
+            "Repeated proposal digest; no candidate was re-applied.",
+            "repeated_proposal", loop_record[12]
+        ]]
+    }
+
+    yield ["OK", [
+        loop_record[0], loop_record[1], loop_record[2], loop_record[3],
+        next_cycle, "VERIFY", loop_record[6],
+        push(loop_record[7], proposal[1]), loop_record[8],
+        proposal, "Candidate is staged; provide complete verification evidence.",
+        "", loop_record[12]
+    ]]
+}
+
+craft si_join(values, separator) {
+    vary result := ""
+    vary index := 0
+    loop while index < size(values) {
+        when index > 0 { change result := result ++ separator }
+        change result := result ++ values[index]
+        change index := index + 1
+    }
+    yield result
+}
+
+export craft si_loop_record_candidate_result(loop_record, proposal_digest, checks) {
+    when not si_loop_valid(loop_record) { yield ["ERR", "RPR-SIE-0050", "invalid self-improvement loop state"] }
+    when loop_record[5] != "VERIFY" { yield ["ERR", "RPR-SIE-0051", "no candidate is waiting for verification"] }
+    when proposal_digest != loop_record[9][1] { yield ["ERR", "RPR-SIE-0052", "verification evidence belongs to a different proposal"] }
+
+    make assessment := si_check_assess(checks, si_candidate_required_checks())
+    when assessment[0] != "OK" { yield assessment }
+
+    make passed := assessment[1]
+    make result_status := "REJECTED"
+    make feedback := "Candidate rejected; failed checks: " ++ si_join(assessment[2], ", ")
+    make accepted := loop_record[6]
+    when passed {
+        change result_status := "ACCEPTED"
+        change feedback := "Candidate passed all required checks and is eligible to continue."
+        change accepted := push(accepted, proposal_digest)
+    }
+
+    make history := push(loop_record[8], [
+        loop_record[4], loop_record[9], result_status, checks, feedback
+    ])
+    make next_phase := "PROPOSE"
+    make stop_reason := ""
+    when loop_record[4] >= loop_record[3] {
+        change stop_reason := "cycle_budget_reached"
+        when size(accepted) > 0 {
+            change next_phase := "REVIEW"
+        } otherwise {
+            change next_phase := "STOPPED"
+            change stop_reason := "cycle_budget_reached_without_verified_change"
+        }
+    }
+    yield ["OK", [
+        loop_record[0], loop_record[1], loop_record[2], loop_record[3],
+        loop_record[4], next_phase, accepted, loop_record[7], history,
+        nothing, feedback, stop_reason, loop_record[12]
+    ]]
+}
+
+export craft si_loop_finish(loop_record, reason) {
+    when not si_loop_valid(loop_record) { yield ["ERR", "RPR-SIE-0060", "invalid self-improvement loop state"] }
+    when not si_text_valid(reason, 512) { yield ["ERR", "RPR-SIE-0061", "finish reason must contain 1..512 characters"] }
+    when loop_record[5] == "VERIFY" { yield ["ERR", "RPR-SIE-0062", "active candidate must be verified or rejected before finishing"] }
+    when loop_record[5] == "REVIEW" or loop_record[5] == "STOPPED" or loop_record[5] == "NO_CHANGE" {
+        yield ["OK", loop_record]
+    }
+    make next_phase := "NO_CHANGE"
+    when size(loop_record[6]) > 0 { change next_phase := "REVIEW" }
+    yield ["OK", [
+        loop_record[0], loop_record[1], loop_record[2], loop_record[3],
+        loop_record[4], next_phase, loop_record[6], loop_record[7],
+        loop_record[8], nothing, reason, reason, loop_record[12]
+    ]]
+}
+
+export craft si_loop_accepted_patches(loop_record) {
+    when not si_loop_valid(loop_record) { yield ["ERR", "RPR-SIE-0070", "invalid self-improvement loop state"] }
+    vary accepted := []
+    each history_record in loop_record[8] {
+        when history_record[2] == "ACCEPTED" {
+            make proposal := history_record[1]
+            change accepted := push(accepted, [proposal[1], proposal[2], proposal[3], proposal[6]])
+        }
+    }
+    yield ["OK", accepted]
+}
+
+export craft si_loop_snapshot(loop_record) {
+    when not si_loop_valid(loop_record) { yield ["ERR", "RPR-SIE-0080", "invalid self-improvement loop state"] }
+    yield ["OK", [
+        "reaper.self-improvement-snapshot.v1",
+        loop_record[1], loop_record[2], loop_record[4], loop_record[3],
+        loop_record[5], size(loop_record[6]), size(loop_record[7]),
+        size(loop_record[8]), loop_record[10], loop_record[11]
+    ]]
+}
+
+export craft si_loop_ready_for_review(loop_record) {
+    when not si_loop_valid(loop_record) { yield false }
+    yield loop_record[5] == "REVIEW" and size(loop_record[6]) > 0
+}
