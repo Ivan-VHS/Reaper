@@ -23,7 +23,6 @@ INTEGRATION_REFS = {
 
 FILES = (
     ".beelzebul/policy.v1.json",
-    ".beelzebul/exceptions.v1.json",
     "security/beelzebul.v1.json",
     "schemas/beelzebul.security.v1.schema.json",
     "security/beelzebul/scanner.py",
@@ -31,6 +30,7 @@ FILES = (
 
 # Workflows and docs are repository adapters. They may add repo-specific CI and ownership details.
 ADAPTER_FILES = (
+    ".beelzebul/exceptions.v1.json",
     "docs/BEELZEBUL.md",
     ".github/workflows/beelzebul.yml",
 )
