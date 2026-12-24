@@ -328,7 +328,7 @@ else
   run_stage "language-surface-registry" "$PYTHON" tools/validate_features.py language/features.json --summary
   run_stage "engineering-evolution-contract" "$PYTHON" tools/validate_engineering_evolution.py
   run_stage "release-lifecycle-policy" "$PYTHON" -m reaper --check "$ROOT/release/release_lifecycle.rpr"
-  run_stage "release-lifecycle-tests" bash -c 'set -o pipefail; "$1" -m reaper "$2" | tee "$3"; grep -qx "REAPER_RELEASE_LIFECYCLE_V1:PASS" "$3"' _ "$PYTHON" "$ROOT/release/release_lifecycle_tests.rpr" "$EXAMPLES_DIR/release-lifecycle.out"
+  run_stage "release-lifecycle-tests" bash -c 'set -euo pipefail; "$1" -m reaper "$2" | tee "$3"; grep -qx "REAPER_RELEASE_LIFECYCLE_V1:PASS" "$3"' _ "$PYTHON" "$ROOT/release/release_lifecycle_tests.rpr" "$EXAMPLES_DIR/release-lifecycle.out"
   run_stage "release-packaging-tests" "$PYTHON" -m unittest tests.test_ivhs_release -v
   run_stage "language-society-journal" "$PYTHON" -m reaper.task_evolution verify --journal "$ROOT/.vhs/language-society/journal.v1.json"
   run_stage "python-source-compile" "$PYTHON" -m compileall -q reaper tests
