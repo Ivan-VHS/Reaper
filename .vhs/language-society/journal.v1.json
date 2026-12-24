@@ -60,9 +60,63 @@
       "sequence": 1,
       "task_id": "language-society-task-loop-v1",
       "task_kind": "code"
+    },
+    {
+      "schema": "reaper.language-society-event.v1",
+      "sequence": 2,
+      "task_id": "native-frontend-fuzzing-v1",
+      "repository": "Ivan-VHS/Reaper",
+      "task_kind": "code",
+      "primary_workstream": "language-engineering",
+      "primary_language": "c",
+      "selected_languages": [
+        "c"
+      ],
+      "outcome": "partial",
+      "revision": "e1cc1311632e717864b09afe6d840a717c69f0e9",
+      "manifest_sha256": "ee002872bfa6c624a9a6952052d1155ff72d53307957a177efa3fda8287026fa",
+      "result_sha256": "ccccd9ad1171609cded6a7c209289ed9cc81b8cb34c569a415aca77f63a9e7f2",
+      "checks": [
+        {
+          "id": "branch-and-diff-review",
+          "status": "passed",
+          "command": "GitHub compare main...feat/native-frontend-fuzzing-v1: 1 commit ahead, 0 behind; 9 changed files reviewed."
+        },
+        {
+          "id": "native-frontend-fuzz-workflow",
+          "status": "unknown",
+          "command": "GitHub Actions run 51605627816 (Native Frontend Fuzz) was queued; no conclusion was available when recorded."
+        },
+        {
+          "id": "local-native-build-and-tests",
+          "status": "skipped",
+          "command": "Not run: repository checkout unavailable because the execution environment could not resolve github.com."
+        },
+        {
+          "id": "bytecode-loader-fuzzing",
+          "status": "skipped",
+          "command": "Not implemented: no native bytecode deserializer/loader entry point was found in the inspected C17 frontend pipeline."
+        },
+        {
+          "id": "complete-v1.0.0-checklist",
+          "status": "skipped",
+          "command": "Not run: this change is one bounded native frontend fuzzing slice, not the complete 60-item release programme."
+        }
+      ],
+      "observations": [
+        "Added an opt-in Clang/libFuzzer harness for the production C17 lexer, expression parser, complete-program parser and AST JSON writer, with a 1 MiB per-input cap.",
+        "Added seed corpus, ASan/UBSan instrumentation and CI budgets of 10,000 iterations for PR/push and 1,000,000 for scheduled runs.",
+        "PR #1144 remains draft until the instrumented build and fuzz workflow produce passing evidence."
+      ],
+      "recorded_at": "2026-12-24T14:35:37+00:00",
+      "previous_hash": "938be3b01fc017e2625dc86bc5214b3a711ad6d1e8189a5b87bd65160ff02cac",
+      "insights": [
+        "No repeated pattern is established yet; preserve the observation and collect more verified task evidence."
+      ],
+      "event_hash": "ede206e7e040888991d95dfe01b3f1fd5985573bd9b4050530e1200190cbb13a"
     }
   ],
-  "head_hash": "938be3b01fc017e2625dc86bc5214b3a711ad6d1e8189a5b87bd65160ff02cac",
+  "head_hash": "ede206e7e040888991d95dfe01b3f1fd5985573bd9b4050530e1200190cbb13a",
   "schema": "reaper.language-society-journal.v1",
   "version": 1
 }
