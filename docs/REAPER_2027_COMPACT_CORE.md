@@ -61,7 +61,7 @@ The repository has a useful reference implementation, but the targets are not ye
 
 - The Python tree-walk runtime is the broad compatibility path.
 - The bytecode VM is a bounded expression-execution slice, not yet a general-purpose VM.
-- The native C17 parser currently accepts one expression; its expression/AOT subset is narrower than the reference grammar.
+- The C17 lexer/parser implement a narrower statement and expression subset; native AOT supports a bounded scalar-program subset, not the full reference grammar.
 - Conservative type analysis exists, but it is not yet a sound, complete static type system.
 - A shared, span-complete typed AST and IR consumed by all backends remains a central integration task.
 
@@ -101,6 +101,58 @@ A Reaper release may claim a capability only when it publishes:
 - compatibility and migration notes.
 
 "Faster", "safer" and "better" must be measured against named workloads and comparable compiler/runtime settings. No universal superiority claim is meaningful without that evidence.
+
+## Audit and promotion contract
+
+### Tier-0 discovery
+
+An audit starts by recording the exact repository, branch/ref, commit, working-tree state when available, and the commands actually executed. If repository access is unavailable, the affected code is **UNVERIFIED**; memory, prior reports and architecture documents are not implementation evidence. Request exactly these three inputs before making repository-specific claims:
+
+1. A repository tree or file inventory.
+2. The relevant CI/build log, including the command and target.
+3. One representative .rpr program and its expected behavior.
+
+When the repository is accessible, do not stop at Tier-0: inspect the implementation and run the narrowest relevant checks.
+
+### One compact core
+
+The current executable compatibility surface is the grammar in [Language Canon v1](LANGUAGE_CANON.md), not the union of every token or architecture proposal in the repository. Keep declarations, functions, blocks, current control flow, modules and the single :: composition operator as the small surface. The existing Python result/option helpers and explicit FFI adapters are implementation capabilities with their own maturity; they do not imply that every proposed match, extern, generic or native ABI form is already part of the grammar.
+
+A feature such as match is promoted into the core only after its grammar, typed semantics, IR, runtime behavior, diagnostics and target support have one versioned contract and conformance evidence. Until then it remains an RFC/experimental feature and is not silently accepted by the default profile.
+
+### Tiered target support
+
+| Tier | Claim allowed | Minimum evidence |
+|---|---|---|
+| 1 — Host/reference | A named host implementation supports a declared source subset | Golden .rpr corpus, positive and negative cases, deterministic outputs and JSON diagnostics |
+| 2 — Native/cross/ELF | A named native or cross target supports a declared subset | Reproducible build, executable/object inspection, target execution where available, ABI and failure-path tests |
+| 3 — DABI64 / Duck | A specific DABI64 or Duck target is supported | Tier-2 evidence plus golden structure layout, alignment, argument/return calling convention, symbol, relocation and error-boundary tests on the target or a documented emulator |
+
+A target is not supported merely because a backend name, header, ABI document or code-generation stub exists. Publish support per target and per feature; do not generalize a scalar AOT subset into full language parity.
+
+### Single conformance source
+
+conformance/manifest.v1.json is the shared executable source corpus. It records each program, expected observable result or failure, and the targets that have actually declared support. The same fixtures must be used by the interpreter, compiler, editor language service/LSP and each backend that advertises the relevant feature.
+
+Diagnostics are part of the contract: compare stable stage, code, severity and source-span presence/coordinates, not only human-readable messages. Editor adapters may format the message and range for LSP, but must not invent a different error code or source location. A new fixture that is not implemented by a target must explicitly record that target as unsupported with a reason.
+
+### Phase exit gate
+
+A phase is closed only when all three are present:
+
+- A documented interface and its compatibility boundary.
+- At least one positive and one negative executable test (or a written reason why one class is inapplicable).
+- Evidence recorded in the change report's M — Code Changes and N — Tests sections, including exact commands and results.
+
+If a command was not run, report it as NOT RUN. If a file or target was not inspected, report it as UNVERIFIED. A plan, test fixture, token registration or CI workflow is not proof that the feature passed.
+
+### Operator admission rule
+
+A new operator or alternate spelling—including ::, |> and -+—must have an RFC/grammar entry, maximal-munch and prefix-collision lexer tests, parser positive/negative tests, and at least two real .rpr use cases before promotion. It remains experimental and rejected by the default grammar until all required gates pass. The existence of a catalog token is not acceptance.
+
+### Documentation budget
+
+Keep the normative in-tree set small: the language canon, its machine-readable projection, this engineering gate and the conformance manifest. Add a narrowly scoped ABI/CLI contract only when code or tests need it. Broad roadmap volumes and post-v1 guides are deferred until an executable feature requires them; every implemented documentation claim must link to a test or build result.
 
 ## Compact example
 
