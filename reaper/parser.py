@@ -81,14 +81,15 @@ MAX_BLOCK_DEPTH = 256
 
 _PRECEDENCE = {
     "::": 1, "->": 1,
-    "OR": 2,
-    "AND": 3,
-    "==": 4, "!=": 4, "<": 4, "<=": 4, ">": 4, ">=": 4,
-    "++": 5, "..": 5,
-    "+": 6, "-": 6, "+-": 6, "--": 6,
-    "=+": 2, "=$=": 2,
-    "*": 7, "/": 7, "//": 7, "%": 7,
-    "**": 8,
+    "??": 2, "=+": 2, "=$=": 2,
+    "OR": 3,
+    "AND": 4,
+    "==": 5, "!=": 5, "<": 5, "<=": 5, ">": 5, ">=": 5,
+    "..": 6, "..=": 6, "..<": 6,
+    "++": 7,
+    "+": 8, "-": 8, "+-": 8,
+    "*": 9, "/": 9, "//": 9, "%": 9,
+    "**": 10,
 }
 
 # Bound recursive parsing before it can exhaust the host-language call stack.
@@ -706,6 +707,52 @@ class Parser:
                 )
                 continue
 
+            if self._match("."):
+                token = self._previous()
+                member = self._consume("IDENT", "expected a member name after '.'")
+                left = Node(
+                    "member", token, value=member.value, children=[left],
+                    span=SourceSpan.cover(left.span, token.span, member.span),
+                    start_token=left.start_token or left.token,
+                    end_token=member,
+                )
+                continue
+
+            if self._match("?."):
+                token = self._previous()
+                if self._match("["):
+                    index_open = self._previous()
+                    index = self._expression()
+                    closing = self._consume("]", "expected ']' after optional index")
+                    left = Node(
+                        "safe_index", token, children=[left, index],
+                        span=SourceSpan.cover(left.span, token.span, index_open.span, index.span, closing.span),
+                        start_token=left.start_token or left.token,
+                        end_token=closing,
+                    )
+                else:
+                    member = self._consume("IDENT", "expected a member name after '?.'")
+                    left = Node(
+                        "safe_member", token, value=member.value, children=[left],
+                        span=SourceSpan.cover(left.span, token.span, member.span),
+                        start_token=left.start_token or left.token,
+                        end_token=member,
+                    )
+                continue
+
+            if self._check("RESERVED_OPERATOR"):
+                token = self._peek()
+                raise self._error(
+                    token,
+                    f"reserved operator '{token.value}' has no executable semantics",
+                )
+            if self._check("META_TAG") or self._check("DOMAIN_TAG"):
+                token = self._peek()
+                raise self._error(
+                    token,
+                    f"directive tag '{token.value}' has no registered grammar context",
+                )
+
             if self._check("CATALOG_OPERATOR"):
                 raise self._error(
                     self._peek(),
@@ -720,6 +767,13 @@ class Parser:
             if precedence < minimum:
                 break
 
+            if operator in {"..", "..=", "..<"} and (
+                left.kind == "binary" and left.value in {"..", "..=", "..<"}
+            ):
+                raise self._error(
+                    self._peek(),
+                    "range operators are non-associative; use parentheses",
+                )
             token = self._advance()
             self._skip_newlines()
             next_minimum = precedence if operator in {"**", "??", "=+", "=$="} else precedence + 1
@@ -750,6 +804,18 @@ class Parser:
         )
 
     def _prefix(self) -> Node:
+        if self._check("RESERVED_OPERATOR"):
+            token = self._peek()
+            raise self._error(
+                token,
+                f"reserved operator '{token.value}' has no executable semantics",
+            )
+        if self._check("META_TAG") or self._check("DOMAIN_TAG"):
+            token = self._peek()
+            raise self._error(
+                token,
+                f"directive tag '{token.value}' has no registered grammar context",
+            )
         if self._check("CATALOG_OPERATOR"):
             raise self._error(
                 self._peek(),
