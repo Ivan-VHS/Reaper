@@ -12,8 +12,8 @@ Status labels:
 
 | # | Construct | Status | Reaper behavior |
 |---:|---|---|---|
-| 1 | Pattern matching | Planned / parser helper only | `_match_statement` and `_pattern` helpers exist in `reaper/parser.py`, but `MATCH` is not dispatched from `_statement`; no accepted executable path is claimed |
-| 2 | Guard clauses | Planned | Match-case guard parsing depends on wiring the currently unreachable match parser helper and runtime path |
+| 1 | Pattern matching | Partial | `match`/`case` dispatches literal, binding, list, map and variant patterns; Bool and `Result` / `Option` tag exhaustiveness are checked. Tree-walk and VM `EXEC_AST` bridge execute it; general ADT exhaustiveness, first-class typed-IR lowering and native C17 lowering remain unsupported |
+| 2 | Guard clauses | Partial | Optional boolean `if` guards execute in tree-walk and VM bridge paths; guarded cases do not count as unconditional coverage for exhaustiveness |
 | 3 | Ternary operator | Implemented | \`condition ? yes : no\`; branches are lazy |
 | 4 | Null coalescing | Implemented | \`value ?? fallback\`; fallback is evaluated only when value is \`nothing\` |
 | 5 | Null-coalescing assignment | Implemented | \`value ??= fallback\`; requires a mutable binding only when assignment is needed |
