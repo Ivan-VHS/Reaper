@@ -1,4 +1,6 @@
-# Native compiler: complete front end and DAK scalar backend
+# Native compiler
+
+See [Backend compatibility](BACKEND_COMPATIBILITY.md) for the current Interpreter / VM / C17 matrix and the distinction between source acceptance, IR representation and generated machine code.: complete front end and DAK scalar backend
 
 ## Reaper-authored host C17 compiler command
 
