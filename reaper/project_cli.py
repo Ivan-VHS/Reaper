@@ -48,7 +48,7 @@ def _inside(path: Path, root: Path) -> bool:
 
 
 class _ProjectModuleLoader(ModuleLoader):
-    """A ModuleLoader that refuses imports outside declared project roots."""
+    """A bounded loader that confines imports and charges bytes before reads."""
 
     def __init__(
         self,
@@ -56,9 +56,49 @@ class _ProjectModuleLoader(ModuleLoader):
         *,
         max_depth: int,
         max_source_bytes: int,
+        max_modules: int,
+        max_total_source_bytes: int,
+        budget_state: dict[str, Any],
     ) -> None:
         super().__init__(None, max_depth=max_depth, max_source_bytes=max_source_bytes)
         self.allowed_roots = allowed_roots
+        self.max_modules = max_modules
+        self.max_total_source_bytes = max_total_source_bytes
+        self.budget_state = budget_state
+
+    def _register_source(self, path: Path) -> None:
+        canonical = path.resolve()
+        key = str(canonical)
+        seen: set[str] = self.budget_state["paths"]
+        if key in seen:
+            return
+        if len(seen) >= self.max_modules:
+            raise ProjectCheckError(
+                f"project import graph exceeds the {self.max_modules}-module limit"
+            )
+        try:
+            size_bytes = canonical.stat().st_size
+        except OSError as error:
+            raise ProjectCheckError(f"cannot inspect imported module {canonical}: {error}") from error
+        if size_bytes > self.max_source_bytes:
+            raise ProjectCheckError(
+                f"module {canonical} is {size_bytes} bytes; "
+                f"per-module limit is {self.max_source_bytes}"
+            )
+        total = self.budget_state["total_source_bytes"] + size_bytes
+        if total > self.max_total_source_bytes:
+            raise ProjectCheckError(
+                f"project source closure exceeds the {self.max_total_source_bytes}-byte limit"
+            )
+        seen.add(key)
+        self.budget_state["total_source_bytes"] = total
+
+    def scan(self, entry: str, syntax: str | None = None) -> dict[str, list[str]]:
+        root = Path(entry).resolve()
+        if not any(_inside(root, allowed) for allowed in self.allowed_roots):
+            raise ProjectCheckError(f"entrypoint escapes the project and packaged standard library: {root}")
+        self._register_source(root)
+        return super().scan(entry, syntax)
 
     def resolve(self, specifier: str, importer: str) -> Path:
         target = super().resolve(specifier, importer).resolve()
@@ -67,6 +107,7 @@ class _ProjectModuleLoader(ModuleLoader):
                 f"import escapes the project and packaged Reaper standard library: "
                 f"{specifier!r} from {importer}"
             )
+        self._register_source(target)
         return target
 
 
@@ -196,12 +237,19 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
     entry_reports: list[dict[str, Any]] = []
     all_modules: dict[str, dict[str, Any]] = {}
     errors: list[str] = []
+    project_budget: dict[str, Any] = {
+        "paths": set(),
+        "total_source_bytes": 0,
+    }
 
     for entrypoint in document["_resolved_entrypoints"]:
         loader = _ProjectModuleLoader(
             allowed_roots,
             max_depth=limits["max_import_depth"],
             max_source_bytes=limits["max_source_bytes"],
+            max_modules=limits["max_modules"],
+            max_total_source_bytes=limits["max_total_source_bytes"],
+            budget_state=project_budget,
         )
         try:
             contract = loader.scan_contracts(entrypoint)
@@ -266,8 +314,8 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         })
         errors.extend(f"{relative_entrypoint}: {item}" for item in entry_errors)
 
-    module_count = len(all_modules)
-    total_source_bytes = sum(item["size_bytes"] for item in all_modules.values())
+    module_count = len(project_budget["paths"])
+    total_source_bytes = project_budget["total_source_bytes"]
     if module_count > limits["max_modules"]:
         errors.append(
             f"project import closure contains {module_count} modules; "
