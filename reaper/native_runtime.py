@@ -126,6 +126,15 @@ static inline void rpr_string_cleanup(void) {
     rpr_string_allocations = NULL;
 }
 
+static inline const char *rpr_string_from_i64(int64_t value) {
+    char buffer[32];
+    if (!rpr_format_i64(value, buffer, sizeof buffer)) {
+        (void)rpr_fail("cannot format i64 as text");
+        return "";
+    }
+    return rpr_string_concat("", buffer);
+}
+
 static inline RprArray *rpr_array_from(const int64_t *items, size_t length) {
     if (length > 100000U) {
         (void)rpr_fail("native array item limit exceeded");
