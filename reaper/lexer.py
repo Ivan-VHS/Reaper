@@ -33,7 +33,7 @@ KEYWORDS = {
     "make", "vary", "reg", "change", "craft", "scenario", "yield", "emit", "when",
     "otherwise", "each", "in", "loop", "while", "break", "continue", "true", "false",
     "nothing", "and", "or", "not", "import", "export", "as",
-    "attempt", "recover", "finally", "throw",
+    "attempt", "recover", "finally", "throw", "match", "case", "if",
 }
 
 # Exact Russian spellings map to canonical REAPER keyword spellings.
@@ -160,9 +160,10 @@ class Lexer:
                 self._string()
             elif char.isascii() and char.isdigit():
                 self._number()
-            elif (char.isascii() and (char.isalpha() or char == "_")) or (
-                self.profile.unicode_identifiers and is_xid_start(char)
-            ):
+            elif (char.isascii() and (char.isalpha() or char == "_")) or is_xid_start(char):
+                # Exact localized keyword aliases are accepted in every profile.
+                # Arbitrary Unicode identifiers are admitted only by profiles
+                # that explicitly opt in (for example .most and .ka).
                 self._identifier()
             else:
                 self._operator_or_punctuation()
@@ -339,7 +340,11 @@ class Lexer:
     def _identifier(self) -> None:
         start_line, start_column = self.line, self.column
         start, byte_start = self.index, self.byte_index
-        while (self._peek().isascii() and self._peek().isalnum()) or self._peek() == "_":
+        while (
+            (self._peek().isascii() and self._peek().isalnum())
+            or self._peek() == "_"
+            or is_xid_continue(self._peek())
+        ):
             self._advance()
         if self.index - start > MAX_IDENTIFIER_CHARS:
             raise LexError(
@@ -352,6 +357,12 @@ class Lexer:
         if locale == "uk" and self.profile.locale != "uk":
             aliases = MOST_UK_KEYWORD_ALIASES
         canonical = aliases.get(value)
+        if not value.isascii() and canonical is None and not self.profile.unicode_identifiers:
+            self._raise_lex_error(
+                "non-ASCII identifiers require a Unicode-enabled syntax profile",
+                start,
+                self.index,
+            )
         kind = canonical.upper() if canonical is not None else (
             value.upper() if value in KEYWORDS else "IDENT"
         )
