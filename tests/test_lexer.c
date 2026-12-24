@@ -531,6 +531,6 @@ int main(void)
     test_source_size_limit_is_enforced();
     test_token_count_limit_is_enforced();
 
-    puts("native lexer tests: 19 groups passed");
+    puts("native lexer tests: 21 groups passed");
     return 0;
 }
