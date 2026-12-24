@@ -1,5 +1,8 @@
 # Reaper documentation
 
+- [HopeYouRise Audio Engine v1](../hyr/docs/AUDIO_ENGINE_V1.md) — bounded C17 game music/SFX mixer, realtime DSP, sample-rate/bit-depth profiles and verification boundary.
+- [HYR Audio Integration v1](HYR_AUDIO_INTEGRATION_V1.md) — Reaper policy, DAK host bridge and device-provider ownership.
+
 ## Portfolio and cross-repository documentation
 
 - [Ivan-VHS project portfolio](IVAN_VHS_PORTFOLIO_INDEX.md) — one canonical map of all ten connected repositories, build/test entry points and cross-project ownership boundaries.

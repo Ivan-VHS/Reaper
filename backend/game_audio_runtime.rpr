@@ -1,0 +1,40 @@
+# Reaper game-audio runtime policy v1.
+# This source validates game intent. HYR performs DSP; DAK owns host device access.
+
+export make GAME_AUDIO_RUNTIME_SCHEMA := "hope-you-rise.audio-policy/v1"
+export make GAME_AUDIO_RUNTIME_MAX_VOICES := 64
+export make GAME_AUDIO_RUNTIME_MAX_BUSES := 8
+export make GAME_AUDIO_RUNTIME_MAX_BLOCK_FRAMES := 2048
+
+export craft game_audio_profile_valid(profile, device_rate) {
+    when kind(profile) != "list" or size(profile) != 5 { yield false }
+    when kind(device_rate) != "number" or device_rate % 1 != 0 or
+         device_rate < 8000 or device_rate > 192000 { yield false }
+    when kind(profile[0]) != "number" or profile[0] % 1 != 0 or
+         profile[0] < 8000 or profile[0] > device_rate { yield false }
+    when not contains([8, 16, 24, 32], profile[1]) { yield false }
+    when kind(profile[2]) != "number" or profile[2] < 0 or profile[2] > 4 { yield false }
+    when kind(profile[3]) != "number" or profile[3] < 0 or
+         profile[3] > profile[0] * 0.49 { yield false }
+    when kind(profile[4]) != "number" or profile[4] < 0 or profile[4] > 4 { yield false }
+    yield true
+}
+
+export craft game_audio_voice_valid(voice) {
+    when kind(voice) != "list" or size(voice) != 6 { yield false }
+    when kind(voice[0]) != "number" or voice[0] % 1 != 0 or
+         voice[0] < 0 or voice[0] >= GAME_AUDIO_RUNTIME_MAX_VOICES { yield false }
+    when kind(voice[1]) != "number" or voice[1] % 1 != 0 or
+         voice[1] < 0 or voice[1] >= GAME_AUDIO_RUNTIME_MAX_BUSES { yield false }
+    when kind(voice[2]) != "number" or voice[2] < 0 or voice[2] > 4 { yield false }
+    when kind(voice[3]) != "number" or voice[3] < 0.25 or voice[3] > 4 { yield false }
+    when kind(voice[4]) != "number" or voice[4] < -1 or voice[4] > 1 { yield false }
+    yield voice[5] == "play" or voice[5] == "loop"
+}
+
+export craft game_audio_block_valid(frames, channels, sample_rate) {
+    when kind(frames) != "number" or frames % 1 != 0 or
+         frames < 1 or frames > GAME_AUDIO_RUNTIME_MAX_BLOCK_FRAMES { yield false }
+    when not contains([1, 2], channels) { yield false }
+    yield sample_rate >= 8000 and sample_rate <= 192000
+}
