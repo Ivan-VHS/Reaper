@@ -396,6 +396,12 @@ register_syntax_profile(SyntaxProfile(
     "Flow-first Reaper syntax, including canonical pipeline expressions.",
 ))
 register_syntax_profile(SyntaxProfile(
+    "reaper-expressive-v2", "2.0.0", (".rpr2",), REAPER_KEYWORD_ALIASES,
+    "Opt-in expressive syntax with lazy option fallback and explicit integer ranges.",
+    experimental=False,
+    grammar_id="reaper-expressive-v2",
+))
+register_syntax_profile(SyntaxProfile(
     "most-ru", "0.3.0", (".most",), REAPER_KEYWORD_ALIASES,
     "Russian MOST surface vocabulary mapped to canonical Reaper tokens.",
 ))
