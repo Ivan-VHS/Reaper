@@ -607,7 +607,9 @@ class TypeChecker:
             self._nested_block(children[0])
             index = 1
             for _kind, recover_name in handler_specs:
-                recover_scope = {recover_name: Binding("Text", False)}
+                # Runtime recovery bindings are FailureContext values, not strings.
+                # Keep them at Any until the semantic core owns a dedicated Failure type.
+                recover_scope = {recover_name: Binding(ANY, False)}
                 self.scopes.append(recover_scope)
                 self._visit_block_contents(children[index])
                 self.scopes.pop()
