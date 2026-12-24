@@ -1,0 +1,43 @@
+{
+  "schema": "reaper.task-result.v1",
+  "outcome": "partial",
+  "revision": "4f6cfa487c70eedc61e6f4d7e78edc6bffed1c6b",
+  "checks": [
+    {
+      "id": "frontend-api-contract-review",
+      "status": "passed",
+      "command": "Reviewed include/reaper/lexer.h, include/reaper/ast.h, src/lexer.c, src/parser.c and src/program_parser.c; the runner uses the shipped public APIs."
+    },
+    {
+      "id": "golden-fixture-contract-review",
+      "status": "passed",
+      "command": "Reviewed the five fixture expectations against lexer/parser control flow and AST sequence links; no native binary execution is claimed."
+    },
+    {
+      "id": "native-c17-build",
+      "status": "skipped",
+      "command": "Not run: no local repository checkout/toolchain was available in this session; PR CI is the verification path."
+    },
+    {
+      "id": "native-frontend-golden",
+      "status": "skipped",
+      "command": "Not run locally; CTest registration is present and requires CI execution for runtime evidence."
+    },
+    {
+      "id": "stable-diagnostic-id-contract",
+      "status": "unknown",
+      "command": "The current public C17 frontend exposes diagnostic message and source coordinates, not the proposed RPR-L001 or RPR-Pxxx identifiers."
+    },
+    {
+      "id": "same-source-statement-recovery",
+      "status": "unknown",
+      "command": "The current C17 program parser rejects a malformed program as a whole; the runner verifies AST reset and a successful independent follow-up parse instead."
+    }
+  ],
+  "observations": [
+    "The requested grammar_pratt.c and its lexer_tokenize/parse_expr_bp ABI do not exist on the repository default branch; the implementation was adapted to reaper_lex, reaper_parse_expression and reaper_parse_program.",
+    "The runner uses fixed-size harness buffers, but the existing lexer and parser allocate token and AST storage internally, so end-to-end zero-allocation is not claimed.",
+    "The existing parser has no NODE_ERR and no stable RPR-* diagnostic registry; golden failures assert the actual diagnostic text and line/column.",
+    "Recovery coverage verifies failed-program AST clearing followed by a separate successful parse; it does not claim in-source recovery or preservation of later statements."
+  ]
+}
