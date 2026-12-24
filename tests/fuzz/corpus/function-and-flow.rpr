@@ -1,0 +1,5 @@
+craft double(value) {
+    yield value * 2
+}
+make result := 21 :: double
+emit result

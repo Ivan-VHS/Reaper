@@ -1,0 +1,12 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "native-frontend-fuzzing-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "c",
+  "selected_languages": [
+    "c"
+  ],
+  "rationale": "Add a bounded, sanitizer-instrumented libFuzzer target for the existing C17 lexer, expression/program parsers and AST JSON writer, with tracked seeds and scheduled CI."
+}
