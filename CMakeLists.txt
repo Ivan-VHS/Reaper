@@ -447,6 +447,17 @@ if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
 
+# Optional parser for the explicitly versioned Stream Processing proposal profile.
+# Semantic Core v1 and its canonical :: operator remain unchanged.
+add_library(reaper_stream_profile STATIC src/stream_profile.c)
+target_include_directories(reaper_stream_profile PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_stream_profile PUBLIC reaper_core reaper_source_extension)
+if(MSVC)
+    target_compile_options(reaper_stream_profile PRIVATE /W4)
+else()
+    target_compile_options(reaper_stream_profile PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # The static core is also linked into the optional shared ABI bridge.
 set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features reaper_core reaper_bua PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
@@ -764,6 +775,11 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-parser-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-parser-tests)
  add_test(NAME native-parser COMMAND reaper-parser-tests)
+
+ add_executable(reaper-stream-profile-tests tests/test_stream_profile.c)
+ target_link_libraries(reaper-stream-profile-tests PRIVATE reaper_stream_profile)
+ reaper_enable_native_test_assertions(reaper-stream-profile-tests)
+ add_test(NAME native-stream-profile COMMAND reaper-stream-profile-tests)
 
  add_executable(reaper-style-fabric-tests tests/test_style_fabric.c)
  target_link_libraries(reaper-style-fabric-tests PRIVATE reaper_core)
