@@ -73,6 +73,43 @@ class ReproducibleReleaseManifestTests(unittest.TestCase):
                 ["ivhs-reaper-studio-windows-x64.zip"],
             )
 
+    def test_package_archive_is_deterministic(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            output = root / "output"
+            source.mkdir()
+            (source / "Reaper-Studio.exe").write_bytes(b"stable binary fixture")
+            (source / "README.md").write_text("Reaper Studio\\n", encoding="utf-8")
+            (source / "LICENSE").write_text("test license\\n", encoding="utf-8")
+            args = Namespace(
+                source_dir=str(source),
+                output_dir=str(output),
+                product_id="reaper-studio",
+                name="Reaper Studio",
+                version="1.0.0",
+                platform="windows-x64",
+                repository="Ivan-VHS/Reaper",
+                source_ref="refs/tags/v1.0.0",
+                commit="abcdef0123456789",
+                entrypoint="Reaper-Studio.exe",
+            )
+            with contextlib.redirect_stdout(io.StringIO()):
+                ivhs_release.package(args)
+                archive = output / "ivhs-reaper-studio-windows-x64.zip"
+                first_bytes = archive.read_bytes()
+                ivhs_release.package(args)
+                second_bytes = archive.read_bytes()
+
+            self.assertEqual(first_bytes, second_bytes)
+            with zipfile.ZipFile(archive) as bundle:
+                names = bundle.namelist()
+                self.assertEqual(names, sorted(names))
+                self.assertIn("ivhs-app.json", names)
+                self.assertTrue(
+                    all(info.date_time == (1980, 1, 1, 0, 0, 0) for info in bundle.infolist())
+                )
+
     def test_invalid_source_date_epoch_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
