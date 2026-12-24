@@ -7,6 +7,7 @@ on:
   issue_comment:
     types: [created]
   workflow_run:
+    workflows: ["Fast Feedback Quality Gate", "CodeQL Security Analysis", "Secret history scan"]
     types: [completed]
   workflow_dispatch:
   schedule:
