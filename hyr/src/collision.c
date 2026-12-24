@@ -1,9 +1,19 @@
 #include "hyr/hyr_collision.h"
 
 #include <limits.h>
-#include <stddef.h>
 
 #define HYR_COLLISION_Q16_ONE INT32_C(65536)
+
+static void copy_axis_values(
+    const HyrAabb3 *bounds, int32_t minimum[3], int32_t maximum[3])
+{
+    minimum[0] = bounds->min.x;
+    minimum[1] = bounds->min.y;
+    minimum[2] = bounds->min.z;
+    maximum[0] = bounds->max.x;
+    maximum[1] = bounds->max.y;
+    maximum[2] = bounds->max.z;
+}
 
 HyrCollisionStatus hyr_aabb3_validate(const HyrAabb3 *bounds)
 {
@@ -35,10 +45,10 @@ HyrCollisionStatus hyr_aabb3_intersects(
 HyrCollisionStatus hyr_aabb3_contact(
     const HyrAabb3 *left, const HyrAabb3 *right, HyrContact3 *out_contact)
 {
-    const int32_t *left_min;
-    const int32_t *left_max;
-    const int32_t *right_min;
-    const int32_t *right_max;
+    int32_t left_min[3];
+    int32_t left_max[3];
+    int32_t right_min[3];
+    int32_t right_max[3];
     int64_t overlap[3];
     int64_t center_left;
     int64_t center_right;
@@ -59,11 +69,8 @@ HyrCollisionStatus hyr_aabb3_contact(
         return HYR_COLLISION_NO_CONTACT;
     }
 
-    left_min = &left->min.x;
-    left_max = &left->max.x;
-    right_min = &right->min.x;
-    right_max = &right->max.x;
-
+    copy_axis_values(left, left_min, left_max);
+    copy_axis_values(right, right_min, right_max);
     overlap[0] =
         (int64_t)(left_max[0] < right_max[0] ? left_max[0] : right_max[0]) -
         (int64_t)(left_min[0] > right_min[0] ? left_min[0] : right_min[0]);
@@ -83,19 +90,15 @@ HyrCollisionStatus hyr_aabb3_contact(
     contact.normal.x = 0;
     contact.normal.y = 0;
     contact.normal.z = 0;
+    center_left = (int64_t)left_min[axis] + left_max[axis];
+    center_right = (int64_t)right_min[axis] + right_max[axis];
     if (axis == 0u) {
-        center_left = (int64_t)left_min[0] + left_max[0];
-        center_right = (int64_t)right_min[0] + right_max[0];
         contact.normal.x = center_left <= center_right
             ? HYR_COLLISION_Q16_ONE : -HYR_COLLISION_Q16_ONE;
     } else if (axis == 1u) {
-        center_left = (int64_t)left_min[1] + left_max[1];
-        center_right = (int64_t)right_min[1] + right_max[1];
         contact.normal.y = center_left <= center_right
             ? HYR_COLLISION_Q16_ONE : -HYR_COLLISION_Q16_ONE;
     } else {
-        center_left = (int64_t)left_min[2] + left_max[2];
-        center_right = (int64_t)right_min[2] + right_max[2];
         contact.normal.z = center_left <= center_right
             ? HYR_COLLISION_Q16_ONE : -HYR_COLLISION_Q16_ONE;
     }
