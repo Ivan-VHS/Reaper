@@ -702,6 +702,18 @@ class Interpreter:
                 return zdmo_member(owner, node.value, self.steps)
             except KeyError as error:
                 raise self._error(node.token, f"unknown member '{node.value}'") from error
+        if node.kind == "safe_member":
+            owner = self._evaluate(children[0], environment)
+            if owner is None:
+                return None
+            if not isinstance(owner, (dict, list, tuple)):
+                raise self._error(node.token, "member access requires a map or sequence")
+            try:
+                return zdmo_member(owner, node.value, self.steps)
+            except KeyError as error:
+                if isinstance(owner, dict):
+                    raise self._error(node.token, f"map has no key '{node.value}'") from error
+                raise self._error(node.token, f"unknown member '{node.value}'") from error
         if node.kind == "index":
             collection = self._evaluate(children[0], environment)
             index = self._evaluate(children[1], environment)
@@ -713,6 +725,23 @@ class Interpreter:
                 return collection[index]
             except (IndexError, KeyError, TypeError) as error:
                 raise self._error(node.token, f"cannot read this index: {error}") from error
+        if node.kind == "safe_index":
+            collection = self._evaluate(children[0], environment)
+            if collection is None:
+                return None
+            index = self._evaluate(children[1], environment)
+            try:
+                if isinstance(collection, dict):
+                    return collection[index]
+                if not isinstance(collection, (list, tuple, str)):
+                    raise TypeError("optional indexing requires a map or sequence")
+                if isinstance(index, bool) or not isinstance(index, int):
+                    raise TypeError("sequence indexes must be whole numbers")
+                return collection[index]
+            except (IndexError, KeyError):
+                return None
+            except TypeError as error:
+                raise self._error(node.token, f"cannot read this optional index: {error}") from error
         if node.kind == "unary":
             if node.value == ":++":
                 target = children[0]
@@ -795,13 +824,16 @@ class Interpreter:
                     f"cannot mix fixed-width integers {fixed_type} and {right.type_name}",
                 )
             fixed_type = right.type_name
-        if operator == "..":
+        if operator in {"..", "..=", "..<"}:
             if type(left) is not int or type(right) is not int:
-                raise self._error(token, "'...' inclusive ranges require whole-number bounds")
-            item_count = abs(right - left) + 1
+                raise self._error(token, "range operators require whole-number bounds")
+            inclusive = operator in {"..", "..="}
+            item_count = abs(right - left) + (1 if inclusive else 0)
             if item_count > self.max_collection_items:
                 raise self._error(token, f"range item limit ({self.max_collection_items}) exceeded")
-            return range(left, right + 1) if left <= right else range(left, right - 1, -1)
+            if inclusive:
+                return range(left, right + 1) if left <= right else range(left, right - 1, -1)
+            return range(left, right) if left <= right else range(left, right, -1)
         if operator == "==":
             return self._equal(left, right)
         if operator == "!=":
