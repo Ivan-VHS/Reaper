@@ -130,6 +130,33 @@ class LexerTests(unittest.TestCase):
         with self.assertRaisesRegex(LexError, "five characters"):
             tokenize("value ::::::")
 
+    def test_contextual_operator_prefix_collisions(self) -> None:
+        tokens = tokenize(
+            "value ::: next\\n"
+            "value :: next\\n"
+            "value ::#quote\\n"
+            "value::bus\\n"
+            "left +- right\\n"
+            "left -- right\\n"
+            "left - right"
+        )
+        self.assertTrue(any(t.kind == "CATALOG_OPERATOR" and t.value == ":::" for t in tokens))
+        self.assertTrue(any(t.kind == "::" and t.value == "::" for t in tokens))
+        self.assertTrue(any(t.kind == "IDENT" and t.value == "bus" for t in tokens))
+        self.assertFalse(any(t.kind == "IDENT" and t.value == "quote" for t in tokens))
+        self.assertTrue(any(t.value == "+-" for t in tokens))
+        self.assertTrue(any(t.value == "--" for t in tokens))
+        self.assertTrue(any(t.value == "-" for t in tokens))
+
+        with self.assertRaisesRegex(LexError, "unsupported operator sequence '-+'"):
+            tokenize("left -+ right")
+        with self.assertRaisesRegex(LexError, "not supported"):
+            tokenize("left |> right")
+        with self.assertRaisesRegex(LexError, r"\|>>"):
+            tokenize("left |>> right")
+        with self.assertRaisesRegex(LexError, r"\|=>"):
+            tokenize("left |=> right")
+
 
 class ParserTests(unittest.TestCase):
     def test_mood_modifier_combinations_are_validated(self) -> None:
@@ -316,22 +343,6 @@ class RuntimeTests(unittest.TestCase):
             Interpreter(output=output.append).run(source, engine=engine)
             self.assertEqual(output, ["true", "cleanup"], engine)
 
-    def test_match_patterns_and_guards_work_in_both_engines(self) -> None:
-        source = """
-        make enabled := true
-        match enabled {
-            case true if false { emit "wrong-guard" }
-            case true { emit "selected" }
-            case false { emit "other" }
-        }
-        """
-        checked = check_source(source, "match.rpr")
-        self.assertTrue(checked.ok, [item.message for item in checked.diagnostics])
-        for engine in ("treewalk", "vm"):
-            output: list[str] = []
-            Interpreter(output=output.append).run(source, engine=engine)
-            self.assertEqual(output, ["selected"], engine)
-
     def test_attempt_success_skips_recover_and_runs_finally(self) -> None:
         source = """
         attempt {
@@ -391,19 +402,6 @@ class RuntimeTests(unittest.TestCase):
             Interpreter(output=output.append).run(source, engine=engine)
             self.assertEqual(output, ["closed", "42"], engine)
 
-    def test_russian_match_aliases_execute_in_both_engines(self) -> None:
-        source = """
-        пусть enabled := истина
-        выбор enabled {
-            случай истина при_условии enabled { вывести "selected" }
-            случай ложь { вывести "other" }
-        }
-        """
-        for engine in ("treewalk", "vm"):
-            output: list[str] = []
-            Interpreter(output=output.append).run(source, "match.most", engine=engine)
-            self.assertEqual(output, ["selected"], engine)
-
     def test_russian_attempt_recover_finally_aliases_execute(self) -> None:
         source = """
         попытка { бросить "сбой" }
@@ -424,22 +422,28 @@ class RuntimeTests(unittest.TestCase):
             Interpreter(output=output.append).run(source, engine=engine)
             self.assertEqual(output, ["true"], engine)
 
-    def test_typed_recovery_program_passes_static_analysis(self) -> None:
+    def test_typed_recovery_accepts_as_binding_form_in_both_engines(self) -> None:
         source = """
         attempt {
             glitch("temporary upstream timeout")
-        } recover bug bug_failure {
-            emit error_kind(bug_failure)
-        } recover glitch failure {
+        } recover glitch as failure {
+            emit error_kind(failure)
             emit error_code(failure)
-        } recover failure {
-            emit "fallback"
         } finally {
             emit "cleanup"
         }
         """
-        checked = check_source(source, "recover.rpr")
-        self.assertTrue(checked.ok, [item.message for item in checked.diagnostics])
+        expected = ["glitch", "RPR-G0100", "cleanup"]
+        for engine in ("treewalk", "vm"):
+            output: list[str] = []
+            Interpreter(output=output.append).run(source, engine=engine)
+            self.assertEqual(output, expected, engine)
+
+    def test_typed_recovery_rejects_unknown_failure_kinds(self) -> None:
+        with self.assertRaisesRegex(ParseError, "unknown recover failure kind"):
+            parse(
+                'attempt { bug("x") } recover unknown_kind failure { emit "never" }'
+            )
 
     def test_typed_recovery_matches_only_its_failure_kind_in_both_engines(self) -> None:
         source = """
@@ -593,15 +597,17 @@ class RuntimeTests(unittest.TestCase):
         """
         self.assertEqual(self.capture(source), ["14"])
 
-    def test_arrow_pipeline_alias_executes_across_lines(self) -> None:
+    def test_canonical_pipeline_operator_executes_across_lines(self) -> None:
         source = """
         craft double(value) { yield value * 2 }
         emit [1, 2, 3]
-            -> map(double)
-            -> sum()
+            :: map(double)
+            :: sum()
         """
         self.assertEqual(self.capture(source), ["12"])
 
+    def test_function_return_arrow_remains_supported(self) -> None:
+        parse("craft identity(value) -> Number { yield value }")
     def test_old_flow_operator_is_rejected(self) -> None:
         with self.assertRaises(LexError):
             tokenize("emit [1, 2] |> size()")
@@ -832,6 +838,69 @@ class RuntimeTests(unittest.TestCase):
         output: list[str] = []
         Interpreter(output=output.append).run(source, "iteration.most")
         self.assertEqual(output, ["11"])
+
+
+
+    def test_match_patterns_and_guards_work_in_both_engines(self) -> None:
+        source = """
+        make enabled := true
+        match enabled {
+            case true if false { emit "wrong-guard" }
+            case true { emit "selected" }
+            case false { emit "other" }
+        }
+        """
+        checked = check_source(source, "match.rpr")
+        self.assertTrue(checked.ok, [item.message for item in checked.diagnostics])
+        for engine in ("treewalk", "vm"):
+            output: list[str] = []
+            Interpreter(output=output.append).run(source, engine=engine)
+            self.assertEqual(output, ["selected"], engine)
+
+
+
+    def test_russian_match_aliases_execute_in_both_engines(self) -> None:
+        source = """
+        пусть enabled := истина
+        выбор enabled {
+            случай истина при_условии enabled { вывести "selected" }
+            случай ложь { вывести "other" }
+        }
+        """
+        for engine in ("treewalk", "vm"):
+            output: list[str] = []
+            Interpreter(output=output.append).run(source, "match.most", engine=engine)
+            self.assertEqual(output, ["selected"], engine)
+
+
+
+    def test_typed_recovery_program_passes_static_analysis(self) -> None:
+        source = """
+        attempt {
+            glitch("temporary upstream timeout")
+        } recover bug bug_failure {
+            emit error_kind(bug_failure)
+        } recover glitch failure {
+            emit error_code(failure)
+        } recover failure {
+            emit "fallback"
+        } finally {
+            emit "cleanup"
+        }
+        """
+        checked = check_source(source, "recover.rpr")
+        self.assertTrue(checked.ok, [item.message for item in checked.diagnostics])
+
+
+
+    def test_arrow_pipeline_alias_executes_across_lines(self) -> None:
+        source = """
+        craft double(value) { yield value * 2 }
+        emit [1, 2, 3]
+            -> map(double)
+            -> sum()
+        """
+        self.assertEqual(self.capture(source), ["12"])
 
 
 if __name__ == "__main__":
