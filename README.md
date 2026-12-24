@@ -1,5 +1,18 @@
 # Reaper
 
+## Repository map
+
+> One-screen navigation by functional area. Paths are unchanged; this map groups the existing tree.
+
+- **Language and runtime:** [reaper/](reaper/) · [src/](src/) · [include/](include/) · [stdlib/](stdlib/) · [language/](language/) · [language-fabric/](language-fabric/) · [selfhost/](selfhost/) · [freestanding/](freestanding/) · [targets/](targets/)
+- **Applications and IDE:** [applications/](applications/) · [studio/](studio/) · [editors/](editors/) · [backend/](backend/) · [frameworks/](frameworks/) · [games/](games/) · [mora/](mora/) · [mobile/](mobile/) · [mini-apps/](mini-apps/)
+- **Domain systems:** [domains/](domains/) · [hyr/](hyr/) · [plague/](plague/) · [kontexa/](kontexa/) · [harvest/](harvest/) · [rivet/](rivet/)
+- **Contracts:** [schemas/](schemas/) · [contracts/](contracts/) · [data/](data/) · [spec/](spec/)
+- **Verification:** [tests/](tests/) · [examples/](examples/) · [conformance/](conformance/)
+- **Docs and design:** [docs/](docs/) · [assets/](assets/) · [design-system/](design-system/) · [site/](site/)
+- **Tooling and CI:** [.github/](.github/) · [cmake/](cmake/) · [scripts/](scripts/) · [tools/](tools/)
+- **Integrations and governance:** [integrations/](integrations/) · [ecosystem/](ecosystem/) · [federation/](federation/) · [polyglot/](polyglot/) · [.architecture/](.architecture/) · [.vhs/](.vhs/) · [governance/](governance/) · [security/](security/) · [policy/](policy/)
+- **Root:** [CMakeLists.txt](CMakeLists.txt) · [Makefile](Makefile) · [main.rpr](main.rpr) · [checks.rpr](checks.rpr) · [LANGUAGE.md](LANGUAGE.md) · [LICENSE](LICENSE)
 > Portfolio map: [Ivan-VHS project portfolio](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_PORTFOLIO_INDEX.md).
 
 > **Product system:** [PRODUCT_SYSTEM.md](PRODUCT_SYSTEM.md)
