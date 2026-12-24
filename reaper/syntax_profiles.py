@@ -414,7 +414,7 @@ register_syntax_profile(SyntaxProfile(
 ))
 
 register_syntax_profile(SyntaxProfile(
-    "ka", "1.0.0", (".ka",), MOST_UK_KEYWORD_ALIASES,
+    "ka", "1.0.0", (".ka",), KA_KEYWORD_ALIASES,
     "Український профіль KA з точними псевдонімами канонічного синтаксису Reaper.",
     default_locale="uk",
     unicode_identifiers=True,
