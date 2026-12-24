@@ -121,7 +121,7 @@ static const GoldenCase cases[] = {
         "expected a literal, identifier, or parenthesized expression",
         1u,
         5u,
-        0,
+        REAPER_AST_INTEGER,
         0u,
         0u,
         NULL
