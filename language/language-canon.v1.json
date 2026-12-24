@@ -390,8 +390,8 @@
       "kind": "exact-keyword-alias",
       "status": "partial",
       "alias_registry": "language/ka_keyword_aliases.json",
-      "alias_count": 22,
-      "runtime_alias_count": 22,
+      "alias_count": 25,
+      "runtime_alias_count": 25,
       "lexical_reserved_alias_count": 0,
       "source_extension": ".ka",
       "default_locale": "uk",
@@ -414,8 +414,8 @@
       "status": "current",
       "selection": "Automatically selected for .ka; explicit selection remains available.",
       "alias_registry": "language/ka_keyword_aliases.json",
-      "alias_count": 29,
-      "runtime_alias_count": 29,
+      "alias_count": 25,
+      "runtime_alias_count": 25,
       "lexical_reserved_alias_count": 0,
       "normalization": "Exact Ukrainian spellings map to canonical Reaper tokens; Unicode identifiers are preserved without transliteration."
     }
