@@ -201,6 +201,13 @@ class LexerTests(unittest.TestCase):
             [("IDENT", "value"), ("::", "::"), ("IDENT", "bus")],
         )
 
+    def test_meta_tags_are_recognized_inside_expressions(self) -> None:
+        tokens = tokenize("value::#quote")[:-1]
+        self.assertEqual(
+            [(token.kind, token.value) for token in tokens],
+            [("IDENT", "value"), ("META_TAG", "::#quote")],
+        )
+
     def test_legacy_pipe_spelling_is_rejected_not_split(self) -> None:
         with self.assertRaisesRegex(LexError, r"\|>"):
             tokenize("value |> map(double)")
