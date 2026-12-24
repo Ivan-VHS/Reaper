@@ -350,6 +350,89 @@
       ],
       "status": "partial",
       "limitation": "The interval seed fixture verifies exact endpoint propagation, unit compatibility, zero-crossing rejection and invalid bounds on the tree-walk and VM reference engines. It is not part of the native AOT subset."
+    },
+    {
+      "id": "RPR-GAME-002",
+      "title": "Game Engine Roadmap 0–100 catalog and maturity inventory",
+      "spec": {
+        "file": "docs/REAPER_GAME_ENGINE_ROADMAP_100_V1.md",
+        "section": "## Scope and record count"
+      },
+      "implementation": [
+        "backend/game_engine_roadmap_100.rpr",
+        "docs/REAPER_GAME_ENGINE_ROADMAP_100_V1.md"
+      ],
+      "positive_cases": [
+        "game-engine-roadmap-101"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
+        }
+      ],
+      "status": "partial",
+      "limitation": "The 101-record catalog and its Reaper fixture are verified by the tree-walk/VM conformance harness; this inventory does not claim a complete game-engine runtime."
+    },
+    {
+      "id": "RPR-GAME-003",
+      "title": "Deterministic game logic and bounded domain contracts",
+      "spec": {
+        "file": "docs/REAPER_GAME_ENGINE_LOGIC_V1.md",
+        "section": "## Implemented Reaper logic"
+      },
+      "implementation": [
+        "backend/game_engine_logic.rpr",
+        "docs/REAPER_GAME_ENGINE_LOGIC_V1.md"
+      ],
+      "positive_cases": [
+        "game-engine-logic-reaper-v1"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
+        }
+      ],
+      "status": "partial",
+      "limitation": "The fixture verifies deterministic Reaper algorithms and request validators in tree-walk and VM modes; operating-system and device effects remain external host responsibilities."
+    },
+    {
+      "id": "RPR-GAME-004",
+      "title": "Game native mechanism contracts and host authority boundary",
+      "spec": {
+        "file": "docs/REAPER_GAME_NATIVE_MECHANISMS_V1.md",
+        "section": "## 1. Scope and implementation truth"
+      },
+      "implementation": [
+        "backend/game_physics_solver.rpr",
+        "backend/game_gpu.rpr",
+        "backend/game_audio_device.rpr",
+        "backend/game_input_service.rpr",
+        "backend/game_network_stack.rpr",
+        "backend/game_crypto_auth.rpr",
+        "backend/game_durable_store.rpr",
+        "src/system.c",
+        "include/reaper/system.h",
+        "docs/REAPER_GAME_NATIVE_MECHANISMS_V1.md"
+      ],
+      "positive_cases": [
+        "game-native-mechanisms-v1"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
+        }
+      ],
+      "status": "partial",
+      "limitation": "The Reaper fixture verifies solver and host-request contracts in tree-walk/VM; physical GPU, audio, input, network, cryptographic and durable-storage adapters are not thereby qualified on real targets."
     }
   ]
 }
