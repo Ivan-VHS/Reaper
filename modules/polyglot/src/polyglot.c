@@ -817,6 +817,12 @@ ReaperPolyglotStatus reaper_polyglot_dispatch_routed(
                          "request is required for routed dispatch");
         return REAPER_POLYGLOT_INVALID_ARGUMENT;
     }
+    if (request->abi_version != REAPER_POLYGLOT_ABI_VERSION ||
+        request->struct_size < (uint32_t)sizeof *request) {
+        write_diagnostic(diagnostic, diagnostic_capacity,
+                         "request ABI version or structure size is unsupported");
+        return REAPER_POLYGLOT_ABI_MISMATCH;
+    }
 
     route_status = reaper_polyglot_route_validate(
         registry, language_id, runtime_id, route, request->operation,
