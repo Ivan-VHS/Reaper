@@ -27,6 +27,7 @@ class SyntaxProfile:
     experimental: bool = False
     grammar_id: str = "reaper-core-v1"
     default_locale: str = "en"
+    unicode_identifiers: bool = False
 
 
 # Exact-match compatibility aliases already used by the .rpr and MOST lexer.
@@ -288,6 +289,8 @@ def register_syntax_profile(profile: SyntaxProfile, *, replace: bool = False) ->
     extensions = tuple(dict.fromkeys(ext.casefold() for ext in profile.extensions))
     if any(not ext.startswith(".") or ext == "." or "/" in ext or "\\" in ext for ext in extensions):
         raise SyntaxProfileError("profile extensions must be simple dotted suffixes")
+    if not isinstance(profile.unicode_identifiers, bool):
+        raise SyntaxProfileError("unicode identifier setting must be boolean")
     if not isinstance(profile.default_locale, str):
         raise SyntaxProfileError("profile default locale must be text")
     default_locale = profile.default_locale.strip().lower()
@@ -305,6 +308,7 @@ def register_syntax_profile(profile: SyntaxProfile, *, replace: bool = False) ->
         profile.description.strip(), bool(profile.experimental),
         profile.grammar_id.strip() or "reaper-core-v1",
         default_locale,
+        profile.unicode_identifiers,
     )
     with _LOCK:
         if profile_id in _PROFILES and not replace:
@@ -409,4 +413,5 @@ register_syntax_profile(SyntaxProfile(
     "ka", "1.0.0", (".ka",), MOST_UK_KEYWORD_ALIASES,
     "Український профіль KA з точними псевдонімами канонічного синтаксису Reaper.",
     default_locale="uk",
+    unicode_identifiers=True,
 ))

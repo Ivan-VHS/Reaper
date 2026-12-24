@@ -41,6 +41,8 @@ class SyntaxProfileTests(unittest.TestCase):
         self.assertEqual(resolve_syntax_profile(filename="main.most-uk").default_locale, "uk")
         self.assertEqual(resolve_syntax_profile(filename="main.ka").profile_id, "ka")
         self.assertEqual(resolve_syntax_profile(filename="main.ka").default_locale, "uk")
+        self.assertTrue(profiles["ka"].unicode_identifiers)
+        self.assertFalse(profiles["reaper"].unicode_identifiers)
 
     def test_explicit_profile_overrides_extension_without_content_guessing(self) -> None:
         profile = resolve_syntax_profile("most-uk", "ordinary.rpr")
@@ -102,6 +104,19 @@ class SyntaxProfileTests(unittest.TestCase):
         self.assertEqual(tokens[0].locale, "uk")
         self.assertEqual(tokens[1].kind, "IDENT")
         self.assertEqual(tokens[1].value, "сума")
+
+        unicode_tokens = tokenize(
+            "нехай змінна_тест := 1\n"
+            "нехай функція_ґ := 2\n"
+            "нехай лічильник := 3",
+            "unicode.ka",
+        )
+        identifiers = [
+            token.value for token in unicode_tokens if token.kind == "IDENT"
+        ]
+        self.assertEqual(
+            identifiers, ["змінна_тест", "функція_ґ", "лічильник"]
+        )
 
     def test_classic_frontend_can_import_a_russian_most_module(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

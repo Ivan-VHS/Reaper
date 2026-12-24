@@ -1,0 +1,13 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-native-parser-integrity-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "c",
+    "reaper"
+  ],
+  "rationale": "Restore one authoritative C17 parser implementation, preserve arena ownership, add AST-reset regression coverage, and explicitly enable the Unicode identifier contract for the Ukrainian .ka syntax profile."
+}
