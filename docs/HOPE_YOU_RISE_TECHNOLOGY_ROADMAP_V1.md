@@ -211,3 +211,26 @@ python -m unittest tests.test_hope_you_rise tests.test_hope_you_rise_pipeline -v
 ```
 
 The new suite runs the same contract source on the Tree-walk and VM engines. It validates only Reaper-side descriptions and policies. It does not establish that GPU rendering, shader compilation, streaming, splat decoding, neural inference or native platform integration is complete.
+
+
+## Native engine milestone — C17 systems v1
+
+This milestone adds executable HYR code rather than only Reaper-side descriptors.
+
+| Native slice | Source/API | Acceptance coverage | Boundary |
+|---|---|---|---|
+| Fixed-point scene graph | `hyr_scene.h`, `scene.c` | Parent composition, generation checks, cycle rejection, overflow and transactional world-matrix publication | No rotation/quaternion/skin hierarchy yet |
+| Projection math | `HyrMat4`, orthographic/perspective constructors | Q16.16 matrix and homogeneous point projection tests | Does not create a GPU camera/render pass |
+| 3D collision narrow phase | `hyr_collision.h`, `collision.c` | AABB validation, strict intersection, deterministic minimum-penetration axis and overflow rejection | Contact evidence only; no impulse/rigid-body solver |
+| Animation timeline | `hyr_animation.h`, `animation.c` | Once/loop/ping-pong, frame events, bounded advance and no-partial-write buffer behavior | Sprite clip clock only; no skeletal blend graph/IK |
+| Quality gate | `hyr-native.yml` | Strict C17 warnings-as-errors, standalone CMake/CTest, ASan and UBSan | CI result must be checked on the exact PR head |
+
+Build command:
+
+```sh
+cmake -S hyr -B build/hyr -DBUILD_TESTING=ON -DHYR_ENABLE_SANITIZERS=ON -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/hyr --parallel
+ctest --test-dir build/hyr --output-on-failure
+```
+
+This milestone does not promote GPU rendering, asset decoding/streaming, audio, 3D contact solving, full skeletal animation, editor tooling, networking or platform providers to implemented status.
