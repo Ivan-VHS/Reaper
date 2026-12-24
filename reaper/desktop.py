@@ -100,20 +100,121 @@ class ReaperStudio(tk.Tk):
             style.theme_use("clam")
         except tk.TclError:
             pass
-        style.configure("Treeview", rowheight=36)
+
+        palette = getattr(self, "_dak_palette", {})
+        surface = palette.get("surface", "#101010")
+        elevated = palette.get("elevated", "#181818")
+        foreground = palette.get("fg", "#FFFFFF")
+        secondary = palette.get("secondary", "#D8D8D8")
+        muted = palette.get("muted", "#A3A3A3")
+        border = palette.get("border", "#343434")
+        accent = palette.get("brand", "#FFD700")
+        selection = palette.get("selection", "#3B3000")
+        selection_text = palette.get("selection_fg", "#FFFFFF")
+
+        style.configure(
+            "Treeview",
+            background=surface,
+            fieldbackground=surface,
+            foreground=foreground,
+            bordercolor=border,
+            relief="flat",
+            rowheight=40,
+            font=("Segoe UI", 10),
+        )
+        style.map(
+            "Treeview",
+            background=[("selected", selection)],
+            foreground=[("selected", selection_text)],
+        )
+        style.configure(
+            "Treeview.Heading",
+            background=elevated,
+            foreground=foreground,
+            bordercolor=border,
+            relief="flat",
+            padding=(12, 10),
+            font=("Segoe UI Semibold", 9),
+        )
         style.configure(
             "PaneTitle.TLabel",
             font=("Segoe UI Semibold", 16),
-            padding=(0, 4),
+            foreground=foreground,
+            padding=(0, 5),
         )
         style.configure(
             "Toolbar.TButton",
-            padding=(14, 10),
+            padding=(15, 11),
             font=("Segoe UI Semibold", 10),
-            focusthickness=3,
+            focusthickness=2,
+            focuscolor=accent,
         )
-        style.configure("TNotebook.Tab", padding=(14, 9))
-        style.configure("Treeview.Heading", padding=(10, 8))
+        style.configure(
+            "TNotebook",
+            background=surface,
+            borderwidth=0,
+            tabmargins=(0, 4, 0, 0),
+        )
+        style.configure(
+            "TNotebook.Tab",
+            background=elevated,
+            foreground=secondary,
+            padding=(16, 11),
+            font=("Segoe UI Semibold", 9),
+        )
+        style.map(
+            "TNotebook.Tab",
+            background=[("selected", surface), ("active", selection)],
+            foreground=[("selected", foreground), ("active", foreground)],
+        )
+        style.configure(
+            "TEntry",
+            fieldbackground=elevated,
+            foreground=foreground,
+            insertcolor=foreground,
+            bordercolor=border,
+            padding=(10, 9),
+        )
+        style.map(
+            "TEntry",
+            bordercolor=[("focus", accent)],
+            fieldbackground=[("focus", elevated)],
+        )
+        style.configure(
+            "TCombobox",
+            fieldbackground=elevated,
+            background=elevated,
+            foreground=foreground,
+            arrowcolor=accent,
+            bordercolor=border,
+            padding=(10, 8),
+        )
+        style.map(
+            "TCombobox",
+            fieldbackground=[("readonly", elevated), ("focus", elevated)],
+            foreground=[("readonly", foreground)],
+            bordercolor=[("focus", accent)],
+        )
+        style.configure(
+            "TLabelFrame",
+            background=surface,
+            foreground=foreground,
+            bordercolor=border,
+            padding=(14, 12),
+        )
+        style.configure(
+            "TLabelFrame.Label",
+            background=surface,
+            foreground=secondary,
+            font=("Segoe UI Semibold", 10),
+        )
+        style.configure(
+            "Horizontal.TProgressbar",
+            background=accent,
+            troughcolor=elevated,
+            bordercolor=border,
+            thickness=7,
+        )
     def _build_brand_strip(self) -> None:
         """Draw a restrained IVHS Triad signature above the Studio workspace."""
         strip = tk.Frame(self, height=4, bd=0, highlightthickness=0)
