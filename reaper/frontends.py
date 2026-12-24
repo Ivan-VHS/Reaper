@@ -28,7 +28,6 @@ class SyntaxProfile:
     extensions: tuple[str, ...]
     parser_entry: str
     lower_fn: str
-    flow_arrows: bool = False
     localized_aliases: bool = False
     adapter_available: bool = True
 
@@ -43,7 +42,7 @@ class SyntaxRouter:
     """Resolve source format from an explicit override, directive, then extension.
 
     The currently executable frontends share Reaper's canonical parser. The
-    Flow profile adds the flow-first arrow operator; MOST selects its localized
+    Flow profile uses the canonical :: operator; MOST selects localized
     keyword table. Other grammars can register a future adapter explicitly.
     """
 
@@ -58,7 +57,7 @@ class SyntaxRouter:
         ), aliases=("classic", "reaper"))
         self.register(SyntaxProfile(
             "reaper-flow", (".rflow",), "reaper.parser.Parser",
-            "reaper.ir.lower", flow_arrows=True, localized_aliases=True,
+            "reaper.ir.lower", localized_aliases=True,
         ), aliases=("flow", "flow-first"))
         self.register(SyntaxProfile(
             "localized-most", (".most",), "reaper.parser.Parser",
