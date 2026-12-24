@@ -73,6 +73,13 @@ class ExpressiveSyntax2027Tests(unittest.TestCase):
                 filename="main.rpr2",
             )
 
+    def test_exponentiation_binds_tighter_than_unary_signs(self) -> None:
+        tree = parse("emit -2 ** 2", "main.rpr2")
+        expression = tree.children[0].children[0]
+        self.assertEqual(expression.kind, "unary")
+        self.assertEqual(expression.children[0].kind, "binary")
+        self.assertEqual(expression.children[0].value, "**")
+
     def test_chained_ranges_require_explicit_grouping(self) -> None:
         with self.assertRaises(ParseError):
             parse("emit 1 ..< 2 ..= 3", "main.rpr2")
