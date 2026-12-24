@@ -36,6 +36,22 @@ class PrivacyRegressionTests(unittest.TestCase):
         findings = AUDIT.scan_text(f'ACCESS_TOKEN = "{token}"', "fixture.py")
         self.assertTrue(any(item["category"] == "secret" for item in findings))
 
+    def test_detects_private_key_pem_block_without_exposing_material(self) -> None:
+        payload = "A" * 64
+        pem = "\n".join((
+            "-----BEGIN PRIVATE KEY-----",
+            payload,
+            "-----END PRIVATE KEY-----",
+        ))
+        findings = AUDIT.scan_text(pem, "fixture.pem")
+        self.assertTrue(any(item["rule"] == "private-key-material" for item in findings))
+        self.assertNotIn(payload, json.dumps(findings))
+
+    def test_does_not_flag_a_private_key_marker_literal(self) -> None:
+        source = 'contains(value, "-----BEGIN PRIVATE KEY-----")'
+        findings = AUDIT.scan_text(source, "prompt_tools.rpr")
+        self.assertFalse(any(item["rule"] == "private-key-material" for item in findings))
+
     def test_detects_hardcoded_password_assignment(self) -> None:
         secret = "correct-horse-" + "battery-staple-77"
         assignment = "password = " + '"' + secret + '"'
