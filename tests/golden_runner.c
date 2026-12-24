@@ -106,7 +106,7 @@ static const GoldenCase cases[] = {
         "unexpected character",
         1u,
         16u,
-        0,
+        REAPER_AST_INTEGER,
         0u,
         0u,
         NULL
@@ -175,13 +175,15 @@ static bool read_fixture(const char *relative_path, char *out, size_t capacity)
     FILE *file;
     size_t length;
     int trailing;
+    int path_length;
 
     if (relative_path == NULL || out == NULL || capacity < 2u) {
         return false;
     }
 
-    if (snprintf(path_buffer, sizeof path_buffer, "%s/%s",
-                 REAPER_SOURCE_DIR, relative_path) < 0) {
+    path_length = snprintf(path_buffer, sizeof path_buffer, "%s/%s",
+                           REAPER_SOURCE_DIR, relative_path);
+    if (path_length < 0 || (size_t)path_length >= sizeof path_buffer) {
         return false;
     }
 
