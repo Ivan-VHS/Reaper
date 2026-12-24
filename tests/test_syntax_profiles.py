@@ -30,6 +30,7 @@ class SyntaxProfileTests(unittest.TestCase):
         profiles = {item.profile_id: item for item in available_syntax_profiles()}
         self.assertIn("reaper", profiles)
         self.assertIn("reaper-flow", profiles)
+        self.assertIn("reaper-expressive-v2", profiles)
         self.assertIn("most-ru", profiles)
         self.assertIn("most-uk", profiles)
         self.assertIn("ka", profiles)
@@ -37,6 +38,8 @@ class SyntaxProfileTests(unittest.TestCase):
         self.assertEqual(resolve_syntax_profile(filename="main.most").profile_id, "most-ru")
         self.assertEqual(resolve_syntax_profile(filename="main.rclass").profile_id, "classic")
         self.assertEqual(resolve_syntax_profile(filename="main.rflow").profile_id, "reaper-flow")
+        self.assertEqual(resolve_syntax_profile(filename="main.rpr2").profile_id, "reaper-expressive-v2")
+        self.assertEqual(resolve_syntax_profile(filename="main.rpr2").grammar_id, "reaper-expressive-v2")
         self.assertEqual(resolve_syntax_profile(filename="main.most-uk").profile_id, "most-uk")
         self.assertEqual(resolve_syntax_profile(filename="main.most-uk").default_locale, "uk")
         self.assertEqual(resolve_syntax_profile(filename="main.ka").profile_id, "ka")
