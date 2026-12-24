@@ -1,0 +1,100 @@
+# Code Helper for Reaper
+# Reaper owns mode policy, command classification and request composition.
+# Terminal, file and HTTPS/SSE effects are provided by a separate native host adapter.
+
+make code_helper_version := "1.0.0"
+make code_helper_default_mode := "ask"
+make code_helper_max_file_chars := 20000
+
+craft code_helper_mode_supported(mode) {
+    yield mode == "ask" or mode == "fix" or mode == "review" or mode == "refactor"
+}
+
+craft code_helper_mode_instructions(mode) {
+    when mode == "ask" {
+        yield "Ты старший инженер-программист. Пиши чистый, идиоматичный код. Кратко объясняй ключевые решения, проверяй граничные случаи и не выдумывай результаты тестов."
+    }
+    otherwise {
+        when mode == "fix" {
+            yield "Ты специалист по отладке. Найди первопричину ошибки, отделяй подтверждённые факты от гипотез, предложи минимальный рабочий фикс, объясни воспроизведение и профилактику."
+        }
+        otherwise {
+            when mode == "review" {
+                yield "Ты проводишь строгий code review. Сначала перечисли критичные и высокорисковые дефекты. Проверяй безопасность, корректность, граничные случаи, сложность, читаемость и поддерживаемость. Не выдавай стилевые предпочтения за дефекты."
+            }
+            otherwise {
+                when mode == "refactor" {
+                    yield "Ты архитектор ПО. Предложи рефакторинг с сохранением наблюдаемого поведения. Учитывай текущие API и совместимость, устраняй дублирование, улучшай декомпозицию и типизацию. Перечисли изменения и проверки."
+                }
+                otherwise {
+                    yield "Ошибка: неизвестный режим Code Helper. Используй ask, fix, review или refactor."
+                }
+            }
+        }
+    }
+}
+
+craft code_helper_command_kind(line) {
+    make command := line :: trim()
+
+    when command == "/new" {
+        yield "new"
+    }
+    when command == "/exit" or command == "/quit" {
+        yield "exit"
+    }
+    when command == "/mode" or starts_with(command, "/mode ") {
+        yield "mode"
+    }
+    when command == "/file" or starts_with(command, "/file ") {
+        yield "file"
+    }
+    when command == "/save" or starts_with(command, "/save ") {
+        yield "save"
+    }
+
+    yield "prompt"
+}
+
+craft code_helper_mode_transition(current_mode, requested_mode) {
+    when not code_helper_mode_supported(requested_mode) {
+        yield ["invalid", current_mode, false]
+    }
+
+    # The host clears previous_response_id when reset_context is true.
+    yield ["ok", requested_mode, current_mode != requested_mode]
+}
+
+craft code_helper_file_context(path, source_text) {
+    yield "Файл `" ++ path ++ "`:\n```text\n" ++ source_text ++ "\n```"
+}
+
+craft code_helper_compose_input(question, file_path, file_source) {
+    when file_path == nothing {
+        yield question
+    }
+
+    yield question ++ "\n\n" ++ code_helper_file_context(file_path, file_source)
+}
+
+craft code_helper_build_request(mode, question, file_path, file_source, previous_response_id) {
+    when not code_helper_mode_supported(mode) {
+        yield ["error", "unsupported_mode", mode]
+    }
+
+    make input_text := code_helper_compose_input(question, file_path, file_source)
+
+    # Tuple contract for the native host adapter:
+    # [operation, instructions, input, previous_response_id]
+    yield [
+        "responses.create",
+        code_helper_mode_instructions(mode),
+        input_text,
+        previous_response_id
+    ]
+}
+
+craft code_helper_accept_response(response_id, answer_text) {
+    # Host stores both values only after a completed Responses API response.
+    yield [response_id, answer_text]
+}
