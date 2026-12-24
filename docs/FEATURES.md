@@ -26,7 +26,7 @@
 | Compiler contract v2 | canonical type/source-map/diagnostic/Typed AST/IR schemas plus Reaper-native structural validators and shape tests | structural validation added; CI pending; semantic producers, SSA verifier and backend consumers are not yet integrated |
 | Hollow v1 | reason-carrying absence record helpers, validation, explicit lossy Option conversion | Reaper standard-library module and example added; static `Hollow<T>` and CI qualification pending |
 | Result / Option values | `Ok`/`Err`, `Some`/`None`, mapping and bounded composition | reference runtime/VM-tested; generic static enforcement and native parity remain partial |
-| Pattern matching | literal/binding/list/map/variant pattern parser helper | planned; `_match_statement` is not wired into the main parser dispatcher |
+| Pattern matching | literal/binding/list/map/variant patterns with optional boolean guards; shared type analysis and tree-walk/VM execution | reference parser, typechecker and interpreter-backed VM path; native AOT lowering remains unsupported |
 | Generics | generic function signature parsing and unification helpers | partial; end-to-end constraint checking, Typed AST/IR and monomorphization pending |
 | Live stream scheduler | bounded stream graph, channels, backpressure, cancellation and structured Task scopes | specified; current fused single-pass stream is not a live async/concurrent scheduler |
 | Async / structured concurrency | Task scopes, cooperative cancellation, bounded channels and worker-pool target contract | specified; no general language-level async executor is shipped |
@@ -61,7 +61,7 @@
 | Reaper bytecode VM v1 | Verified stack-bytecode execution for checked i64/u64, bool, text and unit expression values with bounded execution and explicit arithmetic diagnostics | partial: Reaper-authored expression VM; no branches, loops, general calls, collections, ownership frames or host effects |
 | LSP semantic tokens and diagnostics | lexical highlighting plus local inferred-type diagnostics from the reference AST checker | stdio LSP; UTF-16 positions; no cross-file type inference |
 | МОСТ | Stable `.most` profile; 102 aliases: 39 executable, 63 reserved; Unicode identifiers | implemented surface profile; reserved forms fail closed |
-| KA | Stable `.ka` profile; 29 executable Ukrainian aliases; Unicode identifiers | implemented surface profile; shared Reaper semantics |
+| KA | Stable `.ka` profile; 25 executable Ukrainian aliases including match/case guards; Unicode XID identifiers | implemented reference profile; native C17 parser/backend parity is not claimed |
 | QCS | separate lexer/parser/JSON AST | validation tool |
 | THESIS | versioned assertion/evidence graph | no auto-verification |
 | Pytyliki | optional C ABI metric calls | explicit trusted path |
