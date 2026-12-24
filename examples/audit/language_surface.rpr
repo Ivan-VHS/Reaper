@@ -41,6 +41,22 @@ loop while countdown > 0 {
 }
 assert(countdown == 0, "loop while must reach its terminating condition")
 
+# Pattern matching is available in the reference runtime and VM execution path.
+make feature_enabled := true
+vary match_result := "unset"
+match feature_enabled {
+    case true if feature_enabled {
+        change match_result := "match:enabled"
+    }
+    case true {
+        change match_result := "match:true"
+    }
+    case false {
+        change match_result := "match:false"
+    }
+}
+assert(match_result == "match:enabled", "match guard must select the first eligible case")
+
 # 3. Lists, maps, indexing and functional composition with ::.
 craft double(value) {
     yield value * 2
