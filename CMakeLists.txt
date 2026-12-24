@@ -765,6 +765,20 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-parser-tests)
  add_test(NAME native-parser COMMAND reaper-parser-tests)
 
+ # Exercise the complete-source C17 parser and the bounded golden corpus.
+ add_executable(reaper-program-parser-tests tests/test_program_parser.c)
+ target_link_libraries(reaper-program-parser-tests PRIVATE reaper_native_backend)
+ reaper_enable_native_test_assertions(reaper-program-parser-tests)
+ add_test(NAME native-program-parser COMMAND reaper-program-parser-tests)
+
+ add_executable(reaper-golden-runner tests/golden_runner.c)
+ target_link_libraries(reaper-golden-runner PRIVATE reaper_native_backend)
+ target_compile_definitions(reaper-golden-runner PRIVATE
+  REAPER_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+ reaper_enable_native_test_assertions(reaper-golden-runner)
+ add_test(NAME native-frontend-golden COMMAND reaper-golden-runner)
+ add_test(NAME native-frontend-golden-json COMMAND reaper-golden-runner --json)
+
  add_executable(reaper-style-fabric-tests tests/test_style_fabric.c)
  target_link_libraries(reaper-style-fabric-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-style-fabric-tests)
