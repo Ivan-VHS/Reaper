@@ -13,7 +13,7 @@ Reaper keeps its existing native grammar and adds isolated, bounded language fro
 |---|---|---|---|
 | `reaper` | Structured, flow-first | Existing native runtime | `.rpr` |
 | `python` | Imperative, dynamic | Safe documented subset; not CPython | `.py` |
-| `pipeline` | Functional, dataflow | `|>` and `->` chains with bounded operators | `.pipe`, `.ppl` |
+| `pipeline` | Functional, dataflow | `::` chains with bounded operators | `.pipe`, `.ppl` |
 | `lisp` | S-expression, homoiconic | Small Lisp with closures, `quote`, `let`, `define`, list operations | `.lisp`, `.lsp`, `.scm` |
 | `forth` | Concatenative, stack | Bounded data/return stacks and colon definitions | `.forth`, `.fs` |
 | `brainfuck` | Minimal tape machine | All eight classic commands, bracket validation and bounded tape | `.bf`, `.b` |
@@ -51,7 +51,7 @@ A source can also start with an explicit marker:
 
 ```text
 #!syntax pipeline
-[1, 2, 3, 4] |> map(lambda item: item * 2) |> sum
+[1, 2, 3, 4] :: map(lambda item: item * 2) :: sum
 ```
 
 ## Polyglot files

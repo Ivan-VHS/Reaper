@@ -215,6 +215,7 @@ class NativeCompiler:
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "reaper/compiler_runtime.h"
 
 static uint64_t rpr_steps = 0;
 static unsigned rpr_call_depth = 0;
@@ -939,6 +940,21 @@ rpr_cleanup:
                 "array<i64>": "array.get",
                 "map<string,i64>": "map.get",
             }.get(collection_type)
+        elif node.kind == "call" and symbol == "text" and operands:
+            argument_type = self._native_ir_values[operands[0]].result_type
+            if argument_type == NativeType.I64:
+                runtime_call_id = "string.from_i64"
+        elif node.kind == "call" and symbol in {"contains", "starts_with", "ends_with"} and operands:
+            argument_types = tuple(
+                self._native_ir_values[operand].result_type
+                for operand in operands
+            )
+            if argument_types == (NativeType.STRING, NativeType.STRING):
+                runtime_call_id = {
+                    "contains": "string.contains",
+                    "starts_with": "string.starts_with",
+                    "ends_with": "string.ends_with",
+                }[symbol]
         elif node.kind == "call" and symbol == "len" and operands:
             argument_type = self._native_ir_values[operands[0]].result_type.value
             runtime_call_id = {
@@ -1236,6 +1252,36 @@ rpr_cleanup:
             if scope.find(function_name) is not None:
                 self._fail(node, f"'{function_name}' is a variable, not a function")
             arguments = children[1:]
+
+            if function_name == "text":
+                if len(arguments) != 1:
+                    self._fail(node, "text() expects one argument")
+                value, value_type = self._compile_expression(arguments[0], scope)
+                if value_type == _STRING:
+                    return value, _STRING
+                if value_type == _BOOL:
+                    return f"(({value}) ? \"true\" : \"false\")", _STRING
+                if value_type == _I64:
+                    return f"rpr_string_from_i64((int64_t)({value}))", _STRING
+                self._fail(node, "native text() supports string, bool, and i64 values")
+
+            if function_name in {"contains", "starts_with", "ends_with"}:
+                if len(arguments) != 2:
+                    self._fail(node, f"{function_name}() expects two text arguments")
+                value, value_type = self._compile_expression(arguments[0], scope)
+                probe, probe_type = self._compile_expression(arguments[1], scope)
+                if value_type != _STRING or probe_type != _STRING:
+                    self._fail(
+                        node,
+                        f"{function_name}() in native AOT currently accepts text and text; "
+                        "collection membership remains a separate runtime operation",
+                    )
+                helper = {
+                    "contains": "rpr_string_contains",
+                    "starts_with": "rpr_string_starts_with",
+                    "ends_with": "rpr_string_ends_with",
+                }[function_name]
+                return f"{helper}({value}, {probe})", _BOOL
 
             if function_name == "len":
                 if len(arguments) != 1:
@@ -1597,6 +1643,21 @@ def build_executable(
     compiler_path = Path(compiler_location).resolve()
     destination.parent.mkdir(parents=True, exist_ok=True)
     generated = compile_source(source, filename, syntax=syntax)
+    repository_root = Path(__file__).resolve().parents[1]
+    compiler_runtime_source = repository_root / "src" / "compiler_runtime.c"
+    compiler_include_dir = repository_root / "include"
+    compiler_runtime_header = compiler_include_dir / "reaper" / "compiler_runtime.h"
+    if not compiler_runtime_source.is_file() or not compiler_runtime_header.is_file():
+        raise NativeToolchainError(
+            "the Reaper C17 compiler runtime sources are required for native builds"
+        )
+    compiler_runtime_hashes = [
+        {
+            "path": path.relative_to(repository_root).as_posix(),
+            "sha256": _stable_file_hash(path),
+        }
+        for path in (compiler_runtime_header, compiler_runtime_source)
+    ]
 
     executable_name = "program.exe" if target == "windows-x64" or os.name == "nt" else "program"
     compiler_basename = Path(cc).name.casefold()
@@ -1623,6 +1684,7 @@ def build_executable(
         command_flags = [
             *compiler_target_flags,
             "-std=c17", f"-O{optimization}", "-Wall", "-Wextra", "-Wpedantic",
+            f"-I{compiler_include_dir}",
             *link_flags,
         ]
         environment = {
@@ -1637,6 +1699,7 @@ def build_executable(
             "compiler_sha256": compiler_sha256,
             "target": target,
             "flags": command_flags,
+            "support_inputs": compiler_runtime_hashes,
             "environment": environment,
             "system": platform.system(),
             "machine": platform.machine(),
@@ -1679,8 +1742,10 @@ def build_executable(
         command = [
             cc, "-std=c17", f"-O{optimization}", "-Wall", "-Wextra",
             "-Wpedantic",
+            f"-I{compiler_include_dir}",
             *(f"-I{directory}" for directory in normalized_includes),
             str(c_file),
+            str(compiler_runtime_source),
             *(f"-L{directory}" for directory in normalized_library_dirs),
             *(f"-l{library}" for library in normalized_libraries),
             "-o", str(temporary_executable),

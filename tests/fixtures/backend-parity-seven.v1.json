@@ -22,8 +22,7 @@
       "source": "examples/hello.rpr",
       "reference": "execute",
       "bytecode": "execute",
-      "native": "explicit_diagnostic",
-      "native_boundary": "text(value) is outside the current native AOT intrinsic set"
+      "native": "execute"
     },
     {
       "id": "collections",

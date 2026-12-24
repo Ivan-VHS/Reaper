@@ -115,6 +115,40 @@ static inline int64_t rpr_string_length(const char *value) {
     return (int64_t)length;
 }
 
+/* All three operations compare UTF-8 byte sequences. For valid UTF-8 inputs,
+ * byte substring/prefix/suffix matches are equivalent to code-point matching.
+ * They allocate no memory and preserve the reference runtime's empty-needle
+ * behavior. */
+static inline int64_t rpr_string_contains(const char *value, const char *needle) {
+    if (value == NULL || needle == NULL) {
+        (void)rpr_fail("text search requires non-null strings");
+        return 0;
+    }
+    return strstr(value, needle) != NULL;
+}
+
+static inline int64_t rpr_string_starts_with(const char *value, const char *prefix) {
+    if (value == NULL || prefix == NULL) {
+        (void)rpr_fail("text prefix check requires non-null strings");
+        return 0;
+    }
+    const size_t value_length = strlen(value);
+    const size_t prefix_length = strlen(prefix);
+    return prefix_length <= value_length &&
+        memcmp(value, prefix, prefix_length) == 0;
+}
+
+static inline int64_t rpr_string_ends_with(const char *value, const char *suffix) {
+    if (value == NULL || suffix == NULL) {
+        (void)rpr_fail("text suffix check requires non-null strings");
+        return 0;
+    }
+    const size_t value_length = strlen(value);
+    const size_t suffix_length = strlen(suffix);
+    return suffix_length <= value_length &&
+        memcmp(value + (value_length - suffix_length), suffix, suffix_length) == 0;
+}
+
 static inline void rpr_string_cleanup(void) {
     RprStringAllocation *item = rpr_string_allocations;
     while (item != NULL) {
@@ -124,6 +158,15 @@ static inline void rpr_string_cleanup(void) {
         item = next;
     }
     rpr_string_allocations = NULL;
+}
+
+static inline const char *rpr_string_from_i64(int64_t value) {
+    char buffer[32];
+    if (!rpr_format_i64(value, buffer, sizeof buffer)) {
+        (void)rpr_fail("cannot format i64 as text");
+        return "";
+    }
+    return rpr_string_concat("", buffer);
 }
 
 static inline RprArray *rpr_array_from(const int64_t *items, size_t length) {

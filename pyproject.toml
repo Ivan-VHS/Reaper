@@ -30,12 +30,12 @@ reaper-os = "reaper.os_toolchain:main"
 reaper-lsp = "reaper.lsp:serve"
 reaper-dap = "reaper.dap:serve"
 reaper-qcs = "reaper.qcs:main"
+reaper-neka27 = "reaper.neka27:main"
 reaper-polyglot = "reaper.polyglot:main"
 reaper-polyglot-code = "reaper.polyglot_code:main"
 reaper-embedded = "reaper.embedded:main"
 reaper-noo-tah = "reaper.noo_tah:main"
 reaper-toolchain = "reaper.toolchain_inventory:main"
-ivhs-installer = "reaper.ivhs_installer:main"
 reaper-dak-audit = "reaper.dak_bridge:main"
 reaper-oplage-gpu-audit = "reaper.gpu_telemetry:main"
 ivhs-installer = "ivhs_installer.cli:main"
@@ -46,7 +46,7 @@ reaper-studio = "reaper.desktop:main"
 [tool.setuptools]
 packages = ["reaper", "reaper.apps", "reaper.kora", "reaper.harvest_bundle", "kontexa", "ivhs_installer"]
 [tool.setuptools.package-data]
-"reaper" = ["systems_architectures.json", "systems_languages.json", "token_catalog.json", "atomic_quantum_catalogue.v1.json", "mathematical_research.v1.json", "security/bav_policy_core.rpr"]
+"reaper" = ["neka27_registry.v1.json", "systems_architectures.json", "systems_languages.json", "token_catalog.json", "atomic_quantum_catalogue.v1.json", "mathematical_research.v1.json", "security/bav_policy_core.rpr"]
 "reaper.apps" = ["manifest.json", "offline_content_catalog.v1.json"]
 "reaper.kora" = ["manifest.json"]
 "reaper.harvest_bundle" = ["chunk-*.b64"]

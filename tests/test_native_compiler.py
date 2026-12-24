@@ -182,6 +182,72 @@ class NativeCompilerTests(unittest.TestCase):
         with self.assertRaisesRegex(NativeCompileError, "cannot mutate global bindings"):
             compile_source("vary count := 0\ncraft change_count() { change count := 1\n yield count\n}\n", "global-write.rpr")
 
+    def test_native_text_formats_i64_and_preserves_existing_text(self) -> None:
+        try:
+            compiler = find_c_compiler()
+        except NativeToolchainError:
+            self.skipTest("GCC-compatible C compiler is not installed")
+        source = """\
+craft square(value) {
+    yield value * value
+}
+make answer := square(9)
+make rendered := text(answer)
+emit "square(9) = " ++ rendered
+emit text(-42)
+emit text(true)
+emit text("already text")
+"""
+        with tempfile.TemporaryDirectory(prefix="reaper-native-text-") as folder:
+            executable = build_executable(
+                source,
+                Path(folder) / ("text.exe" if os.name == "nt" else "text"),
+                filename="native-text.rpr",
+                compiler=compiler,
+            )
+            result = subprocess.run(
+                [str(executable)], capture_output=True, text=True, check=False
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            result.stdout,
+            "square(9) = 81\n-42\ntrue\nalready text\n",
+        )
+
+    def test_native_utf8_string_search_matches_reference_semantics(self) -> None:
+        try:
+            compiler = find_c_compiler()
+        except NativeToolchainError:
+            self.skipTest("GCC-compatible C compiler is not installed")
+        source = """\
+emit contains("ёжик", "ёж")
+emit contains("ёжик", "кот")
+emit starts_with("Київський Reaper", "Київ")
+emit starts_with("Київ", "")
+emit ends_with("source.rpr", ".rpr")
+emit ends_with("Reaper", "")
+emit ends_with("Reaper", "reap")
+"""
+        with tempfile.TemporaryDirectory(prefix="reaper-native-utf8-search-") as folder:
+            executable = build_executable(
+                source,
+                Path(folder) / ("search.exe" if os.name == "nt" else "search"),
+                filename="utf8-search.rpr",
+                compiler=compiler,
+            )
+            result = subprocess.run(
+                [str(executable)], capture_output=True, text=True, check=False
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            result.stdout,
+            "true\nfalse\ntrue\ntrue\ntrue\ntrue\nfalse\n",
+        )
+
+    def test_native_string_search_rejects_non_text_membership(self) -> None:
+        with self.assertRaisesRegex(NativeCompileError, "accepts text and text"):
+            compile_source('emit contains([1, 2], 1)', "native-list-contains.rpr")
+
     def _run_native_source(self, source: str, filename: str) -> subprocess.CompletedProcess[str]:
         try:
             compiler = find_c_compiler()

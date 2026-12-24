@@ -35,6 +35,64 @@ class NativeTypedIRTests(unittest.TestCase):
         self.assertEqual(len(RUNTIME_CALLS), len(set(RUNTIME_CALLS)))
         self.assertEqual(RUNTIME_CALLS["i64.add"].c_symbol, "rpr_add")
         self.assertEqual(RUNTIME_CALLS["array.release"].argument_ownership, (Ownership.OWNED,))
+        for call_id, symbol in (
+            ("string.contains", "rpr_string_contains"),
+            ("string.starts_with", "rpr_string_starts_with"),
+            ("string.ends_with", "rpr_string_ends_with"),
+        ):
+            descriptor = RUNTIME_CALLS[call_id]
+            self.assertEqual(descriptor.c_symbol, symbol)
+            self.assertEqual(
+                descriptor.argument_ownership, (Ownership.BORROWED, Ownership.BORROWED)
+            )
+            self.assertEqual(descriptor.result, NativeType.BOOL)
+        self.assertEqual(RUNTIME_CALLS["string.from_i64"].result, NativeType.STRING)
+        self.assertEqual(
+            RUNTIME_CALLS["string.from_i64"].result_ownership, Ownership.BORROWED
+        )
+
+    def test_text_conversion_result_can_flow_into_string_concat(self) -> None:
+        module = NativeIRModule((
+            NativeIRValue(0, "CONST", NativeType.I64, symbol="42"),
+            NativeIRValue(
+                1, "CALL", NativeType.STRING, (0,), symbol="text",
+                runtime_call="string.from_i64", ownership=Ownership.BORROWED,
+            ),
+            NativeIRValue(
+                2, "CONST", NativeType.STRING, symbol="prefix",
+                ownership=Ownership.BORROWED,
+            ),
+            NativeIRValue(
+                3, "BINARY", NativeType.STRING, (2, 1), symbol="++",
+                runtime_call="string.concat", ownership=Ownership.OWNED,
+            ),
+        ), "text-concat.rpr")
+        verify_native_ir(module)
+
+    def test_owned_text_can_be_borrowed_by_pure_string_predicates(self) -> None:
+        values = (
+            NativeIRValue(
+                0, "CONST", NativeType.STRING, symbol="Reaper",
+                ownership=Ownership.BORROWED,
+            ),
+            NativeIRValue(
+                1, "CONST", NativeType.STRING, symbol=" Language",
+                ownership=Ownership.BORROWED,
+            ),
+            NativeIRValue(
+                2, "BINARY", NativeType.STRING, (0, 1),
+                runtime_call="string.concat", ownership=Ownership.OWNED,
+            ),
+            NativeIRValue(
+                3, "CONST", NativeType.STRING, symbol="Reaper",
+                ownership=Ownership.BORROWED,
+            ),
+            NativeIRValue(
+                4, "CALL", NativeType.BOOL, (2, 3), symbol="starts_with",
+                runtime_call="string.starts_with", ownership=Ownership.SCALAR,
+            ),
+        )
+        verify_native_ir(NativeIRModule(values, "owned-string-search.rpr"))
 
     def test_verifier_accepts_fixed_width_scalar_values(self) -> None:
         for native_type in (

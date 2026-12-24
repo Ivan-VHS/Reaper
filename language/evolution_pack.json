@@ -1,16 +1,10 @@
 {
   "language": "Reaper",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "profile": "Experimental catalytic extension profile; bounded Python reference runtime; not the canonical grammar",
   "runtime": "python-reference",
   "native_c17_parity": false,
   "operators": [
-    {
-      "lexeme": "|>",
-      "kind": "flow-operator",
-      "status": "implemented",
-      "semantics": "passes the left value as the first argument to the right call"
-    },
     {
       "lexeme": "??",
       "kind": "coalescing-operator",

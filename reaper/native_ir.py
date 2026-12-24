@@ -59,6 +59,10 @@ _RUNTIME_CALLS = (
     RuntimeCall("i64.pow", (NativeType.I64, NativeType.I64), NativeType.I64, "rpr_pow", Effect.PURE, (Ownership.SCALAR, Ownership.SCALAR), Ownership.SCALAR),
     RuntimeCall("string.concat", (NativeType.STRING, NativeType.STRING), NativeType.STRING, "rpr_string_concat", Effect.ALLOCATE, (Ownership.BORROWED, Ownership.BORROWED), Ownership.OWNED),
     RuntimeCall("string.length", (NativeType.STRING,), NativeType.I64, "rpr_string_length", Effect.PURE, (Ownership.BORROWED,), Ownership.SCALAR),
+    RuntimeCall("string.contains", (NativeType.STRING, NativeType.STRING), NativeType.BOOL, "rpr_string_contains", Effect.PURE, (Ownership.BORROWED, Ownership.BORROWED), Ownership.SCALAR),
+    RuntimeCall("string.starts_with", (NativeType.STRING, NativeType.STRING), NativeType.BOOL, "rpr_string_starts_with", Effect.PURE, (Ownership.BORROWED, Ownership.BORROWED), Ownership.SCALAR),
+    RuntimeCall("string.ends_with", (NativeType.STRING, NativeType.STRING), NativeType.BOOL, "rpr_string_ends_with", Effect.PURE, (Ownership.BORROWED, Ownership.BORROWED), Ownership.SCALAR),
+    RuntimeCall("string.from_i64", (NativeType.I64,), NativeType.STRING, "rpr_string_from_i64", Effect.ALLOCATE, (Ownership.SCALAR,), Ownership.BORROWED),
     RuntimeCall("array.new", (), NativeType.ARRAY, "rpr_array_from", Effect.ALLOCATE, (), Ownership.OWNED),
     RuntimeCall("array.retain", (NativeType.ARRAY,), NativeType.ARRAY, "rpr_array_retain", Effect.MUTATE, (Ownership.BORROWED,), Ownership.OWNED),
     RuntimeCall("array.release", (NativeType.ARRAY,), NativeType.UNIT, "rpr_array_release", Effect.MUTATE, (Ownership.OWNED,), Ownership.SCALAR),
@@ -188,7 +192,12 @@ def verify_native_ir(module: NativeIRModule) -> None:
             if actual_types != descriptor.arguments:
                 raise NativeIRVerificationError(f"{where}: runtime-call argument types do not match {value.runtime_call}")
             actual_ownership = tuple(module.values[operand].ownership for operand in value.operands)
-            if actual_ownership != descriptor.argument_ownership:
+            ownership_compatible = all(
+                actual == expected
+                or (expected == Ownership.BORROWED and actual == Ownership.OWNED)
+                for actual, expected in zip(actual_ownership, descriptor.argument_ownership)
+            )
+            if not ownership_compatible:
                 raise NativeIRVerificationError(f"{where}: runtime-call argument ownership does not match {value.runtime_call}")
             if value.result_type != descriptor.result:
                 raise NativeIRVerificationError(f"{where}: runtime-call result type does not match {value.runtime_call}")

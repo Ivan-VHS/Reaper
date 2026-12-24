@@ -54,13 +54,14 @@
 #define ID_INSPECTOR 2104
 #define ID_STATUS 2105
 
-#define COLOR_BG RGB(5, 5, 5)
-#define COLOR_PANEL RGB(16, 16, 16)
-#define COLOR_PANEL_ELEVATED RGB(24, 24, 24)
-#define COLOR_BORDER RGB(52, 52, 52)
-#define COLOR_TEXT RGB(255, 255, 255)
-#define COLOR_MUTED RGB(163, 163, 163)
-#define COLOR_ACCENT RGB(255, 215, 0)
+/* Figma 2026 Reaper application windows: matte graphite with signal yellow. */
+#define COLOR_BG RGB(9, 10, 12)
+#define COLOR_PANEL RGB(20, 22, 24)
+#define COLOR_PANEL_ELEVATED RGB(31, 35, 38)
+#define COLOR_BORDER RGB(58, 64, 67)
+#define COLOR_TEXT RGB(242, 242, 232)
+#define COLOR_MUTED RGB(158, 166, 168)
+#define COLOR_ACCENT RGB(255, 199, 20)
 
 static HINSTANCE g_instance;
 static HBRUSH g_background_brush;
@@ -1270,8 +1271,8 @@ static void draw_toolbar_button(const DRAWITEMSTRUCT *draw) {
         fill = COLOR_ACCENT;
         text = RGB(7, 7, 7);
     } else if (draw->CtlID == ID_BUTTON_CHECK) {
-        fill = RGB(35, 72, 112);
-        text = COLOR_TEXT;
+        fill = RGB(37, 44, 48);
+        text = RGB(203, 218, 220);
     } else if (draw->CtlID == ID_BUTTON_STOP) {
         fill = RGB(92, 35, 39);
         text = COLOR_TEXT;

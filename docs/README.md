@@ -63,6 +63,8 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 - [Native Store Intrinsics v1 RFC](RFC_NATIVE_STORE_V1.md) — proposed `store.*` API, StoreHost ABI, SQLite adapter profile and conformance gates; specification only.
 - [Hardware Workspace v1](HARDWARE_WORKSPACE_V1.md) — executable Reaper contracts for target profiles, manifests, memory maps, resource budgets, inspection IR, simulator plans, captured debugging and authorization preflight.
 
+- [Game Engine & HopeYouRise Portfolio v1](GAME_ENGINE_AND_HYR_PORTFOLIO_V1.md) — consolidated ownership, HYR C17 maturity, Reaper policies, DAK host boundaries, Potreby adapter and 0–100 roadmap.
+
 ## Developer experience
 
 - [Studio Adaptive Experience v1](STUDIO_ADAPTIVE_EXPERIENCE_V1.md) — 25 executable Reaper policy contracts for contextual UI, spatial behavior, multimodal interaction, privacy, snapshots, eco-rendering and WAL-gated rollback.

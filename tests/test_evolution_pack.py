@@ -75,7 +75,7 @@ class EvolutionLanguagePackTests(unittest.TestCase):
 
     def test_flow_coalescing_and_membership_operators(self):
         self.assertEqual(self.capture(
-            'emit [1, 2, 3] |> size()\n'
+            'emit [1, 2, 3] :: size()\n'
             'emit 2 in [1, 2, 3]\n'
             'emit "a" in "reaper"\n'
             'emit 9 ?? missing_name\n'

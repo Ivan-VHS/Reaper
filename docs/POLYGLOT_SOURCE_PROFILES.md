@@ -57,8 +57,8 @@ column and absolute offsets continue to refer to the user's original file.
 
 ## Flow composition
 
-The established `::` operator remains available in every profile. In
-`flow` mode, `->` and `|>` are additional spellings:
+The `::` operator is the only data-flow operator in every profile. It works
+inline and as a line-leading continuation:
 
 ```reaper
 @use mode=flow locale=ru
@@ -67,21 +67,20 @@ craft double(value) {
 }
 
 make total := [1, 2, 3]
-    -> map(double)
-    |> sum
+    :: map(double)
+    :: sum
 
 emit total
 ```
 
-A line-leading pipe token continues the immediately preceding expression.
-A bare step such as `-> sum` injects the previous value as the first argument;
-a call such as `-> map(double)` injects it before the explicitly written
-arguments. The same form works for declarations, assignments, output
-expressions and function returns. Inline `value -> operation(args)` and
-`value |> operation(args)` are also accepted in flow mode.
+A line-leading `::` continues the immediately preceding expression. A bare
+step such as `:: sum` injects the previous value as the first argument; a call
+such as `:: map(double)` injects it before the explicitly written arguments.
+The same form works for declarations, assignments and output expressions.
+Inline `value :: operation(args)` uses exactly the same semantics.
 
-In `classic` mode the arrow spellings remain invalid; existing function calls
-and the established `::` composition operator are unchanged.
+The arrow `->` is reserved for function return-type annotations; it is not a
+data-flow operator.
 
 ## Source locations and compatibility
 
