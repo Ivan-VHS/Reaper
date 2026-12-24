@@ -61,7 +61,7 @@
 | Reaper bytecode VM v1 | Verified stack-bytecode execution for checked i64/u64, bool, text and unit expression values with bounded execution and explicit arithmetic diagnostics | partial: Reaper-authored expression VM; no branches, loops, general calls, collections, ownership frames or host effects |
 | LSP semantic tokens and diagnostics | lexical highlighting plus local inferred-type diagnostics from the reference AST checker | stdio LSP; UTF-16 positions; no cross-file type inference |
 | МОСТ | Stable `.most` profile; 102 aliases: 39 executable, 63 reserved; Unicode identifiers | implemented surface profile; reserved forms fail closed |
-| KA | Stable `.ka` profile; 108 exact aliases (45 executable, 63 lexically reserved); Unicode XID identifiers | implemented reference profile; native C17 parser/backend parity is not claimed |
+| KA | Stable `.ka` profile; 108 exact aliases (51 executable, 57 lexically reserved); Unicode XID identifiers | implemented reference profile; native C17 parser/backend parity is not claimed |
 | QCS | separate lexer/parser/JSON AST | validation tool |
 | THESIS | versioned assertion/evidence graph | no auto-verification |
 | Pytyliki | optional C ABI metric calls | explicit trusted path |
