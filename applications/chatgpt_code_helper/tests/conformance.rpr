@@ -3,6 +3,7 @@ import "../src/core/modes.rpr" as modes
 import "../src/core/commands.rpr" as commands
 import "../src/context/ignore.rpr" as ignore
 import "../src/context/chunker.rpr" as chunker
+import "../src/context/budget.rpr" as context_budget
 import "../src/prompt/prompt_tools.rpr" as prompt_tools
 import "../src/cache/store.rpr" as cache_store
 
@@ -23,5 +24,24 @@ make chunks := chunker.split_lines_budget("fixture.rpr", "alpha\nbeta\ngamma\nde
 assert(size(chunks) >= 2, "chunker should split at the configured bound")
 assert(chunks[0]["start_line"] == 1, "first chunk line numbering mismatch")
 assert(size(cache_store.build("gpt-6.3-astra", "ask", "instructions", "hello", "")) > 20, "cache key should encode the request tuple")
+
+make context_candidates := [
+    ["critical", "repo://src/runtime.rpr", "current source contract", 8, 1000, 800, 1000, 900],
+    ["small", "repo://docs/guide.md", "short trusted reference", 3, 500, 1000, 1000, 1000],
+    ["stale", "repo://archive/old.md", "older low priority note", 8, 5, 100, 700, 10]
+]
+make context_plan := context_budget.plan_context(context_candidates, 11, 4)
+assert(context_plan[0] == "ok", "context planner should accept valid candidates")
+assert(size(context_plan[1]) == 2, "context planner should select only items inside the token budget")
+assert(context_plan[1][0][0] == "critical", "highest priority source should be selected first")
+assert(context_plan[1][1][0] == "small", "remaining budget should admit the next fitting source")
+assert(size(context_plan[2]) == 1 and context_plan[2][0][0] == "stale", "unselected sources must remain visible as dropped")
+assert(context_plan[3] == 0, "token accounting must be exact")
+
+make duplicate_candidates := [context_candidates[0], context_candidates[0]]
+make duplicate_plan := context_budget.plan_context(duplicate_candidates, 64, 4)
+assert(duplicate_plan[0] == "invalid", "duplicate stable IDs must be rejected")
+make invalid_candidates := [["bad-cost", "repo://x", "body", 0, 1, 1, 1, 1]]
+assert(context_budget.plan_context(invalid_candidates, 64, 4)[0] == "invalid", "zero-cost candidates must be rejected")
 
 emit "CHATGPT_CODE_HELPER_REAPER_CONFORMANCE:PASS"
