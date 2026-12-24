@@ -773,11 +773,11 @@ if(REAPER_BUILD_TESTS)
 
  add_executable(reaper-golden-runner tests/golden_runner.c)
  target_link_libraries(reaper-golden-runner PRIVATE reaper_native_backend)
- target_compile_definitions(reaper-golden-runner PRIVATE
-  REAPER_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
  reaper_enable_native_test_assertions(reaper-golden-runner)
  add_test(NAME native-frontend-golden COMMAND reaper-golden-runner)
  add_test(NAME native-frontend-golden-json COMMAND reaper-golden-runner --json)
+ set_tests_properties(native-frontend-golden native-frontend-golden-json
+  PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 
  add_executable(reaper-style-fabric-tests tests/test_style_fabric.c)
  target_link_libraries(reaper-style-fabric-tests PRIVATE reaper_core)
