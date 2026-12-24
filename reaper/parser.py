@@ -828,7 +828,7 @@ class Parser:
             if token.kind in {"TRUE", "FALSE"}:
                 return Node("literal", token, value=token.kind == "TRUE")
 
-            unary_minimum = 12 if self.grammar_id == "reaper-expressive-v2" else 9
+            unary_minimum = 11 if self.grammar_id == "reaper-expressive-v2" else 9
             return Node(
                 "unary", token, value=token.kind,
                 children=[self._expression(unary_minimum)],
