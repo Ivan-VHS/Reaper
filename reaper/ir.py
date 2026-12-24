@@ -283,6 +283,9 @@ class _Lowerer:
         elif node.kind == "member":
             self.expression(children[0])
             self.emit("MEMBER", node.value, node)
+        elif node.kind in {"safe_member", "safe_index"}:
+            # These operations must preserve receiver-once and short-circuit semantics.
+            self.emit("EVAL_AST", node, node)
         elif node.kind == "unary":
             self.expression(children[0])
             self.emit("UNARY", node.value, node)
@@ -293,7 +296,10 @@ class _Lowerer:
             self.emit("CALL", len(children) - 1, node)
         elif node.kind == "binary":
             operator = node.value
-            if operator == "AND":
+            if operator == "??":
+                # Fallback is lazy and tests only for nothing, not truthiness.
+                self.emit("EVAL_AST", node, node)
+            elif operator == "AND":
                 self.expression(children[0])
                 index = self.emit("AND_JUMP", None, node)
                 self.expression(children[1])
@@ -402,6 +408,7 @@ _ALLOWED = {
     "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
     "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
     "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "MAZA", "EXPORT", "ATTEMPT", "THROW",
+    "EVAL_AST", "EXEC_AST",
 }
 
 
@@ -458,8 +465,8 @@ def verify(module: CanonicalIR) -> None:
             raise IRVerificationError(f"{where}: source coordinates must use SourceSpan")
 
     binary_operators = {
-        "==", "!=", "<", "<=", ">", ">=", "++",
-        "+", "-", "*", "/", "//", "%", "**", "..", "+-", "--", "=+", "=$=",
+        "==", "!=", "<", "<=", ">", ">=", "IN", "++",
+        "+", "-", "*", "/", "//", "%", "**", "..", "..=", "..<", "+-", "--", "=+", "=$=",
     }
 
     def require_name(value: Any, label: str) -> None:
@@ -605,6 +612,10 @@ def verify(module: CanonicalIR) -> None:
                     raise IRVerificationError(f"{where}: MAZA requires (specifier, alias)")
                 require_name(argument[0], where)
                 require_name(argument[1], where)
+
+            elif op in {"EVAL_AST", "EXEC_AST"}:
+                if not isinstance(argument, Node):
+                    raise IRVerificationError(f"{where}: {op} requires a source AST node")
 
             elif op == "UNARY":
                 if not isinstance(argument, str) or argument not in {"NOT", "-"}:
