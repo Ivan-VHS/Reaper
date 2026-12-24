@@ -136,6 +136,10 @@ REAPER_KEYWORD_ALIASES = {
     "отложенное_действие": "defer",
 }
 
+# MOST Russian is the legacy Russian-first surface. Its spellings are the
+# compatibility aliases already maintained by the canonical Reaper profile.
+MOST_RU_KEYWORD_ALIASES = REAPER_KEYWORD_ALIASES
+
 CLASSIC_KEYWORD_ALIASES = {
     "let": "make", "var": "vary", "set": "change",
     "fn": "craft", "return": "yield", "print": "emit",
