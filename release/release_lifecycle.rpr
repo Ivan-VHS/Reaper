@@ -6,11 +6,11 @@
 # Gate record: [gate_id, "PASS", evidence_reference]
 # Version: [major, minor, patch]
 
-craft release_stage_order() {
+export craft release_stage_order() {
     yield ["ALPHA", "BETA", "RC", "GA", "LTS"]
 }
 
-craft release_contains(values, needle) {
+export craft release_contains(values, needle) {
     when kind(values) != "list" { yield false }
     each value in values {
         when value == needle { yield true }
@@ -18,7 +18,7 @@ craft release_contains(values, needle) {
     yield false
 }
 
-craft release_required_gates(stage) {
+export craft release_required_gates(stage) {
     when stage == "ALPHA" {
         yield ["frontend_green", "shared_diagnostics", "warnings_clean"]
     }
@@ -63,7 +63,7 @@ craft release_required_gates(stage) {
     yield []
 }
 
-craft release_stage_contract(stage) {
+export craft release_stage_contract(stage) {
     make gates := release_required_gates(stage)
     when size(gates) == 0 {
         yield ["ERR", "unknown release stage", stage]
@@ -79,13 +79,13 @@ craft release_stage_contract(stage) {
     ]
 }
 
-craft release_version_valid(version) {
+export craft release_version_valid(version) {
     when kind(version) != "list" or size(version) != 3 { yield false }
     when version[0] < 0 or version[1] < 0 or version[2] < 0 { yield false }
     yield true
 }
 
-craft release_stage_version_valid(stage, version) {
+export craft release_stage_version_valid(stage, version) {
     when not release_version_valid(version) { yield false }
     when stage == "ALPHA" or stage == "BETA" {
         yield version[0] == 0
@@ -99,7 +99,7 @@ craft release_stage_version_valid(stage, version) {
     yield false
 }
 
-craft release_gate_record_valid(gate) {
+export craft release_gate_record_valid(gate) {
     when kind(gate) != "list" or size(gate) != 3 { yield false }
     when kind(gate[0]) != "text" or size(gate[0]) == 0 { yield false }
     when gate[1] != "PASS" { yield false }
@@ -107,7 +107,7 @@ craft release_gate_record_valid(gate) {
     yield true
 }
 
-craft release_gates_validate(stage, gates) {
+export craft release_gates_validate(stage, gates) {
     make contract := release_stage_contract(stage)
     when contract[0] != "OK" { yield contract }
     when kind(gates) != "list" { yield ["ERR", "gate evidence must be a list"] }
@@ -147,7 +147,7 @@ craft release_gates_validate(stage, gates) {
     yield ["OK", ["reaper.release-gate-report.v1", stage, size(gates)]]
 }
 
-craft release_admission(stage, version, gates, p0_count, p1_count) {
+export craft release_admission(stage, version, gates, p0_count, p1_count) {
     when not release_stage_version_valid(stage, version) {
         yield ["ERR", "version does not match release stage", stage, version]
     }
@@ -174,7 +174,7 @@ craft release_admission(stage, version, gates, p0_count, p1_count) {
     ]
 }
 
-craft release_version_less(left, right) {
+export craft release_version_less(left, right) {
     when not release_version_valid(left) or not release_version_valid(right) { yield false }
     when left[0] < right[0] { yield true }
     when left[0] > right[0] { yield false }
@@ -183,7 +183,7 @@ craft release_version_less(left, right) {
     yield left[2] < right[2]
 }
 
-craft release_semver_transition_valid(previous, next, change_kind) {
+export craft release_semver_transition_valid(previous, next, change_kind) {
     when not release_version_valid(previous) or not release_version_valid(next) { yield false }
     when not release_version_less(previous, next) { yield false }
 
@@ -202,7 +202,7 @@ craft release_semver_transition_valid(previous, next, change_kind) {
 # A backport record is:
 # [incident_or_issue_id, source_version, target_lts_version,
 #  regression_case_reference, ci_passed, backport_commit_sha]
-craft release_lts_backport_validate(record) {
+export craft release_lts_backport_validate(record) {
     when kind(record) != "list" or size(record) != 6 { yield false }
     when kind(record[0]) != "text" or size(record[0]) == 0 { yield false }
     when not release_version_valid(record[1]) or not release_version_valid(record[2]) { yield false }
@@ -215,7 +215,7 @@ craft release_lts_backport_validate(record) {
 
 # Deprecation record: [introduced_version, warning_version, removal_version].
 # Removal must follow at least one newer MINOR or MAJOR warning cycle.
-craft release_deprecation_validate(record) {
+export craft release_deprecation_validate(record) {
     when kind(record) != "list" or size(record) != 3 { yield false }
     make introduced := record[0]
     make warned := record[1]
@@ -237,7 +237,7 @@ craft release_deprecation_validate(record) {
 
 # Crash intake is local and explicit:
 # [user_consented, storage_scope, secrets_redacted, reproducer_reference].
-craft release_crash_intake_validate(record) {
+export craft release_crash_intake_validate(record) {
     when kind(record) != "list" or size(record) != 4 { yield false }
     when record[0] != true { yield false }
     when record[1] != "local" { yield false }
@@ -246,14 +246,14 @@ craft release_crash_intake_validate(record) {
     yield true
 }
 
-craft release_incident_classify(incident_kind) {
+export craft release_incident_classify(incident_kind) {
     when incident_kind == "compiler_ice" { yield ["OK", "HOTFIX", "add minimal .rpr reproducer and block affected release"] }
     when incident_kind == "abi_regression" { yield ["OK", "HOTFIX", "restore ABI contract and backport with regression test"] }
     when incident_kind == "false_positive_diagnostic" { yield ["OK", "HOTFIX", "add source-span regression and verify all diagnostic clients"] }
     yield ["OK", "TRIAGE", "classify severity, preserve evidence and assign an owner"]
 }
 
-craft release_integration_contracts() {
+export craft release_integration_contracts() {
     yield [
         "reaper.release-integrations.v1",
         ["Pytyliki", ".ptl", "CPU/DSP host contracts"],
