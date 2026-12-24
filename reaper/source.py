@@ -97,7 +97,7 @@ Span = SourceSpan
 
 
 class LineIndex:
-    """Maps UTF-8 byte offsets to stable 1-based line/code-point coordinates."""
+    """Index source text in code points, UTF-8 bytes and LSP UTF-16 units."""
 
     __slots__ = ("source", "_lines", "_line_start_chars", "_line_start_bytes")
 
@@ -117,8 +117,13 @@ class LineIndex:
 
     @property
     def line_starts(self) -> tuple[int, ...]:
-        """Zero-based Python character offsets of each line start."""
+        """Zero-based Python code-point offsets of each line start."""
         return tuple(self._line_start_chars)
+
+    @property
+    def byte_length(self) -> int:
+        """Length of the source when encoded as UTF-8 with surrogate preservation."""
+        return len(self.source.encode("utf-8", errors="surrogatepass"))
 
     def line_text(self, line: int) -> str:
         if line < 1 or line > len(self._lines):
@@ -126,10 +131,15 @@ class LineIndex:
         text = self._lines[line - 1]
         return text[:-1] if text.endswith("\r") else text
 
-    @property
-    def line_starts(self) -> tuple[int, ...]:
-        """Zero-based Python code-point offsets for the first character of each line."""
-        return tuple(self._line_start_chars)
+    def _line_content_end(self, line_index: int) -> int:
+        """Return the code-point offset before the line ending, excluding CRLF."""
+        line_start = self._line_start_chars[line_index]
+        line_end = self.source.find("\n", line_start)
+        if line_end < 0:
+            return len(self.source)
+        if line_end > line_start and self.source[line_end - 1] == "\r":
+            return line_end - 1
+        return line_end
 
     def codepoint_position(self, offset: int) -> tuple[int, int]:
         """Map a Python code-point offset to one-based line/column coordinates."""
@@ -141,59 +151,39 @@ class LineIndex:
         clamped = min(offset, line_end)
         return line_index + 1, clamped - line_start + 1
 
-    def _line_content_end(self, line_index: int) -> int:
-        """Return the code-point offset before a line ending, excluding CRLF."""
-        line_start = self._line_start_chars[line_index]
-        line_end = self.source.find("\\n", line_start)
-        if line_end < 0:
-            return len(self.source)
-        if line_end > line_start and self.source[line_end - 1] == "\\r":
-            return line_end - 1
-        return line_end
-
-    def lsp_position(self, offset: int) -> tuple[int, int]:
-        """Map a Python code-point offset to a zero-based LSP UTF-16 position."""
-        if isinstance(offset, bool) or not isinstance(offset, int) or not 0 <= offset <= len(self.source):
-            raise ValueError("code-point offset is outside the source")
-        line_index = bisect_right(self._line_start_chars, offset) - 1
-        line_start = self._line_start_chars[line_index]
-        clamped = min(offset, self._line_content_end(line_index))
-        character = len(
-            self.source[line_start:clamped].encode("utf-16-le", errors="surrogatepass")
-        ) // 2
-        return line_index, character
-
     def byte_position(self, offset: int) -> tuple[int, int]:
-        if type(offset) is not int or offset < 0:
+        """Map a UTF-8 byte offset to one-based line/code-point coordinates.
+
+        Offsets inside a multi-byte sequence resolve to the preceding complete
+        code point. This keeps malformed or partially received editor ranges safe.
+        """
+        if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
             raise ValueError("byte offset must be a non-negative integer")
-        if offset > len(self.source.encode("utf-8", errors="surrogatepass")):
+        if offset > self.byte_length:
             raise ValueError("byte offset lies beyond the source")
-        line_index = 0
-        for index, start in enumerate(self._line_start_bytes):
-            if start > offset:
-                break
-            line_index = index
-        char_start = self._line_start_chars[line_index]
+
+        line_index = bisect_right(self._line_start_bytes, offset) - 1
+        line_start = self._line_start_chars[line_index]
         byte_start = self._line_start_bytes[line_index]
         consumed = 0
         column = 1
-        for char in self.source[char_start:]:
-            width = len(char.encode("utf-8"))
-            if byte_start + consumed + width > offset:
-                break
-            consumed += width
+        for char in self.source[line_start:]:
             if char == "\n":
                 break
+            width = len(char.encode("utf-8", errors="surrogatepass"))
+            if consumed + width > offset - byte_start:
+                break
+            consumed += width
             column += 1
         return line_index + 1, column
 
     def lsp_position(self, offset: int) -> tuple[int, int]:
-        """Project a UTF-8 byte offset to zero-based LSP UTF-16 coordinates."""
+        """Project a UTF-8 byte offset to a zero-based LSP UTF-16 position."""
         line, column = self.byte_position(offset)
         line_text = self.line_text(line)
-        prefix = line_text[:column - 1]
-        utf16_column = len(prefix.encode("utf-16-le")) // 2
-        return line - 1, utf16_column
+        prefix = line_text[:max(0, column - 1)]
+        character = len(prefix.encode("utf-16-le", errors="surrogatepass")) // 2
+        return line - 1, character
 
 
 @dataclass(frozen=True, slots=True)
@@ -220,40 +210,46 @@ class SourceBuffer:
             raise ValueError("source buffer syntax mode must be non-empty text")
         return cls(source_id, text, LineIndex(text), syntax_mode)
 
+    @property
+    def filename(self) -> str:
+        """Compatibility alias used by diagnostics and editor adapters."""
+        return self.source_id
+
     def span(self, start: int, end: int) -> SourceSpan:
-        """Create a source span from zero-based Python character offsets."""
-        if type(start) is not int or type(end) is not int:
+        """Create a half-open span from zero-based Python code-point offsets."""
+        if isinstance(start, bool) or not isinstance(start, int) or isinstance(end, bool) or not isinstance(end, int):
             raise TypeError("source span offsets must be integers")
         if start < 0 or end < start or end > len(self.text):
             raise ValueError("source span offsets lie outside the source buffer")
-
-        def coordinates(offset: int) -> tuple[int, int]:
-            line_index = 0
-            for index, line_start in enumerate(self.line_index._line_start_chars):
-                if line_start > offset:
-                    break
-                line_index = index
-            return (
-                line_index + 1,
-                offset - self.line_index._line_start_chars[line_index] + 1,
-            )
-
-        line, column = coordinates(start)
-        end_line, end_column = coordinates(end)
-        byte_start = len(self.text[:start].encode("utf-8"))
-        byte_end = len(self.text[:end].encode("utf-8"))
+        line, column = self.line_index.codepoint_position(start)
+        end_line, end_column = self.line_index.codepoint_position(end)
+        byte_start = len(self.text[:start].encode("utf-8", errors="surrogatepass"))
+        byte_end = len(self.text[:end].encode("utf-8", errors="surrogatepass"))
         return SourceSpan(
             start, end, line, column, end_line, end_column,
             byte_start, byte_end, self.source_id, self.syntax_mode,
         )
 
+    def excerpt(self, span: SourceSpan) -> str:
+        """Return the complete source line range covered by a span."""
+        if not isinstance(span, SourceSpan):
+            raise TypeError("excerpt requires a SourceSpan")
+        if span.source_id != self.source_id:
+            raise ValueError("source span belongs to a different source buffer")
+        if span.line < 1 or span.end_line < span.line or span.end_line > len(self.line_index._lines):
+            raise ValueError("source span line range lies outside the source buffer")
+        return "\n".join(
+            self.line_index.line_text(line)
+            for line in range(span.line, span.end_line + 1)
+        )
+
     @property
     def byte_length(self) -> int:
-        return len(self.text.encode("utf-8"))
+        return self.line_index.byte_length
 
 
 class SourceMap:
-    """Small source-identity registry used by imported module trees."""
+    """Source-identity registry for root files and imported module snapshots."""
 
     __slots__ = ("_buffers",)
 
@@ -267,6 +263,19 @@ class SourceMap:
         return cls(buffers)
 
     def add(self, buffer: SourceBuffer) -> None:
+        """Add a new identity; reject silent replacement with different text."""
+        if not isinstance(buffer, SourceBuffer):
+            raise TypeError("source map entries must be SourceBuffer values")
+        previous = self._buffers.get(buffer.source_id)
+        if previous is not None and previous.text != buffer.text:
+            raise ValueError(
+                f"source identity {buffer.source_id!r} already maps to different text; "
+                "use replace() for an intentional snapshot update"
+            )
+        self._buffers[buffer.source_id] = buffer
+
+    def replace(self, buffer: SourceBuffer) -> None:
+        """Explicitly replace the current snapshot for an existing source identity."""
         if not isinstance(buffer, SourceBuffer):
             raise TypeError("source map entries must be SourceBuffer values")
         self._buffers[buffer.source_id] = buffer
@@ -274,9 +283,18 @@ class SourceMap:
     def get(self, source_id: str) -> SourceBuffer | None:
         return self._buffers.get(source_id)
 
+    def resolve(self, span: SourceSpan) -> tuple[SourceBuffer, int, int]:
+        """Resolve a span to its owning buffer and canonical one-based position."""
+        if not isinstance(span, SourceSpan):
+            raise TypeError("source map resolution requires a SourceSpan")
+        buffer = self._buffers.get(span.source_id)
+        if buffer is None:
+            raise KeyError(span.source_id)
+        resolved = buffer.span(span.start, span.end)
+        return buffer, resolved.line, resolved.column
+
     def __len__(self) -> int:
         return len(self._buffers)
-
 
 def span_to_data(span: SourceSpan | None) -> dict[str, int] | None:
     """Return the stable numeric JSON representation used by AST/IR source maps."""
@@ -318,48 +336,3 @@ def format_source_diagnostic(
     output.extend(f"   = note: {note}" for note in notes)
     return "\n".join(output)
 
-
-
-class SourceBuffer:
-    """Immutable text snapshot with code-point, UTF-8 and LSP coordinates.
-
-    Unpaired Python surrogates are retained so an editor can display malformed
-    input while the canonical lexer reports its diagnostic.
-    """
-
-    __slots__ = ("text", "source_id", "line_index")
-
-    def __init__(self, text: str, source_id: str = "<memory>") -> None:
-        if not isinstance(text, str):
-            raise TypeError("source text must be str")
-        if not isinstance(source_id, str) or not source_id:
-            raise ValueError("source_id must be non-empty text")
-        self.text = text
-        self.source_id = source_id
-        self.line_index = LineIndex(text)
-
-    @classmethod
-    def from_text(cls, text: str, source_id: str = "<memory>") -> "SourceBuffer":
-        return cls(text, source_id)
-
-    @property
-    def filename(self) -> str:
-        return self.source_id
-
-    def span(self, start: int, end: int) -> SourceSpan:
-        """Build a half-open source span from Python code-point offsets."""
-        if (
-            isinstance(start, bool) or not isinstance(start, int)
-            or isinstance(end, bool) or not isinstance(end, int)
-        ):
-            raise TypeError("source offsets must be integers")
-        if start < 0 or end < start or end > len(self.text):
-            raise ValueError("source span must be a valid half-open range")
-        line, column = self.line_index.codepoint_position(start)
-        end_line, end_column = self.line_index.codepoint_position(end)
-        byte_start = len(self.text[:start].encode("utf-8", errors="surrogatepass"))
-        byte_end = len(self.text[:end].encode("utf-8", errors="surrogatepass"))
-        return SourceSpan(
-            start, end, line, column, end_line, end_column,
-            byte_start, byte_end, self.source_id,
-        )
