@@ -33,7 +33,7 @@ Never move a row to Delivered because a registry, design, README, schema or gene
 | Rivet assembly | Partial Reaper-native dependency and contract planner for frameworks/multitools | `rivet/engine.rpr`, `rivet/catalog.rpr`, `examples/rivet/`; no source emitter or package backend |
 | Federation | Versioned metadata/adapters for OPlague, VentuSample and optional Pytyliki ABI | Federation manifests and integration tests |
 | МОСТ | Stable `.most` profile; 102 exact aliases (39 reference-runtime, 63 reserved), Unicode identifiers | `docs/MOST_IMPLEMENTATION_STATUS.md`, registry validator |
-| KA | Stable `.ka` profile; 102 exact Ukrainian aliases (39 reference-runtime, 63 reserved), Unicode identifiers | `docs/KA_UKRAINIAN_CODING_PROFILE_V1.md`, syntax/profile conformance tests |
+| KA | Stable `.ka` profile; 108 exact Ukrainian aliases (45 reference-runtime, 63 reserved), Unicode identifiers | `docs/KA_UKRAINIAN_CODING_PROFILE_V1.md`, syntax/profile conformance tests |
 | Framework programme | 330 Reaper `.rpr` modules: 5 in batch 01 and 325 indexed modules across domains 02–66 | `reaper/frameworks/`, `framework-index.v1.json`, `tests/test_framework_programme.py`; feature branch CI pending |
 
 ## Workstreams and acceptance gates
