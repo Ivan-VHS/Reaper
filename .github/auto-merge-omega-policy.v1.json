@@ -20,5 +20,5 @@
     "Quality, Repeatability and Native Contract",
     "Orchestration Contract"
   ],
-  "require_copilot_approval": false
+  "require_copilot_approval": true
 }
