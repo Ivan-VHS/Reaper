@@ -18,6 +18,7 @@ language_surface.rpr covers the currently executable surface:
 | make, vary, change | immutable/mutable bindings and reassignment |
 | craft, yield | functions and nested lexical closure |
 | when, otherwise | branching |
+| match, case, guards | literal/binding/list/map/variant pattern matching in the reference runtime and VM path |
 | each, loop while, range | bounded iteration |
 | lists and maps | collection literals, indexing and lookup |
 | ::, map, filter, fold | flow composition and reduction |
@@ -34,6 +35,6 @@ The adjacent modules/math.rpr is an imported module fixture.
 
 ## Compatibility boundary
 
-This is a reference-runtime example, not a claim that the bytecode VM and C17 AOT backend support every operation in the same file. The implemented grammar remains authoritative. Reserved or proposed words are not silently presented as executable syntax: first-class match, full generics/traits, macros, language-level async/await, complete FFI portability, and whole-language native backend parity remain outside this example until their parser, semantics, tests and backend support are complete.
+This is a reference-runtime example, not a claim that the bytecode VM and C17 AOT backend support every operation in the same file. The implemented grammar remains authoritative. Pattern matching is implemented in the reference parser/typechecker and executes through the tree-walk and interpreter-backed VM paths; native C17 AOT lowering for match is not claimed. Full generics/traits, macros, a general language-level async/await executor, complete FFI portability, and whole-language native backend parity remain outside this example until their parser, semantics, tests and backend support are complete.
 
 CLI, REPL, formatter, LSP and DAP are developer tools, not .rpr statements. Use the existing CLI and editor integrations to exercise them. For the narrower native scalar subset, see examples/native_scalar.rpr; for resource lifecycle behavior, see examples/04-resources/read_fixture.rpr.
