@@ -1,0 +1,38 @@
+{
+  "schema": "reaper.task-result.v1",
+  "outcome": "partial",
+  "revision": "e64285af08af1c1ba76154a27c111c762a1b95bf",
+  "checks": [
+    {
+      "id": "native-c17-architecture-guard",
+      "status": "passed",
+      "command": "cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror -UNDEBUG -Iinclude src/hope_you_rise_architecture.c tests/test_hope_you_rise_architecture.c; execute test binary"
+    },
+    {
+      "id": "reaper-treewalk-vm-architecture-policy",
+      "status": "unknown",
+      "command": "python -m unittest tests.test_hope_you_rise_architecture -v; not run locally because the Reaper runtime package is unavailable in the execution container"
+    },
+    {
+      "id": "hope-you-rise-focused-contracts-workflow",
+      "status": "unknown",
+      "command": "GitHub Actions run 51546906006; queued at evidence capture"
+    },
+    {
+      "id": "reaper-native-c-workflow",
+      "status": "unknown",
+      "command": "GitHub Actions run 51546906713; queued at evidence capture"
+    },
+    {
+      "id": "full-reaper-verify-all",
+      "status": "skipped",
+      "command": "make verify-all; not run in this session"
+    }
+  ],
+  "observations": [
+    "The new architecture C17 guard and native regression executable compiled and passed locally with strict warnings treated as errors.",
+    "The Reaper .rpr fixture and Tree-walk/VM differential test were added but have not yet been executed in this session.",
+    "Focused HopeYouRise, Reaper Native C and general Reaper CI workflows were queued when evidence was captured; no green workflow result is claimed.",
+    "The focused PR does not claim native GPU/window qualification, persistent replay serialization, or completed VentuSample runtime playback integration."
+  ]
+}
