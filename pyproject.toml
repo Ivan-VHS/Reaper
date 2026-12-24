@@ -63,6 +63,8 @@ packages = ["reaper", "reaper.apps", "reaper.kora", "reaper.harvest_bundle", "re
 [tool.setuptools.data-files]
 "share/reaper/selfhost" = [
     "selfhost/compiler.rpr",
+    "selfhost/program_parser.rpr",
+    "selfhost/lexer.rpr",
     "selfhost/lexer_core.rpr",
     "selfhost/program_parser_core.rpr",
     "selfhost/typed_ast_core.rpr",
