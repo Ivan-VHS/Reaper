@@ -285,7 +285,7 @@ class _Lowerer:
             self.emit("MEMBER", node.value, node)
         elif node.kind in {"safe_member", "safe_index"}:
             # These operations must preserve receiver-once and short-circuit semantics.
-            self.emit("EVAL_AST", node, node)
+            self.emit("EVAL_AST", node, node.token)
         elif node.kind == "unary":
             self.expression(children[0])
             self.emit("UNARY", node.value, node)
