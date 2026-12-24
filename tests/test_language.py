@@ -127,6 +127,48 @@ class LexerTests(unittest.TestCase):
         with self.assertRaisesRegex(LexError, "five characters"):
             tokenize("value ::::::")
 
+    def test_2027_operator_prefixes_use_longest_match(self) -> None:
+        source = (
+            ":: ::: ::#quote ::bus .. ... ..= ..< ?. ?? => "
+            "|>> |=> -+ -- - &&& ||| <<< >>> ::@ ::* ::? ::!"
+        )
+        tokens = tokenize(source)[:-1]
+        self.assertEqual(
+            [(token.kind, token.value) for token in tokens],
+            [
+                ("::", "::"),
+                ("CATALOG_OPERATOR", ":::"),
+                ("META_TAG", "::#quote"),
+                ("DOMAIN_TAG", "::bus"),
+                ("..", ".."),
+                ("RESERVED_OPERATOR", "..."),
+                ("..=", "..="),
+                ("..<", "..<"),
+                ("?.", "?."),
+                ("??", "??"),
+                ("RESERVED_OPERATOR", "=>"),
+                ("RESERVED_OPERATOR", "|>>"),
+                ("RESERVED_OPERATOR", "|=>"),
+                ("RESERVED_OPERATOR", "-+"),
+                ("RESERVED_OPERATOR", "--"),
+                ("-", "-"),
+                ("RESERVED_OPERATOR", "&&&"),
+                ("RESERVED_OPERATOR", "|||"),
+                ("RESERVED_OPERATOR", "<<<"),
+                ("RESERVED_OPERATOR", ">>>"),
+                ("RESERVED_OPERATOR", "::@"),
+                ("RESERVED_OPERATOR", "::*"),
+                ("RESERVED_OPERATOR", "::?"),
+                ("RESERVED_OPERATOR", "::!"),
+            ],
+        )
+        for token in tokens:
+            self.assertEqual(source[token.start:token.end], token.value)
+
+    def test_meta_prefix_requires_an_identifier(self) -> None:
+        with self.assertRaisesRegex(LexError, "identifier after"):
+            tokenize("::#")
+
 
 class ParserTests(unittest.TestCase):
     def test_mood_modifier_combinations_are_validated(self) -> None:
