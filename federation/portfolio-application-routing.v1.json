@@ -1,0 +1,939 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schema": "ivhs.portfolio.application-routing.v1",
+  "version": 1,
+  "authority": {
+    "repository": "Ivan-VHS/Reaper",
+    "registry": ".architecture/ecosystem-repository-registry.v1.json",
+    "policy": "docs/ECOSYSTEM_REPOSITORY_INTEGRATION_V1.md",
+    "snapshot_branch": "main",
+    "snapshot_date": "2026-12-22"
+  },
+  "purpose": "Route each repository-owned capability into its primary product application while preserving source ownership, established symbols, ABI boundaries and evidence-based maturity.",
+  "status_semantics": {
+    "implemented": "The local systems catalogue marks this capability implemented; this does not prove complete application integration.",
+    "partial": "Local source or contract evidence exists; complete system or app integration remains incomplete.",
+    "specified": "The capability is documented but executable integration evidence is not established."
+  },
+  "migration_policy": {
+    "canonical_owner_per_domain": true,
+    "preserve_existing_public_function_and_type_names": true,
+    "legacy_name_handling": "Keep established public names. When relocating a symbol, retain a compatibility adapter or alias until all callers and serialized contracts are migrated.",
+    "implementation_transfer": "Place/refactor first-party implementation in its canonical owner repository and call it from that repository's primary application through its native domain API. Do not copy domain logic into the shell or a second application.",
+    "portable_code": "Classify as first-party domain code, shared contract, platform adapter, vendor snapshot, generated output or fixture before moving. Preserve licenses, provenance, source revision, build inputs and tests.",
+    "legacy_decisions": "Put decision rationale, alternatives, outcomes and source links into Ynifed; keep executable domain code and product data in their owning repositories.",
+    "shared_contracts": "Reaper owns general language semantics, shared typed contracts, effect policy and cross-domain orchestration. Domain schemas and APIs stay with their data owner.",
+    "maturity": "A route or catalogue entry is not runtime evidence. Promote only after the real owning app calls the implementation and positive, negative and boundary tests pass.",
+    "mass_moves": "No mass delete, mass rename, blanket language conversion or duplicate removal without per-file ownership, license, dependency and test review."
+  },
+  "repositories": [
+    {
+      "repository": "Ivan-VHS/Pytyliki",
+      "application": {
+        "id": "pytyliki-workbench",
+        "name": "Pytyliki Workbench",
+        "entrypoint": "desktop/pytyliki_desktop.py",
+        "integration_state": "application_present_capability_integration_partial"
+      },
+      "modules": [
+        {
+          "module_id": "PYT-01",
+          "module_name": "Host Atlas",
+          "maturity": "partial",
+          "evidence_paths": [
+            "README.md",
+            "ARCHITECTURE.md",
+            "contracts/processor-ide.v1.json",
+            "src/"
+          ],
+          "application_function_route": "host_atlas.inspect_host",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "PYT-02",
+          "module_name": "Probe",
+          "maturity": "partial",
+          "evidence_paths": [
+            "ARCHITECTURE.md",
+            "src/",
+            "tests/"
+          ],
+          "application_function_route": "probe.capture_observation",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "PYT-03",
+          "module_name": "Gauge",
+          "maturity": "partial",
+          "evidence_paths": [
+            "README.md",
+            "src/",
+            "modules/memory/",
+            "tests/"
+          ],
+          "application_function_route": "gauge.run_bounded_workload",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "PYT-04",
+          "module_name": "Runbook",
+          "maturity": "partial",
+          "evidence_paths": [
+            "ARCHITECTURE.md",
+            "contracts/",
+            "tests/"
+          ],
+          "application_function_route": "runbook.validate_measurement_plan",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "PYT-05",
+          "module_name": "Receipt",
+          "maturity": "partial",
+          "evidence_paths": [
+            "README.md",
+            "contracts/",
+            "src/"
+          ],
+          "application_function_route": "receipt.create_evidence_record",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "PYT-06",
+          "module_name": "Compare",
+          "maturity": "partial",
+          "evidence_paths": [
+            "scripts/compare_benchmarks.py",
+            "README.md",
+            "tests/"
+          ],
+          "application_function_route": "compare.compare_compatible_receipts",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        }
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/Reaper",
+      "application": {
+        "id": "reaper-studio",
+        "name": "Reaper Studio",
+        "entrypoint": "applications/studio_experience/main.rpr",
+        "integration_state": "application_present_foundation_with_pending_native_services"
+      },
+      "modules": [
+        {
+          "module_id": "RPR-01",
+          "module_name": "Flow Frontend",
+          "maturity": "partial",
+          "evidence_paths": [
+            "README.md",
+            "include/reaper/ast.h",
+            "include/reaper/architecture.h",
+            "examples/"
+          ],
+          "application_function_route": "flow_frontend.parse_source",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "RPR-02",
+          "module_name": "Meaning & Types",
+          "maturity": "partial",
+          "evidence_paths": [
+            "ARCHITECTURE.md",
+            "include/reaper/",
+            "tests/"
+          ],
+          "application_function_route": "meaning_types.resolve_and_check",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "RPR-03",
+          "module_name": "FlowIR & Verifier",
+          "maturity": "partial",
+          "evidence_paths": [
+            "ARCHITECTURE.md",
+            "include/reaper/backend.h",
+            "include/reaper/codegen.h",
+            "tests/"
+          ],
+          "application_function_route": "flowir.verify_invariants",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "RPR-04",
+          "module_name": "Effect Gate",
+          "maturity": "partial",
+          "evidence_paths": [
+            "ARCHITECTURE.md",
+            "include/reaper/capability_suite.h",
+            "applications/"
+          ],
+          "application_function_route": "effect_gate.admit_effects",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "RPR-05",
+          "module_name": "Lowering & Target Packs",
+          "maturity": "partial",
+          "evidence_paths": [
+            "ARCHITECTURE.md",
+            "include/reaper/codegen_dak_lir.h",
+            "contracts/",
+            "CMakeLists.txt"
+          ],
+          "application_function_route": "lowering.lower_verified_ir",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "RPR-06",
+          "module_name": "Studio & Tooling",
+          "maturity": "partial",
+          "evidence_paths": [
+            "README.md",
+            "applications/studio_experience/",
+            "docs/REAPER_STUDIO_TACTILE_HYBRID_V1.md",
+            "tests/"
+          ],
+          "application_function_route": "studio.dispatch_shared_tooling",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        }
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/OPlague",
+      "application": {
+        "id": "oplague-workbench",
+        "name": "OPlague Workbench",
+        "entrypoint": "apps/desktop/src/main.rs",
+        "integration_state": "desktop_application_present_feature_and_package_qualification_partial"
+      },
+      "modules": [
+        {
+          "module_id": "OPL-01",
+          "module_name": "Device Graph",
+          "maturity": "partial",
+          "evidence_paths": [
+            "oplague/device_inventory.py",
+            "crates/oplague-hardware/src/",
+            "README.md"
+          ],
+          "application_function_route": "device_graph.enumerate_and_normalize",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "OPL-02",
+          "module_name": "Package Lens",
+          "maturity": "partial",
+          "evidence_paths": [
+            "oplague/package_inspector.py",
+            "oplague/inspection.py",
+            "README.md"
+          ],
+          "application_function_route": "package_lens.inspect_bounded_package",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "OPL-03",
+          "module_name": "Match Desk",
+          "maturity": "partial",
+          "evidence_paths": [
+            "oplague/device_inventory.py",
+            "oplague/inspection.py",
+            "README.md"
+          ],
+          "application_function_route": "match_desk.match_hardware_identity",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "OPL-04",
+          "module_name": "Driver Plan",
+          "maturity": "partial",
+          "evidence_paths": [
+            "oplague/transactions.py",
+            "README.md",
+            "docs/"
+          ],
+          "application_function_route": "driver_plan.build_reviewable_plan",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "OPL-05",
+          "module_name": "Privilege Broker",
+          "maturity": "partial",
+          "evidence_paths": [
+            "README.md",
+            "oplague/transactions.py",
+            "apps/desktop/src/main.rs"
+          ],
+          "application_function_route": "privilege_broker.authorize_typed_operation",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "OPL-06",
+          "module_name": "Recovery & Change Receipt",
+          "maturity": "partial",
+          "evidence_paths": [
+            "crates/oplague-core/src/preservation.rs",
+            "oplague/local_first.py",
+            "README.md"
+          ],
+          "application_function_route": "recovery_receipt.record_verified_outcome",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        }
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/VentuSample",
+      "application": {
+        "id": "ventusample-workstation",
+        "name": "VentuSample Workstation",
+        "entrypoint": "src/main.cpp",
+        "integration_state": "native_desktop_application_present_offline_audio_scope"
+      },
+      "modules": [
+        {
+          "module_id": "VS-01",
+          "module_name": "Crate",
+          "maturity": "partial",
+          "evidence_paths": [
+            "ARCHITECTURE.md",
+            "src/",
+            "tests/",
+            "README.md"
+          ],
+          "application_function_route": "crate.open_project_session",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "VS-02",
+          "module_name": "Chop Desk",
+          "maturity": "partial",
+          "evidence_paths": [
+            "src/",
+            "tests/",
+            "README.md"
+          ],
+          "application_function_route": "chop_desk.create_non_destructive_slice",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "VS-03",
+          "module_name": "Pocket Engine",
+          "maturity": "partial",
+          "evidence_paths": [
+            "src/",
+            "tests/",
+            "README.md"
+          ],
+          "application_function_route": "pocket_engine.generate_seeded_groove",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "VS-04",
+          "module_name": "Tone Lab",
+          "maturity": "partial",
+          "evidence_paths": [
+            "src/",
+            "modules/",
+            "tests/"
+          ],
+          "application_function_route": "tone_lab.render_bounded_voice",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "VS-05",
+          "module_name": "Route Graph",
+          "maturity": "partial",
+          "evidence_paths": [
+            "src/",
+            "tests/",
+            "CMakeLists.txt"
+          ],
+          "application_function_route": "route_graph.validate_audio_routes",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "VS-06",
+          "module_name": "Print, Meter & Receipt",
+          "maturity": "partial",
+          "evidence_paths": [
+            "src/audio_diagnostics.cpp",
+            "src/audio_evidence.cpp",
+            "src/audio_loudness.cpp",
+            "src/audio_suite.cpp",
+            "README.md"
+          ],
+          "application_function_route": "print_meter_receipt.render_measure_and_record",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        }
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/DAK",
+      "application": {
+        "id": "mora",
+        "name": "Mora",
+        "entrypoint": "desktop-native/src/blackline_shell.cpp",
+        "integration_state": "host_side_shell_present_kernel_native_desktop_not_yet_qualified"
+      },
+      "modules": [
+        {
+          "module_id": "DAK-01",
+          "module_name": "Boot & Platform",
+          "maturity": "partial",
+          "evidence_paths": [
+            "boot/",
+            "kernel/arch/x86_64/",
+            "dak_kernel_tests.rpr",
+            "ARCHITECTURE.md"
+          ],
+          "application_function_route": "boot_platform.validate_handoff",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "DAK-02",
+          "module_name": "Kernel Core",
+          "maturity": "partial",
+          "evidence_paths": [
+            "kernel/",
+            "include/duckos/abi.h",
+            "dak_kernel_tests.rpr"
+          ],
+          "application_function_route": "kernel_core.enforce_kernel_invariants",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "DAK-03",
+          "module_name": "Memory & Execution",
+          "maturity": "partial",
+          "evidence_paths": [
+            "kernel/arch/x86_64/context.c",
+            "kernel/arch/x86_64/cpu.c",
+            "include/duckos/runtime.h",
+            "dak_kernel_tests.rpr"
+          ],
+          "application_function_route": "memory_execution.allocate_and_schedule",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "DAK-04",
+          "module_name": "DABI64 & Capability Authority",
+          "maturity": "partial",
+          "evidence_paths": [
+            "include/duckos/abi/dabi64.h",
+            "contracts/targets/dak-kernel.v1.json",
+            "contracts/system-services/dak-host-call-contracts.v1.json"
+          ],
+          "application_function_route": "dabi64_capability.validate_scoped_call",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "DAK-05",
+          "module_name": "Device Fabric & Service Yard",
+          "maturity": "partial",
+          "evidence_paths": [
+            "include/duckos/",
+            "contracts/",
+            "dak/",
+            "docs/"
+          ],
+          "application_function_route": "device_fabric.bind_service_with_capability",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "DAK-06",
+          "module_name": "Mora Session & Application Bridge",
+          "maturity": "partial",
+          "evidence_paths": [
+            "mora/",
+            "desktop-native/",
+            "desktop/",
+            "contracts/",
+            "desktop_shell_tests.rpr"
+          ],
+          "application_function_route": "mora_session.resolve_and_launch_application",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        }
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/Kaskad",
+      "application": {
+        "id": "kaskad-workbench",
+        "name": "Kaskad Workbench",
+        "entrypoint": "native/studio/src/studio_main.c",
+        "integration_state": "native_workbench_sources_present_verification_required"
+      },
+      "modules": [
+        {
+          "module_id": "KSK-01",
+          "module_name": "Foundation Book",
+          "maturity": "partial",
+          "evidence_paths": [
+            "docs/VYUNENKO_THEORY.md",
+            "docs/K3_CANONICAL_SYNTAX.md",
+            "docs/FORMAL_EPISTEMIC_AND_PROOF_FRAMEWORK.md"
+          ],
+          "application_function_route": "foundation_book.resolve_canonical_notation",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "KSK-02",
+          "module_name": "Claim Ledger",
+          "maturity": "implemented",
+          "evidence_paths": [
+            "docs/K3_CLAIM_REGISTRY.json",
+            "schemas/k3-claim-registry.v1.schema.json",
+            "docs/K3_CLAIM_DEPENDENCY_GRAPH.v1.json"
+          ],
+          "application_function_route": "claim_ledger.validate_claim_dependencies",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "KSK-03",
+          "module_name": "Proof Desk",
+          "maturity": "partial",
+          "evidence_paths": [
+            "docs/FORMAL_EPISTEMIC_AND_PROOF_FRAMEWORK.md",
+            "formal/README.md",
+            "docs/03-proofs-and-theorems/"
+          ],
+          "application_function_route": "proof_desk.track_proof_obligations",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "KSK-04",
+          "module_name": "Finite Lab",
+          "maturity": "partial",
+          "evidence_paths": [
+            "src/kaskad_k3/",
+            "native/research_search/",
+            "tests/"
+          ],
+          "application_function_route": "finite_lab.run_reproducible_exact_computation",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "KSK-05",
+          "module_name": "Counterexample Atlas",
+          "maturity": "partial",
+          "evidence_paths": [
+            "docs/K3_COUNTEREXAMPLES_AND_BOUNDARIES.md",
+            "docs/K3_CLAIM_REGISTRY.json"
+          ],
+          "application_function_route": "counterexample_atlas.register_boundary_case",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "KSK-06",
+          "module_name": "Review Frontier & Publication Press",
+          "maturity": "partial",
+          "evidence_paths": [
+            "docs/INDEX.md",
+            "docs/SCIENTIFIC_MATHEMATICAL_DOCUMENTATION_STANDARD.md",
+            "book/",
+            "docs/engineering/next10/"
+          ],
+          "application_function_route": "publication_press.build_source_linked_edition",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        }
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/Ynifed",
+      "application": {
+        "id": "ynifed-workbench",
+        "name": "Ynifed Workbench",
+        "entrypoint": "desktop/ynifed_desktop.py",
+        "integration_state": "desktop_entry_present_nexus_is_catalogue_preview"
+      },
+      "modules": [
+        {
+          "module_id": "YNI-01",
+          "module_name": "Decision Ledger",
+          "maturity": "partial",
+          "evidence_paths": [
+            "native/decision/include/ynifed/decision.h",
+            "native/decision/src/decision.c",
+            "native/decision/tests/test_decision.c"
+          ],
+          "application_function_route": "decision_ledger.capture_versioned_decision",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "YNI-02",
+          "module_name": "Alternative & Evidence Graph",
+          "maturity": "partial",
+          "evidence_paths": [
+            "src/core/graph.rpr",
+            "src/core/relations.rpr",
+            "src/core/pacts.rpr",
+            "ARCHITECTURE.md"
+          ],
+          "application_function_route": "evidence_graph.link_typed_evidence",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "YNI-03",
+          "module_name": "YNI Federation",
+          "maturity": "partial",
+          "evidence_paths": [
+            "README.md",
+            "src/catalog/",
+            "src/contracts/",
+            "native/src/"
+          ],
+          "application_function_route": "yni_federation.trace_declared_peers",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "YNI-04",
+          "module_name": "YNQ Query Surface",
+          "maturity": "partial",
+          "evidence_paths": [
+            "src/query/nql.rpr",
+            "apps/nexus/ynifed_nexus.rpr",
+            "README.md"
+          ],
+          "application_function_route": "ynq_query.plan_read_only_query",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "YNI-05",
+          "module_name": "Archive Capsule",
+          "maturity": "partial",
+          "evidence_paths": [
+            "native/ynifed_db/include/ynifed_db.h",
+            "native/ynifed_db/src/ynifed_db.c",
+            "native/ynifed_db/tests/test_ynifed_db.c",
+            "desktop/ynifed_desktop.py"
+          ],
+          "application_function_route": "archive_capsule.persist_versioned_snapshot",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "YNI-06",
+          "module_name": "Review & Federation Integration",
+          "maturity": "partial",
+          "evidence_paths": [
+            "src/analysis/temporal_diff.rpr",
+            "src/analysis/architecture_risk.rpr",
+            "src/integrations/",
+            "ARCHITECTURE.md"
+          ],
+          "application_function_route": "review_federation.review_provenance_and_impact",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        }
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/MEMENTO",
+      "application": {
+        "id": "memento-desktop",
+        "name": "MEMENTO Desktop",
+        "entrypoint": "apps/desktop/src/main.cpp",
+        "integration_state": "native_desktop_application_present_domain_api_is_canonical"
+      },
+      "modules": [
+        {
+          "module_id": "MEM-01",
+          "module_name": "Inbox",
+          "maturity": "partial",
+          "evidence_paths": [
+            "README.md",
+            "native/rift/include/memento/rift.h",
+            "native/rift/src/rift.c",
+            "native/rift/tests/test_rift.c"
+          ],
+          "application_function_route": "inbox.accept_validated_record",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "MEM-02",
+          "module_name": "RIFT Record",
+          "maturity": "implemented",
+          "evidence_paths": [
+            "README.md",
+            "native/rift/include/memento/rift.h",
+            "native/rift/src/rift.c",
+            "native/rift/tests/test_rift.c"
+          ],
+          "application_function_route": "rift_record.validate_and_transition",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "MEM-03",
+          "module_name": "Thread Graph",
+          "maturity": "partial",
+          "evidence_paths": [
+            "ARCHITECTURE.md",
+            "native/rift/",
+            "tests/"
+          ],
+          "application_function_route": "thread_graph.link_typed_records",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "MEM-04",
+          "module_name": "Timeline & Nudge",
+          "maturity": "partial",
+          "evidence_paths": [
+            "ARCHITECTURE.md",
+            "native/rift/",
+            "tests/"
+          ],
+          "application_function_route": "timeline_nudge.project_due_state",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "MEM-05",
+          "module_name": "Capsule Store",
+          "maturity": "implemented",
+          "evidence_paths": [
+            "README.md",
+            "native/rift/src/capsule.c",
+            "native/rift/tests/test_capsule.c"
+          ],
+          "application_function_route": "capsule_store.snapshot_and_restore",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "MEM-06",
+          "module_name": "Workbench & Lens",
+          "maturity": "partial",
+          "evidence_paths": [
+            "apps/desktop/src/main.cpp",
+            "native/rift/include/memento/rift.h",
+            "README.md"
+          ],
+          "application_function_route": "workbench_lens.project_rift_state",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        }
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/SAM",
+      "application": {
+        "id": "gatehouse",
+        "name": "Gatehouse",
+        "entrypoint": "cmd/mq-orchestrator/main.go",
+        "integration_state": "cli_policy_prototype_desktop_control_plane_not_implemented"
+      },
+      "modules": [
+        {
+          "module_id": "SAM-01",
+          "module_name": "Intake",
+          "maturity": "partial",
+          "evidence_paths": [
+            "contracts/merge_gate.v1.json",
+            "README.md",
+            "tools/samctl.py"
+          ],
+          "application_function_route": "intake.capture_versioned_pr_snapshot",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "SAM-02",
+          "module_name": "Merge Gate",
+          "maturity": "partial",
+          "evidence_paths": [
+            "policy/merge_queue_policy.rpr",
+            "contracts/merge_gate.v1.json",
+            "src/ts/merge-gate.ts"
+          ],
+          "application_function_route": "merge_gate.evaluate_fail_closed",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "SAM-03",
+          "module_name": "Change Graph",
+          "maturity": "partial",
+          "evidence_paths": [
+            "src/rust/affected_graph.rs",
+            "src/ts/",
+            "README.md"
+          ],
+          "application_function_route": "change_graph.compute_affected_components",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "SAM-04",
+          "module_name": "Queue Planner",
+          "maturity": "partial",
+          "evidence_paths": [
+            "src/ts/speculative-queue.ts",
+            "src/rust/",
+            "README.md"
+          ],
+          "application_function_route": "queue_planner.plan_dependency_order",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "SAM-05",
+          "module_name": "GitHub Actuator",
+          "maturity": "partial",
+          "evidence_paths": [
+            "scripts/fleet_automerge.sh",
+            "README.md",
+            "policy/merge_queue_policy.rpr"
+          ],
+          "application_function_route": "github_actuator.request_host_auto_merge",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "SAM-06",
+          "module_name": "Decision Receipt & Conformance",
+          "maturity": "partial",
+          "evidence_paths": [
+            "contracts/merge_gate.v1.json",
+            "src/ts/merge-gate.test.mjs",
+            "cmd/mq-orchestrator/main_test.go",
+            "sql/merge_queue_schema_test.sql"
+          ],
+          "application_function_route": "decision_receipt.record_policy_outcome",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        }
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/Kungen",
+      "application": {
+        "id": "kungen-handbook",
+        "name": "Kungen Handbook",
+        "entrypoint": "mkdocs.yml",
+        "integration_state": "documentation_product_not_native_desktop_app"
+      },
+      "modules": [
+        {
+          "module_id": "KUN-01",
+          "module_name": "Kihon & Technique Atlas",
+          "maturity": "partial",
+          "evidence_paths": [
+            "data/technique-catalog.json",
+            "docs/method/technique-library.md",
+            "tools/"
+          ],
+          "application_function_route": "technique_atlas.resolve_canonical_technique",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "KUN-02",
+          "module_name": "Kata Library",
+          "maturity": "partial",
+          "evidence_paths": [
+            "data/kata-catalog.json",
+            "docs/method/",
+            "docs/school/history.md"
+          ],
+          "application_function_route": "kata_library.resolve_sourced_sequence",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "KUN-03",
+          "module_name": "Bunkai Study",
+          "maturity": "partial",
+          "evidence_paths": [
+            "docs/method/kata-and-bunkai.md",
+            "docs/safety/",
+            "README.md"
+          ],
+          "application_function_route": "bunkai_study.compare_interpretations",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "KUN-04",
+          "module_name": "Renkei Grammar",
+          "maturity": "partial",
+          "evidence_paths": [
+            "data/renkei.json",
+            "docs/method/renkei.md",
+            "data/technique-catalog.json"
+          ],
+          "application_function_route": "renkei_grammar.validate_technique_links",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "KUN-05",
+          "module_name": "Ido, Ukemi & Partner Safety",
+          "maturity": "partial",
+          "evidence_paths": [
+            "docs/method/",
+            "docs/practice/home-practice.md",
+            "docs/safety/safeguarding.md"
+          ],
+          "application_function_route": "practice_safety.validate_training_boundaries",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        },
+        {
+          "module_id": "KUN-06",
+          "module_name": "Practice, Shinsa & Governance",
+          "maturity": "partial",
+          "evidence_paths": [
+            "docs/practice/training-notes.md",
+            "data/governance/readiness.json",
+            "tools/validate_governance.py",
+            "COMPETITIVE_READINESS.md"
+          ],
+          "application_function_route": "shinsa_governance.publish_assessment_reference",
+          "route_status": "ownership_mapped_api_target_not_yet_verified"
+        }
+      ]
+    }
+  ],
+  "portfolio_transfers": [
+    {
+      "source": "DAK/projects/reaper",
+      "canonical_owner": "Ivan-VHS/Reaper",
+      "destination_application": "Reaper Studio",
+      "rule": "DAK copy is a build/distribution snapshot, not a second language or compiler owner."
+    },
+    {
+      "source": "DAK/projects/pytyliki",
+      "canonical_owner": "Ivan-VHS/Pytyliki",
+      "destination_application": "Pytyliki Workbench",
+      "rule": "Keep native processor and host-measurement mechanisms in Pytyliki; DAK consumes versioned adapters."
+    },
+    {
+      "source": "DAK/projects/oplague",
+      "canonical_owner": "Ivan-VHS/OPlague",
+      "destination_application": "OPlague Workbench",
+      "rule": "Keep device/package inspection and reviewed device-change logic in OPlague; DAK only grants platform capabilities."
+    },
+    {
+      "source": "DAK/projects/ventusample",
+      "canonical_owner": "Ivan-VHS/VentuSample",
+      "destination_application": "VentuSample Workstation",
+      "rule": "All audio/DSP/sample generation/rendering belongs to VentuSample; DAK may add an OS audio session adapter."
+    },
+    {
+      "source": "Shared shell/launcher prototypes",
+      "canonical_owner": "Ivan-VHS/DAK",
+      "destination_application": "Mora",
+      "rule": "Mora owns shell, app catalogue, lifecycle and package launch, never app domain logic."
+    },
+    {
+      "source": "Cross-project decisions and legacy rationale",
+      "canonical_owner": "Ivan-VHS/Ynifed",
+      "destination_application": "Ynifed Workbench",
+      "rule": "Preserve decision identity, provenance, alternatives and supersession; reference source modules rather than copying code."
+    }
+  ],
+  "excluded_from_automatic_transfer": [
+    {
+      "item": "Kaskad axioms, definitions, theorem claims, proofs and proof status",
+      "reason": "Kaskad remains the mathematical authority; finite computation cannot silently promote conjectures."
+    },
+    {
+      "item": "Kungen attribution, curriculum and partner-practice safety rules",
+      "reason": "Remain under Kungen editorial, provenance and safety governance."
+    },
+    {
+      "item": "Third-party/vendor code and generated artifacts",
+      "reason": "Ownership, license and regeneration policy must be established before moving or deleting."
+    },
+    {
+      "item": "DAK kernel-only and device-only operations",
+      "reason": "Require DAK-issued capabilities and verified native adapters; an app manifest is not authority."
+    }
+  ]
+}
