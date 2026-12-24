@@ -23,6 +23,7 @@ Reaper is one language with one semantic core. The canonical source extension is
 | `yield value` | function result |
 | `emit value` | explicit console output |
 | `value :: op(args)` | pass value as first argument |
+| `match value { case pattern if guard { ... } }` | ordered structural dispatch with arm-local bindings |
 | `[a,b] :: map(fn)` | collection flow |
 | `subject :: full_match_text(pattern)` | proposed bounded RPS full-text match; design only |
 
@@ -35,9 +36,9 @@ make total := [1, 2, 3] :: map(double) :: sum()
 emit "total = " ++ text(total)
 ```
 
-Rules: explicit effects; no implicit file/network/clock access in ordinary expressions; no silent coercion; bounded steps, call depth and collections. See [runtime limits](docs/RUNTIME_PLATFORM.md). The [Reaper Pattern System v1](docs/REAPER_PATTERN_SYSTEM_V1.md) specifies SNOBOL-inspired pattern values, transactional captures, scanning, text replacement and bounded tables; it is a design proposal, not a current runtime feature.
+Rules: explicit effects; no implicit file/network/clock access in ordinary expressions; no silent coercion; bounded steps, call depth and collections. See [runtime limits](docs/RUNTIME_PLATFORM.md). The [Reaper Pattern Matching v1](docs/REAPER_PATTERN_MATCHING_V1.md) extension adds ordered `match`/`case` dispatch for literals, bindings, list/map shapes and built-in Option/Result variants in the Python tree-walk runtime. It does not claim VM or native C17 parity. The [Reaper Pattern System v1](docs/REAPER_PATTERN_SYSTEM_V1.md) specifies SNOBOL-inspired pattern values, transactional captures, scanning, text replacement and bounded tables; it is a design proposal, not a current runtime feature.
 
-## Static type analysis\n\nThe optional `reaper typecheck program.rpr` command runs conservative type inference over the existing AST. It checks supported numeric and text operators, collection indexes and iteration, mutable bindings, and known call arity. Unknown values at module and host boundaries remain `Any`. This is a first semantic-analysis slice, not yet a complete sound type system with source annotations, user generics, null-flow refinement or exhaustive pattern matching. See [Polyglot capability layer](docs/POLYGLOT_CAPABILITY_LAYER.md) for the capability map and implementation status.
+## Static type analysis\n\nThe optional `reaper typecheck program.rpr` command runs conservative type inference over the existing AST. It checks supported numeric and text operators, collection indexes and iteration, mutable bindings, known call arity, pattern-bound values, Boolean guards where their type is known, and bounded exhaustiveness for Bool, Option and Result matches. Unknown values at module and host boundaries remain `Any`. This is a first semantic-analysis slice, not yet a complete sound type system with source annotations, user generics, null-flow refinement or arbitrary user-defined union exhaustiveness. See [Polyglot capability layer](docs/POLYGLOT_CAPABILITY_LAYER.md) for the capability map and implementation status.
 
 From lowest to highest: `::`, `or`, `and`, comparisons, `++`, `+ -`, `* / // %`, `**`. Exponentiation is right-associative; the other binary operators are left-associative. The word forms `and` and `or` are canonical.
 
