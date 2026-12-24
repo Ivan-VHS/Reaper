@@ -1,0 +1,56 @@
+import "../applications/hope_you_rise/architecture_policy.rpr" as arch
+
+make modules := [
+    [arch["HYR_ARCH_MODULE_SCHEMA"], "dak.host", "dak", "host_services", "host_effect"],
+    [arch["HYR_ARCH_MODULE_SCHEMA"], "hyr.renderer", "hyr", "renderer", "native_runtime"],
+    [arch["HYR_ARCH_MODULE_SCHEMA"], "hyr.world", "hyr", "simulation_world", "native_runtime"],
+    [arch["HYR_ARCH_MODULE_SCHEMA"], "reaper.assets", "reaper", "asset_policy", "deterministic_tooling"],
+    [arch["HYR_ARCH_MODULE_SCHEMA"], "reaper.combat", "reaper", "combat_policy", "deterministic_policy"],
+    [arch["HYR_ARCH_MODULE_SCHEMA"], "reaper.presentation", "reaper", "presentation_policy", "deterministic_policy"],
+    [arch["HYR_ARCH_MODULE_SCHEMA"], "ventusample.audio", "ventusample", "audio_runtime", "audio_effect"]
+]
+assert(arch["hyr_arch_module_table_valid"](modules, 16), "all modules retain their canonical owner and effect boundary")
+
+make forged_owner := [arch["HYR_ARCH_MODULE_SCHEMA"], "reaper.combat", "hyr", "combat_policy", "native_runtime"]
+assert(not arch["hyr_arch_module_valid"](forged_owner), "combat policy cannot be reassigned to the engine runtime")
+make unknown_module := [arch["HYR_ARCH_MODULE_SCHEMA"], "unknown.module", "reaper", "combat_policy", "deterministic_policy"]
+assert(not arch["hyr_arch_module_valid"](unknown_module), "unknown modules fail closed")
+assert(not arch["hyr_arch_module_table_valid"](modules, 4), "module capacity is enforced")
+
+make flows := [
+    [arch["HYR_ARCH_FLOW_SCHEMA"], "dak.host", "reaper.combat", "normalized_input", "input_only"],
+    [arch["HYR_ARCH_FLOW_SCHEMA"], "reaper.combat", "hyr.world", "world_command", "command_only"],
+    [arch["HYR_ARCH_FLOW_SCHEMA"], "hyr.world", "reaper.combat", "contact_evidence", "read_only"],
+    [arch["HYR_ARCH_FLOW_SCHEMA"], "hyr.world", "reaper.presentation", "world_snapshot", "read_only"],
+    [arch["HYR_ARCH_FLOW_SCHEMA"], "reaper.presentation", "hyr.renderer", "render_packet", "presentation_only"],
+    [arch["HYR_ARCH_FLOW_SCHEMA"], "hyr.renderer", "dak.host", "framebuffer", "output_only"],
+    [arch["HYR_ARCH_FLOW_SCHEMA"], "reaper.combat", "ventusample.audio", "confirmed_audio_event", "event_only"]
+]
+assert(arch["hyr_arch_flow_table_valid"](flows, 32), "documented host/world/policy/render/audio flows are valid")
+make forbidden_feedback := [arch["HYR_ARCH_FLOW_SCHEMA"], "ventusample.audio", "reaper.combat", "audio_callback", "state_mutation"]
+assert(not arch["hyr_arch_flow_valid"](forbidden_feedback), "audio callbacks cannot mutate authoritative combat state")
+make visual_hit_claim := [arch["HYR_ARCH_FLOW_SCHEMA"], "hyr.renderer", "reaper.combat", "visual_overlap", "hit_confirmation"]
+assert(not arch["hyr_arch_flow_valid"](visual_hit_claim), "render overlap cannot confirm a combat hit")
+assert(not arch["hyr_arch_flow_table_valid"]([flows[0], forbidden_feedback], 32), "flow tables reject forbidden edges")
+
+make tick_profile := [arch["HYR_ARCH_TICK_SCHEMA"], 60, 4, 8, false, false]
+assert(arch["hyr_arch_tick_profile_valid"](tick_profile), "60 Hz fixed tick with four collision substeps is valid")
+make high_rate_profile := [arch["HYR_ARCH_TICK_SCHEMA"], 240, 4, 16, false, false]
+assert(arch["hyr_arch_tick_profile_valid"](high_rate_profile), "maximum supported fixed tick rate is valid")
+make variable_delta_profile := [arch["HYR_ARCH_TICK_SCHEMA"], 60, 4, 8, true, false]
+assert(not arch["hyr_arch_tick_profile_valid"](variable_delta_profile), "wall-clock reads inside simulation are rejected")
+make render_driven_profile := [arch["HYR_ARCH_TICK_SCHEMA"], 60, 4, 8, false, true]
+assert(not arch["hyr_arch_tick_profile_valid"](render_driven_profile), "render cadence cannot control simulation")
+make wrong_substeps_profile := [arch["HYR_ARCH_TICK_SCHEMA"], 60, 3, 8, false, false]
+assert(not arch["hyr_arch_tick_profile_valid"](wrong_substeps_profile), "combat collision substep contract is enforced")
+
+make replay_scope := [arch["HYR_ARCH_REPLAY_SCHEMA"], true, true, true, true, false, false]
+assert(arch["hyr_arch_replay_scope_valid"](replay_scope), "replay retains authoritative state and input provenance only")
+make render_in_replay := [arch["HYR_ARCH_REPLAY_SCHEMA"], true, true, true, true, true, false]
+assert(not arch["hyr_arch_replay_scope_valid"](render_in_replay), "render buffers are excluded from authoritative replay")
+make audio_in_replay := [arch["HYR_ARCH_REPLAY_SCHEMA"], true, true, true, true, false, true]
+assert(not arch["hyr_arch_replay_scope_valid"](audio_in_replay), "audio buffers are excluded from authoritative replay")
+make incomplete_replay := [arch["HYR_ARCH_REPLAY_SCHEMA"], true, true, true, false, false, false]
+assert(not arch["hyr_arch_replay_scope_valid"](incomplete_replay), "rules revision is required for replay provenance")
+
+emit "HOPE_YOU_RISE_ARCHITECTURE_V1:PASS"

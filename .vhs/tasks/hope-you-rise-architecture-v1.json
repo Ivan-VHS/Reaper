@@ -1,0 +1,13 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "hope-you-rise-architecture-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "domain-integration-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "reaper",
+    "c"
+  ],
+  "rationale": "Reaper owns HopeYouRise game policy and orchestration; a bounded C17 leaf mirrors critical ownership, flow, tick and replay-scope guards. Python remains the repository's test harness, not the implementation language."
+}
