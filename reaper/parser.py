@@ -104,6 +104,7 @@ class Parser:
         self.current = 0
         self._expression_depth = 0
         self._block_depth = 0
+        self._pattern_depth = 0
         self.loop_depth = 0
 
     def parse(self) -> Node:
@@ -269,6 +270,8 @@ class Parser:
             if self.loop_depth == 0:
                 raise self._error(token, "'continue' can only be used inside a loop")
             return Node("continue", token)
+        if self._match("MATCH"):
+            return self._match_statement(self._previous())
         if self._match("WHEN"):
             return self._when(self._previous())
         if self._match("EACH"):
