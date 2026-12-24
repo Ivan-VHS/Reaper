@@ -551,6 +551,7 @@ class RuntimeTests(unittest.TestCase):
 
     def test_function_return_arrow_remains_supported(self) -> None:
         parse("craft identity(value) -> Number { yield value }")
+
     def test_old_flow_operator_is_rejected(self) -> None:
         with self.assertRaises(LexError):
             tokenize("emit [1, 2] |> size()")
