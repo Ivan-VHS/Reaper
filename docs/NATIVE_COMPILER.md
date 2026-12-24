@@ -9,7 +9,7 @@ reaper compile examples/native_target_runtime_smoke.rpr --emit-c build/program.c
 reaper compile examples/native_target_runtime_smoke.rpr --native build/program
 ~~~
 
-This command invokes selfhost/compiler.rpr in the Reaper reference runtime. The host-side Python module only parses command-line options, runs the source compiler with bounded runtime limits, and publishes completed artifacts atomically. Reaper retains source analysis, Typed AST, CFG/IR verification, optimization and C17 emission. Generated C17 imports include/reaper/compiler_runtime.h and links src/compiler_runtime.c for checked i64 arithmetic and floor division/remainder.
+This command invokes selfhost/compiler.rpr in the Reaper reference runtime. The host-side Python module only parses command-line options, runs the source compiler with bounded runtime limits, and publishes completed artifacts atomically. Reaper retains source analysis, Typed AST, CFG/IR verification, optimization and C17 emission. Generated C17 imports include/reaper/compiler_runtime.h and links src/compiler_runtime.c for checked i64 arithmetic, floor division/remainder, and bounded i64-to-text formatting.
 
 This is a working host-executable route for the compiler.rpr scalar/control-flow subset. It is not the DABI64 LIR compiler path below, does not emit DAK ELF objects, and does not establish whole-language parity or a self-hosted bootstrap. Unsupported source forms fail with the compiler's structured diagnostic instead of silently falling back to another backend.
 ## Native text conversion slice
