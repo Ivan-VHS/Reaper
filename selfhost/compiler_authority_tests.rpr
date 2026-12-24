@@ -1,0 +1,39 @@
+# Positive/negative conformance for the Reaper-owned compiler facade.
+# The native backend remains a documented scalar/control-flow subset.
+
+import "compiler_authority.rpr" as authority
+
+make contract := authority["compiler_authority_record"]()
+assert(contract[0] == "reaper.compiler-authority.v1",
+    "compiler authority schema mismatch")
+assert(contract[1] == "Reaper",
+    "compiler source authority must be Reaper")
+assert(contract[2] == "PARTIAL",
+    "a bounded backend must never claim whole-language parity")
+assert(size(contract[3]) == 6,
+    "compiler authority must list each source stage")
+
+make supported_source := "vary total := 0\nloop while total < 3 {\n change total := total + 1\n}\nemit total\n"
+make compiled := authority["compile_c17"](
+    supported_source,
+    "conformance/compiler-authority-supported.rpr"
+)
+assert(compiled[0] == "OK",
+    "supported Reaper CFG program must compile through the authority facade")
+assert(compiled[1][0] == "reaper.c17-artifact.v1",
+    "compiler authority returned an unknown artifact schema")
+assert(size(compiled[1][3]) > 0,
+    "compiler authority returned an empty C17 payload")
+
+make invalid_identity := authority["compile_c17"]("emit 1\n", "")
+assert(invalid_identity[0] == "ERR" and invalid_identity[1] == "RPR-E7001",
+    "empty source identity must be rejected before compilation")
+
+make unsupported_source := authority["compile_c17"](
+    "emit \"not native yet\"\n",
+    "conformance/compiler-authority-unsupported.rpr"
+)
+assert(unsupported_source[0] == "ERR",
+    "unsupported native values must fail closed, not emit a partial artifact")
+
+emit "SELFHOST_COMPILER_AUTHORITY_OK"
