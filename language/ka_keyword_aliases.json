@@ -514,6 +514,36 @@
       "source": "відкладена_дія",
       "canonical": "defer",
       "support": "lexical_reserved"
+    },
+    {
+      "source": "спробувати",
+      "canonical": "attempt",
+      "support": "runtime"
+    },
+    {
+      "source": "обробити",
+      "canonical": "recover",
+      "support": "runtime"
+    },
+    {
+      "source": "нарешті",
+      "canonical": "finally",
+      "support": "runtime"
+    },
+    {
+      "source": "кинути",
+      "canonical": "throw",
+      "support": "runtime"
+    },
+    {
+      "source": "випадок",
+      "canonical": "case",
+      "support": "runtime"
+    },
+    {
+      "source": "за_умови",
+      "canonical": "if",
+      "support": "runtime"
     }
   ]
 }
