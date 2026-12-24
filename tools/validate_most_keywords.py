@@ -92,7 +92,7 @@ def validate(root: Path = ROOT) -> list[str]:
             for state in ("runtime", "lexical_reserved")
         }
 
-    expected_counts = {"runtime": 45, "lexical_reserved": 63}
+    expected_counts = {"runtime": 51, "lexical_reserved": 57}
     if maturity_counts(most_entries) != expected_counts:
         errors.append(f"МОСТ maturity distribution must be {expected_counts}")
     if maturity_counts(ka_entries) != expected_counts:
