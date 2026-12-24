@@ -2,7 +2,7 @@
 
 **Contract:** `reaper.frontend.operator-collisions/2027`  
 **Compatibility:** additive frontend hardening; existing `.rpr` meanings remain unchanged.  
-**Authority:** `selfhost/frontend_operator_contract_2027.rpr` is the Reaper-native policy oracle. The native lexer and reference lexer must conform to the same cases.
+**Authority:** `selfhost/frontend_operator_contract_2027.rpr` is the Reaper-native policy oracle. The C17 native lexer, Python reference lexer and Reaper-written bootstrap lexer must conform to the same cases. The Reaper-native contract invokes the actual bootstrap lexer for accepted and rejected spellings.
 
 ## Decisions
 
