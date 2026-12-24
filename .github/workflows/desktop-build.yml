@@ -72,62 +72,6 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-  build-unix:
-    name: Reaper Studio / ${{ matrix.platform }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-24.04
-            platform: linux-x86_64
-          - os: macos-15-intel
-            platform: macos-native
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: "3.12"
-      - name: Install Linux Tk runtime
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y python3-tk tk-dev
-      - name: Install packaging tool
-        run: python -m pip install --disable-pip-version-check --upgrade pyinstaller
-      - name: Compile and test Reaper runtime
-        run: |
-          python -m compileall -q reaper tests reaper_desktop.py
-          python -m unittest discover -s tests -v
-          python -m reaper --check examples/flow.rpr
-          python -m reaper examples/flow.rpr
-      - name: Build standalone desktop application
-        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Reaper-Studio reaper_desktop.py
-      - name: Smoke-test packaged application
-        shell: bash
-        run: |
-          $exe = (Resolve-Path "dist/Reaper-Studio.exe").Path
-          & pwsh -NoProfile -File ".dak-qa/tools/desktop-qa/Invoke-WindowQualification.ps1" -FilePath $exe -WorkingDirectory (Resolve-Path ".").Path -StartupSeconds 45 -WindowTitlePattern '^Reaper Studio · Ivan-VHS$'
-          if ($LASTEXITCODE -ne 0) { throw "Reaper Studio live-window qualification failed." }
-      - name: Prepare distributable archive
-        shell: pwsh
-        run: |
-          Copy-Item README.md dist/README.md
-          Copy-Item LICENSE dist/LICENSE
-          Compress-Archive -Path dist/Reaper-Studio.exe, dist/README.md, dist/LICENSE -DestinationPath Reaper-Studio-windows-x64.zip -Force
-      - name: Attest Windows application archive
-        uses: actions/attest@v4
-        with:
-          subject-path: Reaper-Studio-windows-x64.zip
-      - uses: actions/upload-artifact@v7
-        with:
-          name: Reaper-Studio-${{ matrix.platform }}
-          path: Reaper-Studio-${{ matrix.platform }}.zip
-          if-no-files-found: error
-          retention-days: 30
   build-linux:
     name: Linux x86_64 Reaper Studio
     runs-on: ubuntu-24.04
@@ -183,6 +127,7 @@ jobs:
   build-macos:
     name: macOS arm64 Reaper Studio
     runs-on: macos-15
+    timeout-minutes: 60
     permissions:
       contents: read
       id-token: write
@@ -190,91 +135,122 @@ jobs:
       artifact-metadata: write
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install packaging tool
-        run: python -m pip install --upgrade pip pyinstaller
-      - name: Compile and test runtime
+        run: python -m pip install --disable-pip-version-check --upgrade pip pyinstaller
+      - name: Compile and test Reaper runtime
         run: |
           python -m compileall -q reaper tests reaper_desktop.py
           python -m unittest discover -s tests -v
           python -m reaper --check examples/flow.rpr
           python -m reaper examples/flow.rpr
-      - name: Build standalone desktop application
-        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Reaper-Studio reaper_desktop.py
+      - name: Build standalone macOS application
+        run: python -m PyInstaller --noconfirm --clean --windowed --name Reaper-Studio --collect-data reaper reaper_desktop.py
+      - name: Smoke-test the packaged macOS app
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="dist/Reaper-Studio.app"
+          executable="$app/Contents/MacOS/Reaper-Studio"
+          test -x "$executable"
+          open -n "$app"
+          sleep 8
+          pgrep -f "$executable" >/dev/null || {
+            echo "Reaper Studio did not remain running after launch." >&2
+            exit 1
+          }
+          pkill -f "$executable" || true
       - name: Build installable Python runtime wheel
         run: |
           python -m pip wheel . --no-deps --wheel-dir dist
-          python -c "import glob, zipfile; wheels=glob.glob('dist/reaper_lang-*.whl'); assert len(wheels)==1, wheels; archive=zipfile.ZipFile(wheels[0]); names=set(archive.namelist()); assert 'reaper/__init__.py' in names; assert 'reaper/cli.py' in names; print(wheels[0])"
-      - name: Install and smoke-test packaged runtime wheel
-        shell: pwsh
+          python - <<'PY'
+          import glob
+          import zipfile
+
+          wheels = glob.glob("dist/reaper_lang-*.whl")
+          assert len(wheels) == 1, wheels
+          with zipfile.ZipFile(wheels[0]) as archive:
+              names = set(archive.namelist())
+          assert "reaper/__init__.py" in names
+          assert "reaper/cli.py" in names
+          print(wheels[0])
+          PY
+      - name: Install and smoke-test the packaged runtime wheel
+        shell: bash
         run: |
-          $wheel = (Get-Item "dist/reaper_lang-*.whl").FullName
-          $envDir = Join-Path $env:RUNNER_TEMP "reaper-runtime-wheel"
-          python -m venv $envDir
-          $wheelPython = Join-Path $envDir "Scripts/python.exe"
-          $reaper = Join-Path $envDir "Scripts/reaper.exe"
-          & $wheelPython -m pip install --no-deps $wheel
-          if ($LASTEXITCODE -ne 0) { throw "Runtime wheel install failed." }
-          & $reaper --version
-          if ($LASTEXITCODE -ne 0) { throw "Installed Reaper CLI did not start." }
-          & $reaper --check (Join-Path $PWD "examples/flow.rpr")
-          if ($LASTEXITCODE -ne 0) { throw "Installed Reaper source check failed." }
-          & $reaper --engine vm (Join-Path $PWD "examples/flow.rpr")
-          if ($LASTEXITCODE -ne 0) { throw "Installed Reaper VM smoke test failed." }
-      - name: Qualify the real Reaper Studio window, DPI and monitor transitions
-        shell: pwsh
+          set -euo pipefail
+          venv="$RUNNER_TEMP/reaper-runtime-wheel"
+          python -m venv "$venv"
+          "$venv/bin/python" -m pip install --no-deps dist/reaper_lang-*.whl
+          "$venv/bin/reaper" --version
+          "$venv/bin/reaper" --check examples/flow.rpr
+          "$venv/bin/reaper" --engine vm examples/flow.rpr
+      - name: Prepare macOS distribution archive
+        shell: bash
         run: |
-          $exe = (Resolve-Path "dist/Reaper-Studio.exe").Path
-          & pwsh -NoProfile -File ".dak-qa/tools/desktop-qa/Invoke-WindowQualification.ps1" -FilePath $exe -WorkingDirectory (Resolve-Path ".").Path -StartupSeconds 45 -WindowTitlePattern '^Reaper Studio · Ivan-VHS$'
-          if ($LASTEXITCODE -ne 0) { throw "Reaper Studio live-window qualification failed." }
-      - name: Prepare IVHS v1 application package
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path dist/package | Out-Null
-          Copy-Item dist/Reaper-Studio.exe dist/package/
-          Copy-Item README.md dist/package/README.md
-          Copy-Item LICENSE dist/package/LICENSE
-          python scripts/ivhs_release.py package --source-dir dist/package --output-dir dist/release-assets --product-id reaper-studio --name "Reaper Studio" --version "$env:GITHUB_REF_NAME" --platform windows-x64 --repository Ivan-VHS/Reaper --source-ref "$env:GITHUB_REF" --commit "$env:GITHUB_SHA" --entrypoint Reaper-Studio.exe
-          if ($LASTEXITCODE -ne 0) { throw "IVHS application packaging failed." }
+          set -euo pipefail
+          mkdir -p package
+          ditto dist/Reaper-Studio.app package/Reaper-Studio.app
+          cp README.md LICENSE package/
+          ditto -c -k --sequesterRsrc package Reaper-Studio-macos-arm64.zip
+      - name: Attest macOS application archive
+        uses: actions/attest@v4
+        with:
+          subject-path: Reaper-Studio-macos-arm64.zip
       - uses: actions/upload-artifact@v7
         with:
-          name: ivhs-reaper-studio-windows-x64
-          path: dist/release-assets/ivhs-reaper-studio-windows-x64.zip
+          name: Reaper-Studio-macos-arm64
+          path: Reaper-Studio-macos-arm64.zip
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
       - name: Upload installable runtime wheel
         uses: actions/upload-artifact@v7
         with:
           name: Reaper-runtime-wheel
           path: dist/reaper_lang-*.whl
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
+
   publish-release:
     if: startsWith(github.ref, 'refs/tags/')
     needs: [build-windows, build-linux, build-macos]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - uses: actions/download-artifact@v8
         with:
-          name: ivhs-reaper-studio-windows-x64
+          name: Reaper-Studio-windows-x64
+          path: release-assets
+      - uses: actions/download-artifact@v8
+        with:
+          name: Reaper-Studio-linux-x86_64
+          path: release-assets
+      - uses: actions/download-artifact@v8
+        with:
+          name: Reaper-Studio-macos-arm64
           path: release-assets
       - uses: actions/download-artifact@v8
         with:
           name: Reaper-runtime-wheel
-          path: release-assets/runtime
-      - uses: softprops/action-gh-release@v3
-        with:
           path: release-assets
+      - name: Generate CycloneDX SBOM
+        uses: anchore/sbom-action@f8bdd1d8ac5e901a77a92f111440fdb1b593736b # v0.20.6
+        with:
+          path: .
           format: cyclonedx-json
           output-file: release-assets/SBOM.cdx.json
           upload-artifact: false
@@ -283,13 +259,18 @@ jobs:
           SOURCE_COMMIT: ${{ github.sha }}
           SOURCE_REF: ${{ github.ref }}
           RELEASE_VERSION: ${{ github.ref_name }}
+        shell: bash
         run: |
+          set -euo pipefail
           python - <<'PY'
-          import hashlib, json, os
+          import hashlib
+          import json
+          import os
           from datetime import datetime, timezone
           from pathlib import Path
+
           root = Path("release-assets")
-          files = sorted(p for p in root.iterdir() if p.is_file())
+          files = sorted(p for p in root.rglob("*") if p.is_file())
           manifest = {
               "schema": "ivan-vhs.release-manifest.v1",
               "schema_version": 1,
@@ -299,15 +280,21 @@ jobs:
               "source_commit": os.environ["SOURCE_COMMIT"],
               "created_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
               "artifacts": [
-                  {"name": p.name, "size_bytes": p.stat().st_size,
-                   "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
+                  {
+                      "path": p.relative_to(root).as_posix(),
+                      "size_bytes": p.stat().st_size,
+                      "sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
+                  }
                   for p in files
               ],
           }
-          (root / "RELEASE-MANIFEST.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+          (root / "RELEASE-MANIFEST.json").write_text(
+              json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+          )
           with (root / "SHA256SUMS.txt").open("w", encoding="ascii", newline="\n") as stream:
-              for path in sorted(p for p in root.iterdir() if p.is_file() and p.name != "SHA256SUMS.txt"):
-                  stream.write(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n")
+              for path in sorted(p for p in root.rglob("*") if p.is_file() and p.name != "SHA256SUMS.txt"):
+                  digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                  stream.write(f"{digest}  {path.relative_to(root).as_posix()}\\n")
           PY
           cd release-assets
           sha256sum --check SHA256SUMS.txt
@@ -315,11 +302,9 @@ jobs:
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
           subject-path: "release-assets/*"
-      - name: Publish draft release
+      - name: Publish verified draft release
         uses: softprops/action-gh-release@72f2c25fcb47643c292f7107632f7a47c1df5cd8 # v2.3.2
         with:
           draft: true
           generate_release_notes: true
-          files: |
-            release-assets/Reaper-Studio-windows-x64.zip
-            release-assets/runtime/*.whl
+          files: release-assets/*
