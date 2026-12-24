@@ -518,6 +518,26 @@ class ReaperStudio(tk.Tk):
                 parent=self,
             )
 
+    def show_uiux_builder(self) -> None:
+        """Open the UI/UX Builder as a reusable, non-modal Studio window."""
+        existing = getattr(self, "_uiux_builder_window", None)
+        if existing is not None:
+            try:
+                if existing.winfo_exists():
+                    existing.lift()
+                    existing.focus_force()
+                    return
+            except tk.TclError:
+                self._uiux_builder_window = None
+        try:
+            self._uiux_builder_window = UIUXBuilderWindow(self)
+        except (ImportError, tk.TclError) as error:
+            messagebox.showerror(
+                "UI/UX Builder",
+                f"Cannot open the UI/UX Builder: {error}",
+                parent=self,
+            )
+
     def show_plugins(self) -> None:
         """Manage and run built-in plugins provided by the REAPER host."""
         window = tk.Toplevel(self)

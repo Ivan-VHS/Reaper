@@ -2,7 +2,8 @@
 from __future__ import annotations
 import json, random, unittest
 from pathlib import Path
-from scanner import correlate, inspect_file, score_findings, validate_policy, workflow_has_unscoped_write
+from federation import ADAPTER_FILES, FILES as FEDERATION_FILES
+from scanner import correlate, inspect_file, score_findings, validate_policy, workflow_has_unscoped_write, VERSION
 
 class ScannerRegressionTests(unittest.TestCase):
     def test_secret_is_detected_but_never_echoed(self):
@@ -151,11 +152,14 @@ jobs:
 
     def test_federation_compares_only_shared_core_artifacts(self):
         self.assertIn("security/beelzebul/scanner.py", FEDERATION_FILES)
-        self.assertIn("security/beelzebul/test_scanner.py", FEDERATION_FILES)
+        self.assertNotIn("security/beelzebul/test_scanner.py", FEDERATION_FILES)
+        self.assertNotIn("security/beelzebul/federation.py", FEDERATION_FILES)
         self.assertIn("security/beelzebul.v1.json", FEDERATION_FILES)
         self.assertIn("schemas/beelzebul.security.v1.schema.json", FEDERATION_FILES)
         self.assertNotIn("docs/BEELZEBUL.md", FEDERATION_FILES)
         self.assertNotIn(".github/workflows/beelzebul.yml", FEDERATION_FILES)
+        self.assertNotIn(".beelzebul/exceptions.v1.json", FEDERATION_FILES)
+        self.assertIn(".beelzebul/exceptions.v1.json", ADAPTER_FILES)
         self.assertIn("docs/BEELZEBUL.md", ADAPTER_FILES)
         self.assertIn(".github/workflows/beelzebul.yml", ADAPTER_FILES)
 
