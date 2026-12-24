@@ -1,0 +1,45 @@
+{
+  "schema": "reaper.task-result.v1",
+  "outcome": "partial",
+  "revision": "12ccd77b51e7dd232457d322f9e530da128613f3",
+  "checks": [
+    {
+      "id": "curated-v2-implementation",
+      "status": "passed",
+      "command": "Committed the versioned .rpr2 syntax profile, frontend integration, IR/VM branch, C17 lexer/parser entry points, editor registration and documentation in PR #1178."
+    },
+    {
+      "id": "python-treewalk-vm-conformance",
+      "status": "unknown",
+      "command": "Regression tests are included; Reaper CI is queued. No local checkout was available to execute the suite in this session."
+    },
+    {
+      "id": "native-c17-lexer-parser",
+      "status": "unknown",
+      "command": "Native C lexer and Pratt parser regression tests are included; Reaper Native C is queued. No local build result is available."
+    },
+    {
+      "id": "editor-json-validation",
+      "status": "passed",
+      "command": "Parsed the updated TextMate grammar JSON before creating the branch commit; editor manifest and source profile are included in the same change."
+    },
+    {
+      "id": "full-repository-ci",
+      "status": "unknown",
+      "command": "GitHub Actions workflows for the PR have started but remain queued/pending at the time this task result was recorded."
+    },
+    {
+      "id": "task-evolution-cli",
+      "status": "skipped",
+      "command": "The local repository checkout and shell are unavailable in this session, so reaper-task-evolve record/verify/summary could not be executed."
+    }
+  ],
+  "observations": [
+    "Only a curated subset is implemented: lazy ??, half-open ..<, closed ..= and the retained inclusive .. range.",
+    "The .rpr2 profile is opt-in; legacy .rpr behavior is preserved. :: remains the canonical pipeline operator.",
+    "The ?? fallback is defined for nothing only; false, zero and empty text remain values. The VM uses a dedicated short-circuit jump.",
+    "Integer ranges are directional, bounded by max_collection_items and reject direct chaining.",
+    "C17 support is limited to the versioned lexer and expression AST parser entry points; no native AOT execution parity is claimed.",
+    "Optional access, spread, match/lambda arrows and specialized atomic/SIMD/memory-order/actor forms are deferred until complete AST, type and runtime contracts exist."
+  ]
+}
