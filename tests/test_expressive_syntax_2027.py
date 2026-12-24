@@ -31,8 +31,12 @@ class ExpressiveSyntax2027Tests(unittest.TestCase):
         emit nothing ?? 7
         emit 7 ?? (1 / 0)
         emit nothing ?? (3 + 4)
+        emit false ?? 8
+        emit 0 ?? 8
+        emit "" ?? 8
         """
-        self.assertEqual(self.run_both(source), [["7", "7", "7"], ["7", "7", "7"]])
+        expected = ["7", "7", "7", "false", "0", ""]
+        self.assertEqual(self.run_both(source), [expected, expected])
 
     def test_null_coalescing_is_right_associative(self) -> None:
         tree = parse("emit nothing ?? 2 ?? 3", "main.rpr2")
