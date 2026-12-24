@@ -120,6 +120,19 @@ The current executable compatibility surface is the grammar in [Language Canon v
 
 A feature such as match is promoted into the core only after its grammar, typed semantics, IR, runtime behavior, diagnostics and target support have one versioned contract and conformance evidence. Until then it remains an RFC/experimental feature and is not silently accepted by the default profile.
 
+### Reaper Core v1 target
+
+The intended Core v1 capability set is deliberately small:
+
+- Declarations, functions, modules and the existing structured control flow.
+- A first-class `match` expression/statement with exhaustiveness and unreachable-arm diagnostics.
+- Explicit `Result` and `Option` values and propagation/recovery rules.
+- Explicit C-FFI declarations with a documented, checked ABI boundary.
+
+This is the **target contract**, not a statement that all four areas are already complete. The current mainline grammar supports declarations, functions, current control flow and module import/export. Result/Option helper values and a Python-hosted C-FFI adapter exist, but their source-language and native-target guarantees are narrower than the target contract. The default parser must not accept a partial `match` or FFI form as if it were portable Core v1. Promote each item only with AST/typed semantics, IR, interpreter/VM behavior, diagnostics and the declared backend conformance cases.
+
+Until that work lands, report the actual accepted grammar and implementation level from the code and conformance manifest; do not label the full target set "implemented".
+
 ### Tiered target support
 
 | Tier | Claim allowed | Minimum evidence |
