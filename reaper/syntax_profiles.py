@@ -410,7 +410,7 @@ register_syntax_profile(SyntaxProfile(
     "Flow-first Reaper syntax, including canonical pipeline expressions.",
 ))
 register_syntax_profile(SyntaxProfile(
-    "most-ru", "0.3.0", (".most",), REAPER_KEYWORD_ALIASES,
+    "most-ru", "0.4.0", (".most",), REAPER_KEYWORD_ALIASES,
     "Russian MOST surface vocabulary mapped to canonical Reaper tokens.",
     unicode_identifiers=True,
 ))
@@ -426,7 +426,7 @@ register_syntax_profile(SyntaxProfile(
 ))
 
 register_syntax_profile(SyntaxProfile(
-    "ka", "1.0.0", (".ka",), KA_KEYWORD_ALIASES,
+    "ka", "1.1.0", (".ka",), KA_KEYWORD_ALIASES,
     "Український профіль KA з точними псевдонімами канонічного синтаксису Reaper.",
     default_locale="uk",
     unicode_identifiers=True,
