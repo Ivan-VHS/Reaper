@@ -12,6 +12,7 @@ typedef struct Parser {
     ReaperAst *ast;
     ReaperParseError *error;
     ReaperArena *arena;
+    int expressive_v2;
 } Parser;
 
 static void clear_ast(ReaperAst *ast)
@@ -203,8 +204,32 @@ static uint32_t add_node(
     return identifier;
 }
 
-static int precedence(const char *text)
+static int precedence(const char *text, int expressive_v2)
 {
+    if (expressive_v2) {
+        if (strcmp(text, "::") == 0) return 1;
+        if (strcmp(text, "??") == 0) return 2;
+        if (strcmp(text, "=+") == 0 || strcmp(text, "=$=") == 0) return 2;
+        if (strcmp(text, "or") == 0 || strcmp(text, "||") == 0) return 3;
+        if (strcmp(text, "and") == 0 || strcmp(text, "&&") == 0) return 4;
+        if (strcmp(text, "==") == 0 || strcmp(text, "!=") == 0) return 5;
+        if (strcmp(text, "<") == 0 || strcmp(text, ">") == 0 ||
+            strcmp(text, "<=") == 0 || strcmp(text, ">=") == 0) return 6;
+        if (strcmp(text, "..") == 0 || strcmp(text, "..<") == 0 ||
+            strcmp(text, "..=") == 0) return 7;
+        if (strcmp(text, "++") == 0) return 8;
+        if (strcmp(text, "|") == 0) return 9;
+        if (strcmp(text, "^") == 0) return 10;
+        if (strcmp(text, "&") == 0) return 11;
+        if (strcmp(text, "<<") == 0 || strcmp(text, ">>") == 0) return 12;
+        if (strcmp(text, "+") == 0 || strcmp(text, "-") == 0 ||
+            strcmp(text, "+-") == 0 || strcmp(text, "--") == 0 ||
+            strcmp(text, "+%") == 0 || strcmp(text, "+|") == 0) return 13;
+        if (strcmp(text, "*") == 0 || strcmp(text, "/") == 0 ||
+            strcmp(text, "%") == 0) return 14;
+        if (strcmp(text, "**") == 0) return 15;
+        return 0;
+    }
     if (strcmp(text, "::") == 0) return 1;
     if (strcmp(text, "??") == 0 ||
         strcmp(text, "=+") == 0 ||
@@ -254,7 +279,7 @@ static uint32_t parse_primary(Parser *parser)
 
         memcpy(operation, token->text, operation_length + 1u);
         ++parser->pos;
-        right = parse_bp(parser, 10);
+        right = parse_bp(parser, parser->expressive_v2 ? 16 : 10);
         if (right == REAPER_AST_NO_NODE) {
             return right;
         }
@@ -402,7 +427,20 @@ static uint32_t parse_bp(Parser *parser, int min_binding_power)
             break;
         }
 
-        binding_power = precedence(operation->text);
+        if (parser->expressive_v2 &&
+            (strcmp(operation->text, "..") == 0 ||
+             strcmp(operation->text, "..<") == 0 ||
+             strcmp(operation->text, "..=") == 0) &&
+            parser->ast->items[left].kind == REAPER_AST_BINARY &&
+            (strcmp(parser->ast->items[left].text, "..") == 0 ||
+             strcmp(parser->ast->items[left].text, "..<") == 0 ||
+             strcmp(parser->ast->items[left].text, "..=") == 0)) {
+            set_error(parser, "range operators cannot be chained; bind the intermediate range");
+            --parser->depth;
+            return REAPER_AST_NO_NODE;
+        }
+
+        binding_power = precedence(operation->text, parser->expressive_v2);
         if (binding_power < min_binding_power || binding_power == 0) {
             break;
         }
@@ -416,7 +454,8 @@ static uint32_t parse_bp(Parser *parser, int min_binding_power)
             const int right_associative =
                 strcmp(name, "**") == 0 ||
                 strcmp(name, "=+") == 0 ||
-                strcmp(name, "=$=") == 0;
+                strcmp(name, "=$=") == 0 ||
+                (parser->expressive_v2 && strcmp(name, "??") == 0);
             next_binding_power = binding_power +
                 (right_associative ? 0 : 1);
         }
@@ -455,7 +494,8 @@ static int parse_expression_internal(
     uint32_t source_id,
     ReaperArena *arena,
     ReaperAst *out,
-    ReaperParseError *error)
+    ReaperParseError *error,
+    int expressive_v2)
 {
     ReaperArenaMark arena_mark;
     Parser parser;
@@ -490,6 +530,7 @@ static int parse_expression_internal(
     parser.ast = out;
     parser.error = error;
     parser.arena = arena;
+    parser.expressive_v2 = expressive_v2;
 
     out->root = parse_bp(&parser, 1);
     if (out->root == REAPER_AST_NO_NODE) {
@@ -528,7 +569,7 @@ int reaper_parse_expression_with_source(
     ReaperAst *out,
     ReaperParseError *error)
 {
-    return parse_expression_internal(tokens, source_id, NULL, out, error);
+    return parse_expression_internal(tokens, source_id, NULL, out, error, 0);
 }
 
 int reaper_parse_expression(
@@ -537,6 +578,14 @@ int reaper_parse_expression(
     ReaperParseError *error)
 {
     return reaper_parse_expression_with_source(tokens, 0u, out, error);
+}
+
+int reaper_parse_expression_expressive_v2(
+    const ReaperTokenArray *tokens,
+    ReaperAst *out,
+    ReaperParseError *error)
+{
+    return parse_expression_internal(tokens, 0u, NULL, out, error, 1);
 }
 
 int reaper_parse_expression_in_arena(
@@ -551,7 +600,7 @@ int reaper_parse_expression_in_arena(
         return 0;
     }
 
-    return parse_expression_internal(tokens, 0u, arena, out, error);
+    return parse_expression_internal(tokens, 0u, arena, out, error, 0);
 }
 
 void reaper_ast_free(ReaperAst *ast)
