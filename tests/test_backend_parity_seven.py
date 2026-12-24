@@ -3,13 +3,20 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
 
 from reaper import Interpreter
-from reaper.native_compiler import (\n    NativeCompileError,\n    NativeToolchainError,\n    build_executable,\n    compile_source,\n    find_c_compiler,\n)
+from reaper.native_compiler import (
+    NativeCompileError,
+    NativeToolchainError,
+    build_executable,
+    compile_source,
+    find_c_compiler,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -107,7 +114,7 @@ def _run_native_scenario(
             build_executable(
                 source, executable, filename=str(source_path), compiler=compiler
             )
-            result = __import__("subprocess").run(
+            result = subprocess.run(
                 [str(executable)], capture_output=True, text=True, check=False
             )
         except Exception as error:
