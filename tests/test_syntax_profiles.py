@@ -219,5 +219,19 @@ class SyntaxProfileTests(unittest.TestCase):
             ))
 
 
+    def test_russian_most_alias_registry_is_exported_and_used_by_lexer(self) -> None:
+        from reaper.lexer import KEYWORD_ALIASES
+        from reaper.syntax_profiles import MOST_RU_KEYWORD_ALIASES, REAPER_KEYWORD_ALIASES
+
+        self.assertEqual(MOST_RU_KEYWORD_ALIASES, REAPER_KEYWORD_ALIASES)
+        self.assertEqual(KEYWORD_ALIASES, MOST_RU_KEYWORD_ALIASES)
+        tokens = tokenize(
+            "функция удвоить(значение) { вернуть значение * 2 }",
+            "sample.most",
+        )
+        self.assertEqual(tokens[0].kind, "CRAFT")
+        self.assertTrue(any(token.kind == "YIELD" for token in tokens))
+
+
 if __name__ == "__main__":
     unittest.main()
