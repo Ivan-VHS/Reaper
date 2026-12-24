@@ -392,7 +392,7 @@ static uint32_t parse_bp(Parser *parser, int min_binding_power)
             return REAPER_AST_NO_NODE;
         }
 
-        /* Keep the flow token |> distinct from bitwise OR in this frontend. */
+        /* Do not infer data flow from bitwise OR; :: is the canonical flow operator. */
         if (strcmp(operation->text, "|") == 0 &&
             parser->pos + 1u < parser->tokens->length &&
             strcmp(parser->tokens->items[parser->pos + 1u].text, ">") == 0) {
