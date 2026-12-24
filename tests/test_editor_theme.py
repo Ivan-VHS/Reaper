@@ -54,7 +54,7 @@ class EditorThemeTests(unittest.TestCase):
             self.assertIn(scope,scopes)
         self.assertTrue(theme["semanticHighlighting"])
 
-class RetroFutureShellTokenTests(unittest.TestCase):class RetroFutureShellTokenTests(unittest.TestCase):
+class RetroFutureShellTokenTests(unittest.TestCase):
     def test_kontexa_loads_the_shared_reaper_identity_token_source(self) -> None:
         html = (ROOT / "kontexa" / "web" / "index.html").read_text(encoding="utf-8")
         css = (ROOT / "kontexa" / "web" / "app.css").read_text(encoding="utf-8")

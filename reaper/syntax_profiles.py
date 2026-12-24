@@ -142,6 +142,9 @@ CLASSIC_KEYWORD_ALIASES = {
     "raise": "throw", "fail": "throw",
 }
 
+# The Russian MOST surface keeps the established Russian alias spellings.
+MOST_RU_KEYWORD_ALIASES = REAPER_KEYWORD_ALIASES
+
 MOST_UK_KEYWORD_ALIASES = {
     "нехай": "make", "змінна": "vary", "змінити": "change",
     "функція": "craft", "повернути": "yield", "вивести": "emit",
@@ -392,7 +395,7 @@ register_syntax_profile(SyntaxProfile(
     "Flow-first Reaper syntax, including canonical pipeline expressions.",
 ))
 register_syntax_profile(SyntaxProfile(
-    "most-ru", "0.3.0", (".most",), REAPER_KEYWORD_ALIASES,
+    "most-ru", "0.3.0", (".most",), MOST_RU_KEYWORD_ALIASES,
     "Russian MOST surface vocabulary mapped to canonical Reaper tokens.",
 ))
 register_syntax_profile(SyntaxProfile(
