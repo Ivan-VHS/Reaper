@@ -104,6 +104,7 @@ class Parser:
         self.current = 0
         self._expression_depth = 0
         self._block_depth = 0
+        self._pattern_depth = 0
         self.loop_depth = 0
 
     def parse(self) -> Node:
