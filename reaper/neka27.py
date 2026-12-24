@@ -24,8 +24,8 @@ _CANONICAL_LANGUAGE = "Reaper"
 _CANONICAL_OPERATOR = "::"
 _SPREADSHEET_OPERATOR = "~>"
 _CATEGORIES = frozenset({"core-runtime", "language-adapter", "runtime-domain"})
-_MODULE_ID = re.compile(r"[a-z][a-z0-9_]{0,31}\\Z")
-_SHA256 = re.compile(r"[0-9a-f]{64}\\Z")
+_MODULE_ID = re.compile(r"[a-z][a-z0-9_]{0,31}\Z")
+_SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 
 
 class Neka27Error(ValueError):
