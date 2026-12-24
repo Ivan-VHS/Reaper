@@ -149,9 +149,9 @@ class LexerTests(unittest.TestCase):
             tokenize("left -+ right")
         with self.assertRaisesRegex(LexError, "not supported"):
             tokenize("left |> right")
-        with self.assertRaisesRegex(LexError, r"\\|>>"):
+        with self.assertRaisesRegex(LexError, r"\|>>"):
             tokenize("left |>> right")
-        with self.assertRaisesRegex(LexError, r"\\|=>"):
+        with self.assertRaisesRegex(LexError, r"\|=>"):
             tokenize("left |=> right")
 
 
