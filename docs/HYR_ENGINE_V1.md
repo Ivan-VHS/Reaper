@@ -1,10 +1,10 @@
 # HopeYouRise (HYR) Engine v1 — canonical identity and implementation
 
-**Project:** HopeYouRise (HYR)  
-**Product type:** general-purpose game engine only  
-**Native implementation:** standalone C17 library in hyr/  
-**Language/policy:** Reaper  
-**Host/platform integration:** DAK user space  
+**Project:** HopeYouRise (HYR)
+**Product type:** general-purpose game engine only
+**Native implementation:** standalone C17 library in hyr/
+**Language/policy:** Reaper
+**Host/platform integration:** DAK user space
 **Current maturity:** deterministic runtime foundation plus fixed-point scene, projection, collision-contact and animation-timeline subsystems. GPU, asset I/O and production host providers remain separate gates.
 
 ## 1. Canonical identity
