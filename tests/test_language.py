@@ -391,6 +391,19 @@ class RuntimeTests(unittest.TestCase):
             Interpreter(output=output.append).run(source, engine=engine)
             self.assertEqual(output, ["closed", "42"], engine)
 
+    def test_russian_match_aliases_execute_in_both_engines(self) -> None:
+        source = """
+        пусть enabled := истина
+        выбор enabled {
+            случай истина при_условии enabled { вывести "selected" }
+            случай ложь { вывести "other" }
+        }
+        """
+        for engine in ("treewalk", "vm"):
+            output: list[str] = []
+            Interpreter(output=output.append).run(source, "match.most", engine=engine)
+            self.assertEqual(output, ["selected"], engine)
+
     def test_russian_attempt_recover_finally_aliases_execute(self) -> None:
         source = """
         попытка { бросить "сбой" }
