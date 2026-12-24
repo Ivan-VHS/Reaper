@@ -25,7 +25,7 @@ class LexerTests(unittest.TestCase):
     def test_russian_keyword_aliases(self) -> None:
         tokens = tokenize("""пусть число := истина
 переменная сумма := 0
-если не ложь и число { вывести сумма }""")
+если не ложь и число { вывести сумма }""", "sample.most")
         self.assertEqual(
             [token.kind for token in tokens[:15]],
             ["MAKE", "IDENT", ":=", "TRUE", "NEWLINE", "VARY", "IDENT", ":=", "NUMBER", "NEWLINE", "WHEN", "NOT", "FALSE", "AND", "IDENT"],
@@ -78,7 +78,7 @@ class LexerTests(unittest.TestCase):
         self.assertEqual([token.value for token in tokens[:-1]], words)
 
         # No stemming or automatic case/inflection guessing is performed.
-        unknown = tokenize("структуры модулем")
+        unknown = tokenize("структуры модулем", "sample.most")
         self.assertEqual([token.kind for token in unknown], ["IDENT", "IDENT", "EOF"])
 
     def test_reserved_native_vocabulary_has_no_false_runtime_claim(self) -> None:
@@ -88,15 +88,17 @@ class LexerTests(unittest.TestCase):
         self.assertEqual([token.kind for token in tokens[:-1]], ["MODULE", "STRUCT", "ASYNC", "COMPTIME"])
 
     def test_keywords_and_unicode_identifiers(self) -> None:
-        tokens = tokenize("make утка := true # comment\nemit утка")
+        tokens = tokenize("make утка := true # comment\nemit утка", "sample.most")
         self.assertEqual(
             [token.kind for token in tokens[:-1]],
-            ["MAKE", "IDENT", ":=", "TRUE", "NEWLINE", "WHEN", "NOT", "FALSE",
-             "AND", "IDENT", "{", "EMIT", "IDENT", "}"],
+            ["MAKE", "IDENT", ":=", "TRUE", "NEWLINE", "EMIT", "IDENT"],
         )
 
-    def test_non_ascii_source_tokens_are_rejected(self) -> None:
-        for source in ("пусть value0 := 1", "emit утка", "emit λ", "emit 名"):
+    def test_non_ascii_identifiers_require_an_enabled_profile(self) -> None:
+        # Localized keyword aliases remain accepted in every surface profile,
+        # but arbitrary Unicode names belong to .most/.most-uk/.ka.
+        self.assertEqual(tokenize("пусть value0 := 1")[0].kind, "MAKE")
+        for source in ("emit утка", "emit λ", "emit 名"):
             with self.subTest(source=source):
                 with self.assertRaises(LexError):
                     tokenize(source)
@@ -258,7 +260,9 @@ class RuntimeTests(unittest.TestCase):
             вывести "ошибка"
         }
         """
-        self.assertEqual(self.capture(source), ["готово"])
+        output: list[str] = []
+        Interpreter(output=output.append).run(source, "program.most")
+        self.assertEqual(output, ["готово"])
 
     def test_hello_and_string_join(self) -> None:
         self.assertEqual(
