@@ -19,21 +19,44 @@ MAX_EXPRESSION_DEPTH = 128
 MAX_PATTERN_DEPTH = 128
 
 
-@dataclass(slots=True)
+@dataclass(slots=True, init=False)
 class Node:
     kind: str
     token: Token
-    value: Any = None
-    children: list["Node"] | None = None
-    metadata: dict[str, Any] | None = None
-    end_token: Token | None = field(default=None, repr=False, compare=False)
-    start_token: Token | None = field(default=None, repr=False, compare=False)
-    _span_override: SourceSpan | None = field(default=None, repr=False, compare=False)
-    source_buffer: SourceBuffer | None = field(default=None, repr=False, compare=False)
+    value: Any
+    children: list["Node"] | None
+    metadata: dict[str, Any] | None
+    end_token: Token | None
+    start_token: Token | None
+    _span_override: SourceSpan | None
+    source_buffer: SourceBuffer | None
 
-    def __post_init__(self) -> None:
-        if self.span is not None:
-            return
+    def __init__(
+        self,
+        kind: str,
+        token: Token,
+        value: Any = None,
+        children: list["Node"] | None = None,
+        metadata: dict[str, Any] | None = None,
+        end_token: Token | None = None,
+        start_token: Token | None = None,
+        span: SourceSpan | None = None,
+        source_buffer: SourceBuffer | None = None,
+    ) -> None:
+        self.kind = kind
+        self.token = token
+        self.value = value
+        self.children = children
+        self.metadata = metadata
+        self.end_token = end_token
+        self.start_token = start_token
+        self._span_override = span
+        self.source_buffer = source_buffer
+
+    @property
+    def span(self) -> SourceSpan | None:
+        if self._span_override is not None:
+            return self._span_override
         spans: list[SourceSpan | None] = [
             getattr(self.start_token or self.token, "span", None)
         ]
@@ -43,7 +66,12 @@ class Node:
                 if isinstance(child, Node)
             )
         spans.append(getattr(self.end_token, "span", None))
-        self.span = Span.cover(*spans)
+        return _cover_spans(*spans)
+
+    @span.setter
+    def span(self, value: SourceSpan | None) -> None:
+        self._span_override = value
+
 
 def _cover_spans(*spans: SourceSpan | None) -> SourceSpan | None:
     """Return a half-open source span covering the supplied source locations."""
@@ -65,19 +93,6 @@ def _cover_spans(*spans: SourceSpan | None) -> SourceSpan | None:
         byte_end=last.byte_end,
         source_id=first.source_id,
     )
-
-
-MAX_EXPRESSION_DEPTH = 256
-MAX_BLOCK_DEPTH = 128
-
-    @span.setter
-    def span(self, value: SourceSpan | None) -> None:
-        self._span_override = value
-
-
-# Bound recursive descent before Python's own recursion limit is reached.
-MAX_EXPRESSION_DEPTH = 256
-MAX_BLOCK_DEPTH = 256
 
 _PRECEDENCE = {
     "::": 1, "->": 1,
