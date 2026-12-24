@@ -11,11 +11,16 @@ The semantic graph does not replace the VM format and does not claim native-back
 
 ## Pipeline normalization
 
-The existing :: operator remains canonical and backward compatible. -> is accepted as a readable flow-first alias and is normalized by the parser to the same AST operator. Both forms lower using one rule:
+The :: operator is the only data-flow spelling. It passes the left value as
+the first argument to the call on the right and is normalized to one AST
+operator:
 
-value :: function(extra) and value -> function(extra) become function(value, extra).
+value :: function(extra) becomes function(value, extra).
 
-The piped input is always argument zero. This is a language-wide contract for semantic analysis and future runtime/backend adapters.
+The -> token is reserved for function return-type annotations and is never a
+pipeline alias.
+
+The input value is always argument zero. This is a language-wide contract for semantic analysis and future runtime/backend adapters.
 
 ## Node and provenance contract
 
@@ -33,7 +38,7 @@ Spans use half-open UTF-8 byte ranges and 1-based line/code-point columns. The l
 
 IRTypeChecker accepts explicit variable types and registered FunctionSignature contracts. This keeps external, imported and host-provided functions honest: the checker does not invent signatures for unknown functions. It checks argument count, assignability, comparison operand compatibility, named map/filter callbacks and common collection operations.
 
-Type errors are structured IRDiagnostic values with stable codes, the originating node ID, stage and original-source span. format_diagnostic renders the same source excerpt and caret regardless of whether the expression used :: or ->.
+Type errors are structured IRDiagnostic values with stable codes, the originating node ID, stage and original-source span. format_diagnostic renders the same source excerpt and caret for the canonical :: expression.
 
 The `analyze_expression_source(source, source_name, variables=..., functions=...)` facade runs parse → lower → verify → type-check in one call and returns both the semantic module and the structured type-check result. The lower-level `lower_semantic_ir` and `typecheck_ir` APIs remain available when a compiler driver needs to schedule those stages independently.
 
