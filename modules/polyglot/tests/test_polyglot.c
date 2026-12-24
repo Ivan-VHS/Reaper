@@ -262,6 +262,16 @@ int main(void) {
                                            sizeof diagnostic) == REAPER_POLYGLOT_OK);
     assert(javascript_state.calls == 3U);
 
+    /* Reject a truncated request descriptor before reading its operation. */
+    request.struct_size = (uint32_t)sizeof request - 1U;
+    response_size = 999U;
+    assert(reaper_polyglot_dispatch_routed(&registry, "javascript", "node", &route,
+                                           &request, response, sizeof response,
+                                           &response_size, diagnostic,
+                                           sizeof diagnostic) == REAPER_POLYGLOT_ABI_MISMATCH);
+    assert(response_size == 0U);
+    request = make_request(REAPER_POLYGLOT_OPERATION_INSPECT);
+
     /* L1 requires a host-verified adapter. */
     assert(reaper_polyglot_route_validate(&registry, "sql", "sqlite", &route,
                                           REAPER_POLYGLOT_OPERATION_INSPECT,
