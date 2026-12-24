@@ -94,7 +94,8 @@ _PRECEDENCE = {
 # Expressive v2 makes null fallback lower than boolean operators and places
 # explicit ranges between comparisons and concatenation/arithmetic.
 _EXPRESSIVE_V2_PRECEDENCE = {
-    "::": 1, "??": 2, "OR": 3, "AND": 4,
+    "::": 1, "->": 1, "??": 2, "=+": 2, "=$=": 2,
+    "OR": 3, "AND": 4,
     "==": 5, "!=": 5, "<": 6, "<=": 6, ">": 6, ">=": 6,
     "..": 7, "..<": 7, "..=": 7,
     "++": 8,
