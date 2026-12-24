@@ -234,15 +234,43 @@ def main() -> int:
                     ["cmake", "--build", str(build_dir), "--target", "reaper-frontend-golden-tests"],
                 )
                 build_result["error"] = "cmake was not found on PATH"
+                suites.append(build_result)
             else:
-                build_result = run_command(
-                    "native-c17-build",
-                    [cmake, "--build", str(build_dir), "--target", "reaper-frontend-golden-tests", "--parallel"],
-                    root,
-                    args.timeout,
-                )
-            suites.append(build_result)
-            c17_path = find_c17_runner(root, args.c17_runner, build_dir)
+                cache_file = build_dir / "CMakeCache.txt"
+                if not cache_file.is_file():
+                    configure_result = run_command(
+                        "native-c17-configure",
+                        [cmake, "-S", str(root), "-B", str(build_dir), "-DREAPER_BUILD_TESTS=ON"],
+                        root,
+                        args.timeout,
+                    )
+                    suites.append(configure_result)
+                    if configure_result["status"] != "passed":
+                        build_result = _base_result(
+                            "native-c17-build",
+                            [cmake, "--build", str(build_dir), "--target", "reaper-frontend-golden-tests"],
+                        )
+                        build_result["error"] = "CMake configuration failed; native build was not attempted"
+                        suites.append(build_result)
+                        c17_path = None
+                    else:
+                        build_result = run_command(
+                            "native-c17-build",
+                            [cmake, "--build", str(build_dir), "--target", "reaper-frontend-golden-tests", "--parallel"],
+                            root,
+                            args.timeout,
+                        )
+                        suites.append(build_result)
+                        c17_path = find_c17_runner(root, args.c17_runner, build_dir)
+                else:
+                    build_result = run_command(
+                        "native-c17-build",
+                        [cmake, "--build", str(build_dir), "--target", "reaper-frontend-golden-tests", "--parallel"],
+                        root,
+                        args.timeout,
+                    )
+                    suites.append(build_result)
+                    c17_path = find_c17_runner(root, args.c17_runner, build_dir)
 
         if c17_path is None:
             missing = _base_result("native-c17-frontend", [])
