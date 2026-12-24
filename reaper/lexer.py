@@ -354,7 +354,7 @@ class Lexer:
         value = self.source[start:self.index]
         _mode, locale = self._profile_at(start)
         aliases = self.profile.keyword_aliases
-        if locale == "uk" and self.profile.locale != "uk":
+        if locale == "uk" and self.profile.default_locale != "uk":
             aliases = MOST_UK_KEYWORD_ALIASES
         canonical = aliases.get(value)
         if not value.isascii() and canonical is None and not self.profile.unicode_identifiers:
