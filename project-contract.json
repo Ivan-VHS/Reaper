@@ -325,7 +325,7 @@
     {
       "id": "language.most-russian-lithos-flow",
       "status": "implemented",
-      "summary": "Stable .most Russian Reaper profile with 102 exact aliases (39 accepted by the current reference grammar, 63 explicitly lexer-reserved), Unicode identifiers, LITHOS domain vocabulary and shared Reaper parser/AST/type/IR/runtime semantics; reserved constructs and native backend parity remain explicitly gated.",
+      "summary": "Stable .most Russian Reaper profile with 108 exact aliases (45 accepted by the current reference grammar, 63 explicitly lexer-reserved), Unicode identifiers, LITHOS domain vocabulary and shared Reaper parser/AST/type/IR/runtime semantics; reserved constructs and native backend parity remain explicitly gated.",
       "evidence": [
         "language/most_keyword_aliases.json",
         "language/most_russian_native_profile.json",
