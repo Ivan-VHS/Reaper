@@ -85,7 +85,7 @@ class Token:
 class Lexer:
     """Convert source text into a profile-aware, position-aware token stream."""
 
-    _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", ".."}
+    _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", "..", "+-", "--", "=+"}
     _ONE_CHAR = set("+-*/%<>(){}[],:;>")
     _GLYPH_CHARS = frozenset(GLYPH_ALPHABET)
 
@@ -161,9 +161,8 @@ class Lexer:
             elif char.isascii() and char.isdigit():
                 self._number()
             elif (char.isascii() and (char.isalpha() or char == "_")) or is_xid_start(char):
-                # Exact localized keyword aliases are accepted in every profile.
-                # Arbitrary Unicode identifiers are admitted only by profiles
-                # that explicitly opt in (for example .most and .ka).
+                # Exact localized aliases are accepted in every profile. Arbitrary
+                # Unicode identifiers remain gated by the selected source profile.
                 self._identifier()
             else:
                 self._operator_or_punctuation()
@@ -397,7 +396,7 @@ class Lexer:
         ))
 
     def _is_function_return_arrow(self) -> bool:
-        """Distinguish a craft return-type arrow from the flow-first arrow."""
+        """Recognize the arrow used by a craft return-type annotation."""
         if not self.tokens or self.tokens[-1].kind != ")":
             return False
         for token in reversed(self.tokens):
@@ -432,6 +431,26 @@ class Lexer:
             return
 
         pair = self._peek() + self._peek(1)
+        if pair == "-+":
+            self._raise_lex_error(
+                "unsupported operator sequence '-+'; separate the operators with whitespace",
+                start, start + 2,
+            )
+        if pair == "|>":
+            if self._peek(2) == ">":
+                self._raise_lex_error(
+                    "unsupported operator sequence '|>>'",
+                    start, start + 3,
+                )
+            self._raise_lex_error(
+                "'|>' is not supported; use '::' for data flow",
+                start, start + len(pair),
+            )
+        if pair == "|=" and self._peek(2) == ">":
+            self._raise_lex_error(
+                "unsupported operator sequence '|=>'",
+                start, start + 3,
+            )
         if pair == "->" and self._is_function_return_arrow():
             self._advance()
             self._advance()
@@ -441,29 +460,23 @@ class Lexer:
             ))
             return
 
-        if pair in {"->", "|>"}:
-            mode, _locale = self._profile_at(self.index)
+        if pair == "::":
             line_start = self.source.rfind("\n", 0, self.index) + 1
             is_line_step = not self.source[line_start:self.index].strip(" \t")
-            if pair == "|>" and mode != "flow":
-                self._raise_lex_error(
-                    f"'{pair}' requires @mode flow", start, start + len(pair)
-                )
             self._advance()
             self._advance()
-            if pair == "->" and mode != "flow":
-                # In non-flow profiles this token belongs to function return annotations.
-                # Expression parsing still rejects it as a flow operator.
-                kind, value = "->", "->"
-            else:
-                # Preserve the original flow-profile behavior for both arrow spellings.
-                kind = "PIPE" if is_line_step else "::"
-                value = pair if is_line_step else "::"
+            # The canonical token works inline and as an indented continuation.
+            kind = "PIPE" if is_line_step else "::"
             self._append_token(Token(
-                kind, value, start_line, start_column,
+                kind, "::", start_line, start_column,
                 self._span(start, byte_start, start_line, start_column),
             ))
             return
+        if pair == "->":
+            self._raise_lex_error(
+                "'->' is reserved for function return types; use '::' for data flow",
+                start, start + len(pair),
+            )
 
         if pair in self._TWO_CHAR:
             self._advance()
