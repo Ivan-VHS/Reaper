@@ -137,7 +137,7 @@ craft frontend_analyze_with_line_recovery(source) {
         make source_line := line_record[1]
 
         when not frontend_line_is_blank(line_text) {
-            make analysis := frontend_analyze_source(line_text ++ "\n", source_line)
+            make analysis := frontend_analyze_source(line_text, source_line)
             when analysis[2] {
                 change has_error := true
             } otherwise {
