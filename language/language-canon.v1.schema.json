@@ -106,6 +106,9 @@
         },
         "ka_alias_registry": {
           "type": "string"
+        },
+        "reference_vm": {
+          "type": "string"
         }
       }
     },
@@ -206,7 +209,7 @@
               "precedence": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 8
+                "maximum": 10
               },
               "operators": {
                 "type": "array",
@@ -220,7 +223,8 @@
               "associativity": {
                 "enum": [
                   "left",
-                  "right"
+                  "right",
+                  "non-associative"
                 ]
               }
             }
@@ -314,6 +318,128 @@
                 }
               }
             }
+          }
+        },
+        "postfix_operators": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "range_operators": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "legacy_inclusive",
+            "explicit_inclusive",
+            "exclusive",
+            "bounds",
+            "associativity",
+            "collection_limit"
+          ],
+          "properties": {
+            "legacy_inclusive": {
+              "const": ".."
+            },
+            "explicit_inclusive": {
+              "const": "..="
+            },
+            "exclusive": {
+              "const": "..<"
+            },
+            "bounds": {
+              "type": "string"
+            },
+            "associativity": {
+              "const": "non-associative"
+            },
+            "collection_limit": {
+              "const": "enforced"
+            }
+          }
+        },
+        "optional_access": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "safe_member",
+            "safe_index",
+            "receiver_nothing",
+            "invalid_receiver",
+            "missing_member"
+          ],
+          "properties": {
+            "safe_member": {
+              "const": "?."
+            },
+            "safe_index": {
+              "const": "?.[index]"
+            },
+            "receiver_nothing": {
+              "type": "string"
+            },
+            "invalid_receiver": {
+              "type": "string"
+            },
+            "missing_member": {
+              "type": "string"
+            }
+          }
+        },
+        "null_coalescing": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "lexeme",
+            "associativity",
+            "semantics"
+          ],
+          "properties": {
+            "lexeme": {
+              "const": "??"
+            },
+            "associativity": {
+              "const": "right"
+            },
+            "semantics": {
+              "type": "string",
+              "minLength": 20
+            }
+          }
+        },
+        "contextual_tags": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "meta_prefix",
+            "domain_prefix",
+            "position",
+            "semantics"
+          ],
+          "properties": {
+            "meta_prefix": {
+              "const": "::#identifier"
+            },
+            "domain_prefix": {
+              "const": "::domain"
+            },
+            "position": {
+              "type": "string"
+            },
+            "semantics": {
+              "type": "string",
+              "minLength": 20
+            }
+          }
+        },
+        "reserved_compound_operators": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 2
           }
         }
       }
