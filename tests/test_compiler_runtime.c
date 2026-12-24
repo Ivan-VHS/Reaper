@@ -6,6 +6,7 @@
 #include <limits.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <string.h>
 
 static void test_add_subtract(void) {
     int64_t result = 91;
@@ -31,11 +32,11 @@ static void test_multiply(void) {
 static void test_format_i64(void) {
     char buffer[32] = "unchanged";
     assert(rpr_format_i64(0, buffer, sizeof buffer));
-    assert(buffer[0] == '0' && buffer[1] == '\0');
+    assert(strcmp(buffer, "0") == 0);
     assert(rpr_format_i64(INT64_MIN, buffer, sizeof buffer));
-    assert(buffer[0] == '-' && buffer[1] == '9');
+    assert(strcmp(buffer, "-9223372036854775808") == 0);
     assert(rpr_format_i64(INT64_MAX, buffer, sizeof buffer));
-    assert(buffer[0] == '9' && buffer[1] == '2');
+    assert(strcmp(buffer, "9223372036854775807") == 0);
 
     char short_buffer[4] = {'s', 'a', 'f', 'e'};
     assert(!rpr_format_i64(INT64_MAX, short_buffer, sizeof short_buffer));
