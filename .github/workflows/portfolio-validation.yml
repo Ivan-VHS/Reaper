@@ -1,0 +1,13 @@
+name: Reaper portfolio validation entry
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  product-ci:
+    name: Canonical Reaper validation
+    uses: ./.github/workflows/ci.yml
