@@ -23,7 +23,7 @@ _OPCODES = {
         "CONST", "LOAD", "DEFINE", "DEFINE_REGISTER", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
         "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
         "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
-        "CALL", "PIPE_CALL", "BINARY", "BUILD_MAP", "AND_JUMP", "OR_JUMP", "IMPORT", "EXPORT", "MAZA", "ATTEMPT", "THROW",
+        "CALL", "PIPE_CALL", "BINARY", "BUILD_MAP", "AND_JUMP", "OR_JUMP", "COALESCE_JUMP", "IMPORT", "EXPORT", "MAZA", "ATTEMPT", "THROW",
     ), start=1)
 }
 _OPCODE_NAMES = {value: key for key, value in _OPCODES.items()}
@@ -319,6 +319,11 @@ class VirtualMachine:
                     stack.pop()
             elif name == "OR_JUMP":
                 if self.interpreter._truthy(stack[-1]):
+                    ip = instruction.argument
+                else:
+                    stack.pop()
+            elif name == "COALESCE_JUMP":
+                if stack[-1] is not None:
                     ip = instruction.argument
                 else:
                     stack.pop()
