@@ -421,6 +421,19 @@ static uint32_t parse_bp(Parser *parser, int min_binding_power)
             break;
         }
 
+        if (parser->expressive_v2 &&
+            (strcmp(operation->text, "..") == 0 ||
+             strcmp(operation->text, "..<") == 0 ||
+             strcmp(operation->text, "..=") == 0) &&
+            parser->ast->items[left].kind == REAPER_AST_BINARY &&
+            (strcmp(parser->ast->items[left].text, "..") == 0 ||
+             strcmp(parser->ast->items[left].text, "..<") == 0 ||
+             strcmp(parser->ast->items[left].text, "..=") == 0)) {
+            set_error(parser, "range operators cannot be chained; bind the intermediate range");
+            --parser->depth;
+            return REAPER_AST_NO_NODE;
+        }
+
         binding_power = precedence(operation->text, parser->expressive_v2);
         if (binding_power < min_binding_power || binding_power == 0) {
             break;
