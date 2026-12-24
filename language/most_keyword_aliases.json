@@ -2,7 +2,7 @@
   "schema": "most-keyword-aliases/v1",
   "language": "МОСТ",
   "canonical_language": "REAPER",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "normalization": "curated exact-match spellings; no stemming, inflection guessing, transliteration or synonym inference",
   "aliases": [
     {
@@ -173,7 +173,7 @@
     {
       "source": "условие",
       "canonical": "if",
-      "support": "lexical_reserved"
+      "support": "runtime"
     },
     {
       "source": "альтернатива",
@@ -183,7 +183,7 @@
     {
       "source": "выбор",
       "canonical": "match",
-      "support": "lexical_reserved"
+      "support": "runtime"
     },
     {
       "source": "область",
@@ -263,7 +263,7 @@
     {
       "source": "прервать",
       "canonical": "break",
-      "support": "lexical_reserved"
+      "support": "runtime"
     },
     {
       "source": "продолжить",
@@ -423,7 +423,7 @@
     {
       "source": "сопоставление",
       "canonical": "match",
-      "support": "lexical_reserved"
+      "support": "runtime"
     },
     {
       "source": "контур",
@@ -503,17 +503,47 @@
     {
       "source": "выйти_из_цикла",
       "canonical": "break",
-      "support": "lexical_reserved"
+      "support": "runtime"
     },
     {
       "source": "следующий_элемент",
       "canonical": "continue",
-      "support": "lexical_reserved"
+      "support": "runtime"
     },
     {
       "source": "отложенное_действие",
       "canonical": "defer",
       "support": "lexical_reserved"
+    },
+    {
+      "source": "попытка",
+      "canonical": "attempt",
+      "support": "runtime"
+    },
+    {
+      "source": "обработать",
+      "canonical": "recover",
+      "support": "runtime"
+    },
+    {
+      "source": "наконец",
+      "canonical": "finally",
+      "support": "runtime"
+    },
+    {
+      "source": "бросить",
+      "canonical": "throw",
+      "support": "runtime"
+    },
+    {
+      "source": "случай",
+      "canonical": "case",
+      "support": "runtime"
+    },
+    {
+      "source": "при_условии",
+      "canonical": "if",
+      "support": "runtime"
     }
   ]
 }

@@ -7,6 +7,7 @@ from reaper.lexer import tokenize
 from reaper.parser import parse
 from reaper.operator_registry import OPERATOR_COUNT, operator_catalog, glyph_for_id, operator_by_glyph
 from reaper.diagnostic_catalog import diagnose_exception
+from reaper.typecheck import check_source
 
 
 class LexerTests(unittest.TestCase):
@@ -24,7 +25,7 @@ class LexerTests(unittest.TestCase):
     def test_russian_keyword_aliases(self) -> None:
         tokens = tokenize("""пусть число := истина
 переменная сумма := 0
-если не ложь и число { вывести сумма }""")
+если не ложь и число { вывести сумма }""", "sample.most")
         self.assertEqual(
             [token.kind for token in tokens[:15]],
             ["MAKE", "IDENT", ":=", "TRUE", "NEWLINE", "VARY", "IDENT", ":=", "NUMBER", "NEWLINE", "WHEN", "NOT", "FALSE", "AND", "IDENT"],
@@ -77,7 +78,7 @@ class LexerTests(unittest.TestCase):
         self.assertEqual([token.value for token in tokens[:-1]], words)
 
         # No stemming or automatic case/inflection guessing is performed.
-        unknown = tokenize("структуры модулем")
+        unknown = tokenize("структуры модулем", "sample.most")
         self.assertEqual([token.kind for token in unknown], ["IDENT", "IDENT", "EOF"])
 
     def test_reserved_native_vocabulary_has_no_false_runtime_claim(self) -> None:
@@ -87,15 +88,17 @@ class LexerTests(unittest.TestCase):
         self.assertEqual([token.kind for token in tokens[:-1]], ["MODULE", "STRUCT", "ASYNC", "COMPTIME"])
 
     def test_keywords_and_unicode_identifiers(self) -> None:
-        tokens = tokenize("make утка := true # comment\nemit утка")
+        tokens = tokenize("make утка := true # comment\nemit утка", "sample.most")
         self.assertEqual(
             [token.kind for token in tokens[:-1]],
-            ["MAKE", "IDENT", ":=", "TRUE", "NEWLINE", "WHEN", "NOT", "FALSE",
-             "AND", "IDENT", "{", "EMIT", "IDENT", "}"],
+            ["MAKE", "IDENT", ":=", "TRUE", "NEWLINE", "EMIT", "IDENT"],
         )
 
-    def test_non_ascii_source_tokens_are_rejected(self) -> None:
-        for source in ("пусть value0 := 1", "emit утка", "emit λ", "emit 名"):
+    def test_non_ascii_identifiers_require_an_enabled_profile(self) -> None:
+        # Localized keyword aliases remain accepted in every surface profile,
+        # but arbitrary Unicode names belong to .most/.most-uk/.ka.
+        self.assertEqual(tokenize("пусть value0 := 1")[0].kind, "MAKE")
+        for source in ("emit утка", "emit λ", "emit 名"):
             with self.subTest(source=source):
                 with self.assertRaises(LexError):
                     tokenize(source)
@@ -284,7 +287,9 @@ class RuntimeTests(unittest.TestCase):
             вывести "ошибка"
         }
         """
-        self.assertEqual(self.capture(source), ["готово"])
+        output: list[str] = []
+        Interpreter(output=output.append).run(source, "program.most")
+        self.assertEqual(output, ["готово"])
 
     def test_hello_and_string_join(self) -> None:
         self.assertEqual(
@@ -403,7 +408,9 @@ class RuntimeTests(unittest.TestCase):
         обработать ошибка { вывести contains(ошибка, "thrown: сбой") }
         наконец { вывести "закрыто" }
         """
-        self.assertEqual(self.capture(source), ["true", "закрыто"])
+        output: list[str] = []
+        Interpreter(output=output.append).run(source, "errors.most")
+        self.assertEqual(output, ["true", "закрыто"])
 
     def test_throw_is_recoverable_in_both_engines(self) -> None:
         source = """
@@ -792,7 +799,7 @@ class RuntimeTests(unittest.TestCase):
 
 
     def test_russian_keyword_aliases_preserve_source_spelling(self) -> None:
-        tokens = tokenize("пусть счётчик := 1\nфункция удвоить(значение) {\n вернуть значение * 2\n}\nвывести удвоить(счётчик)")
+        tokens = tokenize("пусть счётчик := 1\nфункция удвоить(значение) {\n вернуть значение * 2\n}\nвывести удвоить(счётчик)", "sample.most")
         pairs = {(token.value, token.kind) for token in tokens}
         self.assertIn(("пусть", "MAKE"), pairs)
         self.assertIn(("функция", "CRAFT"), pairs)
@@ -813,11 +820,13 @@ class RuntimeTests(unittest.TestCase):
             вывести 0
         }
         """
-        self.assertEqual(self.capture(source), ["42"])
+        output: list[str] = []
+        Interpreter(output=output.append).run(source, "surface.most")
+        self.assertEqual(output, ["42"])
 
     def test_russian_iteration_and_mutation_aliases(self) -> None:
         source = """
-        изменяемая сумма := 0
+        переменная сумма := 0
         для значение среди [1, 2, 3, 4] {
             изменить сумма := сумма + значение
         }
@@ -826,7 +835,72 @@ class RuntimeTests(unittest.TestCase):
         }
         вывести сумма
         """
-        self.assertEqual(self.capture(source), ["11"])
+        output: list[str] = []
+        Interpreter(output=output.append).run(source, "iteration.most")
+        self.assertEqual(output, ["11"])
+
+
+
+    def test_match_patterns_and_guards_work_in_both_engines(self) -> None:
+        source = """
+        make enabled := true
+        match enabled {
+            case true if false { emit "wrong-guard" }
+            case true { emit "selected" }
+            case false { emit "other" }
+        }
+        """
+        checked = check_source(source, "match.rpr")
+        self.assertTrue(checked.ok, [item.message for item in checked.diagnostics])
+        for engine in ("treewalk", "vm"):
+            output: list[str] = []
+            Interpreter(output=output.append).run(source, engine=engine)
+            self.assertEqual(output, ["selected"], engine)
+
+
+
+    def test_russian_match_aliases_execute_in_both_engines(self) -> None:
+        source = """
+        пусть enabled := истина
+        выбор enabled {
+            случай истина при_условии enabled { вывести "selected" }
+            случай ложь { вывести "other" }
+        }
+        """
+        for engine in ("treewalk", "vm"):
+            output: list[str] = []
+            Interpreter(output=output.append).run(source, "match.most", engine=engine)
+            self.assertEqual(output, ["selected"], engine)
+
+
+
+    def test_typed_recovery_program_passes_static_analysis(self) -> None:
+        source = """
+        attempt {
+            glitch("temporary upstream timeout")
+        } recover bug bug_failure {
+            emit error_kind(bug_failure)
+        } recover glitch failure {
+            emit error_code(failure)
+        } recover failure {
+            emit "fallback"
+        } finally {
+            emit "cleanup"
+        }
+        """
+        checked = check_source(source, "recover.rpr")
+        self.assertTrue(checked.ok, [item.message for item in checked.diagnostics])
+
+
+
+    def test_arrow_pipeline_alias_executes_across_lines(self) -> None:
+        source = """
+        craft double(value) { yield value * 2 }
+        emit [1, 2, 3]
+            -> map(double)
+            -> sum()
+        """
+        self.assertEqual(self.capture(source), ["12"])
 
 
 if __name__ == "__main__":

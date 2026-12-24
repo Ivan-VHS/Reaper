@@ -83,8 +83,8 @@ def validate(root: Path = ROOT) -> list[str]:
         errors.append("unsupported МОСТ alias manifest schema")
     if ka_manifest.get("schema") != "ka-keyword-aliases/v1":
         errors.append("unsupported КА alias manifest schema")
-    if len(most_entries) != 102 or len(ka_entries) != 102:
-        errors.append(f"expected 102 paired aliases, found МОСТ={len(most_entries)}, КА={len(ka_entries)}")
+    if len(most_entries) != 108 or len(ka_entries) != 108:
+        errors.append(f"expected 108 paired aliases, found МОСТ={len(most_entries)}, КА={len(ka_entries)}")
 
     def maturity_counts(entries: list[dict]) -> dict[str, int]:
         return {
@@ -92,7 +92,7 @@ def validate(root: Path = ROOT) -> list[str]:
             for state in ("runtime", "lexical_reserved")
         }
 
-    expected_counts = {"runtime": 48, "lexical_reserved": 54}
+    expected_counts = {"runtime": 51, "lexical_reserved": 57}
     if maturity_counts(most_entries) != expected_counts:
         errors.append(f"МОСТ maturity distribution must be {expected_counts}")
     if maturity_counts(ka_entries) != expected_counts:
@@ -154,7 +154,7 @@ def main() -> int:
         for error in errors:
             print(f"ERROR: {error}")
         return 1
-    print("МОСТ/КА parity valid: 102 paired aliases, 48 runtime, 54 lexical reservations.")
+    print("МОСТ/КА parity valid: 108 paired aliases, 51 runtime, 57 lexical reservations.")
     return 0
 
 

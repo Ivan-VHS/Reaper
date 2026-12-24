@@ -603,12 +603,13 @@ class TypeChecker:
             self._nested_block(children[1])
             return
         if node.kind == "attempt":
-            recover_name, has_recover, has_finally = node.value
-            body = children[0]
-            self._nested_block(body)
+            handler_specs, has_finally = node.value
+            self._nested_block(children[0])
             index = 1
-            if has_recover:
-                recover_scope = {recover_name: Binding("Text", False)}
+            for _kind, recover_name in handler_specs:
+                # Runtime recovery bindings are FailureContext values, not strings.
+                # Keep them at Any until the semantic core owns a dedicated Failure type.
+                recover_scope = {recover_name: Binding(ANY, False)}
                 self.scopes.append(recover_scope)
                 self._visit_block_contents(children[index])
                 self.scopes.pop()

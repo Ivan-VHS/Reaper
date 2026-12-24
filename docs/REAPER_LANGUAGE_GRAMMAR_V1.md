@@ -6,7 +6,7 @@
 
 ## 1. Conformance boundary
 
-This grammar is intentionally narrower than the token catalog. A word may be reserved by the lexer without having an executable parser production. In particular, catalog-only operators are emitted as `CATALOG_OPERATOR` and rejected by the parser. Reserved words such as `module`, `pub`, `fn`, `struct`, `enum`, `trait`, `impl`, `type`, `const`, `let`, `mut`, `return`, `if`, `else`, `match`, `region`, `raw`, `arena`, `signal`, `async`, `await`, `test`, `comptime`, `requires`, `ensures`, `unsafe`, `extern`, `where`, `drop`, `for`, `break`, `continue` and `defer` do not become valid .rpr statements merely by being present in the alias/catalog registry.
+This grammar is intentionally narrower than the token catalog. A word may be reserved by the lexer without having an executable parser production. In particular, catalog-only operators are emitted as `CATALOG_OPERATOR` and rejected by the parser. The implemented profile includes `match`/`case` with optional boolean guards, loop-local `break`/`continue`, and structured `attempt`/`recover`/`finally`. The `if` token is valid as a match guard, not as a standalone conditional statement. Reserved words such as `module`, `pub`, `fn`, `struct`, `enum`, `trait`, `impl`, `type`, `const`, `let`, `mut`, `return`, `else`, `region`, `raw`, `arena`, `signal`, `async`, `await`, `test`, `comptime`, `requires`, `ensures`, `unsafe`, `extern`, `where`, `drop`, `for` and `defer` do not become valid .rpr statements merely by being present in the alias/catalog registry.
 
 A single `=` token is lexed but is not an assignment production. Reaper assignment syntax in this profile is `:=`.
 
@@ -29,8 +29,12 @@ statement           = import-statement
                     | yield-statement
                     | function-declaration
                     | when-statement
+                    | match-statement
                     | each-statement
                     | while-statement
+                    | loop-control-statement
+                    | attempt-statement
+                    | throw-statement
                     | expression-statement ;
 
 import-statement    = "import", STRING, [ "as", IDENT ] ;
@@ -59,8 +63,22 @@ ROLE               = "noun" | "adjective" | "verb" | "adverb"
 parameters          = IDENT, { ",", IDENT } ;
 
 when-statement      = "when", expression, block, [ "otherwise", block ] ;
+match-statement     = "match", expression, "{", { NEWLINE }, case-clause,
+                      { { NEWLINE }, case-clause }, { NEWLINE }, "}" ;
+case-clause         = "case", pattern, [ "if", expression ], block ;
+pattern             = literal | IDENT | "_"
+                    | IDENT, "(", [ pattern-list ], ")"
+                    | "[", [ pattern-list ], "]"
+                    | "{", [ map-pattern-list ], "}" ;
+pattern-list        = pattern, { ",", pattern } ;
+map-pattern-list    = (IDENT | STRING), ":", pattern,
+                      { ",", (IDENT | STRING), ":", pattern } ;
 each-statement      = "each", IDENT, "in", expression, block ;
 while-statement     = "loop", "while", expression, block ;
+loop-control-statement = "break" | "continue" ;
+attempt-statement   = "attempt", block, { "recover", IDENT, [ IDENT ], block },
+                      [ "finally", block ] ;
+throw-statement     = "throw", expression ;
 
 block               = "{", { NEWLINE }, [ statement,
                       { statement-separator, statement }, { NEWLINE } ], "}" ;
@@ -97,6 +115,10 @@ The parser has a few context-sensitive details that EBNF does not express:
 - A statement must end at a newline, closing brace or end of file.
 - Newlines are allowed after an infix operator and around call/list separators where the parser explicitly skips them.
 - A newline may separate a `when` block from `otherwise`; the parser consumes that newline only when `otherwise` follows.
+- A `match` statement checks cases in source order. A guard is introduced by `if`; classic syntax profiles that map `if` to `when` use the same guard position.
+- Match patterns may bind names, inspect literals, lists, maps and named variants. The conservative checker enforces exhaustiveness for booleans, `Option` and `Result` only where it can establish coverage.
+- `attempt` accepts typed `recover kind name` clauses and a final catch-all `recover name`; catch-all recovery must be last. `finally` is optional and follows all recovery clauses.
+- `break` and `continue` are valid only inside `each` and `loop while` bodies.
 - Inline `export` currently accepts only `make`, `vary` or `craft` declarations; an export by name accepts one identifier.
 - `yield` without an expression is syntactically valid and represents `nothing`; it is only executable inside a craft function.
 

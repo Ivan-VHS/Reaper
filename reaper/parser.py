@@ -271,6 +271,8 @@ class Parser:
             return Node("continue", token)
         if self._match("WHEN"):
             return self._when(self._previous())
+        if self._match("MATCH"):
+            return self._match_statement(self._previous())
         if self._match("EACH"):
             return self._each(self._previous())
         if self._match("LOOP"):
@@ -297,7 +299,7 @@ class Parser:
         while not self._check("}") and not self._check("EOF"):
             case_token = self._consume("CASE", "expected 'case' in match block")
             pattern = self._pattern()
-            guard = self._expression() if self._match("IF") else None
+            guard = self._expression() if self._match("IF", "WHEN") else None
             body = self._block()
             cases.append(Node("match_case", case_token, value=pattern,
                               children=[guard, body] if guard is not None else [body]))
