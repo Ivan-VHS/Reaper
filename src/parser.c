@@ -206,9 +206,29 @@ static uint32_t add_node(
 
 static int precedence(const char *text, int expressive_v2)
 {
+    if (expressive_v2) {
+        if (strcmp(text, "::") == 0) return 1;
+        if (strcmp(text, "??") == 0) return 2;
+        if (strcmp(text, "or") == 0 || strcmp(text, "||") == 0) return 3;
+        if (strcmp(text, "and") == 0 || strcmp(text, "&&") == 0) return 4;
+        if (strcmp(text, "==") == 0 || strcmp(text, "!=") == 0) return 5;
+        if (strcmp(text, "<") == 0 || strcmp(text, ">") == 0 ||
+            strcmp(text, "<=") == 0 || strcmp(text, ">=") == 0) return 6;
+        if (strcmp(text, "..") == 0 || strcmp(text, "..<") == 0 ||
+            strcmp(text, "..=") == 0) return 7;
+        if (strcmp(text, "++") == 0) return 8;
+        if (strcmp(text, "|") == 0) return 9;
+        if (strcmp(text, "^") == 0) return 10;
+        if (strcmp(text, "&") == 0) return 11;
+        if (strcmp(text, "<<") == 0 || strcmp(text, ">>") == 0) return 12;
+        if (strcmp(text, "+") == 0 || strcmp(text, "-") == 0 ||
+            strcmp(text, "+%") == 0 || strcmp(text, "+|") == 0) return 13;
+        if (strcmp(text, "*") == 0 || strcmp(text, "/") == 0 ||
+            strcmp(text, "%") == 0) return 14;
+        if (strcmp(text, "**") == 0) return 15;
+        return 0;
+    }
     if (strcmp(text, "::") == 0) return 1;
-    if (expressive_v2 && strcmp(text, "??") == 0) return 2;
-    if (expressive_v2 && (strcmp(text, "..<") == 0 || strcmp(text, "..=") == 0)) return 5;
     if (strcmp(text, "or") == 0 || strcmp(text, "||") == 0) return 3;
     if (strcmp(text, "and") == 0 || strcmp(text, "&&") == 0) return 4;
     if (strcmp(text, "==") == 0 || strcmp(text, "!=") == 0) return 5;
@@ -253,7 +273,7 @@ static uint32_t parse_primary(Parser *parser)
 
         memcpy(operation, token->text, operation_length + 1u);
         ++parser->pos;
-        right = parse_bp(parser, 10);
+        right = parse_bp(parser, parser->expressive_v2 ? 16 : 10);
         if (right == REAPER_AST_NO_NODE) {
             return right;
         }
