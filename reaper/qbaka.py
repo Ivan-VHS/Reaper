@@ -393,7 +393,7 @@ class QbakaEngine:
             description=proposal.description.strip() or "Q-baka composed syntax profile.",
             experimental=False,
             grammar_id="reaper-core-v1",
-            locale=proposal.locale,
+            default_locale=proposal.locale,
             unicode_identifiers=proposal.unicode_identifiers,
         )
 
