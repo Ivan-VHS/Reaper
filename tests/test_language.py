@@ -127,6 +127,33 @@ class LexerTests(unittest.TestCase):
         with self.assertRaisesRegex(LexError, "five characters"):
             tokenize("value ::::::")
 
+    def test_contextual_operator_prefix_collisions(self) -> None:
+        tokens = tokenize(
+            "value ::: next\\n"
+            "value :: next\\n"
+            "value ::#quote\\n"
+            "value::bus\\n"
+            "left +- right\\n"
+            "left -- right\\n"
+            "left - right"
+        )
+        self.assertTrue(any(t.kind == "CATALOG_OPERATOR" and t.value == ":::" for t in tokens))
+        self.assertTrue(any(t.kind == "::" and t.value == "::" for t in tokens))
+        self.assertTrue(any(t.kind == "IDENT" and t.value == "bus" for t in tokens))
+        self.assertFalse(any(t.kind == "IDENT" and t.value == "quote" for t in tokens))
+        self.assertTrue(any(t.value == "+-" for t in tokens))
+        self.assertTrue(any(t.value == "--" for t in tokens))
+        self.assertTrue(any(t.value == "-" for t in tokens))
+
+        with self.assertRaisesRegex(LexError, "unsupported operator sequence '-+'"):
+            tokenize("left -+ right")
+        with self.assertRaisesRegex(LexError, "not supported"):
+            tokenize("left |> right")
+        with self.assertRaisesRegex(LexError, r"\\|>>"):
+            tokenize("left |>> right")
+        with self.assertRaisesRegex(LexError, r"\\|=>"):
+            tokenize("left |=> right")
+
 
 class ParserTests(unittest.TestCase):
     def test_mood_modifier_combinations_are_validated(self) -> None:
