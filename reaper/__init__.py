@@ -55,6 +55,7 @@ from .runtime import Interpreter, run
 from .system_functions import OverrideAuthority, ReaperSystemFunctions, SystemFunctionError, WorkerBudgetExceeded
 from .ir import CanonicalIR, IRVerificationError, SourceMapEntry, lower as lower_to_ir
 from .source import LineIndex, SourceSpan, Span, format_source_diagnostic
+from .compile_session import CompileSessionResult, compile_session
 from .semantic_ir import (
     FunctionSignature, IRCall, IRDiagnostic, IRIndex, IRIntrinsic, IRList,
     IRLiteral, IRNode, IRTypeChecker, IRTypeCheckResult, IRVar, NodeOrigin,
@@ -169,6 +170,8 @@ __all__ = [
     "FaultEvent", "RuntimeState", "save_snapshot", "load_snapshot",
     "restore_snapshot", "branch_awakening", "handle_fault", "transition_steps",
     "__version__",
+    "CompileSessionResult",
+    "compile_session",
 ]
 
 
