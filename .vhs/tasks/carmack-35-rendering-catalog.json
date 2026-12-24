@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "carmack-35-rendering-catalog",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "domain-integration-engineering",
+  "primary_language": "reaper",
+  "selected_languages": ["reaper", "c", "python"],
+  "rationale": "Reaper owns the rendering-policy catalogue; C17 supplies the bounded Seadlow span primitive and Python verifies the Reaper execution engines."
+}

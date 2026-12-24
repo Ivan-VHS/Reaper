@@ -201,6 +201,7 @@ endif()
 add_library(reaper_seadlow STATIC
     src/seadlow.c
     src/seadlow_abstract.c
+    src/seadlow_spans.c
 )
 target_include_directories(reaper_seadlow PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 set_target_properties(reaper_seadlow PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -844,6 +845,11 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-seadlow-abstract-tests PRIVATE reaper_seadlow)
  reaper_enable_native_test_assertions(reaper-seadlow-abstract-tests)
  add_test(NAME native-seadlow-abstract-image COMMAND reaper-seadlow-abstract-tests)
+
+ add_executable(reaper-seadlow-span-tests tests/test_seadlow_spans.c)
+ target_link_libraries(reaper-seadlow-span-tests PRIVATE reaper_seadlow)
+ reaper_enable_native_test_assertions(reaper-seadlow-span-tests)
+ add_test(NAME native-seadlow-scanline-spans COMMAND reaper-seadlow-span-tests)
  add_executable(reaper-typed-registry-tests tests/test_typed_registry.c)
  target_link_libraries(reaper-typed-registry-tests PRIVATE reaper_typed_registry)
  add_test(NAME native-typed-registry COMMAND reaper-typed-registry-tests)
@@ -1127,6 +1133,8 @@ add_executable(reaper-ffi-tests tests/test_ffi.c)
   add_test(NAME python-framework-programme COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_framework_programme)
   add_test(NAME python-studio-dimension-constructors COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_studio_dimension_constructors.py)
   add_test(NAME python-graphics-minimums COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_graphics_minimums.py)
+  add_test(NAME python-carmack-35-catalog COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_carmack_35_solutions)
+  set_tests_properties(python-carmack-35-catalog PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   add_test(NAME python-system-graphics-minimums COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_system_graphics_minimums.py)
   add_test(NAME python-self-hosting-bootstrap COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_self_hosting.py)
   add_test(NAME python-discourse-semantics COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_discourse_semantics)

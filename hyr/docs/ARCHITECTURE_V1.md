@@ -54,6 +54,7 @@ The simulation must not read keyboard/controller state, open files, allocate OS 
 | Fixed-step world and entity lifecycle | implemented in HYR |
 | AABB candidate query | implemented in HYR; no response solver |
 | Software rectangle fallback renderer | implemented in HYR; no texture backend |
+| Carmack-era bounded CPU techniques | implemented/adapted subset; network, VR and GPU-only items remain disabled or host-owned |
 | Canonical world-state hash | implemented in HYR |
 | Combat decision/contact policy | implemented as Reaper native policy library; trusted physics evidence remains a host obligation |
 | Sprite clip/presentation policy | implemented as Reaper native policy library; pixel decoding/provider remains separate |

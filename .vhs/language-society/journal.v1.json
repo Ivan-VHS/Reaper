@@ -60,9 +60,154 @@
       "sequence": 1,
       "task_id": "language-society-task-loop-v1",
       "task_kind": "code"
+    },
+    {
+      "checks": [
+        {
+          "command": "gcc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror; run Seadlow span test executable",
+          "id": "c17-span-tests-gcc",
+          "status": "passed"
+        },
+        {
+          "command": "gcc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror -fsanitize=address,undefined; run Seadlow span test executable",
+          "id": "c17-span-tests-asan-ubsan",
+          "status": "passed"
+        },
+        {
+          "command": "clang -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror; run Seadlow span test executable",
+          "id": "c17-span-tests-clang",
+          "status": "passed"
+        },
+        {
+          "command": "Python static check: 35 sequential unique C35-01..C35-35 records",
+          "id": "catalogue-static-shape",
+          "status": "passed"
+        },
+        {
+          "command": "python -m unittest tests.test_carmack_35_solutions -v; local run stopped before discovery because the Reaper checkout is not mounted (ModuleNotFoundError: No module named 'tests')",
+          "id": "reaper-treewalk-vm",
+          "status": "unknown"
+        },
+        {
+          "command": "cmake configure/build and ctest --test-dir build --output-on-failure; full repository checkout unavailable",
+          "id": "cmake-ctest-integration",
+          "status": "skipped"
+        }
+      ],
+      "event_hash": "5c18dbc0de062a375988ac4fc6ca198fd9deafebd35ac0c0928dbed0f38f096b",
+      "insights": [
+        "No repeated pattern is established yet; preserve the observation and collect more verified task evidence."
+      ],
+      "manifest_sha256": "c8ea163379b7a059eb1e89419b164c777af82eb7cb953e13d2c6cad12fb0fb07",
+      "observations": [
+        "The Reaper catalogue preserves all 35 ordered ideas with stable IDs, applicability profiles, owner boundaries, maturity and cautions; only C35-07 is marked implemented-c17.",
+        "The C17 scanline primitive passed GCC, Clang and AddressSanitizer/UndefinedBehaviorSanitizer focused tests; GPU rendering, texture/material execution, network transport and VR presentation remain unverified host/backend capabilities.",
+        "The Reaper tree-walk/VM and integrated CMake/CTest checks could not be executed without a repository checkout; those checks are registered for CI and remain pending."
+      ],
+      "outcome": "partial",
+      "previous_hash": "938be3b01fc017e2625dc86bc5214b3a711ad6d1e8189a5b87bd65160ff02cac",
+      "primary_language": "reaper",
+      "primary_workstream": "domain-integration-engineering",
+      "recorded_at": "2026-12-23T15:33:09+00:00",
+      "repository": "Ivan-VHS/Reaper",
+      "result_sha256": "9fe894dc3e05b8ec104aead067ef8e456bdb962d8eafc153d25d084cd750c493",
+      "revision": "50740d57b5787dd145f2210b2e7dfdb5cacf1402",
+      "schema": "reaper.language-society-event.v1",
+      "selected_languages": [
+        "reaper",
+        "c",
+        "python"
+      ],
+      "sequence": 2,
+      "task_id": "carmack-35-rendering-catalog",
+      "task_kind": "code"
+    },
+    {
+      "checks": [
+        {
+          "command": "GitHub Actions HYR standalone C17 run 51372291712 / build-test job 158720066511 remained queued when evidence was recorded",
+          "id": "hyr-standalone-c17",
+          "status": "unknown"
+        },
+        {
+          "command": "ctest --test-dir build/hyr --output-on-failure; not run locally because the repository checkout is not mounted in this execution environment",
+          "id": "hyr-technique-c-test",
+          "status": "unknown"
+        },
+        {
+          "command": "Root CMake configure/build and CTest; not run locally because the repository checkout is not mounted in this execution environment",
+          "id": "reaper-root-cmake-integration",
+          "status": "unknown"
+        }
+      ],
+      "event_hash": "76629223232fa96ce6c44ca150a3406c5150e4822de72bc3080b89810fc0d309",
+      "insights": [
+        "No repeated pattern is established yet; preserve the observation and collect more verified task evidence."
+      ],
+      "manifest_sha256": "d5b91f4343d0b218de8669e3c13840c6d2247537845f8a5a368e0634dc094c82",
+      "observations": [
+        "The HYR module now contains a 35-entry stable technique catalogue with explicit offline, host-backend, unsafe-legacy and VR applicability dispositions.",
+        "Added C17 APIs for dirty tiles, grid DDA, BSP ordering, visplane span merging, PVS closure, generation-aware resource caching, triangle spans/fill, Bezier tessellation, material metadata validation, Q16.16 math, a trig LUT, 2D lightmaps, asset descriptors and caller-supplied frame-budget metrics.",
+        "Networking and VR are not enabled in the offline runtime; self-modifying code remains disabled; GPU stencil shadows and actual shader execution remain host/backend work.",
+        "A dedicated HYR C17 regression executable and CTest registration are committed. GitHub Actions had not produced a final result at the time this record was written."
+      ],
+      "outcome": "partial",
+      "previous_hash": "5c18dbc0de062a375988ac4fc6ca198fd9deafebd35ac0c0928dbed0f38f096b",
+      "primary_language": "c",
+      "primary_workstream": "domain-integration-engineering",
+      "recorded_at": "2026-12-23T15:45:00+00:00",
+      "repository": "Ivan-VHS/Reaper",
+      "result_sha256": "2a541e9193c3a012295c8e0f1d6816a74a7bcfc65e234a27ddc46200f7479a8a",
+      "revision": "fc14c08413e57ba01b0f1edaca1df49597597764",
+      "schema": "reaper.language-society-event.v1",
+      "selected_languages": [
+        "c"
+      ],
+      "sequence": 3,
+      "task_id": "hyr-carmack-35-engine-adoption",
+      "task_kind": "code"
+    },
+    {
+      "checks": [
+        {
+          "command": "HYR standalone C17 GitHub Actions build-test workflow; the latest revision had no completed result when this record was written",
+          "id": "hyr-c17-aliased-buffer-tests",
+          "status": "unknown"
+        },
+        {
+          "command": "ctest --test-dir build/hyr --output-on-failure; not run locally because the repository checkout is not mounted in this execution environment",
+          "id": "hyr-ctest-suite",
+          "status": "unknown"
+        }
+      ],
+      "event_hash": "e767e5406a11620fb8e40b21678beba8e2c0f1e3ebc6e9990bf1034891962f40",
+      "insights": [
+        "No repeated pattern is established yet; preserve the observation and collect more verified task evidence."
+      ],
+      "manifest_sha256": "f7947561b6a95811f834aa2947629aab868b768072d88b7ac89983aacf90b01c",
+      "observations": [
+        "PVS closure now supports source/destination aliasing through overlap-safe copying and guarantees visibility of each cluster from itself.",
+        "Cubic Bezier tessellation copies the four control points before writing output, so caller-provided in-place buffers cannot mutate later interpolation inputs.",
+        "Regression cases cover both aliasing paths. The CI result remains pending; no local execution is claimed."
+      ],
+      "outcome": "partial",
+      "previous_hash": "76629223232fa96ce6c44ca150a3406c5150e4822de72bc3080b89810fc0d309",
+      "primary_language": "c",
+      "primary_workstream": "domain-integration-engineering",
+      "recorded_at": "2026-12-23T15:47:00+00:00",
+      "repository": "Ivan-VHS/Reaper",
+      "result_sha256": "f30645209584b17e20b6ca6b33107300aa61c614a7c6873a710d52e8048f5fb3",
+      "revision": "ebb420b93e08fe4d39210dbf10a53bfb1b45a04b",
+      "schema": "reaper.language-society-event.v1",
+      "selected_languages": [
+        "c"
+      ],
+      "sequence": 4,
+      "task_id": "hyr-carmack-35-hardening",
+      "task_kind": "code"
     }
   ],
-  "head_hash": "938be3b01fc017e2625dc86bc5214b3a711ad6d1e8189a5b87bd65160ff02cac",
+  "head_hash": "e767e5406a11620fb8e40b21678beba8e2c0f1e3ebc6e9990bf1034891962f40",
   "schema": "reaper.language-society-journal.v1",
   "version": 1
 }

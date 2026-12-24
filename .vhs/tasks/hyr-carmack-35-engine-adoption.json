@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "hyr-carmack-35-engine-adoption",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "domain-integration-engineering",
+  "primary_language": "c",
+  "selected_languages": ["c"],
+  "rationale": "HYR owns its standalone offline C17 game runtime and software renderer; adapt the 35 historical techniques within this engine without importing network, VR or privileged host dependencies."
+}

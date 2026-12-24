@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "hyr-carmack-35-hardening",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "domain-integration-engineering",
+  "primary_language": "c",
+  "selected_languages": ["c"],
+  "rationale": "Harden HYR's C17 rendering helpers for aliased caller buffers and add focused regressions without adding allocation or platform dependencies."
+}

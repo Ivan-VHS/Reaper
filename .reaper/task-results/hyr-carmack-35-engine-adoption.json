@@ -1,0 +1,28 @@
+{
+  "schema": "reaper.task-result.v1",
+  "outcome": "partial",
+  "revision": "fc14c08413e57ba01b0f1edaca1df49597597764",
+  "checks": [
+    {
+      "id": "hyr-standalone-c17",
+      "status": "unknown",
+      "command": "GitHub Actions HYR standalone C17 run 51372291712 / build-test job 158720066511 remained queued when evidence was recorded"
+    },
+    {
+      "id": "hyr-technique-c-test",
+      "status": "unknown",
+      "command": "ctest --test-dir build/hyr --output-on-failure; not run locally because the repository checkout is not mounted in this execution environment"
+    },
+    {
+      "id": "reaper-root-cmake-integration",
+      "status": "unknown",
+      "command": "Root CMake configure/build and CTest; not run locally because the repository checkout is not mounted in this execution environment"
+    }
+  ],
+  "observations": [
+    "The HYR module now contains a 35-entry stable technique catalogue with explicit offline, host-backend, unsafe-legacy and VR applicability dispositions.",
+    "Added C17 APIs for dirty tiles, grid DDA, BSP ordering, visplane span merging, PVS closure, generation-aware resource caching, triangle spans/fill, Bezier tessellation, material metadata validation, Q16.16 math, a trig LUT, 2D lightmaps, asset descriptors and caller-supplied frame-budget metrics.",
+    "Networking and VR are not enabled in the offline runtime; self-modifying code remains disabled; GPU stencil shadows and actual shader execution remain host/backend work.",
+    "A dedicated HYR C17 regression executable and CTest registration are committed. GitHub Actions had not produced a final result at the time this record was written."
+  ]
+}

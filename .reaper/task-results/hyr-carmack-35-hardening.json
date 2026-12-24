@@ -1,0 +1,22 @@
+{
+  "schema": "reaper.task-result.v1",
+  "outcome": "partial",
+  "revision": "ebb420b93e08fe4d39210dbf10a53bfb1b45a04b",
+  "checks": [
+    {
+      "id": "hyr-c17-aliased-buffer-tests",
+      "status": "unknown",
+      "command": "HYR standalone C17 GitHub Actions build-test workflow; the latest revision had no completed result when this record was written"
+    },
+    {
+      "id": "hyr-ctest-suite",
+      "status": "unknown",
+      "command": "ctest --test-dir build/hyr --output-on-failure; not run locally because the repository checkout is not mounted in this execution environment"
+    }
+  ],
+  "observations": [
+    "PVS closure now supports source/destination aliasing through overlap-safe copying and guarantees visibility of each cluster from itself.",
+    "Cubic Bezier tessellation copies the four control points before writing output, so caller-provided in-place buffers cannot mutate later interpolation inputs.",
+    "Regression cases cover both aliasing paths. The CI result remains pending; no local execution is claimed."
+  ]
+}
