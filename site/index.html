@@ -127,6 +127,35 @@ body{background-color:#050505;color:#fff;-webkit-font-smoothing:antialiased;text
 @media(max-width:760px){.site-header{backdrop-filter:blur(14px)}.hero::before{inset:0 -8% 0 10%}.feature-grid{gap:12px}.feature,.card{border-radius:15px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
 
+
+/* IVHS Concept Polish 2027 — product landing surfaces. */
+:root{--ivhs-polish-ease:cubic-bezier(.2,.72,.2,1);--ivhs-polish-edge:color-mix(in srgb,var(--line,#555) 78%,transparent)}
+html{scroll-behavior:smooth;scroll-padding-top:88px}
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+::selection{color:#080808;background:var(--accent,var(--yellow,#ffe600))}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent,var(--yellow,#ffe600));outline-offset:3px}
+.site-header,header{position:sticky;top:0;z-index:40;border-color:var(--ivhs-polish-edge);background:color-mix(in srgb,var(--bg,#080808) 82%,transparent);-webkit-backdrop-filter:blur(20px) saturate(145%);backdrop-filter:blur(20px) saturate(145%)}
+.container{width:min(100% - 40px,1220px);margin-inline:auto}
+.brand-mark,.mark{box-shadow:0 0 0 1px color-mix(in srgb,var(--accent,var(--yellow,#ffe600)) 38%,transparent),0 8px 24px color-mix(in srgb,var(--accent,var(--yellow,#ffe600)) 15%,transparent)}
+.nav-links a,.links a,.nav-cta,.nav-btn{transition:color 150ms var(--ivhs-polish-ease),transform 150ms var(--ivhs-polish-ease),filter 150ms var(--ivhs-polish-ease)}
+.hero{position:relative;isolation:isolate}
+.hero-grid{grid-template-columns:minmax(0,1.08fr) minmax(300px,.92fr);gap:clamp(28px,5vw,76px);align-items:center}
+.hero h1,.hero-copy h1{max-width:13ch;font-size:clamp(3.3rem,8vw,7.4rem);line-height:.94;letter-spacing:-.07em;text-wrap:balance}
+.console,.arch-panel,.start-box,.note-panel{border:1px solid var(--ivhs-polish-edge);border-radius:22px;box-shadow:0 24px 64px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.045);-webkit-backdrop-filter:blur(16px) saturate(130%);backdrop-filter:blur(16px) saturate(130%)}
+.console-head,.panel-top,.panel-foot,.panel-row{border-color:var(--ivhs-polish-edge)}
+.feature-grid,.grid{gap:clamp(12px,1.5vw,22px)}
+.feature,.card,.tile{position:relative;overflow:hidden;border:1px solid var(--ivhs-polish-edge);border-radius:20px;box-shadow:0 14px 36px rgba(0,0,0,.16),inset 0 1px rgba(255,255,255,.035);transition:transform 180ms var(--ivhs-polish-ease),border-color 180ms var(--ivhs-polish-ease),box-shadow 180ms var(--ivhs-polish-ease)}
+.feature:hover,.card:hover,.tile:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--accent,var(--yellow,#ffe600)) 42%,var(--ivhs-polish-edge));box-shadow:0 22px 44px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.06)}
+.button,.btn,.primary,.secondary,.nav-cta,.nav-btn,.copy{min-height:44px;border-radius:12px;transition:transform 150ms var(--ivhs-polish-ease),filter 150ms var(--ivhs-polish-ease),box-shadow 150ms var(--ivhs-polish-ease)}
+.button:hover,.btn:hover,.primary:hover,.secondary:hover,.nav-cta:hover,.nav-btn:hover,.copy:hover{transform:translateY(-1px);filter:brightness(1.06)}
+input,select,textarea{border-radius:12px;border-color:var(--ivhs-polish-edge)}
+.section{padding-block:clamp(64px,8vw,112px)}
+.section-heading h2,.heading h2{letter-spacing:-.045em;text-wrap:balance}
+.site-footer,footer{border-color:var(--ivhs-polish-edge)}
+@media(max-width:860px){.hero-grid{grid-template-columns:1fr}.hero h1,.hero-copy h1{max-width:15ch;font-size:clamp(3rem,11vw,5.5rem)}}
+@media(max-width:620px){.container{width:min(100% - 28px,1220px)}.nav-links{gap:12px}.hero{padding-top:clamp(48px,12vw,78px)}.feature-grid,.grid{grid-template-columns:1fr}.console,.arch-panel,.start-box,.note-panel{border-radius:16px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}}
+
 </style>
 <link rel="stylesheet" href="../design-system/ivhs-concept-2027.css">
   <link rel="stylesheet" href="../design-system/future-luminous-functionalism-v1.css">
@@ -174,8 +203,23 @@ body{background-color:#050505;color:#fff;-webkit-font-smoothing:antialiased;text
   <section class="section" id="start">
     <div class="container start">
       <div class="start-copy"><div class="section-kicker">Start here</div><h2>Go to the source.</h2><p>Explore the repository for implementation details, current project status, documentation and contribution guidance. The source remains the canonical reference for what is implemented today.</p><a class="button primary" href="https://github.com/Ivan-VHS/Reaper" target="_blank" rel="noopener noreferrer">Open Reaper on GitHub <span aria-hidden="true">↗</span></a></div>
-      <div class="clone-panel"><span class="clone-label">CLONE THE REPOSITORY</span><div class="clone-line"><code id="clone-command">git clone https://github.com/Ivan-VHS/Reaper.git</code><button class="copy" id="copy-command" type="button">Copy</button></div><div class="resource-links"><a href="https://github.com/Ivan-VHS/Reaper/blob/main/README.md" target="_blank" rel="noopener noreferrer">README</a><a href="https://github.com/Ivan-VHS/Reaper/tree/main/docs" target="_blank" rel="noopener noreferrer">Documentation</a><a href="https://github.com/Ivan-VHS/Reaper/tree/main/.github/workflows" target="_blank" rel="noopener noreferrer">Build &amp; delivery workflows</a></div></div>
-    </div>
+      <div class="clone-panel"><span class="clone-label">SOURCE CODE / REPOSITORY</span><div class="clone-line"><code id="clone-command">git clone https://github.com/Ivan-VHS/Reaper.git</code><button class="copy" id="copy-command" type="button">Copy</button></div><div class="resource-links"><a href="https://github.com/Ivan-VHS/Reaper/blob/main/README.md" target="_blank" rel="noopener noreferrer">README</a><a href="https://github.com/Ivan-VHS/Reaper/tree/main/docs" target="_blank" rel="noopener noreferrer">Documentation</a><a href="https://github.com/Ivan-VHS/Reaper/blob/main/.ivhs-package-manager/README.md" target="_blank" rel="noopener noreferrer">Install guide</a></div></div>
+   
+      <div class="clone-panel install-panel" aria-label="Reaper installation">
+        <span class="clone-label">INSTALL / PACKAGE MANAGER</span>
+        <p>Run from the repository root. Open the graphical installer or list packages available for installation:</p>
+        <div class="clone-line"><code>python .ivhs-package-manager/installer.py</code><span>Open installer</span></div>
+        <div class="clone-line"><code>python .ivhs-package-manager/installer.py list</code></div>
+        <p>Then install an available package using its exact ID from the list:</p>
+        <div class="clone-line"><code>python .ivhs-package-manager/installer.py install &lt;package-id&gt; --target ~/Applications/Reaper</code></div>
+        <div class="resource-links">
+          <a href="https://github.com/Ivan-VHS/Reaper/blob/main/.ivhs-package-manager/README.md" target="_blank" rel="noopener noreferrer">INSTALL GUIDE ↗</a>
+          <a href="https://github.com/Ivan-VHS/Reaper/blob/main/.ivhs-package-manager/catalog.json" target="_blank" rel="noopener noreferrer">PACKAGE CATALOG ↗</a>
+          <a href="https://github.com/Ivan-VHS/Reaper/releases" target="_blank" rel="noopener noreferrer">RELEASES ↗</a>
+        </div>
+        <p class="note">Install root: <code>~/Applications/Reaper</code> for the current user; each package is placed in its own subfolder. Override it with <code>--target &lt;path&gt;</code>. Installation does not launch the application. Only catalogue-supported packages are offered.</p>
+      </div>
+     </div>
   </section>
 </main>
 <footer class="site-footer"><div class="container footer-inner"><span class="footer-brand">REAPER <span aria-hidden="true">/</span> IVHS</span><span>Project overview · Reaper · <span id="year"></span></span><a href="https://github.com/Ivan-VHS/Reaper" target="_blank" rel="noopener noreferrer">Repository ↗</a></div></footer>
