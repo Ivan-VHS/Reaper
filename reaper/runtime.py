@@ -795,13 +795,16 @@ class Interpreter:
                     f"cannot mix fixed-width integers {fixed_type} and {right.type_name}",
                 )
             fixed_type = right.type_name
-        if operator == "..":
+        if operator in {"..", "..<", "..="}:
             if type(left) is not int or type(right) is not int:
-                raise self._error(token, "'...' inclusive ranges require whole-number bounds")
-            item_count = abs(right - left) + 1
+                raise self._error(token, "integer ranges require whole-number bounds")
+            inclusive = operator in {"..", "..="}
+            item_count = abs(right - left) + (1 if inclusive else 0)
             if item_count > self.max_collection_items:
                 raise self._error(token, f"range item limit ({self.max_collection_items}) exceeded")
-            return range(left, right + 1) if left <= right else range(left, right - 1, -1)
+            direction = 1 if left <= right else -1
+            stop = right + direction if inclusive else right
+            return range(left, stop, direction)
         if operator == "==":
             return self._equal(left, right)
         if operator == "!=":
