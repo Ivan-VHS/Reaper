@@ -12,6 +12,7 @@ import "native_expression_pipeline_tests.rpr" as native_expression_pipeline_test
 import "sha256_tests.rpr" as sha256_tests
 import "compiler_authority_tests.rpr" as compiler_authority_tests
 import "frontend_golden_runner_tests.rpr" as frontend_golden_runner_tests
+import "parser_recovery.rpr" as parser_recovery_tests
 
 make test_manifest := [
     ["bytecode-vm", "passed"],
@@ -22,10 +23,11 @@ make test_manifest := [
     ["native-expression-pipeline", "passed"],
     ["sha256", "passed"],
     ["compiler-authority", "passed"],
-    ["frontend-golden", "passed"]
+    ["frontend-golden", "passed"],
+    ["parser-recovery", "passed"]
 ]
 
-assert(size(test_manifest) == 9, "Reaper test manifest count mismatch")
+assert(size(test_manifest) == 10, "Reaper test manifest count mismatch")
 each test_case in test_manifest {
     assert(test_case[1] == "passed", "Reaper test manifest contains a non-passing test")
 }
