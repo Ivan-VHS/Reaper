@@ -86,7 +86,21 @@ class Lexer:
     """Convert source text into a profile-aware, position-aware token stream."""
 
     _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", ".."}
-    _ONE_CHAR = set("+-*/%<>(){}[],:;>")
+    _ONE_CHAR = set("+-*/%<>(){}[],:;>.")
+
+    _MULTI_CHAR = (
+        "...", "..=", "..<", "|>>", "|=>", "&&&", "|||", "<<<", ">>>",
+        "::@", "::*", "::?", "::!", "?.", "??", "=>", "-+", "--",
+    )
+    _RESERVED_MULTI_CHAR = frozenset({
+        "...", "|>>", "|=>", "&&&", "|||", "<<<", ">>>",
+        "::@", "::*", "::?", "::!", "=>", "-+", "--",
+    })
+    _DOMAIN_TAGS = frozenset({
+        "bus", "sub", "unsub", "tx", "cfg", "env", "ctx", "hook",
+        "mock", "stub", "wire", "unwire", "bridge", "gate", "retry",
+        "rx", "glob", "tpl", "sync", "gen",
+    })
     _GLYPH_CHARS = frozenset(GLYPH_ALPHABET)
 
     def __init__(self, source: str, filename: str = "<memory>", syntax: str | None = None) -> None:
@@ -360,7 +374,59 @@ class Lexer:
             self._span(start, byte_start, start_line, start_column),
         ))
 
+    def _scan_context_tag(self) -> bool:
+        """Scan explicit ::#name / ::domain tags before comment or operator rules."""
+        if self.source.startswith("::#", self.index):
+            start_line, start_column = self.line, self.column
+            start, byte_start = self.index, self.byte_index
+            for _ in range(3):
+                self._advance()
+            first = self._peek()
+            if not (first.isascii() and (first.isalpha() or first == "_")):
+                self._raise_lex_error(
+                    "expected an identifier after '::#'", start, self.index
+                )
+            while self._peek().isascii() and (
+                self._peek().isalnum() or self._peek() == "_"
+            ):
+                self._advance()
+            value = self.source[start:self.index]
+            self._append_token(Token(
+                "META_TAG", value, start_line, start_column,
+                self._span(start, byte_start, start_line, start_column),
+            ))
+            return True
+
+        if not self.source.startswith("::", self.index):
+            return False
+        word_start = self.index + 2
+        cursor = word_start
+        while cursor < len(self.source) and self.source[cursor].isascii() and (
+            self.source[cursor].isalnum() or self.source[cursor] == "_"
+        ):
+            cursor += 1
+        domain = self.source[word_start:cursor]
+        if domain not in self._DOMAIN_TAGS:
+            return False
+        if cursor < len(self.source) and self.source[cursor].isascii() and (
+            self.source[cursor].isalnum() or self.source[cursor] == "_"
+        ):
+            return False
+
+        start_line, start_column = self.line, self.column
+        start, byte_start = self.index, self.byte_index
+        for _ in range(cursor - start):
+            self._advance()
+        value = self.source[start:self.index]
+        self._append_token(Token(
+            "DOMAIN_TAG", value, start_line, start_column,
+            self._span(start, byte_start, start_line, start_column),
+        ))
+        return True
+
     def _glyph_operator(self) -> None:
+        if self._scan_context_tag():
+            return
         triplet = self.source[self.index:self.index + 3]
         if token_is_reserved(triplet) and self._triplet_is_balanced_delimiters(triplet):
             start_line, start_column = self.line, self.column
@@ -399,6 +465,19 @@ class Lexer:
     def _operator_or_punctuation(self) -> None:
         start_line, start_column = self.line, self.column
         start, byte_start = self.index, self.byte_index
+        for lexeme in self._MULTI_CHAR:
+            if self.source.startswith(lexeme, self.index):
+                start_line, start_column = self.line, self.column
+                start, byte_start = self.index, self.byte_index
+                for _ in lexeme:
+                    self._advance()
+                kind = "RESERVED_OPERATOR" if lexeme in self._RESERVED_MULTI_CHAR else lexeme
+                self._append_token(Token(
+                    kind, lexeme, start_line, start_column,
+                    self._span(start, byte_start, start_line, start_column),
+                ))
+                return
+
         triplet = self.source[self.index:self.index + 3]
         # ZDMO's allocation sigil is a real executable token, not a catalog glyph.
         if triplet == "=$=":
