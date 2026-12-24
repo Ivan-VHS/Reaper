@@ -103,6 +103,8 @@ The reference Python lexer scans compound forms longest-first. `::#name` and a s
 
 This table describes the reference Python grammar/runtime. Native C17 and self-hosted frontends do not yet claim parity for these additions and MUST remain gated by their own conformance fixtures.
 
+For the implementation-focused token table and collision examples, see [Reaper practical syntax core 2027](REAPER_SYNTAX_2027_CORE_RU.md).
+
 ### 3.4 Backend structural markers — specified extension
 
 Reaper defines a versioned design contract for three context-sensitive backend markers: `-` binds a function declaration to an explicit backend implementation target, `:` introduces a typed aggregate/cluster layout, and `--` prefixes a statically resolved class-composition stack. Their detailed grammar, AST/IR responsibilities, compatibility rules and backend gates are specified in [Backend Structural Markers v1](BACKEND_STRUCTURAL_MARKERS_V1.md).
