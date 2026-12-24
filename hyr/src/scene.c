@@ -6,11 +6,6 @@
 
 #define HYR_SCENE_Q16_ONE INT32_C(65536)
 
-static int32_t no_parent_generation(void)
-{
-    return 0;
-}
-
 static int scene_handle_valid(const HyrScene *scene, HyrSceneHandle handle)
 {
     const HyrSceneNode *node;
@@ -198,7 +193,7 @@ HyrSceneStatus hyr_scene_init(HyrScene *scene)
     for (i = 0u; i < HYR_SCENE_MAX_NODES; ++i) {
         scene->nodes[i].generation = 1u;
         scene->nodes[i].parent.slot = HYR_SCENE_NO_PARENT;
-        scene->nodes[i].parent.generation = no_parent_generation();
+        scene->nodes[i].parent.generation = 0u;
         hyr_mat4_identity(&scene->nodes[i].local);
         hyr_mat4_identity(&scene->nodes[i].world);
     }
