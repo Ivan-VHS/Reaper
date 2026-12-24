@@ -1,0 +1,43 @@
+{
+  "schema": "reaper.task-result.v1",
+  "outcome": "partial",
+  "revision": "503ddeba23fd2587d4bf88a48e7f96c5c7fbaec2",
+  "checks": [
+    {
+      "id": "program-frontend-api-review",
+      "status": "passed",
+      "command": "Reviewed reaper_parse_program, ReaperAst program/sequence layout, and AST-clearing behavior; the runner uses the public C17 API."
+    },
+    {
+      "id": "program-golden-fixture-review",
+      "status": "passed",
+      "command": "Reviewed three positive, negative and recovery fixtures against parse_program delimiter handling and sequence construction; no executable test pass is claimed."
+    },
+    {
+      "id": "native-c17-build",
+      "status": "skipped",
+      "command": "Not run locally: no repository checkout/toolchain was available in this session; PR CI is required."
+    },
+    {
+      "id": "native-program-frontend-golden",
+      "status": "skipped",
+      "command": "CTest registration is present; runtime execution awaits CI."
+    },
+    {
+      "id": "stable-diagnostic-id-contract",
+      "status": "unknown",
+      "command": "The public program parser still returns a message and source coordinates, not stable diagnostic IDs; RPR-E0013 in the test report is a harness-side classification."
+    },
+    {
+      "id": "same-source-statement-recovery",
+      "status": "unknown",
+      "command": "The program parser remains strict; recovery verifies AST clearing and a successful independent follow-up parse, not recovery within the malformed source."
+    }
+  ],
+  "observations": [
+    "The current main branch already contains an expression-only tests/golden_runner.c; this change preserves it and adds complementary complete-program coverage.",
+    "The new positive case verifies a function, declaration and conditional block as three top-level program roots.",
+    "The negative case verifies rejection of trailing expression tokens in a program; the recovery case checks that failed parse output is cleared and a later independent program yields two roots.",
+    "The harness uses fixed-size result and fixture buffers, but the lexer and program parser still allocate token and AST storage internally; end-to-end zero-allocation is not claimed."
+  ]
+}

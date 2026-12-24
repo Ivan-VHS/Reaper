@@ -857,6 +857,20 @@ if(REAPER_BUILD_TESTS)
  add_test(NAME native-frontend-golden COMMAND reaper-frontend-golden-tests)
  add_test(NAME native-frontend-golden-json COMMAND reaper-frontend-golden-tests --json)
 
+ # Complete-source parser coverage complements the expression Pratt runner.
+ add_executable(reaper-program-parser-tests tests/test_program_parser.c)
+ target_link_libraries(reaper-program-parser-tests PRIVATE reaper_native_backend)
+ reaper_enable_native_test_assertions(reaper-program-parser-tests)
+ add_test(NAME native-program-parser COMMAND reaper-program-parser-tests)
+
+ add_executable(reaper-program-golden-tests tests/program_golden_runner.c)
+ target_link_libraries(reaper-program-golden-tests PRIVATE reaper_native_backend)
+ target_compile_definitions(reaper-program-golden-tests PRIVATE
+  REAPER_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+ reaper_enable_native_test_assertions(reaper-program-golden-tests)
+ add_test(NAME native-program-frontend-golden COMMAND reaper-program-golden-tests)
+ add_test(NAME native-program-frontend-golden-json COMMAND reaper-program-golden-tests --json)
+
  add_executable(reaper-style-fabric-tests tests/test_style_fabric.c)
  target_link_libraries(reaper-style-fabric-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-style-fabric-tests)
