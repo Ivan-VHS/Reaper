@@ -7,6 +7,7 @@ from reaper.lexer import tokenize
 from reaper.parser import parse
 from reaper.operator_registry import OPERATOR_COUNT, operator_catalog, glyph_for_id, operator_by_glyph
 from reaper.diagnostic_catalog import diagnose_exception
+from reaper.typecheck import check_source
 
 
 class LexerTests(unittest.TestCase):
@@ -311,6 +312,22 @@ class RuntimeTests(unittest.TestCase):
             Interpreter(output=output.append).run(source, engine=engine)
             self.assertEqual(output, ["true", "cleanup"], engine)
 
+    def test_match_patterns_and_guards_work_in_both_engines(self) -> None:
+        source = """
+        make enabled := true
+        match enabled {
+            case true if false { emit "wrong-guard" }
+            case true { emit "selected" }
+            case false { emit "other" }
+        }
+        """
+        checked = check_source(source, "match.rpr")
+        self.assertTrue(checked.ok, [item.message for item in checked.diagnostics])
+        for engine in ("treewalk", "vm"):
+            output: list[str] = []
+            Interpreter(output=output.append).run(source, engine=engine)
+            self.assertEqual(output, ["selected"], engine)
+
     def test_attempt_success_skips_recover_and_runs_finally(self) -> None:
         source = """
         attempt {
@@ -387,6 +404,23 @@ class RuntimeTests(unittest.TestCase):
             output: list[str] = []
             Interpreter(output=output.append).run(source, engine=engine)
             self.assertEqual(output, ["true"], engine)
+
+    def test_typed_recovery_program_passes_static_analysis(self) -> None:
+        source = """
+        attempt {
+            glitch("temporary upstream timeout")
+        } recover bug bug_failure {
+            emit error_kind(bug_failure)
+        } recover glitch failure {
+            emit error_code(failure)
+        } recover failure {
+            emit "fallback"
+        } finally {
+            emit "cleanup"
+        }
+        """
+        checked = check_source(source, "recover.rpr")
+        self.assertTrue(checked.ok, [item.message for item in checked.diagnostics])
 
     def test_typed_recovery_matches_only_its_failure_kind_in_both_engines(self) -> None:
         source = """
