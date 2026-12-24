@@ -45,7 +45,8 @@ export craft parse_expression(tokens) {
         when kind == "AND" { yield 3 }
         when kind == "==" or kind == "!=" or kind == "<" or kind == "<=" or kind == ">" or kind == ">=" { yield 4 }
         when kind == "++" { yield 5 }
-        when kind == "+" or kind == "-" { yield 6 }
+        when kind == "+" or kind == "-" or kind == "+-" or kind == "--" { yield 6 }
+        when kind == "=+" or kind == "=$=" { yield 2 }
         when kind == "*" or kind == "/" or kind == "//" or kind == "%" { yield 7 }
         when kind == "**" { yield 8 }
         yield 0
@@ -172,7 +173,7 @@ export craft parse_expression(tokens) {
                     make operator_token := advance()
                     make operator_precedence := precedence(operator_token[0])
                     vary next_minimum := operator_precedence + 1
-                    when operator_token[0] == "**" {
+                    when operator_token[0] == "**" or operator_token[0] == "=+" or operator_token[0] == "=$=" {
                         change next_minimum := operator_precedence
                     }
                     skip_newlines()
@@ -269,6 +270,23 @@ assert(postfix_result[0] == "OK", "call/list/index expression failed")
 assert(postfix_result[1][0] == "index", "outer postfix node should be index")
 assert(postfix_result[1][1][0] == "call", "inner postfix node should be call")
 assert(postfix_result[1][1][2][0][0] == "list", "call argument should be a list literal")
+
+# ZDMO arithmetic atoms and right-associative contract operators share the Pratt core.
+make zdmo_tokens := [
+    ["IDENT", "a", 1, 1], ["+-", "+-", 1, 3],
+    ["IDENT", "b", 1, 6], ["EOF", "", 1, 7]
+]
+make zdmo_result := parse_expression(zdmo_tokens)
+assert(zdmo_result[0] == "OK" and zdmo_result[1][1] == "+-", "ZDMO plus-minus parse mismatch")
+
+make zdmo_right_tokens := [
+    ["IDENT", "a", 1, 1], ["=+", "=+", 1, 3],
+    ["IDENT", "b", 1, 6], ["=+", "=+", 1, 8],
+    ["IDENT", "c", 1, 11], ["EOF", "", 1, 12]
+]
+make zdmo_right_result := parse_expression(zdmo_right_tokens)
+assert(zdmo_right_result[0] == "OK", "ZDMO right-associative parse failed")
+assert(zdmo_right_result[1][3][0] == "binary" and zdmo_right_result[1][3][1] == "=+", "ZDMO =+ must associate to the right")
 
 # Missing delimiters and trailing input must be rejected with source coordinates.
 make missing_close := parse_expression([
