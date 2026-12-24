@@ -168,7 +168,7 @@
     background:#2B2F31;border-color:#53595C;color:#FFF;
     box-shadow:inset 3px 0 #FFD600;
   }
-  .mora-main{background:#090A0C}
+  .mora-main{background:#090A0C;background-image:linear-gradient(90deg,#090A0CF2,#090A0CD4 54%,#090A0CF0),url('reaper-studio-wave.svg');background-position:center;background-size:cover}
   [data-mora-theme="light"] .mora-main{background:#F4F3EE}
   .mora-card{border-color:#3A4043;border-radius:12px;background:#171A1D;box-shadow:0 12px 30px #0004,inset 0 1px #FFFFFF08}
   .mora-card--raised{background:#202427;box-shadow:inset 0 1px #FFFFFF0B,0 8px 22px #0003}
