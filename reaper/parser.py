@@ -31,6 +31,14 @@ class Node:
     _span_override: SourceSpan | None = field(default=None, repr=False, compare=False)
     source_buffer: SourceBuffer | None = field(default=None, repr=False, compare=False)
 
+    @property
+    def span(self) -> SourceSpan | None:
+        return self._span_override
+
+    @span.setter
+    def span(self, value: SourceSpan | None) -> None:
+        self._span_override = value
+
     def __post_init__(self) -> None:
         if self.span is not None:
             return
@@ -43,7 +51,7 @@ class Node:
                 if isinstance(child, Node)
             )
         spans.append(getattr(self.end_token, "span", None))
-        self.span = Span.cover(*spans)
+        self.span = _cover_spans(*spans)
 
 def _cover_spans(*spans: SourceSpan | None) -> SourceSpan | None:
     """Return a half-open source span covering the supplied source locations."""
@@ -67,17 +75,7 @@ def _cover_spans(*spans: SourceSpan | None) -> SourceSpan | None:
     )
 
 
-MAX_EXPRESSION_DEPTH = 256
-MAX_BLOCK_DEPTH = 128
 
-    @span.setter
-    def span(self, value: SourceSpan | None) -> None:
-        self._span_override = value
-
-
-# Bound recursive descent before Python's own recursion limit is reached.
-MAX_EXPRESSION_DEPTH = 256
-MAX_BLOCK_DEPTH = 256
 
 _PRECEDENCE = {
     "::": 1,
@@ -91,8 +89,6 @@ _PRECEDENCE = {
     "**": 8,
 }
 
-# Reaper expressive v2 keeps the established operators but gives ?? a
-# predictable fallback precedence and makes the two range boundaries explicit.
 _EXPRESSIVE_V2_PRECEDENCE = {
     "::": 1, "??": 2, "=+": 2, "=$=": 2,
     "OR": 3, "AND": 4,
@@ -103,10 +99,6 @@ _EXPRESSIVE_V2_PRECEDENCE = {
     "*": 10, "/": 10, "//": 10, "%": 10,
     "**": 11,
 }
-
-# Bound recursive parsing before it can exhaust the host-language call stack.
-MAX_EXPRESSION_DEPTH = 128
-MAX_BLOCK_DEPTH = 128
 
 
 class Parser:
