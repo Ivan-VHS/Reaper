@@ -375,7 +375,11 @@ class Lexer:
         ))
 
     def _scan_context_tag(self) -> bool:
-        """Scan explicit ::#name / ::domain tags before comment or operator rules."""
+        """Scan directive tags only at statement start, never inside a pipeline."""
+        line_start = self.source.rfind("\n", 0, self.index) + 1
+        if self.source[line_start:self.index].strip(" \t"):
+            return False
+
         if self.source.startswith("::#", self.index):
             start_line, start_column = self.line, self.column
             start, byte_start = self.index, self.byte_index
