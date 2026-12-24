@@ -59,7 +59,7 @@ _RUNTIME_CALLS = (
     RuntimeCall("i64.pow", (NativeType.I64, NativeType.I64), NativeType.I64, "rpr_pow", Effect.PURE, (Ownership.SCALAR, Ownership.SCALAR), Ownership.SCALAR),
     RuntimeCall("string.concat", (NativeType.STRING, NativeType.STRING), NativeType.STRING, "rpr_string_concat", Effect.ALLOCATE, (Ownership.BORROWED, Ownership.BORROWED), Ownership.OWNED),
     RuntimeCall("string.length", (NativeType.STRING,), NativeType.I64, "rpr_string_length", Effect.PURE, (Ownership.BORROWED,), Ownership.SCALAR),
-    RuntimeCall("string.from_i64", (NativeType.I64,), NativeType.STRING, "rpr_string_from_i64", Effect.ALLOCATE, (Ownership.SCALAR,), Ownership.OWNED),
+    RuntimeCall("string.from_i64", (NativeType.I64,), NativeType.STRING, "rpr_string_from_i64", Effect.ALLOCATE, (Ownership.SCALAR,), Ownership.BORROWED),
     RuntimeCall("array.new", (), NativeType.ARRAY, "rpr_array_from", Effect.ALLOCATE, (), Ownership.OWNED),
     RuntimeCall("array.retain", (NativeType.ARRAY,), NativeType.ARRAY, "rpr_array_retain", Effect.MUTATE, (Ownership.BORROWED,), Ownership.OWNED),
     RuntimeCall("array.release", (NativeType.ARRAY,), NativeType.UNIT, "rpr_array_release", Effect.MUTATE, (Ownership.OWNED,), Ownership.SCALAR),
