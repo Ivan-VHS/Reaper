@@ -79,7 +79,7 @@ contract.
 
 The alias table mirrors the stable МОСТ v1.0 registry: 102 exact aliases, of
 which 39 are accepted by the current reference grammar and 63 are lexically
-reserved. KA is a separate `.ka` source profile with 29 exact Ukrainian
+reserved. KA is a separate strict `.ka` source profile with 22 exact Ukrainian
 aliases. Both normalize to the same canonical Reaper semantics. Unknown words are returned
 unchanged. There is no stemming, inflection guessing, transliteration,
 synonym lookup or identifier translation. Reserved aliases are reported as
