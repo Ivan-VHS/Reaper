@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from .errors import ParseError
+from .errors import FAILURE_KINDS, ParseError
 from .morph import MORPH_ROLES
 from .lexer import Token, tokenize
 from .source import SourceBuffer, SourceSpan
@@ -80,7 +80,7 @@ MAX_EXPRESSION_DEPTH = 256
 MAX_BLOCK_DEPTH = 256
 
 _PRECEDENCE = {
-    "::": 1, "->": 1,
+    "::": 1,
     "OR": 2,
     "AND": 3,
     "==": 4, "!=": 4, "<": 4, "<=": 4, ">": 4, ">=": 4,
@@ -102,12 +102,10 @@ class Parser:
         tokens: list[Token],
         filename: str = "<memory>",
         *,
-        flow_arrows: bool = False,
         source_buffer: Any | None = None,
     ) -> None:
         self.tokens = tokens
         self.filename = filename
-        self.flow_arrows = flow_arrows
         self.source_buffer = source_buffer
         self.current = 0
         self._expression_depth = 0
@@ -307,8 +305,6 @@ class Parser:
         while not self._check("}") and not self._check("EOF"):
             case_token = self._consume("CASE", "expected 'case' in match block")
             pattern = self._pattern()
-            # Classic syntax profiles normalize if to WHEN; canonical
-            # Reaper profiles keep IF as a distinct match-guard token.
             guard = self._expression() if self._match("IF", "WHEN") else None
             body = self._block()
             cases.append(Node("match_case", case_token, value=pattern,
@@ -632,6 +628,7 @@ class Parser:
         body = self._block()
         handlers: list[tuple[str | None, str, Node]] = []
         boundary = self.current
+        catch_all_seen = False
 
         while True:
             self._skip_newlines()
@@ -639,34 +636,39 @@ class Parser:
                 self.current = boundary
                 break
 
-            first_name = self._consume(
-                "IDENT", "expected a failure kind or binding after 'recover'"
+            recover_token = self._previous()
+            if catch_all_seen:
+                raise self._error(
+                    recover_token, "a catch-all recover clause must be last"
+                )
+
+            selector = self._consume(
+                "IDENT", "expected a failure kind or error binding after 'recover'"
             )
-            if self._check("{"):
-                kind, binding_name = None, first_name.value
+            kind: str | None = None
+            if self._match("AS"):
+                kind = selector.value.casefold()
+                recover_name = self._consume(
+                    "IDENT", "expected an error binding after 'as'"
+                )
+            elif self._check("IDENT"):
+                kind = selector.value.casefold()
+                recover_name = self._advance()
             else:
-                kind = first_name.value
-                binding_name = self._consume(
-                    "IDENT", "expected a recovery binding after the failure kind"
-                ).value
+                recover_name = selector
+                catch_all_seen = True
+
+            if kind is not None and kind not in FAILURE_KINDS:
+                raise self._error(
+                    selector, f"unknown recover failure kind '{selector.value}'"
+                )
 
             recover_block = self._block()
-            handlers.append((kind, binding_name, recover_block))
+            handlers.append((kind, recover_name.value, recover_block))
             boundary = self.current
 
-            if kind is None:
-                probe = self.current
-                self._skip_newlines()
-                if self._check("RECOVER"):
-                    raise self._error(
-                        self._peek(),
-                        "a catch-all 'recover name' clause must be the final recovery clause",
-                    )
-                self.current = probe
-                break
-
         self._skip_newlines()
-        final_block = None
+        final_block: Node | None = None
         if self._match("FINALLY"):
             final_block = self._block()
         else:
@@ -716,7 +718,7 @@ class Parser:
             if self._check("NEWLINE"):
                 newline_position = self.current
                 self._skip_newlines()
-                if not self._check("::") and not self._check("->"):
+                if not self._check("::"):
                     self.current = newline_position
                     break
             if self._match("("):
@@ -740,8 +742,6 @@ class Parser:
                 )
 
             operator = self._peek().kind
-            if operator == "->" and not self.flow_arrows:
-                raise self._error(self._peek(), "flow arrow requires the 'flow-first' syntax profile")
             precedence = _PRECEDENCE.get(operator, 0)
 
             if precedence < minimum:
