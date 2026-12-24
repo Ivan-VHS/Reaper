@@ -152,7 +152,8 @@ jobs:
 
     def test_federation_compares_only_shared_core_artifacts(self):
         self.assertIn("security/beelzebul/scanner.py", FEDERATION_FILES)
-        self.assertIn("security/beelzebul/test_scanner.py", FEDERATION_FILES)
+        self.assertNotIn("security/beelzebul/test_scanner.py", FEDERATION_FILES)
+        self.assertNotIn("security/beelzebul/federation.py", FEDERATION_FILES)
         self.assertIn("security/beelzebul.v1.json", FEDERATION_FILES)
         self.assertIn("schemas/beelzebul.security.v1.schema.json", FEDERATION_FILES)
         self.assertNotIn("docs/BEELZEBUL.md", FEDERATION_FILES)
