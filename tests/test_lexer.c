@@ -478,6 +478,42 @@ static void test_rfs01_operator_lexing(void)
     reaper_tokens_free(&tokens);
 }
 
+static void test_contextual_operator_prefix_collisions(void)
+{
+    const char *source =
+        "value ::: next\n"
+        "value :: next\n"
+        "value ::#quote\n"
+        "value::bus\n"
+        "left +- right\n"
+        "left -- right\n"
+        "left - right\n";
+    ReaperTokenArray tokens = {0};
+    ReaperLexError error = {{0}, 0u, 0u};
+
+    assert(reaper_lex(source, &tokens, &error));
+    assert(has(&tokens, ":::", REAPER_TOK_CATALOG_OPERATOR));
+    assert(has(&tokens, "::", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "bus", REAPER_TOK_IDENTIFIER));
+    assert(!has(&tokens, "quote", REAPER_TOK_IDENTIFIER));
+    assert(has(&tokens, "+-", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "--", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "-", REAPER_TOK_OPERATOR));
+    reaper_tokens_free(&tokens);
+
+    static const char *const rejected[] = {
+        "left -+ right",
+        "left |> right",
+        "left |>> right",
+        "left |=> right"
+    };
+    for (size_t index = 0u; index < sizeof rejected / sizeof rejected[0]; ++index) {
+        assert(!reaper_lex(rejected[index], &tokens, &error));
+        assert(tokens.length == 0u);
+        assert(error.message[0] != '\\0');
+    }
+}
+
 static void test_zdmo_operators(void)
 {
     const char *source = "24 +- 24 17 -- 5 8 =+ 2 7 =$= 1\n";
@@ -497,6 +533,7 @@ int main(void)
     test_nested_brackets_precede_catalogue_operators();
     test_program();
     test_zdmo_operators();
+    test_contextual_operator_prefix_collisions();
     test_token_byte_spans();
     test_escape();
     test_bad_escape();
