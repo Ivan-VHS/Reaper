@@ -563,15 +563,17 @@ class RuntimeTests(unittest.TestCase):
         """
         self.assertEqual(self.capture(source), ["14"])
 
-    def test_arrow_pipeline_alias_executes_across_lines(self) -> None:
+    def test_canonical_pipeline_operator_executes_across_lines(self) -> None:
         source = """
         craft double(value) { yield value * 2 }
         emit [1, 2, 3]
-            -> map(double)
-            -> sum()
+            :: map(double)
+            :: sum()
         """
         self.assertEqual(self.capture(source), ["12"])
 
+    def test_function_return_arrow_remains_supported(self) -> None:
+        parse("craft identity(value) -> Number { yield value }")
     def test_old_flow_operator_is_rejected(self) -> None:
         with self.assertRaises(LexError):
             tokenize("emit [1, 2] |> size()")
