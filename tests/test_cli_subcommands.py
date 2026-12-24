@@ -4,6 +4,7 @@ import contextlib
 import io
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from reaper.cli import main
@@ -48,7 +49,7 @@ class CliSubcommandTests(unittest.TestCase):
     def test_repl_subcommand_starts_and_exits_interactive_prompt(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            with unittest.mock.patch("builtins.input", return_value=":quit"):
+            with patch("builtins.input", return_value=":quit"):
                 self.assertEqual(main(["repl"]), 0)
         self.assertIn("Reaper REPL", output.getvalue())
 
