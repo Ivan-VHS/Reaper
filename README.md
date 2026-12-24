@@ -185,6 +185,13 @@ The integrated Reaper build also exposes `reaper_hope_you_rise_combat` and `reap
 
 ## Documentation and contribution
 
+### Release lifecycle
+
+- [Release lifecycle specification](release/SPEC.md) — Alpha/Beta/RC/GA/LTS gates, deterministic artifacts, SemVer, incident triage and integration boundaries.
+- [Release controller policy](release/release_lifecycle.rpr) and [executable policy tests](release/release_lifecycle_tests.rpr).
+- [Release grammar and record shapes](release/GRAMMAR.md) · [Migration policy](release/MIGRATION.md) · [Known issues and evidence ledger](release/KNOWN_ISSUES.md).
+
+
 - [Reaper 2027 Language Quality Standard](docs/REAPER_2027_LANGUAGE_STANDARD.md) — 300 evidence-tracked qualities and six acceptance gates.
 - [Reaper Project Check v1](docs/REAPER_PROJECT_CHECK_V1.md) — non-executing checks for multi-file `.rpr` projects, import boundaries and effect policies.
 
