@@ -83,11 +83,11 @@ KA — україномовний профіль Reaper. Розширення `.
 
 ## МОСТ
 
-МОСТ v1.0 is the stable Russian source profile selected by `.most`: 102 exact aliases, of which 39 are accepted by the current reference grammar and 63 remain lexer-reserved. It supports Unicode identifiers and exact lexical matching only. KA v1.0 is the stable Ukrainian profile selected by `.ka`, with 29 exact executable aliases and Unicode identifiers. Both profiles share the same Reaper parser, AST, type rules, semantic IR and runtime. See [МОСТ status](docs/MOST_IMPLEMENTATION_STATUS.md), [МОСТ registry](language/most_keyword_aliases.json), and [KA profile](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md).
+МОСТ v1.0 is the stable Russian source profile selected by `.most`: 102 exact aliases, of which 39 are accepted by the current reference grammar and 63 remain lexer-reserved. It supports Unicode identifiers and exact lexical matching only. KA v1.0 is the stable Ukrainian profile selected by `.ka`, with 25 exact executable aliases and Unicode identifiers. Both profiles share the same Reaper parser, AST, type rules, semantic IR and runtime. See [МОСТ status](docs/MOST_IMPLEMENTATION_STATUS.md), [МОСТ registry](language/most_keyword_aliases.json), and [KA profile](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md).
 
 ## Implementation boundary
 
-Lists, `each`, collection pipelines, closures, modules, decimals, `nothing`, dynamic dispatch, async/effects, and arbitrary FFI are deliberately outside this first native slice. The Python runtime remains authoritative for those constructs. The C17 MMIO adapter validates descriptors and capability grants through a host-supplied bus; it does not map physical memory. QCS remains a separate validation frontend. See [Native AOT Compiler](docs/NATIVE_COMPILER.md) and [Hardware Language](docs/HARDWARE_LANGUAGE.md).
+The reference runtime supports lists, `each`, collection pipelines, closures, modules, decimals, `nothing`, dynamic dispatch, typed recovery and pattern matching. These constructs are not all supported by the native AOT slice. General language-level async/await and arbitrary unrestricted FFI are not yet shipped. The Python-hosted reference runtime remains the compatibility implementation. The C17 MMIO adapter validates descriptors and capability grants through a host-supplied bus; it does not map physical memory. QCS remains a separate validation frontend. See [Native AOT Compiler](docs/NATIVE_COMPILER.md) and [Hardware Language](docs/HARDWARE_LANGUAGE.md).
 
 
 ## GodRa — operator-geometry notation
