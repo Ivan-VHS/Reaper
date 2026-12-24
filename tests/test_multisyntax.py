@@ -79,20 +79,25 @@ class PythonSubsetTests(unittest.TestCase):
 
 
 class PipelineTests(unittest.TestCase):
-    def test_pipeline_applies_data_transformations_left_to_right(self):
+    def test_pipeline_uses_canonical_separator_left_to_right(self):
         result = run_source(
             "pipeline",
-            "[1, 2, 3, 4] |> map(lambda item: item * 2) |> filter(lambda item: item > 4) |> sum",
+            "[1, 2, 3, 4] :: map(lambda item: item * 2) :: filter(lambda item: item > 4) :: sum",
         )
         self.assertEqual(result["result"], 14)
 
-    def test_pipeline_supports_text_and_arrow_separator(self):
-        result = run_source("pipeline", '"  reaper  " -> trim -> upper')
+    def test_pipeline_supports_text_and_canonical_separator(self):
+        result = run_source("pipeline", '"  reaper  " :: trim :: upper')
         self.assertEqual(result["result"], "REAPER")
 
     def test_pipeline_rejects_unknown_stages(self):
         with self.assertRaisesRegex(MultiSyntaxError, "unknown pipeline"):
-            run_source("pipeline", "[1, 2] |> magic")
+            run_source("pipeline", "[1, 2] :: magic")
+
+    def test_pipeline_rejects_legacy_separators(self):
+        for source in ("[1, 2] |> sum", "[1, 2] -> sum"):
+            with self.assertRaisesRegex(MultiSyntaxError, "use '::'"):
+                run_source("pipeline", source)
 
 
 class LispTests(unittest.TestCase):
@@ -239,7 +244,7 @@ class PolyglotTests(unittest.TestCase):
             validate_source("brainfuck", "++[>+")
 
     def test_pipeline_and_befunge_static_validation(self):
-        self.assertTrue(validate_source("pipeline", "[1, 2] |> sum")["valid"])
+        self.assertTrue(validate_source("pipeline", "[1, 2] :: sum")["valid"])
         self.assertTrue(validate_source("befunge93", "23+.@")["valid"])
 
     def test_cli_check_mode_never_executes_source(self):
