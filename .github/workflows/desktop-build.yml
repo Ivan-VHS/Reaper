@@ -266,8 +266,9 @@ jobs:
           retention-days: 90
 
   build-macos:
-    name: macOS arm64 Reaper Studio
+    name: Reaper Studio / macOS arm64
     runs-on: macos-15
+    timeout-minutes: 60
     permissions:
       contents: read
       id-token: write
@@ -275,67 +276,79 @@ jobs:
       artifact-metadata: write
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Install packaging tool
-        run: python -m pip install --upgrade pip pyinstaller
-      - name: Compile and test runtime
+      - name: Install desktop packaging tool
+        run: python -m pip install --disable-pip-version-check --upgrade pyinstaller
+      - name: Compile and test Reaper runtime
         run: |
           python -m compileall -q reaper tests reaper_desktop.py
           python -m unittest discover -s tests -v
           python -m reaper --check examples/flow.rpr
           python -m reaper examples/flow.rpr
-      - name: Build standalone desktop application
-        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Reaper-Studio reaper_desktop.py
+      - name: Build standalone macOS arm64 desktop application
+        run: python -m PyInstaller --noconfirm --clean --onefile --name Reaper-Studio --collect-data reaper reaper_desktop.py
+      - name: Smoke-test macOS arm64 desktop process
+        run: |
+          python - <<'PY'
+          import subprocess
+          try:
+              process = subprocess.Popen(["./dist/Reaper-Studio"])
+          except OSError as exc:
+              raise SystemExit("Reaper Studio could not start: " + str(exc))
+          try:
+              code = process.wait(timeout=15)
+          except subprocess.TimeoutExpired:
+              process.terminate()
+              try:
+                  process.wait(timeout=5)
+              except subprocess.TimeoutExpired:
+                  process.kill()
+                  process.wait()
+              print("REAPER_STUDIO_MACOS_ARM64_STARTUP:PASS")
+          else:
+              raise SystemExit("Reaper Studio exited before its startup window remained active: " + str(code))
+          PY
       - name: Build installable Python runtime wheel
         run: |
           python -m pip wheel . --no-deps --wheel-dir dist
           python -c "import glob, zipfile; wheels=glob.glob('dist/reaper_lang-*.whl'); assert len(wheels)==1, wheels; archive=zipfile.ZipFile(wheels[0]); names=set(archive.namelist()); assert 'reaper/__init__.py' in names; assert 'reaper/cli.py' in names; print(wheels[0])"
       - name: Install and smoke-test packaged runtime wheel
-        shell: pwsh
+        shell: bash
         run: |
-          $wheel = (Get-Item "dist/reaper_lang-*.whl").FullName
-          $envDir = Join-Path $env:RUNNER_TEMP "reaper-runtime-wheel"
-          python -m venv $envDir
-          $wheelPython = Join-Path $envDir "Scripts/python.exe"
-          $reaper = Join-Path $envDir "Scripts/reaper.exe"
-          & $wheelPython -m pip install --no-deps $wheel
-          if ($LASTEXITCODE -ne 0) { throw "Runtime wheel install failed." }
-          & $reaper --version
-          if ($LASTEXITCODE -ne 0) { throw "Installed Reaper CLI did not start." }
-          & $reaper --check (Join-Path $PWD "examples/flow.rpr")
-          if ($LASTEXITCODE -ne 0) { throw "Installed Reaper source check failed." }
-          & $reaper --engine vm (Join-Path $PWD "examples/flow.rpr")
-          if ($LASTEXITCODE -ne 0) { throw "Installed Reaper VM smoke test failed." }
-      - name: Qualify the real Reaper Studio window, DPI and monitor transitions
-        shell: pwsh
+          wheel="$(find dist -maxdepth 1 -name 'reaper_lang-*.whl' -print -quit)"
+          test -n "$wheel"
+          env_dir="$RUNNER_TEMP/reaper-runtime-wheel"
+          python -m venv "$env_dir"
+          "$env_dir/bin/python" -m pip install --no-deps "$wheel"
+          "$env_dir/bin/reaper" --version
+          "$env_dir/bin/reaper" --check examples/flow.rpr
+          "$env_dir/bin/reaper" --engine vm examples/flow.rpr
+      - name: Prepare deterministic macOS arm64 package
         run: |
-          $exe = (Resolve-Path "dist/Reaper-Studio.exe").Path
-          & pwsh -NoProfile -File ".dak-qa/tools/desktop-qa/Invoke-WindowQualification.ps1" -FilePath $exe -WorkingDirectory (Resolve-Path ".").Path -StartupSeconds 45 -WindowTitlePattern '^Reaper Studio · Ivan-VHS$'
-          if ($LASTEXITCODE -ne 0) { throw "Reaper Studio live-window qualification failed." }
-      - name: Prepare IVHS v1 application package
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path dist/package | Out-Null
-          Copy-Item dist/Reaper-Studio.exe dist/package/
-          Copy-Item README.md dist/package/README.md
-          Copy-Item LICENSE dist/package/LICENSE
-          python scripts/ivhs_release.py package --source-dir dist/package --output-dir dist/release-assets --product-id reaper-studio --name "Reaper Studio" --version "$env:GITHUB_REF_NAME" --platform windows-x64 --repository Ivan-VHS/Reaper --source-ref "$env:GITHUB_REF" --commit "$env:GITHUB_SHA" --entrypoint Reaper-Studio.exe
-          if ($LASTEXITCODE -ne 0) { throw "IVHS application packaging failed." }
+          mkdir -p package
+          cp dist/Reaper-Studio README.md LICENSE package/
+          python scripts/ivhs_release.py package --source-dir package --output-dir dist/release-assets --product-id reaper-studio --name "Reaper Studio" --version "$GITHUB_REF_NAME" --platform macos-arm64 --repository Ivan-VHS/Reaper --source-ref "$GITHUB_REF" --commit "$GITHUB_SHA" --entrypoint Reaper-Studio
+          cp dist/release-assets/ivhs-reaper-studio-macos-arm64.zip Reaper-Studio-macos-arm64.zip
+      - name: Attest macOS arm64 package
+        uses: actions/attest@v4
+        with:
+          subject-path: Reaper-Studio-macos-arm64.zip
       - uses: actions/upload-artifact@v7
         with:
-          name: ivhs-reaper-studio-windows-x64
-          path: dist/release-assets/ivhs-reaper-studio-windows-x64.zip
+          name: Reaper-Studio-macos-arm64
+          path: Reaper-Studio-macos-arm64.zip
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
       - name: Upload installable runtime wheel
         uses: actions/upload-artifact@v7
         with:
           name: Reaper-runtime-wheel
           path: dist/reaper_lang-*.whl
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
+
   publish-release:
     if: startsWith(github.ref, 'refs/tags/')
     needs: [release-qualification, build-windows, build-unix, build-linux, build-macos]
@@ -356,8 +369,20 @@ jobs:
           python-version: "3.12"
       - uses: actions/download-artifact@v8
         with:
-          name: ivhs-reaper-studio-windows-x64
-          path: release-assets
+          name: Reaper-Studio-windows-x64
+          path: release-assets/windows
+      - uses: actions/download-artifact@v8
+        with:
+          name: Reaper-Studio-linux-x86_64
+          path: release-assets/linux
+      - uses: actions/download-artifact@v8
+        with:
+          name: Reaper-Studio-macos-x64
+          path: release-assets/macos-x64
+      - uses: actions/download-artifact@v8
+        with:
+          name: Reaper-Studio-macos-arm64
+          path: release-assets/macos-arm64
       - uses: actions/download-artifact@v8
         with:
           name: Reaper-runtime-wheel
@@ -425,7 +450,11 @@ jobs:
           draft: true
           generate_release_notes: true
           files: |
-            release-assets/Reaper-Studio-windows-x64.zip
+            release-assets/windows/*.zip
+            release-assets/windows/*.exe
+            release-assets/linux/*.zip
+            release-assets/macos-x64/*.zip
+            release-assets/macos-arm64/*.zip
             release-assets/runtime/*.whl
             release-assets/SBOM.cdx.json
             release-assets/RELEASE-MANIFEST.json
