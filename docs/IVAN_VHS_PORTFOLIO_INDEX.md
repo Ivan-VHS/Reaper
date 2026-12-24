@@ -13,7 +13,7 @@
 | [DAK](https://github.com/Ivan-VHS/DAK) | Experimental x86_64 operating-system foundation, native platform contracts, host desktop and mobile shell. Kernel, host desktop and browser/PWA surfaces are distinct layers. | [README](https://github.com/Ivan-VHS/DAK#readme) · [Architecture](https://github.com/Ivan-VHS/DAK/blob/main/ARCHITECTURE.md) |
 | [Reaper](https://github.com/Ivan-VHS/Reaper) | Flow-first programming language, semantic front end, Python reference runtime, Studio and a partial native C17 toolchain. | [README](https://github.com/Ivan-VHS/Reaper#readme) · [Language guide](https://github.com/Ivan-VHS/Reaper/blob/main/LANGUAGE.md) |
 | [Pytyliki](https://github.com/Ivan-VHS/Pytyliki) | C11 processor and hardware diagnostics, bounded measurements, evidence reports and Workbench. The Pytyliki Core frontend is a bootstrap parser/type checker, not a completed native compiler/runtime. | [README](https://github.com/Ivan-VHS/Pytyliki#readme) · [Features](https://github.com/Ivan-VHS/Pytyliki/blob/main/docs/FEATURES.md) |
-| [OPlague](https://github.com/Ivan-VHS/OPlague) | Windows device inventory, driver-package inspection, evidence and controlled lifecycle workflows. Inspection is non-mutating; system-changing actions are approval-gated and host-dependent. | [README](https://github.com/Ivan-VHS/OPlague#readme) · [Makefile](https://github.com/Ivan-VHS/OPlague/blob/main/Makefile) |
+| [OPlague](https://github.com/Ivan-VHS/OPlague) | Read-only Windows device inventory, driver-package inspection, signature and compatibility evidence, and non-mutating review plans. It does not change devices or drivers. | [README](https://github.com/Ivan-VHS/OPlague#readme) · [Makefile](https://github.com/Ivan-VHS/OPlague/blob/main/Makefile) |
 | [VentuSample](https://github.com/Ivan-VHS/VentuSample) | C11/C++20 audio generation, sample processing, offline rendering and an optional Qt workstation. DAW, playback and plug-in capabilities have explicit version and UI boundaries. | [README](https://github.com/Ivan-VHS/VentuSample#readme) · [Features](https://github.com/Ivan-VHS/VentuSample/blob/main/docs/FEATURES.md) |
 | [Kaskad](https://github.com/Ivan-VHS/Kaskad) | Mathematical research corpus and exact Python reference implementation of the finite K3 positional system (radix 1000), with separate native research utilities. | [README](https://github.com/Ivan-VHS/Kaskad#readme) · [Research docs](https://github.com/Ivan-VHS/Kaskad/tree/main/docs) |
 | [Ynifed](https://github.com/Ivan-VHS/Ynifed) | Engineering decision archive, bounded YNI federation language, Ynifed Data Language alpha and contract/proof compiler prototype. These components have separate execution boundaries. | [README](https://github.com/Ivan-VHS/Ynifed#readme) · [Architecture](https://github.com/Ivan-VHS/Ynifed/blob/main/ARCHITECTURE.md) |
@@ -44,7 +44,7 @@ For the exact supported targets and optional dependencies, follow the repository
 
 - **Reaper is the language/toolchain project.** Other repositories may carry Reaper integration contracts or examples, but their own native components retain their declared implementation language and ownership.
 - **DAK is the operating-system project.** Kernel foundation, native contracts, host desktop, browser shell and mobile PWA are separate execution surfaces. A host application or static preview is not evidence of kernel functionality.
-- **Pytyliki and OPlague cover different hardware concerns.** Pytyliki focuses on processor/system diagnostics and bounded measurement; OPlague focuses on device and driver inventory with a separately controlled Windows lifecycle path.
+- **Pytyliki and OPlague cover different hardware concerns.** Pytyliki focuses on processor/system diagnostics and bounded measurement; OPlague focuses on read-only device and driver inventory, package inspection and evidence.
 - **VentuSample owns audio production functionality.** Audio generation, rendering, device playback and optional plug-in hosting must be documented according to their own verified targets.
 - **Kaskad, Ynifed and MEMENTO own distinct data models.** Mathematical claims, engineering decisions and task/context state must not be conflated or presented as one storage/runtime layer.
 - **SAM owns merge policy and orchestration.** It may request GitHub auto-merge, but repository protection and GitHub remain the final enforcement layer.
@@ -59,6 +59,10 @@ For the exact supported targets and optional dependencies, follow the repository
 5. Distinguish implemented and tested behavior from partial implementations, prototypes, examples, research, proposals and roadmap items.
 6. Never claim that a release, CI job, platform or hardware path is verified unless the corresponding artifact or successful run is available.
 7. Use the canonical names **DAK** for the operating-system project and **Reaper** for the programming language.
+
+## Open implementation threads
+
+A dated [portfolio inventory of open, potentially unimplemented GitHub threads](PORTFOLIO_UNIMPLEMENTED_THREADS_2026-12-24.md) records 52 open Issues across eight repositories, excludes the Potreby fighting game, and notes known PR overlaps and stale findings. Treat it as a snapshot; issue acceptance criteria and current checks remain authoritative.
 
 ## Component README catalog
 
