@@ -194,6 +194,17 @@ class LexerTests(unittest.TestCase):
         with self.assertRaisesRegex(LexError, "identifier after"):
             tokenize("::#")
 
+    def test_domain_tags_do_not_shadow_compact_pipelines(self) -> None:
+        tokens = tokenize("value::bus")[:-1]
+        self.assertEqual(
+            [(token.kind, token.value) for token in tokens],
+            [("IDENT", "value"), ("::", "::"), ("IDENT", "bus")],
+        )
+
+    def test_legacy_pipe_spelling_is_rejected_not_split(self) -> None:
+        with self.assertRaisesRegex(LexError, r"\|>"):
+            tokenize("value |> map(double)")
+
 
 class ParserTests(unittest.TestCase):
     def test_reserved_2027_forms_fail_as_single_tokens(self) -> None:
