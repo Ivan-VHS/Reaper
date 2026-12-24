@@ -30,7 +30,7 @@ contexts:
       scope: entity.name.function.call.reaper
     - match: '::'
       scope: keyword.operator.pipeline.reaper
-    - match: '(?::=|==|!=|<=|>=|//|\*\*|\+\+|\.\.|->|\|>|[+*/%<>=!-])'
+    - match: '(?::=|==|!=|<=|>=|//|\*\*|\+\+|\.\.|->|[+*/%<>=!-])'
       scope: keyword.operator.reaper
     - match: '[(){}\[\],;.]'
       scope: punctuation.separator.reaper

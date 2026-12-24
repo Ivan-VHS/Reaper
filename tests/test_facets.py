@@ -110,7 +110,7 @@ class ForeignAndPolyglotFacetTests(unittest.TestCase):
         self.assertEqual(python["semantic_contract"], "isolated-frontend-adapter")
 
         pipeline = execute_facet(
-            "[1, 2, 3] |> map(lambda value: value * 2) |> sum",
+            "[1, 2, 3] :: map(lambda value: value * 2) :: sum",
             "pipeline",
             filename="sample.pipe",
         )

@@ -17,18 +17,18 @@ class MixedSourceProfileTests(unittest.TestCase):
         Interpreter(output=output.append).run(source, "mixed.rpr")
         return output
 
-    def test_indented_bare_flow_step_executes(self) -> None:
+    def test_indented_canonical_flow_step_executes(self) -> None:
         source = """@use mode=flow locale=ru
 make итог := [1, 2, 3]
-    -> sum
+    :: sum
 emit итог
 """
         self.assertEqual(self.capture(source), ["6"])
 
-    def test_inline_arrow_and_gutter_pipe_are_flow_aliases(self) -> None:
+    def test_inline_and_indented_canonical_operator_execute(self) -> None:
         source = """@mode flow
-emit [1, 2, 3] |> sum()
-emit [4, 5] -> sum()
+emit [1, 2, 3] :: sum()
+emit [4, 5] :: sum()
 """
         self.assertEqual(self.capture(source), ["6", "9"])
 
@@ -37,8 +37,8 @@ emit [4, 5] -> sum()
             "@mode flow\n"
             "craft double(value) { yield value * 2 }\n"
             "make total := [1, 2, 3]\n"
-            "  -> map(double)\n"
-            "  |> sum\n"
+            "  :: map(double)\n"
+            "  :: sum\n"
             "emit total"
         )
         outputs = {}
@@ -52,7 +52,7 @@ emit [4, 5] -> sum()
     def test_bare_flow_step_is_checked_as_an_injected_argument(self) -> None:
         result = check_source("""@use mode=flow locale=en
 make total := [1, 2, 3]
-  -> sum
+  :: sum
 """)
         self.assertTrue(result.ok, result.as_dict())
 
@@ -67,12 +67,12 @@ make total := [1, 2, 3]
     def test_multiple_modes_and_locales_can_coexist_in_one_file(self) -> None:
         source = """@use mode=flow locale=ru
 make первое := [1, 2]
-  -> sum
+  :: sum
 @use mode=classic locale=uk
 нехай друге := sum([3, 4])
 @use mode=flow locale=most
 make третье := [5, 6]
-  -> sum
+  :: sum
 вывести первое
 @use locale=uk
 вивести друге
@@ -90,7 +90,7 @@ emit третье
         source = """@mode flow
 @locale uk
 вивести [2, 3]
-  |> sum
+  :: sum
 """
         self.assertEqual(self.capture(source), ["5"])
 
@@ -120,17 +120,17 @@ emit третье
         )
 
     def test_span_is_half_open_and_uses_original_source_offsets(self) -> None:
-        source = "@use mode=flow locale=ru\nmake xs := [1, 2]\n  |> sum\n"
+        source = "@use mode=flow locale=ru\nmake xs := [1, 2]\n  :: sum\n"
         token = next(item for item in tokenize(source, "span.rpr") if item.kind == "PIPE")
         span = span_for_token(token, "span.rpr")
-        expected = source.index("|>")
+        expected = source.index("::")
         self.assertEqual(
             (span.file, span.line, span.col, span.start, span.end),
             ("span.rpr", 3, 3, expected, expected + 2),
         )
 
     def test_ast_expression_span_covers_the_full_flow_expression(self) -> None:
-        source = "@use mode=flow locale=ru\nmake xs := [1, 2]\n  |> sum\n"
+        source = "@use mode=flow locale=ru\nmake xs := [1, 2]\n  :: sum\n"
         tree = parse(source, "ast-span.rpr")
         statement = tree.children[0]
         span = span_for_node(statement, "ast-span.rpr")
@@ -146,14 +146,14 @@ emit третье
         )
 
     def test_canonical_ir_keeps_span_mode_and_locale(self) -> None:
-        source = "@use mode=flow locale=ru\nmake xs := [1, 2]\n  -> sum\n"
+        source = "@use mode=flow locale=ru\nmake xs := [1, 2]\n  :: sum\n"
         module = lower(parse(source, "ir-span.rpr"), "ir-span.rpr")
         instruction = next(item for item in module.code if item.op == "PIPE_CALL")
         self.assertEqual(instruction.syntax_mode, "flow")
         self.assertEqual(instruction.locale, "ru")
         self.assertIsNotNone(instruction.span)
         self.assertEqual(instruction.span.file, "ir-span.rpr")
-        self.assertEqual(source[instruction.span.start:instruction.span.end], "[1, 2]\n  -> sum")
+        self.assertEqual(source[instruction.span.start:instruction.span.end], "[1, 2]\n  :: sum")
 
     def test_semantic_diagnostic_uses_active_locale_and_has_a_span(self) -> None:
         russian_source = '@locale ru\nmake invalid := "x" * 2'

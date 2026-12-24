@@ -52,7 +52,7 @@ class _Budget:
 SPECS = (
     SyntaxSpec("reaper", "structured / flow-first", "Native Reaper syntax and runtime.", "native", (".rpr", ".most")),
     SyntaxSpec("python", "imperative / dynamic", "A safe, documented Python-like subset; not CPython.", "implemented_subset", (".py",)),
-    SyntaxSpec("pipeline", "functional / dataflow", "Left-to-right |> and -> data transformation chains.", "implemented_subset", (".pipe", ".ppl")),
+    SyntaxSpec("pipeline", "functional / dataflow", "Left-to-right :: data transformation chains.", "implemented_subset", (".pipe", ".ppl")),
     SyntaxSpec("lisp", "homoiconic / functional", "Small S-expression language with lexical closures and list primitives.", "implemented_subset", (".lisp", ".lsp", ".scm")),
     SyntaxSpec("forth", "concatenative / stack", "Bounded Forth-style data and return stacks with colon definitions.", "implemented_subset", (".forth", ".fs")),
     SyntaxSpec("brainfuck", "minimal / tape machine", "Eight-command Brainfuck with validated loops and bounded tape.", "implemented", (".bf", ".b")),
@@ -517,7 +517,12 @@ def _split_pipeline(source: str) -> list[str]:
         elif char in ")]}":
             depth -= 1
             if depth < 0: raise MultiSyntaxError("unbalanced delimiter in pipeline")
-        elif depth == 0 and source[index:index + 2] in {"|>", "->"}:
+        elif depth == 0 and source[index:index + 2] in {"::", "|>", "->"}:
+            separator = source[index:index + 2]
+            if separator != "::":
+                raise MultiSyntaxError(
+                    f"unsupported pipeline separator {separator!r}; use '::'"
+                )
             stages.append(source[start:index].strip())
             start = index + 2
             index += 1
