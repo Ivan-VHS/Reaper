@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import json
 import re
 import time
 from datetime import datetime
@@ -285,6 +286,7 @@ class Interpreter:
         max_capsule_snapshots: int = 16,
         override_authority: OverrideAuthority | None = None,
         pipeline_observer: Callable[[str, str, Any, Any, Any, tuple[str, ...]], None] | None = None,
+        program_arguments: list[str] | None = None,
     ) -> None:
         if (
             max_steps < 1
@@ -295,6 +297,9 @@ class Interpreter:
             or max_capsule_snapshots < 2
         ):
             raise ValueError("execution and capsule limits must be positive and within their minimum bounds")
+        if program_arguments is not None and (not isinstance(program_arguments, list) or any(not isinstance(item, str) for item in program_arguments)):
+            raise TypeError("program_arguments must be a list of text values")
+        self.program_arguments = list(program_arguments or [])
         self.output = output
         self.max_steps = max_steps
         self.max_call_depth = max_call_depth
@@ -1886,6 +1891,40 @@ class Interpreter:
         register("contains", self._contains, 2, 2)
         register("starts_with", self._starts_with, 2, 2)
         register("ends_with", self._ends_with, 2, 2)
+        def json_encode(value: Any) -> str:
+            try:
+                encoded = json.dumps(
+                    value, ensure_ascii=False, sort_keys=True,
+                    separators=(",", ":"), allow_nan=False,
+                )
+            except (TypeError, ValueError, OverflowError) as error:
+                raise ValueError(f"value cannot be encoded as finite JSON: {error}") from error
+            if len(encoded) > self.max_text_length:
+                raise ValueError("encoded JSON exceeds the configured text limit")
+            return encoded
+
+        def json_decode(value: Any) -> Any:
+            if not isinstance(value, str):
+                raise TypeError("json_decode expects text")
+            if len(value) > self.max_text_length:
+                raise ValueError("JSON text exceeds the configured text limit")
+            def unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+                result: dict[str, Any] = {}
+                for key, item in pairs:
+                    if key in result:
+                        raise ValueError(f"duplicate JSON key: {key}")
+                    result[key] = item
+                return result
+            def reject_constant(name: str) -> Any:
+                raise ValueError(f"non-finite JSON number is not permitted: {name}")
+            try:
+                return json.loads(value, object_pairs_hook=unique_object, parse_constant=reject_constant)
+            except json.JSONDecodeError as error:
+                raise ValueError(f"invalid JSON text: {error}") from error
+
+        register("program_args", lambda: list(self.program_arguments), 0, 0)
+        register("json_encode", json_encode, 1, 1)
+        register("json_decode", json_decode, 1, 1)
         register("say", lambda *values: self.output(" ".join(self._display(v) for v in values)), 1, None)
         register("ask", lambda prompt: input(self._display(prompt)), 1, 1)
         register("assert", self._assert, 1, 2)
