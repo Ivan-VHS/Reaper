@@ -16,6 +16,7 @@ from reaper.errors import ParseError
 from reaper.typecheck import check_source
 from reaper.runtime import Interpreter
 from reaper.syntax_profiles import (
+    KA_KEYWORD_ALIASES,
     MOST_UK_KEYWORD_ALIASES,
     SyntaxProfile,
     SyntaxProfileError,
@@ -109,8 +110,8 @@ class SyntaxProfileTests(unittest.TestCase):
         source = (
             "нехай стан := істина\n"
             "вибір стан {\n"
-            "    випадок істина { вивести \"так\" }\n"
-            "    випадок хиба { вивести \"ні\" }\n"
+            "    case істина { вивести \"так\" }\n"
+            "    case хиба { вивести \"ні\" }\n"
             "}\n"
         )
         with tempfile.TemporaryDirectory() as directory:
@@ -159,10 +160,12 @@ class SyntaxProfileTests(unittest.TestCase):
     def test_ka_alias_registry_matches_the_reference_frontend(self) -> None:
         registry_path = Path(__file__).resolve().parents[1] / "language" / "ka_keyword_aliases.json"
         registry = json.loads(registry_path.read_text(encoding="utf-8"))
-        self.assertEqual(registry["profile_id"], "ka")
-        self.assertEqual(registry["default_locale"], "uk")
-        self.assertEqual(registry["aliases"], MOST_UK_KEYWORD_ALIASES)
-        self.assertEqual(len(registry["aliases"]), 25)
+        self.assertEqual(registry["schema"], "ka-keyword-aliases/v1")
+        aliases = {item["source"]: item["canonical"] for item in registry["aliases"]}
+        self.assertEqual(aliases, KA_KEYWORD_ALIASES)
+        self.assertEqual(len(aliases), 102)
+        self.assertEqual(sum(item["support"] == "runtime" for item in registry["aliases"]), 39)
+        self.assertEqual(sum(item["support"] == "lexical_reserved" for item in registry["aliases"]), 63)
     def test_ka_vscode_language_registration_matches_profile(self) -> None:
         root = Path(__file__).resolve().parents[1]
         package = json.loads((root / "editors" / "vscode" / "package.json").read_text(encoding="utf-8"))
