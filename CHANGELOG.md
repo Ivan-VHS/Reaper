@@ -4,6 +4,11 @@ Notable changes to Reaper are recorded here. This file records delivered behavio
 
 ## [Unreleased]
 
+### Added
+- Reaper-native release lifecycle policy with Alpha/Beta/RC/GA/LTS admission gates, SemVer validation, deprecation cadence, local crash-intake rules and LTS backport evidence.
+- Release lifecycle specification, source grammar, migration policy and evidence-based known-issues ledger.
+- Deterministic IVHS release-manifest timestamps from SOURCE_DATE_EPOCH and regression tests for repeatable manifests.
+
 - Added the local knowledge graph, project-specific learning paths, glossary and offline knowledge CLI; the repository-completeness workflow now validates these contracts.
 
 ### Added
