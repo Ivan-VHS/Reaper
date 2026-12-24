@@ -83,6 +83,20 @@ def package(args: argparse.Namespace) -> None:
     print(f"IVHS_SHA256={sha256(archive)}")
 
 
+def source_date_time() -> datetime:
+    raw_epoch = os.environ.get("SOURCE_DATE_EPOCH", "0")
+    try:
+        epoch = int(raw_epoch)
+    except ValueError as exc:
+        raise SystemExit("SOURCE_DATE_EPOCH must be a non-negative integer.") from exc
+    if epoch < 0:
+        raise SystemExit("SOURCE_DATE_EPOCH must be a non-negative integer.")
+    try:
+        return datetime.fromtimestamp(epoch, timezone.utc).replace(microsecond=0)
+    except (OverflowError, OSError, ValueError) as exc:
+        raise SystemExit("SOURCE_DATE_EPOCH is outside the supported timestamp range.") from exc
+
+
 def finalize(args: argparse.Namespace) -> None:
     directory = Path(args.asset_dir).resolve()
     archives = sorted(directory.glob("ivhs-*.zip"))
@@ -115,11 +129,11 @@ def finalize(args: argparse.Namespace) -> None:
         "repository": args.repository,
         "version": args.version,
         "source_commit": args.commit,
-        "created_at_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+        "created_at_utc": source_date_time().isoformat(),
         "artifacts": entries,
     }
     (directory / "IVHS-RELEASE-MANIFEST.json").write_text(
-        json.dumps(release_manifest, indent=2) + "\n", encoding="utf-8"
+        json.dumps(release_manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
     (directory / "SHA256SUMS.txt").write_text("\n".join(checksums) + "\n", encoding="ascii")
     print(f"IVHS_RELEASE_ARTIFACTS={len(entries)}")
