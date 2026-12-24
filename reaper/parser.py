@@ -738,7 +738,7 @@ class Parser:
                 and left.kind == "binary"
                 and left.value in {"..<", "..="}
             ):
-                raise self._error(self._peek(), "range operators are non-associative; add parentheses")
+                raise self._error(self._peek(), "range operators cannot be chained; bind the intermediate range")
             if operator == "->" and not self.flow_arrows:
                 raise self._error(self._peek(), "flow arrow requires the 'flow-first' syntax profile")
             precedence_table = (
