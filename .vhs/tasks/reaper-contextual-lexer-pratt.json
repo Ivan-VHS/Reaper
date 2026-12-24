@@ -1,0 +1,14 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-contextual-lexer-pratt",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "reaper",
+    "c",
+    "python"
+  ],
+  "rationale": "Align the Reaper reference, bootstrap and C17 lexers on operator prefix handling while preserving canonical grammar and ZDMO semantics."
+}
