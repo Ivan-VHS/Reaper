@@ -7,6 +7,7 @@ from reaper.lexer import tokenize
 from reaper.parser import parse
 from reaper.operator_registry import OPERATOR_COUNT, operator_catalog, glyph_for_id, operator_by_glyph
 from reaper.diagnostic_catalog import diagnose_exception
+from reaper.typecheck import check_source
 
 
 class LexerTests(unittest.TestCase):
@@ -437,6 +438,43 @@ class RuntimeTests(unittest.TestCase):
             parse(
                 'attempt { bug("x") } recover unknown_kind failure { emit "never" }'
             )
+
+    def test_match_patterns_and_guards_execute_in_both_engines(self) -> None:
+        source = """
+        match true {
+            case true if false { emit "wrong" }
+            case true { emit "selected" }
+            case false { emit "false" }
+        }
+        """
+        for engine in ("treewalk", "vm"):
+            output: list[str] = []
+            Interpreter(output=output.append).run(source, engine=engine)
+            self.assertEqual(output, ["selected"], engine)
+
+    def test_match_guard_does_not_satisfy_boolean_exhaustiveness(self) -> None:
+        source = """
+        match true {
+            case true if false { emit "guarded" }
+        }
+        """
+        checked = check_source(source, "match-exhaustiveness.rpr")
+        self.assertFalse(checked.ok)
+        self.assertIn(
+            "match is not exhaustive",
+            [item.message for item in checked.diagnostics],
+        )
+
+    def test_typechecker_visits_every_recover_clause_in_its_own_scope(self) -> None:
+        source = """
+        attempt { emit "body" }
+        recover bug bug_failure { emit bug_failure }
+        recover glitch failure { emit failure }
+        recover catch_all { emit catch_all }
+        finally {}
+        """
+        checked = check_source(source, "typed-recovery.rpr")
+        self.assertTrue(checked.ok, checked.diagnostics)
 
     def test_typed_recovery_matches_only_its_failure_kind_in_both_engines(self) -> None:
         source = """
