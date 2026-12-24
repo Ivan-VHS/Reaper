@@ -807,7 +807,7 @@ class RuntimeTests(unittest.TestCase):
 
     def test_russian_iteration_and_mutation_aliases(self) -> None:
         source = """
-        изменяемая сумма := 0
+        переменная сумма := 0
         для значение среди [1, 2, 3, 4] {
             изменить сумма := сумма + значение
         }
