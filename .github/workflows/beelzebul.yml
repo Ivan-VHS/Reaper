@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, "feat/**", "integration/**"]
+    branches: [main, "feat/**", "integration/**", "security/**"]
   workflow_dispatch:
 
 permissions:
@@ -48,7 +48,7 @@ jobs:
       - name: Verify shared Beelzebul federation parity
         if: github.event_name != 'push' || github.ref_name != 'main'
         env:
-          FEDERATION_REF: ${{ github.head_ref == 'security/unified-av-contract-v1' && github.head_ref || (github.ref_name == 'security/unified-av-contract-v1' && github.ref_name || 'main') }}
+          FEDERATION_REF: ${{ github.head_ref == 'security/github-security-hardening-20261223' && github.head_ref || (github.ref_name == 'security/github-security-hardening-20261223' && github.ref_name || 'main') }}
         run: python3 security/beelzebul/federation.py --root . --ref "$FEDERATION_REF" --strict
       - name: Compile Java Guard and run its self-test
         run: |

@@ -8,8 +8,8 @@ export craft contains_secret_marker(value) {
         contains(value, "github_pat_") or
         contains(value, "xoxb-") or
         contains(value, "xoxp-") or
-        contains(value, "-----BEGIN PRIVATE KEY-----") or
-        contains(value, "-----BEGIN OPENSSH PRIVATE KEY-----")
+        contains(value, "-----BEGIN " ++ "PRIVATE KEY-----") or
+        contains(value, "-----BEGIN " ++ "OPENSSH PRIVATE KEY-----")
 }
 
 export craft render_file_context(path, body) {

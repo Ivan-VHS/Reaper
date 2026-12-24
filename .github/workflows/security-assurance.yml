@@ -18,7 +18,7 @@ permissions:
 jobs:
   osv_pr:
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
-    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@v2.7.1
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@v2.8.0
     permissions:
       actions: read
       contents: read
@@ -26,7 +26,7 @@ jobs:
 
   osv_full:
     if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
-    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@v2.7.1
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@v2.8.0
     with:
       scan-args: |-
         --recursive
@@ -49,28 +49,28 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: Ivan-VHS/Pytyliki
-          ref: ${{ (github.event_name == 'pull_request' && github.head_ref == 'feat/mental-wellbeing-code-safety-v1') && 'feat/mental-wellbeing-code-safety-v1' || (github.event_name != 'pull_request' && github.ref_name == 'feat/mental-wellbeing-code-safety-v1') && 'feat/mental-wellbeing-code-safety-v1' || 'main' }}
+          ref: ${{ (github.event_name == 'pull_request' && github.head_ref == 'security/github-security-hardening-20261223') && 'security/github-security-hardening-20261223' || (github.event_name != 'pull_request' && github.ref_name == 'security/github-security-hardening-20261223') && 'security/github-security-hardening-20261223' || (github.event_name == 'pull_request' && github.head_ref == 'feat/mental-wellbeing-code-safety-v1') && 'feat/mental-wellbeing-code-safety-v1' || (github.event_name != 'pull_request' && github.ref_name == 'feat/mental-wellbeing-code-safety-v1') && 'feat/mental-wellbeing-code-safety-v1' || 'main' }}
           path: .federation/Pytyliki
 
       - name: Check out Reaper for federation audit
         uses: actions/checkout@v7
         with:
           repository: Ivan-VHS/Reaper
-          ref: ${{ (github.event_name == 'pull_request' && github.head_ref == 'feat/mental-wellbeing-code-safety-v1') && 'feat/mental-wellbeing-code-safety-v1' || (github.event_name != 'pull_request' && github.ref_name == 'feat/mental-wellbeing-code-safety-v1') && 'feat/mental-wellbeing-code-safety-v1' || 'main' }}
+          ref: ${{ (github.event_name == 'pull_request' && github.head_ref == 'security/github-security-hardening-20261223') && 'security/github-security-hardening-20261223' || (github.event_name != 'pull_request' && github.ref_name == 'security/github-security-hardening-20261223') && 'security/github-security-hardening-20261223' || (github.event_name == 'pull_request' && github.head_ref == 'feat/mental-wellbeing-code-safety-v1') && 'feat/mental-wellbeing-code-safety-v1' || (github.event_name != 'pull_request' && github.ref_name == 'feat/mental-wellbeing-code-safety-v1') && 'feat/mental-wellbeing-code-safety-v1' || 'main' }}
           path: .federation/Reaper
 
       - name: Check out OPlague for federation audit
         uses: actions/checkout@v7
         with:
           repository: Ivan-VHS/OPlague
-          ref: ${{ (github.event_name == 'pull_request' && github.head_ref == 'feat/mental-wellbeing-code-safety-v1') && 'feat/mental-wellbeing-code-safety-v1' || (github.event_name != 'pull_request' && github.ref_name == 'feat/mental-wellbeing-code-safety-v1') && 'feat/mental-wellbeing-code-safety-v1' || 'main' }}
+          ref: ${{ (github.event_name == 'pull_request' && github.head_ref == 'security/github-security-hardening-20261223') && 'security/github-security-hardening-20261223' || (github.event_name != 'pull_request' && github.ref_name == 'security/github-security-hardening-20261223') && 'security/github-security-hardening-20261223' || (github.event_name == 'pull_request' && github.head_ref == 'feat/mental-wellbeing-code-safety-v1') && 'feat/mental-wellbeing-code-safety-v1' || (github.event_name != 'pull_request' && github.ref_name == 'feat/mental-wellbeing-code-safety-v1') && 'feat/mental-wellbeing-code-safety-v1' || 'main' }}
           path: .federation/OPlague
 
       - name: Check out VentuSample for federation audit
         uses: actions/checkout@v7
         with:
           repository: Ivan-VHS/VentuSample
-          ref: ${{ (github.event_name == 'pull_request' && github.head_ref == 'feat/mental-wellbeing-code-safety-v1') && 'feat/mental-wellbeing-code-safety-v1' || (github.event_name != 'pull_request' && github.ref_name == 'feat/mental-wellbeing-code-safety-v1') && 'feat/mental-wellbeing-code-safety-v1' || 'main' }}
+          ref: ${{ (github.event_name == 'pull_request' && github.head_ref == 'security/github-security-hardening-20261223') && 'security/github-security-hardening-20261223' || (github.event_name != 'pull_request' && github.ref_name == 'security/github-security-hardening-20261223') && 'security/github-security-hardening-20261223' || (github.event_name == 'pull_request' && github.head_ref == 'feat/mental-wellbeing-code-safety-v1') && 'feat/mental-wellbeing-code-safety-v1' || (github.event_name != 'pull_request' && github.ref_name == 'feat/mental-wellbeing-code-safety-v1') && 'feat/mental-wellbeing-code-safety-v1' || 'main' }}
           path: .federation/VentuSample
 
       - name: Set up Python
@@ -157,7 +157,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: security-assurance-${{ github.event.repository.name }}-${{ github.run_id }}
+          name: security-assurance-${{ github.repository_owner }}-${{ github.event.repository.name }}-${{ github.run_id }}
           path: |
             security-audit-report.json
             dependency-audit-report.json
