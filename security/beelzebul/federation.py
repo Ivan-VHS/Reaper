@@ -14,6 +14,13 @@ PEERS = ("Pytyliki", "Reaper", "OPlague", "VentuSample")
 
 # Only canonical policy, schema and scanner implementation are shared byte-for-byte.
 # The regression tests and this repository-local parity adapter may evolve independently.
+INTEGRATION_REFS = {
+    "Pytyliki": "fix/ci-policy-workflow-source-alignment-20261223",
+    "Reaper": "fix/security-orchestration-regressions-20261224",
+    "OPlague": "fix/security-orchestration-regressions-20261224",
+    "VentuSample": "fix/security-orchestration-regressions-20261224",
+}
+
 FILES = (
     ".beelzebul/policy.v1.json",
     ".beelzebul/exceptions.v1.json",
@@ -34,7 +41,8 @@ def digest(data: bytes) -> str:
 
 
 def fetch(repo: str, ref: str, path: str) -> bytes:
-    url = f"https://raw.githubusercontent.com/{OWNER}/{repo}/{ref}/{path}"
+    selected_ref = INTEGRATION_REFS.get(repo, ref) if ref == "integration" else ref
+    url = f"https://raw.githubusercontent.com/{OWNER}/{repo}/{selected_ref}/{path}"
     request = urllib.request.Request(
         url,
         headers={"User-Agent": "Beelzebul-Federation-Audit/1.1"},
