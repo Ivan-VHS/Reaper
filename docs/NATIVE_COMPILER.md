@@ -9,9 +9,24 @@ reaper compile examples/native_target_runtime_smoke.rpr --emit-c build/program.c
 reaper compile examples/native_target_runtime_smoke.rpr --native build/program
 ~~~
 
-This command invokes selfhost/compiler.rpr in the Reaper reference runtime. The host-side Python module only parses command-line options, runs the source compiler with bounded runtime limits, and publishes completed artifacts atomically. Reaper retains source analysis, Typed AST, CFG/IR verification, optimization and C17 emission. Generated C17 imports include/reaper/compiler_runtime.h and links src/compiler_runtime.c for checked i64 arithmetic and floor division/remainder.
+This command invokes selfhost/compiler.rpr in the Reaper reference runtime. The host-side Python module only parses command-line options, runs the source compiler with bounded runtime limits, and publishes completed artifacts atomically. Reaper retains source analysis, Typed AST, CFG/IR verification, optimization and C17 emission. Generated C17 imports include/reaper/compiler_runtime.h and links src/compiler_runtime.c for checked i64 arithmetic, floor division/remainder, and bounded i64-to-text formatting.
 
 This is a working host-executable route for the compiler.rpr scalar/control-flow subset. It is not the DABI64 LIR compiler path below, does not emit DAK ELF objects, and does not establish whole-language parity or a self-hosted bootstrap. Unsupported source forms fail with the compiler's structured diagnostic instead of silently falling back to another backend.
+## Native text conversion slice
+
+The checked C17 AOT backend now executes the canonical `examples/hello.rpr`
+program. Its hosted text subset supports `text(i64)`, `text(bool)`, and
+identity conversion for an existing string. Integer formatting goes through
+the bounded C17 runtime helper `rpr_format_i64`; generated executables link
+`src/compiler_runtime.c` and include `include/reaper/compiler_runtime.h`.
+The native parity suite compares the hello program's ordered output with both
+the reference runtime and bytecode VM.
+
+This is a deliberately narrow qualification, not general `Display` support:
+other value types and the remaining six backend-parity scenarios continue to
+fail closed with source-located diagnostics until their own runtime contracts
+and tests are implemented.
+
 ## Implemented source path
 
 The C17 compiler now has a connected whole-program path for a deliberately bounded scalar subset:

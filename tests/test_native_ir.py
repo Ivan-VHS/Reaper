@@ -35,6 +35,28 @@ class NativeTypedIRTests(unittest.TestCase):
         self.assertEqual(len(RUNTIME_CALLS), len(set(RUNTIME_CALLS)))
         self.assertEqual(RUNTIME_CALLS["i64.add"].c_symbol, "rpr_add")
         self.assertEqual(RUNTIME_CALLS["array.release"].argument_ownership, (Ownership.OWNED,))
+        self.assertEqual(RUNTIME_CALLS["string.from_i64"].result, NativeType.STRING)
+        self.assertEqual(
+            RUNTIME_CALLS["string.from_i64"].result_ownership, Ownership.BORROWED
+        )
+
+    def test_text_conversion_result_can_flow_into_string_concat(self) -> None:
+        module = NativeIRModule((
+            NativeIRValue(0, "CONST", NativeType.I64, symbol="42"),
+            NativeIRValue(
+                1, "CALL", NativeType.STRING, (0,), symbol="text",
+                runtime_call="string.from_i64", ownership=Ownership.BORROWED,
+            ),
+            NativeIRValue(
+                2, "CONST", NativeType.STRING, symbol="prefix",
+                ownership=Ownership.BORROWED,
+            ),
+            NativeIRValue(
+                3, "BINARY", NativeType.STRING, (2, 1), symbol="++",
+                runtime_call="string.concat", ownership=Ownership.OWNED,
+            ),
+        ), "text-concat.rpr")
+        verify_native_ir(module)
 
     def test_verifier_accepts_fixed_width_scalar_values(self) -> None:
         for native_type in (

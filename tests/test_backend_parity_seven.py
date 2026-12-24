@@ -3,13 +3,20 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
 
 from reaper import Interpreter
-from reaper.native_compiler import NativeCompileError, compile_source
+from reaper.native_compiler import (
+    NativeCompileError,
+    NativeToolchainError,
+    build_executable,
+    compile_source,
+    find_c_compiler,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -93,6 +100,32 @@ def _run_scenario(name: str, relative_path: str, engine: str) -> dict[str, Any]:
             os.chdir(previous_directory)
 
 
+def _run_native_scenario(
+    name: str,
+    relative_path: str,
+    compiler: str,
+) -> dict[str, Any]:
+    with tempfile.TemporaryDirectory(prefix=f"reaper-native-parity-{name}-") as folder:
+        temporary_root = Path(folder)
+        source_path = _scenario_path(name, relative_path, temporary_root)
+        source = source_path.read_text(encoding="utf-8")
+        executable = temporary_root / ("program.exe" if os.name == "nt" else "program")
+        try:
+            build_executable(
+                source, executable, filename=str(source_path), compiler=compiler
+            )
+            result = subprocess.run(
+                [str(executable)], capture_output=True, text=True, check=False
+            )
+        except Exception as error:
+            return {"status": "error", "output": (), "error": str(error)}
+        return {
+            "status": "ok" if result.returncode == 0 else "error",
+            "output": tuple(result.stdout.splitlines()),
+            "error": result.stderr.strip(),
+        }
+
+
 class SevenScenarioBackendParityTests(unittest.TestCase):
     """Differential tests for Reference Runtime, Bytecode VM and native AOT."""
 
@@ -105,16 +138,30 @@ class SevenScenarioBackendParityTests(unittest.TestCase):
                 self.assertEqual(bytecode["status"], "ok", bytecode.get("error"))
                 self.assertEqual(reference, bytecode)
 
-    def test_native_c17_fails_closed_for_unsupported_scenario_features(self) -> None:
+    def test_native_c17_executes_qualified_scenarios_and_fails_closed_on_rest(self) -> None:
+        try:
+            compiler = find_c_compiler()
+        except NativeToolchainError:
+            self.skipTest("GCC-compatible C compiler is not installed")
+
         for item in PARITY_MANIFEST["scenarios"]:
             name = item["id"]
             relative_path = item["source"]
             with self.subTest(scenario=name):
                 self.assertEqual(item["reference"], "execute")
                 self.assertEqual(item["bytecode"], "execute")
-                self.assertEqual(item["native"], "explicit_diagnostic")
                 source_path = ROOT / relative_path
                 source = source_path.read_text(encoding="utf-8")
+
+                if item["native"] == "execute":
+                    reference = _run_scenario(name, relative_path, "treewalk")
+                    native = _run_native_scenario(name, relative_path, compiler)
+                    self.assertEqual(reference["status"], "ok", reference.get("error"))
+                    self.assertEqual(native["status"], "ok", native.get("error"))
+                    self.assertEqual(native["output"], reference["output"])
+                    continue
+
+                self.assertEqual(item["native"], "explicit_diagnostic")
                 with self.assertRaises(NativeCompileError) as captured:
                     compile_source(source, filename=str(source_path))
                 diagnostic = str(captured.exception)
