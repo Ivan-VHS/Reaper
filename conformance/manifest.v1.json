@@ -1,7 +1,7 @@
 {
   "schema": "reaper.conformance/v1",
   "semantic_core": "reaper.semantic-core/v1",
-  "suite_version": "1.0.0",
+  "suite_version": "1.1.0",
   "description": "Seed corpus with native C17 operand-valued short-circuit, loop-condition and fixed-width conformance; this is not a complete language coverage claim.",
   "cases": [
     {
@@ -271,6 +271,12 @@
       "native": {
         "supported": false,
         "reason": "native compilation is not invoked for invalid source"
+      },
+      "expected_diagnostic": {
+        "stage": "parser",
+        "code": "RPR-E0013",
+        "severity": "error",
+        "requires_source_span": true
       }
     },
     {
@@ -446,5 +452,6 @@
         "reason": "The current scalar native AOT subset does not support imported list-based Reaper game mechanisms; the host dispatch C API has its own native regression test."
       }
     }
-  ]
+  ],
+  "diagnostic_contract": "reaper.diagnostic/v1"
 }
