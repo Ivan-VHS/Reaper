@@ -45,6 +45,13 @@ class CliSubcommandTests(unittest.TestCase):
                 self.assertEqual(main(["run", str(path)]), 0)
             self.assertIn("42", output.getvalue())
 
+    def test_repl_subcommand_starts_and_exits_interactive_prompt(self):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            with unittest.mock.patch("builtins.input", return_value=":quit"):
+                self.assertEqual(main(["repl"]), 0)
+        self.assertIn("Reaper REPL", output.getvalue())
+
     def test_version_subcommand_reports_package_version(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
