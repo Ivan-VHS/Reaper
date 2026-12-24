@@ -40,7 +40,8 @@ static void test_expressive_v2_uses_maximal_munch(void)
     assert(!has(&tokens, "..<", REAPER_TOK_OPERATOR));
     reaper_tokens_free(&tokens);
 
-    assert(reaper_lex_expressive_v2("1 ..< 3 4 ..= 6", &tokens, &error));
+    assert(reaper_lex_expressive_v2("1 .. 2 1 ..< 3 4 ..= 6", &tokens, &error));
+    assert(has(&tokens, "..", REAPER_TOK_OPERATOR));
     assert(has(&tokens, "..<", REAPER_TOK_OPERATOR));
     assert(has(&tokens, "..=", REAPER_TOK_OPERATOR));
     reaper_tokens_free(&tokens);
