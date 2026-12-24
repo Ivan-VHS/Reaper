@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from .errors import ParseError
+from .errors import FAILURE_KINDS, ParseError
 from .morph import MORPH_ROLES
 from .lexer import Token, tokenize
 from .source import SourceBuffer, SourceSpan
@@ -628,14 +628,43 @@ class Parser:
         body = self._block()
         handlers: list[tuple[str | None, str, Node]] = []
         boundary = self.current
+        catch_all_seen = False
 
-        self._skip_newlines()
-        if self._match("RECOVER"):
-            recover_name = self._consume(
-                "IDENT", "expected an error binding after 'recover'"
-            ).value
+        while True:
+            self._skip_newlines()
+            if not self._match("RECOVER"):
+                self.current = boundary
+                break
+
+            recover_token = self._previous()
+            if catch_all_seen:
+                raise self._error(
+                    recover_token, "a catch-all recover clause must be last"
+                )
+
+            selector = self._consume(
+                "IDENT", "expected a failure kind or error binding after 'recover'"
+            )
+            kind: str | None = None
+            if self._match("AS"):
+                kind = selector.value.casefold()
+                recover_name = self._consume(
+                    "IDENT", "expected an error binding after 'as'"
+                )
+            elif self._check("IDENT"):
+                kind = selector.value.casefold()
+                recover_name = self._advance()
+            else:
+                recover_name = selector
+                catch_all_seen = True
+
+            if kind is not None and kind not in FAILURE_KINDS:
+                raise self._error(
+                    selector, f"unknown recover failure kind '{selector.value}'"
+                )
+
             recover_block = self._block()
-            handlers.append((None, recover_name, recover_block))
+            handlers.append((kind, recover_name.value, recover_block))
             boundary = self.current
 
         self._skip_newlines()

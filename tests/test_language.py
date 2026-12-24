@@ -388,6 +388,29 @@ class RuntimeTests(unittest.TestCase):
             Interpreter(output=output.append).run(source, engine=engine)
             self.assertEqual(output, ["true"], engine)
 
+    def test_typed_recovery_accepts_as_binding_form_in_both_engines(self) -> None:
+        source = """
+        attempt {
+            glitch("temporary upstream timeout")
+        } recover glitch as failure {
+            emit error_kind(failure)
+            emit error_code(failure)
+        } finally {
+            emit "cleanup"
+        }
+        """
+        expected = ["glitch", "RPR-G0100", "cleanup"]
+        for engine in ("treewalk", "vm"):
+            output: list[str] = []
+            Interpreter(output=output.append).run(source, engine=engine)
+            self.assertEqual(output, expected, engine)
+
+    def test_typed_recovery_rejects_unknown_failure_kinds(self) -> None:
+        with self.assertRaisesRegex(ParseError, "unknown recover failure kind"):
+            parse(
+                'attempt { bug("x") } recover unknown_kind failure { emit "never" }'
+            )
+
     def test_typed_recovery_matches_only_its_failure_kind_in_both_engines(self) -> None:
         source = """
         attempt {
