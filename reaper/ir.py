@@ -401,7 +401,7 @@ _ALLOWED = {
     "CONST", "LOAD", "DEFINE", "DEFINE_REGISTER", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
     "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
     "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
-    "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "MAZA", "EXPORT", "ATTEMPT", "THROW",
+    "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "MAZA", "EXPORT", "ATTEMPT", "THROW", "EXEC_AST",
 }
 
 
@@ -592,6 +592,14 @@ def verify(module: CanonicalIR) -> None:
                     check_attempt_block(handler_block, f"{label}::<recover:{kind or 'all'}:{name}>")
                 if final_code is not None:
                     check_attempt_block(final_code, f"{label}::<attempt-finally>")
+
+            elif op == "EXEC_AST":
+                if not isinstance(argument, Node) or argument.kind not in {
+                    "match", "let_else", "coalesce_change", "attempt", "throw"
+                }:
+                    raise IRVerificationError(
+                        f"{where}: EXEC_AST requires a supported reference AST statement"
+                    )
 
             elif op == "IMPORT":
                 if not isinstance(argument, tuple) or len(argument) != 2:
