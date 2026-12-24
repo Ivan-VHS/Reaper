@@ -452,6 +452,7 @@ set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_
 
 # Complete-source frontend and target-independent HIR/MIR/LIR pipeline.
 add_library(reaper_native_backend STATIC
+    src/parser_recovery.c
     src/program_parser.c
     src/hir.c
     src/mir.c
@@ -764,6 +765,16 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-parser-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-parser-tests)
  add_test(NAME native-parser COMMAND reaper-parser-tests)
+
+ add_executable(reaper-program-parser-tests tests/test_program_parser.c)
+ target_link_libraries(reaper-program-parser-tests PRIVATE reaper_native_backend)
+ reaper_enable_native_test_assertions(reaper-program-parser-tests)
+ add_test(NAME native-program-parser COMMAND reaper-program-parser-tests)
+
+ add_executable(reaper-parser-recovery-tests tests/test_parser_recovery.c)
+ target_link_libraries(reaper-parser-recovery-tests PRIVATE reaper_native_backend)
+ reaper_enable_native_test_assertions(reaper-parser-recovery-tests)
+ add_test(NAME native-parser-recovery COMMAND reaper-parser-recovery-tests)
 
  add_executable(reaper-frontend-golden-tests tests/golden_runner.c)
  target_link_libraries(reaper-frontend-golden-tests PRIVATE reaper_core)
