@@ -219,7 +219,7 @@ emit text("already text")
             compiler = find_c_compiler()
         except NativeToolchainError:
             self.skipTest("GCC-compatible C compiler is not installed")
-        source = """\\
+        source = """\
 emit contains("ёжик", "ёж")
 emit contains("ёжик", "кот")
 emit starts_with("Київський Reaper", "Київ")
@@ -241,7 +241,7 @@ emit ends_with("Reaper", "reap")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
             result.stdout,
-            "true\\nfalse\\ntrue\\ntrue\\ntrue\\ntrue\\nfalse\\n",
+            "true\nfalse\ntrue\ntrue\ntrue\ntrue\nfalse\n",
         )
 
     def test_native_string_search_rejects_non_text_membership(self) -> None:
