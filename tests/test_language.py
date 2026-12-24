@@ -171,6 +171,27 @@ class LexerTests(unittest.TestCase):
 
 
 class ParserTests(unittest.TestCase):
+    def test_reserved_2027_forms_fail_as_single_tokens(self) -> None:
+        for spelling in (
+            "...", "=>", "|>>", "|=>", "-+", "--", "&&&", "|||",
+            "<<<", ">>>", "::@", "::*", "::?", "::!",
+        ):
+            with self.subTest(spelling=spelling):
+                with self.assertRaisesRegex(ParseError, "reserved operator"):
+                    parse(f"emit {spelling}")
+
+        for spelling in ("::#quote", "::bus"):
+            with self.subTest(spelling=spelling):
+                with self.assertRaisesRegex(ParseError, "directive tag"):
+                    parse(f"emit {spelling}")
+
+        with self.assertRaisesRegex(ParseError, "catalogue operator is reserved"):
+            parse("emit :::")
+
+    def test_ranges_are_non_associative(self) -> None:
+        with self.assertRaisesRegex(ParseError, "range operators are non-associative"):
+            parse("emit 1..2..3")
+
     def test_mood_modifier_combinations_are_validated(self) -> None:
         tree = parse("ultra happy craft ready() { yield true }")
         declaration = tree.children[0]
