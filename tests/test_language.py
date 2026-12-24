@@ -128,15 +128,40 @@ class LexerTests(unittest.TestCase):
             tokenize("value ::::::")
 
     def test_2027_operator_prefixes_use_longest_match(self) -> None:
-        source = (
-            ":: ::: ::#quote ::bus .. ... ..= ..< ?. ?? => "
-            "|>> |=> -+ -- - &&& ||| <<< >>> ::@ ::* ::? ::!"
-        )
-        tokens = tokenize(source)[:-1]
+        source = """left :: right
+:::
+::#quote
+::bus
+..
+...
+..=
+..<
+?.
+??
+=>
+|>>
+|=>
+-+
+--
+-
+&&&
+|||
+<<<
+>>>
+::@
+::*
+::?
+::!"""
+        tokens = [
+            token for token in tokenize(source)[:-1]
+            if token.kind != "NEWLINE"
+        ]
         self.assertEqual(
             [(token.kind, token.value) for token in tokens],
             [
+                ("IDENT", "left"),
                 ("::", "::"),
+                ("IDENT", "right"),
                 ("CATALOG_OPERATOR", ":::"),
                 ("META_TAG", "::#quote"),
                 ("DOMAIN_TAG", "::bus"),
