@@ -42,7 +42,7 @@ It parses each entrypoint and its transitive imports, runs the existing static t
 
 Paths are normalized and project-relative. Entry points and imported project modules must resolve beneath the manifest directory. Imports from the installed Reaper standard library are allowed; arbitrary filesystem imports and traversal outside those roots are rejected. Symlinks are resolved before the boundary check.
 
-The manifest supports per-project limits for entrypoint count, import-closure module count, source bytes per module, total source bytes, and import depth. Unknown fields, unknown effect names, duplicate entrypoints, malformed JSON, missing sources, import cycles and limit violations fail closed.
+The manifest supports per-project limits for entrypoint count, import-closure module count, source bytes per module, total source bytes, and import depth. Module count and aggregate bytes are charged before each newly discovered source file is read, so a rejected graph cannot force an unbounded scan before the limit is reported. Unknown fields, unknown effect names, duplicate entrypoints, malformed JSON, missing sources, import cycles and limit violations fail closed.
 
 ## Effect policy
 
@@ -57,7 +57,7 @@ The JSON report includes the project name, each entrypoint, its transitive modul
 - `REAPER_PROJECT_CHECK_V1:PASS`
 - `REAPER_PROJECT_CHECK_V1:FAIL`
 
-Focused regression tests cover an ordinary import graph, transitive effect denial, entrypoint traversal, duplicate entrypoints, imported path escape, cycles, and total-source budget enforcement.
+Focused regression tests cover an ordinary import graph, transitive effect denial, entrypoint traversal, duplicate entrypoints, imported path escape, cycles, module-count admission during scanning, and total-source budget enforcement.
 
 Run:
 
