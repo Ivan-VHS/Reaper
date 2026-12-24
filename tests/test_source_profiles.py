@@ -59,9 +59,9 @@ make total := [1, 2, 3]
     def test_classic_default_remains_compatible_and_rejects_new_aliases(self) -> None:
         tokens = tokenize("emit [1, 2] :: size()")
         self.assertIn("::", [token.kind for token in tokens])
-        with self.assertRaises(LexError):
-            tokenize("emit [1, 2] |> size()")
-        with self.assertRaises(LexError):
+        with self.assertRaisesRegex(LexError, "use '::' for data flow"):
+            tokenize("@mode flow\nemit [1, 2] |> size()")
+        with self.assertRaisesRegex(LexError, "use '::' for data flow"):
             tokenize("@mode classic\nemit [1, 2] -> size()")
 
     def test_multiple_modes_and_locales_can_coexist_in_one_file(self) -> None:
