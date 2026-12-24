@@ -62,7 +62,10 @@ def _hash_file(path: Path) -> tuple[int, str]:
 
 
 def inventory_tree(root: str | Path, *, exclude: str | Path | None = None) -> list[dict[str, Any]]:
-    base = Path(root).resolve(strict=True)
+    original_root = Path(root)
+    if original_root.is_symlink():
+        raise ReceiptError("installation root must not be a symbolic link")
+    base = original_root.resolve(strict=True)
     if not base.is_dir() or base.is_symlink():
         raise ReceiptError("installation root must be a real directory")
     excluded = Path(exclude).absolute() if exclude is not None else None
@@ -164,6 +167,10 @@ def verify_receipt(root: str | Path, receipt_path: str | Path) -> dict[str, Any]
     claimed_receipt_hash = receipt_core.pop("receipt_sha256", None)
     if hashlib.sha256(_canonical(receipt_core)).hexdigest() != claimed_receipt_hash:
         raise ReceiptError("receipt digest does not match")
+    if receipt.get("file_count") != len(files):
+        raise ReceiptError("receipt file_count does not match its inventory")
+    if receipt.get("total_bytes") != sum(item["size_bytes"] for item in files):
+        raise ReceiptError("receipt total_bytes does not match its inventory")
     actual = inventory_tree(root, exclude=receipt_path)
     expected_by_path = {item["path"]: item for item in files}
     actual_by_path = {item["path"]: item for item in actual}
