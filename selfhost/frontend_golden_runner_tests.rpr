@@ -1,0 +1,74 @@
+# Reaper-native assertions for the frontend golden runner.
+# Importing this module executes the tests under the existing bootstrap host.
+
+import "frontend_golden_cases.rpr" as golden_cases
+import "frontend_golden_runner.rpr" as golden_runner
+
+make cases := golden_cases["frontend_golden_cases"]()
+make report := golden_runner["frontend_golden_run_suite"](cases)
+
+assert(report[0] == "reaper.frontend-golden/v2", "golden report schema mismatch")
+assert(report[1][2] == size(cases), "golden suite total mismatch")
+assert(report[1][1] == 0, "frontend golden suite has failed cases")
+assert(report[1][0] == size(cases), "not every frontend golden case passed")
+
+make arithmetic := report[2][0]
+assert(arithmetic[1] == "pos_arithmetic_precedence", "case ordering must be stable")
+assert(arithmetic[3], "valid arithmetic program must pass")
+assert(arithmetic[5] == 2, "two top-level arithmetic statements must be counted")
+
+make invalid_character := report[2][3]
+assert(invalid_character[3], "invalid character case must match its expectation")
+assert(invalid_character[6][0][0] == "RPR-L001", "invalid character must use the stable lexer code")
+assert(invalid_character[6][0][3] == 1 and invalid_character[6][0][4] == 6, "invalid character span mismatch")
+
+make recovery := report[2][6]
+assert(recovery[3], "line-boundary recovery case must pass")
+assert(recovery[5] == 2, "valid statements after two broken lines must survive")
+assert(size(recovery[6]) == 2, "recovery must preserve both lexer and parser diagnostics")
+assert(recovery[6][0][0] == "RPR-L001", "first recovery diagnostic must be lexical")
+assert(recovery[6][1][0] == "RPR-P001", "second recovery diagnostic must be syntactic")
+assert(recovery[6][0][3] == 2 and recovery[6][0][4] == 6, "recovery diagnostic must retain original source line")
+
+# Exercise the diff itself with deliberately wrong expectations. This protects
+# diag_count, diag_code, diag_span, parse_error and recovered_roots separately.
+make wrong_code_and_span := [
+    "diff_probe_code_span",
+    "negative",
+    "emit @\n",
+    ["RPR-X999"],
+    [[9, 9]],
+    true,
+    0,
+    "whole-source"
+]
+make diff_result := golden_runner["frontend_golden_run_case"](wrong_code_and_span)
+assert(not diff_result[3], "incorrect diagnostic expectations must fail")
+assert(diff_result[7][0][0] == "diag_code", "diagnostic code mismatch was not recorded")
+assert(diff_result[7][1][0] == "diag_span", "diagnostic span mismatch was not recorded")
+
+make wrong_count := [
+    "diff_probe_count",
+    "negative",
+    "emit @\n",
+    [], [], false, 0, "whole-source"
+]
+make count_result := golden_runner["frontend_golden_run_case"](wrong_count)
+assert(not count_result[3], "incorrect diagnostic count must fail")
+assert(count_result[7][0][0] == "diag_count", "diagnostic count mismatch was not recorded")
+assert(count_result[7][1][0] == "parse_error", "parse error mismatch was not recorded")
+
+make wrong_recovery_floor := [
+    "diff_probe_recovery_floor",
+    "recovery",
+    "emit 1\n",
+    [], [], false, 2, "line-boundary"
+]
+make recovery_diff := golden_runner["frontend_golden_run_case"](wrong_recovery_floor)
+assert(not recovery_diff[3], "insufficient recovery roots must fail")
+assert(recovery_diff[7][0][0] == "recovered_roots", "recovered roots mismatch was not recorded")
+
+make text_result := golden_runner["frontend_golden_emit_text"](report)
+assert(text_result[0] == "OK", "text report renderer rejected a valid report")
+
+emit "SELFHOST_FRONTEND_GOLDEN_OK"
