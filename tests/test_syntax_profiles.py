@@ -41,6 +41,8 @@ class SyntaxProfileTests(unittest.TestCase):
         self.assertEqual(resolve_syntax_profile(filename="main.most-uk").default_locale, "uk")
         self.assertEqual(resolve_syntax_profile(filename="main.ka").profile_id, "ka")
         self.assertEqual(resolve_syntax_profile(filename="main.ka").default_locale, "uk")
+        self.assertTrue(resolve_syntax_profile(filename="main.ka").unicode_identifiers)
+        self.assertFalse(resolve_syntax_profile(filename="main.rpr").unicode_identifiers)
 
     def test_explicit_profile_overrides_extension_without_content_guessing(self) -> None:
         profile = resolve_syntax_profile("most-uk", "ordinary.rpr")
@@ -103,6 +105,23 @@ class SyntaxProfileTests(unittest.TestCase):
         self.assertEqual(tokens[1].kind, "IDENT")
         self.assertEqual(tokens[1].value, "сума")
 
+    def test_ka_pattern_matching_aliases_run_in_both_engines(self) -> None:
+        source = (
+            "нехай стан := істина\n"
+            "вибір стан {\n"
+            "    випадок істина { вивести \"так\" }\n"
+            "    випадок хиба { вивести \"ні\" }\n"
+            "}\n"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            entry = Path(directory) / "match.ka"
+            for engine in ("treewalk", "vm"):
+                output: list[str] = []
+                Interpreter(output=output.append).run(source, str(entry), engine=engine)
+                self.assertEqual(output, ["так"], engine)
+        checked = check_source(source, "match.ka")
+        self.assertTrue(checked.ok, [item.message for item in checked.diagnostics])
+
     def test_classic_frontend_can_import_a_russian_most_module(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -143,7 +162,7 @@ class SyntaxProfileTests(unittest.TestCase):
         self.assertEqual(registry["profile_id"], "ka")
         self.assertEqual(registry["default_locale"], "uk")
         self.assertEqual(registry["aliases"], MOST_UK_KEYWORD_ALIASES)
-        self.assertEqual(len(registry["aliases"]), 22)
+        self.assertEqual(len(registry["aliases"]), 25)
     def test_ka_vscode_language_registration_matches_profile(self) -> None:
         root = Path(__file__).resolve().parents[1]
         package = json.loads((root / "editors" / "vscode" / "package.json").read_text(encoding="utf-8"))
