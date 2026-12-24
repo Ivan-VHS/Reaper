@@ -12,9 +12,11 @@ jq -e '
   .merge_method == "squash" and
   (.require_human_approval | type == "boolean") and
   (.require_copilot_approval | type == "boolean") and
+  (.require_policy_approval | type == "boolean") and
+  (.require_human_approval or .require_copilot_approval or .require_policy_approval) and
+  ((.require_branch_protection // false) | type == "boolean") and
   .require_current_head_approval == true and
   .require_resolved_review_threads == true and
-  ((.require_branch_protection // false) | type == "boolean") and
   .allow_branch_protection_bypass == false and
   (.required_workflows | type == "array" and length > 0)
 ' "$POLICY_FILE" >/dev/null
@@ -41,10 +43,11 @@ block_pr() {
 
 review_state() {
   local reviews_json="$1" author="$2" expected_sha="$3"
-  local require_human require_copilot
+  local require_human require_copilot require_policy
   require_human="$(jq -r '.require_human_approval // false' "$POLICY_FILE")"
   require_copilot="$(jq -r '.require_copilot_approval // false' "$POLICY_FILE")"
-  jq -r --arg author "$author" --arg sha "$expected_sha" --arg require_human "$require_human" --arg require_copilot "$require_copilot" '
+  require_policy="$(jq -r '.require_policy_approval // false' "$POLICY_FILE")"
+  jq -r --arg author "$author" --arg sha "$expected_sha" --arg require_human "$require_human" --arg require_copilot "$require_copilot" --arg require_policy "$require_policy" '
     [ .[]
       | select(.submitted_at != null)
       | {login:(.user.login // ""), type:(.user.type // ""), state:(.state // ""), commit_id:(.commit_id // ""), submitted_at:.submitted_at}
@@ -55,9 +58,8 @@ review_state() {
     | if any($latest[]; .login != $author and .state == "CHANGES_REQUESTED") then "changes-requested"
       elif $require_human == "true" and any($latest[]; .login != $author and .type != "Bot" and ((.login | endswith("[bot]")) | not) and .state == "APPROVED" and .commit_id == $sha) then "approved"
       elif $require_copilot == "true" and any($latest[]; .login == "copilot-pull-request-reviewer[bot]" and .state == "APPROVED" and .commit_id == $sha) then "approved"
-      elif $require_human == "false" and $require_copilot == "false" then "policy-approved"
-      elif $require_human == "true" then "missing-current-head-human-approval"
-      else "missing-current-head-copilot-approval" end
+      elif $require_policy == "true" then "policy-approved"
+      else "missing-current-head-review-approval" end
   ' <<< "$reviews_json"
 }
 get_unresolved_review_threads() {
