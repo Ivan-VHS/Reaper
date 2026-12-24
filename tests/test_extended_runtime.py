@@ -102,6 +102,33 @@ class ExtendedRuntimeTests(unittest.TestCase):
                     self.capture(source)
 
 
+    def test_attempt_recovers_and_runs_finally(self) -> None:
+        source = """
+        vary recovered := 0
+        vary finalized := 0
+        attempt {
+            throw "expected failure"
+        } recover failure {
+            change recovered := recovered + 1
+        } finally {
+            change finalized := finalized + 1
+        }
+        emit recovered
+        emit finalized
+        """
+        self.assertEqual(self.capture(source), ["1", "1"])
+
+    def test_attempt_finally_runs_after_success_without_recover(self) -> None:
+        source = """
+        attempt {
+            emit "body"
+        } finally {
+            emit "cleanup"
+        }
+        """
+        self.assertEqual(self.capture(source), ["body", "cleanup"])
+
+
 class CliEnhancementTests(unittest.TestCase):
     def test_version_reports_language_edition(self) -> None:
         stdout = io.StringIO()

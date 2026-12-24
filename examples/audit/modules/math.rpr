@@ -1,0 +1,6 @@
+# Small module used by language_surface.rpr.
+export craft double(value) {
+    yield value * 2
+}
+
+export make multiplier := 2
