@@ -386,7 +386,7 @@ class Lexer:
         ))
 
     def _is_function_return_arrow(self) -> bool:
-        """Distinguish a craft return-type arrow from the flow-first arrow."""
+        """Recognize the arrow used by a craft return-type annotation."""
         if not self.tokens or self.tokens[-1].kind != ")":
             return False
         for token in reversed(self.tokens):
