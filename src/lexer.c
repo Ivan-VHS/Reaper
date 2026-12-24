@@ -1026,6 +1026,34 @@ int reaper_lex(
 
         const size_t operator_column = column;
 
+        /*
+         * Reject unsupported compound prefixes before pair/operator fallback.
+         * Splitting these spellings into smaller tokens changes their meaning
+         * and makes the native frontend disagree with the Python reference.
+         */
+        if (cursor[0] == '|' && cursor[1] == '>' &&
+            cursor[2] == '>') {
+            reaper_tokens_free(out);
+            return fail(error, line, operator_column,
+                        "unsupported operator sequence '|>>'");
+        }
+        if (cursor[0] == '|' && cursor[1] == '=' &&
+            cursor[2] == '>') {
+            reaper_tokens_free(out);
+            return fail(error, line, operator_column,
+                        "unsupported operator sequence '|=>'");
+        }
+        if (cursor[0] == '|' && cursor[1] == '>') {
+            reaper_tokens_free(out);
+            return fail(error, line, operator_column,
+                        "'|>' is not supported; use '::' for data flow");
+        }
+        if (cursor[0] == '-' && cursor[1] == '+') {
+            reaper_tokens_free(out);
+            return fail(error, line, operator_column,
+                        "unsupported operator sequence '-+'; separate the operators with whitespace");
+        }
+
         if (cursor[0] != '\0' &&
             cursor[1] != '\0' &&
             cursor[2] != '\0') {
