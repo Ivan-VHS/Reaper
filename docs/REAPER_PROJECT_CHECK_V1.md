@@ -1,7 +1,7 @@
 # Reaper Project Check v1
 
-**Contract:** `reaper.project/v1`  
-**Report:** `reaper.project-check-report/v1`  
+**Contract:** `reaper.project/v1`
+**Report:** `reaper.project-check-report/v1`
 **Status:** first static project-validation slice
 
 ## Purpose
