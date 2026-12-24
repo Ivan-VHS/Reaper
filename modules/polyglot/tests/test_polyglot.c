@@ -129,6 +129,7 @@ int main(void) {
     MockAdapterState sql_state = {MOCK_OK, 0U};
     MockAdapterState csharp_state = {MOCK_OK, 0U};
     ReaperPolyglotRequestV1 request;
+    ReaperPolyglotRouteV1 route = {0};
     char response[128];
     char diagnostic[REAPER_POLYGLOT_DIAGNOSTIC_BYTES];
     size_t response_size = 999U;
@@ -246,6 +247,129 @@ int main(void) {
     assert(reaper_polyglot_dispatch(&registry, "sql", "sqlite", &request,
                                     response, sizeof response, &response_size,
                                     diagnostic, sizeof diagnostic) == REAPER_POLYGLOT_UNSUPPORTED);
+
+    route.abi_version = REAPER_POLYGLOT_SUBORDINATION_ABI_VERSION;
+    route.struct_size = (uint32_t)sizeof route;
+    route.authority = REAPER_POLYGLOT_AUTHORITY_SUBORDINATE;
+    route.transport = REAPER_POLYGLOT_TRANSPORT_SYNC_C_ABI;
+    request = make_request(REAPER_POLYGLOT_OPERATION_INSPECT);
+    assert(reaper_polyglot_route_validate(&registry, "javascript", "node", &route,
+                                          request.operation, diagnostic,
+                                          sizeof diagnostic) == REAPER_POLYGLOT_OK);
+    assert(reaper_polyglot_dispatch_routed(&registry, "javascript", "node", &route,
+                                           &request, response, sizeof response,
+                                           &response_size, diagnostic,
+                                           sizeof diagnostic) == REAPER_POLYGLOT_OK);
+    assert(javascript_state.calls == 3U);
+
+    /* Reject a truncated request descriptor before reading its operation. */
+    request.struct_size = (uint32_t)sizeof request - 1U;
+    response_size = 999U;
+    assert(reaper_polyglot_dispatch_routed(&registry, "javascript", "node", &route,
+                                           &request, response, sizeof response,
+                                           &response_size, diagnostic,
+                                           sizeof diagnostic) == REAPER_POLYGLOT_ABI_MISMATCH);
+    assert(response_size == 0U);
+    request = make_request(REAPER_POLYGLOT_OPERATION_INSPECT);
+
+    /* L1 requires a host-verified adapter. */
+    assert(reaper_polyglot_route_validate(&registry, "sql", "sqlite", &route,
+                                          REAPER_POLYGLOT_OPERATION_INSPECT,
+                                          diagnostic, sizeof diagnostic) ==
+           REAPER_POLYGLOT_ACCESS_DENIED);
+
+    route.authority = REAPER_POLYGLOT_AUTHORITY_ADAPTER;
+    assert(reaper_polyglot_route_validate(&registry, "sql", "sqlite", &route,
+                                          REAPER_POLYGLOT_OPERATION_INSPECT,
+                                          diagnostic, sizeof diagnostic) == REAPER_POLYGLOT_OK);
+    assert(reaper_polyglot_dispatch_routed(&registry, "sql", "sqlite", &route,
+                                           &request, response, sizeof response,
+                                           &response_size, diagnostic,
+                                           sizeof diagnostic) == REAPER_POLYGLOT_OK);
+    assert(sql_state.calls == 2U);
+
+    route.authority = REAPER_POLYGLOT_AUTHORITY_CORE;
+    response_size = 999U;
+    assert(reaper_polyglot_dispatch_routed(&registry, "javascript", "node", &route,
+                                           &request, response, sizeof response,
+                                           &response_size, diagnostic,
+                                           sizeof diagnostic) == REAPER_POLYGLOT_ACCESS_DENIED);
+    assert(response_size == 0U);
+    assert(javascript_state.calls == 3U);
+
+    route.authority = REAPER_POLYGLOT_AUTHORITY_SANDBOX;
+    assert(reaper_polyglot_route_validate(&registry, "javascript", "node", &route,
+                                          REAPER_POLYGLOT_OPERATION_INSPECT,
+                                          diagnostic, sizeof diagnostic) ==
+           REAPER_POLYGLOT_ACCESS_DENIED);
+    route.transport = REAPER_POLYGLOT_TRANSPORT_ASYNC_IPC;
+    assert(reaper_polyglot_route_validate(&registry, "javascript", "node", &route,
+                                          REAPER_POLYGLOT_OPERATION_INSPECT,
+                                          diagnostic, sizeof diagnostic) ==
+           REAPER_POLYGLOT_UNSUPPORTED);
+
+    route.authority = REAPER_POLYGLOT_AUTHORITY_ADAPTER;
+    route.transport = REAPER_POLYGLOT_TRANSPORT_ASYNC_IPC;
+    assert(reaper_polyglot_route_validate(&registry, "javascript", "node", &route,
+                                          REAPER_POLYGLOT_OPERATION_INSPECT,
+                                          diagnostic, sizeof diagnostic) ==
+           REAPER_POLYGLOT_UNSUPPORTED);
+    route.transport = REAPER_POLYGLOT_TRANSPORT_ZERO_COPY_SHM;
+    assert(reaper_polyglot_route_validate(&registry, "javascript", "node", &route,
+                                          REAPER_POLYGLOT_OPERATION_INSPECT,
+                                          diagnostic, sizeof diagnostic) ==
+           REAPER_POLYGLOT_UNSUPPORTED);
+    route.transport = REAPER_POLYGLOT_TRANSPORT_PARALLEL_STREAM;
+    assert(reaper_polyglot_route_validate(&registry, "javascript", "node", &route,
+                                          REAPER_POLYGLOT_OPERATION_INSPECT,
+                                          diagnostic, sizeof diagnostic) ==
+           REAPER_POLYGLOT_UNSUPPORTED);
+    route.transport = REAPER_POLYGLOT_TRANSPORT_SYNC_C_ABI;
+
+    /* L2 may inspect an unverified adapter, but cannot execute it. */
+    request = make_request(REAPER_POLYGLOT_OPERATION_CALL);
+    request.capability_token = "host-grant-2026";
+    request.capability_token_size = (uint64_t)strlen(request.capability_token);
+    assert(reaper_polyglot_route_validate(&registry, "sql", "sqlite", &route,
+                                          request.operation, diagnostic,
+                                          sizeof diagnostic) == REAPER_POLYGLOT_ACCESS_DENIED);
+
+    request = make_request(REAPER_POLYGLOT_OPERATION_CALL);
+    request.capability_token = "host-grant-2026";
+    request.capability_token_size = (uint64_t)strlen(request.capability_token);
+    assert(reaper_polyglot_dispatch_routed(&registry, "javascript", "node", &route,
+                                           &request, response, sizeof response,
+                                           &response_size, diagnostic,
+                                           sizeof diagnostic) == REAPER_POLYGLOT_OK);
+    assert(authorization_count == 3U);
+    assert(javascript_state.calls == 4U);
+
+    route.abi_version = REAPER_POLYGLOT_SUBORDINATION_ABI_VERSION + 1U;
+    assert(reaper_polyglot_route_validate(&registry, "javascript", "node", &route,
+                                          REAPER_POLYGLOT_OPERATION_INSPECT,
+                                          diagnostic, sizeof diagnostic) ==
+           REAPER_POLYGLOT_ABI_MISMATCH);
+    route.abi_version = REAPER_POLYGLOT_SUBORDINATION_ABI_VERSION;
+    route.authority = (ReaperPolyglotAuthorityLevel)99;
+    assert(reaper_polyglot_route_validate(&registry, "javascript", "node", &route,
+                                          REAPER_POLYGLOT_OPERATION_INSPECT,
+                                          diagnostic, sizeof diagnostic) ==
+           REAPER_POLYGLOT_INVALID_ARGUMENT);
+    route.authority = REAPER_POLYGLOT_AUTHORITY_ADAPTER;
+    route.transport = (ReaperPolyglotTransportMode)99;
+    assert(reaper_polyglot_route_validate(&registry, "javascript", "node", &route,
+                                          REAPER_POLYGLOT_OPERATION_INSPECT,
+                                          diagnostic, sizeof diagnostic) ==
+           REAPER_POLYGLOT_INVALID_ARGUMENT);
+
+    assert(strcmp(reaper_polyglot_authority_name(REAPER_POLYGLOT_AUTHORITY_SANDBOX),
+                  "sandbox") == 0);
+    assert(strcmp(reaper_polyglot_authority_name((ReaperPolyglotAuthorityLevel)99),
+                  "unknown_authority") == 0);
+    assert(strcmp(reaper_polyglot_transport_name(REAPER_POLYGLOT_TRANSPORT_ZERO_COPY_SHM),
+                  "zero_copy_shm") == 0);
+    assert(strcmp(reaper_polyglot_transport_name((ReaperPolyglotTransportMode)99),
+                  "unknown_transport") == 0);
 
     request = make_request(REAPER_POLYGLOT_OPERATION_INSPECT);
     request.request_json = invalid_json;

@@ -1,0 +1,279 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/language-fabric/v2/reaper-subordination.v1.schema.json",
+  "title": "Reaper Polyglot Subordination Profile v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "owner",
+    "abi",
+    "policy",
+    "authority_levels",
+    "transport_modes",
+    "domains",
+    "dashboard"
+  ],
+  "properties": {
+    "schema": {
+      "const": "reaper.polyglot-subordination.v1"
+    },
+    "version": {
+      "const": "1.0.0"
+    },
+    "owner": {
+      "const": "Reaper"
+    },
+    "abi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "adapter_registry",
+        "subordination_route",
+        "module_call"
+      ],
+      "properties": {
+        "adapter_registry": {
+          "const": "reaper-polyglot-abi.v1"
+        },
+        "subordination_route": {
+          "const": "reaper-polyglot-subordination-abi.v1"
+        },
+        "module_call": {
+          "const": "vhs.module-call.v1"
+        }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "default_operation",
+        "unknown_language_runtime",
+        "in_process_untrusted_code",
+        "runtime_installation",
+        "foreign_grammar",
+        "measurements",
+        "workbook_latency_and_memory_values",
+        "host_authority"
+      ],
+      "properties": {
+        "default_operation": {
+          "const": "inspect"
+        },
+        "unknown_language_runtime": {
+          "const": "deny"
+        },
+        "in_process_untrusted_code": {
+          "const": "deny"
+        },
+        "runtime_installation": {
+          "const": "never_automatic"
+        },
+        "foreign_grammar": {
+          "const": "never_merge_into_reaper_grammar"
+        },
+        "measurements": {
+          "const": "runtime-evidence-only"
+        },
+        "workbook_latency_and_memory_values": {
+          "const": "not-authoritative"
+        },
+        "host_authority": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "authority_levels": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "role",
+          "route_policy"
+        ],
+        "properties": {
+          "id": {
+            "enum": [
+              "L0",
+              "L1",
+              "L2",
+              "L3"
+            ]
+          },
+          "name": {
+            "enum": [
+              "core",
+              "subordinate",
+              "adapter",
+              "sandbox"
+            ]
+          },
+          "role": {
+            "type": "string",
+            "minLength": 1
+          },
+          "route_policy": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "transport_modes": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "availability",
+          "requirements",
+          "limitations"
+        ],
+        "properties": {
+          "id": {
+            "enum": [
+              "sync-c-abi",
+              "async-ipc",
+              "zero-copy-shm",
+              "parallel-stream"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "availability": {
+            "enum": [
+              "implemented",
+              "planned"
+            ]
+          },
+          "requirements": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "domains": {
+      "type": "array",
+      "minItems": 24,
+      "maxItems": 24,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "section",
+          "sheet",
+          "title",
+          "languages",
+          "owner",
+          "status",
+          "evidence",
+          "boundary"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "section": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 24
+          },
+          "sheet": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "languages": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          },
+          "owner": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "implemented",
+              "partial",
+              "catalog_only",
+              "planned"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          },
+          "boundary": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "dashboard": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "metrics_policy",
+        "required_evidence",
+        "prohibited_claims"
+      ],
+      "properties": {
+        "status": {
+          "const": "planned"
+        },
+        "metrics_policy": {
+          "type": "string",
+          "minLength": 1
+        },
+        "required_evidence": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "prohibited_claims": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
