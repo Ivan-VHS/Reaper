@@ -51,6 +51,9 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 
 ## Compiler and runtime
 
+- [Neural Frameworks v1](NEURAL_FRAMEWORKS_V1.md) — in-process offline CPU learning engine, model catalogue, training API and current backend boundaries.
+- [Neural AutoTeacher v1](NEURAL_AUTO_TEACHER_V1.md) — automatic local training plans, validation, evaluation and checkpoints across the full eight-model stack.
+
 - [Reaper Game Engine Policy v1](REAPER_GAME_ENGINE_POLICY_V1.md) — pure validation for DAK game-runtime commands, Q16.16 values, bounded batches, world generations and fixed-step admission; native simulation remains DAK-owned.
 
 - [DAK AETHER-PULSE policy profile v1](DAK_AETHER_PULSE_POLICY_PROFILE_V1.md) — DAK-owned pure Reaper policy over bounded local performance aggregates; no new language syntax or ambient system effects.
