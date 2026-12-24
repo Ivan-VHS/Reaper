@@ -192,7 +192,12 @@ def verify_native_ir(module: NativeIRModule) -> None:
             if actual_types != descriptor.arguments:
                 raise NativeIRVerificationError(f"{where}: runtime-call argument types do not match {value.runtime_call}")
             actual_ownership = tuple(module.values[operand].ownership for operand in value.operands)
-            if actual_ownership != descriptor.argument_ownership:
+            ownership_compatible = all(
+                actual == expected
+                or (expected == Ownership.BORROWED and actual == Ownership.OWNED)
+                for actual, expected in zip(actual_ownership, descriptor.argument_ownership)
+            )
+            if not ownership_compatible:
                 raise NativeIRVerificationError(f"{where}: runtime-call argument ownership does not match {value.runtime_call}")
             if value.result_type != descriptor.result:
                 raise NativeIRVerificationError(f"{where}: runtime-call result type does not match {value.runtime_call}")
