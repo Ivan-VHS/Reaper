@@ -431,6 +431,20 @@ class Lexer:
     def _glyph_operator(self) -> None:
         if self._scan_context_tag():
             return
+        # The glyph alphabet has its own scanner path. Apply the same longest
+        # match here before recognizing a shorter registered glyph run.
+        for lexeme in self._MULTI_CHAR:
+            if self.source.startswith(lexeme, self.index):
+                start_line, start_column = self.line, self.column
+                start, byte_start = self.index, self.byte_index
+                for _ in lexeme:
+                    self._advance()
+                kind = "RESERVED_OPERATOR" if lexeme in self._RESERVED_MULTI_CHAR else lexeme
+                self._append_token(Token(
+                    kind, lexeme, start_line, start_column,
+                    self._span(start, byte_start, start_line, start_column),
+                ))
+                return
         triplet = self.source[self.index:self.index + 3]
         if token_is_reserved(triplet) and self._triplet_is_balanced_delimiters(triplet):
             start_line, start_column = self.line, self.column
