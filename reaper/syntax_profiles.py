@@ -156,9 +156,9 @@ MOST_UK_KEYWORD_ALIASES = {
     "експорт": "export", "як": "as",
 }
 
-# KA (Код українською) is a Ukrainian-first Reaper surface profile.
-# Every alias is an exact spelling for an existing canonical token.
-# KA mirrors the МОСТ registry's canonical tokens and maturity classes in Ukrainian.
+# Historical Ukrainian lexical catalogue paired with the broader МОСТ inventory.
+# This catalogue includes reserved vocabulary and is not the active .ka profile.
+# The strict .ka source profile is the 22-entry MOST_UK_KEYWORD_ALIASES map.
 KA_KEYWORD_ALIASES = {
     "нехай": "make",
     "змінна": "vary",
