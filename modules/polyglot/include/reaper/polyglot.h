@@ -52,6 +52,30 @@ typedef enum {
     REAPER_POLYGLOT_OPERATION_CALL = 5
 } ReaperPolyglotOperation;
 
+/* Additive ABI: keeps the existing adapter/request ABI v1 layouts unchanged. */
+#define REAPER_POLYGLOT_SUBORDINATION_ABI_VERSION UINT32_C(1)
+
+typedef enum {
+    REAPER_POLYGLOT_AUTHORITY_CORE = 0,
+    REAPER_POLYGLOT_AUTHORITY_SUBORDINATE = 1,
+    REAPER_POLYGLOT_AUTHORITY_ADAPTER = 2,
+    REAPER_POLYGLOT_AUTHORITY_SANDBOX = 3
+} ReaperPolyglotAuthorityLevel;
+
+typedef enum {
+    REAPER_POLYGLOT_TRANSPORT_SYNC_C_ABI = 1,
+    REAPER_POLYGLOT_TRANSPORT_ASYNC_IPC = 2,
+    REAPER_POLYGLOT_TRANSPORT_ZERO_COPY_SHM = 3,
+    REAPER_POLYGLOT_TRANSPORT_PARALLEL_STREAM = 4
+} ReaperPolyglotTransportMode;
+
+typedef struct {
+    uint32_t abi_version;
+    uint32_t struct_size;
+    ReaperPolyglotAuthorityLevel authority;
+    ReaperPolyglotTransportMode transport;
+} ReaperPolyglotRouteV1;
+
 typedef enum {
     REAPER_POLYGLOT_ADAPTER_INSPECT_ONLY = 0,
     REAPER_POLYGLOT_ADAPTER_VERIFIED = 1
@@ -180,6 +204,32 @@ ReaperPolyglotStatus reaper_polyglot_dispatch(
     size_t diagnostic_capacity
 );
 
+/* Preflight the L0-L3 authority/transport route; host tokens are checked at dispatch. */
+ReaperPolyglotStatus reaper_polyglot_route_validate(
+    const ReaperPolyglotRegistryV1 *registry,
+    const char *language_id,
+    const char *runtime_id,
+    const ReaperPolyglotRouteV1 *route,
+    ReaperPolyglotOperation operation,
+    char *diagnostic,
+    size_t diagnostic_capacity
+);
+
+ReaperPolyglotStatus reaper_polyglot_dispatch_routed(
+    const ReaperPolyglotRegistryV1 *registry,
+    const char *language_id,
+    const char *runtime_id,
+    const ReaperPolyglotRouteV1 *route,
+    const ReaperPolyglotRequestV1 *request,
+    char *response_json,
+    size_t response_capacity,
+    size_t *response_size,
+    char *diagnostic,
+    size_t diagnostic_capacity
+);
+
+const char *reaper_polyglot_authority_name(ReaperPolyglotAuthorityLevel authority);
+const char *reaper_polyglot_transport_name(ReaperPolyglotTransportMode transport);
 const char *reaper_polyglot_status_name(ReaperPolyglotStatus status);
 const char *reaper_polyglot_operation_name(ReaperPolyglotOperation operation);
 

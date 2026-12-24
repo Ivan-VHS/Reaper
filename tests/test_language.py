@@ -127,6 +127,33 @@ class LexerTests(unittest.TestCase):
         with self.assertRaisesRegex(LexError, "five characters"):
             tokenize("value ::::::")
 
+    def test_contextual_operator_prefix_collisions(self) -> None:
+        tokens = tokenize(
+            "value ::: next\\n"
+            "value :: next\\n"
+            "value ::#quote\\n"
+            "value::bus\\n"
+            "left +- right\\n"
+            "left -- right\\n"
+            "left - right"
+        )
+        self.assertTrue(any(t.kind == "CATALOG_OPERATOR" and t.value == ":::" for t in tokens))
+        self.assertTrue(any(t.kind == "::" and t.value == "::" for t in tokens))
+        self.assertTrue(any(t.kind == "IDENT" and t.value == "bus" for t in tokens))
+        self.assertFalse(any(t.kind == "IDENT" and t.value == "quote" for t in tokens))
+        self.assertTrue(any(t.value == "+-" for t in tokens))
+        self.assertTrue(any(t.value == "--" for t in tokens))
+        self.assertTrue(any(t.value == "-" for t in tokens))
+
+        with self.assertRaisesRegex(LexError, "unsupported operator sequence '-+'"):
+            tokenize("left -+ right")
+        with self.assertRaisesRegex(LexError, "not supported"):
+            tokenize("left |> right")
+        with self.assertRaisesRegex(LexError, r"\|>>"):
+            tokenize("left |>> right")
+        with self.assertRaisesRegex(LexError, r"\|=>"):
+            tokenize("left |=> right")
+
 
 class ParserTests(unittest.TestCase):
     def test_mood_modifier_combinations_are_validated(self) -> None:
@@ -563,15 +590,17 @@ class RuntimeTests(unittest.TestCase):
         """
         self.assertEqual(self.capture(source), ["14"])
 
-    def test_arrow_pipeline_alias_executes_across_lines(self) -> None:
+    def test_canonical_pipeline_operator_executes_across_lines(self) -> None:
         source = """
         craft double(value) { yield value * 2 }
         emit [1, 2, 3]
-            -> map(double)
-            -> sum()
+            :: map(double)
+            :: sum()
         """
         self.assertEqual(self.capture(source), ["12"])
 
+    def test_function_return_arrow_remains_supported(self) -> None:
+        parse("craft identity(value) -> Number { yield value }")
     def test_old_flow_operator_is_rejected(self) -> None:
         with self.assertRaises(LexError):
             tokenize("emit [1, 2] |> size()")

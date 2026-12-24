@@ -206,7 +206,9 @@ static uint32_t add_node(
 static int precedence(const char *text)
 {
     if (strcmp(text, "::") == 0) return 1;
-    if (strcmp(text, "??") == 0) return 2;
+    if (strcmp(text, "??") == 0 ||
+        strcmp(text, "=+") == 0 ||
+        strcmp(text, "=$=") == 0) return 2;
     if (strcmp(text, "or") == 0 || strcmp(text, "||") == 0) return 3;
     if (strcmp(text, "and") == 0 || strcmp(text, "&&") == 0) return 4;
     if (strcmp(text, "==") == 0 || strcmp(text, "!=") == 0) return 5;
@@ -217,6 +219,7 @@ static int precedence(const char *text)
     if (strcmp(text, "&") == 0) return 9;
     if (strcmp(text, "<<") == 0 || strcmp(text, ">>") == 0) return 10;
     if (strcmp(text, "+") == 0 || strcmp(text, "-") == 0 ||
+        strcmp(text, "+-") == 0 || strcmp(text, "--") == 0 ||
         strcmp(text, "+%") == 0 || strcmp(text, "+|") == 0) return 11;
     if (strcmp(text, "*") == 0 || strcmp(text, "/") == 0 ||
         strcmp(text, "%") == 0) return 12;
@@ -392,7 +395,7 @@ static uint32_t parse_bp(Parser *parser, int min_binding_power)
             return REAPER_AST_NO_NODE;
         }
 
-        /* Keep the flow token |> distinct from bitwise OR in this frontend. */
+        /* Do not infer data flow from bitwise OR; :: is the canonical flow operator. */
         if (strcmp(operation->text, "|") == 0 &&
             parser->pos + 1u < parser->tokens->length &&
             strcmp(parser->tokens->items[parser->pos + 1u].text, ">") == 0) {
@@ -409,8 +412,14 @@ static uint32_t parse_bp(Parser *parser, int min_binding_power)
         column = operation->column;
         ++parser->pos;
 
-        next_binding_power = binding_power +
-            (strcmp(name, "**") == 0 ? 0 : 1);
+        {
+            const int right_associative =
+                strcmp(name, "**") == 0 ||
+                strcmp(name, "=+") == 0 ||
+                strcmp(name, "=$=") == 0;
+            next_binding_power = binding_power +
+                (right_associative ? 0 : 1);
+        }
         right = parse_bp(parser, next_binding_power);
         if (right == REAPER_AST_NO_NODE) {
             --parser->depth;

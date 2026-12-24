@@ -24,7 +24,12 @@ typedef struct {
     size_t byte_end;
 } ReaperToken;
 typedef struct { ReaperToken *items; size_t length; size_t capacity; } ReaperTokenArray;
-typedef struct { char message[256]; size_t line; size_t column; } ReaperLexError;
+typedef struct {
+    char message[256];
+    size_t line;
+    size_t column;
+    char code[16];
+} ReaperLexError;
 int reaper_lex(const char *source, ReaperTokenArray *out, ReaperLexError *error);
 /* Select one strict source profile; aliases from another surface remain identifiers. */
 int reaper_lex_with_profile(const char *source, ReaperLexProfile profile,

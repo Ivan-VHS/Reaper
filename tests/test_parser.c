@@ -142,7 +142,12 @@ static void invalid_input_clears_ast_test(void)
 static void precedence_test(void){ReaperAst a;ReaperParseError e;assert(parse("1 + 2 * 3",&a,&e));assert(a.length==5);assert(!strcmp(a.items[a.root].text,"+"));assert(!strcmp(a.items[a.items[a.root].right].text,"*"));reaper_ast_free(&a);}
 static void power_test(void){ReaperAst a;ReaperParseError e;assert(parse("2 ** 3 ** 4",&a,&e));assert(!strcmp(a.items[a.root].text,"**"));assert(!strcmp(a.items[a.items[a.root].right].text,"**"));reaper_ast_free(&a);}
 static void bridge_test(void){ReaperAst a;ReaperParseError e;assert(parse("значение :: обработать ?? 7",&a,&e));assert(a.items[a.root].kind==REAPER_AST_BINARY);assert(!strcmp(a.items[a.root].text,"::"));reaper_ast_free(&a);}
-static void legacy_flow_test(void){ReaperAst a;ReaperParseError e;assert(!parse("1 |> f",&a,&e));assert(strstr(e.message,"unexpected token"));}
+static void legacy_flow_test(void){
+ ReaperTokenArray tokens={0};ReaperLexError lex_error={{0},0u,0u};
+ assert(!reaper_lex("1 |> f",&tokens,&lex_error));
+ assert(tokens.length==0u);
+ assert(strstr(lex_error.message,"use '::'")!=NULL);
+}
 static void literal_test(void){ReaperAst a;ReaperParseError e;assert(parse("true",&a,&e));assert(a.items[a.root].kind==REAPER_AST_BOOLEAN);assert(!strcmp(a.items[a.root].text,"true"));reaper_ast_free(&a);assert(parse("истина",&a,&e));assert(a.items[a.root].kind==REAPER_AST_BOOLEAN);assert(!strcmp(a.items[a.root].text,"true"));reaper_ast_free(&a);assert(parse("ничего",&a,&e));assert(a.items[a.root].kind==REAPER_AST_NULL);assert(!strcmp(a.items[a.root].text,"nothing"));reaper_ast_free(&a);assert(parse("\"мост\"",&a,&e));assert(a.items[a.root].kind==REAPER_AST_STRING);reaper_ast_free(&a);}
 static void most_boolean_operator_test(void){
  ReaperAst english,russian;ReaperParseError e;
@@ -211,6 +216,19 @@ static void json_test(void){
  assert(strstr(b,"\"source_bytes\":"));assert(strstr(b,"\"byte_start\":"));assert(strstr(b,"\"byte_end\":"));
  fclose(f);reaper_ast_free(&a);
 }
+static void zdmo_operator_associativity_test(void)
+{
+ ReaperAst ast;ReaperParseError error;
+ assert(parse("a =+ b =+ c",&ast,&error));
+ assert(!strcmp(ast.items[ast.root].text,"=+"));
+ assert(!strcmp(ast.items[ast.items[ast.root].right].text,"=+"));
+ reaper_ast_free(&ast);
+ assert(parse("a =$= b =$= c",&ast,&error));
+ assert(!strcmp(ast.items[ast.root].text,"=$="));
+ assert(!strcmp(ast.items[ast.items[ast.root].right].text,"=$="));
+ reaper_ast_free(&ast);
+}
+
 static void zdmo_operator_precedence_test(void)
 {
  ReaperAst a;ReaperParseError e;
@@ -228,4 +246,4 @@ static void zdmo_operator_precedence_test(void)
  assert(!strcmp(a.items[a.root].text,"=$="));
  reaper_ast_free(&a);
 }
-int main(void){zdmo_operator_precedence_test();invalid_input_clears_ast_test();precedence_test();power_test();bridge_test();legacy_flow_test();literal_test();trailing_test();paren_test();nesting_limit_test();byte_span_test();json_test();puts("native parser tests: 12 groups passed");return 0;}
+int main(void){zdmo_operator_precedence_test();zdmo_operator_associativity_test();invalid_input_clears_ast_test();precedence_test();power_test();bridge_test();legacy_flow_test();literal_test();trailing_test();paren_test();nesting_limit_test();byte_span_test();json_test();puts("native parser tests: 13 groups passed");return 0;}

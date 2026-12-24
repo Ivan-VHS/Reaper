@@ -478,6 +478,42 @@ static void test_rfs01_operator_lexing(void)
     reaper_tokens_free(&tokens);
 }
 
+static void test_contextual_operator_prefix_collisions(void)
+{
+    const char *source =
+        "value ::: next\n"
+        "value :: next\n"
+        "value ::#quote\n"
+        "value::bus\n"
+        "left +- right\n"
+        "left -- right\n"
+        "left - right\n";
+    ReaperTokenArray tokens = {0};
+    ReaperLexError error = {{0}, 0u, 0u};
+
+    assert(reaper_lex(source, &tokens, &error));
+    assert(has(&tokens, ":::", REAPER_TOK_CATALOG_OPERATOR));
+    assert(has(&tokens, "::", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "bus", REAPER_TOK_IDENTIFIER));
+    assert(has(&tokens, "quote", REAPER_TOK_IDENTIFIER));
+    assert(has(&tokens, "+-", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "--", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "-", REAPER_TOK_OPERATOR));
+    reaper_tokens_free(&tokens);
+
+    static const char *const accepted[] = {
+        "left -+ right", "left |>> right", "left |=> right",
+        "left |-> right", "left ~+ right", "left ^& right",
+        "left *& right", "left ?: right"
+    };
+    for (size_t index = 0u; index < sizeof accepted / sizeof accepted[0]; ++index) {
+        assert(reaper_lex(accepted[index], &tokens, &error));
+        reaper_tokens_free(&tokens);
+    }
+    assert(!reaper_lex("left |> right", &tokens, &error));
+    assert(tokens.length == 0u);
+}
+
 static void test_zdmo_operators(void)
 {
     const char *source = "24 +- 24 17 -- 5 8 =+ 2 7 =$= 1\n";
@@ -491,12 +527,46 @@ static void test_zdmo_operators(void)
     reaper_tokens_free(&tokens);
 }
 
+static void test_frontend_golden_operator_lexemes(void)
+{
+    const char *source =
+        "signal |>> ::#hot ^&buf -+ 4 ?: ok : err ::bus
+"
+        "stream |-> ::tx *&ptr ~+ 1.0 ::cm";
+    ReaperTokenArray tokens = {0};
+    ReaperLexError error = {{0}, 0u, 0u, {0}};
+    assert(reaper_lex(source, &tokens, &error));
+    assert(has(&tokens, "|>>", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "|->", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "::#", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "^&", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "*&", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "-+", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "~+", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "?:", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "::", REAPER_TOK_OPERATOR));
+    reaper_tokens_free(&tokens);
+}
+
+static void test_invalid_character_stable_code(void)
+{
+    ReaperTokenArray tokens = {0};
+    ReaperLexError error = {{0}, 0u, 0u, {0}};
+    assert(!reaper_lex("value \x60 bad", &tokens, &error));
+    assert(strcmp(error.code, "RPR-L001") == 0);
+    assert(error.line == 1u && error.column == 7u);
+    assert(tokens.length == 0u);
+}
+
 int main(void)
 {
     test_mood_modifier_families();
     test_nested_brackets_precede_catalogue_operators();
     test_program();
     test_zdmo_operators();
+    test_contextual_operator_prefix_collisions();
+    test_frontend_golden_operator_lexemes();
+    test_invalid_character_stable_code();
     test_token_byte_spans();
     test_escape();
     test_bad_escape();
@@ -514,6 +584,6 @@ int main(void)
     test_source_size_limit_is_enforced();
     test_token_count_limit_is_enforced();
 
-    puts("native lexer tests: 18 groups passed");
+    puts("native lexer tests: passed");
     return 0;
 }

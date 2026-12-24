@@ -270,6 +270,7 @@ add_subdirectory(native/compute)
 
 reaper_add_source_module(reaper_frontend_objects
     src/lexer.c
+    src/diagnostics.c
     src/parser.c
     src/typed_expression.c
     src/token_catalog.c
@@ -442,7 +443,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_cfg_dominance reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
+target_link_libraries(reaper_core PUBLIC reaper_cfg_dominance reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_polyglot)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -727,6 +728,10 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-file-format-tests PRIVATE reaper_file_format)
  reaper_enable_native_test_assertions(reaper-file-format-tests)
  add_test(NAME native-file-format-registry COMMAND reaper-file-format-tests)
+ add_executable(reaper-frontend-diagnostics-tests tests/test_frontend_diagnostics.c)
+ target_link_libraries(reaper-frontend-diagnostics-tests PRIVATE reaper_core)
+ reaper_enable_native_test_assertions(reaper-frontend-diagnostics-tests)
+ add_test(NAME native-frontend-diagnostic-registry COMMAND reaper-frontend-diagnostics-tests)
  add_executable(reaper-lexer-tests tests/test_lexer.c)
  target_link_libraries(reaper-lexer-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-lexer-tests)
@@ -764,6 +769,12 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-parser-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-parser-tests)
  add_test(NAME native-parser COMMAND reaper-parser-tests)
+
+ add_executable(reaper-frontend-golden-tests tests/golden_runner.c)
+ target_link_libraries(reaper-frontend-golden-tests PRIVATE reaper_core)
+ reaper_enable_native_test_assertions(reaper-frontend-golden-tests)
+ add_test(NAME native-frontend-golden COMMAND reaper-frontend-golden-tests)
+ add_test(NAME native-frontend-golden-json COMMAND reaper-frontend-golden-tests --json)
 
  add_executable(reaper-style-fabric-tests tests/test_style_fabric.c)
  target_link_libraries(reaper-style-fabric-tests PRIVATE reaper_core)

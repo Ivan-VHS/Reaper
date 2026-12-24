@@ -85,7 +85,7 @@ class Token:
 class Lexer:
     """Convert source text into a profile-aware, position-aware token stream."""
 
-    _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", ".."}
+    _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", "..", "+-", "--", "=+"}
     _ONE_CHAR = set("+-*/%<>(){}[],:;>")
     _GLYPH_CHARS = frozenset(GLYPH_ALPHABET)
 
@@ -386,7 +386,7 @@ class Lexer:
         ))
 
     def _is_function_return_arrow(self) -> bool:
-        """Distinguish a craft return-type arrow from the flow-first arrow."""
+        """Recognize the arrow used by a craft return-type annotation."""
         if not self.tokens or self.tokens[-1].kind != ")":
             return False
         for token in reversed(self.tokens):
@@ -421,6 +421,26 @@ class Lexer:
             return
 
         pair = self._peek() + self._peek(1)
+        if pair == "-+":
+            self._raise_lex_error(
+                "unsupported operator sequence '-+'; separate the operators with whitespace",
+                start, start + 2,
+            )
+        if pair == "|>":
+            if self._peek(2) == ">":
+                self._raise_lex_error(
+                    "unsupported operator sequence '|>>'",
+                    start, start + 3,
+                )
+            self._raise_lex_error(
+                "'|>' is not supported; use '::' for data flow",
+                start, start + len(pair),
+            )
+        if pair == "|=" and self._peek(2) == ">":
+            self._raise_lex_error(
+                "unsupported operator sequence '|=>'",
+                start, start + 3,
+            )
         if pair == "->" and self._is_function_return_arrow():
             self._advance()
             self._advance()
@@ -430,11 +450,6 @@ class Lexer:
             ))
             return
 
-        if pair == "|>":
-            self._raise_lex_error(
-                "'|>' is not supported; use '::' for data flow",
-                start, start + len(pair),
-            )
         if pair == "::":
             line_start = self.source.rfind("\n", 0, self.index) + 1
             is_line_step = not self.source[line_start:self.index].strip(" \t")
