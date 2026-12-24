@@ -629,23 +629,17 @@ class Parser:
         handlers: list[tuple[str | None, str, Node]] = []
         boundary = self.current
 
-    def _attempt(self, token: Token) -> Node:
-        body = self._block()
-        boundary = self.current
-        recover_name: str | None = None
-        recover: Node | None = None
-        final_block: Node | None = None
-
         self._skip_newlines()
         if self._match("RECOVER"):
             recover_name = self._consume(
                 "IDENT", "expected an error binding after 'recover'"
             ).value
-            recover = self._block()
+            recover_block = self._block()
+            handlers.append((None, recover_name, recover_block))
             boundary = self.current
 
         self._skip_newlines()
-        final_block = None
+        final_block: Node | None = None
         if self._match("FINALLY"):
             final_block = self._block()
         else:
@@ -654,11 +648,6 @@ class Parser:
         if not handlers and final_block is None:
             raise self._error(
                 self._peek(), "an attempt block needs a 'recover' or 'finally' clause"
-            )
-
-        if any(kind is None for kind, _name, _block in handlers[:-1]):
-            raise self._error(
-                token, "a catch-all 'recover name' clause must be the last recovery clause"
             )
 
         children = [body, *(block for _kind, _name, block in handlers)]

@@ -1,0 +1,128 @@
+# Reaper language-surface conformance example.
+# Profile: implemented v1 grammar + the current reference runtime.
+# Run from repository root: python -m reaper examples/audit/language_surface.rpr
+# Expected marker: REAPER_AUDIT_SURFACE:PASS
+
+import "math.rpr" as math
+
+# 1. Immutable/mutable bindings, assignment, functions and closures.
+make language_name := "Reaper"
+vary running_total := 0
+
+craft square(value) {
+    yield value * value
+}
+
+craft make_adder(base) {
+    craft add_base(value) {
+        yield value + base
+    }
+    yield add_base
+}
+
+make add_ten := make_adder(10)
+assert(square(9) == 81, "craft/yield must return a value")
+assert(add_ten(5) == 15, "nested craft must retain its lexical closure")
+
+# 2. Conditions, ranges, each and loop while.
+each value in range(1, 6) {
+    change running_total := running_total + value
+}
+
+when running_total == 15 {
+    emit "control flow: " ++ language_name
+} otherwise {
+    emit "control flow: unexpected total"
+}
+
+vary countdown := 3
+loop while countdown > 0 {
+    change countdown := countdown - 1
+}
+assert(countdown == 0, "loop while must reach its terminating condition")
+
+# 3. Lists, maps, indexing and functional composition with ::.
+craft double(value) {
+    yield value * 2
+}
+
+craft is_even(value) {
+    yield value % 2 == 0
+}
+
+craft add(total, value) {
+    yield total + value
+}
+
+make values := [1, 2, 3, 4, 5]
+make doubled_even_total := values :: map(double) :: filter(is_even) :: fold(0, add)
+make metadata := {"language": language_name, "sample_count": 5}
+assert(doubled_even_total == 30, "map/filter/fold pipeline must produce 30")
+assert(metadata["language"] == "Reaper", "map lookup must work")
+assert(metadata["sample_count"] == 5, "map values must retain their type")
+
+# 4. Text operations and UTF-8 data.
+make normalized := "  Привет | Reaper  " :: trim() :: split("|") :: map(trim) :: map(upper) :: join(" / ")
+assert(normalized == "ПРИВЕТ / REAPER", "text pipeline must preserve and transform UTF-8")
+assert(contains(normalized, "REAPER"), "contains must find a substring")
+
+# 5. Fixed-width integer declarations and checked reassignment.
+make packet_count: u32 := 42
+vary retry_count: u8 := 1
+change retry_count := retry_count + 1
+assert(packet_count == 42, "u32 declaration must preserve its value")
+assert(retry_count == 2, "u8 reassignment must remain in range")
+
+# 6. Option and Result values.
+craft fallback_option() {
+    yield some(9)
+}
+
+craft validate_positive(value) {
+    when value > 0 {
+        yield ok(value)
+    } otherwise {
+        yield err("value must be positive")
+    }
+}
+
+make empty_option := none()
+make selected_option := empty_option :: option_or_else(fallback_option)
+make mapped_option := selected_option :: option_map(double)
+make checked_result := 7 :: validate_positive()
+assert(option_value(mapped_option) == 18, "Option fallback and mapping must work")
+assert(result_value(checked_result) == 7, "Result success must preserve its payload")
+
+# 7. Explicit failure handling and guaranteed cleanup.
+vary recovered_count := 0
+vary finalized_count := 0
+attempt {
+    throw "intentional conformance failure"
+} recover failure {
+    change recovered_count := recovered_count + 1
+} finally {
+    change finalized_count := finalized_count + 1
+}
+assert(recovered_count == 1, "recover must receive the failure path")
+assert(finalized_count == 1, "finally must execute exactly once")
+
+# 8. Module import/export (math.rpr is shipped beside this file).
+make imported_value := math["double"](21)
+assert(imported_value == 42, "module export must be callable")
+
+# 9. Managed file effects and resource accounting.
+craft read_all(handle) {
+    yield file_read(handle)
+}
+
+make fixture_text := with_file("../04-resources/data/settings.txt", "r", read_all)
+assert(contains(fixture_text, "mode=read-only"), "managed file read must load the fixture")
+assert(resource_stats()["open_files"] == 0, "with_file must close the handle")
+
+# Heap snapshots are observations, not proofs of whole-process memory usage.
+make heap_before := heap_stats()
+make resources_after := resource_stats()
+assert(resources_after["open_files"] == 0, "no managed file handle may leak")
+emit "heap snapshot: " ++ text(heap_before)
+
+emit "REAPER_AUDIT_SURFACE:PASS"
