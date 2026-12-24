@@ -80,7 +80,7 @@ MAX_EXPRESSION_DEPTH = 256
 MAX_BLOCK_DEPTH = 256
 
 _PRECEDENCE = {
-    "::": 1, "->": 1,
+    "::": 1,
     "OR": 2,
     "AND": 3,
     "==": 4, "!=": 4, "<": 4, "<=": 4, ">": 4, ">=": 4,
@@ -102,12 +102,10 @@ class Parser:
         tokens: list[Token],
         filename: str = "<memory>",
         *,
-        flow_arrows: bool = False,
         source_buffer: Any | None = None,
     ) -> None:
         self.tokens = tokens
         self.filename = filename
-        self.flow_arrows = flow_arrows
         self.source_buffer = source_buffer
         self.current = 0
         self._expression_depth = 0
@@ -689,7 +687,7 @@ class Parser:
             if self._check("NEWLINE"):
                 newline_position = self.current
                 self._skip_newlines()
-                if not self._check("::") and not self._check("->"):
+                if not self._check("::"):
                     self.current = newline_position
                     break
             if self._match("("):
@@ -713,8 +711,6 @@ class Parser:
                 )
 
             operator = self._peek().kind
-            if operator == "->" and not self.flow_arrows:
-                raise self._error(self._peek(), "flow arrow requires the 'flow-first' syntax profile")
             precedence = _PRECEDENCE.get(operator, 0)
 
             if precedence < minimum:
