@@ -31,6 +31,21 @@ static void test_source_offsets_are_utf8_bytes(void){
  assert(found);reaper_tokens_free(&tokens);
 }
 
+static void test_expressive_v2_uses_maximal_munch(void)
+{
+    ReaperTokenArray tokens = {0};
+    ReaperLexError error = {{0}, 0u, 0u};
+
+    assert(reaper_lex("1 ..< 3", &tokens, &error));
+    assert(!has(&tokens, "..<", REAPER_TOK_OPERATOR));
+    reaper_tokens_free(&tokens);
+
+    assert(reaper_lex_expressive_v2("1 ..< 3 4 ..= 6", &tokens, &error));
+    assert(has(&tokens, "..<", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "..=", REAPER_TOK_OPERATOR));
+    reaper_tokens_free(&tokens);
+}
+
 static void test_most_operator_family(void)
 {
     const char *source = "x := a :: f ?? b +% c +| d raw { p + 4 }";
@@ -504,6 +519,7 @@ int main(void)
     test_most_surface();
     test_source_offsets_are_utf8_bytes();
     test_most_operator_family();
+    test_expressive_v2_uses_maximal_munch();
     test_rfs01_operator_lexing();
     test_most_russian_vocabulary();
     test_most_extended_aliases();
@@ -514,6 +530,6 @@ int main(void)
     test_source_size_limit_is_enforced();
     test_token_count_limit_is_enforced();
 
-    puts("native lexer tests: 18 groups passed");
+    puts("native lexer tests: 19 groups passed");
     return 0;
 }
