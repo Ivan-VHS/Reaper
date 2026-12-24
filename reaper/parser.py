@@ -91,6 +91,19 @@ _PRECEDENCE = {
     "**": 8,
 }
 
+# Reaper expressive v2 keeps the established operators but gives ?? a
+# predictable fallback precedence and makes the two range boundaries explicit.
+_EXPRESSIVE_V2_PRECEDENCE = {
+    "::": 1, "??": 2, "=+": 2, "=$=": 2,
+    "OR": 3, "AND": 4,
+    "==": 5, "!=": 5, "<": 6, "<=": 6, ">": 6, ">=": 6,
+    "..": 7, "..<": 7, "..=": 7,
+    "++": 8,
+    "+": 9, "-": 9, "+-": 9, "--": 9,
+    "*": 10, "/": 10, "//": 10, "%": 10,
+    "**": 11,
+}
+
 # Bound recursive parsing before it can exhaust the host-language call stack.
 MAX_EXPRESSION_DEPTH = 128
 MAX_BLOCK_DEPTH = 128
@@ -106,6 +119,7 @@ class Parser:
     ) -> None:
         self.tokens = tokens
         self.filename = filename
+        self.grammar_id = tokens[0].grammar_id if tokens else "reaper-core-v1"
         self.source_buffer = source_buffer
         self.current = 0
         self._expression_depth = 0
@@ -740,7 +754,27 @@ class Parser:
                 )
 
             operator = self._peek().kind
-            precedence = _PRECEDENCE.get(operator, 0)
+            if operator in {"??", "..<", "..="} and self.grammar_id != "reaper-expressive-v2":
+                raise self._error(
+                    self._peek(),
+                    f"operator '{operator}' requires the reaper-expressive-v2 syntax profile",
+                )
+            if (
+                self.grammar_id == "reaper-expressive-v2"
+                and operator in {"..", "..<", "..="}
+                and left.kind == "binary"
+                and left.value in {"..", "..<", "..="}
+            ):
+                raise self._error(
+                    self._peek(),
+                    "range operators cannot be chained; bind the intermediate range",
+                )
+            precedence_table = (
+                _EXPRESSIVE_V2_PRECEDENCE
+                if self.grammar_id == "reaper-expressive-v2"
+                else _PRECEDENCE
+            )
+            precedence = precedence_table.get(operator, 0)
 
             if precedence < minimum:
                 break
@@ -802,7 +836,11 @@ class Parser:
             if token.kind in {"TRUE", "FALSE"}:
                 return Node("literal", token, value=token.kind == "TRUE")
 
-            return Node("unary", token, value=token.kind, children=[self._expression(9)])
+            unary_minimum = 12 if self.grammar_id == "reaper-expressive-v2" else 9
+            return Node(
+                "unary", token, value=token.kind,
+                children=[self._expression(unary_minimum)],
+            )
 
         if self._match("NOTHING"):
             token = self._previous()
