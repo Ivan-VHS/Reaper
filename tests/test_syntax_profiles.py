@@ -175,8 +175,8 @@ class SyntaxProfileTests(unittest.TestCase):
         aliases = {item["source"]: item["canonical"] for item in registry["aliases"]}
         self.assertEqual(aliases, KA_KEYWORD_ALIASES)
         self.assertEqual(len(aliases), 108)
-        self.assertEqual(sum(item["support"] == "runtime" for item in registry["aliases"]), 45)
-        self.assertEqual(sum(item["support"] == "lexical_reserved" for item in registry["aliases"]), 63)
+        self.assertEqual(sum(item["support"] == "runtime" for item in registry["aliases"]), 51)
+        self.assertEqual(sum(item["support"] == "lexical_reserved" for item in registry["aliases"]), 57)
     def test_ka_vscode_language_registration_matches_profile(self) -> None:
         root = Path(__file__).resolve().parents[1]
         package = json.loads((root / "editors" / "vscode" / "package.json").read_text(encoding="utf-8"))
