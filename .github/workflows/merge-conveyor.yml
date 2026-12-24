@@ -1,24 +1,24 @@
 name: Merge Conveyor
 
 on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   pull_request_review:
     types: [submitted, edited, dismissed]
   workflow_run:
     workflows:
       - "Reaper CI"
       - "Reaper Native C"
-      - "Architecture Contract"
-      - "Beelzebul security gate"
-      - "CodeQL"
-      - "Quality, Repeatability and Native Contract"
+      - "CodeQL Security Analysis"
+      - "Unified BAV security gate"
+      - "Repository completeness contract"
+      - "Secret history scan"
+      - "Fast Feedback Quality Gate"
       - "Orchestration Contract"
     types: [completed]
   push:
-    branches: [main]
-    paths:
-      - ".github/auto-merge-omega.sh"
-      - ".github/auto-merge-omega-policy.v1.json"
-      - ".github/workflows/merge-conveyor.yml"
+    branches-ignore: [main]
   schedule:
     - cron: "*/30 * * * *"
   workflow_dispatch:
@@ -37,8 +37,11 @@ jobs:
     if: >-
       github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.name != 'Merge Conveyor') ||
-      (github.event_name == 'pull_request_target' &&
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.name != 'Merge Conveyor' &&
+       github.event.workflow_run.head_branch != 'main') ||
+      (github.event_name == 'pull_request' &&
        github.event.pull_request.base.ref == 'main' &&
        github.event.pull_request.head.repo.full_name == github.repository) ||
       (github.event_name == 'pull_request_review' &&
@@ -65,7 +68,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           PR_NUMBER_FILTER: ${{ github.event.pull_request.number || '' }}
-          TARGET_HEAD_SHA: ${{ github.event.workflow_run.head_sha || '' }}
+          TARGET_HEAD_SHA: ${{ github.event.workflow_run.head_sha || github.event.head_commit.id || '' }}
         shell: bash
         run: |
           set -euo pipefail

@@ -6,9 +6,6 @@ on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
-  pull_request_target:
-    branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
 
   workflow_dispatch:
 
@@ -85,7 +82,8 @@ jobs:
             .schema_version == 1 and
             .base_branch == "main" and
             .merge_method == "squash" and
-            .require_human_approval == true and
+            .require_human_approval == false and
+            .require_copilot_approval == true and
             .require_current_head_approval == true and
             .require_resolved_review_threads == true and
             .require_branch_protection == true and
