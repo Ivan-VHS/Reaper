@@ -349,5 +349,7 @@ make bad_dash_plus := tokenize("x -+ y")
 assert(bad_dash_plus[1][0] == "ERROR", "unsupported -+ must not split")
 make bad_pipe_run := tokenize("x |>> y")
 assert(bad_pipe_run[1][0] == "ERROR", "unsupported |>> must not split")
+make bad_pipe_assign := tokenize("x |=> y")
+assert(bad_pipe_assign[1][0] == "ERROR", "unsupported |=> must not split")
 
 emit "SELFHOST_LEXER_OK"
