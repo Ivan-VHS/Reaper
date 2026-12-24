@@ -16,6 +16,7 @@ on:
 # Updating a same-repository PR branch requires write access to contents
 # as well as pull requests. This workflow never checks out or executes PR code.
 permissions:
+  actions: write
   contents: write
   pull-requests: write
 
