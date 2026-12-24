@@ -397,7 +397,9 @@ class RuntimeTests(unittest.TestCase):
         обработать ошибка { вывести contains(ошибка, "thrown: сбой") }
         наконец { вывести "закрыто" }
         """
-        self.assertEqual(self.capture(source), ["true", "закрыто"])
+        output: list[str] = []
+        Interpreter(output=output.append).run(source, "errors.most")
+        self.assertEqual(output, ["true", "закрыто"])
 
     def test_throw_is_recoverable_in_both_engines(self) -> None:
         source = """
@@ -778,7 +780,7 @@ class RuntimeTests(unittest.TestCase):
 
 
     def test_russian_keyword_aliases_preserve_source_spelling(self) -> None:
-        tokens = tokenize("пусть счётчик := 1\nфункция удвоить(значение) {\n вернуть значение * 2\n}\nвывести удвоить(счётчик)")
+        tokens = tokenize("пусть счётчик := 1\nфункция удвоить(значение) {\n вернуть значение * 2\n}\nвывести удвоить(счётчик)", "sample.most")
         pairs = {(token.value, token.kind) for token in tokens}
         self.assertIn(("пусть", "MAKE"), pairs)
         self.assertIn(("функция", "CRAFT"), pairs)
@@ -799,7 +801,9 @@ class RuntimeTests(unittest.TestCase):
             вывести 0
         }
         """
-        self.assertEqual(self.capture(source), ["42"])
+        output: list[str] = []
+        Interpreter(output=output.append).run(source, "surface.most")
+        self.assertEqual(output, ["42"])
 
     def test_russian_iteration_and_mutation_aliases(self) -> None:
         source = """
@@ -812,7 +816,9 @@ class RuntimeTests(unittest.TestCase):
         }
         вывести сумма
         """
-        self.assertEqual(self.capture(source), ["11"])
+        output: list[str] = []
+        Interpreter(output=output.append).run(source, "iteration.most")
+        self.assertEqual(output, ["11"])
 
 
 if __name__ == "__main__":
