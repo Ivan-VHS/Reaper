@@ -1,4 +1,4 @@
-"""Dak white-blue-red theme primitives for Reaper Studio."""
+"""Mora noir and signal-yellow theme primitives for Reaper Studio."""
 from __future__ import annotations
 
 import ctypes
@@ -89,7 +89,7 @@ def contrast_ratio(foreground: str, background: str) -> float:
 
 
 def _install_semantic_status_tokens() -> None:
-    """Add distinct status roles while preserving Reaper's blue/red interaction identity."""
+    """Keep success, warning, error and info roles distinct from brand chrome."""
     for theme_name, palette in PALETTES.items():
         dark = theme_name in {"dark", "night", "mora"}
         palette.update({
@@ -102,9 +102,9 @@ def _install_semantic_status_tokens() -> None:
             palette.update({
                 "success": "#6EDAA3", "warning": "#FFD700",
                 "error": "#FF7777", "info": "#79B8FF",
-                "brand": "#FFD700", "brand_hover": "#FFE36E",
-                "on_brand": "#070707", "brand_secondary": "#79B8FF",
-                "on_brand_secondary": "#070707",
+                "brand": "#FFD700", "brand_hover": "#FFE45C",
+                "on_brand": "#080808", "brand_secondary": "#E5E5E5",
+                "on_brand_secondary": "#080808",
             })
             continue
 
@@ -141,6 +141,29 @@ def palette_contrast_issues(palette: dict[str, str]) -> list[str]:
             )
     return issues
 
+
+# Normalize every selectable Studio palette to the shared Mora surface language.
+# Light mode remains available, but its brand, focus and action colors are still yellow.
+for _theme_name, _palette in PALETTES.items():
+    _light = _theme_name in {"light", "dawn", "sunset"}
+    if _light:
+        _palette.update({
+            "bg": "#FFFFFF", "surface": "#F5F5F5", "elevated": "#ECECEC",
+            "fg": "#080808", "secondary": "#303030", "muted": "#666666",
+            "heading": "#080808", "blue": "#B18F00", "blue_hover": "#8C7200",
+            "on_blue": "#080808", "red": "#AA4541", "red_hover": "#8F3431",
+            "on_red": "#FFFFFF", "border": "#D0D0D0", "focus": "#8C7200",
+            "selection": "#FFF1A3", "selection_fg": "#080808", "disabled": "#767676",
+        })
+    else:
+        _palette.update({
+            "bg": "#080808", "surface": "#141414", "elevated": "#202020",
+            "fg": "#FFFFFF", "secondary": "#E5E5E5", "muted": "#A6A6A6",
+            "heading": "#FFFFFF", "blue": "#FFD700", "blue_hover": "#FFE45C",
+            "on_blue": "#080808", "red": "#FF7777", "red_hover": "#FF9A9A",
+            "on_red": "#080808", "border": "#3A3A3A", "focus": "#FFD700",
+            "selection": "#2B2200", "selection_fg": "#FFFFFF", "disabled": "#858585",
+        })
 
 _install_semantic_status_tokens()
 
