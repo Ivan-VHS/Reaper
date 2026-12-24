@@ -2,7 +2,7 @@
   "schema": "ka-keyword-aliases/v1",
   "language": "КА",
   "canonical_language": "REAPER",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "normalization": "Curated exact-match Ukrainian spellings; no stemming, inflection guessing, transliteration or synonym inference.",
   "aliases": [
     {
@@ -545,5 +545,6 @@
       "canonical": "if",
       "support": "runtime"
     }
-  ]
+  ],
+  "profile_version": "1.1.0"
 }
