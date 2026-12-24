@@ -12,15 +12,14 @@ from pathlib import Path
 OWNER = "Ivan-VHS"
 PEERS = ("Pytyliki", "Reaper", "OPlague", "VentuSample")
 
-# These artifacts form one shared source/policy contract and must remain byte-identical.
+# Only canonical policy, schema and scanner implementation are shared byte-for-byte.
+# The regression tests and this repository-local parity adapter may evolve independently.
 FILES = (
     ".beelzebul/policy.v1.json",
     ".beelzebul/exceptions.v1.json",
     "security/beelzebul.v1.json",
     "schemas/beelzebul.security.v1.schema.json",
     "security/beelzebul/scanner.py",
-    "security/beelzebul/test_scanner.py",
-    "security/beelzebul/federation.py",
 )
 
 # Workflows and docs are repository adapters. They may add repo-specific CI and ownership details.
