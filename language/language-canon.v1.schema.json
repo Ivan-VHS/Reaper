@@ -441,6 +441,57 @@
             "type": "string",
             "minLength": 2
           }
+        },
+        "mood_modifiers": {
+          "type": "object",
+          "required": [
+            "specification",
+            "schema",
+            "status",
+            "declaration_prefix",
+            "modifiers",
+            "contracts",
+            "reflection",
+            "constraints",
+            "implementation"
+          ],
+          "properties": {
+            "specification": {
+              "type": "string"
+            },
+            "schema": {
+              "type": "string"
+            },
+            "status": {
+              "enum": [
+                "planned",
+                "specified",
+                "partial",
+                "implemented"
+              ]
+            },
+            "declaration_prefix": {
+              "type": "string"
+            },
+            "modifiers": {
+              "type": "object"
+            },
+            "contracts": {
+              "type": "object"
+            },
+            "reflection": {
+              "type": "string"
+            },
+            "constraints": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "implementation": {
+              "type": "object"
+            }
+          }
         }
       }
     },
