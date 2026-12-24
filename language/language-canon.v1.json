@@ -20,7 +20,8 @@
     "native_lexer": "src/lexer.c",
     "native_parser": "src/parser.c",
     "native_aot_spec": "docs/NATIVE_COMPILER.md",
-    "ka_alias_registry": "language/ka_keyword_aliases.json"
+    "ka_alias_registry": "language/ka_keyword_aliases.json",
+    "reference_vm": "reaper/vm.py"
   },
   "frontend_pipeline": [
     "source",
@@ -80,38 +81,55 @@
       {
         "precedence": 2,
         "operators": [
-          "or"
+          "??"
         ],
-        "associativity": "left"
+        "associativity": "right"
       },
       {
         "precedence": 3,
         "operators": [
-          "and"
+          "or"
         ],
         "associativity": "left"
       },
       {
         "precedence": 4,
         "operators": [
-          "==",
-          "!=",
-          "<",
-          "<=",
-          ">",
-          ">="
+          "and"
         ],
         "associativity": "left"
       },
       {
         "precedence": 5,
         "operators": [
-          "++"
+          "==",
+          "!=",
+          "<",
+          "<=",
+          ">",
+          ">=",
+          "in"
         ],
         "associativity": "left"
       },
       {
         "precedence": 6,
+        "operators": [
+          "..",
+          "..=",
+          "..<"
+        ],
+        "associativity": "non-associative"
+      },
+      {
+        "precedence": 7,
+        "operators": [
+          "++"
+        ],
+        "associativity": "left"
+      },
+      {
+        "precedence": 8,
         "operators": [
           "+",
           "-"
@@ -119,7 +137,7 @@
         "associativity": "left"
       },
       {
-        "precedence": 7,
+        "precedence": 9,
         "operators": [
           "*",
           "/",
@@ -129,7 +147,7 @@
         "associativity": "left"
       },
       {
-        "precedence": 8,
+        "precedence": 10,
         "operators": [
           "**"
         ],
@@ -148,7 +166,6 @@
       "->"
     ],
     "native_only_or_unconfirmed_operator_spellings": [
-      "??",
       "&&",
       "||",
       "+%",
@@ -376,7 +393,56 @@
         "native_c17_declaration_parser": false,
         "class_declarations": false
       }
-    }
+    },
+    "postfix_operators": [
+      "call: ()",
+      "index: []",
+      "member: .",
+      "safe-member: ?.",
+      "safe-index: ?.[ ]"
+    ],
+    "range_operators": {
+      "legacy_inclusive": "..",
+      "explicit_inclusive": "..=",
+      "exclusive": "..<",
+      "bounds": "whole-number only",
+      "associativity": "non-associative",
+      "collection_limit": "enforced"
+    },
+    "optional_access": {
+      "safe_member": "?.",
+      "safe_index": "?.[index]",
+      "receiver_nothing": "returns nothing",
+      "invalid_receiver": "raises a member/index access error",
+      "missing_member": "preserves normal missing-member error"
+    },
+    "null_coalescing": {
+      "lexeme": "??",
+      "associativity": "right",
+      "semantics": "Evaluate left once; evaluate fallback only when left is nothing. false, zero and empty text are preserved."
+    },
+    "contextual_tags": {
+      "meta_prefix": "::#identifier",
+      "domain_prefix": "::domain",
+      "position": "statement start after indentation",
+      "semantics": "Lexical tags only; parser rejects them until a directive production is registered."
+    },
+    "reserved_compound_operators": [
+      "...",
+      "=>",
+      "|>>",
+      "|=>",
+      "-+",
+      "--",
+      "&&&",
+      "|||",
+      "<<<",
+      ">>>",
+      "::@",
+      "::*",
+      "::?",
+      "::!"
+    ]
   },
   "profiles": [
     {
@@ -440,12 +506,12 @@
     {
       "id": "reference-runtime",
       "status": "implemented",
-      "scope": "Broad compatibility implementation for the current .rpr grammar and runtime semantics."
+      "scope": "Python reference tree-walk runtime for the implemented .rpr grammar, including safe member/index access, lazy null coalescing and bounded integer ranges."
     },
     {
       "id": "reference-bytecode-vm",
       "status": "implemented",
-      "scope": "Selectable VM execution over the reference semantic/IR model; must remain behaviorally aligned with the reference interpreter."
+      "scope": "Selectable VM execution over the reference semantic/IR model, including the implemented safe-access, range and lazy null-coalescing forms; must remain behaviorally aligned with the reference interpreter."
     },
     {
       "id": "native-c17-frontend",
