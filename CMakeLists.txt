@@ -66,6 +66,63 @@ endif()
 
 add_library(reaper_ui_extent STATIC src/ui_extent.c)
 
+# Typed, bounded host-neutral web render plan and browser event mailbox.
+add_library(reaper_web_frontend STATIC
+    src/web_frontend.c
+    src/web_render_plan.c
+)
+target_include_directories(reaper_web_frontend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_web_frontend PROPERTIES
+    C_STANDARD 17
+    C_STANDARD_REQUIRED ON
+    C_EXTENSIONS OFF
+    POSITION_INDEPENDENT_CODE ON
+)
+if(UNIX)
+    target_link_libraries(reaper_web_frontend PUBLIC m)
+endif()
+if(MSVC)
+    target_compile_options(reaper_web_frontend PRIVATE /W4)
+else()
+    target_compile_options(reaper_web_frontend PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+option(REAPER_BUILD_WEB_PACKAGE "Generate the Reaper browser host package" OFF)
+option(REAPER_BUILD_WEB_WASM "Build the Reaper web render-plan WASM module (requires WASI SDK)" OFF)
+if(REAPER_BUILD_WEB_PACKAGE OR REAPER_BUILD_WEB_WASM)
+    find_package(Python3 COMPONENTS Interpreter REQUIRED)
+endif()
+if(REAPER_BUILD_WEB_PACKAGE)
+    add_custom_target(reaper-web-package
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_web_host.py
+                --output-dir ${CMAKE_BINARY_DIR}/web
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+        COMMENT "Generating the Reaper browser host package"
+        VERBATIM
+    )
+    add_custom_target(reaper-web-app
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/compile_web_app.py
+                ${CMAKE_CURRENT_SOURCE_DIR}/examples/web_browser_conformance.rpr
+                --output-dir ${CMAKE_BINARY_DIR}/web
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+        COMMENT "Compiling the Reaper browser conformance application"
+        VERBATIM
+    )
+    add_dependencies(reaper-web-app reaper-web-package)
+endif()
+if(REAPER_BUILD_WEB_WASM)
+    add_custom_target(reaper-web-wasm
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/build_web_wasm.py
+                --output-dir ${CMAKE_BINARY_DIR}/web
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+        COMMENT "Building the Reaper WebAssembly render-plan backend"
+        VERBATIM
+    )
+    if(REAPER_BUILD_WEB_PACKAGE)
+        add_dependencies(reaper-web-wasm reaper-web-app)
+    endif()
+endif()
+
 # Bounded, allocation-free HTTP/1.1 request-line parsing for native adapters.
 add_library(reaper_http_request STATIC src/http_request.c)
 target_include_directories(reaper_http_request PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -1241,6 +1298,11 @@ if(REAPER_BUILD_TESTS)
     target_link_libraries(reaper-web-frontend-tests PRIVATE reaper_web_frontend)
     reaper_enable_native_test_assertions(reaper-web-frontend-tests)
     add_test(NAME native-web-frontend-event-queue COMMAND reaper-web-frontend-tests)
+
+    add_executable(reaper-web-render-plan-tests tests/test_web_plan.c)
+    target_link_libraries(reaper-web-render-plan-tests PRIVATE reaper_web_frontend)
+    reaper_enable_native_test_assertions(reaper-web-render-plan-tests)
+    add_test(NAME native-web-render-plan COMMAND reaper-web-render-plan-tests)
 endif()
 
 if(REAPER_BUILD_TESTS)
@@ -1312,4 +1374,6 @@ install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_toolforge ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
+install(TARGETS reaper_web_frontend ARCHIVE DESTINATION lib)
+install(FILES include/reaper/web_frontend.h include/reaper/web_render_plan.h include/reaper/web_wasm.h DESTINATION include/reaper)
 install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/hope_you_rise_combat.h include/reaper/hope_you_rise_presentation.h DESTINATION include/reaper)
