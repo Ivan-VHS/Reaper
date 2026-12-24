@@ -69,6 +69,31 @@ class NativeTypedIRTests(unittest.TestCase):
         ), "text-concat.rpr")
         verify_native_ir(module)
 
+    def test_owned_text_can_be_borrowed_by_pure_string_predicates(self) -> None:
+        values = (
+            NativeIRValue(
+                0, "CONST", NativeType.STRING, symbol="Reaper",
+                ownership=Ownership.BORROWED,
+            ),
+            NativeIRValue(
+                1, "CONST", NativeType.STRING, symbol=" Language",
+                ownership=Ownership.BORROWED,
+            ),
+            NativeIRValue(
+                2, "BINARY", NativeType.STRING, (0, 1),
+                runtime_call="string.concat", ownership=Ownership.OWNED,
+            ),
+            NativeIRValue(
+                3, "CONST", NativeType.STRING, symbol="Reaper",
+                ownership=Ownership.BORROWED,
+            ),
+            NativeIRValue(
+                4, "CALL", NativeType.BOOL, (2, 3), symbol="starts_with",
+                runtime_call="string.starts_with", ownership=Ownership.SCALAR,
+            ),
+        )
+        verify_native_ir(NativeIRModule(values, "owned-string-search.rpr"))
+
     def test_verifier_accepts_fixed_width_scalar_values(self) -> None:
         for native_type in (
             NativeType.I8, NativeType.U8, NativeType.I16, NativeType.U16,
