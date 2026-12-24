@@ -239,6 +239,7 @@ def _scan(snapshot):
                 max(0, row), max(0, column), max(0, column) + 1
             )
         code = "RPR-E0001" if isinstance(error, LexError) else "RPR-E0013"
+        stage = "lexer" if isinstance(error, LexError) else "parser"
         definition = explain_diagnostic(code, profile.locale)
         diagnostics.append(Diagnostic(
             message,
@@ -246,6 +247,9 @@ def _scan(snapshot):
             source_range,
             code,
             definition["help"] if definition else None,
+            source_span,
+            stage,
+            getattr(source_span, "syntax_mode", buffer.syntax_mode),
         ))
     return Analysis(snapshot, tuple(symbols), tuple(identifiers), tuple(diagnostics))
 

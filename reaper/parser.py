@@ -32,7 +32,7 @@ class Node:
     source_buffer: SourceBuffer | None = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
-        if self.span is not None:
+        if self._span_override is not None:
             return
         spans: list[SourceSpan | None] = [
             getattr(self.start_token or self.token, "span", None)
@@ -43,7 +43,16 @@ class Node:
                 if isinstance(child, Node)
             )
         spans.append(getattr(self.end_token, "span", None))
-        self.span = Span.cover(*spans)
+        self._span_override = _cover_spans(*spans)
+
+    @property
+    def span(self) -> SourceSpan | None:
+        return self._span_override
+
+    @span.setter
+    def span(self, value: SourceSpan | None) -> None:
+        self._span_override = value
+
 
 def _cover_spans(*spans: SourceSpan | None) -> SourceSpan | None:
     """Return a half-open source span covering the supplied source locations."""
@@ -67,18 +76,6 @@ def _cover_spans(*spans: SourceSpan | None) -> SourceSpan | None:
     )
 
 
-MAX_EXPRESSION_DEPTH = 256
-MAX_BLOCK_DEPTH = 128
-
-    @span.setter
-    def span(self, value: SourceSpan | None) -> None:
-        self._span_override = value
-
-
-# Bound recursive descent before Python's own recursion limit is reached.
-MAX_EXPRESSION_DEPTH = 256
-MAX_BLOCK_DEPTH = 256
-
 _PRECEDENCE = {
     "::": 1,
     "OR": 2,
@@ -90,10 +87,6 @@ _PRECEDENCE = {
     "*": 7, "/": 7, "//": 7, "%": 7,
     "**": 8,
 }
-
-# Bound recursive parsing before it can exhaust the host-language call stack.
-MAX_EXPRESSION_DEPTH = 128
-MAX_BLOCK_DEPTH = 128
 
 
 class Parser:

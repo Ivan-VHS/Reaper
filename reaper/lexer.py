@@ -101,7 +101,6 @@ class Lexer:
         self.byte_index = 0
         self.line = 1
         self.column = 1
-        self.byte_index = 0
         self.tokens: list[Token] = []
         self._delimiter_stack: list[str] = []
 
