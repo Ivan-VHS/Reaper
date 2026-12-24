@@ -84,11 +84,23 @@ _PRECEDENCE = {
     "OR": 2,
     "AND": 3,
     "==": 4, "!=": 4, "<": 4, "<=": 4, ">": 4, ">=": 4,
-    "++": 5, "..": 5, "..<": 5, "..=": 5, "??": 2,
+    "++": 5, "..": 5,
     "+": 6, "-": 6, "+-": 6, "--": 6,
     "=+": 2, "=$=": 2,
     "*": 7, "/": 7, "//": 7, "%": 7,
     "**": 8,
+}
+
+# Expressive v2 makes null fallback lower than boolean operators and places
+# explicit ranges between comparisons and concatenation/arithmetic.
+_EXPRESSIVE_V2_PRECEDENCE = {
+    "::": 1, "??": 2, "OR": 3, "AND": 4,
+    "==": 5, "!=": 5, "<": 6, "<=": 6, ">": 6, ">=": 6,
+    "..": 7, "..<": 7, "..=": 7,
+    "++": 8,
+    "+": 9, "-": 9, "+-": 9, "--": 9,
+    "*": 10, "/": 10, "//": 10, "%": 10,
+    "**": 11,
 }
 
 # Bound recursive parsing before it can exhaust the host-language call stack.
@@ -728,7 +740,12 @@ class Parser:
                 raise self._error(self._peek(), "range operators are non-associative; add parentheses")
             if operator == "->" and not self.flow_arrows:
                 raise self._error(self._peek(), "flow arrow requires the 'flow-first' syntax profile")
-            precedence = _PRECEDENCE.get(operator, 0)
+            precedence_table = (
+                _EXPRESSIVE_V2_PRECEDENCE
+                if self.grammar_id == "reaper-expressive-v2"
+                else _PRECEDENCE
+            )
+            precedence = precedence_table.get(operator, 0)
 
             if precedence < minimum:
                 break
@@ -790,7 +807,11 @@ class Parser:
             if token.kind in {"TRUE", "FALSE"}:
                 return Node("literal", token, value=token.kind == "TRUE")
 
-            return Node("unary", token, value=token.kind, children=[self._expression(9)])
+            unary_minimum = 12 if self.grammar_id == "reaper-expressive-v2" else 9
+            return Node(
+                "unary", token, value=token.kind,
+                children=[self._expression(unary_minimum)],
+            )
 
         if self._match("NOTHING"):
             token = self._previous()
