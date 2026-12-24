@@ -28,7 +28,6 @@ class SyntaxProfile:
     extensions: tuple[str, ...]
     parser_entry: str
     lower_fn: str
-    flow_arrows: bool = False
     localized_aliases: bool = False
     adapter_available: bool = True
 
@@ -58,7 +57,7 @@ class SyntaxRouter:
         ), aliases=("classic", "reaper"))
         self.register(SyntaxProfile(
             "reaper-flow", (".rflow",), "reaper.parser.Parser",
-            "reaper.ir.lower", flow_arrows=True, localized_aliases=True,
+            "reaper.ir.lower", localized_aliases=True,
         ), aliases=("flow", "flow-first"))
         self.register(SyntaxProfile(
             "localized-most", (".most",), "reaper.parser.Parser",
