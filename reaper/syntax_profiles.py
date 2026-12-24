@@ -271,6 +271,7 @@ CORE_KEYWORDS = frozenset({
     "raw", "arena", "signal", "async", "await", "test", "comptime",
     "requires", "ensures", "unsafe", "extern", "drop", "where", "for",
     "break", "continue", "defer", "attempt", "recover", "finally", "throw",
+    "case",
 })
 
 _PROFILES: dict[str, SyntaxProfile] = {}
