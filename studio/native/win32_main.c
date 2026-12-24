@@ -55,12 +55,12 @@
 #define ID_STATUS 2105
 
 #define COLOR_BG RGB(5, 5, 5)
-#define COLOR_PANEL RGB(16, 16, 16)
-#define COLOR_PANEL_ELEVATED RGB(24, 24, 24)
-#define COLOR_BORDER RGB(52, 52, 52)
+#define COLOR_PANEL RGB(20, 20, 20)
+#define COLOR_PANEL_ELEVATED RGB(31, 31, 31)
+#define COLOR_BORDER RGB(74, 74, 74)
 #define COLOR_TEXT RGB(255, 255, 255)
-#define COLOR_MUTED RGB(163, 163, 163)
-#define COLOR_ACCENT RGB(255, 215, 0)
+#define COLOR_MUTED RGB(181, 181, 181)
+#define COLOR_ACCENT RGB(255, 230, 0)
 
 static HINSTANCE g_instance;
 static HBRUSH g_background_brush;
