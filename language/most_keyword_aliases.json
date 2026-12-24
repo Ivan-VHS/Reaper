@@ -514,6 +514,36 @@
       "source": "отложенное_действие",
       "canonical": "defer",
       "support": "lexical_reserved"
+    },
+    {
+      "source": "попытка",
+      "canonical": "attempt",
+      "support": "runtime"
+    },
+    {
+      "source": "обработать",
+      "canonical": "recover",
+      "support": "runtime"
+    },
+    {
+      "source": "наконец",
+      "canonical": "finally",
+      "support": "runtime"
+    },
+    {
+      "source": "бросить",
+      "canonical": "throw",
+      "support": "runtime"
+    },
+    {
+      "source": "случай",
+      "canonical": "case",
+      "support": "runtime"
+    },
+    {
+      "source": "при_условии",
+      "canonical": "if",
+      "support": "runtime"
     }
   ]
 }
