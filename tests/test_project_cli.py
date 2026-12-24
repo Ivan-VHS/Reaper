@@ -96,6 +96,16 @@ class ReaperProjectCheckTests(unittest.TestCase):
             self.assertFalse(report["ok"])
             self.assertTrue(any("cycle" in error.lower() for error in report["errors"]))
 
+    def test_module_count_is_enforced_during_import_scan(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            manifest = self._project(
+                Path(temp) / "game",
+                limits={"max_modules": 1},
+            )
+            report = check_project(manifest)
+            self.assertFalse(report["ok"])
+            self.assertTrue(any("module limit" in error for error in report["errors"]))
+
     def test_total_source_budget_is_enforced(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             manifest = self._project(
