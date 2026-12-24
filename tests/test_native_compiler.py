@@ -187,7 +187,7 @@ class NativeCompilerTests(unittest.TestCase):
             compiler = find_c_compiler()
         except NativeToolchainError:
             self.skipTest("GCC-compatible C compiler is not installed")
-        source = """\\
+        source = """\
 craft square(value) {
     yield value * value
 }
@@ -211,7 +211,7 @@ emit text("already text")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
             result.stdout,
-            "square(9) = 81\\n-42\\ntrue\\nalready text\\n",
+            "square(9) = 81\n-42\ntrue\nalready text\n",
         )
 
     def _run_native_source(self, source: str, filename: str) -> subprocess.CompletedProcess[str]:
