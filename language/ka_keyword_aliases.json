@@ -173,7 +173,7 @@
     {
       "source": "умова",
       "canonical": "if",
-      "support": "lexical_reserved"
+      "support": "runtime"
     },
     {
       "source": "альтернатива",
@@ -183,7 +183,7 @@
     {
       "source": "вибір",
       "canonical": "match",
-      "support": "lexical_reserved"
+      "support": "runtime"
     },
     {
       "source": "область",
@@ -263,7 +263,7 @@
     {
       "source": "перервати",
       "canonical": "break",
-      "support": "lexical_reserved"
+      "support": "runtime"
     },
     {
       "source": "продовжити",
@@ -423,7 +423,7 @@
     {
       "source": "зіставлення",
       "canonical": "match",
-      "support": "lexical_reserved"
+      "support": "runtime"
     },
     {
       "source": "контур",
@@ -503,12 +503,12 @@
     {
       "source": "вийти_з_циклу",
       "canonical": "break",
-      "support": "lexical_reserved"
+      "support": "runtime"
     },
     {
       "source": "наступний_елемент",
       "canonical": "continue",
-      "support": "lexical_reserved"
+      "support": "runtime"
     },
     {
       "source": "відкладена_дія",
