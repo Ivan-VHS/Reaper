@@ -20,7 +20,7 @@ BIDI={0x061C,0x200E,0x200F,*range(0x202A,0x202F),*range(0x2066,0x206A)}
 ODD_SPACES={0x00A0,*range(0x2000,0x200B),0x202F,0x205F,0x3000}
 HTTP_SCHEME="ht"+"tp"+"://"
 SEMANTIC_PATTERNS=[
-("M01",re.compile(r"\b(?:eval|exec)\s*\("),"high","Dynamic expression execution requires a strict trust boundary."),
+("M01",re.compile(r"(?<![.\w])(?:eval|exec)\s*\("),"high","Dynamic expression execution requires a strict trust boundary."),
 ("M02",re.compile(r"\bshell\s*=\s*True\b"),"high","Shell-enabled process execution can turn data into commands."),
 ("M03",re.compile(r"\bos\.(?:system|popen)\s*\("),"high","Direct operating-system command execution requires review."),
 ("M04",re.compile(r"\bpickle\.(?:load|loads)\s*\("),"high","Unsafe object deserialization can execute attacker-controlled payloads."),
