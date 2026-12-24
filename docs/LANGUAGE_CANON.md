@@ -80,22 +80,28 @@ The sole canonical flow/pipeline operator is **`::`**.
 
 ### 3.3 Reference expression precedence
 
-The reference parser defines the following binary precedence, from lowest to highest. Operators at the same level associate left to right, except exponentiation, which associates right to left.
+The reference parser defines the following binary precedence, from lowest to highest. Operators at the same level associate left to right, except `??` and exponentiation, which associate right to left.
 
 | Precedence | Operators | Contract |
 |---:|---|---|
 | 1 | `::` | Flow: insert the left value as the first argument of the right call |
-| 2 | `or` | Boolean disjunction |
-| 3 | `and` | Boolean conjunction |
-| 4 | `== != < <= > >=` | Equality and comparison |
-| 5 | `++` | Text concatenation |
-| 6 | `+ -` | Addition and subtraction |
-| 7 | `* / // %` | Multiplication, division, floor division and remainder |
-| 8 | `**` | Exponentiation; right associative |
+| 2 | `??` | Lazy fallback only when the left value is `nothing` |
+| 3 | `or` | Boolean disjunction |
+| 4 | `and` | Boolean conjunction |
+| 5 | `== != < <= > >= in` | Equality, comparison and membership |
+| 6 | `.. ..= ..<` | Whole-number ranges; `..` and `..=` include the endpoint, `..<` excludes it |
+| 7 | `++` | Text concatenation |
+| 8 | `+ -` | Addition and subtraction |
+| 9 | `* / // %` | Multiplication, division, floor division and remainder |
+| 10 | `**` | Exponentiation; right associative |
 
-Prefix `not` and unary `-` are part of the reference expression grammar. The canonical word operators are `and` and `or`; symbolic spellings such as `&&` and `||` are not interchangeable aliases.
+Calls, indexing, `.` member access, `?.` safe access and `?.[index]` bind more tightly than infix operators. Prefix `not` and unary `-` bind more tightly than exponentiation. The canonical word operators are `and` and `or`; symbolic spellings such as `&&` and `||` are not interchangeable aliases.
 
-This table describes the reference grammar. Native frontend support is a separate implementation-maturity question and MUST be tested against the same fixtures.
+The reference runtime evaluates `value ?? fallback` lazily and only for `nothing`: `false`, `0` and empty text are preserved. Safe access short-circuits only when the receiver is `nothing`; it does not hide a missing map key, an invalid receiver type or another runtime error. The explicit range forms require whole-number bounds and respect the configured collection limit. Legacy `..` keeps its existing inclusive meaning.
+
+The reference Python lexer scans compound forms longest-first. `::#name` and a small registered set of `::domain` forms receive distinct directive-tag tokens, but no directive grammar is currently registered, so the parser reports them as unsupported rather than treating them as comments or pipeline expressions. `...`, `=>`, `|>>`, `|=>`, `-+`, `--`, `&&&`, `|||`, `<<<`, `>>>`, `::@`, `::*`, `::?` and `::!` are also preserved as complete reserved tokens. The existing `:::` catalogue token remains reserved.
+
+This table describes the reference Python grammar/runtime. Native C17 and self-hosted frontends do not yet claim parity for these additions and MUST remain gated by their own conformance fixtures.
 
 ### 3.4 Backend structural markers — specified extension
 
