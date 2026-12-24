@@ -227,6 +227,10 @@ static void expressive_v2_parser_test(void)
     assert(strcmp(ast.items[ast.root].text, "..=") == 0);
     reaper_ast_free(&ast);
 
+    assert(parse_v2("1 .. 4", &ast, &error));
+    assert(strcmp(ast.items[ast.root].text, "..") == 0);
+    reaper_ast_free(&ast);
+
     assert(parse_v2("a ?? b ?? c", &ast, &error));
     assert(strcmp(ast.items[ast.root].text, "??") == 0);
     assert(ast.items[ast.root].right < ast.length);
