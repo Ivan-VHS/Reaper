@@ -83,7 +83,7 @@ KA — україномовний профіль Reaper. Розширення `.
 
 ## МОСТ
 
-МОСТ v1.0 is the stable Russian source profile selected by `.most`: 108 exact aliases, of which 51 are accepted by the current reference grammar and 57 remain lexer-reserved. It supports Unicode identifiers and exact lexical matching only. KA v1.0 is the stable Ukrainian profile selected by `.ka`, with 108 exact aliases (51 accepted by the current reference grammar, 57 reserved) and Unicode identifiers. Both profiles share the same Reaper parser, AST, type rules, semantic IR and runtime. See [МОСТ status](docs/MOST_IMPLEMENTATION_STATUS.md), [МОСТ registry](language/most_keyword_aliases.json), and [KA profile](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md).
+МОСТ v1.0 is the stable Russian source profile selected by `.most`: 108 exact aliases, of which 51 are accepted by the current reference grammar and 57 remain lexer-reserved. It supports Unicode identifiers and exact lexical matching only. KA v1.1 is the stable Ukrainian profile selected by `.ka`, with 108 exact aliases (51 accepted by the current reference grammar, 57 reserved) and Unicode identifiers. Both profiles share the same Reaper parser, AST, type rules, semantic IR and runtime. See [МОСТ status](docs/MOST_IMPLEMENTATION_STATUS.md), [МОСТ registry](language/most_keyword_aliases.json), and [KA profile](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md).
 
 ## Implementation boundary
 
