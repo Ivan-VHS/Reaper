@@ -128,7 +128,8 @@ jobs:
           Copy-Item "dist/Reaper-Studio.exe" package/
           Copy-Item README.md package/
           Copy-Item LICENSE package/
-          Compress-Archive -Path package/* -DestinationPath Reaper-Studio-windows-x64.zip -Force
+          python scripts/ivhs_release.py package --source-dir package --output-dir dist/release-assets --product-id reaper-studio --name "Reaper Studio" --version "$env:GITHUB_REF_NAME" --platform windows-x64 --repository Ivan-VHS/Reaper --source-ref "$env:GITHUB_REF" --commit "$env:GITHUB_SHA" --entrypoint Reaper-Studio.exe
+          Copy-Item "dist/release-assets/ivhs-reaper-studio-windows-x64.zip" "Reaper-Studio-windows-x64.zip"
           choco install innosetup --no-progress --yes
           $appVersion = "0.0.0"
           if ($env:GITHUB_REF_TYPE -eq "tag") { $appVersion = $env:GITHUB_REF_NAME.TrimStart("v") }
