@@ -138,6 +138,20 @@ make test
 
 ## CLI reference
 
+The public verb interface is:
+
+~~~sh
+reaper run FILE.rpr
+reaper check FILE.rpr
+reaper lint FILE.rpr
+reaper fmt FILE.rpr
+reaper repl
+reaper build [ARGS]
+reaper version
+~~~
+
+
+
 | Command or option | Purpose |
 |---|---|
 | python -m reaper FILE.rpr | Execute through the reference runtime |
