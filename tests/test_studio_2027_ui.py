@@ -63,6 +63,7 @@ class ReaperStudio2027VisualTests(unittest.TestCase):
         palette = studio_2027_host_palette("mora")
         self.assertEqual(palette["brand"], "#D1B45C")
         self.assertEqual(palette["surface"], "#121719")
+        self.assertEqual(palette["surface_inset"], "#0E1214")
         self.assertEqual(palette["syntax_keyword"], "#D7C17A")
         self.assertEqual(studio_2027_host_palette("light"), {})
 
