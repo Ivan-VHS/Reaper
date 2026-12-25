@@ -37,6 +37,14 @@ PALETTES: dict[str, dict[str, str]] = {
         "border": "#303030", "focus": "#FFF26B",
         "selection": "#3B3400", "selection_fg": "#FFFFFF", "disabled": "#858585",
     },
+    "reaper2027": {
+        "bg": "#0A0A0A", "surface": "#141414", "elevated": "#1F1F1F",
+        "fg": "#FFFFFF", "secondary": "#F5EED6", "muted": "#BDB8A7",
+        "heading": "#FFFFFF", "blue": "#FFE600", "blue_hover": "#FFF36A", "on_blue": "#0A0A0A",
+        "red": "#FF7A73", "red_hover": "#FF978F", "on_red": "#0A0A0A",
+        "border": "#383838", "focus": "#FFE600",
+        "selection": "#3C3500", "selection_fg": "#FFFFFF", "disabled": "#969696",
+    },
 }
 
 # Preserve the previously shipped atmospheric theme presets alongside the
@@ -91,7 +99,7 @@ def contrast_ratio(foreground: str, background: str) -> float:
 def _install_semantic_status_tokens() -> None:
     """Add distinct status roles while preserving Reaper's blue/red interaction identity."""
     for theme_name, palette in PALETTES.items():
-        dark = theme_name in {"dark", "night", "mora"}
+        dark = theme_name in {"dark", "night", "mora", "reaper2027"}
         palette.update({
             "success": "#2EAD68" if dark else "#187A45",
             "warning": "#FFD700" if dark else "#8A5A00",
@@ -169,12 +177,15 @@ def _settings_path(app_key: str) -> Path:
 
 
 def _load_theme(app_key: str) -> str:
+    fallback = "reaper2027" if app_key == "reaper-studio" else "mora"
     try:
         payload = json.loads(_settings_path(app_key).read_text(encoding="utf-8"))
         theme = payload.get("theme") if isinstance(payload, dict) else None
-        return theme if theme in PALETTES else "mora"
+        if theme == "mora" and app_key == "reaper-studio":
+            return "reaper2027"
+        return theme if theme in PALETTES else fallback
     except (OSError, ValueError, TypeError):
-        return "mora"
+        return fallback
 
 
 def _save_theme(app_key: str, theme: str) -> None:
@@ -423,6 +434,11 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
         background=[("pressed", palette["selection"]), ("active", palette["surface"])],
         foreground=[("active", palette["heading"])],
     )
+    style.configure("StudioHeader.TFrame", background=palette["elevated"], borderwidth=1, relief="solid")
+    style.configure("StudioBrand.TLabel", background=palette["elevated"], foreground=palette["fg"], font=("Segoe UI Semibold", 13))
+    style.configure("StudioMeta.TLabel", background=palette["elevated"], foreground=palette["muted"], font=("Segoe UI", 8))
+    style.configure("FileContext.TLabel", background=palette["elevated"], foreground=palette["secondary"], font=("Cascadia Code", 9))
+    style.configure("Status.TLabel", background=palette["bg"], foreground=palette["muted"], font=("Segoe UI", 9), padding=(4, 3))
     _paint_native_widgets(root, palette)
     root._anatidae_native_backdrop = apply_native_backdrop(root)  # type: ignore[attr-defined]
     _save_theme(app_key, selected)
@@ -431,9 +447,16 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
 
 def toggle_theme(root: tk.Misc, app_key: str) -> str:
     current = getattr(root, "_dak_theme", _load_theme(app_key))
-    order = ("mora", "light")
-    if current in {"dark", "night", "dawn", "sunset"}:
-        current = "mora" if current in {"dark", "night"} else "light"
+    if app_key == "reaper-studio":
+        order = ("reaper2027", "light")
+        if current in {"dark", "night", "mora"}:
+            current = "reaper2027"
+        elif current in {"dawn", "sunset"}:
+            current = "light"
+    else:
+        order = ("mora", "light")
+        if current in {"dark", "night", "dawn", "sunset"}:
+            current = "mora" if current in {"dark", "night"} else "light"
     next_mode = order[(order.index(current) + 1) % len(order)] if current in order else order[0]
     return apply_theme(root, app_key, next_mode)
 

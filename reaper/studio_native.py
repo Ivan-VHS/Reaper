@@ -283,9 +283,13 @@ class NativeStudioWorkbench:
         self.ScrolledText = ScrolledText
         self.app = app
         self.window = tk.Toplevel(app)
-        self.window.title("Reaper Studio — Native Workbench")
-        self.window.geometry("1360x860")
-        self.window.minsize(1040, 680)
+        self.window.title("Reaper Studio 2027 — Native Workbench")
+        self.window.geometry("1440x810")
+        self.window.minsize(1120, 630)
+        try:
+            self.window.aspect(16, 9, 16, 9)
+        except tk.TclError:
+            pass
         self._tree_nodes: dict[str, Node] = {}
         self._flow_nodes: dict[str, Node] = {}
         self._analysis: dict[str, Any] = {}
@@ -309,22 +313,33 @@ class NativeStudioWorkbench:
 
     def _build(self) -> None:
         ttk = self.ttk
-        root = ttk.Frame(self.window, padding=8)
+        root = ttk.Frame(self.window, padding=12)
         root.pack(fill="both", expand=True)
 
-        toolbar = ttk.Frame(root)
-        toolbar.pack(fill="x", pady=(0, 7))
-        for label, command in (
-            ("Синхр. AST", self.refresh),
-            ("UI Builder", self.open_ui_builder),
-            ("Проверить", self.check_source),
-            ("Формат", self.format_source),
-            ("Сохранить", self.save_source),
-            ("Запустить", self.run_source),
-            ("Отладка", self.debug_source),
-            ("Пакет исходников", self.build_source_bundle),
+        header = ttk.Frame(root, style="StudioHeader.TFrame", padding=(14, 10))
+        header.pack(fill="x", pady=(0, 8))
+        identity = ttk.Frame(header, style="StudioHeader.TFrame")
+        identity.pack(side="left", fill="x", expand=True)
+        ttk.Label(identity, text="REAPER STUDIO", style="StudioBrand.TLabel").pack(anchor="w")
+        ttk.Label(identity, text="NATIVE WORKBENCH  /  AST · FLOW · QUALITY", style="StudioMeta.TLabel").pack(anchor="w")
+        source_name = Path(self.app._source_name()).name
+        ttk.Label(header, text=f"{source_name}  ·  .RPR", style="FileContext.TLabel").pack(side="right")
+
+        toolbar = ttk.Frame(root, style="Toolbar.TFrame", padding=(8, 7))
+        toolbar.pack(fill="x", pady=(0, 8))
+        for label, command, style_name in (
+            ("Синхр. AST", self.refresh, "Toolbar.TButton"),
+            ("UI Builder", self.open_ui_builder, "Toolbar.TButton"),
+            ("Проверить", self.check_source, "Toolbar.TButton"),
+            ("Формат", self.format_source, "Toolbar.TButton"),
+            ("Сохранить", self.save_source, "Toolbar.TButton"),
+            ("▶ Запустить", self.run_source, "Primary.TButton"),
+            ("Отладка", self.debug_source, "Toolbar.TButton"),
+            ("Пакет исходников", self.build_source_bundle, "Toolbar.TButton"),
         ):
-            ttk.Button(toolbar, text=label, command=command).pack(side="left", padx=(0, 5))
+            ttk.Button(toolbar, text=label, command=command, style=style_name).pack(
+                side="left", padx=(0, 5)
+            )
         ttk.Separator(root, orient="horizontal").pack(fill="x", pady=(0, 7))
 
         vertical = ttk.Panedwindow(root, orient="vertical")
