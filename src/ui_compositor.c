@@ -26,16 +26,24 @@ static int valid_rect(const ReaperUiCompRect *rect, int allow_zero) {
 }
 
 static int safe_asset_key(const char *key) {
-    const unsigned char *cursor = (const unsigned char *)key;
-    if (key == NULL || !(strncmp(key, "assets/", 7u) == 0 || strncmp(key, "./", 2u) == 0)) return 0;
-    if (strstr(key, "..") != NULL || strstr(key, "//") != NULL) return 0;
-    while (*cursor != 0u) {
-        unsigned char ch = *cursor++;
+    const unsigned char *cursor;
+    size_t length = 0u;
+    size_t index;
+    if (key == NULL) return 0;
+    cursor = (const unsigned char *)key;
+    while (length < REAPER_UI_COMPOSITOR_MAX_ASSET_KEY && cursor[length] != 0u) ++length;
+    if (length == 0u || length >= REAPER_UI_COMPOSITOR_MAX_ASSET_KEY) return 0;
+    if (!(strncmp(key, "assets/", 7u) == 0 || strncmp(key, "./", 2u) == 0)) return 0;
+    for (index = 0u; index < length; ++index) {
+        unsigned char ch = cursor[index];
         if (!((ch >= (unsigned char)'a' && ch <= (unsigned char)'z') ||
               (ch >= (unsigned char)'A' && ch <= (unsigned char)'Z') ||
               (ch >= (unsigned char)'0' && ch <= (unsigned char)'9') ||
               ch == (unsigned char)'_' || ch == (unsigned char)'-' ||
               ch == (unsigned char)'.' || ch == (unsigned char)'/')) return 0;
+        if (index + 1u < length &&
+            ((ch == (unsigned char)'.' && cursor[index + 1u] == (unsigned char)'.') ||
+             (ch == (unsigned char)'/' && cursor[index + 1u] == (unsigned char)'/'))) return 0;
     }
     return 1;
 }
