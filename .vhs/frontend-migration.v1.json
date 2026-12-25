@@ -106,7 +106,10 @@
       "target_language": "reaper",
       "target_contract": "ivhs-ui-ir-v1",
       "target_renderer": "pytyliki_native",
-      "migration_phase": "token_extraction_pending"
+      "migration_phase": "reaper_token_contract_implemented_native_resolution_pending",
+      "target_source_files": [
+        "stdlib/ecosystem_ui_tokens.rpr"
+      ]
     },
     {
       "id": "memento-pwa",
