@@ -260,3 +260,8 @@ The selected main-application modules, observed implementation status, source pa
 ## Product Core Portfolio Audit
 
 [Cross-repository Product Core Audit](docs/IVAN_VHS_PRODUCT_CORE_AUDIT_V1.md) — selection of 12–14 main-application modules in each of the ten accessible Ivan-VHS repositories, with observed implementation states and productization gates.
+
+## Ecosystem integration
+
+- [Portfolio repository registry](.architecture/ecosystem-repository-registry.v1.json) · [Backend federation](.architecture/backend-federation.v1.json)
+- [Repository integration contract](docs/ECOSYSTEM_REPOSITORY_INTEGRATION_V1.md) · [Cross-repository topology audit — 2026-12-25](docs/ECOSYSTEM_AUDIT_2026-12-25.md)
