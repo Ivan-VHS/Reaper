@@ -1,0 +1,5 @@
+# Minimal module used by the reference-runtime bootstrap smoke fixture.
+# This verifies export/import and ordinary Reaper function calls.
+export craft double(value) {
+    yield value * 2
+}
