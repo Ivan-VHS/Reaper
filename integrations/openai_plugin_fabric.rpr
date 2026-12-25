@@ -1,0 +1,249 @@
+# OpenAI Plugin Capability Fabric v1.
+# One Reaper-native catalog and routing layer for the 50 ChatGPT assistants.
+# The fabric is deterministic and side-effect free: it does not call OpenAI,
+# GitHub, network services, files, clocks, devices or external runtimes.
+# ChatGPT supplies the conversational abilities; this module selects relevant
+# project workflows and enforces shared output/verification policy.
+
+export make OPF_SCHEMA := "reaper.openai-plugin-capability-fabric.v1"
+export make OPF_VERSION := "1.0.0"
+export make OPF_REPOSITORIES := ["Pytyliki", "Reaper", "OPlague", "VentuSample", "DAK", "Kaskad", "SAM", "Kungen", "Potreby", "DIND"]
+
+# [plugin_id, repository, display_name, domain, capability_ids]
+export make OPF_PLUGINS := [
+    ["pytyliki-host-inspector", "Pytyliki", "Pytyliki Host Inspector", "C11 host inspection and bounded hardware evidence", "code-engineering,analytics-data,research-search,knowledge-notes,testing-quality,system-development"],
+    ["pytyliki-benchmark-lab", "Pytyliki", "Pytyliki Benchmark Lab", "Bounded CPU, memory and numerical benchmarking", "analytics-data,science-math,planning-strategy,testing-quality,documentation"],
+    ["pytyliki-embedded-workbench", "Pytyliki", "Pytyliki Embedded Workbench", "Embedded C target, toolchain and memory planning", "code-engineering,system-development,planning-strategy,documentation,testing-quality"],
+    ["pytyliki-evidence-ledger", "Pytyliki", "Pytyliki Evidence Ledger", "Measurement, RAS and recovery evidence organization", "research-search,analytics-data,knowledge-notes,documentation,testing-quality"],
+    ["pytyliki-release-gate", "Pytyliki", "Pytyliki Release Gate", "CMake, CI, test and release-readiness review", "code-engineering,testing-quality,planning-strategy,security-risk,documentation"],
+
+    ["reaper-language-mentor", "Reaper", "Reaper Language Mentor", "Reaper language tutoring and idiomatic source authoring", "learning-tutoring,language-translation,code-engineering,writing-editing,knowledge-notes"],
+    ["reaper-diagnostics-coach", "Reaper", "Reaper Diagnostics Coach", "Compiler and LSP diagnostic triage", "code-engineering,testing-quality,learning-tutoring,research-search,documentation"],
+    ["reaper-toolchain-auditor", "Reaper", "Reaper Toolchain Auditor", "Compiler, IR, ABI, runtime and backend maturity audits", "code-engineering,analytics-data,testing-quality,planning-strategy,documentation"],
+    ["reaper-imageforge-studio", "Reaper", "Reaper ImageForge Studio", "Offline image generation and controlled image editing workflows", "media-production,design-visualization,brainstorming-creativity,planning-strategy,documentation"],
+    ["reaper-ecosystem-contracts", "Reaper", "Reaper Ecosystem Contracts", "Cross-repository ownership and versioned interface design", "code-engineering,planning-strategy,analytics-data,documentation,collaboration-meetings"],
+
+    ["oplague-device-inventory", "OPlague", "OPlague Device Inventory", "Read-only Windows device discovery", "research-search,analytics-data,system-development,documentation,knowledge-notes"],
+    ["oplague-driver-evidence", "OPlague", "OPlague Driver Evidence", "Driver package provenance and compatibility review", "security-risk,research-search,analytics-data,system-development,documentation"],
+    ["oplague-change-planner", "OPlague", "OPlague Change Planner", "Reversible Windows device and Driver Store change planning", "planning-strategy,system-development,security-risk,documentation,testing-quality"],
+    ["oplague-beelzebul-auditor", "OPlague", "OPlague Beelzebul Auditor", "Static security findings and remediation prioritization", "security-risk,code-engineering,testing-quality,analytics-data,documentation"],
+    ["oplague-release-compliance", "OPlague", "OPlague Release Compliance", "Build, security, provenance and release compliance", "security-risk,testing-quality,planning-strategy,analytics-data,documentation"],
+
+    ["ventusample-sample-forge", "VentuSample", "VentuSample Sample Forge", "Reproducible sample and sound generation briefs", "media-production,brainstorming-creativity,design-visualization,planning-strategy,documentation"],
+    ["ventusample-chop-pocket", "VentuSample", "VentuSample Chop Pocket", "Non-destructive slicing, musical time and groove design", "media-production,analytics-data,brainstorming-creativity,learning-tutoring,documentation"],
+    ["ventusample-tone-route", "VentuSample", "VentuSample Tone Route", "Sampler voices, synthesis and audio routing", "media-production,design-visualization,analytics-data,code-engineering,documentation"],
+    ["ventusample-meter-room", "VentuSample", "VentuSample Meter Room", "Mix measurement and audio-quality interpretation", "media-production,analytics-data,learning-tutoring,testing-quality,documentation"],
+    ["ventusample-print-master", "VentuSample", "VentuSample Print Master", "Deterministic offline audio render and delivery", "media-production,planning-strategy,testing-quality,documentation,knowledge-notes"],
+
+    ["duck-architecture-navigator", "DAK", "Duck Architecture Navigator", "Duck OS ownership, architecture and maturity navigation", "system-development,code-engineering,learning-tutoring,knowledge-notes,documentation"],
+    ["duck-kernel-bringup", "DAK", "Duck Kernel Bring-up", "Duck kernel, boot and target bring-up", "system-development,code-engineering,testing-quality,planning-strategy,documentation"],
+    ["duck-abi-userspace", "DAK", "Duck ABI & Userspace", "Duck ABI, ELF loader and userspace contracts", "system-development,code-engineering,testing-quality,documentation,learning-tutoring"],
+    ["duck-mora-desktop", "DAK", "Duck Mora Desktop", "Mora desktop, window manager and shell design", "design-visualization,system-development,brainstorming-creativity,planning-strategy,documentation"],
+    ["duck-release-integrator", "DAK", "Duck Release Integrator", "Duck system build, boot, desktop and package release review", "system-development,testing-quality,planning-strategy,security-risk,documentation"],
+
+    ["kaskad-research-navigator", "Kaskad", "Kaskad Research Navigator", "K3 research corpus and claim-status navigation", "science-math,research-search,knowledge-notes,analytics-data,documentation"],
+    ["kaskad-proof-desk", "Kaskad", "Kaskad Proof Desk", "Mathematical derivation and proof-obligation review", "science-math,learning-tutoring,writing-editing,testing-quality,documentation"],
+    ["kaskad-finite-lab", "Kaskad", "Kaskad Finite Lab", "Exact finite computation and bounded experiments", "science-math,analytics-data,code-engineering,testing-quality,documentation"],
+    ["kaskad-counterexample-atlas", "Kaskad", "Kaskad Counterexample Atlas", "Minimal counterexample exploration and claim boundaries", "science-math,research-search,brainstorming-creativity,analytics-data,documentation"],
+    ["kaskad-k3-publication", "Kaskad", "Kaskad K3 Publication", "K3 explanation and traceable research publication", "science-math,writing-editing,language-translation,learning-tutoring,documentation"],
+
+    ["sam-merge-gate-auditor", "SAM", "SAM Merge Gate Auditor", "PR eligibility and evidence review", "code-engineering,testing-quality,analytics-data,planning-strategy,documentation"],
+    ["sam-queue-planner", "SAM", "SAM Queue Planner", "Merge queue planning and dependency/conflict analysis", "planning-strategy,analytics-data,code-engineering,productivity-workflow,documentation"],
+    ["sam-actuator-guard", "SAM", "SAM Actuator Guard", "Least-privilege GitHub auto-merge policy", "security-risk,code-engineering,planning-strategy,testing-quality,documentation"],
+    ["sam-decision-receipts", "SAM", "SAM Decision Receipts", "Evidence-backed decision and host-result reconciliation", "knowledge-notes,analytics-data,research-search,documentation,collaboration-meetings"],
+    ["sam-fleet-audit", "SAM", "SAM Fleet Audit", "Repository settings and policy drift audits", "security-risk,analytics-data,planning-strategy,testing-quality,documentation"],
+
+    ["kungen-curriculum-coach", "Kungen", "Kungen Curriculum Coach", "Progressive karate learning and curriculum design", "learning-tutoring,planning-strategy,writing-editing,knowledge-notes,documentation"],
+    ["kungen-technique-review", "Kungen", "Kungen Technique Review", "Observable movement feedback and technique learning", "learning-tutoring,analytics-data,writing-editing,media-production,documentation"],
+    ["kungen-kata-bunkai", "Kungen", "Kungen Kata & Bunkai", "Source-aware kata study and interpretation", "learning-tutoring,research-search,brainstorming-creativity,writing-editing,documentation"],
+    ["kungen-training-planner", "Kungen", "Kungen Training Planner", "Conservative practice planning and progression", "planning-strategy,productivity-workflow,learning-tutoring,knowledge-notes,documentation"],
+    ["kungen-handbook-press", "Kungen", "Kungen Handbook Press", "Structured and traceable karate handbook creation", "writing-editing,knowledge-notes,language-translation,learning-tutoring,documentation"],
+
+    ["potreby-fighter-roster", "Potreby", "Potreby Fighter Roster", "Stable fighter identity, slot and asset mapping", "analytics-data,knowledge-notes,testing-quality,documentation,design-visualization"],
+    ["potreby-combat-review", "Potreby", "Potreby Combat Review", "Deterministic combat-state and timing analysis", "code-engineering,analytics-data,testing-quality,learning-tutoring,documentation"],
+    ["potreby-motion-library", "Potreby", "Potreby Motion Library", "Frame-driven skeletal motion and attack-track validation", "media-production,design-visualization,testing-quality,analytics-data,documentation"],
+    ["potreby-sprite-qa", "Potreby", "Potreby Sprite QA", "Sprite identity, alpha, frame and timing quality control", "media-production,design-visualization,testing-quality,analytics-data,documentation"],
+    ["potreby-release-integrator", "Potreby", "Potreby Release Integrator", "Native game build, gameplay and asset release verification", "code-engineering,testing-quality,planning-strategy,documentation,analytics-data"],
+
+    ["dind-director-studio", "DIND", "DIND Director Studio", "Creative direction and film production briefs", "brainstorming-creativity,media-production,writing-editing,planning-strategy,collaboration-meetings"],
+    ["dind-storyboard-planner", "DIND", "DIND Storyboard Planner", "Scene breakdown, shot planning and storyboards", "media-production,writing-editing,design-visualization,planning-strategy,brainstorming-creativity"],
+    ["dind-character-bible", "DIND", "DIND Character Bible", "Canonical character identity and continuity specifications", "media-production,knowledge-notes,writing-editing,design-visualization,documentation"],
+    ["dind-continuity-qc", "DIND", "DIND Continuity QC", "Shot, frame and character continuity quality control", "media-production,testing-quality,analytics-data,design-visualization,documentation"],
+    ["dind-master-delivery", "DIND", "DIND Master Delivery", "Compositing, color, audio, encode and master delivery", "media-production,planning-strategy,testing-quality,documentation,knowledge-notes"]
+]
+
+# [id, title, comma-separated exact aliases, user-facing scope]
+export make OPF_CAPABILITY_GROUPS := [
+    ["writing-editing", "Writing & editing", "write,writing,edit,editing,proofread,proofreading,correct,correction,rewrite,redact,style,structure,grammar,spelling,clarity,shorten,expand,polish,letter,email,report,summary,resume,essay,poetry,dialogue,script,draft", "Draft, revise, proofread, summarize, structure and adapt text."],
+    ["communication", "Communication", "answer,answers,explain,explanation,reply,response,dialogue,conversation,diplomacy,polite,tact,negotiation,presentation,meeting,interview,argument,counterargument,feedback,critique", "Give clear answers, explanations, replies, negotiation preparation and constructive feedback."],
+    ["language-translation", "Language & translation", "translate,translation,localize,localization,language,grammar,syntax,lexicon,vocabulary,slang,context,terminology,dictionary,phrase,pronunciation,ukrainian,russian,english", "Translate and localize while preserving meaning, tone, context and terminology."],
+    ["learning-tutoring", "Learning & tutoring", "learn,learning,teach,teaching,tutor,tutoring,lesson,study,exam,quiz,interview-prep,practice,grammar-drill,flashcard,analogy,example,explain-like,training,coach", "Teach step by step, create lessons, practice tasks, exam preparation and study notes."],
+    ["brainstorming-creativity", "Brainstorming & creativity", "brainstorm,brainstorming,idea,ideas,creative,creativity,inspire,inspiration,concept,concepts,name,naming,slogan,headline,alternative,variation,story,poem,scene,dialogue,roleplay,role-play", "Generate varied ideas, concepts, titles, scenarios, drafts and creative alternatives."],
+    ["code-engineering", "Code & engineering", "code,coding,program,programming,debug,debugging,refactor,refactoring,algorithm,algorithms,script,macro,api,architecture,implementation,syntax,compiler,runtime,abi,elf,build", "Design, explain, write, debug and refactor code and software architecture."],
+    ["testing-quality", "Testing & quality", "test,tests,testing,unit,integration,regression,fuzz,benchmark,validate,validation,verify,verification,review,quality,qa,acceptance,conformance,lint,release-gate", "Create test plans, test cases, acceptance criteria, reviews and quality gates."],
+    ["research-search", "Research & search", "research,search,find,lookup,source,citation,extract,extraction,reading,filter,noise,review,review-literature,hypothesis,hypotheses,discover,compare-sources,provenance", "Search, extract and synthesize information while distinguishing evidence from inference."],
+    ["analytics-data", "Analytics & data", "analysis,analytics,analyze,compare,comparison,classify,classification,table,tables,formula,formulas,calculation,calculations,metric,metrics,statistics,estimate,forecast,model,data,dataset,chart", "Calculate, compare, classify, build tables and interpret data with assumptions shown."],
+    ["knowledge-notes", "Knowledge & notes", "notes,note,notebook,notetaking,transcript,transcription,summary,recap,minutes,knowledge,knowledge-base,glossary,terms,terminology,organize,organize-notes,systematize,memory,digest,brief", "Turn information into notes, summaries, glossaries, knowledge bases and searchable structures."],
+    ["planning-strategy", "Planning & strategy", "plan,planning,strategy,tactics,roadmap,prioritize,priority,prioritization,estimate,estimate-risk,risk,risks,decision,decisions,alternative,alternatives,decompose,decomposition,task-breakdown,checklist,milestone,route", "Decompose goals, prioritize, estimate risk, compare alternatives and plan routes or roadmaps."],
+    ["productivity-workflow", "Productivity & workflow", "productivity,focus,concentration,habit,habits,diary,journal,tracker,tracking,reminder,reminders,calendar,routine,workflow,delegate,delegation,task,organize-work,time-saving,time-management", "Reduce routine work and cognitive load with task breakdowns, checklists, trackers and work plans."],
+    ["design-visualization", "Design & visualization", "design,designer,visualize,visualization,diagram,diagrams,chart,flowchart,scheme,schematic,wireframe,layout,mockup,ui,ux,concept-art,visual,structure-map,mindmap", "Create structured design concepts, visual briefs, diagrams, flows and presentation-ready outlines."],
+    ["automation-delegation", "Automation & delegation", "automate,automation,automating,delegate,delegation,workflow-automation,script,macro,batch,repeat,recurring,trigger,orchestration,integrate,integration", "Identify repeatable work, define safe automation logic and prepare delegation-ready instructions."],
+    ["collaboration-meetings", "Collaboration & meetings", "collaborate,collaboration,meeting,meetings,agenda,minutes,action-items,negotiation,stakeholder,team,delegate,feedback,review,interview,presentation,briefing", "Prepare agendas, action lists, briefings, meeting notes and stakeholder communication."],
+    ["media-production", "Media production", "image,image-generation,video,film,movie,cinema,frame,animation,storyboard,timeline,shot,editing-video,compositing,color,sound,audio,music,sample,render,export,visual-effects", "Develop visual and audio production briefs, frame plans, shot lists and delivery checks."],
+    ["security-risk", "Security & risk", "security,secure,privacy,secret,permission,access,threat,risk,threat-model,driver,device,static-analysis,policy,compliance,provenance,supply-chain,rollback", "Assess risks, policy, provenance and safety boundaries; prepare mitigations and rollback plans."],
+    ["system-development", "Systems & operating systems", "system,systems,os,operating-system,kernel,boot,driver,device,hardware,cpu,memory,mmio,dma,syscall,filesystem,process,scheduler,abi,elf,userspace,embedded", "Explain and plan low-level systems, OS, hardware-facing and embedded development."],
+    ["science-math", "Science & mathematics", "math,mathematics,science,formula,equation,proof,proofs,theorem,conjecture,calculation,exact-arithmetic,rational,finite-computation,counterexample,modeling,simulation,hypothesis", "Support mathematical reasoning, exact calculations, finite experiments and proof review."],
+    ["accessibility-personalization", "Accessibility & personalization", "accessibility,accessible,personalize,personalization,adapt,adaptation,tone,brevity,detail,language,reading-level,format,screen-reader,plain-language,neutral,clear,concise,structured", "Adapt tone, language, detail, formatting and accessibility to the task and reader."]
+]
+
+export make OPF_SHARED_WORKFLOWS := [
+    "answer-and-explain",
+    "brainstorm-and-ideate",
+    "teach-and-practice",
+    "summarize-and-rewrite",
+    "translate-and-localize",
+    "edit-and-proofread",
+    "draft-emails-reports-and-documents",
+    "write-and-review-code",
+    "debug-and-refactor",
+    "design-algorithms-and-tests",
+    "document-and-explain-architecture",
+    "search-and-extract-evidence",
+    "analyze-compare-and-classify-data",
+    "calculate-and-build-tables",
+    "plan-prioritize-and-assess-risk",
+    "create-checklists-and-trackers",
+    "organize-notes-and-knowledge",
+    "design-concepts-and-diagrams",
+    "prepare-meetings-interviews-and-presentations",
+    "simulate-scenarios-and-roleplay",
+    "create-content-and-production-briefs",
+    "automate-and-delegate-routine-work",
+    "localize-tone-and-format",
+    "critique-and-give-feedback"
+]
+
+export make OPF_RESPONSE_CONTRACT := [
+    "intent-and-deliverable",
+    "direct-answer-or-key-result",
+    "evidence-and-assumptions",
+    "requested-work-product",
+    "acceptance-checks-or-next-steps",
+    "limits-and-not-run-items"
+]
+
+export craft opf_catalog() {
+    yield OPF_PLUGINS
+}
+
+export craft opf_plugin_count() {
+    yield size(OPF_PLUGINS)
+}
+
+export craft opf_repository_names() {
+    yield OPF_REPOSITORIES
+}
+
+export craft opf_repository_count() {
+    yield size(OPF_REPOSITORIES)
+}
+
+export craft opf_plugin_known(plugin_id) {
+    when kind(plugin_id) != "text" {
+        yield false
+    }
+    each plugin in OPF_PLUGINS {
+        when plugin[0] == plugin_id {
+            yield true
+        }
+    }
+    yield false
+}
+
+export craft opf_plugin_record(plugin_id) {
+    when kind(plugin_id) != "text" {
+        yield ["ERR", "OPF-E0001", "plugin id must be text"]
+    }
+    each plugin in OPF_PLUGINS {
+        when plugin[0] == plugin_id {
+            yield ["OK", plugin]
+        }
+    }
+    yield ["ERR", "OPF-E0002", "plugin id is not registered", plugin_id]
+}
+
+export craft opf_plugins_for_repository(repository) {
+    when kind(repository) != "text" {
+        yield ["ERR", "OPF-E0003", "repository name must be text"]
+    }
+    vary matches := []
+    each plugin in OPF_PLUGINS {
+        when plugin[1] == repository {
+            change matches := push(matches, plugin)
+        }
+    }
+    when size(matches) == 0 {
+        yield ["ERR", "OPF-E0004", "repository is unknown or has no registered plugins", repository]
+    }
+    yield ["OK", matches]
+}
+
+export craft opf_capability_groups() {
+    yield OPF_CAPABILITY_GROUPS
+}
+
+export craft opf_resolve_capability(term) {
+    when kind(term) != "text" {
+        yield ["ERR", "OPF-E0005", "capability query must be text"]
+    }
+    make normalized := lower(trim(term))
+    when size(normalized) == 0 {
+        yield ["ERR", "OPF-E0006", "capability query is empty"]
+    }
+    each group in OPF_CAPABILITY_GROUPS {
+        make aliases := split(group[2], ",")
+        when group[0] == normalized or contains(aliases, normalized) {
+            yield ["OK", group]
+        }
+    }
+    yield ["ERR", "OPF-E0007", "capability alias is not registered", normalized]
+}
+
+export craft opf_plugins_for_capability(term) {
+    make resolved := opf_resolve_capability(term)
+    when resolved[0] != "OK" {
+        yield resolved
+    }
+    make group := resolved[1]
+    vary matches := []
+    each plugin in OPF_PLUGINS {
+        make tags := split(plugin[4], ",")
+        when contains(tags, group[0]) {
+            change matches := push(matches, plugin)
+        }
+    }
+    yield ["OK", group, matches]
+}
+
+export craft opf_shared_workflows() {
+    yield OPF_SHARED_WORKFLOWS
+}
+
+export craft opf_response_contract() {
+    yield OPF_RESPONSE_CONTRACT
+}
+
+export craft opf_admit_action(action) {
+    when kind(action) != "text" {
+        yield ["ERR", "OPF-E0008", "action must be text"]
+    }
+    make safe_actions := ["answer", "explain", "brainstorm", "teach", "summarize", "translate", "edit", "draft", "analyze", "compare", "classify", "calculate", "plan", "simulate", "review", "document", "test-design"]
+    make approval_actions := ["write-file", "modify-source", "create-branch", "open-pull-request", "merge", "publish", "deploy", "install", "driver-change", "system-change", "delete", "send-message"]
+    when contains(safe_actions, action) {
+        yield ["ALLOW", "pure assistant workflow; no external side effect"]
+    }
+    when contains(approval_actions, action) {
+        yield ["CONFIRM", "identify target, impact and rollback; require explicit authorization"]
+    }
+    yield ["DENY", "unknown action is not admitted by the OpenAI Plugin Capability Fabric", action]
+}
