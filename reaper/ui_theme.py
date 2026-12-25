@@ -472,3 +472,144 @@ def apply_native_backdrop(root: tk.Misc) -> bool:
         return result == 0
     except (AttributeError, OSError, tk.TclError, TypeError, ValueError):
         return False
+
+
+def apply_studio_surface(root: tk.Misc, theme: str | None = None) -> dict[str, str]:
+    """Apply the canonical white/cobalt Studio chrome to any Reaper window.
+
+    The calling window inherits the selected theme from its nearest Studio
+    ancestor. Product previews and user-authored canvases remain independent.
+    """
+    from tkinter import font as tkfont
+    from .studio_visual import studio_palette_for, studio_platform_fonts
+
+    owner: tk.Misc | None = root
+    inherited_theme: str | None = None
+    inherited_palette: dict[str, str] | None = None
+    while owner is not None:
+        inherited_theme = inherited_theme or getattr(owner, "_dak_theme", None)
+        inherited_palette = inherited_palette or getattr(owner, "_dak_palette", None)
+        if inherited_theme and inherited_palette:
+            break
+        owner = getattr(owner, "master", None)
+
+    selected = theme or inherited_theme or _load_theme("reaper-studio")
+    palette = studio_palette_for(selected, inherited_palette or PALETTES.get(selected, PALETTES["light"]))
+    root._studio_palette = palette  # type: ignore[attr-defined]
+    root._studio_theme_name = selected  # type: ignore[attr-defined]
+
+    try:
+        root.configure(background=palette["bg"])
+        fonts = studio_platform_fonts()
+        available = {name.casefold() for name in tkfont.families(root)}
+        fallback = tkfont.nametofont("TkDefaultFont").actual("family")
+        ui_font = fonts["ui"] if fonts["ui"].casefold() in available else fallback
+        heading_font = fonts["heading"] if fonts["heading"].casefold() in available else ui_font
+        mono_font = fonts["mono"] if fonts["mono"].casefold() in available else tkfont.nametofont("TkFixedFont").actual("family")
+        root._studio_fonts = {"ui": ui_font, "heading": heading_font, "mono": mono_font}  # type: ignore[attr-defined]
+        root.option_add("*Font", (ui_font, 10))
+        for key, value in {
+            "*Text.background": palette["surface"],
+            "*Text.foreground": palette["fg"],
+            "*Text.insertBackground": palette["focus"],
+            "*Text.selectBackground": palette["selection"],
+            "*Text.selectForeground": palette["selection_fg"],
+            "*Text.highlightBackground": palette["border"],
+            "*Text.highlightColor": palette["focus"],
+            "*Listbox.background": palette["surface"],
+            "*Listbox.foreground": palette["fg"],
+            "*Listbox.selectBackground": palette["selection"],
+            "*Listbox.selectForeground": palette["selection_fg"],
+            "*Entry.background": palette["surface"],
+            "*Entry.foreground": palette["fg"],
+            "*Entry.insertBackground": palette["focus"],
+        }.items():
+            root.option_add(key, value)
+    except tk.TclError:
+        fonts = studio_platform_fonts()
+        ui_font = fonts["ui"]
+        heading_font = fonts["heading"]
+        mono_font = fonts["mono"]
+
+    style = ttk.Style(root)
+    try:
+        if "clam" in style.theme_names():
+            style.theme_use("clam")
+    except tk.TclError:
+        pass
+
+    bg, surface, raised = palette["bg"], palette["surface"], palette["elevated"]
+    fg, secondary, muted = palette["fg"], palette["secondary"], palette["muted"]
+    accent, on_accent = palette["brand"], palette["on_brand"]
+    border, focus = palette["border"], palette["focus"]
+    selected_bg, selected_fg = palette["selection"], palette["selection_fg"]
+
+    style.configure(".", font=(ui_font, 10), background=bg, foreground=fg)
+    style.configure("TFrame", background=bg)
+    style.configure("Pane.TFrame", background=surface)
+    style.configure("Card.TFrame", background=surface, borderwidth=1, relief="solid")
+    style.configure("TLabel", background=bg, foreground=fg, font=(ui_font, 10))
+    style.configure("Title.TLabel", background=bg, foreground=palette["heading"], font=(heading_font, 18, "bold"))
+    style.configure("Section.TLabel", background=bg, foreground=palette["heading"], font=(heading_font, 11, "bold"), padding=(0, 4))
+    style.configure("Muted.TLabel", background=bg, foreground=muted, font=(ui_font, 9))
+    style.configure("PaneTitle.TLabel", background=surface, foreground=fg, font=(heading_font, 10, "bold"), padding=(0, 3))
+    style.configure("CardTitle.TLabel", background=surface, foreground=fg, font=(heading_font, 11, "bold"))
+    style.configure("Status.TLabel", background=raised, foreground=secondary, font=(ui_font, 9), padding=(8, 4))
+    style.configure("TButton", background=raised, foreground=fg, bordercolor=border, lightcolor=raised, darkcolor=border, borderwidth=1, relief="flat", padding=(12, 9), focusthickness=2, focuscolor=focus, font=(ui_font, 9))
+    style.map("TButton", background=[("disabled", raised), ("pressed", selected_bg), ("active", surface)], foreground=[("disabled", palette["disabled"]), ("active", fg)], bordercolor=[("focus", focus)])
+    style.configure("Primary.TButton", background=accent, foreground=on_accent, bordercolor=accent, lightcolor=accent, darkcolor=accent, borderwidth=1, relief="flat", padding=(13, 9), focusthickness=2, focuscolor=focus, font=(heading_font, 9, "bold"))
+    style.map("Primary.TButton", background=[("disabled", raised), ("pressed", accent), ("active", palette.get("brand_hover", accent))], foreground=[("disabled", palette["disabled"]), ("!disabled", on_accent)])
+    style.configure("Danger.TButton", background=surface, foreground=palette["error"], bordercolor=palette["error"], relief="flat", borderwidth=1, padding=(12, 9), focusthickness=2, focuscolor=focus)
+    style.configure("Toolbar.TButton", background=raised, foreground=fg, bordercolor=border, relief="flat", padding=(11, 8), focusthickness=2, focuscolor=focus)
+    style.map("Toolbar.TButton", background=[("pressed", selected_bg), ("active", surface)], foreground=[("active", fg)])
+    style.configure("TEntry", fieldbackground=surface, foreground=fg, insertcolor=focus, bordercolor=border, padding=(9, 7))
+    style.map("TEntry", fieldbackground=[("focus", surface)], bordercolor=[("focus", focus)])
+    style.configure("TCombobox", fieldbackground=surface, background=raised, foreground=fg, bordercolor=border, arrowcolor=accent, padding=(8, 6))
+    style.map("TCombobox", fieldbackground=[("readonly", surface), ("focus", surface)], foreground=[("readonly", fg)], bordercolor=[("focus", focus)])
+    style.configure("TNotebook", background=surface, borderwidth=0, tabmargins=(0, 3, 0, 0))
+    style.configure("TNotebook.Tab", background=raised, foreground=secondary, padding=(12, 8), font=(heading_font, 9))
+    style.map("TNotebook.Tab", background=[("selected", surface), ("active", selected_bg)], foreground=[("selected", accent), ("active", fg)])
+    style.configure("Treeview", background=surface, fieldbackground=surface, foreground=fg, bordercolor=border, relief="flat", rowheight=34, font=(ui_font, 9))
+    style.configure("Treeview.Heading", background=raised, foreground=secondary, bordercolor=border, relief="flat", padding=(9, 7), font=(heading_font, 8, "bold"))
+    style.map("Treeview", background=[("selected", selected_bg)], foreground=[("selected", selected_fg)])
+    style.map("Treeview.Heading", background=[("active", selected_bg)], foreground=[("active", fg)])
+    style.configure("TLabelFrame", background=bg, foreground=fg, bordercolor=border, padding=(10, 8))
+    style.configure("TLabelFrame.Label", background=bg, foreground=secondary, font=(heading_font, 9, "bold"))
+    style.configure("TSeparator", background=border)
+    style.configure("Horizontal.TProgressbar", background=accent, troughcolor=raised, bordercolor=border, thickness=6)
+    style.configure("Vertical.TScrollbar", background=raised, troughcolor=bg, bordercolor=bg, arrowcolor=secondary)
+    style.configure("Horizontal.TScrollbar", background=raised, troughcolor=bg, bordercolor=bg, arrowcolor=secondary)
+    for widget_style in ("TCheckbutton", "TRadiobutton"):
+        style.configure(widget_style, background=bg, foreground=fg, indicatorcolor=surface, padding=(5, 5), font=(ui_font, 9))
+        style.map(widget_style, background=[("active", bg)], foreground=[("disabled", palette["disabled"]), ("active", fg)], indicatorcolor=[("selected", accent), ("active", raised)])
+    _paint_native_widgets(root, palette)
+    return palette
+
+
+def fit_studio_window(
+    window: tk.Misc,
+    *,
+    preferred_width: int,
+    preferred_height: int,
+    min_width: int = 640,
+    min_height: int = 420,
+    aspect_ratio: float | None = None,
+) -> tuple[int, int]:
+    """Fit a Reaper window to the current monitor without forcing clipped ratios."""
+    from .studio_visual import studio_window_geometry
+
+    try:
+        screen_width = int(window.winfo_screenwidth())
+        screen_height = int(window.winfo_screenheight())
+        width, height, left, top = studio_window_geometry(
+            screen_width,
+            screen_height,
+            preferred_width=preferred_width,
+            preferred_height=preferred_height,
+            aspect_ratio=aspect_ratio,
+        )
+        window.geometry(f"{width}x{height}+{left}+{top}")
+        window.minsize(min(min_width, width), min(min_height, height))
+        return width, height
+    except (tk.TclError, TypeError, ValueError):
+        return preferred_width, preferred_height
