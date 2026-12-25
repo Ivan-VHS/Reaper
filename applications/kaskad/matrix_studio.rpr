@@ -187,6 +187,6 @@ make app := web["application"](
     [main_route[1], help_route[1]]
 )
 assert(app[0], "Kaskad Matrix Studio application validates")
-make compiled_plan := web["render_plan"](app[1])
+export make compiled_plan := web["render_plan"](app[1])
 assert(compiled_plan[0], "Kaskad Matrix Studio compiles to a render plan")
 assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "Kaskad render plan schema is canonical")
