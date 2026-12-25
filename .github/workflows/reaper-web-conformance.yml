@@ -12,13 +12,18 @@ on:
       - "CMakeLists.txt"
       - "tools/build_web_wasm.py"
       - "tools/compile_web_app.py"
+      - "tools/compile_web_handlers.py"
       - "tools/generate_web_host.py"
+      - "reaper/native_compiler.py"
+      - "reaper/web_typed_ui_ir.py"
       - "tools/lower_web_plan.py"
       - "examples/web_frontend_smoke.rpr"
       - "examples/web_browser_conformance.rpr"
       - "tests/test_web_frontend.py"
       - "tests/test_web_package.py"
       - "tests/test_web_plan_lowering.py"
+      - "tests/test_web_typed_ui_ir.py"
+      - "tests/test_web_handlers.py"
       - "tests/test_web_plan.c"
       - "tests/web/browser/**"
       - ".github/workflows/reaper-web-conformance.yml"
@@ -35,13 +40,18 @@ on:
       - "CMakeLists.txt"
       - "tools/build_web_wasm.py"
       - "tools/compile_web_app.py"
+      - "tools/compile_web_handlers.py"
       - "tools/generate_web_host.py"
+      - "reaper/native_compiler.py"
+      - "reaper/web_typed_ui_ir.py"
       - "tools/lower_web_plan.py"
       - "examples/web_frontend_smoke.rpr"
       - "examples/web_browser_conformance.rpr"
       - "tests/test_web_frontend.py"
       - "tests/test_web_package.py"
       - "tests/test_web_plan_lowering.py"
+      - "tests/test_web_typed_ui_ir.py"
+      - "tests/test_web_handlers.py"
       - "tests/test_web_plan.c"
       - "tests/web/browser/**"
       - ".github/workflows/reaper-web-conformance.yml"
@@ -97,7 +107,7 @@ jobs:
         run: ctest --test-dir build/cmake-web -R "native-web-frontend-event-queue|native-web-render-plan" --output-on-failure
 
       - name: Run Reaper source and generated package tests
-        run: python3 -m unittest tests.test_web_frontend tests.test_web_package tests.test_web_plan_lowering -v
+        run: python3 -m unittest tests.test_web_frontend tests.test_web_package tests.test_web_plan_lowering tests.test_web_typed_ui_ir tests.test_web_handlers -v
 
       - name: Run strict native render-plan tests
         shell: bash
