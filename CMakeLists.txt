@@ -350,6 +350,16 @@ else()
     target_compile_options(reaper_cfg_dominance PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+# Bounded deterministic Kaskad cascade graph analysis for Reaper.
+add_library(reaper_kaskad_cascade STATIC src/kaskad_cascade.c)
+target_include_directories(reaper_kaskad_cascade PUBLIC \${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_kaskad_cascade PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_kaskad_cascade PRIVATE /W4)
+else()
+    target_compile_options(reaper_kaskad_cascade PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Independently buildable Canonical Typed IR verifier and bounded C17 source emitter.
 add_library(reaper_typed_ir_backend STATIC
     src/typed_ir.c
@@ -500,7 +510,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_cfg_dominance reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_polyglot)
+target_link_libraries(reaper_core PUBLIC reaper_kaskad_cascade reaper_cfg_dominance reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_polyglot)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -992,6 +1002,11 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-cfg-dominance-tests)
  add_test(NAME native-cfg-dominance COMMAND reaper-cfg-dominance-tests)
 
+ add_executable(reaper-kaskad-cascade-tests tests/test_kaskad_cascade.c)
+ target_link_libraries(reaper-kaskad-cascade-tests PRIVATE reaper_kaskad_cascade)
+ reaper_enable_native_test_assertions(reaper-kaskad-cascade-tests)
+ add_test(NAME native-kaskad-cascade-v1 COMMAND reaper-kaskad-cascade-tests)
+
  add_executable(reaper-typed-ir-backend-tests
   tests/test_typed_ir_backend.c
   tests/fixtures/host_typed_ir_backend_fixture.c
@@ -1370,6 +1385,8 @@ endif()
 
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
 install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics hyr reaper_hope_you_rise_combat reaper_hope_you_rise_presentation ARCHIVE DESTINATION lib)
+install(TARGETS reaper_kaskad_cascade ARCHIVE DESTINATION lib)
+install(FILES include/reaper/kaskad_cascade.h DESTINATION include/reaper)
 install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
 install(TARGETS reaper_compiler_runtime ARCHIVE DESTINATION lib)
 install(FILES include/reaper/compiler_runtime.h DESTINATION include/reaper)
