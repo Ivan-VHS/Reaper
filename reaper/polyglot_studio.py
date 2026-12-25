@@ -568,22 +568,37 @@ def launch_gui(workspace: Path | None = None) -> int:
 
         def _build_styles(self) -> None:
             style = ttk.Style(self.root)
-            try:
-                style.theme_use("clam")
-            except tk.TclError:
-                pass
-            style.configure("TFrame", background="#090909")
-            style.configure("TLabel", background="#090909", foreground="#f4f4f4")
-            style.configure("Title.TLabel", font=studio_font(self.root, "heading", 17), foreground="#f5d800")
-            style.configure("Section.TLabel", font=studio_font(self.root, "heading", 10), foreground="#f5d800")
-            style.configure("TButton", padding=(8, 6), background="#1b1b1b", foreground="#f5f5f5")
-            style.map("TButton", background=[("active", "#3a3400"), ("pressed", "#5b5000")])
-            style.configure("Treeview", background="#111111", fieldbackground="#111111", foreground="#e8e8e8", rowheight=25)
-            style.map("Treeview", background=[("selected", "#5a4e00")], foreground=[("selected", "#ffffff")])
-            style.configure("TNotebook", background="#090909", borderwidth=0)
-            style.configure("TNotebook.Tab", background="#171717", foreground="#eeeeee", padding=(10, 6))
-            style.map("TNotebook.Tab", background=[("selected", "#3b3300")], foreground=[("selected", "#ffffff")])
-            style.configure("Vertical.TScrollbar", background="#292929", troughcolor="#090909")
+            palette = getattr(self.root, "_studio_palette", {})
+            bg = palette.get("bg", "#F2F5FA")
+            surface = palette.get("surface", "#FFFFFF")
+            raised = palette.get("elevated", "#F7F9FD")
+            fg = palette.get("fg", "#17243A")
+            secondary = palette.get("secondary", "#35445D")
+            accent = palette.get("brand", "#175FE8")
+            hover = palette.get("brand_hover", "#0F4FCC")
+            selection = palette.get("selection", "#E6EFFF")
+            selection_fg = palette.get("selection_fg", "#173A78")
+            border = palette.get("border", "#D9E2EF")
+            style.configure("TFrame", background=bg)
+            style.configure("TLabel", background=bg, foreground=fg, font=studio_font(self.root, "ui", 10))
+            style.configure("Title.TLabel", background=bg, font=studio_font(self.root, "heading", 17), foreground=fg)
+            style.configure("Section.TLabel", background=surface, font=studio_font(self.root, "heading", 10), foreground=accent)
+            style.configure("TButton", padding=(9, 7), background=raised, foreground=fg,
+                            bordercolor=border, relief="flat", focusthickness=2, focuscolor=accent)
+            style.map("TButton", background=[("pressed", selection), ("active", surface)],
+                      foreground=[("active", accent)], bordercolor=[("focus", accent)])
+            style.configure("Treeview", background=surface, fieldbackground=surface, foreground=fg,
+                            rowheight=32, bordercolor=border, relief="flat")
+            style.configure("Treeview.Heading", background=raised, foreground=secondary,
+                            bordercolor=border, relief="flat", padding=(8, 6))
+            style.map("Treeview", background=[("selected", selection)],
+                      foreground=[("selected", selection_fg)])
+            style.configure("TNotebook", background=bg, borderwidth=0)
+            style.configure("TNotebook.Tab", background=raised, foreground=secondary, padding=(11, 7))
+            style.map("TNotebook.Tab", background=[("selected", surface), ("active", selection)],
+                      foreground=[("selected", accent), ("active", fg)])
+            style.configure("Vertical.TScrollbar", background=raised, troughcolor=bg,
+                            bordercolor=bg, arrowcolor=secondary)
 
         def _panel(self, parent, title: str):
             outer = ttk.Frame(parent)
@@ -779,8 +794,12 @@ def launch_gui(workspace: Path | None = None) -> int:
 
         def _output_tab(self, title: str) -> tk.Frame:
             frame = ttk.Frame(self.output_tabs if hasattr(self, "output_tabs") else self.root)
-            text = tk.Text(frame, height=9, wrap="word", background="#101010", foreground="#e8e8e8",
-                           insertbackground="#f5d800", borderwidth=0, font=studio_font(self.root, "mono", 9))
+            palette = self.root._studio_palette
+            text = tk.Text(frame, height=9, wrap="word",
+                           background=palette["editor_bg"], foreground=palette["editor_fg"],
+                           insertbackground=palette["focus"], selectbackground=palette["selection"],
+                           selectforeground=palette["selection_fg"], borderwidth=0,
+                           font=studio_font(self.root, "mono", 9))
             scroll = ttk.Scrollbar(frame, command=text.yview)
             text.configure(yscrollcommand=scroll.set, state="disabled")
             scroll.pack(side="right", fill="y")
@@ -998,9 +1017,14 @@ def launch_gui(workspace: Path | None = None) -> int:
                 messagebox.showerror(APP_TITLE, str(error))
                 return
             frame = ttk.Frame(self.editor_tabs)
-            editor = tk.Text(frame, undo=True, wrap="none", background="#0d0d0d", foreground="#eeeeee",
-                             insertbackground="#f5d800", selectbackground="#5a4e00",
-                             font=studio_font(self.root, "mono", 10), padx=8, pady=8)
+            palette = self.root._studio_palette
+            editor = tk.Text(frame, undo=True, wrap="none",
+                             background=palette["editor_bg"], foreground=palette["editor_fg"],
+                             insertbackground=palette["focus"], selectbackground=palette["selection"],
+                             selectforeground=palette["selection_fg"],
+                             font=studio_font(self.root, "mono", 10), padx=10, pady=10,
+                             borderwidth=0, highlightthickness=1,
+                             highlightbackground=palette["border"], highlightcolor=palette["focus"])
             yscroll = ttk.Scrollbar(frame, orient="vertical", command=editor.yview)
             xscroll = ttk.Scrollbar(frame, orient="horizontal", command=editor.xview)
             editor.configure(yscrollcommand=yscroll.set, xscrollcommand=xscroll.set)
@@ -2070,8 +2094,13 @@ def launch_gui(workspace: Path | None = None) -> int:
             query = tk.StringVar()
             entry = ttk.Entry(dialog, textvariable=query)
             entry.pack(fill="x", padx=10, pady=10)
-            listing = tk.Listbox(dialog, background="#111111", foreground="#f4f4f4",
-                                 selectbackground="#5a4e00", font=studio_font(self.root, "ui", 10))
+            palette = self.root._studio_palette
+            listing = tk.Listbox(dialog, background=palette["surface"], foreground=palette["fg"],
+                                 selectbackground=palette["selection"],
+                                 selectforeground=palette["selection_fg"],
+                                 font=studio_font(self.root, "ui", 10),
+                                 borderwidth=0, highlightthickness=1,
+                                 highlightbackground=palette["border"], highlightcolor=palette["focus"])
             listing.pack(fill="both", expand=True, padx=10, pady=(0, 10))
             actions = [
                 ("Open workspace", self.choose_workspace), ("Open file", self.open_file),
