@@ -765,6 +765,7 @@ class MultiHeadAttention:
         feature: FeatureMap,
         context: Tensor | None = None,
         context_length: int | None = None,
+        context_mask: Sequence[Sequence[bool]] | None = None,
     ) -> FeatureMap:
         query_length = feature.height * feature.width
         if query_length > self.max_tokens:
@@ -784,6 +785,11 @@ class MultiHeadAttention:
                 raise ValueError("cross-attention context width mismatch")
             if context_length > self.max_tokens:
                 raise ValueError("cross-attention context exceeds the token budget")
+            if context_mask is not None:
+                if len(context_mask) != feature.batch_size or any(
+                    len(mask) != context_length or not any(mask) for mask in context_mask
+                ):
+                    raise ValueError("cross-attention mask must contain one non-empty mask per batch item")
 
         queries = self.query(query_tokens)
         keys = self.key(context_tokens)
@@ -804,7 +810,10 @@ class MultiHeadAttention:
                 k = key_batch.slice_columns(start, end)
                 v = value_batch.slice_columns(start, end)
                 scores = (q @ k.T) * scale
-                probabilities = _softmax_rows(scores)
+                row_masks = None
+                if context_mask is not None:
+                    row_masks = [context_mask[batch_index] for _ in range(query_length)]
+                probabilities = _softmax_rows(scores, row_masks)
                 head_outputs.append(probabilities @ v)
             batch_outputs.append(_concat_columns(head_outputs))
         attended = _concat_rows(batch_outputs)
