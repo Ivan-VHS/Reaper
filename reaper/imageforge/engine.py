@@ -1,5 +1,6 @@
 """Offline AI image generation backed by local Diffusers weights."""
 from __future__ import annotations
+import gc
 import inspect
 import json
 import math
@@ -163,6 +164,23 @@ class ImageForge:
             dtype = torch.bfloat16
         return device, dtype
 
+    def _release_cached_pipelines(self, torch: Any) -> None:
+        self._pipelines.clear()
+        self._default_schedulers.clear()
+        gc.collect()
+        try:
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+            else:
+                mps = getattr(getattr(torch, "backends", None), "mps", None)
+                if mps is not None and mps.is_available():
+                    empty_cache = getattr(getattr(torch, "mps", None), "empty_cache", None)
+                    if callable(empty_cache):
+                        empty_cache()
+        except (AttributeError, RuntimeError):
+            # Cache cleanup is best-effort; the actual pipeline load will report OOM.
+            pass
+
     @staticmethod
     def _pipeline_class(task: str) -> str:
         return {"text2img": "AutoPipelineForText2Image", "img2img": "AutoPipelineForImage2Image",
@@ -176,11 +194,21 @@ class ImageForge:
         if key in self._pipelines:
             pipeline, torch_ref = self._pipelines[key]
             return pipeline, torch_ref, device
+        # Keep only one loaded pipeline: a model switch must release old weights
+        # before allocating the next model on a constrained workstation.
+        if self._pipelines:
+            self._release_cached_pipelines(torch)
         pipeline_name = spec.pipeline_for(task) or self._pipeline_class(task)
         pipeline_type = getattr(diffusers, pipeline_name, None)
         if pipeline_type is None or not callable(getattr(pipeline_type, "from_pretrained", None)):
             raise ImageForgeError(f"Installed Diffusers does not export a compatible pipeline class: {pipeline_name}")
-        kwargs: dict[str, Any] = {"torch_dtype": dtype, "local_files_only": True}
+        kwargs: dict[str, Any] = {
+            "torch_dtype": dtype,
+            "local_files_only": True,
+            "use_safetensors": True,
+        }
+        if spec.variant:
+            kwargs["variant"] = spec.variant
         if task == "controlnet":
             if not spec.controlnet_path:
                 raise ImageForgeError(f"Model {spec.model_id} has no local ControlNet configured")
