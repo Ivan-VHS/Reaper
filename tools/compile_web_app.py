@@ -18,7 +18,7 @@ if str(ROOT) not in sys.path:
 from reaper.runtime import Interpreter
 
 
-PLAN_SCHEMA = "reaper.web.render-plan.v1"
+PLAN_SCHEMAS = {"reaper.web.render-plan.v1": 6, "reaper.web.render-plan.v2": 7}
 
 
 def require_json_value(value: Any, location: str = "plan") -> None:
@@ -64,8 +64,8 @@ def compile_plan(source_path: Path, variable: str, output_dir: Path) -> Path:
     plan = result[1]
     if (
         not isinstance(plan, list)
-        or len(plan) != 6
-        or plan[0] != PLAN_SCHEMA
+        or plan[0] not in PLAN_SCHEMAS
+        or len(plan) != PLAN_SCHEMAS.get(plan[0])
         or not isinstance(plan[1], str)
         or not isinstance(plan[2], list)
     ):
@@ -85,13 +85,13 @@ def compile_plan(source_path: Path, variable: str, output_dir: Path) -> Path:
         manifest = {
             "schema": "reaper.web.package.v1",
             "version": "1.0.0",
-            "render_plan_schema": PLAN_SCHEMA,
+            "render_plan_schema": plan[0],
             "entry": "index.html",
         }
     manifest["render_plan"] = {
         "path": output_path.name,
         "sha256": hashlib.sha256(payload).hexdigest(),
-        "schema": PLAN_SCHEMA,
+        "schema": plan[0],
         "application_id": plan[1],
         "source": str(source_path.relative_to(ROOT)) if source_path.is_relative_to(ROOT) else source_path.name,
         "producer": "Reaper .rpr reference runtime",
