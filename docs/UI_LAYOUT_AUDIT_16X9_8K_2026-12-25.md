@@ -68,3 +68,24 @@ The following remain explicitly **NOT VERIFIED** in this source-only pass:
 ## 6. Release gate
 
 Do not mark the portfolio as fully 8K verified until runtime captures and interaction checks exist for the canonical 8K canvas and each supporting viewport. A successful static contract test proves that the shared geometry contract is present and internally consistent; it does not replace human visual review or runtime evidence.
+
+## 7. Physical 8K browser regression
+
+Eight repositories expose a Playwright-based Browser Visual Regression workflow: Reaper, Pytyliki, OPlague, VentuSample, Duck, Kaskad, SAM and Kungen. Their scripts now include these viewport profiles:
+
+- 1440×1000 desktop compatibility.
+- 1920×1080 full-HD 16:9.
+- 1366×768 compact 16:9.
+- 768×1024 tablet reflow.
+- 390×844 mobile.
+- A dedicated physical 8K capture: **2560×1440 CSS viewport × deviceScaleFactor 3 = 7680×4320 PNG**.
+
+The physical 8K capture is limited to the primary workspace route in each application to keep CI cost bounded. The script reads the saved PNG IHDR dimensions and fails unless the actual file is exactly 7680×4320. It records physical screenshot dimensions in the JSON report and compares baseline/candidate captures; the browser visual workflow timeout was raised to 45 minutes for this expanded matrix.
+
+Potreby does not currently contain a Browser Visual Regression workflow. Its static layout contract checks and browser-game frame checks are present, but it still needs a browser capture pipeline. Its separate X11 renderer remains a distinct native-rendering task.
+
+## 8. CI evidence and current verification boundary
+
+The PR commits triggered repository Actions workflows. At the time of this report, several Actions run summaries showed `failure`, but the GitHub Actions API returned **zero job records, no job logs and no artifacts** for those failed runs. That means the actual failing step could not be identified from the available run evidence; it would be incorrect to attribute the failures to the new code or to claim those workflows passed. The Potreby `build-and-test` run returned success. Some Duck jobs were still queued at the last status check.
+
+The source files, layout contracts, tests, and workflow definitions are committed on the review branches, but successful test execution is not claimed where the runner did not expose job-level evidence. Re-run or inspect the affected Actions workflows in GitHub once job logs are available, then attach screenshots and the generated `report.json` before moving any PR from draft to ready for review.
