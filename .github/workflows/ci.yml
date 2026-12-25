@@ -106,7 +106,7 @@ jobs:
       - name: Build wheel and verify bundled contract data
         run: |
           python -m pip wheel . --no-deps --wheel-dir dist
-          python -c "import glob, zipfile; wheel=glob.glob('dist/*.whl'); assert len(wheel)==1; z=zipfile.ZipFile(wheel[0]); names=set(z.namelist()); chunks=[f'reaper/harvest_bundle/chunk-{i:03d}.b64' for i in range(1,17)]; missing=[name for name in chunks if name not in names]; assert not missing, f'HARVEST wheel data missing: {missing}'; assert 'reaper/mathematical_research.v1.json' in names, 'mathematical research catalog missing from wheel'; assert 'reaper/generative/imageforge.rpr' in names, 'ImageForge Reaper contract missing from wheel'"
+          python -c "import glob, zipfile; wheel=glob.glob('dist/*.whl'); assert len(wheel)==1; z=zipfile.ZipFile(wheel[0]); names=set(z.namelist()); chunks=[f'reaper/harvest_bundle/chunk-{i:03d}.b64' for i in range(1,17)]; missing=[name for name in chunks if name not in names]; assert not missing, f'HARVEST wheel data missing: {missing}'; assert 'reaper/mathematical_research.v1.json' in names, 'mathematical research catalog missing from wheel'; assert 'reaper/generative/imageforge.rpr' in names, 'ImageForge Reaper contract missing from wheel'; assert 'reaper/generative/monolithxl.rpr' in names, 'Monolith Vision XL missing from wheel'; assert 'reaper/generative/hanamixl.rpr' in names, 'Hanami XL missing from wheel'; assert 'reaper/generative/manifest.v1.json' in names, 'Generative model manifest missing from wheel'"
           wheel="$(python -c "import glob; paths=glob.glob('dist/reaper_lang-*.whl'); assert len(paths)==1; print(paths[0])")"
           venv="$RUNNER_TEMP/reaper-runtime-wheel"
           python -m venv "$venv"
