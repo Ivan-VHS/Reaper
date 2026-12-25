@@ -42,6 +42,10 @@ export craft native_gpu_device_valid(device) {
     when device[3] == "vulkan_cpu" and device[6] == true { yield false }
     when device[3] == "cpu_simd" and device[6] == true { yield false }
     when device[4] == "cpu_software" and device[6] == true { yield false }
+    when device[10] == true and
+         not contains(["vulkan", "d3d12", "d3d12_warp", "vulkan_cpu"], device[3]) {
+        yield false
+    }
     yield true
 }
 
@@ -66,6 +70,7 @@ export craft native_gpu_device_supports(device, request) {
         yield false
     }
     when device[7] < request[4] { yield false }
+    when request[2] == "present" and device[10] == false { yield false }
     each feature in request[3] {
         when not contains(device[8], feature) { yield false }
     }
