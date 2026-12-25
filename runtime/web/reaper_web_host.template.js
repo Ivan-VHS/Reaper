@@ -27,7 +27,12 @@
     "width", "height", "min_width", "max_width", "surface", "ink",
     "font_scale", "font_weight", "corner", "border", "overflow",
     "motion", "opacity", "display", "position", "grid_columns",
-    "grid_rows", "z_index"
+    "grid_rows", "z_index", "margin", "border_width", "line_height",
+    "letter_spacing", "flex_grow", "flex_shrink", "grid_column_gap",
+    "grid_row_gap", "aspect_ratio", "order", "outline_width",
+    "overflow_x", "overflow_y", "text_align", "font_style", "text_decoration",
+    "white_space", "flex_wrap", "object_fit", "border_style", "cursor",
+    "visibility", "user_select", "pointer_events", "text_transform", "font_family"
   ]);
   const SURFACES = Object.freeze({
     canvas: "var(--rpr-color-canvas)",
@@ -53,7 +58,22 @@
     overflow: new Set(["visible", "hidden", "clip", "auto", "scroll"]),
     motion: new Set(["none", "standard", "emphasized"]),
     display: new Set(["block", "inline", "flex", "grid", "none"]),
-    position: new Set(["static", "relative", "absolute", "fixed", "sticky"])
+    position: new Set(["static", "relative", "absolute", "fixed", "sticky"]),
+    overflow_x: new Set(["visible", "hidden", "clip", "auto", "scroll"]),
+    overflow_y: new Set(["visible", "hidden", "clip", "auto", "scroll"]),
+    text_align: new Set(["start", "center", "end", "justify"]),
+    font_style: new Set(["normal", "italic"]),
+    text_decoration: new Set(["none", "underline", "line_through", "overline"]),
+    white_space: new Set(["normal", "nowrap", "pre", "pre_wrap", "pre_line"]),
+    flex_wrap: new Set(["nowrap", "wrap", "wrap_reverse"]),
+    object_fit: new Set(["contain", "cover", "fill", "none", "scale_down"]),
+    border_style: new Set(["none", "solid", "dashed", "dotted", "double"]),
+    cursor: new Set(["default", "pointer", "text", "grab", "not_allowed"]),
+    visibility: new Set(["visible", "hidden"]),
+    user_select: new Set(["auto", "none", "text"]),
+    pointer_events: new Set(["auto", "none"]),
+    text_transform: new Set(["none", "uppercase", "lowercase", "capitalize"]),
+    font_family: new Set(["ui_sans", "ui_serif", "ui_mono"])
   });
   const TOKEN_CSS = Object.freeze({
     surface: SURFACES,
@@ -190,12 +210,16 @@
       height: [0, 100000], min_width: [0, 100000], max_width: [0, 100000],
       font_scale: [0.25, 8], font_weight: [100, 900],
       corner: [0, 256], opacity: [0, 1], grid_columns: [1, 64],
-      grid_rows: [1, 64], z_index: [-100000, 100000]
+      grid_rows: [1, 64], z_index: [-100000, 100000],
+      margin: [0, 4096], border_width: [0, 64], line_height: [0.8, 4],
+      letter_spacing: [0, 64], flex_grow: [0, 1000], flex_shrink: [0, 1000],
+      grid_column_gap: [0, 4096], grid_row_gap: [0, 4096],
+      aspect_ratio: [0.01, 1000], order: [-1000, 1000], outline_width: [0, 64]
     };
     const range = limits[key];
     if (!range || !numeric(value, range[0], range[1],
         key === "font_weight" || key === "grid_columns" ||
-        key === "grid_rows" || key === "z_index")) {
+        key === "grid_rows" || key === "z_index" || key === "order")) {
       fail("invalid numeric style " + key);
     }
     if (key === "font_weight" && value % 100 !== 0) fail("font_weight must use 100-step values");
@@ -209,6 +233,28 @@
         max_width: "--rpr-max-width", corner: "--rpr-corner"
       }[key];
       element.style.setProperty(cssKey, value + "px");
+    } else if (key === "margin") {
+      element.style.margin = value + "px";
+    } else if (key === "border_width") {
+      element.style.borderWidth = value + "px";
+    } else if (key === "line_height") {
+      element.style.lineHeight = String(value);
+    } else if (key === "letter_spacing") {
+      element.style.letterSpacing = value + "px";
+    } else if (key === "flex_grow") {
+      element.style.flexGrow = String(value);
+    } else if (key === "flex_shrink") {
+      element.style.flexShrink = String(value);
+    } else if (key === "grid_column_gap") {
+      element.style.columnGap = value + "px";
+    } else if (key === "grid_row_gap") {
+      element.style.rowGap = value + "px";
+    } else if (key === "aspect_ratio") {
+      element.style.aspectRatio = String(value);
+    } else if (key === "order") {
+      element.style.order = String(value);
+    } else if (key === "outline_width") {
+      element.style.outlineWidth = value + "px";
     } else {
       element.style.setProperty({
         font_weight: "--rpr-font-weight", opacity: "--rpr-opacity",
@@ -242,6 +288,26 @@
       else if (key === "motion") element.dataset.rprMotion = token;
       else if (key === "display") element.style.display = token;
       else if (key === "position") element.style.position = token;
+      else if (key === "overflow_x") element.style.overflowX = token;
+      else if (key === "overflow_y") element.style.overflowY = token;
+      else if (key === "text_align") element.style.textAlign = token;
+      else if (key === "font_style") element.style.fontStyle = token;
+      else if (key === "text_decoration") element.style.textDecorationLine =
+        token === "line_through" ? "line-through" : token;
+      else if (key === "white_space") element.style.whiteSpace = token.replaceAll("_", "-");
+      else if (key === "flex_wrap") element.style.flexWrap = token.replaceAll("_", "-");
+      else if (key === "object_fit") element.style.objectFit = token.replaceAll("_", "-");
+      else if (key === "border_style") element.style.borderStyle = token;
+      else if (key === "cursor") element.style.cursor = token === "not_allowed" ? "not-allowed" : token;
+      else if (key === "visibility") element.style.visibility = token;
+      else if (key === "user_select") element.style.userSelect = token.replaceAll("_", "-");
+      else if (key === "pointer_events") element.style.pointerEvents = token.replaceAll("_", "-");
+      else if (key === "text_transform") element.style.textTransform = token;
+      else if (key === "font_family") element.style.fontFamily = ({
+        ui_sans: 'Inter, "Segoe UI", system-ui, sans-serif',
+        ui_serif: 'Georgia, "Times New Roman", serif',
+        ui_mono: 'ui-monospace, "Cascadia Code", Consolas, monospace'
+      })[token];
       return;
     }
     if (typeof value === "number") {
