@@ -1,0 +1,28 @@
+import "../ecosystem/ventusample/generation-intelligence.rpr" as intelligence
+
+make safe := [
+    "ventusample.generation-intelligence.v1",
+    140,
+    96000,
+    2,
+    8,
+    0,
+    "local_procedural",
+    false,
+    false,
+    false
+]
+make plan := intelligence["generation_intelligence_plan"](safe)
+
+assert(intelligence["valid_generation_intelligence_request"](safe), "offline generation request is admitted")
+assert(plan[0] == "ADMIT_OFFLINE", "valid generation request receives offline plan")
+assert(intelligence["generation_intelligence_plan"]([
+    "ventusample.generation-intelligence.v1",
+    140, 96000, 2, 8, 0, "remote_model", false, false, false
+])[0] == "REJECT", "remote generation is denied")
+assert(intelligence["generation_intelligence_plan"]([
+    "ventusample.generation-intelligence.v1",
+    140, 96000, 2, 8, 0, "local_procedural", false, false, true
+])[0] == "REJECT", "real-time execution is denied")
+
+emit "VENTUSAMPLE_GENERATION_INTELLIGENCE_CONTRACT:PASS"
