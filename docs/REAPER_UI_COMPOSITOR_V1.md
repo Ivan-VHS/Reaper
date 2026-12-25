@@ -35,7 +35,7 @@ The Reaper-native module builds and validates data-only descriptors. The C17 ABI
 
 The v1 ABI limits a scene to 8,192 paint commands, a path to 1,024 segments, and a gradient to 16 stops. Viewports are limited to 16,384 × 16,384 logical units. SVG output is caller-owned and capped at 64 MiB.
 
-Numeric values must be finite and within declared ranges. Gradient stops must be ordered. Path operations and style enums are checked. Image keys are restricted to local relative forms (assets/... or ./...) and an ASCII allowlist; parent traversal, duplicate separators, drive prefixes and arbitrary URLs are rejected. The compositor does not open files, make network requests, create windows or submit GPU work.
+Numeric values must be finite and within declared ranges. Gradient stops must be ordered. Path operations and style enums are checked. Image keys are restricted to local relative forms (assets/... or ./...), limited to 255 bytes and checked against an ASCII allowlist; parent traversal, duplicate separators, drive prefixes and arbitrary URLs are rejected. The compositor does not open files, make network requests, create windows or submit GPU work.
 
 ## Minimal native use
 
