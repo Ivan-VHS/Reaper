@@ -29,7 +29,7 @@ Where excluded projects are present as nested, vendored, mirrored or generated t
 | SAM | [#232](https://github.com/Ivan-VHS/SAM/pull/232) | `policy/reaper_mergegate.rpr` | Pure PR merge-eligibility decision |
 | Kungen | [#227](https://github.com/Ivan-VHS/Kungen/pull/227) | `training/practice_journal_policy.rpr` | Pure practice-session validation |
 | DAK | [#924](https://github.com/Ivan-VHS/DAK/pull/924) | `DAK/gaming/reaper_transition_policy.rpr` | Pure gaming-session transition planning |
-| Potreby | [#27](https://github.com/Ivan-VHS/Potreby/pull/27) | `reaper/combat_simulation_v1.rpr` | Small deterministic native combat simulation |
+| Potreby | [#27](https://github.com/Ivan-VHS/Potreby/pull/27) | `reaper/combat_simulation_v1.rpr`, `reaper/tools/validate_project_data.rpr`, `reaper/tools/validate_asset_manifests.rpr`, `reaper/tools/install_release_policy.rpr` | Combat core plus pure project/asset/installer policies |
 | Reaper | [#1212](https://github.com/Ivan-VHS/Reaper/pull/1212) | `migration/pure_algorithms/arithmetic_sequences.rpr` | Pure arithmetic and sequence operations |
 
 Each PR is a draft and includes Reaper-level source fixtures plus a migration receipt. No old source file was deleted, renamed or replaced in this wave.
