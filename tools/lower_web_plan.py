@@ -643,12 +643,11 @@ def lower_plan(plan: Any) -> str:
         "}",
         "",
     ])
-    if metadata["handler_ids"]:
-        source.append("const char *reaper_web_app_handler_name(uint32_t handler_id) {")
-        source.append("    switch (handler_id) {")
-        for name, handler_id in sorted(metadata["handler_ids"].items(), key=lambda item: item[1]):
-            source.append(f"        case {handler_id}u: return {_c_string(name)};")
-        source.extend(["        default: return NULL;", "    }", "}", ""])
+    source.append("const char *reaper_web_app_handler_name(uint32_t handler_id) {")
+    source.append("    switch (handler_id) {")
+    for name, handler_id in sorted(metadata["handler_ids"].items(), key=lambda item: item[1]):
+        source.append(f"        case {handler_id}u: return {_c_string(name)};")
+    source.extend(["        default: return NULL;", "    }", "}", ""])
 
     source.append("const char *reaper_web_app_node_name(uint32_t node_id) {")
     source.append("    switch (node_id) {")
