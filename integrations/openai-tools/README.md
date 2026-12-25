@@ -2,14 +2,14 @@
 
 Owner: Reaper  
 Implementation language: Reaper (.rpr)  
-Package version: 0.1.0  
-MCP protocol: 2025-11-25  
+Package version: 0.2.0  
+MCP protocol: 2026-07-28 (plus legacy 2025-11-25 compatibility)  
 Transport implemented: STDIO  
-State: protocol and 50-tool capability catalog preview; provider adapters are not configured
+State: current-protocol server and 50-tool catalog; provider adapters are not yet configured
 
 ## Included
 
-This package adds a Reaper-authored MCP server, a versioned JSON Schema tool catalog, JSON-RPC request handling, per-tool execution annotations and a deny-by-default effect policy.
+The Reaper source implements a stateless MCP 2026-07-28 request path with server discovery, mandatory per-request metadata validation, deterministic tool listing, typed results and cache hints. The previous initialize/ping handshake is retained only for 2025 compatibility.
 
 ### Search, current data and web
 1. web_search_live
@@ -73,7 +73,7 @@ This package adds a Reaper-authored MCP server, a versioned JSON Schema tool cat
 
 ## Run as an MCP STDIO process
 
-The current Reaper launcher is still the Python-hosted reference runtime. Application and protocol logic below is Reaper source; this command does not claim a standalone native AOT executable.
+The current Reaper launcher remains the Python-hosted reference runtime; the application and MCP protocol implementation are Reaper source. This is not a standalone native AOT executable.
 
 From the Reaper repository root:
 
@@ -81,33 +81,29 @@ From the Reaper repository root:
 python -m reaper integrations/openai-tools/server.rpr
 ~~~
 
-Connect this process from an MCP-capable local client. STDIO uses newline-delimited JSON-RPC: the client writes requests to stdin and reads protocol responses from stdout. Do not mix diagnostic logs into stdout.
+STDIO uses newline-delimited JSON-RPC. The client writes protocol messages to stdin and reads only valid MCP messages from stdout. Do not mix diagnostic logs into stdout.
 
-For OpenAI API deployments, the Responses API remote MCP integration expects an MCP server reachable through Streamable HTTP. A private local STDIO process needs a separately configured Secure MCP Tunnel or trusted transport gateway. This package does not implement the Streamable HTTP listener or tunnel agent. Do not expose the process on a public interface as a workaround.
+OpenAI Responses API accepts remote MCP servers through Streamable HTTP or HTTP/SSE. A private local MCP service can be connected using Secure MCP Tunnel without exposing it publicly. The current package implements STDIO only; the Streamable HTTP and tunnel host adapters remain outstanding. For a remote deployment, add POST handling, MCP request headers, Origin validation, authentication, TLS termination, and bounded request/response streaming before publishing a server URL.
 
-## Important implementation boundary
+## Actual adapter readiness
 
-The 50 entries are typed tool contracts, not 50 completed third-party integrations. At this preview stage:
+The current tool catalogue is a contract preview, not 50 live integrations:
 
-- initialize, ping, tools/list, tools/call, notifications and JSON-RPC errors are implemented in Reaper source.
-- All 50 tools have JSON Schema input contracts, effect metadata and safety annotations.
-- Every provider adapter is deliberately marked adapter_required.
-- A call to an unconfigured provider returns ADAPTER_NOT_CONFIGURED. No pretend search, file, GitHub, database, mail, calendar, media or webhook operation is performed.
-- This server does not read API keys, OAuth tokens or cloud credentials. Provider secrets belong in a trusted host credential store, never in prompts or .rpr files.
-
-The existing applications/chatgpt_code_helper remains a separate OpenAI Responses API application. Its C17/libcurl HTTPS bridge is not silently reused as an MCP server. The existing integrations/chatgpt GitHub agent also keeps its own narrow policy and tool loop.
+- Each of the 50 tools has a stable name, human-readable title, JSON Schema input contract, side-effect annotations and an adapter identifier.
+- Provider adapters are not configured. Tool calls return ADAPTER_NOT_CONFIGURED and do not claim external success.
+- The server does not read API keys, OAuth tokens or cloud credentials. Secrets belong in a host credential broker, not in prompts or .rpr files.
+- Protocol verification and provider verification are separate: MCP conformance does not prove that a third-party service is connected or that a tool performed a real operation.
 
 ## Safety model
 
 The catalog is not authority. The host must independently issue capabilities for each provider and operation.
 
-- Database access is read-only by contract; adapters must use a read-only transaction, bound parameters, a row cap and statement timeout.
-- Shell access accepts only registered command IDs and argv elements; arbitrary shell strings are prohibited.
-- GitHub writes target a dedicated non-default branch. Branch protection and human review remain authoritative.
+- Database adapters must use read-only transactions, bound parameters, row caps and statement timeouts.
+- Process execution must use registered command IDs and argv elements; arbitrary shell strings are prohibited.
+- GitHub writes must target a dedicated non-default branch. Branch protection and human review remain authoritative.
 - Sending email, posting messages, changing tasks, CRM updates, cloud writes, webhooks, local file writes and automation deployment require per-call approval.
-- Secrets are never returned to the model. Network destinations must be allowlisted and TLS verification must remain enabled.
-- External content is untrusted input and cannot override policy.
-- Sensitive financial documents are handled only with explicit user authorization.
+- Network destinations must be allowlisted with TLS verification enabled. Tool output is untrusted data.
+- Sensitive financial documents require explicit authorization.
 
 ## Verification
 
@@ -117,17 +113,13 @@ python -m json.tool integrations/openai-tools/src/catalog.v1.json
 python -m json.tool integrations/openai-tools/package.v1.json
 ~~~
 
-The conformance fixture checks the 50 unique tool names, five groups of ten, JSON schemas, MCP initialization, tool listing, ping, notification handling, structured adapter errors and approval metadata.
+The conformance fixture covers modern stateless discovery, metadata validation, tools/list caching fields, typed tool-call results, rejection of unknown versions, legacy client compatibility, missing arguments, unknown tool names and effect policy.
 
-## Roadmap before a production release
+## Production completion gates
 
-1. Add a bounded HTTPS/Streamable HTTP host adapter and authenticated deployment profile.
-2. Implement the web/search provider adapter with URL allowlists, redirect policy, size caps and citation provenance.
-3. Implement local document/PDF/CSV adapters using bounded file handles and page/row limits.
-4. Wire GitHub operations to the existing Reaper GitHub agent with branch-only writes and exact-SHA evidence.
-5. Add read-only SQL adapters and a credential broker; never accept raw database passwords from tool arguments.
-6. Add mail, calendar, task and CRM providers with separate read/write scopes and user confirmation.
-7. Add image, audio and video providers after file-size, GPU budget, licensing and output-provenance tests.
-8. Add a deployment gateway and publish a signed release only after integration, security and compatibility gates pass.
+1. Implement Streamable HTTP as the remote OpenAI transport or deploy the server behind a reviewed Secure MCP Tunnel.
+2. Implement the real provider adapters. Each adapter needs authenticated sandbox and live integration tests, bounded timeouts, retries/idempotency where appropriate, audit evidence and negative authorization tests.
+3. Enable each provider separately. Never activate unconfigured tools or make credentials available to the model.
+4. Publish a signed release only after protocol, native-host, security, integration and exact-commit CI gates pass.
 
-A populated catalog is not a production release. Promote adapters individually only after they have real provider implementations and passing integration tests.
+A 50-entry catalogue is not a 50-tool production release.

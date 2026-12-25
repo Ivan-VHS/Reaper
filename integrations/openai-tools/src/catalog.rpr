@@ -13,6 +13,7 @@ export craft mcp_tools() {
     each item in tool_catalog() {
         change result := push(result, {
             "name": item["name"],
+            "title": item["title"],
             "description": item["description"],
             "inputSchema": item["inputSchema"],
             "annotations": item["annotations"]
@@ -36,6 +37,7 @@ export craft tool_catalog_valid() {
     each item in tools {
         when kind(item) != "map" { yield false }
         when kind(item["name"]) != "text" or size(item["name"]) == 0 { yield false }
+        when kind(item["title"]) != "text" or size(item["title"]) == 0 { yield false }
         when kind(item["inputSchema"]) != "map" or item["inputSchema"]["type"] != "object" { yield false }
         when item["execution_status"] != "adapter_required" { yield false }
         change names := push(names, item["name"])

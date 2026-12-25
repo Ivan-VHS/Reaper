@@ -1,59 +1,173 @@
-# MCP JSON-RPC protocol layer. One request line in, one response line out.
+# MCP protocol bridge: 2026-07-28 stateless core + legacy 2025 compatibility.
+# STDIO framing is newline-delimited JSON-RPC. Streamable HTTP is a separate host adapter.
 import "catalog.rpr" as catalog
-export make MCP_PROTOCOL_VERSION := "2025-11-25"
+
+export make MCP_PROTOCOL_VERSION := "2026-07-28"
+export make MCP_LEGACY_PROTOCOL_VERSION := "2025-11-25"
 export make MCP_SERVER_NAME := "reaper-openai-tools"
-export make MCP_SERVER_VERSION := "0.1.0"
+export make MCP_SERVER_TITLE := "Reaper OpenAI Tool Suite"
+export make MCP_SERVER_VERSION := "0.2.0"
+export make MCP_CATALOG_TTL_MS := 300000
+
 craft rpc_result(request_id, result) {
     yield {"jsonrpc": "2.0", "id": request_id, "result": result}
 }
+
 craft rpc_error(request_id, code, message) {
     yield {"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}}
 }
+
+craft request_protocol_version(params) {
+    when kind(params) != "map" { yield nothing }
+    when not ("_meta" in params) { yield nothing }
+    when kind(params["_meta"]) != "map" { yield "INVALID_META" }
+    when not ("io.modelcontextprotocol/protocolVersion" in params["_meta"]) { yield "MISSING_VERSION" }
+    yield params["_meta"]["io.modelcontextprotocol/protocolVersion"]
+}
+
+craft modern_metadata_valid(params) {
+    make meta := params["_meta"]
+    when kind(meta) != "map" { yield false }
+    when not ("io.modelcontextprotocol/protocolVersion" in meta) { yield false }
+    when meta["io.modelcontextprotocol/protocolVersion"] != MCP_PROTOCOL_VERSION { yield false }
+    when not ("io.modelcontextprotocol/clientInfo" in meta) { yield false }
+    when kind(meta["io.modelcontextprotocol/clientInfo"]) != "map" { yield false }
+    when not ("name" in meta["io.modelcontextprotocol/clientInfo"]) { yield false }
+    when not ("version" in meta["io.modelcontextprotocol/clientInfo"]) { yield false }
+    when kind(meta["io.modelcontextprotocol/clientInfo"]["name"]) != "text" { yield false }
+    when kind(meta["io.modelcontextprotocol/clientInfo"]["version"]) != "text" { yield false }
+    when not ("io.modelcontextprotocol/clientCapabilities" in meta) { yield false }
+    when kind(meta["io.modelcontextprotocol/clientCapabilities"]) != "map" { yield false }
+    yield true
+}
+
+craft modern_result(request_id, result) {
+    make payload := result
+    when not ("resultType" in payload) {
+        change payload["resultType"] := "complete"
+    }
+    yield rpc_result(request_id, payload)
+}
+
+craft legacy_initialize(request_id, params) {
+    when not ("protocolVersion" in params) or kind(params["protocolVersion"]) != "text" {
+        yield rpc_error(request_id, -32602, "Invalid params: protocolVersion is required.")
+    }
+    make requested := params["protocolVersion"]
+    when requested != MCP_LEGACY_PROTOCOL_VERSION and requested != "2025-06-18" and requested != "2025-03-26" and requested != "2024-11-05" {
+        yield rpc_error(request_id, -32602, "Unsupported legacy MCP protocol version.")
+    }
+    yield rpc_result(request_id, {
+        "protocolVersion": requested,
+        "capabilities": {"tools": {"listChanged": false}},
+        "serverInfo": {"name": MCP_SERVER_NAME, "title": MCP_SERVER_TITLE, "version": MCP_SERVER_VERSION}
+    })
+}
+
 export craft is_exit_notification(message) {
     when kind(message) != "map" { yield false }
     when "id" in message { yield false }
     when not ("method" in message) { yield false }
     yield message["method"] == "exit"
 }
+
 export craft handle_message(message) {
-    when kind(message) != "map" { yield rpc_error(nothing, -32600, "Invalid Request: expected a JSON object.") }
-    when not ("jsonrpc" in message) or message["jsonrpc"] != "2.0" { yield rpc_error(nothing, -32600, "Invalid Request: jsonrpc must be 2.0.") }
-    when not ("method" in message) or kind(message["method"]) != "text" { yield rpc_error(nothing, -32600, "Invalid Request: method must be a string.") }
+    when kind(message) != "map" {
+        yield rpc_error(nothing, -32600, "Invalid Request: expected a JSON object.")
+    }
+    when not ("jsonrpc" in message) or message["jsonrpc"] != "2.0" {
+        yield rpc_error(nothing, -32600, "Invalid Request: jsonrpc must be 2.0.")
+    }
+    when not ("method" in message) or kind(message["method"]) != "text" {
+        yield rpc_error(nothing, -32600, "Invalid Request: method must be a string.")
+    }
+
     make method := message["method"]
     make has_id := "id" in message
     make request_id := nothing
     when has_id { change request_id := message["id"] }
-    when not has_id { yield nothing }
+
     make params := {}
     when "params" in message {
-        when kind(message["params"]) != "map" { yield rpc_error(request_id, -32602, "Invalid params: params must be an object.") }
+        when kind(message["params"]) != "map" {
+            yield rpc_error(request_id, -32602, "Invalid params: params must be an object.")
+        }
         change params := message["params"]
     }
-    when method == "initialize" {
-        when not ("protocolVersion" in params) or kind(params["protocolVersion"]) != "text" {
-            yield rpc_error(request_id, -32602, "Invalid params: protocolVersion is required.")
-        }
-        make requested := params["protocolVersion"]
-        when requested != "2025-11-25" and requested != "2025-06-18" and requested != "2025-03-26" and requested != "2024-11-05" {
-            yield rpc_error(request_id, -32602, "Unsupported MCP protocol version.")
-        }
-        yield rpc_result(request_id, {"protocolVersion": requested, "capabilities": {"tools": {"listChanged": false}}, "serverInfo": {"name": MCP_SERVER_NAME, "title": "Reaper OpenAI Tool Suite", "version": MCP_SERVER_VERSION}})
+
+    # JSON-RPC notifications never receive a response.
+    when not has_id {
+        yield nothing
     }
-    when method == "ping" { yield rpc_result(request_id, {}) }
-    when method == "tools/list" { yield rpc_result(request_id, {"tools": catalog["mcp_tools"]()}) }
+
+    # The old initialize handshake remains available only as a compatibility path.
+    when method == "initialize" {
+        yield legacy_initialize(request_id, params)
+    }
+
+    make version := request_protocol_version(params)
+    make is_modern := version == MCP_PROTOCOL_VERSION
+
+    when version == "INVALID_META" or version == "MISSING_VERSION" {
+        yield rpc_error(request_id, -32602, "Invalid request metadata: protocolVersion is required in _meta.")
+    }
+    when version != nothing and not is_modern and version != MCP_LEGACY_PROTOCOL_VERSION {
+        yield rpc_error(request_id, -32602, "UnsupportedProtocolVersionError: supported versions are 2026-07-28 and 2025-11-25.")
+    }
+    when is_modern and not modern_metadata_valid(params) {
+        yield rpc_error(request_id, -32602, "Invalid request metadata: protocolVersion, clientInfo and clientCapabilities are required.")
+    }
+
+    when method == "server/discover" {
+        yield modern_result(request_id, {
+            "supportedVersions": [MCP_PROTOCOL_VERSION, MCP_LEGACY_PROTOCOL_VERSION],
+            "capabilities": {"tools": {"listChanged": false}},
+            "serverInfo": {"name": MCP_SERVER_NAME, "title": MCP_SERVER_TITLE, "version": MCP_SERVER_VERSION},
+            "instructions": "Reaper exposes versioned tool contracts. Each tool reports its real adapter readiness and never fabricates external results.",
+            "ttlMs": MCP_CATALOG_TTL_MS,
+            "cacheScope": "private"
+        })
+    }
+
+    when method == "tools/list" {
+        yield modern_result(request_id, {
+            "tools": catalog["mcp_tools"](),
+            "ttlMs": MCP_CATALOG_TTL_MS,
+            "cacheScope": "private"
+        })
+    }
+
     when method == "tools/call" {
         when not ("name" in params) or kind(params["name"]) != "text" {
             yield rpc_error(request_id, -32602, "Invalid params: tools/call requires a string name.")
         }
         make arguments := {}
         when "arguments" in params {
-            when kind(params["arguments"]) != "map" { yield rpc_error(request_id, -32602, "Invalid params: arguments must be an object.") }
+            when kind(params["arguments"]) != "map" {
+                yield rpc_error(request_id, -32602, "Invalid params: arguments must be an object.")
+            }
             change arguments := params["arguments"]
         }
         make outcome := catalog["dispatch_tool"](params["name"], arguments)
         make encoded := json_encode(outcome)
-        yield rpc_result(request_id, {"content": [{"type": "text", "text": encoded}], "structuredContent": outcome, "isError": outcome["ok"] != true})
+        yield modern_result(request_id, {
+            "content": [{"type": "text", "text": encoded}],
+            "structuredContent": outcome,
+            "isError": outcome["ok"] != true
+        })
     }
-    when method == "shutdown" { yield rpc_result(request_id, {}) }
+
+    # ping exists in the older protocol revisions but was removed in 2026-07-28.
+    when method == "ping" {
+        when is_modern {
+            yield rpc_error(request_id, -32601, "Method not found: ping was removed in MCP 2026-07-28.")
+        }
+        yield rpc_result(request_id, {})
+    }
+
+    when method == "notifications/initialized" or method == "notifications/cancelled" {
+        yield nothing
+    }
+
     yield rpc_error(request_id, -32601, "Method not found: " ++ method)
 }

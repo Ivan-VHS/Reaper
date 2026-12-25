@@ -2,12 +2,12 @@
   "schema": "reaper.openai-mcp-package.v1",
   "package_id": "reaper-openai-tool-suite",
   "name": "Reaper OpenAI Tool Suite",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "owner": "Reaper",
   "language": "reaper",
   "entrypoint": "server.rpr",
   "protocol": "MCP",
-  "protocol_version": "2025-11-25",
+  "protocol_version": "2026-07-28",
   "transports": {
     "implemented": [
       "stdio"
@@ -48,5 +48,8 @@
     "required": 50
   },
   "release_status": "preview_contract_only",
-  "execution_policy": "default_deny"
+  "execution_policy": "default_deny",
+  "legacy_protocol_versions": [
+    "2025-11-25"
+  ]
 }

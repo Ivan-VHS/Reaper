@@ -1,7 +1,7 @@
 {
   "schema": "reaper.openai-mcp-tool-catalog.v1",
-  "api_version": "2025-11-25",
-  "catalog_version": "1.0.0",
+  "api_version": "2026-07-28",
+  "catalog_version": "2.0.0",
   "tools": [
     {
       "name": "web_search_live",
@@ -40,7 +40,8 @@
       "adapter": "web.search",
       "effect": "network.read",
       "approval": "none",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Web Search Live"
     },
     {
       "name": "web_page_to_markdown",
@@ -72,7 +73,8 @@
       "adapter": "web.fetch",
       "effect": "network.read",
       "approval": "none",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Web Page To Markdown"
     },
     {
       "name": "web_extract_json",
@@ -110,7 +112,8 @@
       "adapter": "web.extract",
       "effect": "network.read",
       "approval": "none",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Web Extract Json"
     },
     {
       "name": "youtube_transcript_read",
@@ -145,7 +148,8 @@
       "adapter": "youtube.transcript",
       "effect": "network.read",
       "approval": "none",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Youtube Transcript Read"
     },
     {
       "name": "library_docs_fetch",
@@ -181,7 +185,8 @@
       "adapter": "docs.fetch",
       "effect": "network.read",
       "approval": "none",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Library Docs Fetch"
     },
     {
       "name": "research_paper_search",
@@ -220,7 +225,8 @@
       "adapter": "research.search",
       "effect": "network.read",
       "approval": "none",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Research Paper Search"
     },
     {
       "name": "market_quote",
@@ -259,7 +265,8 @@
       "adapter": "finance.quote",
       "effect": "network.read",
       "approval": "none",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Market Quote"
     },
     {
       "name": "weather_air_quality",
@@ -295,7 +302,8 @@
       "adapter": "weather.air",
       "effect": "network.read",
       "approval": "none",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Weather Air Quality"
     },
     {
       "name": "url_change_monitor",
@@ -334,7 +342,8 @@
       "adapter": "web.monitor",
       "effect": "network.read",
       "approval": "none",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Url Change Monitor"
     },
     {
       "name": "webpage_screenshot",
@@ -374,7 +383,8 @@
       "adapter": "web.screenshot",
       "effect": "network.read",
       "approval": "none",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Webpage Screenshot"
     },
     {
       "name": "pdf_summarize",
@@ -413,7 +423,8 @@
       "adapter": "documents.pdf",
       "effect": "filesystem.read",
       "approval": "none",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Pdf Summarize"
     },
     {
       "name": "pdf_extract_tables",
@@ -455,7 +466,8 @@
       "adapter": "documents.pdf_tables",
       "effect": "filesystem.read",
       "approval": "none",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Pdf Extract Tables"
     },
     {
       "name": "ocr_extract",
@@ -491,7 +503,8 @@
       "adapter": "documents.ocr",
       "effect": "filesystem.read",
       "approval": "none",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Ocr Extract"
     },
     {
       "name": "xlsx_generate",
@@ -525,7 +538,8 @@
       "adapter": "documents.xlsx",
       "effect": "filesystem.write",
       "approval": "per_call_confirmation",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Xlsx Generate"
     },
     {
       "name": "csv_analyze",
@@ -564,7 +578,8 @@
       "adapter": "documents.csv",
       "effect": "filesystem.read",
       "approval": "none",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Csv Analyze"
     },
     {
       "name": "docx_pdf_generate",
@@ -611,7 +626,8 @@
       "adapter": "documents.office",
       "effect": "filesystem.write",
       "approval": "per_call_confirmation",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Docx Pdf Generate"
     },
     {
       "name": "pptx_generate",
@@ -649,7 +665,8 @@
       "adapter": "documents.pptx",
       "effect": "filesystem.write",
       "approval": "per_call_confirmation",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Pptx Generate"
     },
     {
       "name": "document_diff",
@@ -686,7 +703,8 @@
       "adapter": "documents.diff",
       "effect": "filesystem.read",
       "approval": "none",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Document Diff"
     },
     {
       "name": "cloud_file_access",
@@ -731,7 +749,8 @@
       "adapter": "cloud.storage",
       "effect": "cloud.read_or_write",
       "approval": "per_call_confirmation",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Cloud File Access"
     },
     {
       "name": "semantic_file_search",
@@ -768,7 +787,8 @@
       "adapter": "files.semantic_search",
       "effect": "filesystem.read",
       "approval": "none",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Semantic File Search"
     },
     {
       "name": "python_sandbox_execute",
@@ -807,7 +827,8 @@
       "adapter": "code.python_sandbox",
       "effect": "process.execute",
       "approval": "per_call_confirmation",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Python Sandbox Execute"
     },
     {
       "name": "github_repository_files",
@@ -853,7 +874,8 @@
       "adapter": "github.contents",
       "effect": "github.read_or_write",
       "approval": "per_call_confirmation",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Github Repository Files"
     },
     {
       "name": "github_pr_automation",
@@ -902,7 +924,8 @@
       "adapter": "github.pull_requests",
       "effect": "github.write",
       "approval": "per_call_confirmation",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Github Pr Automation"
     },
     {
       "name": "github_pr_review",
@@ -939,7 +962,8 @@
       "adapter": "github.review",
       "effect": "github.read_or_write",
       "approval": "per_call_confirmation",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Github Pr Review"
     },
     {
       "name": "database_readonly_query",
@@ -981,7 +1005,8 @@
       "adapter": "database.readonly",
       "effect": "database.read",
       "approval": "none",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Database Readonly Query"
     },
     {
       "name": "unit_test_generate_run",
@@ -1022,7 +1047,8 @@
       "adapter": "code.tests",
       "effect": "process.execute",
       "approval": "per_call_confirmation",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Unit Test Generate Run"
     },
     {
       "name": "api_endpoint_test",
@@ -1070,7 +1096,8 @@
       "adapter": "api.test",
       "effect": "network.read",
       "approval": "per_call_confirmation",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Api Endpoint Test"
     },
     {
       "name": "shell_command_execute",
@@ -1113,7 +1140,8 @@
       "adapter": "host.argv",
       "effect": "process.execute",
       "approval": "per_call_confirmation",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Shell Command Execute"
     },
     {
       "name": "ci_log_diagnose",
@@ -1150,7 +1178,8 @@
       "adapter": "devops.logs",
       "effect": "network.read",
       "approval": "none",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Ci Log Diagnose"
     },
     {
       "name": "architecture_diagram_export",
@@ -1188,7 +1217,8 @@
       "adapter": "code.diagrams",
       "effect": "filesystem.write",
       "approval": "per_call_confirmation",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Architecture Diagram Export"
     },
     {
       "name": "email_thread_summarize",
@@ -1224,7 +1254,8 @@
       "adapter": "mail.read",
       "effect": "account.read",
       "approval": "none",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Email Thread Summarize"
     },
     {
       "name": "email_draft_prepare",
@@ -1276,7 +1307,8 @@
       "adapter": "mail.draft",
       "effect": "account.write",
       "approval": "per_call_confirmation",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Email Draft Prepare"
     },
     {
       "name": "calendar_availability",
@@ -1319,7 +1351,8 @@
       "adapter": "calendar.read",
       "effect": "account.read",
       "approval": "none",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Calendar Availability"
     },
     {
       "name": "task_tracker_manage",
@@ -1368,7 +1401,8 @@
       "adapter": "tasks.manage",
       "effect": "account.read_or_write",
       "approval": "per_call_confirmation",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Task Tracker Manage"
     },
     {
       "name": "audio_transcribe_diarize",
@@ -1404,7 +1438,8 @@
       "adapter": "audio.transcription",
       "effect": "filesystem.read",
       "approval": "none",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Audio Transcribe Diarize"
     },
     {
       "name": "team_message_manage",
@@ -1449,7 +1484,8 @@
       "adapter": "messaging.api",
       "effect": "account.read_or_write",
       "approval": "per_call_confirmation",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Team Message Manage"
     },
     {
       "name": "dashboard_create",
@@ -1492,7 +1528,8 @@
       "adapter": "analytics.dashboard",
       "effect": "filesystem.write",
       "approval": "per_call_confirmation",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Dashboard Create"
     },
     {
       "name": "experiment_analysis",
@@ -1536,7 +1573,8 @@
       "adapter": "analytics.statistics",
       "effect": "compute.local",
       "approval": "none",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Experiment Analysis"
     },
     {
       "name": "bank_statement_categorize",
@@ -1573,7 +1611,8 @@
       "adapter": "finance.statements",
       "effect": "sensitive.filesystem.read",
       "approval": "per_call_confirmation",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Bank Statement Categorize"
     },
     {
       "name": "contract_risk_review",
@@ -1612,7 +1651,8 @@
       "adapter": "documents.contract_review",
       "effect": "filesystem.read",
       "approval": "none",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Contract Risk Review"
     },
     {
       "name": "image_generate_edit",
@@ -1652,7 +1692,8 @@
       "adapter": "media.image_generation",
       "effect": "model.compute",
       "approval": "per_call_confirmation",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Image Generate Edit"
     },
     {
       "name": "image_background_upscale",
@@ -1688,7 +1729,8 @@
       "adapter": "media.image_processing",
       "effect": "filesystem.read_write",
       "approval": "per_call_confirmation",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Image Background Upscale"
     },
     {
       "name": "svg_asset_generate",
@@ -1731,7 +1773,8 @@
       "adapter": "media.svg",
       "effect": "filesystem.write",
       "approval": "per_call_confirmation",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Svg Asset Generate"
     },
     {
       "name": "speech_synthesis_audio_clean",
@@ -1773,7 +1816,8 @@
       "adapter": "media.speech",
       "effect": "filesystem.read_write",
       "approval": "per_call_confirmation",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Speech Synthesis Audio Clean"
     },
     {
       "name": "video_clip_subtitle",
@@ -1815,7 +1859,8 @@
       "adapter": "media.video",
       "effect": "filesystem.read_write",
       "approval": "per_call_confirmation",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Video Clip Subtitle"
     },
     {
       "name": "crm_record_sync",
@@ -1857,7 +1902,8 @@
       "adapter": "crm.api",
       "effect": "account.read_or_write",
       "approval": "per_call_confirmation",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Crm Record Sync"
     },
     {
       "name": "automation_workflow_create",
@@ -1895,7 +1941,8 @@
       "adapter": "automation.builder",
       "effect": "account.write",
       "approval": "per_call_confirmation",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Automation Workflow Create"
     },
     {
       "name": "webhook_dispatch",
@@ -1938,7 +1985,8 @@
       "adapter": "automation.webhook",
       "effect": "network.write",
       "approval": "per_call_confirmation",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Webhook Dispatch"
     },
     {
       "name": "tutor_anki_generate",
@@ -1979,7 +2027,8 @@
       "adapter": "learning.tutor",
       "effect": "compute.local",
       "approval": "none",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Tutor Anki Generate"
     },
     {
       "name": "tool_orchestrate",
@@ -2017,7 +2066,8 @@
       "adapter": "orchestrator.plan",
       "effect": "compute.local",
       "approval": "none",
-      "execution_status": "adapter_required"
+      "execution_status": "adapter_required",
+      "title": "Tool Orchestrate"
     }
   ]
 }
