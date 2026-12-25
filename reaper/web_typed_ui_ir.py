@@ -40,6 +40,56 @@ EVENT_KINDS = frozenset({
     "click", "input", "change", "submit", "focus", "blur",
     "key_down", "key_up", "pointer_down", "pointer_up"
 })
+NODE_ROLES = frozenset({
+    "screen", "stack", "row", "grid", "text", "heading", "button", "input",
+    "form", "image", "link", "list", "list_item", "canvas", "component",
+    "slot", "divider", "modal", "menu", "menu_item", "table", "table_row",
+    "table_cell"
+})
+BOOLEAN_PROPERTIES = frozenset({
+    "disabled", "checked", "required", "multiple", "selected", "visible",
+    "busy", "expanded", "pressed", "read_only", "autofocus"
+})
+NUMERIC_PROPERTIES = frozenset({"min", "max", "step", "tab_index"})
+TEXT_PROPERTIES = frozenset({
+    "text", "label", "placeholder", "alt", "url", "name", "input_type",
+    "component", "accessible_name", "role", "title"
+})
+NUMERIC_STYLES = frozenset({
+    "gap", "padding", "width", "height", "min_width", "max_width",
+    "font_scale", "font_weight", "corner", "opacity", "grid_columns",
+    "grid_rows", "z_index", "margin", "border_width", "line_height",
+    "letter_spacing", "flex_grow", "flex_shrink", "grid_column_gap",
+    "grid_row_gap", "aspect_ratio", "order", "outline_width"
+})
+STYLE_TOKEN_VALUES = {
+    "layout": frozenset({"flow", "block", "flex", "grid"}),
+    "direction": frozenset({"row", "column"}),
+    "align": frozenset({"start", "center", "end", "stretch", "baseline"}),
+    "justify": frozenset({"start", "center", "end", "space_between", "space_around", "space_evenly"}),
+    "surface": frozenset({"canvas", "panel", "raised", "inset", "action.primary", "action.secondary"}),
+    "ink": frozenset({"text.primary", "text.secondary", "text.muted", "text.inverse", "text.on_action"}),
+    "border": frozenset({"none", "subtle", "strong", "focus"}),
+    "overflow": frozenset({"visible", "hidden", "clip", "auto", "scroll"}),
+    "motion": frozenset({"none", "standard", "emphasized"}),
+    "display": frozenset({"block", "inline", "flex", "grid", "none"}),
+    "position": frozenset({"static", "relative", "absolute", "fixed", "sticky"}),
+    "overflow_x": frozenset({"visible", "hidden", "clip", "auto", "scroll"}),
+    "overflow_y": frozenset({"visible", "hidden", "clip", "auto", "scroll"}),
+    "text_align": frozenset({"start", "center", "end", "justify"}),
+    "font_style": frozenset({"normal", "italic"}),
+    "text_decoration": frozenset({"none", "underline", "line_through", "overline"}),
+    "white_space": frozenset({"normal", "nowrap", "pre", "pre_wrap", "pre_line"}),
+    "flex_wrap": frozenset({"nowrap", "wrap", "wrap_reverse"}),
+    "object_fit": frozenset({"contain", "cover", "fill", "none", "scale_down"}),
+    "border_style": frozenset({"none", "solid", "dashed", "dotted", "double"}),
+    "cursor": frozenset({"default", "pointer", "text", "grab", "not_allowed"}),
+    "visibility": frozenset({"visible", "hidden"}),
+    "user_select": frozenset({"auto", "none", "text"}),
+    "pointer_events": frozenset({"auto", "none"}),
+    "text_transform": frozenset({"none", "uppercase", "lowercase", "capitalize"}),
+    "font_family": frozenset({"ui_sans", "ui_serif", "ui_mono"}),
+}
 
 
 class TypedUIIRVerificationError(ValueError):
@@ -266,6 +316,8 @@ def verify_typed_ui_ir(application: TypedUIApplication) -> None:
     for node in application.nodes:
         if node.node_id != _stable_id("node", node.source_name):
             raise TypedUIIRVerificationError("node ID does not match its stable source symbol")
+        if node.role not in NODE_ROLES:
+            raise TypedUIIRVerificationError(f"unknown Typed UI node role {node.role!r}")
 
     by_name = {node.source_name: node for node in application.nodes}
     by_id = {node.node_id: node for node in application.nodes}
@@ -299,6 +351,8 @@ def verify_typed_ui_ir(application: TypedUIApplication) -> None:
             raise TypedUIIRVerificationError("signal dependencies must be non-empty symbols")
         if any(not isinstance(item, str) or not item for item in signal.subscribers):
             raise TypedUIIRVerificationError("signal subscribers must be non-empty symbols")
+        if any(dependency not in signal_id_set for dependency in signal.dependencies):
+            raise TypedUIIRVerificationError("signal dependency references an unknown signal")
         if len(signal.dependencies) != len(set(signal.dependencies)):
             raise TypedUIIRVerificationError("signal dependencies must be unique")
         if len(signal.subscribers) != len(set(signal.subscribers)):
@@ -341,17 +395,26 @@ def verify_typed_ui_ir(application: TypedUIApplication) -> None:
             if prop.key not in PROPERTY_KEYS:
                 raise TypedUIIRVerificationError(f"unknown typed UI property {prop.key!r}")
             _verify_typed_value(prop.value)
+            if prop.key in BOOLEAN_PROPERTIES and prop.value.kind != "boolean":
+                raise TypedUIIRVerificationError(f"property {prop.key!r} must be boolean")
+            if prop.key in NUMERIC_PROPERTIES and prop.value.kind not in {"integer", "number"}:
+                raise TypedUIIRVerificationError(f"property {prop.key!r} must be numeric")
+            if prop.key in TEXT_PROPERTIES and prop.value.kind != "text":
+                raise TypedUIIRVerificationError(f"property {prop.key!r} must be text")
+            if prop.key == "value" and prop.value.kind not in {"text", "integer", "number"}:
+                raise TypedUIIRVerificationError("value property has an unsupported type")
         for style in node.styles:
             if style.key not in STYLE_KEYS:
                 raise TypedUIIRVerificationError(f"unknown typed UI style {style.key!r}")
-            if style.kind == "number":
-                if type(style.value) not in (int, float) or not math.isfinite(float(style.value)):
-                    raise TypedUIIRVerificationError("numeric style must be finite")
-            elif style.kind == "token":
-                if not isinstance(style.value, str) or not style.value:
-                    raise TypedUIIRVerificationError("style token must be non-empty text")
+            if style.key in NUMERIC_STYLES:
+                if style.kind != "number" or type(style.value) not in (int, float) or not math.isfinite(float(style.value)):
+                    raise TypedUIIRVerificationError(f"style {style.key!r} must be a finite number")
             else:
-                raise TypedUIIRVerificationError("unknown typed UI style value kind")
+                if style.kind != "token" or not isinstance(style.value, str):
+                    raise TypedUIIRVerificationError(f"style {style.key!r} must be a semantic token")
+                allowed_tokens = STYLE_TOKEN_VALUES.get(style.key)
+                if allowed_tokens is None or style.value not in allowed_tokens:
+                    raise TypedUIIRVerificationError(f"style {style.key!r} has an unknown token")
         for event in node.events:
             if (
                 event.event_kind not in EVENT_KINDS
