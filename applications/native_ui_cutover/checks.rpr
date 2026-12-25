@@ -1,0 +1,19 @@
+import "../../frameworks/reaper_native_ui_portfolio_v1.rpr" as portfolio
+
+assert(portfolio["validate"](), "All nine repositories must have complete semantic route coverage")
+assert(portfolio["repository_count"]() == 9, "Portfolio must contain nine repositories")
+assert(portfolio["route_count"]() == 69, "Expected 69 tracked HTML routes")
+assert(portfolio["mapped_route_count"]() == 69, "Every tracked HTML route must have a Reaper scene mapping")
+
+assert(portfolio["find"]("DAK")[1] == 34, "DAK must account for all 34 HTML routes")
+assert(portfolio["find"]("Reaper")[1] == 9, "Reaper must account for all 9 HTML routes")
+assert(portfolio["find"]("Kungen")[1] == 3, "Kungen must account for all 3 HTML routes")
+assert(portfolio["find"]("Potreby")[1] == 3, "Potreby must account for all 3 HTML routes")
+
+make status := portfolio["cutover_status"]()
+assert(status[1] == "complete", "Semantic route coverage should be complete")
+assert(status[3] == "not-verified", "Do not claim CSS/JS parity prematurely")
+assert(status[5] == "not-verified", "Do not claim native rendering parity prematurely")
+assert(status[7] == "retain-until-host-parity", "Legacy surfaces must remain until native parity")
+
+emit "REAPER_NATIVE_UI_PORTFOLIO_CHECKS_OK"
