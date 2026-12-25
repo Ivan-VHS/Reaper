@@ -1,0 +1,96 @@
+# Canonical inventory of the Reaper-authored compiler pipeline's source subset.
+# This records requirements observed in the compiler pipeline import closure.
+# It is an inventory contract, not evidence that stage0 can compile that closure.
+
+export craft bootstrap_subset_status() {
+    yield "PARTIAL"
+}
+
+export craft bootstrap_subset_entrypoint() {
+    yield "selfhost/compiler_pipeline.rpr"
+}
+
+export craft bootstrap_subset_modules() {
+    yield [
+        "selfhost/compiler_pipeline.rpr",
+        "selfhost/compiler.rpr",
+        "selfhost/lexer_core.rpr",
+        "selfhost/program_parser_core.rpr",
+        "selfhost/typed_ast_core.rpr",
+        "selfhost/ir_core.rpr",
+        "selfhost/optimizer_core.rpr"
+    ]
+}
+
+export craft bootstrap_subset_import_edges() {
+    yield [
+        ["selfhost/compiler_pipeline.rpr", "selfhost/compiler.rpr"],
+        ["selfhost/compiler.rpr", "selfhost/lexer_core.rpr"],
+        ["selfhost/compiler.rpr", "selfhost/program_parser_core.rpr"],
+        ["selfhost/compiler.rpr", "selfhost/typed_ast_core.rpr"],
+        ["selfhost/compiler.rpr", "selfhost/ir_core.rpr"],
+        ["selfhost/compiler.rpr", "selfhost/optimizer_core.rpr"]
+    ]
+}
+
+export craft bootstrap_subset_language_features() {
+    yield [
+        ["module-imports", "import path as alias"],
+        ["functions", "craft declarations with parameters and nested bodies"],
+        ["function-calls", "direct calls and exported module member calls"],
+        ["lexical-capture", "nested craft functions capture enclosing bindings"],
+        ["returns", "yield from function bodies"],
+        ["immutable-bindings", "make name := value"],
+        ["mutable-bindings", "vary name := value"],
+        ["reassignment", "change name := value"],
+        ["conditionals", "when and otherwise blocks"],
+        ["while-loops", "loop while condition blocks"],
+        ["each-loops", "each item in collection blocks"],
+        ["lists", "list literals and push"],
+        ["indexing", "list[index]"],
+        ["text", "text literals and ++ concatenation"],
+        ["integers", "integer literals, arithmetic, modulo and floor division"],
+        ["comparisons", "equality and ordered comparisons"],
+        ["booleans", "true, false, and, or, not"],
+        ["assertions", "assert(condition, message)"]
+    ]
+}
+
+export craft bootstrap_subset_required_builtins() {
+    yield [
+        "assert",
+        "push",
+        "size",
+        "token_is_reserved"
+    ]
+}
+
+export craft bootstrap_subset_external_runtime() {
+    yield [
+        "Python reference interpreter is currently the source execution host",
+        "C17 compiler is currently required to build emitted native executables"
+    ]
+}
+
+export craft bootstrap_subset_open_gates() {
+    yield [
+        "Reaper stage-0 seed executable is not published",
+        "compiler source is not yet proven compilable by the Reaper stage-0 subset",
+        "stage2 and stage3 output identity is not established",
+        "clean-host build without Python has not been demonstrated"
+    ]
+}
+
+export craft bootstrap_subset_record() {
+    yield [
+        "reaper.bootstrap-subset.v1",
+        bootstrap_subset_status(),
+        bootstrap_subset_entrypoint(),
+        bootstrap_subset_modules(),
+        bootstrap_subset_import_edges(),
+        bootstrap_subset_language_features(),
+        bootstrap_subset_required_builtins(),
+        bootstrap_subset_external_runtime(),
+        bootstrap_subset_open_gates()
+    ]
+}
