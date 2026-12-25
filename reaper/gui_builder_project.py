@@ -276,13 +276,13 @@ COMPONENT_DIMENSIONS = {
 CONTAINER_COMPONENTS = frozenset({"panel", "card", "group_box", "stack", "split_view", "scroll_view", "tabs", "navigation_rail", "command_bar", "toolbar", "menu", "context_menu", "dialog", "modal_dialog", "desktop", "application_window", "desktop_shell", "taskbar", "dock", "start_menu", "app_launcher", "system_tray", "notification_center", "quick_settings", "widget_panel", "lock_screen", "login_screen", "window_switcher", "virtual_desktop", "snap_layout", "status_bar", "window_titlebar", "control_panel", "file_browser", "settings_page", "settings_group", "settings_card", "accessibility_panel", "performance_dashboard", "sensor_dashboard", "security_dashboard", "terminal_tabs"})
 
 DEFAULT_THEME = {
-    "canvas": "#111820",
-    "surface": "#1B2732",
-    "text": "#F3F5F7",
-    "muted": "#AAB6C2",
-    "accent": "#B9E46D",
-    "border": "#344453",
-    "button_text": "#182012",
+    "canvas": "#F2F5FA",
+    "surface": "#FFFFFF",
+    "text": "#17243A",
+    "muted": "#5F6F85",
+    "accent": "#175FE8",
+    "border": "#7C94B4",
+    "button_text": "#FFFFFF",
 }
 
 class GuiBuilderProjectError(ValueError):
