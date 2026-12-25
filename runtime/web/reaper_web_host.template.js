@@ -806,10 +806,14 @@
               fail("event symbol or node identity is not present in the compiled Reaper application");
             }
             const payload = encodePayload(event.payload);
-            return exports.reaper_web_handler_dispatch(
+            const result = exports.reaper_web_handler_dispatch(
               handlerId, BigInt(nodeId), BigInt(eventKinds[event.kind]),
               BigInt(payload.kind), BigInt(payload.length), payload.value
             );
+            if (result === -9223372036854775807n) {
+              fail("Reaper event handler failed its bounded native execution contract");
+            }
+            return result;
           }
         });
       }
