@@ -1,9 +1,9 @@
 """Offline AI image generation backed by local Diffusers weights."""
 from __future__ import annotations
+import inspect
 import json
 import math
 import os
-import inspect
 import time
 import uuid
 from dataclasses import asdict, dataclass
@@ -242,11 +242,11 @@ class ImageForge:
         accepts_extra = any(item.kind == inspect.Parameter.VAR_KEYWORD for item in parameters.values())
 
         for name, value in kwargs.items():
-            if name in parameters:
+            if name in keyword_parameters:
                 adapted[name] = value
                 resolved_fields.add(name)
                 continue
-            replacement = next((alias for alias in aliases.get(name, ()) if alias in parameters), None)
+            replacement = next((alias for alias in aliases.get(name, ()) if alias in keyword_parameters), None)
             if replacement is not None:
                 adapted[replacement] = value
                 resolved_fields.add(name)
@@ -267,15 +267,17 @@ class ImageForge:
     @staticmethod
     def _open_image(path: str, size: tuple[int, int] | None = None, mode: str = "RGB") -> Any:
         try:
-            from PIL import Image
+            from PIL import Image, ImageOps
         except ImportError as exc:
             raise ImageForgeError("Pillow is missing. Install it with: pip install Pillow") from exc
         try:
-            image = Image.open(Path(path).expanduser()).convert(mode)
+            image = ImageOps.exif_transpose(Image.open(Path(path).expanduser())).convert(mode)
         except Exception as exc:
             raise ImageForgeError(f"Cannot read image {path}: {exc}") from exc
         if size:
-            image = image.resize(size, getattr(Image, "Resampling", Image).LANCZOS)
+            resampling = getattr(Image, "Resampling", Image)
+            method = resampling.NEAREST if mode == "L" else resampling.LANCZOS
+            image = ImageOps.fit(image, size, method=method, centering=(0.5, 0.5))
         return image
 
     def _prepare_outpaint(self, path: str, width: int, height: int) -> tuple[Any, Any]:
