@@ -36,7 +36,8 @@ Let Reaper .rpr own the full application frontend: semantic components, styles, 
 - The C17 host-neutral render-plan API emits deterministic node/text/property/style/event/child operations from pre-order typed input records; its isolated regression executable passed with AddressSanitizer and UndefinedBehaviorSanitizer.
 - Root CMake now declares the `reaper_web_frontend` target and a `native-web-render-plan` CTest entry; a clean repository-wide configure/build and CI result are still pending.
 - The Reaper source module now exports `render_plan`; the package compiler runs the existing tree-walk reference runtime with bounded resources and serializes its JSON-compatible plan. The manifest marks this output as reference-runtime output, not native AOT.
-- The generated browser host validates plans before mounting, uses textContent and DOM element/property APIs, rejects unsafe URLs, applies a fixed semantic style vocabulary and implements signal updates, route switching, event callbacks and unmount.
+- The generated browser host validates plans before mounting, uses textContent and DOM element/property APIs, rejects unsafe URLs, applies a fixed semantic style vocabulary and implements signal updates, route switching, typed v2 Reaper actions (with v1 callback compatibility) and unmount.
+- The v2 render-plan contract and generated host add a bounded action table for signal set/add/toggle/append, event-to-signal transfer, declared route navigation and focus. This executor handles only registered typed operations; it does not run arbitrary Reaper function bodies.
 - A WASI build tool and C exports were added for the bounded C render-plan validator, with a versioned memory-layout table and nested linear-memory range checks. It does not yet compile Reaper source into WASM or execute Reaper application functions.
 - A Playwright runner and GitHub Actions workflow are configured for Chromium, Firefox and WebKit, but no passing run has yet been observed.
 - CMake integration and the reference-runtime source harness have been added to the feature branch.
@@ -49,7 +50,7 @@ Let Reaper .rpr own the full application frontend: semantic components, styles, 
 ### Unknown
 
 - Reaper `.rpr` descriptor-to-typed-IR lowering and native AOT pipeline; the current JSON plan export uses the tree-walk compatibility runtime.
-- Lowering the serialized `.rpr` render plan into the WASM C record ABI and executing Reaper handler functions inside the browser.
+- Lowering the serialized `.rpr` render plan into the WASM C record ABI and executing arbitrary Reaper handler function bodies inside the browser; the current v2 action executor is intentionally a small typed operation set.
 - A capability-secure event bridge with signature/effect verification and cancellation semantics.
 - Actual Chromium, Firefox and WebKit test results, visual/accessibility parity and performance under real applications.
 - Clean CMake and WASI SDK build results for the new targets.

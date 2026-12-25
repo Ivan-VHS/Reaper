@@ -337,10 +337,14 @@
   }
 
   function validatePlan(plan, dispatch) {
-    if (!isRecordList(plan) || plan.length !== 6 ||
-        plan[0] !== PLAN_SCHEMA || typeof plan[1] !== "string" ||
+    const version2 = isRecordList(plan) &&
+      plan[0] === "reaper.web.render-plan.v2";
+    const expectedLength = version2 ? 7 : 6;
+    if (!isRecordList(plan) || plan.length !== expectedLength ||
+        (!version2 && plan[0] !== PLAN_SCHEMA) || typeof plan[1] !== "string" ||
         !Array.isArray(plan[2]) || !Array.isArray(plan[3]) ||
-        !Array.isArray(plan[4]) || !Array.isArray(plan[5])) {
+        !Array.isArray(plan[4]) || !Array.isArray(plan[5]) ||
+        (version2 && !Array.isArray(plan[6]))) {
       fail("invalid or unsupported render plan");
     }
     const instructions = plan[2];
@@ -348,6 +352,8 @@
     const nodes = new Map();
     const parentByChild = new Map();
     const routePaths = new Set();
+    const handlerSymbols = new Set();
+    const actionById = new Map();
     let rootId = null;
     let hasGlobalStyle = false;
 
@@ -376,7 +382,6 @@
           if (instruction.length !== 4 || !nodes.has(instruction[1])) fail("invalid style target");
           const node = nodes.get(instruction[1]);
           if (!STYLE_NAMES.has(instruction[2]) || node.styles.includes(instruction[2])) fail("invalid or duplicate style");
-          // Validate style against a detached node after checking the fixed property/token vocabulary.
           node.styles.push(instruction[2]);
           break;
         }
@@ -384,8 +389,11 @@
           if (instruction.length !== 4 || !nodes.has(instruction[1]) ||
               !Object.hasOwn(EVENT_NAMES, instruction[2]) || !safeHandler(instruction[3])) fail("invalid event binding");
           if (nodes.get(instruction[1]).handlers.includes(instruction[2])) fail("duplicate event binding");
-          if (typeof dispatch !== "function") fail("event handlers require an explicit Reaper dispatcher");
+          if (!version2 && typeof dispatch !== "function") {
+            fail("v1 event handlers require an explicit Reaper dispatcher");
+          }
           nodes.get(instruction[1]).handlers.push(instruction[2]);
+          handlerSymbols.add(instruction[3]);
           break;
         }
         case "append_child": {
@@ -420,18 +428,106 @@
         parent = parentByChild.get(parent);
       }
     }
-    const referencedSignals = new Set(plan[3].map(signal => Array.isArray(signal) ? signal[0] : ""));
+
+    const signalById = new Map();
+    for (const signal of plan[3]) {
+      if (!Array.isArray(signal) || signal.length !== 5 ||
+          typeof signal[0] !== "string" || signal[0].length === 0 ||
+          !Number.isSafeInteger(signal[1]) || signal[1] < 0 ||
+          !Array.isArray(signal[3]) || !Array.isArray(signal[4]) ||
+          signalById.has(signal[0])) {
+        fail("invalid signal descriptor");
+      }
+      signalById.set(signal[0], signal[2]);
+    }
+
     for (const binding of plan[4]) {
       if (!Array.isArray(binding) || binding.length !== 4 ||
-          binding[0] !== "reaper.web.binding.v1" || !referencedSignals.has(binding[1]) ||
-          !nodes.has(binding[2]) || !PROPERTY_NAMES.has(binding[3])) fail("invalid signal binding reference");
+          binding[0] !== "reaper.web.binding.v1" || !signalById.has(binding[1]) ||
+          !nodes.has(binding[2]) || !PROPERTY_NAMES.has(binding[3])) {
+        fail("invalid signal binding reference");
+      }
+      validateProperty(binding[3], signalById.get(binding[1]), nodes.get(binding[2]).role);
     }
+
+    const routeDescriptorPaths = new Set();
     for (const route of plan[5]) {
       if (!Array.isArray(route) || route.length !== 3 ||
           route[0] !== "reaper.web.route.v1" || !safeRoute(route[1]) ||
-          !nodes.has(route[2])) fail("invalid route descriptor");
+          !nodes.has(route[2]) || !routePaths.has(route[1]) ||
+          routeDescriptorPaths.has(route[1])) {
+        fail("invalid route descriptor");
+      }
+      routeDescriptorPaths.add(route[1]);
     }
-    return { instructions, nodes, parentByChild, rootId };
+    if (routeDescriptorPaths.size !== routePaths.size) fail("render-plan route tables do not match");
+
+    if (version2) {
+      const actionTable = plan[6];
+      if (actionTable.length > 512) fail("action table limit exceeded");
+      for (const descriptor of actionTable) {
+        if (!Array.isArray(descriptor) || descriptor.length !== 3 ||
+            descriptor[0] !== "reaper.web.action.v1" ||
+            !safeHandler(descriptor[1]) || !Array.isArray(descriptor[2]) ||
+            descriptor[2].length > 64 || actionById.has(descriptor[1])) {
+          fail("invalid or duplicate Reaper action descriptor");
+        }
+        for (const operation of descriptor[2]) {
+          if (!Array.isArray(operation) || operation.length < 2 || operation.length > 3) {
+            fail("invalid Reaper action operation");
+          }
+          const opcode = operation[0];
+          if (["signal_set", "signal_add", "signal_append", "signal_from_event"].includes(opcode)) {
+            if (operation.length !== 3 || !signalById.has(operation[1])) {
+              fail("action references an unknown signal");
+            }
+            const current = signalById.get(operation[1]);
+            const value = operation[2];
+            if (opcode === "signal_set" &&
+                (!(typeof value === "string" || typeof value === "boolean" ||
+                   (typeof value === "number" && Number.isFinite(value))) ||
+                 typeof value !== typeof current)) {
+              fail("signal_set value must match the signal type");
+            }
+            if (opcode === "signal_add" &&
+                (typeof current !== "number" || !Number.isFinite(value) || typeof value !== "number")) {
+              fail("signal_add requires finite numbers");
+            }
+            if (opcode === "signal_append" &&
+                (typeof current !== "string" || typeof value !== "string")) {
+              fail("signal_append requires text");
+            }
+            if (opcode === "signal_from_event") {
+              if (value === "value" && typeof current !== "string") fail("event value requires a text signal");
+              if (value === "checked" && typeof current !== "boolean") fail("event checked requires a boolean signal");
+              if (value !== "value" && value !== "checked") fail("unsupported event payload field");
+            }
+          } else if (opcode === "signal_toggle") {
+            if (operation.length !== 2 || typeof signalById.get(operation[1]) !== "boolean") {
+              fail("signal_toggle requires a boolean signal");
+            }
+          } else if (opcode === "navigate") {
+            if (operation.length !== 2 || !routePaths.has(operation[1])) {
+              fail("action references an unknown route");
+            }
+          } else if (opcode === "focus") {
+            const target = nodes.get(operation[1]);
+            if (operation.length !== 2 || !target ||
+                !["button", "input", "link", "menu_item"].includes(target.role)) {
+              fail("action focus target must be a focusable node");
+            }
+          } else {
+            fail("unsupported Reaper action opcode " + opcode);
+          }
+        }
+        actionById.set(descriptor[1], descriptor[2]);
+      }
+      for (const handler of handlerSymbols) {
+        if (!actionById.has(handler)) fail("event handler has no Reaper action: " + handler);
+      }
+    }
+
+    return { instructions, nodes, parentByChild, rootId, version2, actionById };
   }
 
   function mount(container, plan, options) {
@@ -501,7 +597,9 @@
                 y: Number.isFinite(event.clientY) ? event.clientY : null,
                 button: Number.isFinite(event.button) ? event.button : null
               };
-              dispatch({ handler, nodeId: instruction[1], kind: instruction[2], payload });
+              const message = { handler, nodeId: instruction[1], kind: instruction[2], payload };
+              if (validated.version2) executeAction(handler, payload);
+              if (typeof dispatch === "function") dispatch(message);
             };
             element.addEventListener(eventName, listener);
             eventCleanups.push(() => element.removeEventListener(eventName, listener));
@@ -565,6 +663,69 @@
         return true;
       }
 
+      function executeAction(actionId, payload) {
+        const operations = validated.actionById.get(actionId);
+        if (!operations) fail("unknown Reaper action " + actionId);
+        const staged = new Map(signals);
+        let nextRoute = null;
+        let focusNode = null;
+        for (const operation of operations) {
+          const opcode = operation[0];
+          const signalId = operation[1];
+          if (opcode === "signal_set") {
+            if (typeof operation[2] !== typeof staged.get(signalId)) fail("signal_set type mismatch");
+            staged.set(signalId, operation[2]);
+          } else if (opcode === "signal_add") {
+            const current = staged.get(signalId);
+            const result = current + operation[2];
+            if (typeof current !== "number" || !Number.isFinite(result)) fail("signal_add overflow or type mismatch");
+            staged.set(signalId, result);
+          } else if (opcode === "signal_toggle") {
+            const current = staged.get(signalId);
+            if (typeof current !== "boolean") fail("signal_toggle type mismatch");
+            staged.set(signalId, !current);
+          } else if (opcode === "signal_append") {
+            const current = staged.get(signalId);
+            if (typeof current !== "string" || typeof operation[2] !== "string" ||
+                current.length + operation[2].length > 65535) {
+              fail("signal_append type or length mismatch");
+            }
+            staged.set(signalId, current + operation[2]);
+          } else if (opcode === "signal_from_event") {
+            const current = staged.get(signalId);
+            const value = payload[operation[2]];
+            if (typeof value !== typeof current) fail("event payload does not match signal type");
+            staged.set(signalId, value);
+          } else if (opcode === "navigate") {
+            nextRoute = operation[1];
+          } else if (opcode === "focus") {
+            focusNode = operation[1];
+          } else {
+            fail("unsupported Reaper action opcode " + opcode);
+          }
+        }
+
+        // Validate every bound target before changing the live state.
+        for (const [changedId, value] of staged) {
+          if (Object.is(value, signals.get(changedId))) continue;
+          for (const target of signalBindings.get(changedId) || []) {
+            validateProperty(target.property, value, target.role);
+          }
+        }
+        for (const [changedId, value] of staged) {
+          if (Object.is(value, signals.get(changedId))) continue;
+          signals.set(changedId, value);
+          setSignalValue(changedId, value);
+        }
+        if (nextRoute !== null && !navigate(nextRoute, true)) fail("Reaper action route could not be activated");
+        if (focusNode !== null) {
+          const target = elements.get(focusNode);
+          if (!target || typeof target.focus !== "function") fail("Reaper action focus target is unavailable");
+          target.focus();
+        }
+        return true;
+      }
+
       const popstate = function () {
         const path = global.location && global.location.pathname;
         if (!navigate(path, false) && routes.size > 0) navigate(routes.keys().next().value, false);
@@ -593,7 +754,15 @@
         root: rootElement,
         nodes: elements,
         setSignal(signalId, value) {
-          if (!active || !signals.has(signalId)) return false;
+          if (!active || !signals.has(signalId) ||
+              typeof value !== typeof signals.get(signalId)) return false;
+          try {
+            for (const target of signalBindings.get(signalId) || []) {
+              validateProperty(target.property, value, target.role);
+            }
+          } catch (_) {
+            return false;
+          }
           signals.set(signalId, value);
           setSignalValue(signalId, value);
           return true;
