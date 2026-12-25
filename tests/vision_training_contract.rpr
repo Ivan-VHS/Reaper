@@ -60,6 +60,47 @@ make bad_heads := vision["vision_build_latent_ddpm_job"](
 )
 assert(bad_heads[0] == "ERR", "non-divisible attention heads accepted")
 
+make caption_job := vision["vision_build_captioned_ddpm_job"](
+    "datasets/captioned",
+    "checkpoints/vae.json",
+    "checkpoints/caption-ddpm.json",
+    16,
+    16,
+    3,
+    8,
+    32,
+    4,
+    100,
+    40,
+    4,
+    321,
+    4096,
+    64
+)
+assert(caption_job[0] == "PLAN_READY", "valid caption-conditioned training plan rejected")
+assert(caption_job[1]["caption_sidecars"] == "same_stem_utf8_txt_required", "caption sidecar policy missing")
+assert(caption_job[1]["pretrained_text_encoder"] == false, "native Reaper text conditioning must not claim pretrained weights")
+assert(caption_job[1]["attention"] == "multi_head_cross_attention", "caption cross-attention missing")
+
+make bad_caption_budget := vision["vision_build_captioned_ddpm_job"](
+    "datasets/captioned",
+    "checkpoints/vae.json",
+    "checkpoints/caption-ddpm.json",
+    16,
+    16,
+    3,
+    8,
+    32,
+    4,
+    100,
+    40,
+    4,
+    321,
+    4096,
+    512
+)
+assert(bad_caption_budget[0] == "ERR", "caption token budget above 256 was accepted")
+
 make sample_job := vision["vision_build_sampling_job"](
     "checkpoints/vae.json",
     "checkpoints/ddpm.json",
