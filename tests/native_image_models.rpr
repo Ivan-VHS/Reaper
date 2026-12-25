@@ -26,7 +26,7 @@ assert(scene_a[0] == "OK", "Monolith failed to generate a cinematic scene")
 assert(scene_a == scene_b, "Monolith output must be deterministic for a fixed seed")
 assert(contains(scene_a[1][6], "<svg"), "Monolith must return a complete SVG document")
 assert(contains(scene_a[1][6], "linearGradient"), "Monolith scene must include its background gradient")
-assert(contains(scene_a[1][6], "city"), "Monolith metadata/prompt path should preserve the city branch marker") == false
+assert(contains(scene_a[1][6], "<rect"), "Monolith city/terrain renderer did not emit vector shapes")
 
 make bad_scene := monolith["monolith_generate"]("landscape", "", 128, 720, 1, "cinematic")
 assert(bad_scene[0] == "ERR", "Monolith accepted an undersized canvas")
