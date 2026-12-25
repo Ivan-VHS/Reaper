@@ -1,7 +1,7 @@
 # C17 compiler fixture: direct function calls, parameters, arrays and indexing.
 import "compiler.rpr" as compiler
 
-make source := "craft add(left, right) {\n    yield left + right\n}\nmake values := [20, 22]\nemit add(values[0], values[1])\n"
+make source := "craft add(left, right) {\n    yield left + right\n}\nmake values := [20, 22]\nvary total := 0\neach item in values {\n    change total := total + item\n}\nemit add(values[0], values[1])\nemit total\n"
 make artifact := compiler["compile_c17"](
     source,
     "memory:compiler-functions-and-arrays"

@@ -133,7 +133,7 @@ class SelfHostedControlFlowC17Tests(unittest.TestCase):
                 check=False,
             )
             self.assertEqual(executed.returncode, 0, msg=executed.stderr)
-            self.assertEqual(executed.stdout, "42\n")
+            self.assertEqual(executed.stdout, "42\n42\n")
 
     def test_reaper_compiler_emits_and_executes_native_text(self) -> None:
         smoke = ROOT / "selfhost" / "compiler_c17_text_smoke.rpr"

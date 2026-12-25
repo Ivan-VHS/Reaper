@@ -1405,7 +1405,7 @@ craft compiler_lower_cfg_module(typed_module) {
             make array_value := lower_expression(node[6][0])
             when array_value[0] != "OK" { yield array_value }
             make array_slot := fresh_slot()
-            make array_alloc := append_instruction(compiler_instruction("alloc", array_slot, [], "slot:i64", span))
+            make array_alloc := append_instruction(compiler_instruction("alloc", array_slot, [], "slot:Array", span))
             when array_alloc[0] != "OK" { yield array_alloc }
             make array_store := append_instruction(compiler_instruction("store", array_slot, [array_value[1]], "unit", span))
             when array_store[0] != "OK" { yield array_store }
