@@ -38,3 +38,7 @@ jobs:
           python -m reaper --check "migration/pure_algorithms/arithmetic_sequences_tests.rpr"
           python -m reaper "migration/pure_algorithms/arithmetic_sequences_tests.rpr" | tee "$RUNNER_TEMP/reaper-fixture-0.log"
           grep -Fxq "REAPER_ARITHMETIC_SEQUENCES_V1:PASS" "$RUNNER_TEMP/reaper-fixture-0.log"
+          echo "Checking migration/pure_algorithms/arithmetic_extended_tests.rpr"
+          python -m reaper --check "migration/pure_algorithms/arithmetic_extended_tests.rpr"
+          python -m reaper "migration/pure_algorithms/arithmetic_extended_tests.rpr" | tee "$RUNNER_TEMP/reaper-fixture-1.log"
+          grep -Fxq "REAPER_ARITHMETIC_EXTENDED_V1:PASS" "$RUNNER_TEMP/reaper-fixture-1.log"
