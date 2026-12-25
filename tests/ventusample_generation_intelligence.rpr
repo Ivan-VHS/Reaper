@@ -26,8 +26,6 @@ assert(intelligence["generation_intelligence_plan"]([
     140, 96000, 2, 8, 0, "local_procedural", false, false, true
 ])[0] == "REJECT", "real-time execution is denied")
 
-emit "VENTUSAMPLE_GENERATION_INTELLIGENCE_CONTRACT:PASS"
-
 make handoff_record := [
     "ventusample.generation-intelligence.v1",
     "ventusample",
@@ -40,3 +38,5 @@ assert(handoff_validation[0], "VentuSample ecosystem registry accepts the new ha
 assert(not ventu_peer["system_087_generation_intelligence"]([
     "wrong-schema", "ventusample", 1, [], "invalid"
 ])[0], "VentuSample ecosystem registry rejects a wrong generation-intelligence schema")
+
+emit "VENTUSAMPLE_GENERATION_INTELLIGENCE_CONTRACT:PASS"
