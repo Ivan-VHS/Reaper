@@ -25,7 +25,7 @@ Where excluded projects are present as nested, vendored, mirrored or generated t
 
 | Repository | PR | Reaper source added | Scope |
 |---|---:|---|---|
-| Kaskad | [#520](https://github.com/Ivan-VHS/Kaskad/pull/520) | `reaper/right_zero_words.rpr` | Pure right-projection word operation |
+| Kaskad | [#520](https://github.com/Ivan-VHS/Kaskad/pull/520) | `reaper/right_zero_words.rpr`, `reaper/k3_radix_arithmetic.rpr` | Word projection and exact K3 radix arithmetic |
 | SAM | [#232](https://github.com/Ivan-VHS/SAM/pull/232) | `policy/reaper_mergegate.rpr` | Pure PR merge-eligibility decision |
 | Kungen | [#227](https://github.com/Ivan-VHS/Kungen/pull/227) | `training/practice_journal_policy.rpr`, `training/catalog_validation_policy.rpr` | Practice session and catalogue semantic validation |
 | DAK | [#924](https://github.com/Ivan-VHS/DAK/pull/924) | `DAK/gaming/reaper_transition_policy.rpr`, `DAK/install_plan_policy.rpr` | Gaming lifecycle and non-destructive install preflight |
