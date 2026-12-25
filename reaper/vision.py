@@ -869,7 +869,7 @@ class ReaperDiffusionUNet(Model):
     """Compact residual convolutional denoiser with bottleneck self-attention."""
 
     name = "Reaper Diffusion U-Net"
-    model_id = "reaper-latent-ddpm-v1"
+    model_id = "reaper-latent-ddpm-v2"
 
     def __init__(
         self,
@@ -878,6 +878,8 @@ class ReaperDiffusionUNet(Model):
         time_width: int = 32,
         heads: int = 4,
         seed: int = 101,
+        vocabulary_size: int = 0,
+        max_text_tokens: int = 64,
     ) -> None:
         if base_channels < 4 or base_channels > 32 or time_width < 8:
             raise ValueError("U-Net channels/time embedding are outside the reference profile")
@@ -890,6 +892,22 @@ class ReaperDiffusionUNet(Model):
         self.base_channels = base_channels
         self.time_width = time_width
         self.heads = heads
+        if vocabulary_size < 0 or vocabulary_size > 32768:
+            raise ValueError("text vocabulary size must be zero (unconditional) or in 4..32768")
+        self.vocabulary_size = vocabulary_size
+        self.max_text_tokens = max_text_tokens
+        self.text_conditioner = (
+            TextConditioner(vocabulary_size, base_channels * 2, max_text_tokens, seed + 70)
+            if vocabulary_size else None
+        )
+        self.cross_attention = (
+            MultiHeadAttention(
+                base_channels * 2, heads, rng,
+                context_width=base_channels * 2,
+                max_tokens=max_text_tokens,
+            )
+            if vocabulary_size else None
+        )
         self.time1 = Linear(time_width, time_width, rng)
         self.time2 = Linear(time_width, time_width, rng)
         self.input = Conv2d(image_shape.channels, base_channels, 3, padding=1, seed=seed + 1)
@@ -901,7 +919,13 @@ class ReaperDiffusionUNet(Model):
         self.block3 = ResidualConvBlock(base_channels, base_channels, time_width, rng, seed + 50)
         self.output = Conv2d(base_channels, image_shape.channels, 3, padding=1, seed=seed + 60)
 
-    def __call__(self, noisy: Tensor | Any, timesteps: Sequence[int]) -> Tensor:
+    def __call__(
+        self,
+        noisy: Tensor | Any,
+        timesteps: Sequence[int],
+        token_ids: Sequence[Sequence[int]] | None = None,
+        token_masks: Sequence[Sequence[bool]] | None = None,
+    ) -> Tensor:
         value = noisy if isinstance(noisy, Tensor) else Tensor(noisy)
         if value.shape[1] != self.image_shape.flattened:
             raise ValueError("diffusion U-Net input width does not match its latent shape")
@@ -916,6 +940,18 @@ class ReaperDiffusionUNet(Model):
         down = _feature_relu(self.down(down))
         middle = self.block2(down, time_embedding)
         middle = self.attention(middle)
+        if self.text_conditioner is not None:
+            if token_ids is None or self.cross_attention is None:
+                raise ValueError("this DDPM checkpoint requires caption token ids")
+            if len(token_ids) != value.shape[0]:
+                raise ValueError("caption batch size does not match image batch")
+            context = self.text_conditioner(token_ids)
+            context_length = len(token_ids[0])
+            middle = self.cross_attention(
+                middle, context, context_length=context_length, context_mask=token_masks
+            )
+        elif token_ids is not None or token_masks is not None:
+            raise ValueError("unconditional DDPM checkpoint does not accept caption tokens")
         upsampled = nearest_upsample2d(middle)
         upsampled = _feature_relu(self.up(upsampled))
         merged = _feature_add(upsampled, skip)
@@ -931,6 +967,9 @@ class ReaperDiffusionUNet(Model):
         result.update(self.down.named_parameters("down"))
         result.update(self.block2.named_parameters("block2"))
         result.update(self.attention.named_parameters("attention"))
+        if self.text_conditioner is not None and self.cross_attention is not None:
+            result.update(self.text_conditioner.named_parameters("text_conditioner"))
+            result.update(self.cross_attention.named_parameters("cross_attention"))
         result.update(self.up.named_parameters("up"))
         result.update(self.block3.named_parameters("block3"))
         result.update(self.output.named_parameters("output"))
