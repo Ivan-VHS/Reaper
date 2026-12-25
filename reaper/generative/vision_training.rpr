@@ -1,0 +1,135 @@
+# Reaper Vision Tensor control plane v1.
+# Numerical kernels and optimizer are implemented by reaper.vision.
+# This source module validates explicit local training work orders; it does not launch them.
+
+export craft vision_validate_image_shape(width, height, channels) {
+    when kind(width) != "number" or width % 1 != 0 or width < 8 or width > 128 or width % 8 != 0 {
+        yield ["ERR", "RVT-SHAPE-0001", "image width must be an integer in 8..128 and divisible by 8"]
+    }
+    when kind(height) != "number" or height % 1 != 0 or height < 8 or height > 128 or height % 8 != 0 {
+        yield ["ERR", "RVT-SHAPE-0002", "image height must be an integer in 8..128 and divisible by 8"]
+    }
+    when not contains([1, 3], channels) {
+        yield ["ERR", "RVT-SHAPE-0003", "image channels must be grayscale=1 or RGB=3"]
+    }
+    when (width // 8) * (height // 8) > 256 {
+        yield ["ERR", "RVT-SHAPE-0004", "latent attention token budget exceeded"]
+    }
+    yield ["OK", ["reaper.vision.image-shape.v1", channels, height, width, channels * height * width]]
+}
+
+export craft vision_build_vae_job(dataset_path, checkpoint_path, width, height, channels, latent_channels, base_channels, epochs, batch_size, seed) {
+    make shape := vision_validate_image_shape(width, height, channels)
+    when shape[0] != "OK" { yield shape }
+    when kind(dataset_path) != "text" or len(trim(dataset_path)) == 0 or len(dataset_path) > 1024 {
+        yield ["ERR", "RVT-VAE-0001", "local dataset directory is required"]
+    }
+    when kind(checkpoint_path) != "text" or len(trim(checkpoint_path)) == 0 or len(checkpoint_path) > 1024 {
+        yield ["ERR", "RVT-VAE-0002", "VAE checkpoint destination is required"]
+    }
+    when kind(latent_channels) != "number" or latent_channels % 1 != 0 or latent_channels < 1 or latent_channels > 16 {
+        yield ["ERR", "RVT-VAE-0003", "latent channels must be in 1..16"]
+    }
+    when kind(base_channels) != "number" or base_channels % 1 != 0 or base_channels < 4 or base_channels > 32 {
+        yield ["ERR", "RVT-VAE-0004", "VAE base channels must be in 4..32"]
+    }
+    when kind(epochs) != "number" or epochs % 1 != 0 or epochs < 1 or epochs > 100000 {
+        yield ["ERR", "RVT-VAE-0005", "VAE epoch count must be in 1..100000"]
+    }
+    when kind(batch_size) != "number" or batch_size % 1 != 0 or batch_size < 1 or batch_size > 64 {
+        yield ["ERR", "RVT-VAE-0006", "VAE batch size must be in 1..64"]
+    }
+    when kind(seed) != "number" or seed % 1 != 0 or seed < 0 or seed > 2147483646 {
+        yield ["ERR", "RVT-VAE-0007", "VAE seed is outside bounds"]
+    }
+    yield ["PLAN_READY", {
+        "schema": "reaper.vision.training-job.v1",
+        "kind": "convolutional_vae",
+        "runtime": "reaper.vision",
+        "source_of_truth": ".rpr",
+        "dataset": dataset_path,
+        "checkpoint": checkpoint_path,
+        "image_shape": shape[1],
+        "latent_channels": latent_channels,
+        "base_channels": base_channels,
+        "epochs": epochs,
+        "batch_size": batch_size,
+        "seed": seed,
+        "optimizer": "adam",
+        "loss": "reconstruction_plus_kl",
+        "execution": "LOCAL_HOST_ACTION_REQUIRED"
+    }]
+}
+
+export craft vision_build_latent_ddpm_job(dataset_path, vae_checkpoint, checkpoint_path, width, height, channels, base_channels, time_width, heads, timesteps, epochs, batch_size, seed) {
+    make shape := vision_validate_image_shape(width, height, channels)
+    when shape[0] != "OK" { yield shape }
+    when len(trim(dataset_path)) == 0 or len(trim(vae_checkpoint)) == 0 or len(trim(checkpoint_path)) == 0 {
+        yield ["ERR", "RVT-DDPM-0001", "dataset, trained VAE checkpoint and DDPM checkpoint are required"]
+    }
+    when kind(base_channels) != "number" or base_channels % 1 != 0 or base_channels < 4 or base_channels > 32 {
+        yield ["ERR", "RVT-DDPM-0002", "U-Net base channels must be in 4..32"]
+    }
+    when kind(time_width) != "number" or time_width % 1 != 0 or time_width < 8 or time_width > 512 {
+        yield ["ERR", "RVT-DDPM-0003", "time embedding width must be in 8..512"]
+    }
+    when kind(heads) != "number" or heads % 1 != 0 or heads < 1 or (base_channels * 2) % heads != 0 {
+        yield ["ERR", "RVT-DDPM-0004", "attention heads must divide bottleneck channels"]
+    }
+    when kind(timesteps) != "number" or timesteps % 1 != 0 or timesteps < 2 or timesteps > 1000 {
+        yield ["ERR", "RVT-DDPM-0005", "diffusion timesteps must be in 2..1000"]
+    }
+    when kind(epochs) != "number" or epochs % 1 != 0 or epochs < 1 or epochs > 100000 {
+        yield ["ERR", "RVT-DDPM-0006", "diffusion epoch count must be in 1..100000"]
+    }
+    when kind(batch_size) != "number" or batch_size % 1 != 0 or batch_size < 1 or batch_size > 64 {
+        yield ["ERR", "RVT-DDPM-0007", "diffusion batch size must be in 1..64"]
+    }
+    when kind(seed) != "number" or seed % 1 != 0 or seed < 0 or seed > 2147483646 {
+        yield ["ERR", "RVT-DDPM-0008", "diffusion seed is outside bounds"]
+    }
+    yield ["PLAN_READY", {
+        "schema": "reaper.vision.training-job.v1",
+        "kind": "latent_ddpm",
+        "runtime": "reaper.vision",
+        "source_of_truth": ".rpr",
+        "dataset": dataset_path,
+        "vae_checkpoint": vae_checkpoint,
+        "checkpoint": checkpoint_path,
+        "image_shape": shape[1],
+        "latent_shape": [channels, height // 4, width // 4],
+        "denoiser": "reaper_diffusion_unet",
+        "attention": "multi_head_self_attention",
+        "timesteps": timesteps,
+        "epochs": epochs,
+        "batch_size": batch_size,
+        "seed": seed,
+        "optimizer": "adam",
+        "objective": "predict_forward_diffusion_noise",
+        "execution": "LOCAL_HOST_ACTION_REQUIRED"
+    }]
+}
+
+export craft vision_build_sampling_job(vae_checkpoint, diffusion_checkpoint, output_directory, count, seed) {
+    when len(trim(vae_checkpoint)) == 0 or len(trim(diffusion_checkpoint)) == 0 or len(trim(output_directory)) == 0 {
+        yield ["ERR", "RVT-SAMPLE-0001", "VAE, DDPM and output paths are required"]
+    }
+    when kind(count) != "number" or count % 1 != 0 or count < 1 or count > 16 {
+        yield ["ERR", "RVT-SAMPLE-0002", "sample count must be in 1..16"]
+    }
+    when kind(seed) != "number" or seed % 1 != 0 or seed < 0 or seed > 2147483646 {
+        yield ["ERR", "RVT-SAMPLE-0003", "sample seed is outside bounds"]
+    }
+    yield ["PLAN_READY", {
+        "schema": "reaper.vision.sampling-job.v1",
+        "kind": "latent_ddpm_sample",
+        "runtime": "reaper.vision",
+        "vae_checkpoint": vae_checkpoint,
+        "diffusion_checkpoint": diffusion_checkpoint,
+        "output_directory": output_directory,
+        "count": count,
+        "seed": seed,
+        "execution": "LOCAL_HOST_ACTION_REQUIRED",
+        "output_format": "PNG"
+    }]
+}
