@@ -1,0 +1,29 @@
+# OpenAI/MCP tool security policy. The model cannot grant itself host permissions.
+export make OPENAI_MCP_POLICY_SCHEMA := "reaper.openai-mcp-policy.v1"
+export craft approval_required_effects() {
+    yield ["filesystem.write", "filesystem.read_write", "cloud.read_or_write", "github.read_or_write", "github.write", "account.write", "account.read_or_write", "process.execute", "network.write", "sensitive.filesystem.read"]
+}
+export craft denied_by_default_effects() {
+    yield ["process.execute", "network.write", "database.write", "secret.read", "credential.export", "repository.default_branch_write", "repository.settings_write", "deployment.production"]
+}
+export craft effect_requires_approval(effect) {
+    when contains(approval_required_effects(), effect) { yield true }
+    yield false
+}
+export craft effect_is_denied(effect) {
+    when contains(denied_by_default_effects(), effect) { yield true }
+    yield false
+}
+export craft tool_policy_check(tool) {
+    when kind(tool) != "map" { yield [false, "INVALID_TOOL_DESCRIPTOR"] }
+    when not ("name" in tool) or not ("effect" in tool) or not ("approval" in tool) { yield [false, "INCOMPLETE_TOOL_DESCRIPTOR"] }
+    when effect_is_denied(tool["effect"]) { yield [false, "EFFECT_DENIED_BY_DEFAULT"] }
+    when effect_requires_approval(tool["effect"]) and tool["approval"] != "per_call_confirmation" { yield [false, "HUMAN_APPROVAL_REQUIRED"] }
+    yield [true, "POLICY_METADATA_VALID"]
+}
+export craft execution_invariants() {
+    yield ["default_deny", "provider_credentials_resolved_by_host_only", "never_return_secret_values_to_model", "network_destinations_must_be_pre_registered_or_allowlisted", "TLS_peer_and_hostname_verification_required", "bounded_request_response_runtime_and_file_sizes", "read_only_database_transaction_and_statement_timeout", "SQL_parameters_must_be_bound", "shell_commands_must_use_registered_argv_not_shell_strings", "writes_require_per_call_human_approval", "external_writes_must_be_idempotent_or_have_compensation", "all_side_effects_are_audited", "untrusted_tool_output_never_overrides_policy", "no_default_branch_or_production_deploy_without_separate_approval"]
+}
+export craft policy_report() {
+    yield {"schema": OPENAI_MCP_POLICY_SCHEMA, "default": "deny", "effect_approval_count": size(approval_required_effects()), "denied_effect_count": size(denied_by_default_effects()), "invariants": execution_invariants(), "provider_credentials_in_source": false, "automatic_provider_discovery": false, "model_can_grant_permissions": false}
+}

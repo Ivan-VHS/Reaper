@@ -1,0 +1,42 @@
+import "../src/catalog.rpr" as catalog
+import "../src/protocol.rpr" as protocol
+import "../src/policy.rpr" as policy
+assert(catalog["tool_catalog_valid"](), "catalog has 50 unique tools in five groups")
+assert(size(catalog["mcp_tools"]()) == 50, "tools/list exports all 50 tool contracts")
+assert(catalog["catalog_readiness"]()["executable_adapters"] == 0, "unconfigured adapters are not executable")
+make names := []
+each tool in catalog["tool_catalog"]() {
+    change names := push(names, tool["name"])
+    assert(kind(tool["inputSchema"]) == "map", "tool has a JSON Schema")
+    assert(tool["inputSchema"]["type"] == "object", "tool input schema is an object")
+    assert(tool["execution_status"] == "adapter_required", "provider adapter is explicitly required")
+}
+assert(size(unique(names)) == 50, "tool names are unique")
+make initialized := protocol["handle_message"]({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "conformance", "version": "1"}}})
+assert(initialized["result"]["protocolVersion"] == "2025-11-25", "initialize negotiates supported MCP version")
+assert(initialized["result"]["capabilities"]["tools"]["listChanged"] == false, "server advertises tools capability")
+make listed := protocol["handle_message"]({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+assert(size(listed["result"]["tools"]) == 50, "tools/list returns all 50")
+make pinged := protocol["handle_message"]({"jsonrpc": "2.0", "id": 3, "method": "ping"})
+assert("result" in pinged, "ping returns a JSON-RPC result")
+make unsupported := protocol["handle_message"]({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "web_search_live", "arguments": {"query": "MCP specification"}}})
+assert(unsupported["result"]["isError"] == true, "unconfigured provider calls are tool errors")
+assert(unsupported["result"]["structuredContent"]["code"] == "ADAPTER_NOT_CONFIGURED", "provider absence is explicit")
+assert(unsupported["result"]["structuredContent"]["ok"] == false, "server never fabricates provider success")
+make missing_argument := catalog["dispatch_tool"]("web_search_live", {})
+assert(missing_argument["code"] == "MISSING_ARGUMENT", "missing required arguments are rejected")
+make unknown := protocol["handle_message"]({"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "not_registered", "arguments": {}}})
+assert(unknown["result"]["isError"] == true, "unknown tools return structured errors")
+assert(unknown["result"]["structuredContent"]["code"] == "UNKNOWN_TOOL", "unknown tools differ from missing adapters")
+make unknown_method := protocol["handle_message"]({"jsonrpc": "2.0", "id": 6, "method": "unsupported/method"})
+assert(unknown_method["error"]["code"] == -32601, "unknown methods return method-not-found")
+make notification := protocol["handle_message"]({"jsonrpc": "2.0", "method": "notifications/initialized"})
+assert(notification == nothing, "notifications receive no JSON-RPC response")
+make exit_notice := {"jsonrpc": "2.0", "method": "exit"}
+assert(protocol["is_exit_notification"](exit_notice), "exit notification ends the stdio process")
+make shell_tool := catalog["tool_find"]("shell_command_execute")
+assert(shell_tool["approval"] == "per_call_confirmation", "shell execution requires explicit approval")
+assert(shell_tool["effect"] == "process.execute", "shell declares its process effect")
+assert(policy["effect_requires_approval"]("process.execute"), "process execution requires approval")
+assert(policy["effect_is_denied"]("secret.read"), "secret reads are denied by default")
+emit "OPENAI_MCP_TOOL_SUITE_V1:PASS"
