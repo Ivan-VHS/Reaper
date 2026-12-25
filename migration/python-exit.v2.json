@@ -108,9 +108,11 @@
     "python_tooling_migration": {
       "status": "PARTIAL",
       "migrated": [
-        "CMake bootstrap reproducibility preflight"
+        "CMake bootstrap reproducibility preflight",
+        "CMake Python test registrations guarded by Python3_Interpreter_FOUND"
       ],
-      "remaining": "Python CLI, reference host, Studio, LSP/DAP, packaging, build generators and repository CI scripts remain to be migrated"
+      "remaining": "The 88 workflow paths found by the actions/setup-python search, Python CLI/reference host, Studio, LSP/DAP, packaging and web build generators still need owner-by-owner migration; this search is not an exhaustive Python-command scan.",
+      "known_ci_setup_python_workflows": 88
     },
     "python_file_inventory": {
       "schema": "ivan-vhs.reaper-python-dependency-inventory.v1",

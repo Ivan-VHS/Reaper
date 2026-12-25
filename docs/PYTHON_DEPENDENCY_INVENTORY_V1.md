@@ -33,6 +33,14 @@ These classifications are navigational metadata, not proof of runtime reachabili
 
 The repository's older `.architecture/source-inventory.v1.json` reports 732 Python files, while `.migration/reaper-only-source-inventory.v1.json` records 455 Python files in its broader, earlier migration snapshot. They have different capture trees and scope. For this inventory, the authoritative count is the 772 tracked `.py` blobs at the tree SHA above.
 
+## Runtime and CI entrypoints
+
+The companion file `migration/python-runtime-surfaces.v1.json` records the current packaging/runtime entrypoints, build backend, optional dependencies, CMake's Python-gated build/test surfaces and the workflow paths found by searching for `actions/setup-python`.
+
+The packaging contract declares Python `>=3.10`, `setuptools.build_meta` with `setuptools>=68`, 20 console entrypoints and 1 GUI entrypoint. The `rvoid` optional extra declares `numpy>=1.24` and `torch>=2.2`.
+
+An exact GitHub Code Search for `actions/setup-python` returned 92 tracked-file matches, including 88 workflow paths and 4 non-workflow paths. The search snapshot is recorded in the runtime-surface manifest; it is a discovery result, not a complete proof of every shell invocation of Python or pip.
+
 ## Migration policy
 
 Do not delete or rename any Python file based on this inventory alone. Migrate one execution surface at a time, retain differential fixtures, update the manifest after each change, then remove a Python dependency only when the corresponding native implementation and Python-absent CI proof both exist.
