@@ -55,8 +55,9 @@ HTML/CSS/JavaScript may remain as generated compatibility output only when the o
 
 Run the focused Reaper reference-runtime tests:
 
-    python -m unittest tests.test_ecosystem_ui_contract
+    python -m unittest tests.test_ecosystem_ui_contract tests.test_ecosystem_ui_tokens
     python -m reaper --check stdlib/ecosystem_ui_contract.rpr
+    python -m reaper --check stdlib/ecosystem_ui_tokens.rpr
 
 The test suite covers both application descriptors, event-state conflicts, missing capability grants, missing confirmation, duplicate node/state IDs, orphan parents, duplicate focus order, unsupported components and typed-state mismatches.
 
