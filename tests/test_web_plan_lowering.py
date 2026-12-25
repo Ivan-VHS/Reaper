@@ -41,6 +41,22 @@ class WebPlanLoweringTests(unittest.TestCase):
         self.assertIn("build_requested", source)
         self.assertIn("\\320\\237", source)  # UTF-8 is escaped as fixed-width octal.
 
+    def test_emits_empty_handler_symbol_table_for_static_screens(self) -> None:
+        plan = [
+            "reaper.web.render-plan.v1",
+            "static.screen",
+            [
+                ["set_global_style", []],
+                ["create_node", "root", "screen"],
+            ],
+            [],
+            [],
+            [],
+        ]
+        source = lower_plan(plan)
+        self.assertIn("const char *reaper_web_app_handler_name(uint32_t handler_id)", source)
+        self.assertIn("default: return NULL;", source)
+
     def test_rejects_unlowerable_style_instead_of_guessing(self) -> None:
         plan = sample_plan()
         plan[2].append(["create_node", "bad", "button"])
