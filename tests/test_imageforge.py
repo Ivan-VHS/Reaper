@@ -36,7 +36,7 @@ class ImageRequestTests(unittest.TestCase):
 
     def test_aggregate_batch_pixel_budget_is_bounded(self):
         with self.assertRaisesRegex(ImageForgeError, "aggregate generation budget"):
-            ImageRequest.from_payload({"model": "x", "prompt": "y", "width": 4096, "height": 2048, "num_images": 4})
+            ImageRequest.from_payload({"model": "x", "prompt": "y", "width": 4096, "height": 2048, "num_images": 8})
 
     def test_dimension_type_is_checked(self):
         with self.assertRaisesRegex(ImageForgeError, "width must be an integer"):
