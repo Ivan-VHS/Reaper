@@ -1,75 +1,78 @@
+import "../stdlib/ecosystem_ui_contract.rpr" as ui
+
 # Executable positive, negative and boundary fixtures for ecosystem_ui_contract.rpr.
 
-make duck := eui_duck_mora_shell()
+make duck := ui["eui_duck_mora_shell"]()
 assert(duck[0] == "OK", "Duck Mora surface did not validate")
-assert(duck[1][0] == EUI_SCHEMA and duck[1][2] == "duck.mora.desktop", "Duck surface identity drifted")
+assert(duck[1][0] == ui["EUI_SCHEMA"] and duck[1][2] == "duck.mora.desktop", "Duck surface identity drifted")
 assert(duck[1][6] == "desktop_shell" and size(duck[1][11]) == 7, "Duck shell tree is incomplete")
 
 make launcher := duck[1][13][0]
 make launch_app := duck[1][13][1]
-make launcher_allowed := eui_transition_decision(launcher, "closed", [], false)
+make launcher_allowed := ui["eui_transition_decision"](launcher, "closed", [], false)
 assert(launcher_allowed[0] == "ALLOW" and launcher_allowed[1][2] == "open", "unprivileged launcher transition failed")
-assert(eui_transition_decision(launcher, "open", [], false)[0] == "DENY", "stale transition was accepted")
-assert(eui_transition_decision(launch_app, "open", [], true)[0] == "DENY", "missing capability was accepted")
-assert(eui_transition_decision(launch_app, "open", ["apps.launch"], false)[0] == "DENY", "missing confirmation was accepted")
-assert(eui_transition_decision(launch_app, "open", ["apps.launch"], true)[0] == "ALLOW", "authorized launch preflight failed")
+assert(ui["eui_transition_decision"](launcher, "open", [], false)[0] == "DENY", "stale transition was accepted")
+assert(ui["eui_transition_decision"](launch_app, "open", [], true)[0] == "DENY", "missing capability was accepted")
+assert(ui["eui_transition_decision"](launch_app, "open", ["apps.launch"], false)[0] == "DENY", "missing confirmation was accepted")
+assert(ui["eui_transition_decision"](launch_app, "open", ["apps.launch"], true)[0] == "ALLOW", "authorized launch preflight failed")
 
-make matrix := eui_kaskad_matrix_studio()
+make matrix := ui["eui_kaskad_matrix_studio"]()
 assert(matrix[0] == "OK", "Kaskad Matrix Studio surface did not validate")
 assert(matrix[1][6] == "application_window" and size(matrix[1][11]) == 8, "Kaskad surface tree is incomplete")
 make solve := matrix[1][13][0]
 make solved := matrix[1][13][1]
 make export_result := matrix[1][13][2]
-assert(eui_transition_decision(solve, "ready", ["kaskad.compute.execute"], true)[0] == "ALLOW", "matrix solve preflight failed")
-assert(eui_transition_decision(solved, "computing", [], false)[0] == "ALLOW", "completion transition failed")
-assert(eui_transition_decision(export_result, "complete", [], true)[0] == "DENY", "export without capability was accepted")
-assert(eui_transition_decision(export_result, "complete", ["filesystem.export"], false)[0] == "DENY", "export without confirmation was accepted")
-assert(eui_transition_decision(export_result, "complete", ["filesystem.export"], true)[0] == "ALLOW", "authorized export preflight failed")
+assert(ui["eui_transition_decision"](solve, "ready", ["kaskad.compute.execute"], true)[0] == "ALLOW", "matrix solve preflight failed")
+assert(ui["eui_transition_decision"](solved, "computing", [], false)[0] == "ALLOW", "completion transition failed")
+assert(ui["eui_transition_decision"](export_result, "complete", [], true)[0] == "DENY", "export without capability was accepted")
+assert(ui["eui_transition_decision"](export_result, "complete", ["filesystem.export"], false)[0] == "DENY", "export without confirmation was accepted")
+assert(ui["eui_transition_decision"](export_result, "complete", ["filesystem.export"], true)[0] == "ALLOW", "authorized export preflight failed")
 
-make bad_node := eui_node(2, 1, "not_a_component", "Bad component", 1, 100, 40, true)
+make bad_node := ui["eui_node"](2, 1, "not_a_component", "Bad component", 1, 100, 40, true)
 assert(bad_node[0] == "ERR", "unknown component was accepted")
-make disabled_focus := eui_node(9, 1, "button", "Disabled action", 1, 100, 40, false)
+make disabled_focus := ui["eui_node"](9, 1, "button", "Disabled action", 1, 100, 40, false)
 assert(disabled_focus[0] == "ERR", "disabled component received focus")
-make bad_state := eui_state("count", "number", "not-a-number", true, "session")
+make bad_state := ui["eui_state"]("count", "number", "not-a-number", true, "session")
 assert(bad_state[0] == "ERR", "state type mismatch was accepted")
 
-make duplicate_tree := eui_surface("bad.duplicate", "Ivan-VHS/DAK", "Bad duplicate", 1,
+make duplicate_tree := ui["eui_surface"]("bad.duplicate", "Ivan-VHS/DAK", "Bad duplicate", 1,
     "vertical", "Invalid duplicate tree", 800, 600,
-    [eui_node(1, 0, "application_window", "Root", 0, 800, 600, true),
-     eui_node(1, 1, "panel", "Duplicate", 1, 400, 300, true)],
+    [ui["eui_node"](1, 0, "application_window", "Root", 0, 800, 600, true),
+     ui["eui_node"](1, 1, "panel", "Duplicate", 1, 400, 300, true)],
     [], [], [])
 assert(duplicate_tree[0] == "ERR", "duplicate node IDs were accepted")
 
-make orphan_tree := eui_surface("bad.orphan", "Ivan-VHS/DAK", "Bad parent", 1,
+make orphan_tree := ui["eui_surface"]("bad.orphan", "Ivan-VHS/DAK", "Bad parent", 1,
     "vertical", "Invalid parent tree", 800, 600,
-    [eui_node(1, 0, "application_window", "Root", 0, 800, 600, true),
-     eui_node(2, 99, "panel", "Orphan", 1, 400, 300, true)],
+    [ui["eui_node"](1, 0, "application_window", "Root", 0, 800, 600, true),
+     ui["eui_node"](2, 99, "panel", "Orphan", 1, 400, 300, true)],
     [], [], [])
 assert(orphan_tree[0] == "ERR", "orphan parent was accepted")
 
-make duplicate_focus := eui_surface("bad.focus", "Ivan-VHS/DAK", "Bad focus", 1,
+make duplicate_focus := ui["eui_surface"]("bad.focus", "Ivan-VHS/DAK", "Bad focus", 1,
     "vertical", "Invalid focus tree", 800, 600,
-    [eui_node(1, 0, "application_window", "Root", 0, 800, 600, true),
-     eui_node(2, 1, "button", "First", 1, 120, 40, true),
-     eui_node(3, 1, "button", "Second", 1, 120, 40, true)],
+    [ui["eui_node"](1, 0, "application_window", "Root", 0, 800, 600, true),
+     ui["eui_node"](2, 1, "button", "First", 1, 120, 40, true),
+     ui["eui_node"](3, 1, "button", "Second", 1, 120, 40, true)],
     [], [], [])
 assert(duplicate_focus[0] == "ERR", "duplicate keyboard focus order was accepted")
 
-make duplicate_states := eui_surface("bad.state", "Ivan-VHS/DAK", "Bad state", 1,
+make duplicate_states := ui["eui_surface"]("bad.state", "Ivan-VHS/DAK", "Bad state", 1,
     "vertical", "Invalid state tree", 800, 600,
-    [eui_node(1, 0, "application_window", "Root", 0, 800, 600, true)],
-    [eui_state("mode", "text", "idle", true, "session"),
-     eui_state("mode", "text", "ready", true, "session")],
+    [ui["eui_node"](1, 0, "application_window", "Root", 0, 800, 600, true)],
+    [ui["eui_state"]("mode", "text", "idle", true, "session"),
+     ui["eui_state"]("mode", "text", "ready", true, "session")],
     [], [])
 assert(duplicate_states[0] == "ERR", "duplicate state ids were accepted")
 
-make undeclared_capability := eui_surface("bad.capability", "Ivan-VHS/DAK", "Bad capability", 1,
+make undeclared_capability := ui["eui_surface"]("bad.capability", "Ivan-VHS/DAK", "Bad capability", 1,
     "vertical", "Invalid capability tree", 800, 600,
-    [eui_node(1, 0, "application_window", "Root", 0, 800, 600, true)],
+    [ui["eui_node"](1, 0, "application_window", "Root", 0, 800, 600, true)],
     [],
     [eui_event("mutate", "ready", "done", "mutate_state", "filesystem.write", true)],
     [])
 assert(undeclared_capability[0] == "ERR", "undeclared capability was accepted")
 
-assert(eui_contract_report()[0] == EUI_SCHEMA, "contract report schema mismatch")
+assert(ui["eui_contract_report"]()[0] == ui["EUI_SCHEMA"], "contract report schema mismatch")
+export make conformance_passed := true
 emit "IVHS_ECOSYSTEM_UI_CONTRACT_V1_OK"
