@@ -131,3 +131,26 @@ class UiLayout16x9And8KTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+# unittest adapter so native CI runners can execute these checks without pytest.
+import unittest as _unittest
+
+
+class UiLayoutContractTestCase(_unittest.TestCase):
+    def test_01_display_profile(self):
+        test_display_profile_is_canonical_8k_16x9()
+
+    def test_02_responsive_viewports(self):
+        test_layout_contract_uses_8k_and_keeps_lower_size_regressions()
+
+    def test_03_geometry_helpers(self):
+        test_geometry_styles_are_opt_in_and_preserve_content_scroll()
+
+    def test_04_shared_stylesheet_order(self):
+        test_shared_layout_stylesheet_is_loaded_by_a_real_ui_entrypoint()
+
+    def test_05_product_workspaces(self):
+        test_known_native_and_web_workspaces_keep_their_product_geometry()
+
+    def test_06_physical_8k_capture(self):
+        test_browser_visual_regression_has_physical_8k_capture()
