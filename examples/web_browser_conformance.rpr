@@ -152,3 +152,25 @@ assert(compiled_plan[0], "Reaper compiles the application to a render plan")
 assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "render-plan schema is versioned")
 assert(compiled_plan[1][1] == "browser.conformance", "application identity is retained")
 assert(compiled_plan[1][2][1][0] == "create_node", "render plan starts with root creation")
+
+import "../applications/duck/control_center.rpr" as duck_control_center
+assert(duck_control_center["compiled_plan"][0], "Duck control center compiles")
+assert(duck_control_center["compiled_plan"][1][0] == "reaper.web.render-plan.v1", "Duck control center render-plan is versioned")
+
+import "../applications/kaskad/control_center.rpr" as kaskad_control_center
+assert(kaskad_control_center["compiled_plan"][0], "Kaskad control center compiles")
+assert(kaskad_control_center["compiled_plan"][1][0] == "reaper.web.render-plan.v1", "Kaskad control center render-plan is versioned")
+
+import "../applications/pytyliki/control_center.rpr" as pytyliki_control_center
+assert(pytyliki_control_center["compiled_plan"][0], "Pytyliki control center compiles")
+assert(pytyliki_control_center["compiled_plan"][1][0] == "reaper.web.render-plan.v1", "Pytyliki control center render-plan is versioned")
+
+import "../applications/oplague/control_center.rpr" as oplague_control_center
+assert(oplague_control_center["compiled_plan"][0], "OPlague control center compiles")
+assert(oplague_control_center["compiled_plan"][1][0] == "reaper.web.render-plan.v1", "OPlague control center render-plan is versioned")
+
+import "../applications/ventusample/control_center.rpr" as ventusample_control_center
+assert(ventusample_control_center["compiled_plan"][0], "VentuSample control center compiles")
+assert(ventusample_control_center["compiled_plan"][1][0] == "reaper.web.render-plan.v1", "VentuSample control center render-plan is versioned")
+
+# Compile every product control-center module as part of the existing Reaper web conformance fixture.
