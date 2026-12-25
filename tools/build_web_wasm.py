@@ -76,6 +76,10 @@ def build(compiler: Path, output_dir: Path) -> Path:
         compile_sources.append(str(app_source))
         required_exports.extend((
             "reaper_web_app_abi_version",
+            "reaper_web_app_application_id",
+            "reaper_web_app_signal_count",
+            "reaper_web_app_binding_count",
+            "reaper_web_app_route_count",
             "reaper_web_app_node_count",
             "reaper_web_app_handler_count",
             "reaper_web_app_instruction_capacity",
