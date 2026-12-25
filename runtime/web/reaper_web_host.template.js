@@ -596,7 +596,9 @@
                 y: Number.isFinite(event.clientY) ? event.clientY : null,
                 button: Number.isFinite(event.button) ? event.button : null
               };
-              dispatch({ handler, nodeId: instruction[1], kind: instruction[2], payload });
+              const message = { handler, nodeId: instruction[1], kind: instruction[2], payload };
+              if (validated.version2) executeAction(handler, payload);
+              if (typeof dispatch === "function") dispatch(message);
             };
             element.addEventListener(eventName, listener);
             eventCleanups.push(() => element.removeEventListener(eventName, listener));
@@ -660,6 +662,69 @@
         return true;
       }
 
+      function executeAction(actionId, payload) {
+        const operations = validated.actionById.get(actionId);
+        if (!operations) fail("unknown Reaper action " + actionId);
+        const staged = new Map(signals);
+        let nextRoute = null;
+        let focusNode = null;
+        for (const operation of operations) {
+          const opcode = operation[0];
+          const signalId = operation[1];
+          if (opcode === "signal_set") {
+            if (typeof operation[2] !== typeof staged.get(signalId)) fail("signal_set type mismatch");
+            staged.set(signalId, operation[2]);
+          } else if (opcode === "signal_add") {
+            const current = staged.get(signalId);
+            const result = current + operation[2];
+            if (typeof current !== "number" || !Number.isFinite(result)) fail("signal_add overflow or type mismatch");
+            staged.set(signalId, result);
+          } else if (opcode === "signal_toggle") {
+            const current = staged.get(signalId);
+            if (typeof current !== "boolean") fail("signal_toggle type mismatch");
+            staged.set(signalId, !current);
+          } else if (opcode === "signal_append") {
+            const current = staged.get(signalId);
+            if (typeof current !== "string" || typeof operation[2] !== "string" ||
+                current.length + operation[2].length > 65535) {
+              fail("signal_append type or length mismatch");
+            }
+            staged.set(signalId, current + operation[2]);
+          } else if (opcode === "signal_from_event") {
+            const current = staged.get(signalId);
+            const value = payload[operation[2]];
+            if (typeof value !== typeof current) fail("event payload does not match signal type");
+            staged.set(signalId, value);
+          } else if (opcode === "navigate") {
+            nextRoute = operation[1];
+          } else if (opcode === "focus") {
+            focusNode = operation[1];
+          } else {
+            fail("unsupported Reaper action opcode " + opcode);
+          }
+        }
+
+        // Validate every bound target before changing the live state.
+        for (const [changedId, value] of staged) {
+          if (Object.is(value, signals.get(changedId))) continue;
+          for (const target of signalBindings.get(changedId) || []) {
+            validateProperty(target.property, value, target.role);
+          }
+        }
+        for (const [changedId, value] of staged) {
+          if (Object.is(value, signals.get(changedId))) continue;
+          signals.set(changedId, value);
+          setSignalValue(changedId, value);
+        }
+        if (nextRoute !== null && !navigate(nextRoute, true)) fail("Reaper action route could not be activated");
+        if (focusNode !== null) {
+          const target = elements.get(focusNode);
+          if (!target || typeof target.focus !== "function") fail("Reaper action focus target is unavailable");
+          target.focus();
+        }
+        return true;
+      }
+
       const popstate = function () {
         const path = global.location && global.location.pathname;
         if (!navigate(path, false) && routes.size > 0) navigate(routes.keys().next().value, false);
@@ -688,7 +753,15 @@
         root: rootElement,
         nodes: elements,
         setSignal(signalId, value) {
-          if (!active || !signals.has(signalId)) return false;
+          if (!active || !signals.has(signalId) ||
+              typeof value !== typeof signals.get(signalId)) return false;
+          try {
+            for (const target of signalBindings.get(signalId) || []) {
+              validateProperty(target.property, value, target.role);
+            }
+          } catch (_) {
+            return false;
+          }
           signals.set(signalId, value);
           setSignalValue(signalId, value);
           return true;
