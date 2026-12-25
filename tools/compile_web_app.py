@@ -76,7 +76,8 @@ def compile_plan(source_path: Path, variable: str, output_dir: Path) -> Path:
     encoded = json.dumps(plan, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n"
     payload = encoded.encode("utf-8")
     output_dir.mkdir(parents=True, exist_ok=True)
-    output_path = output_dir / "reaper_web_plan.v1.json"
+    schema_version = plan[0].rsplit(".", 1)[-1]
+    output_path = output_dir / f"reaper_web_plan.{schema_version}.json"
     output_path.write_bytes(payload)
 
     manifest_path = output_dir / "reaper_web_package.v1.json"
@@ -89,6 +90,7 @@ def compile_plan(source_path: Path, variable: str, output_dir: Path) -> Path:
             "render_plan_schema": plan[0],
             "entry": "index.html",
         }
+    manifest["render_plan_schema"] = plan[0]
     manifest["render_plan"] = {
         "path": output_path.name,
         "sha256": hashlib.sha256(payload).hexdigest(),
@@ -103,6 +105,14 @@ def compile_plan(source_path: Path, variable: str, output_dir: Path) -> Path:
         encoding="utf-8",
         newline="\n",
     )
+    entry_path = output_dir / "index.html"
+    if entry_path.is_file():
+        entry = entry_path.read_text(encoding="utf-8")
+        entry = entry.replace(
+            'name="reaper-web-plan" content="reaper.web.render-plan.v1"',
+            'name="reaper-web-plan" content="' + plan[0] + '"',
+        )
+        entry_path.write_text(entry, encoding="utf-8", newline="\n")
     return output_path
 
 
