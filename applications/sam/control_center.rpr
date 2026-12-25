@@ -1,7 +1,7 @@
 # SAM Control Center — Reaper-authored product surface.
 import "../../stdlib/ivhs_control_center.rpr" as shell
 
-make compiled_plan := shell["build_control_center"](
+export make compiled_plan := shell["build_control_center"](
     "sam.control-center",
     "SAM",
     "REPOSITORY ORCHESTRATION · MERGE CONTROL ROOM",
