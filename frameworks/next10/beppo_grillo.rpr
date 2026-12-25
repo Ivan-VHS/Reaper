@@ -107,3 +107,65 @@ export craft dispatch_plan(events, subscriptions, max_events) {
 
     yield [size(errors) == 0, deliveries, errors]
 }
+
+
+# Non-empty per-topic rules for update/event streams.
+# Rule: [topic, delivery_mode, max_pending].
+export craft update_policy_validate(policy) {
+    when kind(policy) != "list" { yield [false, ["update-policy-must-be-list"]] }
+    when size(policy) == 0 { yield [false, ["empty-update-policy"]] }
+    when size(policy) > 1024 { yield [false, ["update-policy-limit-exceeded"]] }
+
+    vary topics := []
+    vary errors := []
+    each rule in policy {
+        when kind(rule) != "list" or size(rule) != 3 {
+            change errors := push(errors, "invalid-update-rule")
+        } otherwise {
+            when kind(rule[0]) != "text" or size(rule[0]) == 0 {
+                change errors := push(errors, "invalid-update-topic")
+            } otherwise {
+                when contains(topics, rule[0]) {
+                    change errors := push(errors, "duplicate-update-topic:" ++ rule[0])
+                }
+                change topics := push(topics, rule[0])
+            }
+
+            when rule[1] != "best-effort" and rule[1] != "at-most-once" and
+                 rule[1] != "at-least-once" {
+                change errors := push(errors, "invalid-update-delivery-mode")
+            }
+            when kind(rule[2]) != "number" or rule[2] < 1 or rule[2] % 1 != 0 {
+                change errors := push(errors, "invalid-update-pending-limit")
+            }
+        }
+    }
+    yield [size(errors) == 0, errors]
+}
+
+export craft update_stream_decision(policy, topic, current_pending, incoming) {
+    make policy_check := update_policy_validate(policy)
+    when not policy_check[0] { yield [false, "invalid_update_policy", policy_check[1]] }
+    when kind(topic) != "text" or size(topic) == 0 or
+         kind(current_pending) != "number" or kind(incoming) != "number" or
+         current_pending < 0 or incoming < 0 or
+         current_pending % 1 != 0 or incoming % 1 != 0 {
+        yield [false, "invalid_update_admission_request", []]
+    }
+
+    each rule in policy {
+        when rule[0] == topic {
+            when current_pending > rule[2] {
+                yield [false, "pending_count_exceeds_policy", []]
+            }
+            make available := rule[2] - current_pending
+            when incoming <= available {
+                yield [true, "accept", available - incoming]
+            }
+            when rule[1] == "best-effort" { yield [true, "drop_new", available] }
+            when rule[1] == "at-most-once" { yield [true, "reject", available] }
+            yield [true, "backpressure", available]
+        }
+    }
+    yield [false, "update_topic_not_found", []]
+}

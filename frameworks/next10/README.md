@@ -60,3 +60,13 @@ ctest --test-dir build -R native-next10-framework-registry --output-on-failure
 ```
 
 The implementation does not claim native-AOT parity for these list-oriented modules.
+
+## Runtime-evolution policy additions
+
+The existing framework ownership remains unchanged:
+
+- Beppo Grillo validates non-empty update-stream policies and derives per-topic admission decisions.
+- So Sweetie adds ordered best-effort selection with an explicit fallback and retained failure records.
+- HlopCHINSO adds deterministic growth shaping against a pending-work ceiling and admission quantum.
+
+The related Portable Bortable and Porteo modules add strict target-capability audits and bounded additive component-registry planning, respectively. These are policy functions and immutable plans; they do not start components, update a live broker or allocate payloads.
