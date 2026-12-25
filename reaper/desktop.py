@@ -170,6 +170,12 @@ class ReaperStudio(tk.Tk):
         style.configure("TLabelFrame.Label", background=surface, foreground=secondary, font=("Segoe UI Semibold", 9))
         style.configure("Horizontal.TProgressbar", background=accent, troughcolor=elevated, bordercolor=border, thickness=6)
         style.configure("TSeparator", background=border)
+        # Legacy popup windows still share the native Studio style registry.
+        style.configure("PaneTitle.TLabel", background=surface, foreground=foreground, font=("Segoe UI Semibold", 10), padding=(0, 4))
+        style.configure("Muted.TLabel", background=surface, foreground=muted, font=("Segoe UI", 9))
+        style.configure("Toolbar.TButton", background=elevated, foreground=foreground, bordercolor=border, padding=(11, 8), focusthickness=2, focuscolor=accent)
+        style.configure("Primary.TButton", background=accent, foreground=on_accent, bordercolor=accent, padding=(12, 8), focusthickness=2, focuscolor=accent)
+        style.map("Primary.TButton", background=[("disabled", elevated), ("pressed", accent), ("active", p.get("brand_hover", accent))], foreground=[("disabled", muted), ("!disabled", on_accent)])
 
 
     def _build_brand_strip(self) -> None:
@@ -195,7 +201,7 @@ class ReaperStudio(tk.Tk):
             ("CHECK", self.check_source, "Studio.Nav.TButton"),
             ("RUN", self.run_source, "Studio.Nav.TButton"),
             ("DEBUG", self.debug_source, "Studio.Nav.TButton"),
-            ("BUILD", self.embedded_build, "Studio.Nav.TButton"),
+            ("TARGETS", self.embedded_show_targets, "Studio.Nav.TButton"),
         ):
             ttk.Button(nav, text=label, command=command, style=style_name).pack(side="left", padx=2)
         ttk.Label(bar, text="RPR", style="Studio.Badge.TLabel").pack(side="right", padx=(10, 2))
@@ -979,6 +985,7 @@ class ReaperStudio(tk.Tk):
             return
         self.current_file = None
         self.editor.delete("1.0", "end")
+        self._sync_language_document()
         self._dirty = False
         self._refresh_title()
         self.clear_output()
@@ -1004,6 +1011,7 @@ class ReaperStudio(tk.Tk):
         self.editor.delete("1.0", "end")
         self.editor.insert("1.0", content)
         self.editor.edit_modified(False)
+        self._sync_language_document()
         self._dirty = False
         self._refresh_title()
         self.status.set(f"Открыт: {path}")
