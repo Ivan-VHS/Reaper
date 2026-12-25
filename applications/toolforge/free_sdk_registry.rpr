@@ -6,6 +6,9 @@ export make FREE_SDK_REGISTRY_VERSION := 1
 export make FREE_SDK_MAX_ENTRIES := 128
 
 export craft free_sdk_license_class(license_id) {
+    when kind(license_id) != "text" {
+        yield "unverified"
+    }
     when contains([
         "MIT", "MIT-0", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause",
         "ISC", "Zlib", "BSL-1.0", "CC0-1.0", "Unlicense",
@@ -55,6 +58,11 @@ export craft free_sdk_record_valid(record) {
     }
     when kind(record[1]) != "text" or size(record[1]) == 0 or size(record[1]) > 64 or
          kind(record[2]) != "text" or size(record[2]) == 0 or size(record[2]) > 128 {
+        yield false
+    }
+    when kind(record[3]) != "text" or kind(record[4]) != "text" or
+         kind(record[5]) != "text" or kind(record[6]) != "text" or
+         kind(record[7]) != "text" or kind(record[8]) != "text" {
         yield false
     }
     when not free_sdk_category_valid(record[3]) or
