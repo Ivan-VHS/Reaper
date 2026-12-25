@@ -1,0 +1,18 @@
+# VentuSample Control Center — Reaper-authored product surface.
+import "../../stdlib/ivhs_control_center.rpr" as shell
+
+export make compiled_plan := shell["build_control_center"](
+    "ventusample.control-center",
+    "VentuSample",
+    "SAMPLE GENERATION · STEM AND PACK WORKSPACE",
+    "A production shell for sample creation, cohesive packs, stem organization and export queues. All audio generation and DSP execution remains in VentuSample.",
+    [
+        ["generator", "Sample generator", "open_sample_generator", "Open the sample-generation workspace and its parameter presets."],
+        ["packs", "Cohesive packs", "open_cohesive_packs", "Organize samples into coherent, versioned sample packs."],
+        ["stems", "Stem workspace", "open_stem_workspace", "Inspect and arrange stems provided by the VentuSample audio engine."],
+        ["queue", "Render queue", "open_render_queue", "Review pending audio-generation jobs and their execution status."],
+        ["export", "Export manager", "open_export_manager", "Prepare and inspect sample-pack exports through the VentuSample host."]
+    ]
+)
+assert(compiled_plan[0], "VentuSample control center compiles from Reaper source")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "VentuSample render-plan schema is canonical")

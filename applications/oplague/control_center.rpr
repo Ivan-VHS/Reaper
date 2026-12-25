@@ -1,0 +1,18 @@
+# OPlague Control Center — Reaper-authored product surface.
+import "../../stdlib/ivhs_control_center.rpr" as shell
+
+export make compiled_plan := shell["build_control_center"](
+    "oplague.control-center",
+    "OPlague",
+    "DEVICE INSPECTION · DRIVER POLICY CONTROL CENTER",
+    "A constrained dashboard for device inventory, inspection policy, firmware evidence and diagnostic reports. The UI grants no device, driver, firmware or network authority.",
+    [
+        ["inventory", "Device inventory", "open_device_inventory", "Browse the device inventory exposed by OPlague's inspection service."],
+        ["drivers", "Driver inspection", "open_driver_inspection", "Review driver metadata and inspection evidence without changing device state."],
+        ["firmware", "Firmware records", "open_firmware_records", "Inspect firmware inventory and trusted provenance records."],
+        ["reports", "Diagnostic reports", "open_diagnostic_reports", "View device and system reports produced by the OPlague host."],
+        ["policy", "Inspection policy", "open_inspection_policy", "Review the declared inspection policy and its capability boundary."]
+    ]
+)
+assert(compiled_plan[0], "OPlague control center compiles from Reaper source")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "OPlague render-plan schema is canonical")

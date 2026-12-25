@@ -106,7 +106,36 @@
       "target_language": "reaper",
       "target_contract": "ivhs-ui-ir-v1",
       "target_renderer": "pytyliki_native",
-      "migration_phase": "token_extraction_pending"
+      "migration_phase": "reaper_token_contract_implemented_native_resolution_pending",
+      "target_source_files": [
+        "stdlib/ecosystem_ui_tokens.rpr"
+      ]
+    },
+    {
+      "id": "memento-pwa",
+      "source_files": [
+        "applications/memento/index.html",
+        "applications/memento/app.js",
+        "applications/memento/styles.css",
+        "applications/memento/styles-part-2.css",
+        "applications/memento/styles-part-3.css",
+        "applications/memento/styles-part-4.css",
+        "applications/memento/policy.js",
+        "applications/memento/sw.js",
+        "applications/memento/manifest.webmanifest"
+      ],
+      "current_languages": [
+        "html",
+        "javascript",
+        "css",
+        "webmanifest"
+      ],
+      "current_renderer": "browser_dom_and_service_worker",
+      "status": "legacy_compatibility",
+      "target_language": "reaper",
+      "target_contract": "ivhs-ui-ir-v1",
+      "target_renderer": "pytyliki_native",
+      "migration_phase": "policy_exists_host_adapter_and_pwa_shell_pending"
     }
   ]
 }

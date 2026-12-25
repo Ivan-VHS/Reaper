@@ -1,0 +1,281 @@
+# Reaper ecosystem UI surface contract v1.
+# Reaper owns view semantics, typed state and event policy.
+# Native drawing, physical input and OS effects remain host responsibilities.
+
+export make EUI_SCHEMA := "ivhs-ui-ir-v1"
+export make EUI_VERSION := 1
+export make EUI_MAX_NODES := 128
+export make EUI_MAX_STATES := 64
+export make EUI_MAX_EVENTS := 128
+export make EUI_MAX_CAPABILITIES := 64
+
+export craft eui_text_valid(value, maximum) {
+    when kind(value) != "text" or kind(maximum) != "number" { yield false }
+    when size(trim(value)) < 1 or size(value) > maximum { yield false }
+    yield true
+}
+
+export craft eui_number_valid(value, minimum, maximum) {
+    when kind(value) != "number" { yield false }
+    when value != value or value < minimum or value > maximum { yield false }
+    yield true
+}
+
+export craft eui_integer_valid(value, minimum, maximum) {
+    when not eui_number_valid(value, minimum, maximum) { yield false }
+    yield value % 1 == 0
+}
+
+export craft eui_unique(values) {
+    when kind(values) != "list" { yield false }
+    each index in range(0, size(values)) {
+        each other in range(index + 1, size(values)) {
+            when values[index] == values[other] { yield false }
+        }
+    }
+    yield true
+}
+
+export craft eui_unique_text(values, maximum) {
+    when kind(values) != "list" or size(values) > maximum { yield false }
+    each value in values {
+        when not eui_text_valid(value, 96) { yield false }
+    }
+    yield eui_unique(values)
+}
+
+export craft eui_supported_components() {
+    yield [
+        "application_window", "desktop_shell", "panel", "card", "split_view",
+        "navigation_rail", "dock", "taskbar", "start_menu", "widget_panel",
+        "command_bar", "status_bar", "button", "icon_button", "toggle_button",
+        "label", "rich_text", "text_field", "search_field", "checkbox",
+        "switch", "combo_box", "slider", "progress_bar", "tabs",
+        "breadcrumbs", "list_view", "tree_view", "table_view", "grid_view",
+        "dialog", "modal_dialog", "resource_chart", "event_log", "code_editor",
+        "diagnostic_list", "terminal_view", "file_browser", "file_preview",
+        "settings_page", "settings_group", "settings_row",
+        "accessibility_panel", "audio_player", "waveform_viewer"
+    ]
+}
+
+# Nodes use the same stable numeric identity model as the native RGUI document.
+# [id, parent_id, component, accessible_name, focus_order, width, height, enabled]
+export craft eui_node(id, parent_id, component, accessible_name, focus_order, width, height, enabled) {
+    when not eui_integer_valid(id, 1, 4294967295) or not eui_integer_valid(parent_id, 0, 4294967295) or id == parent_id {
+        yield ["ERR", "node identity or parent is invalid"]
+    }
+    when not contains(eui_supported_components(), component) {
+        yield ["ERR", "component is not in the supported RGUI catalogue"]
+    }
+    when not eui_text_valid(accessible_name, 128) {
+        yield ["ERR", "every node requires an accessible name"]
+    }
+    when not eui_integer_valid(focus_order, 0, EUI_MAX_NODES) {
+        yield ["ERR", "focus order is outside the bounded range"]
+    }
+    when not eui_number_valid(width, 0, 100000) or not eui_number_valid(height, 0, 100000) or kind(enabled) != "boolean" {
+        yield ["ERR", "node geometry or enabled state is invalid"]
+    }
+    when not enabled and focus_order != 0 {
+        yield ["ERR", "disabled nodes cannot receive keyboard focus"]
+    }
+    yield [id, parent_id, component, accessible_name, focus_order, width, height, enabled]
+}
+
+# State is a typed application value; it has no ambient persistence side effect.
+# [schema, kind, id, value_kind, initial_value, writable, lifetime]
+export craft eui_state(id, value_kind, initial_value, writable, lifetime) {
+    when not eui_text_valid(id, 96) or kind(writable) != "boolean" {
+        yield ["ERR", "state identity or mutability flag is invalid"]
+    }
+    when value_kind != "text" and value_kind != "number" and value_kind != "boolean" and value_kind != "list" {
+        yield ["ERR", "unsupported state value type"]
+    }
+    when kind(initial_value) != value_kind {
+        yield ["ERR", "initial state value does not match its declared type"]
+    }
+    when lifetime != "transient" and lifetime != "session" and lifetime != "profile" {
+        yield ["ERR", "state lifetime is unsupported"]
+    }
+    yield [EUI_SCHEMA, "state", id, value_kind, initial_value, writable, lifetime]
+}
+
+# Events describe transitions only. A host must re-check capability grants at dispatch.
+# [schema, kind, id, from_state, to_state, action, capability, confirmation_required]
+export craft eui_event(id, from_state, to_state, action, capability, confirmation_required) {
+    when not eui_text_valid(id, 96) or not eui_text_valid(from_state, 96) or not eui_text_valid(to_state, 96) or not eui_text_valid(action, 96) {
+        yield ["ERR", "event identity, states and action are required"]
+    }
+    when not eui_text_valid(capability, 96) or kind(confirmation_required) != "boolean" {
+        yield ["ERR", "event capability or confirmation rule is invalid"]
+    }
+    yield [EUI_SCHEMA, "event", id, from_state, to_state, action, capability, confirmation_required]
+}
+
+export craft eui_node_valid(node) {
+    when kind(node) != "list" or size(node) != 8 { yield false }
+    when not eui_integer_valid(node[0], 1, 4294967295) or not eui_integer_valid(node[1], 0, 4294967295) or node[0] == node[1] { yield false }
+    when not contains(eui_supported_components(), node[2]) or not eui_text_valid(node[3], 128) { yield false }
+    when not eui_integer_valid(node[4], 0, EUI_MAX_NODES) { yield false }
+    when not eui_number_valid(node[5], 0, 100000) or not eui_number_valid(node[6], 0, 100000) or kind(node[7]) != "boolean" { yield false }
+    when not node[7] and node[4] != 0 { yield false }
+    yield true
+}
+
+export craft eui_state_valid(state) {
+    when kind(state) != "list" or size(state) != 7 { yield false }
+    when state[0] != EUI_SCHEMA or state[1] != "state" or not eui_text_valid(state[2], 96) { yield false }
+    when state[3] != "text" and state[3] != "number" and state[3] != "boolean" and state[3] != "list" { yield false }
+    when kind(state[4]) != state[3] or kind(state[5]) != "boolean" { yield false }
+    when state[6] != "transient" and state[6] != "session" and state[6] != "profile" { yield false }
+    yield true
+}
+
+export craft eui_event_valid(event) {
+    when kind(event) != "list" or size(event) != 8 { yield false }
+    when event[0] != EUI_SCHEMA or event[1] != "event" { yield false }
+    when not eui_text_valid(event[2], 96) or not eui_text_valid(event[3], 96) or not eui_text_valid(event[4], 96) or not eui_text_valid(event[5], 96) or not eui_text_valid(event[6], 96) { yield false }
+    when kind(event[7]) != "boolean" { yield false }
+    yield true
+}
+
+# The surface contract is renderer-neutral and bounded. It does not claim that a
+# native backend exists or that any host action has been executed.
+export craft eui_surface(surface_id, repository, product, root_id, layout, accessible_name,
+                         viewport_width, viewport_height, nodes, states, events, capabilities) {
+    when not eui_text_valid(surface_id, 96) or not eui_text_valid(repository, 128) or not eui_text_valid(product, 128) or not eui_text_valid(accessible_name, 128) {
+        yield ["ERR", "surface identity and accessible name are required"]
+    }
+    when not eui_integer_valid(root_id, 1, 4294967295) or not contains(["absolute", "horizontal", "vertical", "grid", "dock", "flow"], layout) {
+        yield ["ERR", "root identity or layout mode is invalid"]
+    }
+    when not eui_number_valid(viewport_width, 1, 100000) or not eui_number_valid(viewport_height, 1, 100000) {
+        yield ["ERR", "viewport dimensions are outside the supported range"]
+    }
+    when kind(nodes) != "list" or size(nodes) < 1 or size(nodes) > EUI_MAX_NODES {
+        yield ["ERR", "surface node count is outside the supported range"]
+    }
+    when kind(states) != "list" or size(states) > EUI_MAX_STATES or kind(events) != "list" or size(events) > EUI_MAX_EVENTS {
+        yield ["ERR", "state or event count is outside the supported range"]
+    }
+    when not eui_unique_text(capabilities, EUI_MAX_CAPABILITIES) {
+        yield ["ERR", "capability declarations must be unique bounded names"]
+    }
+
+    vary node_ids := []
+    vary focus_orders := []
+    vary root_found := false
+    vary root_component := ""
+    each node in nodes {
+        when not eui_node_valid(node) { yield ["ERR", "surface contains an invalid node"] }
+        when contains(node_ids, node[0]) { yield ["ERR", "surface contains duplicate node ids"] }
+        change node_ids := push(node_ids, node[0])
+        when node[4] > 0 {
+            when contains(focus_orders, node[4]) { yield ["ERR", "keyboard focus order must be unique"] }
+            change focus_orders := push(focus_orders, node[4])
+        }
+        when node[0] == root_id {
+            when node[1] != 0 { yield ["ERR", "root node must not have a parent"] }
+            change root_found := true
+            change root_component := node[2]
+        }
+    }
+    when not root_found { yield ["ERR", "root node is missing"] }
+    each node in nodes {
+        when node[0] != root_id and not contains(node_ids, node[1]) {
+            yield ["ERR", "node parent is missing from the surface"]
+        }
+    }
+
+    vary state_ids := []
+    each state in states {
+        when not eui_state_valid(state) { yield ["ERR", "surface contains an invalid state declaration"] }
+        when contains(state_ids, state[2]) { yield ["ERR", "surface contains duplicate state ids"] }
+        change state_ids := push(state_ids, state[2])
+    }
+
+    vary event_ids := []
+    each event in events {
+        when not eui_event_valid(event) { yield ["ERR", "surface contains an invalid event declaration"] }
+        when contains(event_ids, event[2]) { yield ["ERR", "surface contains duplicate event ids"] }
+        when event[6] != "none" and not contains(capabilities, event[6]) { yield ["ERR", "event capability is not declared by the surface"] }
+        change event_ids := push(event_ids, event[2])
+    }
+
+    yield ["OK", [
+        EUI_SCHEMA, EUI_VERSION, surface_id, repository, product,
+        root_id, root_component, layout, accessible_name,
+        viewport_width, viewport_height, nodes, states, events, capabilities,
+        "renderer_neutral", "host_dispatch_must_recheck_capabilities"
+    ]]
+}
+
+# Pure preflight only. The native service revalidates the capability at dispatch.
+export craft eui_transition_decision(event, current_state, granted_capabilities, confirmed) {
+    when not eui_event_valid(event) or not eui_text_valid(current_state, 96) or kind(granted_capabilities) != "list" or kind(confirmed) != "boolean" {
+        yield ["DENY", "invalid-transition-input"]
+    }
+    when event[3] != current_state { yield ["DENY", "stale-state"] }
+    when event[6] != "none" and not contains(granted_capabilities, event[6]) {
+        yield ["DENY", "capability-required"]
+    }
+    when event[7] and not confirmed { yield ["DENY", "explicit-confirmation-required"] }
+    yield ["ALLOW", [event[2], event[3], event[4], event[5], event[6], "host-recheck-required"]]
+}
+
+# First application surfaces are real Reaper-authored descriptors, not mock HTML.
+export craft eui_duck_mora_shell() {
+    make nodes := [
+        eui_node(1, 0, "desktop_shell", "Duck desktop shell", 0, 1600, 900, true),
+        eui_node(2, 1, "navigation_rail", "Primary navigation", 1, 80, 760, true),
+        eui_node(3, 1, "widget_panel", "Workspace widgets", 2, 360, 260, true),
+        eui_node(4, 1, "dock", "Application dock", 3, 720, 76, true),
+        eui_node(5, 1, "start_menu", "Application launcher", 4, 440, 620, true),
+        eui_node(6, 1, "status_bar", "System status", 5, 1600, 40, true),
+        eui_node(7, 1, "command_bar", "Quick command bar", 6, 720, 48, true)
+    ]
+    make states := [
+        eui_state("active_workspace", "text", "home", true, "session"),
+        eui_state("launcher_visible", "boolean", false, true, "session"),
+        eui_state("active_application", "text", "none", true, "session")
+    ]
+    make events := [
+        eui_event("launcher.open", "closed", "open", "show_launcher", "none", false),
+        eui_event("application.launch", "open", "running", "launch_selected_application", "apps.launch", true)
+    ]
+    yield eui_surface("duck.mora.desktop", "Ivan-VHS/DAK", "Duck · Mora Desktop",
+        1, "dock", "Duck desktop", 1600, 900, nodes, states, events, ["apps.launch"])
+}
+
+export craft eui_kaskad_matrix_studio() {
+    make nodes := [
+        eui_node(1, 0, "application_window", "Kaskad Matrix Studio", 0, 1600, 900, true),
+        eui_node(2, 1, "navigation_rail", "Research navigation", 1, 76, 820, true),
+        eui_node(3, 1, "command_bar", "Matrix command bar", 2, 1500, 48, true),
+        eui_node(4, 1, "split_view", "Matrix work area", 3, 1440, 700, true),
+        eui_node(5, 4, "table_view", "Matrix coefficients", 4, 640, 620, true),
+        eui_node(6, 4, "code_editor", "Reaper expression editor", 5, 520, 620, true),
+        eui_node(7, 4, "resource_chart", "Result projection", 6, 280, 620, true),
+        eui_node(8, 1, "status_bar", "Calculation status", 7, 1500, 32, true)
+    ]
+    make states := [
+        eui_state("selected_document", "text", "untitled", true, "session"),
+        eui_state("solver_status", "text", "idle", true, "session"),
+        eui_state("inspector_visible", "boolean", true, true, "profile")
+    ]
+    make events := [
+        eui_event("matrix.solve", "ready", "computing", "run_current_matrix", "kaskad.compute.execute", true),
+        eui_event("matrix.completed", "computing", "complete", "accept_computed_result", "none", false),
+        eui_event("result.export", "complete", "exported", "export_result_report", "filesystem.export", true)
+    ]
+    yield eui_surface("kaskad.matrix.studio", "Ivan-VHS/Kaskad", "Kaskad Matrix Studio",
+        1, "dock", "Kaskad Matrix Studio", 1600, 900, nodes, states, events,
+        ["kaskad.compute.execute", "filesystem.export"])
+}
+
+export craft eui_contract_report() {
+    yield [EUI_SCHEMA, EUI_VERSION, EUI_MAX_NODES, EUI_MAX_STATES,
+        EUI_MAX_EVENTS, "typed-state-and-event-policy",
+        "renderer-not-claimed", "legacy-sources-retained-until-parity"]
+}

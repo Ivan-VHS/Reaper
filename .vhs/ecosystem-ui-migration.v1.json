@@ -1,0 +1,599 @@
+{
+  "schema": "vhs.ecosystem-ui-migration.v1",
+  "version": "1.0.0",
+  "owner": "Ivan-VHS/Reaper",
+  "canonical_language": "reaper",
+  "canonical_source_extension": ".rpr",
+  "surface_contract": "ivhs-ui-ir-v1",
+  "native_host_owner": "pytyliki",
+  "native_renderer_status": "not_implemented",
+  "intent": "Move authored application-facing view structure, state, transitions, navigation, accessibility intent and design tokens into Reaper. Pytyliki supplies bounded native host mechanisms and the eventual native renderer. HTML/CSS/JavaScript may remain only as generated artifacts or explicitly temporary compatibility surfaces.",
+  "ownership_rules": [
+    "Reaper owns application-facing view semantics, typed state, event transitions, navigation, accessibility intent, design tokens and workflow policy.",
+    "Pytyliki owns native window, input, drawing, layout measurement and platform accessibility mechanisms behind explicit bounded host contracts.",
+    "Each repository retains its domain algorithms, native source, ABI, security model, data formats and licensing boundaries.",
+    "A repository inventory or Reaper descriptor does not establish that a native renderer exists or that a screen is rendered.",
+    "Hand-authored HTML, CSS and browser JavaScript are not target sources of truth; generated artifacts must be reproducible from Reaper source and versioned host contracts."
+  ],
+  "retirement_policy": {
+    "legacy_sources_may_be_removed": false,
+    "required_evidence": [
+      "source_inventory",
+      "internal_parse",
+      "semantic_parity",
+      "typed_ir",
+      "renderer_parity",
+      "interaction_parity",
+      "accessibility_parity",
+      "resource_and_capability_policy",
+      "differential_tests",
+      "target_build",
+      "rollback_validation"
+    ],
+    "legacy_sources_may_be_retired_only_after": "All eleven evidence items are present for the exact surface, target build and commit; rollback has been exercised; the receiving native application is the default path.",
+    "generated_web_compatibility": "allowed_only_when_reproducible_from_reaper_sources",
+    "unknown_surfaces": "remain_inventory_pending_and_must_not_be_deleted"
+  },
+  "repositories": [
+    {
+      "repository": "Ivan-VHS/Reaper",
+      "role": "canonical_view_semantics_and_orchestration",
+      "migration_status": "inventory",
+      "inventory_status": "partial",
+      "known_surfaces": [
+        {
+          "id": "reaper-control-center",
+          "source_roots": [
+            "control-center/"
+          ],
+          "verified_sources": [
+            "control-center/index.html",
+            "control-center/app.js",
+            "control-center/styles.css"
+          ],
+          "target": "Reaper .rpr surface + Pytyliki native host",
+          "status": "legacy_compatibility"
+        },
+        {
+          "id": "kontexa-web",
+          "source_roots": [
+            "kontexa/web/"
+          ],
+          "verified_sources": [
+            "kontexa/web/index.html",
+            "kontexa/web/app.js",
+            "kontexa/web/app.css",
+            "kontexa/web/cognition.js",
+            "kontexa/web/cognition.css"
+          ],
+          "target": "Reaper .rpr surface + Pytyliki native host",
+          "status": "legacy_compatibility"
+        },
+        {
+          "id": "memento-pwa",
+          "source_roots": [
+            "applications/memento/"
+          ],
+          "verified_sources": [
+            "applications/memento/index.html",
+            "applications/memento/app.js",
+            "applications/memento/styles.css",
+            "applications/memento/styles-part-2.css",
+            "applications/memento/styles-part-3.css",
+            "applications/memento/styles-part-4.css"
+          ],
+          "status": "legacy_compatibility",
+          "note": "Discovered in the application shell/build manifest and not yet present in the original four-surface migration inventory."
+        },
+        {
+          "id": "design-tokens",
+          "source_roots": [
+            "assets/identity/",
+            "design-system/"
+          ],
+          "verified_sources": [
+            "assets/identity/tokens.css",
+            "design-system/ivhs-color-system-v1.css",
+            "design-system/typography-v1.css"
+          ],
+          "status": "legacy_compatibility"
+        }
+      ],
+      "pending_audit_roots": [
+        "site/",
+        "mora/",
+        "applications/"
+      ],
+      "reaper_increment": "ivhs.ui.surface-ir.v1 descriptor, typed state/event contracts and Duck/Kaskad example surfaces; semantic visual token catalog for the shared 66-swatch palette, light/dark themes, type roles and motion/spacing metrics; first Reaper web render-plan application sources for Duck/Mora and Kaskad Matrix Studio",
+      "renderer_status": "not_implemented",
+      "reaper_application_sources": [
+        "applications/reaper/control_center.rpr"
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/DAK",
+      "role": "operating_system_and_desktop_product",
+      "migration_status": "inventory",
+      "inventory_status": "partial",
+      "known_surfaces": [
+        {
+          "id": "duck-browser-reference-desktop",
+          "source_roots": [
+            "desktop/"
+          ],
+          "verified_sources": [],
+          "status": "legacy_compatibility",
+          "note": "README confirms a browser reference desktop; exact HTML/CSS/JS paths require a complete source scan.",
+          "reaper_source_files": [
+            "applications/duck/mora/desktop.rpr"
+          ],
+          "reaper_source_status": "pilot_render_plan_source_added_in_Reaper_not_yet_wired_into_DAK_release"
+        },
+        {
+          "id": "duck-mobile-pwa",
+          "source_roots": [
+            "mobile-dak/"
+          ],
+          "verified_sources": [],
+          "status": "legacy_compatibility",
+          "note": "README identifies a touch-first PWA; exact source paths require a complete source scan."
+        }
+      ],
+      "native_surfaces_out_of_html_scope": [
+        "Qt host desktop",
+        "kernel and future compositor"
+      ],
+      "renderer_status": "not_implemented",
+      "reaper_application_sources": [
+        "applications/duck/control_center.rpr",
+        "applications/duck/mora/desktop.rpr"
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/Kaskad",
+      "role": "mathematical_research_and_matrix_workbench",
+      "migration_status": "inventory",
+      "inventory_status": "partial",
+      "known_surfaces": [
+        {
+          "id": "kaskad-research-site",
+          "source_roots": [
+            "site/"
+          ],
+          "verified_sources": [],
+          "status": "legacy_compatibility",
+          "note": "README confirms a static research website; exact HTML/CSS/JS files require a complete source scan."
+        },
+        {
+          "id": "kaskad-workbench",
+          "source_roots": [
+            "desktop/",
+            "mobile/",
+            "ui/",
+            "control-center/"
+          ],
+          "verified_sources": [],
+          "status": "inventory_pending",
+          "note": "Repository map exposes these product roots; source languages and active entry points require a complete source scan.",
+          "reaper_source_files": [
+            "applications/kaskad/matrix_studio.rpr"
+          ],
+          "reaper_source_status": "pilot_render_plan_source_added_in_Reaper_not_yet_wired_into_Kaskad_release"
+        }
+      ],
+      "reaper_increment": "Kaskad Matrix Studio surface descriptor",
+      "renderer_status": "not_implemented",
+      "reaper_application_sources": [
+        "applications/kaskad/control_center.rpr",
+        "applications/kaskad/matrix_studio.rpr"
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/Pytyliki",
+      "role": "native_host_and_future_renderer",
+      "migration_status": "inventory",
+      "inventory_status": "partial",
+      "known_surfaces": [
+        {
+          "id": "pytyliki-browser-preview",
+          "source_roots": [
+            "control-center/",
+            "ui/"
+          ],
+          "verified_sources": [],
+          "status": "legacy_compatibility",
+          "note": "README confirms optional HTML/CSS/JavaScript browser preview; exact sources require a complete source scan."
+        }
+      ],
+      "native_surfaces_out_of_html_scope": [
+        "Tk/ttk Win32 Workbench"
+      ],
+      "renderer_status": "not_implemented",
+      "host_requirement": "The future native renderer must not be conflated with the existing Tk desktop host or the C11 diagnostic CLI.",
+      "reaper_application_sources": [
+        "applications/pytyliki/control_center.rpr"
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/OPlague",
+      "role": "device_and_driver_inspection_product",
+      "migration_status": "inventory",
+      "inventory_status": "audited_partial",
+      "known_surfaces": [
+        {
+          "id": "oplague-control-center-web",
+          "source_roots": [
+            "control-center/"
+          ],
+          "verified_sources": [
+            "control-center/index.html",
+            "control-center/app.js",
+            "control-center/styles.css"
+          ],
+          "status": "legacy_compatibility"
+        },
+        {
+          "id": "oplague-design-tokens",
+          "source_roots": [
+            "design-system/"
+          ],
+          "verified_sources": [
+            "design-system/ivhs-color-system-v1.css",
+            "design-system/typography-v1.css"
+          ],
+          "status": "legacy_compatibility"
+        }
+      ],
+      "native_surfaces_out_of_html_scope": [
+        "Slint desktop host",
+        "Python/Tk compatibility workbench"
+      ],
+      "renderer_status": "not_implemented",
+      "safety_boundary": "Reaper UI migration must not grant device, driver, firmware, process or network authority. OPLAG remains an inventory/manifest language, not a screen language.",
+      "reaper_application_sources": [
+        "applications/oplague/control_center.rpr"
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/VentuSample",
+      "role": "audio_generation_and_daw_product",
+      "migration_status": "inventory",
+      "inventory_status": "partial",
+      "known_surfaces": [
+        {
+          "id": "ventusample-product-surfaces",
+          "source_roots": [
+            "studio/",
+            "ui/",
+            "control-center/",
+            "mobile/",
+            "mini-apps/",
+            "site/"
+          ],
+          "verified_sources": [],
+          "status": "inventory_pending",
+          "note": "Repository map confirms these application-facing roots; exact active HTML/CSS/JS sources require a complete source scan."
+        }
+      ],
+      "domain_boundary": "Audio generation and DSP remain owned by VentuSample. The UI migration does not move audio algorithms into Reaper.",
+      "renderer_status": "not_implemented",
+      "reaper_application_sources": [
+        "applications/ventusample/control_center.rpr"
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/Potreby",
+      "role": "native_tactical_fighting_game",
+      "migration_status": "not_applicable_pending_audit",
+      "inventory_status": "partial",
+      "known_surfaces": [
+        {
+          "id": "potreby-native-game",
+          "source_roots": [
+            "02-Current-Source/v0.4.0/"
+          ],
+          "verified_sources": [],
+          "status": "native_non_web",
+          "note": "The active 0.4.0 product is documented as a C++20/X11 application; no active HTML/CSS/JS application surface was identified in the inspected product README."
+        }
+      ],
+      "native_surfaces_out_of_html_scope": [
+        "C++20/X11 game renderer and input loop"
+      ],
+      "renderer_status": "not_applicable_to_current_native_surface",
+      "reaper_application_sources": [
+        "applications/potreby/control_center.rpr"
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/SAM",
+      "role": "repository_merge_orchestration",
+      "migration_status": "not_applicable_pending_audit",
+      "inventory_status": "partial",
+      "known_surfaces": [],
+      "note": "Inspected README describes CLI/policy implementations across several languages; no active HTML/CSS/JS application surface was confirmed.",
+      "renderer_status": "not_applicable_pending_audit",
+      "reaper_application_sources": [
+        "applications/sam/control_center.rpr"
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/Kungen",
+      "role": "martial_arts_method_and_publication_corpus",
+      "migration_status": "not_applicable_pending_audit",
+      "inventory_status": "partial",
+      "known_surfaces": [],
+      "note": "Inspected README describes a documentation and publication corpus; no active HTML/CSS/JS application surface was confirmed.",
+      "renderer_status": "not_applicable_pending_audit",
+      "reaper_application_sources": [
+        "applications/kungen/control_center.rpr"
+      ]
+    }
+  ],
+  "migration_gates": [
+    "Audit exact HTML, CSS, DOM-JavaScript and web manifest/service-worker sources from each default branch.",
+    "Translate every screen into Reaper-authored surface, state, event, accessibility and token declarations.",
+    "Verify a deterministic typed UI IR and source maps before native rendering.",
+    "Implement the Pytyliki host, widget rendering, input, focus, DPI and accessibility adapters.",
+    "Run old/new differential tests and target builds per product surface.",
+    "Switch each application behind a reversible feature flag and exercise rollback.",
+    "Retire HTML/CSS/JS only after the full evidence policy is satisfied."
+  ],
+  "audit": {
+    "audited_at": "2026-12-25",
+    "method": "GitHub recursive git tree for each repository default branch main",
+    "extension_scope": [
+      ".html",
+      ".htm",
+      ".css",
+      ".js",
+      ".mjs",
+      ".webmanifest"
+    ],
+    "interpretation": "Counts include application sources, styles, generated assets, test utilities, examples, archived files and tooling. They are repository-wide source counts, not a count of product screens or files that all need conversion.",
+    "repositories": [
+      {
+        "repository": "Ivan-VHS/Reaper",
+        "file_counts": {
+          "html": 9,
+          "css": 24,
+          "js": 9,
+          "mjs": 25,
+          "webmanifest": 1,
+          "total": 68
+        },
+        "candidate_entrypoints": [
+          "control-center/index.html",
+          "kontexa/web/index.html",
+          "applications/memento/index.html",
+          "mini-apps/index.html",
+          "site/index.html"
+        ]
+      },
+      {
+        "repository": "Ivan-VHS/DAK",
+        "file_counts": {
+          "html": 34,
+          "css": 50,
+          "js": 46,
+          "mjs": 103,
+          "webmanifest": 4,
+          "total": 237
+        },
+        "candidate_entrypoints": [
+          "desktop/index.html",
+          "ecosystem/mora/index.html",
+          "mora/index.html",
+          "control-center/index.html",
+          "desktop/mora-spatial/index.html",
+          "desktop/affect-studio/index.html",
+          "desktop/newsroom/index.html",
+          "desktop/pomni/index.html",
+          "mini-apps/index.html",
+          "apps/potreby/preview/index.html"
+        ]
+      },
+      {
+        "repository": "Ivan-VHS/Kaskad",
+        "file_counts": {
+          "html": 3,
+          "css": 16,
+          "js": 1,
+          "mjs": 24,
+          "webmanifest": 0,
+          "total": 44
+        },
+        "candidate_entrypoints": [
+          "control-center/index.html",
+          "site/index.html",
+          "mini-apps/index.html"
+        ]
+      },
+      {
+        "repository": "Ivan-VHS/Pytyliki",
+        "file_counts": {
+          "html": 4,
+          "css": 14,
+          "js": 1,
+          "mjs": 13,
+          "webmanifest": 0,
+          "total": 32
+        },
+        "candidate_entrypoints": [
+          "control-center/index.html",
+          "site/index.html",
+          "mini-apps/index.html"
+        ]
+      },
+      {
+        "repository": "Ivan-VHS/OPlague",
+        "file_counts": {
+          "html": 5,
+          "css": 13,
+          "js": 2,
+          "mjs": 10,
+          "webmanifest": 0,
+          "total": 30
+        },
+        "candidate_entrypoints": [
+          "control-center/index.html",
+          "examples/web/public/index.html",
+          "site/index.html",
+          "mini-apps/index.html"
+        ]
+      },
+      {
+        "repository": "Ivan-VHS/VentuSample",
+        "file_counts": {
+          "html": 4,
+          "css": 13,
+          "js": 1,
+          "mjs": 10,
+          "webmanifest": 0,
+          "total": 28
+        },
+        "candidate_entrypoints": [
+          "control-center/index.html",
+          "site/index.html",
+          "mini-apps/index.html"
+        ]
+      },
+      {
+        "repository": "Ivan-VHS/Potreby",
+        "file_counts": {
+          "html": 3,
+          "css": 2,
+          "js": 7,
+          "mjs": 3,
+          "webmanifest": 0,
+          "total": 15
+        },
+        "candidate_entrypoints": [
+          "Potreby_Combo_Arena.html",
+          "product-site/index.html",
+          "ui/2027/index.html"
+        ]
+      },
+      {
+        "repository": "Ivan-VHS/SAM",
+        "file_counts": {
+          "html": 4,
+          "css": 14,
+          "js": 2,
+          "mjs": 10,
+          "webmanifest": 0,
+          "total": 30
+        },
+        "candidate_entrypoints": [
+          "control-center/index.html",
+          "ui/index.html",
+          "site/index.html",
+          "mini-apps/index.html"
+        ]
+      },
+      {
+        "repository": "Ivan-VHS/Kungen",
+        "file_counts": {
+          "html": 3,
+          "css": 14,
+          "js": 1,
+          "mjs": 2,
+          "webmanifest": 0,
+          "total": 20
+        },
+        "candidate_entrypoints": [
+          "control-center/index.html",
+          "product-site/index.html",
+          "mini-apps/index.html"
+        ]
+      }
+    ]
+  },
+  "reaper_application_sources": [
+    {
+      "repository": "Ivan-VHS/DAK",
+      "sources": [
+        "applications/duck/control_center.rpr",
+        "applications/duck/mora/desktop.rpr"
+      ],
+      "status": "reaper_source_added_conformance_pending_product_integration",
+      "host": "reaper_web_render_plan",
+      "note": "Duck kernel, compositor and OS services remain in DAK."
+    },
+    {
+      "repository": "Ivan-VHS/Kaskad",
+      "sources": [
+        "applications/kaskad/control_center.rpr",
+        "applications/kaskad/matrix_studio.rpr"
+      ],
+      "status": "reaper_source_added_conformance_pending_product_integration",
+      "host": "reaper_web_render_plan",
+      "note": "Kaskad solver and mathematical domain logic remain in Kaskad."
+    },
+    {
+      "repository": "Ivan-VHS/Pytyliki",
+      "sources": [
+        "applications/pytyliki/control_center.rpr"
+      ],
+      "status": "reaper_source_added_conformance_pending_product_integration",
+      "host": "reaper_web_render_plan",
+      "note": "The native workbench and C11 utilities remain in Pytyliki; a production RGUI renderer is not yet present."
+    },
+    {
+      "repository": "Ivan-VHS/OPlague",
+      "sources": [
+        "applications/oplague/control_center.rpr"
+      ],
+      "status": "reaper_source_added_conformance_pending_product_integration",
+      "host": "reaper_web_render_plan",
+      "note": "Device, driver and firmware inspection authority remains behind OPlague's native capability boundary."
+    },
+    {
+      "repository": "Ivan-VHS/VentuSample",
+      "sources": [
+        "applications/ventusample/control_center.rpr"
+      ],
+      "status": "reaper_source_added_conformance_pending_product_integration",
+      "host": "reaper_web_render_plan",
+      "note": "Audio generation and DSP remain in VentuSample."
+    },
+    {
+      "repository": "Ivan-VHS/Potreby",
+      "sources": [
+        "applications/potreby/control_center.rpr"
+      ],
+      "status": "reaper_source_added_conformance_pending_product_integration",
+      "host": "reaper_web_render_plan",
+      "note": "The native C++20 game simulation, animation and input loop remain in Potreby."
+    },
+    {
+      "repository": "Ivan-VHS/SAM",
+      "sources": [
+        "applications/sam/control_center.rpr"
+      ],
+      "status": "reaper_source_added_conformance_pending_product_integration",
+      "host": "reaper_web_render_plan",
+      "note": "Repository orchestration and merge transactions remain in SAM."
+    },
+    {
+      "repository": "Ivan-VHS/Kungen",
+      "sources": [
+        "applications/kungen/control_center.rpr"
+      ],
+      "status": "reaper_source_added_conformance_pending_product_integration",
+      "host": "reaper_web_render_plan",
+      "note": "Editorial records and martial-arts content remain in Kungen."
+    },
+    {
+      "repository": "Ivan-VHS/Reaper",
+      "sources": [
+        "applications/reaper/control_center.rpr"
+      ],
+      "status": "reaper_source_added_conformance_pending_product_integration",
+      "host": "reaper_web_render_plan",
+      "note": "Reaper compiler, diagnostics and project management host adapters remain in Reaper."
+    }
+  ],
+  "shared_reaper_builder": "stdlib/ivhs_control_center.rpr",
+  "conformance_fixture": "examples/web_browser_conformance.rpr"
+}
