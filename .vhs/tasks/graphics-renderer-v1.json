@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "graphics-renderer-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "c",
+  "selected_languages": ["c", "reaper"],
+  "rationale": "Reaper owns the semantic graphics contract and the portable renderer policy; C17 supplies a bounded, allocation-free native software rasterizer. Platform windows, GPU devices and font shaping remain explicit host boundaries."
+}
