@@ -71,7 +71,7 @@ Do not mark the portfolio as fully 8K verified until runtime captures and intera
 
 ## 7. Physical 8K browser regression
 
-Eight repositories expose a Playwright-based Browser Visual Regression workflow: Reaper, Pytyliki, OPlague, VentuSample, Duck, Kaskad, SAM and Kungen. Their scripts now include these viewport profiles:
+All nine repositories now expose a Playwright-based Browser Visual Regression workflow: Reaper, Pytyliki, OPlague, VentuSample, Duck, Kaskad, SAM, Kungen and Potreby. Their scripts now include these viewport profiles:
 
 - 1440×1000 desktop compatibility.
 - 1920×1080 full-HD 16:9.
@@ -82,7 +82,7 @@ Eight repositories expose a Playwright-based Browser Visual Regression workflow:
 
 The physical 8K capture is limited to the primary workspace route in each application to keep CI cost bounded. The script reads the saved PNG IHDR dimensions and fails unless the actual file is exactly 7680×4320. It records physical screenshot dimensions in the JSON report and compares baseline/candidate captures; the browser visual workflow timeout was raised to 45 minutes for this expanded matrix.
 
-Potreby does not currently contain a Browser Visual Regression workflow. Its static layout contract checks and browser-game frame checks are present, but it still needs a browser capture pipeline. Its separate X11 renderer remains a distinct native-rendering task.
+Potreby's new Browser Visual Regression workflow targets `/Potreby_Combo_Arena.html` directly and runs the same viewport matrix and exact PNG-dimension assertions. Its separate X11 renderer remains a distinct native-rendering task.
 
 ## 8. CI evidence and current verification boundary
 
