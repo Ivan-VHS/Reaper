@@ -1,0 +1,67 @@
+# Double-Hyper policy conformance fixture.
+import "../stdlib/double_hyper.rpr" as dh
+
+make shared_features := [
+    "graphics", "compute", "command_queues", "fences",
+    "multi_gpu", "peer_memory", "async_compute", "fp16"
+]
+make gpu_a := [
+    dh["DH_DEVICE_SCHEMA"], "adapter-a", "vulkan", "ready",
+    100, 4194304, shared_features, 17, true, true
+]
+make gpu_b := [
+    dh["DH_DEVICE_SCHEMA"], "adapter-b", "vulkan", "ready",
+    300, 4194304, shared_features, 17, true, true
+]
+make workload := [
+    dh["DH_WORKLOAD_SCHEMA"], 1000, 1024, "compute",
+    true, true, false, true, ["fp16"]
+]
+
+assert(dh["dh_feature_set_valid"](shared_features),
+       "known and unique feature names are accepted")
+assert(not dh["dh_feature_set_valid"](["compute", "invented_gpu_block"]),
+       "unknown feature names are rejected")
+assert(dh["dh_device_valid"](gpu_a), "first verified device descriptor is valid")
+assert(dh["dh_device_valid"](gpu_b), "second verified device descriptor is valid")
+assert(dh["dh_workload_valid"](workload), "bounded workload descriptor is valid")
+assert(dh["dh_device_admits_workload"](gpu_a, workload),
+       "first device supports the requested workload")
+assert(dh["dh_pair_compatible"](gpu_a, gpu_b, workload),
+       "same-provider interop group admits independent two-device work")
+assert(dh["dh_select_mode"](gpu_a, gpu_b, workload, gpu_a) == "double_hyper",
+       "eligible independent workload selects Double-Hyper")
+
+make peer_workload := [
+    dh["DH_WORKLOAD_SCHEMA"], 1000, 1024, "compute",
+    true, true, true, true, ["fp16"]
+]
+make gpu_b_without_peer := [
+    dh["DH_DEVICE_SCHEMA"], "adapter-b", "vulkan", "ready",
+    300, 4194304, shared_features, 17, true, false
+]
+assert(not dh["dh_pair_compatible"](gpu_a, gpu_b_without_peer, peer_workload),
+       "peer-memory requests require explicit provider evidence")
+
+make dependent_workload := [
+    dh["DH_WORKLOAD_SCHEMA"], 1000, 1024, "compute",
+    false, true, false, true, ["fp16"]
+]
+assert(dh["dh_select_mode"](gpu_a, gpu_b, dependent_workload, gpu_b) == "single_gpu",
+       "dependent workloads remain on one device")
+
+make old_profile := [
+    dh["DH_COMPAT_SCHEMA"], 8, 6,
+    ["graphics", "compute", "command_queues", "fp16"],
+    2097152, 8192, true, false
+]
+assert(dh["dh_compat_profile_valid"](old_profile),
+       "two-generation feature-capped profile is accepted")
+assert(not dh["dh_compat_profile_valid"]([
+    dh["DH_COMPAT_SCHEMA"], 8, 5, ["graphics"], 2097152, 8192, true, false
+]), "profiles must be exactly two vendor ranks older")
+assert(not dh["dh_compat_profile_valid"]([
+    dh["DH_COMPAT_SCHEMA"], 8, 6, ["graphics"], 2097152, 8192, false, true
+]), "a capability profile must not claim physical device allocation")
+
+emit "REAPER_DOUBLE_HYPER_V1:PASS"
