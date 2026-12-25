@@ -1,0 +1,37 @@
+name: Reaper Bootstrap Recovery Gate
+
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bootstrap-recovery:
+    name: CLI, parser and Reaper-authored compiler smoke tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Verify CLI option registration and parser block handling
+        run: python -m unittest tests.test_cli_parser tests.test_parser_block_spans -v
+      - name: Execute the Reaper-authored compiler pipeline
+        run: |
+          python -m reaper selfhost/compiler_pipeline.rpr | tee compiler-pipeline.txt
+          grep -qx "SELFHOST_COMPILER_PIPELINE_OK" compiler-pipeline.txt
+          grep -qx "SELFHOST_COMPILER_CFG_C17_OK" compiler-pipeline.txt
+      - name: Verify C17 code-generation smoke fixtures
+        run: |
+          python -m reaper selfhost/compiler_c17_smoke.rpr > compiler-c17-smoke.c
+          python -m reaper selfhost/compiler_c17_text_smoke.rpr > compiler-c17-text-smoke.c
+          test -s compiler-c17-smoke.c
+          test -s compiler-c17-text-smoke.c
+          grep -q 'reaper/compiler_runtime.h' compiler-c17-smoke.c
+          grep -q 'reaper/compiler_runtime.h' compiler-c17-text-smoke.c
