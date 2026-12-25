@@ -188,13 +188,13 @@ export craft propose_quality_iteration(candidate, report, iteration, approved) {
         yield ["stop", candidate, "refinement_round_limit"]
     }
 
-    make saturation := candidate[0]
-    make warmth := candidate[1]
-    make punch := candidate[2]
-    make width := candidate[3]
-    make de_harsh := candidate[4]
-    make peak_ceiling := candidate[5]
-    make changed := false
+    vary saturation := candidate[0]
+    vary warmth := candidate[1]
+    vary punch := candidate[2]
+    vary width := candidate[3]
+    vary de_harsh := candidate[4]
+    vary peak_ceiling := candidate[5]
+    vary changed := false
 
     when report[6] > 0 or report[2] > peak_ceiling {
         change saturation := bounded_unit(saturation - 0.05)
