@@ -187,7 +187,7 @@ class ReaperStudio(tk.Tk):
         mark.pack(side="left", padx=(0, 11))
         mark.create_oval(5, 16, 30, 32, fill=p["brand"], outline=p["brand"])
         mark.create_oval(21, 7, 34, 23, fill=p["brand"], outline=p["brand"])
-        mark.create_polygon(31, 13, 39, 15, 32, 19, fill="#E9AC32", outline="#E9AC32")
+        mark.create_polygon(31, 13, 39, 15, 32, 19, fill=p.get("brand_detail", p["brand"]), outline=p.get("brand_detail", p["brand"]))
         mark.create_polygon(8, 28, 3, 23, 6, 32, fill=p["brand"], outline=p["brand"])
         mark.create_oval(28, 10, 30, 12, fill=p["on_brand"], outline=p["on_brand"])
         identity = ttk.Frame(bar, style="Studio.Header.TFrame")
