@@ -1,0 +1,36 @@
+# Reaper N-2 software GPU catalogue conformance.
+import "../backend/software_gpu_catalog_v2.rpr" as catalog
+
+assert(catalog["software_gpu_catalog_valid"](catalog["SOFTWARE_GPU_CATALOG"]),
+       "the checked-in N-2 catalogue is valid")
+
+make ampere := catalog["software_gpu_profile_find"](
+    catalog["SOFTWARE_GPU_CATALOG"], "nvidia-geforce-rtx-3090")
+make rdna2 := catalog["software_gpu_profile_find"](
+    catalog["SOFTWARE_GPU_CATALOG"], "amd-radeon-rx-6950-xt")
+assert(ampere != nothing and ampere[3] == "Ampere" and ampere[7] == 2 and
+       ampere[8] == 25769803776 and ampere[9] == 10496,
+       "RTX 3090 metadata matches its two-generation profile")
+assert(rdna2 != nothing and rdna2[3] == "RDNA 2" and rdna2[7] == 2 and
+       rdna2[8] == 17179869184 and rdna2[9] == 5120,
+       "RX 6950 XT metadata matches its two-generation profile")
+
+make valid_descriptor := catalog["software_gpu_profile_descriptor"](
+    ampere, 4, 1, 67108864, 134217728)
+assert(catalog["software_gpu_profile_descriptor_valid"](valid_descriptor),
+       "catalogue metadata and host-backed memory are validated")
+make false_hardware_descriptor := [
+    catalog["SOFTWARE_GPU_PROFILE_SCHEMA"], [4, 1], "ready", "pytyliki-softgpu",
+    ampere[0], ampere[1], ampere[2], ampere[3], ampere[4], ampere[5],
+    ampere[6], ampere[7], ampere[8], ampere[9], ampere[10], ampere[11],
+    67108864, 134217728, 0, true, true]
+assert(not catalog["software_gpu_profile_descriptor_valid"](
+    false_hardware_descriptor),
+    "the CPU provider cannot claim hardware acceleration")
+assert(not catalog["software_gpu_profile_request_valid"](
+    ampere, 0, 1024, false), "zero virtual VRAM is rejected")
+assert(not catalog["software_gpu_profile_request_valid"](
+    rdna2, 17179869185, 1024, false),
+    "virtual VRAM cannot exceed the selected model profile")
+
+emit "REAPER_SOFTWARE_GPU_CATALOG_V2:PASS"
