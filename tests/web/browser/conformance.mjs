@@ -102,7 +102,7 @@ async function runBrowser(name, browserType, baseUrl) {
     const handlerResults = await page.evaluate(() => window.reaperHandlerResults);
     assert.deepEqual(handlerResults.map(item => item.handler), ["run_action", "search_changed"],
       name + ": Reaper craft handlers execute in the WASM runtime");
-    assert.ok(handlerResults.every(item => /^-?\\d+$/.test(item.result)),
+    assert.ok(handlerResults.every(item => /^-?\d+$/.test(item.result)),
       name + ": WASM handler results cross the generated host ABI as integer values");
     assert.ok(handlerResults.every(item => item.result !== "-9223372036854775808"),
       name + ": event names resolve to executable Reaper functions, not the missing-handler sentinel");
