@@ -1,0 +1,4 @@
+# Minimal importable helper for the Python-free bootstrap feature smoke.
+export craft twice(value) {
+    yield value * 2
+}
