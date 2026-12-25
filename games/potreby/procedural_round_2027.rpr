@@ -1,0 +1,110 @@
+# POTREBY // EIGHT-CELL PROTOCOL 2027
+# Reaper owns plan validation, deterministic cell scheduling and round flow.
+# OPlague/Potreby own native movement, hitbox contact and frame-level damage.
+
+export make POTREBY_2027_CELL_COUNT := 8
+export make POTREBY_2027_HZ := 60
+export make POTREBY_2027_DEFAULT_STEPS := 15
+export make POTREBY_2027_MIN_STEPS := 12
+export make POTREBY_2027_MAX_STEPS := 18
+export make POTREBY_2027_MIN_SECONDS := 5
+export make POTREBY_2027_MAX_SECONDS := 15
+export make POTREBY_2027_HAND := 0
+export make POTREBY_2027_FOOT := 1
+export make POTREBY_2027_GUARD := 2
+export make POTREBY_2027_COMBO_NONE := "COMBO_NONE"
+export make POTREBY_2027_CRUSH_RIFT := "COMBO_CRUSH_RIFT"
+export make POTREBY_2027_SWEEP_SHIFT := "COMBO_SWEEP_SHIFT"
+export make POTREBY_2027_IRON_COUNTER := "COMBO_IRON_COUNTER"
+export make POTREBY_2027_CHAIN_STORM := "COMBO_CHAIN_STORM"
+export make POTREBY_2027_HIGH_WALL := "COMBO_HIGH_WALL"
+export make POTREBY_2027_SNAP_PARRY := "COMBO_SNAP_PARRY"
+
+export craft combat_integer(value) {
+    when kind(value) != "number" { yield false }
+    yield value == (value // 1)
+}
+export craft combat_action_valid(action) {
+    yield combat_integer(action) and action >= 0 and action <= 2
+}
+export craft combat_plan_valid(plan) {
+    when kind(plan) != "list" or size(plan) != 8 { yield false }
+    each action in plan { when not combat_action_valid(action) { yield false } }
+    yield true
+}
+export craft ring_left(index) {
+    assert(combat_integer(index) and index >= 0 and index < 8,
+        "POTREBY_2027_E001: cell index must be 0..7")
+    yield (index + 7) % 8
+}
+export craft ring_right(index) {
+    assert(combat_integer(index) and index >= 0 and index < 8,
+        "POTREBY_2027_E001: cell index must be 0..7")
+    yield (index + 1) % 8
+}
+export craft detect_neighbor_combo(plan, index) {
+    assert(combat_plan_valid(plan), "POTREBY_2027_E002: invalid eight-cell plan")
+    make left := plan[ring_left(index)]
+    make center := plan[index]
+    make right := plan[ring_right(index)]
+    when left == POTREBY_2027_FOOT and center == POTREBY_2027_HAND and right == POTREBY_2027_HAND { yield POTREBY_2027_CRUSH_RIFT }
+    when left == POTREBY_2027_GUARD and center == POTREBY_2027_FOOT and right == POTREBY_2027_HAND { yield POTREBY_2027_SWEEP_SHIFT }
+    when left == POTREBY_2027_GUARD and center == POTREBY_2027_GUARD and right == POTREBY_2027_FOOT { yield POTREBY_2027_IRON_COUNTER }
+    when left == POTREBY_2027_HAND and center == POTREBY_2027_HAND and right == POTREBY_2027_HAND { yield POTREBY_2027_CHAIN_STORM }
+    when left == POTREBY_2027_FOOT and center == POTREBY_2027_FOOT and right == POTREBY_2027_GUARD { yield POTREBY_2027_HIGH_WALL }
+    when left == POTREBY_2027_HAND and center == POTREBY_2027_GUARD and right == POTREBY_2027_HAND { yield POTREBY_2027_SNAP_PARRY }
+    yield POTREBY_2027_COMBO_NONE
+}
+# Same unsigned 32-bit xorshift state transition as the native C++ runtime.
+export craft xorshift32(seed) {
+    make value := seed % 4294967296
+    when value == 0 { change value := 1831565813 }
+    change value := (value ^ (value << 13)) % 4294967296
+    change value := (value ^ (value >> 17)) % 4294967296
+    change value := (value ^ (value << 5)) % 4294967296
+    when value == 0 { change value := 1831565813 }
+    yield value
+}
+export craft cell_schedule(seed, cell_index, steps_per_cell) {
+    assert(combat_integer(cell_index) and cell_index >= 0 and cell_index < 8,
+        "POTREBY_2027_E003: cell index must be 0..7")
+    assert(combat_integer(steps_per_cell) and steps_per_cell >= 12 and steps_per_cell <= 18,
+        "POTREBY_2027_E004: steps per cell must be 12..18")
+    make state := seed
+    each ignored in range(0, cell_index + 1) { change state := xorshift32(state) }
+    make duration_seconds := 5 + (state % 11)
+    make duration_frames := duration_seconds * POTREBY_2027_HZ
+    vary starts := []
+    each step in range(0, steps_per_cell) {
+        change starts := push(starts, (duration_frames * step) // steps_per_cell)
+    }
+    yield [duration_seconds, duration_frames, steps_per_cell, starts, state]
+}
+# Round row: [seed, cell, frame_in_cell, global_frame, phase, plan_one, plan_two, step_count].
+export craft new_procedural_round(seed, plan_one, plan_two, steps_per_cell) {
+    assert(combat_plan_valid(plan_one), "POTREBY_2027_E005: player one needs eight valid actions")
+    assert(combat_plan_valid(plan_two), "POTREBY_2027_E006: player two needs eight valid actions")
+    assert(combat_integer(steps_per_cell) and steps_per_cell >= 12 and steps_per_cell <= 18,
+        "POTREBY_2027_E004: steps per cell must be 12..18")
+    make safe_seed := seed
+    when safe_seed == 0 { change safe_seed := 1831565813 }
+    yield [safe_seed, 0, 0, 0, "Running", plan_one, plan_two, steps_per_cell]
+}
+export craft step_procedural_round(state) {
+    assert(kind(state) == "list" and size(state) == 8, "POTREBY_2027_E007: invalid round state")
+    when state[4] == "Ended" { yield state }
+    make schedule := cell_schedule(state[0], state[1], state[7])
+    make next_frame := state[2] + 1
+    make next_global := state[3] + 1
+    when next_frame >= schedule[1] {
+        when state[1] >= 7 { yield [state[0], 7, 0, next_global, "Ended", state[5], state[6], state[7]] }
+        yield [state[0], state[1] + 1, 0, next_global, "Running", state[5], state[6], state[7]]
+    }
+    yield [state[0], state[1], next_frame, next_global, "Running", state[5], state[6], state[7]]
+}
+export craft round_combo_table(plan) {
+    assert(combat_plan_valid(plan), "POTREBY_2027_E002: invalid eight-cell plan")
+    vary combos := []
+    each cell in range(0, 8) { change combos := push(combos, detect_neighbor_combo(plan, cell)) }
+    yield combos
+}
