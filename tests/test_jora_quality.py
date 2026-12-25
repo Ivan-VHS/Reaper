@@ -55,9 +55,7 @@ class JoraQualityTests(unittest.TestCase):
         self.assertEqual(report["component_maturity"][0]["maturity"], "specification_only")
         self.assertTrue((self.project / "jora.frameworks.json").is_file())
         self.assertTrue((self.project / "jora.neural-apps.json").is_file())
-        self.assertIn("jora.frameworks.json", report["artifacts"]["required_paths"] if "required_paths" in report["artifacts"] else [
-            "jora.frameworks.json", "jora.neural-apps.json"
-        ])
+        self.assertEqual(report["artifacts"]["missing"], [])
 
     def test_framework_and_neural_catalog_artifacts_are_repairable(self):
         framework_file = self.project / "jora.frameworks.json"
