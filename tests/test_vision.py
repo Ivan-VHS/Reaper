@@ -91,7 +91,10 @@ class VisionAttentionTests(unittest.TestCase):
 
     def test_cross_attention_accepts_separate_context_tokens(self):
         source = Tensor([[0.1 * index for index in range(16)]], True)
-        context = Tensor([[0.1 * (index + 1) for index in range(3 * 5)]], True)
+        context = Tensor([
+            [0.1 * (index + row_index * 5 + 1) for index in range(5)]
+            for row_index in range(3)
+        ], True)
         query = FeatureMap(source, 4, 2, 2)
         attention = MultiHeadAttention(4, 2, random.Random(9), context_width=5)
         result = attention(query, context=context, context_length=3)
