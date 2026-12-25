@@ -1,7 +1,13 @@
 import unittest
+from unittest.mock import patch
 
 from reaper.imageforge.hardware import GIB, HardwareReport, recommend_setup
-from reaper.imageforge.installer import MODEL_CATALOG, PRESETS
+from reaper.imageforge.installer import (
+    MODEL_CATALOG,
+    PRESETS,
+    ModelInstallError,
+    _validate_resources,
+)
 
 
 def make_report(**changes):
@@ -58,6 +64,20 @@ class ImageForgeHardwareTests(unittest.TestCase):
         result = recommend_setup(make_report(disk_free_bytes=5 * GIB))
         self.assertFalse(result["can_install"])
         self.assertIn("free", result["reason"])
+
+    def test_installer_rejects_cpu_only_before_download(self):
+        with patch("reaper.imageforge.installer.inspect_hardware", return_value=make_report(
+            accelerator="CPU", gpu_name=None, vram_total_bytes=None, vram_free_bytes=None
+        )):
+            with self.assertRaisesRegex(ModelInstallError, "CPU-only SDXL installation is disabled"):
+                _validate_resources("/models", ("sdxl-base",))
+
+    def test_installer_rejects_busy_gpu_before_download(self):
+        with patch("reaper.imageforge.installer.inspect_hardware", return_value=make_report(
+            vram_free_bytes=4 * GIB
+        )):
+            with self.assertRaisesRegex(ModelInstallError, "Less than 5 GiB GPU memory is currently free"):
+                _validate_resources("/models", ("sdxl-base",))
 
     def test_catalog_uses_diffusers_safetensors_models(self):
         self.assertEqual(MODEL_CATALOG["sdxl-base"]["variant"], "fp16")
