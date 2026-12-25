@@ -276,6 +276,33 @@ export craft creative_bindings_admit(bindings) {
     yield ["OK", decisions]
 }
 
+export craft creative_sha256_valid(digest) {
+    when not creative_text_valid(digest, 64) or size(digest) != 64 { yield false }
+    each character in digest {
+        when not contains([
+            "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+            "a", "b", "c", "d", "e", "f",
+            "A", "B", "C", "D", "E", "F"
+        ], character) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft creative_selfhost_rpr_path_valid(path, regression_file) {
+    when not creative_text_valid(path, 512) or
+         not starts_with(path, "selfhost/") or
+         contains(path, "..") or contains(path, "\\") or
+         not ends_with(path, ".rpr") {
+        yield false
+    }
+    when kind(regression_file) != "boolean" { yield false }
+    when regression_file and not ends_with(path, "_tests.rpr") { yield false }
+    when not regression_file and ends_with(path, "_tests.rpr") { yield false }
+    yield true
+}
+
 export craft creative_evolution_proposal_valid(proposal) {
     when kind(proposal) != "list" or size(proposal) != 13 { yield false }
     when proposal[0] != "reaper.evolution-proposal/v1" or
@@ -294,7 +321,12 @@ export craft creative_evolution_proposal_valid(proposal) {
          not creative_text_valid(proposal[12], 512) {
         yield false
     }
-    when size(proposal[4]) != 64 or size(proposal[5]) != 64 { yield false }
+    when not creative_sha256_valid(proposal[4]) or
+         not creative_sha256_valid(proposal[5]) or
+         not creative_selfhost_rpr_path_valid(proposal[2], false) or
+         not creative_selfhost_rpr_path_valid(proposal[3], true) {
+        yield false
+    }
     each check in proposal[6] {
         when kind(check) != "boolean" or not check { yield false }
     }
