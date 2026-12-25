@@ -378,6 +378,8 @@ def _normalise_plan(plan: Any) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     parent_of: dict[str, str] = {}
     global_styles: list[tuple[str, Any]] = []
     has_global_style = False
+    binding_instruction_count = 0
+    route_instruction_count = 0
 
     for index, instruction in enumerate(plan[2]):
         if not isinstance(instruction, list) or not instruction or not isinstance(instruction[0], str):
@@ -444,6 +446,30 @@ def _normalise_plan(plan: Any) -> tuple[list[dict[str, Any]], dict[str, Any]]:
                 if any(entry[0] == event_kind for entry in node["handlers"]):
                     raise LoweringError(f"duplicate {event_kind!r} event on {instruction[1]!r}")
                 node["handlers"].append((event_kind, handler_name))
+        elif opcode == "bind_signal":
+            if (
+                len(instruction) != 4
+                or not all(isinstance(value, str) for value in instruction[1:])
+            ):
+                raise LoweringError("bind_signal requires signal, node and property names")
+            signal_id, node_id, property_name = instruction[1:]
+            if node_id not in nodes:
+                raise LoweringError(f"bind_signal refers to unknown node {node_id!r}")
+            if property_name not in {"text", "value", "checked", "disabled", "selected", "visible"}:
+                raise LoweringError(f"unsupported signal binding property {property_name!r}")
+            if not signal_id:
+                raise LoweringError("signal binding requires a non-empty signal ID")
+            binding_instruction_count += 1
+        elif opcode == "register_route":
+            if (
+                len(instruction) != 3
+                or not isinstance(instruction[1], str)
+                or not instruction[1].startswith("/")
+                or not isinstance(instruction[2], str)
+                or instruction[2] not in nodes
+            ):
+                raise LoweringError("register_route requires an absolute path and existing node")
+            route_instruction_count += 1
         elif opcode == "append_child":
             if (
                 len(instruction) != 3
@@ -458,6 +484,10 @@ def _normalise_plan(plan: Any) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         else:
             raise LoweringError(f"unsupported render-plan opcode {opcode!r}")
 
+    if binding_instruction_count != len(plan[4]):
+        raise LoweringError("render-plan signal bindings do not match binding descriptors")
+    if route_instruction_count != len(plan[5]):
+        raise LoweringError("render-plan routes do not match route descriptors")
     if not ordered_ids:
         raise LoweringError("render plan contains no UI nodes")
     root_id = ordered_ids[0]
