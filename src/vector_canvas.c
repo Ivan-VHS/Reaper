@@ -564,13 +564,12 @@ ReaperVectorStatus reaper_vector_scene_add_path(
         description->fill_gradient_id[0] != '\0') {
         char gradient_id[REAPER_VECTOR_CANVAS_ID_BYTES];
         if (!description->fill_enabled ||
-            !copy_identifier(gradient_id, description->fill_gradient_id) ||
-            find_gradient(scene, gradient_id) == SIZE_MAX) {
+            !copy_identifier(gradient_id, description->fill_gradient_id)) {
+            return REAPER_VECTOR_INVALID_ARGUMENT;
+        }
+        if (find_gradient(scene, gradient_id) == SIZE_MAX) {
             return REAPER_VECTOR_NOT_FOUND;
         }
-        memcpy(path.fill_gradient_id, gradient_id, sizeof gradient_id);
-    } else {
-        path.fill_gradient_id[0] = '\0';
     }
 
     memset(&path, 0, sizeof path);
