@@ -189,3 +189,7 @@ The shorter `reaper build source.rpr` command builds for the host and chooses th
 Before publishing the output, Reaper verifies the DOS `MZ` signature, PE signature, AMD64 machine identifier (`0x8664`), PE32+ optional-header magic (`0x20B`), executable-image flag and section-table bounds. An ELF/Mach-O file merely named `.exe` is rejected. The target is a Windows x86-64 console PE32+ executable; it is not a GUI-subsystem binary.
 
 **Implementation boundary:** Reaper still emits the checked C17 AOT subset for this route. MinGW-w64 performs machine-code generation, COFF/PE emission, CRT integration and linking. This does not claim that Reaper's planned direct PE/COFF writer, general-purpose native backend, complete language parity or self-hosted Windows ABI lowering is implemented. Unsupported source constructs continue to fail closed.
+
+## Shared checked i64 runtime
+
+Generated C17 arithmetic now delegates signed addition, subtraction, multiplication, floor division, remainder and unary negation to the checked helpers in `src/compiler_runtime.c`. The helper API publishes results only on success, rejects division by zero and signed overflow (including negation of `INT64_MIN`), and is covered by both direct C runtime tests and generated-executable regressions.

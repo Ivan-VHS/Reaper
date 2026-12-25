@@ -238,29 +238,31 @@ static inline int rpr_tick(void) {{
 static inline int rpr_truthy(int64_t value) {{ return value != 0; }}
 
 static inline int64_t rpr_add(int64_t a, int64_t b) {{
-    if ((b > 0 && a > INT64_MAX - b) || (b < 0 && a < INT64_MIN - b))
+    int64_t result = 0;
+    if (!rpr_add_i64(a, b, &result))
         return rpr_fail("signed integer overflow in addition");
-    return a + b;
+    return result;
 }}
 
 static inline int64_t rpr_sub(int64_t a, int64_t b) {{
-    if ((b < 0 && a > INT64_MAX + b) || (b > 0 && a < INT64_MIN + b))
+    int64_t result = 0;
+    if (!rpr_sub_i64(a, b, &result))
         return rpr_fail("signed integer overflow in subtraction");
-    return a - b;
+    return result;
+}}
+
+static inline int64_t rpr_neg(int64_t value) {{
+    int64_t result = 0;
+    if (!rpr_neg_i64(value, &result))
+        return rpr_fail("signed integer overflow in negation");
+    return result;
 }}
 
 static inline int64_t rpr_mul(int64_t a, int64_t b) {{
-    if (a == 0 || b == 0) return 0;
-    if ((a == -1 && b == INT64_MIN) || (b == -1 && a == INT64_MIN))
+    int64_t result = 0;
+    if (!rpr_mul_i64(a, b, &result))
         return rpr_fail("signed integer overflow in multiplication");
-    if (a > 0) {{
-        if ((b > 0 && a > INT64_MAX / b) || (b < 0 && b < INT64_MIN / a))
-            return rpr_fail("signed integer overflow in multiplication");
-    }} else {{
-        if ((b > 0 && a < INT64_MIN / b) || (b < 0 && a < INT64_MAX / b))
-            return rpr_fail("signed integer overflow in multiplication");
-    }}
-    return a * b;
+    return result;
 }}
 
 static inline int64_t rpr_zero_balance(int64_t left, int64_t right) {{
@@ -275,20 +277,19 @@ static inline int64_t rpr_double_dash(int64_t left, int64_t right) {{
 }}
 
 static inline int64_t rpr_floor_div(int64_t a, int64_t b) {{
+    int64_t result = 0;
     if (b == 0) return rpr_fail("division by zero");
-    if (a == INT64_MIN && b == -1) return rpr_fail("signed integer overflow in division");
-    int64_t quotient = a / b;
-    int64_t remainder = a % b;
-    if (remainder != 0 && ((remainder < 0) != (b < 0))) --quotient;
-    return quotient;
+    if (!rpr_div_i64(a, b, &result))
+        return rpr_fail("signed integer overflow in division");
+    return result;
 }}
 
 static inline int64_t rpr_mod(int64_t a, int64_t b) {{
+    int64_t result = 0;
     if (b == 0) return rpr_fail("remainder by zero");
-    if (a == INT64_MIN && b == -1) return 0;
-    int64_t remainder = a % b;
-    if (remainder != 0 && ((remainder < 0) != (b < 0))) remainder += b;
-    return remainder;
+    if (!rpr_mod_i64(a, b, &result))
+        return rpr_fail("signed integer overflow in remainder");
+    return result;
 }}
 
 static inline int64_t rpr_pow(int64_t base, int64_t exponent) {{
@@ -1087,7 +1088,7 @@ rpr_cleanup:
                     return f"({_C_TYPES[operand_type]})rpr_ssub(INT64_C(0), (int64_t)({expression}), {minimum}, {maximum})", operand_type
                 if operand_type != _I64:
                     self._fail(node, "unary '-' requires a signed integer")
-                return f"rpr_sub(INT64_C(0), (int64_t)({expression}))", _I64
+                return f"rpr_neg((int64_t)({expression}))", _I64
             if operator in {"NOT", "not", "!"}:
                 if type_name not in {_I64, _BOOL} and not is_fixed_integer_type(type_name):
                     self._fail(node, "'not' requires an integer or boolean")

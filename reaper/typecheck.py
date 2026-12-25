@@ -1028,14 +1028,8 @@ class TypeChecker:
                 if parts and parts[0] == "Result" and len(parts[1]) == 2:
                     return f"Result<{parts[1][0]}, {mapped}>"
                 return "Result[Any, Any]"
-            if name == "zip_ok" and len(argument_types) == 2:
-                left = self._generic_parts(argument_types[0])
-                right = self._generic_parts(argument_types[1])
-                if left and right and left[0] == right[0] == "Result":
-                    return "Result<List[Any], Any>"
-                return "Result<List[Any], Any>"
-            if name == "zip3_ok":
-                return "Result<List[Any], Any>"
+            if name in {"zip_ok", "zip3_ok"}:
+                return self._zip_result_type(name, argument_types)
             if name == "push" and argument_types:
                 item_type = argument_types[1] if len(argument_types) > 1 else ANY
                 element_type = self._element_type(argument_types[0], node)
@@ -1172,6 +1166,26 @@ class TypeChecker:
             return type_name in primitive
         return False
 
+    def _zip_result_type(self, name: str, argument_types: list[str]) -> str:
+        """Preserve the common payload and error types produced by Result zips."""
+        expected_count = {"zip_ok": 2, "zip3_ok": 3}.get(name)
+        fallback = "Result<List[Any], Any>"
+        if expected_count is None or len(argument_types) != expected_count:
+            return fallback
+
+        payload_types: list[str] = []
+        error_types: list[str] = []
+        for type_name in argument_types:
+            parts = self._generic_parts(type_name)
+            if parts is None or parts[0] != "Result" or len(parts[1]) != 2:
+                return fallback
+            payload_types.append(parts[1][0])
+            error_types.append(parts[1][1])
+
+        payload_type = self._unify_all(payload_types)
+        error_type = self._unify_all(error_types)
+        return f"Result<List<{payload_type}>, {error_type}>"
+
     def _result_call_type(
         self,
         name: str,
@@ -1213,10 +1227,8 @@ class TypeChecker:
             if parts and parts[0] == "Result" and len(parts[1]) == 2:
                 return f"Result<{parts[1][0]}, {mapped}>"
             return "Result[Any, Any]"
-        if name == "zip_ok" and len(argument_types) == 2:
-            return "Result<List[Any], Any>"
-        if name == "zip3_ok":
-            return "Result<List[Any], Any>"
+        if name in {"zip_ok", "zip3_ok"}:
+            return self._zip_result_type(name, argument_types)
         return None
 
     def _flow_type(self, left_node: Node, right_node: Node, left_type: str) -> str:

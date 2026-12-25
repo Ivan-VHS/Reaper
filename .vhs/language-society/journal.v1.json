@@ -1,6 +1,4 @@
 {
-  "schema": "reaper.language-society-journal.v1",
-  "version": 1,
   "events": [
     {
       "checks": [
@@ -188,54 +186,43 @@
       "task_kind": "code"
     },
     {
-      "schema": "reaper.language-society-event.v1",
-      "sequence": 4,
-      "task_id": "reaper-contextual-lexer-pratt",
-      "repository": "Ivan-VHS/Reaper",
-      "task_kind": "code",
-      "primary_workstream": "language-engineering",
-      "primary_language": "reaper",
-      "selected_languages": [
-        "reaper",
-        "c",
-        "python"
-      ],
-      "outcome": "partial",
-      "revision": "54cd4bd11207f8860a867e670edfb82f5612e953",
-      "manifest_sha256": "698992ec28a75c0920afd2643061bd5740761f1a283b0f0994a43dded70ae4d2",
-      "result_sha256": "a8237de3d83552970d7c93086c68afa8fdbfbae1b749129c8dbc551d7eea50b5",
       "checks": [
         {
+          "command": "Fetched merged main src/lexer.c and src/parser.c; confirmed ZDMO token handling, prefix rejection, right-associative binding powers and a single public lexer/free implementation.",
           "id": "main-source-presence",
-          "status": "passed",
-          "command": "Fetched merged main src/lexer.c and src/parser.c; confirmed ZDMO token handling, prefix rejection, right-associative binding powers and a single public lexer/free implementation."
+          "status": "passed"
         },
         {
+          "command": "GitHub Actions Reaper Native C run #15941 remained queued on merge commit 54cd4bd11207f8860a867e670edfb82f5612e953.",
           "id": "native-c17-lexer-parser-ci",
-          "status": "unknown",
-          "command": "GitHub Actions Reaper Native C run #15941 remained queued on merge commit 54cd4bd11207f8860a867e670edfb82f5612e953."
+          "status": "unknown"
         },
         {
+          "command": "GitHub Actions Reaper CI run #15995 remained queued on merge commit 54cd4bd11207f8860a867e670edfb82f5612e953.",
           "id": "reaper-ci-python-matrix",
-          "status": "unknown",
-          "command": "GitHub Actions Reaper CI run #15995 remained queued on merge commit 54cd4bd11207f8860a867e670edfb82f5612e953."
+          "status": "unknown"
         },
         {
+          "command": "GitHub Actions reaper-source-conformance job in run #786 remained queued on merge commit 54cd4bd11207f8860a867e670edfb82f5612e953.",
           "id": "selfhosted-source-conformance",
-          "status": "unknown",
-          "command": "GitHub Actions reaper-source-conformance job in run #786 remained queued on merge commit 54cd4bd11207f8860a867e670edfb82f5612e953."
+          "status": "unknown"
         },
         {
+          "command": "GitHub Actions .github/workflows/repository-quality.yml run #9093 reported failure; the API returned no job rows or logs, so attribution to this change is unknown.",
           "id": "repository-quality-workflow",
-          "status": "failed",
-          "command": "GitHub Actions .github/workflows/repository-quality.yml run #9093 reported failure; the API returned no job rows or logs, so attribution to this change is unknown."
+          "status": "failed"
         },
         {
+          "command": "CLI record/verify/summary commands could not be executed because this session had no local repository checkout or shell access; journal structure and SHA-256 chain are checked before upload.",
           "id": "task-evolution-cli-roundtrip",
-          "status": "skipped",
-          "command": "CLI record/verify/summary commands could not be executed because this session had no local repository checkout or shell access; journal structure and SHA-256 chain are checked before upload."
+          "status": "skipped"
         }
       ],
+      "event_hash": "36809825c811e0ca5c421f4b93b62f8dad05bb3cc1343389c7dd92261cdcc9b2",
+      "insights": [
+        "No repeated pattern is established yet; preserve the observation and collect more verified task evidence."
+      ],
+      "manifest_sha256": "698992ec28a75c0920afd2643061bd5740761f1a283b0f0994a43dded70ae4d2",
       "observations": [
         "PR #1164 merged into main at merge commit 54cd4bd11207f8860a867e670edfb82f5612e953; the PR changed 10 files.",
         "Main-branch source review confirms the canonical Reaper boundary: :: remains pipeline, ::: remains a reserved catalogue token, # remains a line comment, and no ::#tag or ::domain syntax was introduced.",
@@ -244,74 +231,235 @@
         "No successful native, Python, or self-hosted test result is claimed; the relevant CI jobs were queued when this result was recorded, and the repository-quality workflow returned failure without job details.",
         "The C17 lexer continues to allocate owned token text; the optional arena-backed AST parser is not a fully zero-allocation frontend."
       ],
-      "recorded_at": "2026-12-24T15:36:40+00:00",
+      "outcome": "partial",
       "previous_hash": "e37d18ace5bc5eacb482171e1714fdf7651988d7b2946fa2ea179d9939fe6332",
+      "primary_language": "reaper",
+      "primary_workstream": "language-engineering",
+      "recorded_at": "2026-12-24T15:36:40+00:00",
+      "repository": "Ivan-VHS/Reaper",
+      "result_sha256": "a8237de3d83552970d7c93086c68afa8fdbfbae1b749129c8dbc551d7eea50b5",
+      "revision": "54cd4bd11207f8860a867e670edfb82f5612e953",
+      "schema": "reaper.language-society-event.v1",
+      "selected_languages": [
+        "reaper",
+        "c",
+        "python"
+      ],
+      "sequence": 4,
+      "task_id": "reaper-contextual-lexer-pratt",
+      "task_kind": "code"
+    },
+    {
+      "checks": [
+        {
+          "command": "Reviewed reaper_parse_program, ReaperAst program/sequence layout, and AST-clearing behavior; the runner uses the public C17 API.",
+          "id": "program-frontend-api-review",
+          "status": "passed"
+        },
+        {
+          "command": "Reviewed three positive, negative and recovery fixtures against parse_program delimiter handling and sequence construction; no executable test pass is claimed.",
+          "id": "program-golden-fixture-review",
+          "status": "passed"
+        },
+        {
+          "command": "Not run locally: no repository checkout/toolchain was available in this session; PR CI is required.",
+          "id": "native-c17-build",
+          "status": "skipped"
+        },
+        {
+          "command": "CTest registration is present; runtime execution awaits CI.",
+          "id": "native-program-frontend-golden",
+          "status": "skipped"
+        },
+        {
+          "command": "The public program parser still returns a message and source coordinates, not stable diagnostic IDs; RPR-E0013 in the test report is a harness-side classification.",
+          "id": "stable-diagnostic-id-contract",
+          "status": "unknown"
+        },
+        {
+          "command": "The program parser remains strict; recovery verifies AST clearing and a successful independent follow-up parse, not recovery within the malformed source.",
+          "id": "same-source-statement-recovery",
+          "status": "unknown"
+        }
+      ],
+      "event_hash": "87a465aa6855b932e240240f96dca59c14a2e7eb53d4a170c796c3d4a36f7751",
       "insights": [
         "No repeated pattern is established yet; preserve the observation and collect more verified task evidence."
       ],
-      "event_hash": "36809825c811e0ca5c421f4b93b62f8dad05bb3cc1343389c7dd92261cdcc9b2"
-    },
-    {
-      "schema": "reaper.language-society-event.v1",
-      "sequence": 5,
-      "task_id": "reaper-c17-program-golden-runner-v1",
-      "repository": "Ivan-VHS/Reaper",
-      "task_kind": "code",
-      "primary_workstream": "language-engineering",
-      "primary_language": "reaper",
-      "selected_languages": [
-        "c",
-        "reaper"
-      ],
-      "outcome": "partial",
-      "revision": "503ddeba23fd2587d4bf88a48e7f96c5c7fbaec2",
       "manifest_sha256": "2d5a484420e27056affc2fb32f9b72a8a052aba7c0e39c626b001efc205c6675",
-      "result_sha256": "bcc2c2428c9ea7cdb0aefbdbe7845e1954c539f1ab55cea1bccc93179663f37b",
-      "checks": [
-        {
-          "id": "program-frontend-api-review",
-          "status": "passed",
-          "command": "Reviewed reaper_parse_program, ReaperAst program/sequence layout, and AST-clearing behavior; the runner uses the public C17 API."
-        },
-        {
-          "id": "program-golden-fixture-review",
-          "status": "passed",
-          "command": "Reviewed three positive, negative and recovery fixtures against parse_program delimiter handling and sequence construction; no executable test pass is claimed."
-        },
-        {
-          "id": "native-c17-build",
-          "status": "skipped",
-          "command": "Not run locally: no repository checkout/toolchain was available in this session; PR CI is required."
-        },
-        {
-          "id": "native-program-frontend-golden",
-          "status": "skipped",
-          "command": "CTest registration is present; runtime execution awaits CI."
-        },
-        {
-          "id": "stable-diagnostic-id-contract",
-          "status": "unknown",
-          "command": "The public program parser still returns a message and source coordinates, not stable diagnostic IDs; RPR-E0013 in the test report is a harness-side classification."
-        },
-        {
-          "id": "same-source-statement-recovery",
-          "status": "unknown",
-          "command": "The program parser remains strict; recovery verifies AST clearing and a successful independent follow-up parse, not recovery within the malformed source."
-        }
-      ],
       "observations": [
         "The current main branch already contains an expression-only tests/golden_runner.c; this change preserves it and adds complementary complete-program coverage.",
         "The new positive case verifies a function, declaration and conditional block as three top-level program roots.",
         "The negative case verifies rejection of trailing expression tokens in a program; the recovery case checks that failed parse output is cleared and a later independent program yields two roots.",
         "The harness uses fixed-size result and fixture buffers, but the lexer and program parser still allocate token and AST storage internally; end-to-end zero-allocation is not claimed."
       ],
-      "recorded_at": "2026-12-24T15:39:50+00:00",
+      "outcome": "partial",
       "previous_hash": "36809825c811e0ca5c421f4b93b62f8dad05bb3cc1343389c7dd92261cdcc9b2",
+      "primary_language": "reaper",
+      "primary_workstream": "language-engineering",
+      "recorded_at": "2026-12-24T15:39:50+00:00",
+      "repository": "Ivan-VHS/Reaper",
+      "result_sha256": "bcc2c2428c9ea7cdb0aefbdbe7845e1954c539f1ab55cea1bccc93179663f37b",
+      "revision": "503ddeba23fd2587d4bf88a48e7f96c5c7fbaec2",
+      "schema": "reaper.language-society-event.v1",
+      "selected_languages": [
+        "c",
+        "reaper"
+      ],
+      "sequence": 5,
+      "task_id": "reaper-c17-program-golden-runner-v1",
+      "task_kind": "code"
+    },
+    {
+      "checks": [
+        {
+          "command": "python -m unittest tests.test_result_runtime.ResultLanguageTests.test_zip_result_types_survive_direct_calls_and_pipelines_on_both_engines -v",
+          "id": "result-zip-static-typecheck",
+          "status": "unknown"
+        },
+        {
+          "command": "Python reference tree-walk and bytecode VM parity on tests/fixtures/result_zip_type_inference.rpr",
+          "id": "result-zip-treewalk-and-vm",
+          "status": "unknown"
+        },
+        {
+          "command": "C17 compiler-runtime unit target including INT64_MIN negation",
+          "id": "native-runtime-c17-negation",
+          "status": "unknown"
+        },
+        {
+          "command": "python -m unittest tests.test_native_compiler.NativeCompilerTests.test_native_negation_of_int64_min_fails_through_shared_runtime -v",
+          "id": "native-aot-negation-boundary",
+          "status": "unknown"
+        },
+        {
+          "command": "GitHub Actions run 51732440544: repository-quality.yml concluded failure; job detail endpoint returned an empty job list",
+          "id": "github-actions-repository-quality",
+          "status": "failed"
+        },
+        {
+          "command": "GitHub Actions run 51732439211: chatgpt-github-fabric-events.yml concluded failure; job detail endpoint returned an empty job list",
+          "id": "github-actions-fabric-events",
+          "status": "failed"
+        },
+        {
+          "command": "Brand Integrity, Repository completeness contract and Realization audit runs were queued when recorded",
+          "id": "github-actions-remaining-workflows",
+          "status": "unknown"
+        },
+        {
+          "command": "Verified the existing five-event SHA-256 chain and its declared head before appending this task",
+          "id": "task-journal-verification",
+          "status": "passed"
+        }
+      ],
+      "event_hash": "255733a1341e64466288b80f3cd0676f0ae8317790b6213eb0680b7ed2aca1ad",
       "insights": [
         "No repeated pattern is established yet; preserve the observation and collect more verified task evidence."
       ],
-      "event_hash": "87a465aa6855b932e240240f96dca59c14a2e7eb53d4a170c796c3d4a36f7751"
+      "manifest_sha256": "cd1a5eacc876c77bf252d47951343d6f1b2eb3a12799082096d3aa161b532d4d",
+      "observations": [
+        "The existing Reaper repository already contains its reference interpreter, bytecode VM and native C17 AOT backend; this integration reuses them and adds no duplicate VM.",
+        "Static Result zip inference is improved for direct calls and the :: pipeline operator; a typed .rpr fixture exercises zip_ok and zip3_ok.",
+        "Generated C17 scalar arithmetic is routed through the shared checked compiler runtime; checked negation rejects INT64_MIN without mutating the output.",
+        "Full Python, C17 and generated-native regression suites have not yet been executed in this environment; their results remain unknown pending CI.",
+        "Two non-targeted GitHub Actions workflows returned failure and exposed no job details; the remaining queued workflow results are not yet known."
+      ],
+      "outcome": "partial",
+      "previous_hash": "87a465aa6855b932e240240f96dca59c14a2e7eb53d4a170c796c3d4a36f7751",
+      "primary_language": "reaper",
+      "primary_workstream": "language-engineering",
+      "recorded_at": "2026-12-25T05:33:06+00:00",
+      "repository": "Ivan-VHS/Reaper",
+      "result_sha256": "ec60a42fa8070e4ee1f94884f3e4c523f22c1ff986b950d77fdd87bdc742e882",
+      "revision": "9ad851f9243fe36788dcfa9d526c20157c43df18",
+      "schema": "reaper.language-society-event.v1",
+      "selected_languages": [
+        "c",
+        "python",
+        "reaper"
+      ],
+      "sequence": 6,
+      "task_id": "reaper-result-zip-native-arithmetic-v1",
+      "task_kind": "code"
+    },
+    {
+      "checks": [
+        {
+          "command": "python -m unittest tests.test_result_runtime.ResultLanguageTests.test_zip_result_types_survive_direct_calls_and_pipelines_on_both_engines -v",
+          "id": "result-zip-static-typecheck",
+          "status": "unknown"
+        },
+        {
+          "command": "Python reference tree-walk and bytecode VM parity on tests/fixtures/result_zip_type_inference.rpr",
+          "id": "result-zip-treewalk-and-vm",
+          "status": "unknown"
+        },
+        {
+          "command": "C17 compiler-runtime unit target including INT64_MIN negation",
+          "id": "native-runtime-c17-negation",
+          "status": "unknown"
+        },
+        {
+          "command": "python -m unittest tests.test_native_compiler.NativeCompilerTests.test_native_negation_of_int64_min_fails_through_shared_runtime -v",
+          "id": "native-aot-negation-boundary",
+          "status": "unknown"
+        },
+        {
+          "command": "GitHub Actions run 51732440544: repository-quality.yml concluded failure; job detail endpoint returned an empty job list",
+          "id": "github-actions-repository-quality",
+          "status": "failed"
+        },
+        {
+          "command": "GitHub Actions run 51732439211: chatgpt-github-fabric-events.yml concluded failure; job detail endpoint returned an empty job list",
+          "id": "github-actions-fabric-events",
+          "status": "failed"
+        },
+        {
+          "command": "Brand Integrity, Repository completeness contract and Realization audit runs were queued when recorded",
+          "id": "github-actions-remaining-workflows",
+          "status": "unknown"
+        },
+        {
+          "command": "Verified the existing five-event SHA-256 chain and its declared head before appending this task",
+          "id": "task-journal-verification",
+          "status": "passed"
+        }
+      ],
+      "event_hash": "b603c134cbb92abad83f53a05be33e7d6bded866173bf66ec5b55ae45e70090f",
+      "insights": [
+        "Recurring failure: check 'github-actions-fabric-events' failed 2 times in the latest 7 task records; investigate before changing a language profile.",
+        "Recurring failure: check 'github-actions-repository-quality' failed 2 times in the latest 7 task records; investigate before changing a language profile."
+      ],
+      "manifest_sha256": "cd1a5eacc876c77bf252d47951343d6f1b2eb3a12799082096d3aa161b532d4d",
+      "observations": [
+        "The existing Reaper repository already contains its reference interpreter, bytecode VM and native C17 AOT backend; this integration reuses them and adds no duplicate VM.",
+        "Static Result zip inference now preserves payload and error types for direct calls and the :: pipeline operator, using Reaper's canonical nested generic syntax such as Result<List<Float>, Text>.",
+        "Generated C17 scalar arithmetic now delegates to shared checked runtime helpers; checked negation rejects INT64_MIN without mutating the output.",
+        "The native AOT regression source was corrected to use actual newline escapes, and the generic List type spelling was corrected before final review.",
+        "Full Python, C17 and generated-native regression suites have not yet been executed in this environment; their results remain unknown pending CI.",
+        "Repository-quality and fabric-events workflow runs completed as failures with empty job lists; targeted compiler and source-policy workflows remain queued."
+      ],
+      "outcome": "partial",
+      "previous_hash": "255733a1341e64466288b80f3cd0676f0ae8317790b6213eb0680b7ed2aca1ad",
+      "primary_language": "reaper",
+      "primary_workstream": "language-engineering",
+      "recorded_at": "2026-12-25T05:35:41+00:00",
+      "repository": "Ivan-VHS/Reaper",
+      "result_sha256": "31438a1e6e1b863718ae555ffb970b4528e2c125795120b253da364ffeb17ba4",
+      "revision": "40ea4d416365402e5345d5968fb55e737c0e44a2",
+      "schema": "reaper.language-society-event.v1",
+      "selected_languages": [
+        "c",
+        "python",
+        "reaper"
+      ],
+      "sequence": 7,
+      "task_id": "reaper-result-zip-native-arithmetic-v1",
+      "task_kind": "code"
     }
   ],
-  "head_hash": "87a465aa6855b932e240240f96dca59c14a2e7eb53d4a170c796c3d4a36f7751"
+  "head_hash": "b603c134cbb92abad83f53a05be33e7d6bded866173bf66ec5b55ae45e70090f",
+  "schema": "reaper.language-society-journal.v1",
+  "version": 1
 }
