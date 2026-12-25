@@ -1,0 +1,18 @@
+# Kaskad Control Center — Reaper-authored product surface.
+import "../../stdlib/ivhs_control_center.rpr" as shell
+
+make compiled_plan := shell["build_control_center"](
+    "kaskad.control-center",
+    "Kaskad",
+    "MATHEMATICAL RESEARCH · MATRIX WORKBENCH",
+    "A research control center for mathematical references, matrix workspaces, reproducible calculations and evidence validation. Kaskad owns the solver and scientific domain logic.",
+    [
+        ["research", "Research library", "open_research_library", "Browse mathematical research, definitions and curated evidence records."],
+        ["matrix", "Matrix Studio", "open_matrix_studio", "Open the Kaskad Matrix Studio for matrices, expressions and result inspection."],
+        ["methods", "Methods reference", "open_methods_reference", "Review mathematical methods, notation and model dependencies."],
+        ["projects", "Research projects", "open_research_projects", "Open research workspaces and their structured source material."],
+        ["validation", "Evidence validation", "run_evidence_validation", "Request Kaskad-owned validation of claims and calculation evidence."]
+    ]
+)
+assert(compiled_plan[0], "Kaskad control center compiles from Reaper source")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "Kaskad render-plan schema is canonical")
