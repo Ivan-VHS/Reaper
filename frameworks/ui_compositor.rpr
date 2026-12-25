@@ -1,0 +1,180 @@
+# Reaper Advanced UI Compositor v1.
+# Reaper-authored paint descriptors; native compositor validates and exports the frame.
+# Descriptor records are data only. This module never opens devices or resolves files.
+
+export make UI_COMPOSITOR_SCHEMA := "reaper.ui-compositor.v1"
+export make UI_COMPOSITOR_VERSION := 1
+export make UI_COMPOSITOR_MAX_COMMANDS := 8192
+export make UI_COMPOSITOR_MAX_PATH_SEGMENTS := 1024
+export make UI_COMPOSITOR_MAX_GRADIENT_STOPS := 16
+export make UI_COMPOSITOR_MAX_EXTENT := 1000000
+
+export craft uic_number_between(value, minimum, maximum) {
+    when kind(value) != "number" or value != value or value < minimum or value > maximum {
+        yield false
+    }
+    yield true
+}
+
+export craft uic_integer_between(value, minimum, maximum) {
+    yield uic_number_between(value, minimum, maximum) and value % 1 == 0
+}
+
+export craft uic_text_valid(value) {
+    yield kind(value) == "text" and size(trim(value)) > 0 and size(value) <= 256
+}
+
+export craft uic_color_valid(color) {
+    when kind(color) != "list" or size(color) != 4 { yield false }
+    each channel in color {
+        when not uic_integer_between(channel, 0, 255) { yield false }
+    }
+    yield true
+}
+
+export craft uic_rect_valid(rect, allow_zero) {
+    when kind(rect) != "list" or size(rect) != 4 { yield false }
+    when not uic_number_between(rect[0], -UI_COMPOSITOR_MAX_EXTENT, UI_COMPOSITOR_MAX_EXTENT) or
+         not uic_number_between(rect[1], -UI_COMPOSITOR_MAX_EXTENT, UI_COMPOSITOR_MAX_EXTENT) or
+         not uic_number_between(rect[2], 0, UI_COMPOSITOR_MAX_EXTENT) or
+         not uic_number_between(rect[3], 0, UI_COMPOSITOR_MAX_EXTENT) {
+        yield false
+    }
+    when not allow_zero and (rect[2] == 0 or rect[3] == 0) { yield false }
+    yield true
+}
+
+export craft uic_gradient_stop_valid(stop) {
+    when kind(stop) != "list" or size(stop) != 2 { yield false }
+    yield uic_number_between(stop[0], 0, 1) and uic_color_valid(stop[1])
+}
+
+export craft uic_paint_valid(paint) {
+    when kind(paint) != "list" or size(paint) != 8 { yield false }
+    when not contains(["none", "solid", "linear", "radial"], paint[0]) { yield false }
+    when not uic_color_valid(paint[1]) { yield false }
+    when not uic_number_between(paint[2], -UI_COMPOSITOR_MAX_EXTENT, UI_COMPOSITOR_MAX_EXTENT) or
+         not uic_number_between(paint[3], -UI_COMPOSITOR_MAX_EXTENT, UI_COMPOSITOR_MAX_EXTENT) or
+         not uic_number_between(paint[4], -UI_COMPOSITOR_MAX_EXTENT, UI_COMPOSITOR_MAX_EXTENT) or
+         not uic_number_between(paint[5], -UI_COMPOSITOR_MAX_EXTENT, UI_COMPOSITOR_MAX_EXTENT) or
+         not uic_number_between(paint[6], 0, UI_COMPOSITOR_MAX_EXTENT) {
+        yield false
+    }
+    when kind(paint[7]) != "list" or size(paint[7]) > UI_COMPOSITOR_MAX_GRADIENT_STOPS { yield false }
+    when paint[0] == "linear" or paint[0] == "radial" {
+        when size(paint[7]) < 2 { yield false }
+        when paint[0] == "linear" and paint[2] == paint[4] and paint[3] == paint[5] { yield false }
+        when paint[0] == "radial" and paint[6] <= 0 { yield false }
+        vary previous := -1
+        each stop in paint[7] {
+            when not uic_gradient_stop_valid(stop) or stop[0] < previous { yield false }
+            change previous := stop[0]
+        }
+    }
+    yield true
+}
+
+export craft uic_stroke_valid(stroke) {
+    when kind(stroke) != "list" or size(stroke) != 2 { yield false }
+    yield uic_color_valid(stroke[0]) and uic_number_between(stroke[1], 0, 256)
+}
+
+export craft uic_shadow_valid(shadow) {
+    when kind(shadow) != "list" or size(shadow) != 6 { yield false }
+    when kind(shadow[0]) != "boolean" or not uic_color_valid(shadow[5]) { yield false }
+    yield uic_number_between(shadow[1], -4096, 4096) and
+        uic_number_between(shadow[2], -4096, 4096) and
+        uic_number_between(shadow[3], 0, 256) and
+        uic_number_between(shadow[4], 0, 128)
+}
+
+export craft uic_transform_valid(transform) {
+    when transform == nothing { yield true }
+    when kind(transform) != "list" or size(transform) != 6 { yield false }
+    each value in transform {
+        when not uic_number_between(value, -UI_COMPOSITOR_MAX_EXTENT, UI_COMPOSITOR_MAX_EXTENT) { yield false }
+    }
+    yield true
+}
+
+export craft uic_path_segment_valid(segment) {
+    when kind(segment) != "list" or size(segment) != 7 { yield false }
+    when not contains(["M", "L", "Q", "C", "Z"], segment[0]) { yield false }
+    vary required := 0
+    when segment[0] == "M" or segment[0] == "L" { change required := 2 }
+    when segment[0] == "Q" { change required := 4 }
+    when segment[0] == "C" { change required := 6 }
+    each index in range(1, 7) {
+        when index <= required and not uic_number_between(segment[index], -UI_COMPOSITOR_MAX_EXTENT, UI_COMPOSITOR_MAX_EXTENT) {
+            yield false
+        }
+        when index > required and segment[index] != 0 { yield false }
+    }
+    yield true
+}
+
+export craft uic_path_valid(path) {
+    when kind(path) != "list" or size(path) < 2 or size(path) > UI_COMPOSITOR_MAX_PATH_SEGMENTS { yield false }
+    when path[0][0] != "M" { yield false }
+    each segment in path {
+        when not uic_path_segment_valid(segment) { yield false }
+    }
+    yield true
+}
+
+export craft uic_asset_key_valid(key) {
+    # This source-level check is intentionally conservative; the native ABI performs
+    # the final character/path validation before serialization or host asset lookup.
+    yield kind(key) == "text" and size(key) > 7 and size(key) <= 256 and
+        (key[0:7] == "assets/" or key[0:2] == "./") and
+        not contains(key, "..") and not contains(key, "//")
+}
+
+export craft uic_command_valid(command) {
+    when kind(command) != "list" or size(command) != 14 { yield false }
+    when not contains(["rect", "rounded_rect", "ellipse", "line", "path", "image"], command[0]) { yield false }
+    when not uic_rect_valid(command[1], command[0] == "line" or command[0] == "path") { yield false }
+    when not uic_number_between(command[2], 0, UI_COMPOSITOR_MAX_EXTENT) or
+         not uic_number_between(command[3], 0, 1) or
+         not uic_paint_valid(command[4]) or not uic_stroke_valid(command[5]) or
+         not uic_shadow_valid(command[6]) or not uic_transform_valid(command[7]) {
+        yield false
+    }
+    when command[8] != nothing and not uic_rect_valid(command[8], false) { yield false }
+    when not contains(["normal", "multiply", "screen", "overlay", "darken", "lighten"], command[9]) or
+         not contains(["nonzero", "evenodd"], command[10]) or
+         not contains(["contain", "cover", "stretch"], command[11]) {
+        yield false
+    }
+    when kind(command[12]) != "list" or size(command[12]) > UI_COMPOSITOR_MAX_PATH_SEGMENTS { yield false }
+    when command[0] == "path" and not uic_path_valid(command[12]) { yield false }
+    when command[0] == "image" and not uic_asset_key_valid(command[13]) { yield false }
+    when command[0] != "image" and command[13] != nothing { yield false }
+    yield true
+}
+
+export craft uic_command(kind_name, bounds, radius, opacity, fill, stroke, shadow,
+                          transform, clip, blend, fill_rule, image_fit, path, asset_key) {
+    make command := [kind_name, bounds, radius, opacity, fill, stroke, shadow,
+                     transform, clip, blend, fill_rule, image_fit, path, asset_key]
+    when not uic_command_valid(command) { yield ["ERR", "UIC001 invalid paint command"] }
+    yield ["OK", command]
+}
+
+export craft uic_scene_valid(scene) {
+    when kind(scene) != "list" or size(scene) != 6 { yield false }
+    when scene[0] != UI_COMPOSITOR_SCHEMA or scene[1] != UI_COMPOSITOR_VERSION { yield false }
+    when not uic_integer_between(scene[2], 1, 16384) or
+         not uic_integer_between(scene[3], 1, 16384) or not uic_color_valid(scene[4]) { yield false }
+    when kind(scene[5]) != "list" or size(scene[5]) > UI_COMPOSITOR_MAX_COMMANDS { yield false }
+    each command in scene[5] {
+        when not uic_command_valid(command) { yield false }
+    }
+    yield true
+}
+
+export craft uic_scene(width, height, background, commands) {
+    make scene := [UI_COMPOSITOR_SCHEMA, UI_COMPOSITOR_VERSION, width, height, background, commands]
+    when not uic_scene_valid(scene) { yield ["ERR", "UIC002 invalid compositor scene"] }
+    yield ["OK", scene]
+}
