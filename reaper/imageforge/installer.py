@@ -16,11 +16,10 @@ MODEL_CATALOG: dict[str, dict[str, Any]] = {
         "repo_id": "stabilityai/stable-diffusion-xl-base-1.0",
         "name": "Stable Diffusion XL Base 1.0",
         "license": "CreativeML Open RAIL++-M",
-        "tasks": ["text2img", "img2img", "inpaint"],
+        "tasks": ["text2img", "img2img"],
         "pipelines": {
             "text2img": "StableDiffusionXLPipeline",
             "img2img": "StableDiffusionXLImg2ImgPipeline",
-            "inpaint": "StableDiffusionXLInpaintPipeline",
         },
         "variant": "fp16",
         "weight_patterns": ["*.fp16.safetensors", "**/*.fp16.safetensors"],
@@ -108,9 +107,12 @@ def install_models(
     if preset not in PRESETS:
         raise ModelInstallError(f"Unknown preset {preset!r}; choose one of: {', '.join(PRESETS)}")
     model_ids = PRESETS[preset]
-    root = Path(models_dir).expanduser().resolve()
+    requested_root = Path(models_dir).expanduser()
+    if requested_root.is_symlink():
+        raise ModelInstallError(f"Model store must not be a symlink: {requested_root}")
+    root = requested_root.resolve()
     root.mkdir(parents=True, exist_ok=True)
-    if root.is_symlink() or not root.is_dir():
+    if not root.is_dir():
         raise ModelInstallError(f"Model store must be a real directory: {root}")
 
     _validate_resources(root, model_ids)
