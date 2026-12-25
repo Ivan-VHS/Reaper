@@ -1,0 +1,175 @@
+# Double-Hyper v1: pure Reaper-side multi-adapter admission policy.
+# This module validates descriptions. Duck's trusted provider owns device calls.
+
+export make DOUBLE_HYPER_SCHEMA := "reaper.double-hyper.v1"
+export make DH_DEVICE_SCHEMA := "reaper.double-hyper-device.v1"
+export make DH_WORKLOAD_SCHEMA := "reaper.double-hyper-workload.v1"
+export make DH_COMPAT_SCHEMA := "reaper.double-hyper-compat-profile.v1"
+
+export make DH_MAX_WORK_UNITS := 1000000000000
+export make DH_MAX_THROUGHPUT_UNITS := 1000000
+export make DH_MAX_BYTES_PER_UNIT := 1000000
+export make DH_MAX_TEXTURE_DIMENSION := 32768
+
+export make DH_FEATURES := [
+    "graphics", "compute", "command_queues", "fences", "multi_gpu",
+    "peer_memory", "async_compute", "timeline_semaphore",
+    "shader_model_6", "spirv", "dxil", "fp16", "int8",
+    "texture_compression", "ray_query", "ray_tracing",
+    "mesh_shader", "variable_rate_shading", "hdr",
+    "video_encode", "video_decode", "device_removed_recovery"
+]
+
+export craft dh_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+export craft dh_feature_set_valid(features) {
+    when kind(features) != "list" or size(features) > size(DH_FEATURES) {
+        yield false
+    }
+    vary index := 0
+    loop while index < size(features) {
+        when kind(features[index]) != "text" or
+             not contains(DH_FEATURES, features[index]) {
+            yield false
+        }
+        vary previous := 0
+        loop while previous < index {
+            when features[previous] == features[index] { yield false }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft dh_supports_all(available, required) {
+    when not dh_feature_set_valid(available) or
+         kind(required) != "list" {
+        yield false
+    }
+    each feature in required {
+        when not contains(DH_FEATURES, feature) or
+             not contains(available, feature) {
+            yield false
+        }
+    }
+    yield true
+}
+
+# Device shape:
+# [schema, stable_id, backend, state, measured_rate, usable_memory,
+#  feature_list, interop_group, interop_verified, peer_memory_verified]
+export craft dh_device_valid(device) {
+    when kind(device) != "list" or size(device) != 10 { yield false }
+    when device[0] != DH_DEVICE_SCHEMA or
+         kind(device[1]) != "text" or device[1] == "" or
+         not contains(["vulkan", "dx12"], device[2]) or
+         not contains(["ready", "degraded", "lost"], device[3]) or
+         not dh_integer_between(device[4], 1, DH_MAX_THROUGHPUT_UNITS) or
+         not dh_integer_between(device[5], 1, 1099511627776) or
+         not dh_feature_set_valid(device[6]) or
+         not dh_integer_between(device[7], 0, 4294967295) or
+         kind(device[8]) != "boolean" or
+         kind(device[9]) != "boolean" {
+        yield false
+    }
+    yield true
+}
+
+# Workload shape:
+# [schema, work_units, scratch_bytes_per_unit, queue, independent_chunks,
+#  allow_multi_gpu, requires_peer_memory, allow_cpu_fallback, required_features]
+export craft dh_workload_valid(workload) {
+    when kind(workload) != "list" or size(workload) != 9 { yield false }
+    when workload[0] != DH_WORKLOAD_SCHEMA or
+         not dh_integer_between(workload[1], 1, DH_MAX_WORK_UNITS) or
+         not dh_integer_between(workload[2], 0, DH_MAX_BYTES_PER_UNIT) or
+         not contains(["graphics", "compute"], workload[3]) or
+         kind(workload[4]) != "boolean" or
+         kind(workload[5]) != "boolean" or
+         kind(workload[6]) != "boolean" or
+         kind(workload[7]) != "boolean" or
+         kind(workload[8]) != "list" {
+        yield false
+    }
+    yield true
+}
+
+export craft dh_device_admits_workload(device, workload) {
+    when not dh_device_valid(device) or
+         not dh_workload_valid(workload) or
+         device[3] != "ready" {
+        yield false
+    }
+    make required := workload[8]
+    when workload[3] == "compute" {
+        change required := push(required, "compute")
+    }
+    when workload[3] == "graphics" {
+        change required := push(required, "graphics")
+    }
+    change required := push(required, "command_queues")
+    when not dh_supports_all(device[6], required) { yield false }
+    when workload[1] * workload[2] > device[5] { yield false }
+    yield true
+}
+
+export craft dh_pair_compatible(first, second, workload) {
+    when not dh_device_admits_workload(first, workload) or
+         not dh_device_admits_workload(second, workload) {
+        yield false
+    }
+    when workload[4] != true or workload[5] != true or
+         workload[1] < 2 {
+        yield false
+    }
+    when first[1] == second[1] or first[2] != second[2] or
+         first[7] == 0 or first[7] != second[7] or
+         first[8] != true or second[8] != true {
+        yield false
+    }
+    when not contains(first[6], "multi_gpu") or
+         not contains(second[6], "multi_gpu") {
+        yield false
+    }
+    when workload[6] == true and
+         (not first[9] or not second[9]) {
+        yield false
+    }
+    yield true
+}
+
+# Returns an admission label, not an execution result or performance promise.
+export craft dh_select_mode(first, second, workload, single_device) {
+    when dh_pair_compatible(first, second, workload) {
+        yield "double_hyper"
+    }
+    when dh_device_admits_workload(single_device, workload) {
+        yield "single_gpu"
+    }
+    when dh_workload_valid(workload) and workload[7] == true {
+        yield "cpu_fallback"
+    }
+    yield "unavailable"
+}
+
+# Compatibility profile shape:
+# [schema, current_vendor_rank, target_vendor_rank, feature_ceiling,
+#  memory_ceiling, texture_dimension, profile_only, allocates_memory]
+export craft dh_compat_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 8 { yield false }
+    when profile[0] != DH_COMPAT_SCHEMA or
+         not dh_integer_between(profile[1], 3, 4294967295) or
+         not dh_integer_between(profile[2], 1, 4294967293) or
+         profile[1] - profile[2] != 2 or
+         not dh_feature_set_valid(profile[3]) or
+         not dh_integer_between(profile[4], 1, 1099511627776) or
+         not dh_integer_between(profile[5], 1, DH_MAX_TEXTURE_DIMENSION) or
+         profile[6] != true or profile[7] != false {
+        yield false
+    }
+    yield true
+}
