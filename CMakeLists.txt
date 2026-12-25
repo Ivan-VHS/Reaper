@@ -111,6 +111,14 @@ if(REAPER_BUILD_WEB_PACKAGE)
     add_dependencies(reaper-web-app reaper-web-package)
 endif()
 if(REAPER_BUILD_WEB_WASM)
+    add_custom_target(reaper-web-source-to-wasm
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/compile_web_wasm.py
+                ${CMAKE_CURRENT_SOURCE_DIR}/examples/web_browser_conformance.rpr
+                --output-dir ${CMAKE_BINARY_DIR}/web-source-to-wasm
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+        COMMENT "Compiling a Reaper .rpr application and its event handlers to WebAssembly"
+        VERBATIM
+    )
     add_custom_target(reaper-web-wasm
         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/build_web_wasm.py
                 --output-dir ${CMAKE_BINARY_DIR}/web
