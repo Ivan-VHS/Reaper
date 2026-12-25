@@ -253,6 +253,7 @@ class ImageForge:
                 continue
             if accepts_extra:
                 adapted[name] = value
+                resolved_fields.add(name)
 
         missing = sorted(set(required_fields) - resolved_fields)
         if missing:
