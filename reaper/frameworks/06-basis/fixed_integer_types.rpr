@@ -1,0 +1,65 @@
+# Reaper fixed-width integer profile v1.
+# Canonical source counterpart of the bootstrap fixed_width.py helper.
+# A numeric value is accepted only when is_integer() confirms an actual integer.
+
+export craft reaper_fixed_integer_type_supported(type_name) {
+    yield kind(type_name) == "text" and
+        contains(["i8", "u8", "i16", "u16", "i32", "u32", "i64", "u64"], type_name)
+}
+
+export craft reaper_fixed_integer_bounds(type_name) {
+    when not reaper_fixed_integer_type_supported(type_name) {
+        yield []
+    }
+
+    vary bits := 0
+    vary signed := false
+    when type_name == "i8" or type_name == "u8" {
+        change bits := 8
+    }
+    when type_name == "i16" or type_name == "u16" {
+        change bits := 16
+    }
+    when type_name == "i32" or type_name == "u32" {
+        change bits := 32
+    }
+    when type_name == "i64" or type_name == "u64" {
+        change bits := 64
+    }
+    when type_name == "i8" or type_name == "i16" or type_name == "i32" or type_name == "i64" {
+        change signed := true
+    }
+
+    make half_range := 2 ** (bits - 1)
+    when signed {
+        yield [0 - half_range, half_range - 1]
+    }
+    yield [0, (half_range * 2) - 1]
+}
+
+export craft reaper_fixed_integer_fits(value, type_name) {
+    when not is_integer(value) {
+        yield false
+    }
+    make bounds := reaper_fixed_integer_bounds(type_name)
+    when size(bounds) != 2 {
+        yield false
+    }
+    yield value >= bounds[0] and value <= bounds[1]
+}
+
+# Result: ["ok", value], ["unsupported-type", nothing],
+# ["not-an-integer", nothing], or ["out-of-range", [minimum, maximum]].
+export craft reaper_fixed_integer_admission(value, type_name) {
+    make bounds := reaper_fixed_integer_bounds(type_name)
+    when size(bounds) != 2 {
+        yield ["unsupported-type", nothing]
+    }
+    when not is_integer(value) {
+        yield ["not-an-integer", nothing]
+    }
+    when value < bounds[0] or value > bounds[1] {
+        yield ["out-of-range", bounds]
+    }
+    yield ["ok", value]
+}

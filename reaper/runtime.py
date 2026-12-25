@@ -82,6 +82,11 @@ def is_finite_value(value: Any) -> bool:
     return not isinstance(value, float) or math.isfinite(value)
 
 
+def is_integer_value(value: Any) -> bool:
+    """Return True only for integer values; exclude booleans and integral floats."""
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 @dataclass(slots=True)
 class Binding:
     value: Any
@@ -1870,6 +1875,7 @@ class Interpreter:
         register("map_values", map_values_transform, 2, 2)
         register("split_limit", split_limit, 3, 3)
         register("is_finite", is_finite_value, 1, 1)
+        register("is_integer", is_integer_value, 1, 1)
         register("to_float", to_float_value, 1, 1)
         register("try_int", lambda value: parse_result(to_integer, value), 1, 1)
         register("try_float", lambda value: parse_result(to_float_value, value), 1, 1)

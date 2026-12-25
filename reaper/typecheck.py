@@ -87,7 +87,7 @@ BUILTIN_ARITY: dict[str, tuple[int, int | None]] = {
     "quotient": (2, 2), "remainder": (2, 2), "is_divisible": (2, 2),
     "partition": (2, 2), "distribute": (2, 2), "proportional_split": (2, 2),
     "size": (1, 1), "len": (1, 1), "text": (1, 1), "to_str": (1, 1),
-    "number": (1, 1), "to_int": (1, 2), "kind": (1, 1),
+    "number": (1, 1), "to_int": (1, 2), "kind": (1, 1), "is_integer": (1, 1),
     "has_key": (2, 2), "get": (2, 3),
     "range": (1, 3), "push": (2, 2), "first": (1, 1), "rest": (1, 1),
     "sum": (1, 1), "sorted": (1, 3), "sort_by": (2, 3),

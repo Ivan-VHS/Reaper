@@ -1,0 +1,38 @@
+name: Reaper migration slice conformance
+
+on:
+  pull_request:
+    paths:
+      - "reaper/frameworks/06-basis/fixed_integer_types.rpr"
+      - "reaper/frameworks/06-basis/fixed_integer_types_tests.rpr"
+      - "reaper/runtime.py"
+      - "reaper/typecheck.py"
+      - "tests/test_fixed_width.py"
+      - ".github/workflows/reaper-migration-slices.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  fixed-integer-conformance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Check Reaper fixed-width contract
+        run: python -m reaper --check reaper/frameworks/06-basis/fixed_integer_types.rpr
+      - name: Check Reaper fixed-width regression suite
+        run: python -m reaper --check reaper/frameworks/06-basis/fixed_integer_types_tests.rpr
+      - name: Execute tree-walk conformance
+        run: |
+          python -m reaper reaper/frameworks/06-basis/fixed_integer_types_tests.rpr | tee fixed-integer-treewalk.txt
+          grep -qx "REAPER_FIXED_INTEGER_TYPES_V1:PASS" fixed-integer-treewalk.txt
+      - name: Execute VM conformance
+        run: |
+          python -m reaper --engine vm reaper/frameworks/06-basis/fixed_integer_types_tests.rpr | tee fixed-integer-vm.txt
+          grep -qx "REAPER_FIXED_INTEGER_TYPES_V1:PASS" fixed-integer-vm.txt
+      - name: Run fixed-width runtime unit tests
+        run: python -m unittest tests.test_fixed_width -v
