@@ -82,7 +82,6 @@ packages = ["reaper", "reaper.apps", "reaper.kora", "reaper.harvest_bundle", "re
     "selfhost/module_link_plan.rpr",
     "selfhost/module_link_plan_tests.rpr",
     "selfhost/compiler_stage_corpus.rpr",
-    "selfhost/reaper_test_runner.rpr",
 ]
 "share/reaper/src" = ["src/compiler_runtime.c"]
 "share/reaper/include/reaper" = ["include/reaper/compiler_runtime.h"]
