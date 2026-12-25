@@ -26,7 +26,7 @@ Where excluded projects are present as nested, vendored, mirrored or generated t
 | Repository | PR | Reaper source added | Scope |
 |---|---:|---|---|
 | Kaskad | [#520](https://github.com/Ivan-VHS/Kaskad/pull/520) | `reaper/right_zero_words.rpr`, `reaper/k3_radix_arithmetic.rpr` | Word projection and exact K3 radix arithmetic |
-| SAM | [#232](https://github.com/Ivan-VHS/SAM/pull/232) | `policy/reaper_mergegate.rpr` | Pure PR merge-eligibility decision |
+| SAM | [#232](https://github.com/Ivan-VHS/SAM/pull/232) | `policy/reaper_mergegate.rpr`, `policy/linear_resource_owner.rpr` | PR merge eligibility and linear-resource borrow policy |
 | Kungen | [#227](https://github.com/Ivan-VHS/Kungen/pull/227) | `training/practice_journal_policy.rpr`, `training/catalog_validation_policy.rpr` | Practice session and catalogue semantic validation |
 | DAK | [#924](https://github.com/Ivan-VHS/DAK/pull/924) | `DAK/gaming/reaper_transition_policy.rpr`, `DAK/install_plan_policy.rpr` | Gaming lifecycle and non-destructive install preflight |
 | Potreby | [#27](https://github.com/Ivan-VHS/Potreby/pull/27) | `reaper/combat_simulation_v1.rpr`, `reaper/tools/validate_project_data.rpr`, `reaper/tools/validate_asset_manifests.rpr`, `reaper/tools/install_release_policy.rpr` | Combat core plus pure project/asset/installer policies |
