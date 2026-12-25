@@ -125,6 +125,7 @@ class ImageForge:
         self.output_dir = Path(output_dir).expanduser().resolve()
         self.device, self.low_vram = device, low_vram
         self._pipelines: dict[tuple[str, str], tuple[Any, Any]] = {}
+        self._default_schedulers: dict[tuple[str, str], tuple[Any, Any]] = {}
         self._models: dict[str, ModelSpec] = {}
         self.refresh_models()
 
@@ -196,11 +197,16 @@ class ImageForge:
         except Exception as exc:
             raise ImageForgeError(f"Could not load local model {spec.model_id}: {exc}") from exc
         self._pipelines[key] = (pipeline, torch)
+        self._default_schedulers[key] = (pipeline.scheduler.__class__, pipeline.scheduler.config)
         return pipeline, torch, device
 
     @staticmethod
-    def _apply_scheduler(pipeline: Any, name: str, diffusers: Any) -> None:
+    def _apply_scheduler(pipeline: Any, name: str, diffusers: Any,
+                         default_scheduler: tuple[Any, Any] | None = None) -> None:
         if name == "default":
+            if default_scheduler is not None:
+                scheduler_type, config = default_scheduler
+                pipeline.scheduler = scheduler_type.from_config(config)
             return
         class_name = {"dpmpp": "DPMSolverMultistepScheduler", "euler": "EulerDiscreteScheduler",
                       "ddim": "DDIMScheduler", "unipc": "UniPCMultistepScheduler"}[name]
@@ -251,7 +257,10 @@ class ImageForge:
             raise ImageForgeError(f"Model {spec.model_id} does not declare support for {request.task}")
         pipeline, torch, device = self._load_pipeline(spec, request.task)
         _, diffusers = self._dependencies()
-        self._apply_scheduler(pipeline, request.scheduler, diffusers)
+        self._apply_scheduler(
+            pipeline, request.scheduler, diffusers,
+            self._default_schedulers.get((spec.model_id, request.task)),
+        )
         seed = request.seed if request.seed >= 0 else int.from_bytes(os.urandom(4), "big")
         generator = torch.Generator(device=device if device == "cuda" else "cpu").manual_seed(seed)
         kwargs: dict[str, Any] = {
@@ -319,6 +328,9 @@ class ImageForge:
             "negative_prompt": request.negative_prompt, "seed": seed, "width": width, "height": height,
             "steps": request.steps, "num_images": request.num_images, "guidance_scale": request.guidance_scale,
             "scheduler": request.scheduler, "device": device, "elapsed_seconds": round(elapsed, 3),
+            "strength": request.strength, "controlnet_scale": request.controlnet_scale,
+            "lora": request.lora, "source_image": request.image,
+            "mask_image": request.mask, "control_image": request.control_image,
         }
         metadata_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
         return ImageResult(generation_id, image_paths[0], tuple(image_paths), str(metadata_path),
