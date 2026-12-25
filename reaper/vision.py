@@ -10,6 +10,7 @@ import argparse
 import json
 import math
 import random
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Sequence
@@ -182,11 +183,24 @@ def _concat_rows(parts: Sequence[Tensor]) -> Tensor:
     return out
 
 
-def _softmax_rows(logits: Tensor) -> Tensor:
+def _softmax_rows(
+    logits: Tensor,
+    row_masks: Sequence[Sequence[bool]] | None = None,
+) -> Tensor:
+    if row_masks is not None:
+        if len(row_masks) != logits.shape[0] or any(len(mask) != logits.shape[1] for mask in row_masks):
+            raise ValueError("softmax mask must match the logits matrix")
+        if any(not any(mask) for mask in row_masks):
+            raise ValueError("every softmax row must retain at least one unmasked position")
     probabilities: list[list[float]] = []
-    for row in logits.data:
-        maximum = max(row)
-        exponents = [math.exp(value - maximum) for value in row]
+    for row_index, row in enumerate(logits.data):
+        mask = row_masks[row_index] if row_masks is not None else [True] * len(row)
+        valid = [value for value, allowed in zip(row, mask) if allowed]
+        maximum = max(valid)
+        exponents = [
+            math.exp(value - maximum) if allowed else 0.0
+            for value, allowed in zip(row, mask)
+        ]
         denominator = sum(exponents)
         if not math.isfinite(denominator) or denominator <= 0:
             raise ValueError("softmax row has a non-finite normalizer")
@@ -600,6 +614,123 @@ def sinusoidal_time_embedding(timesteps: Sequence[int], width: int) -> Tensor:
     if not rows:
         raise ValueError("at least one timestep is required")
     return Tensor(rows)
+
+
+class CaptionTokenizer:
+    """Deterministic word-level tokenizer for locally paired image captions."""
+
+    RESERVED = ("<pad>", "<unk>", "<bos>", "<eos>")
+
+    def __init__(self, vocabulary: Sequence[str], max_tokens: int = 64) -> None:
+        words = list(vocabulary)
+        if len(words) < len(self.RESERVED) or tuple(words[:4]) != self.RESERVED:
+            raise ValueError("caption vocabulary must start with PAD/UNK/BOS/EOS tokens")
+        if len(set(words)) != len(words) or max_tokens < 4 or max_tokens > MAX_ATTENTION_TOKENS:
+            raise ValueError("caption vocabulary or max token count is invalid")
+        self.vocabulary = tuple(words)
+        self.lookup = {word: index for index, word in enumerate(words)}
+        self.max_tokens = max_tokens
+
+    @staticmethod
+    def tokenize(caption: str) -> list[str]:
+        if not isinstance(caption, str) or len(caption) > 4096:
+            raise ValueError("each caption must be text of at most 4096 characters")
+        return re.findall(r"[\w']+", caption.casefold(), flags=re.UNICODE)
+
+    @classmethod
+    def fit(
+        cls,
+        captions: Sequence[str],
+        max_vocab: int = 4096,
+        max_tokens: int = 64,
+    ) -> CaptionTokenizer:
+        if not captions or max_vocab < len(cls.RESERVED) or max_vocab > 32768:
+            raise ValueError("caption corpus or vocabulary size is outside bounds")
+        frequencies: dict[str, int] = {}
+        for caption in captions:
+            for token in cls.tokenize(caption):
+                frequencies[token] = frequencies.get(token, 0) + 1
+        ordered = sorted(frequencies.items(), key=lambda item: (-item[1], item[0]))
+        vocabulary = list(cls.RESERVED)
+        vocabulary.extend(
+            token for token, _count in ordered
+            if token not in cls.RESERVED
+        )
+        return cls(vocabulary[:max_vocab], max_tokens)
+
+    def encode_batch(self, captions: Sequence[str]) -> tuple[list[list[int]], list[list[bool]]]:
+        if not captions:
+            raise ValueError("at least one caption is required")
+        token_rows: list[list[int]] = []
+        masks: list[list[bool]] = []
+        for caption in captions:
+            words = self.tokenize(caption)
+            body = [self.lookup.get(word, 1) for word in words[:self.max_tokens - 2]]
+            sequence = [2] + body + [3]
+            valid = len(sequence)
+            sequence.extend([0] * (self.max_tokens - valid))
+            token_rows.append(sequence)
+            masks.append([True] * valid + [False] * (self.max_tokens - valid))
+        return token_rows, masks
+
+
+class TextConditioner(Model):
+    """Trainable token and position embeddings for locally captioned image datasets."""
+
+    name = "Reaper Caption Embeddings"
+    model_id = "reaper-caption-embeddings-v1"
+
+    def __init__(
+        self,
+        vocabulary_size: int,
+        embedding_width: int,
+        max_tokens: int = 64,
+        seed: int = 601,
+    ) -> None:
+        if vocabulary_size < 4 or vocabulary_size > 32768:
+            raise ValueError("caption vocabulary size must be in 4..32768")
+        if embedding_width < 4 or max_tokens < 4 or max_tokens > MAX_ATTENTION_TOKENS:
+            raise ValueError("caption embedding width or token budget is invalid")
+        rng = random.Random(seed)
+        self.vocabulary_size = vocabulary_size
+        self.embedding_width = embedding_width
+        self.max_tokens = max_tokens
+        self.embedding = Tensor([
+            [rng.uniform(-0.04, 0.04) for _ in range(embedding_width)]
+            for _ in range(vocabulary_size)
+        ], True)
+        self.position = Tensor([
+            [rng.uniform(-0.02, 0.02) for _ in range(embedding_width)]
+            for _ in range(max_tokens)
+        ], True)
+        self.norm = LayerNorm(embedding_width)
+
+    def __call__(self, token_ids: Sequence[Sequence[int]]) -> Tensor:
+        if not token_ids:
+            raise ValueError("caption token batch is empty")
+        sequence_length = len(token_ids[0])
+        if not 1 <= sequence_length <= self.max_tokens:
+            raise ValueError("caption sequence length exceeds the model token budget")
+        if any(len(row) != sequence_length for row in token_ids):
+            raise ValueError("caption token rows must have equal length")
+        flat_ids: list[int] = []
+        position_ids: list[int] = []
+        for row in token_ids:
+            for position, token in enumerate(row):
+                if not isinstance(token, int) or isinstance(token, bool) or not 0 <= token < self.vocabulary_size:
+                    raise ValueError("caption token id is outside the learned vocabulary")
+                flat_ids.append(token)
+                position_ids.append(position)
+        word_vectors = self.embedding.rows(flat_ids)
+        position_vectors = self.position.rows(position_ids)
+        return self.norm(word_vectors + position_vectors)
+
+    def named_parameters(self) -> dict[str, Tensor]:
+        return {
+            "embedding": self.embedding,
+            "position": self.position,
+            **self.norm.named_parameters("norm"),
+        }
 
 
 class MultiHeadAttention:
