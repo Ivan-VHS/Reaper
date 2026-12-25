@@ -2,6 +2,23 @@
 # Reaper owns the semantic view; product APIs remain in their own repositories.
 import "../dom/web/frontend.rpr" as web
 
+craft valid_action_handler(value) {
+    when kind(value) != "text" or size(value) == 0 { yield false }
+    make first := value[0]
+    when not (first == "_" or (first >= "A" and first <= "Z") or (first >= "a" and first <= "z")) {
+        yield false
+    }
+    vary index := 1
+    loop while index < size(value) {
+        make character := value[index]
+        when not (character == "_" or (character >= "A" and character <= "Z") or (character >= "a" and character <= "z") or (character >= "0" and character <= "9")) {
+            yield false
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
 export craft build_control_center(product_id, product_name, product_tagline, product_summary, actions) {
     when kind(product_id) != "text" or size(trim(product_id)) == 0 { yield [false, [], "invalid-product-id"] }
     when kind(product_name) != "text" or size(trim(product_name)) == 0 { yield [false, [], "invalid-product-name"] }
@@ -56,7 +73,7 @@ export craft build_control_center(product_id, product_name, product_tagline, pro
         when kind(action[0]) != "text" or size(trim(action[0])) == 0 or kind(action[1]) != "text" or size(trim(action[1])) == 0 or kind(action[2]) != "text" or size(trim(action[2])) == 0 or kind(action[3]) != "text" or size(trim(action[3])) == 0 {
             yield [false, [], "action-descriptor-field"]
         }
-        when not web["valid_handler_symbol"](action[2]) {
+        when not valid_action_handler(action[2]) {
             yield [false, [], "action-handler-symbol"]
         }
         when contains(action_ids, action[0]) {
