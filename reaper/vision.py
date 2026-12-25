@@ -1361,6 +1361,39 @@ def load_image_directory(
     return Tensor(rows)
 
 
+def load_captioned_image_directory(
+    directory: str | Path,
+    image_shape: ImageShape,
+    max_images: int = MAX_DATASET_IMAGES,
+) -> tuple[Tensor, list[str]]:
+    """Load images with adjacent same-stem UTF-8 .txt caption sidecars."""
+    root = Path(directory).expanduser().resolve()
+    if not root.is_dir():
+        raise ValueError(f"image dataset directory does not exist: {root}")
+    if max_images < 1 or max_images > MAX_DATASET_IMAGES:
+        raise ValueError(f"max_images must be in 1..{MAX_DATASET_IMAGES}")
+    allowed = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
+    files = [
+        path for path in sorted(root.rglob("*"))
+        if path.is_file() and not path.is_symlink() and path.suffix.casefold() in allowed
+    ][:max_images]
+    if not files:
+        raise ValueError(f"no supported images were found under {root}")
+    captions: list[str] = []
+    for image_path in files:
+        caption_path = image_path.with_suffix(".txt")
+        if caption_path.is_symlink() or not caption_path.is_file():
+            raise ValueError(f"caption sidecar is required for image: {image_path.name}")
+        caption = caption_path.read_text(encoding="utf-8").strip()
+        if not caption or len(caption) > 4096:
+            raise ValueError(f"caption must contain 1..4096 characters: {caption_path.name}")
+        captions.append(caption)
+    images = load_image_directory(root, image_shape, max_images)
+    if images.shape[0] != len(captions):
+        raise RuntimeError("caption/image ordering changed while loading the dataset")
+    return images, captions
+
+
 def encode_dataset_latents(
     vae: ReaperConvVAE,
     images: Tensor,
