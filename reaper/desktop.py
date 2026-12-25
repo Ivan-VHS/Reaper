@@ -132,45 +132,49 @@ class ReaperStudio(tk.Tk):
         foreground, secondary, muted = p.get("fg", "#17243A"), p.get("secondary", "#35445D"), p.get("muted", "#64748B")
         border, border_strong, accent = p.get("border", "#D9E2EF"), p.get("border_strong", "#B9C8DC"), p.get("brand", "#175FE8")
         on_accent, selection, selection_text = p.get("on_brand", "#FFFFFF"), p.get("selection", "#E6EFFF"), p.get("selection_fg", foreground)
-        style.configure(".", font=("Segoe UI", 10), background=background, foreground=foreground)
+        fonts = getattr(self, "_studio_fonts", {})
+        ui_font = fonts.get("ui", "TkDefaultFont")
+        heading_font = fonts.get("heading", ui_font)
+        mono_font = fonts.get("mono", "TkFixedFont")
+        style.configure(".", font=(ui_font, 10), background=background, foreground=foreground)
         for name, color in (("Studio.Header.TFrame", surface), ("Studio.Command.TFrame", elevated),
                             ("Studio.Pane.TFrame", surface), ("Studio.PaneHeader.TFrame", surface),
                             ("Studio.EditorHeader.TFrame", elevated), ("Studio.Status.TFrame", elevated)):
             style.configure(name, background=color)
-        style.configure("Studio.PaneTitle.TLabel", background=surface, foreground=foreground, font=("Segoe UI Semibold", 10), padding=(0, 2))
-        style.configure("Studio.Brand.TLabel", background=surface, foreground=foreground, font=("Segoe UI Semibold", 17))
-        style.configure("Studio.Subtitle.TLabel", background=surface, foreground=muted, font=("Segoe UI", 9))
-        style.configure("Studio.Meta.TLabel", background=surface, foreground=muted, font=("Segoe UI", 9))
-        style.configure("Studio.Status.TLabel", background=elevated, foreground=secondary, font=("Segoe UI", 9))
-        style.configure("Studio.FileTab.TLabel", background=surface, foreground=foreground, font=("Segoe UI Semibold", 10), padding=(12, 7))
-        style.configure("Studio.Badge.TLabel", background=selection, foreground=selection_text, font=("Segoe UI Semibold", 8), padding=(7, 3))
-        style.configure("Studio.Nav.TButton", background=surface, foreground=secondary, borderwidth=0, relief="flat", padding=(12, 10), font=("Segoe UI Semibold", 9))
+        style.configure("Studio.PaneTitle.TLabel", background=surface, foreground=foreground, font=(heading_font, 10), padding=(0, 2))
+        style.configure("Studio.Brand.TLabel", background=surface, foreground=foreground, font=(heading_font, 17))
+        style.configure("Studio.Subtitle.TLabel", background=surface, foreground=muted, font=(ui_font, 9))
+        style.configure("Studio.Meta.TLabel", background=surface, foreground=muted, font=(ui_font, 9))
+        style.configure("Studio.Status.TLabel", background=elevated, foreground=secondary, font=(ui_font, 9))
+        style.configure("Studio.FileTab.TLabel", background=surface, foreground=foreground, font=(heading_font, 10), padding=(12, 7))
+        style.configure("Studio.Badge.TLabel", background=selection, foreground=selection_text, font=(heading_font, 8), padding=(7, 3))
+        style.configure("Studio.Nav.TButton", background=surface, foreground=secondary, borderwidth=0, relief="flat", padding=(12, 10), font=(heading_font, 9))
         style.map("Studio.Nav.TButton", background=[("pressed", selection), ("active", elevated)], foreground=[("active", accent), ("pressed", accent)])
-        style.configure("Studio.NavActive.TButton", background=selection, foreground=accent, borderwidth=0, relief="flat", padding=(12, 10), font=("Segoe UI Semibold", 9, "bold"))
-        style.configure("Studio.Toolbar.TButton", background=elevated, foreground=foreground, bordercolor=border, lightcolor=elevated, darkcolor=border, borderwidth=1, relief="flat", padding=(11, 8), font=("Segoe UI Semibold", 9), focusthickness=2, focuscolor=accent)
+        style.configure("Studio.NavActive.TButton", background=selection, foreground=accent, borderwidth=0, relief="flat", padding=(12, 10), font=(heading_font, 9, "bold"))
+        style.configure("Studio.Toolbar.TButton", background=elevated, foreground=foreground, bordercolor=border, lightcolor=elevated, darkcolor=border, borderwidth=1, relief="flat", padding=(11, 8), font=(heading_font, 9), focusthickness=2, focuscolor=accent)
         style.map("Studio.Toolbar.TButton", background=[("disabled", elevated), ("pressed", selection), ("active", surface)], foreground=[("disabled", muted), ("active", foreground)], bordercolor=[("focus", accent), ("active", border_strong)])
-        style.configure("Studio.Primary.TButton", background=accent, foreground=on_accent, bordercolor=accent, lightcolor=accent, darkcolor=accent, borderwidth=1, relief="flat", padding=(12, 8), font=("Segoe UI Semibold", 9), focusthickness=2, focuscolor=accent)
+        style.configure("Studio.Primary.TButton", background=accent, foreground=on_accent, bordercolor=accent, lightcolor=accent, darkcolor=accent, borderwidth=1, relief="flat", padding=(12, 8), font=(heading_font, 9), focusthickness=2, focuscolor=accent)
         style.map("Studio.Primary.TButton", background=[("disabled", elevated), ("pressed", accent), ("active", p.get("brand_hover", accent))], foreground=[("disabled", muted), ("!disabled", on_accent)])
-        style.configure("Studio.Rail.TButton", background=surface, foreground=secondary, borderwidth=0, relief="flat", padding=(5, 10), font=("Segoe UI", 8))
+        style.configure("Studio.Rail.TButton", background=surface, foreground=secondary, borderwidth=0, relief="flat", padding=(5, 10), font=(ui_font, 8))
         style.map("Studio.Rail.TButton", background=[("pressed", selection), ("active", elevated)], foreground=[("active", accent), ("pressed", accent)])
-        style.configure("Treeview", background=surface, fieldbackground=surface, foreground=foreground, bordercolor=border, relief="flat", rowheight=31, font=("Segoe UI", 9))
+        style.configure("Treeview", background=surface, fieldbackground=surface, foreground=foreground, bordercolor=border, relief="flat", rowheight=31, font=(ui_font, 9))
         style.map("Treeview", background=[("selected", selection)], foreground=[("selected", selection_text)])
-        style.configure("Treeview.Heading", background=elevated, foreground=secondary, bordercolor=border, relief="flat", padding=(9, 7), font=("Segoe UI Semibold", 8))
+        style.configure("Treeview.Heading", background=elevated, foreground=secondary, bordercolor=border, relief="flat", padding=(9, 7), font=(heading_font, 8))
         style.map("Treeview.Heading", background=[("active", selection)], foreground=[("active", foreground)])
         style.configure("TNotebook", background=surface, borderwidth=0, tabmargins=(0, 3, 0, 0))
-        style.configure("TNotebook.Tab", background=elevated, foreground=secondary, padding=(12, 8), font=("Segoe UI Semibold", 9))
+        style.configure("TNotebook.Tab", background=elevated, foreground=secondary, padding=(12, 8), font=(heading_font, 9))
         style.map("TNotebook.Tab", background=[("selected", surface), ("active", selection)], foreground=[("selected", accent), ("active", foreground)])
         style.configure("TEntry", fieldbackground=surface, foreground=foreground, insertcolor=foreground, bordercolor=border, padding=(9, 7))
         style.map("TEntry", bordercolor=[("focus", accent)], fieldbackground=[("focus", surface)])
         style.configure("TCombobox", fieldbackground=surface, background=elevated, foreground=foreground, arrowcolor=accent, bordercolor=border, padding=(8, 6))
         style.map("TCombobox", fieldbackground=[("readonly", surface), ("focus", surface)], foreground=[("readonly", foreground)], bordercolor=[("focus", accent)])
         style.configure("TLabelFrame", background=surface, foreground=foreground, bordercolor=border, padding=(10, 9))
-        style.configure("TLabelFrame.Label", background=surface, foreground=secondary, font=("Segoe UI Semibold", 9))
+        style.configure("TLabelFrame.Label", background=surface, foreground=secondary, font=(heading_font, 9))
         style.configure("Horizontal.TProgressbar", background=accent, troughcolor=elevated, bordercolor=border, thickness=6)
         style.configure("TSeparator", background=border)
         # Legacy popup windows still share the native Studio style registry.
-        style.configure("PaneTitle.TLabel", background=surface, foreground=foreground, font=("Segoe UI Semibold", 10), padding=(0, 4))
-        style.configure("Muted.TLabel", background=surface, foreground=muted, font=("Segoe UI", 9))
+        style.configure("PaneTitle.TLabel", background=surface, foreground=foreground, font=(heading_font, 10), padding=(0, 4))
+        style.configure("Muted.TLabel", background=surface, foreground=muted, font=(ui_font, 9))
         style.configure("Toolbar.TButton", background=elevated, foreground=foreground, bordercolor=border, padding=(11, 8), focusthickness=2, focuscolor=accent)
         style.configure("Primary.TButton", background=accent, foreground=on_accent, bordercolor=accent, padding=(12, 8), focusthickness=2, focuscolor=accent)
         style.map("Primary.TButton", background=[("disabled", elevated), ("pressed", accent), ("active", p.get("brand_hover", accent))], foreground=[("disabled", muted), ("!disabled", on_accent)])
@@ -852,7 +856,7 @@ class ReaperStudio(tk.Tk):
         }
         for token, color in syntax.items():
             self.editor.tag_configure(token, foreground=color)
-        self.editor.tag_configure("comment", foreground=syntax["comment"], font=("Cascadia Code", 10, "italic"))
+        self.editor.tag_configure("comment", foreground=syntax["comment"], font=(mono_font, 10, "italic"))
         self.editor.tag_configure("reference", background=selection, foreground=selection_fg)
         if hasattr(self, "output"):
             self.output.configure(background=editor_bg, foreground=editor_fg, insertbackground=focus)
@@ -934,22 +938,22 @@ class ReaperStudio(tk.Tk):
                 self._completion_list = tk.Listbox(
                     self._completion_frame, height=8, width=31, activestyle="none",
                     exportselection=False, relief="flat", borderwidth=0,
-                    font=("Cascadia Code", 9), highlightthickness=0)
+                    font=(mono_font, 9), highlightthickness=0)
                 self._completion_list.pack(side="left", fill="both", expand=True, padx=4, pady=4)
                 detail = tk.Frame(self._completion_frame, background=self._studio_palette["elevated"], width=175)
                 detail.pack(side="left", fill="y", padx=(0, 4), pady=4)
                 detail.pack_propagate(False)
                 tk.Label(detail, text="RPR COMPLETION", anchor="w",
                          background=self._studio_palette["elevated"], foreground=self._studio_palette["muted"],
-                         font=("Segoe UI", 8, "bold")).pack(fill="x", padx=9, pady=(9, 5))
+                         font=(ui_font, 8, "bold")).pack(fill="x", padx=9, pady=(9, 5))
                 self._completion_name = tk.StringVar(value="Select a symbol")
                 tk.Label(detail, textvariable=self._completion_name, anchor="w",
                          background=self._studio_palette["elevated"], foreground=self._studio_palette["fg"],
-                         font=("Cascadia Code", 10, "bold"), wraplength=150, justify="left").pack(fill="x", padx=9, pady=4)
+                         font=(mono_font, 10, "bold"), wraplength=150, justify="left").pack(fill="x", padx=9, pady=4)
                 self._completion_kind = tk.StringVar(value="Language vocabulary")
                 tk.Label(detail, textvariable=self._completion_kind, anchor="w",
                          background=self._studio_palette["elevated"], foreground=self._studio_palette["muted"],
-                         font=("Segoe UI", 8)).pack(fill="x", padx=9, pady=(2, 9))
+                         font=(ui_font, 8)).pack(fill="x", padx=9, pady=(2, 9))
                 self._completion_list.bind("<<ListboxSelect>>", self._completion_selection_changed)
                 self._completion_list.bind("<Double-Button-1>", lambda _event: self._accept_completion())
                 self._completion_list.bind("<Return>", lambda _event: self._accept_completion())
@@ -1703,7 +1707,7 @@ class ReaperStudio(tk.Tk):
                 line = int(index.split(".")[0])
                 fill = active_color if line in self.breakpoints else line_number_color
                 self.line_numbers.create_text(43, info[1], anchor="ne", text=str(line),
-                                              fill=fill, font=("Cascadia Code", 9))
+                                              fill=fill, font=(mono_font, 9))
                 index = self.editor.index(f"{index}+1line")
                 if self.editor.compare(index, ">", "end-1c"):
                     break
