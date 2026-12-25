@@ -199,3 +199,152 @@ export craft reaper_sequence_aggregate(values) {
         "maximum": maximum
     }
 }
+
+
+export make REAPER_ARITHMETIC_MAX_EXPAND_ITEMS := 1000000
+
+export craft reaper_arithmetic_abs(value) {
+    when value < 0 { yield 0 - value }
+    yield value
+}
+
+export craft reaper_arithmetic_checked(value, label) {
+    assert(reaper_arithmetic_number_valid(value),
+        "RPR-ARITH-E016: " ++ label ++ " must be a finite real number")
+    yield value
+}
+
+export craft reaper_arithmetic_multiply(left, right) {
+    make a := reaper_arithmetic_checked(left, "left operand")
+    make b := reaper_arithmetic_checked(right, "right operand")
+    yield reaper_arithmetic_checked(a * b, "multiplication result")
+}
+
+export craft reaper_arithmetic_compute(left, right, operation) {
+    make a := reaper_arithmetic_checked(left, "left operand")
+    make b := reaper_arithmetic_checked(right, "right operand")
+    assert(kind(operation) == "text",
+        "RPR-ARITH-E017: operation must be text")
+    assert(contains(["add", "subtract", "multiply", "divide", "power"], operation),
+        "RPR-ARITH-E018: unsupported arithmetic operation")
+    when operation == "divide" {
+        assert(b != 0, "RPR-ARITH-E019: division by zero")
+    }
+
+    vary result := 0
+    when operation == "add" { change result := a + b }
+    when operation == "subtract" { change result := a - b }
+    when operation == "multiply" { change result := a * b }
+    when operation == "divide" { change result := a / b }
+    when operation == "power" { change result := a ** b }
+    yield reaper_arithmetic_checked(result, "arithmetic result")
+}
+
+export craft reaper_arithmetic_scale(values, factor) {
+    assert(reaper_arithmetic_sequence_valid(values),
+        "RPR-ARITH-E005: scale values must be a list")
+    make multiplier := reaper_arithmetic_checked(factor, "scale factor")
+    vary result := []
+    each value in values {
+        make item := reaper_arithmetic_checked(value, "scale item")
+        change result := push(
+            result,
+            reaper_arithmetic_checked(item * multiplier, "scaled item")
+        )
+    }
+    yield result
+}
+
+export craft reaper_arithmetic_amplify(value, factor) {
+    yield reaper_arithmetic_multiply(value, factor)
+}
+
+export craft reaper_arithmetic_expand(values, repetitions) {
+    assert(reaper_arithmetic_sequence_valid(values),
+        "RPR-ARITH-E005: expand values must be a list")
+    assert(kind(repetitions) == "number" and is_finite(repetitions) and
+           repetitions % 1 == 0 and repetitions >= 0,
+        "RPR-ARITH-E020: repetitions must be a non-negative whole number")
+    when size(values) == 0 or repetitions == 0 { yield [] }
+    assert(repetitions <= quotient(REAPER_ARITHMETIC_MAX_EXPAND_ITEMS, size(values)),
+        "RPR-ARITH-E021: expanded sequence exceeds the Reaper resource limit")
+    vary result := []
+    vary repetition := 0
+    loop while repetition < repetitions {
+        each value in values {
+            change result := push(result, value)
+        }
+        change repetition := repetition + 1
+    }
+    yield result
+}
+
+export craft reaper_arithmetic_exponentiate(base, exponent) {
+    make a := reaper_arithmetic_checked(base, "base")
+    make b := reaper_arithmetic_checked(exponent, "exponent")
+    make result := a ** b
+    yield reaper_arithmetic_checked(result, "power result")
+}
+
+export craft reaper_arithmetic_convolve(signal, kernel) {
+    assert(reaper_arithmetic_sequence_valid(signal) and
+           reaper_arithmetic_sequence_valid(kernel),
+        "RPR-ARITH-E022: signal and kernel must be lists")
+    assert(size(signal) > 0 and size(kernel) > 0,
+        "RPR-ARITH-E023: convolution requires two non-empty sequences")
+    assert(size(signal) + size(kernel) - 1 <= REAPER_ARITHMETIC_MAX_EXPAND_ITEMS,
+        "RPR-ARITH-E024: convolution result exceeds the Reaper resource limit")
+
+    vary values := []
+    each value in signal {
+        change values := push(
+            values,
+            reaper_arithmetic_checked(value, "signal item")
+        )
+    }
+    vary weights := []
+    each value in kernel {
+        change weights := push(
+            weights,
+            reaper_arithmetic_checked(value, "kernel item")
+        )
+    }
+
+    make output_size := size(values) + size(weights) - 1
+    vary result := []
+    vary output_index := 0
+    loop while output_index < output_size {
+        vary lower := output_index - size(weights) + 1
+        when lower < 0 { change lower := 0 }
+        vary upper := output_index
+        when upper > size(values) - 1 {
+            change upper := size(values) - 1
+        }
+
+        vary total := 0
+        vary correction := 0
+        vary input_index := lower
+        loop while input_index <= upper {
+            make weight_index := output_index - input_index
+            make term := reaper_arithmetic_checked(
+                values[input_index] * weights[weight_index],
+                "convolution term"
+            )
+            make next_total := total + term
+            when reaper_arithmetic_abs(total) >= reaper_arithmetic_abs(term) {
+                change correction := correction + ((total - next_total) + term)
+            } otherwise {
+                change correction := correction + ((term - next_total) + total)
+            }
+            change total := next_total
+            change input_index := input_index + 1
+        }
+        make compensated_total := total + correction
+        change result := push(
+            result,
+            reaper_arithmetic_checked(compensated_total, "convolution output")
+        )
+        change output_index := output_index + 1
+    }
+    yield result
+}
