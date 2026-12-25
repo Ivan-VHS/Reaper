@@ -32,7 +32,7 @@ Where excluded projects are present as nested, vendored, mirrored or generated t
 | Potreby | [#27](https://github.com/Ivan-VHS/Potreby/pull/27) | `reaper/combat_simulation_v1.rpr`, `reaper/tools/validate_project_data.rpr`, `reaper/tools/validate_asset_manifests.rpr`, `reaper/tools/install_release_policy.rpr`, `reaper/presentation_contracts.rpr` | Combat, project/asset/installer policies, C# presentation contracts |
 | Reaper | [#1212](https://github.com/Ivan-VHS/Reaper/pull/1212) | `migration/pure_algorithms/arithmetic_sequences.rpr` | Pure arithmetic and sequence operations |
 
-Each PR is a draft and includes Reaper-level source fixtures plus a migration receipt. A dedicated `.github/workflows/reaper-migration-fixtures.yml` workflow was added in each branch to install the public Reaper Python reference runtime, run `--check`, execute the fixtures and assert their PASS markers. No old source file was deleted, renamed or replaced in this wave.
+Each PR is a draft and includes Reaper-level source fixtures plus a migration receipt. A dedicated `.github/workflows/reaper-migration-fixtures.yml` workflow was added in each branch to install the public Reaper Python reference runtime, run `--check`, execute the fixtures and assert their PASS markers. The Reaper repository workflow runs two arithmetic fixture files, including the remaining compute/scale/amplify/expand/exponentiate/convolution functions. No old source file was deleted, renamed or replaced in this wave.
 
 ## Source inventory
 
