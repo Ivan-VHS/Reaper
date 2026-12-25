@@ -6,6 +6,7 @@ assert(combat["POTREBY_2027_CELL_COUNT"] == 8, "the round has exactly eight cell
 assert(combat["POTREBY_2027_HZ"] == 60, "the runtime is locked to 60 Hz")
 assert(combat["ring_left"](0) == 7, "cell zero wraps to seven on the left")
 assert(combat["ring_right"](7) == 0, "cell seven wraps to zero on the right")
+assert(combat["xorshift32"](305419896) == 2274908837, "xorshift32 must match the native 32-bit sequence")
 assert(combat["detect_neighbor_combo"](punch_plan, 0) == "COMBO_CRUSH_RIFT", "wraparound combo resolves")
 assert(combat["detect_neighbor_combo"]([2,1,0,2,2,2,2,2], 1) == "COMBO_SWEEP_SHIFT", "Sweep Shift resolves")
 assert(combat["detect_neighbor_combo"]([2,2,1,2,2,2,2,2], 1) == "COMBO_IRON_COUNTER", "Iron Counter resolves")
