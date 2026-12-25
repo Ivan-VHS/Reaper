@@ -41,7 +41,7 @@ export craft softgpu_vram_report_valid(report) {
          not softgpu_policy_integer(report[3], 0, SOFTGPU_VRAM_LOGICAL_BYTES) or
          not softgpu_policy_integer(report[4], SOFTGPU_VRAM_PAGE_BYTES,
                                     SOFTGPU_VRAM_LOGICAL_BYTES) or
-         report[5] != report[3] or
+         report[5] != report[3] or report[3] > report[2] or
          report[6] != 0 or report[7] != 0 or
          report[8] != SOFTGPU_VRAM_PAGE_BYTES or
          report[9] != "pageable_system_memory" or
