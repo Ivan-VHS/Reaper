@@ -566,7 +566,7 @@ def apply_studio_surface(root: tk.Misc, theme: str | None = None) -> dict[str, s
     style.map("Toolbar.TButton", background=[("pressed", selected_bg), ("active", surface)], foreground=[("active", fg)])
     style.configure("TEntry", fieldbackground=surface, foreground=fg, insertcolor=focus, bordercolor=border_strong, padding=(9, 7))
     style.map("TEntry", fieldbackground=[("focus", surface)], bordercolor=[("focus", focus)])
-    style.configure("TCombobox", fieldbackground=surface, background=raised, foreground=fg, bordercolor=border, arrowcolor=accent, padding=(8, 6))
+    style.configure("TCombobox", fieldbackground=surface, background=raised, foreground=fg, bordercolor=border, arrowcolor=accent, bordercolor=border_strong, padding=(8, 6))
     style.map("TCombobox", fieldbackground=[("readonly", surface), ("focus", surface)], foreground=[("readonly", fg)], bordercolor=[("focus", focus)])
     style.configure("TNotebook", background=surface, borderwidth=0, tabmargins=(0, 3, 0, 0))
     style.configure("TNotebook.Tab", background=raised, foreground=secondary, padding=(12, 8), font=(heading_font, 9))
