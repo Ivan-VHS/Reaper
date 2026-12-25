@@ -93,6 +93,30 @@ def generate(output_dir: Path) -> dict[str, object]:
       throw new Error("Reaper render plan schema/application identity does not match the manifest");
     }
 
+    let nativeApplicationPlan = null;
+    const nativeWasm = manifest.native_application && manifest.native_application.wasm;
+    if (nativeWasm !== undefined) {
+      if (!nativeWasm || typeof nativeWasm.path !== "string" ||
+          nativeWasm.path.length === 0 || nativeWasm.path.startsWith("/") ||
+          nativeWasm.path.includes("\\\\") || nativeWasm.path.split("/").includes("..") ||
+          typeof nativeWasm.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(nativeWasm.sha256) ||
+          nativeWasm.abi !== "reaper.web.native-ui-plan/1") {
+        throw new Error("Reaper native application WASM metadata is invalid");
+      }
+      const wasmUrl = new URL(nativeWasm.path, global.document.baseURI);
+      if (wasmUrl.origin !== global.location.origin) {
+        throw new Error("Reaper application WASM must be served from the application origin");
+      }
+      const nativeRuntime = await global.ReaperWeb.loadWasm(
+        wasmUrl.href, {}, nativeWasm.sha256
+      );
+      if (!nativeRuntime.applicationPlan) {
+        throw new Error("Reaper application WASM did not expose a validated UI plan");
+      }
+      nativeApplicationPlan = nativeRuntime.applicationPlan;
+      global.ReaperWasmRuntime = nativeRuntime;
+    }
+
     const dispatch = event => {
       const adapter = global.ReaperEventHost;
       if (adapter && typeof adapter.dispatch === "function") {
@@ -105,7 +129,7 @@ def generate(output_dir: Path) -> dict[str, object]:
     const application = global.ReaperWeb.mount(root, plan, { dispatch });
     global.ReaperApp = application;
     global.dispatchEvent(new global.CustomEvent("reaper:ready", {
-      detail: { applicationId: plan[1], schema: plan[0] }
+      detail: { applicationId: plan[1], schema: plan[0], nativeApplicationPlan }
     }));
   }
 
