@@ -514,6 +514,146 @@ static void test_damage_queue_overflow_falls_back_to_full(void) {
     reaper_ui_scene_destroy(scene);
 }
 
+
+typedef struct {
+    RenderCounts counts;
+    size_t clears;
+    size_t clips;
+    size_t pops;
+    size_t draw_calls;
+    ReaperUiRect cleared[4];
+} PartialCounts;
+
+static int partial_clear(void *context, const ReaperUiRect *region) {
+    PartialCounts *counts = (PartialCounts *)context;
+    assert(region->width > 0.0 && region->height > 0.0);
+    assert(counts->clears < 4u);
+    counts->cleared[counts->clears++] = *region;
+    return 0;
+}
+
+static int partial_push_clip(void *context, const ReaperUiRect *region) {
+    PartialCounts *counts = (PartialCounts *)context;
+    assert(region->width > 0.0 && region->height > 0.0);
+    ++counts->clips;
+    return 0;
+}
+
+static int partial_pop_clip(void *context) {
+    PartialCounts *counts = (PartialCounts *)context;
+    ++counts->pops;
+    return 0;
+}
+
+static int partial_draw_rect(void *context, const ReaperUiRect *bounds, const ReaperUiStyle *style) {
+    PartialCounts *counts = (PartialCounts *)context;
+    assert(bounds->width > 0.0 && bounds->height > 0.0);
+    (void)style;
+    ++counts->draw_calls;
+    return 0;
+}
+
+static int partial_begin(void *context, double width, double height) {
+    PartialCounts *counts = (PartialCounts *)context;
+    assert(width == 200.0 && height == 100.0);
+    ++counts->counts.begins;
+    return 0;
+}
+
+static int partial_end(void *context) {
+    PartialCounts *counts = (PartialCounts *)context;
+    ++counts->counts.ends;
+    return 0;
+}
+
+static void test_partial_renderer_consumes_only_dirty_regions(void) {
+    ReaperUiScene *scene = NULL;
+    ReaperUiNodeDesc first;
+    ReaperUiNodeDesc second;
+    uint32_t first_id = 0u;
+    uint32_t second_id = 0u;
+    ReaperUiPartialRenderer partial;
+    PartialCounts counts;
+    int full = 1;
+
+    memset(&counts, 0, sizeof counts);
+    memset(&partial, 0, sizeof partial);
+    assert(reaper_ui_scene_create(200.0, 100.0, 8u, &scene) == REAPER_UI_OK);
+    first = node_description("first", REAPER_UI_NODE_RECT, REAPER_UI_LAYOUT_ABSOLUTE);
+    first.x = 10.0; first.y = 10.0; first.width = 20.0; first.height = 20.0;
+    first.style.fill = (ReaperUiColor){255u, 0u, 0u, 255u};
+    assert(reaper_ui_scene_add_node(scene, &first, &first_id) == REAPER_UI_OK);
+    second = node_description("second", REAPER_UI_NODE_RECT, REAPER_UI_LAYOUT_ABSOLUTE);
+    second.x = 150.0; second.y = 60.0; second.width = 20.0; second.height = 20.0;
+    second.style.fill = (ReaperUiColor){0u, 255u, 0u, 255u};
+    assert(reaper_ui_scene_add_node(scene, &second, &second_id) == REAPER_UI_OK);
+    assert(first_id != second_id);
+    assert(reaper_ui_scene_layout(scene, 200.0, 100.0) == REAPER_UI_OK);
+    assert(reaper_ui_scene_damage_clear(scene) == REAPER_UI_OK);
+    assert(reaper_ui_scene_set_enabled(scene, first_id, 0) == REAPER_UI_OK);
+    assert(reaper_ui_scene_damage_count(scene) == 1u);
+
+    partial.abi_version = REAPER_UI_PARTIAL_RENDERER_ABI_V1;
+    partial.renderer.abi_version = REAPER_UI_RUNTIME_ABI_V1;
+    partial.renderer.context = &counts;
+    partial.renderer.begin = partial_begin;
+    partial.renderer.draw_rect = partial_draw_rect;
+    partial.renderer.end = partial_end;
+    partial.clear_region = partial_clear;
+    partial.push_clip = partial_push_clip;
+    partial.pop_clip = partial_pop_clip;
+    assert(reaper_ui_scene_render_partial(scene, &partial) == REAPER_UI_OK);
+    assert(counts.clears == 1u && counts.clips == 1u && counts.pops == 1u);
+    assert(counts.draw_calls == 1u);
+    assert(counts.counts.begins == 1u && counts.counts.ends == 1u);
+    assert(counts.cleared[0].x == 10.0 && counts.cleared[0].y == 10.0);
+    assert(reaper_ui_scene_damage_count(scene) == 0u);
+    assert(reaper_ui_scene_damage_is_full(scene, &full) == REAPER_UI_OK && full == 0);
+
+    assert(reaper_ui_scene_render_partial(scene, &partial) == REAPER_UI_OK);
+    assert(counts.counts.begins == 1u && counts.counts.ends == 1u);
+    reaper_ui_scene_destroy(scene);
+}
+
+static int partial_draw_failure(void *context, const ReaperUiRect *bounds, const ReaperUiStyle *style) {
+    (void)context; (void)bounds; (void)style;
+    return 1;
+}
+
+static void test_partial_renderer_retains_damage_on_failure(void) {
+    ReaperUiScene *scene = NULL;
+    ReaperUiNodeDesc node;
+    uint32_t node_id = 0u;
+    ReaperUiPartialRenderer partial;
+    PartialCounts counts;
+    int full = 0;
+    memset(&counts, 0, sizeof counts);
+    memset(&partial, 0, sizeof partial);
+    assert(reaper_ui_scene_create(200.0, 100.0, 4u, &scene) == REAPER_UI_OK);
+    node = node_description("dirty", REAPER_UI_NODE_RECT, REAPER_UI_LAYOUT_ABSOLUTE);
+    node.x = 20.0; node.y = 20.0; node.width = 30.0; node.height = 20.0;
+    node.style.fill = (ReaperUiColor){20u, 20u, 20u, 255u};
+    assert(reaper_ui_scene_add_node(scene, &node, &node_id) == REAPER_UI_OK);
+    assert(reaper_ui_scene_layout(scene, 200.0, 100.0) == REAPER_UI_OK);
+    assert(reaper_ui_scene_damage_clear(scene) == REAPER_UI_OK);
+    assert(reaper_ui_scene_set_enabled(scene, node_id, 0) == REAPER_UI_OK);
+
+    partial.abi_version = REAPER_UI_PARTIAL_RENDERER_ABI_V1;
+    partial.renderer.abi_version = REAPER_UI_RUNTIME_ABI_V1;
+    partial.renderer.context = &counts;
+    partial.renderer.begin = partial_begin;
+    partial.renderer.draw_rect = partial_draw_failure;
+    partial.renderer.end = partial_end;
+    partial.clear_region = partial_clear;
+    partial.push_clip = partial_push_clip;
+    partial.pop_clip = partial_pop_clip;
+    assert(reaper_ui_scene_render_partial(scene, &partial) == REAPER_UI_RENDERER_ERROR);
+    assert(reaper_ui_scene_damage_count(scene) == 1u);
+    assert(reaper_ui_scene_damage_is_full(scene, &full) == REAPER_UI_OK && full == 0);
+    assert(counts.pops == 1u && counts.counts.ends == 1u);
+    reaper_ui_scene_destroy(scene);
+}
+
 int main(void) {
     test_scene_layout_render_and_interaction();
     test_validation_and_accessibility_fail_closed();
@@ -522,6 +662,8 @@ int main(void) {
     test_renderer_cleanup_after_failure();
     test_fractional_scale_and_damage_tracking();
     test_damage_queue_overflow_falls_back_to_full();
+    test_partial_renderer_consumes_only_dirty_regions();
+    test_partial_renderer_retains_damage_on_failure();
     puts("Reaper UI runtime v1 tests passed.");
     return 0;
 }
