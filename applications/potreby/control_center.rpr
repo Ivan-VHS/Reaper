@@ -1,0 +1,18 @@
+# Potreby Control Center — Reaper-authored product surface.
+import "../../stdlib/ivhs_control_center.rpr" as shell
+
+make compiled_plan := shell["build_control_center"](
+    "potreby.control-center",
+    "Potreby",
+    "TACTICAL FIGHTING · ARENA AND ROSTER CONTROL",
+    "A presentation and navigation shell for the native Potreby fighting game. Character simulation, combat rules, animation playback and input remain owned by the C++20 game runtime.",
+    [
+        ["arena", "Arcade arena", "open_arcade_arena", "Launch the native fighting arena through the Potreby game host."],
+        ["roster", "Fighter roster", "open_fighter_roster", "Browse fighters and their verified character data."],
+        ["combos", "Combo laboratory", "open_combo_lab", "Inspect combo routes and recognition data supplied by the game runtime."],
+        ["stages", "Stage selection", "open_stage_select", "Browse the available stages and stage metadata."],
+        ["training", "Training mode", "open_training_mode", "Open native training mode and practice tools."]
+    ]
+)
+assert(compiled_plan[0], "Potreby control center compiles from Reaper source")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "Potreby render-plan schema is canonical")
