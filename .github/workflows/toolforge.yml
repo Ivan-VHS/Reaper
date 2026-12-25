@@ -7,6 +7,7 @@ on:
       - "include/reaper/toolforge_*.h"
       - "src/toolforge_*.c"
       - "tests/toolforge_contracts.rpr"
+      - "tests/free_sdk_registry_contracts.rpr"
       - "tests/test_toolforge_*.c"
       - "CMakeLists.txt"
       - ".github/workflows/toolforge.yml"
@@ -84,3 +85,9 @@ jobs:
               print(f"{source_path}: Reaper grammar valid")
 
           PY
+
+      - name: Install Reaper reference runtime
+        run: python -m pip install --no-deps -e .
+
+      - name: Execute free SDK registry conformance
+        run: python -m reaper tests/free_sdk_registry_contracts.rpr
