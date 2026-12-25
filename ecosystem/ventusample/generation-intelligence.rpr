@@ -1,0 +1,99 @@
+# VentuSample local generation-intelligence admission contract.
+# Reaper owns orchestration policy; VentuSample owns synthesis and audio scoring.
+# This contract never dispatches remote inference or real-time callback work.
+
+export make GENERATION_INTELLIGENCE_SCHEMA := "ventusample.generation-intelligence.v1"
+export make GENERATION_INTELLIGENCE_MAX_CANDIDATES := 8
+
+export craft valid_generation_integer(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0
+        and value >= minimum and value <= maximum
+}
+
+export craft valid_generation_intelligence_request(request) {
+    when kind(request) != "list" or size(request) != 10 {
+        yield false
+    }
+    when request[0] != GENERATION_INTELLIGENCE_SCHEMA {
+        yield false
+    }
+    when not valid_generation_integer(request[1], 60, 190) {
+        yield false
+    }
+    when not contains([22050, 44100, 48000, 96000], request[2]) {
+        yield false
+    }
+    when not valid_generation_integer(request[3], 1, 16) {
+        yield false
+    }
+    when not valid_generation_integer(request[4], 1, GENERATION_INTELLIGENCE_MAX_CANDIDATES) {
+        yield false
+    }
+    when not valid_generation_integer(request[5], 0, 4294967295) {
+        yield false
+    }
+    when request[6] != "local_procedural" {
+        yield false
+    }
+    when request[7] != false or request[8] != false or request[9] != false {
+        yield false
+    }
+    yield true
+}
+
+export craft generation_intelligence_plan(request) {
+    when not valid_generation_intelligence_request(request) {
+        yield ["REJECT", "invalid_or_unsafe_generation_request"]
+    }
+    yield [
+        "ADMIT_OFFLINE",
+        "validate_source_and_parameters",
+        "render_bounded_candidates",
+        "measure_signal_and_cadence",
+        "rank_with_deterministic_tiebreak",
+        "return_recommendation_for_review",
+        "explicit_user_export_only"
+    ]
+}
+
+make valid_request := [
+    GENERATION_INTELLIGENCE_SCHEMA,
+    93,
+    48000,
+    4,
+    4,
+    2500,
+    "local_procedural",
+    false,
+    false,
+    false
+]
+make admitted := generation_intelligence_plan(valid_request)
+
+assert(valid_generation_intelligence_request(valid_request), "bounded local request must be valid")
+assert(admitted[0] == "ADMIT_OFFLINE", "valid requests must remain local and offline")
+assert(admitted[1] == "validate_source_and_parameters", "source validation is the first stage")
+assert(admitted[6] == "explicit_user_export_only", "the optimizer cannot publish by itself")
+
+assert(not valid_generation_intelligence_request([
+    GENERATION_INTELLIGENCE_SCHEMA, 93, 48000, 4, 9, 2500,
+    "local_procedural", false, false, false
+]), "candidate count above the hard limit must be rejected")
+assert(not valid_generation_intelligence_request([
+    GENERATION_INTELLIGENCE_SCHEMA, 93, 48000, 4, 4, 2500,
+    "remote_model", false, false, false
+]), "remote inference must be rejected")
+assert(not valid_generation_intelligence_request([
+    GENERATION_INTELLIGENCE_SCHEMA, 93, 48000, 4, 4, 2500,
+    "local_procedural", true, false, false
+]), "network access must be rejected")
+assert(not valid_generation_intelligence_request([
+    GENERATION_INTELLIGENCE_SCHEMA, 93, 48000, 4, 4, 2500,
+    "local_procedural", false, true, false
+]), "credit-consuming providers must be rejected")
+assert(not valid_generation_intelligence_request([
+    GENERATION_INTELLIGENCE_SCHEMA, 93, 48000, 4, 4, 2500,
+    "local_procedural", false, false, true
+]), "real-time callback execution must be rejected")
+
+emit "VENTUSAMPLE_GENERATION_INTELLIGENCE:PASS"
