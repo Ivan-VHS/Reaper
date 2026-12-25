@@ -28,8 +28,8 @@ jobs:
     name: Node ${{ matrix.node }} / ${{ matrix.os }}
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
-        max-parallel: 2
         os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
         node: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["22", "24"]' || '["22"]') }}
     runs-on: ${{ matrix.os }}
