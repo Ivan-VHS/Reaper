@@ -183,24 +183,6 @@ export craft creative_ventusample_processing_record_valid(record_kind, record) {
     yield false
 }
 
-export craft creative_ventusample_adapter_present(adapters) {
-    when not creative_adapter_registry_valid(adapters) { yield false }
-    each adapter in adapters {
-        when adapter[1] == "ventusample-offline" and
-             adapter[2] == "audio" and
-             adapter[3] == "reaper.peer.ventusample.v2" and
-             adapter[7] == "delegated" and
-             contains(adapter[4], "offline_audio") and
-             contains(adapter[4], "creative_session") and
-             contains(adapter[4], "pack_manifest") and
-             contains(adapter[5], "offline_audio_request") and
-             contains(adapter[5], "offline_audio_route") {
-            yield true
-        }
-    }
-    yield false
-}
-
 export craft creative_game_audio_cue_valid(cue, max_entities, max_assets) {
     yield game_audio["game_audio_cue_valid"](cue, max_entities, max_assets)
 }
@@ -316,6 +298,24 @@ export craft creative_adapter_registry_valid(adapters) {
         change ids := push(ids, adapter[1])
     }
     yield true
+}
+
+export craft creative_ventusample_adapter_present(adapters) {
+    when not creative_adapter_registry_valid(adapters) { yield false }
+    each adapter in adapters {
+        when adapter[1] == "ventusample-offline" and
+             adapter[2] == "audio" and
+             adapter[3] == "reaper.peer.ventusample.v2" and
+             adapter[7] == "delegated" and
+             contains(adapter[4], "offline_audio") and
+             contains(adapter[4], "creative_session") and
+             contains(adapter[4], "pack_manifest") and
+             contains(adapter[5], "offline_audio_request") and
+             contains(adapter[5], "offline_audio_route") {
+            yield true
+        }
+    }
+    yield false
 }
 
 # Evidence tuple: [schema, positive, negative, fuzz, differential,
