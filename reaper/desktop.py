@@ -37,7 +37,7 @@ from reaper.ui_ux_builder import UIUXBuilderWindow
 from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
 from reaper.studio_2027_ui import apply_studio_2027_theme
 
-APP_TITLE = "Reaper Studio · Ivan-VHS"
+APP_TITLE = "Reaper Studio 2027 · Ivan-VHS"
 EDITOR_FONT_MIN = 10
 EDITOR_FONT_MAX = 22
 
@@ -1034,7 +1034,6 @@ class ReaperStudio(tk.Tk):
                 root_iid, "end", text="…",
                 values=("AST preview capped at 360 nodes.",),
             )
-        self._refresh_runtime_badges()
 
     def toggle_architecture_inspector(self) -> None:
         """Collapse/reopen the inspector without discarding the selected document."""
