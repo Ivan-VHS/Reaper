@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from .hardware import GIB, inspect_hardware, recommend_setup
+from .hardware import GIB, inspect_hardware
 
 
 MODEL_CATALOG: dict[str, dict[str, Any]] = {
@@ -58,7 +58,6 @@ class ModelInstallError(RuntimeError):
 
 def _validate_resources(models_dir: Path, model_ids: tuple[str, ...]) -> None:
     report = inspect_hardware(models_dir)
-    recommendation = recommend_setup(report)
     if not report.torch_available:
         raise ModelInstallError(
             "PyTorch is missing. Install the wheel matching your OS/GPU from "
@@ -69,6 +68,11 @@ def _validate_resources(models_dir: Path, model_ids: tuple[str, ...]) -> None:
             raise ModelInstallError(
                 "The selected SDXL models need at least 8 GiB GPU memory and 24 GiB system RAM as a practical minimum. "
                 "The installer stopped before downloading any weights."
+            )
+        if report.vram_free_bytes is not None and report.vram_free_bytes < 5 * GIB:
+            raise ModelInstallError(
+                "Less than 5 GiB GPU memory is currently free. Close GPU-heavy applications and rerun the install "
+                "preflight; no weights were downloaded."
             )
     elif report.accelerator == "Apple MPS":
         if report.ram_bytes < 32 * GIB:
@@ -137,9 +141,9 @@ def install_models(
             )
 
         info = api.model_info(definition["repo_id"])
-        revision = str(info.sha)
-        if not revision:
+        if not getattr(info, "sha", None):
             raise ModelInstallError(f"Hugging Face did not return an immutable revision for {definition['repo_id']}")
+        revision = str(info.sha)
 
         staging = Path(tempfile.mkdtemp(prefix=f".{model_id}.install-", dir=root))
         backup = root / f".{model_id}.backup"
