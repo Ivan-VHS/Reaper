@@ -1,0 +1,41 @@
+# VentuSample Studio — Crate / Chop / Print semantic workstation view.
+# Run: python -m reaper ui/2027/ventusample_view.rpr
+import "frameworks/ivhs_ui_2027.rpr" as ui
+
+make heading := ui["text"]("ventu.heading", "Ventu heading", 24, 18, 900, 36, "VENTUSAMPLE STUDIO", "primary", "bold")
+make subtitle := ui["text"]("ventu.subtitle", "Ventu subtitle", 24, 58, 1200, 24, "Crate / Chop / Print · deterministic sample generation and offline audio work", "secondary", "regular")
+
+make s1 := ui["menu_item"]("ventu.library.collection1", "Soul fragments", 12, 18, 236, 40, "ventusample.library.soul", true, "")
+make s2 := ui["menu_item"]("ventu.library.collection2", "Drum breaks", 12, 66, 236, 40, "ventusample.library.breaks", false, "")
+make s3 := ui["menu_item"]("ventu.library.collection3", "Textures", 12, 114, 236, 40, "ventusample.library.textures", false, "")
+make s4 := ui["menu_item"]("ventu.library.collection4", "Generated packs", 12, 162, 236, 40, "ventusample.library.packs", false, "")
+make browser_title := ui["text"]("ventu.library.title", "Sample browser title", 18, 238, 230, 22, "SOURCE LIBRARY", "secondary", "bold")
+make browser := ui["panel"]("ventu.browser", "Sample library", 24, 100, 260, 680, "elevated", [s1[1], s2[1], s3[1], s4[1], browser_title[1]])
+
+make arrange_title := ui["text"]("ventu.arrangement.title", "Arrangement title", 18, 18, 640, 28, "ARRANGEMENT · 8 BARS", "primary", "bold")
+make track1 := ui["text"]("ventu.track.drums", "Drums lane", 18, 70, 760, 22, "DRUMS · kick / snare / hats", "primary", "semibold")
+make track1bar := ui["progress"]("ventu.track.drums.level", "Drum lane activity", 18, 100, 760, 14, 7, 10)
+make track2 := ui["text"]("ventu.track.chops", "Chops lane", 18, 144, 760, 22, "CHOPS · source slices / pitch", "primary", "semibold")
+make track2bar := ui["progress"]("ventu.track.chops.level", "Chop lane activity", 18, 174, 760, 14, 6, 10)
+make track3 := ui["text"]("ventu.track.bass", "Bass lane", 18, 218, 760, 22, "BASS · low-end arrangement", "primary", "semibold")
+make track3bar := ui["progress"]("ventu.track.bass.level", "Bass lane activity", 18, 248, 760, 14, 5, 10)
+make arrangement := ui["panel"]("ventu.arrangement", "Sample arrangement", 304, 100, 850, 330, "surface", [arrange_title[1], track1[1], track1bar[1], track2[1], track2bar[1], track3[1], track3bar[1]])
+
+make mix_title := ui["text"]("ventu.mixer.title", "Mixer title", 18, 18, 520, 28, "MIXER / BUS ROUTING", "primary", "bold")
+make mix1 := ui["text"]("ventu.mixer.drums", "Drum channel", 18, 68, 600, 22, "DRUMS · −3.0 dB · BUS A", "primary", "mono")
+make mix2 := ui["text"]("ventu.mixer.chops", "Chop channel", 18, 110, 600, 22, "CHOPS · −6.0 dB · BUS B", "primary", "mono")
+make mix3 := ui["text"]("ventu.mixer.master", "Master channel", 18, 152, 600, 22, "MASTER · −1.0 dB · TRUE-PEAK PATH", "secondary", "mono")
+make mixer := ui["panel"]("ventu.mixer", "Mixer buses", 304, 450, 850, 330, "surface", [mix_title[1], mix1[1], mix2[1], mix3[1]])
+
+make inspect_title := ui["text"]("ventu.inspect.title", "Chop inspector title", 18, 18, 340, 28, "CHOP INSPECTOR", "primary", "bold")
+make inspect1 := ui["text"]("ventu.inspect.slice", "Selected slice", 18, 66, 340, 22, "Slice · 03 / 08", "primary", "semibold")
+make inspect2 := ui["text"]("ventu.inspect.offset", "Slice offset", 18, 102, 340, 22, "Start · 00:04.320", "secondary", "mono")
+make inspect3 := ui["text"]("ventu.inspect.pitch", "Pitch setting", 18, 138, 340, 22, "Pitch · −2 semitones", "secondary", "mono")
+make inspect4 := ui["badge"]("ventu.inspect.engine", "OFFLINE RENDERER REQUIRED", 18, 194, 320, 24, "info")
+make inspector := ui["panel"]("ventu.inspector", "Sample inspector", 1174, 100, 402, 680, "elevated", [inspect_title[1], inspect1[1], inspect2[1], inspect3[1], inspect4[1]])
+
+make packet := ui["shell"]("ventusample", "VentuSample Studio", "icon.ventusample", "theme:ventusample.crate-chop-print.2027", [heading[1], subtitle[1], browser[1], arrangement[1], mixer[1], inspector[1]])
+assert(packet[0] == "OK", "VentuSample scene packet must validate")
+assert(packet[1][3] == "not_rendered", "VentuSample must not claim native rendering")
+assert(packet[1][2][5][2] * 9 == packet[1][2][5][3] * 16, "VentuSample scene must be 16:9")
+emit "VENTUSAMPLE_UI_2027_RPR_PACKET_READY"
