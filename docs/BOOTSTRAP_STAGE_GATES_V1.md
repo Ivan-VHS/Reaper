@@ -31,6 +31,34 @@ The expected digest must come from a separately reviewed seed manifest. Hashing 
 
 The repository's separate ELF64 linker is an existing lower-level component; it is not yet connected to the Reaper-authored `compiler.rpr` source-module pipeline.
 
+## Optional CMake evidence gates
+
+When actual independently generated outputs exist, configure and run the exact-byte comparison target:
+
+```sh
+cmake -S . -B build/stage-parity \
+  -DREAPER_BOOTSTRAP_STAGE2_C17=/absolute/path/to/stage2/compiler.c \
+  -DREAPER_BOOTSTRAP_STAGE3_C17=/absolute/path/to/stage3/compiler.c
+cmake --build build/stage-parity --target reaper-verify-stage2-stage3-parity
+```
+
+When a seed executable is available and its expected digest has been pinned independently:
+
+```sh
+cmake -S . -B build/seed-check \
+  -DREAPER_BOOTSTRAP_SEED=/absolute/path/to/reaper-seed \
+  -DREAPER_BOOTSTRAP_SEED_SHA256=lowercase-64-character-sha256
+cmake --build build/seed-check --target reaper-verify-bootstrap-seed
+```
+
+These targets are intentionally conditional. They do not manufacture stage outputs or hashes, and no seed is available in the current branch.
+ 
+## Current self-hosting blockers
+
+The native vertical slice is not yet sufficient to compile `selfhost/compiler.rpr` itself. A source inventory of that file on this branch finds **15 nested `craft` declarations**. Several are local helpers over mutable compiler state (instruction lists, bindings, CFG blocks, slots and loop/defer scopes). The currently implemented C17 function ABI supports only statically resolved functions with `i64` parameters and `i64` results; it does not yet model nested-function closure environments or aggregate captures. These declarations therefore remain a concrete Stage1/Stage2 blocker.
+
+Other unresolved gates include cross-file import resolution in the selfhost compiler, complete collection ABI (the present C array is fixed-capacity/by-value), runtime semantics for every bootstrap construct, and independent execution of the compiler-authored corpus. A green Stage0 reference-host test is not equivalent to a Stage2 test.
+
 ## Current Python-free path
 
 The native CMake build compiles and tests `reaper-bootstrap-evidence` without Python. The existing `native-python-absent.yml` route still exercises the native C expression compiler. It does not run `selfhost/compiler.rpr` as a native compiler. Stage0 Reaper corpus execution still uses the Python reference host until a standalone Reaper seed is available.

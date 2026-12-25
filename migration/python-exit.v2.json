@@ -90,7 +90,12 @@
       "status": "STAGE0_CORPUS_ONLY",
       "source": "selfhost/compiler_stage_corpus.rpr",
       "current_host": "Python reference interpreter",
-      "verified_on_stage2": false
+      "verified_on_stage2": false,
+      "blockers": [
+        "No standalone Stage2 compiler executable is available yet.",
+        "selfhost/compiler.rpr has 15 nested craft declarations; the current C17 function ABI lacks closure environments and aggregate captures.",
+        "Cross-module source imports are not yet compiled and linked by compiler.rpr."
+      ]
     },
     "seed": {
       "status": "MISSING",
@@ -103,7 +108,8 @@
       "status": "PLAN_VALIDATION_ONLY",
       "plan": "selfhost/module_link_plan.rpr",
       "object_emission": "NOT_CONNECTED",
-      "cross_module_relocations": "NOT_IMPLEMENTED"
+      "cross_module_relocations": "NOT_IMPLEMENTED",
+      "next_required_step": "Extend compiler.rpr to emit deterministic separately linkable C17 translation units or verified relocatable objects, mangle module symbols, and test a two-module provider/consumer executable end-to-end."
     },
     "python_tooling_migration": {
       "status": "PARTIAL",
@@ -112,7 +118,8 @@
         "CMake Python test registrations guarded by Python3_Interpreter_FOUND"
       ],
       "remaining": "The 88 workflow paths found by the actions/setup-python search, Python CLI/reference host, Studio, LSP/DAP, packaging and web build generators still need owner-by-owner migration; this search is not an exhaustive Python-command scan.",
-      "known_ci_setup_python_workflows": 88
+      "known_ci_setup_python_workflows": 88,
+      "native_python_absent_workflow": "Still validates the separate native reaper-c frontend; it does not execute selfhost/compiler.rpr without Python."
     },
     "python_file_inventory": {
       "schema": "ivan-vhs.reaper-python-dependency-inventory.v1",
