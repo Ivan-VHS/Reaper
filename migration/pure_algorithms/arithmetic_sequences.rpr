@@ -174,10 +174,10 @@ export craft reaper_integer_factorization(value) {
 export craft reaper_sequence_aggregate(values) {
     assert(reaper_arithmetic_sequence_valid(values) and size(values) > 0,
         "RPR-ARITH-E014: aggregate expects a non-empty list")
-    make total := 0
-    make multiplied := 1
-    make minimum := values[0]
-    make maximum := values[0]
+    vary total := 0
+    vary multiplied := 1
+    vary minimum := values[0]
+    vary maximum := values[0]
 
     each value in values {
         assert(reaper_arithmetic_number_valid(value),
