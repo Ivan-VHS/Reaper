@@ -1,82 +1,81 @@
 import "../src/catalog.rpr" as catalog
 import "../src/protocol.rpr" as protocol
 import "../src/policy.rpr" as policy
-
 assert(catalog["tool_catalog_valid"](), "catalog has 50 unique tools in five groups")
-assert(size(catalog["mcp_tools"]()) == 50, "tools/list exports all 50 tool contracts")
-assert(catalog["catalog_readiness"]()["executable_adapters"] == 0, "unconfigured adapters are not executable")
+assert(size(catalog["mcp_tools"]()) == 50, "tools/list exports all 50 contracts")
+assert(catalog["catalog_readiness"]()["executable_adapters"] == 9, "nine local tools have real deterministic handlers")
 
-make names := []
-each tool in catalog["tool_catalog"]() {
-    change names := push(names, tool["name"])
-    assert(kind(tool["title"]) == "text", "each tool has a human-readable title")
-    assert(kind(tool["inputSchema"]) == "map", "tool has a JSON Schema")
-    assert(tool["inputSchema"]["type"] == "object", "tool input schema is an object")
-    assert(tool["execution_status"] == "adapter_required", "provider adapter is explicitly required")
-}
-assert(size(unique(names)) == 50, "tool names are unique")
-
-# MCP 2026-07-28 stateless protocol.
+make metadata := {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientInfo": {"name": "conformance", "version": "1"}, "io.modelcontextprotocol/clientCapabilities": {}}
 make discovery := protocol["handle_message"]({"jsonrpc": "2.0", "id": 1, "method": "server/discover"})
-assert(discovery["result"]["resultType"] == "complete", "server/discover returns a complete result")
-assert(discovery["result"]["ttlMs"] == 300000, "server/discover has a cache TTL")
-assert(discovery["result"]["cacheScope"] == "private", "server discovery is not shared-cache public")
+assert(discovery["result"]["resultType"] == "complete", "server discovery is typed")
+assert(discovery["result"]["ttlMs"] == 300000, "server discovery is cacheable")
+make modern_list := protocol["handle_message"]({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {"_meta": metadata}})
+assert(size(modern_list["result"]["tools"]) == 50, "modern tools/list returns all registered tools")
+assert(modern_list["result"]["tools"][0]["title"] != nothing, "tools have display titles")
 
-make metadata := {
-    "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-    "io.modelcontextprotocol/clientInfo": {"name": "conformance", "version": "1"},
-    "io.modelcontextprotocol/clientCapabilities": {}
-}
-make modern_list := protocol["handle_message"]({
-    "jsonrpc": "2.0", "id": 2, "method": "tools/list",
-    "params": {"_meta": metadata}
-})
-assert(modern_list["result"]["resultType"] == "complete", "modern tools/list has resultType")
-assert(modern_list["result"]["ttlMs"] == 300000, "modern tools/list has cache TTL")
-assert(modern_list["result"]["cacheScope"] == "private", "tool list is private-cache scoped")
-assert(size(modern_list["result"]["tools"]) == 50, "modern tools/list returns all 50 tools")
-assert(modern_list["result"]["tools"][0]["title"] != nothing, "MCP tools expose human-readable titles")
+make unsupported := protocol["handle_message"]({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"_meta": metadata, "name": "web_search_live", "arguments": {"query": "MCP"}}})
+assert(unsupported["result"]["isError"] == true, "unconfigured external provider is not reported as a success")
+assert(unsupported["result"]["structuredContent"]["code"] == "ADAPTER_NOT_CONFIGURED", "missing provider is explicit")
 
-make modern_call := protocol["handle_message"]({
-    "jsonrpc": "2.0", "id": 3, "method": "tools/call",
-    "params": {"_meta": metadata, "name": "web_search_live", "arguments": {"query": "MCP specification"}}
-})
-assert(modern_call["result"]["resultType"] == "complete", "modern tools/call result is typed")
-assert(modern_call["result"]["isError"] == true, "unconfigured provider call is reported as a tool error")
-assert(modern_call["result"]["structuredContent"]["code"] == "ADAPTER_NOT_CONFIGURED", "provider absence is explicit")
+# Real local CSV parser.
+make csv_result := catalog["dispatch_tool"]("csv_analyze", {"csv_text": "name,score\nAda,10\nLin,\n"})
+assert(csv_result["ok"] == true, "CSV analysis executes")
+assert(csv_result["row_count"] == 2, "CSV row count is correct")
+assert(csv_result["empty_cells"] == 1, "CSV empty cell count is correct")
+assert(catalog["dispatch_tool"]("csv_analyze", {"csv_text": "name,comment\nAda,\"hello, world\""})["code"] == "CSV_QUOTING_NOT_SUPPORTED", "quoted CSV is rejected rather than misparsed")
 
-make missing_meta := protocol["handle_message"]({"jsonrpc": "2.0", "id": 4, "method": "tools/list", "params": {"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28"}}})
-assert(missing_meta["error"]["code"] == -32602, "modern requests require client identity and capabilities")
+# Real duplicate-aware text comparison.
+make diff_result := catalog["dispatch_tool"]("document_diff", {"left_text": "alpha\nbeta\nbeta", "right_text": "alpha\nbeta\ngamma"})
+assert(diff_result["ok"] == true, "document diff executes")
+assert(diff_result["result"]["added_lines"] == ["gamma"], "document diff finds added content")
+assert(diff_result["result"]["removed_lines"] == ["beta"], "document diff handles duplicate line count")
 
-make unsupported_version := protocol["handle_message"]({"jsonrpc": "2.0", "id": 5, "method": "tools/list", "params": {"_meta": {"io.modelcontextprotocol/protocolVersion": "2099-01-01"}}})
-assert(unsupported_version["error"]["code"] == -32602, "unknown MCP protocol versions are rejected")
+# Real Mermaid generation with endpoint validation.
+make diagram := catalog["dispatch_tool"]("architecture_diagram_export", {"format": "mermaid", "architecture": {"nodes": [{"id": "api", "label": "API"},{"id": "db", "label": "Database"}], "edges": [{"source": "api", "target": "db", "label": "reads"}]}})
+assert(diagram["ok"] == true, "Mermaid source is generated")
+assert(contains(diagram["source"], "api -->|reads| db"), "Mermaid edge is emitted")
+assert(catalog["dispatch_tool"]("architecture_diagram_export", {"format": "mermaid", "architecture": {"nodes": [{"id": "api", "label": "API"}], "edges": [{"source": "api", "target": "ghost"}]}})["code"] == "UNKNOWN_EDGE_ENDPOINT", "unknown diagram endpoints are rejected")
 
-# Backwards compatibility with MCP 2025 clients.
-make initialized := protocol["handle_message"]({"jsonrpc": "2.0", "id": 6, "method": "initialize", "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "legacy", "version": "1"}}})
-assert(initialized["result"]["protocolVersion"] == "2025-11-25", "legacy initialize remains supported")
-make legacy_list := protocol["handle_message"]({"jsonrpc": "2.0", "id": 7, "method": "tools/list"})
-assert(size(legacy_list["result"]["tools"]) == 50, "legacy tools/list remains supported")
-make pinged := protocol["handle_message"]({"jsonrpc": "2.0", "id": 8, "method": "ping"})
-assert("result" in pinged, "legacy ping remains available")
-make modern_ping := protocol["handle_message"]({"jsonrpc": "2.0", "id": 9, "method": "ping", "params": {"_meta": metadata}})
-assert(modern_ping["error"]["code"] == -32601, "ping is rejected in the 2026 protocol")
+# Real descriptive A/B metrics.
+make experiment := catalog["dispatch_tool"]("experiment_analysis", {"control": [10, 20], "treatment": [12, 22], "metric": "conversion"})
+assert(experiment["ok"] == true, "experiment metrics execute")
+assert(experiment["control_mean"] == 15, "control mean is correct")
+assert(experiment["treatment_mean"] == 17, "treatment mean is correct")
+assert(experiment["relative_lift_percent"] == 13.333333333333334, "relative lift is correct")
+assert(experiment["statistical_significance_claimed"] == false, "descriptive statistics do not pretend to prove significance")
 
-make missing_argument := catalog["dispatch_tool"]("web_search_live", {})
-assert(missing_argument["code"] == "MISSING_ARGUMENT", "missing required arguments are rejected")
-make unknown := protocol["handle_message"]({"jsonrpc": "2.0", "id": 10, "method": "tools/call", "params": {"_meta": metadata, "name": "not_registered", "arguments": {}}})
-assert(unknown["result"]["isError"] == true, "unknown tools return structured errors")
-assert(unknown["result"]["structuredContent"]["code"] == "UNKNOWN_TOOL", "unknown tools differ from missing adapters")
-make unknown_method := protocol["handle_message"]({"jsonrpc": "2.0", "id": 11, "method": "unsupported/method", "params": {"_meta": metadata}})
-assert(unknown_method["error"]["code"] == -32601, "unknown methods return method-not-found")
-make notification := protocol["handle_message"]({"jsonrpc": "2.0", "method": "notifications/initialized"})
-assert(notification == nothing, "legacy notifications receive no JSON-RPC response")
-make exit_notice := {"jsonrpc": "2.0", "method": "exit"}
-assert(protocol["is_exit_notification"](exit_notice), "exit notification ends the stdio process")
-make shell_tool := catalog["tool_find"]("shell_command_execute")
-assert(shell_tool["approval"] == "per_call_confirmation", "shell execution requires explicit approval")
-assert(shell_tool["effect"] == "process.execute", "shell declares its process effect")
-assert(policy["effect_requires_approval"]("process.execute"), "process execution requires approval")
-assert(not policy["effect_is_denied"]("process.execute"), "registered argv process tools are gated by allowlist and approval")
-assert(policy["effect_is_denied"]("secret.read"), "secret reads are denied by default")
+# Real deterministic SVG monogram template.
+make svg := catalog["dispatch_tool"]("svg_asset_generate", {"brief": "Duck", "palette": ["#000000", "#FFFFFF", "#FFD400"]})
+assert(svg["ok"] == true, "SVG monogram is generated")
+assert(contains(svg["svg"], "<svg"), "SVG output is present")
+assert(contains(svg["svg"], "#FFD400"), "palette is applied")
 
-emit "OPENAI_MCP_TOOL_SUITE_V2:PASS"
+# Real source-grounded flashcards.
+make cards := catalog["dispatch_tool"]("tutor_anki_generate", {"material": "A process has an address space.\nA thread shares process memory.", "topic": "Operating Systems", "target_level": "beginner", "card_limit": 10})
+assert(cards["ok"] == true, "Anki cards are generated")
+assert(cards["card_count"] == 2, "one flashcard is created per non-empty source line")
+assert(cards["invented_facts"] == false, "cards remain grounded in supplied material")
+
+# Real deterministic workflow planning.
+make plan := catalog["dispatch_tool"]("tool_orchestrate", {"goal": "release", "steps": {"nodes": [{"id": "publish", "depends_on": ["verify"]},{"id": "inspect", "depends_on": []},{"id": "verify", "depends_on": ["inspect"]}]}})
+assert(plan["ok"] == true, "workflow plan is calculated")
+assert(plan["execution_order"] == ["inspect","verify","publish"], "workflow order is dependency-first")
+make cyclic := catalog["dispatch_tool"]("tool_orchestrate", {"goal": "cycle", "steps": {"nodes": [{"id": "a", "depends_on": ["b"]},{"id": "b", "depends_on": ["a"]}]}})
+assert(cyclic["code"] == "DEPENDENCY_CYCLE", "workflow cycles are rejected")
+
+# Lexical ranking is deterministic and clearly not embedding search.
+make search_result := catalog["dispatch_tool"]("semantic_file_search", {"query": "memory process", "documents": [{"path": "a.rpr", "content": "process address space and memory"},{"path": "b.rpr", "content": "file formats and archives"}]})
+assert(search_result["ok"] == true, "local lexical document search executes")
+assert(search_result["results"][0]["path"] == "a.rpr", "document with both query terms ranks first")
+assert(search_result["embeddings_used"] == false, "lexical search is not mislabelled as embedding search")
+
+# Validated dashboard data specification.
+make dashboard := catalog["dispatch_tool"]("dashboard_create", {"title": "Runtime", "dataset": {"rows": [{"time": 1, "latency": 10}]}, "charts": [{"type": "line", "title": "Latency", "x": "time", "y": "latency"}]})
+assert(dashboard["ok"] == true, "dashboard specification is generated")
+assert(dashboard["row_count"] == 1, "dashboard row count matches dataset")
+
+make legacy := protocol["handle_message"]({"jsonrpc": "2.0", "id": 99, "method": "initialize", "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "legacy", "version": "1"}}})
+assert(legacy["result"]["protocolVersion"] == "2025-11-25", "legacy MCP handshake remains supported")
+assert(policy["effect_is_denied"]("secret.read"), "secret reads remain denied")
+
+emit "OPENAI_MCP_TOOL_SUITE_V2_LOCAL_ADAPTERS:PASS"

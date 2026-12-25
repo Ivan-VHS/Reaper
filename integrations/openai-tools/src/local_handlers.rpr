@@ -1,0 +1,377 @@
+# Deterministic Reaper-local MCP handlers.
+# No network, subprocess, credential or implicit filesystem effects are performed here.
+
+export craft local_tool_names() {
+    yield ["csv_analyze", "document_diff", "architecture_diagram_export", "experiment_analysis", "svg_asset_generate", "tutor_anki_generate", "tool_orchestrate", "semantic_file_search", "dashboard_create"]
+}
+
+craft line_occurrences(lines, target) {
+    vary count := 0
+    each line in lines {
+        when line == target { change count := count + 1 }
+    }
+    yield count
+}
+
+craft diff_text(left_text, right_text) {
+    make left_lines := split(left_text, "\n")
+    make right_lines := split(right_text, "\n")
+    vary added := []
+    vary removed := []
+    each line in left_lines {
+        when line_occurrences(left_lines, line) > line_occurrences(right_lines, line) {
+            when not contains(removed, line) { change removed := push(removed, line) }
+        }
+    }
+    each line in right_lines {
+        when line_occurrences(right_lines, line) > line_occurrences(left_lines, line) {
+            when not contains(added, line) { change added := push(added, line) }
+        }
+    }
+    yield {
+        "schema": "reaper.document-diff.v1",
+        "added_lines": added,
+        "removed_lines": removed,
+        "added_count": sum(map(added, line_length)),
+        "removed_count": sum(map(removed, line_length)),
+        "comparison": "duplicate-aware-line-multiset",
+        "source_mutated": false
+    }
+}
+
+craft line_length(value) {
+    yield 1
+}
+
+craft csv_parse_text(csv_text, delimiter) {
+    when kind(csv_text) != "text" or size(csv_text) == 0 {
+        yield {"ok": false, "code": "EMPTY_CSV", "message": "csv_text must be non-empty UTF-8 text."}
+    }
+    when kind(delimiter) != "text" or size(delimiter) != 1 {
+        yield {"ok": false, "code": "INVALID_DELIMITER", "message": "delimiter must be exactly one character."}
+    }
+    when contains(csv_text, "\"") {
+        yield {"ok": false, "code": "CSV_QUOTING_NOT_SUPPORTED", "message": "Quoted CSV fields are rejected in this local parser to avoid silently corrupting field boundaries."}
+    }
+    make lines := split(replace(csv_text, "\r", ""), "\n")
+    when size(lines) == 0 { yield {"ok": false, "code": "EMPTY_CSV", "message": "CSV contains no rows."} }
+    make header := split(lines[0], delimiter)
+    when size(header) == 0 { yield {"ok": false, "code": "MISSING_HEADER", "message": "CSV header is empty."} }
+    vary rows := 0
+    vary empty_cells := 0
+    vary malformed_rows := 0
+    vary line_number := 0
+    each line in lines {
+        when line_number > 0 and size(trim(line)) > 0 {
+            make cells := split(line, delimiter)
+            when size(cells) != size(header) {
+                change malformed_rows := malformed_rows + 1
+            } otherwise {
+                change rows := rows + 1
+                each cell in cells {
+                    when size(trim(cell)) == 0 {
+                        change empty_cells := empty_cells + 1
+                    }
+                }
+            }
+        }
+        change line_number := line_number + 1
+    }
+    yield {
+        "ok": malformed_rows == 0,
+        "schema": "reaper.csv-analysis.v1",
+        "headers": header,
+        "column_count": size(header),
+        "row_count": rows,
+        "empty_cells": empty_cells,
+        "malformed_rows": malformed_rows,
+        "dialect": "unquoted-delimited-text",
+        "message": when_text(malformed_rows == 0, "CSV structure is valid for the supported unquoted dialect.", "One or more rows have a different column count.")
+    }
+}
+
+craft when_text(condition, yes_text, no_text) {
+    when condition { yield yes_text }
+    yield no_text
+}
+
+craft average(values) {
+    yield sum(values) / size(values)
+}
+
+craft numeric_list_valid(values) {
+    when kind(values) != "list" or size(values) == 0 { yield false }
+    each value in values {
+        when kind(value) != "number" or not is_finite(value) { yield false }
+    }
+    yield true
+}
+
+craft mean_difference(control, treatment, metric) {
+    when not numeric_list_valid(control) or not numeric_list_valid(treatment) {
+        yield {"ok": false, "code": "INVALID_SAMPLE", "message": "Both groups must contain at least one finite numeric observation."}
+    }
+    make control_mean := average(control)
+    make treatment_mean := average(treatment)
+    make absolute_delta := treatment_mean - control_mean
+    make relative_lift := nothing
+    when control_mean != 0 {
+        change relative_lift := absolute_delta / control_mean * 100
+    }
+    yield {
+        "ok": true,
+        "schema": "reaper.experiment-summary.v1",
+        "metric": metric,
+        "control_n": size(control),
+        "treatment_n": size(treatment),
+        "control_mean": control_mean,
+        "treatment_mean": treatment_mean,
+        "absolute_difference": absolute_delta,
+        "relative_lift_percent": relative_lift,
+        "inference": "descriptive_only",
+        "statistical_significance_claimed": false
+    }
+}
+
+craft safe_mermaid_id(value) {
+    make cleaned := lower(trim(value))
+    change cleaned := replace(cleaned, " ", "_")
+    change cleaned := replace(cleaned, "-", "_")
+    change cleaned := replace(cleaned, ".", "_")
+    yield cleaned
+}
+
+craft mermaid_diagram(architecture, format) {
+    when format != "mermaid" {
+        yield {"ok": false, "code": "UNSUPPORTED_FORMAT", "message": "Only Mermaid source output is implemented by this local adapter."}
+    }
+    when kind(architecture) != "map" or not ("nodes" in architecture) or not ("edges" in architecture) {
+        yield {"ok": false, "code": "INVALID_ARCHITECTURE", "message": "architecture requires nodes and edges arrays."}
+    }
+    when kind(architecture["nodes"]) != "list" or kind(architecture["edges"]) != "list" {
+        yield {"ok": false, "code": "INVALID_ARCHITECTURE", "message": "nodes and edges must be arrays."}
+    }
+    vary output := "flowchart TD\n"
+    vary node_ids := []
+    each node in architecture["nodes"] {
+        when kind(node) != "map" or not ("id" in node) or not ("label" in node) {
+            yield {"ok": false, "code": "INVALID_NODE", "message": "Each node requires id and label."}
+        }
+        make node_id := safe_mermaid_id(node["id"])
+        when size(node_id) == 0 or contains(node_ids, node_id) {
+            yield {"ok": false, "code": "DUPLICATE_OR_EMPTY_NODE_ID", "message": "Node identifiers must be non-empty and unique after normalization."}
+        }
+        change node_ids := push(node_ids, node_id)
+        change output := output ++ "    " ++ node_id ++ "[\"" ++ replace(replace(replace(node["label"], "&", "&amp;"), "\"", "&quot;"), "\n", " ") ++ "\"]\n"
+    }
+    each edge in architecture["edges"] {
+        when kind(edge) != "map" or not ("source" in edge) or not ("target" in edge) {
+            yield {"ok": false, "code": "INVALID_EDGE", "message": "Each edge requires source and target."}
+        }
+        make source_id := safe_mermaid_id(edge["source"])
+        make target_id := safe_mermaid_id(edge["target"])
+        when not contains(node_ids, source_id) or not contains(node_ids, target_id) {
+            yield {"ok": false, "code": "UNKNOWN_EDGE_ENDPOINT", "message": "Every edge endpoint must refer to a declared node."}
+        }
+        when "label" in edge and size(edge["label"]) > 0 {
+            change output := output ++ "    " ++ source_id ++ " -->|" ++ replace(edge["label"], "|", "/") ++ "| " ++ target_id ++ "\n"
+        } otherwise {
+            change output := output ++ "    " ++ source_id ++ " --> " ++ target_id ++ "\n"
+        }
+    }
+    yield {"ok": true, "format": "mermaid", "source": output, "node_count": size(node_ids), "edge_count": size(architecture["edges"]), "rendered": false}
+}
+
+craft svg_escape(value) {
+    make source := text(value)
+    change source := replace(source, "&", "&amp;")
+    change source := replace(source, "<", "&lt;")
+    change source := replace(source, ">", "&gt;")
+    change source := replace(source, "\"", "&quot;")
+    change source := replace(source, "'", "&apos;")
+    change source := replace(source, "\n", " ")
+    yield source
+}
+
+craft svg_monogram(brief, palette) {
+    when kind(brief) != "text" or size(trim(brief)) == 0 or size(brief) > 80 {
+        yield {"ok": false, "code": "INVALID_BRIEF", "message": "brief must contain 1..80 characters."}
+    }
+    make background := "#111111"
+    make foreground := "#FFFFFF"
+    make accent := "#FFD400"
+    when kind(palette) == "list" {
+        when size(palette) > 0 { change background := palette[0] }
+        when size(palette) > 1 { change foreground := palette[1] }
+        when size(palette) > 2 { change accent := palette[2] }
+    }
+    when not starts_with(background, "#") or not starts_with(foreground, "#") or not starts_with(accent, "#") {
+        yield {"ok": false, "code": "INVALID_PALETTE", "message": "Palette entries must be hex colors beginning with #."}
+    }
+    make mark := upper(trim(brief))
+    when size(mark) > 3 { change mark := split(mark, " ")[0] }
+    when size(mark) > 3 { change mark := mark[0:3] }
+    make svg := "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\" role=\"img\"><rect width=\"128\" height=\"128\" rx=\"24\" fill=\"" ++ background ++ "\"/><circle cx=\"64\" cy=\"54\" r=\"36\" fill=\"" ++ accent ++ "\"/><text x=\"64\" y=\"65\" text-anchor=\"middle\" font-family=\"Arial,sans-serif\" font-size=\"24\" font-weight=\"700\" fill=\"" ++ foreground ++ "\">" ++ svg_escape(mark) ++ "</text><path d=\"M28 102H100\" stroke=\"" ++ accent ++ "\" stroke-width=\"6\" stroke-linecap=\"round\"/></svg>"
+    yield {"ok": true, "format": "image/svg+xml", "svg": svg, "vector": true, "model_generated": false}
+}
+
+craft anki_cards(material, topic, target_level, card_limit) {
+    when kind(material) != "text" or size(trim(material)) == 0 {
+        yield {"ok": false, "code": "EMPTY_MATERIAL", "message": "Study material must be non-empty text."}
+    }
+    make limit := 20
+    when kind(card_limit) == "number" and card_limit > 0 and card_limit <= 100 { change limit := card_limit }
+    make lines := split(replace(material, "\r", ""), "\n")
+    vary cards := []
+    vary index := 0
+    each line in lines {
+        when size(trim(line)) > 0 and size(cards) < limit {
+            change index := index + 1
+            change cards := push(cards, {
+                "front": "Recall the key point about " ++ topic ++ " (" ++ text(index) ++ ").",
+                "back": trim(line),
+                "tags": [topic, target_level],
+                "source_line": index
+            })
+        }
+    }
+    yield {"ok": true, "schema": "reaper.anki-cards.v1", "deck": topic, "cards": cards, "card_count": size(cards), "source_grounded": true, "invented_facts": false}
+}
+
+craft workflow_plan(steps, goal) {
+    when kind(steps) != "map" or not ("nodes" in steps) or kind(steps["nodes"]) != "list" {
+        yield {"ok": false, "code": "INVALID_GRAPH", "message": "steps.nodes must be an array."}
+    }
+    make nodes := steps["nodes"]
+    vary ids := []
+    each node in nodes {
+        when kind(node) != "map" or not ("id" in node) or kind(node["id"]) != "text" or size(trim(node["id"])) == 0 or not ("depends_on" in node) or kind(node["depends_on"]) != "list" {
+            yield {"ok": false, "code": "INVALID_NODE", "message": "Each node requires a non-empty id and a depends_on array."}
+        }
+        when contains(ids, node["id"]) {
+            yield {"ok": false, "code": "DUPLICATE_NODE", "message": "Node IDs must be unique."}
+        }
+        change ids := push(ids, node["id"])
+    }
+    each node in nodes {
+        each dependency in node["depends_on"] {
+            when not contains(ids, dependency) {
+                yield {"ok": false, "code": "UNKNOWN_DEPENDENCY", "node": node["id"], "dependency": dependency}
+            }
+        }
+    }
+    vary completed := []
+    vary rounds := 0
+    while size(completed) < size(nodes) and rounds <= size(nodes) {
+        change rounds := rounds + 1
+        vary added_this_round := false
+        each node in nodes {
+            when not contains(completed, node["id"]) {
+                vary ready := true
+                each dependency in node["depends_on"] {
+                    when not contains(completed, dependency) { change ready := false }
+                }
+                when ready {
+                    change completed := push(completed, node["id"])
+                    change added_this_round := true
+                }
+            }
+        }
+        when not added_this_round {
+            yield {"ok": false, "code": "DEPENDENCY_CYCLE", "message": "The workflow graph contains a cycle.", "partial_order": completed}
+        }
+    }
+    yield {"ok": true, "schema": "reaper.workflow-plan.v1", "goal": goal, "execution_order": completed, "node_count": size(nodes), "dry_run": true, "executed": false, "permissions_granted": false}
+}
+
+craft lexical_search(documents, query, limit) {
+    when kind(documents) != "list" or size(documents) == 0 or kind(query) != "text" or size(trim(query)) == 0 {
+        yield {"ok": false, "code": "INVALID_SEARCH_INPUT", "message": "documents and a non-empty query are required."}
+    }
+    make terms := split(lower(trim(query)), " ")
+    vary ranked := []
+    each document in documents {
+        when kind(document) != "map" or not ("path" in document) or not ("content" in document) {
+            yield {"ok": false, "code": "INVALID_DOCUMENT", "message": "Each document requires path and content."}
+        }
+        make haystack := lower(document["content"])
+        vary score := 0
+        vary matched := []
+        each term in terms {
+            when size(term) > 0 and contains(haystack, term) {
+                change score := score + 1
+                change matched := push(matched, term)
+            }
+        }
+        when score > 0 {
+            change ranked := push(ranked, {"path": document["path"], "score": score, "matched_terms": matched})
+        }
+    }
+    make ordered := sorted(ranked, "score", "desc")
+    make result := take(ordered, limit)
+    yield {"ok": true, "schema": "reaper.lexical-search.v1", "results": result, "result_count": size(result), "ranking": "case-insensitive-token-overlap", "embeddings_used": false}
+}
+
+craft dashboard_spec(dataset, charts, title) {
+    when kind(dataset) != "map" or kind(charts) != "list" or size(charts) == 0 {
+        yield {"ok": false, "code": "INVALID_DASHBOARD", "message": "dataset must be an object and charts must be a non-empty array."}
+    }
+    when not ("rows" in dataset) or kind(dataset["rows"]) != "list" {
+        yield {"ok": false, "code": "INVALID_DATASET", "message": "dataset.rows must be an array."}
+    }
+    each chart in charts {
+        when kind(chart) != "map" or not ("type" in chart) or not ("title" in chart) {
+            yield {"ok": false, "code": "INVALID_CHART", "message": "Each chart requires type and title."}
+        }
+        when chart["type"] != "bar" and chart["type"] != "line" and chart["type"] != "pie" {
+            yield {"ok": false, "code": "UNSUPPORTED_CHART", "message": "Supported chart types are bar, line and pie."}
+        }
+    }
+    yield {"ok": true, "schema": "reaper.dashboard-spec.v1", "title": title, "dataset": dataset, "charts": charts, "row_count": size(dataset["rows"]), "rendered": false}
+}
+
+export craft dispatch_local(name, arguments) {
+    when kind(arguments) != "map" {
+        yield {"ok": false, "code": "INVALID_ARGUMENTS", "tool": name}
+    }
+    when name == "csv_analyze" {
+        make delimiter := ","
+        when "delimiter" in arguments { change delimiter := arguments["delimiter"] }
+        yield csv_parse_text(arguments["csv_text"], delimiter)
+    }
+    when name == "document_diff" {
+        yield {"ok": true, "result": diff_text(arguments["left_text"], arguments["right_text"])}
+    }
+    when name == "architecture_diagram_export" {
+        yield mermaid_diagram(arguments["architecture"], arguments["format"])
+    }
+    when name == "experiment_analysis" {
+        yield mean_difference(arguments["control"], arguments["treatment"], arguments["metric"])
+    }
+    when name == "svg_asset_generate" {
+        make palette := []
+        when "palette" in arguments { change palette := arguments["palette"] }
+        yield svg_monogram(arguments["brief"], palette)
+    }
+    when name == "tutor_anki_generate" {
+        make level := "general"
+        make limit := 20
+        when "target_level" in arguments { change level := arguments["target_level"] }
+        when "card_limit" in arguments { change limit := arguments["card_limit"] }
+        yield anki_cards(arguments["material"], arguments["topic"], level, limit)
+    }
+    when name == "tool_orchestrate" {
+        yield workflow_plan(arguments["steps"], arguments["goal"])
+    }
+    when name == "semantic_file_search" {
+        make limit := 10
+        when "limit" in arguments { change limit := arguments["limit"] }
+        yield lexical_search(arguments["documents"], arguments["query"], limit)
+    }
+    when name == "dashboard_create" {
+        make title := "Reaper Dashboard"
+        when "title" in arguments { change title := arguments["title"] }
+        yield dashboard_spec(arguments["dataset"], arguments["charts"], title)
+    }
+    yield {"ok": false, "code": "LOCAL_HANDLER_NOT_FOUND", "tool": name}
+}

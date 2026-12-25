@@ -4,154 +4,6 @@
   "catalog_version": "2.0.0",
   "tools": [
     {
-      "name": "web_search_live",
-      "category": "search_web",
-      "description": "Search the live web and return ranked results with source URLs, publication dates and citation-ready excerpts. Provider adapter is not configured in preview 0.1.0.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "query": {
-            "type": "string",
-            "description": "Search query."
-          },
-          "recency_days": {
-            "type": "integer",
-            "description": "Freshness window in days."
-          },
-          "domains": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Optional domain allowlist."
-          }
-        },
-        "required": [
-          "query"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
-      },
-      "adapter": "web.search",
-      "effect": "network.read",
-      "approval": "none",
-      "execution_status": "adapter_required",
-      "title": "Web Search Live"
-    },
-    {
-      "name": "web_page_to_markdown",
-      "category": "search_web",
-      "description": "Fetch an allowed HTML page and extract readable Markdown with headings, links and publication metadata. Provider adapter is not configured in preview 0.1.0.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "url": {
-            "type": "string",
-            "description": "HTTP or HTTPS page URL."
-          },
-          "max_bytes": {
-            "type": "integer",
-            "description": "Maximum response bytes."
-          }
-        },
-        "required": [
-          "url"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
-      },
-      "adapter": "web.fetch",
-      "effect": "network.read",
-      "approval": "none",
-      "execution_status": "adapter_required",
-      "title": "Web Page To Markdown"
-    },
-    {
-      "name": "web_extract_json",
-      "category": "search_web",
-      "description": "Extract structured fields from a web page according to a caller-supplied JSON Schema. Provider adapter is not configured in preview 0.1.0.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "url": {
-            "type": "string",
-            "description": "Page URL."
-          },
-          "schema": {
-            "type": "object",
-            "additionalProperties": true,
-            "description": "JSON Schema for the requested output."
-          },
-          "max_bytes": {
-            "type": "integer",
-            "description": "Maximum input bytes."
-          }
-        },
-        "required": [
-          "url",
-          "schema"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
-      },
-      "adapter": "web.extract",
-      "effect": "network.read",
-      "approval": "none",
-      "execution_status": "adapter_required",
-      "title": "Web Extract Json"
-    },
-    {
-      "name": "youtube_transcript_read",
-      "category": "search_web",
-      "description": "Retrieve available YouTube captions or transcripts with timestamps and language metadata. Provider adapter is not configured in preview 0.1.0.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "video_url": {
-            "type": "string",
-            "description": "YouTube video URL or ID."
-          },
-          "languages": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Preferred transcript languages."
-          }
-        },
-        "required": [
-          "video_url"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
-      },
-      "adapter": "youtube.transcript",
-      "effect": "network.read",
-      "approval": "none",
-      "execution_status": "adapter_required",
-      "title": "Youtube Transcript Read"
-    },
-    {
       "name": "library_docs_fetch",
       "category": "search_web",
       "description": "Read current library documentation from a URL and return version-aware excerpts and references. Provider adapter is not configured in preview 0.1.0.",
@@ -187,46 +39,6 @@
       "approval": "none",
       "execution_status": "adapter_required",
       "title": "Library Docs Fetch"
-    },
-    {
-      "name": "research_paper_search",
-      "category": "search_web",
-      "description": "Search arXiv, PubMed and supported scientific indexes for papers, abstracts and bibliographic metadata. Provider adapter is not configured in preview 0.1.0.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "query": {
-            "type": "string",
-            "description": "Research query."
-          },
-          "corpus": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Allowed corpus names."
-          },
-          "limit": {
-            "type": "integer",
-            "description": "Maximum result count."
-          }
-        },
-        "required": [
-          "query"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
-      },
-      "adapter": "research.search",
-      "effect": "network.read",
-      "approval": "none",
-      "execution_status": "adapter_required",
-      "title": "Research Paper Search"
     },
     {
       "name": "market_quote",
@@ -269,27 +81,30 @@
       "title": "Market Quote"
     },
     {
-      "name": "weather_air_quality",
+      "name": "research_paper_search",
       "category": "search_web",
-      "description": "Retrieve current weather, forecasts and available air-quality readings for a location. Provider adapter is not configured in preview 0.1.0.",
+      "description": "Search arXiv, PubMed and supported scientific indexes for papers, abstracts and bibliographic metadata. Provider adapter is not configured in preview 0.1.0.",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "location": {
+          "query": {
             "type": "string",
-            "description": "City, address or coordinates."
+            "description": "Research query."
           },
-          "units": {
-            "type": "string",
-            "description": "Metric or imperial."
+          "corpus": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Allowed corpus names."
           },
-          "forecast_days": {
+          "limit": {
             "type": "integer",
-            "description": "Forecast horizon."
+            "description": "Maximum result count."
           }
         },
         "required": [
-          "location"
+          "query"
         ],
         "additionalProperties": false
       },
@@ -299,11 +114,11 @@
         "idempotentHint": true,
         "openWorldHint": true
       },
-      "adapter": "weather.air",
+      "adapter": "research.search",
       "effect": "network.read",
       "approval": "none",
       "execution_status": "adapter_required",
-      "title": "Weather Air Quality"
+      "title": "Research Paper Search"
     },
     {
       "name": "url_change_monitor",
@@ -344,6 +159,155 @@
       "approval": "none",
       "execution_status": "adapter_required",
       "title": "Url Change Monitor"
+    },
+    {
+      "name": "weather_air_quality",
+      "category": "search_web",
+      "description": "Retrieve current weather, forecasts and available air-quality readings for a location. Provider adapter is not configured in preview 0.1.0.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "type": "string",
+            "description": "City, address or coordinates."
+          },
+          "units": {
+            "type": "string",
+            "description": "Metric or imperial."
+          },
+          "forecast_days": {
+            "type": "integer",
+            "description": "Forecast horizon."
+          }
+        },
+        "required": [
+          "location"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "adapter": "weather.air",
+      "effect": "network.read",
+      "approval": "none",
+      "execution_status": "adapter_required",
+      "title": "Weather Air Quality"
+    },
+    {
+      "name": "web_extract_json",
+      "category": "search_web",
+      "description": "Extract structured fields from a web page according to a caller-supplied JSON Schema. Provider adapter is not configured in preview 0.1.0.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Page URL."
+          },
+          "schema": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "JSON Schema for the requested output."
+          },
+          "max_bytes": {
+            "type": "integer",
+            "description": "Maximum input bytes."
+          }
+        },
+        "required": [
+          "url",
+          "schema"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "adapter": "web.extract",
+      "effect": "network.read",
+      "approval": "none",
+      "execution_status": "adapter_required",
+      "title": "Web Extract Json"
+    },
+    {
+      "name": "web_page_to_markdown",
+      "category": "search_web",
+      "description": "Fetch an allowed HTML page and extract readable Markdown with headings, links and publication metadata. Provider adapter is not configured in preview 0.1.0.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "HTTP or HTTPS page URL."
+          },
+          "max_bytes": {
+            "type": "integer",
+            "description": "Maximum response bytes."
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "adapter": "web.fetch",
+      "effect": "network.read",
+      "approval": "none",
+      "execution_status": "adapter_required",
+      "title": "Web Page To Markdown"
+    },
+    {
+      "name": "web_search_live",
+      "category": "search_web",
+      "description": "Search the live web and return ranked results with source URLs, publication dates and citation-ready excerpts. Provider adapter is not configured in preview 0.1.0.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search query."
+          },
+          "recency_days": {
+            "type": "integer",
+            "description": "Freshness window in days."
+          },
+          "domains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Optional domain allowlist."
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "adapter": "web.search",
+      "effect": "network.read",
+      "approval": "none",
+      "execution_status": "adapter_required",
+      "title": "Web Search Live"
     },
     {
       "name": "webpage_screenshot",
@@ -387,30 +351,26 @@
       "title": "Webpage Screenshot"
     },
     {
-      "name": "pdf_summarize",
-      "category": "documents_files",
-      "description": "Summarize a user-authorized PDF with page references and uncertainty notes. Provider adapter is not configured in preview 0.1.0.",
+      "name": "youtube_transcript_read",
+      "category": "search_web",
+      "description": "Retrieve available YouTube captions or transcripts with timestamps and language metadata. Provider adapter is not configured in preview 0.1.0.",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "file_path": {
+          "video_url": {
             "type": "string",
-            "description": "Approved PDF path."
+            "description": "YouTube video URL or ID."
           },
-          "pages": {
+          "languages": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "Optional page ranges."
-          },
-          "question": {
-            "type": "string",
-            "description": "Summary focus."
+            "description": "Preferred transcript languages."
           }
         },
         "required": [
-          "file_path"
+          "video_url"
         ],
         "additionalProperties": false
       },
@@ -420,112 +380,43 @@
         "idempotentHint": true,
         "openWorldHint": true
       },
-      "adapter": "documents.pdf",
-      "effect": "filesystem.read",
+      "adapter": "youtube.transcript",
+      "effect": "network.read",
       "approval": "none",
       "execution_status": "adapter_required",
-      "title": "Pdf Summarize"
+      "title": "Youtube Transcript Read"
     },
     {
-      "name": "pdf_extract_tables",
+      "name": "cloud_file_access",
       "category": "documents_files",
-      "description": "Extract PDF tables while preserving row and column structure and page provenance. Provider adapter is not configured in preview 0.1.0.",
+      "description": "Read or write files through a connected cloud provider with scoped folder permissions. Provider adapter is not configured in preview 0.1.0.",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "file_path": {
+          "provider": {
             "type": "string",
-            "description": "Approved PDF path."
+            "description": "Connected provider ID."
           },
-          "pages": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Optional page ranges."
+          "operation": {
+            "type": "string",
+            "description": "list, read, create or update."
           },
-          "table_ids": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Optional table identifiers."
+          "file_id": {
+            "type": "string",
+            "description": "Provider file ID."
+          },
+          "path": {
+            "type": "string",
+            "description": "Provider path."
+          },
+          "content": {
+            "type": "string",
+            "description": "Content for create or update."
           }
         },
         "required": [
-          "file_path"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
-      },
-      "adapter": "documents.pdf_tables",
-      "effect": "filesystem.read",
-      "approval": "none",
-      "execution_status": "adapter_required",
-      "title": "Pdf Extract Tables"
-    },
-    {
-      "name": "ocr_extract",
-      "category": "documents_files",
-      "description": "Recognize text in user-supplied scans and images with confidence and region positions. Provider adapter is not configured in preview 0.1.0.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "file_path": {
-            "type": "string",
-            "description": "Approved image or scan path."
-          },
-          "language": {
-            "type": "string",
-            "description": "OCR language code."
-          },
-          "mode": {
-            "type": "string",
-            "description": "Document or sparse-text mode."
-          }
-        },
-        "required": [
-          "file_path"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
-      },
-      "adapter": "documents.ocr",
-      "effect": "filesystem.read",
-      "approval": "none",
-      "execution_status": "adapter_required",
-      "title": "Ocr Extract"
-    },
-    {
-      "name": "xlsx_generate",
-      "category": "documents_files",
-      "description": "Create an XLSX workbook with typed sheets, formulas, formatting and validation. Provider adapter is not configured in preview 0.1.0.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "workbook": {
-            "type": "object",
-            "additionalProperties": true,
-            "description": "Workbook model with sheets, cells, formulas and formats."
-          },
-          "output_path": {
-            "type": "string",
-            "description": "Destination inside approved workspace."
-          }
-        },
-        "required": [
-          "workbook",
-          "output_path"
+          "provider",
+          "operation"
         ],
         "additionalProperties": false
       },
@@ -535,37 +426,30 @@
         "idempotentHint": false,
         "openWorldHint": true
       },
-      "adapter": "documents.xlsx",
-      "effect": "filesystem.write",
+      "adapter": "cloud.storage",
+      "effect": "cloud.read_or_write",
       "approval": "per_call_confirmation",
       "execution_status": "adapter_required",
-      "title": "Xlsx Generate"
+      "title": "Cloud File Access"
     },
     {
       "name": "csv_analyze",
       "category": "documents_files",
-      "description": "Analyze bounded CSV files for schema, nulls, distributions, filters and joins without changing sources. Provider adapter is not configured in preview 0.1.0.",
+      "description": "Analyze simple UTF-8 CSV text using an explicit delimiter, returning headers, row counts and empty-cell statistics. Quoted fields are rejected rather than misparsed.",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "file_paths": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "CSV paths inside approved workspace."
-          },
-          "query": {
+          "csv_text": {
             "type": "string",
-            "description": "Filter or analysis request."
+            "description": "UTF-8 CSV text. Quoted fields are intentionally rejected in this deterministic local parser."
           },
           "delimiter": {
             "type": "string",
-            "description": "CSV delimiter."
+            "description": "One-character delimiter, default comma."
           }
         },
         "required": [
-          "file_paths"
+          "csv_text"
         ],
         "additionalProperties": false
       },
@@ -575,11 +459,45 @@
         "idempotentHint": true,
         "openWorldHint": true
       },
-      "adapter": "documents.csv",
+      "adapter": "reaper.local",
       "effect": "filesystem.read",
       "approval": "none",
-      "execution_status": "adapter_required",
-      "title": "Csv Analyze"
+      "execution_status": "implemented",
+      "title": "Analyze CSV text"
+    },
+    {
+      "name": "document_diff",
+      "category": "documents_files",
+      "description": "Compare two supplied text versions and return added and removed lines using duplicate-aware multiset comparison. No files are changed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "left_text": {
+            "type": "string",
+            "description": "Original document text."
+          },
+          "right_text": {
+            "type": "string",
+            "description": "Updated document text."
+          }
+        },
+        "required": [
+          "left_text",
+          "right_text"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "adapter": "reaper.local",
+      "effect": "filesystem.read",
+      "approval": "none",
+      "execution_status": "implemented",
+      "title": "Compare document text"
     },
     {
       "name": "docx_pdf_generate",
@@ -630,6 +548,126 @@
       "title": "Docx Pdf Generate"
     },
     {
+      "name": "ocr_extract",
+      "category": "documents_files",
+      "description": "Recognize text in user-supplied scans and images with confidence and region positions. Provider adapter is not configured in preview 0.1.0.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file_path": {
+            "type": "string",
+            "description": "Approved image or scan path."
+          },
+          "language": {
+            "type": "string",
+            "description": "OCR language code."
+          },
+          "mode": {
+            "type": "string",
+            "description": "Document or sparse-text mode."
+          }
+        },
+        "required": [
+          "file_path"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "adapter": "documents.ocr",
+      "effect": "filesystem.read",
+      "approval": "none",
+      "execution_status": "adapter_required",
+      "title": "Ocr Extract"
+    },
+    {
+      "name": "pdf_extract_tables",
+      "category": "documents_files",
+      "description": "Extract PDF tables while preserving row and column structure and page provenance. Provider adapter is not configured in preview 0.1.0.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file_path": {
+            "type": "string",
+            "description": "Approved PDF path."
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Optional page ranges."
+          },
+          "table_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Optional table identifiers."
+          }
+        },
+        "required": [
+          "file_path"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "adapter": "documents.pdf_tables",
+      "effect": "filesystem.read",
+      "approval": "none",
+      "execution_status": "adapter_required",
+      "title": "Pdf Extract Tables"
+    },
+    {
+      "name": "pdf_summarize",
+      "category": "documents_files",
+      "description": "Summarize a user-authorized PDF with page references and uncertainty notes. Provider adapter is not configured in preview 0.1.0.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file_path": {
+            "type": "string",
+            "description": "Approved PDF path."
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Optional page ranges."
+          },
+          "question": {
+            "type": "string",
+            "description": "Summary focus."
+          }
+        },
+        "required": [
+          "file_path"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "adapter": "documents.pdf",
+      "effect": "filesystem.read",
+      "approval": "none",
+      "execution_status": "adapter_required",
+      "title": "Pdf Summarize"
+    },
+    {
       "name": "pptx_generate",
       "category": "documents_files",
       "description": "Create a presentation from a structured outline with text, charts and image references. Provider adapter is not configured in preview 0.1.0.",
@@ -669,111 +707,44 @@
       "title": "Pptx Generate"
     },
     {
-      "name": "document_diff",
-      "category": "documents_files",
-      "description": "Compare two document versions and report additions, removals and changed sections with evidence. Provider adapter is not configured in preview 0.1.0.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "left_path": {
-            "type": "string",
-            "description": "First document path."
-          },
-          "right_path": {
-            "type": "string",
-            "description": "Second document path."
-          },
-          "format": {
-            "type": "string",
-            "description": "Optional comparison format."
-          }
-        },
-        "required": [
-          "left_path",
-          "right_path"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
-      },
-      "adapter": "documents.diff",
-      "effect": "filesystem.read",
-      "approval": "none",
-      "execution_status": "adapter_required",
-      "title": "Document Diff"
-    },
-    {
-      "name": "cloud_file_access",
-      "category": "documents_files",
-      "description": "Read or write files through a connected cloud provider with scoped folder permissions. Provider adapter is not configured in preview 0.1.0.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "provider": {
-            "type": "string",
-            "description": "Connected provider ID."
-          },
-          "operation": {
-            "type": "string",
-            "description": "list, read, create or update."
-          },
-          "file_id": {
-            "type": "string",
-            "description": "Provider file ID."
-          },
-          "path": {
-            "type": "string",
-            "description": "Provider path."
-          },
-          "content": {
-            "type": "string",
-            "description": "Content for create or update."
-          }
-        },
-        "required": [
-          "provider",
-          "operation"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": true,
-        "idempotentHint": false,
-        "openWorldHint": true
-      },
-      "adapter": "cloud.storage",
-      "effect": "cloud.read_or_write",
-      "approval": "per_call_confirmation",
-      "execution_status": "adapter_required",
-      "title": "Cloud File Access"
-    },
-    {
       "name": "semantic_file_search",
       "category": "documents_files",
-      "description": "Find files and relevant passages inside a user-authorized folder using indexed content and metadata. Provider adapter is not configured in preview 0.1.0.",
+      "description": "Rank a supplied set of document texts using deterministic lexical token overlap. This is keyword relevance ranking, not embedding-based semantic search.",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "folder": {
-            "type": "string",
-            "description": "Approved folder or workspace ID."
+          "documents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "content"
+              ],
+              "additionalProperties": false
+            }
           },
           "query": {
             "type": "string",
-            "description": "Natural-language query."
+            "description": "Search query; tokens are matched case-insensitively."
           },
           "limit": {
             "type": "integer",
-            "description": "Maximum result count."
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of ranked documents."
           }
         },
         "required": [
-          "folder",
+          "documents",
           "query"
         ],
         "additionalProperties": false
@@ -784,37 +755,165 @@
         "idempotentHint": true,
         "openWorldHint": true
       },
-      "adapter": "files.semantic_search",
+      "adapter": "reaper.local",
       "effect": "filesystem.read",
       "approval": "none",
-      "execution_status": "adapter_required",
-      "title": "Semantic File Search"
+      "execution_status": "implemented",
+      "title": "Rank supplied documents"
     },
     {
-      "name": "python_sandbox_execute",
-      "category": "code_devops",
-      "description": "Run bounded Python snippets in an isolated sandbox with time, memory, filesystem and network limits. Provider adapter is not configured in preview 0.1.0.",
+      "name": "xlsx_generate",
+      "category": "documents_files",
+      "description": "Create an XLSX workbook with typed sheets, formulas, formatting and validation. Provider adapter is not configured in preview 0.1.0.",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "code": {
+          "workbook": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Workbook model with sheets, cells, formulas and formats."
+          },
+          "output_path": {
             "type": "string",
-            "description": "Python source code."
+            "description": "Destination inside approved workspace."
+          }
+        },
+        "required": [
+          "workbook",
+          "output_path"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "adapter": "documents.xlsx",
+      "effect": "filesystem.write",
+      "approval": "per_call_confirmation",
+      "execution_status": "adapter_required",
+      "title": "Xlsx Generate"
+    },
+    {
+      "name": "api_endpoint_test",
+      "category": "code_devops",
+      "description": "Test REST or GraphQL endpoints with bounded requests, redacted headers and validated assertions. Provider adapter is not configured in preview 0.1.0.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Endpoint URL."
           },
-          "timeout_ms": {
-            "type": "integer",
-            "description": "Execution deadline."
+          "method": {
+            "type": "string",
+            "description": "HTTP method."
           },
-          "input_files": {
-            "type": "array",
-            "items": {
-              "type": "string"
+          "headers": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Non-secret request headers."
+          },
+          "body": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Request body."
+          },
+          "assertions": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Expected status and response assertions."
+          }
+        },
+        "required": [
+          "url",
+          "method"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "adapter": "api.test",
+      "effect": "network.read",
+      "approval": "per_call_confirmation",
+      "execution_status": "adapter_required",
+      "title": "Api Endpoint Test"
+    },
+    {
+      "name": "architecture_diagram_export",
+      "category": "code_devops",
+      "description": "Generate Mermaid flowchart source from a supplied component and edge model. Returns source text; it does not write a file or render an image.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "architecture": {
+            "type": "object",
+            "properties": {
+              "nodes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "label"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "edges": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string"
+                    },
+                    "target": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "target"
+                  ],
+                  "additionalProperties": false
+                }
+              }
             },
-            "description": "Explicit input file references."
+            "required": [
+              "nodes",
+              "edges"
+            ],
+            "additionalProperties": false
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "mermaid"
+            ],
+            "description": "Output format. This local adapter currently emits Mermaid source."
           }
         },
         "required": [
-          "code"
+          "architecture",
+          "format"
         ],
         "additionalProperties": false
       },
@@ -824,58 +923,92 @@
         "idempotentHint": false,
         "openWorldHint": true
       },
-      "adapter": "code.python_sandbox",
-      "effect": "process.execute",
+      "adapter": "reaper.local",
+      "effect": "filesystem.write",
       "approval": "per_call_confirmation",
-      "execution_status": "adapter_required",
-      "title": "Python Sandbox Execute"
+      "execution_status": "implemented",
+      "title": "Export Mermaid diagram"
     },
     {
-      "name": "github_repository_files",
+      "name": "ci_log_diagnose",
       "category": "code_devops",
-      "description": "Read, create or update repository files through a connected GitHub account and dedicated branch. Provider adapter is not configured in preview 0.1.0.",
+      "description": "Read bounded CI or error-monitor logs and identify likely root causes with exact log evidence. Provider adapter is not configured in preview 0.1.0.",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "repository": {
+          "provider": {
             "type": "string",
-            "description": "Repository owner/name."
+            "description": "Connected CI or monitoring provider."
           },
-          "operation": {
+          "run_id": {
             "type": "string",
-            "description": "read, create or update."
+            "description": "Workflow run or event ID."
           },
-          "path": {
+          "job_id": {
             "type": "string",
-            "description": "Repository-relative path."
-          },
-          "content": {
-            "type": "string",
-            "description": "File content for writes."
-          },
-          "branch": {
-            "type": "string",
-            "description": "Non-default target branch."
+            "description": "Optional job ID."
           }
         },
         "required": [
-          "repository",
-          "operation",
-          "path"
+          "provider",
+          "run_id"
         ],
         "additionalProperties": false
       },
       "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": true,
-        "idempotentHint": false,
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
         "openWorldHint": true
       },
-      "adapter": "github.contents",
-      "effect": "github.read_or_write",
-      "approval": "per_call_confirmation",
+      "adapter": "devops.logs",
+      "effect": "network.read",
+      "approval": "none",
       "execution_status": "adapter_required",
-      "title": "Github Repository Files"
+      "title": "Ci Log Diagnose"
+    },
+    {
+      "name": "database_readonly_query",
+      "category": "code_devops",
+      "description": "Execute read-only SQL in a read-only transaction with bound parameters, timeout and row limit. Provider adapter is not configured in preview 0.1.0.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "connection_id": {
+            "type": "string",
+            "description": "Preconfigured connection ID, never a raw credential."
+          },
+          "sql": {
+            "type": "string",
+            "description": "One SELECT or read-only WITH statement."
+          },
+          "parameters": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Bound query parameters."
+          },
+          "row_limit": {
+            "type": "integer",
+            "description": "Maximum result rows."
+          }
+        },
+        "required": [
+          "connection_id",
+          "sql"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "adapter": "database.readonly",
+      "effect": "database.read",
+      "approval": "none",
+      "execution_status": "adapter_required",
+      "title": "Database Readonly Query"
     },
     {
       "name": "github_pr_automation",
@@ -966,75 +1099,37 @@
       "title": "Github Pr Review"
     },
     {
-      "name": "database_readonly_query",
+      "name": "github_repository_files",
       "category": "code_devops",
-      "description": "Execute read-only SQL in a read-only transaction with bound parameters, timeout and row limit. Provider adapter is not configured in preview 0.1.0.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "connection_id": {
-            "type": "string",
-            "description": "Preconfigured connection ID, never a raw credential."
-          },
-          "sql": {
-            "type": "string",
-            "description": "One SELECT or read-only WITH statement."
-          },
-          "parameters": {
-            "type": "object",
-            "additionalProperties": true,
-            "description": "Bound query parameters."
-          },
-          "row_limit": {
-            "type": "integer",
-            "description": "Maximum result rows."
-          }
-        },
-        "required": [
-          "connection_id",
-          "sql"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
-      },
-      "adapter": "database.readonly",
-      "effect": "database.read",
-      "approval": "none",
-      "execution_status": "adapter_required",
-      "title": "Database Readonly Query"
-    },
-    {
-      "name": "unit_test_generate_run",
-      "category": "code_devops",
-      "description": "Generate focused unit tests, run an approved test command and return machine-readable evidence. Provider adapter is not configured in preview 0.1.0.",
+      "description": "Read, create or update repository files through a connected GitHub account and dedicated branch. Provider adapter is not configured in preview 0.1.0.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "repository": {
             "type": "string",
-            "description": "Repository identifier."
+            "description": "Repository owner/name."
           },
-          "target": {
+          "operation": {
             "type": "string",
-            "description": "File, module or symbol."
+            "description": "read, create or update."
           },
-          "framework": {
+          "path": {
             "type": "string",
-            "description": "Test framework."
+            "description": "Repository-relative path."
           },
-          "test_command": {
+          "content": {
             "type": "string",
-            "description": "Allowlisted test command ID."
+            "description": "File content for writes."
+          },
+          "branch": {
+            "type": "string",
+            "description": "Non-default target branch."
           }
         },
         "required": [
           "repository",
-          "target"
+          "operation",
+          "path"
         ],
         "additionalProperties": false
       },
@@ -1044,60 +1139,51 @@
         "idempotentHint": false,
         "openWorldHint": true
       },
-      "adapter": "code.tests",
-      "effect": "process.execute",
+      "adapter": "github.contents",
+      "effect": "github.read_or_write",
       "approval": "per_call_confirmation",
       "execution_status": "adapter_required",
-      "title": "Unit Test Generate Run"
+      "title": "Github Repository Files"
     },
     {
-      "name": "api_endpoint_test",
+      "name": "python_sandbox_execute",
       "category": "code_devops",
-      "description": "Test REST or GraphQL endpoints with bounded requests, redacted headers and validated assertions. Provider adapter is not configured in preview 0.1.0.",
+      "description": "Run bounded Python snippets in an isolated sandbox with time, memory, filesystem and network limits. Provider adapter is not configured in preview 0.1.0.",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "url": {
+          "code": {
             "type": "string",
-            "description": "Endpoint URL."
+            "description": "Python source code."
           },
-          "method": {
-            "type": "string",
-            "description": "HTTP method."
+          "timeout_ms": {
+            "type": "integer",
+            "description": "Execution deadline."
           },
-          "headers": {
-            "type": "object",
-            "additionalProperties": true,
-            "description": "Non-secret request headers."
-          },
-          "body": {
-            "type": "object",
-            "additionalProperties": true,
-            "description": "Request body."
-          },
-          "assertions": {
-            "type": "object",
-            "additionalProperties": true,
-            "description": "Expected status and response assertions."
+          "input_files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Explicit input file references."
           }
         },
         "required": [
-          "url",
-          "method"
+          "code"
         ],
         "additionalProperties": false
       },
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
-      "adapter": "api.test",
-      "effect": "network.read",
+      "adapter": "code.python_sandbox",
+      "effect": "process.execute",
       "approval": "per_call_confirmation",
       "execution_status": "adapter_required",
-      "title": "Api Endpoint Test"
+      "title": "Python Sandbox Execute"
     },
     {
       "name": "shell_command_execute",
@@ -1144,67 +1230,32 @@
       "title": "Shell Command Execute"
     },
     {
-      "name": "ci_log_diagnose",
+      "name": "unit_test_generate_run",
       "category": "code_devops",
-      "description": "Read bounded CI or error-monitor logs and identify likely root causes with exact log evidence. Provider adapter is not configured in preview 0.1.0.",
+      "description": "Generate focused unit tests, run an approved test command and return machine-readable evidence. Provider adapter is not configured in preview 0.1.0.",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "provider": {
+          "repository": {
             "type": "string",
-            "description": "Connected CI or monitoring provider."
+            "description": "Repository identifier."
           },
-          "run_id": {
+          "target": {
             "type": "string",
-            "description": "Workflow run or event ID."
+            "description": "File, module or symbol."
           },
-          "job_id": {
+          "framework": {
             "type": "string",
-            "description": "Optional job ID."
+            "description": "Test framework."
+          },
+          "test_command": {
+            "type": "string",
+            "description": "Allowlisted test command ID."
           }
         },
         "required": [
-          "provider",
-          "run_id"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
-      },
-      "adapter": "devops.logs",
-      "effect": "network.read",
-      "approval": "none",
-      "execution_status": "adapter_required",
-      "title": "Ci Log Diagnose"
-    },
-    {
-      "name": "architecture_diagram_export",
-      "category": "code_devops",
-      "description": "Produce architecture diagrams in Mermaid or SVG from a validated component and dependency model. Provider adapter is not configured in preview 0.1.0.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "architecture": {
-            "type": "object",
-            "additionalProperties": true,
-            "description": "Components, relationships and labels."
-          },
-          "format": {
-            "type": "string",
-            "description": "mermaid or svg."
-          },
-          "output_path": {
-            "type": "string",
-            "description": "Optional approved output path."
-          }
-        },
-        "required": [
-          "architecture",
-          "format"
+          "repository",
+          "target"
         ],
         "additionalProperties": false
       },
@@ -1214,34 +1265,34 @@
         "idempotentHint": false,
         "openWorldHint": true
       },
-      "adapter": "code.diagrams",
-      "effect": "filesystem.write",
+      "adapter": "code.tests",
+      "effect": "process.execute",
       "approval": "per_call_confirmation",
       "execution_status": "adapter_required",
-      "title": "Architecture Diagram Export"
+      "title": "Unit Test Generate Run"
     },
     {
-      "name": "email_thread_summarize",
+      "name": "audio_transcribe_diarize",
       "category": "productivity_comms",
-      "description": "Read selected email threads and summarize decisions, requests, dates and unanswered questions. Provider adapter is not configured in preview 0.1.0.",
+      "description": "Transcribe audio with timestamps, speaker labels and a meeting-ready summary when supported. Provider adapter is not configured in preview 0.1.0.",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "provider": {
+          "file_path": {
             "type": "string",
-            "description": "Connected mail provider."
+            "description": "Approved audio file path."
           },
-          "thread_ids": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Selected thread identifiers."
+          "language": {
+            "type": "string",
+            "description": "Expected language."
+          },
+          "diarization": {
+            "type": "boolean",
+            "description": "Enable speaker diarization."
           }
         },
         "required": [
-          "provider",
-          "thread_ids"
+          "file_path"
         ],
         "additionalProperties": false
       },
@@ -1251,11 +1302,197 @@
         "idempotentHint": true,
         "openWorldHint": true
       },
-      "adapter": "mail.read",
+      "adapter": "audio.transcription",
+      "effect": "filesystem.read",
+      "approval": "none",
+      "execution_status": "adapter_required",
+      "title": "Audio Transcribe Diarize"
+    },
+    {
+      "name": "bank_statement_categorize",
+      "category": "productivity_comms",
+      "description": "Categorize transactions in an approved bank statement and produce a private budget or P&L summary. Provider adapter is not configured in preview 0.1.0.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file_path": {
+            "type": "string",
+            "description": "Approved statement file path."
+          },
+          "currency": {
+            "type": "string",
+            "description": "Statement currency."
+          },
+          "category_rules": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "User-approved categorization rules."
+          }
+        },
+        "required": [
+          "file_path"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "adapter": "finance.statements",
+      "effect": "sensitive.filesystem.read",
+      "approval": "per_call_confirmation",
+      "execution_status": "adapter_required",
+      "title": "Bank Statement Categorize"
+    },
+    {
+      "name": "calendar_availability",
+      "category": "productivity_comms",
+      "description": "Read calendar events and find available meeting slots across connected calendars. Provider adapter is not configured in preview 0.1.0.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "description": "Connected calendar provider."
+          },
+          "start": {
+            "type": "string",
+            "description": "ISO-8601 range start."
+          },
+          "end": {
+            "type": "string",
+            "description": "ISO-8601 range end."
+          },
+          "duration_minutes": {
+            "type": "integer",
+            "description": "Meeting duration."
+          }
+        },
+        "required": [
+          "provider",
+          "start",
+          "end",
+          "duration_minutes"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "adapter": "calendar.read",
       "effect": "account.read",
       "approval": "none",
       "execution_status": "adapter_required",
-      "title": "Email Thread Summarize"
+      "title": "Calendar Availability"
+    },
+    {
+      "name": "contract_risk_review",
+      "category": "productivity_comms",
+      "description": "Flag clauses, obligations, unusual terms and review questions; this is not legal advice. Provider adapter is not configured in preview 0.1.0.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file_path": {
+            "type": "string",
+            "description": "Approved contract file path."
+          },
+          "jurisdiction": {
+            "type": "string",
+            "description": "Relevant jurisdiction."
+          },
+          "review_focus": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Clauses or risk areas to prioritize."
+          }
+        },
+        "required": [
+          "file_path"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "adapter": "documents.contract_review",
+      "effect": "filesystem.read",
+      "approval": "none",
+      "execution_status": "adapter_required",
+      "title": "Contract Risk Review"
+    },
+    {
+      "name": "dashboard_create",
+      "category": "productivity_comms",
+      "description": "Validate a dataset and chart list and return a portable Reaper dashboard specification. This creates a data specification, not a hosted interactive dashboard.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dataset": {
+            "type": "object",
+            "description": "JSON dataset with a rows array."
+          },
+          "charts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "bar",
+                    "line",
+                    "pie"
+                  ]
+                },
+                "x": {
+                  "type": "string"
+                },
+                "y": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "title"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "title": {
+            "type": "string",
+            "description": "Dashboard title."
+          }
+        },
+        "required": [
+          "dataset",
+          "charts"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "adapter": "reaper.local",
+      "effect": "filesystem.write",
+      "approval": "per_call_confirmation",
+      "execution_status": "implemented",
+      "title": "Create dashboard specification"
     },
     {
       "name": "email_draft_prepare",
@@ -1311,34 +1548,27 @@
       "title": "Email Draft Prepare"
     },
     {
-      "name": "calendar_availability",
+      "name": "email_thread_summarize",
       "category": "productivity_comms",
-      "description": "Read calendar events and find available meeting slots across connected calendars. Provider adapter is not configured in preview 0.1.0.",
+      "description": "Read selected email threads and summarize decisions, requests, dates and unanswered questions. Provider adapter is not configured in preview 0.1.0.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "provider": {
             "type": "string",
-            "description": "Connected calendar provider."
+            "description": "Connected mail provider."
           },
-          "start": {
-            "type": "string",
-            "description": "ISO-8601 range start."
-          },
-          "end": {
-            "type": "string",
-            "description": "ISO-8601 range end."
-          },
-          "duration_minutes": {
-            "type": "integer",
-            "description": "Meeting duration."
+          "thread_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Selected thread identifiers."
           }
         },
         "required": [
           "provider",
-          "start",
-          "end",
-          "duration_minutes"
+          "thread_ids"
         ],
         "additionalProperties": false
       },
@@ -1348,11 +1578,60 @@
         "idempotentHint": true,
         "openWorldHint": true
       },
-      "adapter": "calendar.read",
+      "adapter": "mail.read",
       "effect": "account.read",
       "approval": "none",
       "execution_status": "adapter_required",
-      "title": "Calendar Availability"
+      "title": "Email Thread Summarize"
+    },
+    {
+      "name": "experiment_analysis",
+      "category": "productivity_comms",
+      "description": "Compute descriptive A/B metrics from numeric observations: sample sizes, means, absolute difference and relative lift. It does not claim statistical significance.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "control": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "Finite numeric observations in the control group."
+          },
+          "treatment": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "Finite numeric observations in the treatment group."
+          },
+          "metric": {
+            "type": "string",
+            "description": "Name of the evaluated metric."
+          },
+          "method": {
+            "type": "string",
+            "description": "Optional label for the analysis method."
+          }
+        },
+        "required": [
+          "control",
+          "treatment",
+          "metric"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "adapter": "reaper.local",
+      "effect": "compute.local",
+      "approval": "none",
+      "execution_status": "implemented",
+      "title": "Summarize experiment metrics"
     },
     {
       "name": "task_tracker_manage",
@@ -1405,43 +1684,6 @@
       "title": "Task Tracker Manage"
     },
     {
-      "name": "audio_transcribe_diarize",
-      "category": "productivity_comms",
-      "description": "Transcribe audio with timestamps, speaker labels and a meeting-ready summary when supported. Provider adapter is not configured in preview 0.1.0.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "file_path": {
-            "type": "string",
-            "description": "Approved audio file path."
-          },
-          "language": {
-            "type": "string",
-            "description": "Expected language."
-          },
-          "diarization": {
-            "type": "boolean",
-            "description": "Enable speaker diarization."
-          }
-        },
-        "required": [
-          "file_path"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
-      },
-      "adapter": "audio.transcription",
-      "effect": "filesystem.read",
-      "approval": "none",
-      "execution_status": "adapter_required",
-      "title": "Audio Transcribe Diarize"
-    },
-    {
       "name": "team_message_manage",
       "category": "productivity_comms",
       "description": "Search team conversations or prepare a message for a connected workspace. Provider adapter is not configured in preview 0.1.0.",
@@ -1488,365 +1730,29 @@
       "title": "Team Message Manage"
     },
     {
-      "name": "dashboard_create",
-      "category": "productivity_comms",
-      "description": "Build a chart or dashboard specification from structured data with accessible labels. Provider adapter is not configured in preview 0.1.0.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "dataset": {
-            "type": "object",
-            "additionalProperties": true,
-            "description": "Dataset or approved data reference."
-          },
-          "charts": {
-            "type": "object",
-            "additionalProperties": true,
-            "description": "Chart definitions."
-          },
-          "title": {
-            "type": "string",
-            "description": "Dashboard title."
-          },
-          "output_path": {
-            "type": "string",
-            "description": "Optional output location."
-          }
-        },
-        "required": [
-          "dataset",
-          "charts"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": true,
-        "idempotentHint": false,
-        "openWorldHint": true
-      },
-      "adapter": "analytics.dashboard",
-      "effect": "filesystem.write",
-      "approval": "per_call_confirmation",
-      "execution_status": "adapter_required",
-      "title": "Dashboard Create"
-    },
-    {
-      "name": "experiment_analysis",
-      "category": "productivity_comms",
-      "description": "Analyze an A/B test or cohort with effect sizes, uncertainty and sample-size checks. Provider adapter is not configured in preview 0.1.0.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "control": {
-            "type": "object",
-            "additionalProperties": true,
-            "description": "Control-group observations or summary."
-          },
-          "treatment": {
-            "type": "object",
-            "additionalProperties": true,
-            "description": "Treatment-group observations or summary."
-          },
-          "metric": {
-            "type": "string",
-            "description": "Primary metric."
-          },
-          "method": {
-            "type": "string",
-            "description": "Pre-registered statistical method."
-          }
-        },
-        "required": [
-          "control",
-          "treatment",
-          "metric"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
-      },
-      "adapter": "analytics.statistics",
-      "effect": "compute.local",
-      "approval": "none",
-      "execution_status": "adapter_required",
-      "title": "Experiment Analysis"
-    },
-    {
-      "name": "bank_statement_categorize",
-      "category": "productivity_comms",
-      "description": "Categorize transactions in an approved bank statement and produce a private budget or P&L summary. Provider adapter is not configured in preview 0.1.0.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "file_path": {
-            "type": "string",
-            "description": "Approved statement file path."
-          },
-          "currency": {
-            "type": "string",
-            "description": "Statement currency."
-          },
-          "category_rules": {
-            "type": "object",
-            "additionalProperties": true,
-            "description": "User-approved categorization rules."
-          }
-        },
-        "required": [
-          "file_path"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
-      },
-      "adapter": "finance.statements",
-      "effect": "sensitive.filesystem.read",
-      "approval": "per_call_confirmation",
-      "execution_status": "adapter_required",
-      "title": "Bank Statement Categorize"
-    },
-    {
-      "name": "contract_risk_review",
-      "category": "productivity_comms",
-      "description": "Flag clauses, obligations, unusual terms and review questions; this is not legal advice. Provider adapter is not configured in preview 0.1.0.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "file_path": {
-            "type": "string",
-            "description": "Approved contract file path."
-          },
-          "jurisdiction": {
-            "type": "string",
-            "description": "Relevant jurisdiction."
-          },
-          "review_focus": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Clauses or risk areas to prioritize."
-          }
-        },
-        "required": [
-          "file_path"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
-      },
-      "adapter": "documents.contract_review",
-      "effect": "filesystem.read",
-      "approval": "none",
-      "execution_status": "adapter_required",
-      "title": "Contract Risk Review"
-    },
-    {
-      "name": "image_generate_edit",
+      "name": "automation_workflow_create",
       "category": "media_automation",
-      "description": "Generate a new image or perform a requested localized edit using a configured image model. Provider adapter is not configured in preview 0.1.0.",
+      "description": "Generate and validate workflows for a connected n8n, Make or Zapier workspace. Provider adapter is not configured in preview 0.1.0.",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "prompt": {
+          "provider": {
             "type": "string",
-            "description": "Image generation or edit instructions."
+            "description": "Connected automation provider."
           },
-          "input_image": {
-            "type": "string",
-            "description": "Optional approved source image reference."
-          },
-          "mask": {
-            "type": "string",
-            "description": "Optional edit mask reference."
-          },
-          "size": {
-            "type": "string",
-            "description": "Requested dimensions or aspect ratio."
-          }
-        },
-        "required": [
-          "prompt"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": true,
-        "idempotentHint": false,
-        "openWorldHint": true
-      },
-      "adapter": "media.image_generation",
-      "effect": "model.compute",
-      "approval": "per_call_confirmation",
-      "execution_status": "adapter_required",
-      "title": "Image Generate Edit"
-    },
-    {
-      "name": "image_background_upscale",
-      "category": "media_automation",
-      "description": "Remove or replace an image background and upscale the result with source provenance. Provider adapter is not configured in preview 0.1.0.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "image_path": {
-            "type": "string",
-            "description": "Approved source image path."
-          },
-          "remove_background": {
-            "type": "boolean",
-            "description": "Remove the existing background."
-          },
-          "scale": {
-            "type": "integer",
-            "description": "Upscale factor."
-          }
-        },
-        "required": [
-          "image_path"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": true,
-        "idempotentHint": false,
-        "openWorldHint": true
-      },
-      "adapter": "media.image_processing",
-      "effect": "filesystem.read_write",
-      "approval": "per_call_confirmation",
-      "execution_status": "adapter_required",
-      "title": "Image Background Upscale"
-    },
-    {
-      "name": "svg_asset_generate",
-      "category": "media_automation",
-      "description": "Generate clean, bounded SVG icon and logo assets from a brief or vector specification. Provider adapter is not configured in preview 0.1.0.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "brief": {
-            "type": "string",
-            "description": "Visual brief."
-          },
-          "view_box": {
-            "type": "string",
-            "description": "SVG viewBox."
-          },
-          "palette": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Allowed colors."
-          },
-          "output_path": {
-            "type": "string",
-            "description": "Optional output path."
-          }
-        },
-        "required": [
-          "brief"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": true,
-        "idempotentHint": false,
-        "openWorldHint": true
-      },
-      "adapter": "media.svg",
-      "effect": "filesystem.write",
-      "approval": "per_call_confirmation",
-      "execution_status": "adapter_required",
-      "title": "Svg Asset Generate"
-    },
-    {
-      "name": "speech_synthesis_audio_clean",
-      "category": "media_automation",
-      "description": "Synthesize speech or clean user-supplied audio using configured voice and enhancement providers. Provider adapter is not configured in preview 0.1.0.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "text": {
-            "type": "string",
-            "description": "Text to synthesize."
-          },
-          "audio_path": {
-            "type": "string",
-            "description": "Optional audio input path."
-          },
-          "voice": {
-            "type": "string",
-            "description": "Configured voice ID."
-          },
-          "language": {
-            "type": "string",
-            "description": "Language code."
-          },
-          "output_path": {
-            "type": "string",
-            "description": "Approved output path."
-          }
-        },
-        "required": [],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": true,
-        "idempotentHint": false,
-        "openWorldHint": true
-      },
-      "adapter": "media.speech",
-      "effect": "filesystem.read_write",
-      "approval": "per_call_confirmation",
-      "execution_status": "adapter_required",
-      "title": "Speech Synthesis Audio Clean"
-    },
-    {
-      "name": "video_clip_subtitle",
-      "category": "media_automation",
-      "description": "Create selected video clips and subtitle files from an authorized source and explicit time ranges. Provider adapter is not configured in preview 0.1.0.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "video_path": {
-            "type": "string",
-            "description": "Approved source video path."
-          },
-          "segments": {
+          "workflow": {
             "type": "object",
             "additionalProperties": true,
-            "description": "Clip time ranges."
+            "description": "Workflow steps and connections."
           },
-          "subtitle_language": {
+          "operation": {
             "type": "string",
-            "description": "Subtitle language."
-          },
-          "output_path": {
-            "type": "string",
-            "description": "Approved output path."
+            "description": "validate, create or update."
           }
         },
         "required": [
-          "video_path",
-          "output_path"
+          "provider",
+          "workflow"
         ],
         "additionalProperties": false
       },
@@ -1856,11 +1762,11 @@
         "idempotentHint": false,
         "openWorldHint": true
       },
-      "adapter": "media.video",
-      "effect": "filesystem.read_write",
+      "adapter": "automation.builder",
+      "effect": "account.write",
       "approval": "per_call_confirmation",
       "execution_status": "adapter_required",
-      "title": "Video Clip Subtitle"
+      "title": "Automation Workflow Create"
     },
     {
       "name": "crm_record_sync",
@@ -1906,29 +1812,27 @@
       "title": "Crm Record Sync"
     },
     {
-      "name": "automation_workflow_create",
+      "name": "image_background_upscale",
       "category": "media_automation",
-      "description": "Generate and validate workflows for a connected n8n, Make or Zapier workspace. Provider adapter is not configured in preview 0.1.0.",
+      "description": "Remove or replace an image background and upscale the result with source provenance. Provider adapter is not configured in preview 0.1.0.",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "provider": {
+          "image_path": {
             "type": "string",
-            "description": "Connected automation provider."
+            "description": "Approved source image path."
           },
-          "workflow": {
-            "type": "object",
-            "additionalProperties": true,
-            "description": "Workflow steps and connections."
+          "remove_background": {
+            "type": "boolean",
+            "description": "Remove the existing background."
           },
-          "operation": {
-            "type": "string",
-            "description": "validate, create or update."
+          "scale": {
+            "type": "integer",
+            "description": "Upscale factor."
           }
         },
         "required": [
-          "provider",
-          "workflow"
+          "image_path"
         ],
         "additionalProperties": false
       },
@@ -1938,11 +1842,283 @@
         "idempotentHint": false,
         "openWorldHint": true
       },
-      "adapter": "automation.builder",
-      "effect": "account.write",
+      "adapter": "media.image_processing",
+      "effect": "filesystem.read_write",
       "approval": "per_call_confirmation",
       "execution_status": "adapter_required",
-      "title": "Automation Workflow Create"
+      "title": "Image Background Upscale"
+    },
+    {
+      "name": "image_generate_edit",
+      "category": "media_automation",
+      "description": "Generate a new image or perform a requested localized edit using a configured image model. Provider adapter is not configured in preview 0.1.0.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Image generation or edit instructions."
+          },
+          "input_image": {
+            "type": "string",
+            "description": "Optional approved source image reference."
+          },
+          "mask": {
+            "type": "string",
+            "description": "Optional edit mask reference."
+          },
+          "size": {
+            "type": "string",
+            "description": "Requested dimensions or aspect ratio."
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "adapter": "media.image_generation",
+      "effect": "model.compute",
+      "approval": "per_call_confirmation",
+      "execution_status": "adapter_required",
+      "title": "Image Generate Edit"
+    },
+    {
+      "name": "speech_synthesis_audio_clean",
+      "category": "media_automation",
+      "description": "Synthesize speech or clean user-supplied audio using configured voice and enhancement providers. Provider adapter is not configured in preview 0.1.0.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Text to synthesize."
+          },
+          "audio_path": {
+            "type": "string",
+            "description": "Optional audio input path."
+          },
+          "voice": {
+            "type": "string",
+            "description": "Configured voice ID."
+          },
+          "language": {
+            "type": "string",
+            "description": "Language code."
+          },
+          "output_path": {
+            "type": "string",
+            "description": "Approved output path."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "adapter": "media.speech",
+      "effect": "filesystem.read_write",
+      "approval": "per_call_confirmation",
+      "execution_status": "adapter_required",
+      "title": "Speech Synthesis Audio Clean"
+    },
+    {
+      "name": "svg_asset_generate",
+      "category": "media_automation",
+      "description": "Generate a deterministic SVG monogram tile from a short brief and safe color palette. This is vector templating, not an image-model illustration.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "brief": {
+            "type": "string",
+            "description": "Short name or monogram text, up to 80 characters."
+          },
+          "palette": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Optional two or three hex colors."
+          }
+        },
+        "required": [
+          "brief"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "adapter": "reaper.local",
+      "effect": "filesystem.write",
+      "approval": "per_call_confirmation",
+      "execution_status": "implemented",
+      "title": "Generate SVG monogram asset"
+    },
+    {
+      "name": "tool_orchestrate",
+      "category": "media_automation",
+      "description": "Validate a dependency graph and return a deterministic topological execution plan. Planning only; it does not execute steps or grant permissions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "goal": {
+            "type": "string",
+            "description": "Desired workflow outcome."
+          },
+          "steps": {
+            "type": "object",
+            "properties": {
+              "nodes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "depends_on": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "depends_on"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "nodes"
+            ],
+            "additionalProperties": false
+          },
+          "allow_writes": {
+            "type": "boolean",
+            "description": "Whether write steps may be proposed; this never grants approval."
+          }
+        },
+        "required": [
+          "goal",
+          "steps"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "adapter": "reaper.local",
+      "effect": "compute.local",
+      "approval": "none",
+      "execution_status": "implemented",
+      "title": "Plan tool workflow"
+    },
+    {
+      "name": "tutor_anki_generate",
+      "category": "media_automation",
+      "description": "Turn supplied study notes into deterministic topic-tagged Anki recall cards. Cards are extracted from source lines, not invented facts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "material": {
+            "type": "string",
+            "description": "Study notes with one fact or idea per line."
+          },
+          "topic": {
+            "type": "string",
+            "description": "Topic label."
+          },
+          "target_level": {
+            "type": "string",
+            "description": "Optional learning level."
+          },
+          "card_limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of cards, default 20."
+          }
+        },
+        "required": [
+          "material",
+          "topic"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "adapter": "reaper.local",
+      "effect": "compute.local",
+      "approval": "none",
+      "execution_status": "implemented",
+      "title": "Create Anki recall cards"
+    },
+    {
+      "name": "video_clip_subtitle",
+      "category": "media_automation",
+      "description": "Create selected video clips and subtitle files from an authorized source and explicit time ranges. Provider adapter is not configured in preview 0.1.0.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "video_path": {
+            "type": "string",
+            "description": "Approved source video path."
+          },
+          "segments": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Clip time ranges."
+          },
+          "subtitle_language": {
+            "type": "string",
+            "description": "Subtitle language."
+          },
+          "output_path": {
+            "type": "string",
+            "description": "Approved output path."
+          }
+        },
+        "required": [
+          "video_path",
+          "output_path"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "adapter": "media.video",
+      "effect": "filesystem.read_write",
+      "approval": "per_call_confirmation",
+      "execution_status": "adapter_required",
+      "title": "Video Clip Subtitle"
     },
     {
       "name": "webhook_dispatch",
@@ -1987,87 +2163,6 @@
       "approval": "per_call_confirmation",
       "execution_status": "adapter_required",
       "title": "Webhook Dispatch"
-    },
-    {
-      "name": "tutor_anki_generate",
-      "category": "media_automation",
-      "description": "Create a structured learning session and Anki-compatible cards from supplied learning material. Provider adapter is not configured in preview 0.1.0.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "material": {
-            "type": "string",
-            "description": "Source material or approved reference."
-          },
-          "topic": {
-            "type": "string",
-            "description": "Learning topic."
-          },
-          "target_level": {
-            "type": "string",
-            "description": "Learner level."
-          },
-          "card_limit": {
-            "type": "integer",
-            "description": "Maximum flashcard count."
-          }
-        },
-        "required": [
-          "material",
-          "topic"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
-      },
-      "adapter": "learning.tutor",
-      "effect": "compute.local",
-      "approval": "none",
-      "execution_status": "adapter_required",
-      "title": "Tutor Anki Generate"
-    },
-    {
-      "name": "tool_orchestrate",
-      "category": "media_automation",
-      "description": "Plan a multi-tool workflow, resolve dependencies, show required permissions and produce a dry-run plan. Provider adapter is not configured in preview 0.1.0.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "goal": {
-            "type": "string",
-            "description": "Desired outcome."
-          },
-          "steps": {
-            "type": "object",
-            "additionalProperties": true,
-            "description": "Candidate steps and dependencies."
-          },
-          "allow_writes": {
-            "type": "boolean",
-            "description": "Whether write actions may be proposed; this grants no approval."
-          }
-        },
-        "required": [
-          "goal",
-          "steps"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
-      },
-      "adapter": "orchestrator.plan",
-      "effect": "compute.local",
-      "approval": "none",
-      "execution_status": "adapter_required",
-      "title": "Tool Orchestrate"
     }
   ]
 }
