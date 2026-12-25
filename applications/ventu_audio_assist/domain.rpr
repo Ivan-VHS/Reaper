@@ -183,7 +183,7 @@ export craft vqa_admit_vst3_insert(plugin) {
 # are absent. The original source buffer remains Ventu-owned and immutable.
 export craft vqa_admit_improvement_iteration(previous, candidate, iteration,
                                                max_iterations, previous_seed,
-                                               candidate_seed, capacity) {
+                                               candidate_seed, capacity, request_id) {
     make previous_error := vqa_validate_quality_report(previous)
     make candidate_error := vqa_validate_quality_report(candidate)
     make capacity_error := vqa_validate_capacity_decision(capacity)
@@ -191,7 +191,7 @@ export craft vqa_admit_improvement_iteration(previous, candidate, iteration,
     when candidate_error != "" { yield ["REJECT", candidate_error] }
     when capacity_error != "" { yield ["REJECT", capacity_error] }
     when capacity[2] != "ALLOW" { yield ["DEFER", "Pytyliki capacity gate did not allow this render"] }
-    when capacity[1] != "ventu-render-001" { yield ["REJECT", "capacity evidence belongs to a different render request"] }
+    when capacity[1] != request_id { yield ["REJECT", "capacity evidence belongs to a different render request"] }
     when not vqa_integer_between(max_iterations, 1, VQA_MAX_ITERATIONS) or
          not vqa_integer_between(iteration, 1, max_iterations) {
         yield ["REJECT", "iteration is outside the six-round improvement budget"]
