@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .reaper2 import Reaper2Error, Reaper2Installer
-from .ui_theme import apply_studio_surface, fit_studio_window
+from .ui_theme import apply_studio_surface, fit_studio_window, studio_font
 
 
 PALETTE = {
@@ -95,11 +95,11 @@ class Reaper2Launcher(tk.Tk):
         brand.pack(fill="x")
         tk.Label(
             brand, text="Reaper2", background=PALETTE["sidebar"],
-            foreground=PALETTE["text"], font=("Segoe UI", 22, "bold"),
+            foreground=PALETTE["text"], font=studio_font(self, "ui", 22, "bold"),
         ).pack(anchor="w")
         tk.Label(
             brand, text="ECOSYSTEM CLIENT", background=PALETTE["sidebar"],
-            foreground=PALETTE["accent"], font=("Segoe UI", 8, "bold"),
+            foreground=PALETTE["accent"], font=studio_font(self, "ui", 8, "bold"),
         ).pack(anchor="w", pady=(3, 0))
         tk.Frame(sidebar, background=PALETTE["accent"], height=2).pack(fill="x", padx=22, pady=(0, 20))
 
@@ -109,14 +109,14 @@ class Reaper2Launcher(tk.Tk):
         tk.Frame(sidebar, background=PALETTE["sidebar"]).pack(fill="both", expand=True)
         tk.Label(
             sidebar, text="REAPER ECOSYSTEM", background=PALETTE["sidebar"],
-            foreground=PALETTE["muted"], font=("Segoe UI", 8, "bold"),
+            foreground=PALETTE["muted"], font=studio_font(self, "ui", 8, "bold"),
         ).pack(anchor="w", padx=22, pady=(14, 5))
         tk.Button(
             sidebar, text="Открыть Reaper Studio", command=self._launch_studio,
             background=PALETTE["accent"], foreground=PALETTE["accent_text"],
             activebackground="#0F4FCC", activeforeground=PALETTE["accent_text"],
             relief="flat", bd=0, cursor="hand2", padx=12, pady=10,
-            font=("Segoe UI", 9, "bold"),
+            font=studio_font(self, "ui", 9, "bold"),
         ).pack(fill="x", padx=18, pady=(0, 18))
 
         main = tk.Frame(shell, background=PALETTE["background"])
@@ -128,13 +128,13 @@ class Reaper2Launcher(tk.Tk):
         title_area.pack(side="left", fill="x", expand=True)
         self.page_title = tk.Label(
             title_area, text="Каталог программ", background=PALETTE["background"],
-            foreground=PALETTE["text"], font=("Segoe UI", 21, "bold"),
+            foreground=PALETTE["text"], font=studio_font(self, "ui", 21, "bold"),
         )
         self.page_title.pack(anchor="w")
         self.page_subtitle = tk.Label(
             title_area, text="Выбирайте компоненты экосистемы и собирайте собственную установку.",
             background=PALETTE["background"], foreground=PALETTE["muted"],
-            font=("Segoe UI", 9),
+            font=studio_font(self, "ui", 9),
         )
         self.page_subtitle.pack(anchor="w", pady=(5, 0))
 
@@ -143,7 +143,7 @@ class Reaper2Launcher(tk.Tk):
             background=PALETTE["surface"], foreground=PALETTE["text"],
             insertbackground=PALETTE["accent"], highlightthickness=1,
             highlightbackground=PALETTE["line"], highlightcolor=PALETTE["accent"],
-            font=("Segoe UI", 9),
+            font=studio_font(self, "ui", 9),
         )
         self.search.pack(side="right", padx=(12, 0), ipady=8, ipadx=7)
         self._query.trace_add("write", lambda *_: self._render_cards())
@@ -164,14 +164,14 @@ class Reaper2Launcher(tk.Tk):
         self.status_text = tk.StringVar(value="Reaper2 готов")
         tk.Label(
             footer, textvariable=self.status_text, background=PALETTE["sidebar"],
-            foreground=PALETTE["muted"], font=("Segoe UI", 9),
+            foreground=PALETTE["muted"], font=studio_font(self, "ui", 9),
         ).pack(side="left")
         self.install_button = tk.Button(
             footer, text="УСТАНОВИТЬ ВЫБРАННОЕ", command=self._install_selected,
             background=PALETTE["accent"], foreground=PALETTE["accent_text"],
             activebackground="#0F4FCC", activeforeground=PALETTE["accent_text"],
             relief="flat", bd=0, cursor="hand2", padx=18, pady=10,
-            font=("Segoe UI", 9, "bold"),
+            font=studio_font(self, "ui", 9, "bold"),
         )
         self.install_button.pack(side="right")
 
@@ -181,7 +181,7 @@ class Reaper2Launcher(tk.Tk):
             background=PALETTE["sidebar"], foreground=PALETTE["text"],
             activebackground=PALETTE["card"], activeforeground=PALETTE["accent"],
             relief="flat", bd=0, cursor="hand2", padx=24, pady=13,
-            font=("Segoe UI", 10),
+            font=studio_font(self, "ui", 10),
         ).pack(fill="x")
 
     def _show_page(self, page: str) -> None:
@@ -253,7 +253,7 @@ class Reaper2Launcher(tk.Tk):
         if not rows:
             tk.Label(
                 inner, text="Ничего не найдено", background=PALETTE["background"],
-                foreground=PALETTE["muted"], font=("Segoe UI", 12),
+                foreground=PALETTE["muted"], font=studio_font(self, "ui", 12),
             ).pack(anchor="w", padx=18, pady=28)
             return
 
@@ -286,15 +286,15 @@ class Reaper2Launcher(tk.Tk):
         kind = "ИСХОДНИКИ GIT" if item["kind"] == "source" else "ВСТРОЕННЫЙ КОМПОНЕНТ"
         tk.Label(
             heading, text=kind, background=PALETTE["card"],
-            foreground=PALETTE["accent"], font=("Segoe UI", 7, "bold"),
+            foreground=PALETTE["accent"], font=studio_font(self, "ui", 7, "bold"),
         ).pack(side="left")
         tk.Label(
             card, text=item["title"], background=PALETTE["card"],
-            foreground=PALETTE["text"], font=("Segoe UI", 14, "bold"),
+            foreground=PALETTE["text"], font=studio_font(self, "ui", 14, "bold"),
         ).pack(anchor="w", pady=(9, 4))
         tk.Label(
             card, text=item["description"], background=PALETTE["card"],
-            foreground=PALETTE["muted"], font=("Segoe UI", 9),
+            foreground=PALETTE["muted"], font=studio_font(self, "ui", 9),
             justify="left", wraplength=400, anchor="w",
         ).pack(fill="x", anchor="w")
         meta = f"{item['category']}  ·  {item.get('version', '')}"
@@ -302,7 +302,7 @@ class Reaper2Launcher(tk.Tk):
             meta += f"  ·  {item['commit'][:10]}"
         tk.Label(
             card, text=meta, background=PALETTE["card"],
-            foreground=PALETTE["muted"], font=("Segoe UI", 8),
+            foreground=PALETTE["muted"], font=studio_font(self, "ui", 8),
         ).pack(anchor="w", pady=(12, 11))
 
         actions = tk.Frame(card, background=PALETTE["card"])
@@ -325,7 +325,7 @@ class Reaper2Launcher(tk.Tk):
             color = PALETTE["warning"]
         tk.Label(
             actions, text=state, background=PALETTE["card"],
-            foreground=color, font=("Segoe UI", 8),
+            foreground=color, font=studio_font(self, "ui", 8),
         ).pack(side="right", padx=(8, 0))
         return card
 
@@ -347,7 +347,7 @@ class Reaper2Launcher(tk.Tk):
             disabledforeground=PALETTE["muted"],
             state="normal" if enabled and not self._busy else "disabled",
             relief="flat", bd=0, cursor="hand2", padx=12, pady=8,
-            font=("Segoe UI", 8, "bold"),
+            font=studio_font(self, "ui", 8, "bold"),
         )
         button.pack(side="left", padx=(0, 6))
         self._action_buttons.append(button)
