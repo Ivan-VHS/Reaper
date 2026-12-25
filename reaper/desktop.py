@@ -38,7 +38,7 @@ from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, togg
 from reaper.ui_materials import HardwareButton
 from reaper.studio_visual import studio_palette_for
 
-APP_TITLE = "Reaper Studio · Ivan-VHS"
+APP_TITLE = "Reaper Studio 2027 · RPR IDE"
 EDITOR_FONT_MIN = 10
 EDITOR_FONT_MAX = 22
 
@@ -784,6 +784,7 @@ class ReaperStudio(tk.Tk):
         self._redraw_line_numbers()
 
     def toggle_ui_theme(self) -> None:
+        self._hide_completion_popup()
         self._theme_name = toggle_theme(self, "reaper-studio")
         self._theme_mode.set(self._theme_name)
         self._studio_palette = studio_palette_for(self._theme_name, self._dak_palette)
@@ -908,7 +909,7 @@ class ReaperStudio(tk.Tk):
         self._completion_kind.set(f'{item["kind"].title()} · Reaper language service')
 
     def _completion_key(self, event: tk.Event) -> str | None:
-        if self._completion_window is None or not self._completion_window.winfo_exists():
+        if not self._completion_items or self._completion_window is None or not self._completion_window.winfo_exists():
             return None
         if event.keysym == "Escape":
             self._hide_completion_popup()
@@ -952,6 +953,7 @@ class ReaperStudio(tk.Tk):
             except tk.TclError:
                 pass
             self._completion_job = None
+        self._completion_items = []
         if self._completion_window is not None:
             try:
                 if self._completion_window.winfo_exists():
