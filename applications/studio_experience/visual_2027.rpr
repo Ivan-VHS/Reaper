@@ -1,9 +1,9 @@
 # Reaper Studio 2027 visual manifest entry point.
-# Run: reaper applications/studio_experience/visual_2027.rpr
+# This module returns a structured value to the native host; it does not print a lossy display string.
 import "../../frameworks/studio_2027_visual_system.rpr" as visual
 
 when visual["studio_2027_contract_valid"]() {
-    emit visual["studio_2027_manifest"]()
-} else {
-    emit ["ERR", "Reaper Studio 2027 visual contract is invalid"]
+    visual["studio_2027_manifest"]()
+} otherwise {
+    ["ERR", "Reaper Studio 2027 visual contract is invalid"]
 }
