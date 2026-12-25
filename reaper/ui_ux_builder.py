@@ -50,9 +50,9 @@ PALETTES: dict[str, dict[str, str]] = {
         "border": "#354355", "danger": "#E77B78", "on_accent": "#17202A",
     },
     "light": {
-        "canvas": "#F2F5F8", "surface": "#FFFFFF", "elevated": "#E6EDF3",
-        "text": "#172536", "muted": "#607286", "accent": "#315F89",
-        "border": "#CBD5DF", "danger": "#A83B46", "on_accent": "#FFFFFF",
+        "canvas": "#F2F5FA", "surface": "#FFFFFF", "elevated": "#F7F9FD",
+        "text": "#17243A", "muted": "#5F6F85", "accent": "#175FE8",
+        "border": "#7C94B4", "danger": "#B42318", "on_accent": "#FFFFFF",
     },
     "mora": {
         "canvas": "#050505", "surface": "#111111", "elevated": "#1B1B1B",
@@ -112,8 +112,8 @@ def _default_document(project_id: str = "interface.main", title: str = "Untitled
         "width": 1280,
         "height": 800,
         "revision": 1,
-        "theme": "dark",
-        "tokens": dict(PALETTES["dark"]),
+        "theme": "light",
+        "tokens": dict(PALETTES["light"]),
         "nodes": [
             {
                 "id": "root", "parent": "", "type": "canvas", "label": title,
