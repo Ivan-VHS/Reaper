@@ -1,0 +1,39 @@
+name: Ventu Audio Assist Contract
+
+on:
+  push:
+    branches: [main, "feat/**", "integration/**"]
+    paths:
+      - "applications/ventu_audio_assist/**"
+      - ".github/workflows/ventu-audio-assist.yml"
+  pull_request:
+    paths:
+      - "applications/ventu_audio_assist/**"
+      - ".github/workflows/ventu-audio-assist.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  conformance:
+    name: Reaper reference engine and VM
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Compile Reaper sources
+        run: python -m compileall -q reaper
+      - name: Validate quality-assist policy
+        run: python -m reaper --check applications/ventu_audio_assist/checks.rpr
+      - name: Execute on reference engine
+        run: |
+          python -m reaper applications/ventu_audio_assist/checks.rpr | tee ventu-assist-reference.txt
+          grep -qx "VENTU_AUDIO_QUALITY_ASSIST_V1:PASS" ventu-assist-reference.txt
+      - name: Execute on bytecode VM
+        run: |
+          python -m reaper --engine vm applications/ventu_audio_assist/checks.rpr | tee ventu-assist-vm.txt
+          grep -qx "VENTU_AUDIO_QUALITY_ASSIST_V1:PASS" ventu-assist-vm.txt
