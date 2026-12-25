@@ -1,0 +1,15 @@
+# Reference-host smoke for the minimum source-level bootstrap feature chain.
+import "bootstrap_smoke_helper.rpr" as helper
+
+craft sum_to(limit) {
+    vary total := 0
+    loop while total < limit {
+        change total := total + 1
+    }
+    yield total
+}
+
+make values := [helper.twice(2), helper.twice(3)]
+emit sum_to(3)
+emit values[1]
+emit "BOOTSTRAP_FEATURE_SMOKE:PASS"
