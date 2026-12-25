@@ -1,0 +1,18 @@
+# Kungen Control Center — Reaper-authored product surface.
+import "../../stdlib/ivhs_control_center.rpr" as shell
+
+make compiled_plan := shell["build_control_center"](
+    "kungen.control-center",
+    "Kungen",
+    "MARTIAL ARTS · METHOD AND PUBLICATION LIBRARY",
+    "An editorial control surface for the Kungen method corpus, technique references, training curricula and publication material. The content model remains in Kungen.",
+    [
+        ["curriculum", "Curriculum", "open_curriculum", "Browse training curricula and structured study pathways."],
+        ["techniques", "Technique library", "open_technique_library", "Explore the indexed techniques and their source references."],
+        ["forms", "Forms archive", "open_forms_archive", "Open the forms archive and its editorial records."],
+        ["publications", "Publications", "open_publications", "Browse books, articles and publication editions."],
+        ["crosswalks", "Method crosswalks", "open_method_crosswalks", "Review terminology and evidence crosswalks across the corpus."]
+    ]
+)
+assert(compiled_plan[0], "Kungen control center compiles from Reaper source")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "Kungen render-plan schema is canonical")
