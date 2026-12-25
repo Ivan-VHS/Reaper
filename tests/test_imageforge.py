@@ -1,9 +1,12 @@
 from __future__ import annotations
+
 import json
 import tempfile
 import unittest
 from pathlib import Path
+
 from reaper.imageforge import ImageForgeError, ImageRequest, discover_models
+
 
 class ImageRequestTests(unittest.TestCase):
     def test_valid_text_to_image_request(self):
@@ -31,6 +34,7 @@ class ImageRequestTests(unittest.TestCase):
         with self.assertRaisesRegex(ImageForgeError, "num_images"):
             ImageRequest.from_payload({"model": "x", "prompt": "y", "num_images": 9})
 
+
 class ModelDiscoveryTests(unittest.TestCase):
     def test_discovers_manifest_and_default_diffusers_model(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -47,16 +51,46 @@ class ModelDiscoveryTests(unittest.TestCase):
             models = discover_models(root)
             self.assertEqual([item.model_id for item in models], ["cinema-xl", "portrait"])
             self.assertTrue(models[0].supports("img2img"))
+            self.assertEqual(models[1].pipeline_for("text2img"), "DiffusionPipeline")
 
-    def test_rejects_unsupported_pipeline_class(self):
+    def test_discovers_task_specific_model_pipelines(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary) / "qwen-image"
+            folder.mkdir()
+            (folder / "imageforge.json").write_text(json.dumps({
+                "id": "qwen-image",
+                "tasks": ["text2img", "img2img", "inpaint"],
+                "pipelines": {
+                    "text2img": "QwenImagePipeline",
+                    "img2img": "QwenImageImg2ImgPipeline",
+                    "inpaint": "QwenImageInpaintPipeline"
+                }
+            }), encoding="utf-8")
+            model = discover_models(temporary)[0]
+            self.assertEqual(model.pipeline_for("text2img"), "QwenImagePipeline")
+            self.assertEqual(model.pipeline_for("img2img"), "QwenImageImg2ImgPipeline")
+            self.assertEqual(model.pipeline_for("inpaint"), "QwenImageInpaintPipeline")
+
+    def test_rejects_import_paths_and_dynamic_code_names(self):
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary) / "bad"
             folder.mkdir()
             (folder / "imageforge.json").write_text(json.dumps({
-                "id": "bad", "tasks": ["text2img"], "pipeline": "EvilPipeline"
+                "id": "bad", "tasks": ["text2img"], "pipeline": "evil.module.Pipeline"
             }), encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "Unsupported pipeline class"):
+            with self.assertRaisesRegex(ValueError, "Invalid Diffusers pipeline"):
                 discover_models(temporary)
+
+    def test_rejects_unknown_pipeline_tasks(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary) / "bad"
+            folder.mkdir()
+            (folder / "imageforge.json").write_text(json.dumps({
+                "id": "bad", "tasks": ["text2img"], "pipelines": {"video": "VideoPipeline"}
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Unknown pipeline task"):
+                discover_models(temporary)
+
 
 if __name__ == "__main__":
     unittest.main()
