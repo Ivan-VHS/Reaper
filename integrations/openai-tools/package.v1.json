@@ -45,11 +45,15 @@
   ],
   "provider_adapters": {
     "configured": 0,
-    "required": 50
+    "required": 41
   },
-  "release_status": "preview_contract_only",
+  "release_status": "partial_local_adapter_preview",
   "execution_policy": "default_deny",
   "legacy_protocol_versions": [
     "2025-11-25"
-  ]
+  ],
+  "local_adapters": {
+    "implemented": 9,
+    "verification": "pending_ci"
+  }
 }
