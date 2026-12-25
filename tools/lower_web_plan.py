@@ -108,6 +108,12 @@ STYLE_KEYS = {
     "z_index": "REAPER_WEB_STYLE_Z_INDEX",
 }
 
+CONTAINER_ROLES = {
+    "screen", "stack", "row", "grid", "heading", "button", "form", "link",
+    "list", "list_item", "component", "slot", "modal", "menu", "menu_item",
+    "table", "table_row", "table_cell",
+}
+
 STYLE_TOKENS = {
     "layout": {
         "flow": "REAPER_WEB_TOKEN_LAYOUT_FLOW",
@@ -212,6 +218,18 @@ def _fnv1a(value: str) -> int:
         result = (result * 16777619) & 0xFFFFFFFF
     result &= 0x7FFFFFFF
     return result or 1
+
+
+def _child_role_allowed(parent_role: str, child_role: str) -> bool:
+    if parent_role == "list":
+        return child_role == "list_item"
+    if parent_role == "table":
+        return child_role == "table_row"
+    if parent_role == "table_row":
+        return child_role == "table_cell"
+    if parent_role == "menu":
+        return child_role == "menu_item"
+    return parent_role in CONTAINER_ROLES
 
 
 def _stable_ids(names: list[str], prefix: str) -> dict[str, int]:
@@ -349,6 +367,7 @@ def _normalise_plan(plan: Any) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         or len(plan) != 6
         or plan[0] != PLAN_SCHEMA
         or not isinstance(plan[1], str)
+        or not plan[1]
         or not isinstance(plan[2], list)
         or any(not isinstance(plan[index], list) for index in (3, 4, 5))
     ):
@@ -459,6 +478,11 @@ def _normalise_plan(plan: Any) -> tuple[list[dict[str, Any]], dict[str, Any]]:
             parent_id = parent_of.get(node_id)
             if parent_id is None or parent_id not in ancestry:
                 raise LoweringError(f"node {node_id!r} is not in its parent's preorder subtree")
+            parent_node = nodes[parent_id]
+            if not _child_role_allowed(parent_node["role"], node["role"]):
+                raise LoweringError(
+                    f"role {parent_node['role']!r} cannot contain {node['role']!r}"
+                )
             depth = ancestry.index(parent_id) + 1
             if depth >= 128:
                 raise LoweringError("render tree exceeds the C17 depth limit")
