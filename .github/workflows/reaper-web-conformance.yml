@@ -13,6 +13,7 @@ on:
       - "tools/build_web_wasm.py"
       - "tools/compile_web_app.py"
       - "tools/compile_web_handlers.py"
+      - "tools/compile_web_wasm.py"
       - "tools/generate_web_host.py"
       - "reaper/native_compiler.py"
       - "reaper/web_typed_ui_ir.py"
@@ -41,6 +42,7 @@ on:
       - "tools/build_web_wasm.py"
       - "tools/compile_web_app.py"
       - "tools/compile_web_handlers.py"
+      - "tools/compile_web_wasm.py"
       - "tools/generate_web_host.py"
       - "reaper/native_compiler.py"
       - "reaper/web_typed_ui_ir.py"
@@ -101,7 +103,7 @@ jobs:
         run: cmake -S . -B build/cmake-web -DREAPER_BUILD_TESTS=ON -DREAPER_BUILD_WEB_PACKAGE=ON -DREAPER_BUILD_WEB_WASM=ON
 
       - name: Build the Reaper browser package and WebAssembly backend
-        run: cmake --build build/cmake-web --target reaper-web-frontend-tests reaper-web-render-plan-tests reaper-web-wasm
+        run: cmake --build build/cmake-web --target reaper-web-frontend-tests reaper-web-render-plan-tests reaper-web-wasm reaper-web-source-to-wasm
 
       - name: Run registered CMake web tests
         run: ctest --test-dir build/cmake-web -R "native-web-frontend-event-queue|native-web-render-plan" --output-on-failure
@@ -121,5 +123,5 @@ jobs:
 
       - name: Run real Chromium, Firefox and WebKit conformance
         env:
-          REAPER_WEB_PACKAGE_DIR: ${{ github.workspace }}/build/cmake-web/web
+          REAPER_WEB_PACKAGE_DIR: ${{ github.workspace }}/build/cmake-web/web-source-to-wasm
         run: node tests/web/browser/conformance.mjs
