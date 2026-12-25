@@ -68,6 +68,10 @@ jobs:
         run: python -m reaper selfhost/bootstrap_contract_tests.rpr
       - name: Validate the frozen bootstrap-subset profile
         run: python -m reaper selfhost/bootstrap_subset_tests.rpr
+      - name: Validate native module-link contracts
+        run: python -m reaper selfhost/module_link_plan_tests.rpr
+      - name: Run compiler Stage0 corpus
+        run: python -m reaper selfhost/compiler_stage_corpus.rpr
       - name: Run the Reaper-native bootstrap test manifest
         run: python -m reaper selfhost/reaper_test_runner.rpr
       - name: Compile and execute both generated C17 smoke programs
