@@ -79,6 +79,15 @@ class WebPackageTests(unittest.TestCase):
             self.assertIn("reaper_web_app_signal_count(void) { return 1u; }", native_source)
             self.assertIn("reaper_web_app_binding_count(void) { return 1u; }", native_source)
             self.assertIn("reaper_web_app_route_count(void) { return 2u; }", native_source)
+            handler_source_path = output_dir / "reaper_web_handlers.v1.c"
+            self.assertTrue(handler_source_path.is_file())
+            handler_source = handler_source_path.read_text(encoding="utf-8")
+            handler_metadata = native_metadata["handler_source"]
+            self.assertEqual(handler_metadata["handler_count"], 2)
+            self.assertEqual(handler_metadata["abi"], "reaper.web.handler.scalar/1")
+            self.assertEqual(handler_metadata["sha256"], hashlib.sha256(handler_source.encode("utf-8")).hexdigest())
+            self.assertIn("reaper_web_handler_dispatch", handler_source)
+            self.assertIn("rpr_fn_", handler_source)
             self.assertIn("host", manifest)
             self.assertIn("bootstrap", manifest)
             self.assertIn("styles", manifest)
