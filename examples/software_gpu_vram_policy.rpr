@@ -70,4 +70,24 @@ make over_budget := [
 assert(not softgpu["softgpu_vram_report_valid"](over_budget),
        "committed host pages cannot exceed the explicit budget")
 
+
+make committed_exceeds_reservation := [
+    softgpu["SOFTGPU_VRAM_REPORT_SCHEMA"],
+    34359738368,
+    65536,
+    131072,
+    268435456,
+    131072,
+    0,
+    0,
+    65536,
+    "pageable_system_memory",
+    false,
+    false,
+    false,
+    false
+]
+assert(not softgpu["softgpu_vram_report_valid"](committed_exceeds_reservation),
+       "committed pages cannot exceed reserved virtual pages")
+
 emit "REAPER_SOFTGPU_VRAM_POLICY:PASS"
