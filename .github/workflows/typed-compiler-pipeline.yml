@@ -7,6 +7,12 @@ on:
       - "selfhost/compiler.rpr"
       - "selfhost/bootstrap_stage0_smoke.rpr"
       - "selfhost/bootstrap_stage0_smoke_helper.rpr"
+      - "selfhost/bootstrap_subset.rpr"
+      - "selfhost/bootstrap_subset_tests.rpr"
+      - "tests/test_bootstrap_stage0.py"
+      - "selfhost/bootstrap_subset.rpr"
+      - "selfhost/bootstrap_subset_tests.rpr"
+      - "tests/test_bootstrap_stage0.py"
       - "selfhost/cfg_dominance.rpr"
       - "selfhost/cfg_dominance_tests.rpr"
       - "src/cfg_dominance.c"
@@ -178,6 +184,10 @@ jobs:
           ./build/reaper-cfg-dominance
       - name: Verify Reaper-only bootstrap admission and stage ordering
         run: python -m reaper selfhost/bootstrap_contract_tests.rpr
+      - name: Verify observed compiler bootstrap subset and builtin contract
+        run: python -m reaper selfhost/bootstrap_subset_tests.rpr
+      - name: Verify the integrated Stage-0 CLI module and control-flow smoke
+        run: python -m unittest discover -s tests -p test_bootstrap_stage0.py -v
       - name: Execute Reaper-authored CFG and C17 compiler conformance
         run: python -m reaper selfhost/compiler_pipeline.rpr
       - name: Verify Reaper-owned compiler authority contract
