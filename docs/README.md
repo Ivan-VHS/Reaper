@@ -55,6 +55,7 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 - [Neural AutoTeacher v1](NEURAL_AUTO_TEACHER_V1.md) — automatic local training plans, validation, evaluation and checkpoints across the full eight-model stack.
 
 - [Software GPU fallback v1](SOFTWARE_GPU_FALLBACK_V1.md) — Reaper-side bounded backend selection and request admission for the Pytyliki CPU fallback.
+- [Native GPU backends v2](NATIVE_GPU_BACKENDS_V2.md) — CUDA/Vulkan/Direct3D routing, WARP/lavapipe classification, feature and presentation admission.
 
 - [Reaper Game Engine Policy v1](REAPER_GAME_ENGINE_POLICY_V1.md) — pure validation for DAK game-runtime commands, Q16.16 values, bounded batches, world generations and fixed-step admission; native simulation remains DAK-owned.
 
