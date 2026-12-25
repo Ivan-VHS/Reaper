@@ -17,13 +17,16 @@ make shared_style := web["style"]([
     ["surface", "panel"],
     ["ink", "text.primary"],
     ["padding", 16],
-    ["corner", 12]
+    ["corner", 12],
+    ["font_family", "ui_sans"],
+    ["line_height", 1.2]
 ])
 assert(shared_style[0], "shared semantic style is valid")
 
 make row_style := web["style"]([
     ["layout", "flex"],
     ["direction", "row"],
+    ["flex_wrap", "wrap"],
     ["gap", 12]
 ])
 assert(row_style[0], "responsive row style is valid")
@@ -101,6 +104,8 @@ make grid_style := web["style"]([
     ["layout", "grid"],
     ["grid_columns", 2],
     ["grid_rows", 1],
+    ["grid_column_gap", 16],
+    ["grid_row_gap", 12],
     ["gap", 16]
 ])
 assert(grid_style[0], "semantic grid dimensions validate")
