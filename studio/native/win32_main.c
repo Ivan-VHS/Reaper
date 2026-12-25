@@ -1302,7 +1302,7 @@ static void layout_children(HWND window) {
     int output_height;
     int editor_left;
     int editor_right;
-    int workspace_top = 50;
+    int workspace_top = 56;
     int workspace_bottom;
     int editor_width;
     GetClientRect(window, &client);
@@ -1336,19 +1336,19 @@ static void layout_children(HWND window) {
     MoveWindow(g_studio.output, editor_left,
                workspace_bottom - output_height,
                editor_width, output_height, TRUE);
-    MoveWindow(g_studio.status, 0, (int)height - 26, (int)width, 26, TRUE);
-    MoveWindow(g_studio.open_button, 12, 9, 74, 30, TRUE);
-    MoveWindow(g_studio.save_button, 92, 9, 74, 30, TRUE);
-    ShowWindow(g_studio.check_button, width >= 270u ? SW_SHOW : SW_HIDE);
-    ShowWindow(g_studio.run_button, width >= 350u ? SW_SHOW : SW_HIDE);
-    ShowWindow(g_studio.format_button, width >= 440u ? SW_SHOW : SW_HIDE);
-    MoveWindow(g_studio.check_button, 174, 9, 82, 30, TRUE);
-    MoveWindow(g_studio.run_button, 264, 9, 74, 30, TRUE);
-    MoveWindow(g_studio.format_button, 346, 9, 84, 30, TRUE);
-    ShowWindow(g_studio.folder_button, width >= 530u ? SW_SHOW : SW_HIDE);
-    MoveWindow(g_studio.folder_button, 438, 9, 84, 30, TRUE);
-    ShowWindow(g_studio.stop_button, width >= 620u ? SW_SHOW : SW_HIDE);
-    MoveWindow(g_studio.stop_button, 530, 9, 74, 30, TRUE);
+    MoveWindow(g_studio.status, 0, (int)height - 28, (int)width, 28, TRUE);
+    MoveWindow(g_studio.open_button, 12, 6, 80, 44, TRUE);
+    MoveWindow(g_studio.save_button, 100, 6, 80, 44, TRUE);
+    ShowWindow(g_studio.check_button, width >= 280u ? SW_SHOW : SW_HIDE);
+    ShowWindow(g_studio.run_button, width >= 370u ? SW_SHOW : SW_HIDE);
+    ShowWindow(g_studio.format_button, width >= 460u ? SW_SHOW : SW_HIDE);
+    MoveWindow(g_studio.check_button, 188, 6, 84, 44, TRUE);
+    MoveWindow(g_studio.run_button, 280, 6, 74, 44, TRUE);
+    MoveWindow(g_studio.format_button, 362, 6, 84, 44, TRUE);
+    ShowWindow(g_studio.folder_button, width >= 550u ? SW_SHOW : SW_HIDE);
+    MoveWindow(g_studio.folder_button, 454, 6, 84, 44, TRUE);
+    ShowWindow(g_studio.stop_button, width >= 640u ? SW_SHOW : SW_HIDE);
+    MoveWindow(g_studio.stop_button, 546, 6, 74, 44, TRUE);
 }
 
 static HMENU create_main_menu(void) {
@@ -1402,25 +1402,25 @@ static void create_controls(HWND window) {
         0, 760, 1200, 26, window, (HMENU)(INT_PTR)ID_STATUS, g_instance, NULL);
     g_studio.open_button = CreateWindowExW(0, L"BUTTON", L"Open",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
-        12, 9, 74, 30, window, (HMENU)(INT_PTR)ID_BUTTON_OPEN, g_instance, NULL);
+        12, 6, 80, 44, window, (HMENU)(INT_PTR)ID_BUTTON_OPEN, g_instance, NULL);
     g_studio.save_button = CreateWindowExW(0, L"BUTTON", L"Save",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
-        92, 9, 74, 30, window, (HMENU)(INT_PTR)ID_BUTTON_SAVE, g_instance, NULL);
+        100, 6, 80, 44, window, (HMENU)(INT_PTR)ID_BUTTON_SAVE, g_instance, NULL);
     g_studio.check_button = CreateWindowExW(0, L"BUTTON", L"Check",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
-        174, 9, 82, 30, window, (HMENU)(INT_PTR)ID_BUTTON_CHECK, g_instance, NULL);
+        188, 6, 84, 44, window, (HMENU)(INT_PTR)ID_BUTTON_CHECK, g_instance, NULL);
     g_studio.run_button = CreateWindowExW(0, L"BUTTON", L"Run",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
-        264, 9, 74, 30, window, (HMENU)(INT_PTR)ID_BUTTON_RUN, g_instance, NULL);
+        280, 6, 74, 44, window, (HMENU)(INT_PTR)ID_BUTTON_RUN, g_instance, NULL);
     g_studio.format_button = CreateWindowExW(0, L"BUTTON", L"Format",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
-        346, 9, 84, 30, window, (HMENU)(INT_PTR)ID_BUTTON_FORMAT, g_instance, NULL);
+        362, 6, 84, 44, window, (HMENU)(INT_PTR)ID_BUTTON_FORMAT, g_instance, NULL);
     g_studio.folder_button = CreateWindowExW(0, L"BUTTON", L"Folder",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
-        438, 9, 84, 30, window, (HMENU)(INT_PTR)ID_BUTTON_FOLDER, g_instance, NULL);
+        454, 6, 84, 44, window, (HMENU)(INT_PTR)ID_BUTTON_FOLDER, g_instance, NULL);
     g_studio.stop_button = CreateWindowExW(0, L"BUTTON", L"Stop",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
-        530, 9, 74, 30, window, (HMENU)(INT_PTR)ID_BUTTON_STOP, g_instance, NULL);
+        546, 6, 74, 44, window, (HMENU)(INT_PTR)ID_BUTTON_STOP, g_instance, NULL);
     EnableWindow(g_studio.stop_button, FALSE);
     if (g_ui_font != NULL) {
         HWND controls[] = {g_studio.project_tree, g_studio.inspector, g_studio.status,
