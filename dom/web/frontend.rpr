@@ -47,7 +47,12 @@ craft valid_style_name(name) {
         "width", "height", "min_width", "max_width", "surface", "ink",
         "font_scale", "font_weight", "corner", "border", "overflow",
         "motion", "opacity", "display", "position", "grid_columns",
-        "grid_rows", "z_index"
+        "grid_rows", "z_index", "margin", "border_width", "line_height",
+        "letter_spacing", "flex_grow", "flex_shrink", "grid_column_gap",
+        "grid_row_gap", "aspect_ratio", "order", "outline_width",
+        "overflow_x", "overflow_y", "text_align", "font_style", "text_decoration",
+        "white_space", "flex_wrap", "object_fit", "border_style", "cursor",
+        "visibility", "user_select", "pointer_events", "text_transform", "font_family"
     ]
     yield includes(names, name)
 }
@@ -108,17 +113,61 @@ craft valid_style_value(name, value) {
     when includes([
         "gap", "padding", "width", "height", "min_width", "max_width",
         "font_scale", "font_weight", "corner", "opacity", "grid_columns",
-        "grid_rows", "z_index"
+        "grid_rows", "z_index", "margin", "border_width", "line_height",
+        "letter_spacing", "flex_grow", "flex_shrink", "grid_column_gap",
+        "grid_row_gap", "aspect_ratio", "order", "outline_width"
     ], name) {
         when kind(value) != "number" { yield false }
-        when value < 0 { yield false }
+        when value < 0 and name != "order" { yield false }
+        when name == "order" and (value < -1000 or value > 1000 or value % 1 != 0) {
+            yield false
+        }
+        when name == "line_height" and (value < 0.8 or value > 4) { yield false }
+        when name == "aspect_ratio" and value <= 0 { yield false }
+        when includes(["flex_grow", "flex_shrink"], name) and value > 1000 { yield false }
+        when includes(["border_width", "outline_width"], name) and value > 64 { yield false }
         when name == "opacity" and value > 1 { yield false }
         when includes(["grid_columns", "grid_rows"], name) and value < 1 {
             yield false
         }
         yield true
     }
-    yield kind(value) == "text" and size(trim(value)) > 0
+    when kind(value) != "text" or size(trim(value)) == 0 { yield false }
+    when name == "overflow_x" or name == "overflow_y" {
+        yield includes(["visible", "hidden", "clip", "auto", "scroll"], value)
+    }
+    when name == "text_align" {
+        yield includes(["start", "center", "end", "justify"], value)
+    }
+    when name == "font_style" { yield includes(["normal", "italic"], value) }
+    when name == "text_decoration" {
+        yield includes(["none", "underline", "line_through", "overline"], value)
+    }
+    when name == "white_space" {
+        yield includes(["normal", "nowrap", "pre", "pre_wrap", "pre_line"], value)
+    }
+    when name == "flex_wrap" {
+        yield includes(["nowrap", "wrap", "wrap_reverse"], value)
+    }
+    when name == "object_fit" {
+        yield includes(["contain", "cover", "fill", "none", "scale_down"], value)
+    }
+    when name == "border_style" {
+        yield includes(["none", "solid", "dashed", "dotted", "double"], value)
+    }
+    when name == "cursor" {
+        yield includes(["default", "pointer", "text", "grab", "not_allowed"], value)
+    }
+    when name == "visibility" { yield includes(["visible", "hidden"], value) }
+    when name == "user_select" { yield includes(["auto", "none", "text"], value) }
+    when name == "pointer_events" { yield includes(["auto", "none"], value) }
+    when name == "text_transform" {
+        yield includes(["none", "uppercase", "lowercase", "capitalize"], value)
+    }
+    when name == "font_family" {
+        yield includes(["ui_sans", "ui_serif", "ui_mono"], value)
+    }
+    yield true
 }
 
 export craft style(entries) {
