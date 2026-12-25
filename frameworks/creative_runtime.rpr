@@ -8,8 +8,7 @@ import "../backend/game_engine_logic.rpr" as game_logic
 import "../games/audio/game_audio_core.rpr" as game_audio
 
 export make CREATIVE_RUNTIME_SCHEMA := "reaper.creative-runtime.v1"
-export make CREATIVE_AUDIO_SESSION_SCHEMA := "reaper.audio-session.v1"
-export make CREATIVE_AUDIO_EDIT_SCHEMA := "reaper.audio-edit.v1"
+export make CREATIVE_AUDIO_REQUEST_SCHEMA := "ventusample.tool-request.v1"
 export make CREATIVE_ADAPTER_SCHEMA := "reaper.creative-adapter.v1"
 export make CREATIVE_EVOLUTION_SCHEMA := "reaper.creative-evolution-gate.v1"
 export make CREATIVE_MAX_CLIPS := 2048
@@ -114,144 +113,79 @@ export craft creative_game_profile_valid(tick_rate_hz, entities, components,
         tick_rate_hz, substeps, max_frame_delta_ns)
 }
 
-# Clip tuple: [clip_id, asset_id, source_start, timeline_start, length,
-# gain_permille, pan_permille, fade_in, fade_out, bus_id, muted, reverse].
-export craft creative_audio_clip_valid(clip) {
-    when kind(clip) != "list" or size(clip) != 12 { yield false }
-    when not creative_text_valid(clip[0], 64) or
-         not creative_integer_between(clip[1], 1, CREATIVE_MAX_SAFE_INTEGER) or
-         not creative_integer_between(clip[2], 0, CREATIVE_MAX_SAFE_INTEGER) or
-         not creative_integer_between(clip[3], 0, CREATIVE_MAX_SAFE_INTEGER) or
-         not creative_integer_between(clip[4], 1, CREATIVE_MAX_SAFE_INTEGER) or
-         not creative_integer_between(clip[5], 0, 4000) or
-         not creative_integer_between(clip[6], -1000, 1000) or
-         not creative_integer_between(clip[7], 0, clip[4]) or
-         not creative_integer_between(clip[8], 0, clip[4]) or
-         not creative_integer_between(clip[9], 0, 15) or
-         not creative_boolean_valid(clip[10]) or
-         not creative_boolean_valid(clip[11]) {
-        yield false
-    }
-    when clip[7] + clip[8] > clip[4] { yield false }
-    when clip[2] + clip[4] > CREATIVE_MAX_SAFE_INTEGER or
-         clip[3] + clip[4] > CREATIVE_MAX_SAFE_INTEGER { yield false }
-    yield true
-}
-
-# Session tuple: [schema, revision, sample_rate, channels, tempo_milli, clip_rows].
-export craft creative_audio_session_valid(session) {
-    when kind(session) != "list" or size(session) != 6 { yield false }
-    when session[0] != CREATIVE_AUDIO_SESSION_SCHEMA or
-         not creative_integer_between(session[1], 1, CREATIVE_MAX_SAFE_INTEGER) or
-         not contains([22050, 32000, 44100, 48000, 88200, 96000, 176400, 192000], session[2]) or
-         not creative_integer_between(session[3], 1, 8) or
-         not creative_integer_between(session[4], 20000, 300000) or
-         kind(session[5]) != "list" or size(session[5]) > CREATIVE_MAX_CLIPS {
-        yield false
-    }
-    vary identifiers := []
-    each clip in session[5] {
-        when not creative_audio_clip_valid(clip) { yield false }
-        when contains(identifiers, clip[0]) { yield false }
-        change identifiers := push(identifiers, clip[0])
+# Reaper validates requests and routes them to VentuSample; it does not own a DSP engine.
+# Request tuple: [schema, request_id, operation, asset_ids, output_profile, parameters, effects].
+export craft creative_audio_parameter_list_valid(parameters) {
+    when kind(parameters) != "list" or size(parameters) > 64 { yield false }
+    vary keys := []
+    each parameter in parameters {
+        when kind(parameter) != "list" or size(parameter) != 2 { yield false }
+        when not creative_text_valid(parameter[0], 64) or contains(keys, parameter[0]) {
+            yield false
+        }
+        when kind(parameter[1]) == "text" {
+            when size(parameter[1]) > 256 { yield false }
+        }
+        when kind(parameter[1]) == "number" {
+            when parameter[1] != parameter[1] or parameter[1] < -1000000 or
+                 parameter[1] > 1000000 { yield false }
+        }
+        when kind(parameter[1]) != "text" and kind(parameter[1]) != "number" and
+             kind(parameter[1]) != "boolean" {
+            yield false
+        }
+        change keys := push(keys, parameter[0])
     }
     yield true
 }
 
-# Operation tuple: [schema, sequence, operation, clip_id, args].
-# move=[timeline_frame], gain=[permille], pan=[permille], mute=[bool],
-# reverse=[bool], fade=[fade_in, fade_out], bus=[0..15].
-export craft creative_audio_edit_valid(operation) {
-    when kind(operation) != "list" or size(operation) != 5 { yield false }
-    when operation[0] != CREATIVE_AUDIO_EDIT_SCHEMA or
-         not creative_integer_between(operation[1], 1, CREATIVE_MAX_SAFE_INTEGER) or
-         not contains(CREATIVE_AUDIO_OPERATIONS, operation[2]) or
-         not creative_text_valid(operation[3], 64) or
-         kind(operation[4]) != "list" {
+export craft creative_audio_request_valid(request) {
+    when kind(request) != "list" or size(request) != 7 { yield false }
+    when request[0] != CREATIVE_AUDIO_REQUEST_SCHEMA or
+         not creative_text_valid(request[1], 64) or
+         not contains(["import", "edit", "process", "render", "slice", "stem_export", "pack_build"], request[2]) or
+         kind(request[3]) != "list" or size(request[3]) == 0 or size(request[3]) > 256 or
+         not creative_text_valid(request[4], 64) or
+         not creative_audio_parameter_list_valid(request[5]) or
+         not creative_string_set_valid(request[6],
+            ["eq", "compressor", "limiter", "reverb", "delay", "pitch",
+             "time_stretch", "denoise", "normalizer", "sample_slice", "stem_split"],
+            32) {
         yield false
     }
-    when operation[2] == "move" {
-        yield size(operation[4]) == 1 and
-            creative_integer_between(operation[4][0], 0, CREATIVE_MAX_SAFE_INTEGER)
+    vary asset_ids := []
+    each asset_id in request[3] {
+        when not creative_integer_between(asset_id, 1, CREATIVE_MAX_SAFE_INTEGER) or
+             contains(asset_ids, asset_id) {
+            yield false
+        }
+        change asset_ids := push(asset_ids, asset_id)
     }
-    when operation[2] == "gain" {
-        yield size(operation[4]) == 1 and creative_integer_between(operation[4][0], 0, 4000)
-    }
-    when operation[2] == "pan" {
-        yield size(operation[4]) == 1 and creative_integer_between(operation[4][0], -1000, 1000)
-    }
-    when operation[2] == "mute" or operation[2] == "reverse" {
-        yield size(operation[4]) == 1 and creative_boolean_valid(operation[4][0])
-    }
-    when operation[2] == "fade" {
-        yield size(operation[4]) == 2 and
-            creative_integer_between(operation[4][0], 0, CREATIVE_MAX_SAFE_INTEGER) and
-            creative_integer_between(operation[4][1], 0, CREATIVE_MAX_SAFE_INTEGER)
-    }
-    when operation[2] == "bus" {
-        yield size(operation[4]) == 1 and creative_integer_between(operation[4][0], 0, 15)
+    yield true
+}
+
+export craft creative_ventusample_adapter_present(adapters) {
+    when not creative_adapter_registry_valid(adapters) { yield false }
+    each adapter in adapters {
+        when adapter[1] == "ventusample-dsp" and
+             adapter[2] == "audio" and
+             adapter[3] == "ventusample.offline-dsp/v1" and
+             adapter[7] == "delegated" and
+             contains(adapter[4], "offline_dsp") and
+             contains(adapter[4], "sample_render") and
+             contains(adapter[5], "audio_processing_request") {
+            yield true
+        }
     }
     yield false
 }
 
-export craft creative_audio_clip_apply(clip, operation) {
-    when clip[0] != operation[3] { yield clip }
-    make args := operation[4]
-    when operation[2] == "move" {
-        yield [clip[0], clip[1], clip[2], args[0], clip[4], clip[5], clip[6],
-               clip[7], clip[8], clip[9], clip[10], clip[11]]
-    }
-    when operation[2] == "gain" {
-        yield [clip[0], clip[1], clip[2], clip[3], clip[4], args[0], clip[6],
-               clip[7], clip[8], clip[9], clip[10], clip[11]]
-    }
-    when operation[2] == "pan" {
-        yield [clip[0], clip[1], clip[2], clip[3], clip[4], clip[5], args[0],
-               clip[7], clip[8], clip[9], clip[10], clip[11]]
-    }
-    when operation[2] == "mute" {
-        yield [clip[0], clip[1], clip[2], clip[3], clip[4], clip[5], clip[6],
-               clip[7], clip[8], clip[9], args[0], clip[11]]
-    }
-    when operation[2] == "reverse" {
-        yield [clip[0], clip[1], clip[2], clip[3], clip[4], clip[5], clip[6],
-               clip[7], clip[8], clip[9], clip[10], args[0]]
-    }
-    when operation[2] == "fade" {
-        yield [clip[0], clip[1], clip[2], clip[3], clip[4], clip[5], clip[6],
-               args[0], args[1], clip[9], clip[10], clip[11]]
-    }
-    when operation[2] == "bus" {
-        yield [clip[0], clip[1], clip[2], clip[3], clip[4], clip[5], clip[6],
-               clip[7], clip[8], args[0], clip[10], clip[11]]
-    }
-    yield clip
+export craft creative_game_audio_cue_valid(cue, max_entities, max_assets) {
+    yield game_audio["game_audio_cue_valid"](cue, max_entities, max_assets)
 }
 
-export craft creative_audio_edit_apply(session, operation) {
-    when not creative_audio_session_valid(session) or
-         not creative_audio_edit_valid(operation) {
-        yield ["ERR", "invalid audio session or edit operation"]
-    }
-    when session[1] >= CREATIVE_MAX_SAFE_INTEGER {
-        yield ["ERR", "audio session revision exhausted"]
-    }
-    vary found := false
-    vary next_clips := []
-    each clip in session[5] {
-        when clip[0] == operation[3] { change found := true }
-        make next_clip := creative_audio_clip_apply(clip, operation)
-        when not creative_audio_clip_valid(next_clip) {
-            yield ["ERR", "edit would violate clip bounds"]
-        }
-        change next_clips := push(next_clips, next_clip)
-    }
-    when not found { yield ["ERR", "audio clip not found"] }
-    make updated := [session[0], session[1] + 1, session[2], session[3], session[4], next_clips]
-    when not creative_audio_session_valid(updated) {
-        yield ["ERR", "edited session failed validation"]
-    }
-    yield ["OK", updated]
+export craft creative_game_audio_batch_valid(cues, max_count, max_entities, max_assets) {
+    yield game_audio["game_audio_batch_valid"](cues, max_count, max_entities, max_assets)
 }
 
 # Adapter: [schema, id, domain, contract, provides, accepts, effects, maturity].
@@ -314,7 +248,7 @@ export craft creative_evolution_decision(evidence) {
 }
 
 export craft creative_runtime_preflight(render_profile, available_features,
-                                         game_profile, audio_session, adapters) {
+                                         game_profile, audio_request, adapters) {
     when not graphics["gm_graphics_minimums_contract_valid"]() {
         yield ["ERR", "graphics minimums contract failed"]
     }
@@ -328,8 +262,9 @@ export craft creative_runtime_preflight(render_profile, available_features,
                                          game_profile[5], game_profile[6]) {
         yield ["ERR", "game profile failed bounded policy validation"]
     }
-    when not creative_audio_session_valid(audio_session) {
-        yield ["ERR", "audio session failed validation"]
+    when not creative_audio_request_valid(audio_request) or
+         not creative_ventusample_adapter_present(adapters) {
+        yield ["ERR", "VentuSample processing request or adapter is invalid"]
     }
     when not creative_adapter_registry_valid(adapters) {
         yield ["ERR", "creative adapter registry failed validation"]
