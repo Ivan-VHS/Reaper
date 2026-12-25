@@ -68,7 +68,7 @@ The Reaper module exports:
 - `capability_provider_receipt_shape_valid(id, receipt)`
 - `capability_provider_receipt_status(id, receipt)`
 
-A provider receipt is a nine-field record containing schema, capability ID, provider ID, contract ID/version, immutable source revision, passed/total test counts and declared host capabilities. The Reaper function checks only the record shape and exact match to the catalogue. **It does not authenticate the receipt, execute provider code, prove the test run occurred, or grant a host capability.** A trusted host must verify provenance/signatures and authorization before dispatch.
+A provider receipt is a nine-field record containing schema, capability ID, provider ID, contract ID/version, immutable source revision, passed/total test counts and declared host capabilities. Its tuple layout is also published in `schemas/reaper.capability-provider-receipt.v1.schema.json`. The Reaper function checks only the record shape and exact match to the catalogue. **It does not authenticate the receipt, execute provider code, prove the test run occurred, or grant a host capability.** A trusted host must verify provenance/signatures and authorization before dispatch.
 
 ## Verification
 
