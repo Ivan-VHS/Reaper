@@ -8,7 +8,6 @@ on:
       - ".github/rulesets/**"
       - "README.md"
       - "LICENSE"
-      - ".github/workflows/repository-governance.yml"
   push:
     branches: [main]
     paths:
@@ -16,7 +15,6 @@ on:
       - ".github/rulesets/**"
       - "README.md"
       - "LICENSE"
-      - ".github/workflows/repository-governance.yml"
 
 permissions:
   contents: read

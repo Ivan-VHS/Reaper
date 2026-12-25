@@ -26,7 +26,6 @@ on:
       - "**/*.yml"
       - "**/*.yaml"
       - "**/*.toml"
-      - ".github/workflows/brand-integrity.yml"
   pull_request:
     paths:
       - "README.md"
@@ -52,7 +51,6 @@ on:
       - "**/*.yml"
       - "**/*.yaml"
       - "**/*.toml"
-      - ".github/workflows/brand-integrity.yml"
   workflow_dispatch:
 
 

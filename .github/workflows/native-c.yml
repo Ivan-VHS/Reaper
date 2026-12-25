@@ -8,7 +8,6 @@ on:
       - "include/**"
       - "src/**"
       - "tests/**"
-      - ".github/workflows/native-c.yml"
   pull_request:
     paths:
       - "CMakeLists.txt"
@@ -16,7 +15,6 @@ on:
       - "include/**"
       - "src/**"
       - "tests/**"
-      - ".github/workflows/native-c.yml"
   workflow_dispatch:
 permissions:
   contents: read

@@ -6,12 +6,10 @@ on:
     paths:
       - "tools/clife/**"
       - "tests/test_clife*.py"
-      - ".github/workflows/clife.yml"
   pull_request:
     paths:
       - "tools/clife/**"
       - "tests/test_clife*.py"
-      - ".github/workflows/clife.yml"
   workflow_dispatch:
 
 permissions:

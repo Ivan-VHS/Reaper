@@ -8,14 +8,12 @@ on:
       - "reaper/desktop.py"
       - "tests/test_noo_tah.py"
       - "tests/noo_tah/**"
-      - ".github/workflows/noo-tah.yml"
   pull_request:
     paths:
       - "reaper/noo_tah.py"
       - "reaper/desktop.py"
       - "tests/test_noo_tah.py"
       - "tests/noo_tah/**"
-      - ".github/workflows/noo-tah.yml"
   workflow_dispatch:
 
 permissions:

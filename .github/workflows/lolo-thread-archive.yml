@@ -8,14 +8,12 @@ on:
       - "reaper/**"
       - "tests/test_lolo*.py"
       - "tests/lolo/**"
-      - ".github/workflows/lolo-thread-archive.yml"
   pull_request:
     paths:
       - "applications/lolo/**"
       - "reaper/**"
       - "tests/test_lolo*.py"
       - "tests/lolo/**"
-      - ".github/workflows/lolo-thread-archive.yml"
   workflow_dispatch:
 
 

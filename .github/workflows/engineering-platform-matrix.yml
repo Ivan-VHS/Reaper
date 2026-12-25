@@ -13,7 +13,6 @@ on:
       - "**/*.hpp"
       - "CMakeLists.txt"
       - "pyproject.toml"
-      - ".github/workflows/engineering-platform-matrix.yml"
   pull_request:
     branches: [main]
     paths:
@@ -26,7 +25,6 @@ on:
       - "**/*.hpp"
       - "CMakeLists.txt"
       - "pyproject.toml"
-      - ".github/workflows/engineering-platform-matrix.yml"
   workflow_dispatch:
 
 
