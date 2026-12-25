@@ -343,7 +343,9 @@ static ReaperWebPlanStatus validate_style(const ReaperWebStyle *style) {
     }
     value = style->value.number;
     if (!isfinite(value) ||
-        (style->key != REAPER_WEB_STYLE_ORDER && value < 0.0) ||
+        (style->key != REAPER_WEB_STYLE_ORDER &&
+         style->key != REAPER_WEB_STYLE_MARGIN &&
+         style->key != REAPER_WEB_STYLE_LETTER_SPACING && value < 0.0) ||
         value > REAPER_WEB_MAX_NUMERIC_STYLE) {
         return REAPER_WEB_PLAN_INVALID_STYLE;
     }
