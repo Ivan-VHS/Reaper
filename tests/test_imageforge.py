@@ -131,6 +131,30 @@ class ModelDiscoveryTests(unittest.TestCase):
             self.assertEqual(models[1].pipeline_for("text2img"), "DiffusionPipeline")
             self.assertFalse(models[1].supports("img2img"), "editing must be explicitly declared in the model manifest")
 
+    def test_discovers_fp16_model_variant(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary) / "sdxl-base"
+            folder.mkdir()
+            (folder / "imageforge.json").write_text(json.dumps({
+                "id": "sdxl-base",
+                "tasks": ["text2img"],
+                "variant": "fp16",
+                "pipelines": {"text2img": "StableDiffusionXLPipeline"}
+            }), encoding="utf-8")
+            model = discover_models(temporary)[0]
+            self.assertEqual(model.variant, "fp16")
+            self.assertEqual(model.to_dict()["variant"], "fp16")
+
+    def test_rejects_invalid_model_variant(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary) / "bad"
+            folder.mkdir()
+            (folder / "imageforge.json").write_text(json.dumps({
+                "id": "bad", "tasks": ["text2img"], "variant": "../outside"
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Invalid Diffusers weight variant"):
+                discover_models(temporary)
+
     def test_discovers_task_specific_model_pipelines(self):
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary) / "qwen-image"
