@@ -62,5 +62,4 @@ jobs:
           VALIDATE_YAML: true
           VALIDATE_YAML_PRETTIER: true
           MARKDOWN_CONFIG_FILE: .markdown-lint.yml
-          YAML_CONFIG_FILE: .yamllint.yml
           ENABLE_COMMITLINT_STRICT_MODE: true
