@@ -127,7 +127,7 @@ class ImageForge:
         self.output_dir = Path(output_dir).expanduser().resolve()
         self.device, self.low_vram = device, low_vram
         self._pipelines: dict[tuple[str, str], tuple[Any, Any]] = {}
-        self._default_schedulers: dict[tuple[str, str], tuple[Any, Any]] = {}
+        self._default_schedulers: dict[tuple[str, str], tuple[Any, Any] | None] = {}
         self._models: dict[str, ModelSpec] = {}
         self.refresh_models()
 
@@ -199,7 +199,11 @@ class ImageForge:
         except Exception as exc:
             raise ImageForgeError(f"Could not load local model {spec.model_id}: {exc}") from exc
         self._pipelines[key] = (pipeline, torch)
-        self._default_schedulers[key] = (pipeline.scheduler.__class__, pipeline.scheduler.config)
+        scheduler = getattr(pipeline, "scheduler", None)
+        if scheduler is not None and hasattr(scheduler, "config"):
+            self._default_schedulers[key] = (scheduler.__class__, scheduler.config)
+        else:
+            self._default_schedulers[key] = None
         return pipeline, torch, device
 
     @staticmethod
@@ -210,6 +214,8 @@ class ImageForge:
                 scheduler_type, config = default_scheduler
                 pipeline.scheduler = scheduler_type.from_config(config)
             return
+        if default_scheduler is None:
+            raise ImageForgeError("The selected model pipeline does not expose a configurable scheduler")
         class_name = {"dpmpp": "DPMSolverMultistepScheduler", "euler": "EulerDiscreteScheduler",
                       "ddim": "DDIMScheduler", "unipc": "UniPCMultistepScheduler"}[name]
         scheduler_type = getattr(diffusers, class_name, None)
