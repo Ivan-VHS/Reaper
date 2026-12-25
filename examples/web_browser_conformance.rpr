@@ -154,6 +154,30 @@ make search_action := web["action"]("search_changed", [["signal_from_event", "qu
 assert(run_action[0] and search_action[0], "typed Reaper actions validate")
 make bad_action := web["action"]("bad_action", [["run_javascript", "alert(1)"]])
 assert(not bad_action[0], "unregistered action opcodes are rejected")
+make wrong_type_action := web["action"]("wrong_type_action", [["signal_add", "query", 1]])
+assert(wrong_type_action[0], "operation shape is valid before application type-checking")
+
+make invalid_type_app := web["application_with_actions"](
+    "browser.conformance.invalid-type",
+    root[1],
+    shared_style[1][1],
+    [query_signal[1], count_signal[1]],
+    [query_binding[1], count_binding[1]],
+    [root_route[1], detail_route[1]],
+    [run_action[1], search_action[1], wrong_type_action[1]]
+)
+assert(not invalid_type_app[0], "action operation types are validated against their signals")
+
+make incomplete_action_app := web["application_with_actions"](
+    "browser.conformance.incomplete-actions",
+    root[1],
+    shared_style[1][1],
+    [query_signal[1], count_signal[1]],
+    [query_binding[1], count_binding[1]],
+    [root_route[1], detail_route[1]],
+    [run_action[1]]
+)
+assert(not incomplete_action_app[0], "every event handler must resolve to a Reaper action")
 
 make app := web["application_with_actions"](
     "browser.conformance",
