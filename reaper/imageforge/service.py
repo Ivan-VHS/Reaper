@@ -1,22 +1,70 @@
-"""Loopback-only asynchronous HTTP API for local ImageForge clients."""
+"""Bounded loopback-only asynchronous HTTP API for local ImageForge clients."""
 from __future__ import annotations
+
 import json
 import queue
 import threading
 import uuid
+from collections import OrderedDict
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
+from urllib.parse import urlsplit
+
 from .engine import ImageForge, ImageForgeError, ImageRequest
 
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
 class ImageForgeService:
-    def __init__(self, engine: ImageForge):
+    """Single-worker inference queue with bounded pending jobs and bounded job history."""
+
+    TERMINAL_STATES = frozenset({"completed", "failed"})
+
+    def __init__(
+        self,
+        engine: ImageForge,
+        max_pending_jobs: int = 4,
+        max_history: int = 256,
+    ):
+        if max_pending_jobs < 1:
+            raise ValueError("max_pending_jobs must be at least 1")
+        if max_history < max_pending_jobs + 1:
+            raise ValueError("max_history must allow the pending queue and one running job")
+
         self.engine = engine
-        self.jobs: dict[str, dict[str, Any]] = {}
+        self.max_history = max_history
+        self.jobs: OrderedDict[str, dict[str, Any]] = OrderedDict()
         self.lock = threading.Lock()
-        self.pending: queue.Queue[tuple[str, ImageRequest] | None] = queue.Queue()
-        self.worker = threading.Thread(target=self._work, name="imageforge-worker", daemon=True)
+        self.pending: queue.Queue[tuple[str, ImageRequest] | None] = queue.Queue(
+            maxsize=max_pending_jobs
+        )
+        self._closed = False
+        self.worker = threading.Thread(
+            target=self._work,
+            name="imageforge-worker",
+            daemon=True,
+        )
         self.worker.start()
+
+    def _prune_history_locked(self) -> None:
+        """Drop oldest terminal jobs only; never evict queued or running jobs."""
+        while len(self.jobs) >= self.max_history:
+            removable = next(
+                (
+                    job_id
+                    for job_id, record in self.jobs.items()
+                    if record.get("status") in self.TERMINAL_STATES
+                ),
+                None,
+            )
+            if removable is None:
+                raise ImageForgeError(
+                    "Generation history is full; wait for active jobs or restart the service"
+                )
+            del self.jobs[removable]
 
     def _work(self) -> None:
         while True:
@@ -24,43 +72,98 @@ class ImageForgeService:
             if item is None:
                 self.pending.task_done()
                 return
+
             job_id, request = item
             with self.lock:
-                self.jobs[job_id].update(status="running", started_at=datetime.now(timezone.utc).isoformat())
+                record = self.jobs.get(job_id)
+                if record is not None:
+                    record.update(status="running", started_at=_utc_now())
+
             try:
                 result = self.engine.generate(request).to_dict()
                 with self.lock:
-                    self.jobs[job_id].update(status="completed", result=result, completed_at=datetime.now(timezone.utc).isoformat())
+                    record = self.jobs.get(job_id)
+                    if record is not None:
+                        record.update(
+                            status="completed",
+                            result=result,
+                            completed_at=_utc_now(),
+                        )
             except Exception as exc:
                 with self.lock:
-                    self.jobs[job_id].update(status="failed", error=str(exc), completed_at=datetime.now(timezone.utc).isoformat())
+                    record = self.jobs.get(job_id)
+                    if record is not None:
+                        record.update(
+                            status="failed",
+                            error=str(exc),
+                            completed_at=_utc_now(),
+                        )
             finally:
                 self.pending.task_done()
 
     def submit(self, payload: dict[str, Any]) -> dict[str, Any]:
         request = ImageRequest.from_payload(payload)
         job_id = uuid.uuid4().hex
-        record = {"id": job_id, "status": "queued", "created_at": datetime.now(timezone.utc).isoformat()}
+        record = {
+            "id": job_id,
+            "status": "queued",
+            "created_at": _utc_now(),
+        }
+
         with self.lock:
+            if self._closed:
+                raise ImageForgeError("ImageForge service is shutting down")
+            self._prune_history_locked()
             self.jobs[job_id] = record
-        self.pending.put((job_id, request))
+            try:
+                self.pending.put_nowait((job_id, request))
+            except queue.Full as exc:
+                del self.jobs[job_id]
+                raise queue.Full("ImageForge generation queue is full") from exc
+
         return dict(record)
 
     def get_job(self, job_id: str) -> dict[str, Any] | None:
+        try:
+            canonical_id = uuid.UUID(job_id).hex
+        except (ValueError, AttributeError, TypeError):
+            return None
         with self.lock:
-            record = self.jobs.get(job_id)
+            record = self.jobs.get(canonical_id)
             return dict(record) if record else None
 
-    def close(self) -> None:
+    def close(self, wait: bool = True) -> None:
+        with self.lock:
+            if self._closed:
+                return
+            self._closed = True
+        # Queue the sentinel after every request accepted before close().
         self.pending.put(None)
+        if wait:
+            self.worker.join()
 
-def serve(engine: ImageForge, host: str = "127.0.0.1", port: int = 8765) -> None:
-    if host not in {"127.0.0.1", "localhost", "::1"}:
+
+class _LoopbackHTTPServer(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
+def serve(
+    engine: ImageForge,
+    host: str = "127.0.0.1",
+    port: int = 8765,
+    max_pending_jobs: int = 4,
+) -> None:
+    if host not in {"127.0.0.1", "localhost"}:
         raise ImageForgeError("ImageForge is loopback-only. Bind to 127.0.0.1.")
-    service = ImageForgeService(engine)
+    if not (0 <= port <= 65535):
+        raise ImageForgeError("port must be between 0 and 65535")
+
+    service = ImageForgeService(engine, max_pending_jobs=max_pending_jobs)
 
     class Handler(BaseHTTPRequestHandler):
-        server_version = "ReaperImageForge/1.0"
+        server_version = "ReaperImageForge/1.1"
+        sys_version = ""
 
         def _send(self, status: int, value: dict[str, Any]) -> None:
             body = json.dumps(value, ensure_ascii=False).encode("utf-8")
@@ -68,42 +171,74 @@ def serve(engine: ImageForge, host: str = "127.0.0.1", port: int = 8765) -> None
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError):
+                return
 
-        def do_GET(self) -> None:
-            if self.path == "/v1/health":
+        def do_GET(self) -> None:  # noqa: N802
+            path = urlsplit(self.path).path
+            if path == "/v1/health":
                 self._send(200, {"status": "ok", "service": "Reaper ImageForge"})
-            elif self.path == "/v1/models":
-                self._send(200, {"models": engine.list_models()})
-            elif self.path.startswith("/v1/generations/"):
-                job = service.get_job(self.path.rsplit("/", 1)[-1])
+            elif path == "/v1/models":
+                try:
+                    self._send(200, {"models": engine.list_models()})
+                except Exception as exc:
+                    self._send(503, {"error": f"model registry unavailable: {exc}"})
+            elif path.startswith("/v1/generations/"):
+                job_id = path.rsplit("/", 1)[-1]
+                job = service.get_job(job_id)
                 self._send(200 if job else 404, job or {"error": "generation not found"})
             else:
                 self._send(404, {"error": "not found"})
 
-        def do_POST(self) -> None:
-            if self.path != "/v1/generations":
+        def do_POST(self) -> None:  # noqa: N802
+            if urlsplit(self.path).path != "/v1/generations":
                 self._send(404, {"error": "not found"})
                 return
+
+            content_type = self.headers.get_content_type()
+            if content_type != "application/json":
+                self._send(415, {"error": "Content-Type must be application/json"})
+                return
+
+            transfer_encoding = self.headers.get("Transfer-Encoding", "").strip().lower()
+            if transfer_encoding not in {"", "identity"}:
+                self._send(400, {"error": "Transfer-Encoding is not supported"})
+                return
+
             try:
-                length = int(self.headers.get("Content-Length", "0"))
-                if length <= 0 or length > 1_048_576:
-                    raise ImageForgeError("Request body must be between 1 byte and 1 MiB")
-                payload = json.loads(self.rfile.read(length).decode("utf-8"))
+                raw_length = self.headers.get("Content-Length", "")
+                if not raw_length.isdecimal():
+                    raise ImageForgeError("A valid Content-Length header is required")
+                length = int(raw_length)
+                if length <= 0:
+                    raise ImageForgeError("Request body must not be empty")
+                if length > 1_048_576:
+                    self._send(413, {"error": "Request body must not exceed 1 MiB"})
+                    return
+
+                raw_body = self.rfile.read(length)
+                if len(raw_body) != length:
+                    raise ImageForgeError("Request body ended before Content-Length bytes were received")
+                payload = json.loads(raw_body.decode("utf-8"))
                 self._send(202, service.submit(payload))
+            except queue.Full:
+                self._send(429, {"error": "generation queue is full; retry after a job completes"})
             except (ValueError, UnicodeDecodeError, json.JSONDecodeError, ImageForgeError) as exc:
                 self._send(400, {"error": str(exc)})
 
         def log_message(self, _format: str, *args: Any) -> None:
             return
 
-    server = ThreadingHTTPServer((host, port), Handler)
+    server = _LoopbackHTTPServer((host, port), Handler)
     try:
-        print(f"Reaper ImageForge listening at http://{host}:{port}")
+        print(f"Reaper ImageForge listening at http://{host}:{server.server_port}")
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
         server.server_close()
-        service.close()
+        service.close(wait=True)
