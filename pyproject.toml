@@ -28,8 +28,8 @@ rvoid = ["numpy>=1.24", "torch>=2.2"]
 imageforge = [
   "Pillow>=10.0",
   "torch>=2.2",
-  "diffusers>=0.30",
-  "transformers>=4.44",
+  "diffusers>=0.35.1",
+  "transformers>=4.51.3",
   "accelerate>=0.34",
   "safetensors>=0.4",
 ]
