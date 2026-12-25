@@ -283,9 +283,11 @@ class NativeStudioWorkbench:
         self.ScrolledText = ScrolledText
         self.app = app
         self.window = tk.Toplevel(app)
+        from reaper.ui_theme import apply_studio_surface, fit_studio_window
+        apply_studio_surface(self.window)
         self.window.title("Reaper Studio — Native Workbench")
-        self.window.geometry("1360x860")
-        self.window.minsize(1040, 680)
+        fit_studio_window(self.window, preferred_width=1440, preferred_height=900,
+                          min_width=960, min_height=600, aspect_ratio=16 / 9)
         self._tree_nodes: dict[str, Node] = {}
         self._flow_nodes: dict[str, Node] = {}
         self._analysis: dict[str, Any] = {}
