@@ -86,15 +86,18 @@ export craft build_image_generation_action(project_id, asset_id, asset_role, req
     when len(approval_ref) == 0 {
         yield ["ERR", "RIF-IMG-017: explicit plan-bound approval reference is required"]
     }
+    make idempotency_key := project_id ++ ":" ++ asset_id ++ ":" ++ asset_role ++ ":" ++ str(request["seed"])
     yield ["PLAN_READY", {
         "schema": "reaper.imageforge.job.v1",
         "project_id": project_id,
         "asset_id": asset_id,
         "asset_role": asset_role,
         "provider_id": "reaper.imageforge.local.v1",
+        "idempotency_key": idempotency_key,
         "action": {
             "method": "POST",
             "path": "/v1/generations",
+            "headers": {"Idempotency-Key": idempotency_key},
             "body": request,
             "requires_capability": "image.generate.local",
             "requires_user_approval": true,
