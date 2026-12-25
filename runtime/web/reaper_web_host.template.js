@@ -669,7 +669,8 @@
         "reaper_web_app_instruction_capacity",
         "reaper_web_app_instruction_count",
         "reaper_web_app_plan_build",
-        "reaper_web_app_node_name"
+        "reaper_web_app_node_name",
+        "reaper_web_app_handler_name"
       ];
       if (exports.reaper_web_app_abi_version() !== 1 ||
           appFunctions.some(name => typeof exports[name] !== "function")) {
