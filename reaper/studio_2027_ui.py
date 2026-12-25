@@ -105,3 +105,18 @@ def apply_studio_2027_theme(root: Any) -> bool:
     current.update(palette)
     root._dak_palette = current
     return True
+
+
+def studio_2027_responsive_profile(viewport_width: int) -> str:
+    """Resolve the host layout breakpoint from the executable Reaper manifest."""
+    if isinstance(viewport_width, bool) or not isinstance(viewport_width, int) or viewport_width < 0:
+        raise ValueError("viewport_width must be a non-negative integer")
+    profiles = load_studio_2027_manifest().get("responsive", [])
+    for profile in profiles:
+        if not isinstance(profile, list) or len(profile) != 4:
+            raise ValueError("Studio 2027 responsive profile row is malformed")
+        if int(profile[1]) <= viewport_width <= int(profile[2]):
+            return str(profile[0])
+    if profiles and viewport_width > int(profiles[-1][2]):
+        return str(profiles[-1][0])
+    raise ValueError("Studio 2027 responsive profiles do not cover the viewport width")
