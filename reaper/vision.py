@@ -1224,11 +1224,22 @@ class DiffusionTrainer:
         batch_size: int = 4,
         learning_rate: float = 1e-3,
         gradient_clip: float = 1.0,
+        token_ids: Sequence[Sequence[int]] | None = None,
+        token_masks: Sequence[Sequence[bool]] | None = None,
     ) -> TrainingHistory:
         if latents.shape[1] != model.image_shape.flattened:
             raise ValueError("diffusion dataset shape mismatch")
         if epochs < 1 or batch_size < 1 or learning_rate <= 0:
             raise ValueError("invalid diffusion training dimensions or hyperparameters")
+        if model.text_conditioner is not None:
+            if token_ids is None or token_masks is None:
+                raise ValueError("caption-conditioned DDPM training requires token ids and masks")
+            if len(token_ids) != latents.shape[0] or len(token_masks) != latents.shape[0]:
+                raise ValueError("caption rows must align one-to-one with the latent dataset")
+            if any(len(ids) != model.max_text_tokens for ids in token_ids):
+                raise ValueError("caption token rows must match the model token budget")
+        elif token_ids is not None or token_masks is not None:
+            raise ValueError("unconditional DDPM does not accept caption token batches")
         optimizer = Adam(model.parameters(), learning_rate)
         rng = random.Random(self.seed)
         history: list[dict[str, float]] = []
@@ -1246,7 +1257,9 @@ class DiffusionTrainer:
                     for _ in indexes
                 ])
                 noisy = scheduler.add_noise(batch, noise, timesteps)
-                prediction = model(noisy, timesteps)
+                batch_tokens = [token_ids[index] for index in indexes] if token_ids is not None else None
+                batch_masks = [token_masks[index] for index in indexes] if token_masks is not None else None
+                prediction = model(noisy, timesteps, batch_tokens, batch_masks)
                 objective = mse_loss(prediction, noise)
                 model.zero_grad()
                 objective.backward()
@@ -1263,9 +1276,16 @@ def sample_ddpm(
     scheduler: DiffusionScheduler,
     count: int = 1,
     seed: int = 503,
+    token_ids: Sequence[Sequence[int]] | None = None,
+    token_masks: Sequence[Sequence[bool]] | None = None,
 ) -> Tensor:
     if count < 1 or count > 16:
         raise ValueError("sample count must be in 1..16")
+    if model.text_conditioner is not None:
+        if token_ids is None or token_masks is None or len(token_ids) != count or len(token_masks) != count:
+            raise ValueError("caption-conditioned sampling requires one token row and mask per sample")
+    elif token_ids is not None or token_masks is not None:
+        raise ValueError("unconditional DDPM does not accept caption conditions")
     rng = random.Random(seed)
     width = model.image_shape.flattened
     current = Tensor([
@@ -1273,7 +1293,7 @@ def sample_ddpm(
         for _ in range(count)
     ])
     for timestep in reversed(range(scheduler.timesteps)):
-        predicted_noise = model(current, [timestep] * count)
+        predicted_noise = model(current, [timestep] * count, token_ids, token_masks)
         beta = scheduler.betas[timestep]
         alpha = scheduler.alphas[timestep]
         alpha_bar = scheduler.alpha_bars[timestep]
