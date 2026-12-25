@@ -18,6 +18,28 @@ TYPED_UI_IR_VERSION = 1
 SIGNAL_BINDING_PROPERTIES = frozenset({
     "text", "value", "checked", "disabled", "selected", "visible"
 })
+PROPERTY_KEYS = frozenset({
+    "text", "label", "value", "placeholder", "alt", "url", "name",
+    "input_type", "disabled", "checked", "required", "multiple",
+    "selected", "visible", "component", "accessible_name", "role",
+    "min", "max", "step", "tab_index", "busy", "expanded", "pressed",
+    "title", "read_only", "autofocus"
+})
+STYLE_KEYS = frozenset({
+    "layout", "direction", "align", "justify", "gap", "padding", "width",
+    "height", "min_width", "max_width", "surface", "ink", "font_scale",
+    "font_weight", "corner", "border", "overflow", "motion", "opacity",
+    "display", "position", "grid_columns", "grid_rows", "z_index", "margin",
+    "border_width", "line_height", "letter_spacing", "flex_grow", "flex_shrink",
+    "grid_column_gap", "grid_row_gap", "aspect_ratio", "order", "outline_width",
+    "overflow_x", "overflow_y", "text_align", "font_style", "text_decoration",
+    "white_space", "flex_wrap", "object_fit", "border_style", "cursor",
+    "visibility", "user_select", "pointer_events", "text_transform", "font_family"
+})
+EVENT_KINDS = frozenset({
+    "click", "input", "change", "submit", "focus", "blur",
+    "key_down", "key_up", "pointer_down", "pointer_up"
+})
 
 
 class TypedUIIRVerificationError(ValueError):
@@ -95,6 +117,33 @@ class TypedUIApplication:
     signals: tuple[TypedUISignal, ...]
     bindings: tuple[TypedUIBinding, ...]
     routes: tuple[TypedUIRoute, ...]
+
+
+def _stable_id(prefix: str, name: str) -> int:
+    result = 2166136261
+    for byte in (prefix + ":" + name).encode("utf-8"):
+        result ^= byte
+        result = (result * 16777619) & 0xFFFFFFFF
+    result &= 0x7FFFFFFF
+    return result or 1
+
+
+def _verify_typed_value(value: TypedUIValue) -> None:
+    if not isinstance(value, TypedUIValue):
+        raise TypedUIIRVerificationError("expected a typed UI value")
+    if value.kind == "boolean" and type(value.value) is bool:
+        return
+    if value.kind == "integer" and type(value.value) is int:
+        return
+    if value.kind == "number" and type(value.value) is float and math.isfinite(value.value):
+        return
+    if value.kind == "text" and isinstance(value.value, str):
+        return
+    if value.kind == "list" and isinstance(value.value, tuple):
+        for item in value.value:
+            _verify_typed_value(item)
+        return
+    raise TypedUIIRVerificationError("typed UI value kind/value mismatch")
 
 
 def _typed_value(value: Any) -> TypedUIValue:
@@ -214,6 +263,9 @@ def verify_typed_ui_ir(application: TypedUIApplication) -> None:
         raise TypedUIIRVerificationError("node IDs must be unique non-zero integers")
     if len(node_names) != len(set(node_names)) or any(not name for name in node_names):
         raise TypedUIIRVerificationError("source node names must be unique and non-empty")
+    for node in application.nodes:
+        if node.node_id != _stable_id("node", node.source_name):
+            raise TypedUIIRVerificationError("node ID does not match its stable source symbol")
 
     by_name = {node.source_name: node for node in application.nodes}
     by_id = {node.node_id: node for node in application.nodes}
@@ -277,14 +329,35 @@ def verify_typed_ui_ir(application: TypedUIApplication) -> None:
         property_keys = [prop.key for prop in node.properties]
         style_keys = [style.key for style in node.styles]
         event_kinds = [event.event_kind for event in node.events]
+        if node.text is not None and not isinstance(node.text, str):
+            raise TypedUIIRVerificationError("node text must be a string or null")
         if len(property_keys) != len(set(property_keys)):
             raise TypedUIIRVerificationError("node properties must be unique")
         if len(style_keys) != len(set(style_keys)):
             raise TypedUIIRVerificationError("node styles must be unique")
         if len(event_kinds) != len(set(event_kinds)):
             raise TypedUIIRVerificationError("event kinds must be unique per node")
+        for prop in node.properties:
+            if prop.key not in PROPERTY_KEYS:
+                raise TypedUIIRVerificationError(f"unknown typed UI property {prop.key!r}")
+            _verify_typed_value(prop.value)
+        for style in node.styles:
+            if style.key not in STYLE_KEYS:
+                raise TypedUIIRVerificationError(f"unknown typed UI style {style.key!r}")
+            if style.kind == "number":
+                if type(style.value) not in (int, float) or not math.isfinite(float(style.value)):
+                    raise TypedUIIRVerificationError("numeric style must be finite")
+            elif style.kind == "token":
+                if not isinstance(style.value, str) or not style.value:
+                    raise TypedUIIRVerificationError("style token must be non-empty text")
+            else:
+                raise TypedUIIRVerificationError("unknown typed UI style value kind")
         for event in node.events:
-            if not event.handler_name or event.handler_id <= 0:
+            if (
+                event.event_kind not in EVENT_KINDS
+                or not event.handler_name
+                or event.handler_id != _stable_id("handler", event.handler_name)
+            ):
                 raise TypedUIIRVerificationError("event handler identity is invalid")
 
 
