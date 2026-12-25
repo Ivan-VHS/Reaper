@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from reaper.imageforge import ImageForge, ImageForgeError, ImageRequest, discover_models
-from reaper.imageforge.service import ImageForgeService
+from reaper.imageforge.service import ImageForgeConflict, ImageForgeService
 
 
 class ImageRequestTests(unittest.TestCase):
@@ -200,6 +200,42 @@ class ImageForgeServiceTests(unittest.TestCase):
                 service.submit(self._payload())
         finally:
             engine.release.set()
+            service.close(wait=True)
+
+    def test_idempotent_submit_returns_the_original_job(self):
+        engine = _BlockingEngine()
+        service = ImageForgeService(engine, max_pending_jobs=1, max_history=8)
+        try:
+            first = service.submit(self._payload(), idempotency_key="potreby:fighter-1:request-1")
+            self.assertTrue(engine.started.wait(timeout=2), "worker did not start first job")
+            repeated = service.submit(self._payload(), idempotency_key="potreby:fighter-1:request-1")
+            self.assertEqual(repeated["id"], first["id"])
+            self.assertEqual(repeated["status"], "running")
+        finally:
+            engine.release.set()
+            service.close(wait=True)
+
+    def test_reusing_idempotency_key_with_different_payload_conflicts(self):
+        engine = _BlockingEngine()
+        service = ImageForgeService(engine, max_pending_jobs=1, max_history=8)
+        try:
+            service.submit(self._payload(), idempotency_key="dind:film-1:shot-1")
+            self.assertTrue(engine.started.wait(timeout=2), "worker did not start first job")
+            different = {"model": "test-model", "prompt": "a different image"}
+            with self.assertRaisesRegex(ImageForgeConflict, "different request body"):
+                service.submit(different, idempotency_key="dind:film-1:shot-1")
+        finally:
+            engine.release.set()
+            service.close(wait=True)
+
+    def test_idempotency_key_format_is_bounded(self):
+        engine = _BlockingEngine()
+        engine.release.set()
+        service = ImageForgeService(engine, max_pending_jobs=1, max_history=8)
+        try:
+            with self.assertRaisesRegex(ImageForgeError, "Idempotency-Key"):
+                service.submit(self._payload(), idempotency_key="bad key with spaces")
+        finally:
             service.close(wait=True)
 
     def test_service_rejects_submissions_after_close(self):
