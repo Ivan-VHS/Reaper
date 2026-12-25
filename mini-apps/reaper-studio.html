@@ -24,12 +24,12 @@ UI preview mode: no compilation or execution is performed.</pre></div>
 </div><div class="duck-footer">Reaper owns language semantics and compiler behavior. This browser surface edits only its local text buffer; it does not replace the native toolchain.</div></main></div>
 <script>
 const editor=document.getElementById("code"), output=document.getElementById("output");
-const sample='module main;\\n\\nfn main() -> i32 {\\n    let system = "Duck";\\n    log("Booting " + system);\\n    return 0;\\n}';
+const sample='module main;\n\nfn main() -> i32 {\n    let system = "Duck";\n    log("Booting " + system);\n    return 0;\n}';
 function report(message){output.textContent=message;}
-document.getElementById("check").addEventListener("click",()=>{const source=editor.value;const opens=(source.match(/{/g)||[]).length;const closes=(source.match(/}/g)||[]).length;const moduleOk=/\\bmodule\\s+[\\w.]+\\s*;/.test(source);const mainOk=/\\bfn\\s+main\\s*\\(/.test(source);const lines=source.split(/\\r?\\n/).length;report("Reaper editor checks (not compiler output)\\n"+(moduleOk?"OK":"WARN")+" module declaration\\n"+(mainOk?"OK":"WARN")+" main entry\\n"+(opens===closes?"OK":"WARN")+" brace balance: "+opens+"/"+closes+"\\n"+lines+" lines\\nNative compiler: not connected.");});
+document.getElementById("check").addEventListener("click",()=>{const source=editor.value;const opens=(source.match(/{/g)||[]).length;const closes=(source.match(/}/g)||[]).length;const moduleOk=/\bmodule\s+[\w.]+\s*;/.test(source);const mainOk=/\bfn\s+main\s*\(/.test(source);const lines=source.split(/\r?\n/).length;report("Reaper editor checks (not compiler output)\n"+(moduleOk?"OK":"WARN")+" module declaration\n"+(mainOk?"OK":"WARN")+" main entry\n"+(opens===closes?"OK":"WARN")+" brace balance: "+opens+"/"+closes+"\n"+lines+" lines\nNative compiler: not connected.");});
 document.getElementById("clear").addEventListener("click",()=>report("Output cleared."));
-document.getElementById("format").addEventListener("click",()=>{editor.value=editor.value.split("\\n").map(line=>line.replace(/[ \\t]+$/,"")).join("\\n");report("Trailing whitespace removed from the preview buffer.");});
+document.getElementById("format").addEventListener("click",()=>{editor.value=editor.value.split("\n").map(line=>line.replace(/[ \t]+$/,"")).join("\n");report("Trailing whitespace removed from the preview buffer.");});
 document.getElementById("sample").addEventListener("click",()=>{editor.value=sample;report("Example restored.");});
-editor.addEventListener("input",()=>{document.getElementById("line").textContent=editor.value.split("\\n").length;});
+editor.addEventListener("input",()=>{document.getElementById("line").textContent=editor.value.split("\n").length;});
 document.querySelectorAll("[data-source]").forEach(el=>el.addEventListener("click",()=>{document.querySelectorAll("[data-source]").forEach(x=>x.classList.remove("active"));el.classList.add("active");if(el.dataset.source!=="main")report(el.textContent.trim()+" selected. Connect the native file provider to load repository content.");}));
 </script></body></html>
