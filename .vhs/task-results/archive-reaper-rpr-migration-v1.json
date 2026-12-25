@@ -1,0 +1,64 @@
+{
+  "schema": "reaper.task-result.v1",
+  "outcome": "partial",
+  "revision": "f2539b7a4634701570dd850d62b9756ffc367202",
+  "checks": [
+    {
+      "id": "archive-1-test-suite",
+      "status": "passed",
+      "command": "Execute the supplied Reaper 1.0 archive tests; 4/4 passed before integration."
+    },
+    {
+      "id": "archive-2-test-suite",
+      "status": "passed",
+      "command": "Execute the supplied Reaper Lang v1 archive tests; 5/5 passed before integration."
+    },
+    {
+      "id": "source-archive-integrity",
+      "status": "passed",
+      "command": "zipfile.testzip() for both uploaded ZIP archives."
+    },
+    {
+      "id": "migration-inventory-json",
+      "status": "passed",
+      "command": "python -m json.tool .vhs/archive-migration.v1.json; verify 44 unique archive/path entries."
+    },
+    {
+      "id": "task-manifest-json",
+      "status": "passed",
+      "command": "python -m json.tool .vhs/tasks/archive-reaper-rpr-migration-v1.json."
+    },
+    {
+      "id": "migration-overlay-package",
+      "status": "passed",
+      "command": "unzip -t reaper-rpr-migration-package.zip."
+    },
+    {
+      "id": "native-audit-standalone-syntax",
+      "status": "unknown",
+      "command": "Standalone syntax-only check used a temporary lexer interface shim; target-repository native build is not inferred."
+    },
+    {
+      "id": "treewalk-and-vm-port-tests",
+      "status": "unknown",
+      "command": "New regression tests are committed for GitHub CI; a full repository checkout was not available for local test execution."
+    },
+    {
+      "id": "target-repository-ci",
+      "status": "unknown",
+      "command": "GitHub Actions checks for PR #1197 were queued when this result was recorded."
+    },
+    {
+      "id": "full-reaper-verify-all",
+      "status": "skipped",
+      "command": "Full repository verification was not run locally; do not infer production-ready or self-hosted status."
+    }
+  ],
+  "observations": [
+    "Two behavior examples were ported to canonical .rpr: flow composition with :: and recursive Fibonacci.",
+    "The first archive's |> syntax was not imported because canonical Reaper deliberately rejects it; parser/runtime/compiler duplication was not added.",
+    "44 archive entries have explicit migration dispositions. Docker, YAML workflows, Python packaging and C17 native code remain in their proper formats; generated .pyc files are excluded.",
+    "The C17 source-audit implementation and its CMake/native test integration are pending target CI evidence.",
+    "PR #1197 is open and mergeable; main has not been changed."
+  ]
+}
