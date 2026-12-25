@@ -1,4 +1,5 @@
 import "../ecosystem/ventusample/generation-intelligence.rpr" as intelligence
+import "../ecosystem/ventusample.rpr" as ventu_peer
 
 make safe := [
     "ventusample.generation-intelligence.v1",
@@ -26,3 +27,16 @@ assert(intelligence["generation_intelligence_plan"]([
 ])[0] == "REJECT", "real-time execution is denied")
 
 emit "VENTUSAMPLE_GENERATION_INTELLIGENCE_CONTRACT:PASS"
+
+make handoff_record := [
+    "ventusample.generation-intelligence.v1",
+    "ventusample",
+    1,
+    [],
+    "local deterministic recommendation"
+]
+make handoff_validation := ventu_peer["system_087_generation_intelligence"](handoff_record)
+assert(handoff_validation[0], "VentuSample ecosystem registry accepts the new handoff record")
+assert(not ventu_peer["system_087_generation_intelligence"]([
+    "wrong-schema", "ventusample", 1, [], "invalid"
+])[0], "VentuSample ecosystem registry rejects a wrong generation-intelligence schema")
