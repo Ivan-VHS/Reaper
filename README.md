@@ -5,6 +5,10 @@
 <!-- /README_LANGUAGE_SWITCHER -->
 
 ![Reaper — project visual preview](docs/uiux/hero.svg)
+
+![Reaper Studio desktop application screenshot](assets/screenshots/reaper-studio.png)
+
+> Reaper Studio interface preview; desktop distribution assets are tracked separately in GitHub Releases.
 ## Repository map
 
 Compact navigation by function; all source paths remain unchanged.
