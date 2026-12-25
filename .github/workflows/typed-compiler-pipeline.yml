@@ -6,6 +6,8 @@ on:
     paths:
       - "selfhost/compiler.rpr"
       - "selfhost/bootstrap_stage0_smoke.rpr"
+      - "selfhost/bootstrap_subset_v1.rpr"
+      - "selfhost/bootstrap_subset_v1_tests.rpr"
       - "selfhost/bootstrap_stage0_smoke_helper.rpr"
       - "selfhost/bootstrap_subset.rpr"
       - "selfhost/bootstrap_subset_tests.rpr"
@@ -36,6 +38,7 @@ on:
       - "selfhost/ir_core.rpr"
       - "tests/test_selfhost_execution_kernel_v2.py"
       - "tests/test_self_hosting.py"
+      - "tests/test_bootstrap_subset_contract.py"
       - "docs/COMPILER_PIPELINE_V1.md"
       - "docs/SELFHOST_EXECUTION_KERNEL_V2.md"
       - "docs/SELFHOST_EXECUTION_KERNEL_V1.md"
@@ -94,6 +97,8 @@ on:
       - "CMakeLists.txt"
       - "selfhost/compiler.rpr"
       - "selfhost/bootstrap_stage0_smoke.rpr"
+      - "selfhost/bootstrap_subset_v1.rpr"
+      - "selfhost/bootstrap_subset_v1_tests.rpr"
       - "selfhost/bootstrap_stage0_smoke_helper.rpr"
       - "selfhost/compiler_pipeline.rpr"
       - "selfhost/runtime_core.rpr"
@@ -111,6 +116,7 @@ on:
       - "tests/test_selfhost_execution_kernel.py"
       - "tests/test_selfhost_execution_kernel_v2.py"
       - "tests/test_self_hosting.py"
+      - "tests/test_bootstrap_subset_contract.py"
       - "docs/COMPILER_PIPELINE_V1.md"
       - "docs/SELFHOST_EXECUTION_KERNEL_V1.md"
       - "docs/SELF_HOSTING_BOOTSTRAP.md"
@@ -173,6 +179,10 @@ jobs:
         run: |
           output="$(python -m reaper selfhost/bootstrap_stage0_smoke.rpr)"
           test "$output" = "BOOTSTRAP_STAGE0_SMOKE_OK"
+      - name: Execute the versioned self-host bootstrap subset contract
+        run: python -m reaper selfhost/bootstrap_subset_v1_tests.rpr
+      - name: Verify bootstrap source imports, parser coverage and builtin inventory
+        run: python -m unittest discover -s tests -p test_bootstrap_subset_contract.py
       - name: Execute Canonical Typed IR and SourceMap checks
         run: python -m reaper selfhost/typed_ir_tests.rpr
       - name: Execute Reaper CFG dominator analysis conformance
