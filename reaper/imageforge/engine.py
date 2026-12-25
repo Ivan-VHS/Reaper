@@ -218,15 +218,49 @@ class ImageForge:
         pipeline.scheduler = scheduler_type.from_config(pipeline.scheduler.config)
 
     @staticmethod
-    def _adapt_pipeline_kwargs(pipeline: Any, kwargs: dict[str, Any]) -> dict[str, Any]:
-        """Map common guidance aliases and omit arguments unsupported by a model pipeline."""
-        parameters = inspect.signature(pipeline.__call__).parameters
-        adapted = dict(kwargs)
-        if "guidance_scale" not in parameters and "true_cfg_scale" in parameters:
-            adapted["true_cfg_scale"] = adapted.pop("guidance_scale", 1.0)
+    def _adapt_pipeline_kwargs(
+        pipeline: Any,
+        kwargs: dict[str, Any],
+        required_fields: tuple[str, ...] = (),
+    ) -> dict[str, Any]:
+        """Adapt known Diffusers parameter aliases without dropping required inputs."""
+        try:
+            parameters = inspect.signature(pipeline.__call__).parameters
+        except (TypeError, ValueError) as exc:
+            raise ImageForgeError(f"Cannot inspect the selected model pipeline signature: {exc}") from exc
+
+        aliases = {
+            "guidance_scale": ("true_cfg_scale",),
+            "num_inference_steps": ("steps",),
+            "num_images_per_prompt": ("num_images",),
+            "image": ("input_image",),
+            "mask_image": ("mask",),
+            "controlnet_conditioning_scale": ("conditioning_scale",),
+        }
+        adapted: dict[str, Any] = {}
+        resolved_fields: set[str] = set()
         accepts_extra = any(item.kind == inspect.Parameter.VAR_KEYWORD for item in parameters.values())
-        if not accepts_extra:
-            adapted = {name: value for name, value in adapted.items() if name in parameters}
+
+        for name, value in kwargs.items():
+            if name in parameters:
+                adapted[name] = value
+                resolved_fields.add(name)
+                continue
+            replacement = next((alias for alias in aliases.get(name, ()) if alias in parameters), None)
+            if replacement is not None:
+                adapted[replacement] = value
+                resolved_fields.add(name)
+                continue
+            if accepts_extra:
+                adapted[name] = value
+
+        missing = sorted(set(required_fields) - resolved_fields)
+        if missing:
+            raise ImageForgeError(
+                "Selected pipeline cannot accept required generation inputs: "
+                + ", ".join(missing)
+                + ". Configure a compatible pipeline class in imageforge.json."
+            )
         return adapted
 
     @staticmethod
@@ -310,7 +344,12 @@ class ImageForge:
             pipeline.load_lora_weights(str(lora_path.parent), weight_name=lora_path.name)
         started = time.monotonic()
         try:
-            kwargs = self._adapt_pipeline_kwargs(pipeline, kwargs)
+            required_fields = ["prompt"]
+            if request.task in {"img2img", "inpaint", "outpaint", "upscale", "controlnet"}:
+                required_fields.append("image")
+            if request.task == "inpaint" or request.task == "outpaint":
+                required_fields.append("mask_image")
+            kwargs = self._adapt_pipeline_kwargs(pipeline, kwargs, tuple(required_fields))
             with torch.inference_mode():
                 result = pipeline(**kwargs)
             images = getattr(result, "images", None)
