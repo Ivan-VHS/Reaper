@@ -1,0 +1,214 @@
+# Ventu Audio Quality Assist v1 — Reaper-owned policy and candidate orchestration.
+# This module validates local offline suggestions and measured render reports.
+# It does not render audio, execute a neural network, access files or host plugins.
+
+export make VQA_REPORT_SCHEMA := "ventu.quality-report.v1"
+export make VQA_SUGGESTION_SCHEMA := "ventu.generation-assist.v1"
+export make VQA_CAPACITY_SCHEMA := "ventu.audio-capacity.v1"
+export make VQA_VST3_SCHEMA := "ventu.vst3-audio-effect.v1"
+export make VQA_MAX_FRAMES := 20000000
+export make VQA_MAX_ITERATIONS := 6
+export make VQA_TRUE_PEAK_CEILING_DBTP := -1.0
+
+export craft vqa_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+export craft vqa_number_between(value, minimum, maximum) {
+    when kind(value) != "number" { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+# [schema, sample_rate, channels, frames, peak_dbfs, true_peak_dbtp,
+#  rms_dbfs, dc_offset, clipping_ratio, stereo_correlation, score, passed]
+export craft vqa_validate_quality_report(report) {
+    when kind(report) != "list" or size(report) != 12 {
+        yield "VQA-E0001: quality report must contain 12 fields"
+    }
+    when report[0] != VQA_REPORT_SCHEMA {
+        yield "VQA-E0002: unsupported quality report schema"
+    }
+    when not vqa_integer_between(report[1], 8000, 192000) {
+        yield "VQA-E0003: sample rate must be 8000..192000 Hz"
+    }
+    when not contains([1, 2], report[2]) {
+        yield "VQA-E0004: channel count must be mono or stereo"
+    }
+    when not vqa_integer_between(report[3], 1, VQA_MAX_FRAMES) {
+        yield "VQA-E0005: frame count exceeds the bounded offline renderer"
+    }
+    when not vqa_number_between(report[4], -120.0, 12.0) {
+        yield "VQA-E0006: sample peak is outside the accepted dBFS range"
+    }
+    when not vqa_number_between(report[5], -120.0, 12.0) {
+        yield "VQA-E0007: true peak is outside the accepted dBTP range"
+    }
+    when not vqa_number_between(report[6], -120.0, 12.0) {
+        yield "VQA-E0008: RMS is outside the accepted dBFS range"
+    }
+    when not vqa_number_between(report[7], -1.0, 1.0) {
+        yield "VQA-E0009: DC offset must be normalized to -1..1"
+    }
+    when not vqa_number_between(report[8], 0.0, 1.0) {
+        yield "VQA-E0010: clipping ratio must be 0..1"
+    }
+    when not vqa_number_between(report[9], -1.0, 1.0) {
+        yield "VQA-E0011: stereo correlation must be -1..1"
+    }
+    when not vqa_integer_between(report[10], 0, 100) {
+        yield "VQA-E0012: technical score must be an integer in 0..100"
+    }
+    when report[11] != true and report[11] != false {
+        yield "VQA-E0013: quality pass state must be boolean"
+    }
+    yield ""
+}
+
+# Output is advisory only: no source audio or project is mutated.
+# [status, remove_dc, true_peak_limiter, regenerate_or_inspect_clips,
+#  mono_compatibility_review, safe_level_lift_audition, manual_audition]
+export craft vqa_quality_advice(report) {
+    make failure := vqa_validate_quality_report(report)
+    when failure != "" { yield ["REJECT", failure] }
+    yield [
+        "ALLOW",
+        report[7] > 0.0005 or report[7] < -0.0005,
+        report[5] > VQA_TRUE_PEAK_CEILING_DBTP,
+        report[8] > 0.0001,
+        report[9] < 0.0,
+        report[6] < -24.0 and report[5] < -6.0,
+        report[10] < 75 or not report[11]
+    ]
+}
+
+# Model output is constrained to a single bounded parameter suggestion.
+# [schema, request_id, model_id, operation, value, seed, mode,
+#  external_upload, realtime_callback]
+export craft vqa_validate_model_suggestion(suggestion) {
+    when kind(suggestion) != "list" or size(suggestion) != 9 {
+        yield "VQA-E0101: suggestion must contain 9 fields"
+    }
+    when suggestion[0] != VQA_SUGGESTION_SCHEMA {
+        yield "VQA-E0102: unsupported suggestion schema"
+    }
+    when kind(suggestion[1]) != "text" or size(suggestion[1]) == 0 {
+        yield "VQA-E0103: request identity is required"
+    }
+    when kind(suggestion[2]) != "text" or size(suggestion[2]) == 0 {
+        yield "VQA-E0104: model identity is required"
+    }
+    when not contains(["density", "swing", "saturation", "stereo_width",
+                       "transient_punch", "humanize", "pitch_variation"], suggestion[3]) {
+        yield "VQA-E0105: model may only suggest an allow-listed musical parameter"
+    }
+    when not vqa_number_between(suggestion[4], 0.0, 100.0) {
+        yield "VQA-E0106: suggested value must be within 0..100"
+    }
+    when suggestion[3] == "swing" and not vqa_number_between(suggestion[4], 50.0, 75.0) {
+        yield "VQA-E0107: swing suggestion must be within 50..75 percent"
+    }
+    when not vqa_integer_between(suggestion[5], 0, 4294967295) {
+        yield "VQA-E0108: generation seed must be a u32"
+    }
+    when not contains(["offline_worker", "offline_batch"], suggestion[6]) {
+        yield "VQA-E0109: model suggestions must come from an offline worker"
+    }
+    when suggestion[7] != false {
+        yield "VQA-E0110: external audio or user-data upload is denied"
+    }
+    when suggestion[8] != false {
+        yield "VQA-E0111: model inference is not allowed in an audio callback"
+    }
+    yield ""
+}
+
+# Pytyliki supplies measured CPU/arena evidence. Reaper checks its versioned
+# decision record before admitting the Ventu render iteration.
+# [schema, request_id, decision, mode, reserved_bytes, budget_bytes,
+#  external_upload, realtime_callback]
+export craft vqa_validate_capacity_decision(capacity) {
+    when kind(capacity) != "list" or size(capacity) != 8 {
+        yield "VQA-E0201: capacity record must contain 8 fields"
+    }
+    when capacity[0] != VQA_CAPACITY_SCHEMA {
+        yield "VQA-E0202: unsupported capacity record schema"
+    }
+    when kind(capacity[1]) != "text" or size(capacity[1]) == 0 {
+        yield "VQA-E0203: capacity request identity is required"
+    }
+    when not contains(["ALLOW", "DEFER", "REJECT"], capacity[2]) {
+        yield "VQA-E0204: invalid capacity decision"
+    }
+    when not contains(["offline_worker", "offline_batch"], capacity[3]) {
+        yield "VQA-E0205: only offline work is admissible"
+    }
+    when not vqa_integer_between(capacity[4], 1, 268435456) or
+         not vqa_integer_between(capacity[5], 1, 268435456) or
+         capacity[4] > capacity[5] {
+        yield "VQA-E0206: reserved memory must fit the declared 256 MiB budget"
+    }
+    when capacity[6] != false or capacity[7] != false {
+        yield "VQA-E0207: external upload and real-time execution are denied"
+    }
+    yield ""
+}
+
+# A VST3 insert v1 admission record deliberately mirrors the shipped host:
+# one main mono/stereo audio bus in and out, effects only, no MIDI or sidechain.
+# Trust is an explicit operator assertion; it is not a publisher-signature check.
+# [schema, operator_approved, trusted_location, input_buses, output_buses,
+#  channel_count, midi_required, sidechain_required]
+export craft vqa_admit_vst3_insert(plugin) {
+    when kind(plugin) != "list" or size(plugin) != 8 {
+        yield ["REJECT", "VQA-E0301: VST3 record must contain 8 fields"]
+    }
+    when plugin[0] != VQA_VST3_SCHEMA {
+        yield ["REJECT", "VQA-E0302: unsupported VST3 record schema"]
+    }
+    when plugin[1] != true or plugin[2] != true {
+        yield ["REJECT", "VQA-E0303: explicit approval and trusted location are required"]
+    }
+    when plugin[3] != 1 or plugin[4] != 1 or not contains([1, 2], plugin[5]) {
+        yield ["REJECT", "VQA-E0304: v1 host supports one mono/stereo main audio bus"]
+    }
+    when plugin[6] != false or plugin[7] != false {
+        yield ["REJECT", "VQA-E0305: MIDI instruments and sidechain buses are not supported by host v1"]
+    }
+    yield ["ALLOW_AUDIO_EFFECT_ONLY", "operator-approved trusted location"]
+}
+
+# A candidate is accepted only when both the quality report and the native
+# capacity decision are valid, the seed is stable, and objective regressions
+# are absent. The original source buffer remains Ventu-owned and immutable.
+export craft vqa_admit_improvement_iteration(previous, candidate, iteration,
+                                               max_iterations, previous_seed,
+                                               candidate_seed, capacity) {
+    make previous_error := vqa_validate_quality_report(previous)
+    make candidate_error := vqa_validate_quality_report(candidate)
+    make capacity_error := vqa_validate_capacity_decision(capacity)
+    when previous_error != "" { yield ["REJECT", previous_error] }
+    when candidate_error != "" { yield ["REJECT", candidate_error] }
+    when capacity_error != "" { yield ["REJECT", capacity_error] }
+    when capacity[2] != "ALLOW" { yield ["DEFER", "Pytyliki capacity gate did not allow this render"] }
+    when capacity[1] != "ventu-render-001" { yield ["REJECT", "capacity evidence belongs to a different render request"] }
+    when not vqa_integer_between(max_iterations, 1, VQA_MAX_ITERATIONS) or
+         not vqa_integer_between(iteration, 1, max_iterations) {
+        yield ["REJECT", "iteration is outside the six-round improvement budget"]
+    }
+    when not vqa_integer_between(previous_seed, 0, 4294967295) or
+         not vqa_integer_between(candidate_seed, 0, 4294967295) or
+         previous_seed != candidate_seed {
+        yield ["REJECT", "candidate must preserve the deterministic generation seed"]
+    }
+    when candidate[11] != true or candidate[10] <= previous[10] {
+        yield ["REJECT", "candidate must pass the quality gate and improve its technical score"]
+    }
+    when candidate[5] > previous[5] or candidate[5] > VQA_TRUE_PEAK_CEILING_DBTP {
+        yield ["REJECT", "candidate true peak regressed or exceeds the -1 dBTP ceiling"]
+    }
+    when candidate[8] > previous[8] or candidate[8] > 0.0001 {
+        yield ["REJECT", "candidate clipping ratio regressed or exceeds the accepted threshold"]
+    }
+    yield ["ACCEPT", "bounded deterministic improvement; source remains unchanged"]
+}
