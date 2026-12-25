@@ -9,8 +9,8 @@ class ImageForgeStudio:
     def __init__(self, root: tk.Tk, engine: ImageForge):
         self.root, self.engine = root, engine
         root.title("REAPER · IMAGEFORGE")
-        root.geometry("1080x740")
-        root.minsize(900, 620)
+        root.geometry("1220x900")
+        root.minsize(1020, 760)
         root.configure(bg="#101010")
         style = ttk.Style(root)
         style.theme_use("clam")
@@ -53,14 +53,20 @@ class ImageForgeStudio:
         self.negative.pack(fill="x", pady=(4, 10))
         self.vars = {}
         for label, default in (("WIDTH", "1024"), ("HEIGHT", "1024"), ("STEPS", "30"),
-                               ("SEED (-1 RANDOM)", "-1"), ("STRENGTH", "0.65"), ("IMAGES (1–8)", "1")):
+                               ("GUIDANCE SCALE", "7.0"), ("SEED (-1 RANDOM)", "-1"),
+                               ("STRENGTH", "0.65"), ("CONTROLNET SCALE", "1.0"), ("IMAGES (1–8)", "1")):
             ttk.Label(left, text=label, style="Panel.TLabel").pack(anchor="w")
             var = tk.StringVar(value=default)
             ttk.Entry(left, textvariable=var).pack(fill="x", pady=(3, 7))
             self.vars[label] = var
-        self.image_var, self.mask_var = tk.StringVar(), tk.StringVar()
+        ttk.Label(left, text="SCHEDULER", style="Panel.TLabel").pack(anchor="w")
+        self.scheduler_var = tk.StringVar(value="dpmpp")
+        ttk.Combobox(left, textvariable=self.scheduler_var, state="readonly",
+                     values=("default", "dpmpp", "euler", "ddim", "unipc")).pack(fill="x", pady=(3, 8))
+        self.image_var, self.mask_var, self.lora_var = tk.StringVar(), tk.StringVar(), tk.StringVar()
         self._file_row(left, "SOURCE / CONTROL IMAGE", self.image_var, self._choose_image)
         self._file_row(left, "INPAINT MASK (WHITE = REGENERATE)", self.mask_var, self._choose_mask)
+        self._file_row(left, "OPTIONAL LoRA WEIGHTS", self.lora_var, self._choose_lora)
         self.run_button = ttk.Button(left, text="GENERATE", command=self._generate)
         self.run_button.pack(fill="x", pady=(8, 7))
         self.status = tk.StringVar(value="Ready · local inference")
@@ -102,6 +108,11 @@ class ImageForgeStudio:
         if path:
             self.mask_var.set(path)
 
+    def _choose_lora(self):
+        path = filedialog.askopenfilename(filetypes=(("LoRA weights", "*.safetensors *.bin"), ("All files", "*.*")))
+        if path:
+            self.lora_var.set(path)
+
     def _generate(self):
         model = self._model_map.get(self.model_var.get())
         if not model:
@@ -112,8 +123,13 @@ class ImageForgeStudio:
             data = {"model": model, "task": task, "prompt": self.prompt.get("1.0", "end").strip(),
                     "negative_prompt": self.negative.get("1.0", "end").strip(),
                     "width": int(self.vars["WIDTH"].get()), "height": int(self.vars["HEIGHT"].get()),
-                    "steps": int(self.vars["STEPS"].get()), "seed": int(self.vars["SEED (-1 RANDOM)"].get()),
-                    "strength": float(self.vars["STRENGTH"].get()), "num_images": int(self.vars["IMAGES (1–8)"].get())}
+                    "steps": int(self.vars["STEPS"].get()), "guidance_scale": float(self.vars["GUIDANCE SCALE"].get()),
+                    "seed": int(self.vars["SEED (-1 RANDOM)"].get()),
+                    "strength": float(self.vars["STRENGTH"].get()),
+                    "controlnet_scale": float(self.vars["CONTROLNET SCALE"].get()),
+                    "scheduler": self.scheduler_var.get(),
+                    "lora": self.lora_var.get().strip() or None,
+                    "num_images": int(self.vars["IMAGES (1–8)"].get())}
             if task == "controlnet":
                 data["control_image"] = source
             elif task != "text2img":
