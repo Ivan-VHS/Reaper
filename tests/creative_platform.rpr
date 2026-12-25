@@ -1,0 +1,47 @@
+import "../backend/creative_platform.rpr" as creative
+
+make catalog := creative["creative_platform_catalog"]()
+assert(creative["creative_platform_validate"](), "canonical creative platform registry must validate")
+assert(size(catalog) == 10, "creative platform registry must contain ten capability domains")
+
+make order_a := creative["creative_platform_dependency_order"](catalog)
+make order_b := creative["creative_platform_dependency_order"](catalog)
+assert(order_a == order_b and size(order_a) == 10, "dependency order must be stable and complete")
+
+make visual := creative["creative_platform_find_in"](catalog, "creative.visual.scene")
+assert(visual != nothing and visual[5] == "reaper", "Reaper must own the semantic visual scene")
+make game_runtime := creative["creative_platform_find_in"](catalog, "creative.game.runtime")
+assert(game_runtime != nothing and game_runtime[5] == "hyr", "HYR must own the game runtime")
+make audio := creative["creative_platform_find_in"](catalog, "creative.audio.engine")
+assert(audio != nothing and audio[5] == "ventusample" and audio[6] == "ventusample", "VentuSample must exclusively own audio/DSP")
+make bridge := creative["creative_platform_find_in"](catalog, "creative.audio.bridge")
+assert(bridge != nothing and bridge[7] == "specified", "audio bridge must not be reported as qualified before implementation")
+
+make good_request := ["reaper.creative-request/v1", "req-001", "creative.visual.scene", "visual.scene.compose", 500, true]
+assert(creative["creative_platform_request_valid"](good_request, ["visual.scene.compose"], catalog), "approved granted request must validate")
+assert(not creative["creative_platform_request_valid"](good_request, [], catalog), "missing effect grant must reject request")
+make unapproved_request := ["reaper.creative-request/v1", "req-002", "creative.visual.scene", "visual.scene.compose", 500, false]
+assert(not creative["creative_platform_request_valid"](unapproved_request, ["visual.scene.compose"], catalog), "unapproved request must reject")
+make oversized_request := ["reaper.creative-request/v1", "req-003", "creative.visual.scene", "visual.scene.compose", 1000001, true]
+assert(not creative["creative_platform_request_valid"](oversized_request, ["visual.scene.compose"], catalog), "request budget must be bounded")
+make unknown_request := ["reaper.creative-request/v1", "req-004", "creative.unknown", "visual.scene.compose", 500, true]
+assert(not creative["creative_platform_request_valid"](unknown_request, ["visual.scene.compose"], catalog), "unknown capability must reject")
+
+make good_proposal := ["reaper.improvement-proposal/v1", "proposal-001", "creative.learning.local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Improve deterministic evaluation", ["test.neural.gradient", "test.neural.replay"], "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", 120, true]
+assert(creative["creative_platform_improvement_proposal_valid"](good_proposal, catalog), "bounded human-approved proposal with tests and rollback must validate")
+make unapproved_proposal := ["reaper.improvement-proposal/v1", "proposal-002", "creative.learning.local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Improve evaluator", ["test.neural.gradient"], "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", 120, false]
+assert(not creative["creative_platform_improvement_proposal_valid"](unapproved_proposal, catalog), "self-improvement must require human approval")
+make no_test_proposal := ["reaper.improvement-proposal/v1", "proposal-003", "creative.learning.local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Improve evaluator", [], "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", 120, true]
+assert(not creative["creative_platform_improvement_proposal_valid"](no_test_proposal, catalog), "self-improvement must include tests")
+make unknown_target_proposal := ["reaper.improvement-proposal/v1", "proposal-004", "creative.unknown", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Improve evaluator", ["test.neural.gradient"], "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", 120, true]
+assert(not creative["creative_platform_improvement_proposal_valid"](unknown_target_proposal, catalog), "self-improvement target must be registered")
+
+make bad_audio := ["RPR-CP-X", "creative.audio.bad", "audio", "Wrong audio owner", "reaper", "reaper", "reaper", "specified", "test", [], ["audio.dsp.process"], ["test/evidence"]]
+assert(not creative["creative_platform_validate_catalog"]([bad_audio]), "audio/DSP ownership must remain with VentuSample")
+make duplicate_id := ["RPR-CP-001", "creative.visual.bad", "visual", "Duplicate ID", "reaper", "reaper", "reaper", "specified", "test", [], ["visual.scene.compose"], ["test/evidence"]]
+assert(not creative["creative_platform_validate_catalog"]([visual, duplicate_id]), "duplicate capability IDs must reject")
+make cycle_a := ["RPR-CP-A", "creative.cycle.a", "interop", "Cycle A", "reaper", "reaper", "reaper", "specified", "test", ["creative.cycle.b"], ["interop.request.validate"], ["test/evidence"]]
+make cycle_b := ["RPR-CP-B", "creative.cycle.b", "interop", "Cycle B", "reaper", "reaper", "reaper", "specified", "test", ["creative.cycle.a"], ["interop.resource.exchange"], ["test/evidence"]]
+assert(not creative["creative_platform_validate_catalog"]([cycle_a, cycle_b]), "dependency cycles must reject")
+
+emit "creative-platform:10"
