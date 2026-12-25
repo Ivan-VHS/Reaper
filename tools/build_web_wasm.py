@@ -50,6 +50,44 @@ def find_compiler(explicit: str | None) -> Path:
 def build(compiler: Path, output_dir: Path) -> Path:
     output_dir.mkdir(parents=True, exist_ok=True)
     output = output_dir / "reaper_web_plan.wasm"
+    manifest_path = output_dir / "reaper_web_package.v1.json"
+    manifest = (
+        json.loads(manifest_path.read_text(encoding="utf-8"))
+        if manifest_path.is_file()
+        else {
+            "schema": "reaper.web.package.v1",
+            "version": "1.0.0",
+            "render_plan_schema": "reaper.web.render-plan.v1",
+            "entry": "index.html",
+        }
+    )
+    app_source = output_dir / "reaper_web_document.v1.c"
+    app_metadata = manifest.get("native_application")
+    compile_sources = [str(ROOT / source) for source in WASM_SOURCES]
+    required_exports = list(REQUIRED_EXPORTS)
+    if app_metadata is not None:
+        if not isinstance(app_metadata, dict) or app_metadata.get("abi") != "reaper.web.native-ui-plan/1":
+            raise RuntimeError("native application metadata has an unsupported ABI")
+        if app_metadata.get("c_source") != app_source.name or not app_source.is_file():
+            raise FileNotFoundError("generated Reaper C17 application document is missing")
+        actual_source_sha = hashlib.sha256(app_source.read_bytes()).hexdigest()
+        if actual_source_sha != app_metadata.get("c_source_sha256"):
+            raise RuntimeError("generated Reaper C17 application document failed SHA-256 verification")
+        compile_sources.append(str(app_source))
+        required_exports.extend((
+            "reaper_web_app_abi_version",
+            "reaper_web_app_node_count",
+            "reaper_web_app_handler_count",
+            "reaper_web_app_instruction_capacity",
+            "reaper_web_app_instruction_count",
+            "reaper_web_app_plan_build",
+            "reaper_web_app_node_name",
+        ))
+        if app_metadata.get("handler_execution") == "symbol table only; Reaper function execution is not yet implemented":
+            required_exports.append("reaper_web_app_handler_name")
+    elif app_source.exists():
+        raise RuntimeError("generated Reaper C17 application document has no verified package manifest entry")
+
     command = [
         str(compiler),
         "--target=wasm32-wasip1",
@@ -63,13 +101,13 @@ def build(compiler: Path, output_dir: Path) -> Path:
         "-Werror",
         "-I",
         str(ROOT / "include"),
-        *(str(ROOT / source) for source in WASM_SOURCES),
+        *compile_sources,
         "-Wl,--no-entry",
         "-Wl,--export-memory",
         "-Wl,--initial-memory=16777216",
         "-Wl,--max-memory=134217728",
         "-Wl,--strip-all",
-        *(f"-Wl,--export={name}" for name in REQUIRED_EXPORTS),
+        *(f"-Wl,--export={name}" for name in required_exports),
         "-lm",
         "-o",
         str(output),
@@ -79,22 +117,19 @@ def build(compiler: Path, output_dir: Path) -> Path:
     if len(module) < 8 or module[:4] != b"\x00asm" or module[4:8] != b"\x01\x00\x00\x00":
         raise RuntimeError("compiler output is not a valid WebAssembly 1.0 module")
 
-    manifest_path = output_dir / "reaper_web_package.v1.json"
-    if manifest_path.is_file():
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    else:
-        manifest = {
-            "schema": "reaper.web.package.v1",
-            "version": "1.0.0",
-            "render_plan_schema": "reaper.web.render-plan.v1",
-            "entry": "index.html",
-        }
     manifest["wasm"] = {
         "path": output.name,
         "sha256": hashlib.sha256(module).hexdigest(),
         "target": "wasm32-wasip1",
         "abi": "reaper.web.wasm/1",
     }
+    if app_metadata is not None:
+        manifest["native_application"]["wasm"] = {
+            "path": output.name,
+            "sha256": hashlib.sha256(module).hexdigest(),
+            "target": "wasm32-wasip1",
+            "abi": "reaper.web.native-ui-plan/1",
+        }
     manifest_path.write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
