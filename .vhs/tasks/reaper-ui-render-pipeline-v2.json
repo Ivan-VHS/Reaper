@@ -1,0 +1,18 @@
+{
+  "primary_language": "reaper",
+  "primary_workstream": "domain-integration-engineering",
+  "rationale": "Reaper owns the rendering policy and contracts; C17 owns bounded scene effects and native adapters, platform languages supply gated GPU backends, and Python runs the Reaper conformance fixture.",
+  "repository": "Ivan-VHS/Reaper",
+  "schema": "vhs.task-language-plan.v1",
+  "selected_languages": [
+    "reaper",
+    "c",
+    "objective-c",
+    "glsl",
+    "hlsl",
+    "metal",
+    "python"
+  ],
+  "task_id": "reaper-ui-render-pipeline-v2",
+  "task_kind": "code"
+}
