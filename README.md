@@ -1,5 +1,14 @@
 # Reaper
 
+<!-- README_LANGUAGE_SWITCHER -->
+**Read this in:** [English](README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · [Українська](README.uk.md)
+<!-- /README_LANGUAGE_SWITCHER -->
+
+![Reaper — project visual preview](docs/uiux/hero.svg)
+
+![Reaper Studio desktop application screenshot](assets/screenshots/reaper-studio.png)
+
+> Reaper Studio interface preview; desktop distribution assets are tracked separately in GitHub Releases.
 ## Repository map
 
 Compact navigation by function; all source paths remain unchanged.
