@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from reaper.imageforge import ImageForgeError, ImageRequest, discover_models
+from reaper.imageforge import ImageForge, ImageForgeError, ImageRequest, discover_models
 
 
 class ImageRequestTests(unittest.TestCase):
@@ -45,6 +45,19 @@ class ImageRequestTests(unittest.TestCase):
     def test_non_finite_guidance_is_rejected(self):
         with self.assertRaisesRegex(ImageForgeError, "finite number"):
             ImageRequest.from_payload({"model": "x", "prompt": "y", "guidance_scale": float("nan")})
+
+    def test_guidance_scale_maps_to_true_cfg_scale(self):
+        class ModernPipeline:
+            def __call__(self, prompt, true_cfg_scale=1.0):
+                return None
+
+        adapted = ImageForge._adapt_pipeline_kwargs(
+            ModernPipeline(),
+            {"prompt": "a portrait", "guidance_scale": 5.5, "negative_prompt": "blur"},
+        )
+        self.assertEqual(adapted["true_cfg_scale"], 5.5)
+        self.assertNotIn("guidance_scale", adapted)
+        self.assertNotIn("negative_prompt", adapted)
 
 
 class ModelDiscoveryTests(unittest.TestCase):
