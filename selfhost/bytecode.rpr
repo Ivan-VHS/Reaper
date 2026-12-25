@@ -71,6 +71,9 @@ craft bc_verify_function(function_item) {
     when size(code) == 0 {
         yield ["ERROR", "bytecode function has no instructions"]
     }
+    when size(code) > 65536 or size(parameters) > 128 {
+        yield ["ERROR", "bytecode function exceeds the v1 execution budget"]
+    }
 
     vary parameter_names := []
     vary parameter_indices := []

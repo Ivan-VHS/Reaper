@@ -237,6 +237,31 @@ make bad_parameters := ["REAPER_BC", 1, [
 ]]
 assert(bytecode["bc_verify"](bad_parameters)[0] == "ERROR", "scalar parameter table must be rejected")
 
+vary within_budget_parameters := []
+vary budget_index := 0
+loop while budget_index < 128 {
+    change within_budget_parameters := push(
+        within_budget_parameters,
+        ["PARAM", "parameter_" ++ text(budget_index), budget_index]
+    )
+    change budget_index := budget_index + 1
+}
+make within_budget_module := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", within_budget_parameters, [["PUSH_CONST", "i64", "1"], ["RETURN"]]]
+]]
+assert(bytecode["bc_verify"](within_budget_module)[0] == "OK",
+    "the maximum 128-parameter function must remain valid")
+
+change within_budget_parameters := push(
+    within_budget_parameters,
+    ["PARAM", "parameter_128", 128]
+)
+make over_budget_module := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", within_budget_parameters, [["PUSH_CONST", "i64", "1"], ["RETURN"]]]
+]]
+assert(bytecode["bc_verify"](over_budget_module)[0] == "ERROR",
+    "a 129-parameter function must be rejected by the verifier")
+
 make bad_parameter_record := ["REAPER_BC", 1, [
     ["FUNCTION", "expression", [["PARAM", "value", "zero"]], [["PUSH_CONST", "i64", "1"], ["RETURN"]]]
 ]]

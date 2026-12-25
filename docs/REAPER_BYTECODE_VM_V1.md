@@ -24,7 +24,7 @@ The verified v1 instruction set is:
 | `BINARY operator` | Apply typed arithmetic, comparison or string concatenation |
 | `RETURN` | Return the single stack value |
 
-Execution is bounded by code length, argument count, and maximum operand-stack depth. The VM performs no host I/O, filesystem, process, network, FFI or device access.
+Execution is bounded by code length, argument count, and maximum operand-stack depth. The verifier enforces the same v1 admission ceilings as the VM: no more than 65,536 instructions and 128 parameters per function. The VM performs no host I/O, filesystem, process, network, FFI or device access.
 
 ## Deliberate exclusions
 
@@ -53,3 +53,6 @@ The v1 verifier validates the outer module as a three-field list with the exact 
 The conformance fixture additionally rejects scalar/truncated module envelopes, wrong magic, text/fractional/unknown versions, non-list function tables, scalar function records, malformed parameter tables and records, scalar instruction streams, non-list instructions and non-text opcode tags. The VM entry point is checked against scalar and unsupported-version modules as well.
 
 The format remains an in-memory structured v1 contract, not a serialized binary container: this increment does not add a file encoder/decoder, cryptographic digest, checksum, canonical byte layout or cross-process loader. Versioning guards are implemented for the structured module representation only.
+
+
+The verifier and executor now share the same function admission limits (65,536 instructions and 128 parameters). The conformance fixture checks that a 128-parameter function is accepted and that a 129-parameter function is rejected during verification rather than deferred until VM dispatch.
