@@ -20,7 +20,7 @@ class ParserBlockSpanTests(unittest.TestCase):
         self.assertEqual(source[span.start:span.end], "{ yield value * 2 }")
 
     def test_nested_control_flow_blocks_parse_with_complete_spans(self) -> None:
-        source = "when true {\\n when false {\\n emit 1\\n }\\n}\\n"
+        source = "when true {\n when false {\n emit 1\n }\n}\n"
         tree = parse(source, "nested.rpr")
         pending = [tree]
         blocks = []
