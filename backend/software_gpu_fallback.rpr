@@ -1,4 +1,5 @@
 # Reaper software-GPU fallback policy v1.
+import "game_gpu.rpr" as gpu
 # This module admits bounded Pytyliki CPU-backend work; it executes no kernels.
 
 export make SOFTWARE_GPU_SCHEMA := "reaper.software-gpu/v1"
@@ -64,7 +65,7 @@ export craft software_gpu_request_valid(request, device) {
 
 export craft software_gpu_fallback_decision(hardware_device,
                                              software_device, request) {
-    when game_gpu_device_valid(hardware_device) {
+    when gpu["game_gpu_device_valid"](hardware_device) {
         yield ["reaper.gpu-route/v1", "hardware",
                hardware_device[1], "native_device_available"]
     }
