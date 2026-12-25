@@ -2,12 +2,22 @@ name: Modular Monolith Contract
 
 on:
   push:
-    branches:
-      - main
-      - "feat/**"
-      - "integration/**"
-      - "architecture/**"
+    branches: [main, "feat/**", "integration/**", "architecture/**"]
+    paths:
+      - ".architecture/**"
+      - "ARCHITECTURE.md"
+      - "REPOSITORY_COMPRESSION_STANDARD.md"
+      - "docs/MODULAR_MONOLITH.md"
+      - "docs/IVHS_MONOLITHIC_PLATFORM_STANDARD_V1.md"
+      - ".github/workflows/modular-monolith-contract.yml"
   pull_request:
+    paths:
+      - ".architecture/**"
+      - "ARCHITECTURE.md"
+      - "REPOSITORY_COMPRESSION_STANDARD.md"
+      - "docs/MODULAR_MONOLITH.md"
+      - "docs/IVHS_MONOLITHIC_PLATFORM_STANDARD_V1.md"
+      - ".github/workflows/modular-monolith-contract.yml"
   workflow_dispatch:
 
 permissions:

@@ -3,8 +3,20 @@ name: Repository Governance
 on:
   pull_request:
     branches: [main]
+    paths:
+      - ".github/CODEOWNERS"
+      - ".github/rulesets/**"
+      - "README.md"
+      - "LICENSE"
+      - ".github/workflows/repository-governance.yml"
   push:
     branches: [main]
+    paths:
+      - ".github/CODEOWNERS"
+      - ".github/rulesets/**"
+      - "README.md"
+      - "LICENSE"
+      - ".github/workflows/repository-governance.yml"
 
 permissions:
   contents: read

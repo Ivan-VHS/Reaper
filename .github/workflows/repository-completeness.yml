@@ -2,7 +2,24 @@ name: Repository completeness contract
 
 on:
   push:
+    branches: [main]
+    paths:
+      - "README*.md"
+      - "AGENTS.md"
+      - "docs/**"
+      - ".architecture/**"
+      - "tools/repository_knowledge.py"
+      - "tools/verify_repository_completeness.py"
+      - ".github/workflows/repository-completeness.yml"
   pull_request:
+    paths:
+      - "README*.md"
+      - "AGENTS.md"
+      - "docs/**"
+      - ".architecture/**"
+      - "tools/repository_knowledge.py"
+      - "tools/verify_repository_completeness.py"
+      - ".github/workflows/repository-completeness.yml"
   workflow_dispatch:
 
 permissions:

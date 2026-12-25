@@ -3,11 +3,27 @@ name: NOO TAH Node.js compatibility
 on:
   push:
     branches: [main, "feat/**", "docs/**"]
+    paths:
+      - "reaper/noo_tah.py"
+      - "reaper/desktop.py"
+      - "tests/test_noo_tah.py"
+      - "tests/noo_tah/**"
+      - ".github/workflows/noo-tah.yml"
   pull_request:
+    paths:
+      - "reaper/noo_tah.py"
+      - "reaper/desktop.py"
+      - "tests/test_noo_tah.py"
+      - "tests/noo_tah/**"
+      - ".github/workflows/noo-tah.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: reaper-noo-tah-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   node-compatibility:
@@ -15,8 +31,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        node: ["22", "24"]
+        max-parallel: 2
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
+        node: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["22", "24"]' || '["22"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7

@@ -3,9 +3,26 @@ name: ecosystem-single-pass
 on:
   pull_request:
     branches: [main]
+    paths:
+      - ".architecture/**"
+      - ".vhs/**"
+      - ".sam-control-plane/**"
+      - "ecosystem/**"
+      - "federation/**"
+      - "project-contract.json"
+      - ".github/workflows/ecosystem-single-pass.yml"
   push:
     branches: [main]
+    paths:
+      - ".architecture/**"
+      - ".vhs/**"
+      - ".sam-control-plane/**"
+      - "ecosystem/**"
+      - "federation/**"
+      - "project-contract.json"
+      - ".github/workflows/ecosystem-single-pass.yml"
   workflow_dispatch:
+
 
 permissions:
   contents: read

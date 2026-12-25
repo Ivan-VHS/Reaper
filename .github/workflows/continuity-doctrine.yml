@@ -3,7 +3,19 @@ name: Continuity doctrine audit
 on:
   push:
     branches: [main]
+    paths:
+      - "docs/CONTINUITY_DOCTRINE_V1.md"
+      - "docs/CONTINUITY_EVIDENCE_LEDGER_V1.json"
+      - "tools/validate_continuity_doctrine.mjs"
+      - "AGENTS.md"
+      - ".github/workflows/continuity-doctrine.yml"
   pull_request:
+    paths:
+      - "docs/CONTINUITY_DOCTRINE_V1.md"
+      - "docs/CONTINUITY_EVIDENCE_LEDGER_V1.json"
+      - "tools/validate_continuity_doctrine.mjs"
+      - "AGENTS.md"
+      - ".github/workflows/continuity-doctrine.yml"
   workflow_dispatch:
 
 permissions:
