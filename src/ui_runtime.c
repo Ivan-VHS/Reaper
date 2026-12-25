@@ -871,6 +871,107 @@ static int render_node(const ReaperUiScene *scene, size_t index, const ReaperUiR
     return 1;
 }
 
+
+static int rect_intersects(const ReaperUiRect *first, const ReaperUiRect *second) {
+    return first->x < second->x + second->width &&
+           first->x + first->width > second->x &&
+           first->y < second->y + second->height &&
+           first->y + first->height > second->y;
+}
+
+static int render_node_region(const ReaperUiScene *scene, size_t index,
+                              const ReaperUiRenderer *renderer,
+                              const ReaperUiRect *clip, size_t depth) {
+    const ReaperUiNode *node = &scene->nodes[index];
+    size_t child;
+    if (depth > REAPER_UI_RUNTIME_MAX_DEPTH) return 0;
+    if (!ancestor_visible(scene, index)) return 1;
+    if (node->visible && node->style.opacity > 0.0 &&
+        rect_intersects(&node->bounds, clip)) {
+        int status = 0;
+        switch (node->kind) {
+            case REAPER_UI_NODE_CONTAINER:
+                if (node->style.fill.a != 0u || node->style.stroke.a != 0u) {
+                    if (renderer->draw_rect == NULL) return 0;
+                    status = renderer->draw_rect(renderer->context, &node->bounds, &node->style);
+                }
+                break;
+            case REAPER_UI_NODE_RECT:
+            case REAPER_UI_NODE_ROUNDED_RECT:
+                if (renderer->draw_rect == NULL) return 0;
+                status = renderer->draw_rect(renderer->context, &node->bounds, &node->style);
+                break;
+            case REAPER_UI_NODE_ELLIPSE:
+                if (renderer->draw_ellipse == NULL) return 0;
+                status = renderer->draw_ellipse(renderer->context, &node->bounds, &node->style);
+                break;
+            case REAPER_UI_NODE_LINE:
+                if (renderer->draw_line == NULL) return 0;
+                status = renderer->draw_line(renderer->context, &node->bounds, &node->style);
+                break;
+            case REAPER_UI_NODE_TEXT:
+                if (renderer->draw_text == NULL) return 0;
+                status = renderer->draw_text(renderer->context, &node->bounds, &node->style, node->text);
+                break;
+            case REAPER_UI_NODE_IMAGE:
+                if (renderer->draw_image == NULL) return 0;
+                status = renderer->draw_image(renderer->context, &node->bounds, &node->style, node->asset_key);
+                break;
+            default:
+                return 0;
+        }
+        if (status != 0) return 0;
+    }
+    /* A child may extend beyond its parent; never prune the subtree solely
+       because the parent bounds miss this damage region. */
+    child = node->first_child;
+    while (child != SIZE_MAX) {
+        if (!render_node_region(scene, child, renderer, clip, depth + 1u)) return 0;
+        child = scene->nodes[child].next_sibling;
+    }
+    return 1;
+}
+
+ReaperUiResult reaper_ui_scene_render_partial(ReaperUiScene *scene,
+                                               const ReaperUiPartialRenderer *partial) {
+    const ReaperUiRenderer *renderer;
+    size_t index;
+    int frame_started = 0;
+    int failed = 0;
+    if (scene == NULL || partial == NULL ||
+        partial->abi_version != REAPER_UI_PARTIAL_RENDERER_ABI_V1 ||
+        partial->renderer.abi_version != REAPER_UI_RUNTIME_ABI_V1 ||
+        partial->renderer.begin == NULL || partial->renderer.end == NULL ||
+        partial->clear_region == NULL || partial->push_clip == NULL || partial->pop_clip == NULL)
+        return REAPER_UI_INVALID_ARGUMENT;
+    if (scene->damage_count == 0u) return REAPER_UI_OK;
+    renderer = &partial->renderer;
+    if (renderer->begin(renderer->context, scene->width, scene->height) != 0)
+        return REAPER_UI_RENDERER_ERROR;
+    frame_started = 1;
+
+    for (index = 0u; index < scene->damage_count; ++index) {
+        const ReaperUiRect *region = &scene->damage[index];
+        int clip_started = 0;
+        if (partial->clear_region(renderer->context, region) != 0) {
+            failed = 1;
+            break;
+        }
+        if (partial->push_clip(renderer->context, region) != 0) {
+            failed = 1;
+            break;
+        }
+        clip_started = 1;
+        if (!render_node_region(scene, 0u, renderer, region, 0u)) failed = 1;
+        if (clip_started && partial->pop_clip(renderer->context) != 0) failed = 1;
+        if (failed) break;
+    }
+
+    if (frame_started && renderer->end(renderer->context) != 0) failed = 1;
+    if (failed) return REAPER_UI_RENDERER_ERROR;
+    return reaper_ui_scene_damage_clear(scene);
+}
+
 ReaperUiResult reaper_ui_scene_render(const ReaperUiScene *scene, const ReaperUiRenderer *renderer) {
     if (scene == NULL || renderer == NULL || renderer->abi_version != REAPER_UI_RUNTIME_ABI_V1 ||
         renderer->begin == NULL || renderer->end == NULL) return REAPER_UI_INVALID_ARGUMENT;
