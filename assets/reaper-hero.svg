@@ -32,12 +32,12 @@
   <text x="90" y="92" fill="#175FE8" font-size="19" letter-spacing="5">IVAN-VHS / LANGUAGE SYSTEMS / 2027</text>
   <text x="82" y="230" fill="#17243A" font-family="Segoe UI,Arial,sans-serif" font-size="104" font-weight="800" letter-spacing="-5">REAPER</text>
   <text x="92" y="286" fill="#35445D" font-family="Segoe UI,Arial,sans-serif" font-size="29">Flow-first systems language</text>
-  <text x="92" y="346" fill="#64748B" font-family="Segoe UI,Arial,sans-serif" font-size="20">Typed semantics. Explicit effects. Evidence-bound execution.</text>
+  <text x="92" y="346" fill="#5F6F85" font-family="Segoe UI,Arial,sans-serif" font-size="20">Typed semantics. Explicit effects. Evidence-bound execution.</text>
   <rect x="92" y="395" width="430" height="54" fill="#FFFFFF" stroke="#B9C8DC"/>
   <path d="M92 395h9v54h-9" fill="#175FE8"/>
   <text x="120" y="429" fill="#175FE8" font-size="18">SOURCE → SEMANTICS → TRACE</text>
 </g>
-<g font-family="ui-monospace,Consolas,monospace" font-size="12" fill="#64748B">
+<g font-family="ui-monospace,Consolas,monospace" font-size="12" fill="#5F6F85">
   <text x="884" y="334">01 / PARSE</text><text x="1138" y="334">02 / VERIFY</text><text x="1382" y="334">03 / TRACE</text>
   <text x="1490" y="498" text-anchor="end" fill="#175FE8">REAPER STUDIO / WHITE-COBALT 2027</text>
 </g>
