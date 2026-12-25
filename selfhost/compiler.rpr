@@ -1691,7 +1691,7 @@ craft compiler_c_type(type_name) {
     when type_name == "text" or type_name == "slot:text" {
         yield "const char *"
     }
-    when type_name == "Array<i64>" or type_name == "slot:Array<i64>" {
+    when type_name == "Array<i64>" or type_name == "slot:Array<i64>" or type_name == "slot:Array" {
         yield "rpr_array_i64"
     }
     yield "int64_t"
@@ -1766,7 +1766,7 @@ craft compiler_c17_instruction(module, instruction, function_record) {
         when instruction[3] == "slot:text" {
             yield ["OK", "    " ++ destination ++ " = NULL;\n"]
         }
-        when instruction[3] == "slot:Array<i64>" {
+        when instruction[3] == "slot:Array" or instruction[3] == "slot:Array<i64>" {
             yield ["OK", "    " ++ destination ++ " = (rpr_array_i64){0};\n"]
         }
         yield ["OK", "    " ++ destination ++ " = 0;\n"]
