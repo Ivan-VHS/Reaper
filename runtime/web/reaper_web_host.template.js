@@ -19,8 +19,8 @@
   const PROPERTY_NAMES = new Set([
     "text", "label", "value", "placeholder", "alt", "url", "name",
     "input_type", "disabled", "checked", "required", "multiple",
-    "selected", "visible", "component", "accessible_name", "role",
-    "min", "max", "step", "tab_index", "busy", "expanded", "pressed"
+    "selected", "visible", "component", "accessible_name", "role", "title",
+    "read_only", "autofocus", "min", "max", "step", "tab_index", "busy", "expanded", "pressed"
   ]);
   const STYLE_NAMES = new Set([
     "layout", "direction", "align", "justify", "gap", "padding",
@@ -377,10 +377,14 @@
       case "checked":
       case "required":
       case "multiple":
-        if (key in element) element[key] = value;
-        if (value) element.setAttribute(key, "");
-        else element.removeAttribute(key);
+      case "read_only":
+      case "autofocus": {
+        const propertyName = key === "read_only" ? "readOnly" : key;
+        if (propertyName in element) element[propertyName] = value;
+        if (value) element.setAttribute(key === "read_only" ? "readonly" : key, "");
+        else element.removeAttribute(key === "read_only" ? "readonly" : key);
         break;
+      }
       case "min":
       case "max":
       case "step":
