@@ -416,12 +416,113 @@ static void test_hit_test_matches_paint_order(void) {
     reaper_ui_scene_destroy(scene);
 }
 
+
+static void test_fractional_scale_and_damage_tracking(void) {
+    ReaperUiScene *scene = NULL;
+    ReaperUiNodeDesc first;
+    ReaperUiNodeDesc second;
+    ReaperUiNodeDesc overlap;
+    ReaperUiDeviceRect physical;
+    ReaperUiRect logical = {-0.2, 1.1, 2.1, 1.1};
+    ReaperUiRect damaged;
+    uint32_t first_id = 0u;
+    uint32_t second_id = 0u;
+    uint32_t overlap_id = 0u;
+    double scale_x = 0.0;
+    double scale_y = 0.0;
+    int full = 0;
+
+    assert(reaper_ui_scene_create(200.0, 100.0, 8u, &scene) == REAPER_UI_OK);
+    assert(reaper_ui_scene_get_device_scale(scene, &scale_x, &scale_y) == REAPER_UI_OK);
+    assert(scale_x == 1.0 && scale_y == 1.0);
+    assert(reaper_ui_scene_damage_is_full(scene, &full) == REAPER_UI_OK && full == 1);
+    assert(reaper_ui_scene_damage_count(scene) == 1u);
+    assert(reaper_ui_scene_damage_clear(scene) == REAPER_UI_OK);
+
+    assert(reaper_ui_scene_set_device_scale(scene, 1.25, 1.5) == REAPER_UI_OK);
+    assert(reaper_ui_scene_get_device_scale(scene, &scale_x, &scale_y) == REAPER_UI_OK);
+    assert(scale_x == 1.25 && scale_y == 1.5);
+    assert(reaper_ui_scene_damage_is_full(scene, &full) == REAPER_UI_OK && full == 1);
+    assert(reaper_ui_scene_damage_clear(scene) == REAPER_UI_OK);
+    assert(reaper_ui_scene_logical_to_device(scene, &logical, &physical) == REAPER_UI_OK);
+    assert(physical.x == -1 && physical.y == 1);
+    assert(physical.width == 4 && physical.height == 3);
+    assert(reaper_ui_scene_set_device_scale(scene, 0.49, 1.0) == REAPER_UI_INVALID_ARGUMENT);
+    assert(reaper_ui_scene_set_device_scale(scene, 1.0, 4.01) == REAPER_UI_INVALID_ARGUMENT);
+    assert(reaper_ui_scene_set_device_scale(scene, 0.5, 4.0) == REAPER_UI_OK);
+
+    first = node_description("first-label", REAPER_UI_NODE_TEXT, REAPER_UI_LAYOUT_ABSOLUTE);
+    first.x = 10.0; first.y = 10.0; first.width = 10.0; first.height = 10.0; first.text = "before";
+    assert(reaper_ui_scene_add_node(scene, &first, &first_id) == REAPER_UI_OK);
+    second = node_description("second-label", REAPER_UI_NODE_TEXT, REAPER_UI_LAYOUT_ABSOLUTE);
+    second.x = 25.0; second.y = 10.0; second.width = 10.0; second.height = 10.0; second.text = "before";
+    assert(reaper_ui_scene_add_node(scene, &second, &second_id) == REAPER_UI_OK);
+    overlap = node_description("overlap-label", REAPER_UI_NODE_TEXT, REAPER_UI_LAYOUT_ABSOLUTE);
+    overlap.x = 18.0; overlap.y = 12.0; overlap.width = 10.0; overlap.height = 10.0; overlap.text = "before";
+    assert(reaper_ui_scene_add_node(scene, &overlap, &overlap_id) == REAPER_UI_OK);
+    assert(reaper_ui_scene_layout(scene, 200.0, 100.0) == REAPER_UI_OK);
+    assert(reaper_ui_scene_damage_clear(scene) == REAPER_UI_OK);
+
+    assert(reaper_ui_scene_set_text(scene, first_id, "changed") == REAPER_UI_OK);
+    assert(reaper_ui_scene_set_text(scene, second_id, "changed") == REAPER_UI_OK);
+    assert(reaper_ui_scene_damage_count(scene) == 2u);
+    assert(reaper_ui_scene_set_text(scene, overlap_id, "changed") == REAPER_UI_OK);
+    assert(reaper_ui_scene_damage_count(scene) == 2u);
+    assert(reaper_ui_scene_damage_at(scene, 0u, &damaged) == REAPER_UI_OK);
+    assert(damaged.x == 10.0 && damaged.y == 10.0);
+    assert(damaged.width == 18.0 && damaged.height == 12.0);
+    assert(reaper_ui_scene_damage_at(scene, 1u, &damaged) == REAPER_UI_OK);
+    assert(damaged.x == 25.0 && damaged.y == 10.0);
+    assert(reaper_ui_scene_damage_at(scene, 2u, &damaged) == REAPER_UI_INVALID_ARGUMENT);
+
+    assert(reaper_ui_scene_set_enabled(scene, second_id, 0) == REAPER_UI_OK);
+    assert(reaper_ui_scene_set_visible(scene, first_id, 0) == REAPER_UI_OK);
+    assert(reaper_ui_scene_damage_is_full(scene, &full) == REAPER_UI_OK && full == 0);
+    assert(reaper_ui_scene_layout(scene, 180.0, 90.0) == REAPER_UI_OK);
+    assert(reaper_ui_scene_damage_is_full(scene, &full) == REAPER_UI_OK && full == 1);
+    assert(reaper_ui_scene_damage_count(scene) == 1u);
+    assert(reaper_ui_scene_damage_at(scene, 0u, &damaged) == REAPER_UI_OK);
+    assert(damaged.width == 180.0 && damaged.height == 90.0);
+    reaper_ui_scene_destroy(scene);
+}
+
+static void test_damage_queue_overflow_falls_back_to_full(void) {
+    ReaperUiScene *scene = NULL;
+    uint32_t node_ids[65];
+    size_t index;
+    int full = 0;
+    ReaperUiRect damaged;
+
+    assert(reaper_ui_scene_create(1400.0, 40.0, 80u, &scene) == REAPER_UI_OK);
+    for (index = 0u; index < 65u; ++index) {
+        ReaperUiNodeDesc item = node_description("damage-cell", REAPER_UI_NODE_TEXT, REAPER_UI_LAYOUT_ABSOLUTE);
+        item.x = (double)index * 20.0;
+        item.y = 5.0;
+        item.width = 8.0;
+        item.height = 8.0;
+        item.text = "initial";
+        assert(reaper_ui_scene_add_node(scene, &item, &node_ids[index]) == REAPER_UI_OK);
+    }
+    assert(reaper_ui_scene_layout(scene, 1400.0, 40.0) == REAPER_UI_OK);
+    assert(reaper_ui_scene_damage_clear(scene) == REAPER_UI_OK);
+    for (index = 0u; index < 65u; ++index)
+        assert(reaper_ui_scene_set_text(scene, node_ids[index], "updated") == REAPER_UI_OK);
+    assert(reaper_ui_scene_damage_is_full(scene, &full) == REAPER_UI_OK && full == 1);
+    assert(reaper_ui_scene_damage_count(scene) == 1u);
+    assert(reaper_ui_scene_damage_at(scene, 0u, &damaged) == REAPER_UI_OK);
+    assert(damaged.x == 0.0 && damaged.y == 0.0);
+    assert(damaged.width == 1400.0 && damaged.height == 40.0);
+    reaper_ui_scene_destroy(scene);
+}
+
 int main(void) {
     test_scene_layout_render_and_interaction();
     test_validation_and_accessibility_fail_closed();
     test_hit_test_matches_paint_order();
     test_grid_layout();
     test_renderer_cleanup_after_failure();
+    test_fractional_scale_and_damage_tracking();
+    test_damage_queue_overflow_falls_back_to_full();
     puts("Reaper UI runtime v1 tests passed.");
     return 0;
 }

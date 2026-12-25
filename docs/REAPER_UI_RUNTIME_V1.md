@@ -24,7 +24,9 @@ This is one scene model with interchangeable renderer adapters, not a separate a
 - **Interaction geometry:** hit-testing in the same depth-first order used for painting; forward and backward cyclic focus traversal through visible, enabled focusable nodes.
 - **Accessibility metadata:** semantic roles and accessible names are carried with nodes. Interactive or focusable controls need a non-generic role, non-empty accessible name and focus eligibility to pass scene validation.
 - **Semantic themes:** dark and light mappings using the IVHS Triad 22 palette, plus explicit danger, success and information colors.
-- **Fail-closed bounds:** invalid numbers, contradictory constraints, overlong strings, unsupported flags, unsafe image keys and undersized output buffers return explicit error codes.
+- **Fractional device scale:** each scene stores independent X/Y scale factors from 0.5x through 4.0x while retaining logical-pixel layout. Logical rectangles convert to conservative physical bounds by flooring the origin and ceiling the far edges; integer overflow is rejected.
+- **Bounded damage tracking:** up to 64 logical-pixel dirty rectangles are clipped to the viewport and coalesced when overlapping or touching. Queue overflow collapses to one full-viewport invalidation. Initial creation, node insertion, layout and scale changes invalidate the full scene; text, visibility and enabled-state changes invalidate affected bounds.
+- **Fail-closed bounds:** invalid numbers, contradictory constraints, overlong strings, unsupported flags, unsafe image keys, invalid scale factors and undersized output buffers return explicit error codes.
 
 ## Minimal C example
 
@@ -105,7 +107,9 @@ cmake --build build --target reaper_ui_runtime reaper-ui-runtime-tests
 ctest --test-dir build -R native-ui-runtime-v1 --output-on-failure
 ~~~
 
-The runtime links to the existing \`reaper_ui_extent\` C17 leaf for validated dimension resolution. Tests cover scene creation, tree bounds, row/column/grid layouts, accessibility checks, paint-order hit testing, focus traversal, visibility and enabled state, SVG escaping, local assets, renderer callbacks and failure cleanup, themes and undersized output buffers.
+The runtime is built as the reaper_ui_runtime C17 library and links to the existing reaper_ui_extent leaf for validated dimension resolution. Tests cover scene creation, tree bounds, row/column/grid layouts, accessibility checks, paint-order hit testing, focus traversal, visibility and enabled state, SVG escaping, local assets, renderer callbacks and failure cleanup, fractional device scales, outward pixel rounding, dirty-region coalescing, queue overflow fallback, themes and undersized output buffers.
+
+The Reaper-language policy module is studio/ui_runtime_rendering_v1.rpr; its executable conformance fixture is tests/ui_runtime_rendering_conformance.rpr, run by tests/test_ui_runtime_rendering.py. It validates the supported scale range, outward-rounding policy, bounded damage-queue profile and viewport-clipped region shape.
 
 ## Backend contract
 
@@ -120,11 +124,11 @@ This release does **not** claim to replace every UI framework or provide a compl
 - native windows, OS event loops, input translation, text editing/composition, clipboard, drag-and-drop, menus, dialogs and native control semantics;
 - font shaping, glyph fallback, wrapping, bidirectional text and intrinsic text measurement;
 - clipping, scroll containers, virtualization, docking, splitters, full constraint solving, component-level responsive breakpoints and animation/timeline scheduling;
-- raster decoding, SVG parsing as an asset input format, gradients, shadows, filters, masks, vector paths, video, 3D, GPU submission, batching, caching and frame pacing;
+- raster decoding, SVG parsing as an asset input format, gradients, shadows, filters, masks, vector paths, video, 3D, GPU submission, partial-frame painting, texture batching/caching and frame pacing;
 - per-platform host adapters, native accessibility-tree bridging, high-DPI/display listeners and hardware-backed rendering;
 - Reaper \`.rpr\` syntax, parser/AST integration, source-language lowering, standard-library bindings or hot reload of a running native scene.
 
-The SVG backend is not evidence of native desktop/mobile rendering. A backend is conformant only when it consumes this scene ABI and passes native-window, keyboard, pointer, accessibility, DPI and visual-regression tests. Unsupported surfaces must report unavailable rather than simulate success.
+The SVG backend is not evidence of native desktop/mobile rendering. Damage tracking is an invalidation contract only: the current renderer ABI still paints the scene in full, and a host must explicitly consume dirty regions and implement partial-frame rendering. Scale conversion does not query a monitor or change a native window; the host supplies scale notifications and applies the returned device bounds. A backend is conformant only when it consumes this scene ABI and passes native-window, keyboard, pointer, accessibility, DPI and visual-regression tests. Unsupported surfaces must report unavailable rather than simulate success.
 
 ## Next implementation gates
 

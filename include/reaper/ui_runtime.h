@@ -15,6 +15,9 @@ extern "C" {
 #define REAPER_UI_RUNTIME_LABEL_BYTES 256u
 #define REAPER_UI_RUNTIME_TEXT_BYTES 4096u
 #define REAPER_UI_RUNTIME_ASSET_BYTES 256u
+#define REAPER_UI_RUNTIME_MAX_DAMAGE_RECTS 64u
+#define REAPER_UI_RUNTIME_MIN_DEVICE_SCALE 0.5
+#define REAPER_UI_RUNTIME_MAX_DEVICE_SCALE 4.0
 #define REAPER_UI_RUNTIME_GEOMETRY_MAX 1000000.0
 
 typedef enum {
@@ -93,6 +96,14 @@ typedef struct {
     double width;
     double height;
 } ReaperUiRect;
+
+/* Conservative integer-pixel bounds. Width and height are non-negative. */
+typedef struct {
+    int32_t x;
+    int32_t y;
+    int32_t width;
+    int32_t height;
+} ReaperUiDeviceRect;
 
 typedef struct {
     const char *name;
@@ -189,6 +200,23 @@ ReaperUiResult reaper_ui_scene_set_enabled(ReaperUiScene *scene, uint32_t node_i
 
 /* Layout is deterministic and uses logical pixels. Re-run after viewport/DPI changes. */
 ReaperUiResult reaper_ui_scene_layout(ReaperUiScene *scene, double width, double height);
+
+/* Per-window device scale. Scene geometry remains in logical pixels. */
+ReaperUiResult reaper_ui_scene_set_device_scale(ReaperUiScene *scene, double scale_x, double scale_y);
+ReaperUiResult reaper_ui_scene_get_device_scale(const ReaperUiScene *scene, double *scale_x, double *scale_y);
+/* Convert a logical rect to conservative physical bounds: floor origin, ceil far edges. */
+ReaperUiResult reaper_ui_scene_logical_to_device(const ReaperUiScene *scene,
+                                                  const ReaperUiRect *logical_rect,
+                                                  ReaperUiDeviceRect *out_device);
+
+/* Damage is stored in logical pixels, clipped to the scene viewport and coalesced.
+ * Queue overflow collapses to one full-viewport region. Rendering remains host-owned. */
+size_t reaper_ui_scene_damage_count(const ReaperUiScene *scene);
+ReaperUiResult reaper_ui_scene_damage_at(const ReaperUiScene *scene, size_t index,
+                                          ReaperUiRect *out_rect);
+ReaperUiResult reaper_ui_scene_damage_is_full(const ReaperUiScene *scene, int *out_full);
+ReaperUiResult reaper_ui_scene_damage_clear(ReaperUiScene *scene);
+
 ReaperUiResult reaper_ui_scene_validate_accessibility(const ReaperUiScene *scene);
 size_t reaper_ui_scene_accessibility_count(const ReaperUiScene *scene);
 ReaperUiResult reaper_ui_scene_accessibility_at(const ReaperUiScene *scene, size_t index,

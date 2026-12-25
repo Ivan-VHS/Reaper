@@ -1,0 +1,26 @@
+# Reaper UI Runtime Rendering Contract v1 — executable policy conformance.
+assert(ui_runtime_display_scale_valid(0.5, 4), "scale endpoints must be accepted")
+assert(ui_runtime_display_scale_valid(1.25, 1.75), "fractional scales must be accepted")
+assert(not ui_runtime_display_scale_valid(0.49, 1), "scale below minimum accepted")
+assert(not ui_runtime_display_scale_valid(1, 4.01), "scale above maximum accepted")
+assert(not ui_runtime_display_scale_valid("1.5", 1.5), "text scale accepted")
+
+make profile := ui_runtime_display_profile(1.25, 1.5)
+assert(profile[0] == "OK", "fractional display profile rejected")
+assert(profile[1][1] == 1.25 and profile[1][2] == 1.5, "per-axis device scale was lost")
+assert(profile[1][3] == "floor-origin-ceil-far-edge", "outward pixel rounding contract missing")
+assert(ui_runtime_display_profile(5, 1)[0] == "ERR", "unsupported scale profile accepted")
+
+make policy := ui_runtime_damage_policy(64)
+assert(policy[0] == "OK" and policy[1][1] == 64, "bounded damage queue rejected")
+assert(ui_runtime_damage_policy(0)[0] == "ERR", "empty damage queue accepted")
+assert(ui_runtime_damage_policy(65)[0] == "ERR", "unbounded damage queue accepted")
+assert(ui_runtime_damage_policy(1.5)[0] == "ERR", "fractional region capacity accepted")
+
+assert(ui_runtime_damage_rect_valid([10, 20, 30, 40], [800, 600]), "in-viewport damage rect rejected")
+assert(not ui_runtime_damage_rect_valid([-1, 20, 30, 40], [800, 600]), "negative clipped origin accepted")
+assert(not ui_runtime_damage_rect_valid([790, 20, 30, 40], [800, 600]), "out-of-viewport damage rect accepted")
+assert(not ui_runtime_damage_rect_valid([10, 20, 0, 40], [800, 600]), "empty damage rect accepted")
+assert(not ui_runtime_damage_rect_valid([10, 20, 30], [800, 600]), "malformed damage rect accepted")
+
+emit "REAPER_UI_RUNTIME_RENDERING_V1_OK"

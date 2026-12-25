@@ -65,6 +65,26 @@ else()
 endif()
 
 add_library(reaper_ui_extent STATIC src/ui_extent.c)
+target_include_directories(reaper_ui_extent PUBLIC \${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+# Host-neutral retained UI scene, renderer ABI, DPI projection and damage tracking.
+add_library(reaper_ui_runtime STATIC src/ui_runtime.c)
+target_include_directories(reaper_ui_runtime PUBLIC \${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_ui_runtime PUBLIC reaper_ui_extent)
+set_target_properties(reaper_ui_runtime PROPERTIES
+    C_STANDARD 17
+    C_STANDARD_REQUIRED ON
+    C_EXTENSIONS OFF
+    POSITION_INDEPENDENT_CODE ON
+)
+if(UNIX)
+    target_link_libraries(reaper_ui_runtime PUBLIC m)
+endif()
+if(MSVC)
+    target_compile_options(reaper_ui_runtime PRIVATE /W4)
+else()
+    target_compile_options(reaper_ui_runtime PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
 
 # Typed, bounded host-neutral web render plan and browser event mailbox.
 add_library(reaper_web_frontend STATIC
@@ -1201,6 +1221,11 @@ target_link_libraries(reaper-platform-runtime-tests PRIVATE reaper_platform_runt
 reaper_enable_native_test_assertions(reaper-platform-runtime-tests)
 add_test(NAME native-platform-runtime-v1 COMMAND reaper-platform-runtime-tests)
 
+add_executable(reaper-ui-runtime-tests tests/test_ui_runtime.c)
+target_link_libraries(reaper-ui-runtime-tests PRIVATE reaper_ui_runtime)
+reaper_enable_native_test_assertions(reaper-ui-runtime-tests)
+add_test(NAME native-ui-runtime-v1 COMMAND reaper-ui-runtime-tests)
+
 add_executable(reaper-ffi-tests tests/test_ffi.c)
  target_link_libraries(reaper-ffi-tests PRIVATE reaper_ffi)
  reaper_enable_native_test_assertions(reaper-ffi-tests)
@@ -1220,6 +1245,8 @@ add_executable(reaper-ffi-tests tests/test_ffi.c)
   add_test(NAME python-bua-source-integration COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_bua_integration)
   set_tests_properties(python-seven-scenario-backend-parity PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
  if(Python3_Interpreter_FOUND)
+  add_test(NAME reaper-ui-runtime-rendering-reaper-contract COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_ui_runtime_rendering)
+  set_tests_properties(reaper-ui-runtime-rendering-reaper-contract PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   add_test(NAME python-package-manager-v1 COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_package_manager)
    set_tests_properties(python-package-manager-v1 PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
    add_test(NAME python-processor-fabric-typed-ir COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_processor_fabric.py)
