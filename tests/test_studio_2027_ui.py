@@ -3,7 +3,11 @@ from __future__ import annotations
 import unittest
 
 from reaper.ui_theme import contrast_ratio
-from reaper.studio_2027_ui import load_studio_2027_manifest, studio_2027_host_palette
+from reaper.studio_2027_ui import (
+    load_studio_2027_manifest,
+    studio_2027_host_palette,
+    studio_2027_responsive_profile,
+)
 
 
 class ReaperStudio2027VisualTests(unittest.TestCase):
@@ -51,6 +55,9 @@ class ReaperStudio2027VisualTests(unittest.TestCase):
         self.assertEqual(profiles["wide"][1], 1281)
         self.assertIn("drawer", profiles["narrow"][3])
         self.assertIn("collapsible", profiles["medium"][3])
+        self.assertEqual(studio_2027_responsive_profile(820), "narrow")
+        self.assertEqual(studio_2027_responsive_profile(821), "medium")
+        self.assertEqual(studio_2027_responsive_profile(1281), "wide")
 
     def test_runtime_and_profiler_cards_never_invent_metrics(self) -> None:
         panels = {item[0]: item for item in self.manifest["panels"]}
