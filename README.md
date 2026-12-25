@@ -260,3 +260,17 @@ The selected main-application modules, observed implementation status, source pa
 ## Product Core Portfolio Audit
 
 [Cross-repository Product Core Audit](docs/IVAN_VHS_PRODUCT_CORE_AUDIT_V1.md) — selection of 12–14 main-application modules in each of the ten accessible Ivan-VHS repositories, with observed implementation states and productization gates.
+
+## Creative Platform v1
+
+[Reaper Creative Platform v1](docs/REAPER_CREATIVE_PLATFORM_V1.md) defines the executable capability registry and ownership contracts for advanced visual design, game development, VentuSample audio handoff, cross-project interoperability and evidence-gated self-improvement.
+
+Validate the capability contracts in both reference engines:
+
+```sh
+python -m unittest tests.test_creative_platform -v
+python -m reaper tests/creative_platform.rpr
+python -m reaper --engine vm tests/creative_platform.rpr
+```
+
+The registry is a contract/control-plane slice. It does not claim that native GPU providers, the full game engine, or the Reaper-to-VentuSample audio bridge are already qualified.
