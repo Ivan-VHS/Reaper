@@ -1,0 +1,93 @@
+# Reaper-owned, local and deterministic quality-risk policy for VentuSample.
+# It consumes numeric measurements only; it never edits audio or writes files.
+import "ai_primitives.rpr" as ai
+
+export make VENTU_GENERATION_POLICY_SCHEMA := "reaper.ventu-generation-policy.v1"
+
+export craft ventu_policy_integer(value, minimum, maximum) {
+    when kind(value) != "number" or value != value {
+        yield false
+    }
+    yield value >= minimum and value <= maximum and value % 1 == 0
+}
+
+export craft ventu_quality_risk_vector(
+    clipping_ppm,
+    true_peak_mdbtp,
+    mono_fold_down_ppm,
+    stereo_correlation_milli
+) {
+    when not ventu_policy_integer(clipping_ppm, 0, 1000000) or
+         not ventu_policy_integer(true_peak_mdbtp, -120000, 60000) or
+         not ventu_policy_integer(mono_fold_down_ppm, 0, 1000000) or
+         not ventu_policy_integer(stereo_correlation_milli, -1000, 1000) {
+        yield ["ERR", "RPR-VNT-0001: measurement is outside its versioned integer range"]
+    }
+
+    # Sigmoid maps bounded evidence to comparable [0, 1] risk indicators.
+    vary clip_input := (clipping_ppm - 10000) / 5000
+    when clip_input < -10 { change clip_input := -10 }
+    when clip_input > 10 { change clip_input := 10 }
+    make clipping := ai["sigmoid"](clip_input)
+    when clipping[0] != "OK" { yield clipping }
+
+    vary peak_input := (true_peak_mdbtp + 1000) / 100
+    when peak_input < -10 { change peak_input := -10 }
+    when peak_input > 10 { change peak_input := 10 }
+    make peak := ai["sigmoid"](peak_input)
+    when peak[0] != "OK" { yield peak }
+
+    vary phase_input := (650000 - mono_fold_down_ppm) / 100000
+    when phase_input < -10 { change phase_input := -10 }
+    when phase_input > 10 { change phase_input := 10 }
+    make fold_down := ai["sigmoid"](phase_input)
+    when fold_down[0] != "OK" { yield fold_down }
+
+    make correlation_risk := 0
+    when stereo_correlation_milli < -250 {
+        vary correlation_input := (0 - 250 - stereo_correlation_milli) / 125
+        when correlation_input > 10 { change correlation_input := 10 }
+        make correlation := ai["sigmoid"](correlation_input)
+        when correlation[0] != "OK" { yield correlation }
+        change correlation_risk := correlation[1]
+    }
+
+    make phase_risk := fold_down[1]
+    when correlation_risk > phase_risk {
+        change phase_risk := correlation_risk
+    }
+
+    make ranked := ai["softmax"]([clipping[1], peak[1], phase_risk])
+    when ranked[0] != "OK" { yield ranked }
+
+    yield ["OK", [clipping[1], peak[1], phase_risk], ranked[1]]
+}
+
+# Priority is intentionally conservative: clipping, true peak, then mono safety.
+# "READY" means only that these three checks did not cross the policy thresholds.
+export craft ventu_quality_decision(
+    clipping_ppm,
+    true_peak_mdbtp,
+    mono_fold_down_ppm,
+    stereo_correlation_milli
+) {
+    make risk := ventu_quality_risk_vector(
+        clipping_ppm,
+        true_peak_mdbtp,
+        mono_fold_down_ppm,
+        stereo_correlation_milli
+    )
+    when risk[0] != "OK" {
+        yield risk
+    }
+    when risk[1][0] >= 0.65 {
+        yield ["BLOCK_CLIPPED_RENDER", risk[1], risk[2]]
+    }
+    when risk[1][1] >= 0.70 {
+        yield ["TRUE_PEAK_GUARD_REQUIRED", risk[1], risk[2]]
+    }
+    when risk[1][2] >= 0.70 {
+        yield ["MONO_COMPATIBILITY_REVIEW", risk[1], risk[2]]
+    }
+    yield ["READY_FOR_HUMAN_REVIEW", risk[1], risk[2]]
+}
