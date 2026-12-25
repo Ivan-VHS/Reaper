@@ -1,0 +1,44 @@
+name: VentuSample audio intelligence policy
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - "ecosystem/ventusample/audio_intelligence_v1.rpr"
+      - "tests/ventusample_audio_intelligence_v1.rpr"
+      - ".github/workflows/ventusample-audio-intelligence.yml"
+  pull_request:
+    paths:
+      - "ecosystem/ventusample/audio_intelligence_v1.rpr"
+      - "tests/ventusample_audio_intelligence_v1.rpr"
+      - ".github/workflows/ventusample-audio-intelligence.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  conformance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Check Reaper source and conformance fixture
+        run: |
+          set -euo pipefail
+          python -m reaper --check ecosystem/ventusample/audio_intelligence_v1.rpr
+          python -m reaper --check tests/ventusample_audio_intelligence_v1.rpr
+      - name: Run deterministic audio-intelligence conformance
+        run: |
+          set -euo pipefail
+          python -m reaper tests/ventusample_audio_intelligence_v1.rpr | tee audio-intelligence.txt
+          grep -qx "REAPER_VENTUSAMPLE_AUDIO_INTELLIGENCE_V1:PASS" audio-intelligence.txt
+      - name: Run the same fixture on the bytecode VM
+        run: |
+          set -euo pipefail
+          python -m reaper --engine vm tests/ventusample_audio_intelligence_v1.rpr | tee audio-intelligence-vm.txt
+          grep -qx "REAPER_VENTUSAMPLE_AUDIO_INTELLIGENCE_V1:PASS" audio-intelligence-vm.txt

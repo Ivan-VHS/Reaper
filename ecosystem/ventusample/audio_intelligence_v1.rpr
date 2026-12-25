@@ -1,0 +1,289 @@
+# Deterministic audio intelligence and self-improvement policy for VentuSample.
+# Reaper owns decisions; VentuSample owns sample buffers, DSP, mastering and export.
+# This is measurement-driven assistance, not a neural model or an audio processor.
+import "audio_shell.rpr" as audio
+
+make SNAPSHOT_SCHEMA := "ventu.audio-quality-snapshot.v1"
+make INTENT_SCHEMA := "ventu.generation-intent.v1"
+make ASSIST_SCHEMA := "reaper.ventu-audio-assist.v1"
+make EXPORT_SCHEMA := "ventu.export-profile.v1"
+make HEAVYWEIGHT_VAS := "examples/audio-scripts/heavyweight-punch.vas"
+
+export craft audio_snapshot_valid(snapshot) {
+    when kind(snapshot) != "list" or size(snapshot) != 19 { yield false }
+    when snapshot[0] != SNAPSHOT_SCHEMA or snapshot[1] != 1 { yield false }
+    when kind(snapshot[1]) != "number" or kind(snapshot[2]) != "number" or
+         kind(snapshot[3]) != "number" or kind(snapshot[4]) != "number" or
+         kind(snapshot[5]) != "number" or kind(snapshot[6]) != "number" or
+         kind(snapshot[7]) != "number" or kind(snapshot[8]) != "number" or
+         kind(snapshot[9]) != "number" or kind(snapshot[10]) != "number" or
+         kind(snapshot[11]) != "number" or kind(snapshot[12]) != "number" or
+         kind(snapshot[13]) != "number" or kind(snapshot[14]) != "number" or
+         kind(snapshot[15]) != "number" or kind(snapshot[16]) != "number" or
+         kind(snapshot[17]) != "number" or kind(snapshot[18]) != "number" {
+        yield false
+    }
+    when snapshot[1] != snapshot[1] or snapshot[2] != snapshot[2] or
+         snapshot[3] != snapshot[3] or snapshot[4] != snapshot[4] or
+         snapshot[5] != snapshot[5] or snapshot[6] != snapshot[6] or
+         snapshot[7] != snapshot[7] or snapshot[8] != snapshot[8] or
+         snapshot[9] != snapshot[9] or snapshot[10] != snapshot[10] or
+         snapshot[11] != snapshot[11] or snapshot[12] != snapshot[12] or
+         snapshot[13] != snapshot[13] or snapshot[14] != snapshot[14] or
+         snapshot[15] != snapshot[15] or snapshot[16] != snapshot[16] or
+         snapshot[17] != snapshot[17] or snapshot[18] != snapshot[18] {
+        yield false
+    }
+    when snapshot[1] % 1 != 0 or snapshot[1] != 1 { yield false }
+    when snapshot[2] % 1 != 0 or snapshot[2] < 8000 or snapshot[2] > 192000 { yield false }
+    when snapshot[3] % 1 != 0 or (snapshot[3] != 1 and snapshot[3] != 2) { yield false }
+    when snapshot[4] % 1 != 0 or snapshot[4] < 1 or snapshot[4] > 20000000 { yield false }
+    when snapshot[5] < -144 or snapshot[5] > 12 { yield false }
+    when snapshot[6] < -144 or snapshot[6] > 12 { yield false }
+    when snapshot[7] < -144 or snapshot[7] > 6 { yield false }
+    when snapshot[8] < -70 or snapshot[8] > 6 { yield false }
+    when snapshot[9] < 0 or snapshot[9] > 60 { yield false }
+    when snapshot[10] < -144 or snapshot[10] > 0 { yield false }
+    when snapshot[11] < 0 or snapshot[11] > 100 or
+         snapshot[12] < 0 or snapshot[12] > 100 or
+         snapshot[13] < 0 or snapshot[13] > 100 {
+        yield false
+    }
+    when snapshot[11] + snapshot[12] + snapshot[13] < 99.5 or
+         snapshot[11] + snapshot[12] + snapshot[13] > 100.5 {
+        yield false
+    }
+    when snapshot[14] < 0 or snapshot[14] > 100 { yield false }
+    when snapshot[15] < -1 or snapshot[15] > 1 { yield false }
+    when snapshot[16] < 20 or snapshot[16] > 400 { yield false }
+    when snapshot[17] < 0 or snapshot[17] > 1 { yield false }
+    when snapshot[18] % 1 != 0 or snapshot[18] < 0 or snapshot[18] > 4294967295 { yield false }
+    when snapshot[3] == 1 and (snapshot[14] != 0 or snapshot[15] != 1) { yield false }
+    yield true
+}
+
+export craft generation_intent_valid(intent) {
+    when kind(intent) != "list" or size(intent) != 5 { yield false }
+    when intent[0] != INTENT_SCHEMA { yield false }
+    when kind(intent[1]) != "number" or kind(intent[2]) != "number" or
+         kind(intent[3]) != "number" or kind(intent[4]) != "number" {
+        yield false
+    }
+    when intent[1] % 1 != 0 or intent[2] % 1 != 0 or
+         intent[3] % 1 != 0 or intent[4] % 1 != 0 {
+        yield false
+    }
+    when intent[1] < 0 or intent[1] > 100 or
+         intent[2] < 0 or intent[2] > 100 or
+         intent[3] < 0 or intent[3] > 100 or
+         intent[4] < 0 or intent[4] > 100 {
+        yield false
+    }
+    yield true
+}
+
+export craft quality_findings(snapshot) {
+    when not audio_snapshot_valid(snapshot) { yield [] }
+    yield [
+        snapshot[5] >= 0,
+        snapshot[6] > -1.0,
+        snapshot[11] < 22.0,
+        snapshot[9] < 5.0,
+        snapshot[3] == 2 and snapshot[15] < 0.25,
+        snapshot[13] > 40.0,
+        snapshot[10] > -60.0,
+        snapshot[17] < 0.35
+    ]
+}
+
+export craft assist_warmth(snapshot, intent) {
+    when snapshot[11] < 22.0 { yield 0.58 + intent[1] * 0.002 }
+    yield 0.48 + intent[1] * 0.002
+}
+
+export craft assist_punch(snapshot, intent) {
+    when snapshot[9] < 5.0 { yield 0.62 + intent[2] * 0.0018 }
+    when snapshot[9] > 14.0 { yield 0.30 + intent[2] * 0.0018 }
+    yield 0.44 + intent[2] * 0.002
+}
+
+export craft assist_width(snapshot, intent) {
+    when snapshot[3] == 1 { yield 0.0 }
+    when snapshot[15] < 0.25 or snapshot[14] > 45.0 { yield 0.10 }
+    yield 0.25 + intent[3] * 0.002
+}
+
+export craft assist_deharsh(snapshot, intent) {
+    when snapshot[13] > 40.0 { yield 0.48 + intent[4] * 0.001 }
+    yield 0.24 + intent[4] * 0.001
+}
+
+export craft assist_master_trim(snapshot) {
+    when snapshot[5] >= 0 or snapshot[6] > 0 { yield -3.0 }
+    when snapshot[6] > -1.0 { yield -2.0 }
+    yield 0.0
+}
+
+export craft export_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 8 { yield false }
+    when profile[0] != EXPORT_SCHEMA or profile[1] != 1 { yield false }
+    when kind(profile[1]) != "number" or kind(profile[2]) != "number" or
+         kind(profile[3]) != "number" or kind(profile[4]) != "text" or
+         kind(profile[5]) != "number" or kind(profile[6]) != "boolean" or
+         kind(profile[7]) != "number" {
+        yield false
+    }
+    when profile[1] % 1 != 0 or profile[1] != 1 { yield false }
+    when profile[2] % 1 != 0 or profile[2] < 8000 or profile[2] > 192000 { yield false }
+    when profile[3] % 1 != 0 or (profile[3] != 1 and profile[3] != 2) { yield false }
+    when not contains(["pcm16", "pcm24", "float32"], profile[4]) { yield false }
+    when profile[5] < -12.0 or profile[5] > -0.1 { yield false }
+    when profile[7] % 1 != 0 or profile[7] < 0 or profile[7] > 4294967295 { yield false }
+    when profile[4] == "float32" and profile[6] == true { yield false }
+    yield true
+}
+
+export craft build_assist_profile(snapshot, intent, style) {
+    when not audio_snapshot_valid(snapshot) or not generation_intent_valid(intent) { yield [] }
+    when kind(style) != "text" or style != "heavyweight-east-coast" { yield [] }
+    make export_profile := [
+        EXPORT_SCHEMA, 1, snapshot[2], snapshot[3], "pcm24", -1.0, true, snapshot[18]
+    ]
+    yield [
+        ASSIST_SCHEMA,
+        1,
+        style,
+        snapshot[18],
+        true,
+        assist_warmth(snapshot, intent),
+        assist_punch(snapshot, intent),
+        assist_width(snapshot, intent),
+        assist_deharsh(snapshot, intent),
+        0.92,
+        assist_master_trim(snapshot),
+        HEAVYWEIGHT_VAS,
+        export_profile,
+        quality_findings(snapshot)
+    ]
+}
+
+export craft assist_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 14 { yield false }
+    when profile[0] != ASSIST_SCHEMA or profile[1] != 1 { yield false }
+    when kind(profile[1]) != "number" or kind(profile[2]) != "text" or
+         kind(profile[3]) != "number" or kind(profile[4]) != "boolean" or
+         kind(profile[5]) != "number" or kind(profile[6]) != "number" or
+         kind(profile[7]) != "number" or kind(profile[8]) != "number" or
+         kind(profile[9]) != "number" or kind(profile[10]) != "number" or
+         kind(profile[11]) != "text" or kind(profile[13]) != "list" {
+        yield false
+    }
+    when profile[1] % 1 != 0 or profile[1] != 1 { yield false }
+    when profile[2] != "heavyweight-east-coast" or profile[4] != true { yield false }
+    when profile[3] % 1 != 0 or profile[3] < 0 or profile[3] > 4294967295 { yield false }
+    when profile[5] < 0 or profile[5] > 1 or profile[6] < 0 or profile[6] > 1 or
+         profile[7] < 0 or profile[7] > 1 or profile[8] < 0 or profile[8] > 1 {
+        yield false
+    }
+    when profile[9] < 0.5 or profile[9] > 0.99 or
+         profile[10] < -24 or profile[10] > 0 {
+        yield false
+    }
+    when profile[11] != HEAVYWEIGHT_VAS or
+         not export_profile_valid(profile[12]) or size(profile[13]) != 8 {
+        yield false
+    }
+    yield true
+}
+
+export craft assist_profile_admission(profile, user_confirmed) {
+    when not assist_profile_valid(profile) { yield "deny-invalid-assist-profile" }
+    when kind(user_confirmed) != "boolean" { yield "deny-invalid-authority" }
+    when user_confirmed != true { yield "deny-user-approval" }
+    yield "dispatch-local-offline-enhancement"
+}
+
+export craft export_admission(profile, destination_local, user_confirmed) {
+    when not export_profile_valid(profile) { yield "deny-invalid-export-profile" }
+    when kind(destination_local) != "boolean" or kind(user_confirmed) != "boolean" {
+        yield "deny-invalid-authority"
+    }
+    when destination_local != true { yield "deny-external-destination" }
+    when user_confirmed != true { yield "deny-user-approval" }
+    yield "dispatch-local-export"
+}
+
+export craft candidate_review(baseline, candidate) {
+    when not audio_snapshot_valid(baseline) or not audio_snapshot_valid(candidate) {
+        yield "reject-invalid-snapshot"
+    }
+    when baseline[2] != candidate[2] or baseline[3] != candidate[3] or
+         baseline[4] != candidate[4] or baseline[18] != candidate[18] {
+        yield "reject-render-identity-mismatch"
+    }
+    when candidate[5] > 0 or candidate[6] > -1.0 or candidate[10] > -60.0 or
+         (candidate[3] == 2 and candidate[15] < -0.1) {
+        yield "reject-safety-gate"
+    }
+    when candidate[5] > baseline[5] + 0.25 or candidate[6] > baseline[6] + 0.25 {
+        yield "reject-signal-regression"
+    }
+    yield "ready-for-a-b-review"
+}
+
+export craft candidate_promotion(baseline, candidate, human_approved) {
+    make review := candidate_review(baseline, candidate)
+    when review != "ready-for-a-b-review" { yield "deny-candidate-review" }
+    when kind(human_approved) != "boolean" { yield "deny-invalid-authority" }
+    when human_approved != true { yield "hold-for-human-audition" }
+    yield "approve-local-profile-promotion"
+}
+
+# Creative genre guidance. Values are advisory and never silently write a preset.
+# Order: bpm, swing, density, grit, saturation, stereo, warmth, punch, width, de-harsh.
+export craft generation_style_assist(genre) {
+    when genre == "harlem_dip_trap" { yield [93, 58, 72, 28, 34, 58, 56, 38, 44, 32] }
+    when genre == "g_unit" { yield [93, 56, 74, 30, 36, 55, 52, 44, 40, 30] }
+    when genre == "east_coast" { yield [90, 56, 68, 24, 28, 62, 50, 34, 48, 34] }
+    when genre == "boom_bap" { yield [88, 55, 64, 18, 22, 56, 46, 28, 38, 42] }
+    when genre == "trap" { yield [147, 56, 78, 35, 38, 62, 54, 48, 45, 26] }
+    yield []
+}
+
+export craft generation_style_assist_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 10 { yield false }
+    each value in profile {
+        when kind(value) != "number" { yield false }
+    }
+    when profile[0] < 60 or profile[0] > 190 { yield false }
+    when profile[1] < 50 or profile[1] > 68 { yield false }
+    when profile[2] < 0 or profile[2] > 100 or
+         profile[3] < 0 or profile[3] > 100 or
+         profile[4] < 0 or profile[4] > 100 or
+         profile[5] < 0 or profile[5] > 100 or
+         profile[6] < 0 or profile[6] > 100 or
+         profile[7] < 0 or profile[7] > 100 or
+         profile[8] < 0 or profile[8] > 100 or
+         profile[9] < 0 or profile[9] > 100 {
+        yield false
+    }
+    yield true
+}
+
+# Reuse the shared Reaper audio-shell admission contract for VST3 metadata.
+# This validates review/locality/real-time constraints; it does not load a DLL.
+export craft plugin_chain_admission(plugins) {
+    when kind(plugins) != "list" or size(plugins) > 32 { yield "deny-invalid-plugin-list" }
+    each plugin in plugins {
+        when audio["plugin_admission"](plugin) != "admit-reviewed-local-plugin" {
+            yield "deny-unreviewed-or-unsafe-plugin"
+        }
+    }
+    yield "admit-reviewed-local-plugin-chain"
+}
+
+export craft vst3_plugin_admission(plugin, callback_profile) {
+    make plugin_result := audio["plugin_admission"](plugin)
+    when plugin_result != "admit-reviewed-local-plugin" { yield plugin_result }
+    yield audio["audio_callback_admission"](callback_profile)
+}
