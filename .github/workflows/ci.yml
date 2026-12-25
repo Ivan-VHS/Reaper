@@ -80,6 +80,8 @@ jobs:
         run: node --test tests/conformance-traceability.test.mjs
       - name: Compile package and tests
         run: python -m compileall -q reaper tests
+      - name: Test Reaper Studio 2027 visual host adapter
+        run: python -m unittest tests.test_studio_2027_ui -v
       - name: Test Reaper multi-file project checker
         run: python -m unittest tests.test_project_cli -v
       - name: Validate localized README links
@@ -229,6 +231,13 @@ jobs:
           python -m reaper --check tests/studio_experience_shell.rpr
           python -m reaper tests/studio_experience_shell.rpr | tee studio-shell.txt
           grep -qx "REAPER_STUDIO_EXPERIENCE_SHELL:PASS" studio-shell.txt
+
+      - name: Validate and execute Reaper Studio 2027 visual contract
+        run: |
+          python -m reaper --check frameworks/studio_2027_visual_system.rpr
+          python -m reaper --check applications/studio_experience/visual_2027.rpr
+          python -m reaper applications/studio_experience/checks.rpr | tee reaper-studio-2027.txt
+          grep -qx "REAPER_STUDIO_BACKEND_OK" reaper-studio-2027.txt
 
       - name: Validate six-repository federation policy
         run: python -m reaper --check federation/ivan-vhs-six-repo.v1.rpr
