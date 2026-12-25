@@ -6,6 +6,8 @@ one-way code-export format is introduced.
 """
 from __future__ import annotations
 
+from .ui_theme import apply_studio_surface, fit_studio_window
+
 from dataclasses import dataclass, field, replace
 import json
 import math
@@ -424,6 +426,7 @@ class ReaperUIBuilder(tk.Toplevel):
         source_name_provider: Callable[[], str],
     ) -> None:
         super().__init__(master)
+        apply_studio_surface(self)
         self.source_provider = source_provider
         self.source_setter = source_setter
         self.source_name_provider = source_name_provider
@@ -445,8 +448,8 @@ class ReaperUIBuilder(tk.Toplevel):
         self.disabled_var = tk.BooleanVar(value=False)
         self.status_var = tk.StringVar(value="AST-backed design · изменения синхронизируются с редактором")
         self.title("Reaper Studio // UI Builder")
-        self.geometry("1320x780")
-        self.minsize(1040, 640)
+        fit_studio_window(self, preferred_width=1440, preferred_height=900,
+                          min_width=960, min_height=580, aspect_ratio=16 / 9)
         self.transient(master)
         self._build()
         self._refresh_tree()
