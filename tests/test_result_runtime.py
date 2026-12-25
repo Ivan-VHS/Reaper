@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from pathlib import Path
 
 from reaper import Interpreter, ReaperRuntimeError
 from reaper.memory import MemoryManager
@@ -259,6 +260,21 @@ make triple_values := result_value(triple)
         checked = check_source("result_value(42)")
         self.assertFalse(checked.ok)
         self.assertEqual(checked.diagnostics[0].code, "RPR-T0011")
+
+    def test_zip_result_types_survive_direct_calls_and_pipelines_on_both_engines(self):
+        fixture = Path(__file__).with_name("fixtures") / "result_zip_type_inference.rpr"
+        source = fixture.read_text(encoding="utf-8")
+        checked = check_source(source, str(fixture))
+        self.assertTrue(checked.ok, checked.as_dict())
+
+        outputs = []
+        for engine in ("treewalk", "vm"):
+            output = []
+            Interpreter(output=output.append).run(source, engine=engine)
+            outputs.append(output)
+
+        self.assertEqual(outputs[0], outputs[1])
+        self.assertEqual(outputs[0], ["true", "true", "true", "true"])
 
     def test_static_checker_rejects_context_type_mismatch(self):
         checked = check_source('context_with(42, "attempt", 1)')
