@@ -20,12 +20,13 @@ def build_parser() -> argparse.ArgumentParser:
     service = commands.add_parser("serve", help="start the local HTTP service")
     service.add_argument("--host", default="127.0.0.1")
     service.add_argument("--port", type=int, default=8765)
+    service.add_argument("--max-pending-jobs", type=int, default=4)
     return parser
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    engine = ImageForge(args.models_dir, args.output_dir, args.device, args.low_vram)
     try:
+        engine = ImageForge(args.models_dir, args.output_dir, args.device, args.low_vram)
         if args.command == "models":
             print(json.dumps(engine.list_models(), ensure_ascii=False, indent=2))
         elif args.command == "generate":
@@ -33,7 +34,7 @@ def main(argv: list[str] | None = None) -> int:
                 request = ImageRequest.from_payload(json.load(handle))
             print(json.dumps(engine.generate(request).to_dict(), ensure_ascii=False, indent=2))
         elif args.command == "serve":
-            serve(engine, args.host, args.port)
+            serve(engine, args.host, args.port, args.max_pending_jobs)
         return 0
     except (OSError, ValueError, ImageForgeError) as exc:
         print(f"reaper-imageforge: {exc}", file=sys.stderr)
