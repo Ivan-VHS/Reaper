@@ -65,11 +65,11 @@ else()
 endif()
 
 add_library(reaper_ui_extent STATIC src/ui_extent.c)
-target_include_directories(reaper_ui_extent PUBLIC \${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_ui_extent PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 # Host-neutral retained UI scene, renderer ABI, DPI projection and damage tracking.
 add_library(reaper_ui_runtime STATIC src/ui_runtime.c)
-target_include_directories(reaper_ui_runtime PUBLIC \${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_ui_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(reaper_ui_runtime PUBLIC reaper_ui_extent)
 set_target_properties(reaper_ui_runtime PROPERTIES
     C_STANDARD 17
