@@ -32,6 +32,19 @@ The source-form inventory records declarations, mutation, nested and recursive f
 
 Any change to the builtin, construct, or operator inventory must update the versioned profile and its negative tests together. A profile mutation without a corresponding version change is rejected.
 
+## Current native C17 implementation slice
+
+The current backend emits:
+- statically declared top-level `craft` functions with `i64` parameters and `i64` return values;
+- direct statically resolved calls, including forward references and recursion through the IR function table;
+- `Array<i64>` literals, local storage, length operations, indexed reads and `each` iteration;
+- C string literals with escaping for quotes, backslashes, newlines, carriage returns and tabs;
+- separate C control-flow bodies for the main entry point and each craft function.
+
+The present array ABI is intentionally bounded: each C value contains room for 4096 `i64` elements and is copied by value. This is not yet a general heap-backed collection runtime. Arrays are not accepted as craft parameters or return values, maps are not implemented, and cross-module `.rpr` imports are not yet linked into a native C output. Function parameters and return values in this slice are `i64` only. Runtime arithmetic, output and bounds failures propagate to process exit codes.
+
+The native conformance fixture is `selfhost/compiler_functions_c17_smoke.rpr`; its Python-host test compiles the emitted source with a strict C17 compiler and executes it. Passing that fixture proves this vertical slice only, not compiler self-hosting.
+
 ## Verification
 
 Run:

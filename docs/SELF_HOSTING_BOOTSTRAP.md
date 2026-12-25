@@ -36,6 +36,12 @@ This is an initial compiler-core slice, not a complete semantic analyzer, optimi
 This is a real Reaper-authored VM slice, but it is still hosted by the current reference interpreter when CI runs the source. The bytecode profile remains expression-oriented: there are no general function calls, branch/loop bytecode, aggregate layouts, async/actor scheduling or host effects. It is not a replacement for the repository's complete runtime yet.
 
 ### Frozen bootstrap-subset v1
+### C17 function and array lowering
+
+The compiler's C17 backend now has a bounded vertical slice for direct `craft` calls with `i64` parameters/results, `Array<i64>` literals, indexing, length and `each` loops. Arrays currently use a fixed-capacity (4096 element) value representation; this is not the final dynamic collection ABI. The executable fixture is `selfhost/compiler_functions_c17_smoke.rpr`.
+
+This does not yet compile imported `.rpr` modules into one linked native program, nor does it let the compiler compile its own complete source. Python remains the reference host for these tests.
+
 
 The executable source inventory is now recorded in `selfhost/bootstrap_subset.rpr`, with positive and negative assertions in `selfhost/bootstrap_subset_tests.rpr`. The profile fixes the current compiler-core module order, direct Reaper host builtins (`size`, `push`), source constructs, and scalar operators. Its validator rejects duplicate module names, malformed records, forward/unknown dependencies, and profile growth without a version change. See [Bootstrap Subset v1](BOOTSTRAP_SUBSET_V1.md).
 
