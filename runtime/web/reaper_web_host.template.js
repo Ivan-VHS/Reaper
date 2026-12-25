@@ -452,14 +452,17 @@
       validateProperty(binding[3], signalById.get(binding[1]), nodes.get(binding[2]).role);
     }
 
+    const routeDescriptorPaths = new Set();
     for (const route of plan[5]) {
       if (!Array.isArray(route) || route.length !== 3 ||
           route[0] !== "reaper.web.route.v1" || !safeRoute(route[1]) ||
-          !nodes.has(route[2]) || routePaths.has(route[1])) {
+          !nodes.has(route[2]) || !routePaths.has(route[1]) ||
+          routeDescriptorPaths.has(route[1])) {
         fail("invalid route descriptor");
       }
-      routePaths.add(route[1]);
+      routeDescriptorPaths.add(route[1]);
     }
+    if (routeDescriptorPaths.size !== routePaths.size) fail("render-plan route tables do not match");
 
     if (version2) {
       const actionTable = plan[6];
