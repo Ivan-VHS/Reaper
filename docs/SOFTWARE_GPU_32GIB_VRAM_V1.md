@@ -10,9 +10,9 @@ A target is an architecture compatibility profile, not a fabricated PCI identity
 
 ## Memory truth
 
-The policy requires a 32 GiB logical address space with 64 KiB allocation pages. The report must separately account for reserved bytes, committed host bytes and the host-memory budget. Dedicated VRAM, disk backing, physical-device presence, hardware acceleration and memory pinning must remain zero/false for the CPU-only provider.
+The policy requires a 32 GiB software-managed resource-pool capacity with 64 KiB allocation pages. The current manager does not reserve OS/driver GPU virtual addresses. The report must separately account for reserved bytes, committed host bytes and the host-memory budget. Dedicated VRAM, disk backing, physical-device presence, hardware acceleration and memory pinning must remain zero/false for the CPU-only provider.
 
-The 32 GiB figure is virtual GPU-addressable capacity. It is not 32 GiB of GDDR/HBM, not a guaranteed contiguous physical allocation, and not guaranteed pinned or permanently resident RAM. The current provider allocates pageable host-memory pages on demand.
+The 32 GiB figure is internal software resource-pool capacity, not OS/driver GPU virtual-address space. It is not 32 GiB of GDDR/HBM, not a guaranteed contiguous physical allocation, and not guaranteed pinned or permanently resident RAM. The current provider allocates pageable host-memory pages on demand.
 
 ## Validation
 
