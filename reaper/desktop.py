@@ -57,8 +57,26 @@ class ReaperStudio(tk.Tk):
         set_dpi_awareness()
         super().__init__()
         self.title(APP_TITLE)
-        self.geometry("1320x860")
-        self.minsize(920, 640)
+        screen_width = self.winfo_screenwidth()
+        screen_height = self.winfo_screenheight()
+        target_width = min(
+            1600,
+            int(screen_width * 0.94),
+            int(screen_height * 0.90 * 16 / 9),
+        )
+        target_width = max(800, target_width)
+        target_height = round(target_width * 9 / 16)
+        minimum_width = min(960, target_width)
+        minimum_height = round(minimum_width * 9 / 16)
+        left = max(0, (screen_width - target_width) // 2)
+        top = max(0, (screen_height - target_height) // 2)
+        self.geometry(f"{target_width}x{target_height}+{left}+{top}")
+        self.minsize(minimum_width, minimum_height)
+        try:
+            self.aspect(16, 9, 16, 9)
+        except tk.TclError:
+            # Keep the 16:9 launch geometry when the window manager lacks aspect hints.
+            pass
         self._theme_name = apply_theme(self, "reaper-studio")
         self._editor_font_size = 14
         self._editor_font = tkfont.Font(self, family="Cascadia Code", size=self._editor_font_size)
