@@ -8,13 +8,8 @@ from pathlib import Path
 from typing import Any
 
 SUPPORTED_TASKS = frozenset({"text2img", "img2img", "inpaint", "outpaint", "upscale", "controlnet"})
-ALLOWED_PIPELINES = frozenset({
-    "AutoPipelineForText2Image", "AutoPipelineForImage2Image",
-    "AutoPipelineForInpainting", "StableDiffusionUpscalePipeline",
-    "StableDiffusionControlNetPipeline", "StableDiffusionXLControlNetPipeline",
-    "DiffusionPipeline",
-})
 _PIPELINE_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9]*Pipeline$")
+_VARIANT_NAME = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 
 
 def _valid_pipeline_name(value: Any) -> bool:
@@ -33,6 +28,7 @@ class ModelSpec:
     description: str = ""
     family: str = "diffusers"
     pipelines: dict[str, str] | None = None
+    variant: str | None = None
 
     def supports(self, task: str) -> bool:
         return task in self.tasks
@@ -52,6 +48,7 @@ class ModelSpec:
             "tasks": list(self.tasks),
             "pipeline": self.pipeline,
             "pipelines": dict(self.pipelines or {}),
+            "variant": self.variant,
             "controlnet": str(self.controlnet_path) if self.controlnet_path else None,
             "description": self.description,
             "family": self.family,
@@ -123,6 +120,12 @@ def discover_models(root: str | Path) -> list[ModelSpec]:
                 raise ValueError(f"Invalid Diffusers pipeline class name for {model_id}: {class_name}")
             pipelines[task] = class_name
 
+        variant = data.get("variant")
+        if variant is not None and (
+            not isinstance(variant, str) or not _VARIANT_NAME.fullmatch(variant)
+        ):
+            raise ValueError(f"Invalid Diffusers weight variant for {model_id}: {variant!r}")
+
         controlnet_path = None
         if data.get("controlnet"):
             candidate = (folder / str(data["controlnet"])).resolve()
@@ -142,5 +145,6 @@ def discover_models(root: str | Path) -> list[ModelSpec]:
             description=str(data.get("description", "")),
             family=str(data.get("family", "diffusers")),
             pipelines=pipelines,
+            variant=variant,
         ))
     return models
