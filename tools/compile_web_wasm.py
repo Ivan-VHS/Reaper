@@ -22,7 +22,7 @@ TOOLS = ROOT / "tools"
 if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
-from build_web_wasm import build, find_wasi_compiler
+from build_web_wasm import build, find_compiler
 from compile_web_app import compile_plan
 from generate_web_host import generate
 
@@ -39,7 +39,7 @@ def compile_application(
 
     generate(output_dir)
     compile_plan(source_path, variable, output_dir)
-    wasm_path = build(find_wasi_compiler(), output_dir)
+    wasm_path = build(find_compiler(None), output_dir)
 
     manifest_path = output_dir / "reaper_web_package.v1.json"
     manifest: dict[str, Any] = json.loads(manifest_path.read_text(encoding="utf-8"))
