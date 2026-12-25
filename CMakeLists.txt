@@ -758,6 +758,11 @@ if(REAPER_BUILD_TESTS)
  add_test(NAME native-bootstrap-evidence COMMAND reaper-bootstrap-evidence-tests)
  add_test(NAME native-bootstrap-source-digest
   COMMAND reaper-bootstrap-evidence sha256 ${CMAKE_CURRENT_SOURCE_DIR}/selfhost/compiler.rpr)
+ add_test(NAME native-bootstrap-reproducibility-preflight
+  COMMAND ${CMAKE_COMMAND}
+   "-DREAPER_COMPILER=$<TARGET_FILE:reaper-c>"
+   "-DREAPER_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/examples/hello.rpr"
+   -P "${CMAKE_CURRENT_SOURCE_DIR}/scripts/bootstrap_check.cmake")
  add_executable(reaper-compiler-runtime-tests tests/test_compiler_runtime.c)
  target_link_libraries(reaper-compiler-runtime-tests PRIVATE reaper_compiler_runtime)
  reaper_enable_native_test_assertions(reaper-compiler-runtime-tests)
@@ -1272,7 +1277,6 @@ add_executable(reaper-ffi-tests tests/test_ffi.c)
   add_test(NAME python-noo-tah-bridge COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_noo_tah.py)
   add_test(NAME python-rfs01 COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_rfs01.py)
   add_test(NAME python-rfs01-ffi COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_rfs01_ffi.py)
-  add_test(NAME bootstrap-reproducibility-preflight COMMAND ${Python3_EXECUTABLE} scripts/bootstrap_check.py --compiler $<TARGET_FILE:reaper-c> --source ${CMAKE_CURRENT_SOURCE_DIR}/examples/hello.rpr)
   set_tests_properties(python-processor-fabric-typed-ir PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   set_tests_properties(python-bua-contract PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   set_tests_properties(python-bua-source-integration PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
