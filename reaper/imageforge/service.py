@@ -113,6 +113,8 @@ class ImageForgeService:
         with self.lock:
             if self._closed:
                 raise ImageForgeError("ImageForge service is shutting down")
+            if self.pending.full():
+                raise queue.Full("ImageForge generation queue is full")
             self._prune_history_locked()
             self.jobs[job_id] = record
             try:
