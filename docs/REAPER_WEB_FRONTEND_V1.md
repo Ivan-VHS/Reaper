@@ -3,7 +3,7 @@
 **Contract:** reaper.web.frontend/v1  
 **Canonical source:** Reaper .rpr  
 **Workstream:** Language Engineering  
-**Status:** partial end-to-end browser slice; .rpr export, generated DOM host, semantic responsive CSS, a C17 WASI render-plan module and a three-engine Playwright gate are present in source. Native .rpr AOT/WASM lowering, in-browser Reaper handler execution and passing CI evidence are still open.
+**Status:** partial end-to-end browser slice; .rpr reference-runtime export, typed C17 record lowering, generated DOM host, semantic responsive CSS, a C17 WASI module and a three-engine Playwright gate are present in source. Native .rpr AOT/WASM code generation, in-browser Reaper handler execution and passing CI evidence are still open.
 
 ## 1. Product goal
 
@@ -147,9 +147,11 @@ This increment adds:
 |---|---|
 | Reaper UI node/property/style/event descriptors | Implemented in dom/web/frontend.rpr; reference-runtime smoke and package tests are registered |
 | Reaper application, signal binding and route descriptors | Implemented and revalidated at the render_plan boundary |
-| .rpr descriptor to serialized render plan | Partial: tools/compile_web_app.py executes the existing tree-walk reference runtime and exports the versioned JSON plan; this is not native compiler lowering |
+| .rpr descriptor to serialized render plan | Partial: tools/compile_web_app.py executes the bounded tree-walk reference runtime and exports the versioned JSON plan; this is not native compiler lowering |
+| JSON render plan to typed C17 application records | Implemented adapter: tools/lower_web_plan.py reconstructs node, property, semantic style and event records; it uses stable numeric IDs and fails closed on unsupported descriptors |
+| Application records in WASM | Implemented adapter: tools/build_web_wasm.py compiles the generated app-specific C17 document into the module, exports a validation entry point, and records the artifact hash in the package manifest |
 | C17 host-neutral render-plan ABI | Implemented: deterministic typed operations, bounded caller-owned storage, source spans and validation; native regression test in tests/test_web_plan.c |
-| C17 WASI render-plan module | Implemented as a bounded C backend for caller-populated typed records, with linear-memory checks and exported ABI layout; actual WASI compilation/browser execution is pending CI |
+| C17 WASI render-plan module | Implemented as a bounded C backend for typed records, with linear-memory checks and exported ABI layout; the generated app document is now compiled into the module and its plan validator is called during browser startup; actual WASI/browser execution is pending CI |
 | Generated browser package | Implemented by tools/generate_web_host.py; emits the HTML entry shell, DOM host, automatic manifest/plan bootstrap, stylesheet and hashed package manifest |
 | DOM renderer and event bridge | Partial: generated index bootstraps the plan, validates before mounting, then applies safe DOM/text/properties/styles, named events, signals, routes, resizing and teardown; Reaper handler resolution/execution is still a host integration gate |
 | Semantic CSS and responsive layout | Partial: finite semantic token map, flex/grid/stack rules, compact/medium/wide viewport handling, focus and reduced-motion support |
@@ -159,13 +161,13 @@ This increment adds:
 | WebAssembly code generation and execution of Reaper application logic | Not implemented |
 | Full replacement of arbitrary XML/HTML/CSS/JS application sources | Target outcome, not yet achieved |
 
-The first native render-plan regression was previously compiled with strict C17 diagnostics, ASan and UBSan and passed in an isolated harness. The current branch adds a Reaper source exporter, generated browser package, DOM host bridge, WASI build script and Playwright browser matrix. These newly added stages have not been executed in a clean checkout yet; CI must supply the first end-to-end evidence.
+The native render-plan regression was previously compiled with strict C17 diagnostics, ASan and UBSan and passed in an isolated harness. This increment adds deterministic plan-to-C17 lowering and compiles the generated application records into the WASI artifact. The new lowerer, package integration and browser startup validation have not yet been executed in a clean checkout; CI must supply the first end-to-end evidence.
 
 tools/compile_web_app.py runs the existing Python tree-walk reference runtime with explicit step, call-depth, collection, text, heap, resource and FFI limits, then serializes the Reaper render_plan result. The manifest deliberately marks this artifact as reference-runtime output and native_aot=false. It is a source-to-plan integration slice, not the compiler's typed UI IR or native Reaper code generation.
 
 The generated entry page loads the host and bootstrap in order. It uses same-origin scripts/styles with Subresource Integrity, and a restrictive Content Security Policy that allows only the validated inline style attributes used by semantic layout. The bootstrap fetches the generated package manifest and the .rpr plan, checks package/plan schemas, same-origin URL, SHA-256 digest and application identity, then mounts the application. The browser host validates the full plan before mounting. It creates nodes with createElement, renders text with textContent, applies only fixed properties and semantic style tokens, binds events to stable Reaper symbol names, applies signal values, switches declared routes, observes viewport width and supports deterministic unmount. It does not use innerHTML or eval. Event execution remains injected through an explicit ReaperEventHost adapter or a reaper:action CustomEvent; the browser test records dispatch rather than running Reaper application functions. The package stylesheet provides the implemented semantic layout subset, not a general CSS cascade.
 
-The WASI target compiles the C17 plan validator and mailbox into a browser-loadable module. It exports a versioned ABI and a C layout table, checks top-level and nested linear-memory ranges, and includes an executable plan smoke entry point. It is not a WebAssembly compiler for .rpr: callers still have to populate the C typed records, and the new .rpr JSON plan is not yet lowered into those records. The Playwright runner is configured to test the generated package and WASM module in Chromium, Firefox and WebKit, but those browser results remain pending CI.
+The WASI target compiles the C17 plan validator and mailbox into a browser-loadable module. In this branch, tools/compile_web_app.py also emits reaper_web_document.v1.c from the serialized Reaper render plan; the WASM build compiles that document, checks its manifest SHA-256, and exports an app-specific plan-build function. The generated bootstrap loads the module, verifies its digest and invokes that function before mounting the JSON render plan. This is a typed-record validation path, not compilation of Reaper application functions to WASM. Browser DOM mounting still uses the generated host, and Reaper handlers still require a host dispatcher. The Playwright runner is configured to test Chromium, Firefox and WebKit; results remain pending CI.
 
 ## 7. Completion gates
 
@@ -205,6 +207,7 @@ Build the browser package and compile the Reaper browser fixture:
 ~~~sh
 python tools/generate_web_host.py --output-dir build/web
 python tools/compile_web_app.py examples/web_browser_conformance.rpr --output-dir build/web
+python -m unittest tests.test_web_plan_lowering -v
 ~~~
 
 Build and test the WASI module (requires WASI SDK 35.0 on PATH or WASI_SDK_PATH):
