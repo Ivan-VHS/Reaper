@@ -541,7 +541,9 @@ def apply_studio_surface(root: tk.Misc, theme: str | None = None) -> dict[str, s
     bg, surface, raised = palette["bg"], palette["surface"], palette["elevated"]
     fg, secondary, muted = palette["fg"], palette["secondary"], palette["muted"]
     accent, on_accent = palette["brand"], palette["on_brand"]
-    border, focus = palette["border"], palette["focus"]
+    border = palette["border"]
+    border_strong = palette.get("border_strong", border)
+    focus = palette["focus"]
     selected_bg, selected_fg = palette["selection"], palette["selection_fg"]
 
     style.configure(".", font=(ui_font, 10), background=bg, foreground=fg)
@@ -555,14 +557,14 @@ def apply_studio_surface(root: tk.Misc, theme: str | None = None) -> dict[str, s
     style.configure("PaneTitle.TLabel", background=surface, foreground=fg, font=(heading_font, 10, "bold"), padding=(0, 3))
     style.configure("CardTitle.TLabel", background=surface, foreground=fg, font=(heading_font, 11, "bold"))
     style.configure("Status.TLabel", background=raised, foreground=secondary, font=(ui_font, 9), padding=(8, 4))
-    style.configure("TButton", background=raised, foreground=fg, bordercolor=border, lightcolor=raised, darkcolor=border, borderwidth=1, relief="flat", padding=(12, 9), focusthickness=2, focuscolor=focus, font=(ui_font, 9))
+    style.configure("TButton", background=raised, foreground=fg, bordercolor=border_strong, lightcolor=raised, darkcolor=border, borderwidth=1, relief="flat", padding=(12, 9), focusthickness=2, focuscolor=focus, font=(ui_font, 9))
     style.map("TButton", background=[("disabled", raised), ("pressed", selected_bg), ("active", surface)], foreground=[("disabled", palette["disabled"]), ("active", fg)], bordercolor=[("focus", focus)])
     style.configure("Primary.TButton", background=accent, foreground=on_accent, bordercolor=accent, lightcolor=accent, darkcolor=accent, borderwidth=1, relief="flat", padding=(13, 9), focusthickness=2, focuscolor=focus, font=(heading_font, 9, "bold"))
     style.map("Primary.TButton", background=[("disabled", raised), ("pressed", accent), ("active", palette.get("brand_hover", accent))], foreground=[("disabled", palette["disabled"]), ("!disabled", on_accent)])
     style.configure("Danger.TButton", background=surface, foreground=palette["error"], bordercolor=palette["error"], relief="flat", borderwidth=1, padding=(12, 9), focusthickness=2, focuscolor=focus)
-    style.configure("Toolbar.TButton", background=raised, foreground=fg, bordercolor=border, relief="flat", padding=(11, 8), focusthickness=2, focuscolor=focus)
+    style.configure("Toolbar.TButton", background=raised, foreground=fg, bordercolor=border_strong, relief="flat", padding=(11, 8), focusthickness=2, focuscolor=focus)
     style.map("Toolbar.TButton", background=[("pressed", selected_bg), ("active", surface)], foreground=[("active", fg)])
-    style.configure("TEntry", fieldbackground=surface, foreground=fg, insertcolor=focus, bordercolor=border, padding=(9, 7))
+    style.configure("TEntry", fieldbackground=surface, foreground=fg, insertcolor=focus, bordercolor=border_strong, padding=(9, 7))
     style.map("TEntry", fieldbackground=[("focus", surface)], bordercolor=[("focus", focus)])
     style.configure("TCombobox", fieldbackground=surface, background=raised, foreground=fg, bordercolor=border, arrowcolor=accent, padding=(8, 6))
     style.map("TCombobox", fieldbackground=[("readonly", surface), ("focus", surface)], foreground=[("readonly", fg)], bordercolor=[("focus", focus)])
