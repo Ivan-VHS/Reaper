@@ -66,6 +66,22 @@ endif()
 
 add_library(reaper_ui_extent STATIC src/ui_extent.c)
 
+# Retained-mode UI scene runtime and advanced vector compositor.
+add_library(reaper_ui_runtime STATIC
+    src/ui_runtime.c
+    src/ui_compositor_v2.c
+)
+target_include_directories(reaper_ui_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_ui_runtime PUBLIC reaper_ui_extent)
+if(UNIX)
+    target_link_libraries(reaper_ui_runtime PUBLIC m)
+endif()
+if(MSVC)
+    target_compile_options(reaper_ui_runtime PRIVATE /W4)
+else()
+    target_compile_options(reaper_ui_runtime PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Typed, bounded host-neutral web render plan and browser event mailbox.
 add_library(reaper_web_frontend STATIC
     src/web_frontend.c
@@ -742,6 +758,16 @@ if(REAPER_BUILD_TESTS)
    target_compile_options(${target} PRIVATE -UNDEBUG)
   endif()
  endfunction()
+
+ add_executable(reaper-ui-runtime-tests tests/test_ui_runtime.c)
+ target_link_libraries(reaper-ui-runtime-tests PRIVATE reaper_ui_runtime)
+ reaper_enable_native_test_assertions(reaper-ui-runtime-tests)
+ add_test(NAME native-ui-runtime-v1 COMMAND reaper-ui-runtime-tests)
+
+ add_executable(reaper-ui-compositor-v2-tests tests/test_ui_compositor_v2.c)
+ target_link_libraries(reaper-ui-compositor-v2-tests PRIVATE reaper_ui_runtime)
+ reaper_enable_native_test_assertions(reaper-ui-compositor-v2-tests)
+ add_test(NAME native-ui-compositor-v2 COMMAND reaper-ui-compositor-v2-tests)
  add_executable(reaper-compiler-runtime-tests tests/test_compiler_runtime.c)
  target_link_libraries(reaper-compiler-runtime-tests PRIVATE reaper_compiler_runtime)
  reaper_enable_native_test_assertions(reaper-compiler-runtime-tests)
