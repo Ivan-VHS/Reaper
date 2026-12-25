@@ -3,7 +3,7 @@
 **Contract:** reaper.web.frontend/v1  
 **Canonical source:** Reaper .rpr  
 **Workstream:** Language Engineering  
-**Status:** partial end-to-end browser slice; .rpr reference-runtime export, typed C17 record lowering, generated DOM host, semantic responsive CSS, a C17 WASI module and a three-engine Playwright gate are present in source. Native .rpr AOT/WASM code generation, in-browser Reaper handler execution and passing CI evidence are still open.
+**Status:** expanded but bounded implementation: immutable Typed UI IR v1, one-command Reaper-to-WASM packaging, scalar Reaper craft-handler AOT/dispatch, generated browser host and expanded typed CSS-compatible properties are present on the feature branch. Self-hosted frontend AOT, full Reaper runtime/effects, full CSS-spec parity and passing CI evidence remain open.
 
 ## 1. Product goal
 
@@ -90,7 +90,7 @@ make action := web["node"](
 )
 ~~~
 
-A handler is an ASCII Reaper symbol, not a string of executable JavaScript. The constructor checks the symbol shape. The generated browser host validates and dispatches these names only through an explicitly supplied host callback. The browser fixture uses a recording callback to verify event delivery; it does not yet resolve the symbol against a compiled Reaper function table or execute the Reaper function inside the browser. That requires a versioned event ABI, handler-signature/effect verification and an executable Reaper runtime/backend in the browser.
+A handler is an ASCII Reaper symbol, not a string of executable JavaScript. The build requires each bound symbol to resolve to a Reaper craft function with the bounded signature (node_id, event_kind, payload_kind, payload_length, payload_value). The checked NativeCompiler scalar AOT subset emits C17 which is linked into the application WASM module. The browser host resolves stable handler/node IDs and invokes the versioned scalar dispatch ABI. The current event profile is deliberately pure and scalar: unsupported types, effects, signatures and call dependencies are rejected rather than delegated to JavaScript. This executes declared Reaper functions in WASM, but it is not the full Reaper runtime or a general state/effect bridge.
 
 No new syntax is required for this API. The language's existing craft, make, vary, change, yield, imports, lists and function-call forms are sufficient for the initial Reaper source surface.
 
@@ -110,7 +110,7 @@ The current Reaper module validates the token/property vocabulary and basic valu
 
 ## 4. State, events and host boundary
 
-The first source layer reuses JennyFlash signals. A UI binding identifies a signal, node and supported property. Signal updates remain Reaper values; the browser host is expected to deliver input events to Reaper handlers and apply verified state changes back to the affected nodes.
+The first source layer reuses JennyFlash signals. A UI binding identifies a signal, node and supported property. The browser host applies and updates the declared signal values; DOM events are converted to the scalar Reaper handler ABI. Text event payloads carry their UTF-8 byte length and a deterministic 31-bit fingerprint; the original string remains in the signal store. General Reaper handler-driven state mutation and capability-bearing effects are not yet part of this ABI.
 
 The native event boundary added with this contract is:
 
@@ -164,13 +164,11 @@ This increment adds:
 | Full CSS cascade and browser CSS feature parity | Not yet implemented; the current backend covers the listed semantic property subset |
 | Complete replacement of browser JavaScript runtime | Not achievable by removing JavaScript entirely: a minimal generated host bridge remains necessary for DOM/browser APIs; application logic is moving to Reaper/WASM |
 
-The native render-plan regression was previously compiled with strict C17 diagnostics, ASan and UBSan and passed in an isolated harness. This increment adds deterministic plan-to-C17 lowering and compiles the generated application records into the WASI artifact. The new lowerer, package integration and browser startup validation have not yet been executed in a clean checkout; CI must supply the first end-to-end evidence.
+The native C17 render-plan validator and app-specific WASM ABI provide bounded document validation. This branch adds an immutable Typed UI IR, app-specific C17 UI descriptors, a checked scalar Reaper handler module and the one-command source package pipeline. The browser bootstrap verifies the WASM digest, validates the native application document, checks application identity/counts against the render plan, then mounts the declarative UI and uses the handler ABI for event execution.
 
-tools/compile_web_app.py runs the existing Python tree-walk reference runtime with explicit step, call-depth, collection, text, heap, resource and FFI limits, then serializes the Reaper render_plan result. The manifest deliberately marks this artifact as reference-runtime output and native_aot=false. It is a source-to-plan integration slice, not the compiler's typed UI IR or native Reaper code generation.
+The frontend descriptor stage still runs tools/compile_web_app.py through the bounded Python tree-walk reference runtime. Therefore tools/compile_web_wasm.py is a reproducible one-command Reaper-source-to-WASM package build, but it is not yet a self-hosted direct `.rpr` parser/Typed-IR-to-WASM frontend compiler. The handler functions themselves are compiled by Reaper's checked scalar NativeCompiler subset to C17 and then WASM. They accept only five i64 arguments and return one i64 result; application state updates, general effects, capabilities, string/object parameters, general Reaper function calls and the complete runtime are outside this ABI.
 
-The generated entry page loads the host and bootstrap in order. It uses same-origin scripts/styles with Subresource Integrity, and a restrictive Content Security Policy that allows only the validated inline style attributes used by semantic layout. The bootstrap fetches the generated package manifest and the .rpr plan, checks package/plan schemas, same-origin URL, SHA-256 digest and application identity, then mounts the application. The browser host validates the full plan before mounting. It creates nodes with createElement, renders text with textContent, applies only fixed properties and semantic style tokens, binds events to stable Reaper symbol names, applies signal values, switches declared routes, observes viewport width and supports deterministic unmount. It does not use innerHTML or eval. Event execution remains injected through an explicit ReaperEventHost adapter or a reaper:action CustomEvent; the browser test records dispatch rather than running Reaper application functions. The package stylesheet provides the implemented semantic layout subset, not a general CSS cascade.
-
-The one-command compiler tools/compile_web_wasm.py runs the existing bounded Reaper reference frontend, emits a versioned Typed UI IR and app-specific C17 document, compiles Reaper-authored scalar craft handlers through NativeCompiler, then links the C17 application/handler modules with the WASI SDK. The output is a hashed WASM artifact. The generated bootstrap verifies the artifact, invokes the document validator, compares app identity and descriptor counts, and exposes the handler ABI. This is an executable Reaper-to-WASM application pipeline for the declared scalar handler profile, but the first frontend evaluation still uses the Python reference runtime; it is not yet a self-hosted Reaper-to-WASM compiler. Browser DOM mounting and browser API access remain behind the generated host adapter. The Playwright runner is configured to test Chromium, Firefox and WebKit; results remain pending CI.
+The generated entry page and host use same-origin resources, Subresource Integrity and a restrictive Content Security Policy. The host renders text via textContent, applies validated properties and semantic style tokens, reconciles signals/routes, observes viewport changes, dispatches Reaper handlers and supports deterministic unmount. It does not use innerHTML or eval. The generated JavaScript host remains a platform adapter for DOM and browser APIs; this branch removes the need for application-authored JavaScript in the implemented subset, not JavaScript from the browser platform. The style backend covers the declared typed layout/typography/interaction subset and is not the complete CSS cascade or all CSS features. The Playwright matrix targets Chromium, Firefox and WebKit; passing CI evidence is still required.
 
 ## 7. Completion gates
 
@@ -205,15 +203,16 @@ cmake --build build --target reaper-web-frontend-tests
 ctest --test-dir build -R native-web-frontend-event-queue --output-on-failure
 ~~~
 
-Build the browser package and compile the Reaper browser fixture:
+Compile the Reaper browser application, Typed UI IR and event handlers into the WASM package (requires WASI SDK 35.0 on PATH or WASI_SDK_PATH):
 
 ~~~sh
-python tools/generate_web_host.py --output-dir build/web
-python tools/compile_web_app.py examples/web_browser_conformance.rpr --output-dir build/web
-python -m unittest tests.test_web_plan_lowering -v
+python tools/compile_web_wasm.py examples/web_browser_conformance.rpr --output-dir build/web
+python -m unittest tests.test_web_plan_lowering tests.test_web_typed_ui_ir tests.test_web_handlers -v
 ~~~
 
-Build and test the WASI module (requires WASI SDK 35.0 on PATH or WASI_SDK_PATH):
+For isolated package diagnostics, tools/compile_web_app.py can still export the reference render plan and typed artifacts without the final WASM link.
+
+Build and test the base WASI module (requires WASI SDK 35.0 on PATH or WASI_SDK_PATH):
 
 ~~~sh
 python tools/build_web_wasm.py --output-dir build/web
