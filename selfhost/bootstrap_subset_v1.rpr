@@ -1,0 +1,57 @@
+# Normative inventory of the self-host compiler's current bootstrap source subset.
+# Keep this list closed until the new dependency has a reviewed migration contract.
+
+export craft bootstrap_subset_modules() {
+    yield [
+        "compiler.rpr",
+        "lexer_core.rpr",
+        "program_parser_core.rpr",
+        "typed_ast_core.rpr",
+        "ir_core.rpr",
+        "optimizer_core.rpr"
+    ]
+}
+
+export craft bootstrap_subset_import_graph() {
+    yield [
+        ["compiler.rpr", [
+            "lexer_core.rpr",
+            "program_parser_core.rpr",
+            "typed_ast_core.rpr",
+            "ir_core.rpr",
+            "optimizer_core.rpr"
+        ]],
+        ["lexer_core.rpr", []],
+        ["program_parser_core.rpr", []],
+        ["typed_ast_core.rpr", []],
+        ["ir_core.rpr", []],
+        ["optimizer_core.rpr", []]
+    ]
+}
+
+# These are host runtime builtins called directly by the six canonical modules.
+export craft bootstrap_subset_builtins() {
+    yield [
+        ["size", 1],
+        ["push", 2],
+        ["token_is_reserved", 1]
+    ]
+}
+
+# The conformance harness is not part of the compiler implementation closure.
+export craft bootstrap_subset_harness_builtins() {
+    yield [
+        ["assert", 2]
+    ]
+}
+
+# Syntax used by the compiler's own source modules, not a promise of full
+# language support in the compiler's target-program profile.
+export craft bootstrap_subset_constructs() {
+    yield [
+        "import", "export", "craft", "make", "vary", "change",
+        "when", "otherwise", "loop while", "each", "yield", "match",
+        "list-literal", "index-expression", "function-call",
+        "integer-literal", "text-literal", "boolean-literal", "nothing-literal"
+    ]
+}

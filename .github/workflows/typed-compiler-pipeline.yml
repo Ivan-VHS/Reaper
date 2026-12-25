@@ -5,6 +5,12 @@ on:
     branches: [main, "feat/**", "integration/**"]
     paths:
       - "selfhost/compiler.rpr"
+      - "selfhost/bootstrap_stage0_smoke.rpr"
+      - "selfhost/bootstrap_stage0_smoke_helper.rpr"
+      - "selfhost/bootstrap_subset_v1.rpr"
+      - "selfhost/bootstrap_subset_v1_tests.rpr"
+      - "tests/test_bootstrap_stage0.py"
+      - "tests/test_bootstrap_subset_contract.py"
       - "selfhost/cfg_dominance.rpr"
       - "selfhost/cfg_dominance_tests.rpr"
       - "src/cfg_dominance.c"
@@ -27,6 +33,7 @@ on:
       - "selfhost/typed_ast_core.rpr"
       - "selfhost/ir_core.rpr"
       - "tests/test_selfhost_execution_kernel_v2.py"
+      - "tests/test_self_hosting.py"
       - "docs/COMPILER_PIPELINE_V1.md"
       - "docs/SELFHOST_EXECUTION_KERNEL_V2.md"
       - "docs/SELFHOST_EXECUTION_KERNEL_V1.md"
@@ -51,13 +58,11 @@ on:
       - "reaper/source.py"
       - "reaper/language_service.py"
       - "tests/test_language_service.py"
-      - "tests/test_language_service.py"
       - "tests/test_source_buffer.py"
       - "tests/test_language_v2.py"
       - "tests/test_resources.py"
       - "tests/test_streaming_runtime.py"
       - "tests/test_system_functions.py"
-      - "CMakeLists.txt"
       - "pyproject.toml"
       - "selfhost/typed_ir.rpr"
       - "selfhost/generic_types.rpr"
@@ -84,6 +89,10 @@ on:
       - "tests/test_cfg_dominance.c"
       - "CMakeLists.txt"
       - "selfhost/compiler.rpr"
+      - "selfhost/bootstrap_stage0_smoke.rpr"
+      - "selfhost/bootstrap_stage0_smoke_helper.rpr"
+      - "selfhost/bootstrap_subset_v1.rpr"
+      - "selfhost/bootstrap_subset_v1_tests.rpr"
       - "selfhost/compiler_pipeline.rpr"
       - "selfhost/runtime_core.rpr"
       - "selfhost/vm_core.rpr"
@@ -100,6 +109,7 @@ on:
       - "tests/test_selfhost_execution_kernel.py"
       - "tests/test_selfhost_execution_kernel_v2.py"
       - "tests/test_self_hosting.py"
+      - "tests/test_bootstrap_subset_contract.py"
       - "docs/COMPILER_PIPELINE_V1.md"
       - "docs/SELFHOST_EXECUTION_KERNEL_V1.md"
       - "docs/SELF_HOSTING_BOOTSTRAP.md"
@@ -123,13 +133,11 @@ on:
       - "reaper/source.py"
       - "reaper/language_service.py"
       - "tests/test_language_service.py"
-      - "tests/test_language_service.py"
       - "tests/test_source_buffer.py"
       - "tests/test_language_v2.py"
       - "tests/test_resources.py"
       - "tests/test_streaming_runtime.py"
       - "tests/test_system_functions.py"
-      - "CMakeLists.txt"
       - "pyproject.toml"
       - "selfhost/typed_ir.rpr"
       - "selfhost/generic_types.rpr"
@@ -158,6 +166,14 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      - name: Execute stage-zero functions, loops, lists, imports and output smoke
+        run: |
+          output="$(python -m reaper selfhost/bootstrap_stage0_smoke.rpr)"
+          test "$output" = "BOOTSTRAP_STAGE0_SMOKE_OK"
+      - name: Execute the versioned self-host bootstrap subset contract
+        run: python -m reaper selfhost/bootstrap_subset_v1_tests.rpr
+      - name: Verify bootstrap source imports, parser coverage and builtin inventory
+        run: python -m unittest discover -s tests -p test_bootstrap_subset_contract.py
       - name: Execute Canonical Typed IR and SourceMap checks
         run: python -m reaper selfhost/typed_ir_tests.rpr
       - name: Execute Reaper CFG dominator analysis conformance
@@ -167,6 +183,10 @@ jobs:
           mkdir -p build
           cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror -I include src/cfg_dominance.c tests/test_cfg_dominance.c -o build/reaper-cfg-dominance
           ./build/reaper-cfg-dominance
+      - name: Verify Reaper-only bootstrap admission and stage ordering
+        run: python -m reaper selfhost/bootstrap_contract_tests.rpr
+      - name: Verify the integrated Stage-0 CLI module and control-flow smoke
+        run: python -m unittest discover -s tests -p test_bootstrap_stage0.py -v
       - name: Execute Reaper-authored CFG and C17 compiler conformance
         run: python -m reaper selfhost/compiler_pipeline.rpr
       - name: Verify Reaper-owned compiler authority contract

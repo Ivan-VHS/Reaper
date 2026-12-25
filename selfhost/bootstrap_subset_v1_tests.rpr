@@ -1,0 +1,51 @@
+import "bootstrap_subset_v1.rpr" as subset
+
+make modules := subset.bootstrap_subset_modules()
+make imports := subset.bootstrap_subset_import_graph()
+make builtins := subset.bootstrap_subset_builtins()
+make harness_builtins := subset.bootstrap_subset_harness_builtins()
+make constructs := subset.bootstrap_subset_constructs()
+
+assert(size(modules) == 6, "bootstrap source inventory must contain six canonical modules")
+assert(modules[0] == "compiler.rpr", "compiler.rpr must remain the bootstrap root")
+assert(modules[1] == "lexer_core.rpr", "lexer source module order changed")
+assert(modules[2] == "program_parser_core.rpr", "parser source module order changed")
+assert(modules[3] == "typed_ast_core.rpr", "typed AST source module order changed")
+assert(modules[4] == "ir_core.rpr", "IR source module order changed")
+assert(modules[5] == "optimizer_core.rpr", "optimizer source module order changed")
+
+assert(size(imports) == size(modules), "every bootstrap module must have an import-graph entry")
+assert(imports[0][0] == "compiler.rpr", "bootstrap graph root is not compiler.rpr")
+assert(size(imports[0][1]) == 5, "compiler.rpr must have five direct stage imports")
+assert(imports[1][0] == "lexer_core.rpr" and size(imports[1][1]) == 0,
+    "lexer_core.rpr must remain a dependency leaf")
+assert(imports[2][0] == "program_parser_core.rpr" and size(imports[2][1]) == 0,
+    "program_parser_core.rpr must remain a dependency leaf")
+assert(imports[3][0] == "typed_ast_core.rpr" and size(imports[3][1]) == 0,
+    "typed_ast_core.rpr must remain a dependency leaf")
+assert(imports[4][0] == "ir_core.rpr" and size(imports[4][1]) == 0,
+    "ir_core.rpr must remain a dependency leaf")
+assert(imports[5][0] == "optimizer_core.rpr" and size(imports[5][1]) == 0,
+    "optimizer_core.rpr must remain a dependency leaf")
+
+assert(size(builtins) == 3, "bootstrap builtin inventory changed")
+assert(builtins[0][0] == "size" and builtins[0][1] == 1, "size builtin signature changed")
+assert(builtins[1][0] == "push" and builtins[1][1] == 2, "push builtin signature changed")
+assert(builtins[2][0] == "token_is_reserved" and builtins[2][1] == 1,
+    "reserved-token lookup builtin signature changed")
+assert(size(harness_builtins) == 1 and
+       harness_builtins[0][0] == "assert" and harness_builtins[0][1] == 2,
+    "bootstrap conformance harness builtin signature changed")
+
+assert(size(constructs) == 19, "bootstrap source syntax inventory changed")
+assert(constructs[0] == "import" and constructs[1] == "export", "module syntax missing")
+assert(constructs[2] == "craft" and constructs[3] == "make" and constructs[4] == "vary",
+    "declaration syntax missing")
+assert(constructs[5] == "change" and constructs[6] == "when" and constructs[7] == "otherwise",
+    "binding or conditional syntax missing")
+assert(constructs[8] == "loop while" and constructs[9] == "each" and constructs[10] == "yield",
+    "control-flow syntax missing")
+assert(constructs[11] == "match" and constructs[12] == "list-literal",
+    "pattern or aggregate syntax missing")
+
+emit "SELFHOST_BOOTSTRAP_SUBSET_V1_OK"
