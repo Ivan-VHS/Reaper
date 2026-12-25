@@ -1,0 +1,219 @@
+# Ventu Quality Director v1.
+# Deterministic reference guidance and export checks for offline audio workflows.
+# This module does not run DSP, load a neural model, access files, or use a network.
+
+export craft reference_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 10 {
+        yield false
+    }
+    when kind(profile[0]) != "number" or
+         kind(profile[1]) != "number" or
+         kind(profile[2]) != "number" or
+         kind(profile[3]) != "boolean" or
+         kind(profile[4]) != "number" or
+         kind(profile[5]) != "number" or
+         kind(profile[6]) != "number" or
+         kind(profile[7]) != "number" or
+         kind(profile[8]) != "number" or
+         kind(profile[9]) != "number" {
+        yield false
+    }
+    when profile[0] < 20 or profile[0] > 400 { yield false }
+    when profile[1] < 0 or profile[1] > 1 { yield false }
+    when profile[2] < 0 or profile[2] > 100 { yield false }
+    when profile[4] < 0 or profile[4] > 100 { yield false }
+    when profile[5] < 1 or profile[5] > 100 { yield false }
+    when profile[6] < 0 or profile[6] > 100 { yield false }
+    when profile[7] < 0 or profile[7] > 100 { yield false }
+    when profile[8] < 0 or profile[8] > 100 { yield false }
+    when profile[9] < 0 or profile[9] > 200 { yield false }
+    when profile[6] + profile[7] + profile[8] < 90 or
+         profile[6] + profile[7] + profile[8] > 110 {
+        yield false
+    }
+    yield true
+}
+
+export craft generation_base_valid(base) {
+    when kind(base) != "list" or size(base) != 4 { yield false }
+    when kind(base[0]) != "number" or
+         kind(base[1]) != "number" or
+         kind(base[2]) != "number" or
+         kind(base[3]) != "number" { yield false }
+    when base[0] < 20 or base[0] > 400 { yield false }
+    when base[1] < 0 or base[1] > 100 { yield false }
+    when base[2] < 1 or base[2] > 100 { yield false }
+    when base[3] < 0 or base[3] > 200 { yield false }
+    yield true
+}
+
+export craft blend_toward(current, measured, influence) {
+    yield current + ((measured - current) * influence / 100)
+}
+
+export craft generation_guidance(profile, base, influence) {
+    when not reference_profile_valid(profile) {
+        yield ["REJECT", "invalid reference profile"]
+    }
+    when not generation_base_valid(base) {
+        yield ["REJECT", "invalid generation base"]
+    }
+    when kind(influence) != "number" or influence < 0 or influence > 100 {
+        yield ["REJECT", "influence must be between 0 and 100"]
+    }
+
+    vary tempo := base[0]
+    vary swing := base[1]
+    vary density := base[2]
+    vary width := base[3]
+
+    when profile[1] >= 0.60 {
+        change tempo := blend_toward(base[0], profile[0], influence)
+    }
+    when profile[1] >= 0.60 and profile[3] == true {
+        change swing := blend_toward(base[1], profile[2], influence)
+    }
+    when profile[1] >= 0.45 {
+        change density := blend_toward(base[2], profile[5], influence)
+    }
+    change width := blend_toward(base[3], profile[9], influence)
+
+    when tempo < 20 { change tempo := 20 }
+    when tempo > 400 { change tempo := 400 }
+    when swing < 0 { change swing := 0 }
+    when swing > 100 { change swing := 100 }
+    when density < 1 { change density := 1 }
+    when density > 100 { change density := 100 }
+    when width < 0 { change width := 0 }
+    when width > 200 { change width := 200 }
+
+    vary low_guide := "preserve-low-mid"
+    when profile[6] < profile[7] * 0.70 {
+        change low_guide := "reinforce-low-mid"
+    }
+    when profile[6] > profile[7] * 1.30 {
+        change low_guide := "control-low-mid"
+    }
+
+    vary high_guide := "preserve-presence"
+    when profile[8] < profile[7] * 0.60 {
+        change high_guide := "restore-presence"
+    }
+    when profile[8] > profile[7] * 1.40 {
+        change high_guide := "tame-top-edge"
+    }
+
+    vary stereo_guide := "preserve-stereo-width"
+    when profile[9] < 35 {
+        change stereo_guide := "widen-carefully"
+    }
+    when profile[9] > 120 {
+        change stereo_guide := "check-mono-and-narrow-low-end"
+    }
+
+    vary timing_guide := "preserve-timing"
+    when profile[3] == true and profile[1] >= 0.60 {
+        change timing_guide := "apply-subtle-reference-swing"
+    }
+
+    yield [
+        "GUIDANCE_READY",
+        tempo,
+        swing,
+        density,
+        width,
+        low_guide,
+        high_guide,
+        stereo_guide,
+        timing_guide,
+        "local-reference-rules-v1"
+    ]
+}
+
+export craft export_metrics_valid(report) {
+    when kind(report) != "list" or size(report) != 6 { yield false }
+    when kind(report[0]) != "number" or
+         kind(report[1]) != "number" or
+         kind(report[2]) != "number" or
+         kind(report[3]) != "number" or
+         kind(report[4]) != "number" or
+         kind(report[5]) != "number" { yield false }
+    when report[0] < -160 or report[0] > 24 { yield false }
+    when report[1] < -160 or report[1] > 24 { yield false }
+    when report[2] < -70 or report[2] > 5 { yield false }
+    when report[3] < -1 or report[3] > 1 { yield false }
+    when report[4] < 0 or report[4] > 1 { yield false }
+    when report[5] < 0 or report[5] > 1 { yield false }
+    yield true
+}
+
+export craft export_quality_decision(report, target_lufs, ceiling_dbtp) {
+    when not export_metrics_valid(report) {
+        yield ["REJECT", "invalid export metrics"]
+    }
+    when kind(target_lufs) != "number" or target_lufs < -30 or target_lufs > -6 {
+        yield ["REJECT", "target loudness must be between -30 and -6 LUFS"]
+    }
+    when kind(ceiling_dbtp) != "number" or ceiling_dbtp < -12 or ceiling_dbtp > -0.1 {
+        yield ["REJECT", "true-peak ceiling must be between -12 and -0.1 dBTP"]
+    }
+
+    vary clipped := false
+    vary peak_risk := false
+    vary loudness_risk := false
+    vary phase_risk := false
+    vary dc_risk := false
+    vary status := "READY"
+
+    when report[0] > 0 or report[1] > 0 or report[5] > 0 {
+        change clipped := true
+        change status := "REJECT"
+    }
+    when report[1] > ceiling_dbtp {
+        change peak_risk := true
+        when status != "REJECT" { change status := "REVIEW" }
+    }
+    when report[2] < target_lufs - 1.5 or report[2] > target_lufs + 1.5 {
+        change loudness_risk := true
+        when status != "REJECT" { change status := "REVIEW" }
+    }
+    when report[3] < -0.25 {
+        change phase_risk := true
+        when status != "REJECT" { change status := "REVIEW" }
+    }
+    when report[4] > 0.001 {
+        change dc_risk := true
+        when status != "REJECT" { change status := "REVIEW" }
+    }
+
+    yield [
+        status,
+        clipped,
+        peak_risk,
+        loudness_risk,
+        phase_risk,
+        dc_risk,
+        target_lufs,
+        ceiling_dbtp
+    ]
+}
+
+export craft neural_worker_admission(backend, local_assets_ready, network_enabled, raw_audio_upload, audio_callback) {
+    when kind(backend) != "text" or
+         kind(local_assets_ready) != "boolean" or
+         kind(network_enabled) != "boolean" or
+         kind(raw_audio_upload) != "boolean" or
+         kind(audio_callback) != "boolean" {
+        yield "DENY_INVALID_REQUEST"
+    }
+    when backend != "local_model" {
+        yield "DENY_REMOTE_BACKEND"
+    }
+    when local_assets_ready != true {
+        yield "DENY_MODEL_ASSETS_MISSING"
+    }
+    when network_enabled == true or raw_audio_upload == true or audio_callback == true {
+        yield "DENY_OFFLINE_BOUNDARY"
+    }
+    yield "ALLOW_LOCAL_OFFLINE_WORKER"
+}
