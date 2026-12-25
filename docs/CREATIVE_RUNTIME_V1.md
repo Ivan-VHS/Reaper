@@ -14,11 +14,11 @@ The existing \`ui_runtime\` scene/layout/renderer callback ABI is integrated int
 
 ## Games
 
-Reaper validates Game Forge dependencies, fixed-step limits, game commands, deterministic event order and audio cue policy. DAK remains the native runtime owner for entity storage, scheduling, memory and device mechanisms. This document does not claim Reaper itself now ships a complete game runtime or physics/GPU/audio device backend.
+Reaper validates Game Forge dependencies and fixed-step limits, then exposes a creative facade over the existing game modules for fixed-point 2D physics, GPU command/resource submissions, device audio stream admission, focused input, network packets/replay, HMAC request envelopes, durable snapshots and game-engine command batches. This is still a policy and dispatch boundary: actual device/OS work requires qualified host adapters. The 2D solver does not imply a complete 3D game engine or universal physics coverage.
 
 ## Audio processing and editing
 
-Reaper validates versioned requests for import, editing, processing, rendering, slicing, stem export and pack construction, then routes them through an explicit VentuSample adapter contract. Reaper does not duplicate the audio editing or DSP subsystem. VentuSample owns the actual project/session editing, creative DSP, sample rendering, slicing, resampling and offline processing. DAK or another qualified host provides real-time device output. Game SFX event/cue admission remains in the existing game-audio policy and is not a music-production editor.
+Reaper imports the canonical `ecosystem/ventusample.rpr` peer contract and `ecosystem/ventusample/audio.rpr` offline request contract. It reuses their validators for creative sessions, musical timebases, pack manifests, chop plans, analysis records, offline render requests, routes and buffer sizing. The peer exposes 86 versioned domain records, including offline chains, processing budgets, render receipts, offline jobs and production reports. Reaper does not duplicate the audio editing or DSP subsystem: VentuSample remains the owner of the actual project/session editing, creative DSP, sample rendering, slicing, resampling and offline processing. Device-level game SFX remains separately covered by the existing game-audio policy.
 
 ## Interoperability
 
