@@ -54,8 +54,8 @@ class WebPlanLoweringTests(unittest.TestCase):
             [],
         ]
         source = lower_plan(plan)
-        self.assertIn("const char *reaper_web_app_handler_name(uint32_t handler_id)", source)
-        self.assertIn("default: return NULL;", source)
+        self.assertIn("uint32_t reaper_web_app_handler_name_ptr(uint32_t handler_id)", source)
+        self.assertIn("default: return 0u;", source)
 
     def test_rejects_unlowerable_style_instead_of_guessing(self) -> None:
         plan = sample_plan()
