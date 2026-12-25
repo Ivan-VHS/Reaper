@@ -366,7 +366,11 @@ class ImageForge:
             pipeline.load_lora_weights(str(lora_path.parent), weight_name=lora_path.name)
         started = time.monotonic()
         try:
-            required_fields = ["prompt"]
+            required_fields = ["prompt", "num_inference_steps"]
+            if request.task != "upscale":
+                required_fields.append("guidance_scale")
+            if request.task == "text2img":
+                required_fields.extend(("width", "height"))
             if request.task in {"img2img", "inpaint", "outpaint", "upscale", "controlnet"}:
                 required_fields.append("image")
             if request.task in {"img2img", "inpaint", "outpaint"}:
