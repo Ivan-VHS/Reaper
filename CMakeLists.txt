@@ -70,6 +70,7 @@ add_library(reaper_ui_extent STATIC src/ui_extent.c)
 add_library(reaper_web_frontend STATIC
     src/web_frontend.c
     src/web_render_plan.c
+    src/web_actions.c
 )
 target_include_directories(reaper_web_frontend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 set_target_properties(reaper_web_frontend PROPERTIES
@@ -1317,6 +1318,11 @@ if(REAPER_BUILD_TESTS)
     target_link_libraries(reaper-web-render-plan-tests PRIVATE reaper_web_frontend)
     reaper_enable_native_test_assertions(reaper-web-render-plan-tests)
     add_test(NAME native-web-render-plan COMMAND reaper-web-render-plan-tests)
+
+    add_executable(reaper-web-actions-tests tests/test_web_actions.c)
+    target_link_libraries(reaper-web-actions-tests PRIVATE reaper_web_frontend)
+    reaper_enable_native_test_assertions(reaper-web-actions-tests)
+    add_test(NAME native-web-action-dispatch COMMAND reaper-web-actions-tests)
 endif()
 
 if(REAPER_BUILD_TESTS)
@@ -1389,5 +1395,5 @@ install(TARGETS reaper_toolforge ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
 install(TARGETS reaper_web_frontend ARCHIVE DESTINATION lib)
-install(FILES include/reaper/web_frontend.h include/reaper/web_render_plan.h include/reaper/web_wasm.h DESTINATION include/reaper)
+install(FILES include/reaper/web_frontend.h include/reaper/web_render_plan.h include/reaper/web_wasm.h include/reaper/web_actions.h DESTINATION include/reaper)
 install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/hope_you_rise_combat.h include/reaper/hope_you_rise_presentation.h DESTINATION include/reaper)

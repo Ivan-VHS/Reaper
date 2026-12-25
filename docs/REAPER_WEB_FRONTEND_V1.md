@@ -149,9 +149,10 @@ This increment adds:
 | Reaper application, signal binding and route descriptors | Implemented and revalidated at the render_plan boundary |
 | .rpr descriptor to serialized render plan | Partial: tools/compile_web_app.py executes the existing tree-walk reference runtime and exports the versioned JSON plan; this is not native compiler lowering |
 | C17 host-neutral render-plan ABI | Implemented: deterministic typed operations, bounded caller-owned storage, source spans and validation; native regression test in tests/test_web_plan.c |
+| C17 native action dispatch ABI | Implemented: stable handler table, event/payload checks, host-issued capability gates and deterministic symbol lookup; compiler emission and browser/WASM connection remain open |
 | C17 WASI render-plan module | Implemented as a bounded C backend for caller-populated typed records, with linear-memory checks and exported ABI layout; actual WASI compilation/browser execution is pending CI |
 | Generated browser package | Implemented by tools/generate_web_host.py; emits the HTML entry shell, DOM host, automatic manifest/plan bootstrap, stylesheet and hashed package manifest |
-| DOM renderer and event bridge | Partial: generated index bootstraps the plan, validates before mounting, then applies safe DOM/text/properties/styles, named events, signals, routes, resizing and teardown; Reaper handler resolution/execution is still a host integration gate |
+| DOM renderer and event bridge | Partial: generated index bootstraps the plan, validates before mounting, then applies safe DOM/text/properties/styles, named events, signals, routes, resizing and teardown; native dispatch ABI exists, but compiler symbol emission and browser/WASM execution remain open |
 | Semantic CSS and responsive layout | Partial: finite semantic token map, flex/grid/stack rules, compact/medium/wide viewport handling, focus and reduced-motion support |
 | Playwright browser conformance | Runner and CI job added for Chromium, Firefox and WebKit; no passing browser result is claimed until the workflow finishes |
 | CMake package/WASM targets | Optional reaper-web-package and reaper-web-wasm targets are registered; WASI SDK is required for the latter |
@@ -165,7 +166,7 @@ tools/compile_web_app.py runs the existing Python tree-walk reference runtime wi
 
 The generated entry page loads the host and bootstrap in order. It uses same-origin scripts/styles with Subresource Integrity, and a restrictive Content Security Policy that allows only the validated inline style attributes used by semantic layout. The bootstrap fetches the generated package manifest and the .rpr plan, checks package/plan schemas, same-origin URL, SHA-256 digest and application identity, then mounts the application. The browser host validates the full plan before mounting. It creates nodes with createElement, renders text with textContent, applies only fixed properties and semantic style tokens, binds events to stable Reaper symbol names, applies signal values, switches declared routes, observes viewport width and supports deterministic unmount. It does not use innerHTML or eval. Event execution remains injected through an explicit ReaperEventHost adapter or a reaper:action CustomEvent; the browser test records dispatch rather than running Reaper application functions. The package stylesheet provides the implemented semantic layout subset, not a general CSS cascade.
 
-The WASI target compiles the C17 plan validator and mailbox into a browser-loadable module. It exports a versioned ABI and a C layout table, checks top-level and nested linear-memory ranges, and includes an executable plan smoke entry point. It is not a WebAssembly compiler for .rpr: callers still have to populate the C typed records, and the new .rpr JSON plan is not yet lowered into those records. The Playwright runner is configured to test the generated package and WASM module in Chromium, Firefox and WebKit, but those browser results remain pending CI.
+The native action ABI in include/reaper/web_actions.h and src/web_actions.c validates a sorted immutable handler table, stable event/payload contracts and host-issued capability grants before calling a native action thunk. It is a dispatch primitive, not yet compiler output: handler IDs are not currently emitted from verified .rpr symbols, and the browser/WASM event path does not invoke this table yet. See docs/REAPER_WEB_ACTION_ABI_V1.md for its exact ownership and limits.\n\nThe WASI target compiles the C17 plan validator and mailbox into a browser-loadable module. It exports a versioned ABI and a C layout table, checks top-level and nested linear-memory ranges, and includes an executable plan smoke entry point. It is not a WebAssembly compiler for .rpr: callers still have to populate the C typed records, and the new .rpr JSON plan is not yet lowered into those records. The Playwright runner is configured to test the generated package and WASM module in Chromium, Firefox and WebKit, but those browser results remain pending CI.
 
 ## 7. Completion gates
 
@@ -196,8 +197,8 @@ Run the native event boundary test:
 
 ~~~sh
 cmake -S . -B build -DREAPER_BUILD_TESTS=ON
-cmake --build build --target reaper-web-frontend-tests
-ctest --test-dir build -R native-web-frontend-event-queue --output-on-failure
+cmake --build build --target reaper-web-frontend-tests reaper-web-actions-tests
+ctest --test-dir build -R "native-web-frontend-event-queue|native-web-action-dispatch" --output-on-failure
 ~~~
 
 Build the browser package and compile the Reaper browser fixture:
