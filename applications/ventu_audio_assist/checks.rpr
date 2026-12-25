@@ -48,9 +48,9 @@ assert(vqa["vqa_validate_capacity_decision"](valid_capacity) == "", "valid Pytyl
 assert(vqa["vqa_validate_capacity_decision"](realtime_capacity) == "VQA-E0207: external upload and real-time execution are denied", "real-time capacity decision accepted")
 assert(vqa["vqa_admit_vst3_insert"](vst3_audio_effect)[0] == "ALLOW_AUDIO_EFFECT_ONLY", "supported VST3 audio effect rejected")
 assert(vqa["vqa_admit_vst3_insert"](vst3_instrument)[0] == "REJECT", "unsupported VST3 instrument accepted")
-assert(vqa["vqa_admit_improvement_iteration"](baseline, improved, 1, 6, 1337, 1337, valid_capacity)[0] == "ACCEPT", "safe quality improvement rejected")
-assert(vqa["vqa_admit_improvement_iteration"](baseline, clipping_report, 1, 6, 1337, 1337, valid_capacity)[0] == "REJECT", "clipping regression accepted")
-assert(vqa["vqa_admit_improvement_iteration"](baseline, improved, 1, 6, 1337, 7331, valid_capacity)[0] == "REJECT", "seed-changing iteration accepted")
-assert(vqa["vqa_admit_improvement_iteration"](baseline, improved, 1, 6, 1337, 1337, realtime_capacity)[0] == "REJECT", "real-time iteration accepted")
+assert(vqa["vqa_admit_improvement_iteration"](baseline, improved, 1, 6, 1337, 1337, valid_capacity, "ventu-render-001")[0] == "ACCEPT", "safe quality improvement rejected")
+assert(vqa["vqa_admit_improvement_iteration"](baseline, clipping_report, 1, 6, 1337, 1337, valid_capacity, "ventu-render-001")[0] == "REJECT", "clipping regression accepted")
+assert(vqa["vqa_admit_improvement_iteration"](baseline, improved, 1, 6, 1337, 7331, valid_capacity, "ventu-render-001")[0] == "REJECT", "seed-changing iteration accepted")
+assert(vqa["vqa_admit_improvement_iteration"](baseline, improved, 1, 6, 1337, 1337, realtime_capacity, "ventu-render-001")[0] == "REJECT", "real-time iteration accepted")
 
 emit "VENTU_AUDIO_QUALITY_ASSIST_V1:PASS"
