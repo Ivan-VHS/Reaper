@@ -40,19 +40,28 @@ make invalid := {
 }
 assert(imageforge["validate_image_request"](invalid)[0] == "ERR", "inpaint must require a mask")
 
+make running := {"status": "running"}
+assert(imageforge["validate_image_result"](request, running)[0] == "PENDING", "running jobs must remain pending")
+
 make completed := {
+    "id": "generation-job-001",
     "status": "completed",
-    "image_path": "/output/portrait.png",
-    "image_paths": ["/output/portrait.png"],
-    "metadata_path": "/output/portrait.json",
-    "model": "cinematic-xl",
-    "task": "text2img",
-    "seed": 101,
-    "width": 1024,
-    "height": 1024
+    "result": {
+        "generation_id": "generation-001",
+        "image_path": "/output/portrait.png",
+        "image_paths": ["/output/portrait.png", "/output/portrait-02.png"],
+        "metadata_path": "/output/portrait.json",
+        "model": "cinematic-xl",
+        "task": "text2img",
+        "seed": 101,
+        "width": 1024,
+        "height": 1024,
+        "elapsed_seconds": 12.5
+    }
 }
 make reviewed := imageforge["validate_image_result"](request, completed)
-assert(reviewed[0] == "REVIEW", "completed images must enter a review state")
+assert(reviewed[0] == "REVIEW", "real completed API job responses must enter a review state")
+assert(reviewed[1]["generation_id"] == "generation-001", "generation provenance must be preserved")
 assert(reviewed[1]["automatic_publish"] == false, "assets must never auto-publish")
 
 emit "REAPER_IMAGEFORGE_CONTRACT_OK"
