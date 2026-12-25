@@ -1,0 +1,70 @@
+# Reaper ImageForge v1
+
+ImageForge is the shared offline-first image-generation runtime for Reaper and its integrated projects. Reaper owns model discovery, task contracts, inference orchestration, execution policy and the local API. Client projects own their domain-specific prompts, user experience and output organization.
+
+## Capabilities
+
+- Text-to-image, image-to-image, inpainting, outpainting, ControlNet conditioning and diffusion upscaling.
+- Local Diffusers model registry, deterministic seeds, negative prompts, scheduler selection, LoRA loading and batches of 1–8 images.
+- Automatic CUDA / Apple MPS / CPU selection, optional CUDA CPU offload, PNG output and reproducibility metadata.
+- Reaper ImageForge Studio (Tk/ttk), CLI and an asynchronous loopback HTTP API.
+- Offline-only model loading: local_files_only=True; no remote model downloads and no trust_remote_code.
+
+ImageForge is a software runtime and orchestration layer, not a pretrained foundation model. Photorealism, anime, illustration, product art, concept art and other quality levels depend on the compatible model weights installed by the operator. Model weights are not stored in Git.
+
+## Install and run
+
+Install a PyTorch wheel compatible with the target accelerator, then:
+
+~~~sh
+python -m pip install -e '.[imageforge]'
+reaper-imageforge models
+reaper-imageforge-studio
+reaper-imageforge serve --host 127.0.0.1 --port 8765
+~~~
+
+The default model directory is models/image/; output goes to output/image/. Each model lives in a subdirectory and must contain a Diffusers model_index.json or an imageforge.json manifest. Example manifest:
+
+~~~json
+{
+  "id": "cinematic-xl",
+  "name": "Cinematic XL",
+  "description": "Local SDXL model for cinematic and photorealistic work",
+  "tasks": ["text2img", "img2img", "inpaint", "outpaint"]
+}
+~~~
+
+For ControlNet, set controlnet to controlnet and include a local controlnet/ folder. Keep base and ControlNet architectures compatible. The registry allows only explicit known Diffusers pipeline classes.
+
+## Request contract
+
+~~~json
+{
+  "model": "cinematic-xl",
+  "task": "text2img",
+  "prompt": "Photorealistic editorial portrait, natural skin texture, cinematic key light",
+  "negative_prompt": "low resolution, deformed anatomy, watermark, text",
+  "width": 1024,
+  "height": 1024,
+  "steps": 35,
+  "guidance_scale": 6.5,
+  "seed": 42,
+  "scheduler": "dpmpp",
+  "num_images": 2
+}
+~~~
+
+For img2img, inpaint and outpaint, supply image; inpaint also needs a mask (white = regenerate, black = preserve). ControlNet needs control_image. A local safetensors LoRA path can be supplied in lora. Upscale requires a compatible local Diffusers upscaler.
+
+## HTTP API
+
+- GET /v1/health
+- GET /v1/models
+- POST /v1/generations — returns a queued job and HTTP 202
+- GET /v1/generations/{id} — returns queued/running/completed/failed state
+
+The service binds only to loopback (127.0.0.1) and runs one inference job at a time to avoid competing GPU allocations. Job state is in memory in v1; generated images and JSON sidecars persist on disk. A remote host must add its own authenticated capability-checked boundary rather than exposing this service directly.
+
+## Tests and maturity
+
+Run python -m unittest tests.test_imageforge -v. Contract and model-registry tests do not require model weights or GPU dependencies. Real inference requires compatible local weights, installed optional dependencies and suitable hardware/memory. Runtime capability, model quality and accelerator availability are tracked separately.
