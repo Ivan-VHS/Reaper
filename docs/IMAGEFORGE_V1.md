@@ -68,10 +68,10 @@ For img2img, inpaint and outpaint, supply image; inpaint also needs a mask (whit
 
 - GET /v1/health
 - GET /v1/models
-- POST /v1/generations — returns a queued job and HTTP 202
-- GET /v1/generations/{id} — returns queued/running/completed/failed state
+- POST /v1/generations — returns a queued job and HTTP 202. An optional `Idempotency-Key` header (1–128 ASCII characters from letters, digits, dot, underscore, colon and hyphen) makes retries safe: the same key and same normalized request return the original job; reusing a key with a different request returns HTTP 409.
+- GET /v1/generations/{id} — returns queued/running/completed/failed state. For a completed job the job status remains top-level and the `ImageResult` fields are nested under `result`.
 
-The service binds only to loopback (127.0.0.1) and runs one inference job at a time to avoid competing GPU allocations. Job state is in memory in v1; generated images and JSON sidecars persist on disk. A remote host must add its own authenticated capability-checked boundary rather than exposing this service directly.
+The service binds only to loopback (127.0.0.1) and runs one inference job at a time to avoid competing GPU allocations. The pending queue is bounded; a full queue returns HTTP 429 and clients should retry after an existing job completes. Job history is limited to 256 records by default and only old terminal jobs are pruned. Idempotency records live as long as their job remains in history and are not durable across service restarts. Job state is in memory in v1; generated images and JSON sidecars persist on disk. Request bodies are limited to 1 MiB and must use `application/json`. A remote host must add its own authenticated capability-checked boundary rather than exposing this service directly.
 
 ## Tests and maturity
 
