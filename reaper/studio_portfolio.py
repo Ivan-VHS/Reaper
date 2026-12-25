@@ -19,7 +19,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from typing import Iterable, Mapping
 
-from .ui_theme import apply_studio_surface, fit_studio_window
+from .ui_theme import apply_studio_surface, fit_studio_window, studio_font
 
 
 @dataclass(frozen=True, slots=True)
@@ -363,7 +363,7 @@ class PortfolioWorkspaceWindow:
         shell.pack(fill="both", expand=True)
         header = ttk.Frame(shell)
         header.pack(fill="x", pady=(0, 10))
-        ttk.Label(header, text="PROJECT UNIVERSE", font=("Segoe UI", 16, "bold")).pack(side="left")
+        ttk.Label(header, text="PROJECT UNIVERSE", font=studio_font(self.window, "ui", 16, "bold")).pack(side="left")
         ttk.Label(header, text="Reaper native control room · local repositories", style="Muted.TLabel").pack(side="left", padx=14)
         self.workspace_label = ttk.Label(header, text=str(self.workspace_root), style="Muted.TLabel")
         self.workspace_label.pack(side="right")
@@ -377,7 +377,7 @@ class PortfolioWorkspaceWindow:
         panes.add(center, weight=4)
         panes.add(right, weight=2)
 
-        ttk.Label(left, text="REPOSITORIES", font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(0, 8))
+        ttk.Label(left, text="REPOSITORIES", font=studio_font(self.window, "ui", 10, "bold")).pack(anchor="w", pady=(0, 8))
         self.project_list = tk.Listbox(left, activestyle="none", exportselection=False, height=18, borderwidth=0, highlightthickness=1)
         self.project_list.pack(fill="both", expand=True)
         for product in portfolio_products():
@@ -386,7 +386,7 @@ class PortfolioWorkspaceWindow:
 
         self.title_var = tk.StringVar(value="")
         self.description_var = tk.StringVar(value="")
-        ttk.Label(center, textvariable=self.title_var, font=("Segoe UI", 15, "bold")).pack(anchor="w")
+        ttk.Label(center, textvariable=self.title_var, font=studio_font(self.window, "ui", 15, "bold")).pack(anchor="w")
         ttk.Label(center, textvariable=self.description_var, wraplength=620, justify="left").pack(anchor="w", pady=(4, 10))
         self.feature_table = ttk.Treeview(center, columns=("maturity", "description"), show="tree headings", height=14)
         self.feature_table.heading("#0", text="FEATURE")
@@ -403,12 +403,12 @@ class PortfolioWorkspaceWindow:
         self.actions_frame = ttk.Frame(action_bar)
         self.actions_frame.pack(fill="x")
 
-        ttk.Label(center, text="ACTIVITY / COMMAND OUTPUT", font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(4, 4))
-        self.output = tk.Text(center, height=8, wrap="word", state="disabled", font=("Cascadia Code", 9), borderwidth=0)
+        ttk.Label(center, text="ACTIVITY / COMMAND OUTPUT", font=studio_font(self.window, "ui", 9, "bold")).pack(anchor="w", pady=(4, 4))
+        self.output = tk.Text(center, height=8, wrap="word", state="disabled", font=studio_font(self.window, "mono", 9), borderwidth=0)
         self.output.pack(fill="both", expand=False)
 
-        ttk.Label(right, text="INSPECTOR", font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(0, 8))
-        self.inspector_title = ttk.Label(right, text="Project context", font=("Segoe UI", 12, "bold"))
+        ttk.Label(right, text="INSPECTOR", font=studio_font(self.window, "ui", 10, "bold")).pack(anchor="w", pady=(0, 8))
+        self.inspector_title = ttk.Label(right, text="Project context", font=studio_font(self.window, "ui", 12, "bold"))
         self.inspector_title.pack(anchor="w")
         self.inspector = tk.Text(right, height=17, width=35, wrap="word", state="disabled", borderwidth=0)
         self.inspector.pack(fill="both", expand=True, pady=(6, 8))
