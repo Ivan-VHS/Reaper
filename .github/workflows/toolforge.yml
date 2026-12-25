@@ -75,8 +75,10 @@ jobs:
               "applications/toolforge/compatibility.rpr",
               "applications/toolforge/workspace.rpr",
               "applications/toolforge/evidence.rpr",
+              "applications/toolforge/free_sdk_registry.rpr",
               "applications/toolforge/main.rpr",
               "tests/toolforge_contracts.rpr",
+              "tests/free_sdk_registry_contracts.rpr",
           ]
 
           for source_name in source_files:
