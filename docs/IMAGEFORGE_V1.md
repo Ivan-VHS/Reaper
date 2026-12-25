@@ -76,3 +76,43 @@ The service binds only to loopback (127.0.0.1) and runs one inference job at a t
 ## Tests and maturity
 
 Run python -m unittest tests.test_imageforge -v. Contract and model-registry tests do not require model weights or GPU dependencies. Real inference requires compatible local weights, installed optional dependencies and suitable hardware/memory. Runtime capability, model quality and accelerator availability are tracked separately.
+
+
+## Hardware preflight and curated model installation
+
+Run the hardware check before downloading weights. It reports CPU, RAM, accelerator, VRAM and free space on the model volume:
+
+~~~sh
+python -m pip install -e '.[imageforge]'
+reaper-imageforge doctor
+reaper-imageforge doctor --json
+~~~
+
+Practical SDXL workstation guidance (heuristics, not guarantees):
+
+- NVIDIA CUDA or AMD ROCm: at least 8 GiB dedicated VRAM and 24 GiB system RAM; 12–16 GiB VRAM is more comfortable.
+- Apple MPS: at least 32 GiB unified memory is recommended.
+- Keep at least 18 GiB free on the model volume for the two-model preset.
+- CPU-only execution is deliberately not treated as a suitable SDXL production target.
+
+Install the curated local bundle:
+
+~~~sh
+reaper-imageforge --models-dir "$HOME/.local/share/duck/models/image" install --preset full
+reaper-imageforge --models-dir "$HOME/.local/share/duck/models/image" models
+~~~
+
+The full preset installs:
+
+- Stable Diffusion XL Base 1.0 (FP16 Safetensors) for general cinematic/photographic scenes, image-to-image and inpainting.
+- Animagine XL 4.0 (FP16 Safetensors) for anime-oriented keyframes and character artwork.
+
+The installer resolves each Hugging Face repository to an immutable commit, stages the download, checks the Diffusers layout and Safetensors files, writes an ImageForge manifest, then atomically moves it into the local model store. It refuses insufficient GPU/RAM/disk resources before downloading and never stores model weights in Git. Both model cards use the CreativeML Open RAIL++-M license; review the complete terms and intended use before installation.
+
+For a lower-memory CUDA GPU, start the runtime with the global --low-vram option to enable Diffusers CPU offload. Only one pipeline remains resident at a time; switching between the anime and general model releases the previous pipeline before loading the next. Apple MPS does not automatically enable CPU offload.
+
+Official model cards and hardware setup:
+
+- SDXL Base: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0
+- Animagine XL 4.0: https://huggingface.co/cagliostrolab/animagine-xl-4.0
+- PyTorch OS/driver-specific installer: https://pytorch.org/get-started/locally/
