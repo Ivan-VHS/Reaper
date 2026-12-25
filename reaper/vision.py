@@ -1480,6 +1480,8 @@ def _load_diffusion(path: str | Path) -> tuple[ReaperDiffusionUNet, DiffusionSch
         time_width=int(config["time_width"]),
         heads=int(config["heads"]),
         seed=int(config.get("seed", 101)),
+        vocabulary_size=len(config.get("vocabulary", [])),
+        max_text_tokens=int(config.get("max_text_tokens", 64)),
     )
     loaded_metadata = load_checkpoint(model, path)
     schedule = DiffusionScheduler(
@@ -1513,55 +1515,99 @@ def train_vae_command(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def train_diffusion_command(args: argparse.Namespace) -> dict[str, Any]:
-    vae, vae_metadata = _load_vae(args.vae_checkpoint)
-    images = load_image_directory(args.data, vae.image_shape, args.max_images)
+    vae, _vae_metadata = _load_vae(args.vae_checkpoint)
+    tokenizer: CaptionTokenizer | None = None
+    token_ids: list[list[int]] | None = None
+    token_masks: list[list[bool]] | None = None
+    if args.captions:
+        images, captions = load_captioned_image_directory(args.data, vae.image_shape, args.max_images)
+        tokenizer = CaptionTokenizer.fit(captions, args.max_vocab, args.max_text_tokens)
+        token_ids, token_masks = tokenizer.encode_batch(captions)
+    else:
+        images = load_image_directory(args.data, vae.image_shape, args.max_images)
     latents = encode_dataset_latents(vae, images, args.batch_size)
     latent_shape = FeatureShape(
         vae.latent_channels, vae.image_shape.latent_height, vae.image_shape.latent_width
     )
+    vocabulary = list(tokenizer.vocabulary) if tokenizer is not None else []
     model = ReaperDiffusionUNet(
         latent_shape,
         base_channels=args.base_channels,
         time_width=args.time_width,
         heads=args.heads,
         seed=args.seed,
+        vocabulary_size=len(vocabulary),
+        max_text_tokens=args.max_text_tokens,
     )
     scheduler = DiffusionScheduler(args.timesteps, args.beta_start, args.beta_end)
     history = DiffusionTrainer(args.seed).fit(
         model, latents, scheduler, epochs=args.epochs, batch_size=args.batch_size,
-        learning_rate=args.learning_rate,
+        learning_rate=args.learning_rate, token_ids=token_ids, token_masks=token_masks,
     )
+    config = {
+        "channels": vae.latent_channels,
+        "height": vae.image_shape.latent_height,
+        "width": vae.image_shape.latent_width,
+        "base_channels": args.base_channels, "time_width": args.time_width,
+        "heads": args.heads, "timesteps": args.timesteps,
+        "beta_start": args.beta_start, "beta_end": args.beta_end,
+        "seed": args.seed,
+        "vocabulary": vocabulary,
+        "max_text_tokens": args.max_text_tokens,
+    }
     metadata = {
         "kind": "latent_ddpm",
-        "config": {
-            "channels": vae.latent_channels,
-            "height": vae.image_shape.latent_height,
-            "width": vae.image_shape.latent_width,
-            "base_channels": args.base_channels, "time_width": args.time_width,
-            "heads": args.heads, "timesteps": args.timesteps,
-            "beta_start": args.beta_start, "beta_end": args.beta_end,
-            "seed": args.seed,
-        },
+        "config": config,
         "vae_checkpoint": str(Path(args.vae_checkpoint).expanduser()),
-        "training": {"epochs": args.epochs, "samples": latents.shape[0], "final_loss": history.final_loss},
+        "training": {
+            "epochs": args.epochs,
+            "samples": latents.shape[0],
+            "final_loss": history.final_loss,
+            "conditioning": "caption_cross_attention" if tokenizer is not None else "unconditional",
+        },
     }
     save_checkpoint(model, args.checkpoint, metadata)
-    return {"status": "trained", "checkpoint": str(args.checkpoint), "samples": latents.shape[0],
-            "final_loss": history.final_loss, "history": history.records}
+    return {
+        "status": "trained",
+        "checkpoint": str(args.checkpoint),
+        "samples": latents.shape[0],
+        "conditioning": "caption_cross_attention" if tokenizer is not None else "unconditional",
+        "vocabulary_size": len(vocabulary),
+        "final_loss": history.final_loss,
+        "history": history.records,
+    }
 
 
 def sample_command(args: argparse.Namespace) -> dict[str, Any]:
     vae, _ = _load_vae(args.vae_checkpoint)
-    model, scheduler, _ = _load_diffusion(args.diffusion_checkpoint)
+    model, scheduler, diffusion_metadata = _load_diffusion(args.diffusion_checkpoint)
     expected_shape = FeatureShape(
         vae.latent_channels, vae.image_shape.latent_height, vae.image_shape.latent_width
     )
     if model.image_shape != expected_shape:
         raise ValueError("diffusion checkpoint latent geometry does not match the selected VAE checkpoint")
-    latent = sample_ddpm(model, scheduler, args.count, args.seed)
+    token_ids = None
+    token_masks = None
+    if model.text_conditioner is not None:
+        if not args.prompt:
+            raise ValueError("this caption-conditioned DDPM checkpoint requires --prompt")
+        config = diffusion_metadata["config"]
+        tokenizer = CaptionTokenizer(config["vocabulary"], model.max_text_tokens)
+        token_ids, token_masks = tokenizer.encode_batch([args.prompt] * args.count)
+    elif args.prompt:
+        raise ValueError("this DDPM checkpoint is unconditional and cannot use a prompt")
+    latent = sample_ddpm(
+        model, scheduler, args.count, args.seed, token_ids=token_ids, token_masks=token_masks
+    )
     images = vae.decode(latent)
     paths = save_tensor_images(images, vae.image_shape, args.output, "reaper-ddpm")
-    return {"status": "sampled", "images": paths, "seed": args.seed, "count": args.count}
+    return {
+        "status": "sampled",
+        "images": paths,
+        "seed": args.seed,
+        "count": args.count,
+        "conditioning": "caption_cross_attention" if token_ids is not None else "unconditional",
+    }
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1600,6 +1646,9 @@ def build_parser() -> argparse.ArgumentParser:
     diffusion.add_argument("--beta-start", type=float, default=1e-4)
     diffusion.add_argument("--beta-end", type=float, default=0.02)
     diffusion.add_argument("--max-images", type=int, default=512)
+    diffusion.add_argument("--captions", action="store_true", help="require same-stem .txt captions and train cross-attention conditioning")
+    diffusion.add_argument("--max-vocab", type=int, default=4096)
+    diffusion.add_argument("--max-text-tokens", type=int, default=64)
     diffusion.add_argument("--seed", type=int, default=401)
 
     sample = commands.add_parser("sample", help="sample a latent DDPM checkpoint and decode images")
@@ -1607,6 +1656,7 @@ def build_parser() -> argparse.ArgumentParser:
     sample.add_argument("--diffusion-checkpoint", required=True)
     sample.add_argument("--output", required=True)
     sample.add_argument("--count", type=int, default=1)
+    sample.add_argument("--prompt", help="required for caption-conditioned DDPM checkpoints")
     sample.add_argument("--seed", type=int, default=503)
     return parser
 
