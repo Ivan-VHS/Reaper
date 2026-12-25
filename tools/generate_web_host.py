@@ -94,6 +94,7 @@ def generate(output_dir: Path) -> dict[str, object]:
     }
 
     let nativeApplicationPlan = null;
+    let nativeRuntime = null;
     const nativeWasm = manifest.native_application && manifest.native_application.wasm;
     if (nativeWasm !== undefined) {
       if (!nativeWasm || typeof nativeWasm.path !== "string" ||
@@ -107,7 +108,7 @@ def generate(output_dir: Path) -> dict[str, object]:
       if (wasmUrl.origin !== global.location.origin) {
         throw new Error("Reaper application WASM must be served from the application origin");
       }
-      const nativeRuntime = await global.ReaperWeb.loadWasm(
+      nativeRuntime = await global.ReaperWeb.loadWasm(
         wasmUrl.href, {}, nativeWasm.sha256
       );
       if (!nativeRuntime.applicationPlan) {
@@ -137,9 +138,21 @@ def generate(output_dir: Path) -> dict[str, object]:
       const adapter = global.ReaperEventHost;
       if (adapter && typeof adapter.dispatch === "function") {
         adapter.dispatch(event);
-        return;
+      } else {
+        global.dispatchEvent(new global.CustomEvent("reaper:action", { detail: event }));
       }
-      global.dispatchEvent(new global.CustomEvent("reaper:action", { detail: event }));
+      if (nativeRuntime && nativeRuntime.handlerRuntime) {
+        const result = nativeRuntime.handlerRuntime.dispatch(event);
+        global.dispatchEvent(new global.CustomEvent("reaper:handler-result", {
+          detail: {
+            handler: event.handler,
+            nodeId: event.nodeId,
+            result: result.toString()
+          }
+        }));
+        return result;
+      }
+      return null;
     };
 
     const application = global.ReaperWeb.mount(root, plan, { dispatch });
