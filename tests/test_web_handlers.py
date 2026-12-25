@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import shutil
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 
 from tools.compile_web_handlers import (
     WebHandlerCompileError,
@@ -33,6 +37,29 @@ class WebHandlerCompileTests(unittest.TestCase):
         self.assertEqual(metadata["abi"], "reaper.web.handler.scalar/1")
         self.assertEqual(metadata["handler_count"], 2)
         self.assertTrue(metadata["native_aot"])
+        self.assertNotIn("fprintf(stderr", source)
+
+    def test_generated_handler_module_is_valid_c17(self) -> None:
+        source, _ = compile_web_handlers(SOURCE, "handlers.rpr", ["press", "search"])
+        compiler = shutil.which("cc") or shutil.which("clang")
+        if compiler is None:
+            self.skipTest("C17 compiler is not installed")
+        with tempfile.TemporaryDirectory(prefix="reaper-web-handlers-") as folder:
+            source_path = Path(folder) / "handlers.c"
+            object_path = Path(folder) / "handlers.o"
+            source_path.write_text(source, encoding="utf-8")
+            result = subprocess.run(
+                [
+                    compiler, "-std=c17", "-Wall", "-Wextra", "-Wpedantic",
+                    "-Wconversion", "-Wshadow", "-I", str(Path(__file__).resolve().parents[1] / "include"),
+                    "-c", str(source_path), "-o", str(object_path),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(object_path.is_file())
 
     def test_rejects_unresolved_handler_symbols(self) -> None:
         with self.assertRaisesRegex(WebHandlerCompileError, "missing"):
