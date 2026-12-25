@@ -12,6 +12,17 @@ craft counter() {
 make next := counter()
 assert(next() == 1 and next() == 2, "closures retain captured state")
 
+craft even(value) {
+    if value == 0 { yield true }
+    yield odd(value - 1)
+}
+craft odd(value) {
+    if value == 0 { yield false }
+    yield even(value - 1)
+}
+assert(even(12) and not odd(12), "mutual recursion")
+assert(not (true == 1), "boolean and integer remain distinct")
+
 make original := [1, [2]]
 vary changed := original
 change changed := set_path(changed, [1, 0], 9)
