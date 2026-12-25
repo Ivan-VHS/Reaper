@@ -237,7 +237,7 @@ class NativeUIBuilder:
         self.selected_id: str | None = None
         self.locale = tk.StringVar(value="ru")
         self.device = tk.StringVar(value="Desktop")
-        self.preview_theme = tk.StringVar(value="dark")
+        self.preview_theme = tk.StringVar(value="light")
         self.mode = tk.StringVar(value="builder")
         self.show_grid = tk.BooleanVar(value=True)
         self.zoom = tk.IntVar(value=100)
