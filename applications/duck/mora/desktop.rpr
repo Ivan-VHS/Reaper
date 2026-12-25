@@ -13,7 +13,7 @@ make panel_style := web["style"]([
 ])
 make header_style := web["style"]([
     ["layout", "flex"], ["direction", "row"], ["align", "center"],
-    ["justify", "space-between"], ["gap", 12], ["padding", 12],
+    ["justify", "space_between"], ["gap", 12], ["padding", 12],
     ["surface", "raised"], ["corner", 12]
 ])
 make rail_style := web["style"]([
