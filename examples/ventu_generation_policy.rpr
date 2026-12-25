@@ -1,0 +1,25 @@
+# Reaper × VentuSample generation policy conformance.
+# This is a deterministic decision helper, not a remote model or audio processor.
+import "../stdlib/ventu_generation_policy.rpr" as ventu
+
+make clean := ventu["ventu_quality_decision"](0, -1800, 1000000, 900)
+assert(clean[0] == "READY_FOR_HUMAN_REVIEW",
+       "a clean, phase-compatible signal should pass the first review gates")
+
+make clipped := ventu["ventu_quality_decision"](100000, -1000, 1000000, 0)
+assert(clipped[0] == "BLOCK_CLIPPED_RENDER",
+       "clipped renders must be blocked before loudness promotion")
+
+make hot_true_peak := ventu["ventu_quality_decision"](0, -500, 1000000, 900)
+assert(hot_true_peak[0] == "TRUE_PEAK_GUARD_REQUIRED",
+       "true-peak overs must require a true-peak-aware export stage")
+
+make phase_risk := ventu["ventu_quality_decision"](0, -2000, 200000, -800)
+assert(phase_risk[0] == "MONO_COMPATIBILITY_REVIEW",
+       "poor mono fold-down or adverse correlation must be reviewed")
+
+make invalid := ventu["ventu_quality_decision"](-1, -1000, 1000000, 0)
+assert(invalid[0] == "ERR",
+       "out-of-range measurements must fail closed")
+
+emit "VENTU_GENERATION_POLICY:PASS"
