@@ -1,0 +1,27 @@
+import "../studio/reaper_studio_white_cobalt_v1.rpr" as cobalt
+
+assert(cobalt["studio_white_cobalt_contract_valid"](), "white/cobalt palette contract must validate")
+assert(cobalt["REAPER_STUDIO_WHITE_COBALT_SOURCE_COUNT"] == 500, "the full supplied palette set is recorded")
+
+make rank := cobalt["studio_white_cobalt_rank_record"]()
+assert(rank[0][1] == 500, "rank record retains all 500 source palettes")
+assert(rank[1][1][0] == 30, "palette 30 is the highest-ranked single candidate")
+assert(rank[2][1] == 30, "best single-candidate id is stable")
+assert(rank[4][1] == "equal-weight linear-sRGB by semantic color role", "mix uses linear-light sRGB")
+assert(rank[5][1] == "WCAG AA 4.5:1 for normal text", "normal text uses AA contrast floor")
+
+make blended := cobalt["studio_white_cobalt_blended_roles"]()
+assert(blended[0][1][0] > 0.99 and blended[0][1][1] > 0.99 and blended[0][1][2] > 0.99, "canvas blend stays white")
+assert(blended[1][1][0] > 0.055 and blended[1][1][0] < 0.061, "cobalt red channel matches the linear blend")
+assert(blended[1][1][1] > 0.285 and blended[1][1][1] < 0.295, "cobalt green channel matches the linear blend")
+assert(blended[1][1][2] > 0.700 and blended[1][1][2] < 0.720, "cobalt blue channel matches the linear blend")
+assert(blended[2][1][0] < 0.08 and blended[2][1][2] < 0.13, "ink blend remains deep and neutral")
+assert(blended[4][1][2] > 0.88, "secondary accent remains cool blue")
+
+make invalid_samples := cobalt["studio_white_cobalt_blend_rgb"]([[255, 255, 255]])
+assert(invalid_samples[0] == "ERR", "a one-item blend is rejected")
+assert(cobalt["studio_white_cobalt_blend_role"](7)[0] == "ERR", "unknown semantic roles are rejected")
+assert(not cobalt["studio_white_cobalt_source_candidates_valid"]([[30]]), "malformed ranked candidates are rejected")
+assert(not cobalt["studio_white_cobalt_theme_tokens_valid"]([["bad", "#FFF", "short"]]), "truncated tokens are rejected")
+
+emit "REAPER_STUDIO_WHITE_COBALT_V1:PASS"
