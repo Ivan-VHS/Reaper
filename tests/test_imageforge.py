@@ -34,6 +34,14 @@ class ImageRequestTests(unittest.TestCase):
         with self.assertRaisesRegex(ImageForgeError, "num_images"):
             ImageRequest.from_payload({"model": "x", "prompt": "y", "num_images": 9})
 
+    def test_dimension_type_is_checked(self):
+        with self.assertRaisesRegex(ImageForgeError, "width must be an integer"):
+            ImageRequest.from_payload({"model": "x", "prompt": "y", "width": "1024"})
+
+    def test_non_finite_guidance_is_rejected(self):
+        with self.assertRaisesRegex(ImageForgeError, "finite number"):
+            ImageRequest.from_payload({"model": "x", "prompt": "y", "guidance_scale": float("nan")})
+
 
 class ModelDiscoveryTests(unittest.TestCase):
     def test_discovers_manifest_and_default_diffusers_model(self):
@@ -80,6 +88,18 @@ class ModelDiscoveryTests(unittest.TestCase):
             }), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "Invalid Diffusers pipeline"):
                 discover_models(temporary)
+
+    def test_rejects_duplicate_model_ids(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for folder_name in ("first", "second"):
+                folder = root / folder_name
+                folder.mkdir()
+                (folder / "imageforge.json").write_text(json.dumps({
+                    "id": "duplicate-id", "tasks": ["text2img"]
+                }), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Duplicate local model id"):
+                discover_models(root)
 
     def test_rejects_unknown_pipeline_tasks(self):
         with tempfile.TemporaryDirectory() as temporary:
