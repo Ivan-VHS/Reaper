@@ -309,5 +309,175 @@
     "Run old/new differential tests and target builds per product surface.",
     "Switch each application behind a reversible feature flag and exercise rollback.",
     "Retire HTML/CSS/JS only after the full evidence policy is satisfied."
-  ]
+  ],
+  "audit": {
+    "audited_at": "2026-12-25",
+    "method": "GitHub recursive git tree for each repository default branch main",
+    "extension_scope": [
+      ".html",
+      ".htm",
+      ".css",
+      ".js",
+      ".mjs",
+      ".webmanifest"
+    ],
+    "interpretation": "Counts include application sources, styles, generated assets, test utilities, examples, archived files and tooling. They are repository-wide source counts, not a count of product screens or files that all need conversion.",
+    "repositories": [
+      {
+        "repository": "Ivan-VHS/Reaper",
+        "file_counts": {
+          "html": 9,
+          "css": 24,
+          "js": 9,
+          "mjs": 25,
+          "webmanifest": 1,
+          "total": 68
+        },
+        "candidate_entrypoints": [
+          "control-center/index.html",
+          "kontexa/web/index.html",
+          "applications/memento/index.html",
+          "mini-apps/index.html",
+          "site/index.html"
+        ]
+      },
+      {
+        "repository": "Ivan-VHS/DAK",
+        "file_counts": {
+          "html": 34,
+          "css": 50,
+          "js": 46,
+          "mjs": 103,
+          "webmanifest": 4,
+          "total": 237
+        },
+        "candidate_entrypoints": [
+          "desktop/index.html",
+          "ecosystem/mora/index.html",
+          "mora/index.html",
+          "control-center/index.html",
+          "desktop/mora-spatial/index.html",
+          "desktop/affect-studio/index.html",
+          "desktop/newsroom/index.html",
+          "desktop/pomni/index.html",
+          "mini-apps/index.html",
+          "apps/potreby/preview/index.html"
+        ]
+      },
+      {
+        "repository": "Ivan-VHS/Kaskad",
+        "file_counts": {
+          "html": 3,
+          "css": 16,
+          "js": 1,
+          "mjs": 24,
+          "webmanifest": 0,
+          "total": 44
+        },
+        "candidate_entrypoints": [
+          "control-center/index.html",
+          "site/index.html",
+          "mini-apps/index.html"
+        ]
+      },
+      {
+        "repository": "Ivan-VHS/Pytyliki",
+        "file_counts": {
+          "html": 4,
+          "css": 14,
+          "js": 1,
+          "mjs": 13,
+          "webmanifest": 0,
+          "total": 32
+        },
+        "candidate_entrypoints": [
+          "control-center/index.html",
+          "site/index.html",
+          "mini-apps/index.html"
+        ]
+      },
+      {
+        "repository": "Ivan-VHS/OPlague",
+        "file_counts": {
+          "html": 5,
+          "css": 13,
+          "js": 2,
+          "mjs": 10,
+          "webmanifest": 0,
+          "total": 30
+        },
+        "candidate_entrypoints": [
+          "control-center/index.html",
+          "examples/web/public/index.html",
+          "site/index.html",
+          "mini-apps/index.html"
+        ]
+      },
+      {
+        "repository": "Ivan-VHS/VentuSample",
+        "file_counts": {
+          "html": 4,
+          "css": 13,
+          "js": 1,
+          "mjs": 10,
+          "webmanifest": 0,
+          "total": 28
+        },
+        "candidate_entrypoints": [
+          "control-center/index.html",
+          "site/index.html",
+          "mini-apps/index.html"
+        ]
+      },
+      {
+        "repository": "Ivan-VHS/Potreby",
+        "file_counts": {
+          "html": 3,
+          "css": 2,
+          "js": 7,
+          "mjs": 3,
+          "webmanifest": 0,
+          "total": 15
+        },
+        "candidate_entrypoints": [
+          "Potreby_Combo_Arena.html",
+          "product-site/index.html",
+          "ui/2027/index.html"
+        ]
+      },
+      {
+        "repository": "Ivan-VHS/SAM",
+        "file_counts": {
+          "html": 4,
+          "css": 14,
+          "js": 2,
+          "mjs": 10,
+          "webmanifest": 0,
+          "total": 30
+        },
+        "candidate_entrypoints": [
+          "control-center/index.html",
+          "ui/index.html",
+          "site/index.html",
+          "mini-apps/index.html"
+        ]
+      },
+      {
+        "repository": "Ivan-VHS/Kungen",
+        "file_counts": {
+          "html": 3,
+          "css": 14,
+          "js": 1,
+          "mjs": 2,
+          "webmanifest": 0,
+          "total": 20
+        },
+        "candidate_entrypoints": [
+          "control-center/index.html",
+          "product-site/index.html",
+          "mini-apps/index.html"
+        ]
+      }
+    ]
+  }
 }
