@@ -661,11 +661,56 @@
       fail("WebAssembly memory layout table is invalid");
     }
     const layout = Array.from(new Uint32Array(exports.memory.buffer, layoutPointer, layoutCount));
+    let applicationPlan = null;
+    if (typeof exports.reaper_web_app_abi_version === "function") {
+      const appFunctions = [
+        "reaper_web_app_node_count",
+        "reaper_web_app_handler_count",
+        "reaper_web_app_instruction_capacity",
+        "reaper_web_app_instruction_count",
+        "reaper_web_app_plan_build",
+        "reaper_web_app_node_name"
+      ];
+      if (exports.reaper_web_app_abi_version() !== 1 ||
+          appFunctions.some(name => typeof exports[name] !== "function")) {
+        fail("generated Reaper application-plan ABI is incomplete");
+      }
+      const status = exports.reaper_web_app_plan_build();
+      if (status !== 0) fail("generated Reaper application plan failed validation with status " + status);
+      const nodeCount = exports.reaper_web_app_node_count();
+      const handlerCount = exports.reaper_web_app_handler_count();
+      const instructionCapacity = exports.reaper_web_app_instruction_capacity();
+      const instructionCount = exports.reaper_web_app_instruction_count();
+      if (![nodeCount, handlerCount, instructionCapacity, instructionCount].every(
+          value => Number.isSafeInteger(value) && value >= 0) ||
+          nodeCount < 1 || instructionCount > instructionCapacity) {
+        fail("generated Reaper application-plan metrics are invalid");
+      }
+      applicationPlan = Object.freeze({
+        abiVersion: 1,
+        nodeCount,
+        handlerCount,
+        instructionCapacity,
+        instructionCount,
+        handlerName(handlerId) {
+          if (typeof exports.reaper_web_app_handler_name !== "function" ||
+              !Number.isSafeInteger(handlerId) || handlerId <= 0) return null;
+          const name = exports.reaper_web_app_handler_name(handlerId);
+          return typeof name === "string" ? name : null;
+        },
+        nodeName(nodeId) {
+          if (!Number.isSafeInteger(nodeId) || nodeId <= 0) return null;
+          const name = exports.reaper_web_app_node_name(nodeId);
+          return typeof name === "string" ? name : null;
+        }
+      });
+    }
     return Object.freeze({
       exports,
       memory: exports.memory,
       layout: Object.freeze(layout),
       abiVersion: 1,
+      applicationPlan,
       buildPlan(offsets) {
         if (!offsets || typeof exports.reaper_web_wasm_plan_build !== "function") {
           fail("invalid WebAssembly plan offsets");
