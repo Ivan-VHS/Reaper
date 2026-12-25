@@ -80,6 +80,22 @@ That conflicts with the current [DAK federation manifest](https://github.com/Iva
 
 The four commits in `federation/repositories.v1.json` are also different from the eight SHAs recorded by the current `.gitmodules` gitlinks. The manifest pins are historical snapshots relative to upstream `main`: Pytyliki is 4,241 commits ahead of its pin, Reaper 8,268, OPlague 2,568 and VentuSample 2,704. A frozen pin is valid when it is intentional and tested; it must not be silently advanced. The defect is that the manifest, checkout paths and actual gitlinks do not describe one unambiguous source set.
 
+### DAK-owned source snapshots are not exact upstream copies
+
+A second comparison mapped every regular tracked file below each DAK `projects/<id>/` directory to the corresponding relative path in the exact upstream commit declared by `federation/repositories.v1.json`. The comparison confirms that these directories are integration snapshots with local deltas, not drop-in Git submodules:
+
+| Project | Upstream blobs at declared pin | DAK snapshot files | Exact same-path blobs | Different blobs | DAK-only paths | Upstream-only paths |
+|---|---:|---:|---:|---:|---:|---:|
+| Pytyliki | 347 | 332 | 318 | 9 | 5 | 20 |
+| Reaper | 429 | 431 | 410 | 16 | 5 | 3 |
+| OPlague | 288 | 293 | 255 | 31 | 7 | 2 |
+| VentuSample | 283 | 288 | 257 | 25 | 6 | 1 |
+| **Total** | **1,347** | **1,344** | **1,240** | **81** | **23** | **26** |
+
+The DAK-only paths include explicit integration material such as `.dakstory/`, `docs/DAKSTORY.md`, and `scripts/dakstory.py`; Reaper's snapshot also contains DAK hardware-bridge code and tests. Some files shared with upstream have intentional content changes, including host integration docs, workflow files and bridge tests.
+
+This rules out replacing `projects/*` with upstream gitlinks as a safe one-step cleanup. Treat each DAK-owned snapshot as a patch/overlay set until its provenance and patch series are extracted and reviewed. The future federation model must record separately: (1) upstream source repository and immutable commit, (2) local patch/overlay identity and digest, and (3) the exact assembled tree used by DAK builds.
+
 ### Safe resolution decision required
 
 Do not delete either set of submodules or replace the `projects/*` source trees until the build and adapter consumers are mapped. Choose and document one of these models:
