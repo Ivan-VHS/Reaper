@@ -109,6 +109,16 @@ if(REAPER_BUILD_WEB_PACKAGE)
         VERBATIM
     )
     add_dependencies(reaper-web-app reaper-web-package)
+    add_custom_target(reaper-web-studio
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_web_host.py
+                --output-dir ${CMAKE_BINARY_DIR}/web-studio
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/compile_web_app.py
+                ${CMAKE_CURRENT_SOURCE_DIR}/studio/web/reaper_studio.rpr
+                --output-dir ${CMAKE_BINARY_DIR}/web-studio
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+        COMMENT "Generating the Reaper Studio workbench from canonical .rpr source"
+        VERBATIM
+    )
 endif()
 if(REAPER_BUILD_WEB_WASM)
     add_custom_target(reaper-web-wasm
@@ -120,6 +130,16 @@ if(REAPER_BUILD_WEB_WASM)
     )
     if(REAPER_BUILD_WEB_PACKAGE)
         add_dependencies(reaper-web-wasm reaper-web-app)
+    endif()
+    if(REAPER_BUILD_WEB_PACKAGE)
+        add_custom_target(reaper-web-studio-wasm
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/build_web_wasm.py
+                    --output-dir ${CMAKE_BINARY_DIR}/web-studio
+            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+            COMMENT "Building the bounded C17 WebAssembly host for Reaper Studio"
+            VERBATIM
+        )
+        add_dependencies(reaper-web-studio-wasm reaper-web-studio)
     endif()
 endif()
 
