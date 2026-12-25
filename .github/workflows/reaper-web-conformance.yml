@@ -6,6 +6,10 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "dom/web/**"
+      - "stdlib/ecosystem_ui_tokens.rpr"
+      - "tools/ui_tokens_export.rpr"
+      - "tools/render_ui_tokens.py"
+      - "tests/test_ui_token_renderer.py"
       - "include/reaper/web_*.h"
       - "src/web_*.c"
       - "runtime/web/**"
@@ -93,7 +97,7 @@ jobs:
         run: ctest --test-dir build/cmake-web -R "native-web-frontend-event-queue|native-web-render-plan" --output-on-failure
 
       - name: Run Reaper source and generated package tests
-        run: python3 -m unittest tests.test_web_frontend tests.test_web_package -v
+        run: python3 -m unittest tests.test_web_frontend tests.test_web_package tests.test_ui_token_renderer -v
 
       - name: Run strict native render-plan tests
         shell: bash
