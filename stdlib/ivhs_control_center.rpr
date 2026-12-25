@@ -1,0 +1,156 @@
+# Shared IVHS product control-center builder.
+# Reaper owns the semantic view; product APIs remain in their own repositories.
+import "../dom/web/frontend.rpr" as web
+
+export craft build_control_center(product_id, product_name, product_tagline, product_summary, actions) {
+    when kind(product_id) != "text" or size(trim(product_id)) == 0 { yield [false, [], "invalid-product-id"] }
+    when kind(product_name) != "text" or size(trim(product_name)) == 0 { yield [false, [], "invalid-product-name"] }
+    when kind(product_tagline) != "text" or size(trim(product_tagline)) == 0 { yield [false, [], "invalid-product-tagline"] }
+    when kind(product_summary) != "text" or size(trim(product_summary)) == 0 { yield [false, [], "invalid-product-summary"] }
+    when kind(actions) != "list" or size(actions) < 1 or size(actions) > 12 { yield [false, [], "action-count-out-of-range"] }
+
+    make canvas_style := web["style"]([
+        ["layout", "flex"], ["direction", "column"], ["gap", 16],
+        ["padding", 20], ["surface", "canvas"], ["ink", "text.primary"]
+    ])
+    make panel_style := web["style"]([
+        ["layout", "flex"], ["direction", "column"], ["gap", 10],
+        ["padding", 16], ["surface", "panel"], ["ink", "text.primary"], ["corner", 12]
+    ])
+    make header_style := web["style"]([
+        ["layout", "flex"], ["direction", "row"], ["align", "center"],
+        ["justify", "space_between"], ["gap", 12], ["padding", 12],
+        ["surface", "raised"], ["corner", 10]
+    ])
+    make grid_style := web["style"]([
+        ["layout", "grid"], ["grid_columns", 2], ["grid_rows", 2], ["gap", 12]
+    ])
+    make title_style := web["style"]([
+        ["font_scale", 1.6], ["font_weight", 750], ["ink", "text.primary"]
+    ])
+    make section_style := web["style"]([
+        ["font_scale", 1.05], ["font_weight", 700], ["ink", "text.primary"]
+    ])
+    make body_style := web["style"]([
+        ["font_scale", 0.92], ["ink", "text.secondary"]
+    ])
+    make primary_style := web["style"]([
+        ["surface", "action.primary"], ["ink", "text.on_action"],
+        ["corner", 8], ["padding", 10], ["font_weight", 700]
+    ])
+    make secondary_style := web["style"]([
+        ["surface", "action.secondary"], ["ink", "text.primary"],
+        ["corner", 8], ["padding", 10], ["font_weight", 600]
+    ])
+    when not canvas_style[0] or not panel_style[0] or not header_style[0] or not grid_style[0] or not title_style[0] or not section_style[0] or not body_style[0] or not primary_style[0] or not secondary_style[0] {
+        yield [false, [], "shared-style-construction-failed"]
+    }
+
+    vary action_ids := []
+    vary action_cards := []
+    vary focus_order := 1
+    each action in actions {
+        when kind(action) != "list" or size(action) != 4 {
+            yield [false, [], "action-descriptor-shape"]
+        }
+        when kind(action[0]) != "text" or size(trim(action[0])) == 0 or kind(action[1]) != "text" or size(trim(action[1])) == 0 or kind(action[2]) != "text" or size(trim(action[2])) == 0 or kind(action[3]) != "text" or size(trim(action[3])) == 0 {
+            yield [false, [], "action-descriptor-field"]
+        }
+        when not web["valid_handler_symbol"](action[2]) {
+            yield [false, [], "action-handler-symbol"]
+        }
+        when contains(action_ids, action[0]) {
+            yield [false, [], "duplicate-action-id"]
+        }
+        change action_ids := push(action_ids, action[0])
+
+        make action_event := web["event"]("click", action[2])
+        make action_heading := web["node"](
+            "heading", product_id + "-action-heading-" + action[0],
+            [["text", action[1]], ["accessible_name", action[1]]],
+            section_style[1], [], []
+        )
+        make action_copy := web["text_node"](
+            product_id + "-action-copy-" + action[0], action[3], body_style[1]
+        )
+        when not action_event[0] or not action_heading[0] or not action_copy[0] {
+            yield [false, [], "action-node-construction-failed"]
+        }
+        make card_button := web["node"](
+            "button", product_id + "-action-button-" + action[0],
+            [["label", action[1]], ["accessible_name", action[1]], ["disabled", false]],
+            secondary_style[1], [action_event[1]], []
+        )
+        when not card_button[0] { yield [false, [], "action-button-construction-failed"] }
+        make action_card := web["node"](
+            "stack", product_id + "-action-card-" + action[0],
+            [["accessible_name", action[1] + " action card"]],
+            panel_style[1], [], [action_heading[1], action_copy[1], card_button[1]]
+        )
+        when not action_card[0] { yield [false, [], "action-card-construction-failed"] }
+        change action_cards := push(action_cards, action_card[1])
+        change focus_order := focus_order + 1
+    }
+
+    make brand := web["node"](
+        "heading", product_id + "-brand",
+        [["text", product_name], ["accessible_name", product_name + " product control center"]],
+        title_style[1], [], []
+    )
+    make tag := web["text_node"](
+        product_id + "-tagline", product_tagline, body_style[1]
+    )
+    make status := web["text_node"](
+        product_id + "-status", "REAPER VIEW MODEL · PRODUCT HOST ACTIONS REQUIRE ADAPTERS",
+        body_style[1]
+    )
+    make header := web["node"](
+        "row", product_id + "-header",
+        [["accessible_name", product_name + " header"]],
+        header_style[1], [], [brand[1], tag[1]]
+    )
+    make summary_heading := web["node"](
+        "heading", product_id + "-summary-heading",
+        [["text", "Workspace overview"], ["accessible_name", "Workspace overview"]],
+        section_style[1], [], []
+    )
+    make summary_copy := web["text_node"](
+        product_id + "-summary-copy", product_summary, body_style[1]
+    )
+    make summary_panel := web["node"](
+        "stack", product_id + "-summary-panel",
+        [["accessible_name", product_name + " overview"]],
+        panel_style[1], [], [summary_heading[1], summary_copy[1]]
+    )
+    make action_heading := web["node"](
+        "heading", product_id + "-actions-heading",
+        [["text", "Product workspace"], ["accessible_name", "Product workspace actions"]],
+        section_style[1], [], []
+    )
+    make action_grid := web["node"](
+        "grid", product_id + "-action-grid",
+        [["accessible_name", product_name + " action catalogue"]],
+        grid_style[1], [], action_cards
+    )
+    make home := web["node"](
+        "screen", product_id + "-home",
+        [["role", "main"], ["accessible_name", product_name + " control center"]],
+        canvas_style[1], [], [header[1], summary_panel[1], action_heading[1], action_grid[1], status[1]]
+    )
+    when not brand[0] or not tag[0] or not status[0] or not header[0] or not summary_heading[0] or not summary_copy[0] or not summary_panel[0] or not action_heading[0] or not action_grid[0] or not home[0] {
+        yield [false, [], "control-center-composition-failed"]
+    }
+
+    make route := web["route"]("/", product_id + "-home")
+    when not route[0] { yield [false, [], "control-center-route-failed"] }
+    make app := web["application"](
+        product_id,
+        home[1],
+        canvas_style[1][1],
+        [],
+        [],
+        [route[1]]
+    )
+    when not app[0] { yield [false, [], app[2]] }
+    yield web["render_plan"](app[1])
+}
