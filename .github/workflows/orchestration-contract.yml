@@ -3,9 +3,22 @@ name: Orchestration Contract
 on:
   pull_request:
     branches: [main]
+    paths:
+      - ".github/scripts/validate_orchestration_contract.py"
+      - ".github/orchestration-contract.v1.json"
+      - ".github/auto-merge-omega-policy.v1.json"
+      - ".github/auto-merge-omega.sh"
+      - ".github/workflows/**"
   push:
     branches: [main]
+    paths:
+      - ".github/scripts/validate_orchestration_contract.py"
+      - ".github/orchestration-contract.v1.json"
+      - ".github/auto-merge-omega-policy.v1.json"
+      - ".github/auto-merge-omega.sh"
+      - ".github/workflows/**"
   workflow_dispatch:
+
 
 permissions:
   contents: read
