@@ -1,46 +1,49 @@
+import "../stdlib/ecosystem_ui_tokens.rpr" as tokens
+
 # Reaper-authored visual-token regression and boundary fixtures.
 
-assert(ivhs_ui_token_contract_valid(), "visual token contract is not valid")
-assert(ivhs_ui_palette_valid(), "the canonical color catalogue is invalid")
-assert(size(ivhs_ui_palette_catalog()) == 66, "the 66-swatch catalog has drifted")
+assert(tokens["ivhs_ui_token_contract_valid"](), "visual token contract is not valid")
+assert(tokens["ivhs_ui_palette_valid"](), "the canonical color catalogue is invalid")
+assert(size(tokens["ivhs_ui_palette_catalog"]()) == 66, "the 66-swatch catalog has drifted")
 
-make dark := ivhs_ui_semantic_tokens("dark")
-make light := ivhs_ui_semantic_tokens("light")
+make dark := tokens["ivhs_ui_semantic_tokens"]("dark")
+make light := tokens["ivhs_ui_semantic_tokens"]("light")
 assert(dark[0] == "OK" and light[0] == "OK", "dark/light profiles were not produced")
 assert(dark[1][0][1] == "#0B0D0C", "dark page token changed")
 assert(dark[1][8][1] == "#FFC928", "dark action token changed")
 assert(dark[1][18][1] == "#FFE600", "brand yellow token changed")
 assert(light[1][0][1] == "#F8F7F2", "light page token changed")
 assert(light[1][4][1] == "#0B0D0C", "light text token changed")
-assert(ivhs_ui_theme_valid("dark") and ivhs_ui_theme_valid("light"), "theme validation failed")
-assert(not ivhs_ui_theme_valid("system"), "unknown theme was accepted")
+assert(tokens["ivhs_ui_theme_valid"]("dark") and tokens["ivhs_ui_theme_valid"]("light"), "theme validation failed")
+assert(not tokens["ivhs_ui_theme_valid"]("system"), "unknown theme was accepted")
 
-make duplicate_tokens := ivhs_ui_color_rows_valid(
+make duplicate_tokens := tokens["ivhs_ui_color_rows_valid"](
     [["text", "#FFFFFF"], ["text", "#000000"]], 8)
 assert(not duplicate_tokens, "duplicate semantic token names were accepted")
-make malformed_color := ivhs_ui_color_rows_valid([["text", "#FFF"]], 8)
+make malformed_color := tokens["ivhs_ui_color_rows_valid"]([["text", "#FFF"]], 8)
 assert(not malformed_color, "a malformed color length was accepted")
 
-make roles := ivhs_ui_typography_roles()
+make roles := tokens["ivhs_ui_typography_roles"]()
 assert(size(roles) == 8, "typography role catalog has drifted")
 assert(roles[0][0] == "ui" and roles[5][0] == "code", "typography role order changed")
 
-make metrics := ivhs_ui_metrics()
+make metrics := tokens["ivhs_ui_metrics"]()
 assert(metrics[0][1] == 4 and metrics[6][1] == 44, "spacing or target metrics changed")
 assert(metrics[10][1] == 80, "eco motion ceiling changed")
 
-make reduce := ivhs_ui_motion_resolve(260, true, false)
+make reduce := tokens["ivhs_ui_motion_resolve"](260, true, false)
 assert(reduce[0] == "OK" and reduce[1][1] == 0, "reduced motion must disable nonessential animation")
-make eco := ivhs_ui_motion_resolve(260, false, true)
+make eco := tokens["ivhs_ui_motion_resolve"](260, false, true)
 assert(eco[0] == "OK" and eco[1][1] == 80, "eco motion limit failed")
-make plain := ivhs_ui_motion_resolve(120, false, false)
+make plain := tokens["ivhs_ui_motion_resolve"](120, false, false)
 assert(plain[0] == "OK" and plain[1][1] == 120, "normal motion duration changed")
-assert(ivhs_ui_motion_resolve(12.5, false, false)[0] == "ERR", "fractional motion duration was accepted")
-assert(ivhs_ui_motion_resolve(6000, false, false)[0] == "ERR", "unbounded motion duration was accepted")
+assert(tokens["ivhs_ui_motion_resolve"](12.5, false, false)[0] == "ERR", "fractional motion duration was accepted")
+assert(tokens["ivhs_ui_motion_resolve"](6000, false, false)[0] == "ERR", "unbounded motion duration was accepted")
 
-make visual := ivhs_ui_visual_policy()
+make visual := tokens["ivhs_ui_visual_policy"]()
 assert(visual[0][1] == false and visual[1][1] == false, "neon effects must remain disabled")
 assert(visual[3][1] == true and visual[4][1] == true, "useful depth and control boundaries must be retained")
 assert(visual[5][1] == true and visual[6][1] == true, "focus and reduced-motion policies must be retained")
 
+export make conformance_passed := true
 emit "IVHS_ECOSYSTEM_UI_TOKENS_V1_OK"
