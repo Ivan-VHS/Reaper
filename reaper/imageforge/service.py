@@ -235,12 +235,14 @@ def serve(
         def log_message(self, _format: str, *args: Any) -> None:
             return
 
-    server = _LoopbackHTTPServer((host, port), Handler)
+    server: _LoopbackHTTPServer | None = None
     try:
+        server = _LoopbackHTTPServer((host, port), Handler)
         print(f"Reaper ImageForge listening at http://{host}:{server.server_port}")
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
-        server.server_close()
+        if server is not None:
+            server.server_close()
         service.close(wait=True)
