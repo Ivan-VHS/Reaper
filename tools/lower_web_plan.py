@@ -490,15 +490,18 @@ def _normalise_plan(plan: Any) -> tuple[list[dict[str, Any]], dict[str, Any]]:
             if len(text_values) != 1 or not isinstance(text_values[0], str):
                 raise LoweringError("text role requires exactly one text property")
             node["text"] = text_values[0]
+            node["has_text"] = True
             node["properties"] = [(name, value) for name, value in node["properties"] if name != "text"]
         elif node["role"] == "heading":
             text_values = [value for name, value in node["properties"] if name == "text"]
             if len(text_values) > 1:
                 raise LoweringError("heading role has duplicate text values")
             node["text"] = text_values[0] if text_values else ""
+            node["has_text"] = bool(text_values)
             node["properties"] = [(name, value) for name, value in node["properties"] if name != "text"]
         else:
             node["text"] = ""
+            node["has_text"] = False
 
     node_names = [node["id"] for node in ordered_nodes]
     node_ids = _stable_ids(node_names, "node")
@@ -572,12 +575,13 @@ def lower_plan(plan: Any) -> str:
             )
 
         text = node["text"]
+        has_text = node["has_text"]
         text_initializer = (
-            "{NULL, 0u}"
-            if text == ""
-            else "{" + _c_string(text) + ", " + str(len(text.encode("utf-8"))) + "u}"
+            "{" + _c_string(text) + ", " + str(len(text.encode("utf-8"))) + "u}"
+            if has_text
+            else "{NULL, 0u}"
         )
-        if text != "":
+        if has_text:
             text_count += 1
         parent = node["parent_numeric_id"]
         node_initializers.append(
