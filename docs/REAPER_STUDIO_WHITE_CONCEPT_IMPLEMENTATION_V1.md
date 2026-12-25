@@ -13,7 +13,7 @@ The existing 16:9 launch geometry remains in force. Layout dimensions are logica
 
 ## Implemented workbench
 
-- Application header: Reaper Studio 2027 identity, RPR label, Duck product mark and command navigation for Code, Check, Run, Debug and the existing embedded-build workflow.
+- Application header: Reaper Studio 2027 identity, RPR label, Duck product label and command navigation for Code, Check, Run, Debug and the existing embedded-build workflow.
 - Command deck: New, Open, Folder, Save, UI Builder, Plugins, Embedded build, Check, Debug and Breakpoint actions wired to existing application methods. The main Run action uses the existing focusable, keyboard-operable HardwareButton material control.
 - Activity rail: Files, Search, Plugins, Build and Settings route to existing actions.
 - Project explorer: Existing bounded project-tree traversal, folder selection and source-file opening remain intact. Empty state tells the user to open a project instead of inventing a sample tree.
