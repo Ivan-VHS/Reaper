@@ -1,0 +1,1438 @@
+{
+  "schema": "reaper.offline-content-source-catalog.v1",
+  "version": 1,
+  "provenance": {
+    "kind": "user_supplied_document",
+    "title": "ЭНЦИКЛОПЕДИЯ АВТАРКИИ: ПОЛНЫЙ СПРАВОЧНИК ОФФЛАЙН-ИНСТРУМЕНТОВ ДЛЯ СОЗДАНИЯ КОНТЕНТА",
+    "note": "Profiles are decomposed from the supplied offline-tool encyclopedia. They define target capabilities; they do not assert implementation parity or product entitlement."
+  },
+  "domains": [
+    {
+      "id": "publish",
+      "title": "Text, typography and publishing"
+    },
+    {
+      "id": "visual",
+      "title": "Raster, vector, 3D and CAD"
+    },
+    {
+      "id": "audio",
+      "title": "Audio production and sound design"
+    },
+    {
+      "id": "motion",
+      "title": "Video, animation and compositing"
+    },
+    {
+      "id": "foundry",
+      "title": "Code, local infrastructure, knowledge and utilities"
+    }
+  ],
+  "tools": [
+    {
+      "id": "fontforge",
+      "name": "FontForge",
+      "domain": "publish",
+      "purpose": "Professional open-source font editor.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Create fonts from scratch",
+          "description": "Create fonts from scratch"
+        },
+        {
+          "id": "cap-02",
+          "name": "Edit OTF, TTF and SVG font outlines",
+          "description": "Edit OTF, TTF and SVG font outlines"
+        },
+        {
+          "id": "cap-03",
+          "name": "Configure kerning",
+          "description": "Configure kerning"
+        },
+        {
+          "id": "cap-04",
+          "name": "Configure ligatures",
+          "description": "Configure ligatures"
+        },
+        {
+          "id": "cap-05",
+          "name": "Configure hinting",
+          "description": "Configure hinting"
+        },
+        {
+          "id": "cap-06",
+          "name": "Automate font workflows with Python scripts",
+          "description": "Automate font workflows with Python scripts"
+        }
+      ]
+    },
+    {
+      "id": "birdfont",
+      "name": "BirdFont",
+      "domain": "publish",
+      "purpose": "Visual font editor for drawn glyphs.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Edit Bézier glyph outlines",
+          "description": "Edit Bézier glyph outlines"
+        },
+        {
+          "id": "cap-02",
+          "name": "Trace raster images into glyph contours",
+          "description": "Trace raster images into glyph contours"
+        },
+        {
+          "id": "cap-03",
+          "name": "Organize glyph work with layers",
+          "description": "Organize glyph work with layers"
+        }
+      ]
+    },
+    {
+      "id": "glyphr-studio",
+      "name": "Glyphr Studio (Desktop Version)",
+      "domain": "publish",
+      "purpose": "Locally runnable web-based font editor.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Create icon fonts",
+          "description": "Create icon fonts"
+        },
+        {
+          "id": "cap-02",
+          "name": "Create simple font families",
+          "description": "Create simple font families"
+        },
+        {
+          "id": "cap-03",
+          "name": "Run as a downloaded local application without",
+          "description": "Run as a downloaded local application without a hosted service"
+        }
+      ]
+    },
+    {
+      "id": "opentypejs",
+      "name": "Typeface.js / Opentype.js",
+      "domain": "publish",
+      "purpose": "Local libraries for programmable text rendering.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Render text into Canvas",
+          "description": "Render text into Canvas"
+        },
+        {
+          "id": "cap-02",
+          "name": "Render text into SVG",
+          "description": "Render text into SVG"
+        },
+        {
+          "id": "cap-03",
+          "name": "Embed font data in an application for",
+          "description": "Embed font data in an application for local rendering"
+        }
+      ]
+    },
+    {
+      "id": "libreoffice-writer",
+      "name": "LibreOffice Writer",
+      "domain": "publish",
+      "purpose": "Offline word processor and document authoring tool.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Create and format long documents",
+          "description": "Create and format long documents"
+        },
+        {
+          "id": "cap-02",
+          "name": "Generate tables of contents",
+          "description": "Generate tables of contents"
+        },
+        {
+          "id": "cap-03",
+          "name": "Manage footnotes and document styles",
+          "description": "Manage footnotes and document styles"
+        },
+        {
+          "id": "cap-04",
+          "name": "Export PDF, DOCX and ODT",
+          "description": "Export PDF, DOCX and ODT"
+        }
+      ]
+    },
+    {
+      "id": "scribus",
+      "name": "Scribus",
+      "domain": "publish",
+      "purpose": "Desktop publishing and print-layout system.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Lay out magazines",
+          "description": "Lay out magazines"
+        },
+        {
+          "id": "cap-02",
+          "name": "Lay out books and brochures",
+          "description": "Lay out books and brochures"
+        },
+        {
+          "id": "cap-03",
+          "name": "Place and align page elements precisely",
+          "description": "Place and align page elements precisely"
+        },
+        {
+          "id": "cap-04",
+          "name": "Manage CMYK colors",
+          "description": "Manage CMYK colors"
+        },
+        {
+          "id": "cap-05",
+          "name": "Manage bleed and print-ready page boundaries",
+          "description": "Manage bleed and print-ready page boundaries"
+        }
+      ]
+    },
+    {
+      "id": "latex",
+      "name": "LaTeX (TeX Live / MiKTeX)",
+      "domain": "publish",
+      "purpose": "Scientific and technical typesetting system.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Typeset mathematical notation",
+          "description": "Typeset mathematical notation"
+        },
+        {
+          "id": "cap-02",
+          "name": "Automatically number structural elements",
+          "description": "Automatically number structural elements"
+        },
+        {
+          "id": "cap-03",
+          "name": "Manage bibliographies",
+          "description": "Manage bibliographies"
+        },
+        {
+          "id": "cap-04",
+          "name": "Compile structured technical documents",
+          "description": "Compile structured technical documents"
+        }
+      ]
+    },
+    {
+      "id": "obsidian",
+      "name": "Obsidian",
+      "domain": "publish",
+      "purpose": "Local Markdown knowledge base.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Create and edit Markdown notes",
+          "description": "Create and edit Markdown notes"
+        },
+        {
+          "id": "cap-02",
+          "name": "Navigate a graph of linked notes",
+          "description": "Navigate a graph of linked notes"
+        },
+        {
+          "id": "cap-03",
+          "name": "Extend workflows with locally installed plugins",
+          "description": "Extend workflows with locally installed plugins"
+        },
+        {
+          "id": "cap-04",
+          "name": "Store the knowledge base as local files",
+          "description": "Store the knowledge base as local files"
+        }
+      ]
+    },
+    {
+      "id": "vim-emacs",
+      "name": "Vim / Emacs",
+      "domain": "publish",
+      "purpose": "Highly customizable terminal text editors.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Edit text in a terminal environment",
+          "description": "Edit text in a terminal environment"
+        },
+        {
+          "id": "cap-02",
+          "name": "Customize editing workflows extensively",
+          "description": "Customize editing workflows extensively"
+        },
+        {
+          "id": "cap-03",
+          "name": "Script editor behavior",
+          "description": "Script editor behavior"
+        },
+        {
+          "id": "cap-04",
+          "name": "Handle large text files",
+          "description": "Handle large text files"
+        }
+      ]
+    },
+    {
+      "id": "gimp",
+      "name": "GIMP (GNU Image Manipulation Program)",
+      "domain": "visual",
+      "purpose": "Raster image editor and photo manipulation tool.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Edit non-destructive layer stacks",
+          "description": "Edit non-destructive layer stacks"
+        },
+        {
+          "id": "cap-02",
+          "name": "Use masks and filters",
+          "description": "Use masks and filters"
+        },
+        {
+          "id": "cap-03",
+          "name": "Retouch photos",
+          "description": "Retouch photos"
+        },
+        {
+          "id": "cap-04",
+          "name": "Perform color correction",
+          "description": "Perform color correction"
+        },
+        {
+          "id": "cap-05",
+          "name": "Automate editing with Python-Fu scripts",
+          "description": "Automate editing with Python-Fu scripts"
+        }
+      ]
+    },
+    {
+      "id": "krita",
+      "name": "Krita",
+      "domain": "visual",
+      "purpose": "Digital painting and concept-art application.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Paint with an extensive brush library",
+          "description": "Paint with an extensive brush library"
+        },
+        {
+          "id": "cap-02",
+          "name": "Stabilize freehand strokes",
+          "description": "Stabilize freehand strokes"
+        },
+        {
+          "id": "cap-03",
+          "name": "Edit HDR imagery",
+          "description": "Edit HDR imagery"
+        },
+        {
+          "id": "cap-04",
+          "name": "Create frame-by-frame raster animation",
+          "description": "Create frame-by-frame raster animation"
+        }
+      ]
+    },
+    {
+      "id": "darktable",
+      "name": "Darktable",
+      "domain": "visual",
+      "purpose": "Non-destructive RAW photography workflow.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Process RAW photographs non-destructively",
+          "description": "Process RAW photographs non-destructively"
+        },
+        {
+          "id": "cap-02",
+          "name": "Manage color accurately",
+          "description": "Manage color accurately"
+        },
+        {
+          "id": "cap-03",
+          "name": "Batch-process photo libraries",
+          "description": "Batch-process photo libraries"
+        },
+        {
+          "id": "cap-04",
+          "name": "Organize local photo collections",
+          "description": "Organize local photo collections"
+        }
+      ]
+    },
+    {
+      "id": "rawtherapee",
+      "name": "RawTherapee",
+      "domain": "visual",
+      "purpose": "Advanced RAW image development tool.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Control demosaicing",
+          "description": "Control demosaicing"
+        },
+        {
+          "id": "cap-02",
+          "name": "Reduce image noise",
+          "description": "Reduce image noise"
+        },
+        {
+          "id": "cap-03",
+          "name": "Tune image detail and sharpening",
+          "description": "Tune image detail and sharpening"
+        },
+        {
+          "id": "cap-04",
+          "name": "Process RAW files with repeatable settings",
+          "description": "Process RAW files with repeatable settings"
+        }
+      ]
+    },
+    {
+      "id": "inkscape",
+      "name": "Inkscape",
+      "domain": "visual",
+      "purpose": "Vector illustration and SVG editor.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Edit SVG documents",
+          "description": "Edit SVG documents"
+        },
+        {
+          "id": "cap-02",
+          "name": "Draw and edit Bézier paths",
+          "description": "Draw and edit Bézier paths"
+        },
+        {
+          "id": "cap-03",
+          "name": "Clone and transform objects",
+          "description": "Clone and transform objects"
+        },
+        {
+          "id": "cap-04",
+          "name": "Edit text in vector compositions",
+          "description": "Edit text in vector compositions"
+        },
+        {
+          "id": "cap-05",
+          "name": "Export PNG and PDF",
+          "description": "Export PNG and PDF"
+        }
+      ]
+    },
+    {
+      "id": "graphviz",
+      "name": "Graphviz",
+      "domain": "visual",
+      "purpose": "Text-driven graph and diagram layout engine.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Describe graph structure using DOT",
+          "description": "Describe graph structure using DOT"
+        },
+        {
+          "id": "cap-02",
+          "name": "Automatically lay out directed and undirected graphs",
+          "description": "Automatically lay out directed and undirected graphs"
+        },
+        {
+          "id": "cap-03",
+          "name": "Generate architecture and dependency diagrams",
+          "description": "Generate architecture and dependency diagrams"
+        }
+      ]
+    },
+    {
+      "id": "dia",
+      "name": "Dia",
+      "domain": "visual",
+      "purpose": "Diagram editor for engineering and technical schematics.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Create UML diagrams",
+          "description": "Create UML diagrams"
+        },
+        {
+          "id": "cap-02",
+          "name": "Create network diagrams",
+          "description": "Create network diagrams"
+        },
+        {
+          "id": "cap-03",
+          "name": "Create electrical schematics",
+          "description": "Create electrical schematics"
+        },
+        {
+          "id": "cap-04",
+          "name": "Compose diagrams from reusable shape libraries",
+          "description": "Compose diagrams from reusable shape libraries"
+        }
+      ]
+    },
+    {
+      "id": "blender-3d",
+      "name": "Blender — 3D",
+      "domain": "visual",
+      "purpose": "Universal 3D production environment.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Model 3D objects",
+          "description": "Model 3D objects"
+        },
+        {
+          "id": "cap-02",
+          "name": "Sculpt meshes",
+          "description": "Sculpt meshes"
+        },
+        {
+          "id": "cap-03",
+          "name": "Rig characters and objects",
+          "description": "Rig characters and objects"
+        },
+        {
+          "id": "cap-04",
+          "name": "Animate scenes",
+          "description": "Animate scenes"
+        },
+        {
+          "id": "cap-05",
+          "name": "Simulate physical systems",
+          "description": "Simulate physical systems"
+        },
+        {
+          "id": "cap-06",
+          "name": "Render with Cycles or Eevee",
+          "description": "Render with Cycles or Eevee"
+        },
+        {
+          "id": "cap-07",
+          "name": "Edit video and composite visual layers",
+          "description": "Edit video and composite visual layers"
+        }
+      ]
+    },
+    {
+      "id": "freecad",
+      "name": "FreeCAD",
+      "domain": "visual",
+      "purpose": "Parametric 3D CAD application.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Create parametric parts",
+          "description": "Create parametric parts"
+        },
+        {
+          "id": "cap-02",
+          "name": "Model mechanisms and architectural elements",
+          "description": "Model mechanisms and architectural elements"
+        },
+        {
+          "id": "cap-03",
+          "name": "Constrain geometry with precise dimensions",
+          "description": "Constrain geometry with precise dimensions"
+        },
+        {
+          "id": "cap-04",
+          "name": "Generate technical drawings",
+          "description": "Generate technical drawings"
+        }
+      ]
+    },
+    {
+      "id": "openscad",
+      "name": "OpenSCAD",
+      "domain": "visual",
+      "purpose": "Code-driven parametric CAD system.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Describe 3D geometry as source code",
+          "description": "Describe 3D geometry as source code"
+        },
+        {
+          "id": "cap-02",
+          "name": "Build parameterized models",
+          "description": "Build parameterized models"
+        },
+        {
+          "id": "cap-03",
+          "name": "Derive dimensions from formulas and variables",
+          "description": "Derive dimensions from formulas and variables"
+        }
+      ]
+    },
+    {
+      "id": "audacity-editor",
+      "name": "Audacity",
+      "domain": "audio",
+      "purpose": "Offline audio recording and waveform editor.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Record audio",
+          "description": "Record audio"
+        },
+        {
+          "id": "cap-02",
+          "name": "Trim, cut and edit audio files",
+          "description": "Trim, cut and edit audio files"
+        },
+        {
+          "id": "cap-03",
+          "name": "Remove noise",
+          "description": "Remove noise"
+        },
+        {
+          "id": "cap-04",
+          "name": "Apply audio effects",
+          "description": "Apply audio effects"
+        },
+        {
+          "id": "cap-05",
+          "name": "Convert between audio formats",
+          "description": "Convert between audio formats"
+        }
+      ]
+    },
+    {
+      "id": "ardour",
+      "name": "Ardour",
+      "domain": "audio",
+      "purpose": "Professional multitrack digital audio workstation.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Record multitrack sessions",
+          "description": "Record multitrack sessions"
+        },
+        {
+          "id": "cap-02",
+          "name": "Mix multitrack projects",
+          "description": "Mix multitrack projects"
+        },
+        {
+          "id": "cap-03",
+          "name": "Perform mastering workflows",
+          "description": "Perform mastering workflows"
+        },
+        {
+          "id": "cap-04",
+          "name": "Host VST and LV2 plugins",
+          "description": "Host VST and LV2 plugins"
+        },
+        {
+          "id": "cap-05",
+          "name": "Record and edit MIDI",
+          "description": "Record and edit MIDI"
+        }
+      ]
+    },
+    {
+      "id": "lmms",
+      "name": "LMMS (Linux MultiMedia Studio)",
+      "domain": "audio",
+      "purpose": "Electronic music production environment.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Arrange music in a sequencer",
+          "description": "Arrange music in a sequencer"
+        },
+        {
+          "id": "cap-02",
+          "name": "Use built-in synthesizers",
+          "description": "Use built-in synthesizers"
+        },
+        {
+          "id": "cap-03",
+          "name": "Trigger and edit samples",
+          "description": "Trigger and edit samples"
+        },
+        {
+          "id": "cap-04",
+          "name": "Sequence notes in a piano roll",
+          "description": "Sequence notes in a piano roll"
+        }
+      ]
+    },
+    {
+      "id": "musescore",
+      "name": "MuseScore",
+      "domain": "audio",
+      "purpose": "Music notation and score editor.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Create and edit musical scores",
+          "description": "Create and edit musical scores"
+        },
+        {
+          "id": "cap-02",
+          "name": "Play back notation",
+          "description": "Play back notation"
+        },
+        {
+          "id": "cap-03",
+          "name": "Export PDF scores",
+          "description": "Export PDF scores"
+        },
+        {
+          "id": "cap-04",
+          "name": "Export MusicXML",
+          "description": "Export MusicXML"
+        }
+      ]
+    },
+    {
+      "id": "pure-data",
+      "name": "Pure Data (Pd)",
+      "domain": "audio",
+      "purpose": "Visual dataflow environment for audio programming.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Build custom synthesizers",
+          "description": "Build custom synthesizers"
+        },
+        {
+          "id": "cap-02",
+          "name": "Build audio effects",
+          "description": "Build audio effects"
+        },
+        {
+          "id": "cap-03",
+          "name": "Create interactive audio installations",
+          "description": "Create interactive audio installations"
+        },
+        {
+          "id": "cap-04",
+          "name": "Connect signal-processing objects visually",
+          "description": "Connect signal-processing objects visually"
+        }
+      ]
+    },
+    {
+      "id": "supercollider",
+      "name": "SuperCollider",
+      "domain": "audio",
+      "purpose": "Real-time audio synthesis language and DSP environment.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Synthesize sound in real time",
+          "description": "Synthesize sound in real time"
+        },
+        {
+          "id": "cap-02",
+          "name": "Generate algorithmic compositions",
+          "description": "Generate algorithmic compositions"
+        },
+        {
+          "id": "cap-03",
+          "name": "Implement complex digital signal processing",
+          "description": "Implement complex digital signal processing"
+        }
+      ]
+    },
+    {
+      "id": "audacity-plugin-stack",
+      "name": "Audacity + LADSPA/LV2 Plugins",
+      "domain": "audio",
+      "purpose": "Audio effects stack extending Audacity.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Apply compression",
+          "description": "Apply compression"
+        },
+        {
+          "id": "cap-02",
+          "name": "Shape frequency response with equalizers",
+          "description": "Shape frequency response with equalizers"
+        },
+        {
+          "id": "cap-03",
+          "name": "Apply reverberation",
+          "description": "Apply reverberation"
+        },
+        {
+          "id": "cap-04",
+          "name": "Apply saturation and distortion effects",
+          "description": "Apply saturation and distortion effects"
+        }
+      ]
+    },
+    {
+      "id": "davinci-resolve",
+      "name": "DaVinci Resolve (Free Version)",
+      "domain": "motion",
+      "purpose": "Video editing, grading and visual-effects suite.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Edit single-camera video",
+          "description": "Edit single-camera video"
+        },
+        {
+          "id": "cap-02",
+          "name": "Edit multicamera video",
+          "description": "Edit multicamera video"
+        },
+        {
+          "id": "cap-03",
+          "name": "Perform color grading",
+          "description": "Perform color grading"
+        },
+        {
+          "id": "cap-04",
+          "name": "Composite visual effects with Fusion",
+          "description": "Composite visual effects with Fusion"
+        },
+        {
+          "id": "cap-05",
+          "name": "Process audio with Fairlight",
+          "description": "Process audio with Fairlight"
+        }
+      ]
+    },
+    {
+      "id": "kdenlive",
+      "name": "Kdenlive",
+      "domain": "motion",
+      "purpose": "Non-linear multitrack video editor.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Edit multiple video tracks",
+          "description": "Edit multiple video tracks"
+        },
+        {
+          "id": "cap-02",
+          "name": "Apply effects",
+          "description": "Apply effects"
+        },
+        {
+          "id": "cap-03",
+          "name": "Use transitions",
+          "description": "Use transitions"
+        },
+        {
+          "id": "cap-04",
+          "name": "Generate and edit proxy media",
+          "description": "Generate and edit proxy media"
+        }
+      ]
+    },
+    {
+      "id": "shotcut",
+      "name": "Shotcut",
+      "domain": "motion",
+      "purpose": "Cross-platform video editor with broad format support.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Edit a broad range of media formats",
+          "description": "Edit a broad range of media formats"
+        },
+        {
+          "id": "cap-02",
+          "name": "Preserve source media when transcoding is unnecessary",
+          "description": "Preserve source media when transcoding is unnecessary"
+        },
+        {
+          "id": "cap-03",
+          "name": "Apply color correction",
+          "description": "Apply color correction"
+        }
+      ]
+    },
+    {
+      "id": "olive",
+      "name": "Olive Video Editor",
+      "domain": "motion",
+      "purpose": "Node-based video-editing and compositing environment.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Build node-based compositions",
+          "description": "Build node-based compositions"
+        },
+        {
+          "id": "cap-02",
+          "name": "Connect editing and compositing operations",
+          "description": "Connect editing and compositing operations"
+        },
+        {
+          "id": "cap-03",
+          "name": "Preview compositions with responsive playback",
+          "description": "Preview compositions with responsive playback"
+        }
+      ]
+    },
+    {
+      "id": "blender-grease-pencil",
+      "name": "Blender — Grease Pencil / Motion",
+      "domain": "motion",
+      "purpose": "2D animation and motion-design workflow inside Blender.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Draw 2D animation in 3D space",
+          "description": "Draw 2D animation in 3D space"
+        },
+        {
+          "id": "cap-02",
+          "name": "Animate Grease Pencil strokes",
+          "description": "Animate Grease Pencil strokes"
+        },
+        {
+          "id": "cap-03",
+          "name": "Build motion-design sequences with 2D/3D interaction",
+          "description": "Build motion-design sequences with 2D/3D interaction"
+        }
+      ]
+    },
+    {
+      "id": "synfig",
+      "name": "Synfig Studio",
+      "domain": "motion",
+      "purpose": "2D vector animation system.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Animate vector shapes",
+          "description": "Animate vector shapes"
+        },
+        {
+          "id": "cap-02",
+          "name": "Create skeletal animation",
+          "description": "Create skeletal animation"
+        },
+        {
+          "id": "cap-03",
+          "name": "Morph shapes between states",
+          "description": "Morph shapes between states"
+        },
+        {
+          "id": "cap-04",
+          "name": "Apply warp and deformation effects",
+          "description": "Apply warp and deformation effects"
+        }
+      ]
+    },
+    {
+      "id": "opentoonz",
+      "name": "OpenToonz",
+      "domain": "motion",
+      "purpose": "2D animation and traditional drawing pipeline.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Create frame-by-frame animation",
+          "description": "Create frame-by-frame animation"
+        },
+        {
+          "id": "cap-02",
+          "name": "Import and scan drawings",
+          "description": "Import and scan drawings"
+        },
+        {
+          "id": "cap-03",
+          "name": "Colorize animation frames",
+          "description": "Colorize animation frames"
+        },
+        {
+          "id": "cap-04",
+          "name": "Manage traditional animation cels and scenes",
+          "description": "Manage traditional animation cels and scenes"
+        }
+      ]
+    },
+    {
+      "id": "natron",
+      "name": "Natron",
+      "domain": "motion",
+      "purpose": "Node-based compositing and visual-effects tool.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Key foregrounds from backgrounds",
+          "description": "Key foregrounds from backgrounds"
+        },
+        {
+          "id": "cap-02",
+          "name": "Track motion",
+          "description": "Track motion"
+        },
+        {
+          "id": "cap-03",
+          "name": "Perform rotoscoping",
+          "description": "Perform rotoscoping"
+        },
+        {
+          "id": "cap-04",
+          "name": "Apply color correction",
+          "description": "Apply color correction"
+        },
+        {
+          "id": "cap-05",
+          "name": "Composite 3D renders into video",
+          "description": "Composite 3D renders into video"
+        }
+      ]
+    },
+    {
+      "id": "vscode",
+      "name": "VS Code (Portable Version)",
+      "domain": "foundry",
+      "purpose": "Portable code editor and development environment.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Edit source code",
+          "description": "Edit source code"
+        },
+        {
+          "id": "cap-02",
+          "name": "Install and use pre-downloaded extensions offline",
+          "description": "Install and use pre-downloaded extensions offline"
+        },
+        {
+          "id": "cap-03",
+          "name": "Debug programs",
+          "description": "Debug programs"
+        },
+        {
+          "id": "cap-04",
+          "name": "Integrate Git workflows",
+          "description": "Integrate Git workflows"
+        }
+      ]
+    },
+    {
+      "id": "jetbrains",
+      "name": "JetBrains IDEs (IntelliJ IDEA, PyCharm, CLion)",
+      "domain": "foundry",
+      "purpose": "Professional integrated development environments listed in the source catalog.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Navigate and refactor large codebases",
+          "description": "Navigate and refactor large codebases"
+        },
+        {
+          "id": "cap-02",
+          "name": "Perform language-aware code analysis",
+          "description": "Perform language-aware code analysis"
+        },
+        {
+          "id": "cap-03",
+          "name": "Debug programs",
+          "description": "Debug programs"
+        },
+        {
+          "id": "cap-04",
+          "name": "Use project and dependency tooling",
+          "description": "Use project and dependency tooling"
+        },
+        {
+          "id": "cap-05",
+          "name": "Verify edition and license availability independently for",
+          "description": "Verify edition and license availability independently for each product"
+        }
+      ]
+    },
+    {
+      "id": "sublime-text",
+      "name": "Sublime Text",
+      "domain": "foundry",
+      "purpose": "Lightweight text and code editor.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Open and edit large text files",
+          "description": "Open and edit large text files"
+        },
+        {
+          "id": "cap-02",
+          "name": "Search and replace across files",
+          "description": "Search and replace across files"
+        },
+        {
+          "id": "cap-03",
+          "name": "Provide fast startup and responsive editing",
+          "description": "Provide fast startup and responsive editing"
+        }
+      ]
+    },
+    {
+      "id": "xampp-laragon",
+      "name": "XAMPP / Laragon",
+      "domain": "foundry",
+      "purpose": "Local web-development stack.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Run a local Apache server",
+          "description": "Run a local Apache server"
+        },
+        {
+          "id": "cap-02",
+          "name": "Run local MySQL services",
+          "description": "Run local MySQL services"
+        },
+        {
+          "id": "cap-03",
+          "name": "Develop PHP-based projects without an internet connection",
+          "description": "Develop PHP-based projects without an internet connection"
+        },
+        {
+          "id": "cap-04",
+          "name": "Host local development services",
+          "description": "Host local development services"
+        }
+      ]
+    },
+    {
+      "id": "sqlite",
+      "name": "SQLite",
+      "domain": "foundry",
+      "purpose": "Embedded local database engine.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Store a database in a single file",
+          "description": "Store a database in a single file"
+        },
+        {
+          "id": "cap-02",
+          "name": "Query and update local relational data",
+          "description": "Query and update local relational data"
+        },
+        {
+          "id": "cap-03",
+          "name": "Embed database storage without a separate server",
+          "description": "Embed database storage without a separate server process"
+        }
+      ]
+    },
+    {
+      "id": "docker-desktop",
+      "name": "Docker Desktop",
+      "domain": "foundry",
+      "purpose": "Container runtime and local development environment.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Run isolated containers",
+          "description": "Run isolated containers"
+        },
+        {
+          "id": "cap-02",
+          "name": "Start local databases and broker services from",
+          "description": "Start local databases and broker services from preloaded images"
+        },
+        {
+          "id": "cap-03",
+          "name": "Operate from a local image cache without",
+          "description": "Operate from a local image cache without image downloads"
+        }
+      ]
+    },
+    {
+      "id": "static-site-generators",
+      "name": "Hugo / Jekyll / Eleventy",
+      "domain": "foundry",
+      "purpose": "Static-site generators based on text and templates.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Generate websites from Markdown",
+          "description": "Generate websites from Markdown"
+        },
+        {
+          "id": "cap-02",
+          "name": "Render pages with templates",
+          "description": "Render pages with templates"
+        },
+        {
+          "id": "cap-03",
+          "name": "Build blogs and static documentation sites",
+          "description": "Build blogs and static documentation sites"
+        },
+        {
+          "id": "cap-04",
+          "name": "Produce static HTML for local viewing",
+          "description": "Produce static HTML for local viewing"
+        }
+      ]
+    },
+    {
+      "id": "kiwix",
+      "name": "Kiwix",
+      "domain": "foundry",
+      "purpose": "Offline reader for ZIM knowledge archives.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Open local ZIM archives",
+          "description": "Open local ZIM archives"
+        },
+        {
+          "id": "cap-02",
+          "name": "Search offline encyclopedia content",
+          "description": "Search offline encyclopedia content"
+        },
+        {
+          "id": "cap-03",
+          "name": "Read offline dictionaries and other packaged knowledge",
+          "description": "Read offline dictionaries and other packaged knowledge collections"
+        }
+      ]
+    },
+    {
+      "id": "zeal-dash",
+      "name": "Zeal / Dash",
+      "domain": "foundry",
+      "purpose": "Offline documentation browser for developers.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Index local documentation sets",
+          "description": "Index local documentation sets"
+        },
+        {
+          "id": "cap-02",
+          "name": "Search API documentation offline",
+          "description": "Search API documentation offline"
+        },
+        {
+          "id": "cap-03",
+          "name": "Browse reference material for programming languages and",
+          "description": "Browse reference material for programming languages and platforms"
+        }
+      ]
+    },
+    {
+      "id": "anki",
+      "name": "Anki",
+      "domain": "foundry",
+      "purpose": "Spaced-repetition learning and flashcard system.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Create flashcards with text",
+          "description": "Create flashcards with text"
+        },
+        {
+          "id": "cap-02",
+          "name": "Attach images and audio to cards",
+          "description": "Attach images and audio to cards"
+        },
+        {
+          "id": "cap-03",
+          "name": "Schedule interval-based reviews",
+          "description": "Schedule interval-based reviews"
+        },
+        {
+          "id": "cap-04",
+          "name": "Store decks locally",
+          "description": "Store decks locally"
+        }
+      ]
+    },
+    {
+      "id": "seven-zip",
+      "name": "7-Zip",
+      "domain": "foundry",
+      "purpose": "File archiver and compression utility.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Create archives in supported formats",
+          "description": "Create archives in supported formats"
+        },
+        {
+          "id": "cap-02",
+          "name": "Extract supported archive formats",
+          "description": "Extract supported archive formats"
+        },
+        {
+          "id": "cap-03",
+          "name": "Tune compression level and archive output",
+          "description": "Tune compression level and archive output"
+        }
+      ]
+    },
+    {
+      "id": "total-double-commander",
+      "name": "Total Commander / Double Commander",
+      "domain": "foundry",
+      "purpose": "Dual-pane file manager.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Browse files in two panes",
+          "description": "Browse files in two panes"
+        },
+        {
+          "id": "cap-02",
+          "name": "Batch-rename files",
+          "description": "Batch-rename files"
+        },
+        {
+          "id": "cap-03",
+          "name": "Compare directories",
+          "description": "Compare directories"
+        },
+        {
+          "id": "cap-04",
+          "name": "Manage large local file collections",
+          "description": "Manage large local file collections"
+        }
+      ]
+    },
+    {
+      "id": "ffmpeg",
+      "name": "FFmpeg",
+      "domain": "foundry",
+      "purpose": "Command-line audio and video processing toolkit.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Transcode audio and video formats",
+          "description": "Transcode audio and video formats"
+        },
+        {
+          "id": "cap-02",
+          "name": "Extract audio streams",
+          "description": "Extract audio streams"
+        },
+        {
+          "id": "cap-03",
+          "name": "Trim media segments",
+          "description": "Trim media segments"
+        },
+        {
+          "id": "cap-04",
+          "name": "Concatenate compatible media streams",
+          "description": "Concatenate compatible media streams"
+        },
+        {
+          "id": "cap-05",
+          "name": "Resize and transform video",
+          "description": "Resize and transform video"
+        }
+      ]
+    },
+    {
+      "id": "pandoc",
+      "name": "Pandoc",
+      "domain": "foundry",
+      "purpose": "Universal document conversion tool.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Convert Markdown to PDF",
+          "description": "Convert Markdown to PDF"
+        },
+        {
+          "id": "cap-02",
+          "name": "Convert Markdown to HTML",
+          "description": "Convert Markdown to HTML"
+        },
+        {
+          "id": "cap-03",
+          "name": "Convert Markdown to DOCX",
+          "description": "Convert Markdown to DOCX"
+        },
+        {
+          "id": "cap-04",
+          "name": "Convert Markdown to LaTeX",
+          "description": "Convert Markdown to LaTeX"
+        },
+        {
+          "id": "cap-05",
+          "name": "Convert between supported document formats",
+          "description": "Convert between supported document formats"
+        }
+      ]
+    },
+    {
+      "id": "veracrypt",
+      "name": "VeraCrypt",
+      "domain": "foundry",
+      "purpose": "Local volume and disk encryption tool.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Create encrypted containers",
+          "description": "Create encrypted containers"
+        },
+        {
+          "id": "cap-02",
+          "name": "Encrypt supported disk volumes",
+          "description": "Encrypt supported disk volumes"
+        },
+        {
+          "id": "cap-03",
+          "name": "Mount and unmount protected volumes",
+          "description": "Mount and unmount protected volumes"
+        },
+        {
+          "id": "cap-04",
+          "name": "Protect stored data at rest",
+          "description": "Protect stored data at rest"
+        }
+      ]
+    },
+    {
+      "id": "keepassxc",
+      "name": "KeePassXC",
+      "domain": "foundry",
+      "purpose": "Offline password manager.",
+      "capabilities": [
+        {
+          "id": "cap-01",
+          "name": "Store credentials in a local database",
+          "description": "Store credentials in a local database"
+        },
+        {
+          "id": "cap-02",
+          "name": "Encrypt the local credential database",
+          "description": "Encrypt the local credential database"
+        },
+        {
+          "id": "cap-03",
+          "name": "Search and organize password entries",
+          "description": "Search and organize password entries"
+        },
+        {
+          "id": "cap-04",
+          "name": "Generate strong passwords locally",
+          "description": "Generate strong passwords locally"
+        }
+      ]
+    }
+  ],
+  "constraints": [
+    "A named upstream application is a capability reference, not a license to copy proprietary code or assets.",
+    "Edition, license, supported formats and platform availability must be verified independently before selecting an implementation dependency.",
+    "An adapter, launcher, file format converter or visual mockup is not full functional parity with the referenced application."
+  ]
+}

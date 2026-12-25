@@ -1,0 +1,118 @@
+{
+  "schema": "vhs.programming-mechanisms.v1",
+  "version": "1.0.0",
+  "canonical_concept_id": "software_code_authoring_system",
+  "canonical_owner": "Ivan-VHS/Reaper",
+  "consumers": [
+    "Ivan-VHS/Pytyliki"
+  ],
+  "resolution": {
+    "mode": "exact-label-metadata",
+    "normalization": "none",
+    "fuzzy_matching": false,
+    "synonym_to_keyword_conversion": false
+  },
+  "execution": "metadata-only",
+  "terms": [
+    {
+      "id": "pm-001",
+      "label": "Programming Source Code Device",
+      "role": "source_authoring"
+    },
+    {
+      "id": "pm-002",
+      "label": "Software Development Program Code Apparatus",
+      "role": "software_development"
+    },
+    {
+      "id": "pm-003",
+      "label": "Code Writing Programming Code Mechanism",
+      "role": "code_authoring"
+    },
+    {
+      "id": "pm-004",
+      "label": "Computer Programming Computer Code Engine",
+      "role": "programming_engineering"
+    },
+    {
+      "id": "pm-005",
+      "label": "Software Engineering Software Code Equipment",
+      "role": "software_engineering"
+    },
+    {
+      "id": "pm-006",
+      "label": "Program Authoring Codebase Machinery",
+      "role": "program_authoring"
+    },
+    {
+      "id": "pm-007",
+      "label": "Code Generation Script Automaton",
+      "role": "code_generation"
+    },
+    {
+      "id": "pm-008",
+      "label": "Code Implementation Instructions Robot",
+      "role": "code_implementation"
+    },
+    {
+      "id": "pm-009",
+      "label": "Algorithm Design Commands Computer",
+      "role": "algorithm_design"
+    },
+    {
+      "id": "pm-010",
+      "label": "Scriptwriting Syntax Processor",
+      "role": "syntax_processing"
+    },
+    {
+      "id": "pm-011",
+      "label": "Source Coding Program Instructions Hardware",
+      "role": "source_coding"
+    },
+    {
+      "id": "pm-012",
+      "label": "Application Development Machine Code System",
+      "role": "application_development"
+    },
+    {
+      "id": "pm-013",
+      "label": "Program Development Assembly Code Instrument",
+      "role": "program_development"
+    },
+    {
+      "id": "pm-014",
+      "label": "Software Construction Binary Code Appliance",
+      "role": "software_construction"
+    },
+    {
+      "id": "pm-015",
+      "label": "Code Crafting Executable Code Contraption",
+      "role": "code_crafting"
+    },
+    {
+      "id": "pm-016",
+      "label": "System Programming Code Structure Construct",
+      "role": "system_programming"
+    },
+    {
+      "id": "pm-017",
+      "label": "Algorithmic Programming Code Syntax Machine Unit",
+      "role": "algorithmic_programming"
+    },
+    {
+      "id": "pm-018",
+      "label": "Code Creation Programming Script Computing Device",
+      "role": "code_creation"
+    },
+    {
+      "id": "pm-019",
+      "label": "Program Synthesis Software Instructions Processing Unit",
+      "role": "program_synthesis"
+    },
+    {
+      "id": "pm-020",
+      "label": "Software Implementation Algorithmic Instructions Mechanical System",
+      "role": "software_implementation"
+    }
+  ]
+}

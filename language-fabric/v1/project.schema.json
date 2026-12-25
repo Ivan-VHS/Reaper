@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/language-fabric/v1/project.schema.json",
+  "title": "VHS polyglot project v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "project_id",
+    "modules",
+    "execution_policy"
+  ],
+  "properties": {
+    "schema": {
+      "const": "vhs.project.v1"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^1\\."
+    },
+    "project_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]+$"
+    },
+    "modules": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "path",
+          "language_id",
+          "adapter_id",
+          "entrypoint",
+          "effects",
+          "capabilities",
+          "budget"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "language_id": {
+            "type": "string"
+          },
+          "adapter_id": {
+            "type": "string"
+          },
+          "entrypoint": {
+            "type": "string"
+          },
+          "effects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "budget": {
+            "type": "object",
+            "required": [
+              "memory_bytes",
+              "steps",
+              "wall_time_ms"
+            ],
+            "properties": {
+              "memory_bytes": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "steps": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "wall_time_ms": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "dependencies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "sha256"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "execution_policy": {
+      "type": "object",
+      "required": [
+        "default_mode",
+        "network",
+        "filesystem",
+        "require_consent"
+      ],
+      "properties": {
+        "default_mode": {
+          "const": "inspect"
+        },
+        "network": {
+          "const": "deny"
+        },
+        "filesystem": {
+          "const": "workspace_only"
+        },
+        "require_consent": {
+          "const": true
+        }
+      }
+    }
+  }
+}

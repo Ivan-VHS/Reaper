@@ -1,0 +1,85 @@
+{
+  "scopeName": "source.most",
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#types"
+    },
+    {
+      "include": "#operators"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.most",
+          "match": "//.*$"
+        },
+        {
+          "name": "comment.block.most",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.most",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.most",
+              "match": "\\\\."
+            }
+          ]
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.most",
+          "match": "\\b[0-9]+(\\.[0-9]+)?\\b"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.most",
+          "match": "(?<![\\\\p{L}\\\\p{N}_])(?:вычислить_при_сборке|для_каждого_элемента|отложенное_действие|следующий_элемент|сигнальный_поток|объявление_типа|необработанный|внешний_модуль|выйти_из_цикла|сопоставление|перечисление|альтернатива|перезаписать|опубликовать|память_арены|гарантирует|небезопасно|для_каждого|асинхронный|предусловие|постусловие|ограничение|при_условии|переменная|реализация|изменяемый|асинхронно|уничтожить|продолжить|напечатать|подключить|под_именем|воплощение|неизменная|изменяемая|вернуть_из|освободить|обработать|публичный|процедура|структура|константа|присвоить|повторять|дождаться|испытание|otherwise|изменить|прервать|отложить|объявить|показать|открытый|контракт|сборочно|comptime|requires|continue|функция|вернуть|вывести|экспорт|связать|возврат|условие|область|ожидать|требует|внешний|создать|неверно|вариант|опасный|попытка|наконец|бросить|nothing|ensures|attempt|recover|finally|истина|ничего|импорт|модуль|сигнал|каждый|ритуал|каркас|связка|контур|случай|change|import|export|module|struct|return|region|signal|unsafe|extern|пусть|иначе|типаж|выбор|сырой|арена|когда|среди|верно|пусто|пакет|craft|yield|while|false|trait|const|match|arena|async|await|where|break|defer|throw|если|цикл|пока|ложь|тест|либо|make|vary|emit|when|each|loop|true|enum|impl|type|else|test|drop|case|для|или|как|тип|где|and|not|pub|let|mut|raw|for|не|in|or|as|fn|if|в|и)(?![\\\\p{L}\\\\p{N}_])"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "storage.type.most",
+          "match": "\\b(i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|bool|string|unit|option|result)\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.most",
+          "match": "(::|\\?\\?|\\+%|\\+\\||->|:=|==|!=|<=|>=|&&|\\|\\||[+*/%=<>!-])"
+        }
+      ]
+    }
+  }
+}

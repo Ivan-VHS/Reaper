@@ -1,0 +1,60 @@
+# Calculation Flow v1 — explicit checked calculation stages.
+# Reuses the existing calculate() runtime operation and canonical :: pipeline.
+
+export make CALC_MAX_STEPS := 256
+export make CALC_MAX_ABS_VALUE := 1000000000000000000
+export make CALC_OPERATIONS := ["add", "subtract", "multiply", "divide", "power"]
+
+craft calc_number_valid(value) {
+    when kind(value) != "number" {
+        yield false
+    }
+    when value != value or value < 0 - CALC_MAX_ABS_VALUE or value > CALC_MAX_ABS_VALUE {
+        yield false
+    }
+    yield true
+}
+
+export craft calc_apply(value, operand, operation) {
+    when not calc_number_valid(value) or not calc_number_valid(operand) {
+        yield ["err", "RPR-CALC-0001", "calculation operands must be finite supported numbers"]
+    }
+    when not contains(CALC_OPERATIONS, operation) {
+        yield ["err", "RPR-CALC-0002", "unsupported calculation operation"]
+    }
+    when operation == "divide" and operand == 0 {
+        yield ["err", "RPR-CALC-0003", "division by zero is not allowed"]
+    }
+    make attempt := try_call(calculate, value, operand, operation)
+    when is_err(attempt) {
+        yield ["err", "RPR-CALC-0004", attempt["error"]]
+    }
+    make output := unwrap(attempt)
+    when not calc_number_valid(output) {
+        yield ["err", "RPR-CALC-0005", "calculation result exceeds the supported range"]
+    }
+    yield ["ok", output]
+}
+
+export craft calc_pipeline(initial, steps) {
+    when not calc_number_valid(initial) {
+        yield ["err", "RPR-CALC-0006", "initial value must be a finite supported number", []]
+    }
+    when kind(steps) != "list" or size(steps) > CALC_MAX_STEPS {
+        yield ["err", "RPR-CALC-0007", "calculation steps must be a bounded list", []]
+    }
+    vary current := initial
+    vary trace := []
+    each step in steps {
+        when kind(step) != "list" or size(step) != 2 {
+            yield ["err", "RPR-CALC-0008", "each calculation step must contain operation and operand", trace]
+        }
+        make result := calc_apply(current, step[1], step[0])
+        when result[0] != "ok" {
+            yield ["err", result[1], result[2], trace]
+        }
+        change current := result[1]
+        change trace := push(trace, [step[0], step[1], current])
+    }
+    yield ["ok", current, trace]
+}

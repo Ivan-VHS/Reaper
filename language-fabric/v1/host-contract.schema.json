@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/language-fabric/v1/host-contract.schema.json",
+  "title": "VHS Language Host contract v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "owner",
+    "consumer",
+    "status",
+    "transport",
+    "operations",
+    "execution_policy"
+  ],
+  "properties": {
+    "schema": {
+      "const": "vhs.language-host.v1"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^1\\."
+    },
+    "owner": {
+      "const": "Ivan-VHS/Pytyliki"
+    },
+    "consumer": {
+      "const": "Ivan-VHS/Reaper"
+    },
+    "status": {
+      "enum": [
+        "specified",
+        "partial",
+        "verified"
+      ]
+    },
+    "transport": {
+      "type": "object",
+      "required": [
+        "kind",
+        "abi_mapping"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "in_process",
+            "local_ipc",
+            "host_service"
+          ]
+        },
+        "abi_mapping": {
+          "type": "string"
+        }
+      }
+    },
+    "operations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "mutating",
+          "capabilities",
+          "request_fields",
+          "response_fields"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "mutating": {
+            "type": "boolean"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "request_fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "response_fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "execution_policy": {
+      "type": "object",
+      "required": [
+        "default_mode",
+        "unknown_operation",
+        "launch_requires"
+      ],
+      "properties": {
+        "default_mode": {
+          "const": "inspect"
+        },
+        "unknown_operation": {
+          "const": "deny"
+        },
+        "launch_requires": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "native-polyglot-toolchain-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "c",
+  "selected_languages": [
+    "c",
+    "swift"
+  ],
+  "rationale": "This PR adds checked C17 arithmetic functions and a Swift 6 facade with integer-boundary tests; it changes no Assembly source."
+}

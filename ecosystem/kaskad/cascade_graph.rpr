@@ -1,0 +1,68 @@
+# Kaskad cascade contract — Reaper source-level counterpart to the C17 kernel.
+# This file declares the stable edge/domain vocabulary and the modular gates.
+# The native graph analyzer remains bounded and independently testable.
+
+export make KASKAD_CASCADE_ABI := "reaper.kaskad.cascade.v1"
+export make KASKAD_MAX_NODES := 256
+export make KASKAD_MAX_EDGES := 2048
+
+export make KASKAD_EDGE_KINDS := [
+    "DATA",
+    "GUARD",
+    "INVALIDATE",
+    "MOD_RESIDUE",
+    "FALLBACK"
+]
+
+export make KASKAD_DOMAIN_KINDS := [
+    "RING_ZM",
+    "FIELD_GF",
+    "CUSTOM_NT"
+]
+
+export craft kaskad_nonnegative_integer(value) {
+    yield kind(value) == "number" and value % 1 == 0 and value >= 0
+}
+
+export craft kaskad_mod_transfer(source_modulus, target_modulus) {
+    when not kaskad_nonnegative_integer(source_modulus) or
+         not kaskad_nonnegative_integer(target_modulus) or
+         source_modulus < 2 or target_modulus < 2 {
+        yield [false, "invalid_modulus"]
+    }
+    when source_modulus == target_modulus {
+        yield [true, "identity"]
+    }
+    when target_modulus % source_modulus == 0 {
+        yield [true, "lift"]
+    }
+    when source_modulus % target_modulus == 0 {
+        yield [true, "project"]
+    }
+    yield [false, "incompatible_modulus"]
+}
+
+export craft kaskad_residue_valid(residue, modulus) {
+    yield kaskad_nonnegative_integer(residue) and
+          kaskad_nonnegative_integer(modulus) and
+          modulus >= 2 and residue < modulus
+}
+
+export craft kaskad_cycle_contract_valid(
+    step_budget,
+    max_cascade_iter,
+    convergence_modulus,
+    domain_modulus
+) {
+    when not kaskad_nonnegative_integer(step_budget) or
+         not kaskad_nonnegative_integer(max_cascade_iter) or
+         not kaskad_nonnegative_integer(convergence_modulus) or
+         not kaskad_nonnegative_integer(domain_modulus) {
+        yield false
+    }
+    yield step_budget > 0 and
+          max_cascade_iter > 0 and
+          step_budget <= max_cascade_iter and
+          convergence_modulus >= 2 and
+          convergence_modulus == domain_modulus
+}

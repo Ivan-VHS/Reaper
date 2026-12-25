@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schema": "ivan-vhs.reaper.aesthetic-evolution.manifest.v1",
+  "name": "Reaper Aesthetic & Architecture Evolution Framework",
+  "short_name": "RAAEF",
+  "version": "1.0.0",
+  "language": "Reaper",
+  "entrypoint": "frameworks/aesthetic/all.rpr",
+  "maturity_stage": "Genesis",
+  "status": "source_present_runtime_validation_pending",
+  "ir_pipeline": [
+    "AestheticProfile",
+    "AestheticHIR",
+    "AestheticMIR",
+    "AestheticLIR"
+  ],
+  "typed_model": {
+    "kind": "nominal_tagged_tuple_contracts",
+    "kernel": "Vorke",
+    "schema_version": "1.0.0",
+    "note": "Runtime-enforced tagged records; this does not add first-class struct/type declaration syntax to the Reaper language."
+  },
+  "frameworks": [
+    {
+      "id": "vorke",
+      "name": "Vorke",
+      "module": "engine/vorke.rpr",
+      "responsibility": "Nominal runtime type kernel, constructors, validators and invariants",
+      "status": "source_present"
+    },
+    {
+      "id": "jellymeat",
+      "name": "Jellymeat",
+      "module": "engine/jellymeat.rpr",
+      "responsibility": "Versioned aesthetic profile catalogue",
+      "status": "source_present"
+    },
+    {
+      "id": "lejjyfish",
+      "name": "LejjyFish",
+      "module": "engine/lejjyfish.rpr",
+      "responsibility": "High-level design IR construction",
+      "status": "source_present"
+    },
+    {
+      "id": "lejjy",
+      "name": "Lejjy",
+      "module": "engine/lejjy.rpr",
+      "responsibility": "Deterministic HIR normalization and MIR passes",
+      "status": "source_present"
+    },
+    {
+      "id": "oplos",
+      "name": "Oplos",
+      "module": "engine/oplos.rpr",
+      "responsibility": "Target-oriented MIR to LIR lowering",
+      "status": "source_present"
+    },
+    {
+      "id": "holmosaptimu",
+      "name": "Holmosaptimu",
+      "module": "engine/holmosaptimu.rpr",
+      "responsibility": "Reaper profile compiler adapter",
+      "status": "source_present"
+    },
+    {
+      "id": "sentan",
+      "name": "Sentan",
+      "module": "engine/sentan.rpr",
+      "responsibility": "Architecture graph validation and dependency-cycle analysis",
+      "status": "source_present"
+    },
+    {
+      "id": "cellene",
+      "name": "Cellene",
+      "module": "engine/cellene.rpr",
+      "responsibility": "Design quality scoring and aesthetic profile proposals",
+      "status": "source_present"
+    },
+    {
+      "id": "kolir",
+      "name": "Kolir",
+      "module": "engine/kolir.rpr",
+      "responsibility": "Bounded architecture, design and source change planning",
+      "status": "source_present"
+    },
+    {
+      "id": "somo",
+      "name": "SOMO",
+      "module": "engine/somo.rpr",
+      "responsibility": "Deterministic evolution orchestration and evidence envelope",
+      "status": "source_present"
+    }
+  ],
+  "contracts": [
+    "schemas/profile.v1.schema.json",
+    "schemas/design-ir.v1.schema.json",
+    "schemas/architecture-graph.v1.schema.json",
+    "schemas/source-evolution-request.v1.schema.json"
+  ],
+  "built_in_profiles": [
+    "dak_noir",
+    "mora_studio"
+  ],
+  "implemented_capabilities": [
+    "nominal_tagged_profile_validation",
+    "aesthetic_profile_catalogue",
+    "aesthetic_hir_construction",
+    "hir_to_mir_normalization",
+    "reduced_motion_lowering",
+    "mir_to_target_lir_lowering",
+    "reaper_reference_runtime_compiler_adapter",
+    "architecture_graph_validation",
+    "dependency_cycle_detection",
+    "design_quality_assessment",
+    "design_evolution_proposal_generation",
+    "bounded_source_evolution_plan_generation",
+    "observe_and_propose_orchestration",
+    "PLAGUE_default_deny_action_policy_integration",
+    "current_proposed_architecture_graph_comparison",
+    "dependency_edge_consistency_validation",
+    "observe_without_mutation_or_plan_generation",
+    "risk_benefit_gate_for_evolution_proposals",
+    "shared_typed_c17_compiler_ir_contract",
+    "typed_hir_mir_lir_scalar_and_aesthetic_property_lowering",
+    "deterministic_c17_lir_instruction_table_emitter",
+    "generated_c17_compilation_smoke_target",
+    "native_sha256_implementation_and_vectors",
+    "sha256_pinned_whole_file_patch_descriptor_generator",
+    "capability_gated_transactional_apply_engine_contract",
+    "isolated_workspace_and_atomic_topic_branch_publication_contract",
+    "durable_audit_and_conditional_rollback_recovery_callbacks",
+    "native_expression_ast_to_typed_hir_frontend",
+    "source_named_line_column_span_preservation_in_native_hir",
+    "native_f64_unary_and_same_type_binary_arithmetic",
+    "locale_independent_decimal_literal_parsing",
+    "empty_and_escaped_text_literal_lowering",
+    "trusted_host_clock_for_grant_expiry_and_revocation",
+    "request_digest_bound_signed_repository_grant_verification",
+    "partial_workspace_commit_rollback_snapshot_handling",
+    "native_hmac_sha256_grant_signature_verification_primitive",
+    "native_length_prefixed_audit_hash_chain_digest_primitive"
+  ],
+  "not_implemented": [
+    "first_class_reaper_struct_and_enum_syntax",
+    "complete_native_c17_parity_for_reaper_modules_collections_control_flow_and_effects",
+    "native_c17_backend_support_for_complete_profile_modules",
+    "live_native_widget_renderer",
+    "automated_visual_regression_capture",
+    "computed_color_pair_contrast_measurement",
+    "concrete_cryptographic_repository_grant_verifier_and_trust_store",
+    "concrete_per_path_repository_scope_adapter",
+    "concrete_git_revision_and_object_verifier",
+    "concrete_windows_repository_git_workspace_adapter",
+    "concrete_posix_repository_git_workspace_adapter",
+    "operating_system_sandbox_and_resource_enforcement_adapter",
+    "durable_audit_journal_backend",
+    "reaper_to_native_evolution_apply_bridge",
+    "verified_real_repository_apply_and_rollback_evidence",
+    "cryptographic_evidence_attestation",
+    "automatic_merge_or_release",
+    "full_reaper_semantic_frontend_for_identifiers_modules_functions_and_calls",
+    "host_trust_key_provisioning_rotation_and_revocation_storage",
+    "durable_tamper_resistant_audit_journal_backend"
+  ],
+  "safety": {
+    "default_mode": "observe",
+    "propose_writes": false,
+    "apply_mode": "blocked_until_real_host_adapters_and_reaper_bridge_are_verified",
+    "default_branch_writes": false,
+    "automatic_merge": false,
+    "automatic_release": false
+  },
+  "validation": {
+    "source_files_added": true,
+    "reaper_runtime_execution": "pending",
+    "schema_validation": "pending",
+    "ci": "native_and_reference_runtime_checks_wired_pending_ci",
+    "native_c17_ir_and_apply_tests": "wired_pending_ci",
+    "generated_c17_module_compile": "wired_pending_ci",
+    "real_host_adapter": "not_implemented"
+  },
+  "dependencies": [
+    "PLAGUE 1.0.0 action-policy foundation (stacked base PR #358)"
+  ]
+}

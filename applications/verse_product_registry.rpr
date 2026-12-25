@@ -1,0 +1,129 @@
+# Reaper verse-derived product registry v1.
+# This registry records 44 independently scoped product proposals.
+# "specified-not-implemented" is an architecture status, not a shipped feature claim.
+
+export make VERSE_PRODUCT_SCHEMA := "ivan-vhs.verse-product-registry.v1"
+export make VERSE_PRODUCT_VERSION := 1
+export make VERSE_PRODUCT_COUNT := 44
+
+# Row contract:
+# [product_id, source_line_id, slug, name, product_kind, source_concept, native_stack, status]
+export craft verse_product_catalog() {
+    yield [
+        ["REAPER-L01", "L01", "flow-loom", "Flow Loom", "application", "resource composition and routing", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L02", "L02", "semantic-forensics", "Semantic Forensics", "application", "causal analysis and hidden failure evidence", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L03", "L03", "reaper-language-academy", "Reaper Language Academy", "application", "progressive technical learning", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L04", "L04", "failure-confession-framework", "Failure Confession Framework", "framework", "failure disclosure and recovery", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L05", "L05", "incremental-source-intelligence", "Incremental Source Intelligence", "application", "incremental information discovery", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L06", "L06", "cycle-guard-framework", "Cycle Guard Framework", "framework", "cycle and runaway-loop control", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L07", "L07", "neutral-classification-dsl", "Neutral Classification DSL", "framework", "fair treatment of heterogeneous inputs", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L08", "L08", "ir-collision-and-migration-engine", "IR Collision & Migration Engine", "framework", "collision and safe-update handling", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L09", "L09", "secure-protocol-dsl", "Secure Protocol DSL", "framework", "cybernetic communication and defense", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L10", "L10", "exception-trace-debugger", "Exception Trace Debugger", "application", "incident triage and accountability", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L11", "L11", "package-trust-framework", "Package Trust Framework", "framework", "trust and reputation verification", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L12", "L12", "specification-chronicle", "Specification Chronicle", "tool", "future knowledge and reference atlas", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L13", "L13", "resilient-execution-framework", "Resilient Execution Framework", "framework", "graceful degradation and resilience", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L14", "L14", "stream-processing-framework", "Stream Processing Framework", "framework", "event streams and echoes", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L15", "L15", "interactive-compiler-playground", "Interactive Compiler Playground", "application", "hands-on training and practice", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L16", "L16", "execution-heat-budget", "Execution Heat Budget", "application", "thermal and resource headroom", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L17", "L17", "semantic-migration-contracts", "Semantic Migration Contracts", "application", "snapshots, repayments and migration", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L18", "L18", "dependency-debt-solver", "Dependency Debt Solver", "application", "dependency debt and resource obligations", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L19", "L19", "package-provenance-registry", "Package Provenance Registry", "tool", "supply-chain provenance and false engagement", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L20", "L20", "spec-to-code-truth-dashboard", "Spec-to-Code Truth Dashboard", "tool", "truthful capability and claim reporting", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L21", "L21", "policy-selection-dsl", "Policy Selection DSL", "framework", "policy and decision selection", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L22", "L22", "module-federation-and-abi-framework", "Module Federation & ABI Framework", "framework", "federation and collective interoperability", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L23", "L23", "concurrency-and-backpressure-runtime", "Concurrency & Backpressure Runtime", "framework", "load tension, latency and backpressure", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L24", "L24", "execution-authority-framework", "Execution Authority Framework", "framework", "authority and governance", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L25", "L25", "compiler-quality-observatory", "Compiler Quality Observatory", "tool", "reality checks against popularity", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L26", "L26", "supply-chain-security-analyzer", "Supply Chain Security Analyzer", "tool", "threat surfaces and hidden seams", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L27", "L27", "fuzzing-and-adversarial-conformance-lab", "Fuzzing & Adversarial Conformance Lab", "application", "adversarial and overload containment", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L28", "L28", "ir-and-control-flow-visual-studio", "IR & Control Flow Visual Studio", "application", "visual representation of complex states", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L29", "L29", "linear-resource-and-capability-framework", "Linear Resource & Capability Framework", "framework", "capability limits and weighted constraints", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L30", "L30", "allocation-and-hot-path-profiler", "Allocation & Hot Path Profiler", "tool", "resource abuse and hot-spot analysis", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L31", "L31", "optimizer-pass-framework", "Optimizer Pass Framework", "framework", "safe acceleration and optimization", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L32", "L32", "pipeline-scheduler", "Pipeline Scheduler", "framework", "controlled input-output pipelines", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L33", "L33", "compiler-bootstrap-validator", "Compiler Bootstrap Validator", "tool", "self-check and regression integrity", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L34", "L34", "incremental-compiler-trace-engine", "Incremental Compiler Trace Engine", "framework", "trace mirrors and state history", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L35", "L35", "bytecode-isolation-sandbox", "Bytecode Isolation Sandbox", "application", "isolation and persistence-threat analysis", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L36", "L36", "deterministic-minimal-runtime", "Deterministic Minimal Runtime", "framework", "silence, minimalism and low-overhead execution", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L37", "L37", "error-insight-explorer", "Error Insight Explorer", "application", "failure revelation and explanation", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L38", "L38", "fault-semantics-framework", "Fault Semantics Framework", "framework", "fault lines and vibration", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L39", "L39", "proof-and-observation-classification", "Proof & Observation Classification", "application", "uncertainty and fictional-versus-evidenced claims", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L40", "L40", "archetype-and-semantic-template-engine", "Archetype & Semantic Template Engine", "framework", "identity and archetype templates", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L41", "L41", "prosody-and-alliteration-toolkit", "Prosody & Alliteration Toolkit", "application", "layered signatures and cultural soundscapes", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L42", "L42", "temporal-sequence-dsl", "Temporal Sequence DSL", "framework", "temporal cycles and seasonal sequences", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L43", "L43", "symbolic-graph-and-pattern-engine", "Symbolic Graph & Pattern Engine", "framework", "resource topology and rhythmic structures", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+        ["REAPER-L44", "L44", "reactive-state-and-workflow-framework", "Reactive State & Workflow Framework", "framework", "adaptive orchestration and evolving systems", "Reaper .rpr language, compiler and runtime tooling", "specified-not-implemented"],
+    ]
+}
+
+export craft verse_product_find(product_id) {
+    vary found := nothing
+    each row in verse_product_catalog() {
+        when row[0] == product_id {
+            change found := row
+        }
+    }
+    yield found
+}
+
+export craft verse_products_for_line(source_line_id) {
+    vary matched := []
+    each row in verse_product_catalog() {
+        when row[1] == source_line_id {
+            change matched := push(matched, row)
+        }
+    }
+    yield matched
+}
+
+export craft verse_product_ids() {
+    vary ids := []
+    each row in verse_product_catalog() {
+        change ids := push(ids, row[0])
+    }
+    yield ids
+}
+
+export craft verse_product_catalog_valid() {
+    make rows := verse_product_catalog()
+    vary ids := []
+    vary valid := size(rows) == VERSE_PRODUCT_COUNT
+
+    each row in rows {
+        when size(row) != 8 {
+            change valid := false
+        }
+        when size(row) == 8 {
+            when row[0] == "" or row[1] == "" or row[2] == "" or row[3] == "" {
+                change valid := false
+            }
+            when row[7] != "specified-not-implemented" {
+                change valid := false
+            }
+            change ids := push(ids, row[0])
+        }
+    }
+
+    when size(unique(ids)) != size(ids) {
+        change valid := false
+    }
+
+    yield valid
+}
+
+export craft verse_product_catalog_checks() {
+    when not verse_product_catalog_valid() {
+        yield false
+    }
+    when verse_product_find("REAPER-L01") == nothing {
+        yield false
+    }
+    when verse_product_find("REAPER-L44") == nothing {
+        yield false
+    }
+    when size(verse_products_for_line("L21")) != 1 {
+        yield false
+    }
+    yield true
+}

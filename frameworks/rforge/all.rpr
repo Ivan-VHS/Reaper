@@ -1,0 +1,90 @@
+# RForge public adapter — canonical six final framework families.
+# The former twenty experimental RForge profiles are retained in legacy_all.v1.rpr.
+
+import "../jora_final_six.rpr" as final
+
+export make FRAMEWORK_ID := "rforge.jora_six_family_facade"
+export make FRAMEWORK_SCHEMA := "reaper.rforge.framework-facade.v2"
+export make FRAMEWORK_VERSION := "2.0.0"
+export make FRAMEWORK_COUNT := 6
+
+export craft framework_ids() {
+    yield [
+        "jora.framework.kapsul.v1",
+        "jora.framework.estromo.v1",
+        "jora.framework.pzero.v1",
+        "jora.framework.odin-odin.v1",
+        "jora.framework.hwgx.v1",
+        "jora.framework.zozo.v1"
+    ]
+}
+
+export craft framework_profiles() {
+    yield [
+        ["Kapsul", "application-composition"],
+        ["ESTROMO", "workflow-orchestration"],
+        ["PZERO", "security-and-trust"],
+        ["Odin-Odin", "neural-model-runtime"],
+        ["HWGX", "hardware-and-media-backends"],
+        ["Zozo", "application-experience"]
+    ]
+}
+
+export craft framework_exists(framework_id) {
+    yield final["final_framework_find"](framework_id) != nothing
+}
+
+export craft framework_id_at(index) {
+    make ids := framework_ids()
+    when index >= 0 and index < size(ids) {
+        yield ids[index]
+    }
+    yield nothing
+}
+
+# Compatibility ownership of old RForge profile pairs. The old profile names
+# remain labels, not independent framework identities or selectable runtimes.
+export craft legacy_profile_ownership() {
+    yield [
+        ["plague.soft_frame", "jora.framework.kapsul.v1"],
+        ["outbreak.frame_soft", "jora.framework.kapsul.v1"],
+        ["pestilence.frame_saas", "jora.framework.kapsul.v1"],
+        ["malady.saas_frame", "jora.framework.kapsul.v1"],
+        ["epidemic.framework_native", "jora.framework.hwgx.v1"],
+        ["miasma.native_framework", "jora.framework.hwgx.v1"],
+        ["pandemic.program_summary", "jora.framework.estromo.v1"],
+        ["fever.summary_program", "jora.framework.estromo.v1"],
+        ["scourge.system_control", "jora.framework.estromo.v1"],
+        ["bane.control_system", "jora.framework.estromo.v1"],
+        ["blight.tunnel_justice", "jora.framework.pzero.v1"],
+        ["curse.justice_tunnel", "jora.framework.pzero.v1"],
+        ["calamity.native_realisation", "jora.framework.hwgx.v1"],
+        ["menace.realisation_native", "jora.framework.hwgx.v1"],
+        ["affliction.ui_unreal", "jora.framework.zozo.v1"],
+        ["cataclysm.unreal_ui", "jora.framework.zozo.v1"],
+        ["infestation.concrete_cosmos", "jora.framework.kapsul.v1"],
+        ["devastation.cosmos_concrete", "jora.framework.kapsul.v1"],
+        ["contagion.base_space", "jora.framework.hwgx.v1"],
+        ["desolation.space_base", "jora.framework.hwgx.v1"]
+    ]
+}
+
+export craft legacy_profile_owner(profile_id) {
+    vary found := nothing
+    each row in legacy_profile_ownership() {
+        when row[0] == profile_id {
+            change found := final["final_framework_find"](row[1])
+        }
+    }
+    yield found
+}
+
+export craft final_framework_catalog() {
+    yield final["final_framework_catalog"]()
+}
+
+export craft validate_framework_facade() {
+    yield size(framework_ids()) == FRAMEWORK_COUNT and
+        size(legacy_profile_ownership()) == 20 and
+        final["final_framework_validate"]()
+}

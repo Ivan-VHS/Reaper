@@ -1,0 +1,51 @@
+{
+  "schema": "hope-you-rise.application.v1",
+  "id": "hope-you-rise",
+  "name": "HopeYouRise",
+  "engine": {
+    "id": "hyr",
+    "api_version": 1,
+    "library": "hyr"
+  },
+  "policy_owner": "reaper",
+  "host_owner": "DAK",
+  "runtime_boundary": "unprivileged-user-space",
+  "tick_rate_hz": {
+    "default": 60,
+    "maximum": 1000
+  },
+  "coordinate_format": "q16.16",
+  "render_fallback": "argb8888-software",
+  "components": [
+    {
+      "id": "hyr-world",
+      "owner": "hyr",
+      "path": "../../hyr"
+    },
+    {
+      "id": "combat-policy",
+      "owner": "reaper",
+      "path": "combat.rpr"
+    },
+    {
+      "id": "presentation-policy",
+      "owner": "reaper",
+      "path": "presentation_policy.rpr"
+    },
+    {
+      "id": "audio-policy",
+      "owner": "reaper",
+      "path": "audio_policy.rpr"
+    }
+  ],
+  "capabilities_required": [
+    "game.input.read",
+    "game.simulation.advance",
+    "graphics.surface.acquire",
+    "graphics.surface.present",
+    "audio.asset.read",
+    "audio.stream.submit"
+  ],
+  "kernel_loading": false,
+  "automatic_execution": false
+}

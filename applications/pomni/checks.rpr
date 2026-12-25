@@ -1,0 +1,13 @@
+# Pomni domain smoke checks. Expected output: four PASS lines.
+import "domain.rpr" as pomni
+import "experience.rpr" as flow
+
+when pomni["remaining_effort"](60, 80) == 0 { emit "PASS pomni.remaining_effort" } otherwise { emit "FAIL pomni.remaining_effort" }
+when pomni["progress_percent"](2, 4) == 50 { emit "PASS pomni.progress_percent" } otherwise { emit "FAIL pomni.progress_percent" }
+when pomni["task_state"](true, false) == "COMPLETE" { emit "PASS pomni.task_state" } otherwise { emit "FAIL pomni.task_state" }
+when pomni["reminder_decision"](true, false, true, true) == "DEFER_UNTIL_ALLOWED_WINDOW" { emit "PASS pomni.quiet_hours" } otherwise { emit "FAIL pomni.quiet_hours" }
+when pomni["task_candidate_decision"]("POLITE_NEGATIVE_EXPECTATION", false) == "DO_NOT_CREATE_FROM_NEGATIVE_HOPE" { emit "PASS pomni.no_task_from_negative_hope" } otherwise { emit "FAIL pomni.no_task_from_negative_hope" }
+when pomni["task_candidate_decision"]("UNKNOWN", false) == "EXPLICIT_COMMITMENT_REQUIRED" { emit "PASS pomni.explicit_task_commitment" } otherwise { emit "FAIL pomni.explicit_task_commitment" }
+when pomni["task_commitment_review"]("POLITE_NEGATIVE_EXPECTATION", false, false) == "DO_NOT_CREATE_FROM_PREFERENCE" { emit "PASS pomni.preference_is_not_commitment" } otherwise { emit "FAIL pomni.preference_is_not_commitment" }
+when pomni["task_commitment_review"]("TASK", true, false) == "READY_FOR_USER_REVIEW_WITHOUT_DUE_DATE" { emit "PASS pomni.no_invented_due_date" } otherwise { emit "FAIL pomni.no_invented_due_date" }
+when pomni["task_commitment_review"]("TASK", true, true) == "READY_FOR_USER_REVIEW" { emit "PASS pomni.explicit_commitment_review" } otherwise { emit "FAIL pomni.explicit_commitment_review" }

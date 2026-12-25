@@ -1,0 +1,30 @@
+# HopeYouRise gameplay extension regression checks.
+import "../games/hope_you_rise/gameplay/rpr_gameplay_extension.rpr" as game
+import "../applications/hope_you_rise/combat.rpr" as combat
+
+assert(game["hy_pack_contract_valid"]())
+assert(combat["hope_you_rise_gameplay_contract_valid"]())
+assert(game["hy_pack_profile_valid"](60, 2, true, false))
+assert(not game["hy_pack_profile_valid"](60, 2, true, true))
+assert(game["hy_pack_input_history_valid"]([[1, 1, 2, 0], [2, 2, 3, 0], [3, 3, 6, 1]]))
+assert(game["hy_pack_motion_matches"]([[1, 1, 2, 0], [2, 2, 3, 0], [3, 3, 6, 1]], [2, 3, 6], 1, 3))
+assert(not game["hy_pack_motion_matches"]([[1, 1, 2, 0], [2, 20, 3, 0], [3, 21, 6, 1]], [2, 3, 6], 1, 21))
+make route := ["jab", "heavy", "on_hit", 3, 12]
+assert(game["hy_pack_cancel_route_valid"](route, ["jab", "heavy"]))
+assert(game["hy_pack_cancel_admissible"](5, route, "clean"))
+assert(not game["hy_pack_cancel_admissible"](5, route, "blocked"))
+assert(game["hy_pack_combo_damage"](100, 0, 1000) == 100)
+assert(game["hy_pack_combo_damage"](100, 2, 1000) == 65)
+make state := [1, 0, 0, 5940, "fight"]
+assert(game["hy_pack_round_finish"](state, 2, "p1") == [1, 1, 0, 0, "intermission"])
+make clip := ["dash", 5, 60, false, [[0, "pose", "start"], [3, "effect", "dust"]]]
+assert(game["hy_pack_animation_clip_valid"](clip))
+assert(not game["hy_pack_animation_clip_valid"](["dash", 5, 30, false, []]))
+make header := ["hope-you-rise.offline-replay/v1", 7, 60, 2, true]
+make records := [[1, 0, "input", 0, "left"], [2, 0, "input", 1, "guard"], [3, 1, "step", 2, "digest"]]
+assert(game["hy_pack_replay_stream_valid"](header, records))
+assert(not game["hy_pack_replay_stream_valid"](["hope-you-rise.offline-replay/v1", 7, 60, 2, false], records))
+assert(game["hy_pack_camera_center"](-30000, 30000, -65536, 65536, 32768) == 0)
+assert(game["hy_pack_runtime_due_ticks"](16666667) == 1)
+assert(game["hy_pack_ai_choose"](100, 120, 0, 0, true, "duelist") == "block")
+emit "HOPE_YOU_RISE_GAMEPLAY_RPR_PACK_V1:PASS"

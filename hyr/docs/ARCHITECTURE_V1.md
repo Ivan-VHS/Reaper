@@ -1,0 +1,62 @@
+# HopeYouRise / HYR engine integration v1
+
+## Decision
+
+HopeYouRise is the game and HYR is its standalone engine runtime. Reaper and Duck are consumers/providers around the engine, not owners of the HYR simulation core.
+
+## Responsibility map
+
+| Layer | Canonical owner | Contract |
+|---|---|---|
+| World, entity lifecycle, fixed tick, AABB pair query, software rendering | HYR | C17 library API |
+| Combat decision rules, attack/cancel windows, contact adjudication, AI policy | Reaper | C17 bounded domain library plus `.rpr` policy contracts |
+| Sprite atlas/clip timing, animation events and presentation policy | Reaper + HYR renderer | bounded atlas/presentation adapter |
+| Device input, monotonic clock, window/surface lifecycle, present, session rights | Duck host services | versioned host callback ABI |
+| Privileged device access, memory isolation and process lifecycle | Duck kernel, when implemented | kernel-owned capability and process services |
+
+## Frame pipeline
+
+```text
+Duck host clock + input provider
+            |
+            v
+ordered / generation-bound input batch
+            |
+            v
+Reaper policy admission and fixed-tick decisions
+            |
+            v
+HYR world advance / collision candidate query
+            |
+            v
+Reaper combat resolution against trusted contact evidence
+            |
+            v
+HYR software render or qualified future renderer
+            |
+            v
+Duck-owned surface presentation
+```
+
+The simulation must not read keyboard/controller state, open files, allocate OS objects, create windows or make network requests. Those operations belong to explicit host adapters.
+
+## Current delivery
+
+- HYR is independently buildable through its own CMake project and has a native C17 static library target.
+- Reaper composes HYR with independently tested combat and sprite-presentation libraries and ships `.rpr` combat/presentation policy modules.
+- The state hash is a deterministic replay diagnostic. It is not a cryptographic attestation.
+- Duck has a user-space host bridge contract and conformance tests. It does not load HYR into the kernel or claim a running native game session.
+
+## Maturity
+
+| Capability | Status |
+|---|---|
+| Fixed-step world and entity lifecycle | implemented in HYR |
+| AABB candidate query | implemented in HYR; no response solver |
+| Software rectangle fallback renderer | implemented in HYR; no texture backend |
+| Canonical world-state hash | implemented in HYR |
+| Combat decision/contact policy | implemented as Reaper native policy library; trusted physics evidence remains a host obligation |
+| Sprite clip/presentation policy | implemented as Reaper native policy library; pixel decoding/provider remains separate |
+| Duck input/window/present host adapter | host bridge only; concrete providers remain required |
+| Native GPU, audio, scene/save, asset manager, editor, online PvP/rollback | roadmap / not claimed |
+

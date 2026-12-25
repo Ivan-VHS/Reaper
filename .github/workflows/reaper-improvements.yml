@@ -1,0 +1,50 @@
+name: Reaper improvement contracts
+on:
+  push:
+    paths:
+      - "reaper/backend_conformance.py"
+      - "reaper/backend_capabilities.v1.json"
+      - "reaper/diagnostic_contract.py"
+      - "reaper/pure_effect_policy.py"
+      - "reaper/profile_converter*.py"
+      - "reaper/pipeline_trace.py"
+      - "reaper/runtime.py"
+      - "reaper/dap.py"
+      - "tests/test_improvement_modules.py"
+      - "tests/test_profile_converter.py"
+      - "tests/test_pure_effect_policy.py"
+      - "tests/test_pipeline_trace_dap.py"
+      - ".github/workflows/reaper-improvements.yml"
+  pull_request:
+    paths:
+      - "reaper/backend_conformance.py"
+      - "reaper/backend_capabilities.v1.json"
+      - "reaper/diagnostic_contract.py"
+      - "reaper/pure_effect_policy.py"
+      - "reaper/profile_converter*.py"
+      - "reaper/pipeline_trace.py"
+      - "reaper/runtime.py"
+      - "reaper/dap.py"
+      - "tests/test_improvement_modules.py"
+      - "tests/test_profile_converter.py"
+      - "tests/test_pure_effect_policy.py"
+      - "tests/test_pipeline_trace_dap.py"
+      - ".github/workflows/reaper-improvements.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install Reaper package
+        run: python -m pip install -e .
+      - name: Run improvement contract tests
+        run: python -m unittest tests.test_improvement_modules tests.test_profile_converter tests.test_pure_effect_policy tests.test_pipeline_trace_dap -v
+      - name: Run full repository verification
+        run: make verify-all

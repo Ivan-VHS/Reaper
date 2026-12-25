@@ -1,0 +1,83 @@
+{
+  "name": "reaper-most-language",
+  "displayName": "Reaper / KA українська / MOST / GENREFLOW",
+  "description": "Підсвічування синтаксису та налаштування редактора для Reaper, KA українською, MOST і GENREFLOW.",
+  "version": "0.1.0",
+  "publisher": "reaper-project",
+  "engines": { "vscode": "^1.80.0" },
+  "categories": ["Programming Languages", "Themes"],
+  "contributes": {
+    "languages": [
+      {
+        "id": "most",
+        "aliases": [
+          "MOST",
+          "most"
+        ],
+        "extensions": [
+          ".most",
+          ".rpr"
+        ],
+        "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "ka",
+        "aliases": [
+          "KA",
+          "ka",
+          "Reaper — українська"
+        ],
+        "extensions": [
+          ".ka"
+        ],
+        "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "genreflow",
+        "aliases": [
+          "GENREFLOW",
+          "GenreFlow",
+          "genreflow"
+        ],
+        "extensions": [
+          ".gen"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "most",
+        "scopeName": "source.reaper",
+        "path": "./syntaxes/reaper.tmLanguage.json"
+      },
+      {
+        "language": "ka",
+        "scopeName": "source.ka",
+        "path": "./syntaxes/ka.tmLanguage.json"
+      },
+      {
+        "language": "genreflow",
+        "scopeName": "source.genreflow",
+        "path": "./syntaxes/genreflow.tmLanguage.json"
+      }
+    ],
+    "themes": [
+      {
+        "label": "MORA Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/reaper-mora-dark-color-theme.json"
+      },
+      {
+        "label": "MORA Light",
+        "uiTheme": "vs",
+        "path": "./themes/reaper-mora-light-color-theme.json"
+      },
+      {
+        "label": "MOST White Red Blue",
+        "uiTheme": "vs",
+        "path": "./themes/most-white-red-blue-color-theme.json"
+      }
+    ]
+  }
+}

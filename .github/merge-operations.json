@@ -1,0 +1,123 @@
+{
+  "schema_version": "1.0.0",
+  "purpose": "English and Russian phrases for the repository integration operator.",
+  "normalization": {
+    "unicode": "NFKC",
+    "case_insensitive": true,
+    "matching": "whole word or exact phrase"
+  },
+  "aliases": {
+    "merge": [
+      "Merge",
+      "Слияние",
+      "Слить",
+      "Объединение",
+      "Объединить"
+    ],
+    "integrate": [
+      "Integrate",
+      "Влить",
+      "Внедрить",
+      "Интегрировать",
+      "Интеграция",
+      "Встроить",
+      "Присоединить"
+    ],
+    "push": [
+      "Push",
+      "Запушить",
+      "Отправить",
+      "Опубликовать"
+    ],
+    "force": [
+      "Force",
+      "Форсировать",
+      "Принудительно"
+    ],
+    "execute": [
+      "Execute",
+      "Запустить",
+      "Выполнить",
+      "Инициировать",
+      "Активировать"
+    ],
+    "apply": [
+      "Apply",
+      "Применить"
+    ]
+  },
+  "compound_aliases": [
+    {
+      "phrase": "Протолкнуть изменения",
+      "actions": [
+        "push",
+        "integrate"
+      ]
+    },
+    {
+      "phrase": "Продавить интеграцию",
+      "actions": [
+        "force",
+        "integrate"
+      ]
+    },
+    {
+      "phrase": "Продвинуть принудительно",
+      "actions": [
+        "force",
+        "push"
+      ]
+    },
+    {
+      "phrase": "Применить принудительно",
+      "actions": [
+        "force",
+        "apply"
+      ]
+    }
+  ],
+  "interpretation": {
+    "default_pipeline": [
+      "inspect",
+      "plan",
+      "prepare_branch",
+      "validate",
+      "pull_request",
+      "review",
+      "merge",
+      "publish",
+      "verify"
+    ],
+    "multiple_aliases": "Map synonyms to their canonical action. Run each requested action once; synonyms must not trigger duplicate work.",
+    "force": "Treat force as a priority request. It never allows required reviews, CI, security checks or branch protection to be skipped.",
+    "push": "Publish to the requested feature branch or another explicitly approved ref. Never push directly to a protected branch.",
+    "merge": "Merge a pull request only after its required reviews and checks have passed.",
+    "execute": "Start the operation that has already been identified and validated. Do not widen its scope.",
+    "scope": "Work only in repositories and branches named in the request or included in the approved repository inventory."
+  },
+  "safeguards": {
+    "protected_branches": [
+      "main",
+      "master",
+      "release/*"
+    ],
+    "direct_push_to_protected_branches": false,
+    "bypass_branch_protection": false,
+    "bypass_required_reviews": false,
+    "bypass_ci_or_security_checks": false,
+    "force_push_default": false,
+    "force_push_allowed_only_when": [
+      "The request names one specific, non-protected feature branch.",
+      "The current remote head SHA has been read and is used as the exact --force-with-lease expectation.",
+      "A backup ref exists and the commits that would be displaced have been reviewed.",
+      "No required review, check, security rule or repository policy is bypassed."
+    ],
+    "merge_method": "Use a method enabled by the repository. Prefer squash when repository policy allows it.",
+    "dependency_order": "Integrate shared changes in dependency order, from providers to consumers.",
+    "audit": "Record the PR, source and target refs, checks, review state, merge method, resulting commit SHA and outcome."
+  },
+  "agent_identity": {
+    "automation_github_user": null,
+    "note": "The assistant is not a GitHub account. Unattended automation needs a dedicated GitHub App or service account with only the permissions it needs. Do not grant ruleset-bypass permissions."
+  }
+}

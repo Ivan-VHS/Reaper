@@ -1,0 +1,14 @@
+{
+  "schema": "reaper.plan-ir/v1",
+  "plan_id": "cycle.case",
+  "version": 1,
+  "deterministic": true,
+  "budgets": { "max_steps": 8, "max_memory_bytes": 0 },
+  "declared_effects": [],
+  "granted_effects": [],
+  "compatibility": { "requires": [] },
+  "nodes": [
+    { "id": "node-a", "kind": "transform", "depends_on": ["node-b"], "effects": [], "cost": { "steps": 1, "memory_bytes": 0 } },
+    { "id": "node-b", "kind": "transform", "depends_on": ["node-a"], "effects": [], "cost": { "steps": 1, "memory_bytes": 0 } }
+  ]
+}

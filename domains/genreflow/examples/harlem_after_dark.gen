@@ -1,0 +1,37 @@
+// GENREFLOW example: a deterministic East Coast / Harlem composition.
+genre east_coast_hiphop {
+    tempo 88..98 bpm;
+    swing 0.54..0.64;
+    meter 4/4;
+    density 0.10..0.95;
+    energy 0.10..1.00;
+    roles [kick, snare, hat, bass, sample];
+}
+
+composition "Harlem After Dark" using east_coast_hiphop {
+    tempo 93 bpm;
+    swing 0.59;
+    meter 4/4;
+    key F minor;
+    seed 40918;
+
+    section intro 4 bars {
+        density 0.24;
+        energy 0.32;
+    }
+
+    section verse 16 bars {
+        density 0.62;
+        energy 0.72;
+    }
+
+    section hook 8 bars {
+        density 0.84;
+        energy 0.94;
+    }
+
+    section outro 4 bars {
+        density 0.28;
+        energy 0.34;
+    }
+}

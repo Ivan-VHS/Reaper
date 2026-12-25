@@ -1,0 +1,78 @@
+{
+  "schema": "reaper.application.foundation.v1",
+  "id": "vhs.foundry",
+  "name": "VHS Foundry",
+  "purpose": "Local-first language intake, adapter registry, polyglot project planning, verification and capability-gated execution.",
+  "source_language": "Reaper",
+  "source_format": ".rpr",
+  "source_files": [
+    "domain.rpr",
+    "main.rpr",
+    "checks.rpr",
+    "application_shell.rpr",
+    "application_shell_checks.rpr"
+  ],
+  "maturity": "foundation",
+  "executable_scope": [
+    "deterministic language and adapter admission policies",
+    "language-pack metadata and provenance model",
+    "polyglot project contract and VHS-IR boundary",
+    "local demonstration entry point with editable workspace target",
+    "Reaper-level smoke-check scenarios",
+    "user-owned project manifests, workspace drafts and adapter configuration workflows; persistence backend pending"
+  ],
+  "pending": [
+    "atomic persistent adapter installation and registry recovery",
+    "trusted Ed25519 keyring and signer/key rotation policy",
+    "compiler/interpreter version probing inside a verified sandbox",
+    "stdout/stderr capture, process cancellation and durable evidence",
+    "measured resource enforcement and platform-specific sandbox escape tests",
+    "Reaper typed-AST and full program frontend completion",
+    "production VHS-IR producer, full typed CFG verifier and backend integration",
+    "language-specific differential conformance suites",
+    "workspace import, project editing, adapter management and execution views in the GUI",
+    "native application-shell renderer bridge and interaction wiring"
+  ],
+  "safety": {
+    "ambient_filesystem_access": false,
+    "ambient_network_access": false,
+    "ambient_process_launch": false,
+    "ambient_privilege_changes": false,
+    "hardware_control": false,
+    "default_mode": "local-first-read-write",
+    "imported_code_executes_on_ingest": false,
+    "unknown_adapter": "external_process_only_with_qualified_supervisor",
+    "network_default": "deny",
+    "filesystem_default": "workspace_only",
+    "runtime_extra_mounts": "disabled_in_v1",
+    "sandbox_fallback": "deny_execution",
+    "sandbox_qualification": "pending"
+  },
+  "vlf": {
+    "system": "vhs.language-fabric-registry.v1",
+    "version": "1.0.0",
+    "host_repository": "Ivan-VHS/Pytyliki",
+    "host_contract": "vhs.language-host.v1",
+    "interchange_ir": "vhs.ir.v1",
+    "module_abi": "vhs.module-call.v1",
+    "execution_claims": false,
+    "backend_status": "not_implemented"
+  },
+  "status": "partial",
+  "backend_status": "partial_unqualified",
+  "gui_status": "partial_win32_preview_shell",
+  "execution_claims": false,
+  "implementation": {
+    "host_api": "C11 ABI v1 present",
+    "toolchain_discovery": "read-only candidate/PATH discovery and SHA-256 fingerprinting",
+    "adapter_admission": "signature-callback, manifest digest, conformance, capability and budget gates",
+    "posix_backend": "Bubblewrap namespace backend; required for execution; no unsandboxed fallback",
+    "windows_backend": "AppContainer and Job Object backend; qualification pending",
+    "workspace_ui": "Win32 preview shell with editable workspace target; persistence backend not implemented",
+    "persistent_adapter_store": "not_implemented",
+    "output_capture": "not_implemented",
+    "durable_execution_evidence": "not_implemented",
+    "runtime_version_probe": "not_implemented",
+    "sandbox_qualification": "pending"
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PNO Independent Review Policy v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "policy_version",
+    "project",
+    "default_required_approvals",
+    "high_assurance"
+  ],
+  "properties": {
+    "schema": {
+      "const": "pno.independent-review-policy.v1"
+    },
+    "policy_version": {
+      "const": "1.0.0"
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "name",
+        "domain"
+      ],
+      "properties": {
+        "repository": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "domain": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "default_required_approvals": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "high_assurance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "required_approvals",
+        "require_passed_verification",
+        "path_prefixes",
+        "exact_paths"
+      ],
+      "properties": {
+        "required_approvals": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 5
+        },
+        "require_passed_verification": {
+          "const": true
+        },
+        "path_prefixes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "exact_paths": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

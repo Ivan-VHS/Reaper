@@ -1,0 +1,881 @@
+{
+  "schema": "reaper.neka27-polyglot-registry.v1",
+  "version": "2027.4",
+  "source": {
+    "filename": "NEKA27_Polyglot_Spec_64x128.xlsx",
+    "sha256": "5afa1fc55b19571d49f9a62ae0e9391615225a032c2c08a620a5f099b2c65a03",
+    "worksheet_count": 64,
+    "module_worksheet_count": 63,
+    "records_per_module": 126,
+    "normalized_record_count": 7938,
+    "dashboard_worksheet": "64_Дашборд_NEKA27",
+    "note": "The 7,938 numbered examples are repetitive templates. The registry preserves the 63 module identities and exact vocabulary sets, while treating source status labels, sample SLA/arena numbers and generated ABI symbol names as illustrative metadata rather than implementation evidence."
+  },
+  "language": {
+    "canonical": "Reaper",
+    "source_extension": ".rpr",
+    "multi_file_example": "code.neka.rpr",
+    "grammar_id": "reaper-core-v1",
+    "canonical_flow_operator": "::",
+    "spreadsheet_flow_marker": "~>",
+    "spreadsheet_flow_marker_status": "documentation-only; not a Reaper operator",
+    "bind_marker": "bind!",
+    "bind_marker_status": "catalog metadata; not a Reaper keyword or executable statement",
+    "abi_contract": "Reaper C17 Polyglot Runtime Bridge ABI v1"
+  },
+  "semantic_families": [
+    "Zero-Copy Flow",
+    "Epoch-Atomic",
+    "Cap-Bounded",
+    "Auto-Rollback"
+  ],
+  "source_levels": [
+    "L0 Core",
+    "L1 Native",
+    "L2 Script",
+    "L3 Sandbox"
+  ],
+  "source_status_labels": [
+    "2027-Spec",
+    "Активно",
+    "Верифицировано",
+    "Эталон"
+  ],
+  "illustrative_metrics": {
+    "sla_ms": {
+      "min": 0.05,
+      "max": 0.53
+    },
+    "arena_kb": {
+      "min": 64,
+      "max": 560
+    },
+    "applies_to": "repeated spreadsheet examples only; not verified runtime targets"
+  },
+  "abi_template": {
+    "namespace": "neka27_abi",
+    "status": "symbol names in workbook are illustrative; only the existing Reaper polyglot bridge ABI is implemented"
+  },
+  "modules": [
+    {
+      "id": "core",
+      "sheet": "01_Ядро_NEKA27",
+      "title": "Ядро языка NEKA-27",
+      "category": "core-runtime",
+      "vocabulary": [
+        "C17",
+        "NEKA-27",
+        "Reaper"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "epoch",
+      "sheet": "02_Синтаксис_Epoch",
+      "title": "Семантика epoch и тактов",
+      "category": "core-runtime",
+      "vocabulary": [
+        "epoch",
+        "sla",
+        "tick"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "flow",
+      "sheet": "03_Оператор_Потока",
+      "title": "Оператор направленного потока ~>",
+      "category": "core-runtime",
+      "vocabulary": [
+        "fanout",
+        "pipe",
+        "~>"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "arena",
+      "sheet": "04_Квоты_Arena",
+      "title": "Детерминированные арены @arena",
+      "category": "core-runtime",
+      "vocabulary": [
+        "@arena",
+        "slab",
+        "zero_alloc"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "bind",
+      "sheet": "05_Контракт_Bind",
+      "title": "Подчинение языков через bind!",
+      "category": "core-runtime",
+      "vocabulary": [
+        "L0",
+        "L1",
+        "L2",
+        "bind!"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "cap",
+      "sheet": "06_Типы_Capabilities",
+      "title": "Capability-типы и права доступа",
+      "category": "core-runtime",
+      "vocabulary": [
+        "cap",
+        "owned",
+        "read_only"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "shm",
+      "sheet": "07_ZeroCopy_SHM",
+      "title": "Zero-Copy SHM и pin-буферы",
+      "category": "core-runtime",
+      "vocabulary": [
+        "mmap",
+        "ringbuf",
+        "shm.pin"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "rbk",
+      "sheet": "08_Journal_Rollback",
+      "title": "Журнал откатов и on_fault",
+      "category": "core-runtime",
+      "vocabulary": [
+        "journal",
+        "rewind",
+        "rollback"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "most",
+      "sheet": "09_Модуль_МОСТ_RU",
+      "title": "Русский синтаксический слой МОСТ",
+      "category": "core-runtime",
+      "vocabulary": [
+        "МОСТ",
+        "если",
+        "поток"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "neka",
+      "sheet": "10_Синтез_code_neka_rpr",
+      "title": "Сборка мульти-файлов code.neka.rpr",
+      "category": "core-runtime",
+      "vocabulary": [
+        "ast",
+        "code.neka.rpr",
+        "ir"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "c17",
+      "sheet": "11_Адаптер_C17",
+      "title": "Нативный C17 ABI-мост",
+      "category": "language-adapter",
+      "vocabulary": [
+        "ABI",
+        "C11",
+        "C17"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "catalog-only"
+    },
+    {
+      "id": "cpp",
+      "sheet": "12_Адаптер_CPP23",
+      "title": "C++23 концепты и модули",
+      "category": "language-adapter",
+      "vocabulary": [
+        "C++23",
+        "coro",
+        "span"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "catalog-only"
+    },
+    {
+      "id": "rs",
+      "sheet": "13_Адаптер_Rust",
+      "title": "Rust SIMD/Unsafe-изоляция",
+      "category": "language-adapter",
+      "vocabulary": [
+        "FFI",
+        "Rust",
+        "SIMD"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "catalog-only"
+    },
+    {
+      "id": "zig",
+      "sheet": "14_Адаптер_Zig",
+      "title": "Zig comptime-интеграция",
+      "category": "language-adapter",
+      "vocabulary": [
+        "C-ABI",
+        "Zig",
+        "comptime"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "catalog-only"
+    },
+    {
+      "id": "py",
+      "sheet": "15_Адаптер_Python",
+      "title": "Python-эвристики под timeout",
+      "category": "language-adapter",
+      "vocabulary": [
+        "GIL-free",
+        "Python",
+        "sub"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "catalog-only"
+    },
+    {
+      "id": "scr",
+      "sheet": "16_Адаптер_Lua_Ruby",
+      "title": "Лёгкие скрипты: Lua, Ruby, Perl",
+      "category": "language-adapter",
+      "vocabulary": [
+        "Lua",
+        "Perl",
+        "Ruby"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "catalog-only"
+    },
+    {
+      "id": "ts",
+      "sheet": "17_Адаптер_JS_TS",
+      "title": "JavaScript/TypeScript дельта-узлы",
+      "category": "language-adapter",
+      "vocabulary": [
+        "JS",
+        "TS",
+        "V8"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "catalog-only"
+    },
+    {
+      "id": "wasm",
+      "sheet": "18_Адаптер_WASM",
+      "title": "WebAssembly и WAT песочница",
+      "category": "language-adapter",
+      "vocabulary": [
+        "WASM",
+        "WAT",
+        "Wasmtime"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "catalog-only"
+    },
+    {
+      "id": "clr",
+      "sheet": "19_Адаптер_CSharp_FSharp",
+      "title": "CLR-мост: C#, F#, .NET",
+      "category": "language-adapter",
+      "vocabulary": [
+        "C#",
+        "F#",
+        "NativeAOT"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "catalog-only"
+    },
+    {
+      "id": "jvm",
+      "sheet": "20_Адаптер_Java_Kotlin",
+      "title": "JVM-мост: Java, Kotlin, Panama",
+      "category": "language-adapter",
+      "vocabulary": [
+        "FFM",
+        "Java",
+        "Kotlin"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "catalog-only"
+    },
+    {
+      "id": "mod",
+      "sheet": "21_Адаптер_Go_Swift",
+      "title": "Go, Swift и Dart адаптеры",
+      "category": "language-adapter",
+      "vocabulary": [
+        "Dart",
+        "Go",
+        "Swift"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "catalog-only"
+    },
+    {
+      "id": "fn",
+      "sheet": "22_Адаптер_Haskell_Elixir",
+      "title": "Функциональные: Haskell, OCaml, Elixir",
+      "category": "language-adapter",
+      "vocabulary": [
+        "Elixir",
+        "Haskell",
+        "OCaml"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "catalog-only"
+    },
+    {
+      "id": "data",
+      "sheet": "23_Адаптер_SQL_Julia",
+      "title": "Векторные данные: SQL, DuckDB, R, Julia",
+      "category": "language-adapter",
+      "vocabulary": [
+        "DuckDB",
+        "Julia",
+        "SQL"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "catalog-only"
+    },
+    {
+      "id": "low",
+      "sheet": "24_Адаптер_ASM_Shell",
+      "title": "Низкий уровень: x86-64, ARM64, PS, Bash",
+      "category": "language-adapter",
+      "vocabulary": [
+        "ARM64",
+        "PS",
+        "x86-64"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "catalog-only"
+    },
+    {
+      "id": "ast",
+      "sheet": "25_AST_Канонизация",
+      "title": "Канонический NEKA-27 AST",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "AST",
+        "node",
+        "span"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "ir",
+      "sheet": "26_SSA_IR",
+      "title": "Промежуточное представление RPR-IR",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "CFG",
+        "SSA",
+        "phi"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "fib",
+      "sheet": "27_Планировщик_Fiber",
+      "title": "Кооперативный планировщик файберов",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "fiber",
+        "prio",
+        "yield"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "num",
+      "sheet": "28_Маршалинг_Числа",
+      "title": "Точные числовые типы (i64/f64/u128)",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "f64",
+        "i64",
+        "u128"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "tns",
+      "sheet": "29_Маршалинг_Тензоры",
+      "title": "Срезы, матрицы и тензоры",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "stride",
+        "tensor",
+        "view"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "str",
+      "sheet": "30_Маршалинг_Строки",
+      "title": "UTF-8/UTF-16 строковые представления",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "intern",
+        "slice",
+        "utf8"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "err",
+      "sheet": "31_Ошибки_Result",
+      "title": "Конверт ошибок Result/Fault",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "Fault",
+        "Result",
+        "code"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "cpu",
+      "sheet": "32_Песочница_CPU",
+      "title": "Лимиты CPU и циклов @budget",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "@budget",
+        "cycles",
+        "preempt"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "ram",
+      "sheet": "33_Песочница_RAM",
+      "title": "Жёсткие лимиты памяти и OOM-изоляция",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "guard",
+        "oom",
+        "quota"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "io",
+      "sheet": "34_Песочница_IO",
+      "title": "Контролируемый ввод-вывод",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "fs",
+        "io_cap",
+        "net"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "bld",
+      "sheet": "35_Сборка_CMake",
+      "title": "Интеграция с CMake/MSVC/Clang",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "CMake",
+        "Clang",
+        "MSVC"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "lvm",
+      "sheet": "36_Сборка_Cargo",
+      "title": "Связка Cargo/LLVM/LTO",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "Cargo",
+        "LLVM",
+        "LTO"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "dif",
+      "sheet": "37_Тесты_Diff",
+      "title": "Дифференциальные тесты языков",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "DiffTest",
+        "fuzz",
+        "oracle"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "sla",
+      "sheet": "38_Бенчмарки_SLA",
+      "title": "Замеры латентности и джиттера",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "jitter",
+        "p50",
+        "p99"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "ffi",
+      "sheet": "39_FFI_Реестр",
+      "title": "Реестр динамических FFI-мостов",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "DLL",
+        "SO",
+        "dylib"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "hrl",
+      "sheet": "40_HotReload",
+      "title": "Горячая замена узлов в рантайме",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "drain",
+        "epoch",
+        "hotswap"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "trc",
+      "sheet": "41_Трассировка_Span",
+      "title": "Сквозные трассы между языками",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "otlp",
+        "span",
+        "trace"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "dap",
+      "sheet": "42_Отладчик_DAP",
+      "title": "Единые точки останова в Studio",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "DAP",
+        "step",
+        "watch"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "cfg",
+      "sheet": "43_Конфиг_TOML",
+      "title": "Профили конфигурации рантайма",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "CLI",
+        "ENV",
+        "TOML"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "mac",
+      "sheet": "44_Макросы_2027",
+      "title": "Гигиенические макросы #derive",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "#derive",
+        "emit",
+        "hygienic"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "mat",
+      "sheet": "45_Паттерн_Матчинг",
+      "title": "Исчерпывающий match по эффектам",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "exhaust",
+        "guard",
+        "match"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "ctr",
+      "sheet": "46_Контракты_PrePost",
+      "title": "Пред- и постусловия функций",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "inv",
+        "post",
+        "pre"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "sec",
+      "sheet": "47_Крипто_Хеши",
+      "title": "SHA-256 верификация модулей",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "sha256",
+        "sig",
+        "trust"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "hdr",
+      "sheet": "48_Метаданные_ABI",
+      "title": "Самоописываемые заголовки ABI",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "compat",
+        "schema",
+        "ver"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "dag",
+      "sheet": "49_Граф_Зависимостей",
+      "title": "Ациклический граф полиглот-задач",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "DAG",
+        "edge",
+        "topo"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "sim",
+      "sheet": "50_Параллелизм_SIMD",
+      "title": "Векторизация AVX2/AVX-512/NEON",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "AVX2",
+        "AVX512",
+        "NEON"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "atm",
+      "sheet": "51_Синхронизация",
+      "title": "Атомарные операции и барьеры",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "atomic",
+        "fence",
+        "seq"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "chn",
+      "sheet": "52_Каналы_IPC",
+      "title": "Неблокирующие каналы сообщений",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "mpsc",
+        "ring",
+        "spsc"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "ser",
+      "sheet": "53_Сериализация",
+      "title": "Бинарная упаковка без копирования",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "align",
+        "bin",
+        "endian"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "dsp",
+      "sheet": "54_Аудио_DSP_Hook",
+      "title": "Низколатентный DSP/WAV-хук",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "32Hz",
+        "pcm16",
+        "wav"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "ui",
+      "sheet": "55_События_UI",
+      "title": "Связка с Glassmorphism/Bento UI",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "60Hz",
+        "delta",
+        "frame"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "log",
+      "sheet": "56_Логирование",
+      "title": "Структурированные бинарные логи",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "binlog",
+        "flush",
+        "level"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "mig",
+      "sheet": "57_Миграция_Скриптов",
+      "title": "Транслятор старых DSL в NEKA-27",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "legacy",
+        "lift",
+        "rewrite"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "doc",
+      "sheet": "58_Документация_Doc",
+      "title": "Автогенерация контрактов и доков",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "docgen",
+        "index",
+        "spec"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "ver",
+      "sheet": "59_Версионирование",
+      "title": "Семантика версий модулей @2027.x",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "lock",
+        "pin",
+        "semver"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "net",
+      "sheet": "60_Песочница_Сети",
+      "title": "Ограниченный сетевой обмен",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "policy",
+        "quic",
+        "tcp"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "csh",
+      "sheet": "61_Ресурсы_Кэш",
+      "title": "Локальный кэш скомпилированных узлов",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "cache",
+        "evict",
+        "hash"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "aud",
+      "sheet": "62_Аудит_Состояний",
+      "title": "Детерминированный аудит мутаций",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "audit",
+        "diff",
+        "proof"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    },
+    {
+      "id": "fbk",
+      "sheet": "63_Резервное_Ядро",
+      "title": "Отказоустойчивый fallback-узел",
+      "category": "runtime-domain",
+      "vocabulary": [
+        "fallback",
+        "quorum",
+        "safe"
+      ],
+      "source_record_count": 126,
+      "adapter_readiness": "not-an-executable-surface"
+    }
+  ]
+}

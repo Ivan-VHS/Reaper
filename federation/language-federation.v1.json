@@ -1,0 +1,174 @@
+{
+  "schema": "ivan-vhs.language-federation.v1",
+  "contract_version": "1.0.0",
+  "coordinator": "reaper",
+  "projects": [
+    {
+      "id": "reaper",
+      "repository": "Ivan-VHS/Reaper",
+      "profile": "federation/language-profile.v1.json",
+      "language_ids": [
+        "reaper"
+      ],
+      "role": "General-purpose language, source semantics, compiler analysis and bounded orchestration."
+    },
+    {
+      "id": "ventusample",
+      "repository": "Ivan-VHS/VentuSample",
+      "profile": "federation/language-profile.v1.json",
+      "language_ids": [
+        "ventu",
+        "sonic-language"
+      ],
+      "role": "Audio graph, DSP domain semantics, offline rendering and sound-description metadata."
+    },
+    {
+      "id": "pytyliki",
+      "repository": "Ivan-VHS/Pytyliki",
+      "profile": "federation/language-profile.v1.json",
+      "language_ids": [
+        "iron-syntax",
+        "pfl",
+        "system-array"
+      ],
+      "role": "C11 native mechanisms, fixed-width ABI, CPU/SIMD/memory/target primitives and bounded diagnostics."
+    },
+    {
+      "id": "oplague",
+      "repository": "Ivan-VHS/OPlague",
+      "profile": "federation/language-profile.v1.json",
+      "language_ids": [
+        "oplag"
+      ],
+      "role": "Declarative platform manifests for configuration, driver metadata and native-library contracts; OPlague remains a static inspection application."
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "reaper-pytyliki-cabi",
+      "from": "reaper",
+      "to": "pytyliki",
+      "contract": "pytyliki.c-abi.v1",
+      "transport": "c-abi",
+      "status": "implemented",
+      "boundary": "Reaper calls only explicitly selected, trusted Pytyliki libraries; fixed-width inputs, ABI-version checks and caller-owned buffers."
+    },
+    {
+      "id": "pytyliki-reaper-flow-plan",
+      "from": "pytyliki",
+      "to": "reaper",
+      "contract": "reaper.flow-plan.v1",
+      "transport": "json",
+      "status": "partial",
+      "boundary": "Pytyliki validates bounded declarative flow plans; no Reaper source execution or privilege escalation."
+    },
+    {
+      "id": "oplage-reaper-snapshot",
+      "from": "oplague",
+      "to": "reaper",
+      "contract": "oplage.device-snapshot.v1",
+      "transport": "json",
+      "status": "implemented",
+      "boundary": "Read-only, source-attributed snapshots; pseudonymized identifiers and deterministic fingerprint verification."
+    },
+    {
+      "id": "reaper-oplage-expression",
+      "from": "reaper",
+      "to": "oplague",
+      "contract": "reaper.native-expression.abi.v1",
+      "transport": "c-abi",
+      "status": "implemented",
+      "boundary": "OPlague may call only the explicitly selected Reaper ABI for the bounded ordinal aggregation operation."
+    },
+    {
+      "id": "pytyliki-oplage-iron-diagnostics",
+      "from": "pytyliki",
+      "to": "oplague",
+      "contract": "pytyliki.iron-syntax-ast.v1",
+      "transport": "source-metadata",
+      "status": "implemented",
+      "boundary": "OPlague validates trusted, already-produced Iron AST metadata; it does not parse Iron text or perform hardware actions."
+    },
+    {
+      "id": "ventu-reaper-audio-chain",
+      "from": "ventusample",
+      "to": "reaper",
+      "contract": "ventu.quantum-audio-chain.v1",
+      "transport": "json",
+      "status": "specified_only",
+      "boundary": "Typed audio-chain exchange is specified; do not claim a complete .vnt frontend or automatic cross-project execution."
+    },
+    {
+      "id": "reaper-ventu-audio-graph",
+      "from": "reaper",
+      "to": "ventusample",
+      "contract": "reaper.audio-graph-request.v1",
+      "transport": "json",
+      "status": "specified_only",
+      "boundary": "A bounded request contract only; no hidden renderer process, filesystem access or real-time callback bridge."
+    },
+    {
+      "id": "pytyliki-ventu-primitives",
+      "from": "pytyliki",
+      "to": "ventusample",
+      "contract": "pytyliki.native-primitives.v1",
+      "transport": "c-abi",
+      "status": "planned",
+      "boundary": "Future generic CPU/SIMD primitives only; no wholesale movement of Ventu-owned DSP algorithms."
+    },
+    {
+      "id": "ventu-pytyliki-dsp-ownership",
+      "from": "ventusample",
+      "to": "pytyliki",
+      "contract": "dsp-ownership-boundary.v1",
+      "transport": "none",
+      "status": "not_applicable",
+      "boundary": "Ventu owns audio-domain DSP algorithms and migrated audio modules; Pytyliki owns generic system primitives. One module has one owner."
+    },
+    {
+      "id": "oplague-ventu-audio",
+      "from": "oplague",
+      "to": "ventusample",
+      "contract": "none",
+      "transport": "none",
+      "status": "not_applicable",
+      "boundary": "Driver inventory and offline audio processing have no direct runtime dependency."
+    },
+    {
+      "id": "ventu-oplage-device",
+      "from": "ventusample",
+      "to": "oplague",
+      "contract": "none",
+      "transport": "none",
+      "status": "not_applicable",
+      "boundary": "Ventu does not inspect, load or mutate operating-system drivers or devices."
+    },
+    {
+      "id": "oplag-manifest-export",
+      "from": "oplague",
+      "to": "reaper",
+      "contract": "oplag.manifest.v1",
+      "transport": "json",
+      "status": "bootstrap",
+      "boundary": "The OPLAG bootstrap compiler emits static manifests; a Reaper consumer is not yet implemented and this edge is not an installed dependency."
+    },
+    {
+      "id": "ventu-pack-manifest-oplage",
+      "from": "ventusample",
+      "to": "oplague",
+      "contract": "ventusample.pack.v2",
+      "transport": "file",
+      "status": "specified_only",
+      "boundary": "VentuSample may export pack metadata for static inspection; no OPlague consumer or runtime/audio operation is asserted."
+    }
+  ],
+  "invariants": {
+    "independent_languages": true,
+    "no_forced_universal_ast": true,
+    "utf8_byte_spans_for_new_contracts": true,
+    "explicit_native_loading": true,
+    "no_driver_or_firmware_mutation": true,
+    "single_owner_per_dsp_module": true,
+    "deterministic_exchange_records": true
+  }
+}

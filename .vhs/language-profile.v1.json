@@ -1,0 +1,53 @@
+{
+  "schema": "vhs.repository-language-profile.v1",
+  "version": "1.0.0",
+  "repository": "Ivan-VHS/Reaper",
+  "authority": "https://github.com/Ivan-VHS/Reaper/blob/main/docs/LANGUAGE_FABRIC_V1.md",
+  "language_ownership": {
+    "control_language": "reaper",
+    "native_mechanism_language": "pytyliki",
+    "existing_domain_languages": [],
+    "bootstrap_compatibility_languages": [
+      "python",
+      "javascript",
+      "typescript",
+      "bash"
+    ],
+    "new_general_product_logic": "reaper",
+    "implementation_anchor_language": "c"
+  },
+  "execution_policy": {
+    "default_mode": "inspect",
+    "unknown_adapter": "external_process_only_with_qualified_supervisor",
+    "foreign_code": "adapter_required_for_integration"
+  },
+  "preservation": [
+    "Do not delete, rename or translate an existing source file solely to make its extension or language uniform.",
+    "Do not add a third general-purpose product implementation language.",
+    "Preserve public APIs, file formats, ABI, source maps, numeric behavior, data provenance and domain-specific semantics.",
+    "Do not import, lower or embed unverified foreign-language modules; a separate explicit external-process run is permitted only through a qualified supervisor and a locally installed matching runtime.",
+    "Promote a migration only after behavior parity, negative/boundary tests and target-runtime evidence."
+  ],
+  "role": "language_platform_compiler_runtime_and_foundry",
+  "routing": {
+    "language_semantics_compiler_ir_applications": "reaper",
+    "native_abi_and_bounded_host_mechanisms": "pytyliki"
+  },
+  "implementation_anchor_policy": {
+    "rule": "Every task that changes executable source includes a meaningful C implementation file and regression tests.",
+    "c_standard": "Preserve this repository's declared C17 standard.",
+    "primary_language": "Keep Reaper as the canonical general-purpose and policy language; Pytyliki owns bounded native mechanisms.",
+    "additional_languages": "Select supporting languages only from the actual task boundary and verified repository profile.",
+    "non_code_exemptions": [
+      "documentation",
+      "schemas",
+      "configuration",
+      "static-data-only"
+    ],
+    "task_manifest": ".vhs/tasks/<task-id>.json"
+  },
+  "github_language_inventory": {
+    "endpoint": "https://api.github.com/repos/Ivan-VHS/Reaper/languages",
+    "semantics": "GitHub Linguist language byte counts on the repository default branch; inventory only, not ownership or runtime evidence."
+  }
+}

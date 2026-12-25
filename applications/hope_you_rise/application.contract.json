@@ -1,0 +1,63 @@
+{
+  "schema": "reaper.application.foundation.v1",
+  "id": "reaper.hope_you_rise",
+  "name": "HopeYouRise",
+  "purpose": "Deterministic local combat simulation with bounded sprite presentation and capability-gated game-audio policy.",
+  "source_language": "Reaper",
+  "source_format": ".rpr",
+  "source_files": [
+    "combat_policy.rpr",
+    "presentation_policy.rpr",
+    "audio_policy.rpr",
+    "README.md"
+  ],
+  "maturity": "foundation",
+  "executable_scope": [
+    "continuous Q16.16 combat-space simulation",
+    "fixed-tick fighter lifecycle and action state machines",
+    "timed hit windows and geometry-based hit detection",
+    "dodge, backstep, slide, jump and block movement states",
+    "bounded opponent behavior decisions and short-term action memory",
+    "deterministic combat event stream",
+    "bounded ARGB8888 sprite-atlas rendering with nearest-neighbour sampling",
+    "deterministic tick-driven animation clips and atomic frame-event delivery",
+    "versioned music, sound-effect, voice, ambience and UI audio cue intent",
+    "platform audio emulation profile and bus/DSP parameter validation",
+    "monotonic bounded audio command admission through a trusted host capability"
+  ],
+  "native_implementation": {
+    "language": "C17",
+    "header": "include/reaper/hope_you_rise_combat.h",
+    "source": "src/hope_you_rise_combat.c",
+    "test": "tests/test_hope_you_rise_combat.c"
+  },
+  "safety": {
+    "dynamic_allocation": false,
+    "ambient_filesystem_access": false,
+    "ambient_network_access": false,
+    "ambient_process_launch": false,
+    "device_access": false,
+    "default_mode": "deterministic-local-simulation"
+  },
+  "pending": [
+    "native GPU/device backend and window presentation",
+    "full animation graph, skeletal deformation and authored motion capture",
+    "asset decoding, package streaming and resource residency",
+    "persistent combat replay and versioned snapshots",
+    "native Reaper source conformance and cross-target numeric qualification",
+    "qualified native audio stream provider and device drivers",
+    "WAV/FLAC/OGG/MP3 decoding, asset cache and large-file streaming",
+    "per-target callback latency, underrun and long-duration soak qualification"
+  ],
+  "presentation_implementation": {
+    "language": "C17",
+    "header": "include/reaper/hope_you_rise_presentation.h",
+    "source": "src/hope_you_rise_presentation.c",
+    "test": "tests/test_hope_you_rise_presentation.c",
+    "formats": [
+      "argb8888-straight-alpha"
+    ],
+    "sampling": "nearest-neighbour",
+    "ownership": "caller-owned atlas, animation and destination buffers"
+  }
+}

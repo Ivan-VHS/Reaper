@@ -1,0 +1,42 @@
+# Reaper app adapters to SaaS Common v1.
+import "../applications/omni/domain.rpr" as omni
+import "../applications/pomni/domain.rpr" as pomni
+import "../applications/lolo/domain.rpr" as lolo
+import "../applications/pepe/domain.rpr" as pepe
+import "../applications/hyper_kinetic_charge/domain.rpr" as hkc
+import "../applications/judo/domain.rpr" as judo
+import "../applications/studio_experience/domain.rpr" as studio
+import "../applications/vhs_foundry/domain.rpr" as foundry
+
+make roles := {owner:["workspace.open"]}
+assert(omni["saas_workspace_access_allowed"]("tenant-a", "tenant-a", ["owner"], roles, "workspace.open"), "Omni tenant and role bridge")
+assert(omni["saas_service_feature_enabled"]({enabled:true}, "tenant-a", "free"), "Omni feature bridge")
+
+make email := pomni["saas_contact_email"](" USER@example.com ")
+assert(result_is_ok(email) and result_value(email) == "user@example.com", "Pomni contact identity bridge")
+make notes := pomni["saas_note_search_page"]([{title:"A note"}, {title:"B note", archived:true}], "note", 1, 10)
+assert(notes.total == 1, "Pomni active note search and pagination")
+
+assert(lolo["saas_safe_message_preview"]("<hello>") == "&lt;hello&gt;", "LoLo safe preview bridge")
+assert(lolo["saas_outbound_rate_check"](nothing, 1, 1, 60).allowed, "LoLo local rate policy bridge")
+
+make assets := pepe["saas_asset_search_page"]([{name:"Kick sample"}, {name:"Other", archived:true}], "kick", 1, 10)
+assert(assets.total == 1, "PePe asset search bridge")
+make projected := pepe["saas_public_asset_projection"]({name:"Kick", secret:"hidden"}, ["name"])
+assert(has_key(projected, "name") and not has_key(projected, "secret"), "PePe public projection bridge")
+
+assert(hkc["saas_telemetry_quota"](5, 10).allowed, "Hyper-kinetic Charge quota bridge")
+assert(hkc["saas_service_health_summary"]([{requests:100, errors:0}]).healthy, "Hyper-kinetic Charge telemetry bridge")
+
+assert(judo["saas_permission_admission"]("tenant-a", "tenant-a", ["owner"], roles, "workspace.open"), "Judo tenant and permission bridge")
+assert(not judo["saas_permission_admission"]("tenant-a", "tenant-b", ["owner"], roles, "workspace.open"), "Judo cross-tenant denial")
+
+assert(studio["saas_experience_feature_enabled"]({enabled:true, allowed_tenants:["tenant-a"]}, "tenant-a", "free"), "Studio feature bridge")
+make audit := studio["saas_experience_audit"]("u-1", "tenant-a", "ui.view", "screen", "home", 5)
+assert(audit.action == "ui.view", "Studio audit data bridge")
+
+make metadata := foundry["saas_adapter_metadata_valid"]({id:"adapter-1", version:"1"}, ["id", "version"])
+assert(metadata, "VHS Foundry required metadata bridge")
+assert(foundry["saas_adapter_slug_valid"]("adapter-2026"), "VHS Foundry constrained ID bridge")
+
+emit "SAAS_APPLICATION_INTEGRATION:PASS"

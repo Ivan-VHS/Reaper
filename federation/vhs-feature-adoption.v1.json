@@ -1,0 +1,57 @@
+{
+  "schema": "vhs.feature-adoption.v1",
+  "portfolio": {
+    "repository": "Ivan-VHS/DAK",
+    "path": "docs/VHS_ECOSYSTEM_2035_FEATURE_PORTFOLIO.md"
+  },
+  "repository": "Ivan-VHS/Reaper",
+  "features": [
+    {
+      "id": "REA-01",
+      "name": "Semantic Change Impact Planner",
+      "status": "implemented_in_branch",
+      "module": "reaper/semantic_impact.py",
+      "tests": "tests/test_semantic_impact.py"
+    },
+    {
+      "id": "REA-02",
+      "name": "Effect-Flow Audit",
+      "status": "planned"
+    },
+    {
+      "id": "REA-03",
+      "name": "ABI Surface Diff",
+      "status": "planned"
+    },
+    {
+      "id": "REA-04",
+      "name": "Borrow/Region Lifetime Trace",
+      "status": "planned"
+    },
+    {
+      "id": "REA-05",
+      "name": "Deterministic Replay Capsule",
+      "status": "planned"
+    },
+    {
+      "id": "REA-06",
+      "name": "Compile-Time Cost Attribution",
+      "status": "planned"
+    },
+    {
+      "id": "REA-07",
+      "name": "Plugin Capability Proof",
+      "status": "planned"
+    },
+    {
+      "id": "REA-08",
+      "name": "Cross-Module Cycle Forecast",
+      "status": "planned"
+    },
+    {
+      "id": "REA-09",
+      "name": "IR Optimization Explain Trace",
+      "status": "planned"
+    }
+  ]
+}

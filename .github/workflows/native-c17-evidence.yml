@@ -1,0 +1,67 @@
+name: Native C17 compiler evidence
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: ["automation/verified-build-artifacts-2026-11-28", "feat/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reaper-native-c17-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native-c17:
+    name: Native C17 configure, build and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Python for the unified golden runner
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Configure native compiler and test targets
+        run: cmake -S . -B build-native -DREAPER_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+      - name: Compile native compiler and ABI libraries
+        run: cmake --build build-native --parallel 2
+      - name: Execute native CTest suite
+        run: ctest --test-dir build-native --output-on-failure --output-junit build-native/ctest-results.xml
+      - name: Run all golden suites through the unified entry point
+        run: >-
+          python scripts/golden_runner.py
+          --c17-runner build-native/reaper-frontend-golden-tests
+          --json
+          --output build-native/golden-report.json
+      - name: Publish native executables, libraries and test report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reaper-native-c17-linux
+          if-no-files-found: warn
+          path: |
+            build-native/ctest-results.xml
+            build-native/golden-report.json
+            build-native/reaper-c
+            build-native/libreaper*
+
+  realization-kernel:
+    name: Verified realization kernel v1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Configure C17 realization target
+        run: cmake -S . -B build-realization -DREAPER_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+      - name: Build only the realization kernel and its native regression test
+        run: cmake --build build-realization --target reaper-realization-tests --parallel 2
+      - name: Run realization lifecycle, verification and rollback tests
+        run: ctest --test-dir build-realization -R native-realization-kernel-v1 --output-on-failure

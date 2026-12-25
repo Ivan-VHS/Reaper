@@ -1,0 +1,375 @@
+# VHS-IR v1 structural, type, effect, ownership and CFG verifier.
+# Array encoding:
+# Module = [schema, module_id, language_id, language_version,
+#           [source_id, source_byte_length], types, values, blocks,
+#           declared_effects, target_profile, budget, entry_block_id]
+# Type = [type_id, kind, canonical_name, type_argument_ids, qualifiers]
+# Value = [value_id, type_id, ownership, definition_block_id, definition_index]
+# Instruction = [id, opcode, result_value_id, operand_value_ids, effects,
+#                ownership, [source_start_byte, source_end_byte]]
+# Block = [block_id, instructions, terminator]
+# Terminator = [kind, operand_value_ids, successor_block_ids, effects, byte_span]
+#
+# v1 deliberately permits only same-block, earlier-definition value uses.
+# This conservative profile avoids pretending that cross-block dominance,
+# block parameters, phi nodes, or arbitrary foreign semantics are verified.
+# Source spans are UTF-8 byte offsets supplied by the owning frontend adapter.
+
+import "ir_core.rpr" as ir
+
+craft vhs_ir_nonempty(value) {
+    yield value != nothing and size(value) > 0
+}
+
+craft vhs_ir_ownership_known(ownership) {
+    yield ownership == "borrowed" or ownership == "owned" or ownership == "shared_read" or ownership == "transferred" or ownership == "target_defined"
+}
+
+craft vhs_ir_effect_known(effect) {
+    yield effect == "io" or effect == "file.read" or effect == "file.write" or effect == "process" or effect == "network" or effect == "clock" or effect == "device" or effect == "unsafe" or effect == "alloc" or effect == "random" or effect == "audio" or effect == "panic"
+}
+
+craft vhs_ir_effect_set_valid(effects) {
+    when effects == nothing { yield false }
+    vary index := 0
+    loop while index < size(effects) {
+        when not vhs_ir_effect_known(effects[index]) { yield false }
+        vary previous := 0
+        loop while previous < index {
+            when effects[previous] == effects[index] { yield false }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft vhs_ir_effects_subset(required, declared) {
+    vary index := 0
+    loop while index < size(required) {
+        when not ir.ir_list_contains(declared, required[index]) { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft vhs_ir_type_find(types, requested_id) {
+    vary index := 0
+    loop while index < size(types) {
+        when types[index][0] == requested_id { yield ["OK", index, types[index]] }
+        change index := index + 1
+    }
+    yield ["ERR", "VHS-IR type identity not found", requested_id]
+}
+
+craft vhs_ir_type_name(types, requested_id) {
+    make found := vhs_ir_type_find(types, requested_id)
+    when found[0] != "OK" { yield found }
+    yield ["OK", found[2][2]]
+}
+
+craft vhs_ir_value_find(values, requested_id) {
+    vary index := 0
+    loop while index < size(values) {
+        when values[index][0] == requested_id { yield ["OK", index, values[index]] }
+        change index := index + 1
+    }
+    yield ["ERR", "VHS-IR value identity not found", requested_id]
+}
+
+craft vhs_ir_block_find(blocks, requested_id) {
+    yield ir.ir_find_block(blocks, requested_id)
+}
+
+craft vhs_ir_source_span_valid(span, source_bytes) {
+    when size(span) != 2 { yield false }
+    when span[0] < 0 or span[1] < span[0] or span[1] > source_bytes { yield false }
+    yield true
+}
+
+craft vhs_ir_type_valid(type_record) {
+    when size(type_record) != 5 { yield false }
+    when not vhs_ir_nonempty(type_record[0]) or not vhs_ir_nonempty(type_record[2]) { yield false }
+    when type_record[1] != "primitive" and type_record[1] != "compound" and type_record[1] != "opaque" and type_record[1] != "target" {
+        yield false
+    }
+    when size(type_record[3]) > 16 or size(type_record[4]) > 16 { yield false }
+    when type_record[1] == "primitive" and size(type_record[3]) != 0 { yield false }
+    vary index := 0
+    loop while index < size(type_record[4]) {
+        when not vhs_ir_nonempty(type_record[4][index]) { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft vhs_ir_types_valid(types) {
+    when size(types) == 0 { yield false }
+    vary index := 0
+    loop while index < size(types) {
+        make type_record := types[index]
+        when not vhs_ir_type_valid(type_record) { yield false }
+        vary previous := 0
+        loop while previous < index {
+            when types[previous][0] == type_record[0] { yield false }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    change index := 0
+    loop while index < size(types) {
+        vary argument_index := 0
+        loop while argument_index < size(types[index][3]) {
+            when vhs_ir_type_find(types, types[index][3][argument_index])[0] != "OK" { yield false }
+            change argument_index := argument_index + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft vhs_ir_blocks_unique_and_well_formed(blocks) {
+    when size(blocks) == 0 { yield false }
+    vary index := 0
+    loop while index < size(blocks) {
+        when size(blocks[index]) != 3 or blocks[index][0] < 0 { yield false }
+        when size(blocks[index][1]) > 100000 { yield false }
+        vary previous := 0
+        loop while previous < index {
+            when blocks[previous][0] == blocks[index][0] { yield false }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft vhs_ir_values_valid(values, types, blocks) {
+    when size(values) > 1000000 { yield false }
+    vary index := 0
+    loop while index < size(values) {
+        make value := values[index]
+        when size(value) != 5 { yield false }
+        when not vhs_ir_nonempty(value[0]) or not vhs_ir_nonempty(value[1]) { yield false }
+        when not vhs_ir_ownership_known(value[2]) { yield false }
+        when vhs_ir_type_find(types, value[1])[0] != "OK" { yield false }
+        make block_index := vhs_ir_block_find(blocks, value[3])
+        when block_index[0] != "OK" { yield false }
+        when value[4] < 0 or value[4] >= size(blocks[block_index[1]][1]) { yield false }
+        vary previous := 0
+        loop while previous < index {
+            when values[previous][0] == value[0] { yield false }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft vhs_ir_opcode_known(opcode) {
+    yield opcode == "const.i64" or opcode == "const.bool" or opcode == "const.text" or opcode == "copy" or opcode == "add.i64.checked" or opcode == "sub.i64.checked" or opcode == "mul.i64.checked" or opcode == "div.i64.checked" or opcode == "emit"
+}
+
+craft vhs_ir_operand_defined_before(value_id, values, current_block, current_index) {
+    make found := vhs_ir_value_find(values, value_id)
+    when found[0] != "OK" { yield false }
+    when found[2][3] != current_block { yield false }
+    when found[2][4] >= current_index { yield false }
+    yield true
+}
+
+craft vhs_ir_instruction_valid(instruction, values, types, declared_effects, source_bytes, block_id, instruction_index) {
+    when size(instruction) != 7 { yield false }
+    when not vhs_ir_nonempty(instruction[0]) or not vhs_ir_opcode_known(instruction[1]) { yield false }
+    when not vhs_ir_nonempty(instruction[2]) { yield false }
+    when not vhs_ir_effect_set_valid(instruction[4]) or not vhs_ir_effects_subset(instruction[4], declared_effects) { yield false }
+    when not vhs_ir_ownership_known(instruction[5]) { yield false }
+    when not vhs_ir_source_span_valid(instruction[6], source_bytes) { yield false }
+
+    make output_found := vhs_ir_value_find(values, instruction[2])
+    when output_found[0] != "OK" { yield false }
+    make output_value := output_found[2]
+    when output_value[3] != block_id or output_value[4] != instruction_index { yield false }
+    when output_value[2] != instruction[5] { yield false }
+    make output_type := vhs_ir_type_name(types, output_value[1])
+    when output_type[0] != "OK" { yield false }
+
+    vary index := 0
+    loop while index < size(instruction[3]) {
+        when not vhs_ir_operand_defined_before(instruction[3][index], values, block_id, instruction_index) {
+            yield false
+        }
+        change index := index + 1
+    }
+
+    when instruction[1] == "const.i64" {
+        when size(instruction[3]) != 0 or output_type[1] != "i64" { yield false }
+        when size(instruction[4]) != 0 { yield false }
+    }
+    when instruction[1] == "const.bool" {
+        when size(instruction[3]) != 0 or output_type[1] != "bool" { yield false }
+        when size(instruction[4]) != 0 { yield false }
+    }
+    when instruction[1] == "const.text" {
+        when size(instruction[3]) != 0 or output_type[1] != "text" { yield false }
+        when size(instruction[4]) != 0 { yield false }
+    }
+    when instruction[1] == "add.i64.checked" or instruction[1] == "sub.i64.checked" or instruction[1] == "mul.i64.checked" or instruction[1] == "div.i64.checked" {
+        when size(instruction[3]) != 2 or output_type[1] != "i64" { yield false }
+        when vhs_ir_type_name(types, vhs_ir_value_find(values, instruction[3][0])[2][1])[1] != "i64" { yield false }
+        when vhs_ir_type_name(types, vhs_ir_value_find(values, instruction[3][1])[2][1])[1] != "i64" { yield false }
+        when not ir.ir_list_contains(instruction[4], "panic") { yield false }
+    }
+    when instruction[1] == "copy" {
+        when size(instruction[3]) != 1 { yield false }
+        when vhs_ir_value_find(values, instruction[3][0])[2][1] != output_value[1] { yield false }
+    }
+    when instruction[1] == "emit" {
+        when size(instruction[3]) != 1 or output_type[1] != "unit" { yield false }
+        when not ir.ir_list_contains(instruction[4], "io") { yield false }
+    }
+    yield true
+}
+
+craft vhs_ir_terminator_valid(terminator, values, types, declared_effects, source_bytes, block_id, instruction_count) {
+    when size(terminator) != 5 { yield false }
+    when terminator[0] != "jump" and terminator[0] != "branch" and terminator[0] != "return" and terminator[0] != "throw" and terminator[0] != "unreachable" {
+        yield false
+    }
+    when not vhs_ir_effect_set_valid(terminator[3]) or not vhs_ir_effects_subset(terminator[3], declared_effects) { yield false }
+    when not vhs_ir_source_span_valid(terminator[4], source_bytes) { yield false }
+
+    vary index := 0
+    loop while index < size(terminator[1]) {
+        when not vhs_ir_operand_defined_before(terminator[1][index], values, block_id, instruction_count) { yield false }
+        change index := index + 1
+    }
+
+    when terminator[0] == "jump" {
+        when size(terminator[1]) != 0 or size(terminator[2]) != 1 or size(terminator[3]) != 0 { yield false }
+    }
+    when terminator[0] == "branch" {
+        when size(terminator[1]) != 1 or size(terminator[2]) != 2 or size(terminator[3]) != 0 { yield false }
+        when vhs_ir_type_name(types, vhs_ir_value_find(values, terminator[1][0])[2][1])[1] != "bool" { yield false }
+    }
+    when terminator[0] == "return" {
+        when size(terminator[1]) > 1 or size(terminator[2]) != 0 { yield false }
+    }
+    when terminator[0] == "throw" {
+        when size(terminator[1]) != 1 or size(terminator[2]) != 0 { yield false }
+        when not ir.ir_list_contains(terminator[3], "panic") { yield false }
+    }
+    when terminator[0] == "unreachable" {
+        when size(terminator[1]) != 0 or size(terminator[2]) != 0 { yield false }
+    }
+    yield true
+}
+
+craft vhs_ir_cfg_valid(blocks) {
+    vary index := 0
+    loop while index < size(blocks) {
+        vary edge := 0
+        loop while edge < size(blocks[index][2][2]) {
+            when vhs_ir_block_find(blocks, blocks[index][2][2][edge])[0] != "OK" { yield false }
+            change edge := edge + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft vhs_ir_target_valid(target) {
+    when size(target) != 4 { yield false }
+    when not vhs_ir_nonempty(target[0]) or not vhs_ir_nonempty(target[1]) or not vhs_ir_nonempty(target[2]) { yield false }
+    when size(target[3]) > 128 { yield false }
+    yield true
+}
+
+craft vhs_ir_budget_valid(budget, source_bytes, instruction_count) {
+    when size(budget) != 5 { yield false }
+    when budget[0] != source_bytes or source_bytes <= 0 { yield false }
+    when budget[1] <= 0 or budget[2] <= 0 or budget[3] < 0 or budget[4] <= 0 { yield false }
+    when instruction_count > budget[2] { yield false }
+    yield true
+}
+
+craft vhs_ir_reachable(blocks, entry_id) {
+    make entry := vhs_ir_block_find(blocks, entry_id)
+    when entry[0] != "OK" { yield ["ERR", "VHS-IR entry block does not exist", entry_id] }
+    vary queue := [entry_id]
+    vary visited := []
+    vary cursor := 0
+    loop while cursor < size(queue) {
+        make current_id := queue[cursor]
+        when not ir.ir_list_contains(visited, current_id) {
+            change visited := push(visited, current_id)
+            make found := vhs_ir_block_find(blocks, current_id)
+            when found[0] != "OK" { yield found }
+            make successors := blocks[found[1]][2][2]
+            vary edge := 0
+            loop while edge < size(successors) {
+                when not ir.ir_list_contains(visited, successors[edge]) and not ir.ir_list_contains(queue, successors[edge]) {
+                    change queue := push(queue, successors[edge])
+                }
+                change edge := edge + 1
+            }
+        }
+        change cursor := cursor + 1
+    }
+    yield ["OK", visited]
+}
+
+craft vhs_ir_verify(module) {
+    when size(module) != 12 { yield ["ERR", "VHS-IR module must contain twelve fields"] }
+    when module[0] != "vhs.ir.v1" { yield ["ERR", "unsupported VHS-IR schema", module[0]] }
+    when not vhs_ir_nonempty(module[1]) or not vhs_ir_nonempty(module[2]) or not vhs_ir_nonempty(module[3]) {
+        yield ["ERR", "VHS-IR module and source language identity are required"]
+    }
+    when size(module[4]) != 2 or not vhs_ir_nonempty(module[4][0]) or module[4][1] <= 0 {
+        yield ["ERR", "VHS-IR requires one source identity and a positive UTF-8 byte length"]
+    }
+    make source_bytes := module[4][1]
+    when not vhs_ir_types_valid(module[5]) { yield ["ERR", "invalid or duplicate VHS-IR types"] }
+    when not vhs_ir_blocks_unique_and_well_formed(module[7]) { yield ["ERR", "invalid or duplicate VHS-IR block identities"] }
+    when not vhs_ir_effect_set_valid(module[8]) { yield ["ERR", "invalid declared effect set"] }
+    when not vhs_ir_target_valid(module[9]) { yield ["ERR", "invalid target profile"] }
+    when not vhs_ir_values_valid(module[6], module[5], module[7]) {
+        yield ["ERR", "invalid value identity, type, ownership or definition location"]
+    }
+
+    vary instruction_count := 0
+    vary block_index := 0
+    loop while block_index < size(module[7]) {
+        make block := module[7][block_index]
+        vary instruction_index := 0
+        loop while instruction_index < size(block[1]) {
+            when not vhs_ir_instruction_valid(block[1][instruction_index], module[6], module[5], module[8], source_bytes, block[0], instruction_index) {
+                yield ["ERR", "invalid VHS-IR instruction", block[0], instruction_index]
+            }
+            change instruction_count := instruction_count + 1
+            change instruction_index := instruction_index + 1
+        }
+        when not vhs_ir_terminator_valid(block[2], module[6], module[5], module[8], source_bytes, block[0], size(block[1])) {
+            yield ["ERR", "invalid VHS-IR terminator", block[0]]
+        }
+        change block_index := block_index + 1
+    }
+
+    when not vhs_ir_cfg_valid(module[7]) { yield ["ERR", "VHS-IR control-flow edge points to a missing block"] }
+    when not vhs_ir_budget_valid(module[10], source_bytes, instruction_count) {
+        yield ["ERR", "VHS-IR source or step budget exceeded"]
+    }
+    make reachable := vhs_ir_reachable(module[7], module[11])
+    when reachable[0] != "OK" { yield reachable }
+    when size(reachable[1]) != size(module[7]) { yield ["ERR", "VHS-IR contains unreachable blocks"] }
+
+    yield ["OK", [module[1], module[2], size(module[6]), instruction_count, size(module[7])]]
+}
+
+export vhs_ir_type_find
+export vhs_ir_value_find
+export vhs_ir_effect_set_valid
+export vhs_ir_effects_subset
+export vhs_ir_instruction_valid
+export vhs_ir_terminator_valid
+export vhs_ir_verify

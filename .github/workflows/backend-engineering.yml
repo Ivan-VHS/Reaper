@@ -1,0 +1,27 @@
+name: Backend engineering contract
+
+on:
+  pull_request:
+  push:
+    branches: [main, "feat/**", "fix/**"]
+  schedule:
+    - cron: "40 09 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    name: Validate backend engineering profile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Validate profile, schema and repository evidence
+        run: python tools/validate_backend_engineering.py
+      - name: Run validator negative-case tests
+        run: python tools/validate_backend_engineering.py --self-test

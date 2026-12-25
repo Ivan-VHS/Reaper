@@ -1,0 +1,49 @@
+{
+  "schema": "reaper.pulse-language-profile.v1",
+  "version": "1.0.0",
+  "language": "PulseDSL",
+  "status": "specified",
+  "parser": "not_implemented",
+  "executor": "not_implemented",
+  "canonical_plan": "vhs.pulse-execution-plan.v1",
+  "owners": {
+    "syntax": "Reaper",
+    "native_validation": "Pytyliki",
+    "offline_audio": "VentuSample",
+    "read_only_inspection": "OPlague"
+  },
+  "contexts": ["control", "worker", "audio_rt", "driver", "inspection"],
+  "targets": ["offline", "virtual", "inspection_only", "physical"],
+  "physical_access": {
+    "mmio_write": false,
+    "dma_submit": false,
+    "irq_install": false,
+    "firmware_write": false,
+    "voltage_clock_power_write": false,
+    "note": "Pytyliki v1 validator denies physical device read/write plans; OPlague remains read-only."
+  },
+  "audio_rt": {
+    "allow_effects": ["audio.buffer.read", "audio.buffer.write", "dsp.kernel", "atomic.state", "bounded.queue"],
+    "deny_effects": ["file.read", "file.write", "process", "clock", "network", "device.read", "device.write", "allocate", "lock", "block", "syscall", "log", "random"],
+    "transport": "fixed_capacity_spsc",
+    "prepared_graph_switch": true,
+    "reclaim_context": "control",
+    "executor": "not_implemented"
+  },
+  "driver_capability_lifecycle": ["DISCOVERED", "VALIDATED", "GRANTED", "ACTIVE", "REVOKED"],
+  "transaction_modes": ["staged", "transactional", "compensating"],
+  "xrun_kinds": ["output_underrun", "input_overrun", "callback_deadline_miss", "host_stream_error"],
+  "xrun_recovery_context": "control",
+  "limits": {
+    "max_steps": 1000000,
+    "max_memory_bytes": 67108864,
+    "max_queue_items": 65536,
+    "max_operations": 256,
+    "max_capabilities": 128
+  },
+  "grammar": {
+    "semantic_core_v1_pipeline_operator": "::",
+    "pulse_surface_syntax": "proposal_only",
+    "new_tokens_adopted": false
+  }
+}

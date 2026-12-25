@@ -1,0 +1,144 @@
+# GENREFLOW genre and arrangement contracts v1.
+# This Reaper-native contract is the semantic integration boundary.
+# Record layouts are defined in docs/GENREFLOW_DOMAIN_V1.md.
+
+export craft genre_role_valid(role) {
+    yield kind(role) == "text" and
+        (role == "kick" or role == "snare" or role == "hat" or
+         role == "bass" or role == "sample" or role == "lead")
+}
+
+export craft genre_contract_valid(genre) {
+    when kind(genre) != "list" or size(genre) != 13 {
+        yield false
+    }
+    when genre[0] != "genreflow.genre.v1" or kind(genre[1]) != "text" {
+        yield false
+    }
+    when kind(genre[2]) != "number" or kind(genre[3]) != "number" or
+         genre[2] < 20 or genre[3] > 400 or genre[2] > genre[3] {
+        yield false
+    }
+    when kind(genre[4]) != "number" or kind(genre[5]) != "number" or
+         genre[4] < 0 or genre[5] > 1 or genre[4] > genre[5] {
+        yield false
+    }
+    when kind(genre[6]) != "number" or kind(genre[7]) != "number" or
+         genre[6] < 1 or genre[6] > 32 or
+         (genre[7] != 1 and genre[7] != 2 and genre[7] != 4 and
+          genre[7] != 8 and genre[7] != 16) {
+        yield false
+    }
+    when kind(genre[8]) != "number" or kind(genre[9]) != "number" or
+         genre[8] < 0 or genre[9] > 1 or genre[8] > genre[9] {
+        yield false
+    }
+    when kind(genre[10]) != "number" or kind(genre[11]) != "number" or
+         genre[10] < 0 or genre[11] > 1 or genre[10] > genre[11] {
+        yield false
+    }
+    when kind(genre[12]) != "list" or size(genre[12]) < 1 or size(genre[12]) > 6 {
+        yield false
+    }
+    when not genre_role_valid(genre[12][0]) {
+        yield false
+    }
+    when size(genre[12]) > 1 and not genre_role_valid(genre[12][1]) {
+        yield false
+    }
+    when size(genre[12]) > 2 and not genre_role_valid(genre[12][2]) {
+        yield false
+    }
+    when size(genre[12]) > 3 and not genre_role_valid(genre[12][3]) {
+        yield false
+    }
+    when size(genre[12]) > 4 and not genre_role_valid(genre[12][4]) {
+        yield false
+    }
+    when size(genre[12]) > 5 and not genre_role_valid(genre[12][5]) {
+        yield false
+    }
+    yield true
+}
+
+export craft composition_header_valid(genre, composition) {
+    when not genre_contract_valid(genre) or kind(composition) != "list" or size(composition) != 10 {
+        yield false
+    }
+    when composition[0] != "genreflow.composition.v1" or kind(composition[1]) != "text" {
+        yield false
+    }
+    when kind(composition[2]) != "number" or
+         composition[2] < genre[2] or composition[2] > genre[3] {
+        yield false
+    }
+    when kind(composition[3]) != "number" or
+         composition[3] < genre[4] or composition[3] > genre[5] {
+        yield false
+    }
+    when composition[4] != genre[6] or composition[5] != genre[7] {
+        yield false
+    }
+    when kind(composition[6]) != "number" or composition[6] < 0 or composition[6] > 11 {
+        yield false
+    }
+    when composition[7] != "major" and composition[7] != "minor" {
+        yield false
+    }
+    when kind(composition[8]) != "number" or composition[8] < 0 {
+        yield false
+    }
+    when kind(composition[9]) != "list" or size(composition[9]) < 1 or size(composition[9]) > 8 {
+        yield false
+    }
+    yield true
+}
+
+export craft section_valid(genre, section) {
+    when kind(section) != "list" or size(section) != 4 or kind(section[0]) != "text" {
+        yield false
+    }
+    when kind(section[1]) != "number" or section[1] < 1 or section[1] > 256 {
+        yield false
+    }
+    when kind(section[2]) != "number" or
+         section[2] < genre[8] or section[2] > genre[9] {
+        yield false
+    }
+    when kind(section[3]) != "number" or
+         section[3] < genre[10] or section[3] > genre[11] {
+        yield false
+    }
+    yield true
+}
+
+export craft composition_valid(genre, composition) {
+    when not composition_header_valid(genre, composition) {
+        yield false
+    }
+    when not section_valid(genre, composition[9][0]) {
+        yield false
+    }
+    when size(composition[9]) > 1 and not section_valid(genre, composition[9][1]) {
+        yield false
+    }
+    when size(composition[9]) > 2 and not section_valid(genre, composition[9][2]) {
+        yield false
+    }
+    when size(composition[9]) > 3 and not section_valid(genre, composition[9][3]) {
+        yield false
+    }
+    when size(composition[9]) > 4 and not section_valid(genre, composition[9][4]) {
+        yield false
+    }
+    when size(composition[9]) > 5 and not section_valid(genre, composition[9][5]) {
+        yield false
+    }
+    when size(composition[9]) > 6 and not section_valid(genre, composition[9][6]) {
+        yield false
+    }
+    when size(composition[9]) > 7 and not section_valid(genre, composition[9][7]) {
+        yield false
+    }
+    yield true
+}

@@ -1,0 +1,65 @@
+{
+  "schema": "godra.contract.v1",
+  "language": {
+    "name": "GodRa",
+    "version": "0.1.0",
+    "source_extension": ".gdr",
+    "encoding": "UTF-8",
+    "surface_forms": ["symbolic", "ascii"],
+    "semantic_status": "syntax_and_source_exchange_only"
+  },
+  "limits": {
+    "max_source_bytes": 2097152,
+    "max_tokens": 65536,
+    "max_nesting": 128,
+    "max_repeat_count": 1000000
+  },
+  "exchange": {
+    "name": "GDX",
+    "extension": ".gdx",
+    "major": 1,
+    "minor": 0,
+    "header_bytes": 16,
+    "magic_ascii": "GDRX",
+    "integer_encoding": "unsigned_little_endian",
+    "payload": "validated_godra_utf8_source_without_nul_terminator",
+    "checksum": {
+      "name": "CRC-32/ISO-HDLC",
+      "polynomial_reflected": "0xEDB88320",
+      "initial": "0xFFFFFFFF",
+      "final_xor": "0xFFFFFFFF"
+    }
+  },
+  "implementations": {
+    "Reaper": {
+      "repository": "Ivan-VHS/Reaper",
+      "language_standard": "C17",
+      "role": "canonical_language_specification_and_native_frontend"
+    },
+    "Pytyliki": {
+      "repository": "Ivan-VHS/Pytyliki",
+      "language_standard": "C11",
+      "role": "native_conformance_frontend_and_numeric_model_host"
+    }
+  },
+  "platform_targets": [
+    "windows-x64",
+    "windows-arm64",
+    "linux-x64",
+    "linux-arm64",
+    "macos-x64",
+    "macos-arm64"
+  ],
+  "interoperability": {
+    "source_exchange": "implemented",
+    "gdx_encode_validate_decode": "implemented",
+    "canonical_typed_godra_ir": "planned",
+    "reaper_ir_lowering_adapter": "planned",
+    "pytyliki_numeric_model_adapter": "planned"
+  },
+  "proof_policy": {
+    "assertion_marker": "⊢",
+    "assertion_semantics": "proof_obligation_not_proof_certificate",
+    "syntax_validation_proves_mathematical_truth": false
+  }
+}

@@ -1,0 +1,28 @@
+name: System capability profile
+
+on:
+  pull_request:
+  push:
+    branches: [main, "feat/**"]
+  schedule:
+    - cron: "27 05 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    name: Validate capability profile
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Validate source coverage, status rules and evidence paths
+        run: python tools/validate_system_capability_profile.py
+      - name: Run validator negative-case tests
+        run: python tools/validate_system_capability_profile.py --self-test

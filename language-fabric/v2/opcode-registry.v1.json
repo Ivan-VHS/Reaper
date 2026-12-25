@@ -1,0 +1,204 @@
+{
+  "schema": "vhs.opcode-registry.v1",
+  "version": "1.0.0",
+  "canonical_ir": "vhs.ir.v2",
+  "status": "initial closed registry; each opcode requires verifier and backend qualification",
+  "invariants": [
+    "An opcode is executable only when this registry and the selected verifier recognize it.",
+    "An effect declaration is not a host capability grant.",
+    "Memory-affecting instructions carry the required memory-token chain.",
+    "Opaque or unknown operations are not admitted to executable modules.",
+    "A backend advertises exact opcode, type, effect and ABI support."
+  ],
+  "families": [
+    {
+      "id": "const",
+      "ops": [
+        "const.int",
+        "const.float",
+        "const.bool",
+        "const.text",
+        "const.bytes"
+      ],
+      "note": "typed constants; exact width and representation are part of attrs"
+    },
+    {
+      "id": "value",
+      "ops": [
+        "value.copy",
+        "value.cast.checked",
+        "value.cast.bitcast"
+      ],
+      "note": "casts require explicit mode and target type"
+    },
+    {
+      "id": "arith",
+      "ops": [
+        "arith.add.checked",
+        "arith.sub.checked",
+        "arith.mul.checked",
+        "arith.div.checked",
+        "arith.add.wrap",
+        "arith.sub.wrap",
+        "arith.mul.wrap",
+        "arith.neg.checked"
+      ],
+      "note": "overflow and divide-by-zero semantics are explicit"
+    },
+    {
+      "id": "compare",
+      "ops": [
+        "compare.eq",
+        "compare.ne",
+        "compare.lt",
+        "compare.le",
+        "compare.gt",
+        "compare.ge"
+      ],
+      "note": "comparison semantics are defined by operand types, never guessed from source spelling"
+    },
+    {
+      "id": "call",
+      "ops": [
+        "call.direct",
+        "call.indirect",
+        "call.foreign"
+      ],
+      "note": "signature, calling convention, effects and ownership must match"
+    },
+    {
+      "id": "control",
+      "ops": [
+        "cf.branch",
+        "cf.conditional_branch",
+        "cf.switch",
+        "cf.return",
+        "cf.unreachable"
+      ],
+      "note": "terminators use block arguments and verified CFG edges"
+    },
+    {
+      "id": "memory",
+      "ops": [
+        "mem.allocate",
+        "mem.load",
+        "mem.store",
+        "mem.move",
+        "mem.borrow",
+        "mem.end_borrow",
+        "mem.retain",
+        "mem.release",
+        "mem.pin",
+        "mem.unpin",
+        "mem.bounds_check"
+      ],
+      "note": "lifetime, aliasing, regions and memory tokens are verified"
+    },
+    {
+      "id": "exceptions",
+      "ops": [
+        "exception.invoke",
+        "exception.raise",
+        "exception.resume",
+        "exception.trap"
+      ],
+      "note": "unwind and cleanup behavior are explicit"
+    },
+    {
+      "id": "async",
+      "ops": [
+        "async.create_task",
+        "async.await",
+        "async.suspend",
+        "async.resume",
+        "async.cancel"
+      ],
+      "note": "task frame and cancellation behavior are explicit"
+    },
+    {
+      "id": "concurrency",
+      "ops": [
+        "concurrency.spawn",
+        "concurrency.join",
+        "concurrency.channel_send",
+        "concurrency.channel_receive",
+        "concurrency.atomic_rmw",
+        "concurrency.fence"
+      ],
+      "note": "scheduler and memory-order profile is required"
+    },
+    {
+      "id": "actors",
+      "ops": [
+        "actor.send",
+        "actor.receive",
+        "actor.link",
+        "actor.monitor",
+        "actor.exit"
+      ],
+      "note": "mailbox ordering and failure isolation are explicit"
+    },
+    {
+      "id": "sql",
+      "ops": [
+        "sql.scan",
+        "sql.filter",
+        "sql.project",
+        "sql.join",
+        "sql.aggregate",
+        "sql.sort",
+        "sql.limit",
+        "sql.bind",
+        "sql.transaction_begin",
+        "sql.transaction_commit",
+        "sql.transaction_rollback"
+      ],
+      "note": "query semantics and database effects are explicit"
+    },
+    {
+      "id": "audio",
+      "ops": [
+        "audio.buffer.allocate",
+        "audio.buffer.read",
+        "audio.buffer.write",
+        "audio.graph.node",
+        "audio.graph.connect",
+        "audio.render.offline",
+        "audio.render.realtime"
+      ],
+      "note": "sample format, timebase, latency and real-time class are typed attrs"
+    },
+    {
+      "id": "host",
+      "ops": [
+        "host.clock_read",
+        "host.random_read",
+        "host.filesystem_read",
+        "host.filesystem_write",
+        "host.process_spawn",
+        "host.network_request",
+        "host.hardware_read",
+        "host.hardware_write"
+      ],
+      "note": "each operation requires explicit effect and supervisor-granted capability"
+    }
+  ],
+  "requiredVerifierPasses": [
+    "identity",
+    "schema",
+    "type_graph",
+    "instruction_registry",
+    "ssa_definition",
+    "cfg_successors",
+    "dominance",
+    "block_argument_types",
+    "effect_subset",
+    "memory_token_chain",
+    "ownership_lifetime",
+    "exception_edges",
+    "async_state",
+    "target_abi",
+    "budget"
+  ],
+  "language_extension_policy": "Extensions require a reverse-DNS namespace, immutable contract digest, verifier implementation and backend allowlist. Unknown extensions fail closed."
+}

@@ -1,0 +1,15 @@
+# Purpose: read a fixture and close its managed file handle on return.
+# Run: python -m reaper examples/04-resources/read_fixture.rpr
+# Expected marker: REAPER_RESOURCE_LIFECYCLE:PASS
+
+craft read_all(handle) {
+    yield file_read(handle)
+}
+
+make settings := with_file("data/settings.txt", "r", read_all)
+
+assert(contains(settings, "mode=read-only"), "fixture must declare read-only mode")
+assert(contains(settings, "limit=64"), "fixture must declare its item limit")
+assert(resource_stats()["open_files"] == 0, "with_file must close the handle")
+
+emit "REAPER_RESOURCE_LIFECYCLE:PASS"

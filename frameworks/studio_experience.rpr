@@ -1,0 +1,309 @@
+# Reaper Studio Experience Contract v1.
+# Executable design-system facts and validators; no host effects are granted here.
+import "../stdlib/system.rpr" as system
+
+export make STUDIO_EXPERIENCE_SCHEMA := "reaper.studio-experience.v1"
+export make STUDIO_EXPERIENCE_VERSION := 1
+
+export craft studio_spacing_scale() {
+    yield [4, 8, 12, 16, 24, 32, 48]
+}
+
+export craft studio_interaction_metrics() {
+    yield [
+        ["minimum_hit_target", 44, "px"],
+        ["focus_ring_width", 2, "px"],
+        ["normal_text_contrast", 4.5, "ratio"],
+        ["large_text_contrast", 3.0, "ratio"]
+    ]
+}
+
+# Product identity and semantic status are independent token families.
+export craft studio_theme_tokens() {
+    yield [
+        ["workspace", "#050505", "Mora Revival workspace"],
+        ["surface", "#101010", "Primary editor and panel surface"],
+        ["elevated", "#171717", "Secondary and elevated surface"],
+        ["text", "#FFFFFF", "Primary text"],
+        ["text_secondary", "#E5E5E5", "Supporting text"],
+        ["text_muted", "#A6A6A6", "Metadata"],
+        ["border", "#343434", "Quiet structural edge"],
+        ["action", "#FFD700", "Mora primary action"],
+        ["action_hover_focus", "#FFE6A3", "Action hover and visible focus"],
+        ["on_action", "#070707", "Text placed on the gold action surface"],
+        ["selection", "#2B2200", "Selected source and row surface"],
+        ["critical", "#FF7777", "Critical and destructive state"],
+        ["reaper_accent", "#A78BFA", "Reaper product identity"],
+        ["syntax_secondary", "#55C9B5", "Syntax and secondary semantic accent"],
+        ["status_success", "#6EDAA3", "Success status; always paired with text"],
+        ["status_warning", "#FFD700", "Warning status; always paired with text"],
+        ["status_error", "#FF7777", "Error status; always paired with text"],
+        ["status_info", "#79B8FF", "Information status; always paired with text"]
+    ]
+}
+
+export craft studio_product_profiles() {
+    yield [
+        ["reaper", "Reaper Studio", "Native language IDE", "Tk reference workbench", "#A78BFA", ".rpr editor, project and language services", "Types, diagnostics, symbols and debugger context", "Source to AST to typed IR to runtime", "Reaper owns language behavior; UI remains a host presentation adapter"],
+        ["pytyliki", "Pytyliki Station", "Native system workstation", "Win32 with portable C11 core", "#55C9B5", "Machine profile, CPU topology, XSTATE and bounded metrics", "Capability evidence, measurement metadata and provenance", "CPU facts to XSTATE validation to measurement to evidence", "Read-only UI; native mechanisms stay in the C11 core and host boundary"],
+        ["oplague", "OPlague Workbench", "Device and configuration inspection", "Tk workbench", "#FFD700", "Read-only device, hardware ID and package inventory", "INF, ZIP, PE/COFF, compatibility and source evidence", "Device to hardware identity to package metadata to evidence", "No driver installation, service start, firmware write or system mutation"],
+        ["ventusample", "VentuSample Studio", "Sample-based audio and DSP studio", "Qt 6 Widgets", "#B79BF4", "Sample sources, deterministic recipe and pattern timeline", "Signal chain, routing, module parameters and render evidence", "Sources to generator to DSP chain to offline render", "UI and render workers stay outside audio callbacks; report measured values only"],
+        ["kaskad", "Kaskad", "Mathematical profile inside Reaper", "Reaper profile; no separate GUI runtime", "#D5BD83", "Mathematical source, notation and corpus entry", "Typed KMIR, exact evaluation, claims and proof obligations", "Reaper source to AST and KMIR to claim to evidence", "No second parser or runtime; finite evidence is not a universal proof"],
+        ["dak", "DAK Desktop Shell", "Host-native desktop workspace", "Qt 6 host shell", "#E1C76B", "Workspaces, application groups, sessions and launcher", "Active window, session, policy and recovery context", "Workspace to host windows to Reaper policy to snapshot", "Host shell is distinct from kernel desktop and kernel-owned compositor"]
+    ]
+}
+
+export craft studio_layout_regions() {
+    yield [
+        ["global_rail", "Global destinations: explorer, search, graph, evidence, density and settings", "Stable, keyboard reachable and visibly selected"],
+        ["workspace_sidebar", "Product identity, project, session, files and domain navigation", "Independent scroll, collapse and local persistence"],
+        ["command_header", "Breadcrumb, scope, command palette and context actions", "Ctrl+K opens commands; no fake cloud state"],
+        ["context_toolbar", "Few explicit actions for the active product and context", "Destructive actions are visibly distinct"],
+        ["section_primary", "Primary task surface: source, session, inventory, metrics or workspace", "Largest working area with independent scrolling"],
+        ["section_inspector", "Types, properties, signal, evidence or window state", "Resizable, hideable and reopenable without losing selection"],
+        ["graph_mode", "Source-linked dependency, lineage, semantic, signal or session graph", "Selectable nodes update the inspector; edges carry provenance"],
+        ["bottom_drawer", "Output, diagnostics, evidence, progress and bounded logs", "Dockable and collapsible; each tab retains independent state"],
+        ["status_bar", "Active context, task state, encoding and domain measurements", "Textual truth; hideable or reorderable by the host"]
+    ]
+}
+
+export craft studio_keyboard_contract() {
+    yield [
+        ["command_palette", "Ctrl+K", "Open searchable commands and actions"],
+        ["workspace_sidebar", "Ctrl+B", "Toggle the workspace sidebar"],
+        ["workspace_search", "Ctrl+Shift+F", "Search the current workspace"],
+        ["graph_mode", "Ctrl+Shift+G", "Open the source-linked graph"],
+        ["output_drawer", "Ctrl+J", "Toggle output and diagnostics"],
+        ["dismiss_surface", "Esc", "Close transient surface and restore invoking focus"]
+    ]
+}
+
+export craft studio_responsive_profiles() {
+    yield [
+        ["wide", 1281, 100000, "Rail, workspace sidebar and two primary work sections"],
+        ["medium", 821, 1280, "Narrow sidebar and reduced header metadata"],
+        ["narrow", 0, 820, "Primary pane first; inspector becomes a tab or sheet"]
+    ]
+}
+
+export craft studio_density_profiles() {
+    yield [
+        ["balanced", "Default readable balance of editor and contextual panels"],
+        ["focus", "Primary work surface dominates; secondary panels remain reachable"],
+        ["compact", "Reduced spacing for dense work without losing focus or labels"]
+    ]
+}
+
+export craft studio_motion_contract() {
+    yield [
+        ["hover_focus_state", 120, "ms"],
+        ["pane_transition", 200, "ms"],
+        ["context_transition", 320, "ms"],
+        ["reduce_motion_maximum", 80, "ms"],
+        ["eco_visuals_maximum", 80, "ms"]
+    ]
+}
+
+export craft studio_evidence_states() {
+    yield ["sample", "planned", "pending", "not_measured", "not_evaluated", "unverified", "stale", "failed", "verified"]
+}
+
+export craft studio_async_states() {
+    yield ["queued", "running", "completed", "failed", "cancelled"]
+}
+
+export craft studio_host_boundaries() {
+    yield [
+        ["window_manager", "DABI64 window operation catalogue and frame validators", "Reaper source binding and live host service", "not_bound"],
+        ["display", "DABI64 display operation catalogue", "Host display adapter and permission checks", "not_bound"],
+        ["input", "DABI64 focused-input operation catalogue", "Authenticated focus and event-routing adapter", "not_bound"],
+        ["session", "DABI64 profile and snapshot operation catalogue", "Crash-safe session service and identity policy", "not_bound"],
+        ["compositor", "DABI64 surface and frame operation catalogue", "Kernel or host compositor and owned buffers", "not_bound"],
+        ["native_shell", "DABI64 launcher, menu, notification and settings catalogue", "Reaper source binding and native shell service", "not_bound"]
+    ]
+}
+
+export craft studio_text_present(value) {
+    when kind(value) != "text" {
+        yield false
+    }
+    yield size(trim(value)) > 0
+}
+
+export craft studio_validate_product_profiles() {
+    make profiles := studio_product_profiles()
+    when size(profiles) != 6 {
+        yield false
+    }
+
+    vary seen := []
+    each profile in profiles {
+        when kind(profile) != "list" {
+            yield false
+        }
+        when size(profile) != 9 {
+            yield false
+        }
+        when not studio_text_present(profile[0]) or not studio_text_present(profile[1]) {
+            yield false
+        }
+        when not studio_text_present(profile[3]) or not studio_text_present(profile[7]) or not studio_text_present(profile[8]) {
+            yield false
+        }
+        when size(profile[4]) != 7 {
+            yield false
+        }
+        when contains(seen, profile[0]) {
+            yield false
+        }
+        change seen := push(seen, profile[0])
+    }
+    yield true
+}
+
+export craft studio_validate_layout_regions() {
+    make regions := studio_layout_regions()
+    when size(regions) != 9 {
+        yield false
+    }
+
+    vary seen := []
+    each region in regions {
+        when kind(region) != "list" or size(region) != 3 {
+            yield false
+        }
+        when not studio_text_present(region[0]) or not studio_text_present(region[1]) or not studio_text_present(region[2]) {
+            yield false
+        }
+        when contains(seen, region[0]) {
+            yield false
+        }
+        change seen := push(seen, region[0])
+    }
+    yield true
+}
+
+export craft studio_validate_theme_tokens() {
+    make tokens := studio_theme_tokens()
+    when size(tokens) < 18 {
+        yield false
+    }
+
+    vary seen := []
+    each token in tokens {
+        when kind(token) != "list" or size(token) != 3 {
+            yield false
+        }
+        when not studio_text_present(token[0]) or not studio_text_present(token[1]) or not studio_text_present(token[2]) {
+            yield false
+        }
+        when size(token[1]) != 7 {
+            yield false
+        }
+        when contains(seen, token[0]) {
+            yield false
+        }
+        change seen := push(seen, token[0])
+    }
+    yield true
+}
+
+export craft studio_validate_keyboard_contract() {
+    make shortcuts := studio_keyboard_contract()
+    when size(shortcuts) != 6 {
+        yield false
+    }
+
+    vary seen := []
+    each shortcut in shortcuts {
+        when kind(shortcut) != "list" or size(shortcut) != 3 {
+            yield false
+        }
+        when not studio_text_present(shortcut[0]) or not studio_text_present(shortcut[1]) or not studio_text_present(shortcut[2]) {
+            yield false
+        }
+        when contains(seen, shortcut[0]) {
+            yield false
+        }
+        change seen := push(seen, shortcut[0])
+    }
+    yield true
+}
+
+export craft studio_contract_valid() {
+    when STUDIO_EXPERIENCE_VERSION != 1 {
+        yield false
+    }
+    when size(studio_spacing_scale()) != 7 {
+        yield false
+    }
+    when not studio_validate_product_profiles() {
+        yield false
+    }
+    when not studio_validate_layout_regions() {
+        yield false
+    }
+    when not studio_validate_theme_tokens() {
+        yield false
+    }
+    when not studio_validate_keyboard_contract() {
+        yield false
+    }
+    when size(studio_motion_contract()) != 5 {
+        yield false
+    }
+    when size(studio_interaction_metrics()) != 4 {
+        yield false
+    }
+    when size(studio_responsive_profiles()) != 3 {
+        yield false
+    }
+    when size(studio_host_boundaries()) != 6 {
+        yield false
+    }
+    yield true
+}
+
+export craft studio_product_profile(product_id) {
+    each profile in studio_product_profiles() {
+        when profile[0] == product_id {
+            yield profile
+        }
+    }
+    yield nothing
+}
+
+# A graph edge is [from, to, relation, source_ref, evidence_ref, test_ref, state].
+# A verified edge must have both source provenance and independent test evidence.
+export craft studio_graph_edge_valid(edge) {
+    when kind(edge) != "list" or size(edge) != 7 {
+        yield false
+    }
+    when not studio_text_present(edge[0]) or not studio_text_present(edge[1]) or not studio_text_present(edge[2]) or not studio_text_present(edge[3]) {
+        yield false
+    }
+
+    when edge[6] == "verified" {
+        when not studio_text_present(edge[4]) or not studio_text_present(edge[5]) {
+            yield false
+        }
+        yield true
+    }
+
+    when edge[6] == "planned" or edge[6] == "pending" or edge[6] == "unverified" or edge[6] == "stale" or edge[6] == "sample" {
+        yield true
+    }
+    yield false
+}
+
+# Local-only effects are checked by the existing Reaper system module.
+# A source declaration is not a grant; the host remains the authority.
+export craft studio_local_effects_check(effects, imports) {
+    yield system["local_only_check"](true, effects, imports)
+}
+
+# Rollback preflight delegates to the documented Reaper system contract.
+# The callbacks execute only when the caller explicitly invokes this function.
+export craft studio_rollback_check(migration, rollback, fixtures) {
+    yield system["rollback_plan_check"](migration, rollback, fixtures)
+}

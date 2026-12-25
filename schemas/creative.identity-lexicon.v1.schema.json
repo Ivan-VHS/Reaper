@@ -1,0 +1,405 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/creative.identity-lexicon.v1.schema.json",
+  "title": "Creative Identity Lexicon v1",
+  "description": "Shared, user-supplied business positioning, luxury identity and music-direction vocabulary. Phrase alternatives are editorial variants, not guaranteed strict dictionary synonyms.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "language",
+    "title",
+    "purpose",
+    "provenance",
+    "editorial_rules",
+    "groups",
+    "entries",
+    "totals"
+  ],
+  "properties": {
+    "schema": {
+      "const": "creative.identity-lexicon/v1"
+    },
+    "version": {
+      "const": "1.0.0"
+    },
+    "language": {
+      "const": "en"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "purpose": {
+      "type": "string",
+      "minLength": 1
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "normalization",
+        "note"
+      ],
+      "properties": {
+        "source": {
+          "const": "user_supplied_phrase_sets"
+        },
+        "normalization": {
+          "const": "none"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "editorial_rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "groups": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "canonical_phrase",
+          "domain",
+          "relation",
+          "entry_count"
+        ],
+        "properties": {
+          "id": {
+            "enum": [
+              "mogul",
+              "luxury_mogul",
+              "luxury_mogul_identity",
+              "god_level_modern_dipset_anthem",
+              "luxe_raw_nyc_anthem"
+            ]
+          },
+          "canonical_phrase": {
+            "type": "string",
+            "minLength": 1
+          },
+          "domain": {
+            "enum": [
+              "business_leadership",
+              "luxury_business_positioning",
+              "brand_identity_and_persona",
+              "music_direction_and_era_aesthetic",
+              "regional_music_aesthetic"
+            ]
+          },
+          "relation": {
+            "enum": [
+              "candidate_alternative",
+              "luxury_positioning_variant",
+              "identity_expression",
+              "genre_style_variant",
+              "regional_style_variant"
+            ]
+          },
+          "entry_count": {
+            "const": 20
+          }
+        }
+      },
+      "allOf": [
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "const": "mogul"
+              },
+              "domain": {
+                "const": "business_leadership"
+              },
+              "relation": {
+                "const": "candidate_alternative"
+              }
+            },
+            "required": [
+              "id",
+              "domain",
+              "relation"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "const": "luxury_mogul"
+              },
+              "domain": {
+                "const": "luxury_business_positioning"
+              },
+              "relation": {
+                "const": "luxury_positioning_variant"
+              }
+            },
+            "required": [
+              "id",
+              "domain",
+              "relation"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "const": "luxury_mogul_identity"
+              },
+              "domain": {
+                "const": "brand_identity_and_persona"
+              },
+              "relation": {
+                "const": "identity_expression"
+              }
+            },
+            "required": [
+              "id",
+              "domain",
+              "relation"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "const": "god_level_modern_dipset_anthem"
+              },
+              "domain": {
+                "const": "music_direction_and_era_aesthetic"
+              },
+              "relation": {
+                "const": "genre_style_variant"
+              }
+            },
+            "required": [
+              "id",
+              "domain",
+              "relation"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "const": "luxe_raw_nyc_anthem"
+              },
+              "domain": {
+                "const": "regional_music_aesthetic"
+              },
+              "relation": {
+                "const": "regional_style_variant"
+              }
+            },
+            "required": [
+              "id",
+              "domain",
+              "relation"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      ]
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 100,
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "group_id",
+          "ordinal",
+          "label",
+          "relation"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^(mogul|luxury_mogul|luxury_mogul_identity|god_level_modern_dipset_anthem|luxe_raw_nyc_anthem)-(0[1-9]|1[0-9]|20)$"
+          },
+          "group_id": {
+            "enum": [
+              "mogul",
+              "luxury_mogul",
+              "luxury_mogul_identity",
+              "god_level_modern_dipset_anthem",
+              "luxe_raw_nyc_anthem"
+            ]
+          },
+          "ordinal": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "relation": {
+            "enum": [
+              "candidate_alternative",
+              "luxury_positioning_variant",
+              "identity_expression",
+              "genre_style_variant",
+              "regional_style_variant"
+            ]
+          }
+        }
+      },
+      "allOf": [
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "group_id": {
+                "const": "mogul"
+              },
+              "relation": {
+                "const": "candidate_alternative"
+              }
+            },
+            "required": [
+              "group_id",
+              "relation"
+            ]
+          },
+          "minContains": 20,
+          "maxContains": 20
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "group_id": {
+                "const": "luxury_mogul"
+              },
+              "relation": {
+                "const": "luxury_positioning_variant"
+              }
+            },
+            "required": [
+              "group_id",
+              "relation"
+            ]
+          },
+          "minContains": 20,
+          "maxContains": 20
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "group_id": {
+                "const": "luxury_mogul_identity"
+              },
+              "relation": {
+                "const": "identity_expression"
+              }
+            },
+            "required": [
+              "group_id",
+              "relation"
+            ]
+          },
+          "minContains": 20,
+          "maxContains": 20
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "group_id": {
+                "const": "god_level_modern_dipset_anthem"
+              },
+              "relation": {
+                "const": "genre_style_variant"
+              }
+            },
+            "required": [
+              "group_id",
+              "relation"
+            ]
+          },
+          "minContains": 20,
+          "maxContains": 20
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "group_id": {
+                "const": "luxe_raw_nyc_anthem"
+              },
+              "relation": {
+                "const": "regional_style_variant"
+              }
+            },
+            "required": [
+              "group_id",
+              "relation"
+            ]
+          },
+          "minContains": 20,
+          "maxContains": 20
+        }
+      ]
+    },
+    "totals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "group_count",
+        "entry_count",
+        "expected_entries_per_group"
+      ],
+      "properties": {
+        "group_count": {
+          "const": 5
+        },
+        "entry_count": {
+          "const": 100
+        },
+        "expected_entries_per_group": {
+          "const": 20
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,214 @@
+# Reaper workframe autoscaling v1.
+# Plans are deterministic and bounded. This module has no host-side effects.
+
+export make WORKFRAME_SCHEMA := "reaper.workframe.autoscaling.v1"
+export make WORKFRAME_VERSION := 1
+export make WORKFRAME_MAX_INSTANCES := 1024
+export make WORKFRAME_SCALE_OUT_PERCENT := 120
+export make WORKFRAME_SCALE_IN_PERCENT := 60
+
+export craft workframe_catalog() {
+    yield [
+        ["workframe.frame.v1", "фрейм", "frame"],
+        ["workframe.frame-package.v1", "фреймпакет", "package"],
+        ["workframe.framework-environment.v1", "фреймворк-среда", "environment"],
+        ["workframe.work.v1", "ворк", "work"],
+        ["workframe.frame-contour.v1", "фреймконтур", "boundary"],
+        ["workframe.workframe-core.v1", "воркфрейм-ядро", "core"],
+        ["workframe.framework.v1", "фреймворк", "framework"],
+        ["workframe.frame-structure.v1", "фреймструктура", "structure"],
+        ["workframe.workframe-mesh.v1", "воркфрейм-сетка", "mesh"],
+        ["workframe.workframe.v1", "воркфрейм", "instance"],
+        ["workframe.workline.v1", "ворклайн", "line"],
+        ["workframe.workframe-stream.v1", "воркфрейм-поток", "stream"],
+        ["workframe.mega-frame.v1", "мегафрейм", "composite"],
+        ["workframe.work-stream.v1", "воркпоток", "demand-stream"],
+        ["workframe.workframe-chain.v1", "воркфрейм-цепь", "chain"],
+        ["workframe.multi-frame.v1", "мультифрейм", "multiplex"],
+        ["workframe.work-chain.v1", "воркцепь", "dependency-chain"],
+        ["workframe.workframe-layer.v1", "воркфрейм-слой", "layer"],
+        ["workframe.meta-frame.v1", "метафрейм", "template"],
+        ["workframe.work-mesh.v1", "ворксетка", "mesh"],
+        ["workframe.workframe-module.v1", "воркфрейм-модуль", "module"],
+        ["workframe.hyper-frame.v1", "гиперфрейм", "hierarchy"],
+        ["workframe.work-core.v1", "воркядро", "runtime-core"],
+        ["workframe.workframe-system.v1", "воркфрейм-система", "system"],
+        ["workframe.super-frame.v1", "суперфрейм", "policy"],
+        ["workframe.work-layer.v1", "воркслой", "layer"],
+        ["workframe.workframe-environment.v1", "воркфрейм-среда", "environment"],
+        ["workframe.ultra-frame.v1", "ультрафрейм", "meta-generator"],
+        ["workframe.work-node.v1", "воркузел", "node"],
+        ["workframe.frameworking.v1", "фреймворкинг", "orchestrator"],
+        ["workframe.frame-line.v1", "фреймлайн", "pipeline"],
+        ["workframe.work-block.v1", "воркблок", "block"],
+        ["workframe.workframing.v1", "воркфрейминг", "builder"],
+        ["workframe.frame-stream.v1", "фреймпоток", "stream"],
+        ["workframe.work-package.v1", "воркпакет", "package"],
+        ["workframe.meta-framework.v1", "метафреймворк", "meta-framework"],
+        ["workframe.frame-chain.v1", "фреймцепь", "chain"],
+        ["workframe.work-contour.v1", "воркконтур", "boundary"],
+        ["workframe.hyper-framework.v1", "гиперфреймворк", "composition"],
+        ["workframe.frame-mesh.v1", "фреймсетка", "mesh"],
+        ["workframe.work-structure.v1", "воркструктура", "structure"],
+        ["workframe.multi-framework.v1", "мультифреймворк", "multi-framework"],
+        ["workframe.frame-core.v1", "фреймядро", "core"],
+        ["workframe.framework-core.v1", "фреймворк-ядро", "core"],
+        ["workframe.super-framework.v1", "суперфреймворк", "super-framework"],
+        ["workframe.frame-layer.v1", "фреймслой", "layer"],
+        ["workframe.framework-mesh.v1", "фреймворк-сетка", "mesh"],
+        ["workframe.trans-frame.v1", "трансфрейм", "transform"],
+        ["workframe.frame-node.v1", "фреймузел", "node"],
+        ["workframe.framework-stream.v1", "фреймворк-поток", "stream"],
+        ["workframe.inter-frame.v1", "интерфрейм", "bridge"],
+        ["workframe.frame-block.v1", "фреймблок", "block"],
+        ["workframe.framework-chain.v1", "фреймворк-цепь", "chain"],
+        ["workframe.cross-frame.v1", "кроссфрейм", "bridge"],
+        ["workframe.frame-package-reuse.v1", "фреймпакет", "package-reuse"],
+        ["workframe.framework-layer.v1", "фреймворк-слой", "layer"],
+        ["workframe.frame-link.v1", "фреймолинк", "link"],
+        ["workframe.frame-matrix.v1", "фреймоматрица", "matrix"],
+        ["workframe.framework-module.v1", "фреймворк-модуль", "module"],
+        ["workframe.work-system.v1", "воркосистема", "system"]
+    ]
+}
+
+export craft workframe_catalog_valid() {
+    make rows := workframe_catalog()
+    vary ids := []
+    vary valid := size(rows) == 60
+    each row in rows {
+        when size(row) != 3 { change valid := false }
+        change ids := push(ids, row[0])
+    }
+    when size(unique(ids)) != size(ids) { change valid := false }
+    yield valid
+}
+
+export craft workframe_find(name) {
+    vary found := nothing
+    each row in workframe_catalog() {
+        when found == nothing and (row[0] == name or row[1] == name) {
+            change found := row
+        }
+    }
+    yield found
+}
+
+export craft workframe_kind_id(name) {
+    make row := workframe_find(name)
+    when row == nothing { yield nothing }
+    yield row[0]
+}
+
+export craft workframe_validate_create_spec(spec) {
+    when kind(spec) != "list" or size(spec) != 4 { yield false }
+    when kind(spec[0]) != "text" or size(spec[0]) == 0 { yield false }
+    when workframe_find(spec[1]) == nothing { yield false }
+    when kind(spec[2]) != "number" or kind(spec[3]) != "number" { yield false }
+    when spec[2] % 1 != 0 or spec[3] % 1 != 0 { yield false }
+    yield spec[2] > 0 and spec[3] >= spec[2] and spec[3] <= WORKFRAME_MAX_INSTANCES
+}
+
+export craft workframe_autocreate_many(specs, budget) {
+    when kind(specs) != "list" or size(specs) > 256 { yield nothing }
+    when kind(budget) != "number" or budget <= 0 or budget > WORKFRAME_MAX_INSTANCES {
+        yield nothing
+    }
+
+    vary total := 0
+    vary template_ids := []
+    each spec in specs {
+        when not workframe_validate_create_spec(spec) { yield nothing }
+        change total := total + spec[2]
+        change template_ids := push(template_ids, spec[0])
+    }
+
+    when size(unique(template_ids)) != size(template_ids) or total > budget {
+        yield nothing
+    }
+
+    vary plan := []
+    each spec in specs {
+        make identifier := workframe_kind_id(spec[1])
+        each replica in range(0, spec[2]) {
+            change plan := push(plan, [spec[0], identifier, replica])
+        }
+    }
+    yield plan
+}
+
+export craft workframe_next_instances(current, observed_load_bps, target_load_bps, minimum, maximum, max_step) {
+    when kind(current) != "number" or kind(observed_load_bps) != "number" or kind(target_load_bps) != "number" {
+        yield nothing
+    }
+    when kind(minimum) != "number" or kind(maximum) != "number" or kind(max_step) != "number" {
+        yield nothing
+    }
+    when current % 1 != 0 or observed_load_bps % 1 != 0 or target_load_bps % 1 != 0 {
+        yield nothing
+    }
+    when minimum % 1 != 0 or maximum % 1 != 0 or max_step % 1 != 0 {
+        yield nothing
+    }
+    when minimum < 1 or maximum < minimum or maximum > WORKFRAME_MAX_INSTANCES {
+        yield nothing
+    }
+    when current < minimum or current > maximum or max_step < 1 { yield nothing }
+    when observed_load_bps < 0 or observed_load_bps > 10000 or target_load_bps < 1 or target_load_bps > 10000 {
+        yield nothing
+    }
+
+    vary desired := current
+    when observed_load_bps * 100 >= target_load_bps * WORKFRAME_SCALE_OUT_PERCENT {
+        change desired := current + max_step
+        when desired > maximum { change desired := maximum }
+    }
+    when observed_load_bps * 100 <= target_load_bps * WORKFRAME_SCALE_IN_PERCENT {
+        change desired := current - max_step
+        when desired < minimum { change desired := minimum }
+    }
+    yield desired
+}
+
+export craft workframe_autoscale_many(specs, observed_loads_bps, budget, max_step) {
+    when kind(specs) != "list" or kind(observed_loads_bps) != "list" { yield nothing }
+    when size(specs) == 0 or size(specs) != size(observed_loads_bps) or size(specs) > 256 {
+        yield nothing
+    }
+    when kind(budget) != "number" or budget <= 0 or budget > WORKFRAME_MAX_INSTANCES {
+        yield nothing
+    }
+
+    vary desired_counts := []
+    vary template_ids := []
+    vary total := 0
+
+    each index in range(0, size(specs)) {
+        make spec := specs[index]
+        when kind(spec) != "list" or size(spec) != 6 { yield nothing }
+        when kind(spec[0]) != "text" or size(spec[0]) == 0 or workframe_find(spec[1]) == nothing {
+            yield nothing
+        }
+        make desired := workframe_next_instances(
+            spec[2], observed_loads_bps[index], spec[5], spec[3], spec[4], max_step
+        )
+        when desired == nothing { yield nothing }
+        change total := total + desired
+        change desired_counts := push(desired_counts, desired)
+        change template_ids := push(template_ids, spec[0])
+    }
+
+    when size(unique(template_ids)) != size(template_ids) or total > budget {
+        yield nothing
+    }
+
+    vary plan := []
+    each index in range(0, size(specs)) {
+        make spec := specs[index]
+        make identifier := workframe_kind_id(spec[1])
+        each replica in range(0, desired_counts[index]) {
+            change plan := push(plan, [spec[0], identifier, replica])
+        }
+    }
+    yield plan
+}

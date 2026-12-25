@@ -1,0 +1,25 @@
+# LoLo — local conversation and outbound-queue demonstration.
+import "domain.rpr" as lolo
+import "experience.rpr" as flow
+
+make queue_open := lolo["queue_has_room"](2, 8)
+make message := lolo["message_state"](false, true)
+make decision := lolo["outbound_decision"](true, true, true, false, queue_open)
+make delivery := flow["delivery_attempt"](true, true, true, true, 1, 3)
+make receipt := flow["delivery_receipt"](true, false, false)
+make attachment := flow["attachment_policy"](true, 512, 1024, false)
+
+emit "LoLo — local communication"
+emit "Conversation: Local contact | unread: 3"
+emit "Message state: " ++ message
+emit "Delivery decision: " ++ decision
+emit "Retry policy: " ++ delivery
+emit "Delivery receipt: " ++ receipt
+emit "Attachment gate: " ++ attachment
+emit "Network sends require a separate approved host adapter"
+# Demo-only semantic label; the native analyzer/host adapter is not enabled here.
+make reply_gate := lolo["reply_permission_decision"]("POLITE_NEGATIVE_EXPECTATION", false)
+emit "Reply permission gate: " ++ reply_gate
+emit "No send is authorized by a negative expectation"
+make resolved_gate := lolo["reply_delivery_decision"]("POLITE_NEGATIVE_EXPECTATION", false, false)
+emit "Resolved reply gate: " ++ resolved_gate

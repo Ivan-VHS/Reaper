@@ -1,0 +1,14 @@
+{
+  "schema": "reaper.plan-ir/v1",
+  "plan_id": "budget.case",
+  "version": 1,
+  "deterministic": true,
+  "budgets": { "max_steps": 1, "max_memory_bytes": 0 },
+  "declared_effects": [],
+  "granted_effects": [],
+  "compatibility": { "requires": [] },
+  "nodes": [
+    { "id": "step-a", "kind": "source", "depends_on": [], "effects": [], "cost": { "steps": 1, "memory_bytes": 0 } },
+    { "id": "step-b", "kind": "sink", "depends_on": ["step-a"], "effects": [], "cost": { "steps": 1, "memory_bytes": 0 } }
+  ]
+}

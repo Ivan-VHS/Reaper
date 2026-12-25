@@ -1,0 +1,239 @@
+{
+  "schema": "ivan-vhs.backend-engineering.v1",
+  "version": 1,
+  "project": "Reaper",
+  "scope": "Local systems-language toolchain, Python reference runtime, experimental native C17 compiler track, Studio, stdio LSP/DAP and explicit local integrations; not a hosted backend service.",
+  "standard": "docs/BACKEND_ENGINEERING_STANDARD.md",
+  "schema_file": ".architecture/backend-engineering.v1.schema.json",
+  "status_policy": {
+    "allowed_statuses": [
+      "implemented",
+      "partial",
+      "planned",
+      "not_applicable",
+      "not_assessed"
+    ],
+    "rule": "Use implemented or partial only when repository code and focused verification paths support the exact statement. Record limits explicitly. A design document, capability catalog or profile-validation job does not prove runtime behavior."
+  },
+  "controls": [
+    {
+      "id": "boundaries-contracts",
+      "title": "Module boundaries and versioned contracts",
+      "status": "partial",
+      "assessment": "The language modules, runtime APIs and transactional snapshot contract define explicit component boundaries. Canonical Typed IR v1 verification is now an independently buildable C17 library; the separately buildable host C17 emitter depends on that verifier and consumes verified IR for bounded i64 and u32 scalar subsets, including checked u32 arithmetic. Broader cross-file semantic, CFG and ABI guarantees remain staged.",
+      "evidence": [
+        "reaper/modules.py",
+        "docs/ARCHITECTURE.md",
+        "docs/TRANSACTIONAL_RUNTIME.md",
+        "include/reaper/backend.h",
+        "src/typed_ir_backend.c",
+        "src/typed_ir.c",
+        "CMakeLists.txt",
+        "tests/test_typed_ir_u32_backend.c",
+        "tests/fixtures/host_typed_ir_u32_backend_fixture.c"
+      ],
+      "verification": [
+        "tests/test_language.py",
+        "tests/test_transactions.py",
+        "tests/test_typed_ir.c",
+        "tests/test_typed_ir_backend.c",
+        ".github/workflows/typed-ir-host-c17-backend.yml",
+        "tests/test_typed_ir_u32_backend.c"
+      ],
+      "limitations": [
+        "The Python reference runtime remains the compatibility implementation; the C17 Typed IR emitter still supports only one parameter-free function and one basic block. It supports i64 CONST/ADD/SUB/MUL/COPY and u32 CONST/ADD/SUB/MUL/DIV/COPY operations.",
+        "The u32 test harness transports its result through an int64_t output carrier; this is not a public Reaper function ABI or source-level u32 compiler path.",
+        "The emitter produces C17 source only. Machine code, object emission, linking, loading, complete CFG handling and final target ABI lowering are not established.",
+        "The repository-wide native C build currently has independent pre-existing compiler errors outside this typed-IR target; the focused workflow qualifies the typed-IR targets only."
+      ]
+    },
+    {
+      "id": "input-validation-idempotency",
+      "title": "Input validation and idempotent state changes",
+      "status": "partial",
+      "assessment": "Frontend quotas, parser checks and optimistic transaction generations bound and protect selected state-changing operations.",
+      "evidence": [
+        "reaper/transactions.py",
+        "reaper/lexer.py",
+        "docs/TRANSACTIONAL_RUNTIME.md"
+      ],
+      "verification": [
+        "tests/test_frontend_limits.py",
+        "tests/test_transactions.py"
+      ],
+      "limitations": [
+        "The Python reference runtime remains the compatibility implementation; idempotency is provided only where the operation contract defines it."
+      ]
+    },
+    {
+      "id": "io-transport",
+      "title": "Low-level I/O and transport boundaries",
+      "status": "partial",
+      "assessment": "LSP and DAP expose local stdio protocol adapters with protocol-focused tests; a remote network service is not part of the current product scope.",
+      "evidence": [
+        "reaper/lsp.py",
+        "reaper/dap.py",
+        "docs/FEATURES.md"
+      ],
+      "verification": [
+        "tests/test_ide_protocols.py",
+        "tests/test_language_service.py"
+      ],
+      "limitations": [
+        "Stdio protocol support does not establish a network daemon, remote execution or distributed transport."
+      ]
+    },
+    {
+      "id": "concurrency-backpressure",
+      "title": "Concurrency, scheduling and backpressure",
+      "status": "not_assessed",
+      "assessment": "The project has local runtime and tooling paths, but bounded worker scheduling, queue saturation and cancellation behavior have not been established as a general runtime contract.",
+      "evidence": [],
+      "verification": [],
+      "limitations": [
+        "Do not infer concurrency safety or load capacity from asynchronous API names or local process boundaries."
+      ]
+    },
+    {
+      "id": "memory-resource-lifecycle",
+      "title": "Memory ownership and resource lifetime",
+      "status": "partial",
+      "assessment": "The Python runtime has bounded memory and execution-budget components. The native C17 resource successor now defines a versioned linear-handle/ownership contract and ABI layout tests; it is still contract-only and does not yet enforce source-level ownership or operate on OS resources.",
+      "evidence": [
+        "reaper/memory.py",
+        "reaper/budget.py",
+        "docs/FEATURES.md",
+        "docs/RESOURCE_HANDLE_IO_SQLITE_IR_RUNTIME_V1.md",
+        "include/reaper/resource_runtime.h",
+        "contracts/resource-runtime.v1.json"
+      ],
+      "verification": [
+        "tests/test_extended_runtime.py",
+        "tests/test_budget.py",
+        "tests/test_resource_runtime_abi.c",
+        "tests/test_resource_runtime_contract.py"
+      ],
+      "limitations": [
+        "The new handle header and schemas specify ABI layout and invariants only; there is no implemented native registry, acquire/check/release operation or resource-aware HIR/MIR producer/verifier yet.",
+        "The current resource ledger and execution-lifetime framework are planning/metadata validators, not runtime ownership enforcement.",
+        "No native File I/O adapter, SQLite amalgamation, SQL typechecker, mmap backend or guaranteed cleanup lowering is implemented by this contract increment.",
+        "No general allocator or cross-process memory isolation is established."
+      ]
+    },
+    {
+      "id": "data-integrity-transactions",
+      "title": "Data integrity and transactions",
+      "status": "partial",
+      "assessment": "RuntimeTransaction uses bounded JSON-compatible snapshots, generations, digests and rollback for caller-owned in-memory state.",
+      "evidence": [
+        "reaper/transactions.py",
+        "docs/TRANSACTIONAL_RUNTIME.md"
+      ],
+      "verification": [
+        "tests/test_transactions.py"
+      ],
+      "limitations": [
+        "The transaction API is not a persistent database transaction or firmware-flashing facility."
+      ]
+    },
+    {
+      "id": "failure-recovery-lifecycle",
+      "title": "Failure handling, recovery and lifecycle",
+      "status": "partial",
+      "assessment": "The resilience policy and transaction tests specify bounded retries, safe failures and rollback for selected local operations.",
+      "evidence": [
+        "docs/DISTRIBUTED_SYSTEMS_ENGINEERING_STANDARD.md",
+        "reaper/transactions.py",
+        "scripts/validate_resilience_policy.py"
+      ],
+      "verification": [
+        "tests/test_resilience_policy.py",
+        "tests/test_transactions.py"
+      ],
+      "limitations": [
+        "A validated policy file does not enforce every runtime failure path; no distributed recovery system is claimed."
+      ]
+    },
+    {
+      "id": "security-privilege-secrets",
+      "title": "Security, privileges and secret handling",
+      "status": "partial",
+      "assessment": "Execution audit and local trust-boundary guidance exist, with tests for audit behavior and resilience-policy invariants.",
+      "evidence": [
+        "reaper/audit.py",
+        "docs/DISTRIBUTED_SYSTEMS_ENGINEERING_STANDARD.md",
+        "SECURITY.md"
+      ],
+      "verification": [
+        "tests/test_audit.py",
+        "tests/test_resilience_policy.py"
+      ],
+      "limitations": [
+        "The local interpreter is not a sandbox for hostile native code; no hosted identity or secret service is claimed."
+      ]
+    },
+    {
+      "id": "observability-diagnostics",
+      "title": "Observability and diagnostics",
+      "status": "partial",
+      "assessment": "The runtime exposes audit records and structured diagnostics for selected execution and toolchain operations.",
+      "evidence": [
+        "reaper/audit.py",
+        "docs/EXECUTION_AUDIT.md"
+      ],
+      "verification": [
+        "tests/test_audit.py",
+        "tests/test_diagnostics.py"
+      ],
+      "limitations": [
+        "There is no distributed tracing or service-level latency telemetry for the current local product."
+      ]
+    },
+    {
+      "id": "performance-capacity",
+      "title": "Performance budgets and capacity",
+      "status": "not_assessed",
+      "assessment": "No verified service throughput, queue-capacity or horizontal scaling baseline is currently defined for the local language toolchain.",
+      "evidence": [],
+      "verification": [],
+      "limitations": [
+        "Do not claim horizontal scalability or production server capacity for a local CLI and desktop IDE."
+      ]
+    },
+    {
+      "id": "configuration-extensibility",
+      "title": "Configuration, extensibility and integration",
+      "status": "partial",
+      "assessment": "Plugin and Kora module interfaces provide explicit local extension points and dedicated compatibility tests.",
+      "evidence": [
+        "reaper/plugins.py",
+        "reaper/kora/plugins.py",
+        "docs/KORA.md"
+      ],
+      "verification": [
+        "tests/test_plugins.py",
+        "tests/test_kora.py"
+      ],
+      "limitations": [
+        "Plugin discovery is not permission to execute untrusted code; extension sandboxing remains a separate requirement."
+      ]
+    },
+    {
+      "id": "verification-delivery",
+      "title": "Verification and delivery gate",
+      "status": "implemented",
+      "assessment": "This PR adds a machine-readable backend engineering profile, safe-path/status validator, negative self-tests and a dedicated CI gate.",
+      "evidence": [
+        "docs/BACKEND_ENGINEERING_STANDARD.md",
+        "tools/validate_backend_engineering.py",
+        ".github/workflows/backend-engineering.yml"
+      ],
+      "verification": [
+        ".github/workflows/backend-engineering.yml"
+      ],
+      "limitations": [
+        "The gate validates profile integrity and evidence paths; it does not certify compiler parity, native runtime completeness or production readiness."
+      ]
+    }
+  ]
+}

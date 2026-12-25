@@ -1,0 +1,13 @@
+# PePe domain smoke checks. Expected output: four PASS lines.
+import "domain.rpr" as pepe
+import "experience.rpr" as flow
+
+when pepe["classify_extension"](".png") == "IMAGE" { emit "PASS pepe.image_type" } otherwise { emit "FAIL pepe.image_type" }
+when pepe["classify_extension"](".flac") == "AUDIO" { emit "PASS pepe.audio_type" } otherwise { emit "FAIL pepe.audio_type" }
+when pepe["size_band"](7340032) == "MEDIUM" { emit "PASS pepe.size_band" } otherwise { emit "FAIL pepe.size_band" }
+when pepe["asset_action"](true, false, true, true) == "INSPECT_ONLY" { emit "PASS pepe.read_only_gate" } otherwise { emit "FAIL pepe.read_only_gate" }
+
+when flow["metadata_quality"](true, true, true, false) == "MISSING_PROVENANCE" { emit "PASS pepe.provenance_gap" } otherwise { emit "FAIL pepe.provenance_gap" }
+when flow["duplicate_resolution"](true, true, true, false) == "REVIEW_DUPLICATE" { emit "PASS pepe.duplicate_review" } otherwise { emit "FAIL pepe.duplicate_review" }
+when flow["storage_plan"](false, true, false, false) == "USER_APPROVAL_REQUIRED" { emit "PASS pepe.user_approval" } otherwise { emit "FAIL pepe.user_approval" }
+when flow["retention_policy"](false, true, true) == "RETAIN_LEGAL_HOLD" { emit "PASS pepe.legal_hold" } otherwise { emit "FAIL pepe.legal_hold" }

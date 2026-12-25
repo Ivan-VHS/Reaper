@@ -1,0 +1,53 @@
+# GENREFLOW domain-contract positive, negative and boundary fixtures.
+import "domains/genreflow/contract.rpr" as genreflow
+
+make east_coast := [
+    "genreflow.genre.v1", "east_coast_hiphop",
+    88, 98, 0.54, 0.64, 4, 4,
+    0.10, 0.95, 0.10, 1.00,
+    ["kick", "snare", "hat", "bass", "sample"]
+]
+make valid_sections := [
+    ["intro", 4, 0.24, 0.32],
+    ["verse", 16, 0.62, 0.72],
+    ["hook", 8, 0.84, 0.94],
+    ["outro", 4, 0.28, 0.34]
+]
+make valid_composition := [
+    "genreflow.composition.v1", "Harlem After Dark",
+    93, 0.59, 4, 4, 5, "minor", 40918, valid_sections
+]
+make invalid_swing := [
+    "genreflow.composition.v1", "Out of contract",
+    93, 0.70, 4, 4, 5, "minor", 40918, valid_sections
+]
+make invalid_meter := [
+    "genreflow.composition.v1", "Wrong meter",
+    93, 0.59, 3, 4, 5, "minor", 40918, valid_sections
+]
+make invalid_density_sections := [
+    ["intro", 4, 1.20, 0.32]
+]
+make invalid_section_count := [
+    ["one", 1, 0.2, 0.2], ["two", 1, 0.2, 0.2],
+    ["three", 1, 0.2, 0.2], ["four", 1, 0.2, 0.2],
+    ["five", 1, 0.2, 0.2], ["six", 1, 0.2, 0.2],
+    ["seven", 1, 0.2, 0.2], ["eight", 1, 0.2, 0.2],
+    ["nine", 1, 0.2, 0.2]
+]
+
+assert(genreflow.genre_contract_valid(east_coast), "valid genre contract")
+assert(genreflow.composition_valid(east_coast, valid_composition), "valid composition passes")
+assert(not genreflow.composition_valid(east_coast, invalid_swing), "swing outside genre range is rejected")
+assert(not genreflow.composition_valid(east_coast, invalid_meter), "meter mismatch is rejected")
+assert(not genreflow.section_valid(east_coast, invalid_density_sections[0]), "density above contract is rejected")
+assert(not genreflow.composition_header_valid(east_coast, [
+    "genreflow.composition.v1", "Too many sections", 93, 0.59,
+    4, 4, 5, "minor", 40918, invalid_section_count
+]), "section count above v1 limit is rejected")
+assert(not genreflow.genre_contract_valid([
+    "genreflow.genre.v1", "broken", 98, 88, 0.54, 0.64,
+    4, 4, 0.1, 0.9, 0.1, 0.9, ["kick"]
+]), "inverted tempo range is rejected")
+
+emit "GENREFLOW_REAPER_CONTRACT:PASS"

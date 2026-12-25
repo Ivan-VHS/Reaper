@@ -1,0 +1,115 @@
+{
+  "schema": "ivhs.visual-system.v1",
+  "version": 1,
+  "scope": "all-project-interfaces",
+  "doctrine": {
+    "paletteOwnership": "project-specific",
+    "visualStyle": [
+      "high-signal",
+      "mineral-surfaces",
+      "restrained-light",
+      "intentional-human-craft"
+    ],
+    "decorativeEffectsMustBeNonBlocking": true,
+    "statusMustNotUseColorAlone": true
+  },
+  "geometry": {
+    "spacingBasePx": 4,
+    "spacingScalePx": [
+      4,
+      8,
+      12,
+      16,
+      24,
+      32,
+      48
+    ],
+    "minimumInteractiveTargetPx": 44,
+    "focusRingWidthPx": 2,
+    "radiusPx": {
+      "control": 10,
+      "card": 16,
+      "window": 20
+    }
+  },
+  "typography": {
+    "roles": [
+      "ui",
+      "display",
+      "code"
+    ],
+    "bodyTextMustNotShrinkToFit": true,
+    "tabularFiguresForTelemetry": true
+  },
+  "accessibility": {
+    "wcagTextContrastNormal": 4.5,
+    "wcagTextContrastLarge": 3,
+    "focusIndicatorContrast": 3,
+    "colorIsSoleStatusSignal": false,
+    "reducedMotion": "disable-nonessential",
+    "keyboardNavigationRequired": true,
+    "dpiAndTextScalingRequired": true
+  },
+  "motion": {
+    "feedbackMs": [
+      80,
+      140
+    ],
+    "panelMs": [
+      160,
+      240
+    ],
+    "contextMs": [
+      260,
+      380
+    ],
+    "ecoOptionalEffectMaxMs": 80,
+    "animateLayoutDimensions": false,
+    "perpetualDecorativeMotion": false
+  },
+  "materials": {
+    "glass": "progressive-enhancement-with-opaque-fallback",
+    "blurMustNotReduceContrast": true,
+    "textureMustNotObscureContent": true
+  },
+  "browserCss": {
+    "cascadeLayers": true,
+    "containerQueries": true,
+    "hasSelector": true,
+    "nativeMathFunctions": [
+      "clamp",
+      "min",
+      "max",
+      "round",
+      "mod",
+      "rem",
+      "sin",
+      "cos",
+      "tan"
+    ],
+    "colorSpaces": [
+      "srgb",
+      "oklch"
+    ],
+    "relativeColors": true,
+    "colorMix": true,
+    "cssNesting": true,
+    "individualTransformProperties": true,
+    "progressiveEnhancements": [
+      "view-transitions",
+      "scroll-driven-animations",
+      "subgrid",
+      "anchor-positioning",
+      "popover"
+    ],
+    "javascriptForPresentationOnly": false
+  },
+  "nativeAdapters": {
+    "DAK": "Mora-CSS-preview-and-native-host",
+    "Reaper": "Tk-Win32",
+    "Pytyliki": "C11-Win32",
+    "OPlague": "Tk-ttk",
+    "VentuSample": "Qt-Widgets",
+    "Kaskad": "semantic-html-css"
+  }
+}

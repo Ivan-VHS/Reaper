@@ -1,0 +1,10 @@
+{
+  "schema": "reaper.plan-ir/v1",
+  "plan_id": "invalid.missing-dependency",
+  "plan_version": "1.0.0",
+  "target": {"triple": "x86_64-unknown-none-elf", "architecture": "x86_64", "abi": "SYSV64", "pointer_bits": 64, "byte_order": "little", "memory_model": "freestanding", "allocator": "none"},
+  "compatibility": {"language_spec": "1.0.0", "plan_ir": "1.0.0", "contracts": []},
+  "nodes": [
+    {"id": "build.image", "kind": "artifact", "depends_on": ["check.missing"], "state": "declared", "state_history": ["declared"], "requires": [], "effects": [], "resource_budget": {"max_steps": 1, "max_bytes": 0, "allocations": 0}}
+  ]
+}

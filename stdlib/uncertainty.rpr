@@ -1,0 +1,138 @@
+# Bounded interval algebra for Reaper.
+# Representation: ["reaper.interval.v1", lower, upper, unit]
+# Every public operation returns ["OK", value] or ["ERR", stable_error_code].
+# This module does not implement probability distributions.
+
+craft is_interval(value) {
+    when size(value) != 4 {
+        yield false
+    }
+    when value[0] != "reaper.interval.v1" {
+        yield false
+    }
+    when value[1] > value[2] {
+        yield false
+    }
+    yield true
+}
+
+craft min2(left, right) {
+    when left <= right {
+        yield left
+    }
+    yield right
+}
+
+craft max2(left, right) {
+    when left >= right {
+        yield left
+    }
+    yield right
+}
+
+export craft interval(lower, upper, unit) {
+    when lower > upper {
+        yield ["ERR", "RPR-UNC-001"]
+    }
+    when unit == "" {
+        yield ["ERR", "RPR-UNC-006"]
+    }
+    yield ["OK", ["reaper.interval.v1", lower, upper, unit]]
+}
+
+export craft interval_valid(value) {
+    yield is_interval(value)
+}
+
+export craft interval_add(left, right) {
+    when not is_interval(left) or not is_interval(right) {
+        yield ["ERR", "RPR-UNC-002"]
+    }
+    when left[3] != right[3] {
+        yield ["ERR", "RPR-UNC-003"]
+    }
+    yield interval(left[1] + right[1], left[2] + right[2], left[3])
+}
+
+export craft interval_subtract(left, right) {
+    when not is_interval(left) or not is_interval(right) {
+        yield ["ERR", "RPR-UNC-002"]
+    }
+    when left[3] != right[3] {
+        yield ["ERR", "RPR-UNC-003"]
+    }
+    yield interval(left[1] - right[2], left[2] - right[1], left[3])
+}
+
+export craft interval_scale(value, factor) {
+    when not is_interval(value) {
+        yield ["ERR", "RPR-UNC-002"]
+    }
+    when factor >= 0 {
+        yield interval(value[1] * factor, value[2] * factor, value[3])
+    }
+    yield interval(value[2] * factor, value[1] * factor, value[3])
+}
+
+export craft interval_multiply(left, right) {
+    when not is_interval(left) or not is_interval(right) {
+        yield ["ERR", "RPR-UNC-002"]
+    }
+    make p1 := left[1] * right[1]
+    make p2 := left[1] * right[2]
+    make p3 := left[2] * right[1]
+    make p4 := left[2] * right[2]
+    make lower := min2(min2(p1, p2), min2(p3, p4))
+    make upper := max2(max2(p1, p2), max2(p3, p4))
+    yield interval(lower, upper, left[3] ++ "*" ++ right[3])
+}
+
+export craft interval_divide(left, right) {
+    when not is_interval(left) or not is_interval(right) {
+        yield ["ERR", "RPR-UNC-002"]
+    }
+    when right[1] <= 0 and right[2] >= 0 {
+        yield ["ERR", "RPR-UNC-004"]
+    }
+    make reciprocal := interval(1.0 / right[2], 1.0 / right[1], "1/" ++ right[3])
+    when reciprocal[0] == "ERR" {
+        yield reciprocal
+    }
+    yield interval_multiply(left, reciprocal[1])
+}
+
+export craft interval_intersection(left, right) {
+    when not is_interval(left) or not is_interval(right) {
+        yield ["ERR", "RPR-UNC-002"]
+    }
+    when left[3] != right[3] {
+        yield ["ERR", "RPR-UNC-003"]
+    }
+    make lower := max2(left[1], right[1])
+    make upper := min2(left[2], right[2])
+    when lower > upper {
+        yield ["ERR", "RPR-UNC-005"]
+    }
+    yield interval(lower, upper, left[3])
+}
+
+export craft interval_width(value) {
+    when not is_interval(value) {
+        yield ["ERR", "RPR-UNC-002"]
+    }
+    yield ["OK", value[2] - value[1]]
+}
+
+export craft interval_midpoint(value) {
+    when not is_interval(value) {
+        yield ["ERR", "RPR-UNC-002"]
+    }
+    yield ["OK", (value[1] + value[2]) / 2.0]
+}
+
+export craft interval_contains(value, candidate) {
+    when not is_interval(value) {
+        yield ["ERR", "RPR-UNC-002"]
+    }
+    yield ["OK", candidate >= value[1] and candidate <= value[2]]
+}

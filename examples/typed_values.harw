@@ -1,0 +1,12 @@
+# A standalone typed HARW value. Comments are ignored by the canonical writer.
+{
+  sample_id: uuid("018f6f3b-8b3a-7a1c-9d7a-a72d57d2b612"),
+  cpu: f64(0.42),
+  sequence: u64(18446744073709551615),
+  duration: duration("2.5ms"),
+  observed_at: time("2026-12-02T14:00:00Z"),
+  payload: bytes("SGVsbG8"),
+  source: ref("cpu-0"),
+  dictionary_value: $17,
+  dictionary_fields: {$18: "compressed-name", label: "cpu"}
+}

@@ -1,0 +1,416 @@
+{
+  "schema": "ivan-vhs.linguistic-system/v1",
+  "version": 1,
+  "title": "Linguistic System",
+  "owner": "Ivan-VHS/Reaper",
+  "status": "implemented-read-only-catalogue",
+  "scope": "A bounded concept taxonomy for human language, linguistic varieties, expression, lexical resources, symbolic systems and communication protocols. It is not a translation or natural-language-processing engine.",
+  "dimensions": {
+    "origin": [
+      "natural",
+      "artificial",
+      "constructed"
+    ],
+    "modality": [
+      "spoken",
+      "written",
+      "signed",
+      "multimodal"
+    ],
+    "variety": [
+      "dialect",
+      "vernacular",
+      "patois",
+      "idiom-variety"
+    ],
+    "identity": [
+      "native",
+      "mother",
+      "foreign"
+    ],
+    "communication": [
+      "medium",
+      "symbolic-system",
+      "code",
+      "protocol"
+    ]
+  },
+  "matching": {
+    "mode": "exact-label-or-alias",
+    "asciiCaseInsensitive": true,
+    "nonAscii": "byte-exact UTF-8",
+    "ambiguity": "return every matching concept; never choose an arbitrary first match"
+  },
+  "concepts": [
+    {
+      "id": "linguistic_system",
+      "label": "Linguistic system",
+      "category": "system",
+      "broader": null,
+      "definition": "A convention-governed system of signs and rules used to create and interpret meaning. It is the umbrella concept, not a particular speaking or writing modality.",
+      "aliases": [
+        "tongue",
+        "language",
+        "lingo",
+        "linguistic system",
+        "language system"
+      ]
+    },
+    {
+      "id": "human_language",
+      "label": "Human language",
+      "category": "language_kind",
+      "broader": "linguistic_system",
+      "definition": "A human system of communication expressed through spoken, written, signed or other socially shared modalities.",
+      "aliases": [
+        "human language",
+        "human speech",
+        "verbal communication"
+      ]
+    },
+    {
+      "id": "natural_language",
+      "label": "Natural language",
+      "category": "language_kind",
+      "broader": "human_language",
+      "definition": "A human language that develops through ordinary social use rather than being fully specified by deliberate design.",
+      "aliases": [
+        "natural language",
+        "natural tongue"
+      ]
+    },
+    {
+      "id": "artificial_language",
+      "label": "Artificial language",
+      "category": "language_kind",
+      "broader": "linguistic_system",
+      "definition": "A language deliberately designed or specified rather than naturally evolving as a community language.",
+      "aliases": [
+        "artificial language"
+      ]
+    },
+    {
+      "id": "constructed_language",
+      "label": "Constructed language",
+      "category": "language_kind",
+      "broader": "artificial_language",
+      "definition": "An artificial language intentionally designed with an explicit vocabulary or grammar for artistic, auxiliary, experimental or other purposes.",
+      "aliases": [
+        "constructed language"
+      ]
+    },
+    {
+      "id": "formal_language",
+      "label": "Formal language",
+      "category": "language_kind",
+      "broader": "linguistic_system",
+      "definition": "A set of strings or expressions defined by explicit formation rules over an alphabet. This is distinct from a polite or formal social register.",
+      "aliases": [
+        "formal language"
+      ]
+    },
+    {
+      "id": "linguistics",
+      "label": "Linguistics",
+      "category": "discipline",
+      "broader": null,
+      "definition": "The scientific study of language, its structure, use, acquisition and change. Linguistics is a discipline, not a language or speech variety.",
+      "aliases": [
+        "linguistics"
+      ]
+    },
+    {
+      "id": "communication_medium",
+      "label": "Communication medium",
+      "category": "communication_medium",
+      "broader": "linguistic_system",
+      "definition": "The channel or modality through which meaning is communicated; a medium is not itself the complete language system.",
+      "aliases": [
+        "communication medium",
+        "linguistic medium",
+        "speech medium",
+        "means of communication",
+        "mode of communication",
+        "communication"
+      ]
+    },
+    {
+      "id": "spoken_language",
+      "label": "Spoken language",
+      "category": "communication_medium",
+      "broader": "communication_medium",
+      "definition": "Language realized through vocal speech. A speech event is one use of spoken language, not the whole language system.",
+      "aliases": [
+        "speech",
+        "spoken tongue",
+        "spoken language",
+        "speech system",
+        "human speech",
+        "verbal communication"
+      ]
+    },
+    {
+      "id": "written_language",
+      "label": "Written language",
+      "category": "communication_medium",
+      "broader": "communication_medium",
+      "definition": "Language represented through a writing system and written conventions.",
+      "aliases": [
+        "written communication",
+        "written language"
+      ]
+    },
+    {
+      "id": "signed_language",
+      "label": "Signed language",
+      "category": "communication_medium",
+      "broader": "communication_medium",
+      "definition": "A natural human language expressed through visual-manual and spatial articulation rather than voice.",
+      "aliases": [
+        "signed language",
+        "sign language"
+      ]
+    },
+    {
+      "id": "symbolic_system",
+      "label": "Symbolic system",
+      "category": "symbolic_system",
+      "broader": "linguistic_system",
+      "definition": "A structured set of symbols and conventions used to represent or communicate meaning.",
+      "aliases": [
+        "symbolic system"
+      ]
+    },
+    {
+      "id": "communication_code",
+      "label": "Communication code",
+      "category": "symbolic_system",
+      "broader": "symbolic_system",
+      "definition": "A conventional mapping between signs or signals and meanings or messages.",
+      "aliases": [
+        "communication code",
+        "verbal code"
+      ]
+    },
+    {
+      "id": "communication_protocol",
+      "label": "Communication protocol",
+      "category": "communication_protocol",
+      "broader": "communication_code",
+      "definition": "A defined set of rules governing message structure, sequencing, interpretation or exchange between participants or systems.",
+      "aliases": [
+        "communication protocol"
+      ]
+    },
+    {
+      "id": "expression_system",
+      "label": "Expression system",
+      "category": "expression_system",
+      "broader": "linguistic_system",
+      "definition": "The resources and conventions through which a speaker or writer forms and conveys meaning.",
+      "aliases": [
+        "expression system",
+        "means of expression",
+        "linguistic expression"
+      ]
+    },
+    {
+      "id": "linguistic_structure",
+      "label": "Linguistic structure",
+      "category": "linguistic_structure",
+      "broader": "linguistic_system",
+      "definition": "The organized relationships among sounds or signs, words, phrases and larger constructions in a language.",
+      "aliases": [
+        "linguistic structure",
+        "linguistic framework"
+      ]
+    },
+    {
+      "id": "speech_form",
+      "label": "Speech form",
+      "category": "speech_form",
+      "broader": "spoken_language",
+      "definition": "A recognizable manner or pattern of spoken expression, including habitual phrasing and usage.",
+      "aliases": [
+        "speech form",
+        "manner of speech",
+        "parlance"
+      ]
+    },
+    {
+      "id": "language_variety",
+      "label": "Language variety",
+      "category": "language_variety",
+      "broader": "human_language",
+      "definition": "A form of a language associated with a region, community, social group, situation or speaker.",
+      "aliases": [
+        "language variety"
+      ]
+    },
+    {
+      "id": "dialect",
+      "label": "Dialect",
+      "category": "language_variety",
+      "broader": "language_variety",
+      "definition": "A language variety with systematic differences in grammar, vocabulary or pronunciation; the term does not imply inferiority.",
+      "aliases": [
+        "dialect"
+      ]
+    },
+    {
+      "id": "vernacular",
+      "label": "Vernacular",
+      "category": "language_variety",
+      "broader": "language_variety",
+      "definition": "The everyday language or variety used by a community, often contrasted with institutional, literary or highly formal usage.",
+      "aliases": [
+        "vernacular",
+        "vernacular speech"
+      ]
+    },
+    {
+      "id": "patois",
+      "label": "Patois",
+      "category": "language_variety",
+      "broader": "language_variety",
+      "definition": "A community or regional speech variety, often labelled non-standard by outsiders; the label is context-sensitive and should not imply lesser linguistic complexity.",
+      "aliases": [
+        "patois"
+      ]
+    },
+    {
+      "id": "idiom_variety",
+      "label": "Idiom (variety sense)",
+      "category": "language_variety",
+      "broader": "language_variety",
+      "definition": "A characteristic mode or variety of expression associated with a person or community. This is one sense of the polysemous term idiom.",
+      "aliases": [
+        "idiom"
+      ]
+    },
+    {
+      "id": "idiom_expression",
+      "label": "Idiom (fixed-expression sense)",
+      "category": "linguistic_expression",
+      "broader": "expression_system",
+      "definition": "A conventional expression whose meaning or usage is not always predictable from the meanings of its individual words. This is distinct from the variety sense of idiom.",
+      "aliases": [
+        "idiom",
+        "idiomatic expression"
+      ]
+    },
+    {
+      "id": "jargon",
+      "label": "Jargon",
+      "category": "lexical_resource",
+      "broader": "vocabulary",
+      "definition": "Specialized vocabulary used by a profession, discipline or community; it may aid precision but can hinder communication with outsiders.",
+      "aliases": [
+        "jargon"
+      ]
+    },
+    {
+      "id": "argot",
+      "label": "Argot",
+      "category": "lexical_resource",
+      "broader": "vocabulary",
+      "definition": "Group-specific vocabulary used to signal membership or maintain in-group communication, sometimes with an intentionally opaque quality.",
+      "aliases": [
+        "argot"
+      ]
+    },
+    {
+      "id": "discourse",
+      "label": "Discourse",
+      "category": "linguistic_expression",
+      "broader": "expression_system",
+      "definition": "Connected language use extending beyond an isolated word or sentence, in spoken or written contexts.",
+      "aliases": [
+        "discourse"
+      ]
+    },
+    {
+      "id": "expression",
+      "label": "Expression",
+      "category": "linguistic_expression",
+      "broader": "expression_system",
+      "definition": "A word, phrase or larger form used to convey a meaning, attitude or intention.",
+      "aliases": [
+        "expression"
+      ]
+    },
+    {
+      "id": "locution",
+      "label": "Locution",
+      "category": "linguistic_expression",
+      "broader": "expression",
+      "definition": "A particular word, phrase or manner of expressing something.",
+      "aliases": [
+        "locution"
+      ]
+    },
+    {
+      "id": "diction",
+      "label": "Diction",
+      "category": "speech_form",
+      "broader": "speech_form",
+      "definition": "A person's or text's choice and use of words, including clarity, register and stylistic effect.",
+      "aliases": [
+        "diction"
+      ]
+    },
+    {
+      "id": "lexicon",
+      "label": "Lexicon",
+      "category": "lexical_resource",
+      "broader": "linguistic_system",
+      "definition": "The inventory of lexical items associated with a language, speaker, domain or other defined resource.",
+      "aliases": [
+        "lexicon"
+      ]
+    },
+    {
+      "id": "vocabulary",
+      "label": "Vocabulary",
+      "category": "lexical_resource",
+      "broader": "lexicon",
+      "definition": "The words or lexical items known, used or collected by a speaker, text, language or domain.",
+      "aliases": [
+        "vocabulary"
+      ]
+    },
+    {
+      "id": "terminology",
+      "label": "Terminology",
+      "category": "lexical_resource",
+      "broader": "vocabulary",
+      "definition": "The defined terms used in a particular subject area, profession, standard or technical system.",
+      "aliases": [
+        "terminology"
+      ]
+    },
+    {
+      "id": "native_language",
+      "label": "Native language",
+      "category": "language_identity",
+      "broader": "human_language",
+      "definition": "A language acquired as a first or early home language. Mother tongue and native tongue are common labels, though individual histories can differ.",
+      "aliases": [
+        "native language",
+        "native tongue",
+        "mother tongue"
+      ]
+    },
+    {
+      "id": "foreign_language",
+      "label": "Foreign language",
+      "category": "language_identity",
+      "broader": "human_language",
+      "definition": "A language treated as external to a speaker's primary linguistic environment or community; the label is relative to the speaker and context.",
+      "aliases": [
+        "foreign language",
+        "foreign tongue"
+      ]
+    }
+  ]
+}
