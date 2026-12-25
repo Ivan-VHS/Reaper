@@ -282,7 +282,7 @@ def main() -> int:
         )
         tracked_paths = [
             path.decode("utf-8", errors="replace")
-            for path in tracked_result.stdout.split(b"\\0")
+            for path in tracked_result.stdout.split(b"\0")
             if path
         ]
         coverage_errors = validate_inventory_coverage(inventory, root, tracked_paths)
