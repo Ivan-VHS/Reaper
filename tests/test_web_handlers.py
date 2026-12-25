@@ -67,8 +67,17 @@ class WebHandlerCompileTests(unittest.TestCase):
 
     def test_rejects_wrong_handler_signature(self) -> None:
         source = "craft short(node_id, value) { yield node_id + value }"
-        with self.assertRaisesRegex(WebHandlerCompileError, "exactly"):
+        with self.assertRaisesRegex(WebHandlerCompileError, "exact scalar ABI"):
             compile_web_handlers(source, "wrong-signature.rpr", ["short"])
+
+    def test_rejects_misnamed_scalar_abi_parameters(self) -> None:
+        source = """
+craft renamed(a, b, c, d, e) {
+    yield a + b + c + d + e
+}
+"""
+        with self.assertRaisesRegex(WebHandlerCompileError, "exact scalar ABI"):
+            compile_web_handlers(source, "renamed.rpr", ["renamed"])
 
     def test_rejects_effectful_handler_body(self) -> None:
         source = """
