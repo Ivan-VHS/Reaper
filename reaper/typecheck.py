@@ -1184,7 +1184,7 @@ class TypeChecker:
 
         payload_type = self._unify_all(payload_types)
         error_type = self._unify_all(error_types)
-        return f"Result<List[{payload_type}], {error_type}>"
+        return f"Result<List<{payload_type}>, {error_type}>"
 
     def _result_call_type(
         self,
