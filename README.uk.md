@@ -7,6 +7,10 @@
 
 ![Reaper — Ivan-VHS portfolio hero](docs/uiux/hero.svg)
 
+![Знімок настільного застосунку Reaper Studio](assets/screenshots/reaper-studio.png)
+
+> Попередній перегляд Reaper Studio; наявність desktop-дистрибутива перевіряйте окремо в GitHub Releases.
+
 **IVAN-VHS / IMPERIAL NOIR & GLASS.** Проєкт є частиною інженерного портфеля зі спільною візуальною оболонкою; ідентичність мови Reaper, технічні межі та фактична зрілість залишаються визначальними. [Стандарт бренду портфеля](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_PORTFOLIO_BRAND_STANDARD_V1.md).
 
 **Мова програмування з потоковою композицією, семантичним ядром і багаторівневим toolchain.**
