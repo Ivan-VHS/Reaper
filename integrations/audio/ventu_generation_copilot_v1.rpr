@@ -1,0 +1,210 @@
+# VentuSample Generation Copilot v1.
+# Reaper owns composition policy and the learning controller.
+# VentuSample remains the only owner of audio buffers, DSP and rendering.
+import "../../stdlib/neural_systems.rpr" as neural
+
+export make VGC_SCHEMA := "ventusample.generation-request.v1"
+export make VGC_STYLES := [
+    "Boom Bap", "East Coast", "Harlem Dip-Trap", "G-Unit",
+    "Modern Trap", "Atlanta Trap", "UK Drill", "UK Grime",
+    "Memphis", "Jazz Rap", "G-Funk", "Boom Trap",
+    "Cripple Trill", "Billionaire Golden Era"
+]
+export make VGC_TARGETS := ["Full Loop", "Melody", "Drums", "Bass", "One-Shot Kit"]
+export make VGC_SAMPLE_RATES := [22050, 44100, 48000, 96000]
+export make VGC_FORMATS := ["PCM16", "PCM24", "Float32"]
+export make VGC_FEATURE_WIDTH := 5
+export make VGC_OUTPUT_WIDTH := 5
+export make VGC_MAX_FEEDBACK_SAMPLES := 32
+export make VGC_MAX_FEEDBACK_EPOCHS := 16
+export make VGC_TRAINING_BUDGET := 512
+
+export craft vgc_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+export craft vgc_number_between(value, minimum, maximum) {
+    when kind(value) != "number" { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+# Exact Ventu generator bounds are mirrored here for preflight only.
+# The native generator remains authoritative at execution time.
+export craft generation_request_valid(request) {
+    when kind(request) != "list" or size(request) != 18 { yield false }
+    when request[0] != VGC_SCHEMA or
+         not contains(VGC_STYLES, request[1]) or
+         not contains(VGC_TARGETS, request[2]) { yield false }
+    when not vgc_integer_between(request[3], 60, 190) or
+         not vgc_integer_between(request[4], 0, 11) or
+         not vgc_integer_between(request[5], 1, 16) or
+         not vgc_integer_between(request[6], 1, 32) or
+         not vgc_integer_between(request[7], 0, 4294967295) { yield false }
+    when not vgc_integer_between(request[8], 50, 68) or
+         not vgc_integer_between(request[9], 0, 100) or
+         not vgc_integer_between(request[10], 0, 100) or
+         not vgc_integer_between(request[11], 0, 100) or
+         not vgc_integer_between(request[12], 0, 100) { yield false }
+    when not vgc_integer_between(request[13], 20, 300) or
+         not vgc_integer_between(request[14], 2000, 20000) or
+         not contains(VGC_SAMPLE_RATES, request[15]) { yield false }
+    when request[14] <= request[13] or request[14] > request[15] * 0.49 { yield false }
+    when kind(request[16]) != "boolean" or
+         not contains(VGC_FORMATS, request[17]) { yield false }
+    yield true
+}
+
+export craft heavyweight_neo_dipset_request(seed) {
+    make request := [
+        VGC_SCHEMA,
+        "Harlem Dip-Trap",
+        "Full Loop",
+        93,
+        0,
+        4,
+        8,
+        seed,
+        58,
+        64,
+        22,
+        24,
+        72,
+        32,
+        18000,
+        48000,
+        true,
+        "Float32"
+    ]
+    when not generation_request_valid(request) {
+        yield ["ERR", "VGC-GEN-0001: generation request is outside the Ventu v1 contract"]
+    }
+    yield ["OK", request]
+}
+
+# Six offline measurements emitted by Ventu diagnostics:
+# [sample_peak_dBFS, true_peak_dBTP, crest_dB, stereo_correlation,
+#  low_end_side_to_mid_ratio, high_to_mid_dB].
+export craft review_audio_metrics(metrics) {
+    when kind(metrics) != "list" or size(metrics) != 6 {
+        yield ["ERR", "VGC-QA-0001: exactly six diagnostic values are required"]
+    }
+    when not vgc_number_between(metrics[0], -96, 0) or
+         not vgc_number_between(metrics[1], -96, 6) or
+         not vgc_number_between(metrics[2], 0, 36) or
+         not vgc_number_between(metrics[3], -1, 1) or
+         not vgc_number_between(metrics[4], 0, 4) or
+         not vgc_number_between(metrics[5], -96, 24) {
+        yield ["ERR", "VGC-QA-0002: diagnostics contain an out-of-range value"]
+    }
+    yield ["OK", [
+        metrics[0] > -0.3,
+        metrics[1] > -1.0,
+        metrics[4] > 0.12,
+        metrics[3] < 0.0,
+        metrics[2] < 5.5,
+        metrics[2] > 13.5,
+        metrics[5] < -22.0
+    ]]
+}
+
+# The model maps five normalized diagnostic features to five normalized
+# finishing controls: low-end centering, transient punch, warmth, stereo width,
+# and de-harshing. It is deliberately small, local and deterministic.
+export craft create_audio_quality_model() {
+    yield neural["network"](
+        [VGC_FEATURE_WIDTH, VGC_OUTPUT_WIDTH],
+        [[
+            [0.25, 0, 0, 0, 0],
+            [0, 0.25, 0, 0, 0],
+            [0, 0, 0.25, 0, 0],
+            [0, 0, 0, 0.25, 0],
+            [0, 0, 0, 0, 0.25]
+        ]],
+        [[0.25, 0.25, 0.25, 0.25, 0.25]],
+        ["linear"],
+        0.025,
+        VGC_TRAINING_BUDGET
+    )
+}
+
+export craft audio_quality_contract(model) {
+    yield neural["make_contract"](
+        [
+            "ventusample.audio-quality-coach.v1",
+            "VentuSample offline diagnostics",
+            "user-labelled finishing feedback"
+        ],
+        model,
+        "offline_batch",
+        VGC_MAX_FEEDBACK_SAMPLES,
+        VGC_TRAINING_BUDGET
+    )
+}
+
+export craft feedback_samples_valid(samples) {
+    when kind(samples) != "list" or size(samples) < 1 or
+         size(samples) > VGC_MAX_FEEDBACK_SAMPLES { yield false }
+    each sample in samples {
+        when kind(sample) != "list" or size(sample) != 2 { yield false }
+        when neural["validate_vector"](sample[0], VGC_FEATURE_WIDTH, "audio features") != "" { yield false }
+        when neural["validate_vector"](sample[1], VGC_OUTPUT_WIDTH, "preferred controls") != "" { yield false }
+        each value in sample[0] {
+            when not vgc_number_between(value, 0, 1) { yield false }
+        }
+        each value in sample[1] {
+            when not vgc_number_between(value, 0, 1) { yield false }
+        }
+    }
+    yield true
+}
+
+export craft learn_from_feedback(model, samples, epochs) {
+    make contract_result := audio_quality_contract(model)
+    when contract_result[0] != "OK" {
+        yield ["ERR", contract_result[1]]
+    }
+    when neural["validate_contract"](contract_result[1]) != "" {
+        yield ["ERR", "VGC-AI-0001: neural contract validation failed"]
+    }
+    when not feedback_samples_valid(samples) or
+         not vgc_integer_between(epochs, 1, VGC_MAX_FEEDBACK_EPOCHS) or
+         size(samples) * epochs > VGC_TRAINING_BUDGET {
+        yield ["ERR", "VGC-AI-0002: feedback batch exceeds the bounded local training contract"]
+    }
+    yield neural["train_batch"](model, samples, epochs)
+}
+
+export craft predict_finishing_profile(model, normalized_features) {
+    make contract_result := audio_quality_contract(model)
+    when contract_result[0] != "OK" or
+         neural["validate_contract"](contract_result[1]) != "" {
+        yield ["ERR", "VGC-AI-0003: model contract is invalid"]
+    }
+    when neural["validate_vector"](
+        normalized_features, VGC_FEATURE_WIDTH, "audio features"
+    ) != "" {
+        yield ["ERR", "VGC-AI-0004: feature vector has the wrong shape or values"]
+    }
+    each value in normalized_features {
+        when not vgc_number_between(value, 0, 1) {
+            yield ["ERR", "VGC-AI-0005: normalized features must be in 0..1"]
+        }
+    }
+    make prediction := neural["predict"](model, normalized_features)
+    when prediction[0] != "OK" { yield prediction }
+    vary controls := []
+    each value in prediction[1] {
+        when value < 0 { change controls := push(controls, 0) }
+        when value > 1 { change controls := push(controls, 1) }
+        when value >= 0 and value <= 1 { change controls := push(controls, value) }
+    }
+    yield ["OK", controls]
+}
+
+export craft feedback_model_update_valid(result) {
+    when kind(result) != "list" or size(result) != 3 or result[0] != "OK" {
+        yield false
+    }
+    yield neural["validate_network"](result[1]) == ""
+}
