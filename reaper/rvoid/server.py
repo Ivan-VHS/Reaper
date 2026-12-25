@@ -218,8 +218,7 @@ def create_server(
 
 def main() -> int:
     import argparse
-    import hashlib
-    from .checkpoint import load_checkpoint
+    from .checkpoint import load_checkpoint, sha256_file
     from .generation import generate
 
     parser = argparse.ArgumentParser(prog="python -m reaper.rvoid.server")
@@ -235,7 +234,7 @@ def main() -> int:
     weights_path = model_dir / "weights.npz"
     if not weights_path.is_file():
         raise SystemExit("checkpoint weights.npz is missing")
-    digest = hashlib.sha256(weights_path.read_bytes()).hexdigest()
+    digest = sha256_file(weights_path)
     model, tokenizer, _ = load_checkpoint(model_dir, device=args.device)
     model_id = args.model_id or model_dir.name
     service = RVoidInferenceService(
