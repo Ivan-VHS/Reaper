@@ -96,6 +96,25 @@ The DAK-only paths include explicit integration material such as `.dakstory/`, `
 
 This rules out replacing `projects/*` with upstream gitlinks as a safe one-step cleanup. Treat each DAK-owned snapshot as a patch/overlay set until its provenance and patch series are extracted and reviewed. The future federation model must record separately: (1) upstream source repository and immutable commit, (2) local patch/overlay identity and digest, and (3) the exact assembled tree used by DAK builds.
 
+### The three DAK source layers have different contents
+
+The two actual submodule sets are not interchangeable with the DAK-owned `projects/*` snapshots:
+
+- The four `federation/<Project>` gitlinks are smaller historical trees (200–339 tracked blobs each). Every path in those four trees is present in the corresponding `projects/<id>` snapshot, with many files changed and additional DAK-owned files added.
+- The four `ecosystem/<Project>` gitlinks are much larger, near-complete upstream trees (1,209–4,894 blobs each). They contain hundreds or thousands of paths that are not part of the smaller DAK `projects/*` integration snapshots.
+- The declared pins in `federation/repositories.v1.json` are a third set of commits. They are the closest content base for the DAK-owned project trees, but they are not the SHA values currently mounted at either submodule path set.
+
+For the `federation/<Project>` submodules, the file comparison is:
+
+| Project | Federation submodule blobs | DAK snapshot files | Exact blobs | Modified same-path files | DAK-only paths |
+|---|---:|---:|---:|---:|---:|
+| Pytyliki | 259 | 332 | 210 | 49 | 73 |
+| Reaper | 339 | 431 | 282 | 57 | 92 |
+| OPlague | 205 | 293 | 158 | 46 | 89 |
+| VentuSample | 200 | 288 | 152 | 48 | 88 |
+
+This supports a layered model rather than a direct folder rename: full upstream reference, selected historical federation reference, DAK-owned integration snapshot/patches, and the resulting build. The repository currently does not encode those relationships as separate fields or validate their provenance. The `ecosystem/*` and `federation/*` submodule roles also need to be documented or one set retired after its consumers are checked.
+
 ### Safe resolution decision required
 
 Do not delete either set of submodules or replace the `projects/*` source trees until the build and adapter consumers are mapped. Choose and document one of these models:
