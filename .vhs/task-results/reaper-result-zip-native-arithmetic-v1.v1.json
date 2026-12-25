@@ -43,12 +43,13 @@
   ],
   "observations": [
     "The existing Reaper repository already contains its reference interpreter, bytecode VM and native C17 AOT backend; this integration reuses them and adds no duplicate VM.",
-    "Static Result zip inference is improved for direct calls and the :: pipeline operator; a typed .rpr fixture exercises zip_ok and zip3_ok.",
-    "Generated C17 scalar arithmetic is routed through the shared checked compiler runtime; checked negation rejects INT64_MIN without mutating the output.",
+    "Static Result zip inference now preserves payload and error types for direct calls and the :: pipeline operator, using Reaper's canonical nested generic syntax such as Result<List<Float>, Text>.",
+    "Generated C17 scalar arithmetic now delegates to shared checked runtime helpers; checked negation rejects INT64_MIN without mutating the output.",
+    "The native AOT regression source was corrected to use actual newline escapes, and the generic List type spelling was corrected before final review.",
     "Full Python, C17 and generated-native regression suites have not yet been executed in this environment; their results remain unknown pending CI.",
-    "Two non-targeted GitHub Actions workflows returned failure and exposed no job details; the remaining queued workflow results are not yet known."
+    "Repository-quality and fabric-events workflow runs completed as failures with empty job lists; targeted compiler and source-policy workflows remain queued."
   ],
   "outcome": "partial",
-  "revision": "9ad851f9243fe36788dcfa9d526c20157c43df18",
+  "revision": "40ea4d416365402e5345d5968fb55e737c0e44a2",
   "schema": "reaper.task-result.v1"
 }
