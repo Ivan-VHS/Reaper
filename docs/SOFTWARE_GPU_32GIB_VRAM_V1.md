@@ -6,7 +6,7 @@ Pytyliki owns actual page reservation, host-memory commitment, reads, writes and
 
 ## Target selection
 
-A target is an architecture compatibility profile, not a fabricated PCI identity. The profile generation is relative to its own vendor family. A profile may be selected only when its generation is the current catalogue head or no more than two generations behind it. NVIDIA and AMD generation numbers are never compared against each other.
+A target is an architecture compatibility profile plus an exact model SKU selected from that family, not a fabricated PCI identity. Reaper's profile tuple carries both the architecture ID and the selected model name; OPlague validates that the SKU belongs to the family before emitting it. The profile generation is relative to its own vendor family. A profile may be selected only when its generation is the current catalogue head or no more than two generations behind it. NVIDIA and AMD generation numbers are never compared against each other.
 
 ## Memory truth
 
