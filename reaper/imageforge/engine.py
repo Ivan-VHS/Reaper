@@ -156,10 +156,10 @@ class ImageForge:
         if key in self._pipelines:
             pipeline, torch_ref = self._pipelines[key]
             return pipeline, torch_ref, device
-        pipeline_name = spec.pipeline or self._pipeline_class(task)
+        pipeline_name = spec.pipeline_for(task) or self._pipeline_class(task)
         pipeline_type = getattr(diffusers, pipeline_name, None)
-        if pipeline_type is None:
-            raise ImageForgeError(f"Diffusers does not provide pipeline {pipeline_name}")
+        if pipeline_type is None or not callable(getattr(pipeline_type, "from_pretrained", None)):
+            raise ImageForgeError(f"Installed Diffusers does not export a compatible pipeline class: {pipeline_name}")
         kwargs: dict[str, Any] = {"torch_dtype": dtype, "local_files_only": True}
         if task == "controlnet":
             if not spec.controlnet_path:
