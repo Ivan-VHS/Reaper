@@ -2,7 +2,7 @@ name: Reaper CI
 
 on:
   push:
-    branches: [main, "feat/**", "integration/**"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
