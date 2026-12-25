@@ -221,9 +221,9 @@ class UIUXBuilderWindow(tk.Toplevel):
         self._drag_id: str | None = None
         self._drag_origin: tuple[float, float, dict[str, Any]] | None = None
         self._inspector_after: str | None = None
-        inherited = dict(getattr(master, "_dak_palette", {}))
+        inherited = dict(getattr(master, "_studio_palette", getattr(master, "_dak_palette", {})))
         selected_theme = getattr(master, "_dak_theme", "light")
-        self.palette = dict(PALETTES.get(selected_theme, PALETTES["dark"]))
+        self.palette = dict(PALETTES.get(selected_theme, PALETTES["light"]))
         self.palette.update({
             "canvas": inherited.get("bg", self.palette["canvas"]),
             "surface": inherited.get("surface", self.palette["surface"]),
