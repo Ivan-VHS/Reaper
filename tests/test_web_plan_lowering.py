@@ -30,7 +30,7 @@ def sample_plan() -> list[object]:
 class WebPlanLoweringTests(unittest.TestCase):
     def test_emits_typed_c17_document_and_application_metadata(self) -> None:
         source = lower_plan(sample_plan())
-        self.assertIn("#include \\"reaper/web_render_plan.h\\"", source)
+        self.assertIn('#include \\"reaper/web_render_plan.h\\"', source)
         self.assertIn("REAPER_WEB_ROLE_SCREEN", source)
         self.assertIn("REAPER_WEB_ROLE_HEADING", source)
         self.assertIn("REAPER_WEB_PROPERTY_LABEL", source)
