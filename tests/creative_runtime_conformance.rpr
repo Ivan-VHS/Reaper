@@ -51,6 +51,10 @@ make audio_adapter := [creative["CREATIVE_ADAPTER_SCHEMA"], "ventusample-dsp", "
 make adapters := [graphics_adapter, game_adapter, audio_adapter]
 assert(creative["creative_adapter_registry_valid"](adapters), "cross-domain adapter boundaries validate")
 assert(creative["creative_ventusample_adapter_present"](adapters), "VentuSample owns audio processing")
+make game_profile := [120, 1048576, 65536, 65536, 1048576, 4, 250000000]
+make integrated_preflight := creative["creative_runtime_preflight"](
+    render_profile, render_features, game_profile, audio_request, adapters)
+assert(integrated_preflight[0] == "OK", "graphics, game, audio and adapter contracts preflight together")
 assert(creative["creative_game_audio_cue_valid"](["reaper.game-audio-cue/v1", 1, 16, 2001, 4294967295, 0, 900, 0, 130, 2, 0], 64, 4096), "game audio cue admission delegates to the game audio contract")
 assert(not creative["creative_adapter_registry_valid"]([graphics_adapter, graphics_adapter]),
        "duplicate adapters are rejected")
