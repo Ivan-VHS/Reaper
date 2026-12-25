@@ -82,6 +82,13 @@ jobs:
         run: python -m compileall -q reaper tests
       - name: Test Reaper multi-file project checker
         run: python -m unittest tests.test_project_cli -v
+      - name: Verify Ventu generation policy on reference and VM
+        run: |
+          python -m reaper --check examples/ventu_generation_policy.rpr
+          python -m reaper examples/ventu_generation_policy.rpr | tee ventu-policy-reference.txt
+          grep -qx "VENTU_GENERATION_POLICY:PASS" ventu-policy-reference.txt
+          python -m reaper --engine vm examples/ventu_generation_policy.rpr | tee ventu-policy-vm.txt
+          grep -qx "VENTU_GENERATION_POLICY:PASS" ventu-policy-vm.txt
       - name: Validate localized README links
         run: python .github/scripts/check_readme_links.py
       - name: Validate every tracked Markdown document and local anchor
