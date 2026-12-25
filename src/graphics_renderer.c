@@ -73,6 +73,25 @@ static int rg_surface_valid(
     return byte_count >= required_bytes;
 }
 
+/* Reject aliasing between immutable source buffers and the render target. */
+static int rg_buffer_ranges_overlap(
+    const void *left,
+    size_t left_bytes,
+    const void *right,
+    size_t right_bytes
+) {
+    const uintptr_t left_start = (uintptr_t)left;
+    const uintptr_t right_start = (uintptr_t)right;
+
+    if (left_bytes == 0u || right_bytes == 0u) return 0;
+    if ((uintmax_t)left_bytes > (uintmax_t)(UINTPTR_MAX - left_start) ||
+        (uintmax_t)right_bytes > (uintmax_t)(UINTPTR_MAX - right_start)) {
+        return -1;
+    }
+    return left_start < right_start + (uintptr_t)right_bytes &&
+        right_start < left_start + (uintptr_t)left_bytes;
+}
+
 static int rg_transform_point(
     ReaperGraphicsTransform transform,
     float x,
@@ -1382,6 +1401,8 @@ int reaper_graphics_draw_image(
         !rg_inverse_transform(renderer->state.transform, &inverse) ||
         !rg_transformed_bounds(renderer, destination,
             &left, &top, &right, &bottom)) return 0;
+    if (rg_buffer_ranges_overlap(image->pixels, image->byte_count,
+        renderer->surface.pixels, renderer->surface.byte_count) != 0) return 0;
 
     for (y = top; y < bottom; ++y) {
         int32_t x;
@@ -1435,6 +1456,10 @@ int reaper_graphics_draw_glyph_masks(
             glyph->height > SIZE_MAX / glyph->stride_bytes) return 0;
         required_bytes = glyph->stride_bytes * glyph->height;
         if (glyph->byte_count < required_bytes) return 0;
+        if (rg_buffer_ranges_overlap(glyph->alpha, required_bytes,
+            renderer->surface.pixels, renderer->surface.byte_count) != 0) {
+            return 0;
+        }
     }
 
     for (glyph_index = 0u; glyph_index < glyph_count; ++glyph_index) {

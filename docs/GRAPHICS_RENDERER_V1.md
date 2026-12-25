@@ -45,7 +45,7 @@ The caller supplies:
 - edge and intersection arrays large enough for the flattened path;
 - a coverage row at least as wide as the surface.
 
-The renderer validates dimensions, formats, strides, byte counts, path operations, paint stops and scratch capacities before drawing. Path curves are flattened into bounded line segments, with a v1 maximum of 96 segments per curve operation. A path that exceeds supplied scratch capacity is rejected rather than silently truncated.
+The renderer validates dimensions, formats, strides, byte counts, path operations, paint stops and scratch capacities before drawing. Path curves are flattened into bounded line segments, with a v1 maximum of 96 segments per curve operation. A path that exceeds supplied scratch capacity is rejected rather than silently truncated. Immutable image and glyph-mask input buffers must not overlap the render-target storage; overlapping ranges are rejected before drawing.
 
 ## Current limitations
 

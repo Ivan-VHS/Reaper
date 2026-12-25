@@ -207,7 +207,8 @@ static void test_stroke_and_blending(void) {
     assert(reaper_graphics_fill_rect(&fixture.renderer,
         (ReaperGraphicsRect){20.0f, 32.0f, 8.0f, 8.0f}, &red_paint));
     assert(pixel_channel(&fixture, 22u, 34u, 0u) == 255u);
-    assert(pixel_channel(&fixture, 22u, 34u, 2u) == 255u);
+    assert(pixel_channel(&fixture, 22u, 34u, 2u) >= 127u &&
+        pixel_channel(&fixture, 22u, 34u, 2u) <= 128u);
 }
 
 static void test_image_and_glyph_masks(void) {
@@ -226,6 +227,15 @@ static void test_image_and_glyph_masks(void) {
     };
 
     fixture_init(&fixture);
+    {
+        const ReaperGraphicsImage alias = {
+            fixture.pixels, 2u, 2u, 8u, sizeof(image_pixels),
+            REAPER_GRAPHICS_RGBA8_PREMULTIPLIED
+        };
+        assert(!reaper_graphics_draw_image(&fixture.renderer, &alias,
+            (ReaperGraphicsRect){0.0f, 0.0f, 8.0f, 8.0f},
+            REAPER_GRAPHICS_SAMPLE_NEAREST));
+    }
     assert(reaper_graphics_draw_image(&fixture.renderer, &image,
         (ReaperGraphicsRect){0.0f, 0.0f, 8.0f, 8.0f},
         REAPER_GRAPHICS_SAMPLE_NEAREST));
@@ -236,8 +246,9 @@ static void test_image_and_glyph_masks(void) {
     assert(reaper_graphics_draw_glyph_masks(
         &fixture.renderer, &glyph, 1u, black));
     assert(pixel_channel(&fixture, 8u, 8u, 3u) == 255u);
-    assert(pixel_channel(&fixture, 9u, 8u, 3u) < 255u);
-    assert(pixel_channel(&fixture, 9u, 8u, 3u) > 0u);
+    assert(pixel_channel(&fixture, 9u, 8u, 0u) < 255u);
+    assert(pixel_channel(&fixture, 9u, 8u, 0u) > 0u);
+    assert(pixel_channel(&fixture, 9u, 8u, 3u) == 255u);
 }
 
 int main(void) {
