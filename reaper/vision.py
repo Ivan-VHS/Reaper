@@ -904,7 +904,7 @@ class ReaperDiffusionUNet(Model):
             MultiHeadAttention(
                 base_channels * 2, heads, rng,
                 context_width=base_channels * 2,
-                max_tokens=max_text_tokens,
+                max_tokens=MAX_ATTENTION_TOKENS,
             )
             if vocabulary_size else None
         )
