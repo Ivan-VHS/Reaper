@@ -53,9 +53,11 @@ export craft software_gpu_request_valid(request, device) {
          not software_gpu_integer_between(request[8], 1, device[5]) {
         yield false
     }
-    when request[4] == "vector_add_f32" or request[4] == "matrix_multiply_f32" {
-        yield contains(device[7], "f32_vector") and
-            contains(device[7], "f32_matrix")
+    when request[4] == "vector_add_f32" {
+        yield contains(device[7], "f32_vector")
+    }
+    when request[4] == "matrix_multiply_f32" {
+        yield contains(device[7], "f32_matrix")
     }
     yield contains(device[7], "rgba8_raster")
 }
