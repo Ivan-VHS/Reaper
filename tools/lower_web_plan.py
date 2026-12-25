@@ -112,6 +112,32 @@ STYLE_KEYS = {
     "grid_columns": "REAPER_WEB_STYLE_GRID_COLUMNS",
     "grid_rows": "REAPER_WEB_STYLE_GRID_ROWS",
     "z_index": "REAPER_WEB_STYLE_Z_INDEX",
+    "margin": "REAPER_WEB_STYLE_MARGIN",
+    "border_width": "REAPER_WEB_STYLE_BORDER_WIDTH",
+    "line_height": "REAPER_WEB_STYLE_LINE_HEIGHT",
+    "letter_spacing": "REAPER_WEB_STYLE_LETTER_SPACING",
+    "flex_grow": "REAPER_WEB_STYLE_FLEX_GROW",
+    "flex_shrink": "REAPER_WEB_STYLE_FLEX_SHRINK",
+    "grid_column_gap": "REAPER_WEB_STYLE_GRID_COLUMN_GAP",
+    "grid_row_gap": "REAPER_WEB_STYLE_GRID_ROW_GAP",
+    "aspect_ratio": "REAPER_WEB_STYLE_ASPECT_RATIO",
+    "order": "REAPER_WEB_STYLE_ORDER",
+    "outline_width": "REAPER_WEB_STYLE_OUTLINE_WIDTH",
+    "overflow_x": "REAPER_WEB_STYLE_OVERFLOW_X",
+    "overflow_y": "REAPER_WEB_STYLE_OVERFLOW_Y",
+    "text_align": "REAPER_WEB_STYLE_TEXT_ALIGN",
+    "font_style": "REAPER_WEB_STYLE_FONT_STYLE",
+    "text_decoration": "REAPER_WEB_STYLE_TEXT_DECORATION",
+    "white_space": "REAPER_WEB_STYLE_WHITE_SPACE",
+    "flex_wrap": "REAPER_WEB_STYLE_FLEX_WRAP",
+    "object_fit": "REAPER_WEB_STYLE_OBJECT_FIT",
+    "border_style": "REAPER_WEB_STYLE_BORDER_STYLE",
+    "cursor": "REAPER_WEB_STYLE_CURSOR",
+    "visibility": "REAPER_WEB_STYLE_VISIBILITY",
+    "user_select": "REAPER_WEB_STYLE_USER_SELECT",
+    "pointer_events": "REAPER_WEB_STYLE_POINTER_EVENTS",
+    "text_transform": "REAPER_WEB_STYLE_TEXT_TRANSFORM",
+    "font_family": "REAPER_WEB_STYLE_FONT_FAMILY",
 }
 
 CONTAINER_ROLES = {
@@ -193,12 +219,101 @@ STYLE_TOKENS = {
         "fixed": "REAPER_WEB_TOKEN_POSITION_FIXED",
         "sticky": "REAPER_WEB_TOKEN_POSITION_STICKY",
     },
+    "overflow_x": {
+        "visible": "REAPER_WEB_TOKEN_OVERFLOW_VISIBLE",
+        "hidden": "REAPER_WEB_TOKEN_OVERFLOW_HIDDEN",
+        "clip": "REAPER_WEB_TOKEN_OVERFLOW_CLIP",
+        "auto": "REAPER_WEB_TOKEN_OVERFLOW_AUTO",
+        "scroll": "REAPER_WEB_TOKEN_OVERFLOW_SCROLL",
+    },
+    "overflow_y": {
+        "visible": "REAPER_WEB_TOKEN_OVERFLOW_VISIBLE",
+        "hidden": "REAPER_WEB_TOKEN_OVERFLOW_HIDDEN",
+        "clip": "REAPER_WEB_TOKEN_OVERFLOW_CLIP",
+        "auto": "REAPER_WEB_TOKEN_OVERFLOW_AUTO",
+        "scroll": "REAPER_WEB_TOKEN_OVERFLOW_SCROLL",
+    },
+    "text_align": {
+        "start": "REAPER_WEB_TOKEN_TEXT_ALIGN_START",
+        "center": "REAPER_WEB_TOKEN_TEXT_ALIGN_CENTER",
+        "end": "REAPER_WEB_TOKEN_TEXT_ALIGN_END",
+        "justify": "REAPER_WEB_TOKEN_TEXT_ALIGN_JUSTIFY",
+    },
+    "font_style": {
+        "normal": "REAPER_WEB_TOKEN_FONT_STYLE_NORMAL",
+        "italic": "REAPER_WEB_TOKEN_FONT_STYLE_ITALIC",
+    },
+    "text_decoration": {
+        "none": "REAPER_WEB_TOKEN_TEXT_DECORATION_NONE",
+        "underline": "REAPER_WEB_TOKEN_TEXT_DECORATION_UNDERLINE",
+        "line_through": "REAPER_WEB_TOKEN_TEXT_DECORATION_LINE_THROUGH",
+        "overline": "REAPER_WEB_TOKEN_TEXT_DECORATION_OVERLINE",
+    },
+    "white_space": {
+        "normal": "REAPER_WEB_TOKEN_WHITE_SPACE_NORMAL",
+        "nowrap": "REAPER_WEB_TOKEN_WHITE_SPACE_NOWRAP",
+        "pre": "REAPER_WEB_TOKEN_WHITE_SPACE_PRE",
+        "pre_wrap": "REAPER_WEB_TOKEN_WHITE_SPACE_PRE_WRAP",
+        "pre_line": "REAPER_WEB_TOKEN_WHITE_SPACE_PRE_LINE",
+    },
+    "flex_wrap": {
+        "nowrap": "REAPER_WEB_TOKEN_FLEX_WRAP_NOWRAP",
+        "wrap": "REAPER_WEB_TOKEN_FLEX_WRAP_WRAP",
+        "wrap_reverse": "REAPER_WEB_TOKEN_FLEX_WRAP_WRAP_REVERSE",
+    },
+    "object_fit": {
+        "contain": "REAPER_WEB_TOKEN_OBJECT_FIT_CONTAIN",
+        "cover": "REAPER_WEB_TOKEN_OBJECT_FIT_COVER",
+        "fill": "REAPER_WEB_TOKEN_OBJECT_FIT_FILL",
+        "none": "REAPER_WEB_TOKEN_OBJECT_FIT_NONE",
+        "scale_down": "REAPER_WEB_TOKEN_OBJECT_FIT_SCALE_DOWN",
+    },
+    "border_style": {
+        "none": "REAPER_WEB_TOKEN_BORDER_STYLE_NONE",
+        "solid": "REAPER_WEB_TOKEN_BORDER_STYLE_SOLID",
+        "dashed": "REAPER_WEB_TOKEN_BORDER_STYLE_DASHED",
+        "dotted": "REAPER_WEB_TOKEN_BORDER_STYLE_DOTTED",
+        "double": "REAPER_WEB_TOKEN_BORDER_STYLE_DOUBLE",
+    },
+    "cursor": {
+        "default": "REAPER_WEB_TOKEN_CURSOR_DEFAULT",
+        "pointer": "REAPER_WEB_TOKEN_CURSOR_POINTER",
+        "text": "REAPER_WEB_TOKEN_CURSOR_TEXT",
+        "grab": "REAPER_WEB_TOKEN_CURSOR_GRAB",
+        "not_allowed": "REAPER_WEB_TOKEN_CURSOR_NOT_ALLOWED",
+    },
+    "visibility": {
+        "visible": "REAPER_WEB_TOKEN_VISIBILITY_VISIBLE",
+        "hidden": "REAPER_WEB_TOKEN_VISIBILITY_HIDDEN",
+    },
+    "user_select": {
+        "auto": "REAPER_WEB_TOKEN_USER_SELECT_AUTO",
+        "none": "REAPER_WEB_TOKEN_USER_SELECT_NONE",
+        "text": "REAPER_WEB_TOKEN_USER_SELECT_TEXT",
+    },
+    "pointer_events": {
+        "auto": "REAPER_WEB_TOKEN_POINTER_EVENTS_AUTO",
+        "none": "REAPER_WEB_TOKEN_POINTER_EVENTS_NONE",
+    },
+    "text_transform": {
+        "none": "REAPER_WEB_TOKEN_TEXT_TRANSFORM_NONE",
+        "uppercase": "REAPER_WEB_TOKEN_TEXT_TRANSFORM_UPPERCASE",
+        "lowercase": "REAPER_WEB_TOKEN_TEXT_TRANSFORM_LOWERCASE",
+        "capitalize": "REAPER_WEB_TOKEN_TEXT_TRANSFORM_CAPITALIZE",
+    },
+    "font_family": {
+        "ui_sans": "REAPER_WEB_TOKEN_FONT_FAMILY_UI_SANS",
+        "ui_serif": "REAPER_WEB_TOKEN_FONT_FAMILY_UI_SERIF",
+        "ui_mono": "REAPER_WEB_TOKEN_FONT_FAMILY_UI_MONO",
+    },
 }
 
 NUMERIC_STYLES = {
     "gap", "padding", "width", "height", "min_width", "max_width",
     "font_scale", "font_weight", "corner", "opacity", "grid_columns",
-    "grid_rows", "z_index",
+    "grid_rows", "z_index", "margin", "border_width", "line_height",
+    "letter_spacing", "flex_grow", "flex_shrink", "grid_column_gap",
+    "grid_row_gap", "aspect_ratio", "order", "outline_width",
 }
 BOOLEAN_PROPERTIES = {
     "disabled", "checked", "required", "multiple", "selected",
@@ -338,7 +453,7 @@ def _style_initializer(name: str, value: Any) -> str:
     if name in NUMERIC_STYLES:
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise LoweringError(f"style {name!r} must be numeric")
-        if value < 0 or value > 1_000_000:
+        if (value < 0 and name != "order") or value > 1_000_000:
             raise LoweringError(f"style {name!r} is outside the C17 ABI range")
         if name == "opacity" and value > 1:
             raise LoweringError("style 'opacity' must be between 0 and 1")
@@ -352,6 +467,16 @@ def _style_initializer(name: str, value: Any) -> str:
             raise LoweringError(f"style {name!r} must be an integer from 1 to 64")
         if name == "z_index" and int(value) != value:
             raise LoweringError("style 'z_index' must be an integer")
+        if name == "order" and (value < -1000 or value > 1000 or int(value) != value):
+            raise LoweringError("style 'order' must be an integer from -1000 to 1000")
+        if name == "line_height" and (value < 0.8 or value > 4.0):
+            raise LoweringError("style 'line_height' must be from 0.8 to 4.0")
+        if name == "aspect_ratio" and value <= 0:
+            raise LoweringError("style 'aspect_ratio' must be positive")
+        if name in {"flex_grow", "flex_shrink"} and value > 1000:
+            raise LoweringError(f"style {name!r} must not exceed 1000")
+        if name in {"border_width", "outline_width"} and value > 64:
+            raise LoweringError(f"style {name!r} must not exceed 64")
         return (
             "{.key = " + key + ", .value_kind = REAPER_WEB_STYLE_NUMBER, "
             ".value.number = " + _c_number(value) + "}"
