@@ -65,6 +65,8 @@ class FeatureShape:
             raise ValueError("feature-map dimensions must be integers")
         if self.channels < 1 or self.height < 2 or self.width < 2:
             raise ValueError("feature-map dimensions must be positive and at least 2x2")
+        if self.height % 2 or self.width % 2:
+            raise ValueError("diffusion feature-map dimensions must be even for the down/up path")
         if self.height * self.width > MAX_ATTENTION_TOKENS * 4:
             raise ValueError("feature map exceeds the reference image-token budget")
 
