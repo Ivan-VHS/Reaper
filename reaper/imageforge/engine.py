@@ -228,6 +228,14 @@ class ImageForge:
             parameters = inspect.signature(pipeline.__call__).parameters
         except (TypeError, ValueError) as exc:
             raise ImageForgeError(f"Cannot inspect the selected model pipeline signature: {exc}") from exc
+        keyword_parameters = {
+            name: item
+            for name, item in parameters.items()
+            if item.kind in {
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                inspect.Parameter.KEYWORD_ONLY,
+            }
+        }
 
         aliases = {
             "guidance_scale": ("true_cfg_scale",),
