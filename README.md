@@ -67,7 +67,7 @@ make doubled := values :: map(double)
 emit doubled
 ~~~
 
-A construct not implemented by a particular backend must not be assumed to work merely because it parses in another tool.
+A construct not implemented by a particular backend must not be assumed to work merely because it parses in another tool. The [Universal Language v1 migration](docs/UNIVERSAL_LANGUAGE_V1_MIGRATION.md) maps the uploaded Python prototype into the existing Reaper-native compiler, VM, package, formatter, linter and LSP contracts without creating a competing grammar.
 
 ## Implementation status
 

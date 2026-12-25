@@ -1,0 +1,62 @@
+name: Reaper universal language integration v1
+
+on:
+  push:
+    branches: [main, "feat/**", "integration/**"]
+    paths:
+      - "selfhost/universal_language_v1.rpr"
+      - "selfhost/universal_language_v1_tests.rpr"
+      - "selfhost/compiler.rpr"
+      - "selfhost/execution_kernel.rpr"
+      - "selfhost/bytecode.rpr"
+      - "selfhost/bytecode_vm.rpr"
+      - "selfhost/package_resolver.rpr"
+      - "selfhost/lsp_positions.rpr"
+      - "examples/universal_language_hello.rpr"
+      - "docs/UNIVERSAL_LANGUAGE_V1_MIGRATION.md"
+      - ".github/workflows/universal-language-v1.yml"
+  pull_request:
+    paths:
+      - "selfhost/universal_language_v1.rpr"
+      - "selfhost/universal_language_v1_tests.rpr"
+      - "selfhost/compiler.rpr"
+      - "selfhost/execution_kernel.rpr"
+      - "selfhost/bytecode.rpr"
+      - "selfhost/bytecode_vm.rpr"
+      - "selfhost/package_resolver.rpr"
+      - "selfhost/lsp_positions.rpr"
+      - "examples/universal_language_hello.rpr"
+      - "docs/UNIVERSAL_LANGUAGE_V1_MIGRATION.md"
+      - ".github/workflows/universal-language-v1.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reaper-native-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install the existing host/bootstrap driver
+        run: python -m pip install -e .
+      - name: Check the Reaper-native facade and conformance program
+        run: |
+          python -m reaper --check selfhost/universal_language_v1.rpr
+          python -m reaper --check selfhost/universal_language_v1_tests.rpr
+      - name: Execute positive, negative and boundary conformance
+        run: |
+          python -m reaper selfhost/universal_language_v1_tests.rpr | tee universal-language-v1.txt
+          grep -qx "REAPER_UNIVERSAL_LANGUAGE_V1:PASS" universal-language-v1.txt
+      - name: Check canonical Reaper example
+        run: python -m reaper --check examples/universal_language_hello.rpr
+      - name: Run canonical example on the reference runtime and VM
+        run: |
+          python -m reaper examples/universal_language_hello.rpr | tee universal-treewalk.txt
+          grep -qx "42" universal-treewalk.txt
+          python -m reaper --engine vm examples/universal_language_hello.rpr | tee universal-vm.txt
+          grep -qx "42" universal-vm.txt
