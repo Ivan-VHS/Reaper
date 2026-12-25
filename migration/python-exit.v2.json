@@ -67,5 +67,16 @@
     "C17 build with Python discovery disabled",
     "Native Reaper seed binary and deterministic stage-1/stage-2 rebuild",
     "Differential golden corpus with zero unexplained mismatches"
-  ]
+  ],
+  "python_file_inventory": {
+    "schema": "ivan-vhs.reaper-python-dependency-inventory.v1",
+    "version": 1,
+    "snapshot_tree_sha": "d8f4616c38e3dceda03e5371896d97173bda9e79",
+    "tracked_python_files": 772,
+    "reaper_package_files": 265,
+    "outside_reaper_files": 507,
+    "manifest": "migration/reaper-python-dependency-inventory.v1.json",
+    "status": "INVENTORIED_PATHS_ONLY",
+    "import_graph_status": "NOT_YET_ANALYZED"
+  }
 }
