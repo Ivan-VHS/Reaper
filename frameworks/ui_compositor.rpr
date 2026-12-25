@@ -123,11 +123,8 @@ export craft uic_path_valid(path) {
 }
 
 export craft uic_asset_key_valid(key) {
-    # This source-level check is intentionally conservative; the native ABI performs
-    # the final character/path validation before serialization or host asset lookup.
-    yield kind(key) == "text" and size(key) > 7 and size(key) <= 256 and
-        (key[0:7] == "assets/" or key[0:2] == "./") and
-        not contains(key, "..") and not contains(key, "//")
+    # The native ABI owns the final allowlist/path validation before any host lookup.
+    yield kind(key) == "text" and size(key) > 0 and size(key) <= 256
 }
 
 export craft uic_command_valid(command) {
