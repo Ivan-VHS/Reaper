@@ -7,10 +7,10 @@ on:
       - "reaper/cli.py"
       - "reaper/parser.py"
       - "selfhost/**"
-      - "docs/BOOTSTRAP_SUBSET_V1.md"
       - "tests/test_bootstrap_recovery.py"
       - "tests/test_cli_operators.py"
       - "tests/test_parser_block_spans.py"
+      - "docs/BOOTSTRAP_SUBSET_V1.md"
       - ".github/workflows/reaper-bootstrap-recovery.yml"
   pull_request:
     paths:
@@ -20,6 +20,7 @@ on:
       - "tests/test_bootstrap_recovery.py"
       - "tests/test_cli_operators.py"
       - "tests/test_parser_block_spans.py"
+      - "docs/BOOTSTRAP_SUBSET_V1.md"
       - ".github/workflows/reaper-bootstrap-recovery.yml"
   workflow_dispatch:
 
@@ -45,32 +46,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          expected_compiler="$(printf '%s\\n' \
-            'import "ir_core.rpr" as ir' \
-            'import "lexer_core.rpr" as lexer' \
-            'import "optimizer_core.rpr" as optimizer' \
-            'import "program_parser_core.rpr" as parser' \
-            'import "typed_ast_core.rpr" as typed_ast' | LC_ALL=C sort)"
-          actual_compiler="$(grep -E '^import "[^"]+" as [A-Za-z_][A-Za-z0-9_]*        run: python -m reaper selfhost/compiler_pipeline.rpr
-      - name: Execute the Reaper-owned bootstrap contract tests
-        run: python -m reaper selfhost/bootstrap_contract_tests.rpr
-      - name: Validate the frozen bootstrap-subset profile
-        run: python -m reaper selfhost/bootstrap_subset_tests.rpr
-      - name: Run the Reaper-native bootstrap test manifest
-        run: python -m reaper selfhost/reaper_test_runner.rpr
-      - name: Compile and execute both generated C17 smoke programs
-        run: python -m unittest tests.test_selfhost_c17_codegen -v
-      - name: Verify the self-host compiler CLI
-        run: python -m unittest tests.test_selfhost_compiler_cli -v
- selfhost/compiler.rpr | LC_ALL=C sort)"
+          expected_compiler="$(printf '%s\n' 'import "ir_core.rpr" as ir' 'import "lexer_core.rpr" as lexer' 'import "optimizer_core.rpr" as optimizer' 'import "program_parser_core.rpr" as parser' 'import "typed_ast_core.rpr" as typed_ast' | LC_ALL=C sort)"
+          actual_compiler="$(grep -F 'import "' selfhost/compiler.rpr | LC_ALL=C sort)"
           if [[ "$actual_compiler" != "$expected_compiler" ]]; then
-            printf 'Unexpected compiler-core imports. Expected:\\n%s\\nActual:\\n%s\\n' "$expected_compiler" "$actual_compiler" >&2
+            printf 'Unexpected compiler-core imports. Expected:\n%s\nActual:\n%s\n' "$expected_compiler" "$actual_compiler" >&2
             exit 1
           fi
-          test "$(grep -E '^import "' selfhost/compiler_authority.rpr)" = 'import "compiler.rpr" as compiler'
+          test "$(grep -F 'import "' selfhost/compiler_authority.rpr)" = 'import "compiler.rpr" as compiler'
           for source in selfhost/lexer_core.rpr selfhost/program_parser_core.rpr selfhost/typed_ast_core.rpr selfhost/ir_core.rpr selfhost/optimizer_core.rpr; do
-            if grep -nE '^import "' "$source"; then
-              printf 'Leaf bootstrap module gained an undeclared import: %s\\n' "$source" >&2
+            if grep -nF 'import "' "$source"; then
+              printf 'Leaf bootstrap module gained an undeclared import: %s\n' "$source" >&2
               exit 1
             fi
           done
