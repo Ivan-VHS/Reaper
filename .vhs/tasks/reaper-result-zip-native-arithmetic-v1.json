@@ -1,0 +1,14 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-result-zip-native-arithmetic-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "c",
+    "python",
+    "reaper"
+  ],
+  "rationale": "Reaper Result combinator type inference and its checked native C17 scalar runtime are improved together; Reaper remains the semantic owner, Python maintains the reference checker, and C17 supplies the audited native arithmetic anchor."
+}
