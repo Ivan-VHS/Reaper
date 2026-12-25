@@ -105,7 +105,7 @@ Full multitrack project editing, waveform manipulation, MIDI editing, routing UI
 
 Reaper already has a bounded source-evolution host adapter that tests provider-generated .rpr patches in a disposable Git worktree. Candidate limits, regression requirements and review output are defined in docs/SELF_IMPROVEMENT_LOOP_V1.md.
 
-This federation adds an evidence envelope for an evolution proposal. A proposal must carry source and regression paths, base and patch digests, seven successful gate results, different author/reviewer identities, bounded file/line/cycle counts and a rollback reference before it is marked READY_FOR_HUMAN_REVIEW.
+This federation adds an evidence envelope for an evolution proposal. A proposal must carry source and regression paths confined to selfhost/ (with .rpr and _tests.rpr suffixes), valid 64-character hexadecimal SHA-256 base and patch digests, seven successful gate results, different author/reviewer identities, bounded file/line/cycle counts and a rollback reference before it is marked READY_FOR_HUMAN_REVIEW.
 
 This is not automatic self-modification or merge authority. It does not invent a model provider or credentials. No self-approval, automatic protected-branch merge, test bypass, untrusted code execution in privileged CI or unbounded recursive generation is permitted. Independent review and normal repository CI remain mandatory.
 
