@@ -69,7 +69,7 @@ make undeclared_capability := ui["eui_surface"]("bad.capability", "Ivan-VHS/DAK"
     "vertical", "Invalid capability tree", 800, 600,
     [ui["eui_node"](1, 0, "application_window", "Root", 0, 800, 600, true)],
     [],
-    [eui_event("mutate", "ready", "done", "mutate_state", "filesystem.write", true)],
+    [ui["eui_event"]("mutate", "ready", "done", "mutate_state", "filesystem.write", true)],
     [])
 assert(undeclared_capability[0] == "ERR", "undeclared capability was accepted")
 
