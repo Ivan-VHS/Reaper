@@ -27,7 +27,7 @@ The expected digest must come from a separately reviewed seed manifest. Hashing 
 
 ## Native module-link plan
 
-`selfhost/module_link_plan.rpr` validates versioned source identities, dependency acyclicity, export uniqueness, import-provider relationships, source hashes and stable topological ordering. It produces `reaper.native-module-link-plan.v1`. This is an admission/link-plan contract only: the current selfhost C17 emitter still does not emit independent object files with cross-module relocations or resolve those symbols into one executable.
+`selfhost/module_link_plan.rpr` validates versioned source identities, dependency acyclicity, export uniqueness, import-provider relationships, canonical lowercase SHA-256 digest *format* and stable topological ordering. It does not read or hash the source files itself, and therefore does not prove that a manifest digest matches file contents; a native build orchestrator must perform that check before admitting the plan. It produces `reaper.native-module-link-plan.v1`. This is an admission/link-plan contract only: the current selfhost C17 emitter still does not emit independent object files with cross-module relocations or resolve those symbols into one executable.
 
 The repository's separate ELF64 linker is an existing lower-level component; it is not yet connected to the Reaper-authored `compiler.rpr` source-module pipeline.
 

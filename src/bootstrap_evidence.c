@@ -87,8 +87,8 @@ int reaper_bootstrap_compare_files(
             mismatch = 1;
         }
         offset += (uint64_t)common;
-        if (left_count == 0u && right_count == 0u) break;
         if (ferror(left) != 0 || ferror(right) != 0) { failed = 1; break; }
+        if (left_count == 0u && right_count == 0u) break;
     }
     if (fclose(left) != 0) failed = 1;
     if (fclose(right) != 0) failed = 1;
