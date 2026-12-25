@@ -1,4 +1,0 @@
-import "math.rpr" as math
-
-emit math["double"](21)
-emit math["multiplier"]

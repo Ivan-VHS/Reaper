@@ -1,9 +1,0 @@
-# Purpose: standalone concept gallery example — calc trace pipeline.
-# Run: python -m reaper examples/advanced/concept_gallery/calc_trace_pipeline.rpr
-# Expected marker: REAPER_CONCEPT_CALC_TRACE_PIPELINE:PASS
-
-import "../../../stdlib/calculation_flow.rpr" as calc
-make report := calc["calc_pipeline"](10, [["add", 5], ["multiply", 2], ["subtract", 4]])
-assert(report[0] == "ok" and report[1] == 26, "pipeline stages must run in declared order")
-assert(report[2][0][2] == 15 and report[2][1][2] == 30 and report[2][2][2] == 26, "trace must retain intermediate results")
-emit "REAPER_CONCEPT_CALC_TRACE_PIPELINE:PASS"

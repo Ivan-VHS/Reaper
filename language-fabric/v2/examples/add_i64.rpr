@@ -1,3 +1,0 @@
-craft main() {
-    yield 20 + 22
-}

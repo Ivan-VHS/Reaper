@@ -1,8 +1,0 @@
-# Dependency risk is evaluated from declared manifests, lockfiles and advisories.
-craft chatgpt_dependency_dimensions() {
-    yield ["direct_or_transitive", "version_constraint", "lockfile_drift", "known_advisory", "license", "maintenance_signal", "platform_compatibility", "reproducibility"]
-}
-
-craft chatgpt_dependency_claim_policy() {
-    yield ["cite_package_and_version", "distinguish_advisory_from_exploit", "do_not_upgrade_automatically", "do_not_invent_latest_versions"]
-}

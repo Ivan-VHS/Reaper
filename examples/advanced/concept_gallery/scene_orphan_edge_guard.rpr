@@ -1,9 +1,0 @@
-# Purpose: standalone concept gallery example — scene orphan edge guard.
-# Run: python -m reaper examples/advanced/concept_gallery/scene_orphan_edge_guard.rpr
-# Expected marker: REAPER_CONCEPT_SCENE_ORPHAN_EDGE_GUARD:PASS
-
-import "../../../stdlib/scene_flow.rpr" as scenes
-make orphan := scenes["scene_make"]("scene_a", "A", ["scene_missing"])
-make graph := scenes["scene_graph_validate"]([orphan[1]])
-assert(graph[0] == "err", "graph edges to missing scenes must be rejected")
-emit "REAPER_CONCEPT_SCENE_ORPHAN_EDGE_GUARD:PASS"

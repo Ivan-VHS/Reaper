@@ -1,8 +1,0 @@
-# Repository federation inventory; specialist ownership stays local.
-craft chatgpt_portfolio_repositories() {
-    yield ["Reaper", "DAK", "Pytyliki", "VentuSample", "OPlague", "Kaskad", "MEMENTO", "SAM", "Ynifed", "Kungen"]
-}
-
-craft chatgpt_portfolio_ownership_rules() {
-    yield ["Reaper_owns_general_policy", "Pytyliki_owns_bounded_native_mechanisms", "DAK_owns_Duck_OS", "VentuSample_owns_offline_audio", "OPlague_is_read_only_inspection", "Kaskad_preserves_mathematical_truth", "MEMENTO_owns_local_first_workspace", "SAM_owns_merge_policy", "Ynifed_owns_decision_context", "Kungen_owns_learning_references"]
-}

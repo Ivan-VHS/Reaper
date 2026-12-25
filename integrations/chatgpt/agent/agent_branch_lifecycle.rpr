@@ -1,8 +1,0 @@
-# New issues and existing same-repository PRs use different isolated branch lifecycles.
-craft chatgpt_agent_branch_sources() {
-    yield ["issue:new_chatgpt_agent_issue_branch", "pull_request:existing_same_repository_head_branch", "fork_pull_request:read_only"]
-}
-
-craft chatgpt_agent_branch_guards() {
-    yield ["never_default_branch", "never_base_branch", "check_expected_head_sha", "block_workflow_security_and_secret_paths", "open_or_update_one_draft_pr"]
-}

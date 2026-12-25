@@ -1,8 +1,0 @@
-# The central agent respects the owning repository's domain contracts.
-craft chatgpt_repository_domain_rules() {
-    yield ["Reaper:canonical_language_and_orchestration", "DAK:Duck_OS_and_kernel", "Pytyliki:bounded_native_C11_and_ABI", "VentuSample:C++20_audio_and_DSP_no_new_Python", "OPlague:read_only_hardware_inspection", "Kaskad:mathematical_claims_and_proofs_are_immutable", "MEMENTO:local_first_RIFT_and_Capsule", "SAM:merge_policy_without_rule_bypass", "Ynifed:YNI_v1_read_only_contracts", "Kungen:source_and_media_provenance"]
-}
-
-craft chatgpt_domain_change_rule() {
-    yield "preserve_owner_stack_and_require_evidence_before_cross_domain_changes"
-}

@@ -1,8 +1,0 @@
-# Documentation drift is detected and reported, not silently rewritten.
-craft chatgpt_documentation_sources() {
-    yield ["README.md", "GETTING_STARTED.md", "ARCHITECTURE.md", "CONTROL_CENTER.md", "CHANGELOG.md", "public_api_docs", "examples", "release_notes"]
-}
-
-craft chatgpt_documentation_checks() {
-    yield ["command_exists", "path_exists", "api_matches_source", "feature_status_matches_evidence", "links_resolve", "localization_consistent"]
-}

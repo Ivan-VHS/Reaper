@@ -1,8 +1,0 @@
-# Security review is evidence-backed and avoids echoing sensitive values.
-craft chatgpt_security_dimensions() {
-    yield ["input_validation", "authorization", "secret_handling", "path_safety", "dependency_integrity", "logging", "resource_exhaustion", "supply_chain"]
-}
-
-craft chatgpt_security_response_rules() {
-    yield ["never_echo_secret_values", "report_file_and_line_when_known", "separate_exploitability_from_impact", "mark_unverified_findings_unknown", "do_not_execute_payloads"]
-}

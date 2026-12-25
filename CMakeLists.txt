@@ -352,7 +352,7 @@ endif()
 
 # Bounded deterministic Kaskad cascade graph analysis for Reaper.
 add_library(reaper_kaskad_cascade STATIC src/kaskad_cascade.c)
-target_include_directories(reaper_kaskad_cascade PUBLIC \${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_kaskad_cascade PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 set_target_properties(reaper_kaskad_cascade PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
     target_compile_options(reaper_kaskad_cascade PRIVATE /W4)

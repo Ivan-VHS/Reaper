@@ -1,8 +1,0 @@
-# Impact analysis follows explicit ownership and dependency evidence.
-craft chatgpt_change_impact_dimensions() {
-    yield ["changed_contracts", "direct_callers", "transitive_dependents", "serialized_formats", "abi_surfaces", "build_targets", "tests", "documentation"]
-}
-
-craft chatgpt_impact_confidence_states() {
-    yield ["proven_by_graph", "supported_by_search", "inferred_from_names", "unknown"]
-}

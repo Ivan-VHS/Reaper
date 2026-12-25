@@ -1,8 +1,0 @@
-# Response quality gate distinguishes evidence from assumptions.
-craft chatgpt_output_requirements() {
-    yield ["concise_summary", "file_path_when_available", "line_range_when_available", "reproduction_or_test_evidence", "severity_with_rationale", "unknowns", "human_next_step"]
-}
-
-craft chatgpt_output_prohibitions() {
-    yield ["fabricated_test_results", "unsupported_completion_claims", "automatic_merge_instruction", "unreviewed_release_claim", "secret_value_echo"]
-}

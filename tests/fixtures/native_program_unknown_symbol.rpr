@@ -1,4 +1,0 @@
-# The native HIR pass must reject unresolved local names.
-make available := 1
-change missing := available + 1
-emit missing

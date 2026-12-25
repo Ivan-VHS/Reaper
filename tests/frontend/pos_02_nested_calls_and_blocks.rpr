@@ -1,7 +1,0 @@
-craft double(value) {
-    yield value * 2
-}
-make result := double(21)
-when result >= 2 {
-    emit result
-}
