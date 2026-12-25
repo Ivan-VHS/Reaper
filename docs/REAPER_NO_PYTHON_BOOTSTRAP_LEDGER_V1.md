@@ -1,38 +1,41 @@
 # Reaper no-Python bootstrap implementation ledger
 
 **Baseline:** `main` at `d8f4616c38e3dceda03e5371896d97173bda9e79` (2026-12-25).  
-**Status:** Stage-0 repair and initial source inventory are implemented in the candidate branch; the full no-Python bootstrap is not yet demonstrated.
+**Status:** Stage-0 repair and initial source-subset inventory are implemented in this candidate; the full Python-free bootstrap is not demonstrated.
 
-## Stage-0 repairs in the candidate
+## Stage-0 repairs
 
-- Removed the duplicate direct registrations of `--operators` and `--operators-json`; the mutually-exclusive group remains canonical.
-- Restored `Parser._block()` as the bounded block-entry wrapper around `_block_inner()`.
-- Enforced `MAX_BLOCK_DEPTH`; its counter is decremented in `finally`, including parser-error paths.
-- Added CLI exclusivity, nested block-span, integrated CLI smoke, and Reaper-source smoke coverage.
-- Added a focused, executable bootstrap source-inventory contract.
+- Removed duplicate direct registrations of `--operators` and `--operators-json`; the mutually-exclusive option group is canonical.
+- Restored the missing `Parser._block()` wrapper around `_block_inner()`.
+- Enforced `MAX_BLOCK_DEPTH`, decrementing the counter in `finally` so parser-error paths cannot leak nesting depth.
+- Added CLI option, nested block-span, integrated CLI, and Reaper-source smoke coverage.
+- Added a focused compiler-subset contract and connected it to the existing compiler conformance workflow.
 
-## Step-1 bootstrap subset inventory (initial, partial)
+## Bootstrap source subset v1
 
-The current compiler pipeline imports a seven-module Reaper source closure:
+The normative inventory is `selfhost/bootstrap_subset_v1.rpr`, with executable assertions in `selfhost/bootstrap_subset_v1_tests.rpr`.
 
-1. `selfhost/compiler_pipeline.rpr`
-2. `selfhost/compiler.rpr`
-3. `selfhost/lexer_core.rpr`
-4. `selfhost/program_parser_core.rpr`
-5. `selfhost/typed_ast_core.rpr`
-6. `selfhost/ir_core.rpr`
-7. `selfhost/optimizer_core.rpr`
+The current compiler source closure contains six canonical modules:
 
-The recorded graph has six direct import edges. The initial observed builtin set is `assert`, `push`, `size`, and `token_is_reserved`. The corresponding versioned contract is `selfhost/bootstrap_subset.rpr`, and its executable assertions are `selfhost/bootstrap_subset_tests.rpr`.
+1. `compiler.rpr`
+2. `lexer_core.rpr`
+3. `program_parser_core.rpr`
+4. `typed_ast_core.rpr`
+5. `ir_core.rpr`
+6. `optimizer_core.rpr`
 
-This is only the compiler pipeline's currently observed import closure and minimum inventory. It does not yet classify every Python file in `reaper/`, prove that the listed builtins are exhaustive for every transitive helper, or demonstrate that Stage 0 can compile these modules.
+The recorded direct graph has five imports from `compiler.rpr`; each stage module is currently represented as a dependency leaf in this closed inventory. The directly observed host builtin signatures are `size/1` and `push/2`. The source syntax inventory records 19 constructs.
+
+The test harness `selfhost/compiler_pipeline.rpr` is the end-to-end conformance entrypoint; it is not counted as one of the six compiler implementation modules. This inventory is deliberately closed and versioned. It must be regenerated and reviewed when the compiler import closure changes.
+
+**Limit:** this is an inspected source inventory, not proof that Stage 0 can compile all six modules. It does not classify every Python file in `reaper/` or establish all runtime dependencies of the complete project.
 
 ## Existing implementation boundaries
 
 | Area | Repository evidence | Current qualification |
 |---|---|---|
-| Python reference runtime | `reaper/cli.py`, `reaper/parser.py`, `reaper/runtime.py`, `reaper/modules.py` | Still used as the reference execution host. |
-| Reaper-authored compiler | `selfhost/compiler.rpr` and its five imported stage modules | Source pipeline exists; execution through Python is not self-hosting. |
+| Python reference runtime | `reaper/cli.py`, `reaper/parser.py`, `reaper/runtime.py`, `reaper/modules.py` | Still the reference execution host. |
+| Reaper-authored compiler | `selfhost/compiler.rpr` and its five stage modules | Source pipeline exists; execution through Python is not self-hosting. |
 | Compiler authority facade | `selfhost/compiler_authority.rpr` and tests | Declares `PARTIAL`; validates a C17 artifact envelope, not a self-hosted compiler executable. |
 | Native C17 runtime and backend | `src/compiler_runtime.c`, `include/reaper/compiler_runtime.h`, native compiler sources | Bounded native coverage only; not full language parity. |
 | Python-absent native build | `.github/workflows/native-python-absent.yml` | Builds the C-only native compiler with Python absent; it does not currently build the Reaper-authored compiler from a verified Reaper seed. |
@@ -50,9 +53,9 @@ No seed artifact, stage2/stage3 equality receipt, or clean-host no-Python self-b
 
 ## Remaining implementation order
 
-1. Complete a machine-generated inventory and import graph for all tracked `reaper/*.py` modules; distinguish reference-only code, required bootstrap code, tools, applications, and dead code.
-2. Freeze the minimal compiler import closure and all transitive builtin/construct dependencies.
-3. Make the Reaper lexer/parser/typed AST/IR verifier/C17 backend and runtime able to compile and execute that closure without Python.
+1. Generate a machine-readable inventory and import graph for all tracked `reaper/*.py` modules; classify reference-only code, required bootstrap code, tools, applications, and dead code.
+2. Prove the subset's transitive import closure and exhaustive builtin/construct requirements.
+3. Make the Reaper lexer, parser, typed AST, IR verifier, C17 backend and runtime able to compile and execute that closure without Python.
 4. Add stage0 → stage1 → stage2 → stage3 deterministic rebuild and byte-equality gates.
 5. Publish a hash-verified seed and prove the same build in Linux, Windows, and macOS environments without Python.
 6. Migrate the remaining CLI, test runner, formatter, package manager, LSP, and release automation only after native replacements pass independent conformance tests.
