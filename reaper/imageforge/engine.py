@@ -1,7 +1,9 @@
 """Offline AI image generation backed by local Diffusers weights."""
 from __future__ import annotations
 import json
+import math
 import os
+import inspect
 import time
 import uuid
 from dataclasses import asdict, dataclass
@@ -48,6 +50,21 @@ class ImageRequest:
         return request
 
     def validate(self) -> None:
+        string_fields = ("model", "prompt", "task", "negative_prompt", "scheduler")
+        for field_name in string_fields:
+            if not isinstance(getattr(self, field_name), str):
+                raise ImageForgeError(f"{field_name} must be a string")
+        for field_name in ("image", "mask", "control_image", "lora"):
+            value = getattr(self, field_name)
+            if value is not None and not isinstance(value, str):
+                raise ImageForgeError(f"{field_name} must be a local file path or null")
+        for field_name in ("width", "height", "steps", "seed", "num_images"):
+            if type(getattr(self, field_name)) is not int:
+                raise ImageForgeError(f"{field_name} must be an integer")
+        for field_name in ("guidance_scale", "strength", "controlnet_scale"):
+            value = getattr(self, field_name)
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                raise ImageForgeError(f"{field_name} must be a finite number")
         if not isinstance(self.model, str) or not self.model.strip():
             raise ImageForgeError("A local model id is required")
         if not isinstance(self.prompt, str) or not self.prompt.strip():
@@ -72,8 +89,8 @@ class ImageRequest:
             raise ImageForgeError("num_images must be between 1 and 8")
         if self.scheduler not in {"default", "dpmpp", "euler", "ddim", "unipc"}:
             raise ImageForgeError("scheduler must be default, dpmpp, euler, ddim or unipc")
-        if self.seed < -1:
-            raise ImageForgeError("seed must be -1 (random) or a non-negative integer")
+        if self.seed < -1 or self.seed > (2**64 - 1):
+            raise ImageForgeError("seed must be -1 (random) or an unsigned 64-bit integer")
         if self.task in {"img2img", "inpaint", "outpaint", "upscale"} and not self.image:
             raise ImageForgeError(f"task {self.task} requires an input image")
         if self.task == "inpaint" and not self.mask:
@@ -269,6 +286,10 @@ class ImageForge:
             pipeline.load_lora_weights(str(lora_path.parent), weight_name=lora_path.name)
         started = time.monotonic()
         try:
+            parameters = inspect.signature(pipeline.__call__).parameters
+            accepts_extra = any(item.kind == inspect.Parameter.VAR_KEYWORD for item in parameters.values())
+            if not accepts_extra:
+                kwargs = {name: value for name, value in kwargs.items() if name in parameters}
             with torch.inference_mode():
                 result = pipeline(**kwargs)
             images = getattr(result, "images", None)
