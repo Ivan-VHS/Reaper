@@ -104,7 +104,7 @@ reaper-imageforge --models-dir "$HOME/.local/share/duck/models/image" models
 
 The full preset installs:
 
-- Stable Diffusion XL Base 1.0 (FP16 Safetensors) for general cinematic/photographic scenes, image-to-image and inpainting.
+- Stable Diffusion XL Base 1.0 (FP16 Safetensors) for general cinematic/photographic scenes and image-to-image. The base checkpoint is not declared as an inpainting model; masked inpainting requires a separate compatible inpainting checkpoint.
 - Animagine XL 4.0 (FP16 Safetensors) for anime-oriented keyframes and character artwork.
 
 The installer resolves each Hugging Face repository to an immutable commit, stages the download, checks the Diffusers layout and Safetensors files, writes an ImageForge manifest, then atomically moves it into the local model store. It refuses insufficient GPU/RAM/disk resources before downloading and never stores model weights in Git. Both model cards use the CreativeML Open RAIL++-M license; review the complete terms and intended use before installation.
