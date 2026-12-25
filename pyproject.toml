@@ -70,6 +70,7 @@ packages = ["reaper", "reaper.apps", "reaper.kora", "reaper.harvest_bundle", "re
     "selfhost/typed_ast_core.rpr",
     "selfhost/ir_core.rpr",
     "selfhost/optimizer_core.rpr",
+    "selfhost/bootstrap_subset.rpr",
 ]
 "share/reaper/src" = ["src/compiler_runtime.c"]
 "share/reaper/include/reaper" = ["include/reaper/compiler_runtime.h"]

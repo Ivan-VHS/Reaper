@@ -35,6 +35,12 @@ This is an initial compiler-core slice, not a complete semantic analyzer, optimi
 
 This is a real Reaper-authored VM slice, but it is still hosted by the current reference interpreter when CI runs the source. The bytecode profile remains expression-oriented: there are no general function calls, branch/loop bytecode, aggregate layouts, async/actor scheduling or host effects. It is not a replacement for the repository's complete runtime yet.
 
+### Frozen bootstrap-subset v1
+
+The executable source inventory is now recorded in `selfhost/bootstrap_subset.rpr`, with positive and negative assertions in `selfhost/bootstrap_subset_tests.rpr`. The profile fixes the current compiler-core module order, direct Reaper host builtins (`size`, `push`), source constructs, and scalar operators. Its validator rejects duplicate module names, malformed records, forward/unknown dependencies, and profile growth without a version change. See [Bootstrap Subset v1](BOOTSTRAP_SUBSET_V1.md).
+
+This is an inventory and admission contract for the current Reaper-authored compiler modules. It does not yet inventory or replace all Python modules in `reaper/`, and it does not prove that the profile itself can execute without the Python reference host.
+
 ### Reaper-only bootstrap gate
 
 `selfhost/bootstrap_contract.rpr` and its conformance file define the target for removing foreign-language toolchains from every normal build, test, package and release stage. The gate requires a Reaper compiler seed artifact with verified digests, an ordered six-stage bootstrap chain, and the compiler/runtime/stdlib/CLI/test-runner/package-manager/native object pipeline. Any declared foreign language or external compiler/interpreter blocks a final-build claim. The current profile intentionally evaluates as `PARTIAL`; the gate does not mark the project self-contained merely because the contract exists.
