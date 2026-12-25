@@ -706,6 +706,31 @@ else()
 endif()
 add_executable(reaper-bootstrap-evidence tools/bootstrap_evidence/main.c)
 target_link_libraries(reaper-bootstrap-evidence PRIVATE reaper_bootstrap_evidence)
+
+set(REAPER_BOOTSTRAP_STAGE2_C17 "" CACHE FILEPATH "Stage2 generated C17 translation unit")
+set(REAPER_BOOTSTRAP_STAGE3_C17 "" CACHE FILEPATH "Stage3 generated C17 translation unit")
+if(REAPER_BOOTSTRAP_STAGE2_C17 AND REAPER_BOOTSTRAP_STAGE3_C17)
+    add_custom_target(reaper-verify-stage2-stage3-parity
+        COMMAND $<TARGET_FILE:reaper-bootstrap-evidence> compare-c17
+                "\${REAPER_BOOTSTRAP_STAGE2_C17}" "\${REAPER_BOOTSTRAP_STAGE3_C17}"
+        DEPENDS reaper-bootstrap-evidence
+        COMMENT "Checking byte-identical Stage2/Stage3 C17 output"
+        VERBATIM
+    )
+endif()
+
+set(REAPER_BOOTSTRAP_SEED "" CACHE FILEPATH "Reaper self-host seed executable")
+set(REAPER_BOOTSTRAP_SEED_SHA256 "" CACHE STRING "Pinned lowercase SHA-256 for the Reaper seed executable")
+if(REAPER_BOOTSTRAP_SEED AND REAPER_BOOTSTRAP_SEED_SHA256)
+    add_custom_target(reaper-verify-bootstrap-seed
+        COMMAND $<TARGET_FILE:reaper-bootstrap-evidence> verify-seed
+                "\${REAPER_BOOTSTRAP_SEED}" "\${REAPER_BOOTSTRAP_SEED_SHA256}"
+        DEPENDS reaper-bootstrap-evidence
+        COMMENT "Verifying the pinned Reaper bootstrap seed"
+        VERBATIM
+    )
+endif()
+
 add_library(reaper_compiler_runtime STATIC src/compiler_runtime.c)
 target_include_directories(reaper_compiler_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(MSVC)

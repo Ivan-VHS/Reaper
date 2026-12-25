@@ -72,6 +72,17 @@ packages = ["reaper", "reaper.apps", "reaper.kora", "reaper.harvest_bundle", "re
     "selfhost/optimizer_core.rpr",
     "selfhost/compiler_functions_c17_smoke.rpr",
     "selfhost/bootstrap_subset.rpr",
+    "selfhost/compiler_pipeline.rpr",
+    "selfhost/compiler_authority.rpr",
+    "selfhost/compiler_authority_tests.rpr",
+    "selfhost/bootstrap_contract.rpr",
+    "selfhost/bootstrap_contract_tests.rpr",
+    "selfhost/bootstrap_subset_tests.rpr",
+    "selfhost/module_graph.rpr",
+    "selfhost/module_link_plan.rpr",
+    "selfhost/module_link_plan_tests.rpr",
+    "selfhost/compiler_stage_corpus.rpr",
+    "selfhost/reaper_test_runner.rpr",
 ]
 "share/reaper/src" = ["src/compiler_runtime.c"]
 "share/reaper/include/reaper" = ["include/reaper/compiler_runtime.h"]
