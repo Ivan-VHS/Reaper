@@ -15,12 +15,13 @@ export craft softgpu_policy_integer(value, minimum, maximum) {
 }
 
 export craft softgpu_profile_valid(profile, catalog_head_generation) {
-    when kind(profile) != "list" or size(profile) != 5 { yield false }
+    when kind(profile) != "list" or size(profile) != 6 { yield false }
     when profile[0] != SOFTGPU_PROFILE_SCHEMA or
          kind(profile[1]) != "text" or profile[1] == "" or
          not contains(["nvidia", "amd"], profile[2]) or
          kind(profile[3]) != "text" or profile[3] == "" or
          not softgpu_policy_integer(profile[4], 1, 64) or
+         kind(profile[5]) != "text" or profile[5] == "" or
          not softgpu_policy_integer(catalog_head_generation, 1, 64) {
         yield false
     }
