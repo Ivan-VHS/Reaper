@@ -86,7 +86,7 @@ static void test_malformed_paths_and_small_output_fail_closed(void)
         1, { 1U, 2U, 3U, 255U }, NULL,
         0, { 0U, 0U, 0U, 0U }, 0.0, 1.0
     };
-    char tiny[8];
+    char tiny[8] = {0};
 
     assert(reaper_vector_scene_create(100.0, 100.0, 1U, 4U, 0U, &scene) == REAPER_VECTOR_OK);
     assert(reaper_vector_scene_add_path(scene, &path) == REAPER_VECTOR_INVALID_ARGUMENT);
