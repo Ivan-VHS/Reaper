@@ -1,0 +1,192 @@
+# Kaskad Matrix Studio — canonical Reaper frontend source.
+# The solver remains in Kaskad; Reaper describes the presentation and user workflow.
+
+import "../../dom/web/frontend.rpr" as web
+
+make app_canvas := web["style"]([
+    ["layout", "flex"], ["direction", "column"], ["gap", 14],
+    ["padding", 18], ["surface", "canvas"], ["ink", "text.primary"]
+])
+make surface_panel := web["style"]([
+    ["layout", "flex"], ["direction", "column"], ["gap", 10],
+    ["padding", 14], ["surface", "panel"], ["ink", "text.primary"], ["corner", 12]
+])
+make topbar_style := web["style"]([
+    ["layout", "flex"], ["direction", "row"], ["align", "center"],
+    ["justify", "space-between"], ["gap", 12], ["padding", 12],
+    ["surface", "raised"], ["corner", 10]
+])
+make columns_style := web["style"]([
+    ["layout", "flex"], ["direction", "row"], ["gap", 14]
+])
+make sidebar_style := web["style"]([
+    ["layout", "flex"], ["direction", "column"], ["gap", 8],
+    ["padding", 12], ["surface", "raised"], ["corner", 10], ["width", 210]
+])
+make workspace_style := web["style"]([
+    ["layout", "flex"], ["direction", "column"], ["gap", 10],
+    ["padding", 16], ["surface", "panel"], ["corner", 12]
+])
+make inspector_style := web["style"]([
+    ["layout", "flex"], ["direction", "column"], ["gap", 10],
+    ["padding", 14], ["surface", "raised"], ["corner", 10], ["width", 260]
+])
+make matrix_grid_style := web["style"]([
+    ["layout", "grid"], ["grid_columns", 2], ["grid_rows", 2], ["gap", 8],
+    ["padding", 12], ["surface", "inset"], ["corner", 8]
+])
+make title_style := web["style"]([
+    ["font_scale", 1.45], ["font_weight", 750], ["ink", "text.primary"]
+])
+make section_style := web["style"]([
+    ["font_scale", 1.05], ["font_weight", 700], ["ink", "text.primary"]
+])
+make body_style := web["style"]([
+    ["font_scale", 0.92], ["ink", "text.secondary"]
+])
+make code_style := web["style"]([
+    ["font_scale", 1.0], ["font_weight", 600], ["ink", "text.primary"]
+])
+make primary_action := web["style"]([
+    ["surface", "action.primary"], ["ink", "text.on_action"],
+    ["corner", 8], ["padding", 10], ["font_weight", 700]
+])
+make secondary_action := web["style"]([
+    ["surface", "action.secondary"], ["ink", "text.primary"],
+    ["corner", 8], ["padding", 10], ["font_weight", 600]
+])
+
+make solve_event := web["event"]("click", "solve_matrix")
+make export_event := web["event"]("click", "export_matrix_result")
+make open_project_event := web["event"]("click", "open_project")
+make new_matrix_event := web["event"]("click", "create_matrix")
+make expression_event := web["event"]("input", "expression_changed")
+make matrix_name_event := web["event"]("input", "matrix_name_changed")
+make docs_event := web["event"]("click", "open_method_reference")
+
+make title := web["node"]("heading", "kaskad-title",
+    [["text", "KASKAD"], ["accessible_name", "Kaskad Matrix Studio"]],
+    title_style[1], [], [])
+make workspace_name := web["text_node"]("workspace-name", "MATRIX STUDIO · WORKSPACE", body_style[1])
+make topbar := web["node"]("row", "kaskad-topbar",
+    [["accessible_name", "Kaskad application toolbar"]],
+    topbar_style[1], [], [title[1], workspace_name[1]])
+
+make nav_caption := web["text_node"]("nav-caption", "PROJECT", body_style[1])
+make nav_open := web["node"]("button", "nav-open-project",
+    [["label", "Open project"], ["accessible_name", "Open Kaskad project"]],
+    secondary_action[1], [open_project_event[1]], [])
+make nav_new := web["node"]("button", "nav-new-matrix",
+    [["label", "New matrix"], ["accessible_name", "Create a new matrix"]],
+    secondary_action[1], [new_matrix_event[1]], [])
+make nav_docs := web["node"]("button", "nav-method-reference",
+    [["label", "Method reference"], ["accessible_name", "Open mathematical method reference"]],
+    secondary_action[1], [docs_event[1]], [])
+make nav_workspace := web["node"]("stack", "kaskad-sidebar",
+    [["accessible_name", "Project navigation"]],
+    sidebar_style[1], [], [nav_caption[1], nav_open[1], nav_new[1], nav_docs[1]])
+
+make project_label := web["text_node"]("project-label", "CURRENT MODEL", body_style[1])
+make project_heading := web["node"]("heading", "project-heading",
+    [["text", "Untitled model"], ["accessible_name", "Current model"]],
+    section_style[1], [], [])
+make model_summary := web["text_node"]("model-summary",
+    "A workspace for matrices, expressions and reproducible calculations.",
+    body_style[1])
+make matrix_name_label := web["text_node"]("matrix-name-label", "Matrix identifier", body_style[1])
+make matrix_name_input := web["node"]("input", "matrix-name",
+    [["input_type", "text"], ["value", "A"], ["accessible_name", "Matrix identifier"]],
+    secondary_action[1], [matrix_name_event[1]], [])
+
+make matrix_heading := web["node"]("heading", "matrix-heading",
+    [["text", "Matrix A · starter example"], ["accessible_name", "Matrix editor"]],
+    section_style[1], [], [])
+make cell_11 := web["text_node"]("matrix-cell-11", "1", code_style[1])
+make cell_12 := web["text_node"]("matrix-cell-12", "0", code_style[1])
+make cell_21 := web["text_node"]("matrix-cell-21", "0", code_style[1])
+make cell_22 := web["text_node"]("matrix-cell-22", "1", code_style[1])
+make matrix_grid := web["node"]("grid", "matrix-grid",
+    [["accessible_name", "Two by two identity matrix starter example"]],
+    matrix_grid_style[1], [], [cell_11[1], cell_12[1], cell_21[1], cell_22[1]])
+make matrix_note := web["text_node"]("matrix-note",
+    "Illustrative input only. No calculation has been executed.",
+    body_style[1])
+
+make expression_label := web["text_node"]("expression-label", "Expression", body_style[1])
+make expression_input := web["node"]("input", "expression-editor",
+    [["input_type", "text"], ["value", "A × A"], ["accessible_name", "Matrix expression"]],
+    secondary_action[1], [expression_event[1]], [])
+make solve_button := web["node"]("button", "solve-button",
+    [["label", "Evaluate"], ["accessible_name", "Evaluate current matrix expression"]],
+    primary_action[1], [solve_event[1]], [])
+make export_button := web["node"]("button", "export-button",
+    [["label", "Export report"], ["accessible_name", "Export matrix calculation report"]],
+    secondary_action[1], [export_event[1]], [])
+make workspace_actions := web["node"]("row", "workspace-actions",
+    [["accessible_name", "Matrix calculation actions"]],
+    columns_style[1], [], [solve_button[1], export_button[1]])
+make editor_panel := web["node"]("stack", "matrix-editor-panel",
+    [["accessible_name", "Matrix and expression editor"]],
+    workspace_style[1], [], [
+        project_label[1], project_heading[1], model_summary[1],
+        matrix_name_label[1], matrix_name_input[1], matrix_heading[1],
+        matrix_grid[1], matrix_note[1], expression_label[1],
+        expression_input[1], workspace_actions[1]
+    ])
+
+make result_heading := web["node"]("heading", "result-heading",
+    [["text", "Result preview"], ["accessible_name", "Result preview"]],
+    section_style[1], [], [])
+make result_status := web["text_node"]("result-status", "Not evaluated", body_style[1])
+make result_body := web["text_node"]("result-body",
+    "A validated result, diagnostics and calculation trace will appear here after the Kaskad solver is connected.",
+    body_style[1])
+make result_panel := web["node"]("stack", "result-inspector",
+    [["accessible_name", "Result and diagnostics inspector"]],
+    inspector_style[1], [], [result_heading[1], result_status[1], result_body[1]])
+
+make main_columns := web["node"]("row", "main-columns",
+    [["accessible_name", "Matrix workbench three-column layout"]],
+    columns_style[1], [], [nav_workspace[1], editor_panel[1], result_panel[1]])
+make status := web["text_node"]("calculation-status",
+    "READY · REAPER VIEW MODEL · KASKAD SOLVER NOT CONNECTED IN THIS PREVIEW",
+    body_style[1])
+make main_screen := web["node"]("screen", "matrix-screen",
+    [["role", "main"], ["accessible_name", "Kaskad Matrix Studio workspace"]],
+    app_canvas[1], [], [topbar[1], main_columns[1], status[1]])
+
+make help_heading := web["node"]("heading", "help-heading",
+    [["text", "Method reference"], ["accessible_name", "Kaskad method reference"]],
+    title_style[1], [], [])
+make help_copy := web["text_node"]("help-copy",
+    "The method reference route is a presentation shell. Connect the Kaskad-owned documentation service to provide its real content.",
+    body_style[1])
+make help_screen := web["node"]("screen", "method-screen",
+    [["role", "main"], ["accessible_name", "Kaskad method reference"]],
+    app_canvas[1], [], [help_heading[1], help_copy[1]])
+
+make matrix_signal := web["create_signal"]("matrix_name", "A", [])
+make expression_signal := web["create_signal"]("matrix_expression", "A × A", [])
+make matrix_binding := web["binding"]("matrix_name", "matrix-name", "value")
+make expression_binding := web["binding"]("matrix_expression", "expression-editor", "value")
+make main_route := web["route"]("/", "matrix-screen")
+make help_route := web["route"]("/methods", "method-screen")
+assert(matrix_signal[0] and expression_signal[0], "Kaskad editable state is valid")
+assert(matrix_binding[0] and expression_binding[0], "Kaskad state bindings are valid")
+assert(main_route[0] and help_route[0], "Kaskad routes are valid")
+
+make root := web["node"]("screen", "kaskad-matrix-app",
+    [["role", "main"], ["accessible_name", "Kaskad Matrix Studio application"]],
+    app_canvas[1], [], [main_screen[1], help_screen[1]])
+make app := web["application"](
+    "kaskad.matrix.studio",
+    root[1],
+    app_canvas[1][1],
+    [matrix_signal[1], expression_signal[1]],
+    [matrix_binding[1], expression_binding[1]],
+    [main_route[1], help_route[1]]
+)
+assert(app[0], "Kaskad Matrix Studio application validates")
+make compiled_plan := web["render_plan"](app[1])
+assert(compiled_plan[0], "Kaskad Matrix Studio compiles to a render plan")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "Kaskad render plan schema is canonical")
