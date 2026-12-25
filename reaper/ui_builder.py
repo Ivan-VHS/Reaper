@@ -6,7 +6,7 @@ one-way code-export format is introduced.
 """
 from __future__ import annotations
 
-from .ui_theme import apply_studio_surface, fit_studio_window
+from .ui_theme import apply_studio_surface, fit_studio_window, studio_font
 
 from dataclasses import dataclass, field, replace
 import json
@@ -796,7 +796,7 @@ class ReaperUIBuilder(tk.Toplevel):
         device_height = 820.0 * scale
         canvas.create_text(
             x0, 8, anchor="sw", text=f"PREVIEW · {logical_width} px",
-            fill="#A1A6B3", font=("Segoe UI", 9, "bold"),
+            fill="#A1A6B3", font=studio_font(self, "ui", 9, "bold"),
         )
         canvas.create_rectangle(
             x0 - 8, y0, x0 + device_width + 8, y0 + device_height,
@@ -831,7 +831,7 @@ class ReaperUIBuilder(tk.Toplevel):
             canvas.create_text(
                 x + 8 * scale, y + 7 * scale, anchor="nw",
                 text=f"{node.type.upper()} · {node.id}",
-                fill="#A1A6B3", font=("Segoe UI", max(7, int(9 * scale)), "bold"),
+                fill="#A1A6B3", font=studio_font(self, "ui", max(7, int(9 * scale)), "bold"),
                 tags=(f"component:{node.id}",),
             )
             padding = float(node.props.get("padding", 12)) * scale
@@ -883,7 +883,7 @@ class ReaperUIBuilder(tk.Toplevel):
             canvas.create_text(
                 text_x, y + height / 2, anchor="center" if anchor == "center" else "w",
                 text=label, fill=foreground,
-                font=("Segoe UI", max(8, int((13 if node.type == "text" else 11) * scale))),
+                font=studio_font(self, "ui", max(8, int((13 if node.type == "text" else 11) * scale))),
                 width=max(20, width - 20 * scale),
                 tags=(f"component:{node.id}",),
             )
