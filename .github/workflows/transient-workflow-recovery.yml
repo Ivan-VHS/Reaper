@@ -2,6 +2,7 @@ name: Transient Workflow Recovery
 
 on:
   workflow_run:
+    branches-ignore: [main]
     workflows:
       - Reaper CI
       - Reaper Native C
@@ -25,7 +26,7 @@ permissions:
 
 concurrency:
   group: transient-workflow-recovery-${{ github.event.workflow_run.id }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   retry-transient-failure:
