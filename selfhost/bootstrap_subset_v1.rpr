@@ -33,7 +33,15 @@ export craft bootstrap_subset_import_graph() {
 export craft bootstrap_subset_builtins() {
     yield [
         ["size", 1],
-        ["push", 2]
+        ["push", 2],
+        ["token_is_reserved", 1]
+    ]
+}
+
+# The conformance harness is not part of the compiler implementation closure.
+export craft bootstrap_subset_harness_builtins() {
+    yield [
+        ["assert", 2]
     ]
 }
 
