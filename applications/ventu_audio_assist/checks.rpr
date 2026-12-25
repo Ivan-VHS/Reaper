@@ -1,0 +1,56 @@
+import "domain.rpr" as vqa
+
+make baseline := [
+    "ventu.quality-report.v1", 48000, 2, 480000,
+    -3.5, -2.0, -18.0, 0.0001, 0.0, 0.2, 82, true
+]
+make improved := [
+    "ventu.quality-report.v1", 48000, 2, 480000,
+    -3.8, -2.5, -18.2, 0.00005, 0.0, 0.3, 88, true
+]
+make invalid_rate := [
+    "ventu.quality-report.v1", 44100, 8, 480000,
+    -3.5, -2.0, -18.0, 0.0001, 0.0, 0.2, 82, true
+]
+make clipping_report := [
+    "ventu.quality-report.v1", 48000, 2, 480000,
+    0.1, 0.4, -7.0, 0.0001, 0.002, -0.1, 38, false
+]
+make valid_suggestion := [
+    "ventu.generation-assist.v1", "ventu-render-001", "local-model-unconfigured",
+    "swing", 58, 1337, "offline_worker", false, false
+]
+make upload_suggestion := [
+    "ventu.generation-assist.v1", "ventu-render-001", "local-model-unconfigured",
+    "density", 74, 1337, "offline_worker", true, false
+]
+make valid_capacity := [
+    "ventu.audio-capacity.v1", "ventu-render-001", "ALLOW",
+    "offline_worker", 67108864, 134217728, false, false
+]
+make realtime_capacity := [
+    "ventu.audio-capacity.v1", "ventu-render-001", "ALLOW",
+    "offline_worker", 67108864, 134217728, false, true
+]
+make vst3_audio_effect := [
+    "ventu.vst3-audio-effect.v1", true, true, 1, 1, 2, false, false
+]
+make vst3_instrument := [
+    "ventu.vst3-audio-effect.v1", true, true, 1, 1, 2, true, false
+]
+
+assert(vqa["vqa_validate_quality_report"](baseline) == "", "valid quality report rejected")
+assert(vqa["vqa_validate_quality_report"](invalid_rate) == "VQA-E0004: channel count must be mono or stereo", "unsupported channel count accepted")
+assert(vqa["vqa_quality_advice"](clipping_report)[3] == true, "clipped report must recommend regeneration/inspection")
+assert(vqa["vqa_validate_model_suggestion"](valid_suggestion) == "", "valid local suggestion rejected")
+assert(vqa["vqa_validate_model_suggestion"](upload_suggestion) == "VQA-E0110: external audio or user-data upload is denied", "external upload was accepted")
+assert(vqa["vqa_validate_capacity_decision"](valid_capacity) == "", "valid Pytyliki capacity decision rejected")
+assert(vqa["vqa_validate_capacity_decision"](realtime_capacity) == "VQA-E0207: external upload and real-time execution are denied", "real-time capacity decision accepted")
+assert(vqa["vqa_admit_vst3_insert"](vst3_audio_effect)[0] == "ALLOW_AUDIO_EFFECT_ONLY", "supported VST3 audio effect rejected")
+assert(vqa["vqa_admit_vst3_insert"](vst3_instrument)[0] == "REJECT", "unsupported VST3 instrument accepted")
+assert(vqa["vqa_admit_improvement_iteration"](baseline, improved, 1, 6, 1337, 1337, valid_capacity)[0] == "ACCEPT", "safe quality improvement rejected")
+assert(vqa["vqa_admit_improvement_iteration"](baseline, clipping_report, 1, 6, 1337, 1337, valid_capacity)[0] == "REJECT", "clipping regression accepted")
+assert(vqa["vqa_admit_improvement_iteration"](baseline, improved, 1, 6, 1337, 7331, valid_capacity)[0] == "REJECT", "seed-changing iteration accepted")
+assert(vqa["vqa_admit_improvement_iteration"](baseline, improved, 1, 6, 1337, 1337, realtime_capacity)[0] == "REJECT", "real-time iteration accepted")
+
+emit "VENTU_AUDIO_QUALITY_ASSIST_V1:PASS"
