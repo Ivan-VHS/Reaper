@@ -1,0 +1,213 @@
+# Reaper Monolith Vision XL v1
+# Reaper-native deterministic cinematic scene generator.
+# This is a prompt-conditioned vector scene model, not a pretrained diffusion checkpoint.
+
+export craft monolith_integer(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+export craft monolith_model_card() {
+    yield [
+        "reaper.visual-model.v1",
+        "Reaper Monolith Vision XL",
+        "monolith-vision-xl",
+        "native_reaper_vector_scene_generator",
+        "prompt-conditioned deterministic procedural scene synthesis",
+        ["cinematic_landscape", "cityscape", "mountains", "ocean", "forest", "desert", "night_scene", "sci_fi_environment"],
+        ["svg", "editable_vector_scene"],
+        "no_external_model_weights",
+        "not_a_diffusion_foundation_model",
+        "source_language=Reaper"
+    ]
+}
+
+export craft monolith_palette(style) {
+    when style == "cinematic" {
+        yield ["#101829", "#405875", "#f0b878", "#293b50", "#e7d3ae", "#172333"]
+    }
+    when style == "night" {
+        yield ["#070b1c", "#1b2850", "#b9c8ef", "#25365d", "#e9efff", "#101a32"]
+    }
+    when style == "neon" {
+        yield ["#09051d", "#30114d", "#ff4eb8", "#171b42", "#45e5ff", "#080d25"]
+    }
+    when style == "desert" {
+        yield ["#6c3427", "#e5a35f", "#ffe0a3", "#b96d3f", "#74432f", "#4b2b2a"]
+    }
+    when style == "ice" {
+        yield ["#142b43", "#80afca", "#e8fbff", "#3d7190", "#c9f2ff", "#16374b"]
+    }
+    when style == "forest" {
+        yield ["#102a29", "#4d8069", "#e9c98b", "#285344", "#b7d19a", "#132b27"]
+    }
+    yield ["#182338", "#607b9c", "#f5d7a1", "#314b68", "#d7e7f4", "#17273d"]
+}
+
+export craft monolith_validate(prompt, negative_prompt, width, height, seed, style) {
+    when kind(prompt) != "text" or size(trim(prompt)) == 0 or size(prompt) > 512 {
+        yield ["ERR", "MON-0001", "prompt must contain 1..512 characters"]
+    }
+    when kind(negative_prompt) != "text" or size(negative_prompt) > 512 {
+        yield ["ERR", "MON-0002", "negative prompt must contain at most 512 characters"]
+    }
+    when not monolith_integer(width, 320, 4096) or not monolith_integer(height, 320, 4096) {
+        yield ["ERR", "MON-0003", "canvas dimensions must be integers in 320..4096"]
+    }
+    when width * height > 16777216 {
+        yield ["ERR", "MON-0004", "canvas exceeds the 16-megapixel limit"]
+    }
+    when not monolith_integer(seed, 0, 2147483646) {
+        yield ["ERR", "MON-0005", "seed must be an integer in 0..2147483646"]
+    }
+    when not contains(["cinematic", "night", "neon", "desert", "ice", "forest"], style) {
+        yield ["ERR", "MON-0006", "unknown visual style"]
+    }
+    yield ["OK", "reaper.monolith.request.v1"]
+}
+
+export craft monolith_scene_svg(prompt, negative_prompt, width, height, seed, style) {
+    make checked := monolith_validate(prompt, negative_prompt, width, height, seed, style)
+    when checked[0] != "OK" { yield checked }
+
+    make palette := monolith_palette(style)
+    make horizon := height * 68 // 100
+    make center_x := width // 2
+    make night_scene := style == "night" or style == "neon" or contains(prompt, "night") or contains(prompt, "space")
+    make city_scene := contains(prompt, "city") or contains(prompt, "cityscape") or contains(prompt, "cyberpunk") or contains(prompt, "skyline")
+    make ocean_scene := contains(prompt, "ocean") or contains(prompt, "sea") or contains(prompt, "coast")
+    make forest_scene := contains(prompt, "forest") or contains(prompt, "woods") or contains(prompt, "pine")
+    make desert_scene := style == "desert" or contains(prompt, "desert") or contains(prompt, "dune")
+    make no_sun := contains(negative_prompt, "sun") or contains(negative_prompt, "moon")
+    make no_stars := contains(negative_prompt, "stars")
+
+    vary svg := "<svg xmlns=""http://www.w3.org/2000/svg"" width=""" ++ text(width) ++ """ height=""" ++ text(height) ++ """ viewBox=""0 0 " ++ text(width) ++ " " ++ text(height) ++ """>"
+    change svg := svg ++ "<title>Reaper Monolith Vision XL</title><defs>"
+    change svg := svg ++ "<linearGradient id=""sky"" x1=""0"" y1=""0"" x2=""0"" y2=""1""><stop offset=""0"" stop-color=""" ++ palette[0] ++ """/><stop offset=""1"" stop-color=""" ++ palette[1] ++ """/></linearGradient>"
+    change svg := svg ++ "<linearGradient id=""ground"" x1=""0"" y1=""0"" x2=""0"" y2=""1""><stop offset=""0"" stop-color=""" ++ palette[3] ++ """/><stop offset=""1"" stop-color=""" ++ palette[5] ++ """/></linearGradient>"
+    change svg := svg ++ "<radialGradient id=""glow""><stop offset=""0"" stop-color=""" ++ palette[2] ++ """ stop-opacity="".95""/><stop offset=""1"" stop-color=""" ++ palette[2] ++ """ stop-opacity=""0""/></radialGradient>"
+    change svg := svg ++ "</defs><rect width=""100%"" height=""100%"" fill=""url(#sky)""/>"
+
+    when not no_sun {
+        when night_scene {
+            change svg := svg ++ "<circle cx=""" ++ text(width * 78 // 100) ++ """ cy=""" ++ text(height * 19 // 100) ++ """ r=""" ++ text(height * 7 // 100) ++ """ fill=""" ++ palette[4] ++ """ opacity="".88""/>"
+            change svg := svg ++ "<circle cx=""" ++ text(width * 75 // 100) ++ """ cy=""" ++ text(height * 16 // 100) ++ """ r=""" ++ text(height * 7 // 100) ++ """ fill=""" ++ palette[0] ++ """/>"
+        } otherwise {
+            change svg := svg ++ "<circle cx=""" ++ text(width * 76 // 100) ++ """ cy=""" ++ text(height * 22 // 100) ++ """ r=""" ++ text(height * 8 // 100) ++ """ fill=""url(#glow)""/>"
+            change svg := svg ++ "<circle cx=""" ++ text(width * 76 // 100) ++ """ cy=""" ++ text(height * 22 // 100) ++ """ r=""" ++ text(height * 4 // 100) ++ """ fill=""" ++ palette[2] ++ """ opacity="".92""/>"
+        }
+    }
+
+    when night_scene and not no_stars {
+        vary state := seed + 1
+        vary star_index := 0
+        make star_count := width // 64
+        when star_count > 64 { change star_count := 64 }
+        loop while star_index < star_count {
+            change state := (state * 48271 + 1) % 2147483647
+            make star_x := state % width
+            change state := (state * 48271 + 1) % 2147483647
+            make star_y := state % (height * 58 // 100)
+            change state := (state * 48271 + 1) % 2147483647
+            make star_radius := 1 + state % 3
+            change svg := svg ++ "<circle cx=""" ++ text(star_x) ++ """ cy=""" ++ text(star_y) ++ """ r=""" ++ text(star_radius) ++ """ fill=""" ++ palette[4] ++ """ opacity="".65""/>"
+            change star_index := star_index + 1
+        }
+    }
+
+    when contains(prompt, "cloud") {
+        change svg := svg ++ "<g fill=""#ffffff"" opacity="".16""><ellipse cx=""" ++ text(width * 22 // 100) ++ """ cy=""" ++ text(height * 24 // 100) ++ """ rx=""" ++ text(width * 9 // 100) ++ """ ry=""" ++ text(height * 3 // 100) ++ """/><ellipse cx=""" ++ text(width * 33 // 100) ++ """ cy=""" ++ text(height * 22 // 100) ++ """ rx=""" ++ text(width * 8 // 100) ++ """ ry=""" ++ text(height * 4 // 100) ++ """/><ellipse cx=""" ++ text(width * 58 // 100) ++ """ cy=""" ++ text(height * 31 // 100) ++ """ rx=""" ++ text(width * 11 // 100) ++ """ ry=""" ++ text(height * 3 // 100) ++ """/></g>"
+    }
+
+    when ocean_scene {
+        change svg := svg ++ "<path d=""M0 " ++ text(horizon) ++ " Q" ++ text(width * 25 // 100) ++ " " ++ text(horizon - height * 3 // 100) ++ " " ++ text(width * 50 // 100) ++ " " ++ text(horizon) ++ " T" ++ text(width) ++ " " ++ text(horizon) ++ " L" ++ text(width) ++ " " ++ text(height) ++ " L0 " ++ text(height) ++ "Z"" fill=""" ++ palette[3] ++ """/>"
+        vary wave_y := horizon + 24
+        loop while wave_y < height {
+            change svg := svg ++ "<path d=""M0 " ++ text(wave_y) ++ " Q" ++ text(width * 25 // 100) ++ " " ++ text(wave_y - 10) ++ " " ++ text(width * 50 // 100) ++ " " ++ text(wave_y) ++ " T" ++ text(width) ++ " " ++ text(wave_y) ++ """ fill=""none"" stroke=""" ++ palette[4] ++ """ stroke-opacity="".28"" stroke-width=""2""/>"
+            change wave_y := wave_y + 34
+        }
+    } otherwise {
+        vary ridge := "M0 " ++ text(horizon)
+        vary state := seed + 17
+        vary ridge_x := 0
+        make ridge_step := width // 18
+        loop while ridge_x <= width {
+            change state := (state * 48271 + 1) % 2147483647
+            make peak_height := height * 8 // 100 + state % (height * 22 // 100)
+            when desert_scene {
+                change peak_height := height * 4 // 100 + state % (height * 10 // 100)
+            }
+            change ridge := ridge ++ " L" ++ text(ridge_x) ++ " " ++ text(horizon - peak_height)
+            change ridge_x := ridge_x + ridge_step
+        }
+        change ridge := ridge ++ " L" ++ text(width) ++ " " ++ text(height) ++ " L0 " ++ text(height) ++ "Z"
+        change svg := svg ++ "<path d=""" ++ ridge ++ """ fill=""" ++ palette[3] ++ """/>"
+
+        vary far_ridge := "M0 " ++ text(horizon + height * 6 // 100)
+        vary ridge_x := 0
+        change state := seed + 991
+        loop while ridge_x <= width {
+            change state := (state * 48271 + 1) % 2147483647
+            make peak_height := height * 5 // 100 + state % (height * 12 // 100)
+            change far_ridge := far_ridge ++ " L" ++ text(ridge_x) ++ " " ++ text(horizon + height * 6 // 100 - peak_height)
+            change ridge_x := ridge_x + ridge_step
+        }
+        change far_ridge := far_ridge ++ " L" ++ text(width) ++ " " ++ text(height) ++ " L0 " ++ text(height) ++ "Z"
+        change svg := svg ++ "<path d=""" ++ far_ridge ++ """ fill=""" ++ palette[5] ++ """ opacity="".9""/>"
+
+        when desert_scene {
+            change svg := svg ++ "<path d=""M0 " ++ text(height * 78 // 100) ++ " Q" ++ text(width * 35 // 100) ++ " " ++ text(height * 57 // 100) ++ " " ++ text(width * 68 // 100) ++ " " ++ text(height * 78 // 100) ++ " T" ++ text(width) ++ " " ++ text(height * 76 // 100) ++ " L" ++ text(width) ++ " " ++ text(height) ++ " L0 " ++ text(height) ++ "Z"" fill=""" ++ palette[2] ++ """ opacity="".5""/>"
+        }
+        when forest_scene {
+            vary tree_x := 0
+            make tree_step := width // 24
+            loop while tree_x < width {
+                change state := (state * 48271 + 1) % 2147483647
+                make tree_height := height * 12 // 100 + state % (height * 13 // 100)
+                change svg := svg ++ "<path d=""M" ++ text(tree_x) ++ " " ++ text(horizon + 45) ++ " l" ++ text(tree_step // 2) ++ " -" ++ text(tree_height) ++ " l" ++ text(tree_step // 2) ++ " " ++ text(tree_height) ++ "Z"" fill=""" ++ palette[5] ++ """/>"
+                change tree_x := tree_x + tree_step
+            }
+        }
+    }
+
+    when city_scene {
+        change svg := svg ++ "<path d=""M0 " ++ text(horizon + 8) ++ " H" ++ text(width) ++ " V" ++ text(height) ++ " H0Z"" fill=""" ++ palette[5] ++ """/>"
+        vary state := seed + 313
+        vary building_x := 0
+        make building_step := width // 24
+        loop while building_x < width {
+            change state := (state * 48271 + 1) % 2147483647
+            make building_height := height * 12 // 100 + state % (height * 25 // 100)
+            make building_width := building_step * (55 + state % 30) // 100
+            change svg := svg ++ "<rect x=""" ++ text(building_x) ++ """ y=""" ++ text(horizon - building_height) ++ """ width=""" ++ text(building_width) ++ """ height=""" ++ text(building_height + height) ++ """ fill=""" ++ palette[5] ++ """/>"
+            when style == "neon" or contains(prompt, "cyberpunk") {
+                change svg := svg ++ "<path d=""M" ++ text(building_x + building_width // 4) ++ " " ++ text(horizon - building_height + 18) ++ " v" ++ text(building_height // 2) ++ """ stroke=""" ++ palette[2] ++ """ stroke-width=""3"" opacity="".7""/>"
+            }
+            vary window_y := horizon - building_height + 18
+            loop while window_y < horizon - 8 {
+                change svg := svg ++ "<path d=""M" ++ text(building_x + 5) ++ " " ++ text(window_y) ++ " h" ++ text(building_width - 10) ++ """ stroke=""" ++ palette[4] ++ """ stroke-opacity="".3"" stroke-width=""2""/>"
+                change window_y := window_y + 22
+            }
+            change building_x := building_x + building_step
+        }
+    }
+
+    change svg := svg ++ "<path d=""M0 " ++ text(height - 10) ++ " H" ++ text(width) ++ """ stroke=""" ++ palette[2] ++ """ stroke-opacity="".45"" stroke-width=""2""/>"
+    when contains(prompt, "cinematic") or style == "cinematic" {
+        change svg := svg ++ "<rect width=""100%"" height=""100%"" fill=""none"" stroke=""#ffffff"" stroke-opacity="".12"" stroke-width=""" ++ text(height // 40) ++ """/>"
+    }
+    change svg := svg ++ "</svg>"
+    yield ["OK", [
+        "reaper.monolith.image.v1",
+        "monolith-vision-xl",
+        seed,
+        width,
+        height,
+        style,
+        svg,
+        ["prompt_conditioned", "seeded", "vector_output", "offline", "no_external_weights"]
+    ]]
+}
+
+export craft monolith_generate(prompt, negative_prompt, width, height, seed, style) {
+    yield monolith_scene_svg(prompt, negative_prompt, width, height, seed, style)
+}
