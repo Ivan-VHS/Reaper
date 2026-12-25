@@ -1,0 +1,59 @@
+# Reaper-native authoring conformance for advanced UI composition v1.
+import "../frameworks/ui_compositor.rpr" as compositor
+
+make clear_paint := ["none", [0, 0, 0, 0], 0, 0, 0, 0, 0, []]
+make linear_paint := ["linear", [0, 0, 0, 0], 16, 16, 304, 184, 0, [
+    [0.0, [255, 230, 0, 255]],
+    [0.55, [232, 180, 48, 240]],
+    [1.0, [30, 32, 36, 255]]
+]]
+make radial_paint := ["radial", [0, 0, 0, 0], 100, 92, 100, 92, 92, [
+    [0.0, [245, 245, 240, 220]],
+    [1.0, [30, 32, 36, 0]]
+]]
+make stroke := [[240, 240, 240, 100], 1]
+make no_stroke := [[0, 0, 0, 0], 0]
+make soft_shadow := [true, 0, 8, 12, 2, [0, 0, 0, 120]]
+make no_shadow := [false, 0, 0, 0, 0, [0, 0, 0, 0]]
+make transform := [1, 0, 0, 1, 18, 0]
+make path := [
+    ["M", 34, 120, 0, 0, 0, 0],
+    ["C", 70, 30, 150, 30, 190, 120, 0],
+    ["L", 154, 120, 0, 0, 0, 0],
+    ["Q", 95, 160, 34, 120, 0, 0],
+    ["Z", 0, 0, 0, 0, 0, 0]
+]
+
+make panel := compositor["uic_command"](
+    "rounded_rect", [16, 16, 288, 168], 18, 1, linear_paint, stroke,
+    soft_shadow, nothing, [0, 0, 320, 200], "normal", "nonzero",
+    "contain", [], nothing
+)
+make vector := compositor["uic_command"](
+    "path", [0, 0, 0, 0], 0, 0.92, radial_paint, no_stroke,
+    no_shadow, transform, nothing, "screen", "evenodd",
+    "contain", path, nothing
+)
+make orb := compositor["uic_command"](
+    "ellipse", [220, 48, 52, 52], 0, 0.8, clear_paint, no_stroke,
+    no_shadow, nothing, nothing, "screen", "nonzero",
+    "contain", [], nothing
+)
+assert(panel[0] == "OK" and compositor["uic_command_valid"](panel[1]), "gradient surface descriptor failed")
+assert(vector[0] == "OK" and compositor["uic_command_valid"](vector[1]), "transformed bezier path descriptor failed")
+assert(orb[0] == "OK" and compositor["uic_command_valid"](orb[1]), "ellipse descriptor failed")
+
+make scene := compositor["uic_scene"](320, 200, [12, 14, 16, 255], [
+    panel[1], vector[1], orb[1]
+])
+assert(scene[0] == "OK" and compositor["uic_scene_valid"](scene[1]), "compositor scene envelope failed")
+assert(compositor["uic_command_valid"]([
+    "rect", [0, 0, 20, 20], 0, 1.5, clear_paint, no_stroke,
+    no_shadow, nothing, nothing, "normal", "nonzero",
+    "contain", [], nothing
+]) == false, "opacity outside unit interval accepted")
+assert(compositor["uic_scene"](
+    0, 200, [0, 0, 0, 255], []
+)[0] == "ERR", "zero-width scene accepted")
+
+emit "REAPER_UI_COMPOSITOR_V1_OK"
