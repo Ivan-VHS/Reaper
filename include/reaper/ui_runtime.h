@@ -182,6 +182,19 @@ typedef struct {
     int (*end)(void *context);
 } ReaperUiRenderer;
 
+#define REAPER_UI_PARTIAL_RENDERER_ABI_V1 1u
+
+/* Separate ABI: old ReaperUiRenderer callers keep their original layout.
+ * clear_region must clear exactly the supplied logical region; push/pop clip
+ * constrain subsequent primitive callbacks to that region. */
+typedef struct {
+    uint32_t abi_version;
+    ReaperUiRenderer renderer;
+    int (*clear_region)(void *context, const ReaperUiRect *region);
+    int (*push_clip)(void *context, const ReaperUiRect *region);
+    int (*pop_clip)(void *context);
+} ReaperUiPartialRenderer;
+
 /* Creation allocates a bounded scene. Node zero is reserved; root id is always 1. */
 ReaperUiResult reaper_ui_scene_create(double width, double height, size_t node_capacity,
                                       ReaperUiScene **out_scene);
@@ -233,6 +246,9 @@ ReaperUiResult reaper_ui_theme_get(ReaperUiThemeMode mode, ReaperUiTheme *out_th
 
 /* Generic backend entry point and a dependency-free SVG reference renderer. */
 ReaperUiResult reaper_ui_scene_render(const ReaperUiScene *scene, const ReaperUiRenderer *renderer);
+/* Renders only queued damage regions. Dirty regions are retained on any failure. */
+ReaperUiResult reaper_ui_scene_render_partial(ReaperUiScene *scene,
+                                               const ReaperUiPartialRenderer *renderer);
 ReaperUiResult reaper_ui_scene_render_svg(const ReaperUiScene *scene, char *buffer,
                                           size_t buffer_capacity, size_t *out_bytes);
 const char *reaper_ui_result_name(ReaperUiResult result);
