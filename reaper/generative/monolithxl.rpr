@@ -80,20 +80,20 @@ export craft monolith_scene_svg(prompt, negative_prompt, width, height, seed, st
     make no_sun := contains(negative_prompt, "sun") or contains(negative_prompt, "moon")
     make no_stars := contains(negative_prompt, "stars")
 
-    vary svg := "<svg xmlns=""http://www.w3.org/2000/svg"" width=""" ++ text(width) ++ """ height=""" ++ text(height) ++ """ viewBox=""0 0 " ++ text(width) ++ " " ++ text(height) ++ """>"
+    vary svg := "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" ++ text(width) ++ \"" height=\"" ++ text(height) ++ \"" viewBox=\"0 0 " ++ text(width) ++ " " ++ text(height) ++ \"">"
     change svg := svg ++ "<title>Reaper Monolith Vision XL</title><defs>"
-    change svg := svg ++ "<linearGradient id=""sky"" x1=""0"" y1=""0"" x2=""0"" y2=""1""><stop offset=""0"" stop-color=""" ++ palette[0] ++ """/><stop offset=""1"" stop-color=""" ++ palette[1] ++ """/></linearGradient>"
-    change svg := svg ++ "<linearGradient id=""ground"" x1=""0"" y1=""0"" x2=""0"" y2=""1""><stop offset=""0"" stop-color=""" ++ palette[3] ++ """/><stop offset=""1"" stop-color=""" ++ palette[5] ++ """/></linearGradient>"
-    change svg := svg ++ "<radialGradient id=""glow""><stop offset=""0"" stop-color=""" ++ palette[2] ++ """ stop-opacity="".95""/><stop offset=""1"" stop-color=""" ++ palette[2] ++ """ stop-opacity=""0""/></radialGradient>"
-    change svg := svg ++ "</defs><rect width=""100%"" height=""100%"" fill=""url(#sky)""/>"
+    change svg := svg ++ "<linearGradient id=\"sky\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"" ++ palette[0] ++ \""/><stop offset=\"1\" stop-color=\"" ++ palette[1] ++ \""/></linearGradient>"
+    change svg := svg ++ "<linearGradient id=\"ground\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"" ++ palette[3] ++ \""/><stop offset=\"1\" stop-color=\"" ++ palette[5] ++ \""/></linearGradient>"
+    change svg := svg ++ "<radialGradient id=\"glow\"><stop offset=\"0\" stop-color=\"" ++ palette[2] ++ \"" stop-opacity=\".95\"/><stop offset=\"1\" stop-color=\"" ++ palette[2] ++ \"" stop-opacity=\"0\"/></radialGradient>"
+    change svg := svg ++ "</defs><rect width=\"100%\" height=\"100%\" fill=\"url(#sky)\"/>"
 
     when not no_sun {
         when night_scene {
-            change svg := svg ++ "<circle cx=""" ++ text(width * 78 // 100) ++ """ cy=""" ++ text(height * 19 // 100) ++ """ r=""" ++ text(height * 7 // 100) ++ """ fill=""" ++ palette[4] ++ """ opacity="".88""/>"
-            change svg := svg ++ "<circle cx=""" ++ text(width * 75 // 100) ++ """ cy=""" ++ text(height * 16 // 100) ++ """ r=""" ++ text(height * 7 // 100) ++ """ fill=""" ++ palette[0] ++ """/>"
+            change svg := svg ++ "<circle cx=\"" ++ text(width * 78 // 100) ++ \"" cy=\"" ++ text(height * 19 // 100) ++ \"" r=\"" ++ text(height * 7 // 100) ++ \"" fill=\"" ++ palette[4] ++ \"" opacity=\".88\"/>"
+            change svg := svg ++ "<circle cx=\"" ++ text(width * 75 // 100) ++ \"" cy=\"" ++ text(height * 16 // 100) ++ \"" r=\"" ++ text(height * 7 // 100) ++ \"" fill=\"" ++ palette[0] ++ \""/>"
         } otherwise {
-            change svg := svg ++ "<circle cx=""" ++ text(width * 76 // 100) ++ """ cy=""" ++ text(height * 22 // 100) ++ """ r=""" ++ text(height * 8 // 100) ++ """ fill=""url(#glow)""/>"
-            change svg := svg ++ "<circle cx=""" ++ text(width * 76 // 100) ++ """ cy=""" ++ text(height * 22 // 100) ++ """ r=""" ++ text(height * 4 // 100) ++ """ fill=""" ++ palette[2] ++ """ opacity="".92""/>"
+            change svg := svg ++ "<circle cx=\"" ++ text(width * 76 // 100) ++ \"" cy=\"" ++ text(height * 22 // 100) ++ \"" r=\"" ++ text(height * 8 // 100) ++ \"" fill=\"url(#glow)\"/>"
+            change svg := svg ++ "<circle cx=\"" ++ text(width * 76 // 100) ++ \"" cy=\"" ++ text(height * 22 // 100) ++ \"" r=\"" ++ text(height * 4 // 100) ++ \"" fill=\"" ++ palette[2] ++ \"" opacity=\".92\"/>"
         }
     }
 
@@ -109,20 +109,20 @@ export craft monolith_scene_svg(prompt, negative_prompt, width, height, seed, st
             make star_y := state % (height * 58 // 100)
             change state := (state * 48271 + 1) % 2147483647
             make star_radius := 1 + state % 3
-            change svg := svg ++ "<circle cx=""" ++ text(star_x) ++ """ cy=""" ++ text(star_y) ++ """ r=""" ++ text(star_radius) ++ """ fill=""" ++ palette[4] ++ """ opacity="".65""/>"
+            change svg := svg ++ "<circle cx=\"" ++ text(star_x) ++ \"" cy=\"" ++ text(star_y) ++ \"" r=\"" ++ text(star_radius) ++ \"" fill=\"" ++ palette[4] ++ \"" opacity=\".65\"/>"
             change star_index := star_index + 1
         }
     }
 
     when contains(prompt, "cloud") {
-        change svg := svg ++ "<g fill=""#ffffff"" opacity="".16""><ellipse cx=""" ++ text(width * 22 // 100) ++ """ cy=""" ++ text(height * 24 // 100) ++ """ rx=""" ++ text(width * 9 // 100) ++ """ ry=""" ++ text(height * 3 // 100) ++ """/><ellipse cx=""" ++ text(width * 33 // 100) ++ """ cy=""" ++ text(height * 22 // 100) ++ """ rx=""" ++ text(width * 8 // 100) ++ """ ry=""" ++ text(height * 4 // 100) ++ """/><ellipse cx=""" ++ text(width * 58 // 100) ++ """ cy=""" ++ text(height * 31 // 100) ++ """ rx=""" ++ text(width * 11 // 100) ++ """ ry=""" ++ text(height * 3 // 100) ++ """/></g>"
+        change svg := svg ++ "<g fill=\"#ffffff\" opacity=\".16\"><ellipse cx=\"" ++ text(width * 22 // 100) ++ \"" cy=\"" ++ text(height * 24 // 100) ++ \"" rx=\"" ++ text(width * 9 // 100) ++ \"" ry=\"" ++ text(height * 3 // 100) ++ \""/><ellipse cx=\"" ++ text(width * 33 // 100) ++ \"" cy=\"" ++ text(height * 22 // 100) ++ \"" rx=\"" ++ text(width * 8 // 100) ++ \"" ry=\"" ++ text(height * 4 // 100) ++ \""/><ellipse cx=\"" ++ text(width * 58 // 100) ++ \"" cy=\"" ++ text(height * 31 // 100) ++ \"" rx=\"" ++ text(width * 11 // 100) ++ \"" ry=\"" ++ text(height * 3 // 100) ++ \""/></g>"
     }
 
     when ocean_scene {
-        change svg := svg ++ "<path d=""M0 " ++ text(horizon) ++ " Q" ++ text(width * 25 // 100) ++ " " ++ text(horizon - height * 3 // 100) ++ " " ++ text(width * 50 // 100) ++ " " ++ text(horizon) ++ " T" ++ text(width) ++ " " ++ text(horizon) ++ " L" ++ text(width) ++ " " ++ text(height) ++ " L0 " ++ text(height) ++ "Z"" fill=""" ++ palette[3] ++ """/>"
+        change svg := svg ++ "<path d=\"M0 " ++ text(horizon) ++ " Q" ++ text(width * 25 // 100) ++ " " ++ text(horizon - height * 3 // 100) ++ " " ++ text(width * 50 // 100) ++ " " ++ text(horizon) ++ " T" ++ text(width) ++ " " ++ text(horizon) ++ " L" ++ text(width) ++ " " ++ text(height) ++ " L0 " ++ text(height) ++ "Z\" fill=\"" ++ palette[3] ++ \""/>"
         vary wave_y := horizon + 24
         loop while wave_y < height {
-            change svg := svg ++ "<path d=""M0 " ++ text(wave_y) ++ " Q" ++ text(width * 25 // 100) ++ " " ++ text(wave_y - 10) ++ " " ++ text(width * 50 // 100) ++ " " ++ text(wave_y) ++ " T" ++ text(width) ++ " " ++ text(wave_y) ++ """ fill=""none"" stroke=""" ++ palette[4] ++ """ stroke-opacity="".28"" stroke-width=""2""/>"
+            change svg := svg ++ "<path d=\"M0 " ++ text(wave_y) ++ " Q" ++ text(width * 25 // 100) ++ " " ++ text(wave_y - 10) ++ " " ++ text(width * 50 // 100) ++ " " ++ text(wave_y) ++ " T" ++ text(width) ++ " " ++ text(wave_y) ++ \"" fill=\"none\" stroke=\"" ++ palette[4] ++ \"" stroke-opacity=\".28\" stroke-width=\"2\"/>"
             change wave_y := wave_y + 34
         }
     } otherwise {
@@ -140,7 +140,7 @@ export craft monolith_scene_svg(prompt, negative_prompt, width, height, seed, st
             change ridge_x := ridge_x + ridge_step
         }
         change ridge := ridge ++ " L" ++ text(width) ++ " " ++ text(height) ++ " L0 " ++ text(height) ++ "Z"
-        change svg := svg ++ "<path d=""" ++ ridge ++ """ fill=""" ++ palette[3] ++ """/>"
+        change svg := svg ++ "<path d=\"" ++ ridge ++ \"" fill=\"" ++ palette[3] ++ \""/>"
 
         vary far_ridge := "M0 " ++ text(horizon + height * 6 // 100)
         vary ridge_x := 0
@@ -152,10 +152,10 @@ export craft monolith_scene_svg(prompt, negative_prompt, width, height, seed, st
             change ridge_x := ridge_x + ridge_step
         }
         change far_ridge := far_ridge ++ " L" ++ text(width) ++ " " ++ text(height) ++ " L0 " ++ text(height) ++ "Z"
-        change svg := svg ++ "<path d=""" ++ far_ridge ++ """ fill=""" ++ palette[5] ++ """ opacity="".9""/>"
+        change svg := svg ++ "<path d=\"" ++ far_ridge ++ \"" fill=\"" ++ palette[5] ++ \"" opacity=\".9\"/>"
 
         when desert_scene {
-            change svg := svg ++ "<path d=""M0 " ++ text(height * 78 // 100) ++ " Q" ++ text(width * 35 // 100) ++ " " ++ text(height * 57 // 100) ++ " " ++ text(width * 68 // 100) ++ " " ++ text(height * 78 // 100) ++ " T" ++ text(width) ++ " " ++ text(height * 76 // 100) ++ " L" ++ text(width) ++ " " ++ text(height) ++ " L0 " ++ text(height) ++ "Z"" fill=""" ++ palette[2] ++ """ opacity="".5""/>"
+            change svg := svg ++ "<path d=\"M0 " ++ text(height * 78 // 100) ++ " Q" ++ text(width * 35 // 100) ++ " " ++ text(height * 57 // 100) ++ " " ++ text(width * 68 // 100) ++ " " ++ text(height * 78 // 100) ++ " T" ++ text(width) ++ " " ++ text(height * 76 // 100) ++ " L" ++ text(width) ++ " " ++ text(height) ++ " L0 " ++ text(height) ++ "Z\" fill=\"" ++ palette[2] ++ \"" opacity=\".5\"/>"
         }
         when forest_scene {
             vary tree_x := 0
@@ -163,37 +163,37 @@ export craft monolith_scene_svg(prompt, negative_prompt, width, height, seed, st
             loop while tree_x < width {
                 change state := (state * 48271 + 1) % 2147483647
                 make tree_height := height * 12 // 100 + state % (height * 13 // 100)
-                change svg := svg ++ "<path d=""M" ++ text(tree_x) ++ " " ++ text(horizon + 45) ++ " l" ++ text(tree_step // 2) ++ " -" ++ text(tree_height) ++ " l" ++ text(tree_step // 2) ++ " " ++ text(tree_height) ++ "Z"" fill=""" ++ palette[5] ++ """/>"
+                change svg := svg ++ "<path d=\"M" ++ text(tree_x) ++ " " ++ text(horizon + 45) ++ " l" ++ text(tree_step // 2) ++ " -" ++ text(tree_height) ++ " l" ++ text(tree_step // 2) ++ " " ++ text(tree_height) ++ "Z\" fill=\"" ++ palette[5] ++ \""/>"
                 change tree_x := tree_x + tree_step
             }
         }
     }
 
     when city_scene {
-        change svg := svg ++ "<path d=""M0 " ++ text(horizon + 8) ++ " H" ++ text(width) ++ " V" ++ text(height) ++ " H0Z"" fill=""" ++ palette[5] ++ """/>"
+        change svg := svg ++ "<path d=\"M0 " ++ text(horizon + 8) ++ " H" ++ text(width) ++ " V" ++ text(height) ++ " H0Z\" fill=\"" ++ palette[5] ++ \""/>"
         vary state := seed + 313
         vary building_x := 0
-        make building_step := width // 24
+        make building_step := width // 16
         loop while building_x < width {
             change state := (state * 48271 + 1) % 2147483647
             make building_height := height * 12 // 100 + state % (height * 25 // 100)
             make building_width := building_step * (55 + state % 30) // 100
-            change svg := svg ++ "<rect x=""" ++ text(building_x) ++ """ y=""" ++ text(horizon - building_height) ++ """ width=""" ++ text(building_width) ++ """ height=""" ++ text(building_height + height) ++ """ fill=""" ++ palette[5] ++ """/>"
+            change svg := svg ++ "<rect x=\"" ++ text(building_x) ++ \"" y=\"" ++ text(horizon - building_height) ++ \"" width=\"" ++ text(building_width) ++ \"" height=\"" ++ text(building_height + height) ++ \"" fill=\"" ++ palette[5] ++ \""/>"
             when style == "neon" or contains(prompt, "cyberpunk") {
-                change svg := svg ++ "<path d=""M" ++ text(building_x + building_width // 4) ++ " " ++ text(horizon - building_height + 18) ++ " v" ++ text(building_height // 2) ++ """ stroke=""" ++ palette[2] ++ """ stroke-width=""3"" opacity="".7""/>"
+                change svg := svg ++ "<path d=\"M" ++ text(building_x + building_width // 4) ++ " " ++ text(horizon - building_height + 18) ++ " v" ++ text(building_height // 2) ++ \"" stroke=\"" ++ palette[2] ++ \"" stroke-width=\"3\" opacity=\".7\"/>"
             }
             vary window_y := horizon - building_height + 18
             loop while window_y < horizon - 8 {
-                change svg := svg ++ "<path d=""M" ++ text(building_x + 5) ++ " " ++ text(window_y) ++ " h" ++ text(building_width - 10) ++ """ stroke=""" ++ palette[4] ++ """ stroke-opacity="".3"" stroke-width=""2""/>"
+                change svg := svg ++ "<path d=\"M" ++ text(building_x + 5) ++ " " ++ text(window_y) ++ " h" ++ text(building_width - 10) ++ \"" stroke=\"" ++ palette[4] ++ \"" stroke-opacity=\".3\" stroke-width=\"2\"/>"
                 change window_y := window_y + 22
             }
             change building_x := building_x + building_step
         }
     }
 
-    change svg := svg ++ "<path d=""M0 " ++ text(height - 10) ++ " H" ++ text(width) ++ """ stroke=""" ++ palette[2] ++ """ stroke-opacity="".45"" stroke-width=""2""/>"
+    change svg := svg ++ "<path d=\"M0 " ++ text(height - 10) ++ " H" ++ text(width) ++ \"" stroke=\"" ++ palette[2] ++ \"" stroke-opacity=\".45\" stroke-width=\"2\"/>"
     when contains(prompt, "cinematic") or style == "cinematic" {
-        change svg := svg ++ "<rect width=""100%"" height=""100%"" fill=""none"" stroke=""#ffffff"" stroke-opacity="".12"" stroke-width=""" ++ text(height // 40) ++ """/>"
+        change svg := svg ++ "<rect width=\"100%\" height=\"100%\" fill=\"none\" stroke=\"#ffffff\" stroke-opacity=\".12\" stroke-width=\"" ++ text(height // 40) ++ \""/>"
     }
     change svg := svg ++ "</svg>"
     yield ["OK", [
