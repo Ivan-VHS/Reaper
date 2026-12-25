@@ -10,7 +10,7 @@ make clean_before := {
     "passed": true,
     "sample_peak_mdbfs": -8000,
     "true_peak_mdbtp": -7000,
-    "rms_mdbfs": -20000,
+    "rms_mdbfs": -30000,
     "dc_offset_ppm": 500,
     "clipping_ppm": 0,
     "attack_body_ratio_milli": 520,
@@ -80,7 +80,7 @@ assert(feature_match[0] == "OK" and feature_match[1] > 0.999,
        "deterministic AI primitives should compare measured feature vectors")
 
 make malformed := clean_before
-change malformed.sample_rate_hz := 44100
+change malformed.sample_rate_hz := 7999
 assert(not assist["audio_quality_report_valid"](malformed),
        "unsupported report sample rate must be rejected")
 make missing_fields := {"schema": "ventusample.audio-quality.v1"}
