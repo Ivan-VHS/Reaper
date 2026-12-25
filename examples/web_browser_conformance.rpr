@@ -198,3 +198,8 @@ assert(duck_mora_desktop["compiled_plan"][1][0] == "reaper.web.render-plan.v1", 
 import "../applications/kaskad/matrix_studio.rpr" as kaskad_matrix_studio
 assert(kaskad_matrix_studio["compiled_plan"][0], "Kaskad Matrix Studio application compiles")
 assert(kaskad_matrix_studio["compiled_plan"][1][0] == "reaper.web.render-plan.v1", "Kaskad Matrix Studio application render-plan is versioned")
+
+import "../tests/ecosystem_ui_contract_conformance.rpr" as ui_contract_conformance
+assert(ui_contract_conformance["conformance_passed"], "native surface contract fixtures pass")
+import "../tests/ecosystem_ui_tokens_conformance.rpr" as ui_token_conformance
+assert(ui_token_conformance["conformance_passed"], "design token contract fixtures pass")
