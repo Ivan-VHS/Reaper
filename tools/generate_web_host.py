@@ -39,7 +39,7 @@ def generate(output_dir: Path) -> dict[str, object]:
     if not TOKEN_SOURCE.is_file():
         raise FileNotFoundError(f"Missing Reaper design-token source: {TOKEN_SOURCE}")
     token_css = render_ui_token_css().encode("utf-8")
-    style_source = STYLESHEET.read_bytes() + b"\\n\\n" + token_css
+    style_source = STYLESHEET.read_bytes() + b"\n\n" + token_css
     if b"reaper.web.render-plan.v1" not in host_source:
         raise ValueError("Host template does not declare the canonical render-plan schema")
     if b"innerHTML" in host_source or b"eval(" in host_source:
