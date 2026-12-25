@@ -17,6 +17,8 @@ The default canvas is a cool, soft neutral (#F2F5FA) with opaque white work surf
 
 The design avoids neon, ambient glow, decorative grid backgrounds and perpetual animation; heavy bevels, metallic gradients and fake physical lamps on controls; transparent/blurred surfaces behind code, logs, tables or diagnostics; excessive card rounding, heavy shadows and ornamental visual noise; and status colours used as generic brand colours.
 
+Subtle pane dividers are deliberately quieter than essential control outlines. The interactive control edge token is #7C94B4 (at least 3:1 against a white control surface); muted copy uses #5F6F85 so it remains readable on the cool-grey page as well as white panels.
+
 Shared shell geometry uses a 4px base unit, 8px major rhythm, 44px normal action height, clear focus boundaries and stable opaque data surfaces. Fonts are selected from native/system families with mono fallbacks; no remote font fetch or bundled font dependency is introduced.
 
 Machine-readable tokens: `design-system/reaper-studio-white-2027.json`  
