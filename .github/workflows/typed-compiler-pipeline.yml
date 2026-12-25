@@ -176,7 +176,11 @@ jobs:
       - name: Execute the Reaper-authored bootstrap feature smoke
         run: |
           python -m reaper selfhost/bootstrap_feature_smoke.rpr | tee bootstrap-feature-smoke.txt
-          printf "3\\n6\\nBOOTSTRAP_FEATURE_SMOKE:PASS\\n" > bootstrap-feature-smoke.expected
+          cat > bootstrap-feature-smoke.expected <<'EOF'
+3
+6
+BOOTSTRAP_FEATURE_SMOKE:PASS
+EOF
           diff -u bootstrap-feature-smoke.expected bootstrap-feature-smoke.txt
       - name: Verify the canonical compiler bootstrap subset inventory
         run: |
