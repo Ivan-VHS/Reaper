@@ -1,0 +1,234 @@
+# Reaper Studio White / Cobalt Palette v1
+# Product-local theme data and deterministic blend calculations.
+# Shared Mora / Triad theme owners remain unchanged.
+
+export make REAPER_STUDIO_WHITE_COBALT_SCHEMA := "reaper.studio.white-cobalt.v1"
+export make REAPER_STUDIO_WHITE_COBALT_VERSION := 1
+export make REAPER_STUDIO_WHITE_COBALT_SOURCE_COUNT := 500
+
+# Each row is [source_id, canvas, cobalt, ink, pale_surface, accent, muted].
+# RGB byte triplets let Reaper blend colors without a host-specific HEX parser.
+export craft studio_white_cobalt_source_candidates() {
+    yield [
+        [30, [255, 255, 255], [14, 77, 164], [22, 25, 32], [231, 236, 243], [14, 165, 233], [119, 129, 145]],
+        [491, [255, 255, 255], [0, 62, 149], [21, 24, 34], [227, 232, 245], [14, 165, 233], [107, 114, 128]],
+        [435, [255, 255, 255], [0, 61, 147], [20, 23, 32], [227, 232, 245], [14, 165, 233], [100, 116, 139]],
+        [449, [255, 255, 255], [0, 71, 171], [19, 22, 30], [225, 231, 241], [14, 165, 233], [107, 114, 128]],
+        [46, [255, 255, 255], [31, 88, 220], [5, 5, 5], [227, 232, 245], [14, 165, 233], [110, 118, 130]],
+        [74, [255, 255, 255], [36, 91, 231], [12, 15, 22], [227, 233, 246], [14, 165, 233], [100, 116, 139]],
+        [451, [255, 255, 255], [0, 61, 148], [9, 12, 18], [227, 232, 244], [99, 102, 241], [110, 120, 136]],
+        [406, [255, 255, 255], [0, 66, 158], [10, 13, 20], [226, 232, 242], [92, 107, 192], [119, 129, 145]],
+        [68, [255, 255, 255], [29, 84, 214], [15, 18, 26], [227, 232, 245], [6, 182, 212], [100, 116, 139]],
+        [465, [255, 255, 255], [0, 71, 171], [21, 24, 34], [225, 231, 242], [99, 102, 241], [100, 116, 139]]
+    ]
+}
+
+# The channels are averaged in linear light, not directly in gamma-encoded HEX.
+export craft studio_white_cobalt_srgb_to_linear(channel) {
+    when kind(channel) != "number" or channel < 0 or channel > 255 {
+        yield ["ERR", "SWC-E001", "sRGB channel must be between 0 and 255"]
+    }
+    make normalized := channel / 255
+    when normalized <= 0.04045 {
+        yield normalized / 12.92
+    }
+    yield ((normalized + 0.055) / 1.055) ** 2.4
+}
+
+export craft studio_white_cobalt_linear_to_srgb(channel) {
+    when kind(channel) != "number" or channel < 0 or channel > 1 {
+        yield ["ERR", "SWC-E002", "linear channel must be between 0 and 1"]
+    }
+    when channel <= 0.0031308 {
+        yield 12.92 * channel
+    }
+    yield 1.055 * (channel ** (1 / 2.4)) - 0.055
+}
+
+export craft studio_white_cobalt_blend_rgb(samples) {
+    when kind(samples) != "list" or size(samples) < 2 or size(samples) > 64 {
+        yield ["ERR", "SWC-E003", "blend requires between 2 and 64 RGB samples"]
+    }
+    vary red_total := 0
+    vary green_total := 0
+    vary blue_total := 0
+    each sample in samples {
+        when kind(sample) != "list" or size(sample) != 3 {
+            yield ["ERR", "SWC-E004", "each RGB sample must contain three channels"]
+        }
+        when kind(sample[0]) != "number" or kind(sample[1]) != "number" or kind(sample[2]) != "number" {
+            yield ["ERR", "SWC-E005", "RGB channels must be numeric"]
+        }
+        when sample[0] < 0 or sample[0] > 255 or sample[1] < 0 or sample[1] > 255 or sample[2] < 0 or sample[2] > 255 {
+            yield ["ERR", "SWC-E006", "RGB channels are outside the byte range"]
+        }
+        change red_total := red_total + studio_white_cobalt_srgb_to_linear(sample[0])
+        change green_total := green_total + studio_white_cobalt_srgb_to_linear(sample[1])
+        change blue_total := blue_total + studio_white_cobalt_srgb_to_linear(sample[2])
+    }
+    make count := size(samples)
+    yield [
+        studio_white_cobalt_linear_to_srgb(red_total / count),
+        studio_white_cobalt_linear_to_srgb(green_total / count),
+        studio_white_cobalt_linear_to_srgb(blue_total / count)
+    ]
+}
+
+export craft studio_white_cobalt_blend_role(role_index) {
+    when kind(role_index) != "number" or role_index < 1 or role_index > 6 or role_index % 1 != 0 {
+        yield ["ERR", "SWC-E007", "role index must be an integer from 1 to 6"]
+    }
+    vary samples := []
+    each candidate in studio_white_cobalt_source_candidates() {
+        change samples := push(samples, candidate[role_index])
+    }
+    yield studio_white_cobalt_blend_rgb(samples)
+}
+
+export craft studio_white_cobalt_blended_roles() {
+    yield [
+        ["canvas", studio_white_cobalt_blend_role(1)],
+        ["cobalt", studio_white_cobalt_blend_role(2)],
+        ["ink", studio_white_cobalt_blend_role(3)],
+        ["pale_surface", studio_white_cobalt_blend_role(4)],
+        ["blue_accent", studio_white_cobalt_blend_role(5)],
+        ["muted_blue", studio_white_cobalt_blend_role(6)]
+    ]
+}
+
+# Renderer HEX values are rounded linear-sRGB blends. The muted text token is
+# darkened from the raw blend to clear AA on the pale canvas.
+export craft studio_white_cobalt_theme_tokens() {
+    yield [
+        ["bg", "#F2F5FA", "Studio page and workbench canvas"],
+        ["surface", "#FFFFFF", "Opaque primary work surface"],
+        ["elevated", "#E9EFF7", "Raised command and status surface"],
+        ["fg", "#10131B", "Primary text"],
+        ["secondary", "#35445D", "Supporting labels and controls"],
+        ["muted", "#5D6B80", "Accessible secondary metadata"],
+        ["heading", "#101D33", "Headings and prominent titles"],
+        ["brand", "#0F4AB5", "Primary cobalt action"],
+        ["brand_hover", "#0B3F9B", "Primary action hover and pressed shade"],
+        ["on_brand", "#FFFFFF", "Text on primary action"],
+        ["brand_secondary", "#DCE8F7", "Soft cobalt selection surface"],
+        ["on_brand_secondary", "#173A78", "Text on the soft cobalt surface"],
+        ["border", "#D6E0ED", "Quiet structural divider"],
+        ["border_strong", "#B0C1D8", "Strong panel and control boundary"],
+        ["focus", "#0F4AB5", "Visible keyboard focus ring"],
+        ["selection", "#DCE9FA", "Selected row and source range"],
+        ["selection_fg", "#173A78", "Text on selected rows"],
+        ["disabled", "#5D6B80", "Disabled-state text"],
+        ["editor_bg", "#FFFFFF", "Opaque source editor"],
+        ["editor_gutter", "#F3F6FB", "Line-number gutter"],
+        ["editor_fg", "#10131B", "Source editor text"],
+        ["glass", "#F7FAFE", "Opaque fallback for panel material"],
+        ["glass_top", "#FFFFFF", "Top material highlight"],
+        ["glass_bottom", "#EEF3FA", "Lower material shade"],
+        ["glass_border", "#D6E1F0", "Material edge"],
+        ["glass_glint", "#FFFFFF", "Restrained specular highlight"],
+        ["metal_shadow", "#B8C5D6", "Native control contact shadow"],
+        ["metal_edge", "#B0C1D8", "Native control boundary"],
+        ["metal_highlight", "#FFFFFF", "Native control upper edge"],
+        ["metal_lowlight", "#91A4BE", "Native control lower edge"],
+        ["metal_top", "#FFFFFF", "Native control upper face"],
+        ["metal_bottom", "#EAF0F8", "Native control lower face"],
+        ["signal_top", "#1E62C8", "Accessible primary-button highlight"],
+        ["signal_bottom", "#0F4AB5", "Primary-button cobalt base"],
+        ["signal_ink", "#FFFFFF", "Primary-button label"],
+        ["danger_top", "#E58C8C", "Destructive-control upper face"],
+        ["danger_bottom", "#B42318", "Destructive status base"],
+        ["danger_ink", "#FFFFFF", "Text on destructive control"],
+        ["success", "#167A4A", "Success status"],
+        ["warning", "#865300", "Warning status"],
+        ["error", "#B42318", "Error status"],
+        ["info", "#1755B4", "Informational status"],
+        ["syntax_keyword", "#5B46A5", "Language keyword syntax role"],
+        ["syntax_string", "#087C79", "String syntax role"],
+        ["syntax_number", "#8A4F00", "Numeric syntax role"],
+        ["syntax_comment", "#5D6B80", "Comment syntax role"],
+        ["syntax_function", "#0F4AB5", "Function syntax role"],
+        ["syntax_type", "#7A3E9B", "Type syntax role"],
+        ["syntax_operator", "#35445D", "Operator syntax role"],
+        ["syntax_constant", "#8A4F00", "Constant syntax role"],
+        ["brand_detail", "#3798E5", "Small cobalt-blue brand-mark detail"]
+    ]
+}
+
+export craft studio_white_cobalt_rank_record() {
+    yield [
+        ["source_palette_count", 500],
+        ["selected_candidate_ids", [30, 491, 435, 449, 46, 74, 451, 406, 68, 465]],
+        ["highest_single_palette_id", 30],
+        ["highest_single_palette_score", 5.769],
+        ["blend_method", "equal-weight linear-sRGB by semantic color role"],
+        ["text_contrast_policy", "WCAG AA 4.5:1 for normal text"],
+        ["muted_text_adjustment", "#6B7789 -> #5D6B80"]
+    ]
+}
+
+export craft studio_white_cobalt_source_candidates_valid(candidates) {
+    when kind(candidates) != "list" or size(candidates) != 10 {
+        yield false
+    }
+    vary seen_ids := []
+    each candidate in candidates {
+        when kind(candidate) != "list" or size(candidate) != 7 {
+            yield false
+        }
+        when kind(candidate[0]) != "number" or contains(seen_ids, candidate[0]) {
+            yield false
+        }
+        change seen_ids := push(seen_ids, candidate[0])
+        each color in [candidate[1], candidate[2], candidate[3], candidate[4], candidate[5], candidate[6]] {
+            when kind(color) != "list" or size(color) != 3 {
+                yield false
+            }
+            when kind(color[0]) != "number" or kind(color[1]) != "number" or kind(color[2]) != "number" {
+                yield false
+            }
+            when color[0] < 0 or color[0] > 255 or color[1] < 0 or color[1] > 255 or color[2] < 0 or color[2] > 255 {
+                yield false
+            }
+        }
+    }
+    yield true
+}
+
+export craft studio_white_cobalt_theme_tokens_valid(tokens) {
+    when kind(tokens) != "list" or size(tokens) != 51 {
+        yield false
+    }
+    vary seen_keys := []
+    each token in tokens {
+        when kind(token) != "list" or size(token) != 3 {
+            yield false
+        }
+        when kind(token[0]) != "text" or kind(token[1]) != "text" or kind(token[2]) != "text" {
+            yield false
+        }
+        when size(token[1]) != 7 {
+            yield false
+        }
+        when contains(seen_keys, token[0]) {
+            yield false
+        }
+        change seen_keys := push(seen_keys, token[0])
+    }
+    yield true
+}
+
+export craft studio_white_cobalt_contract_valid() {
+    when REAPER_STUDIO_WHITE_COBALT_VERSION != 1 {
+        yield false
+    }
+    when not studio_white_cobalt_source_candidates_valid(studio_white_cobalt_source_candidates()) {
+        yield false
+    }
+    when not studio_white_cobalt_theme_tokens_valid(studio_white_cobalt_theme_tokens()) {
+        yield false
+    }
+    when size(studio_white_cobalt_blended_roles()) != 6 {
+        yield false
+    }
+    yield true
+}
