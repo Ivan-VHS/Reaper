@@ -5,6 +5,8 @@ on:
     branches: [main, "feat/**", "integration/**"]
     paths:
       - "selfhost/compiler.rpr"
+      - "selfhost/bootstrap_stage0_smoke.rpr"
+      - "selfhost/bootstrap_stage0_smoke_helper.rpr"
       - "selfhost/cfg_dominance.rpr"
       - "selfhost/cfg_dominance_tests.rpr"
       - "src/cfg_dominance.c"
@@ -27,6 +29,7 @@ on:
       - "selfhost/typed_ast_core.rpr"
       - "selfhost/ir_core.rpr"
       - "tests/test_selfhost_execution_kernel_v2.py"
+      - "tests/test_self_hosting.py"
       - "docs/COMPILER_PIPELINE_V1.md"
       - "docs/SELFHOST_EXECUTION_KERNEL_V2.md"
       - "docs/SELFHOST_EXECUTION_KERNEL_V1.md"
@@ -84,6 +87,8 @@ on:
       - "tests/test_cfg_dominance.c"
       - "CMakeLists.txt"
       - "selfhost/compiler.rpr"
+      - "selfhost/bootstrap_stage0_smoke.rpr"
+      - "selfhost/bootstrap_stage0_smoke_helper.rpr"
       - "selfhost/compiler_pipeline.rpr"
       - "selfhost/runtime_core.rpr"
       - "selfhost/vm_core.rpr"
@@ -158,6 +163,10 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      - name: Execute stage-zero functions, loops, lists, imports and output smoke
+        run: |
+          output="$(python -m reaper selfhost/bootstrap_stage0_smoke.rpr)"
+          test "$output" = "BOOTSTRAP_STAGE0_SMOKE_OK"
       - name: Execute Canonical Typed IR and SourceMap checks
         run: python -m reaper selfhost/typed_ir_tests.rpr
       - name: Execute Reaper CFG dominator analysis conformance
