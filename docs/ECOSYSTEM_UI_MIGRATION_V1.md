@@ -56,16 +56,25 @@ The browser path and native path share Reaper as their source language and share
 
 stdlib/ecosystem_ui_tokens.rpr is the normative shared visual token source. It contains a 66-swatch catalogue, dark/light semantic color roles, typography fallback roles, spacing/radius/focus/target-size metrics, motion budgets and reduced-motion policy. It explicitly disables neon palette/glow effects and does not download or embed fonts.
 
-tools/ui_tokens_export.rpr evaluates the token source through the Reaper runtime. tools/render_ui_tokens.py validates the exported values and resolves them into the semantic theme CSS consumed by the generated browser host. The package manifest records the Reaper token source digest and generated CSS digest. A native Pytyliki backend still needs its own token resolver before these same semantic values can drive native controls.
+tools/ui_tokens_export.rpr is an executable Reaper entry point for inspecting/exporting the typed token catalogue. This increment does not yet feed the palette values into the browser CSS bundle or a native Pytyliki backend; the token-to-renderer adapter is a remaining implementation item. Existing browser renderer styles remain part of the Reaper host, not product-specific UI source. A native Pytyliki backend also needs its own resolver before these semantic values drive native controls.
 
-## First product application pilots
+## Product application seeds
 
-The following Reaper sources are committed in this branch and are designed for the existing browser render-plan pipeline:
+A shared builder at stdlib/ivhs_control_center.rpr defines a reusable Reaper control-center surface. Nine product-specific .rpr sources configure it:
 
-- applications/duck/mora/desktop.rpr — Mora desktop presentation shell, navigation, home workspace, search field, application cards, dock and settings route.
-- applications/kaskad/matrix_studio.rpr — Matrix Studio presentation shell, matrix editor starter surface, expression field, result inspector and method-reference route.
+- applications/duck/control_center.rpr
+- applications/kaskad/control_center.rpr
+- applications/pytyliki/control_center.rpr
+- applications/oplague/control_center.rpr
+- applications/ventusample/control_center.rpr
+- applications/potreby/control_center.rpr
+- applications/sam/control_center.rpr
+- applications/kungen/control_center.rpr
+- applications/reaper/control_center.rpr
 
-They are actual Reaper application descriptors and are included in the compilation test. They are not yet wired into DAK/Kaskad release builds. In particular, the Kaskad pilot's matrix is explicitly illustrative: its Evaluate and Export buttons describe named Reaper host actions but do not run the Kaskad solver or export data until a real host adapter is connected. The Duck system actions also need host capability-backed adapters. These sources establish the first migration unit, not full product parity.
+Two additional, more detailed product pilots are present: applications/duck/mora/desktop.rpr and applications/kaskad/matrix_studio.rpr. The existing examples/web_browser_conformance.rpr imports all eleven product sources and both Reaper conformance fixtures, so the current web package test compiles them through the normal Reaper reference-runtime path.
+
+These are real, source-controlled Reaper render-plan descriptors, not yet complete product integrations. Their buttons declare named host actions; they do not claim to execute those actions. Duck, Kaskad, Pytyliki, OPlague, VentuSample, Potreby, SAM and Kungen adapters must call the actual product APIs with the correct authorization and error semantics. The Kaskad starter matrix remains explicitly illustrative and does not run the solver. None of the product release builds has yet been switched to these sources.
 
 ## Repository audit
 
@@ -127,16 +136,18 @@ Not yet implemented by this increment:
 - Reaper compiler typed UI IR/source-map lowering and native AOT/WASM generation for browser apps;
 - in-browser resolution/execution of Reaper event handlers through a versioned typed event ABI;
 - production native Pytyliki RGUI renderer and cross-platform focus/input/accessibility adapter;
-- wiring the two pilot applications into their product release builds;
+- wiring all nine Reaper product application sources into their product release builds;
 - production host adapters for every Duck/Kaskad and remaining product action;
 - demonstrated visual, interactive and accessibility parity on target devices.
 
 ## Verification
 
-Focused reference-runtime and package tests:
+The existing Reaper Web Conformance workflow runs the established package tests, which compile examples/web_browser_conformance.rpr. That example imports the nine control centers, two detailed app pilots, and the native surface/token conformance fixtures. The focused command already used by the workflow is:
 
-    python -m unittest tests.test_ecosystem_ui_contract tests.test_ecosystem_ui_tokens tests.test_ecosystem_ui_applications tests.test_ui_token_renderer -v
-    python -m unittest tests.test_web_frontend tests.test_web_package -v
+    python3 -m unittest tests.test_web_frontend tests.test_web_package -v
+
+Reaper source checks can also be run directly:
+
     python -m reaper --check stdlib/ecosystem_ui_contract.rpr
     python -m reaper --check stdlib/ecosystem_ui_tokens.rpr
 
