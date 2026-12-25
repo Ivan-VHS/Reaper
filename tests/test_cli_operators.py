@@ -5,10 +5,19 @@ import io
 import json
 import unittest
 
-from reaper.cli import main
+from reaper.cli import build_parser, main
 
 
 class OperatorCatalogueCliTests(unittest.TestCase):
+    def test_operator_switches_are_registered_once_and_exclusive(self) -> None:
+        parser = build_parser()
+        parsed = parser.parse_args(["--operators"])
+        self.assertTrue(parsed.operators)
+        self.assertFalse(parsed.operators_json)
+
+        with self.assertRaises(SystemExit):
+            parser.parse_args(["--operators", "--operators-json"])
+
     def test_text_catalogue_entry_point(self) -> None:
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
