@@ -1321,6 +1321,11 @@ def train_diffusion_command(args: argparse.Namespace) -> dict[str, Any]:
 def sample_command(args: argparse.Namespace) -> dict[str, Any]:
     vae, _ = _load_vae(args.vae_checkpoint)
     model, scheduler, _ = _load_diffusion(args.diffusion_checkpoint)
+    expected_shape = FeatureShape(
+        vae.latent_channels, vae.image_shape.latent_height, vae.image_shape.latent_width
+    )
+    if model.image_shape != expected_shape:
+        raise ValueError("diffusion checkpoint latent geometry does not match the selected VAE checkpoint")
     latent = sample_ddpm(model, scheduler, args.count, args.seed)
     images = vae.decode(latent)
     paths = save_tensor_images(images, vae.image_shape, args.output, "reaper-ddpm")
@@ -1389,3 +1394,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (OSError, ValueError, RuntimeError, KeyError) as exc:
         parser.exit(2, f"reaper-vision: {exc}\n")
     return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
