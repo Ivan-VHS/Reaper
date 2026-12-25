@@ -2,7 +2,7 @@
 # Reaper owns view semantics, typed state and event policy.
 # Native drawing, physical input and OS effects remain host responsibilities.
 
-export make EUI_SCHEMA := "ivhs.ui.surface-ir.v1"
+export make EUI_SCHEMA := "ivhs-ui-ir-v1"
 export make EUI_VERSION := 1
 export make EUI_MAX_NODES := 128
 export make EUI_MAX_STATES := 64
