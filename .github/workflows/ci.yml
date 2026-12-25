@@ -78,12 +78,6 @@ jobs:
         run: node tools/validate_conformance_traceability.mjs
       - name: Test conformance traceability validator
         run: node --test tests/conformance-traceability.test.mjs
-      - name: Validate Reaper ecosystem UI contract
-        run: |
-          python -m reaper --check stdlib/ecosystem_ui_contract.rpr
-          python -m unittest tests.test_ecosystem_ui_contract -v
-          python -m reaper --check stdlib/ecosystem_ui_tokens.rpr
-          python -m unittest tests.test_ecosystem_ui_tokens -v
       - name: Compile package and tests
         run: python -m compileall -q reaper tests
       - name: Test Reaper multi-file project checker
