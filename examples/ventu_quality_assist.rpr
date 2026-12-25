@@ -1,0 +1,90 @@
+import "../stdlib/ventu_quality_assist.rpr" as assist
+
+make clean_before := {
+    "schema": "ventusample.audio-quality.v1",
+    "algorithm": "ventu.sample-quality.v1",
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "frames": 48000,
+    "technical_score": 88,
+    "passed": true,
+    "sample_peak_mdbfs": -8000,
+    "true_peak_mdbtp": -7000,
+    "rms_mdbfs": -20000,
+    "dc_offset_ppm": 500,
+    "clipping_ppm": 0,
+    "attack_body_ratio_milli": 520,
+    "stereo_valid": true,
+    "stereo_correlation_milli": 350,
+    "mono_fold_down_ratio_milli": 900,
+    "spectrum_valid": true,
+    "low_band_energy_milli": 100,
+    "upper_mid_energy_milli": 320,
+    "centroid_hz": 5200
+}
+
+assert(assist["audio_quality_report_valid"](clean_before),
+       "a complete measured Ventu report must be accepted")
+make plan := assist["audio_quality_enhancement_plan"](clean_before)
+assert(plan[0] and plan[1] == "CANDIDATE_ONLY",
+       "the assistant must return an advisory candidate, not a hidden render")
+assert(plan[2][0] == 18 and plan[2][1] == 15,
+       "low body and transient deficit should get bounded warmth and punch")
+assert(plan[2][2] == 6 and plan[2][3] == 14,
+       "safe stereo and excessive upper-mid energy should get restrained shaping")
+assert(plan[2][4] == 0 and plan[2][5] == 950,
+       "noise injection stays disabled and the enhancer ceiling remains bounded")
+assert(plan[3][0] == 1000 and plan[3][1] == -1000,
+       "mastering gain and true-peak ceiling should be expressed in milli-dB")
+assert(plan[3][2] == 5 and plan[3][3] == 80 and plan[3][4] == 4,
+       "lookahead, release and oversampling must use bounded known settings")
+assert(plan[4] == 8, "self-improvement must have a hard eight-round ceiling")
+
+make weak_stereo := clean_before
+change weak_stereo.stereo_correlation_milli := -900
+change weak_stereo.mono_fold_down_ratio_milli := 50
+make safe_plan := assist["audio_quality_enhancement_plan"](weak_stereo)
+assert(safe_plan[0] and safe_plan[2][2] == 0,
+       "anti-phase stereo must disable width enhancement")
+
+make clean_after := clean_before
+change clean_after.technical_score := 90
+change clean_after.sample_peak_mdbfs := -5000
+change clean_after.true_peak_mdbtp := -1200
+change clean_after.rms_mdbfs := -18000
+change clean_after.dc_offset_ppm := 450
+change clean_after.upper_mid_energy_milli := 290
+change clean_after.centroid_hz := 4300
+make accepted := assist["audio_quality_candidate_gate"](clean_before, clean_after)
+assert(accepted[0] and accepted[1] == "ACCEPT_FOR_HUMAN_REVIEW",
+       "quality-gated output must still require human review")
+
+make clipped_after := clean_after
+change clipped_after.clipping_ppm := 15
+make rejected_clip := assist["audio_quality_candidate_gate"](clean_before, clipped_after)
+assert(not rejected_clip[0] and rejected_clip[1] == "REJECT_CLIPPING",
+       "clipping must reject a candidate")
+
+make loud_after := clean_after
+change loud_after.true_peak_mdbtp := -500
+make rejected_peak := assist["audio_quality_candidate_gate"](clean_before, loud_after)
+assert(not rejected_peak[0] and rejected_peak[1] == "REJECT_TRUE_PEAK",
+       "true-peak ceiling must be a hard acceptance gate")
+
+assert(assist["audio_quality_round_budget"](8)[0],
+       "the maximum supported self-improvement loop must be accepted")
+assert(not assist["audio_quality_round_budget"](9)[0],
+       "rounds above the hard ceiling must be rejected")
+make feature_match := assist["audio_feature_similarity"]([1, 0, 1], [1, 0, 1])
+assert(feature_match[0] == "OK" and feature_match[1] > 0.999,
+       "deterministic AI primitives should compare measured feature vectors")
+
+make malformed := clean_before
+change malformed.sample_rate_hz := 44100
+assert(not assist["audio_quality_report_valid"](malformed),
+       "unsupported report sample rate must be rejected")
+make missing_fields := {"schema": "ventusample.audio-quality.v1"}
+assert(not assist["audio_quality_report_valid"](missing_fields),
+       "partial audio reports must fail closed")
+
+emit "REAPER_VENTU_QUALITY_ASSIST:PASS"
