@@ -613,3 +613,22 @@ def fit_studio_window(
         return width, height
     except (tk.TclError, TypeError, ValueError):
         return preferred_width, preferred_height
+
+
+def studio_font(
+    root: tk.Misc,
+    role: str = "ui",
+    size: int = 10,
+    weight: str | None = None,
+) -> tuple[str, int] | tuple[str, int, str]:
+    """Resolve a cross-platform Reaper font tuple for a specific native surface."""
+    from tkinter import font as tkfont
+
+    if isinstance(size, bool) or not isinstance(size, int) or size < 1:
+        raise ValueError("font size must be a positive integer")
+    fonts = getattr(root, "_studio_fonts", {})
+    fallback = tkfont.nametofont("TkDefaultFont", root=root).actual("family")
+    family = fonts.get(role, fallback)
+    if weight is None:
+        return family, size
+    return family, size, weight
