@@ -205,6 +205,6 @@ make app := web["application"](
     [home_route[1], settings_route[1]]
 )
 assert(app[0], "Duck Mora application validates")
-make compiled_plan := web["render_plan"](app[1])
+export make compiled_plan := web["render_plan"](app[1])
 assert(compiled_plan[0], "Duck Mora application compiles to a render plan")
 assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "Duck render plan schema is canonical")
