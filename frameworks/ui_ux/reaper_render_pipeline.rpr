@@ -46,7 +46,7 @@ export make REAPER_RENDER_CPU_REFERENCE_FEATURES := [
     "premultiplied-alpha", "vector-primitives", "rounded-geometry",
     "linear-gradients", "blend-modes", "gaussian-blur",
     "pixel-snapping", "damage-regions", "offscreen-surfaces",
-    "surface-composition", "reduced-motion", "accessibility-tree"
+    "surface-composition"
 ]
 
 export craft render_text_valid(value, maximum) {
