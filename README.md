@@ -10,6 +10,10 @@ Compact navigation by function; all source paths remain unchanged.
 - **QA:** [tests/](tests/) · [examples/](examples/) · [conformance/](conformance/) · [Unified Golden Runner](docs/GOLDEN_RUNNER_V1.md)
 - **Docs + UI:** [docs/](docs/) · [assets/](assets/) · [design-system/](design-system/) · [site/](site/) · [mora/](mora/)
 - **Tooling + policy:** [.github/](.github/) · [tools/](tools/) · [scripts/](scripts/) · [cmake/](cmake/) · [.architecture/](.architecture/) · [.vhs/](.vhs/)
+## GitHub language and module federation
+
+The connected Ivan-VHS repository fleet is governed by Reaper `.rpr` contracts. See [Reaper GitHub Fleet Control v1](docs/REAPER_GITHUB_FLEET_CONTROL_V1.md), [machine-readable fleet manifest](ecosystem/github_fleet.v1.json), and [Reaper fleet source](ecosystem/github_fleet.v1.rpr). Native peer implementations remain in their owning languages and repositories.
+
 ## Desktop application
 
 [**GitHub Releases — no binary package currently published**](https://github.com/Ivan-VHS/Reaper/releases)

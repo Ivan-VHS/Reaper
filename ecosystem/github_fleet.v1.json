@@ -1,0 +1,886 @@
+{
+  "schema": "reaper.github-fleet-control.v1",
+  "version": "1.0.0",
+  "snapshot_date": "2026-12-25",
+  "snapshot_scope": "Nine repositories visible through the connected GitHub account at inventory time; default branch main; immutable head SHAs recorded as the baseline.",
+  "control_plane": {
+    "language": "Reaper",
+    "source_extension": ".rpr",
+    "repository": "Ivan-VHS/Reaper",
+    "role": "Canonical policy, typed contract, module registry, improvement specification and orchestration layer.",
+    "runtime_truth": "The Python reference runtime is authoritative for the supported Reaper language slice; the native C17 backend remains partial.",
+    "foreign_source_policy": "Native source remains in its owning repository and language. Reaper contracts do not claim to execute a foreign engine."
+  },
+  "repositories": [
+    {
+      "id": "reaper",
+      "name": "Reaper",
+      "repository": "Ivan-VHS/Reaper",
+      "role": "canonical_control_plane",
+      "head_sha": "d8f4616c38e3dceda03e5371896d97173bda9e79",
+      "default_branch": "main",
+      "native_authority": "Reaper language, reference runtime, compiler, module registry and orchestration"
+    },
+    {
+      "id": "pytyliki",
+      "name": "Pytyliki",
+      "repository": "Ivan-VHS/Pytyliki",
+      "role": "native_compute_and_processor",
+      "head_sha": "67716f74b6be94cf1ba1ea67727cc602e77b9fd9",
+      "default_branch": "main",
+      "native_authority": "C11 processor/ABI and bounded hardware tooling; Python workbench"
+    },
+    {
+      "id": "oplague",
+      "name": "OPlague",
+      "repository": "Ivan-VHS/OPlague",
+      "role": "device_and_driver_inspection",
+      "head_sha": "46a251d8a329eee1c6f991778b1b7bfe82f02ea7",
+      "default_branch": "main",
+      "native_authority": "OPL bounded inspection plans; Python host; Rust 2024 and Slint desktop"
+    },
+    {
+      "id": "ventusample",
+      "name": "VentuSample",
+      "repository": "Ivan-VHS/VentuSample",
+      "role": "audio_product_runtime",
+      "head_sha": "88f834906d297e5b830a51a86a06354b66434487",
+      "default_branch": "main",
+      "native_authority": "C++ audio product runtime and C11 DSP compatibility"
+    },
+    {
+      "id": "dak",
+      "name": "DAK",
+      "repository": "Ivan-VHS/DAK",
+      "role": "operating_system_and_host_platform",
+      "head_sha": "bc7f9206204c2297cc4837d3d556d72e063ce5ca",
+      "default_branch": "main",
+      "native_authority": "Duck OS C11/DABI64; C++17/Qt desktop; Python host services"
+    },
+    {
+      "id": "kaskad",
+      "name": "Kaskad",
+      "repository": "Ivan-VHS/Kaskad",
+      "role": "mathematical_research",
+      "head_sha": "91262ebf2fd4eaea3e0a260253cbe5ae4853655d",
+      "default_branch": "main",
+      "native_authority": "Python exact finite K3 reference and C11 native research tools"
+    },
+    {
+      "id": "sam",
+      "name": "SAM",
+      "repository": "Ivan-VHS/SAM",
+      "role": "polyglot_merge_queue_control",
+      "head_sha": "6e2a9da949c7ad9bb6a3a8b48ef68d751c6126b7ae360665e9917110b9be903a",
+      "default_branch": "main",
+      "native_authority": "Polyglot policy adapters; Bash/GitHub CLI is the explicit network side-effect boundary"
+    },
+    {
+      "id": "kungen",
+      "name": "Kungen",
+      "repository": "Ivan-VHS/Kungen",
+      "role": "curriculum_and_publication",
+      "head_sha": "5af332c4eb4772bd101c7bd3aa3643287956e5c6a43e8e7427b6133c325e5ea9",
+      "default_branch": "main",
+      "native_authority": "Markdown curriculum and Python publication tooling; no DSL/runtime claimed"
+    },
+    {
+      "id": "potreby",
+      "name": "Potreby",
+      "repository": "Ivan-VHS/Potreby",
+      "role": "fighting_game_product",
+      "head_sha": "ba95ff70437e05be2639970550b89cc53a30b841a770283575ece01f85e95ba4",
+      "default_branch": "main",
+      "native_authority": "C++20 tactical fighting game; optional C ABI module; Reaper fighting path is prototype-only"
+    }
+  ],
+  "language_surfaces": [
+    {
+      "name": "Reaper (.rpr)",
+      "class": "canonical_control_language",
+      "repositories": [
+        "reaper"
+      ],
+      "maturity": "reference-runtime; native C17 backend partial",
+      "role": "Canonical policy, typed contracts, module orchestration and improvements.",
+      "limits": [
+        "Native C17 backend is a bounded subset; reference-runtime support does not imply complete native parity."
+      ]
+    },
+    {
+      "name": "KA (.ka)",
+      "class": "language_profile",
+      "repositories": [
+        "reaper"
+      ],
+      "maturity": "shared_semantics_profile",
+      "role": "Alternate Ukrainian/Unicode source profile mapped to Reaper semantics.",
+      "limits": [
+        "Not a separate compiler or runtime."
+      ]
+    },
+    {
+      "name": "Python",
+      "class": "reference_and_host_tooling",
+      "repositories": [
+        "reaper",
+        "pytyliki",
+        "oplague",
+        "dak",
+        "kaskad",
+        "kungen"
+      ],
+      "maturity": "implemented_or_partial_by_repository",
+      "role": "Reference runtime, workbenches, bounded host services, exact finite K3 reference and publication tools.",
+      "limits": [
+        "Host Python is not automatically privileged kernel/device access or a native compiler backend."
+      ]
+    },
+    {
+      "name": "C11/C17",
+      "class": "native_systems_language",
+      "repositories": [
+        "reaper",
+        "pytyliki",
+        "ventusample",
+        "dak",
+        "kaskad",
+        "potreby"
+      ],
+      "maturity": "implemented_or_partial_by_repository",
+      "role": "Native ABI, processor, DSP, OS, research primitives and Reaper compiler/backend subset.",
+      "limits": [
+        "Each repository retains its own ABI and build contract."
+      ]
+    },
+    {
+      "name": "C++",
+      "class": "native_product_language",
+      "repositories": [
+        "ventusample",
+        "dak",
+        "potreby"
+      ],
+      "maturity": "implemented_or_partial_by_repository",
+      "role": "VentuSample product runtime, DAK host desktop and Potreby active game runtime.",
+      "limits": [
+        "Reaper does not replace native product execution."
+      ]
+    },
+    {
+      "name": "Rust",
+      "class": "native_host_and_adapter_language",
+      "repositories": [
+        "oplague",
+        "sam"
+      ],
+      "maturity": "partial_by_repository",
+      "role": "OPlague Rust 2024 core/hardware adapter and Slint host; SAM secondary adapters.",
+      "limits": [
+        "Project-specific unsafe-code and hardware boundaries remain native-owner policy."
+      ]
+    },
+    {
+      "name": "OPL v1",
+      "class": "domain_specific_language",
+      "repositories": [
+        "oplague"
+      ],
+      "maturity": "implemented_bounded_interpreter",
+      "role": "Typed, workspace-confined and bounded device/package inspection-plan language.",
+      "limits": [
+        "No arbitrary host-code execution; does not install or load drivers."
+      ]
+    },
+    {
+      "name": "Kremniy / PTL",
+      "class": "constrained_hardware_contract_language",
+      "repositories": [
+        "pytyliki"
+      ],
+      "maturity": "partial_parser_and_fixtures",
+      "role": "Constrained hardware, memory-layout and ABI contract syntax.",
+      "limits": [
+        "Fixtures do not establish a complete native code-generation pipeline."
+      ]
+    },
+    {
+      "name": "TypeScript",
+      "class": "secondary_policy_adapter",
+      "repositories": [
+        "sam"
+      ],
+      "maturity": "implemented_adapter",
+      "role": "SAM merge-gate decisions and queue-planning primitives.",
+      "limits": [
+        "Does not own GitHub network-side effects."
+      ]
+    },
+    {
+      "name": "Go",
+      "class": "secondary_orchestration_adapter",
+      "repositories": [
+        "sam"
+      ],
+      "maturity": "implemented_adapter",
+      "role": "SAM queue orchestration, batch planning and memory ledger.",
+      "limits": [
+        "External actions remain allow-listed and policy-gated."
+      ]
+    },
+    {
+      "name": "Bash",
+      "class": "host_effect_adapter",
+      "repositories": [
+        "sam"
+      ],
+      "maturity": "implemented_adapter",
+      "role": "SAM GitHub CLI fleet adapter and auto-merge request path.",
+      "limits": [
+        "Requests auto-merge; does not force-push, bypass rules or merge immediately."
+      ]
+    },
+    {
+      "name": "PHP",
+      "class": "secondary_webhook_adapter",
+      "repositories": [
+        "sam"
+      ],
+      "maturity": "implemented_adapter",
+      "role": "SAM webhook eligibility arbiter.",
+      "limits": [
+        "Not canonical policy owner."
+      ]
+    },
+    {
+      "name": "Lua",
+      "class": "secondary_runtime_primitive",
+      "repositories": [
+        "sam"
+      ],
+      "maturity": "implemented_adapter",
+      "role": "SAM bounded token-bucket rate limiter.",
+      "limits": [
+        "Does not replace central merge policy."
+      ]
+    },
+    {
+      "name": "Erlang",
+      "class": "isolated_worker_language",
+      "repositories": [
+        "sam"
+      ],
+      "maturity": "implemented_adapter",
+      "role": "SAM isolated merge-slot worker.",
+      "limits": [
+        "Worker isolation does not bypass repository rules."
+      ]
+    },
+    {
+      "name": "SQL",
+      "class": "persistence_schema_language",
+      "repositories": [
+        "sam"
+      ],
+      "maturity": "implemented_schema",
+      "role": "SAM repository target and idempotent merge-attempt schema.",
+      "limits": [
+        "Schema validation is distinct from live GitHub verification."
+      ]
+    },
+    {
+      "name": "C#",
+      "class": "secondary_and_archival_adapter",
+      "repositories": [
+        "sam",
+        "potreby"
+      ],
+      "maturity": "partial_and_archival",
+      "role": "SAM secondary policy adapter; Potreby has archived C# presentation material only.",
+      "limits": [
+        "Potreby active game is not implemented in C#."
+      ]
+    },
+    {
+      "name": "Kotlin",
+      "class": "secondary_policy_adapter",
+      "repositories": [
+        "sam"
+      ],
+      "maturity": "partial_adapter",
+      "role": "SAM pull-request lifecycle state-machine adapter.",
+      "limits": [
+        "Separate adapter; Reaper remains canonical policy source."
+      ]
+    },
+    {
+      "name": "Swift",
+      "class": "secondary_policy_adapter",
+      "repositories": [
+        "sam"
+      ],
+      "maturity": "partial_adapter",
+      "role": "SAM ruleset/queue policy evaluator.",
+      "limits": [
+        "Separate adapter; Reaper remains canonical policy source."
+      ]
+    },
+    {
+      "name": "Haskell",
+      "class": "secondary_policy_adapter",
+      "repositories": [
+        "sam"
+      ],
+      "maturity": "partial_adapter",
+      "role": "SAM pure queue-gate predicate.",
+      "limits": [
+        "Separate adapter; Reaper remains canonical policy source."
+      ]
+    },
+    {
+      "name": "Zig",
+      "class": "secondary_scheduler_adapter",
+      "repositories": [
+        "sam"
+      ],
+      "maturity": "partial_adapter",
+      "role": "SAM fixed-capacity speculative slot scheduler.",
+      "limits": [
+        "Separate adapter; Reaper remains canonical policy source."
+      ]
+    },
+    {
+      "name": "Malbolge",
+      "class": "archival_language_artifact",
+      "repositories": [
+        "sam"
+      ],
+      "maturity": "archival_only",
+      "role": "SAM educational/sentinel artifact.",
+      "limits": [
+        "Not executed by production merge workers or normal CI."
+      ]
+    },
+    {
+      "name": "Markdown",
+      "class": "authoring_language",
+      "repositories": [
+        "kungen",
+        "reaper",
+        "pytyliki",
+        "oplague",
+        "ventusample",
+        "dak",
+        "kaskad",
+        "sam",
+        "potreby"
+      ],
+      "maturity": "documentation",
+      "role": "Curriculum, specifications, engineering docs, product canon and repository guidance.",
+      "limits": [
+        "Not an executable runtime language."
+      ]
+    },
+    {
+      "name": "Slint",
+      "class": "declarative_ui_language",
+      "repositories": [
+        "oplague"
+      ],
+      "maturity": "partial_ui_surface",
+      "role": "Declarative UI surface for OPlague Rust desktop host.",
+      "limits": [
+        "UI definition does not imply full host/runtime parity."
+      ]
+    },
+    {
+      "name": "HTML / CSS / JavaScript",
+      "class": "compatibility_presentation_surfaces",
+      "repositories": [
+        "pytyliki",
+        "oplague",
+        "potreby"
+      ],
+      "maturity": "transitional_or_optional",
+      "role": "Optional browser and transitional frontend surfaces.",
+      "limits": [
+        "Not canonical Reaper execution or native OS authority."
+      ]
+    },
+    {
+      "name": "JSON / YAML / TOML",
+      "class": "metadata_and_build_formats",
+      "repositories": [
+        "reaper",
+        "pytyliki",
+        "oplague",
+        "ventusample",
+        "dak",
+        "kaskad",
+        "sam",
+        "kungen",
+        "potreby"
+      ],
+      "maturity": "configuration_and_contract_data",
+      "role": "Schemas, registries, manifests, package metadata and CI configuration.",
+      "limits": [
+        "Data/configuration formats are not additional programming-language runtimes."
+      ]
+    }
+  ],
+  "framework_registry": {
+    "public_source_of_truth": "frameworks/jora_final_six.rpr",
+    "public_framework_count": 6,
+    "public_families": [
+      {
+        "id": "jora.framework.kapsul.v1",
+        "name": "Kapsul",
+        "source": "frameworks/jora_final_six.rpr",
+        "status": "public_selectable"
+      },
+      {
+        "id": "jora.framework.estromo.v1",
+        "name": "ESTROMO",
+        "source": "frameworks/jora_final_six.rpr",
+        "status": "public_selectable"
+      },
+      {
+        "id": "jora.framework.pzero.v1",
+        "name": "PZERO",
+        "source": "frameworks/jora_final_six.rpr",
+        "status": "public_selectable"
+      },
+      {
+        "id": "jora.framework.odin-odin.v1",
+        "name": "Odin-Odin",
+        "source": "frameworks/jora_final_six.rpr",
+        "status": "public_selectable"
+      },
+      {
+        "id": "jora.framework.hwgx.v1",
+        "name": "HWGX",
+        "source": "frameworks/jora_final_six.rpr",
+        "status": "public_selectable"
+      },
+      {
+        "id": "jora.framework.zozo.v1",
+        "name": "Zozo",
+        "source": "frameworks/jora_final_six.rpr",
+        "status": "public_selectable"
+      }
+    ],
+    "internal_source_sets": {
+      "source_readme_family": {
+        "count": 11,
+        "export_facade": "frameworks/family.rpr",
+        "members": [
+          "Lokaliza",
+          "Sealise",
+          "Blebby",
+          "Centen",
+          "Kaso",
+          "Shinnn",
+          "Porteo",
+          "Portable Bortable",
+          "SWO",
+          "ScoHOPE",
+          "Silko"
+        ],
+        "role": "Internal Reaper framework modules; not additional public Jora selectors."
+      },
+      "next10": {
+        "count": 10,
+        "export_facade": "frameworks/family_next10.rpr",
+        "manifest": "frameworks/next10/manifest.v1.json",
+        "members": [
+          "Flow123",
+          "RepRep",
+          "Beppo Grillo",
+          "Silican",
+          "So Sweetie",
+          "Pacific Planet",
+          "JUI-fennemen",
+          "HlopCHINSO",
+          "BARRE",
+          "Treath"
+        ],
+        "role": "Internal Reaper modules; not an additional runtime or public selectors."
+      },
+      "portfolio_dom": {
+        "count": 8,
+        "members": [
+          {
+            "name": "Uu",
+            "source": "dom/Uu/core.rpr"
+          },
+          {
+            "name": "Nonconcrete",
+            "source": "dom/Nonconcrete/contracts.rpr"
+          },
+          {
+            "name": "poooVERTY",
+            "source": "dom/poooVERTY/budgets.rpr"
+          },
+          {
+            "name": "JLOM",
+            "source": "dom/JLOM/lifecycle.rpr"
+          },
+          {
+            "name": "System Carriere",
+            "source": "dom/System-Carriere/envelope.rpr"
+          },
+          {
+            "name": "JennyFlash",
+            "source": "dom/JennyFlash/signals.rpr"
+          },
+          {
+            "name": "Jenny Flashing Boy",
+            "source": "dom/Jenny-Flashing-Boy/reload.rpr"
+          },
+          {
+            "name": "Establish",
+            "source": "dom/Establish/manifest.rpr"
+          }
+        ],
+        "role": "Foundational runtime module inventory."
+      },
+      "portfolio_standalone": {
+        "count": 18,
+        "members": [
+          {
+            "name": "GalHero",
+            "source": "frameworks/galhero.rpr"
+          },
+          {
+            "name": "Call-and-Back",
+            "source": "frameworks/call_and_back.rpr"
+          },
+          {
+            "name": "Stacked Options",
+            "source": "frameworks/stacked_options.rpr"
+          },
+          {
+            "name": "PerenosiMOST",
+            "source": "frameworks/perenosimost.rpr"
+          },
+          {
+            "name": "MOST",
+            "source": "frameworks/most.rpr"
+          },
+          {
+            "name": "Blau",
+            "source": "frameworks/blau.rpr"
+          },
+          {
+            "name": "Shashio",
+            "source": "frameworks/shashio.rpr"
+          },
+          {
+            "name": "Showel Fleppery CODE",
+            "source": "frameworks/showel_fleppery_code.rpr"
+          },
+          {
+            "name": "Vorke",
+            "source": "frameworks/vorke.rpr"
+          },
+          {
+            "name": "Jellymeat",
+            "source": "frameworks/jellymeat.rpr"
+          },
+          {
+            "name": "LejjyFish",
+            "source": "frameworks/lejjyfish.rpr"
+          },
+          {
+            "name": "Lejjy",
+            "source": "frameworks/lejjy.rpr"
+          },
+          {
+            "name": "Oplos",
+            "source": "frameworks/oplos.rpr"
+          },
+          {
+            "name": "Holmosaptimu",
+            "source": "frameworks/holmosaptimu.rpr"
+          },
+          {
+            "name": "Sentan",
+            "source": "frameworks/sentan.rpr"
+          },
+          {
+            "name": "Cellene",
+            "source": "frameworks/cellene.rpr"
+          },
+          {
+            "name": "Kolir",
+            "source": "frameworks/kolir.rpr"
+          },
+          {
+            "name": "SOMO",
+            "source": "frameworks/somo.rpr"
+          }
+        ],
+        "role": "Retained standalone Reaper implementation modules."
+      },
+      "portfolio_federation_metadata": {
+        "count": 20,
+        "members": [
+          "VHS Forge",
+          "Joint Baby",
+          "Correpse",
+          "Allocate Purpose",
+          "Collillioi",
+          "Aspdoi",
+          "ASJIOP",
+          "ALLLLL",
+          "Zabor",
+          "Vjinz",
+          "SupremeBoy",
+          "CheeNow",
+          "HumbleBumble",
+          "Hub2",
+          "Kloz",
+          "CO",
+          "CrippleBO",
+          "RippleCripple",
+          "Secator",
+          "PollATIA"
+        ],
+        "status": "metadata_only",
+        "role": "Federation namespace records; not independently executable frameworks."
+      },
+      "language_subsystems": {
+        "count": 14,
+        "members": [
+          "Lexer and source mapping",
+          "Parser and canonical AST",
+          "Semantic analysis, types and effects",
+          "Canonical IR and verification",
+          "Optimizer and analysis passes",
+          "Bytecode VM and runtime",
+          "Memory, ownership and concurrency",
+          "Standard library and core data model",
+          "Modules, packages and builds",
+          "Native compiler and architecture backends",
+          "ABI, FFI and system interfaces",
+          "Hardware and embedded runtime",
+          "Developer tooling and Studio",
+          "Self-hosting and bootstrap"
+        ],
+        "role": "Language/compiler/runtime implementation workstreams, not framework selectors."
+      },
+      "integration_surfaces": {
+        "count": 19,
+        "members": [
+          "Framework Federation registry",
+          "Framework Federation handlers",
+          "Native Framework Core",
+          "RForge",
+          "Rivet",
+          "PLAGUE",
+          "Aesthetica",
+          "Kora",
+          "Internal products",
+          "Native Capability Suite",
+          "System Runtime ABI",
+          "DABI64 Desktop Host",
+          "Jora application factory",
+          "Self-hosting",
+          "MOST and QCS language profiles",
+          "Transactional Runtime",
+          "Toolchain Atlas",
+          "NEXUS and OCTA project federation",
+          "Engineering Evolution Framework"
+        ],
+        "role": "Internal integration surfaces/adapters, not independent framework products."
+      },
+      "peer_framework_contract": {
+        "count": 8,
+        "repositories": [
+          "pytyliki",
+          "oplague",
+          "ventusample",
+          "dak",
+          "kaskad",
+          "sam",
+          "kungen",
+          "potreby"
+        ],
+        "path": "frameworks/native_ui_scene_v1.rpr",
+        "status": "repository-local Reaper source contracts"
+      },
+      "pytyliki_additional_framework_area": {
+        "repository": "pytyliki",
+        "path": "frameworks/scale3",
+        "status": "repository-local framework area; inspect its own manifest before selection"
+      }
+    },
+    "counting_rule": "The README sets and portfolio groups are parallel or overlapping inventories. Do not sum their counts. Only the six Jora IDs above are public top-level framework selectors."
+  },
+  "module_domains": [
+    {
+      "id": "language-core",
+      "owners": [
+        "reaper"
+      ],
+      "scope": [
+        "lexer",
+        "parser",
+        "semantic-analysis",
+        "typed-ir",
+        "optimizer",
+        "runtime",
+        "memory-and-concurrency",
+        "stdlib",
+        "modules-and-builds",
+        "native-backends",
+        "abi-and-ffi",
+        "hardware",
+        "studio-tooling",
+        "self-hosting"
+      ]
+    },
+    {
+      "id": "native-compute",
+      "owners": [
+        "pytyliki"
+      ],
+      "scope": [
+        "processor-profile",
+        "abi-layout",
+        "bounded-memory",
+        "hardware-contracts",
+        "measurements"
+      ]
+    },
+    {
+      "id": "inspection-security",
+      "owners": [
+        "oplague"
+      ],
+      "scope": [
+        "bounded-OPL",
+        "device-inventory",
+        "driver-package-inspection",
+        "evidence",
+        "Rust-hardware-adapters"
+      ]
+    },
+    {
+      "id": "audio-production",
+      "owners": [
+        "ventusample"
+      ],
+      "scope": [
+        "sample-generation",
+        "audio-script-runtime",
+        "DSP",
+        "musical-timebase",
+        "stems"
+      ],
+      "restriction": "Audio implementation modules stay exclusively in VentuSample."
+    },
+    {
+      "id": "os-platform",
+      "owners": [
+        "dak"
+      ],
+      "scope": [
+        "Duck-kernel-and-boot-contracts",
+        "DABI64",
+        "services",
+        "MORA-host-desktop",
+        "compatibility-boundaries"
+      ]
+    },
+    {
+      "id": "exact-research",
+      "owners": [
+        "kaskad"
+      ],
+      "scope": [
+        "K3-exact-finite-arithmetic",
+        "claim-ledger",
+        "experiment-records",
+        "native-search"
+      ]
+    },
+    {
+      "id": "repository-automation",
+      "owners": [
+        "sam"
+      ],
+      "scope": [
+        "merge-policy",
+        "queue-orchestration",
+        "GitHub-adapter",
+        "webhook",
+        "rate-limit",
+        "isolated-workers",
+        "persistent-queue-schema"
+      ]
+    },
+    {
+      "id": "curriculum-publication",
+      "owners": [
+        "kungen"
+      ],
+      "scope": [
+        "curriculum",
+        "practice-records",
+        "safeguarding",
+        "offline-publication"
+      ]
+    },
+    {
+      "id": "fighting-game",
+      "owners": [
+        "potreby"
+      ],
+      "scope": [
+        "tactical-fighting-game",
+        "fighter-catalogue",
+        "deterministic-match-records",
+        "native-C-ABI"
+      ],
+      "restriction": "Active game runtime remains C++20; Reaper integration is contract/prototype until execution parity is independently verified."
+    }
+  ],
+  "improvement_policy": {
+    "default_source": "Reaper .rpr",
+    "canonical_repository": "Ivan-VHS/Reaper",
+    "required_outputs": [
+      "Reaper source module",
+      "versioned JSON contract/schema when shared state requires it",
+      "positive/negative/boundary tests",
+      "documentation",
+      "CI validation"
+    ],
+    "ownership": "Reaper owns policy and cross-project orchestration; native implementation stays in its owning repository.",
+    "status_labels": [
+      "implemented",
+      "partial",
+      "contract-only",
+      "prototype",
+      "planned",
+      "archival",
+      "unverified"
+    ],
+    "promotion_gate": [
+      "source and licence provenance",
+      "versioned typed contract and stable errors",
+      "explicit effects and host capability admission",
+      "bounded resources and cancellation",
+      "positive/negative/boundary tests",
+      "target ABI and numerical conformance",
+      "reproducible build and independent review"
+    ],
+    "default_security": "Fail closed on missing, stale, ambiguous or incompatible peer evidence.",
+    "prohibited_shortcuts": [
+      "mechanically rename foreign code into .rpr",
+      "claim foreign execution because a Reaper wrapper parses",
+      "grant ambient filesystem/network/process/device/kernel/audio privilege",
+      "merge language runtimes or ABIs without conformance evidence"
+    ]
+  }
+}

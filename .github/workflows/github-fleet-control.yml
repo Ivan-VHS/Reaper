@@ -1,0 +1,55 @@
+name: Reaper GitHub Fleet Control
+
+on:
+  push:
+    branches: [main, "feat/**", "integration/**"]
+    paths:
+      - "ecosystem/github_fleet.v1.json"
+      - "ecosystem/github_fleet.v1.rpr"
+      - "ecosystem/potreby.rpr"
+      - "schemas/github-fleet-control.v1.schema.json"
+      - "tests/ecosystem/test_github_fleet.py"
+      - "docs/REAPER_GITHUB_FLEET_CONTROL_V1.md"
+      - ".github/workflows/github-fleet-control.yml"
+  pull_request:
+    paths:
+      - "ecosystem/github_fleet.v1.json"
+      - "ecosystem/github_fleet.v1.rpr"
+      - "ecosystem/potreby.rpr"
+      - "schemas/github-fleet-control.v1.schema.json"
+      - "tests/ecosystem/test_github_fleet.py"
+      - "docs/REAPER_GITHUB_FLEET_CONTROL_V1.md"
+      - ".github/workflows/github-fleet-control.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  fleet-contract:
+    name: Validate Reaper fleet contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate JSON and schema syntax
+        run: |
+          python -m json.tool ecosystem/github_fleet.v1.json > /dev/null
+          python -m json.tool schemas/github-fleet-control.v1.schema.json > /dev/null
+      - name: Install Reaper reference runtime
+        run: python -m pip install -e .
+      - name: Check Reaper fleet and Potreby adapters
+        run: |
+          python -m reaper --check ecosystem/github_fleet.v1.rpr
+          python -m reaper --check ecosystem/potreby.rpr
+      - name: Execute fleet source marker
+        run: |
+          set -euo pipefail
+          python -m reaper ecosystem/github_fleet.v1.rpr | tee fleet-output.txt
+          grep -qx "REAPER_GITHUB_FLEET_CONTROL_V1:PASS" fleet-output.txt
+      - name: Run fleet manifest conformance tests
+        run: python -m unittest tests.ecosystem.test_github_fleet -v
