@@ -1,0 +1,190 @@
+{
+  "schema": "reaper.studio.visual.v1",
+  "release": "2027.1",
+  "product": "Reaper Studio",
+  "presentation": {
+    "default": "white-cobalt",
+    "alternate": "Mora dark"
+  },
+  "palettes": {
+    "light": {
+      "page": "#F2F5FA",
+      "surface": "#FFFFFF",
+      "surfaceRaised": "#F7F9FD",
+      "surfaceActive": "#E6EFFF",
+      "text": "#17243A",
+      "textSecondary": "#35445D",
+      "textMuted": "#64748B",
+      "border": "#D9E2EF",
+      "borderStrong": "#B9C8DC",
+      "accent": "#175FE8",
+      "accentHover": "#0F4FCC",
+      "onAccent": "#FFFFFF",
+      "focus": "#175FE8",
+      "success": "#167A4A",
+      "warning": "#865300",
+      "danger": "#B42318",
+      "info": "#1755B4"
+    },
+    "dark": {
+      "page": "#050505",
+      "surface": "#111111",
+      "surfaceRaised": "#1D1D1D",
+      "surfaceActive": "#2E2E2E",
+      "text": "#F7F7F3",
+      "textSecondary": "#D0D0CB",
+      "textMuted": "#A5A5A0",
+      "border": "#4A4A4A",
+      "accent": "#FFD700",
+      "accentHover": "#FFE36E",
+      "onAccent": "#070707",
+      "focus": "#FFF26B",
+      "success": "#6EDAA3",
+      "warning": "#FFD700",
+      "danger": "#FF7777",
+      "info": "#79B8FF"
+    }
+  },
+  "geometry": {
+    "baseUnit": 4,
+    "spacing": [
+      4,
+      8,
+      12,
+      16,
+      24,
+      32,
+      48,
+      64
+    ],
+    "cornerRadius": {
+      "control": 4,
+      "panel": 8,
+      "window": 12
+    },
+    "desktopActionHeight": 44,
+    "touchTargetMin": 44,
+    "preferredAspectRatio": "16:9",
+    "aspectRatioEnforced": false,
+    "logicalPixels": true,
+    "windowsDpi": "per-monitor-v2",
+    "maxWindow": {
+      "width": 2560,
+      "height": 1440
+    },
+    "defaultWindow": {
+      "width": 1600,
+      "height": 900
+    },
+    "coverage": {
+      "width": 0.94,
+      "height": 0.9
+    }
+  },
+  "breakpoints": [
+    {
+      "min": 0,
+      "max": 479,
+      "layout": "mobile-single-column",
+      "columns": 4
+    },
+    {
+      "min": 480,
+      "max": 767,
+      "layout": "large-mobile",
+      "columns": 4
+    },
+    {
+      "min": 768,
+      "max": 1023,
+      "layout": "tablet",
+      "columns": 8
+    },
+    {
+      "min": 1024,
+      "max": 1479,
+      "layout": "desktop-compact",
+      "columns": 12
+    },
+    {
+      "min": 1480,
+      "max": 2559,
+      "layout": "desktop-wide",
+      "columns": 12
+    },
+    {
+      "min": 2560,
+      "max": null,
+      "layout": "uhd-workspace",
+      "columns": 12
+    }
+  ],
+  "highDensity": {
+    "canonical8K": {
+      "width": 7680,
+      "height": 4320,
+      "aspectRatio": "16:9"
+    },
+    "canonical4K": {
+      "width": 3840,
+      "height": 2160,
+      "aspectRatio": "16:9"
+    },
+    "scaleFactors": [
+      1,
+      1.25,
+      1.5,
+      2,
+      3
+    ],
+    "runtimeCoordinates": "logical-pixels",
+    "vectorFirst": true,
+    "neverUpscaleLowResolutionArtwork": true
+  },
+  "typography": {
+    "ui": [
+      "Inter",
+      "Segoe UI",
+      "Helvetica Neue",
+      "system-ui"
+    ],
+    "technical": [
+      "IBM Plex Sans",
+      "Segoe UI"
+    ],
+    "mono": [
+      "JetBrains Mono",
+      "Cascadia Code",
+      "Menlo",
+      "DejaVu Sans Mono",
+      "Consolas",
+      "monospace"
+    ],
+    "remoteFontsRequired": false,
+    "bundledFontsRequired": false
+  },
+  "accessibility": {
+    "standard": "WCAG 2.2 AA",
+    "normalTextContrast": 4.5,
+    "largeTextContrast": 3,
+    "essentialControlBoundaryContrast": 3,
+    "visibleKeyboardFocus": true,
+    "statusNotColorOnly": true,
+    "reducedMotion": true,
+    "scalePercent": [
+      100,
+      125,
+      150,
+      200
+    ]
+  },
+  "principles": [
+    "One task-first work surface with optional supporting inspector.",
+    "Data, source code, logs and graph previews use opaque surfaces.",
+    "The 16:9 ratio is preferred, not forced when it clips content.",
+    "Reflow side panes before shrinking text or hit targets.",
+    "Use operating-system DPI; do not apply an additional fixed pixel multiplier.",
+    "Preserve domain colours for diagnostics, syntax, plots and user-authored previews.",
+    "No permanent glow, decorative glass over data, heavy bevels or fake telemetry."
+  ]
+}
