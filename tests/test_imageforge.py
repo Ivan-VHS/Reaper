@@ -174,6 +174,14 @@ class _BlockingEngine:
         return Result()
 
 
+class _FastEngine:
+    def generate(self, _request):
+        class Result:
+            def to_dict(self):
+                return {"image_path": "test.png"}
+        return Result()
+
+
 class ImageForgeServiceTests(unittest.TestCase):
     @staticmethod
     def _payload():
@@ -201,6 +209,36 @@ class ImageForgeServiceTests(unittest.TestCase):
         service.close(wait=True)
         with self.assertRaisesRegex(ImageForgeError, "shutting down"):
             service.submit(self._payload())
+
+    def test_history_prunes_oldest_completed_jobs(self):
+        import time
+
+        service = ImageForgeService(_FastEngine(), max_pending_jobs=1, max_history=2)
+        try:
+            first = service.submit(self._payload())
+            deadline = time.monotonic() + 2
+            while time.monotonic() < deadline:
+                record = service.get_job(first["id"])
+                if record and record["status"] == "completed":
+                    break
+                time.sleep(0.01)
+            self.assertEqual(service.get_job(first["id"])["status"], "completed")
+
+            second = service.submit(self._payload())
+            deadline = time.monotonic() + 2
+            while time.monotonic() < deadline:
+                record = service.get_job(second["id"])
+                if record and record["status"] == "completed":
+                    break
+                time.sleep(0.01)
+            self.assertEqual(service.get_job(second["id"])["status"], "completed")
+
+            third = service.submit(self._payload())
+            self.assertIsNone(service.get_job(first["id"]))
+            self.assertIsNotNone(service.get_job(second["id"]))
+            self.assertIsNotNone(service.get_job(third["id"]))
+        finally:
+            service.close(wait=True)
 
 
 if __name__ == "__main__":
