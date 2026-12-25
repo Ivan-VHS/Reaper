@@ -6,6 +6,8 @@ on:
     paths:
       - "web-surfaces/**"
       - "frameworks/native_ui_scene_v1.rpr"
+      - "frameworks/repository_frontend_fleet_v1.rpr"
+      - "applications/web_surface_migration/fleet_checks.rpr"
       - ".github/workflows/reaper-web-surfaces.yml"
   pull_request:
     paths:
