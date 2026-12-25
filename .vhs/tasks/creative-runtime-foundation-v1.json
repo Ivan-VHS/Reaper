@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "creative-runtime-foundation-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "domain-integration-engineering",
+  "primary_language": "reaper",
+  "selected_languages": ["reaper", "c"],
+  "rationale": "Reaper owns creative application semantics, versioned cross-domain contracts and orchestration; C17 supplies bounded SVG rendering and capability-checked native bridge primitives. DAK and VentuSample remain owners of their native game/audio mechanisms."
+}
