@@ -281,6 +281,35 @@ static int style_key_uses_token(uint16_t key, uint16_t token) {
             return token_in_range(token, REAPER_WEB_TOKEN_DISPLAY_BLOCK, REAPER_WEB_TOKEN_DISPLAY_NONE);
         case REAPER_WEB_STYLE_POSITION:
             return token_in_range(token, REAPER_WEB_TOKEN_POSITION_STATIC, REAPER_WEB_TOKEN_POSITION_STICKY);
+        case REAPER_WEB_STYLE_OVERFLOW_X:
+        case REAPER_WEB_STYLE_OVERFLOW_Y:
+            return token_in_range(token, REAPER_WEB_TOKEN_OVERFLOW_VISIBLE, REAPER_WEB_TOKEN_OVERFLOW_SCROLL);
+        case REAPER_WEB_STYLE_TEXT_ALIGN:
+            return token_in_range(token, REAPER_WEB_TOKEN_TEXT_ALIGN_START, REAPER_WEB_TOKEN_TEXT_ALIGN_JUSTIFY);
+        case REAPER_WEB_STYLE_FONT_STYLE:
+            return token_in_range(token, REAPER_WEB_TOKEN_FONT_STYLE_NORMAL, REAPER_WEB_TOKEN_FONT_STYLE_ITALIC);
+        case REAPER_WEB_STYLE_TEXT_DECORATION:
+            return token_in_range(token, REAPER_WEB_TOKEN_TEXT_DECORATION_NONE, REAPER_WEB_TOKEN_TEXT_DECORATION_OVERLINE);
+        case REAPER_WEB_STYLE_WHITE_SPACE:
+            return token_in_range(token, REAPER_WEB_TOKEN_WHITE_SPACE_NORMAL, REAPER_WEB_TOKEN_WHITE_SPACE_PRE_LINE);
+        case REAPER_WEB_STYLE_FLEX_WRAP:
+            return token_in_range(token, REAPER_WEB_TOKEN_FLEX_WRAP_NOWRAP, REAPER_WEB_TOKEN_FLEX_WRAP_WRAP_REVERSE);
+        case REAPER_WEB_STYLE_OBJECT_FIT:
+            return token_in_range(token, REAPER_WEB_TOKEN_OBJECT_FIT_CONTAIN, REAPER_WEB_TOKEN_OBJECT_FIT_SCALE_DOWN);
+        case REAPER_WEB_STYLE_BORDER_STYLE:
+            return token_in_range(token, REAPER_WEB_TOKEN_BORDER_STYLE_NONE, REAPER_WEB_TOKEN_BORDER_STYLE_DOUBLE);
+        case REAPER_WEB_STYLE_CURSOR:
+            return token_in_range(token, REAPER_WEB_TOKEN_CURSOR_DEFAULT, REAPER_WEB_TOKEN_CURSOR_NOT_ALLOWED);
+        case REAPER_WEB_STYLE_VISIBILITY:
+            return token_in_range(token, REAPER_WEB_TOKEN_VISIBILITY_VISIBLE, REAPER_WEB_TOKEN_VISIBILITY_HIDDEN);
+        case REAPER_WEB_STYLE_USER_SELECT:
+            return token_in_range(token, REAPER_WEB_TOKEN_USER_SELECT_AUTO, REAPER_WEB_TOKEN_USER_SELECT_TEXT);
+        case REAPER_WEB_STYLE_POINTER_EVENTS:
+            return token_in_range(token, REAPER_WEB_TOKEN_POINTER_EVENTS_AUTO, REAPER_WEB_TOKEN_POINTER_EVENTS_NONE);
+        case REAPER_WEB_STYLE_TEXT_TRANSFORM:
+            return token_in_range(token, REAPER_WEB_TOKEN_TEXT_TRANSFORM_NONE, REAPER_WEB_TOKEN_TEXT_TRANSFORM_CAPITALIZE);
+        case REAPER_WEB_STYLE_FONT_FAMILY:
+            return token_in_range(token, REAPER_WEB_TOKEN_FONT_FAMILY_UI_SANS, REAPER_WEB_TOKEN_FONT_FAMILY_UI_MONO);
         default:
             return 0;
     }
@@ -293,13 +322,18 @@ static int numeric_style(uint16_t key) {
            key == REAPER_WEB_STYLE_FONT_SCALE || key == REAPER_WEB_STYLE_FONT_WEIGHT ||
            key == REAPER_WEB_STYLE_CORNER || key == REAPER_WEB_STYLE_OPACITY ||
            key == REAPER_WEB_STYLE_GRID_COLUMNS || key == REAPER_WEB_STYLE_GRID_ROWS ||
-           key == REAPER_WEB_STYLE_Z_INDEX;
+           key == REAPER_WEB_STYLE_Z_INDEX || key == REAPER_WEB_STYLE_MARGIN ||
+           key == REAPER_WEB_STYLE_BORDER_WIDTH || key == REAPER_WEB_STYLE_LINE_HEIGHT ||
+           key == REAPER_WEB_STYLE_LETTER_SPACING || key == REAPER_WEB_STYLE_FLEX_GROW ||
+           key == REAPER_WEB_STYLE_FLEX_SHRINK || key == REAPER_WEB_STYLE_GRID_COLUMN_GAP ||
+           key == REAPER_WEB_STYLE_GRID_ROW_GAP || key == REAPER_WEB_STYLE_ASPECT_RATIO ||
+           key == REAPER_WEB_STYLE_ORDER || key == REAPER_WEB_STYLE_OUTLINE_WIDTH;
 }
 
 static ReaperWebPlanStatus validate_style(const ReaperWebStyle *style) {
     double value;
     if (style == NULL || style->key < REAPER_WEB_STYLE_LAYOUT ||
-        style->key > REAPER_WEB_STYLE_Z_INDEX) return REAPER_WEB_PLAN_INVALID_STYLE;
+        style->key > REAPER_WEB_STYLE_FONT_FAMILY) return REAPER_WEB_PLAN_INVALID_STYLE;
     if (style->value_kind == REAPER_WEB_STYLE_TOKEN) {
         return style_key_uses_token(style->key, style->value.token)
             ? REAPER_WEB_PLAN_OK : REAPER_WEB_PLAN_INVALID_STYLE;
@@ -308,7 +342,27 @@ static ReaperWebPlanStatus validate_style(const ReaperWebStyle *style) {
         return REAPER_WEB_PLAN_INVALID_STYLE;
     }
     value = style->value.number;
-    if (!isfinite(value) || value < 0.0 || value > REAPER_WEB_MAX_NUMERIC_STYLE) {
+    if (!isfinite(value) ||
+        (style->key != REAPER_WEB_STYLE_ORDER && value < 0.0) ||
+        value > REAPER_WEB_MAX_NUMERIC_STYLE) {
+        return REAPER_WEB_PLAN_INVALID_STYLE;
+    }
+    if (style->key == REAPER_WEB_STYLE_ORDER &&
+        (value < -1000.0 || value > 1000.0 || floor(value) != value)) {
+        return REAPER_WEB_PLAN_INVALID_STYLE;
+    }
+    if (style->key == REAPER_WEB_STYLE_LINE_HEIGHT && (value < 0.8 || value > 4.0)) {
+        return REAPER_WEB_PLAN_INVALID_STYLE;
+    }
+    if (style->key == REAPER_WEB_STYLE_ASPECT_RATIO && value <= 0.0) {
+        return REAPER_WEB_PLAN_INVALID_STYLE;
+    }
+    if ((style->key == REAPER_WEB_STYLE_FLEX_GROW ||
+         style->key == REAPER_WEB_STYLE_FLEX_SHRINK) && value > 1000.0) {
+        return REAPER_WEB_PLAN_INVALID_STYLE;
+    }
+    if ((style->key == REAPER_WEB_STYLE_BORDER_WIDTH ||
+         style->key == REAPER_WEB_STYLE_OUTLINE_WIDTH) && value > 64.0) {
         return REAPER_WEB_PLAN_INVALID_STYLE;
     }
     if (style->key == REAPER_WEB_STYLE_OPACITY && value > 1.0) return REAPER_WEB_PLAN_INVALID_STYLE;
