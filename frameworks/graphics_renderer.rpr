@@ -1,0 +1,96 @@
+# Canonical Reaper contract for the native C17 software raster backend.
+export make REAPER_GRAPHICS_RENDERER_SCHEMA := "reaper.graphics-renderer.v1"
+export make REAPER_GRAPHICS_RENDERER_VERSION := 1
+export make REAPER_GRAPHICS_RENDERER_MAX_GRADIENT_STOPS := 16
+export make REAPER_GRAPHICS_RENDERER_MAX_PATH_COMMANDS := 4096
+
+export craft graphics_renderer_surface_valid(width, height, stride_bytes, byte_count, format) {
+    when kind(width) != "number" or kind(height) != "number" or kind(stride_bytes) != "number" or kind(byte_count) != "number" { yield false }
+    when width % 1 != 0 or height % 1 != 0 or stride_bytes % 1 != 0 or byte_count % 1 != 0 { yield false }
+    when width < 1 or width > 32768 or height < 1 or height > 32768 { yield false }
+    when stride_bytes < width * 4 or byte_count < stride_bytes * height { yield false }
+    when not contains(["rgba8-premultiplied", "bgra8-premultiplied"], format) { yield false }
+    yield true
+}
+
+export craft graphics_renderer_scratch_valid(edge_capacity, intersection_capacity, coverage_capacity, surface_width) {
+    when kind(edge_capacity) != "number" or kind(intersection_capacity) != "number" or kind(coverage_capacity) != "number" or kind(surface_width) != "number" { yield false }
+    when edge_capacity % 1 != 0 or intersection_capacity % 1 != 0 or coverage_capacity % 1 != 0 or surface_width % 1 != 0 { yield false }
+    when edge_capacity < 1 or edge_capacity > 1048576 { yield false }
+    when intersection_capacity < edge_capacity or intersection_capacity > 1048576 { yield false }
+    when coverage_capacity < surface_width or coverage_capacity > 32768 { yield false }
+    yield true
+}
+
+export craft graphics_renderer_path_command_valid(command, has_current) {
+    when kind(command) != "list" or size(command) == 0 { yield false }
+    when kind(command[0]) != "text" { yield false }
+    when command[0] == "move" or command[0] == "line" {
+        when size(command) != 3 { yield false }
+        when kind(command[1]) != "number" or kind(command[2]) != "number" { yield false }
+        when command[0] == "line" and not has_current { yield false }
+        yield true
+    }
+    when command[0] == "quadratic" {
+        when size(command) != 5 or not has_current { yield false }
+        when kind(command[1]) != "number" or kind(command[2]) != "number" or kind(command[3]) != "number" or kind(command[4]) != "number" { yield false }
+        yield true
+    }
+    when command[0] == "cubic" {
+        when size(command) != 7 or not has_current { yield false }
+        when kind(command[1]) != "number" or kind(command[2]) != "number" or kind(command[3]) != "number" or kind(command[4]) != "number" or kind(command[5]) != "number" or kind(command[6]) != "number" { yield false }
+        yield true
+    }
+    when command[0] == "close" {
+        yield has_current and size(command) == 1
+    }
+    yield false
+}
+
+export craft graphics_renderer_path_valid(commands) {
+    when kind(commands) != "list" or size(commands) < 2 or size(commands) > REAPER_GRAPHICS_RENDERER_MAX_PATH_COMMANDS { yield false }
+    vary has_current := false
+    each command in commands {
+        when not graphics_renderer_path_command_valid(command, has_current) { yield false }
+        when command[0] == "move" { change has_current := true }
+    }
+    yield has_current
+}
+
+# Gradient stop: [offset, red, green, blue, alpha], all channels normalized.
+export craft graphics_renderer_gradient_valid(stops) {
+    when kind(stops) != "list" or size(stops) < 2 or size(stops) > REAPER_GRAPHICS_RENDERER_MAX_GRADIENT_STOPS { yield false }
+    vary previous := -1
+    each stop in stops {
+        when kind(stop) != "list" or size(stop) != 5 { yield false }
+        each value in stop {
+            when kind(value) != "number" { yield false }
+        }
+        when stop[0] < 0 or stop[0] > 1 or stop[0] < previous { yield false }
+        when stop[1] < 0 or stop[1] > 1 or stop[2] < 0 or stop[2] > 1 or stop[3] < 0 or stop[3] > 1 or stop[4] < 0 or stop[4] > 1 { yield false }
+        change previous := stop[0]
+    }
+    yield true
+}
+
+export craft graphics_renderer_capabilities() {
+    yield [
+        "c17-software-raster",
+        "rgba8-premultiplied",
+        "bgra8-premultiplied",
+        "path-line-quadratic-cubic",
+        "nonzero-and-evenodd-fill",
+        "round-cap-round-join-stroke",
+        "solid-linear-radial-paint",
+        "alpha-source-over-multiply-screen",
+        "affine-transform-and-device-clip",
+        "nearest-and-bilinear-image",
+        "host-shaped-glyph-mask"
+    ]
+}
+
+export craft graphics_renderer_contract_valid() {
+    yield REAPER_GRAPHICS_RENDERER_VERSION == 1 and
+        REAPER_GRAPHICS_RENDERER_MAX_GRADIENT_STOPS == 16 and
+        REAPER_GRAPHICS_RENDERER_MAX_PATH_COMMANDS == 4096
+}
