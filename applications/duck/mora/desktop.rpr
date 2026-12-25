@@ -1,0 +1,210 @@
+# Duck / Mora Desktop — canonical Reaper frontend source.
+# The generated browser package is a reference preview; the native compositor remains a separate host.
+
+import "../../../dom/web/frontend.rpr" as web
+
+make canvas_style := web["style"]([
+    ["layout", "flex"], ["direction", "column"], ["gap", 16],
+    ["padding", 20], ["surface", "canvas"], ["ink", "text.primary"]
+])
+make panel_style := web["style"]([
+    ["layout", "flex"], ["direction", "column"], ["gap", 12],
+    ["padding", 16], ["surface", "panel"], ["ink", "text.primary"], ["corner", 14]
+])
+make header_style := web["style"]([
+    ["layout", "flex"], ["direction", "row"], ["align", "center"],
+    ["justify", "space-between"], ["gap", 12], ["padding", 12],
+    ["surface", "raised"], ["corner", 12]
+])
+make rail_style := web["style"]([
+    ["layout", "flex"], ["direction", "column"], ["gap", 10],
+    ["padding", 12], ["surface", "raised"], ["corner", 12]
+])
+make workspace_style := web["style"]([
+    ["layout", "flex"], ["direction", "row"], ["gap", 16]
+])
+make grid_style := web["style"]([
+    ["layout", "grid"], ["grid_columns", 2], ["grid_rows", 2], ["gap", 12]
+])
+make dock_style := web["style"]([
+    ["layout", "flex"], ["direction", "row"], ["justify", "center"],
+    ["align", "center"], ["gap", 10], ["padding", 12],
+    ["surface", "raised"], ["corner", 14]
+])
+make title_style := web["style"]([
+    ["font_scale", 1.8], ["font_weight", 750], ["ink", "text.primary"]
+])
+make subheading_style := web["style"]([
+    ["font_scale", 1.1], ["font_weight", 700], ["ink", "text.primary"]
+])
+make muted_style := web["style"]([
+    ["font_scale", 0.92], ["ink", "text.secondary"]
+])
+make action_style := web["style"]([
+    ["surface", "action.primary"], ["ink", "text.on_action"],
+    ["corner", 8], ["padding", 10], ["font_weight", 700]
+])
+make quiet_button_style := web["style"]([
+    ["surface", "action.secondary"], ["ink", "text.primary"],
+    ["corner", 8], ["padding", 10], ["font_weight", 600]
+])
+
+make launcher_event := web["event"]("click", "open_launcher")
+make search_event := web["event"]("input", "search_changed")
+make settings_event := web["event"]("click", "open_settings")
+make files_event := web["event"]("click", "open_files")
+make workspaces_event := web["event"]("click", "switch_workspace")
+make reaper_event := web["event"]("click", "open_reaper_studio")
+make kaskad_event := web["event"]("click", "open_kaskad")
+make notification_event := web["event"]("click", "open_notifications")
+
+make brand := web["node"]("heading", "duck-brand",
+    [["text", "DUCK"], ["accessible_name", "Duck operating system"]],
+    title_style[1], [], [])
+make workspace_title := web["node"]("heading", "workspace-title",
+    [["text", "Mora Desktop"], ["accessible_name", "Mora desktop workspace"]],
+    subheading_style[1], [], [])
+make header_status := web["text_node"]("header-status", "LOCAL WORKSPACE · READY", muted_style[1])
+make search_input := web["node"]("input", "desktop-search",
+    [["input_type", "search"], ["placeholder", "Search apps, files and settings"],
+     ["accessible_name", "Search apps, files and settings"]],
+    panel_style[1], [search_event[1]], [])
+make launcher_button := web["node"]("button", "launcher-button",
+    [["label", "Launch apps"], ["accessible_name", "Open application launcher"], ["disabled", false]],
+    action_style[1], [launcher_event[1]], [])
+make settings_button := web["node"]("button", "settings-button",
+    [["label", "Settings"], ["accessible_name", "Open system settings"], ["disabled", false]],
+    quiet_button_style[1], [settings_event[1]], [])
+make header := web["node"]("row", "desktop-header",
+    [["accessible_name", "Desktop header"]],
+    header_style[1], [], [brand[1], workspace_title[1], search_input[1], header_status[1], settings_button[1]])
+
+make nav_heading := web["text_node"]("nav-heading", "WORKSPACES", muted_style[1])
+make nav_home := web["node"]("button", "nav-home",
+    [["label", "Home"], ["accessible_name", "Switch to home workspace"]],
+    quiet_button_style[1], [workspaces_event[1]], [])
+make nav_files := web["node"]("button", "nav-files",
+    [["label", "Files"], ["accessible_name", "Open files"]],
+    quiet_button_style[1], [files_event[1]], [])
+make nav_notifications := web["node"]("button", "nav-notifications",
+    [["label", "Notifications"], ["accessible_name", "Open notifications"]],
+    quiet_button_style[1], [notification_event[1]], [])
+make nav_rail := web["node"]("stack", "desktop-navigation",
+    [["accessible_name", "Primary navigation"]],
+    rail_style[1], [], [nav_heading[1], nav_home[1], nav_files[1], nav_notifications[1]])
+
+make hero_title := web["node"]("heading", "hero-title",
+    [["text", "A clear workspace."], ["accessible_name", "Mora workspace headline"]],
+    title_style[1], [], [])
+make hero_copy := web["text_node"]("hero-copy",
+    "A calm desktop shell for the tools, projects and tasks you use every day.",
+    muted_style[1])
+make hero_actions := web["node"]("row", "hero-actions",
+    [["accessible_name", "Workspace shortcuts"]],
+    workspace_style[1], [], [launcher_button[1], settings_button[1]])
+make hero_panel := web["node"]("stack", "hero-panel",
+    [["accessible_name", "Mora welcome panel"]],
+    panel_style[1], [], [hero_title[1], hero_copy[1], hero_actions[1]])
+
+make files_title := web["node"]("heading", "files-card-title",
+    [["text", "Files"], ["accessible_name", "Files workspace"]],
+    subheading_style[1], [], [])
+make files_copy := web["text_node"]("files-card-copy",
+    "Browse local projects and recent documents.", muted_style[1])
+make files_open := web["node"]("button", "files-card-open",
+    [["label", "Open files"], ["accessible_name", "Open file manager"]],
+    quiet_button_style[1], [files_event[1]], [])
+make files_card := web["node"]("stack", "files-card",
+    [["accessible_name", "Files launcher card"]],
+    panel_style[1], [], [files_title[1], files_copy[1], files_open[1]])
+
+make reaper_title := web["node"]("heading", "reaper-card-title",
+    [["text", "Reaper Studio"], ["accessible_name", "Reaper Studio"]],
+    subheading_style[1], [], [])
+make reaper_copy := web["text_node"]("reaper-card-copy",
+    "Build, inspect and run Reaper projects.", muted_style[1])
+make reaper_open := web["node"]("button", "reaper-card-open",
+    [["label", "Open Studio"], ["accessible_name", "Open Reaper Studio"]],
+    quiet_button_style[1], [reaper_event[1]], [])
+make reaper_card := web["node"]("stack", "reaper-card",
+    [["accessible_name", "Reaper Studio launcher card"]],
+    panel_style[1], [], [reaper_title[1], reaper_copy[1], reaper_open[1]])
+
+make kaskad_title := web["node"]("heading", "kaskad-card-title",
+    [["text", "Kaskad"], ["accessible_name", "Kaskad Matrix Studio"]],
+    subheading_style[1], [], [])
+make kaskad_copy := web["text_node"]("kaskad-card-copy",
+    "Explore matrices, models and mathematical workspaces.", muted_style[1])
+make kaskad_open := web["node"]("button", "kaskad-card-open",
+    [["label", "Open Kaskad"], ["accessible_name", "Open Kaskad Matrix Studio"]],
+    quiet_button_style[1], [kaskad_event[1]], [])
+make kaskad_card := web["node"]("stack", "kaskad-card",
+    [["accessible_name", "Kaskad launcher card"]],
+    panel_style[1], [], [kaskad_title[1], kaskad_copy[1], kaskad_open[1]])
+
+make activity_title := web["node"]("heading", "activity-card-title",
+    [["text", "Activity"], ["accessible_name", "Activity overview"]],
+    subheading_style[1], [], [])
+make activity_copy := web["text_node"]("activity-card-copy",
+    "Your desktop services are shown here when connected by the host.", muted_style[1])
+make activity_card := web["node"]("stack", "activity-card",
+    [["accessible_name", "Activity overview card"]],
+    panel_style[1], [], [activity_title[1], activity_copy[1]])
+
+make app_grid := web["node"]("grid", "desktop-app-grid",
+    [["accessible_name", "Pinned applications"]],
+    grid_style[1], [], [files_card[1], reaper_card[1], kaskad_card[1], activity_card[1]])
+
+make main_screen := web["node"]("screen", "home-screen",
+    [["role", "main"], ["accessible_name", "Mora home screen"]],
+    canvas_style[1], [], [header[1], hero_panel[1], app_grid[1]])
+
+make settings_title := web["node"]("heading", "settings-title",
+    [["text", "Settings"], ["accessible_name", "System settings"]],
+    title_style[1], [], [])
+make settings_copy := web["text_node"]("settings-copy",
+    "Theme, desktop layout, accessibility and connected system services.",
+    muted_style[1])
+make settings_screen := web["node"]("screen", "settings-screen",
+    [["role", "main"], ["accessible_name", "Mora settings screen"]],
+    canvas_style[1], [], [settings_title[1], settings_copy[1]])
+
+make dock_files := web["node"]("button", "dock-files",
+    [["label", "Files"], ["accessible_name", "Dock: Files"]],
+    quiet_button_style[1], [files_event[1]], [])
+make dock_reaper := web["node"]("button", "dock-reaper",
+    [["label", "Reaper"], ["accessible_name", "Dock: Reaper Studio"]],
+    quiet_button_style[1], [reaper_event[1]], [])
+make dock_kaskad := web["node"]("button", "dock-kaskad",
+    [["label", "Kaskad"], ["accessible_name", "Dock: Kaskad"]],
+    quiet_button_style[1], [kaskad_event[1]], [])
+make dock_launcher := web["node"]("button", "dock-launcher",
+    [["label", "All apps"], ["accessible_name", "Dock: all applications"]],
+    action_style[1], [launcher_event[1]], [])
+make dock := web["node"]("row", "application-dock",
+    [["accessible_name", "Application dock"]],
+    dock_style[1], [], [dock_files[1], dock_reaper[1], dock_kaskad[1], dock_launcher[1]])
+
+make root := web["node"]("screen", "duck-mora-app",
+    [["role", "main"], ["accessible_name", "Duck Mora desktop application"]],
+    canvas_style[1], [], [main_screen[1], settings_screen[1], dock[1]])
+
+make search_signal := web["create_signal"]("search_query", "", [])
+make search_binding := web["binding"]("search_query", "desktop-search", "value")
+make home_route := web["route"]("/", "home-screen")
+make settings_route := web["route"]("/settings", "settings-screen")
+assert(search_signal[0] and search_binding[0], "Duck desktop search state is valid")
+assert(home_route[0] and settings_route[0], "Duck desktop routes are valid")
+
+make app := web["application"](
+    "duck.mora.desktop",
+    root[1],
+    canvas_style[1][1],
+    [search_signal[1]],
+    [search_binding[1]],
+    [home_route[1], settings_route[1]]
+)
+assert(app[0], "Duck Mora application validates")
+make compiled_plan := web["render_plan"](app[1])
+assert(compiled_plan[0], "Duck Mora application compiles to a render plan")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "Duck render plan schema is canonical")
