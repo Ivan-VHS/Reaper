@@ -1,0 +1,16 @@
+import "../web-surfaces/frontend-assets.rpr" as frontend
+
+assert(frontend["inventory_valid"](), "the tracked frontend asset inventory must be valid")
+assert(frontend["source_count"]() == 42, "all 42 HTML/CSS/JS assets must be inventoried")
+assert(frontend["count_kind"]("html") == 9, "all nine HTML entry surfaces must be inventoried")
+assert(frontend["count_kind"]("css") == 24, "all twenty-four CSS surfaces must be inventoried")
+assert(frontend["count_kind"]("js") == 9, "all nine JavaScript surfaces must be inventoried")
+assert(frontend["count_origin"]("legacy-authored") == 40, "forty authored legacy sources remain visible")
+assert(frontend["count_origin"]("compatibility-host-template") == 2, "two generated host templates are classified separately")
+
+make site_asset := frontend["find"]("site/index.html")
+assert(site_asset != nothing, "the public Reaper site has a canonical source mapping")
+assert(site_asset[1] == "html" and site_asset[4] == "web-surfaces/reaper-site-index.rpr", "the public site maps to its Reaper scene")
+assert(frontend["find"]("missing/unknown.html") == nothing, "unknown paths fail closed")
+
+emit "REAPER_FRONTEND_ASSET_INVENTORY_V1:PASS"

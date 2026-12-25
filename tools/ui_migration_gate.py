@@ -119,6 +119,41 @@ def _is_frontend_source(path: str, root: Path) -> bool:
     return _is_frontend_content(path, _read_text(root, path))
 
 
+INVENTORY_IGNORED_PREFIXES = {".github", "tests", "test", "conformance", "fixtures"}
+
+
+def _ignored_for_inventory(path: str) -> bool:
+    parts = Path(path).parts
+    return bool(parts and parts[0] in INVENTORY_IGNORED_PREFIXES)
+
+
+def validate_inventory_coverage(
+    inventory: dict[str, Any], root: Path, tracked_paths: list[str]
+) -> list[str]:
+    """Require every tracked application frontend source to have an inventory entry."""
+    indexed_paths = _source_paths(inventory)
+    missing: list[str] = []
+
+    for raw_path in tracked_paths:
+        path = Path(raw_path).as_posix()
+        if _ignored_for_inventory(path):
+            continue
+
+        suffix = Path(path).suffix.lower()
+        tracked_source = (
+            suffix in FRONTEND_SUFFIXES
+            or suffix in {".js", ".jsx", ".ts", ".tsx"}
+            or _is_frontend_source(path, root)
+        )
+        if tracked_source and path not in indexed_paths:
+            missing.append(path)
+
+    return [
+        f"{path}: tracked frontend source is missing from .vhs/frontend-migration.v1.json"
+        for path in sorted(set(missing))
+    ]
+
+
 def _deleted_frontend_paths(
     changes: list[tuple[str, str]], base: str, root: Path
 ) -> set[str]:
@@ -239,8 +274,20 @@ def main() -> int:
         )
         base_inventory = json.loads(base_blob.stdout)
         changes = _changed_paths(args.base, root)
+        tracked_result = subprocess.run(
+            ["git", "ls-files", "-z"],
+            cwd=root,
+            check=True,
+            capture_output=True,
+        )
+        tracked_paths = [
+            path.decode("utf-8", errors="replace")
+            for path in tracked_result.stdout.split(b"\\0")
+            if path
+        ]
+        coverage_errors = validate_inventory_coverage(inventory, root, tracked_paths)
         deleted_frontends = _deleted_frontend_paths(changes, args.base, root)
-        errors = validate_changes(
+        errors = coverage_errors + validate_changes(
             changes, inventory, root, base_inventory, deleted_frontends
         )
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
