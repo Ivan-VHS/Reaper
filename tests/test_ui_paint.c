@@ -84,7 +84,7 @@ static void test_advanced_vector_scene(void) {
     memset(&label, 0, sizeof label);
     label.kind = REAPER_PAINT_TEXT;
     label.x = 64.0; label.y = 210.0; label.width = 320.0; label.height = 40.0;
-    label.text = "Сложный <дизайн> & \"paint\"";
+    label.text = "\xD0\xA1\xD0\xBB\xD0\xBE\xD0\xB6\xD0\xBD\xD1\x8B\xD0\xB9 \x3C\xD0\xB4\xD0\xB8\xD0\xB7\xD0\xB0\xD0\xB9\xD0\xBD\x3E \x26 \x22paint\x22";
     label.font_family = "Inter & Display";
     label.font_size = 26.0; label.font_weight = 700u; label.text_align = 0;
     label.style = base_style();
@@ -104,7 +104,7 @@ static void test_advanced_vector_scene(void) {
     assert(strstr(svg, "stroke-dasharray=\"6.000,3.000\"") != NULL);
     assert(strstr(svg, "mix-blend-mode:screen") != NULL);
     assert(strstr(svg, "C20.000 0.000 55.000 80.000 90.000 32.000") != NULL);
-    assert(strstr(svg, "Сложный &lt;дизайн&gt; &amp; &quot;paint&quot;") != NULL);
+    assert(strstr(svg, "\xD0\xA1\xD0\xBB\xD0\xBE\xD0\xB6\xD0\xBD\xD1\x8B\xD0\xB9 &lt;\xD0\xB4\xD0\xB8\xD0\xB7\xD0\xB0\xD0\xB9\xD0\xBD&gt; &amp; &quot;paint&quot;") != NULL);
     assert(strstr(svg, "font-family=\"Inter &amp; Display\"") != NULL);
 
     assert(reaper_paint_scene_set_visible(scene, 2u, 0) == REAPER_PAINT_OK);
