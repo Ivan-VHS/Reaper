@@ -62,6 +62,8 @@ class ImageForgeHardwareTests(unittest.TestCase):
     def test_catalog_uses_diffusers_safetensors_models(self):
         self.assertEqual(MODEL_CATALOG["sdxl-base"]["variant"], "fp16")
         self.assertIn("StableDiffusionXLPipeline", MODEL_CATALOG["sdxl-base"]["pipelines"].values())
+        self.assertEqual(MODEL_CATALOG["sdxl-base"]["tasks"], ["text2img", "img2img"])
+        self.assertNotIn("inpaint", MODEL_CATALOG["sdxl-base"]["tasks"])
         self.assertEqual(MODEL_CATALOG["animagine-xl-4"]["tasks"], ["text2img"])
         self.assertEqual(PRESETS["full"], ("sdxl-base", "animagine-xl-4"))
 
