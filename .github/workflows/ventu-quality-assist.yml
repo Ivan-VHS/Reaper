@@ -1,0 +1,40 @@
+name: Reaper Ventu quality assistance
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - "stdlib/ventu_quality_assist.rpr"
+      - "stdlib/ai_primitives.rpr"
+      - "examples/ventu_quality_assist.rpr"
+      - ".github/workflows/ventu-quality-assist.yml"
+  pull_request:
+    paths:
+      - "stdlib/ventu_quality_assist.rpr"
+      - "stdlib/ai_primitives.rpr"
+      - "examples/ventu_quality_assist.rpr"
+      - ".github/workflows/ventu-quality-assist.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  conformance:
+    name: Execute Ventu measurement and candidate quality policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Check Reaper quality-assist source
+        run: python -m reaper --check examples/ventu_quality_assist.rpr
+      - name: Execute quality planner, candidate gate and AI feature comparison
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$(python -m reaper examples/ventu_quality_assist.rpr)"
+          printf '%s\n' "$output"
+          grep -F "REAPER_VENTU_QUALITY_ASSIST:PASS" <<< "$output"
