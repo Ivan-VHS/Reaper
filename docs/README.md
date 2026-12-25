@@ -25,6 +25,10 @@
 
 The root [README](../README.md) describes the language, current implementation maturity, build entry point and engineering boundaries. Architecture, terminal and toolchain illustrations are supplementary explanations, not proof of backend completeness.
 
+## Creative capabilities
+
+- [Creative Capability Federation v1](CREATIVE_CAPABILITY_FEDERATION_V1.md) — evidence-based capability registry and provider admission for advanced UI/graphics, game runtime, VentuSample audio, cross-repository integration and bounded self-improvement.
+
 ## Domain workflow profiles
 
 - [Digital Necropolis domain contract v2](DIGITAL_NECROPOLIS_DOMAIN_V2.md) — typed workflows for post-mortem digital estate, consent directives, archive provenance, derived persona manifests, scoped agent capabilities and erasure/revocation.
