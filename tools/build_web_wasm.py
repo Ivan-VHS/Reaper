@@ -63,6 +63,8 @@ def build(compiler: Path, output_dir: Path) -> Path:
     )
     app_source = output_dir / "reaper_web_document.v1.c"
     app_metadata = manifest.get("native_application")
+    handler_metadata = app_metadata.get("handler_source") if isinstance(app_metadata, dict) else None
+    handler_source = output_dir / "reaper_web_handlers.v1.c"
     compile_sources = [str(ROOT / source) for source in WASM_SOURCES]
     required_exports = list(REQUIRED_EXPORTS)
     if app_metadata is not None:
@@ -93,6 +95,27 @@ def build(compiler: Path, output_dir: Path) -> Path:
         ))
     elif app_source.exists():
         raise RuntimeError("generated Reaper C17 application document has no verified package manifest entry")
+
+    if handler_metadata is not None:
+        if (
+            not isinstance(handler_metadata, dict)
+            or handler_metadata.get("abi") != "reaper.web.handler.scalar/1"
+            or handler_metadata.get("handler_count", 0) < 1
+            or handler_metadata.get("path") != handler_source.name
+            or not handler_source.is_file()
+        ):
+            raise RuntimeError("generated Reaper handler module metadata is invalid")
+        actual_handler_sha = hashlib.sha256(handler_source.read_bytes()).hexdigest()
+        if actual_handler_sha != handler_metadata.get("sha256"):
+            raise RuntimeError("generated Reaper handler module failed SHA-256 verification")
+        compile_sources.append(str(handler_source))
+        required_exports.extend((
+            "reaper_web_handler_abi_version",
+            "reaper_web_handler_count",
+            "reaper_web_handler_dispatch",
+        ))
+    elif handler_source.exists():
+        raise RuntimeError("generated Reaper handler module has no verified manifest entry")
 
     command = [
         str(compiler),
@@ -135,6 +158,13 @@ def build(compiler: Path, output_dir: Path) -> Path:
             "sha256": hashlib.sha256(module).hexdigest(),
             "target": "wasm32-wasip1",
             "abi": "reaper.web.native-ui-plan/1",
+        }
+    if handler_metadata is not None:
+        manifest["native_application"]["handler_source"]["wasm"] = {
+            "path": output.name,
+            "sha256": hashlib.sha256(module).hexdigest(),
+            "target": "wasm32-wasip1",
+            "abi": "reaper.web.handler.scalar/1",
         }
     manifest_path.write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
