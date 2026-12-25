@@ -224,6 +224,7 @@ export craft target_profile_compare(left, right) {
 
 # Explicit capability-set validation for portable target admission.
 export craft target_capabilities_valid(target) {
+    when kind(target) != "list" { yield false }
     when not target_valid(target) { yield false }
     when kind(target[5]) != "list" or size(target[5]) > 256 { yield false }
     vary seen := []
