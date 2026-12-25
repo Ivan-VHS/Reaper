@@ -84,9 +84,12 @@ def compile_web_handlers(
     for name in names:
         declaration = declarations[name]
         parameters = declaration.value[1]
-        if len(parameters) != HANDLER_PARAMETER_COUNT:
+        expected_parameters = [
+            "node_id", "event_kind", "payload_kind", "payload_length", "payload_value"
+        ]
+        if parameters != expected_parameters:
             raise WebHandlerCompileError(
-                f"handler {name!r} must accept exactly "
+                f"handler {name!r} must use the exact scalar ABI parameters "
                 "(node_id, event_kind, payload_kind, payload_length, payload_value)"
             )
         selected.append(declaration)
