@@ -664,6 +664,10 @@
     let applicationPlan = null;
     if (typeof exports.reaper_web_app_abi_version === "function") {
       const appFunctions = [
+        "reaper_web_app_application_id",
+        "reaper_web_app_signal_count",
+        "reaper_web_app_binding_count",
+        "reaper_web_app_route_count",
         "reaper_web_app_node_count",
         "reaper_web_app_handler_count",
         "reaper_web_app_instruction_capacity",
@@ -678,19 +682,29 @@
       }
       const status = exports.reaper_web_app_plan_build();
       if (status !== 0) fail("generated Reaper application plan failed validation with status " + status);
+      const applicationId = exports.reaper_web_app_application_id();
       const nodeCount = exports.reaper_web_app_node_count();
       const handlerCount = exports.reaper_web_app_handler_count();
+      const signalCount = exports.reaper_web_app_signal_count();
+      const bindingCount = exports.reaper_web_app_binding_count();
+      const routeCount = exports.reaper_web_app_route_count();
       const instructionCapacity = exports.reaper_web_app_instruction_capacity();
       const instructionCount = exports.reaper_web_app_instruction_count();
-      if (![nodeCount, handlerCount, instructionCapacity, instructionCount].every(
-          value => Number.isSafeInteger(value) && value >= 0) ||
+      if (typeof applicationId !== "string" || applicationId.length === 0 ||
+          ![nodeCount, handlerCount, signalCount, bindingCount, routeCount,
+            instructionCapacity, instructionCount].every(
+              value => Number.isSafeInteger(value) && value >= 0) ||
           nodeCount < 1 || instructionCount > instructionCapacity) {
         fail("generated Reaper application-plan metrics are invalid");
       }
       applicationPlan = Object.freeze({
         abiVersion: 1,
+        applicationId,
         nodeCount,
         handlerCount,
+        signalCount,
+        bindingCount,
+        routeCount,
         instructionCapacity,
         instructionCount,
         handlerName(handlerId) {
