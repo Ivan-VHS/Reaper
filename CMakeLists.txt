@@ -66,6 +66,18 @@ endif()
 
 add_library(reaper_ui_extent STATIC src/ui_extent.c)
 
+# Advanced bounded vector compositor: gradients, paths, clipping, transforms, shadows and blend modes.
+add_library(reaper_ui_compositor STATIC src/ui_compositor.c)
+target_include_directories(reaper_ui_compositor PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(UNIX)
+    target_link_libraries(reaper_ui_compositor PUBLIC m)
+endif()
+if(MSVC)
+    target_compile_options(reaper_ui_compositor PRIVATE /W4)
+else()
+    target_compile_options(reaper_ui_compositor PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Typed, bounded host-neutral web render plan and browser event mailbox.
 add_library(reaper_web_frontend STATIC
     src/web_frontend.c
@@ -1233,6 +1245,8 @@ add_executable(reaper-ffi-tests tests/test_ffi.c)
   add_test(NAME python-framework-programme COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_framework_programme)
   add_test(NAME python-studio-dimension-constructors COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_studio_dimension_constructors.py)
   add_test(NAME python-graphics-minimums COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_graphics_minimums.py)
+  add_test(NAME reaper-ui-compositor-source-conformance COMMAND ${Python3_EXECUTABLE} -m reaper ${CMAKE_CURRENT_SOURCE_DIR}/tests/ui_compositor_conformance.rpr)
+  set_tests_properties(reaper-ui-compositor-source-conformance PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   add_test(NAME python-system-graphics-minimums COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_system_graphics_minimums.py)
   add_test(NAME python-self-hosting-bootstrap COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_self_hosting.py)
   add_test(NAME python-discourse-semantics COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_discourse_semantics)
@@ -1304,6 +1318,11 @@ endif()
 
 if(REAPER_BUILD_TESTS)
     add_executable(reaper-ui-extent-tests tests/test_ui_extent.c)
+    add_executable(reaper-ui-compositor-tests tests/test_ui_compositor.c)
+    target_link_libraries(reaper-ui-compositor-tests PRIVATE reaper_ui_compositor)
+    reaper_enable_native_test_assertions(reaper-ui-compositor-tests)
+    add_test(NAME native-ui-compositor-v1-advanced-vector-paint COMMAND reaper-ui-compositor-tests)
+
     target_link_libraries(reaper-ui-extent-tests PRIVATE reaper_ui_extent)
     reaper_enable_native_test_assertions(reaper-ui-extent-tests)
     add_test(NAME native-ui-extent-geometry COMMAND reaper-ui-extent-tests)
@@ -1388,6 +1407,8 @@ install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_toolforge ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
+install(TARGETS reaper_ui_compositor ARCHIVE DESTINATION lib)
+install(FILES include/reaper/ui_compositor.h DESTINATION include/reaper)
 install(TARGETS reaper_web_frontend ARCHIVE DESTINATION lib)
 install(FILES include/reaper/web_frontend.h include/reaper/web_render_plan.h include/reaper/web_wasm.h DESTINATION include/reaper)
 install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/hope_you_rise_combat.h include/reaper/hope_you_rise_presentation.h DESTINATION include/reaper)
