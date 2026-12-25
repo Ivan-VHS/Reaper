@@ -1,0 +1,161 @@
+# Ventu Studio orchestration and quality contracts v1.
+# Reaper owns admission, recommendation and export policy.
+# VentuSample remains the sole owner of audio buffers, DSP and plug-in execution.
+
+export craft audio_metrics_valid(metrics) {
+    when kind(metrics) != "list" or size(metrics) != 14 {
+        yield false
+    }
+    when metrics[0] != "ventu.audio-metrics.v1" {
+        yield false
+    }
+    when kind(metrics[1]) != "number" or metrics[1] < 8000 or metrics[1] > 192000 {
+        yield false
+    }
+    when kind(metrics[2]) != "number" or (metrics[2] != 1 and metrics[2] != 2) {
+        yield false
+    }
+    when kind(metrics[3]) != "number" or metrics[3] < -120 or metrics[3] > 24 {
+        yield false
+    }
+    when kind(metrics[4]) != "number" or metrics[4] < -120 or metrics[4] > 24 {
+        yield false
+    }
+    when kind(metrics[5]) != "number" or metrics[5] < 0 or metrics[5] > 60 {
+        yield false
+    }
+    when kind(metrics[6]) != "number" or metrics[6] < 0 or metrics[6] > 1 {
+        yield false
+    }
+    when kind(metrics[7]) != "number" or metrics[7] < 0 {
+        yield false
+    }
+    when kind(metrics[8]) != "number" or metrics[8] < -120 or metrics[8] > 24 {
+        yield false
+    }
+    when kind(metrics[9]) != "number" or metrics[9] < 0 or metrics[9] > 20 {
+        yield false
+    }
+    when kind(metrics[10]) != "number" or metrics[10] < 0 or metrics[10] > 20 {
+        yield false
+    }
+    when kind(metrics[11]) != "boolean" {
+        yield false
+    }
+    when kind(metrics[13]) != "number" or metrics[13] < 1 {
+        yield false
+    }
+    when metrics[2] == 1 and (metrics[11] != false or metrics[12] != "not_measured") {
+        yield false
+    }
+    when metrics[2] == 2 and
+         (metrics[11] != true or kind(metrics[12]) != "number" or
+          metrics[12] < -1 or metrics[12] > 1) {
+        yield false
+    }
+    yield true
+}
+
+# Recommendations are deterministic and advisory. They never mutate audio.
+# Neural inference remains disabled until a separately qualified local runtime exists.
+export craft quality_advice(metrics) {
+    when not audio_metrics_valid(metrics) {
+        yield ["ventu.audio-advice.v1", false, ["reject_invalid_measurements"]]
+    }
+
+    vary actions := []
+    when metrics[7] > 0 {
+        change actions := push(actions, "source_clipping_review")
+    }
+    when metrics[6] > 0.005 {
+        change actions := push(actions, "remove_dc_before_master")
+    }
+    when metrics[8] > -1.0 {
+        change actions := push(actions, "run_linked_true_peak_stage")
+    }
+    when metrics[2] == 2 and metrics[12] < 0 {
+        change actions := push(actions, "phase_review_disable_automatic_widening")
+    }
+    when metrics[9] > 2.0 {
+        change actions := push(actions, "review_low_end_masking")
+    }
+    when metrics[10] > 2.0 {
+        change actions := push(actions, "review_upper_mid_harshness")
+    }
+    when metrics[5] > 18.0 {
+        change actions := push(actions, "review_transient_control")
+    }
+    when size(actions) == 0 {
+        change actions := push(actions, "preserve_current_balance")
+    }
+    yield ["ventu.audio-advice.v1", true, actions]
+}
+
+export craft export_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 8 {
+        yield false
+    }
+    when profile[0] != "ventu.export-profile.v1" {
+        yield false
+    }
+    when kind(profile[1]) != "number" or profile[1] < 8000 or profile[1] > 192000 {
+        yield false
+    }
+    when kind(profile[2]) != "number" or (profile[2] != 1 and profile[2] != 2) {
+        yield false
+    }
+    when profile[3] != "pcm16" and profile[3] != "pcm24" and profile[3] != "float32" {
+        yield false
+    }
+    when kind(profile[4]) != "number" or profile[4] < -12 or profile[4] > -0.1 {
+        yield false
+    }
+    when kind(profile[5]) != "number" or profile[5] < 0 or profile[5] > 4294967295 {
+        yield false
+    }
+    when profile[6] != true or profile[7] != false {
+        yield false
+    }
+    yield true
+}
+
+# VST3 admission mirrors the current Ventu v1 host: one mono/stereo main bus,
+# Float32 processing and a bounded prepared block. Trust is an explicit host decision.
+export craft vst3_admission_valid(plugin) {
+    when kind(plugin) != "list" or size(plugin) != 14 {
+        yield false
+    }
+    when plugin[0] != "ventu.vst3-admission.v1" {
+        yield false
+    }
+    when kind(plugin[1]) != "text" or plugin[1] == "" or
+         kind(plugin[2]) != "text" or plugin[2] == "" or
+         kind(plugin[3]) != "text" or plugin[3] == "" {
+        yield false
+    }
+    when kind(plugin[4]) != "boolean" or plugin[4] != true {
+        yield false
+    }
+    when kind(plugin[5]) != "boolean" or plugin[5] != true {
+        yield false
+    }
+    when kind(plugin[6]) != "boolean" or plugin[6] != true {
+        yield false
+    }
+    when kind(plugin[7]) != "number" or (plugin[7] != 1 and plugin[7] != 2) {
+        yield false
+    }
+    when kind(plugin[8]) != "number" or (plugin[8] != 1 and plugin[8] != 2) {
+        yield false
+    }
+    when plugin[9] != 1 or plugin[10] != 1 or plugin[11] != "float32" {
+        yield false
+    }
+    when kind(plugin[12]) != "number" or plugin[12] < 64 or plugin[12] > 8192 {
+        yield false
+    }
+    when plugin[13] != true {
+        yield false
+    }
+    yield true
+}
