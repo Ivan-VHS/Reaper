@@ -59,6 +59,9 @@ class WebPackageTests(unittest.TestCase):
             manifest = json.loads(
                 (output_dir / "reaper_web_package.v1.json").read_text(encoding="utf-8")
             )
+            self.assertEqual(manifest["render_plan_schema"], "reaper.web.render-plan.v2")
+            self.assertEqual(manifest["render_plan"]["schema"], "reaper.web.render-plan.v2")
+            self.assertEqual(plan_path.name, "reaper_web_plan.v2.json")
             self.assertEqual(manifest["render_plan"]["application_id"], "browser.conformance")
             self.assertEqual(
                 manifest["render_plan"]["sha256"],
@@ -69,6 +72,8 @@ class WebPackageTests(unittest.TestCase):
             self.assertIn("bootstrap", manifest)
             self.assertIn("styles", manifest)
             self.assertEqual(manifest["bootstrap"]["path"], "reaper_web_bootstrap.js")
+            index = (output_dir / "index.html").read_text(encoding="utf-8")
+            self.assertIn('name="reaper-web-plan" content="reaper.web.render-plan.v2"', index)
             bootstrap_bytes = (output_dir / manifest["bootstrap"]["path"]).read_bytes()
             self.assertEqual(manifest["bootstrap"]["sha256"], hashlib.sha256(bootstrap_bytes).hexdigest())
 
