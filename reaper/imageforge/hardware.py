@@ -140,7 +140,8 @@ def inspect_hardware(models_dir: str | Path = "models/image") -> HardwareReport:
             if mps is not None and mps.is_available():
                 accelerator = "Apple MPS"
                 gpu_name = platform.processor() or "Apple integrated GPU"
-    except ImportError:
+    except (ImportError, OSError):
+        # A missing or broken accelerator runtime must not crash the hardware doctor.
         gpu_name, vram_total, vram_free = _nvidia_smi()
         if gpu_name:
             accelerator = "NVIDIA GPU (PyTorch missing)"
