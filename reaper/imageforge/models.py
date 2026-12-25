@@ -72,7 +72,7 @@ def _read_manifest(folder: Path) -> dict[str, Any] | None:
         return {
             "id": folder.name,
             "name": folder.name,
-            "tasks": ["text2img", "img2img", "inpaint", "outpaint"],
+            "tasks": ["text2img"],
             "pipeline": "DiffusionPipeline",
         }
     return None
