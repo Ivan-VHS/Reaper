@@ -10,6 +10,7 @@ from pathlib import Path
 from reaper.neural import Tensor, load_checkpoint, save_checkpoint
 from reaper.vision import (
     Conv2d,
+    CaptionTokenizer,
     DiffusionScheduler,
     DiffusionTrainer,
     FeatureMap,
@@ -208,6 +209,91 @@ class LatentDiffusionTests(unittest.TestCase):
         samples = sample_ddpm(model, scheduler, count=2, seed=29)
         self.assertEqual(samples.shape, (2, 32))
         assert_finite_matrix(self, samples.data)
+
+    def test_caption_tokenizer_and_padding_mask(self):
+        tokenizer = CaptionTokenizer.fit(
+            ["red fox in snow", "blue bird in snow"],
+            max_vocab=32,
+            max_tokens=6,
+        )
+        token_ids, masks = tokenizer.encode_batch(["red fox in snow", "unknown creature"])
+        self.assertEqual(len(token_ids), 2)
+        self.assertEqual(len(token_ids[0]), 6)
+        self.assertEqual(len(masks[0]), 6)
+        self.assertTrue(all(masks[0]))
+        self.assertLess(sum(masks[1]), 6)
+        self.assertIn(1, token_ids[1], "unknown words must map to the UNK token")
+
+    def test_caption_conditioned_unet_trains_cross_attention_and_embeddings(self):
+        tokenizer = CaptionTokenizer.fit(
+            ["red fox in snow", "blue bird in sky", "red bird", "blue fox"],
+            max_vocab=32,
+            max_tokens=6,
+        )
+        captions, masks = tokenizer.encode_batch(
+            ["red fox in snow", "blue bird in sky", "red bird", "blue fox"]
+        )
+        model = ReaperDiffusionUNet(
+            self.shape,
+            base_channels=4,
+            time_width=16,
+            heads=2,
+            seed=37,
+            vocabulary_size=len(tokenizer.vocabulary),
+            max_text_tokens=6,
+        )
+        history = DiffusionTrainer(seed=37).fit(
+            model,
+            self.latents,
+            DiffusionScheduler(timesteps=6),
+            epochs=1,
+            batch_size=2,
+            learning_rate=0.0005,
+            token_ids=captions,
+            token_masks=masks,
+        )
+        self.assertEqual(len(history.records), 1)
+        text_grads = model.text_conditioner.embedding.grad
+        self.assertIsNotNone(text_grads)
+        self.assertTrue(any(abs(value) > 0 for row in text_grads for value in row))
+        samples = sample_ddpm(
+            model,
+            DiffusionScheduler(timesteps=4),
+            count=2,
+            seed=41,
+            token_ids=captions[:2],
+            token_masks=masks[:2],
+        )
+        self.assertEqual(samples.shape, (2, 32))
+        with self.assertRaisesRegex(ValueError, "requires caption token ids"):
+            model(self.latents.rows([0]), [1])
+
+    def test_text_conditioner_checkpoint_round_trip(self):
+        tokenizer = CaptionTokenizer.fit(["quiet city", "blue water"], max_vocab=16, max_tokens=4)
+        model = ReaperDiffusionUNet(
+            self.shape, base_channels=4, time_width=16, heads=2,
+            vocabulary_size=len(tokenizer.vocabulary), max_text_tokens=4, seed=43,
+        )
+        ids, masks = tokenizer.encode_batch(["quiet city"])
+        expected = model(self.latents.rows([0]), [2], ids, masks).to_list()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "caption-ddpm.json"
+            save_checkpoint(model, path, {
+                "kind": "latent_ddpm",
+                "config": {
+                    "channels": 2, "height": 4, "width": 4,
+                    "base_channels": 4, "time_width": 16, "heads": 2,
+                    "timesteps": 4, "beta_start": 0.0001, "beta_end": 0.02,
+                    "seed": 43, "vocabulary": list(tokenizer.vocabulary),
+                    "max_text_tokens": 4,
+                },
+            })
+            restored = ReaperDiffusionUNet(
+                self.shape, base_channels=4, time_width=16, heads=2,
+                vocabulary_size=len(tokenizer.vocabulary), max_text_tokens=4, seed=43,
+            )
+            load_checkpoint(restored, path)
+            self.assertEqual(restored(self.latents.rows([0]), [2], ids, masks).to_list(), expected)
 
     def test_diffusion_checkpoint_round_trip(self):
         model = ReaperDiffusionUNet(
