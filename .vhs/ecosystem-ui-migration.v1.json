@@ -4,7 +4,7 @@
   "owner": "Ivan-VHS/Reaper",
   "canonical_language": "reaper",
   "canonical_source_extension": ".rpr",
-  "surface_contract": "ivhs.ui.surface-ir.v1",
+  "surface_contract": "ivhs-ui-ir-v1",
   "native_host_owner": "pytyliki",
   "native_renderer_status": "not_implemented",
   "intent": "Move authored application-facing view structure, state, transitions, navigation, accessibility intent and design tokens into Reaper. Pytyliki supplies bounded native host mechanisms and the eventual native renderer. HTML/CSS/JavaScript may remain only as generated artifacts or explicitly temporary compatibility surfaces.",
@@ -43,21 +43,37 @@
       "known_surfaces": [
         {
           "id": "reaper-control-center",
-          "source_roots": ["control-center/"],
-          "verified_sources": ["control-center/index.html", "control-center/app.js", "control-center/styles.css"],
+          "source_roots": [
+            "control-center/"
+          ],
+          "verified_sources": [
+            "control-center/index.html",
+            "control-center/app.js",
+            "control-center/styles.css"
+          ],
           "target": "Reaper .rpr surface + Pytyliki native host",
           "status": "legacy_compatibility"
         },
         {
           "id": "kontexa-web",
-          "source_roots": ["kontexa/web/"],
-          "verified_sources": ["kontexa/web/index.html", "kontexa/web/app.js", "kontexa/web/app.css", "kontexa/web/cognition.js", "kontexa/web/cognition.css"],
+          "source_roots": [
+            "kontexa/web/"
+          ],
+          "verified_sources": [
+            "kontexa/web/index.html",
+            "kontexa/web/app.js",
+            "kontexa/web/app.css",
+            "kontexa/web/cognition.js",
+            "kontexa/web/cognition.css"
+          ],
           "target": "Reaper .rpr surface + Pytyliki native host",
           "status": "legacy_compatibility"
         },
         {
           "id": "memento-pwa",
-          "source_roots": ["applications/memento/"],
+          "source_roots": [
+            "applications/memento/"
+          ],
           "verified_sources": [
             "applications/memento/index.html",
             "applications/memento/app.js",
@@ -71,12 +87,23 @@
         },
         {
           "id": "design-tokens",
-          "source_roots": ["assets/identity/", "design-system/"],
-          "verified_sources": ["assets/identity/tokens.css", "design-system/ivhs-color-system-v1.css", "design-system/typography-v1.css"],
+          "source_roots": [
+            "assets/identity/",
+            "design-system/"
+          ],
+          "verified_sources": [
+            "assets/identity/tokens.css",
+            "design-system/ivhs-color-system-v1.css",
+            "design-system/typography-v1.css"
+          ],
           "status": "legacy_compatibility"
         }
       ],
-      "pending_audit_roots": ["site/", "mora/", "applications/"],
+      "pending_audit_roots": [
+        "site/",
+        "mora/",
+        "applications/"
+      ],
       "reaper_increment": "ivhs.ui.surface-ir.v1 descriptor, typed state/event contracts and Duck/Kaskad example surfaces",
       "renderer_status": "not_implemented"
     },
@@ -88,20 +115,27 @@
       "known_surfaces": [
         {
           "id": "duck-browser-reference-desktop",
-          "source_roots": ["desktop/"],
+          "source_roots": [
+            "desktop/"
+          ],
           "verified_sources": [],
           "status": "legacy_compatibility",
           "note": "README confirms a browser reference desktop; exact HTML/CSS/JS paths require a complete source scan."
         },
         {
           "id": "duck-mobile-pwa",
-          "source_roots": ["mobile-dak/"],
+          "source_roots": [
+            "mobile-dak/"
+          ],
           "verified_sources": [],
           "status": "legacy_compatibility",
           "note": "README identifies a touch-first PWA; exact source paths require a complete source scan."
         }
       ],
-      "native_surfaces_out_of_html_scope": ["Qt host desktop", "kernel and future compositor"],
+      "native_surfaces_out_of_html_scope": [
+        "Qt host desktop",
+        "kernel and future compositor"
+      ],
       "renderer_status": "not_implemented"
     },
     {
@@ -112,14 +146,21 @@
       "known_surfaces": [
         {
           "id": "kaskad-research-site",
-          "source_roots": ["site/"],
+          "source_roots": [
+            "site/"
+          ],
           "verified_sources": [],
           "status": "legacy_compatibility",
           "note": "README confirms a static research website; exact HTML/CSS/JS files require a complete source scan."
         },
         {
           "id": "kaskad-workbench",
-          "source_roots": ["desktop/", "mobile/", "ui/", "control-center/"],
+          "source_roots": [
+            "desktop/",
+            "mobile/",
+            "ui/",
+            "control-center/"
+          ],
           "verified_sources": [],
           "status": "inventory_pending",
           "note": "Repository map exposes these product roots; source languages and active entry points require a complete source scan."
@@ -136,13 +177,18 @@
       "known_surfaces": [
         {
           "id": "pytyliki-browser-preview",
-          "source_roots": ["control-center/", "ui/"],
+          "source_roots": [
+            "control-center/",
+            "ui/"
+          ],
           "verified_sources": [],
           "status": "legacy_compatibility",
           "note": "README confirms optional HTML/CSS/JavaScript browser preview; exact sources require a complete source scan."
         }
       ],
-      "native_surfaces_out_of_html_scope": ["Tk/ttk Win32 Workbench"],
+      "native_surfaces_out_of_html_scope": [
+        "Tk/ttk Win32 Workbench"
+      ],
       "renderer_status": "not_implemented",
       "host_requirement": "The future native renderer must not be conflated with the existing Tk desktop host or the C11 diagnostic CLI."
     },
@@ -154,18 +200,32 @@
       "known_surfaces": [
         {
           "id": "oplague-control-center-web",
-          "source_roots": ["control-center/"],
-          "verified_sources": ["control-center/index.html", "control-center/app.js", "control-center/styles.css"],
+          "source_roots": [
+            "control-center/"
+          ],
+          "verified_sources": [
+            "control-center/index.html",
+            "control-center/app.js",
+            "control-center/styles.css"
+          ],
           "status": "legacy_compatibility"
         },
         {
           "id": "oplague-design-tokens",
-          "source_roots": ["design-system/"],
-          "verified_sources": ["design-system/ivhs-color-system-v1.css", "design-system/typography-v1.css"],
+          "source_roots": [
+            "design-system/"
+          ],
+          "verified_sources": [
+            "design-system/ivhs-color-system-v1.css",
+            "design-system/typography-v1.css"
+          ],
           "status": "legacy_compatibility"
         }
       ],
-      "native_surfaces_out_of_html_scope": ["Slint desktop host", "Python/Tk compatibility workbench"],
+      "native_surfaces_out_of_html_scope": [
+        "Slint desktop host",
+        "Python/Tk compatibility workbench"
+      ],
       "renderer_status": "not_implemented",
       "safety_boundary": "Reaper UI migration must not grant device, driver, firmware, process or network authority. OPLAG remains an inventory/manifest language, not a screen language."
     },
@@ -177,7 +237,14 @@
       "known_surfaces": [
         {
           "id": "ventusample-product-surfaces",
-          "source_roots": ["studio/", "ui/", "control-center/", "mobile/", "mini-apps/", "site/"],
+          "source_roots": [
+            "studio/",
+            "ui/",
+            "control-center/",
+            "mobile/",
+            "mini-apps/",
+            "site/"
+          ],
           "verified_sources": [],
           "status": "inventory_pending",
           "note": "Repository map confirms these application-facing roots; exact active HTML/CSS/JS sources require a complete source scan."
@@ -194,13 +261,17 @@
       "known_surfaces": [
         {
           "id": "potreby-native-game",
-          "source_roots": ["02-Current-Source/v0.4.0/"],
+          "source_roots": [
+            "02-Current-Source/v0.4.0/"
+          ],
           "verified_sources": [],
           "status": "native_non_web",
           "note": "The active 0.4.0 product is documented as a C++20/X11 application; no active HTML/CSS/JS application surface was identified in the inspected product README."
         }
       ],
-      "native_surfaces_out_of_html_scope": ["C++20/X11 game renderer and input loop"],
+      "native_surfaces_out_of_html_scope": [
+        "C++20/X11 game renderer and input loop"
+      ],
       "renderer_status": "not_applicable_to_current_native_surface"
     },
     {
