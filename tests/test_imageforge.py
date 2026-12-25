@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from reaper.imageforge import ImageForge, ImageForgeError, ImageRequest, discover_models
+from reaper.imageforge.service import ImageForgeService
 
 
 class ImageRequestTests(unittest.TestCase):
@@ -58,6 +59,31 @@ class ImageRequestTests(unittest.TestCase):
         self.assertEqual(adapted["true_cfg_scale"], 5.5)
         self.assertNotIn("guidance_scale", adapted)
         self.assertNotIn("negative_prompt", adapted)
+
+    def test_image_alias_is_mapped_without_losing_source_image(self):
+        class EditPipeline:
+            def __call__(self, prompt, input_image):
+                return None
+
+        adapted = ImageForge._adapt_pipeline_kwargs(
+            EditPipeline(),
+            {"prompt": "edit the image", "image": "source.png"},
+            required_fields=("prompt", "image"),
+        )
+        self.assertEqual(adapted["input_image"], "source.png")
+        self.assertNotIn("image", adapted)
+
+    def test_missing_required_pipeline_input_is_rejected(self):
+        class TextOnlyPipeline:
+            def __call__(self, prompt):
+                return None
+
+        with self.assertRaisesRegex(ImageForgeError, "required generation inputs.*image"):
+            ImageForge._adapt_pipeline_kwargs(
+                TextOnlyPipeline(),
+                {"prompt": "edit", "image": "source.png"},
+                required_fields=("prompt", "image"),
+            )
 
 
 class ModelDiscoveryTests(unittest.TestCase):
@@ -128,6 +154,53 @@ class ModelDiscoveryTests(unittest.TestCase):
             }), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "Unknown pipeline task"):
                 discover_models(temporary)
+
+
+class _BlockingEngine:
+    def __init__(self):
+        import threading
+        self.started = threading.Event()
+        self.release = threading.Event()
+
+    def generate(self, _request):
+        self.started.set()
+        if not self.release.wait(timeout=5):
+            raise RuntimeError("test generation release timed out")
+
+        class Result:
+            def to_dict(self):
+                return {"image_path": "test.png"}
+
+        return Result()
+
+
+class ImageForgeServiceTests(unittest.TestCase):
+    @staticmethod
+    def _payload():
+        return {"model": "test-model", "prompt": "a test image"}
+
+    def test_pending_queue_is_bounded(self):
+        import queue
+
+        engine = _BlockingEngine()
+        service = ImageForgeService(engine, max_pending_jobs=1, max_history=8)
+        try:
+            service.submit(self._payload())
+            self.assertTrue(engine.started.wait(timeout=2), "worker did not start first job")
+            service.submit(self._payload())
+            with self.assertRaises(queue.Full):
+                service.submit(self._payload())
+        finally:
+            engine.release.set()
+            service.close(wait=True)
+
+    def test_service_rejects_submissions_after_close(self):
+        engine = _BlockingEngine()
+        engine.release.set()
+        service = ImageForgeService(engine, max_pending_jobs=1, max_history=8)
+        service.close(wait=True)
+        with self.assertRaisesRegex(ImageForgeError, "shutting down"):
+            service.submit(self._payload())
 
 
 if __name__ == "__main__":
