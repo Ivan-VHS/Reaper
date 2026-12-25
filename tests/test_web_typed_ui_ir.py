@@ -53,6 +53,14 @@ class TypedWebIRTests(unittest.TestCase):
         self.assertEqual(initial.kind, "list")
         self.assertEqual([item.kind for item in initial.value], ["text", "integer", "boolean"])
 
+    def test_signal_ir_preserves_nested_typed_values(self) -> None:
+        plan = sample_plan()
+        plan[3] = [["query", 0, ["initial", 7, True], [], []]]
+        _, ir = lower_plan_artifacts(plan, "e" * 64)
+        initial = ir.signals[0].initial_value
+        self.assertEqual(initial.kind, "list")
+        self.assertEqual([item.kind for item in initial.value], ["text", "integer", "boolean"])
+
     def test_verifier_rejects_duplicate_node_ids(self) -> None:
         _, ir = lower_plan_artifacts(sample_plan(), "b" * 64)
         invalid = replace(ir, nodes=(ir.nodes[0], replace(ir.nodes[1], node_id=ir.nodes[0].node_id)))
