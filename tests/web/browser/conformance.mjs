@@ -20,7 +20,7 @@ const packageManifest = JSON.parse(await readFile(manifestPath, "utf-8"));
 const planPath = resolve(packageRoot, packageManifest.render_plan.path);
 const plan = JSON.parse(await readFile(planPath, "utf-8"));
 assert.equal(packageManifest.schema, "reaper.web.package.v1", "browser package manifest is versioned");
-assert.equal(plan[0], "reaper.web.render-plan.v1", "browser plan uses the canonical schema");
+assert.equal(plan[0], "reaper.web.render-plan.v2", "browser plan uses the typed action schema");
 assert.equal(plan[1], "browser.conformance", "browser plan came from the Reaper conformance source");
 assert.equal(packageManifest.render_plan.application_id, plan[1], "manifest identifies the Reaper application");
 assert.equal(packageManifest.wasm.abi, "reaper.web.wasm/1", "WASM artifact declares its ABI");
@@ -89,6 +89,11 @@ async function runBrowser(name, browserType, baseUrl) {
       name + ": no markup injection occurred");
 
     await page.getByRole("button", { name: "Run action" }).click();
+    assert.equal(
+      await page.locator("[data-rpr-node=counter]").inputValue(),
+      "1",
+      name + ": Reaper action increments its numeric signal"
+    );
     await page.getByRole("textbox", { name: "Search" }).fill("reaper compiler");
     const dispatched = await page.evaluate(() => window.reaperEvents);
     assert.deepEqual(dispatched.map(event => event.handler), ["run_action", "search_changed"],
@@ -97,8 +102,8 @@ async function runBrowser(name, browserType, baseUrl) {
     assert.equal(dispatched[1].payload.value, "reaper compiler");
 
     assert.equal(await page.locator("#search").count(), 0, name + ": node ids stay data-bound");
-    assert.equal(await page.locator("[data-rpr-node=search]").inputValue(), "initial",
-      name + ": the signal's initial value is applied");
+    assert.equal(await page.locator("[data-rpr-node=search]").inputValue(), "reaper compiler",
+      name + ": Reaper input action writes the event value back into the signal");
     const signalUpdated = await page.evaluate(() => window.ReaperApp.setSignal("query", "updated"));
     assert.equal(signalUpdated, true);
     assert.equal(await page.locator("[data-rpr-node=search]").inputValue(), "updated",
