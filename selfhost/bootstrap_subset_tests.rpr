@@ -49,4 +49,24 @@ make changed_result := subset.bootstrap_subset_validate_profile(changed_operator
 assert(changed_result[0] == "ERR" and changed_result[1] == "RPR-BOOT-SUBSET-0010",
     "bootstrap operator growth must require a profile version change")
 
+make changed_modules := [
+    ["lexer", "selfhost/lexer-copy.rpr", []],
+    profile[4][1],
+    profile[4][2],
+    profile[4][3],
+    profile[4][4],
+    profile[4][5],
+    profile[4][6]
+]
+make changed_module_profile := [
+    profile[0],
+    profile[1],
+    profile[2],
+    profile[3],
+    changed_modules
+]
+make changed_module_result := subset.bootstrap_subset_validate_profile(changed_module_profile)
+assert(changed_module_result[0] == "ERR" and changed_module_result[1] == "RPR-BOOT-SUBSET-0011",
+    "canonical bootstrap module paths must be versioned")
+
 emit "SELFHOST_BOOTSTRAP_SUBSET_V1_OK"

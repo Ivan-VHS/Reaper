@@ -98,6 +98,24 @@ craft bootstrap_subset_list_equal(left, right) {
     yield true
 }
 
+craft bootstrap_subset_modules_equal(left, right) {
+    when size(left) != size(right) { yield false }
+    vary module_index := 0
+    loop while module_index < size(left) {
+        when size(left[module_index]) != 3 or size(right[module_index]) != 3 {
+            yield false
+        }
+        when left[module_index][0] != right[module_index][0] or left[module_index][1] != right[module_index][1] {
+            yield false
+        }
+        when not bootstrap_subset_list_equal(left[module_index][2], right[module_index][2]) {
+            yield false
+        }
+        change module_index := module_index + 1
+    }
+    yield true
+}
+
 export craft bootstrap_subset_validate_modules(modules) {
     when size(modules) == 0 {
         yield ["ERR", "RPR-BOOT-SUBSET-0001", "bootstrap module list is empty"]
@@ -168,5 +186,8 @@ export craft bootstrap_subset_validate_profile(profile) {
 
     make modules_result := bootstrap_subset_validate_modules(profile[4])
     when modules_result[0] != "OK" { yield modules_result }
+    when not bootstrap_subset_modules_equal(profile[4], bootstrap_subset_modules()) {
+        yield ["ERR", "RPR-BOOT-SUBSET-0011", "canonical bootstrap module graph changed without a profile version"]
+    }
     yield ["OK", bootstrap_subset_version(), modules_result[1]]
 }
