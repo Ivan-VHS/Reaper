@@ -113,6 +113,55 @@ export craft vision_build_latent_ddpm_job(dataset_path, vae_checkpoint, checkpoi
     }]
 }
 
+export craft vision_build_captioned_ddpm_job(dataset_path, vae_checkpoint, checkpoint_path, width, height, channels, base_channels, time_width, heads, timesteps, epochs, batch_size, seed, max_vocab, max_text_tokens) {
+    make base := vision_build_latent_ddpm_job(
+        dataset_path,
+        vae_checkpoint,
+        checkpoint_path,
+        width,
+        height,
+        channels,
+        base_channels,
+        time_width,
+        heads,
+        timesteps,
+        epochs,
+        batch_size,
+        seed
+    )
+    when base[0] != "PLAN_READY" {
+        yield base
+    }
+    when kind(max_vocab) != "number" or max_vocab % 1 != 0 or max_vocab < 4 or max_vocab > 32768 {
+        yield ["ERR", "RVT-TEXT-0001", "caption vocabulary size must be in 4..32768"]
+    }
+    when kind(max_text_tokens) != "number" or max_text_tokens % 1 != 0 or max_text_tokens < 4 or max_text_tokens > 256 {
+        yield ["ERR", "RVT-TEXT-0002", "caption token budget must be in 4..256"]
+    }
+    yield ["PLAN_READY", {
+        "schema": "reaper.vision.training-job.v1",
+        "kind": "caption_conditioned_latent_ddpm",
+        "runtime": "reaper.vision",
+        "dataset": dataset_path,
+        "caption_sidecars": "same_stem_utf8_txt_required",
+        "vae_checkpoint": vae_checkpoint,
+        "checkpoint": checkpoint_path,
+        "latent_shape": base[1]["latent_shape"],
+        "denoiser": "reaper_diffusion_unet",
+        "text_conditioner": "trainable_word_and_position_embeddings",
+        "attention": "multi_head_cross_attention",
+        "pretrained_text_encoder": false,
+        "max_vocabulary": max_vocab,
+        "max_text_tokens": max_text_tokens,
+        "timesteps": timesteps,
+        "epochs": epochs,
+        "batch_size": batch_size,
+        "seed": seed,
+        "objective": "predict_forward_diffusion_noise",
+        "execution": "LOCAL_HOST_ACTION_REQUIRED"
+    }]
+}
+
 export craft vision_build_sampling_job(vae_checkpoint, diffusion_checkpoint, output_directory, count, seed) {
     when len(trim(vae_checkpoint)) == 0 or len(trim(diffusion_checkpoint)) == 0 or len(trim(output_directory)) == 0 {
         yield ["ERR", "RVT-SAMPLE-0001", "VAE, DDPM and output paths are required"]
