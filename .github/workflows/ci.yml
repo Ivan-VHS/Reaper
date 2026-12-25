@@ -80,6 +80,8 @@ jobs:
         run: node --test tests/conformance-traceability.test.mjs
       - name: Compile package and tests
         run: python -m compileall -q reaper tests
+      - name: Test Reaper Studio 2027 visual host adapter
+        run: python -m unittest tests.test_studio_2027_ui -v
       - name: Test Reaper multi-file project checker
         run: python -m unittest tests.test_project_cli -v
       - name: Validate localized README links
