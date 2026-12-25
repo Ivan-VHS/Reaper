@@ -108,4 +108,26 @@ make failed_check := [
 assert(creative["creative_evolution_review_gate"](failed_check)[0] == "DENY",
        "a failed gate prevents promotion to review-ready state")
 
+make unsafe_path_proposal := [
+    "reaper.evolution-proposal/v1", "proposal-004",
+    "selfhost/../outside.rpr", "selfhost/engine_tests.rpr",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    [true, true, true, true, true, true, true],
+    "author-a", "reviewer-b", 2, 120, 3, "rollback/base-sha"
+]
+assert(creative["creative_evolution_review_gate"](unsafe_path_proposal)[0] == "DENY",
+       "evolution source paths cannot escape the selfhost root")
+
+make invalid_digest := [
+    "reaper.evolution-proposal/v1", "proposal-005",
+    "selfhost/engine.rpr", "selfhost/engine_tests.rpr",
+    "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    [true, true, true, true, true, true, true],
+    "author-a", "reviewer-b", 2, 120, 3, "rollback/base-sha"
+]
+assert(creative["creative_evolution_review_gate"](invalid_digest)[0] == "DENY",
+       "base and patch digests must be valid SHA-256 hexadecimal values")
+
 emit "REAPER_CREATIVE_CAPABILITY_FEDERATION_V1:PASS"
