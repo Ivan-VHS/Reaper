@@ -3,18 +3,12 @@ name: Merge Conveyor
 on:
   pull_request_target:
     branches: [main]
-    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
+    types: [opened, reopened, synchronize, ready_for_review]
   pull_request_review:
     types: [submitted, edited, dismissed]
   workflow_run:
     branches-ignore: [main]
     workflows:
-      - "Reaper CI"
-      - "Reaper Native C"
-      - "Architecture Contract"
-      - "Beelzebul security gate"
-      - "CodeQL"
-      - "Quality, Repeatability and Native Contract"
       - "Orchestration Contract"
     types: [completed]
   push:
@@ -39,7 +33,6 @@ jobs:
   verified-mainline-consolidation:
     name: Auto-Merge Eligibility
     if: >-
-      github.event_name == 'schedule' ||
       github.event_name == 'push' ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch != 'main' && github.event.workflow_run.head_repository.full_name == github.repository) ||
       (github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) ||
