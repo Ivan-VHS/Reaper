@@ -4,7 +4,7 @@ export craft approval_required_effects() {
     yield ["filesystem.write", "filesystem.read_write", "cloud.read_or_write", "github.read_or_write", "github.write", "account.write", "account.read_or_write", "process.execute", "network.write", "sensitive.filesystem.read"]
 }
 export craft denied_by_default_effects() {
-    yield ["process.execute", "network.write", "database.write", "secret.read", "credential.export", "repository.default_branch_write", "repository.settings_write", "deployment.production"]
+    yield ["process.execute.unregistered", "network.write", "database.write", "secret.read", "credential.export", "repository.default_branch_write", "repository.settings_write", "deployment.production"]
 }
 export craft effect_requires_approval(effect) {
     when contains(approval_required_effects(), effect) { yield true }
