@@ -1121,6 +1121,7 @@ class ReaperStudio(tk.Tk):
             "<Control-minus>": lambda: self.adjust_editor_font(-1),
             "<Control-0>": self.reset_editor_font,
             "<Control-comma>": self.show_motion_settings,
+            "<Control-Alt-i>": self.toggle_architecture_inspector,
         }
         for sequence, callback in bindings.items():
             self.bind_all(sequence, lambda _event, fn=callback: (fn(), "break")[1])
@@ -1218,6 +1219,11 @@ class ReaperStudio(tk.Tk):
             self.editor.edit_modified(False)
             self._refresh_title()
             self._redraw_line_numbers()
+            if hasattr(self, "editor_document_state"):
+                self.editor_document_state.set("REAPER  /  .rpr  /  UNSAVED")
+            if hasattr(self, "architecture_status"):
+                self.architecture_status.set("SOURCE CHANGED  /  REFRESHING")
+                self._schedule_architecture_refresh()
 
     def _on_editor_key(self, _event: tk.Event | None = None) -> None:
         self._schedule_highlight()
@@ -1240,7 +1246,10 @@ class ReaperStudio(tk.Tk):
         self._refresh_title()
         self.clear_output()
         self.status.set("Создан новый файл")
+        if hasattr(self, "editor_document_state"):
+            self.editor_document_state.set("REAPER  /  .rpr  /  UNSAVED")
         self._schedule_highlight()
+        self.refresh_architecture_inspector()
 
     def open_file(self) -> None:
         if not self._confirm_discard():
@@ -1265,6 +1274,7 @@ class ReaperStudio(tk.Tk):
         self._refresh_title()
         self.status.set(f"Открыт: {path}")
         self._schedule_highlight()
+        self.refresh_architecture_inspector()
 
     def save_file(self) -> bool:
         return self.save_as() if self.current_file is None else self._write_file(self.current_file)
@@ -1296,6 +1306,10 @@ class ReaperStudio(tk.Tk):
         self.editor.edit_modified(False)
         self._refresh_title()
         self.status.set(f"Сохранено: {path}")
+        if hasattr(self, "editor_document_state"):
+            self.editor_document_state.set("REAPER  /  .rpr  /  SAVED")
+        if hasattr(self, "architecture_tree"):
+            self.refresh_architecture_inspector()
         return True
 
     def open_kaskad_workspace(self) -> None:
@@ -1327,6 +1341,8 @@ class ReaperStudio(tk.Tk):
             return
 
         self.project_root = root
+        if hasattr(self, "project_context"):
+            self.project_context.set(self.project_root.name.upper())
         self._populate_project_tree()
         self._load_file(contract)
         self.status.set("Kaskad Workbench · Reaper canonical frontend · research scope")
@@ -1343,6 +1359,8 @@ class ReaperStudio(tk.Tk):
         if not folder:
             return
         self.project_root = Path(folder)
+        if hasattr(self, "project_context"):
+            self.project_context.set(self.project_root.name.upper())
         self._populate_project_tree()
         self.status.set(f"Проект: {self.project_root}")
 
