@@ -1,0 +1,273 @@
+# Reaper arithmetic API — extended Reaper-native migration slice.
+# This module ports deterministic scalar and sequence operations from
+# reaper/arithmetic.py. The Python implementation remains the differential
+# oracle until the shared runtime executes this module and the golden corpus.
+
+export make REAPER_ARITHMETIC_MAX_FACTOR_INPUT := 1000000000000
+
+export craft reaper_arithmetic_number(value, label) {
+    assert(kind(value) == "number" and is_finite(value),
+        "RPR-ARITH-E001: " ++ label ++ " must be a finite real number")
+    yield value
+}
+
+export craft reaper_arithmetic_sequence(values, label) {
+    assert(kind(values) == "list",
+        "RPR-ARITH-E002: " ++ label ++ " must be a list in this Reaper profile")
+    yield values
+}
+
+export craft reaper_arithmetic_checked(value, label) {
+    yield reaper_arithmetic_number(value, label)
+}
+
+export craft reaper_arithmetic_multiply(left, right) {
+    make a := reaper_arithmetic_number(left, "left")
+    make b := reaper_arithmetic_number(right, "right")
+    yield reaper_arithmetic_checked(a * b, "result")
+}
+
+export craft reaper_arithmetic_product(values) {
+    make items := reaper_arithmetic_sequence(values, "values")
+    vary result := 1
+    each index in range(0, size(items)) {
+        make value := reaper_arithmetic_number(items[index], "values[" ++ text(index) ++ "]")
+        change result := reaper_arithmetic_checked(result * value, "result")
+    }
+    yield result
+}
+
+export craft reaper_arithmetic_compute(left, right, operation) {
+    make a := reaper_arithmetic_number(left, "left")
+    make b := reaper_arithmetic_number(right, "right")
+    assert(kind(operation) == "text",
+        "RPR-ARITH-E003: operation must be text")
+    when operation == "add" { yield reaper_arithmetic_checked(a + b, "result") }
+    when operation == "subtract" { yield reaper_arithmetic_checked(a - b, "result") }
+    when operation == "multiply" { yield reaper_arithmetic_checked(a * b, "result") }
+    when operation == "divide" {
+        assert(b != 0, "RPR-ARITH-E004: division by zero")
+        yield reaper_arithmetic_checked(a / b, "result")
+    }
+    when operation == "power" {
+        yield reaper_arithmetic_checked(a ** b, "result")
+    }
+    assert(false,
+        "RPR-ARITH-E005: operation must be add, subtract, multiply, divide, or power")
+    yield nothing
+}
+
+export craft reaper_arithmetic_scale(values, factor) {
+    make items := reaper_arithmetic_sequence(values, "values")
+    make multiplier := reaper_arithmetic_number(factor, "factor")
+    vary output := []
+    each index in range(0, size(items)) {
+        make value := reaper_arithmetic_number(items[index], "values[" ++ text(index) ++ "]")
+        change output := push(output,
+            reaper_arithmetic_checked(value * multiplier, "result"))
+    }
+    yield output
+}
+
+export craft reaper_arithmetic_amplify(value, factor) {
+    yield reaper_arithmetic_multiply(value, factor)
+}
+
+export craft reaper_arithmetic_compound(left, right) {
+    make a := reaper_arithmetic_sequence(left, "left")
+    make b := reaper_arithmetic_sequence(right, "right")
+    assert(size(a) == size(b),
+        "RPR-ARITH-E006: compound vectors must have equal lengths")
+    vary output := []
+    each index in range(0, size(a)) {
+        make x := reaper_arithmetic_number(a[index], "left[" ++ text(index) ++ "]")
+        make y := reaper_arithmetic_number(b[index], "right[" ++ text(index) ++ "]")
+        change output := push(output,
+            reaper_arithmetic_checked(x * y, "result"))
+    }
+    yield output
+}
+
+export craft reaper_arithmetic_expand(values, repetitions) {
+    make items := reaper_arithmetic_sequence(values, "values")
+    assert(kind(repetitions) == "number" and is_finite(repetitions) and
+        repetitions % 1 == 0 and repetitions >= 0,
+        "RPR-ARITH-E007: repetitions must be a non-negative whole number")
+    make count := to_int(repetitions)
+    vary output := []
+    vary repeat_index := 0
+    loop while repeat_index < count {
+        each item in items {
+            change output := push(output, item)
+        }
+        change repeat_index := repeat_index + 1
+    }
+    yield output
+}
+
+export craft reaper_arithmetic_accumulate(values) {
+    make items := reaper_arithmetic_sequence(values, "values")
+    vary total := 0
+    vary output := []
+    each index in range(0, size(items)) {
+        make value := reaper_arithmetic_number(items[index], "values[" ++ text(index) ++ "]")
+        change total := reaper_arithmetic_checked(total + value, "result")
+        change output := push(output, total)
+    }
+    yield output
+}
+
+export craft reaper_arithmetic_cross_multiply(left, right) {
+    make a := reaper_arithmetic_sequence(left, "left")
+    make b := reaper_arithmetic_sequence(right, "right")
+    vary output := []
+    each left_index in range(0, size(a)) {
+        make x := reaper_arithmetic_number(a[left_index], "left[" ++ text(left_index) ++ "]")
+        vary row := []
+        each right_index in range(0, size(b)) {
+            make y := reaper_arithmetic_number(b[right_index],
+                "right[" ++ text(right_index) ++ "]")
+            change row := push(row,
+                reaper_arithmetic_checked(x * y, "result"))
+        }
+        change output := push(output, row)
+    }
+    yield output
+}
+
+export craft reaper_arithmetic_exponentiate(base, exponent) {
+    yield reaper_arithmetic_compute(base, exponent, "power")
+}
+
+export craft reaper_arithmetic_factor(value) {
+    make number := reaper_arithmetic_number(value, "value")
+    assert(number % 1 == 0 and number >= 1 and
+        number <= REAPER_ARITHMETIC_MAX_FACTOR_INPUT,
+        "RPR-ARITH-E008: value must be a whole number in 1..1000000000000")
+    vary remaining := to_int(number)
+    vary divisor := 2
+    vary factors := []
+    loop while divisor <= quotient(remaining, divisor) {
+        loop while remainder(remaining, divisor) == 0 {
+            change factors := push(factors, divisor)
+            change remaining := quotient(remaining, divisor)
+        }
+        when divisor == 2 {
+            change divisor := 3
+        }
+        otherwise {
+            change divisor := divisor + 2
+        }
+    }
+    when remaining > 1 {
+        change factors := push(factors, remaining)
+    }
+    yield factors
+}
+
+export craft reaper_arithmetic_combine(left, right) {
+    make a := reaper_arithmetic_sequence(left, "left")
+    make b := reaper_arithmetic_sequence(right, "right")
+    assert(size(a) == size(b),
+        "RPR-ARITH-E009: combine vectors must have equal lengths")
+    vary output := []
+    each index in range(0, size(a)) {
+        make x := reaper_arithmetic_number(a[index], "left[" ++ text(index) ++ "]")
+        make y := reaper_arithmetic_number(b[index], "right[" ++ text(index) ++ "]")
+        change output := push(output,
+            reaper_arithmetic_checked(x + y, "result"))
+    }
+    yield output
+}
+
+export craft reaper_arithmetic_fuse(left, right) {
+    make a := reaper_arithmetic_sequence(left, "left")
+    make b := reaper_arithmetic_sequence(right, "right")
+    yield concat(a, b)
+}
+
+export craft reaper_arithmetic_aggregate(values) {
+    make items := reaper_arithmetic_sequence(values, "values")
+    assert(size(items) > 0,
+        "RPR-ARITH-E010: aggregate expects at least one value")
+    make first := reaper_arithmetic_number(items[0], "values[0]")
+    vary total := first
+    vary multiplied := first
+    vary minimum := first
+    vary maximum := first
+    vary index := 1
+    loop while index < size(items) {
+        make value := reaper_arithmetic_number(items[index],
+            "values[" ++ text(index) ++ "]")
+        change total := reaper_arithmetic_checked(total + value, "sum")
+        change multiplied := reaper_arithmetic_checked(multiplied * value, "product")
+        when value < minimum { change minimum := value }
+        when value > maximum { change maximum := value }
+        change index := index + 1
+    }
+    yield {
+        "count": size(items),
+        "sum": total,
+        "product": multiplied,
+        "mean": reaper_arithmetic_checked(total / size(items), "mean"),
+        "minimum": minimum,
+        "maximum": maximum
+    }
+}
+
+export craft reaper_arithmetic_pair(left, right) {
+    yield [left, right]
+}
+
+export craft reaper_arithmetic_couple(left, right) {
+    make a := reaper_arithmetic_sequence(left, "left")
+    make b := reaper_arithmetic_sequence(right, "right")
+    assert(size(a) == size(b),
+        "RPR-ARITH-E011: couple expects sequences of equal length")
+    vary output := []
+    each index in range(0, size(a)) {
+        change output := push(output, [a[index], b[index]])
+    }
+    yield output
+}
+
+export craft reaper_arithmetic_convolve(signal, kernel) {
+    make values := reaper_arithmetic_sequence(signal, "signal")
+    make weights := reaper_arithmetic_sequence(kernel, "kernel")
+    assert(size(values) > 0 and size(weights) > 0,
+        "RPR-ARITH-E012: convolve expects two non-empty sequences")
+    vary output := []
+    make output_size := size(values) + size(weights) - 1
+    vary output_index := 0
+    loop while output_index < output_size {
+        vary total := 0
+        vary kernel_index := 0
+        loop while kernel_index < size(weights) {
+            make input_index := output_index - kernel_index
+            when input_index >= 0 and input_index < size(values) {
+                make left_value := reaper_arithmetic_number(values[input_index],
+                    "signal[" ++ text(input_index) ++ "]")
+                make right_value := reaper_arithmetic_number(weights[kernel_index],
+                    "kernel[" ++ text(kernel_index) ++ "]")
+                change total := total + left_value * right_value
+            }
+            change kernel_index := kernel_index + 1
+        }
+        change output := push(output,
+            reaper_arithmetic_checked(total, "convolution result"))
+        change output_index := output_index + 1
+    }
+    yield output
+}
+
+export craft reaper_arithmetic_cartesianize(left, right) {
+    make a := reaper_arithmetic_sequence(left, "left")
+    make b := reaper_arithmetic_sequence(right, "right")
+    vary output := []
+    each x in a {
+        each y in b {
+            change output := push(output, [x, y])
+        }
+    }
+    yield output
+}
