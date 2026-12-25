@@ -3,7 +3,7 @@
 **Contract:** reaper.web.frontend/v1  
 **Canonical source:** Reaper .rpr  
 **Workstream:** Language Engineering  
-**Status:** partial end-to-end browser slice; .rpr export, generated DOM host, semantic responsive CSS, a C17 WASI render-plan module and a three-engine Playwright gate are present in source. Native .rpr AOT/WASM lowering, in-browser Reaper handler execution and passing CI evidence are still open.
+**Status:** partial end-to-end browser slice; .rpr export, generated DOM host, semantic responsive CSS, a typed v2 action VM, a C17 WASI render-plan module and a three-engine Playwright gate are present in source. Native .rpr AOT/WASM lowering, execution of arbitrary Reaper function bodies in-browser and passing CI evidence are still open.
 
 ## 1. Product goal
 
@@ -166,6 +166,55 @@ tools/compile_web_app.py runs the existing Python tree-walk reference runtime wi
 The generated entry page loads the host and bootstrap in order. It uses same-origin scripts/styles with Subresource Integrity, and a restrictive Content Security Policy that allows only the validated inline style attributes used by semantic layout. The bootstrap fetches the generated package manifest and the .rpr plan, checks package/plan schemas, same-origin URL, SHA-256 digest and application identity, then mounts the application. The browser host validates the full plan before mounting. It creates nodes with createElement, renders text with textContent, applies only fixed properties and semantic style tokens, binds events to stable Reaper symbol names, applies signal values, switches declared routes, observes viewport width and supports deterministic unmount. It does not use innerHTML or eval. Event execution remains injected through an explicit ReaperEventHost adapter or a reaper:action CustomEvent; the browser test records dispatch rather than running Reaper application functions. The package stylesheet provides the implemented semantic layout subset, not a general CSS cascade.
 
 The WASI target compiles the C17 plan validator and mailbox into a browser-loadable module. It exports a versioned ABI and a C layout table, checks top-level and nested linear-memory ranges, and includes an executable plan smoke entry point. It is not a WebAssembly compiler for .rpr: callers still have to populate the C typed records, and the new .rpr JSON plan is not yet lowered into those records. The Playwright runner is configured to test the generated package and WASM module in Chromium, Firefox and WebKit, but those browser results remain pending CI.
+
+
+## 6A. Reaper action runtime v2
+
+The v2 render-plan profile adds a closed, typed action table to the Reaper application descriptor. Application events no longer have to stop at an external callback: the generated host can execute an action program authored through Reaper's `action()`, `application_with_actions()` and `render_plan_with_actions()` functions.
+
+The plan schema is `reaper.web.render-plan.v2` and has seven fields:
+
+1. schema identifier;
+2. application identifier;
+3. the v1 deterministic render instructions;
+4. Reaper signal records;
+5. signal bindings;
+6. route descriptors;
+7. validated Reaper action descriptors.
+
+An action is a list of typed operations, not JavaScript source. The first runtime profile supports:
+
+| Operation | Meaning | Validation |
+|---|---|---|
+| `signal_set` | Set a signal to a scalar value | Value type must match the signal's initial type |
+| `signal_add` | Add a finite number | Numeric signal and finite operand required |
+| `signal_toggle` | Toggle a boolean | Boolean signal required |
+| `signal_append` | Append text | Text signal and text operand required |
+| `signal_from_event` | Copy event `value` or `checked` into a signal | Source field and destination type must match |
+| `navigate` | Switch to a declared route | Route must exist in the application descriptor |
+| `focus` | Focus a declared interactive node | Target must be a supported focusable control |
+
+The validation boundary checks action count (512 maximum), operations per action (64 maximum), unique action identifiers, operation shapes, signal types, route/node references and complete event-to-action coverage. The browser host repeats the validation before mounting. Signal writes are staged and type-checked before they are committed to the DOM bindings. A v2 event can still be observed by an explicitly installed host callback, but the typed Reaper action is executed internally first. The v1 callback-only profile remains supported for compatibility.
+
+Example:
+
+~~~reaper
+make run_action := web["action"]("run_action", [["signal_add", "count", 1]])
+make search_action := web["action"]("search_changed", [["signal_from_event", "query", "value"]])
+
+make app := web["application_with_actions"](
+    "example.counter",
+    root[1],
+    theme[1][1],
+    [count_signal[1], query_signal[1]],
+    [count_binding[1], query_binding[1]],
+    [home_route[1]],
+    [run_action[1], search_action[1]]
+)
+make plan := web["render_plan_with_actions"](app[1])
+~~~
+
+This is a bounded action VM profile, not general execution of arbitrary `.rpr` function bodies in WebAssembly. It does not yet provide async functions, user-defined function calls, effects, timers, network/storage APIs, full forms or the complete browser/OS API surface. Unsupported operations fail closed. The C17/WASI module remains a render-plan validator and mailbox; it is not an `.rpr` compiler or the executor for this action table.
 
 ## 7. Completion gates
 
