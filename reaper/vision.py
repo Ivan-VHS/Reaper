@@ -35,8 +35,8 @@ class ImageShape:
             raise ValueError("image channels must be 1 or 3")
         if not (8 <= self.height <= MAX_IMAGE_EDGE and 8 <= self.width <= MAX_IMAGE_EDGE):
             raise ValueError(f"image edges must be in 8..{MAX_IMAGE_EDGE}")
-        if self.height % 4 or self.width % 4:
-            raise ValueError("image height and width must be divisible by four for the VAE")
+        if self.height % 8 or self.width % 8:
+            raise ValueError("image height and width must be divisible by eight for the VAE and U-Net down/up path")
         if self.height * self.width > MAX_IMAGE_PIXELS:
             raise ValueError("image exceeds the Reaper Vision reference pixel budget")
 
@@ -51,6 +51,23 @@ class ImageShape:
     @property
     def latent_width(self) -> int:
         return self.width // 4
+
+
+@dataclass(frozen=True)
+class FeatureShape:
+    channels: int
+    height: int
+    width: int
+
+    def __post_init__(self) -> None:
+        if self.channels < 1 or self.height < 2 or self.width < 2:
+            raise ValueError("feature-map dimensions must be positive and at least 2x2")
+        if self.height * self.width > MAX_ATTENTION_TOKENS * 4:
+            raise ValueError("feature map exceeds the reference image-token budget")
+
+    @property
+    def flattened(self) -> int:
+        return self.channels * self.height * self.width
 
 
 @dataclass(frozen=True)
@@ -497,6 +514,10 @@ def _feature_sigmoid(feature: FeatureMap) -> FeatureMap:
     return FeatureMap(feature.tensor.sigmoid(), feature.channels, feature.height, feature.width)
 
 
+def _feature_tanh(feature: FeatureMap) -> FeatureMap:
+    return FeatureMap(feature.tensor.tanh(), feature.channels, feature.height, feature.width)
+
+
 class LayerNorm:
     def __init__(self, width: int) -> None:
         if width < 1:
@@ -654,10 +675,7 @@ class MultiHeadAttention:
             batch_outputs.append(_concat_columns(head_outputs))
         attended = _concat_rows(batch_outputs)
         projected = self.output(attended)
-        residual = _concat_rows([query_tokens.rows(list(range(
-            index * query_length, (index + 1) * query_length
-        ))) for index in range(feature.batch_size)])
-        normalized = self.norm(projected + residual)
+        normalized = self.norm(projected + query_tokens)
         return tokens_to_feature_map(normalized, feature.batch_size, feature.height, feature.width)
 
     def named_parameters(self, prefix: str) -> dict[str, Tensor]:
@@ -712,7 +730,7 @@ class ReaperDiffusionUNet(Model):
 
     def __init__(
         self,
-        image_shape: ImageShape,
+        image_shape: FeatureShape,
         base_channels: int = 8,
         time_width: int = 32,
         heads: int = 4,
@@ -834,7 +852,7 @@ class ReaperConvVAE(Model):
         feature = _feature_relu(self.decoder1(feature))
         feature = nearest_upsample2d(feature)
         feature = _feature_relu(self.decoder2(feature))
-        return _feature_sigmoid(self.decoder_out(feature)).tensor
+        return _feature_tanh(self.decoder_out(feature)).tensor
 
     def forward(self, images: Tensor | Any, seed: int = 0) -> VAEOutput:
         value = images if isinstance(images, Tensor) else Tensor(images)
@@ -1208,16 +1226,11 @@ def _load_diffusion(path: str | Path) -> tuple[ReaperDiffusionUNet, DiffusionSch
     config = metadata.get("config") if isinstance(metadata, dict) else None
     if not isinstance(config, dict) or config.get("kind") != "latent_ddpm":
         raise ValueError("diffusion checkpoint does not contain a Reaper latent DDPM config")
-    shape = ImageShape(
-        int(config["channels"]), max(8, int(config["height"] * 4)),
-        max(8, int(config["width"] * 4)),
+    latent_shape = FeatureShape(
+        int(config["channels"]), int(config["height"]), int(config["width"])
     )
-    # The U-Net operates on latent maps; ImageShape enforces the common NCHW safety bounds.
-    latent_shape = ImageShape(int(config["channels"]), int(config["height"]) * 4, int(config["width"]) * 4)
-    if latent_shape.latent_height != int(config["height"]) or latent_shape.latent_width != int(config["width"]):
-        raise ValueError("diffusion checkpoint latent geometry is inconsistent")
     model = ReaperDiffusionUNet(
-        ImageShape(int(config["channels"]), int(config["height"]) * 4, int(config["width"]) * 4),
+        latent_shape,
         base_channels=int(config["base_channels"]),
         time_width=int(config["time_width"]),
         heads=int(config["heads"]),
@@ -1258,8 +1271,8 @@ def train_diffusion_command(args: argparse.Namespace) -> dict[str, Any]:
     vae, vae_metadata = _load_vae(args.vae_checkpoint)
     images = load_image_directory(args.data, vae.image_shape, args.max_images)
     latents = encode_dataset_latents(vae, images, args.batch_size)
-    latent_shape = ImageShape(
-        vae.latent_channels, vae.image_shape.latent_height * 4, vae.image_shape.latent_width * 4
+    latent_shape = FeatureShape(
+        vae.latent_channels, vae.image_shape.latent_height, vae.image_shape.latent_width
     )
     model = ReaperDiffusionUNet(
         latent_shape,
