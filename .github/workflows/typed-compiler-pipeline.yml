@@ -167,6 +167,8 @@ jobs:
           mkdir -p build
           cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror -I include src/cfg_dominance.c tests/test_cfg_dominance.c -o build/reaper-cfg-dominance
           ./build/reaper-cfg-dominance
+      - name: Verify Reaper-only bootstrap admission and stage ordering
+        run: python -m reaper selfhost/bootstrap_contract_tests.rpr
       - name: Execute Reaper-authored CFG and C17 compiler conformance
         run: python -m reaper selfhost/compiler_pipeline.rpr
       - name: Verify Reaper-owned compiler authority contract
