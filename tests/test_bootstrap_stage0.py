@@ -40,7 +40,7 @@ craft count_to(limit) {
         function = tree.children[0]
         self.assertEqual(function.kind, "function")
         self.assertEqual(function.children[0].kind, "block")
-        self.assertEqual(function.children[0].children[1].kind, "loop")
+        self.assertEqual(function.children[0].children[1].kind, "while")
 
     def test_selfhost_compiler_pipeline_runs_and_emits_golden_markers(self) -> None:
         result = subprocess.run(
