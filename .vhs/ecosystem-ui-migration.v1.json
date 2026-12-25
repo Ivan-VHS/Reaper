@@ -105,7 +105,10 @@
         "applications/"
       ],
       "reaper_increment": "ivhs.ui.surface-ir.v1 descriptor, typed state/event contracts and Duck/Kaskad example surfaces; semantic visual token catalog for the shared 66-swatch palette, light/dark themes, type roles and motion/spacing metrics; first Reaper web render-plan application sources for Duck/Mora and Kaskad Matrix Studio",
-      "renderer_status": "not_implemented"
+      "renderer_status": "not_implemented",
+      "reaper_application_sources": [
+        "applications/reaper/control_center.rpr"
+      ]
     },
     {
       "repository": "Ivan-VHS/DAK",
@@ -140,7 +143,11 @@
         "Qt host desktop",
         "kernel and future compositor"
       ],
-      "renderer_status": "not_implemented"
+      "renderer_status": "not_implemented",
+      "reaper_application_sources": [
+        "applications/duck/control_center.rpr",
+        "applications/duck/mora/desktop.rpr"
+      ]
     },
     {
       "repository": "Ivan-VHS/Kaskad",
@@ -175,7 +182,11 @@
         }
       ],
       "reaper_increment": "Kaskad Matrix Studio surface descriptor",
-      "renderer_status": "not_implemented"
+      "renderer_status": "not_implemented",
+      "reaper_application_sources": [
+        "applications/kaskad/control_center.rpr",
+        "applications/kaskad/matrix_studio.rpr"
+      ]
     },
     {
       "repository": "Ivan-VHS/Pytyliki",
@@ -198,7 +209,10 @@
         "Tk/ttk Win32 Workbench"
       ],
       "renderer_status": "not_implemented",
-      "host_requirement": "The future native renderer must not be conflated with the existing Tk desktop host or the C11 diagnostic CLI."
+      "host_requirement": "The future native renderer must not be conflated with the existing Tk desktop host or the C11 diagnostic CLI.",
+      "reaper_application_sources": [
+        "applications/pytyliki/control_center.rpr"
+      ]
     },
     {
       "repository": "Ivan-VHS/OPlague",
@@ -235,7 +249,10 @@
         "Python/Tk compatibility workbench"
       ],
       "renderer_status": "not_implemented",
-      "safety_boundary": "Reaper UI migration must not grant device, driver, firmware, process or network authority. OPLAG remains an inventory/manifest language, not a screen language."
+      "safety_boundary": "Reaper UI migration must not grant device, driver, firmware, process or network authority. OPLAG remains an inventory/manifest language, not a screen language.",
+      "reaper_application_sources": [
+        "applications/oplague/control_center.rpr"
+      ]
     },
     {
       "repository": "Ivan-VHS/VentuSample",
@@ -259,7 +276,10 @@
         }
       ],
       "domain_boundary": "Audio generation and DSP remain owned by VentuSample. The UI migration does not move audio algorithms into Reaper.",
-      "renderer_status": "not_implemented"
+      "renderer_status": "not_implemented",
+      "reaper_application_sources": [
+        "applications/ventusample/control_center.rpr"
+      ]
     },
     {
       "repository": "Ivan-VHS/Potreby",
@@ -280,7 +300,10 @@
       "native_surfaces_out_of_html_scope": [
         "C++20/X11 game renderer and input loop"
       ],
-      "renderer_status": "not_applicable_to_current_native_surface"
+      "renderer_status": "not_applicable_to_current_native_surface",
+      "reaper_application_sources": [
+        "applications/potreby/control_center.rpr"
+      ]
     },
     {
       "repository": "Ivan-VHS/SAM",
@@ -289,7 +312,10 @@
       "inventory_status": "partial",
       "known_surfaces": [],
       "note": "Inspected README describes CLI/policy implementations across several languages; no active HTML/CSS/JS application surface was confirmed.",
-      "renderer_status": "not_applicable_pending_audit"
+      "renderer_status": "not_applicable_pending_audit",
+      "reaper_application_sources": [
+        "applications/sam/control_center.rpr"
+      ]
     },
     {
       "repository": "Ivan-VHS/Kungen",
@@ -298,7 +324,10 @@
       "inventory_status": "partial",
       "known_surfaces": [],
       "note": "Inspected README describes a documentation and publication corpus; no active HTML/CSS/JS application surface was confirmed.",
-      "renderer_status": "not_applicable_pending_audit"
+      "renderer_status": "not_applicable_pending_audit",
+      "reaper_application_sources": [
+        "applications/kungen/control_center.rpr"
+      ]
     }
   ],
   "migration_gates": [
@@ -479,5 +508,92 @@
         ]
       }
     ]
-  }
+  },
+  "reaper_application_sources": [
+    {
+      "repository": "Ivan-VHS/DAK",
+      "sources": [
+        "applications/duck/control_center.rpr",
+        "applications/duck/mora/desktop.rpr"
+      ],
+      "status": "reaper_source_added_conformance_pending_product_integration",
+      "host": "reaper_web_render_plan",
+      "note": "Duck kernel, compositor and OS services remain in DAK."
+    },
+    {
+      "repository": "Ivan-VHS/Kaskad",
+      "sources": [
+        "applications/kaskad/control_center.rpr",
+        "applications/kaskad/matrix_studio.rpr"
+      ],
+      "status": "reaper_source_added_conformance_pending_product_integration",
+      "host": "reaper_web_render_plan",
+      "note": "Kaskad solver and mathematical domain logic remain in Kaskad."
+    },
+    {
+      "repository": "Ivan-VHS/Pytyliki",
+      "sources": [
+        "applications/pytyliki/control_center.rpr"
+      ],
+      "status": "reaper_source_added_conformance_pending_product_integration",
+      "host": "reaper_web_render_plan",
+      "note": "The native workbench and C11 utilities remain in Pytyliki; a production RGUI renderer is not yet present."
+    },
+    {
+      "repository": "Ivan-VHS/OPlague",
+      "sources": [
+        "applications/oplague/control_center.rpr"
+      ],
+      "status": "reaper_source_added_conformance_pending_product_integration",
+      "host": "reaper_web_render_plan",
+      "note": "Device, driver and firmware inspection authority remains behind OPlague's native capability boundary."
+    },
+    {
+      "repository": "Ivan-VHS/VentuSample",
+      "sources": [
+        "applications/ventusample/control_center.rpr"
+      ],
+      "status": "reaper_source_added_conformance_pending_product_integration",
+      "host": "reaper_web_render_plan",
+      "note": "Audio generation and DSP remain in VentuSample."
+    },
+    {
+      "repository": "Ivan-VHS/Potreby",
+      "sources": [
+        "applications/potreby/control_center.rpr"
+      ],
+      "status": "reaper_source_added_conformance_pending_product_integration",
+      "host": "reaper_web_render_plan",
+      "note": "The native C++20 game simulation, animation and input loop remain in Potreby."
+    },
+    {
+      "repository": "Ivan-VHS/SAM",
+      "sources": [
+        "applications/sam/control_center.rpr"
+      ],
+      "status": "reaper_source_added_conformance_pending_product_integration",
+      "host": "reaper_web_render_plan",
+      "note": "Repository orchestration and merge transactions remain in SAM."
+    },
+    {
+      "repository": "Ivan-VHS/Kungen",
+      "sources": [
+        "applications/kungen/control_center.rpr"
+      ],
+      "status": "reaper_source_added_conformance_pending_product_integration",
+      "host": "reaper_web_render_plan",
+      "note": "Editorial records and martial-arts content remain in Kungen."
+    },
+    {
+      "repository": "Ivan-VHS/Reaper",
+      "sources": [
+        "applications/reaper/control_center.rpr"
+      ],
+      "status": "reaper_source_added_conformance_pending_product_integration",
+      "host": "reaper_web_render_plan",
+      "note": "Reaper compiler, diagnostics and project management host adapters remain in Reaper."
+    }
+  ],
+  "shared_reaper_builder": "stdlib/ivhs_control_center.rpr",
+  "conformance_fixture": "examples/web_browser_conformance.rpr"
 }
