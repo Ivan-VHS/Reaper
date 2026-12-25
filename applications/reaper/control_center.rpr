@@ -1,0 +1,18 @@
+# Reaper Control Center — Reaper-authored product surface.
+import "../../stdlib/ivhs_control_center.rpr" as shell
+
+make compiled_plan := shell["build_control_center"](
+    "reaper.control-center",
+    "Reaper",
+    "LANGUAGE ENGINEERING · PROJECT AND TOOLCHAIN CONTROL",
+    "A Reaper-authored front door for project workspaces, language diagnostics, package inspection and compiler toolchains. Execution remains governed by Reaper's explicit runtime and capability policies.",
+    [
+        ["projects", "Projects", "open_project_workspaces", "Browse managed Reaper projects and their declared entrypoints."],
+        ["diagnostics", "Language diagnostics", "open_language_diagnostics", "Inspect parser, type, source-span and language-server diagnostics."],
+        ["compiler", "Compiler toolchain", "open_compiler_toolchain", "Review compiler stages, target profiles and build evidence."],
+        ["packages", "Modules and packages", "open_module_packages", "Inspect module manifests, dependency graphs and package contracts."],
+        ["studio", "Reaper Studio", "open_reaper_studio", "Open the Reaper development environment."]
+    ]
+)
+assert(compiled_plan[0], "Reaper control center compiles from Reaper source")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "Reaper render-plan schema is canonical")
