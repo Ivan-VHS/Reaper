@@ -2,8 +2,28 @@ name: Reaper Native C
 on:
   push:
     branches: [ "main", "rewrite/**", "feat/**" ]
+    paths:
+      - "**/*.c"
+      - "**/*.h"
+      - "**/*.cpp"
+      - "**/*.hpp"
+      - "CMakeLists.txt"
+      - "cmake/**"
+      - ".github/workflows/native-c.yml"
   pull_request:
+    paths:
+      - "**/*.c"
+      - "**/*.h"
+      - "**/*.cpp"
+      - "**/*.hpp"
+      - "CMakeLists.txt"
+      - "cmake/**"
+      - ".github/workflows/native-c.yml"
   workflow_dispatch:
+
+concurrency:
+  group: native-c-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:

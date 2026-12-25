@@ -3,8 +3,20 @@ name: CLife recovery tests
 on:
   push:
     branches: [main, "feat/**"]
+    paths:
+      - "tools/clife/**"
+      - ".github/workflows/clife.yml"
   pull_request:
+    paths:
+      - "tools/clife/**"
+      - ".github/workflows/clife.yml"
+  schedule:
+    - cron: "37 4 * * 1"
   workflow_dispatch:
+
+concurrency:
+  group: clife-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -15,8 +27,9 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
-        python-version: ["3.10", "3.11", "3.12", "3.13"]
+        python-version: ${{ github.event_name == 'pull_request' && fromJSON('["3.12"]') || fromJSON('["3.10","3.11","3.12","3.13"]') }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7

@@ -3,8 +3,26 @@ name: NOO TAH Node.js compatibility
 on:
   push:
     branches: [main, "feat/**", "docs/**"]
+    paths:
+      - "reaper/noo_tah.py"
+      - "reaper/desktop.py"
+      - "tests/test_noo_tah.py"
+      - "tests/noo_tah/**"
+      - ".github/workflows/noo-tah.yml"
   pull_request:
+    paths:
+      - "reaper/noo_tah.py"
+      - "reaper/desktop.py"
+      - "tests/test_noo_tah.py"
+      - "tests/noo_tah/**"
+      - ".github/workflows/noo-tah.yml"
+  schedule:
+    - cron: "41 4 * * 1"
   workflow_dispatch:
+
+concurrency:
+  group: noo-tah-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -14,8 +32,9 @@ jobs:
     name: Node ${{ matrix.node }} / ${{ matrix.os }}
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest"]') || fromJSON('["ubuntu-latest","windows-latest","macos-latest"]') }}
         node: ["22", "24"]
     runs-on: ${{ matrix.os }}
     steps:
