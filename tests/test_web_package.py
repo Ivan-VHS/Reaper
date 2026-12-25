@@ -63,6 +63,15 @@ class WebPackageTests(unittest.TestCase):
             self.assertEqual(typed_ir["schema"], "reaper.web.typed-ui-ir.v1")
             self.assertEqual(typed_ir["version"], 1)
             self.assertEqual(typed_ir["application_id"], "browser.conformance")
+            all_styles = {
+                style["key"]: style["value"]
+                for node in typed_ir["nodes"]
+                for style in node["styles"]
+            }
+            self.assertEqual(all_styles["font_family"], "ui_sans")
+            self.assertEqual(all_styles["line_height"], 1.2)
+            self.assertEqual(all_styles["flex_wrap"], "wrap")
+            self.assertEqual(all_styles["grid_column_gap"], 16)
             self.assertEqual(manifest["typed_ui_ir"]["sha256"], hashlib.sha256(typed_ir_bytes).hexdigest())
             self.assertEqual(manifest["typed_ui_ir"]["node_count"], len(typed_ir["nodes"]))
             native_source_path = output_dir / "reaper_web_document.v1.c"
@@ -90,6 +99,7 @@ class WebPackageTests(unittest.TestCase):
             self.assertIn("rpr_fn_", handler_source)
             self.assertIn("host", manifest)
             self.assertIn("bootstrap", manifest)
+            self.assertEqual(native_metadata["handler_source"]["handler_count"], 2)
             self.assertIn("styles", manifest)
             self.assertEqual(manifest["bootstrap"]["path"], "reaper_web_bootstrap.js")
             bootstrap_bytes = (output_dir / manifest["bootstrap"]["path"]).read_bytes()
@@ -117,6 +127,7 @@ class WebPackageTests(unittest.TestCase):
             self.assertIn("reaper:action", bootstrap)
             self.assertIn("crypto.subtle.digest", bootstrap)
             self.assertIn("application origin", bootstrap)
+            self.assertIn("nativeRuntime.handlerRuntime.dispatch(event)", bootstrap)
             self.assertIn("Reaper JSON plan and native application document do not match", bootstrap)
             self.assertNotIn("innerHTML", bootstrap)
             self.assertNotIn("eval(", bootstrap)
