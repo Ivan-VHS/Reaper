@@ -57,6 +57,30 @@ class WebPlanLoweringTests(unittest.TestCase):
         self.assertIn("uint32_t reaper_web_app_handler_name_ptr(uint32_t handler_id)", source)
         self.assertIn("default: return 0u;", source)
 
+    def test_lowers_signal_binding_and_route_metadata(self) -> None:
+        plan = sample_plan()
+        plan[3] = [["signal", "query", "initial", [], []]]
+        plan[4] = [["reaper.web.binding.v1", "query", "action", "value"]]
+        plan[5] = [["reaper.web.route.v1", "/", "root"]]
+        plan[2].extend([
+            ["bind_signal", "query", "action", "value"],
+            ["register_route", "/", "root"],
+        ])
+        source = lower_plan(plan)
+        self.assertIn("reaper_web_app_signal_count(void) { return 1u; }", source)
+        self.assertIn("reaper_web_app_binding_count(void) { return 1u; }", source)
+        self.assertIn("reaper_web_app_route_count(void) { return 1u; }", source)
+
+    def test_rejects_binding_or_route_drift(self) -> None:
+        plan = sample_plan()
+        plan[2].append(["bind_signal", "query", "action", "value"])
+        with self.assertRaises(LoweringError):
+            lower_plan(plan)
+        plan = sample_plan()
+        plan[2].append(["register_route", "/", "root"])
+        with self.assertRaises(LoweringError):
+            lower_plan(plan)
+
     def test_rejects_unlowerable_style_instead_of_guessing(self) -> None:
         plan = sample_plan()
         plan[2].append(["create_node", "bad", "button"])
