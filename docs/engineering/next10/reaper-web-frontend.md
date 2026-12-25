@@ -54,4 +54,6 @@ Let Reaper .rpr own the full application frontend: semantic components, styles, 
 - Actual Chromium, Firefox and WebKit test results, visual/accessibility parity and performance under real applications.
 - Full CSS-spec compatibility including general selectors, cascade/layers, complete at-rules, animations/keyframes, custom properties, fonts and all layout modules.
 - Replacement of the generated JavaScript browser adapter itself; browser DOM APIs still require a host bridge.
+- Full CSS-spec compatibility, including complete cascade/selectors/layers/at-rules/keyframes/custom properties and every property/value grammar.
+- Removal of the generated JavaScript browser adapter itself; the current platform needs a DOM/Web API bridge.
 - Clean CMake and WASI SDK build results for the new targets.
