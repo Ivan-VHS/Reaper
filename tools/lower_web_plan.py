@@ -72,6 +72,9 @@ PROPERTY_KEYS = {
     "busy": "REAPER_WEB_PROPERTY_BUSY",
     "expanded": "REAPER_WEB_PROPERTY_EXPANDED",
     "pressed": "REAPER_WEB_PROPERTY_PRESSED",
+    "title": "REAPER_WEB_PROPERTY_TITLE",
+    "read_only": "REAPER_WEB_PROPERTY_READ_ONLY",
+    "autofocus": "REAPER_WEB_PROPERTY_AUTOFOCUS",
 }
 
 EVENT_KINDS = {
@@ -317,7 +320,7 @@ NUMERIC_STYLES = {
 }
 BOOLEAN_PROPERTIES = {
     "disabled", "checked", "required", "multiple", "selected",
-    "visible", "busy", "expanded", "pressed",
+    "visible", "busy", "expanded", "pressed", "read_only", "autofocus",
 }
 NUMERIC_PROPERTIES = {"min", "max", "step", "tab_index"}
 
