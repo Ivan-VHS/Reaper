@@ -64,6 +64,7 @@ def compile_plan(source_path: Path, variable: str, output_dir: Path) -> Path:
     plan = result[1]
     if (
         not isinstance(plan, list)
+        or len(plan) not in (6, 7)
         or plan[0] not in PLAN_SCHEMAS
         or len(plan) != PLAN_SCHEMAS.get(plan[0])
         or not isinstance(plan[1], str)
