@@ -1,0 +1,82 @@
+# Ventu Studio v1 positive, negative and boundary fixtures.
+import "domains/ventu_studio/contract.rpr" as ventu
+
+make measured_stereo := [
+    "ventu.audio-metrics.v1", 48000, 2,
+    -2.0, -14.0, 12.0, 0.008, 0, -0.2,
+    2.2, 0.8, true, -0.25, 24000
+]
+make clean_mono := [
+    "ventu.audio-metrics.v1", 96000, 1,
+    -3.0, -18.0, 15.0, 0.0001, 0, -2.0,
+    0.8, 1.0, false, "not_measured", 1024
+]
+make malformed_stereo := [
+    "ventu.audio-metrics.v1", 48000, 2,
+    -2.0, -14.0, 12.0, 0.001, 0, -2.0,
+    0.8, 1.0, false, "not_measured", 1024
+]
+make invalid_rate := [
+    "ventu.audio-metrics.v1", 4000, 2,
+    -2.0, -14.0, 12.0, 0.001, 0, -2.0,
+    0.8, 1.0, true, 0.2, 1024
+]
+make approved_vst3 := [
+    "ventu.vst3-admission.v1", "vhs-tone", "Ivan VHS Audio", "class-001",
+    true, true, true, 2, 2, 1, 1, "float32", 1024, true
+]
+make untrusted_vst3 := [
+    "ventu.vst3-admission.v1", "unknown-tone", "Unknown Vendor", "class-002",
+    false, true, true, 2, 2, 1, 1, "float32", 1024, true
+]
+make multibus_vst3 := [
+    "ventu.vst3-admission.v1", "multi-bus-tone", "Vendor", "class-003",
+    true, true, true, 2, 2, 2, 2, "float32", 1024, true
+]
+make approved_export := [
+    "ventu.export-profile.v1", 48000, 2, "pcm24", -1.0, 40918, true, false
+]
+make network_export := [
+    "ventu.export-profile.v1", 48000, 2, "float32", -1.0, 40918, true, true
+]
+make bad_export_format := [
+    "ventu.export-profile.v1", 48000, 2, "mp3", -1.0, 40918, true, false
+]
+
+assert(ventu.audio_metrics_valid(measured_stereo), "valid stereo analysis must pass")
+assert(ventu.audio_metrics_valid(clean_mono), "mono must not invent stereo measurements")
+assert(not ventu.audio_metrics_valid(malformed_stereo), "missing stereo correlation must be rejected")
+assert(not ventu.audio_metrics_valid(invalid_rate), "unsupported sample rate must be rejected")
+
+make measured_advice := ventu.quality_advice(measured_stereo)
+assert(measured_advice[0] == "ventu.audio-advice.v1" and measured_advice[1] == true,
+       "quality advisor must return a versioned advisory")
+assert(contains(measured_advice[2], "remove_dc_before_master"),
+       "measured DC offset should request DC removal")
+assert(contains(measured_advice[2], "run_linked_true_peak_stage"),
+       "overs target should request the linked true-peak stage")
+assert(contains(measured_advice[2], "phase_review_disable_automatic_widening"),
+       "negative stereo correlation must disable automatic widening")
+assert(contains(measured_advice[2], "review_low_end_masking"),
+       "low-band imbalance should be surfaced")
+
+make rejected_advice := ventu.quality_advice(invalid_rate)
+assert(rejected_advice[1] == false and
+       contains(rejected_advice[2], "reject_invalid_measurements"),
+       "invalid measurements must not produce processing advice")
+
+assert(ventu.vst3_admission_valid(approved_vst3),
+       "approved single-bus Float32 VST3 insert must pass")
+assert(not ventu.vst3_admission_valid(untrusted_vst3),
+       "untrusted plug-ins must be rejected")
+assert(not ventu.vst3_admission_valid(multibus_vst3),
+       "unsupported multi-bus plug-ins must be rejected")
+
+assert(ventu.export_profile_valid(approved_export),
+       "offline PCM24 export with headroom must pass")
+assert(not ventu.export_profile_valid(network_export),
+       "external audio upload must remain disabled")
+assert(not ventu.export_profile_valid(bad_export_format),
+       "unsupported export format must be rejected")
+
+emit "VENTU_STUDIO_QUALITY_CONTRACT:PASS"
