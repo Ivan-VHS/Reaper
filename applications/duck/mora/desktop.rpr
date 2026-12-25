@@ -99,9 +99,12 @@ make hero_title := web["node"]("heading", "hero-title",
 make hero_copy := web["text_node"]("hero-copy",
     "A calm desktop shell for the tools, projects and tasks you use every day.",
     muted_style[1])
+make hero_settings_button := web["node"]("button", "hero-settings-button",
+    [["label", "Settings"], ["accessible_name", "Open desktop settings"], ["disabled", false]],
+    quiet_button_style[1], [settings_event[1]], [])
 make hero_actions := web["node"]("row", "hero-actions",
     [["accessible_name", "Workspace shortcuts"]],
-    workspace_style[1], [], [launcher_button[1], settings_button[1]])
+    workspace_style[1], [], [launcher_button[1], hero_settings_button[1]])
 make hero_panel := web["node"]("stack", "hero-panel",
     [["accessible_name", "Mora welcome panel"]],
     panel_style[1], [], [hero_title[1], hero_copy[1], hero_actions[1]])
