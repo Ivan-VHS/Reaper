@@ -3,7 +3,21 @@ name: Reaper QI Mastery
 on:
   push:
     branches: [main, "feat/**"]
+    paths:
+      - "frameworks/qi_mastery.rpr"
+      - "frameworks/qi_mastery/**"
+      - "tests/qi_mastery*.rpr"
+      - "examples/qi_mastery*.rpr"
+      - "reaper/**"
+      - "pyproject.toml"
   pull_request:
+    paths:
+      - "frameworks/qi_mastery.rpr"
+      - "frameworks/qi_mastery/**"
+      - "tests/qi_mastery*.rpr"
+      - "examples/qi_mastery*.rpr"
+      - "reaper/**"
+      - "pyproject.toml"
   workflow_dispatch:
 
 permissions:

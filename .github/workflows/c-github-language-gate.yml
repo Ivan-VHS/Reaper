@@ -3,6 +3,41 @@ name: C + GitHub Language Gate
 on:
   pull_request:
     branches: [main]
+    paths:
+      - ".vhs/tasks/**"
+      - ".github/language-engineering.v1.json"
+      - ".github/actions/c-github-language-gate/**"
+      - ".github/workflows/c-github-language-gate.yml"
+      - "**/*.c"
+      - "**/*.h"
+      - "**/*.cc"
+      - "**/*.cpp"
+      - "**/*.cxx"
+      - "**/*.hpp"
+      - "**/*.hh"
+      - "**/*.hxx"
+      - "**/*.py"
+      - "**/*.pyi"
+      - "**/*.js"
+      - "**/*.mjs"
+      - "**/*.cjs"
+      - "**/*.jsx"
+      - "**/*.ts"
+      - "**/*.tsx"
+      - "**/*.rpr"
+      - "**/*.rs"
+      - "**/*.go"
+      - "**/*.java"
+      - "**/*.cs"
+      - "**/*.swift"
+      - "**/*.kt"
+      - "**/*.kts"
+      - "**/*.lua"
+      - "**/*.sh"
+      - "**/*.S"
+      - "**/*.asm"
+      - "**/*.zig"
+      - "**/*.sql"
 
 permissions:
   contents: read
