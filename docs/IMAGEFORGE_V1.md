@@ -8,6 +8,9 @@ ImageForge is the shared offline-first image-generation runtime for Reaper and i
 - Local Diffusers model registry, deterministic seeds, negative prompts, scheduler selection, LoRA loading and batches of 1–8 images.
 - Automatic CUDA / Apple MPS / CPU selection, optional CUDA CPU offload, PNG output and reproducibility metadata.
 - Reaper ImageForge Studio (Tk/ttk), CLI and an asynchronous loopback HTTP API.
+- A single inference worker, bounded pending queue (4 jobs by default), bounded job history (256 records), HTTP 429 back-pressure and explicit shutdown handling.
+- Signature-aware pipeline adapters that preserve required image/mask inputs, map known Diffusers aliases and reject incompatible task pipelines instead of silently dropping inputs.
+- EXIF-correct photo loading and aspect-preserving image conditioning; masks use nearest-neighbor resampling to retain hard edges.
 - Offline-only model loading: local_files_only=True; no remote model downloads and no trust_remote_code.
 
 ImageForge is a software runtime and orchestration layer, not a pretrained foundation model. Photorealism, anime, illustration, product art, concept art and other quality levels depend on the compatible model weights installed by the operator. Model weights are not stored in Git.
@@ -20,7 +23,7 @@ Install a PyTorch wheel compatible with the target accelerator, then:
 python -m pip install -e '.[imageforge]'
 reaper-imageforge models
 reaper-imageforge-studio
-reaper-imageforge serve --host 127.0.0.1 --port 8765
+reaper-imageforge serve --host 127.0.0.1 --port 8765 --max-pending-jobs 4
 ~~~
 
 The default model directory is models/image/; output goes to output/image/. Each model lives in a subdirectory and must contain a Diffusers model_index.json or an imageforge.json manifest. Example manifest:
