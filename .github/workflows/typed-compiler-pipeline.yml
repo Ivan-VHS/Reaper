@@ -169,6 +169,10 @@ jobs:
           ./build/reaper-cfg-dominance
       - name: Execute Reaper-authored CFG and C17 compiler conformance
         run: python -m reaper selfhost/compiler_pipeline.rpr
+      - name: Verify the canonical compiler bootstrap subset inventory
+        run: |
+          python -m reaper selfhost/bootstrap_subset_tests.rpr | tee bootstrap-subset.txt
+          grep -qx "SELFHOST_BOOTSTRAP_SUBSET_OK" bootstrap-subset.txt
       - name: Verify Reaper-owned compiler authority contract
         run: python -m reaper selfhost/compiler_authority_tests.rpr
       - name: Exercise the public self-host compiler CLI end to end
