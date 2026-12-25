@@ -65,6 +65,15 @@ else()
 endif()
 
 add_library(reaper_ui_extent STATIC src/ui_extent.c)
+target_include_directories(reaper_ui_extent PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(UNIX)
+    target_link_libraries(reaper_ui_extent PUBLIC m)
+endif()
+if(MSVC)
+    target_compile_options(reaper_ui_extent PRIVATE /W4)
+else()
+    target_compile_options(reaper_ui_extent PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
 
 # Retained-mode UI scene runtime and advanced vector compositor.
 add_library(reaper_ui_runtime STATIC
@@ -73,9 +82,6 @@ add_library(reaper_ui_runtime STATIC
 )
 target_include_directories(reaper_ui_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(reaper_ui_runtime PUBLIC reaper_ui_extent)
-if(UNIX)
-    target_link_libraries(reaper_ui_runtime PUBLIC m)
-endif()
 if(MSVC)
     target_compile_options(reaper_ui_runtime PRIVATE /W4)
 else()
