@@ -114,6 +114,22 @@ def generate(output_dir: Path) -> dict[str, object]:
         throw new Error("Reaper application WASM did not expose a validated UI plan");
       }
       nativeApplicationPlan = nativeRuntime.applicationPlan;
+      const instructions = Array.isArray(plan[2]) ? plan[2] : [];
+      const expectedNodes = instructions.filter(item => Array.isArray(item) && item[0] === "create_node").length;
+      const expectedHandlers = new Set(
+        instructions.filter(item => Array.isArray(item) && item[0] === "bind_event").map(item => item[3])
+      ).size;
+      const expectedSignals = Array.isArray(plan[3]) ? plan[3].length : -1;
+      const expectedBindings = Array.isArray(plan[4]) ? plan[4].length : -1;
+      const expectedRoutes = Array.isArray(plan[5]) ? plan[5].length : -1;
+      if (nativeApplicationPlan.applicationId !== plan[1] ||
+          nativeApplicationPlan.nodeCount !== expectedNodes ||
+          nativeApplicationPlan.handlerCount !== expectedHandlers ||
+          nativeApplicationPlan.signalCount !== expectedSignals ||
+          nativeApplicationPlan.bindingCount !== expectedBindings ||
+          nativeApplicationPlan.routeCount !== expectedRoutes) {
+        throw new Error("Reaper JSON plan and native application document do not match");
+      }
       global.ReaperWasmRuntime = nativeRuntime;
     }
 
