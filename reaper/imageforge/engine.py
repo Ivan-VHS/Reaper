@@ -257,6 +257,7 @@ class ImageForge:
         kwargs: dict[str, Any] = {
             "prompt": request.prompt, "negative_prompt": request.negative_prompt or None,
             "num_inference_steps": request.steps, "guidance_scale": request.guidance_scale,
+            "width": request.width, "height": request.height,
             "generator": generator, "num_images_per_prompt": request.num_images,
         }
         if request.task == "img2img":
