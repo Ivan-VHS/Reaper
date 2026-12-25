@@ -34,6 +34,22 @@ Where excluded projects are present as nested, vendored, mirrored or generated t
 
 Each PR is a draft and includes Reaper-level source fixtures plus a migration receipt. A dedicated `.github/workflows/reaper-migration-fixtures.yml` workflow was added in each branch to install the public Reaper Python reference runtime, run `--check`, execute the fixtures and assert their PASS markers. No old source file was deleted, renamed or replaced in this wave.
 
+## Source inventory
+
+The complete source-like inventory is stored at `.migration/inventory/reaper-source-conversion-inventory.v1.json` (3,627 paths across the six in-scope repositories). The recursive Git trees were not truncated.
+
+| Repository | Source-like paths |
+|---|---:|
+| Reaper | 1,409 |
+| DAK | 1,777 |
+| Kaskad | 190 |
+| SAM | 157 |
+| Kungen | 54 |
+| Potreby | 40 |
+| **Total** | **3,627** |
+
+The inventory deliberately includes candidates such as tests, shell/build helpers, HTML/CSS and possible generated/vendor sources. It is not a claim that all are first-party executable modules; they require classification before a conversion decision. It records 15 original source paths with partial Reaper ports added, none switched to production. The nested DAK trees for OPlague, Pytyliki and VentuSample account for 393 source-like paths and were excluded from both migration work and the in-scope inventory.
+
 ## Verification state
 
 - Reaper fixtures have been authored but have **not** been executed by the Reaper runtime in this migration run.
