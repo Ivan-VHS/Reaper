@@ -66,6 +66,6 @@ export craft softgpu_target_admission(profile, catalog_head_generation, report) 
         yield [SOFTGPU_VRAM_POLICY_SCHEMA, "rejected", "vram_accounting_or_truth_flags_invalid"]
     }
     yield [SOFTGPU_VRAM_POLICY_SCHEMA, "accepted", profile[1],
-           "32gib_virtual_address_space", "pageable_system_memory",
+           "32gib_software_resource_pool", "pageable_system_memory",
            "dedicated_vram=0", "hardware_accelerated=false"]
 }
