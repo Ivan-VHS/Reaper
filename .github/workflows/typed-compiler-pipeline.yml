@@ -12,6 +12,8 @@ on:
       - "tests/test_cfg_dominance.c"
       - "CMakeLists.txt"
       - "selfhost/compiler_pipeline.rpr"
+      - "selfhost/bootstrap_feature_smoke.rpr"
+      - "selfhost/bootstrap_smoke_helper.rpr"
       - "selfhost/compiler_authority.rpr"
       - "selfhost/compiler_authority_tests.rpr"
       - "selfhost/runtime_core.rpr"
@@ -85,6 +87,8 @@ on:
       - "CMakeLists.txt"
       - "selfhost/compiler.rpr"
       - "selfhost/compiler_pipeline.rpr"
+      - "selfhost/bootstrap_feature_smoke.rpr"
+      - "selfhost/bootstrap_smoke_helper.rpr"
       - "selfhost/runtime_core.rpr"
       - "selfhost/vm_core.rpr"
       - "selfhost/native_backend_core.rpr"
@@ -169,6 +173,11 @@ jobs:
           ./build/reaper-cfg-dominance
       - name: Execute Reaper-authored CFG and C17 compiler conformance
         run: python -m reaper selfhost/compiler_pipeline.rpr
+      - name: Execute the Reaper-authored bootstrap feature smoke
+        run: |
+          python -m reaper selfhost/bootstrap_feature_smoke.rpr | tee bootstrap-feature-smoke.txt
+          printf "3\\n6\\nBOOTSTRAP_FEATURE_SMOKE:PASS\\n" > bootstrap-feature-smoke.expected
+          diff -u bootstrap-feature-smoke.expected bootstrap-feature-smoke.txt
       - name: Verify the canonical compiler bootstrap subset inventory
         run: |
           python -m reaper selfhost/bootstrap_subset_tests.rpr | tee bootstrap-subset.txt
