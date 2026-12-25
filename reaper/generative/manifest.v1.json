@@ -64,10 +64,6 @@
     {
       "id": "monolith-vision-xl",
       "name": "Reaper Monolith Vision XL",
-      "idea_range": [
-        101,
-        120
-      ],
       "entrypoint": "reaper.generative/monolithxl.rpr",
       "scope": "prompt-conditioned seeded cinematic landscape, skyline, ocean, forest, desert and night-scene SVG synthesis",
       "maturity": "procedural_vector_engine_not_diffusion_foundation_model"
@@ -75,10 +71,6 @@
     {
       "id": "hanami-xl",
       "name": "Reaper Hanami XL",
-      "idea_range": [
-        121,
-        140
-      ],
       "entrypoint": "reaper.generative/hanamixl.rpr",
       "scope": "prompt-conditioned anime character SVG portraits, expression variants and front/three-quarter/profile turnaround sheets",
       "maturity": "procedural_vector_engine_not_diffusion_foundation_model"
