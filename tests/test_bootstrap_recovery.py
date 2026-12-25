@@ -1,9 +1,17 @@
 from __future__ import annotations
 
+import io
+import subprocess
+import sys
+import tempfile
 import unittest
+from contextlib import redirect_stderr
+from pathlib import Path
 
 from reaper.cli import build_parser
-from reaper.runtime import Interpreter
+
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class BootstrapRecoveryTests(unittest.TestCase):
@@ -13,24 +21,51 @@ class BootstrapRecoveryTests(unittest.TestCase):
         self.assertTrue(parser.parse_args(["--operators"]).operators)
         self.assertTrue(parser.parse_args(["--operators-json"]).operators_json)
 
-        with self.assertRaises(SystemExit):
-            parser.parse_args(["--operators", "--operators-json"])
+        with redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as raised:
+                parser.parse_args(["--operators", "--operators-json"])
+        self.assertEqual(raised.exception.code, 2)
 
-    def test_function_loop_and_list_blocks_execute(self) -> None:
-        source = """craft count_to(limit) {
-    vary total := 0
-    loop while total < limit {
-        change total := total + 1
-    }
-    yield total
-}
-make values := [count_to(3), count_to(5)]
-emit values[0]
-emit values[1]
-"""
-        output: list[str] = []
-        Interpreter(output=output.append).run(source, engine="treewalk")
-        self.assertEqual(output, ["3", "5"])
+    def test_function_loop_list_import_and_emit_work_together(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="reaper-stage0-") as folder:
+            project = Path(folder)
+            helper = project / "helper.rpr"
+            source = project / "main.rpr"
+
+            helper.write_text(
+                "export craft double(value) {\n"
+                "    yield value * 2\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            source.write_text(
+                'import "helper.rpr" as helper\n'
+                "make values := [1, 2, 3]\n"
+                "vary index := 0\n"
+                "vary total := 0\n"
+                "loop while index < size(values) {\n"
+                '    change total := total + helper["double"](values[index])\n'
+                "    change index := index + 1\n"
+                "}\n"
+                "emit total\n",
+                encoding="utf-8",
+            )
+
+            result = subprocess.run(
+                [sys.executable, "-m", "reaper", str(source)],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=30,
+            )
+
+            self.assertEqual(
+                result.returncode,
+                0,
+                msg=f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}",
+            )
+            self.assertEqual(result.stdout.strip(), "12")
 
 
 if __name__ == "__main__":
