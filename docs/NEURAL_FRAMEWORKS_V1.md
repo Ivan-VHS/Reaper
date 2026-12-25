@@ -99,7 +99,7 @@ Install the image I/O extra:
 python -m pip install -e '.[vision]'
 ~~~
 
-Train a small convolutional VAE first (the reference implementation is intentionally capped at 128 × 128):
+Train a small convolutional VAE first (the reference implementation is intentionally capped at 128 × 128; 16 × 16 is a smoke-test configuration, not a quality target):
 
 ~~~sh
 reaper-vision train-vae --data ./dataset --width 16 --height 16 --channels 3 --epochs 20 --batch-size 4 --checkpoint ./checkpoints/reaper-vae.json
@@ -111,7 +111,11 @@ Then freeze the VAE encoder, prepare latent maps and train the DDPM denoiser:
 # Unconditional latent DDPM
 reaper-vision train-diffusion --data ./dataset --vae-checkpoint ./checkpoints/reaper-vae.json --epochs 40 --batch-size 4 --timesteps 100 --checkpoint ./checkpoints/reaper-latent-ddpm.json
 
-# Caption-conditioned DDPM: each image needs a same-stem UTF-8 .txt file
+# Each image needs a same-stem UTF-8 .txt caption, for example:
+# ./captioned-dataset/fox-001.png
+# ./captioned-dataset/fox-001.txt  ->  "a red fox standing in fresh snow"
+# ./captioned-dataset/fox-002.png
+# ./captioned-dataset/fox-002.txt  ->  "a blue bird perched on a pine branch"
 reaper-vision train-diffusion --data ./captioned-dataset --vae-checkpoint ./checkpoints/reaper-vae.json --captions --epochs 40 --batch-size 4 --timesteps 100 --max-vocab 4096 --max-text-tokens 64 --checkpoint ./checkpoints/reaper-caption-ddpm.json
 ~~~
 
