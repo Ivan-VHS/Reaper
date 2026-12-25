@@ -1,0 +1,78 @@
+# Reaper-source checks for portability, additive registration, fallback, update policy and growth shaping.
+import "../frameworks/Portable-Bortable/src/target.rpr" as portable
+import "../frameworks/Porteo/src/lifecycle.rpr" as porteo
+import "../frameworks/next10/so_sweetie.rpr" as sweetie
+import "../frameworks/next10/beppo_grillo.rpr" as beppo
+import "../frameworks/next10/hlopchinso.rpr" as hlop
+
+make requirement := portable["target_record"](
+    "required", "any", 64, "little", "dabi64.v1", ["sse2"]
+)
+make host := portable["target_record"](
+    "host", "x86_64", 64, "little", "dabi64.v1", ["sse2", "avx2"]
+)
+make minimal := portable["target_record"](
+    "minimal", "x86_64", 64, "little", "dabi64.v1", ["avx2"]
+)
+assert(portable["target_capabilities_valid"](host), "Portable Bortable validates capability sets")
+assert(not portable["target_capabilities_valid"](
+    portable["target_record"]("duplicate", "x86_64", 64, "little", "dabi64.v1", ["sse2", "sse2"])
+), "Portable Bortable rejects duplicate capabilities")
+make matrix := portable["target_capability_matrix_audit"]([host, minimal], requirement)
+assert(matrix[0] and matrix[1] == ["host"], "portability audit admits compatible targets")
+assert(matrix[2] == [["minimal", "required_feature_missing"]], "portability audit explains rejected targets")
+assert(not portable["target_capability_matrix_audit"]([], requirement)[0], "portability audit rejects empty matrices")
+
+make core := porteo["component_record"]("core", [], "running", [])
+make renderer := porteo["component_record"]("renderer", ["core"], "declared", ["graphics"])
+make added := porteo["component_register_additive"]([core], renderer, 8)
+assert(added[0] and size(added[1]) == 2, "Porteo adds a valid component without mutating the original registry")
+assert(not porteo["component_register_additive"](added[1], renderer, 8)[0], "Porteo rejects duplicate component identifiers")
+make missing_dependency := porteo["component_record"]("orphan", ["missing"], "declared", [])
+assert(not porteo["component_register_additive"]([core], missing_dependency, 8)[0], "Porteo rejects unresolved dependency graphs")
+assert(not porteo["component_register_additive"]([core], renderer, 1)[0], "Porteo enforces registry capacity")
+
+make attempts := [
+    sweetie["failure"]("provider-unavailable", "first provider is offline"),
+    sweetie["success"]("local-result"),
+    sweetie["success"]("later-result")
+]
+make best := sweetie["best_effort"](attempts, "fallback")
+assert(best[0] and best[1] == "local-result" and size(best[2]) == 1 and not best[3],
+       "So Sweetie selects the first success and retains prior failures")
+make fallback := sweetie["best_effort"]([
+    sweetie["failure"]("unavailable", "no provider")
+], "safe-default")
+assert(fallback[0] and fallback[1] == "safe-default" and fallback[3],
+       "So Sweetie uses the fallback only when every attempt fails")
+
+make update_policy := [
+    ["progress", "best-effort", 5],
+    ["critical", "at-least-once", 4],
+    ["audit", "at-most-once", 3]
+]
+assert(beppo["update_policy_validate"](update_policy)[0], "Beppo Grillo validates non-empty update policy")
+assert(not beppo["update_policy_validate"]([])[0], "Beppo Grillo rejects an empty update policy")
+assert(not beppo["update_policy_validate"]([
+    ["progress", "best-effort", 5],
+    ["progress", "at-most-once", 5]
+])[0], "Beppo Grillo rejects duplicate update topics")
+make best_effort_decision := beppo["update_stream_decision"](update_policy, "progress", 4, 2)
+assert(best_effort_decision[0] and best_effort_decision[1] == "drop_new",
+       "Beppo Grillo chooses best-effort drop on capacity overflow")
+make reliable_decision := beppo["update_stream_decision"](update_policy, "critical", 4, 1)
+assert(reliable_decision[0] and reliable_decision[1] == "backpressure",
+       "Beppo Grillo applies backpressure to at-least-once updates")
+assert(beppo["update_stream_decision"](update_policy, "audit", 1, 1)[1] == "accept",
+       "Beppo Grillo admits updates within the configured capacity")
+
+make shaped := hlop["shape_growth"](9, 10, 20, 4)
+assert(shaped[0] and shaped[1] == 8 and shaped[2] == 11,
+       "HlopCHINSO rounds growth down to the available quantum")
+make full := hlop["shape_growth"](20, 10, 20, 4)
+assert(full[0] and full[1] == 0 and full[2] == 0,
+       "HlopCHINSO admits no growth when capacity is exhausted")
+assert(not hlop["shape_growth"](1, 2, 8, 0)[0],
+       "HlopCHINSO rejects an invalid growth quantum")
+
+emit "Runtime evolution policy checks passed"
