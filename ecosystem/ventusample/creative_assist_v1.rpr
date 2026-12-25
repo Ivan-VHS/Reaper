@@ -7,7 +7,7 @@ import "../../domains/genreflow/contract.rpr" as genreflow
 import "audio.rpr" as audio
 
 make CREATIVE_PROFILE_SCHEMA := "ventu.creative-profile.v1"
-make QUALITY_REPORT_FIELDS := 13
+make QUALITY_REPORT_FIELDS := 14
 make CANDIDATE_FIELDS := 6
 make MAX_REFINEMENT_ROUNDS := 6
 
@@ -102,6 +102,9 @@ export craft quality_report_valid(report) {
         yield false
     }
     when kind(report[12]) != "number" or report[12] < 0 or report[12] > 1 {
+        yield false
+    }
+    when kind(report[13]) != "number" or report[13] < 0 or report[13] > 1 {
         yield false
     }
     yield true
@@ -207,7 +210,7 @@ export craft propose_quality_iteration(candidate, report, iteration, approved) {
         change saturation := bounded_unit(saturation + 0.02)
         change changed := true
     }
-    when report[11] > 0.35 {
+    when report[12] > 0.35 {
         change de_harsh := bounded_unit(de_harsh + 0.05)
         change changed := true
     }
