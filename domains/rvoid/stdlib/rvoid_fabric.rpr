@@ -1,0 +1,216 @@
+# RVoid Neural Fabric v1 — one Reaper-owned model routing surface.
+# Reaper owns model/task policy. Native or Python tensor hosts only execute
+# explicitly admitted jobs; this file never loads weights or performs I/O.
+
+import "rvoid_core.rpr" as core
+import "rvoid_model.rpr" as transformer
+
+export make RVOID_DAK_REQUEST_SCHEMA := "dak.neural-inference-request.v2"
+export make RVOID_DAK_ACTION_SCHEMA := "dak.neural-service-action.v1"
+export make RVOID_DAK_MAX_PROMPT_CHARS := 1048576
+export make RVOID_DAK_MAX_OUTPUT_TOKENS := 4096
+export make RVOID_DAK_MAX_MEMORY_BYTES := 8589934592
+
+export craft backend_catalog() {
+    yield [
+        {
+            "backend_id": "rvoid_native",
+            "runtime_id": "reaper.rvoid.native.v1",
+            "tasks": ["chat", "reasoning", "coding", "summarization"],
+            "modalities": ["text", "code"],
+            "execution": "local_user_space",
+            "maturity": "local_transformer_runtime_available_model_weights_required"
+        },
+        {
+            "backend_id": "imageforge_local",
+            "runtime_id": "reaper.imageforge.diffusers.v1",
+            "tasks": ["image_generation", "image_edit", "inpaint", "outpaint", "upscale", "controlnet"],
+            "modalities": ["text", "image"],
+            "execution": "local_user_space",
+            "maturity": "runtime_available_operator_installed_models_required"
+        },
+        {
+            "backend_id": "comfyui_local",
+            "runtime_id": "reaper.comfyui.local.v1",
+            "tasks": ["image_generation", "image_edit", "video_generation", "animation"],
+            "modalities": ["text", "image", "video"],
+            "execution": "local_user_space",
+            "maturity": "versioned_host_adapter_and_workflow_required"
+        },
+        {
+            "backend_id": "whisper_local",
+            "runtime_id": "reaper.whisper.local.v1",
+            "tasks": ["transcription", "speech_recognition"],
+            "modalities": ["audio", "text"],
+            "execution": "local_user_space",
+            "maturity": "adapter_and_operator_installed_weights_required"
+        },
+        {
+            "backend_id": "sam_local",
+            "runtime_id": "reaper.sam.local.v1",
+            "tasks": ["segmentation", "object_tracking"],
+            "modalities": ["image", "video"],
+            "execution": "local_user_space",
+            "maturity": "adapter_and_operator_installed_weights_required"
+        },
+        {
+            "backend_id": "onnxruntime_local",
+            "runtime_id": "reaper.onnx.local.v1",
+            "tasks": ["classification", "embeddings", "reranking", "vision"],
+            "modalities": ["text", "image", "audio"],
+            "execution": "local_user_space",
+            "maturity": "backend_qualification_required"
+        }
+    ]
+}
+
+# Only a fully validated, bound RVoid checkpoint can become a routable provider.
+# The checkpoint descriptor must be produced by the trusted artifact loader.
+export craft provider_from_bound_transformer(model, max_output_tokens, priority) {
+    make problem := transformer["validate_transformer"](model)
+    when problem != "" {
+        yield ["DENY", problem]
+    }
+    when model[16] != "bound" {
+        yield ["DENY", "RVOID-FABRIC-0001: model weights are not bound to a trusted local runtime"]
+    }
+    when kind(max_output_tokens) != "number" or max_output_tokens < 1 or max_output_tokens > model[3] {
+        yield ["DENY", "RVOID-FABRIC-0002: output token budget is invalid"]
+    }
+    yield ["OK", core["provider"](
+        "rvoid.native.local.v1",
+        "local",
+        "rvoid_native",
+        model[1],
+        ["text", "code"],
+        ["chat", "reasoning", "coding", "streaming"],
+        model[3],
+        max_output_tokens,
+        "local",
+        "bound",
+        priority
+    )]
+}
+
+export craft build_text_request(request_id, session_id, task, prompt, input_tokens, output_tokens, privacy, stream, deadline_ms) {
+    make request_value := core["request"](
+        request_id,
+        session_id,
+        task,
+        ["text"],
+        prompt,
+        input_tokens,
+        output_tokens,
+        privacy,
+        [],
+        [],
+        stream,
+        deadline_ms
+    )
+    make problem := core["validate_request"](request_value)
+    when problem != "" {
+        yield ["DENY", problem]
+    }
+    yield ["OK", request_value]
+}
+
+export craft route_text_request(providers, request_value) {
+    yield core["route_request"](providers, request_value)
+}
+
+export craft validate_rvoid_result(request_value, route_plan, response_value) {
+    yield core["validate_response"](request_value, route_plan, response_value)
+}
+
+# The Duck OS bridge is a policy envelope only. DAK resolves the model ID to a
+# signed, locally installed model binding and enforces process/resource limits.
+export craft build_duck_request(request_id, model_id, task, prompt, max_new_tokens, memory_budget_bytes, deadline_ms) {
+    yield [
+        RVOID_DAK_REQUEST_SCHEMA,
+        request_id,
+        model_id,
+        task,
+        "user_cpu",
+        prompt,
+        max_new_tokens,
+        memory_budget_bytes,
+        deadline_ms,
+        "local_only",
+        ["compute"]
+    ]
+}
+
+export craft validate_duck_request(request_value) {
+    when kind(request_value) != "list" or size(request_value) != 11 {
+        yield "RVOID-FABRIC-0010: Duck request must contain 11 fields"
+    }
+    when request_value[0] != RVOID_DAK_REQUEST_SCHEMA {
+        yield "RVOID-FABRIC-0011: Duck request schema is unsupported"
+    }
+    when kind(request_value[1]) != "text" or size(request_value[1]) == 0 or
+        kind(request_value[2]) != "text" or size(request_value[2]) == 0 {
+        yield "RVOID-FABRIC-0012: request and model identifiers are required"
+    }
+    when not contains(["chat", "reasoning", "coding", "summarization", "storyboard_planning", "prompt_enhancement"], request_value[3]) {
+        yield "RVOID-FABRIC-0013: unsupported local text task"
+    }
+    when request_value[4] != "user_cpu" {
+        yield "RVOID-FABRIC-0014: v1 admits unprivileged user CPU execution only"
+    }
+    when kind(request_value[5]) != "text" or size(request_value[5]) < 1 or size(request_value[5]) > RVOID_DAK_MAX_PROMPT_CHARS {
+        yield "RVOID-FABRIC-0015: prompt is empty or exceeds the input bound"
+    }
+    when kind(request_value[6]) != "number" or request_value[6] < 1 or request_value[6] > RVOID_DAK_MAX_OUTPUT_TOKENS {
+        yield "RVOID-FABRIC-0016: output token budget is outside 1..4096"
+    }
+    when kind(request_value[7]) != "number" or request_value[7] < 67108864 or request_value[7] > RVOID_DAK_MAX_MEMORY_BYTES {
+        yield "RVOID-FABRIC-0017: memory budget is outside 64 MiB..8 GiB"
+    }
+    when kind(request_value[8]) != "number" or request_value[8] < 100 or request_value[8] > 600000 {
+        yield "RVOID-FABRIC-0018: deadline must be in 100..600000 ms"
+    }
+    when request_value[9] != "local_only" {
+        yield "RVOID-FABRIC-0019: the Duck bridge is local-only"
+    }
+    when kind(request_value[10]) != "list" or len(request_value[10]) != 1 or request_value[10][0] != "compute" {
+        yield "RVOID-FABRIC-0020: compute must be the only requested effect"
+    }
+    yield ""
+}
+
+export craft build_duck_action(request_value, approval_ref) {
+    make problem := validate_duck_request(request_value)
+    when problem != "" {
+        yield ["DENY", problem]
+    }
+    when kind(approval_ref) != "text" or size(approval_ref) == 0 {
+        yield ["DENY", "RVOID-FABRIC-0021: user approval reference is required"]
+    }
+    yield ["PLAN_READY", {
+        "schema": RVOID_DAK_ACTION_SCHEMA,
+        "service_id": "svc.neural.inference",
+        "operation": "infer",
+        "transport": "dabi64.ipc",
+        "payload": request_value,
+        "required_capability": "ai.model.infer.local",
+        "approval_ref": approval_ref,
+        "effects": ["compute"],
+        "network_access": false,
+        "kernel_execution": false,
+        "execution_status": "HOST_ENFORCEMENT_REQUIRED"
+    }]
+}
+
+export craft fabric_health() {
+    yield {
+        "schema": "reaper.neural-fabric-health.v1",
+        "policy_language": "Reaper",
+        "rvoid_text_transformer": "local_runtime_available_model_weights_required",
+        "imageforge": "local_diffusion_runtime_operator_models_required",
+        "comfyui": "local_workflow_host_adapter_required",
+        "audio_and_vision_specialists": "independent_local_adapters_required",
+        "remote_inference": "disabled_by_default",
+        "kernel_inference": false,
+        "execution": "trusted_user_space_host_required"
+    }
+}
