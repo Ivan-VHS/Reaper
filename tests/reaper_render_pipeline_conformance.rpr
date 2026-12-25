@@ -1,0 +1,71 @@
+import "../frameworks/ui_ux/reaper_render_pipeline.rpr" as pipeline
+
+# Reaper UI Render Pipeline v1 conformance.
+assert(pipeline["render_pipeline_contract_valid"](), "render pipeline contract must remain internally consistent")
+make passes := ["background", "geometry", "effects", "text", "overlays
+assert(pipeline["render_pass_order_valid"](passes), "canonical pass order accepted")
+assert(not pipeline["render_pass_order_valid"](["background", "text", "geometry", "effects", "overlays), "text may not leap ahead of geometry")
+assert(not pipeline["render_pass_order_valid"](["background", "geometry), "incomplete pass plans rejected")
+
+make cpu := pipeline["render_cpu_reference_backend"]()
+assert(pipeline["render_backend_valid"](cpu), "CPU reference backend descriptor")
+assert(pipeline["render_backend_supports"](cpu, ["premultiplied-alpha", "gaussian-blur), "CPU backend advertises implemented reference features")
+assert(not pipeline["render_backend_supports"](cpu, ["hdr), "CPU backend must not claim HDR")
+
+make gpu_unverified := [
+    "reaper.ui-render-backend.v1", 1, "vulkan", "vulkan", false,
+    ["premultiplied-alpha", "gaussian-blur", "hdr", "wide-gamut, 8192
+]
+make gpu_verified := [
+    "reaper.ui-render-backend.v1", 1, "vulkan", "vulkan", true,
+    ["premultiplied-alpha", "gaussian-blur", "hdr", "wide-gamut, 8192
+]
+assert(pipeline["render_backend_valid"](gpu_unverified), "host may describe an available but unverified GPU")
+assert(not pipeline["render_backend_supports"](gpu_unverified, ["hdr), "unverified hardware cannot be selected")
+make fallback := pipeline["render_backend_select"](gpu_unverified, cpu, ["gaussian-blur)
+assert(fallback[0] == "OK" and fallback[1][0] == "cpu-reference", "unverified GPU falls back to CPU")
+make selected := pipeline["render_backend_select"](gpu_verified, cpu, ["hdr", "wide-gamut)
+assert(selected[0] == "OK" and selected[1][0] == "vulkan", "verified host capability can be selected")
+assert(pipeline["render_backend_select"](gpu_verified, cpu, ["vrr)[0] == "ERR", "missing required feature fails closed")
+assert(pipeline["render_backend_select"](cpu, cpu, ["unknown-feature)[0] == "ERR", "unknown features are rejected")
+
+make invalid_backend := [
+    "reaper.ui-render-backend.v1", 1, "cpu-reference", "vulkan", true,
+    ["premultiplied-alpha, 8192
+]
+assert(not pipeline["render_backend_valid"](invalid_backend), "backend ID and API must agree")
+assert(not pipeline["render_feature_set_valid"](["hdr", "hdr), "duplicate capability is invalid")
+
+assert(pipeline["render_clip_valid"]([0, 0, 320, 180], 320, 180), "viewport clip")
+assert(not pipeline["render_clip_valid"]([300, 0, 40, 20], 320, 180), "clip outside viewport rejected")
+assert(not pipeline["render_clip_valid"]([-1, 0, 10, 10], 320, 180), "negative clip origin rejected")
+
+make surface_profile := [1920, 1080, "rgba8", "premultiplied", "srgb", 1.5, "offscreen
+assert(pipeline["render_surface_profile_valid"](surface_profile), "premultiplied surface profile")
+make straight_profile := [1920, 1080, "rgba8", "straight", "srgb", 1.5, "offscreen
+assert(not pipeline["render_surface_profile_valid"](straight_profile), "straight-alpha surface rejected")
+
+make theme := [
+    "reaper.ui-render-theme.v1", 1, "studio-noir",
+    ["page", "surface", "text", "focus", "selection,
+    true, true, 1.25, "opaque"
+]
+assert(pipeline["render_theme_valid"](theme), "semantic theme descriptor")
+theme[3] := ["page", "page", "text", "focus
+assert(not pipeline["render_theme_valid"](theme), "duplicate theme roles rejected")
+
+make reduced := pipeline["render_motion_policy"](true, 240)
+assert(reduced[0] == "OK" and reduced[1][0] == 0, "reduced motion suppresses duration")
+assert(pipeline["render_motion_policy"](false, 180)[1][0] == 180, "normal motion duration retained")
+assert(pipeline["render_motion_policy"](false, 2401)[0] == "ERR", "unbounded animation rejected")
+
+assert(pipeline["render_frame_budget"](16000, 60)[1][1] == "full-fidelity", "60 Hz frame budget")
+assert(pipeline["render_frame_budget"](17000, 60)[1][1] == "degrade-optional-effects", "optional effects degrade before interaction")
+assert(pipeline["render_frame_budget"](40000, 60)[1][1] == "skip-nonessential-passes", "late frame skips nonessential passes")
+assert(pipeline["render_frame_budget"](1000, 1000)[0] == "ERR", "unsupported refresh rate rejected")
+
+assert(pipeline["render_density_adjudicate"](760, 820, 320)[1] == "compact", "compact breakpoint")
+assert(pipeline["render_density_adjudicate"](1440, 820, 320)[1] == "expanded", "expanded breakpoint")
+assert(pipeline["render_density_adjudicate"](300, 820, 320)[0] == "ERR", "minimum viewport enforced")
+
+emit "REAPER_UI_RENDER_PIPELINE_V1:PASS"

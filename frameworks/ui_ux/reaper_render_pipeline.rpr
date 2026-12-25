@@ -1,0 +1,264 @@
+# Reaper UI Render Pipeline v1.
+# Reaper owns portable contracts and the CPU reference compositor.
+# OS windows, GPU devices, native text shaping and presentation remain host adapters.
+
+export make REAPER_RENDER_PIPELINE_SCHEMA := "reaper.ui-render-pipeline.v1"
+export make REAPER_RENDER_BACKEND_SCHEMA := "reaper.ui-render-backend.v1"
+export make REAPER_RENDER_THEME_SCHEMA := "reaper.ui-render-theme.v1"
+export make REAPER_RENDER_PIPELINE_VERSION := 1
+export make REAPER_RENDER_MAX_FEATURES := 32
+export make REAPER_RENDER_MAX_DIMENSION := 8192
+export make REAPER_RENDER_MAX_REFRESH_HZ := 240
+
+export make REAPER_RENDER_PASSES := [
+    "background", "geometry", "effects", "text", "overlays"
+]
+
+export make REAPER_RENDER_BACKENDS := [
+    "cpu-reference", "svg-reference", "win32-gdi", "direct2d",
+    "vulkan", "direct3d12", "metal", "opengl", "webgpu"
+]
+
+export make REAPER_RENDER_APIS := [
+    "cpu", "svg", "win32", "direct2d", "vulkan", "direct3d12",
+    "metal", "opengl", "webgpu"
+]
+
+export make REAPER_RENDER_FEATURES := [
+    "premultiplied-alpha", "vector-primitives", "rounded-geometry",
+    "linear-gradients", "blend-modes", "gaussian-blur", "pixel-snapping",
+    "damage-regions", "offscreen-surfaces", "surface-composition",
+    "host-text-shaping", "variable-fonts", "complex-bidi",
+    "advanced-paths", "backdrop-blur", "shader-passes", "hdr",
+    "wide-gamut", "texture-atlas", "mipmap", "hot-reload",
+    "responsive-layout", "virtualized-lists", "docking",
+    "reduced-motion", "accessibility-tree", "golden-image",
+    "render-profiler", "vsync", "vrr"
+]
+
+export make REAPER_RENDER_THEME_ROLES := [
+    "page", "surface", "elevated", "text", "secondary", "muted",
+    "brand", "on-brand", "border", "focus", "selection",
+    "success", "warning", "error", "info", "glass"
+]
+
+export make REAPER_RENDER_CPU_REFERENCE_FEATURES := [
+    "premultiplied-alpha", "vector-primitives", "rounded-geometry",
+    "linear-gradients", "blend-modes", "gaussian-blur",
+    "pixel-snapping", "damage-regions", "offscreen-surfaces",
+    "surface-composition", "reduced-motion", "accessibility-tree"
+]
+
+export craft render_text_valid(value, maximum) {
+    yield kind(value) == "text" and size(trim(value)) > 0 and size(value) <= maximum
+}
+
+export craft render_number_between(value, minimum, maximum) {
+    when kind(value) != "number" or value != value or
+        value < minimum or value > maximum { yield false }
+    yield true
+}
+
+export craft render_boolean(value) {
+    yield kind(value) == "boolean"
+}
+
+export craft render_unique(values) {
+    when kind(values) != "list" { yield false }
+    each index in range(0, size(values)) {
+        each other in range(index + 1, size(values)) {
+            when values[index] == values[other] { yield false }
+        }
+    }
+    yield true
+}
+
+export craft render_feature_set_valid(features) {
+    when kind(features) != "list" or size(features) > REAPER_RENDER_MAX_FEATURES {
+        yield false
+    }
+    each feature in features {
+        when not contains(REAPER_RENDER_FEATURES, feature) { yield false }
+    }
+    yield render_unique(features)
+}
+
+export craft render_feature_set_supports(available, required) {
+    when not render_feature_set_valid(available) or
+        kind(required) != "list" or size(required) > REAPER_RENDER_MAX_FEATURES {
+        yield false
+    }
+    each feature in required {
+        when not contains(REAPER_RENDER_FEATURES, feature) or
+            not contains(available, feature) { yield false }
+    }
+    yield true
+}
+
+export craft render_pass_order_valid(passes) {
+    when kind(passes) != "list" or size(passes) != size(REAPER_RENDER_PASSES) {
+        yield false
+    }
+    each index in range(0, size(REAPER_RENDER_PASSES)) {
+        when passes[index] != REAPER_RENDER_PASSES[index] { yield false }
+    }
+    yield true
+}
+
+# Backend: [schema, version, id, api, host_verified, feature_set, max_dimension].
+# A "verified" bit is supplied by the selected host; Reaper never probes a GPU.
+export craft render_backend_api_matches(backend_id, api) {
+    when backend_id == "cpu-reference" { yield api == "cpu" }
+    when backend_id == "svg-reference" { yield api == "svg" }
+    when backend_id == "win32-gdi" { yield api == "win32" }
+    when backend_id == "direct2d" { yield api == "direct2d" }
+    when backend_id == "vulkan" { yield api == "vulkan" }
+    when backend_id == "direct3d12" { yield api == "direct3d12" }
+    when backend_id == "metal" { yield api == "metal" }
+    when backend_id == "opengl" { yield api == "opengl" }
+    when backend_id == "webgpu" { yield api == "webgpu" }
+    yield false
+}
+
+export craft render_backend_valid(backend) {
+    when kind(backend) != "list" or size(backend) != 7 { yield false }
+    when backend[0] != REAPER_RENDER_BACKEND_SCHEMA or
+        backend[1] != REAPER_RENDER_PIPELINE_VERSION { yield false }
+    when not render_text_valid(backend[2], 64) or
+        not contains(REAPER_RENDER_BACKENDS, backend[2]) { yield false }
+    when not contains(REAPER_RENDER_APIS, backend[3]) or
+        not render_boolean(backend[4]) { yield false }
+    when not render_feature_set_valid(backend[5]) { yield false }
+    when not render_number_between(backend[6], 1, REAPER_RENDER_MAX_DIMENSION) or
+        backend[6] % 1 != 0 { yield false }
+    when not render_backend_api_matches(backend[2], backend[3]) { yield false }
+    yield true
+}
+
+export craft render_backend_supports(backend, required_features) {
+    when not render_backend_valid(backend) or backend[4] != true { yield false }
+    yield render_feature_set_supports(backend[5], required_features)
+}
+
+export craft render_backend_select(preferred, fallback, required_features) {
+    when not render_feature_set_valid(required_features) {
+        yield ["ERR", "RRP001 requested render features are invalid"]
+    }
+    when render_backend_supports(preferred, required_features) {
+        yield ["OK", [preferred[2], "preferred", preferred[5]]]
+    }
+    when render_backend_supports(fallback, required_features) {
+        yield ["OK", [fallback[2], "verified-fallback", fallback[5]]]
+    }
+    yield ["ERR", "RRP002 no verified backend satisfies the requested feature set"]
+}
+
+export craft render_cpu_reference_backend() {
+    yield [
+        REAPER_RENDER_BACKEND_SCHEMA,
+        REAPER_RENDER_PIPELINE_VERSION,
+        "cpu-reference",
+        "cpu",
+        true,
+        REAPER_RENDER_CPU_REFERENCE_FEATURES,
+        REAPER_RENDER_MAX_DIMENSION
+    ]
+}
+
+export craft render_pass_plan() {
+    yield ["OK", REAPER_RENDER_PASSES]
+}
+
+export craft render_clip_valid(rect, viewport_width, viewport_height) {
+    when kind(rect) != "list" or size(rect) != 4 { yield false }
+    when not render_number_between(viewport_width, 1, REAPER_RENDER_MAX_DIMENSION) or
+        not render_number_between(viewport_height, 1, REAPER_RENDER_MAX_DIMENSION) {
+        yield false
+    }
+    when not render_number_between(rect[0], 0, viewport_width) or
+        not render_number_between(rect[1], 0, viewport_height) or
+        not render_number_between(rect[2], 0, viewport_width) or
+        not render_number_between(rect[3], 0, viewport_height) { yield false }
+    when rect[0] + rect[2] > viewport_width or
+        rect[1] + rect[3] > viewport_height { yield false }
+    yield true
+}
+
+export craft render_surface_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 7 { yield false }
+    when not render_number_between(profile[0], 1, REAPER_RENDER_MAX_DIMENSION) or
+        not render_number_between(profile[1], 1, REAPER_RENDER_MAX_DIMENSION) or
+        profile[0] % 1 != 0 or profile[1] % 1 != 0 { yield false }
+    when not contains(["rgba8", "rgba16f", "rgb10a2"], profile[2]) or
+        profile[3] != "premultiplied" { yield false }
+    when not contains(["srgb", "linear-srgb", "display-p3", "scrgb", "rec709"], profile[4]) {
+        yield false
+    }
+    when not render_number_between(profile[5], 0.75, 3) or
+        not contains(["none", "retained", "offscreen"], profile[6]) { yield false }
+    yield true
+}
+
+# Theme: [schema, version, id, semantic_roles, high_contrast, reduced_motion, scale, fallback].
+export craft render_theme_valid(theme) {
+    when kind(theme) != "list" or size(theme) != 8 { yield false }
+    when theme[0] != REAPER_RENDER_THEME_SCHEMA or
+        theme[1] != REAPER_RENDER_PIPELINE_VERSION or
+        not render_text_valid(theme[2], 64) { yield false }
+    when kind(theme[3]) != "list" or size(theme[3]) < 4 or
+        size(theme[3]) > size(REAPER_RENDER_THEME_ROLES) or
+        not render_unique(theme[3]) { yield false }
+    each role in theme[3] {
+        when not contains(REAPER_RENDER_THEME_ROLES, role) { yield false }
+    }
+    when not render_boolean(theme[4]) or not render_boolean(theme[5]) { yield false }
+    when not render_number_between(theme[6], 0.75, 3) { yield false }
+    when not contains(["opaque", "cpu-reference"], theme[7]) { yield false }
+    yield true
+}
+
+export craft render_motion_policy(reduced_motion, duration_ms) {
+    when not render_boolean(reduced_motion) or
+        not render_number_between(duration_ms, 0, 2000) {
+        yield ["ERR", "RRP003 invalid motion policy"]
+    }
+    when reduced_motion {
+        yield ["OK", [0, "instant-or-opacity-only"]]
+    }
+    yield ["OK", [duration_ms, "host-timeline-required"]]
+}
+
+export craft render_frame_budget(frame_time_us, refresh_hz) {
+    when not render_number_between(frame_time_us, 0, 1000000) or
+        not render_number_between(refresh_hz, 30, REAPER_RENDER_MAX_REFRESH_HZ) or
+        refresh_hz % 1 != 0 {
+        yield ["ERR", "RRP004 invalid frame timing"]
+    }
+    make budget_us := 1000000 / refresh_hz
+    when frame_time_us <= budget_us {
+        yield ["OK", [budget_us, "full-fidelity"]]
+    }
+    when frame_time_us <= budget_us * 2 {
+        yield ["OK", [budget_us, "degrade-optional-effects"]]
+    }
+    yield ["OK", [budget_us, "skip-nonessential-passes"]]
+}
+
+export craft render_density_adjudicate(width, compact_breakpoint, minimum_width) {
+    when not render_number_between(width, 1, REAPER_RENDER_MAX_DIMENSION) or
+        not render_number_between(compact_breakpoint, 240, REAPER_RENDER_MAX_DIMENSION) or
+        not render_number_between(minimum_width, 240, REAPER_RENDER_MAX_DIMENSION) {
+        yield ["ERR", "RRP005 invalid responsive viewport"]
+    }
+    when width < minimum_width { yield ["ERR", "RRP006 viewport is below the component minimum"] }
+    when width <= compact_breakpoint { yield ["OK", "compact"] }
+    yield ["OK", "expanded"]
+}
+
+export craft render_pipeline_contract_valid() {
+    yield REAPER_RENDER_PIPELINE_VERSION == 1 and
+        size(REAPER_RENDER_PASSES) == 5 and
+        size(REAPER_RENDER_BACKENDS) == size(REAPER_RENDER_APIS) and
+        render_feature_set_valid(REAPER_RENDER_CPU_REFERENCE_FEATURES) and
+        render_pass_order_valid(REAPER_RENDER_PASSES)
+}

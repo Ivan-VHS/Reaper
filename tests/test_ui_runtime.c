@@ -1,4 +1,5 @@
 #include "reaper/ui_runtime.h"
+#include "reaper/ui_compositor.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -416,12 +417,72 @@ static void test_hit_test_matches_paint_order(void) {
     reaper_ui_scene_destroy(scene);
 }
 
+static void test_scene_damage_tracking(void) {
+    ReaperUiScene *scene = NULL;
+    ReaperUiNodeDesc label;
+    ReaperUiNodeInfo info;
+    ReaperUiDamageList damage;
+    uint32_t label_id = 0u;
+    int dirty = 0;
+
+    assert(reaper_ui_scene_create(160.0, 90.0, 8u, &scene) == REAPER_UI_OK);
+    assert(reaper_ui_scene_get_damage(scene, &damage) == REAPER_UI_OK);
+    assert(damage.full_damage == 1);
+    assert(reaper_ui_scene_node_is_dirty(scene, 1u, &dirty) == REAPER_UI_OK);
+    assert(dirty == 1);
+    assert(reaper_ui_scene_clear_damage(scene) == REAPER_UI_OK);
+    assert(reaper_ui_scene_node_is_dirty(scene, 1u, &dirty) == REAPER_UI_OK);
+    assert(dirty == 0);
+
+    label = node_description("dirty-label", REAPER_UI_NODE_TEXT, REAPER_UI_LAYOUT_ABSOLUTE);
+    label.x = 20.0;
+    label.y = 22.0;
+    label.width = 48.0;
+    label.height = 20.0;
+    label.text = "before";
+    assert(reaper_ui_scene_add_node(scene, &label, &label_id) == REAPER_UI_OK);
+    assert(reaper_ui_scene_get_damage(scene, &damage) == REAPER_UI_OK);
+    assert(damage.full_damage == 1);
+    assert(reaper_ui_scene_layout(scene, 160.0, 90.0) == REAPER_UI_OK);
+    assert(reaper_ui_scene_clear_damage(scene) == REAPER_UI_OK);
+
+    assert(reaper_ui_scene_set_text(scene, label_id, "after") == REAPER_UI_OK);
+    assert(reaper_ui_scene_node_is_dirty(scene, label_id, &dirty) == REAPER_UI_OK);
+    assert(dirty == 1);
+    assert(reaper_ui_scene_get_node(scene, label_id, &info) == REAPER_UI_OK);
+    assert(reaper_ui_scene_get_damage(scene, &damage) == REAPER_UI_OK);
+    assert(damage.full_damage == 0 && damage.count == 1u);
+    assert(damage.rects[0].x == info.bounds.x);
+    assert(damage.rects[0].y == info.bounds.y);
+    assert(damage.rects[0].width == info.bounds.width);
+    assert(damage.rects[0].height == info.bounds.height);
+
+    assert(reaper_ui_scene_set_enabled(scene, label_id, 0) == REAPER_UI_OK);
+    assert(reaper_ui_scene_node_is_dirty(scene, label_id, &dirty) == REAPER_UI_OK);
+    assert(dirty == 1);
+    assert(reaper_ui_scene_clear_damage(scene) == REAPER_UI_OK);
+    assert(reaper_ui_scene_node_is_dirty(scene, label_id, &dirty) == REAPER_UI_OK);
+    assert(dirty == 0);
+
+    assert(reaper_ui_scene_set_visible(scene, label_id, 0) == REAPER_UI_OK);
+    assert(reaper_ui_scene_get_damage(scene, &damage) == REAPER_UI_OK);
+    assert(damage.full_damage == 0 && damage.count == 1u);
+    assert(reaper_ui_scene_layout(scene, 120.0, 80.0) == REAPER_UI_OK);
+    assert(reaper_ui_scene_get_damage(scene, &damage) == REAPER_UI_OK);
+    assert(damage.full_damage == 1);
+    assert(reaper_ui_scene_node_is_dirty(scene, 0u, &dirty) == REAPER_UI_NODE_NOT_FOUND);
+    assert(reaper_ui_scene_node_is_dirty(scene, label_id, NULL) == REAPER_UI_INVALID_ARGUMENT);
+
+    reaper_ui_scene_destroy(scene);
+}
+
 int main(void) {
     test_scene_layout_render_and_interaction();
     test_validation_and_accessibility_fail_closed();
     test_hit_test_matches_paint_order();
     test_grid_layout();
     test_renderer_cleanup_after_failure();
+    test_scene_damage_tracking();
     puts("Reaper UI runtime v1 tests passed.");
     return 0;
 }
