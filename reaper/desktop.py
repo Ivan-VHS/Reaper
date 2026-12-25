@@ -137,7 +137,7 @@ class ReaperStudio(tk.Tk):
             foreground=foreground,
             bordercolor=border,
             relief="flat",
-            rowheight=40,
+            rowheight=36,
             font=("Segoe UI", 10),
         )
         style.map(
@@ -156,13 +156,19 @@ class ReaperStudio(tk.Tk):
         )
         style.configure(
             "PaneTitle.TLabel",
-            font=("Segoe UI Semibold", 16),
+            background=surface,
+            font=("Segoe UI Semibold", 12),
             foreground=foreground,
-            padding=(0, 5),
+            padding=(0, 7),
         )
+        style.configure("StudioHeader.TFrame", background=elevated, bordercolor=border, relief="solid")
+        style.configure("StudioBrand.TLabel", background=elevated, foreground=foreground, font=("Segoe UI Semibold", 13))
+        style.configure("StudioMeta.TLabel", background=elevated, foreground=muted, font=("Segoe UI", 8))
+        style.configure("FileContext.TLabel", background=elevated, foreground=secondary, font=("Cascadia Code", 9))
+        style.configure("Status.TLabel", background=palette.get("bg", "#0A0A0A"), foreground=muted, font=("Segoe UI", 9), padding=(4, 3))
         style.configure(
             "Toolbar.TButton",
-            padding=(15, 11),
+            padding=(12, 9),
             font=("Segoe UI Semibold", 10),
             focusthickness=2,
             focuscolor=accent,
@@ -562,31 +568,56 @@ class ReaperStudio(tk.Tk):
         ttk.Label(frame, text="Сервисы работают в Python reference runtime; нативная C17-паритетность не заявляется.").pack(anchor="w", pady=(8, 0))
 
     def _build_toolbar(self) -> None:
-        bar = ttk.Frame(self, padding=(10, 8))
-        bar.pack(fill="x")
-        for label, command in (
-            ("Создать", self.new_file), ("Открыть", self.open_file),
-            ("GUI Builder", self.open_gui_builder), ("Папка", self.open_folder),
-            ("Kaskad", self.open_kaskad_workspace), ("Сохранить", self.save_file),
-        ):
-            ttk.Button(bar, text=label, command=command, style="Toolbar.TButton").pack(side="left", padx=(0, 4))
-        ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=7)
-        ttk.Button(bar, text="Проверить", command=self.check_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="AST", command=self.inspect_ast, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="▶ Запустить", command=self.run_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="JS Run", command=self.run_node_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="JS Check", command=self.check_node_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="JS Debug", command=lambda: self.run_node_source(inspect=True), style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="JS Stop", command=self.stop_node_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="Отладка", command=self.debug_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="Точка останова", command=self.toggle_breakpoint, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="Атмосфера", command=self.toggle_ui_theme, style="Toolbar.TButton").pack(side="left", padx=3)
+        """Build a focused 2027 command bar around the editor's primary workflow."""
+        bar = ttk.Frame(self, style="Toolbar.TFrame", padding=(12, 8))
+        bar.pack(fill="x", padx=10, pady=(8, 7))
+
+        identity = ttk.Frame(bar, style="Toolbar.TFrame")
+        identity.pack(side="left", padx=(0, 14))
+        ttk.Label(identity, text="REAPER STUDIO", style="StudioBrand.TLabel").pack(anchor="w")
+        ttk.Label(identity, text="NATIVE LANGUAGE WORKBENCH", style="StudioMeta.TLabel").pack(anchor="w")
+
+        ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=(0, 10))
+
+        primary_actions = (
+            ("Новый", self.new_file, "Toolbar.TButton"),
+            ("Открыть", self.open_file, "Toolbar.TButton"),
+            ("Папка", self.open_folder, "Toolbar.TButton"),
+            ("Сохранить", self.save_file, "Toolbar.TButton"),
+        )
+        for label, command, style_name in primary_actions:
+            ttk.Button(bar, text=label, command=command, style=style_name).pack(side="left", padx=(0, 4))
+
+        ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=8)
+
+        workflow_actions = (
+            ("Проверить", self.check_source, "Toolbar.TButton"),
+            ("▶ Запустить", self.run_source, "Primary.TButton"),
+            ("Отладка", self.debug_source, "Toolbar.TButton"),
+        )
+        for label, command, style_name in workflow_actions:
+            ttk.Button(bar, text=label, command=command, style=style_name).pack(side="left", padx=(0, 4))
+
+        ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=8)
+        ttk.Button(
+            bar,
+            text="Команды  Ctrl+K",
+            command=self.show_command_palette,
+            style="Toolbar.TButton",
+        ).pack(side="left", padx=(0, 4))
+        ttk.Button(bar, text="Тема", command=self.toggle_ui_theme, style="Toolbar.TButton").pack(
+            side="left", padx=(0, 4)
+        )
+
         self.file_label = tk.StringVar(value="Untitled.rpr")
-        ttk.Label(bar, textvariable=self.file_label, style="Muted.TLabel").pack(side="right", padx=8)
+        ttk.Label(bar, textvariable=self.file_label, style="FileContext.TLabel").pack(
+            side="right", padx=(10, 2)
+        )
+
 
     def _build_workspace(self) -> None:
         outer = ttk.Panedwindow(self, orient="horizontal")
-        outer.pack(fill="both", expand=True, padx=10, pady=(0, 8))
+        outer.pack(fill="both", expand=True, padx=12, pady=(0, 10))
         project = ttk.Frame(outer, width=245)
         main = ttk.Frame(outer)
         outer.add(project, weight=1)
@@ -687,8 +718,8 @@ class ReaperStudio(tk.Tk):
         self.cursor_status = tk.StringVar(value="Стр. 1, Столб. 1")
         bar = ttk.Frame(self, padding=(8, 4))
         bar.pack(fill="x")
-        ttk.Label(bar, textvariable=self.status, anchor="w").pack(side="left", fill="x", expand=True)
-        ttk.Label(bar, textvariable=self.cursor_status, anchor="e").pack(side="right")
+        ttk.Label(bar, textvariable=self.status, anchor="w", style="Status.TLabel").pack(side="left", fill="x", expand=True)
+        ttk.Label(bar, textvariable=self.cursor_status, anchor="e", style="Status.TLabel").pack(side="right")
 
     def _insert_starter(self) -> None:
         """Populate the editor with the checked-in starter sample."""
@@ -749,7 +780,7 @@ class ReaperStudio(tk.Tk):
         """Keep the code editor, syntax colors and line gutter in the active theme."""
         palette = getattr(self, "_dak_palette", {})
         theme_name = getattr(self, "_dak_theme", self._theme_name)
-        dark = theme_name in {"dark", "night"}
+        dark = theme_name in {"dark", "night", "reaper2027"}
 
         editor_bg = palette.get("surface", "#0F2A45" if dark else "#FFFFFF")
         editor_fg = palette.get("fg", "#E8EDF2" if dark else "#122C45")
