@@ -182,6 +182,28 @@ class NativeCompilerTests(unittest.TestCase):
         with self.assertRaisesRegex(NativeCompileError, "cannot mutate global bindings"):
             compile_source("vary count := 0\ncraft change_count() { change count := 1\n yield count\n}\n", "global-write.rpr")
 
+    def test_native_negation_of_int64_min_fails_through_shared_runtime(self) -> None:
+        try:
+            compiler = find_c_compiler()
+        except NativeToolchainError:
+            self.skipTest("GCC-compatible C compiler is not installed")
+
+        source = "make minimum := -9223372036854775808\\nemit -minimum\\n"
+        with tempfile.TemporaryDirectory(prefix="reaper-native-negate-min-") as folder:
+            executable = build_executable(
+                source,
+                Path(folder) / ("negate.exe" if os.name == "nt" else "negate"),
+                filename="negate-min.rpr",
+                compiler=compiler,
+            )
+            result = subprocess.run(
+                [str(executable)], capture_output=True, text=True, check=False
+            )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("signed integer overflow in negation", result.stderr)
+
     def test_native_text_formats_i64_and_preserves_existing_text(self) -> None:
         try:
             compiler = find_c_compiler()
