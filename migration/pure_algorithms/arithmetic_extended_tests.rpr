@@ -1,0 +1,58 @@
+# Reaper reference parity fixtures for remaining pure arithmetic functions.
+import "arithmetic_sequences.rpr" as arithmetic
+
+assert(arithmetic["reaper_arithmetic_multiply"](6, 7) == 42,
+    "multiply accepts finite real numbers")
+assert(arithmetic["reaper_arithmetic_compute"](7, 5, "add") == 12,
+    "compute add")
+assert(arithmetic["reaper_arithmetic_compute"](7, 5, "subtract") == 2,
+    "compute subtract")
+assert(arithmetic["reaper_arithmetic_compute"](7, 5, "multiply") == 35,
+    "compute multiply")
+assert(arithmetic["reaper_arithmetic_compute"](7, 2, "divide") == 3.5,
+    "compute divide")
+assert(arithmetic["reaper_arithmetic_compute"](2, 10, "power") == 1024,
+    "compute power")
+assert(arithmetic["reaper_arithmetic_exponentiate"](3, 4) == 81,
+    "exponentiate")
+assert(arithmetic["reaper_arithmetic_amplify"](8, 2.5) == 20,
+    "amplify delegates to multiplication")
+
+assert(arithmetic["reaper_arithmetic_scale"]([1, -2, 3], 0.5) ==
+    [0.5, -1, 1.5], "scale preserves order and multiplies each item")
+assert(arithmetic["reaper_arithmetic_scale"]([], 4) == [],
+    "scale accepts an empty sequence")
+assert(arithmetic["reaper_arithmetic_expand"](["a", "b"], 3) ==
+    ["a", "b", "a", "b", "a", "b"],
+    "expand repeats the original sequence in order")
+assert(arithmetic["reaper_arithmetic_expand"]([1, 2], 0) == [],
+    "zero repetitions produce an empty list")
+assert(arithmetic["reaper_arithmetic_expand"]([], 100) == [],
+    "expanding an empty input remains empty")
+
+assert(arithmetic["reaper_arithmetic_convolve"](
+    [1, 2, 3], [1, 1]
+) == [1, 3, 5, 3], "linear convolution output length and values")
+assert(arithmetic["reaper_arithmetic_convolve"](
+    [1, 2, 3], [0.5, 0.5]
+) == [0.5, 1.5, 2.5, 1.5],
+    "fractional convolution kernel")
+assert(arithmetic["reaper_arithmetic_convolve"](
+    [1, 2, 3], [2]
+) == [2, 4, 6], "single-tap convolution")
+assert(is_err(try_call(arithmetic["reaper_arithmetic_convolve"], [], [1])),
+    "empty convolution input rejected")
+assert(is_err(try_call(arithmetic["reaper_arithmetic_expand"], [1], -1)),
+    "negative repetition count rejected")
+assert(is_err(try_call(arithmetic["reaper_arithmetic_expand"], [1], 1.5)),
+    "fractional repetition count rejected")
+assert(is_err(try_call(arithmetic["reaper_arithmetic_compute"], 1, 0, "divide")),
+    "division by zero rejected")
+assert(is_err(try_call(arithmetic["reaper_arithmetic_compute"], 1, 2, "unknown")),
+    "unknown compute operation rejected")
+assert(is_err(try_call(arithmetic["reaper_arithmetic_multiply"], 1, true)),
+    "boolean is not accepted as a number")
+assert(is_err(try_call(arithmetic["reaper_arithmetic_scale"], [1, "bad"], 2)),
+    "non-numeric sequence item rejected")
+
+emit "REAPER_ARITHMETIC_EXTENDED_V1:PASS"
