@@ -87,6 +87,7 @@ def discover_models(root: str | Path) -> list[ModelSpec]:
         raise NotADirectoryError(model_root)
 
     models: list[ModelSpec] = []
+    seen_ids: set[str] = set()
     for folder in sorted(model_root.iterdir(), key=lambda item: item.name.casefold()):
         if folder.is_symlink() or not folder.is_dir():
             continue
@@ -96,6 +97,9 @@ def discover_models(root: str | Path) -> list[ModelSpec]:
 
         model_id = str(data.get("id", folder.name)).strip()
         name = str(data.get("name", model_id)).strip()
+        if model_id in seen_ids:
+            raise ValueError(f"Duplicate local model id: {model_id}")
+        seen_ids.add(model_id)
         raw_tasks = data.get("tasks", ["text2img"])
         if not model_id or not name or not isinstance(raw_tasks, list):
             raise ValueError(f"Invalid id, name or tasks in {folder / 'imageforge.json'}")
