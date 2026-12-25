@@ -51,3 +51,11 @@ def test_workspace_density_rejects_invalid_widths():
             pass
         else:
             raise AssertionError(f"invalid width accepted: {value!r}")
+
+
+def test_reaper_studio_uses_white_theme_on_first_launch(tmp_path, monkeypatch):
+    from reaper.ui_theme import _load_theme
+
+    monkeypatch.delenv("APPDATA", raising=False)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    assert _load_theme("reaper-studio") == "light"
