@@ -6,7 +6,7 @@
 **Public API:** \`include/reaper/ui_runtime.h\`  
 **Implementation:** \`src/ui_runtime.c\`  
 **Native tests:** \`tests/test_ui_runtime.c\`  
-**Maturity:** retained-mode scene core, deterministic layout, generic renderer ABI, SVG reference renderer, hit testing, focus traversal and accessibility metadata implemented. Native platform hosts and complete widget/input services remain adapter work.
+**Maturity:** retained-mode scene core, deterministic layout, renderer ABI v1, advanced vector compositor ABI v2, SVG reference output, hit testing, focus traversal and accessibility metadata implemented. Native platform hosts, source-language bindings and complete widget/input services remain adapter work.
 
 ## Ownership
 
@@ -101,8 +101,8 @@ The public header is the field/function reference. \`node_capacity\` includes th
 
 ~~~sh
 cmake -S . -B build -DREAPER_BUILD_TESTS=ON
-cmake --build build --target reaper_ui_runtime reaper-ui-runtime-tests
-ctest --test-dir build -R native-ui-runtime-v1 --output-on-failure
+cmake --build build --target reaper_ui_runtime reaper-ui-runtime-tests reaper-ui-compositor-v2-tests
+ctest --test-dir build -R 'native-ui-(runtime-v1|compositor-v2)' --output-on-failure
 ~~~
 
 The runtime links to the existing \`reaper_ui_extent\` C17 leaf for validated dimension resolution. Tests cover scene creation, tree bounds, row/column/grid layouts, accessibility checks, paint-order hit testing, focus traversal, visibility and enabled state, SVG escaping, local assets, renderer callbacks and failure cleanup, themes and undersized output buffers.
@@ -113,14 +113,20 @@ A backend initializes a \`ReaperUiRenderer\` with the exact ABI version and the 
 
 Potential adapters include the existing Tk/Win32 Studio surface, Qt Widgets, a strictly render-only Qt Quick surface, macOS native drawing, Wayland/X11 hosts and GPU-backed vector/raster engines. These are extension points, not claims that those adapters are present in this change. Each adapter needs real platform tests before being considered supported.
 
+## UI Compositor v2
+
+The additive compositor is documented in [REAPER_UI_COMPOSITOR_V2.md](REAPER_UI_COMPOSITOR_V2.md). It uses a sidecar paint record per retained-scene node so the v1 scene and renderer ABI remain source- and binary-compatible. The CMake target now builds both scene runtime and compositor v2. The compositor adds linear/radial gradients, up to four shadows, blur filters, four-corner radii, restricted SVG vector paths, affine transform composition, rectangular child clipping, inherited opacity, blend modes and font-family/letter-spacing/line-height metadata. Its SVG reference renderer emits actual SVG markup for these features.
+
+The compositor is a renderer core, not a native desktop host. A host can consume the v2 renderer callback ABI, but a Windows/Wayland/macOS surface, input/IME integration, GPU acceleration and direct .rpr binding still require separate implementations and platform tests.
+
 ## Explicit v1 boundaries
 
 This release does **not** claim to replace every UI framework or provide a complete cross-platform application toolkit. The following are not implemented here:
 
 - native windows, OS event loops, input translation, text editing/composition, clipboard, drag-and-drop, menus, dialogs and native control semantics;
 - font shaping, glyph fallback, wrapping, bidirectional text and intrinsic text measurement;
-- clipping, scroll containers, virtualization, docking, splitters, full constraint solving, component-level responsive breakpoints and animation/timeline scheduling;
-- raster decoding, SVG parsing as an asset input format, gradients, shadows, filters, masks, vector paths, video, 3D, GPU submission, batching, caching and frame pacing;
+- scroll containers, virtualization, docking, splitters, full constraint solving, component-level responsive breakpoints and animation/timeline scheduling; Basic rectangular child clipping is implemented by compositor v2.
+- raster decoding, SVG parsing as an asset input format, masks, advanced path boolean/stroke operations, video, 3D, GPU submission, batching, caching and frame pacing; compositor v2 supports bounded SVG path input, gradients, shadows, blur filters and affine transforms.
 - per-platform host adapters, native accessibility-tree bridging, high-DPI/display listeners and hardware-backed rendering;
 - Reaper \`.rpr\` syntax, parser/AST integration, source-language lowering, standard-library bindings or hot reload of a running native scene.
 
@@ -128,12 +134,11 @@ The SVG backend is not evidence of native desktop/mobile rendering. A backend is
 
 ## Next implementation gates
 
-1. Clipping, scroll and virtualized containers.
-2. Font metrics and text-shaping abstraction.
-3. Versioned input/event and action-dispatch contract.
-4. Actual Tk/Win32 Studio adapter.
-5. Qt adapter behind the existing host policy.
-6. Raster/GPU backend contracts and device-specific evidence.
-7. Reaper language bindings and authoring syntax.
+1. Direct .rpr scene construction and paint-v2 bindings, with golden fixtures shared by the reference runtime and C17 renderer.
+2. A real Windows host adapter, followed by Wayland/X11 and macOS adapters, including DPI, input, focus and accessibility integration.
+3. Font shaping, glyph fallback, bidirectional text, wrapping and intrinsic text measurement.
+4. Scroll containers, virtualization, responsive breakpoints, docking, animation scheduling and richer constraints.
+5. Raster codecs, SVG asset ingestion, masks, vector-path stroke/boolean operations and GPU-backed rendering with device-specific visual evidence.
+6. Native host integration into Reaper Studio and then Qt/native platform hosts under the same scene contract.
 
 These gates can evolve independently while preserving one scene and one semantic ownership model.
