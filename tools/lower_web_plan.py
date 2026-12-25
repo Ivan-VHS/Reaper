@@ -378,8 +378,54 @@ def _normalise_plan(plan: Any) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     parent_of: dict[str, str] = {}
     global_styles: list[tuple[str, Any]] = []
     has_global_style = False
-    binding_instruction_count = 0
-    route_instruction_count = 0
+    binding_instructions: list[tuple[str, str, str]] = []
+    route_instructions: list[tuple[str, str]] = []
+    signal_ids: list[str] = []
+    for signal in plan[3]:
+        if (
+            not isinstance(signal, list)
+            or len(signal) != 5
+            or not isinstance(signal[0], str)
+            or not signal[0]
+            or signal[0] in signal_ids
+        ):
+            raise LoweringError("invalid or duplicate Reaper signal descriptor")
+        signal_ids.append(signal[0])
+
+    expected_bindings: list[tuple[str, str, str]] = []
+    binding_targets: set[tuple[str, str]] = set()
+    for descriptor in plan[4]:
+        if (
+            not isinstance(descriptor, list)
+            or len(descriptor) != 4
+            or descriptor[0] != "reaper.web.binding.v1"
+            or not all(isinstance(value, str) for value in descriptor[1:])
+            or descriptor[1] not in signal_ids
+            or descriptor[3] not in {"text", "value", "checked", "disabled", "selected", "visible"}
+        ):
+            raise LoweringError("invalid Reaper signal binding descriptor")
+        target = (descriptor[2], descriptor[3])
+        if target in binding_targets:
+            raise LoweringError("duplicate Reaper signal binding target")
+        binding_targets.add(target)
+        expected_bindings.append((descriptor[1], descriptor[2], descriptor[3]))
+
+    expected_routes: list[tuple[str, str]] = []
+    route_paths: set[str] = set()
+    for descriptor in plan[5]:
+        if (
+            not isinstance(descriptor, list)
+            or len(descriptor) != 3
+            or descriptor[0] != "reaper.web.route.v1"
+            or not isinstance(descriptor[1], str)
+            or not descriptor[1].startswith("/")
+            or not isinstance(descriptor[2], str)
+        ):
+            raise LoweringError("invalid Reaper route descriptor")
+        if descriptor[1] in route_paths:
+            raise LoweringError("duplicate Reaper route path")
+        route_paths.add(descriptor[1])
+        expected_routes.append((descriptor[1], descriptor[2]))
 
     for index, instruction in enumerate(plan[2]):
         if not isinstance(instruction, list) or not instruction or not isinstance(instruction[0], str):
@@ -459,7 +505,7 @@ def _normalise_plan(plan: Any) -> tuple[list[dict[str, Any]], dict[str, Any]]:
                 raise LoweringError(f"unsupported signal binding property {property_name!r}")
             if not signal_id:
                 raise LoweringError("signal binding requires a non-empty signal ID")
-            binding_instruction_count += 1
+            binding_instructions.append((signal_id, node_id, property_name))
         elif opcode == "register_route":
             if (
                 len(instruction) != 3
@@ -469,7 +515,7 @@ def _normalise_plan(plan: Any) -> tuple[list[dict[str, Any]], dict[str, Any]]:
                 or instruction[2] not in nodes
             ):
                 raise LoweringError("register_route requires an absolute path and existing node")
-            route_instruction_count += 1
+            route_instructions.append((instruction[1], instruction[2]))
         elif opcode == "append_child":
             if (
                 len(instruction) != 3
@@ -484,9 +530,9 @@ def _normalise_plan(plan: Any) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         else:
             raise LoweringError(f"unsupported render-plan opcode {opcode!r}")
 
-    if binding_instruction_count != len(plan[4]):
+    if binding_instructions != expected_bindings:
         raise LoweringError("render-plan signal bindings do not match binding descriptors")
-    if route_instruction_count != len(plan[5]):
+    if route_instructions != expected_routes:
         raise LoweringError("render-plan routes do not match route descriptors")
     if not ordered_ids:
         raise LoweringError("render plan contains no UI nodes")
