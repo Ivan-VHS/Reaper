@@ -1,0 +1,140 @@
+# Reaper Production Intelligence v1 conformance tests.
+import "domains/genreflow/production_intelligence_v1.rpr" as production
+
+make generation := [
+    "ventu.generation-request.v1", "east_coast_hiphop",
+    93, 0.59, 16, 8, 40918,
+    0.82, 0.76, 0.18, 0.86, 0.42
+]
+make invalid_generation := [
+    "ventu.generation-request.v1", "east_coast_hiphop",
+    500, 0.59, 16, 8, 40918,
+    0.82, 0.76, 0.18, 0.86, 0.42
+]
+make render := [
+    "ventu.render-profile.v1", 48000, 2, "f32le",
+    512, 4, 40918, "offline_worker"
+]
+make invalid_callback_render := [
+    "ventu.render-profile.v1", 48000, 2, "f32le",
+    512, 4, 40918, "audio_callback"
+]
+make enhancement := [
+    "ventu.enhancement-profile.v1", true, 4,
+    68, 24, 18, 28, 150, 40918
+]
+make mastering := [
+    "ventu.mastering-profile.v1", -1000,
+    5, 80, 4, false, "linked_true_peak_limiter"
+]
+make invalid_lufs_mastering := [
+    "ventu.mastering-profile.v1", -1000,
+    5, 80, 4, true, "linked_true_peak_limiter"
+]
+make good_report := [
+    "ventu.signal-quality-report.v1", 48000, 2,
+    -1800, -1200, -18000, 1, 720, 88, 0
+]
+make hot_report := [
+    "ventu.signal-quality-report.v1", 48000, 2,
+    -100, -400, -12000, 1, 720, 90, 0
+]
+make weak_report := [
+    "ventu.signal-quality-report.v1", 48000, 2,
+    -1800, -1200, -18000, 1, 720, 60, 0
+]
+make invalid_report := [
+    "ventu.signal-quality-report.v1", 48000, 2,
+    -1800, -1200, -18000, 1, 720, 101, 0
+]
+
+make heuristic_ai := [
+    "ventu.ai-assistance-request.v1",
+    "heuristic", "local_signal_analysis",
+    false, "", "not_required",
+    false, false, "offline_worker",
+    1048576, 8192
+]
+make untrusted_ai := [
+    "ventu.ai-assistance-request.v1",
+    "local_model", "local_neural_runtime",
+    false, "", "user_approved",
+    false, false, "offline_worker",
+    1048576, 8192
+]
+make network_ai := [
+    "ventu.ai-assistance-request.v1",
+    "heuristic", "local_signal_analysis",
+    false, "", "not_required",
+    true, false, "offline_worker",
+    1048576, 8192
+]
+
+make trusted_vst3 := [
+    "ventu.vst3-effect-descriptor.v1",
+    "com.vendor.effect", "vst3", "audio_effect",
+    "f32", "mono_stereo_main_bus",
+    true, true, true, false
+]
+make untrusted_vst3 := [
+    "ventu.vst3-effect-descriptor.v1",
+    "com.unknown.effect", "vst3", "audio_effect",
+    "f32", "mono_stereo_main_bus",
+    false, false, false, false
+]
+make vst3_instrument := [
+    "ventu.vst3-effect-descriptor.v1",
+    "com.vendor.instrument", "vst3", "instrument",
+    "f32", "mono_stereo_main_bus",
+    true, true, true, false
+]
+make network_vst3 := [
+    "ventu.vst3-effect-descriptor.v1",
+    "com.vendor.effect", "vst3", "audio_effect",
+    "f32", "mono_stereo_main_bus",
+    true, true, true, true
+]
+
+make export := [
+    "ventu.export-request.v1", "wav_pcm24",
+    "local_destination", true, true, true,
+    "ACCEPT_TECHNICAL_QUALITY"
+]
+make external_export := [
+    "ventu.export-request.v1", "wav_pcm24",
+    "network_destination", true, true, true,
+    "ACCEPT_TECHNICAL_QUALITY"
+]
+
+assert(production.generation_request_valid(generation), "valid generation request")
+assert(not production.generation_request_valid(invalid_generation), "BPM limit is enforced")
+assert(production.variation_seed(40918, 0)[1] == 40918, "variation zero preserves base seed")
+assert(production.variation_seed(40918, 1)[1] == production.variation_seed(40918, 1)[1], "variation seed is deterministic")
+assert(production.render_profile_valid(render), "valid offline render profile")
+assert(not production.render_profile_valid(invalid_callback_render), "callback render is denied")
+assert(production.enhancement_profile_valid(enhancement), "valid living enhancement profile")
+assert(production.mastering_profile_valid(mastering), "valid true-peak mastering profile")
+assert(not production.mastering_profile_valid(invalid_lufs_mastering), "unimplemented LUFS normalization is not advertised")
+assert(production.quality_disposition(good_report) == "ACCEPT_TECHNICAL_QUALITY", "good signal passes quality gate")
+assert(production.quality_disposition(hot_report) == "REQUIRES_TRUE_PEAK_MASTERING", "hot signal requires mastering")
+assert(production.quality_disposition(weak_report) == "NEEDS_QUALITY_REWORK", "weak technical report needs rework")
+assert(production.quality_disposition(invalid_report) == "REJECT_INVALID_REPORT", "invalid quality score rejected")
+assert(production.neural_assistance_disposition(heuristic_ai) == "ADMIT_LOCAL_ANALYSIS_ASSISTANCE", "local signal-analysis assistant admitted")
+assert(production.neural_assistance_disposition(untrusted_ai) == "REQUIRE_VERIFIED_MODEL_AND_SHA256", "unverified model rejected")
+assert(production.neural_assistance_disposition(network_ai) == "REJECT_HEURISTIC_POLICY", "network AI path rejected")
+assert(production.vst3_effect_disposition(trusted_vst3) == "ALLOW_TRUSTED_IN_PROCESS_EFFECT_ONLY", "trusted VST3 effect admitted")
+assert(production.vst3_effect_disposition(untrusted_vst3) == "QUARANTINE_UNTRUSTED_OR_UNAPPROVED", "untrusted VST3 quarantined")
+assert(production.vst3_effect_disposition(vst3_instrument) == "REJECT_DESCRIPTOR", "VST3 instruments remain outside the implemented host")
+assert(production.vst3_effect_disposition(network_vst3) == "REJECT_NETWORK_CAPABILITY", "network VST3 plugin rejected")
+assert(production.self_improvement_disposition(good_report, good_report, true) == "KEEP_CURRENT_PROFILE", "equal candidate is not promoted")
+assert(production.self_improvement_disposition(weak_report, good_report, false) == "PREVIEW_IMPROVEMENT_ONLY", "self-improvement proposal requires approval")
+assert(production.self_improvement_disposition(weak_report, good_report, true) == "APPROVE_VERSIONED_PROFILE_CANDIDATE", "approved candidate may be versioned")
+assert(production.export_disposition(export) == "ADMIT_LOCAL_ATOMIC_EXPORT", "quality-approved local export admitted")
+assert(production.export_disposition(external_export) == "REJECT_DESTINATION_APPROVAL_OR_PROVENANCE", "external export denied")
+
+make plan := production.production_pipeline_plan(generation, render, enhancement, mastering)
+assert(plan[0] == "ADMIT_OFFLINE_RENDER", "complete offline production plan admitted")
+assert(size(plan[1]) == 12, "production pipeline includes all quality and provenance stages")
+assert(production.production_pipeline_plan(invalid_generation, render, enhancement, mastering)[0] == "REJECT", "invalid generation cannot be rendered")
+
+emit "REAPER_PRODUCTION_INTELLIGENCE_V1:PASS"
