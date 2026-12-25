@@ -1,4 +1,4 @@
-# Internal Reaper entry point consumed by the native build tool.
+# Reaper-only entry point for validating and inspecting the shared UI token catalogue.
 import "../stdlib/ecosystem_ui_tokens.rpr" as tokens
 
 make dark_profile := tokens["ivhs_ui_semantic_tokens"]("dark")
