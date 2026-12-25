@@ -171,6 +171,8 @@ jobs:
         run: python -m reaper selfhost/compiler_pipeline.rpr
       - name: Verify Reaper-owned compiler authority contract
         run: python -m reaper selfhost/compiler_authority_tests.rpr
+      - name: Verify Reaper-only bootstrap admission contract
+        run: python -m reaper selfhost/bootstrap_contract_tests.rpr
       - name: Exercise the public self-host compiler CLI end to end
         run: python -m unittest discover -s tests -p test_selfhost_compiler_cli.py
       - name: Verify reference runtime system function services
