@@ -16,6 +16,7 @@ import "../backend/game_durable_store.rpr" as game_store
 import "../stdlib/game_engine.rpr" as game_engine
 import "../ecosystem/ventusample.rpr" as ventusample
 import "../ecosystem/ventusample/audio.rpr" as ventusample_audio
+import "../selfhost/ivhs_evolution_core.rpr" as evolution_core
 
 export make CREATIVE_RUNTIME_SCHEMA := "reaper.creative-runtime.v1"
 export make CREATIVE_ADAPTER_SCHEMA := "reaper.creative-adapter.v1"
@@ -347,8 +348,38 @@ export craft creative_evolution_decision(evidence) {
     yield ["OK", "eligible_for_manual_promotion_review"]
 }
 
+# The canonical self-improvement ledger stays in the Reaper selfhost core.
+export craft creative_evidence_ledger_empty() {
+    yield evolution_core["evidence_ledger_empty"]()
+}
+
+export craft creative_evidence_append(ledger, record) {
+    yield evolution_core["evidence_append"](ledger, record)
+}
+
+export craft creative_improvement_ledger_empty() {
+    yield evolution_core["improvement_ledger_empty"]()
+}
+
+export craft creative_improvement_append(ledger, evidence_ledger, record) {
+    yield evolution_core["improvement_append"](ledger, evidence_ledger, record)
+}
+
+export craft creative_improvement_transition(ledger, evidence_ledger,
+                                             improvement_id, next_status) {
+    yield evolution_core["improvement_transition"](
+        ledger, evidence_ledger, improvement_id, next_status)
+}
+
+export craft creative_evolution_ledgers_valid(evidence_ledger, improvement_ledger) {
+    when not evolution_core["evidence_ledger_valid"](evidence_ledger) { yield false }
+    yield evolution_core["improvement_ledger_valid"](improvement_ledger, evidence_ledger)
+}
+
+
 export craft creative_runtime_preflight(render_profile, available_features,
-                                         game_profile, audio_request, audio_route, adapters) {
+                                         game_profile, game_native_profile,
+                                         audio_request, audio_route, adapters) {
     when not graphics["gm_graphics_minimums_contract_valid"]() {
         yield ["ERR", "graphics minimums contract failed"]
     }
@@ -361,6 +392,13 @@ export craft creative_runtime_preflight(render_profile, available_features,
                                          game_profile[3], game_profile[4],
                                          game_profile[5], game_profile[6]) {
         yield ["ERR", "game profile failed bounded policy validation"]
+    }
+    when kind(game_native_profile) != "list" or size(game_native_profile) != 8 or
+         not creative_game_native_preflight(
+             game_native_profile[0], game_native_profile[1], game_native_profile[2],
+             game_native_profile[3], game_native_profile[4], game_native_profile[5],
+             game_native_profile[6], game_native_profile[7]) {
+        yield ["ERR", "native game mechanism contracts failed preflight"]
     }
     when not creative_audio_offline_request_valid(audio_request) or
          not creative_audio_offline_route_valid(audio_route) or
