@@ -1,7 +1,7 @@
 # Ecosystem UI migration v1
 
 **Canonical language:** Reaper (.rpr)  
-**Surface contract:** ivhs.ui.surface-ir.v1  
+**Surface contract:** ivhs-ui-ir-v1  
 **Native host/renderer owner:** Pytyliki  
 **Inventory:** .vhs/ecosystem-ui-migration.v1.json
 
