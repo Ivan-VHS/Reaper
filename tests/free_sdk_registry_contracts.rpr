@@ -1,0 +1,46 @@
+import "../applications/toolforge/free_sdk_registry.rpr" as sdk
+
+make catalog := sdk["free_sdk_catalog"]()
+assert(sdk["free_sdk_registry_valid"](catalog), "curated SDK catalog is structurally valid")
+assert(size(catalog) == 13, "catalog contains the reviewed seed set")
+assert(sdk["free_sdk_registry_valid"](sdk["free_sdk_catalog"]()), "registry validation is deterministic")
+
+assert(sdk["free_sdk_license_class"]("MIT") == "permissive", "MIT is recognized")
+assert(sdk["free_sdk_license_class"]("Apache-2.0") == "permissive", "Apache 2.0 is recognized")
+assert(sdk["free_sdk_license_class"]("Zlib") == "permissive", "zlib license is recognized")
+assert(sdk["free_sdk_license_class"]("Unicode-3.0") == "permissive", "Unicode license is recognized")
+assert(sdk["free_sdk_license_class"]("Public-Domain-SQLite") == "public_domain", "SQLite public-domain status is separate from SPDX IDs")
+assert(sdk["free_sdk_license_class"]("GPL-3.0-or-later") == "copyleft_review", "copyleft is flagged for review")
+assert(sdk["free_sdk_license_class"]("Commercial-Only") == "unverified", "commercial terms are not treated as free")
+
+assert(sdk["free_sdk_integration_decision"]("MIT", "same_binary")[0] == "ALLOW_CANDIDATE", "permissive library can enter candidate queue")
+assert(sdk["free_sdk_integration_decision"]("Public-Domain-SQLite", "same_binary")[0] == "ALLOW_CANDIDATE", "SQLite core can enter candidate queue")
+assert(sdk["free_sdk_integration_decision"]("LGPL-3.0-only", "dynamic_link")[0] == "REVIEW_REQUIRED", "LGPL linkage requires terms review")
+assert(sdk["free_sdk_integration_decision"]("GPL-3.0-or-later", "separate_process")[0] == "REVIEW_REQUIRED", "separate process is not automatic legal clearance")
+assert(sdk["free_sdk_integration_decision"]("GPL-3.0-or-later", "same_binary")[0] == "BLOCKED", "copyleft is not admitted into same binary")
+assert(sdk["free_sdk_integration_decision"]("Commercial-Only", "same_binary")[0] == "BLOCKED", "unverified commercial terms are blocked")
+assert(sdk["free_sdk_integration_decision"]("MIT", "ambient")[0] == "BLOCKED", "unknown integration mode is blocked")
+
+make malformed := [sdk["FREE_SDK_SCHEMA"], "broken", "Missing fields"]
+assert(not sdk["free_sdk_record_valid"](malformed), "malformed records are rejected")
+
+make unknown_license := [sdk["FREE_SDK_SCHEMA"], "private-sdk", "Private SDK", "gui", "Commercial-Only", "https://example.invalid/sdk", "Reaper", "same_binary", "candidate_not_installed"]
+assert(not sdk["free_sdk_record_valid"](unknown_license), "unknown and commercial licenses are rejected")
+
+make wrong_owner := [sdk["FREE_SDK_SCHEMA"], "dak-content", "DAK original content", "systems", "MIT", "https://example.invalid/source", "DAK", "same_binary", "candidate_not_installed"]
+assert(not sdk["free_sdk_record_valid"](wrong_owner), "unlicensed DAK project content is not admitted into reuse catalog")
+
+make duplicated := [catalog[0], catalog[0]]
+assert(not sdk["free_sdk_registry_valid"](duplicated), "duplicate package identifiers are rejected")
+
+assert(sdk["free_sdk_find"](catalog, "sdl3")[1] == "sdl3", "SDL3 lookup returns the stable package id")
+assert(sdk["free_sdk_find"](catalog, "not-present") == nothing, "unknown packages return nothing")
+
+make surfaces := sdk["free_sdk_qt_surface_catalog"]()
+assert(sdk["free_sdk_qt_surface_valid"](surfaces), "Qt-shaped capability map is valid")
+assert(size(surfaces) == 8, "all eight Qt-shaped surfaces are represented")
+assert(surfaces[1][2] == "host_adapter_partial", "GUI surface remains explicitly partial")
+assert(surfaces[5][2] == "candidate_not_installed", "text SDKs are not claimed as linked")
+assert(surfaces[6][2] == "domain_owned_external", "audio remains in its owning project")
+
+emit "REAPER_FREE_SDK_REGISTRY_V1_OK"
