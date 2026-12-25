@@ -1,0 +1,159 @@
+# Reaper-owned policy for VentuSample's offline generation and quality loop.
+# It consumes measurements; it never reads audio, runs DSP or changes a render.
+
+make METRICS_SCHEMA := "ventusample.audio-quality-receipt.v1"
+make PROFILE_SCHEMA := "ventusample.quality-target.v1"
+make FLAGS_SCHEMA := "ventusample.quality-flags.v1"
+make REQUEST_SCHEMA := "ventusample.generation-request.v1"
+make FEEDBACK_SCHEMA := "ventusample.generation-feedback.v1"
+
+export craft quality_metrics_valid(metrics) {
+    when kind(metrics) != "list" or size(metrics) != 14 { yield false }
+    when metrics[0] != METRICS_SCHEMA { yield false }
+    when kind(metrics[1]) != "number" or metrics[1] < 8000 or metrics[1] > 192000 or metrics[1] % 1 != 0 { yield false }
+    when kind(metrics[2]) != "number" or (metrics[2] != 1 and metrics[2] != 2) { yield false }
+    when kind(metrics[3]) != "number" or metrics[3] != metrics[3] or metrics[3] < -240 or metrics[3] > 24 { yield false }
+    when kind(metrics[4]) != "number" or metrics[4] != metrics[4] or metrics[4] < 0 or metrics[4] > 16 { yield false }
+    when kind(metrics[5]) != "number" or metrics[5] != metrics[5] or metrics[5] < -24 or metrics[5] > 72 { yield false }
+    when kind(metrics[6]) != "number" or metrics[6] != metrics[6] or metrics[6] < -16 or metrics[6] > 16 { yield false }
+    when kind(metrics[7]) != "number" or metrics[7] < 0 or metrics[7] > 20000000 or metrics[7] % 1 != 0 { yield false }
+    when kind(metrics[8]) != "boolean" { yield false }
+    when kind(metrics[9]) != "number" or metrics[9] != metrics[9] or metrics[9] < 0 or metrics[9] > 16 { yield false }
+    when kind(metrics[10]) != "number" or metrics[10] != metrics[10] or metrics[10] < -180 or metrics[10] > 60 { yield false }
+    when kind(metrics[11]) != "number" or metrics[11] != metrics[11] or metrics[11] < -180 or metrics[11] > 60 { yield false }
+    when kind(metrics[12]) != "number" or metrics[12] < 1 or metrics[12] > 20000000 or metrics[12] % 1 != 0 { yield false }
+    when kind(metrics[13]) != "boolean" { yield false }
+    yield true
+}
+
+export craft quality_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 10 { yield false }
+    when profile[0] != PROFILE_SCHEMA { yield false }
+    when kind(profile[1]) != "text" or size(profile[1]) == 0 or size(profile[1]) > 64 { yield false }
+    when profile[1] != "heavyweight_hiphop" and profile[1] != "balanced" and profile[1] != "warm" and profile[1] != "wide" { yield false }
+    when kind(profile[2]) != "number" or profile[2] != profile[2] or profile[2] < -12 or profile[2] > -0.1 { yield false }
+    when kind(profile[3]) != "number" or profile[3] != profile[3] or profile[3] < 0 or profile[3] > 4 { yield false }
+    when kind(profile[4]) != "number" or profile[4] != profile[4] or profile[4] < -24 or profile[4] > 24 { yield false }
+    when kind(profile[5]) != "number" or profile[5] != profile[5] or profile[5] < -60 or profile[5] > 0 { yield false }
+    when kind(profile[6]) != "number" or profile[6] != profile[6] or profile[6] < 0 or profile[6] > 24 { yield false }
+    when kind(profile[7]) != "number" or profile[7] != profile[7] or profile[7] < profile[6] or profile[7] > 36 { yield false }
+    when kind(profile[8]) != "number" or profile[8] != profile[8] or profile[8] < 0 or profile[8] > 0.1 { yield false }
+    when kind(profile[9]) != "number" or profile[9] < 0 or profile[9] > 100 or profile[9] % 1 != 0 { yield false }
+    yield true
+}
+
+export craft quality_flags_valid(flags) {
+    when kind(flags) != "list" or size(flags) != 11 { yield false }
+    when flags[0] != FLAGS_SCHEMA { yield false }
+    when kind(flags[1]) != "boolean" or kind(flags[2]) != "boolean" or kind(flags[3]) != "boolean" or kind(flags[4]) != "boolean" or kind(flags[5]) != "boolean" or kind(flags[6]) != "boolean" or kind(flags[7]) != "boolean" or kind(flags[8]) != "boolean" or kind(flags[9]) != "boolean" or kind(flags[10]) != "boolean" { yield false }
+    yield true
+}
+
+# Flag order: true peak, clipped samples, DC, phase risk, low-end side,
+# low-to-mid excess, missing high detail, weak crest, excessive crest, silence.
+export craft build_quality_flags(metrics, profile) {
+    when not quality_metrics_valid(metrics) { yield ["ERR", "invalid-quality-receipt"] }
+    when not quality_profile_valid(profile) { yield ["ERR", "invalid-quality-target"] }
+    yield [
+        FLAGS_SCHEMA,
+        metrics[3] > profile[2],
+        metrics[7] > profile[9],
+        metrics[6] < (0 - profile[8]) or metrics[6] > profile[8],
+        metrics[8],
+        metrics[9] > profile[3],
+        metrics[10] > profile[4],
+        metrics[11] < profile[5],
+        metrics[5] < profile[6],
+        metrics[5] > profile[7],
+        metrics[13]
+    ]
+}
+
+export craft quality_penalty(flag, penalty) {
+    when kind(flag) != "boolean" or kind(penalty) != "number" or penalty < 0 { yield 1000 }
+    when flag { yield penalty }
+    yield 0
+}
+
+# This readiness index is a transparent triage aid, not a perceptual quality score.
+export craft quality_readiness_score(flags) {
+    when not quality_flags_valid(flags) { yield -1 }
+    make raw := 100
+        - quality_penalty(flags[1], 10)
+        - quality_penalty(flags[2], 25)
+        - quality_penalty(flags[3], 8)
+        - quality_penalty(flags[4], 10)
+        - quality_penalty(flags[5], 10)
+        - quality_penalty(flags[6], 8)
+        - quality_penalty(flags[7], 6)
+        - quality_penalty(flags[8], 7)
+        - quality_penalty(flags[9], 5)
+        - quality_penalty(flags[10], 60)
+    when raw < 0 { yield 0 }
+    yield raw
+}
+
+export craft quality_grade(flags) {
+    make score := quality_readiness_score(flags)
+    when score < 0 { yield ["invalid", -1] }
+    when score >= 90 { yield ["clean", score] }
+    when score >= 75 { yield ["review", score] }
+    yield ["rework", score]
+}
+
+export craft assess_generation_quality(metrics, profile) {
+    make flags := build_quality_flags(metrics, profile)
+    when not quality_flags_valid(flags) { yield flags }
+    yield [
+        "ventusample.quality-assessment.v1",
+        quality_readiness_score(flags),
+        quality_grade(flags),
+        flags,
+        "measured-triage-only-not-a-subjective-rating"
+    ]
+}
+
+# Request: [schema, backend, u32 seed, deterministic, scope, network, consumes_credits].
+export craft generation_request_admission(request) {
+    when kind(request) != "list" or size(request) != 7 { yield ["REJECT", "invalid-request-shape"] }
+    when request[0] != REQUEST_SCHEMA { yield ["REJECT", "unsupported-request-schema"] }
+    when request[1] != "local_procedural" { yield ["REJECT", "remote-models-are-not-enabled"] }
+    when kind(request[2]) != "number" or request[2] < 0 or request[2] > 4294967295 or request[2] % 1 != 0 { yield ["REJECT", "seed-must-be-u32"] }
+    when request[3] != true { yield ["REJECT", "deterministic-seed-required"] }
+    when request[4] != "offline_worker" { yield ["REJECT", "generation-must-run-offline"] }
+    when request[5] != false { yield ["REJECT", "network-access-denied"] }
+    when request[6] != false { yield ["REJECT", "credit-consuming-generation-denied"] }
+    yield ["ALLOW_LOCAL_PROCEDURAL", request[2], "offline_worker"]
+}
+
+export craft audio_operation_context_admission(operation, context) {
+    when kind(operation) != "text" or kind(context) != "text" { yield "REJECT_INVALID_CONTEXT" }
+    when context == "audio_callback" { yield "DENY_NON_REALTIME_WORK_IN_CALLBACK" }
+    when context == "offline_worker" { yield "ALLOW_BOUNDED_OFFLINE_WORK" }
+    yield "DENY_UNKNOWN_EXECUTION_CONTEXT"
+}
+
+# Feedback: [schema, profile, seed, variation, rating_0_to_5, accepted,
+#            user_confirmed, offline_worker, source_fingerprint].
+# The host may persist this receipt locally; this policy does not train weights.
+export craft feedback_record_valid(record) {
+    when kind(record) != "list" or size(record) != 9 { yield false }
+    when record[0] != FEEDBACK_SCHEMA { yield false }
+    when kind(record[1]) != "text" or size(record[1]) == 0 or size(record[1]) > 64 { yield false }
+    when kind(record[2]) != "number" or record[2] < 0 or record[2] > 4294967295 or record[2] % 1 != 0 { yield false }
+    when kind(record[3]) != "number" or record[3] < 0 or record[3] > 1000000 or record[3] % 1 != 0 { yield false }
+    when kind(record[4]) != "number" or record[4] < 0 or record[4] > 5 or record[4] % 1 != 0 { yield false }
+    when kind(record[5]) != "boolean" or kind(record[6]) != "boolean" { yield false }
+    when record[7] != "offline_worker" { yield false }
+    when kind(record[8]) != "text" or size(record[8]) != 64 { yield false }
+    yield true
+}
+
+export craft feedback_next_step(record) {
+    when not feedback_record_valid(record) { yield ["REJECT", "invalid-feedback-record"] }
+    when record[6] != true { yield ["REJECT", "explicit-user-confirmation-required"] }
+    when record[3] >= 1000000 and (record[5] != true or record[4] <= 2) { yield ["STOP", record[3], "variation-bound-reached"] }
+    when record[5] == true and record[4] >= 4 { yield ["RETAIN_APPROVED_VARIATION", record[3], record[1]] }
+    when record[5] == false or record[4] <= 2 { yield ["PROPOSE_NEXT_DETERMINISTIC_VARIATION", record[3] + 1, record[1]] }
+    yield ["HOLD_CURRENT_PROFILE", record[3], record[1]]
+}
