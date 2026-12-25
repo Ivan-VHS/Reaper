@@ -435,9 +435,7 @@
           typeof signal[0] !== "string" || signal[0].length === 0 ||
           !Number.isSafeInteger(signal[1]) || signal[1] < 0 ||
           !Array.isArray(signal[3]) || !Array.isArray(signal[4]) ||
-          signalById.has(signal[0]) ||
-          !(typeof signal[2] === "string" || typeof signal[2] === "boolean" ||
-            (typeof signal[2] === "number" && Number.isFinite(signal[2])))) {
+          signalById.has(signal[0])) {
         fail("invalid signal descriptor");
       }
       signalById.set(signal[0], signal[2]);
