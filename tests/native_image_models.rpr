@@ -1,0 +1,56 @@
+# Native Reaper image-model fixtures.
+import "../reaper/generative/monolithxl.rpr" as monolith
+import "../reaper/generative/hanamixl.rpr" as hanami
+
+make monolith_card := monolith["monolith_model_card"]()
+assert(monolith_card[0] == "reaper.visual-model.v1", "Monolith model card schema mismatch")
+assert(monolith_card[2] == "monolith-vision-xl", "Monolith model id mismatch")
+
+make scene_a := monolith["monolith_generate"](
+    "cinematic mountain city skyline with clouds at night",
+    "no text, no watermark",
+    1280,
+    720,
+    481516,
+    "cinematic"
+)
+make scene_b := monolith["monolith_generate"](
+    "cinematic mountain city skyline with clouds at night",
+    "no text, no watermark",
+    1280,
+    720,
+    481516,
+    "cinematic"
+)
+assert(scene_a[0] == "OK", "Monolith failed to generate a cinematic scene")
+assert(scene_a == scene_b, "Monolith output must be deterministic for a fixed seed")
+assert(contains(scene_a[1][6], "<svg"), "Monolith must return a complete SVG document")
+assert(contains(scene_a[1][6], "linearGradient"), "Monolith scene must include its background gradient")
+assert(contains(scene_a[1][6], "city"), "Monolith metadata/prompt path should preserve the city branch marker") == false
+
+make bad_scene := monolith["monolith_generate"]("landscape", "", 128, 720, 1, "cinematic")
+assert(bad_scene[0] == "ERR", "Monolith accepted an undersized canvas")
+make bad_style := monolith["monolith_generate"]("landscape", "", 640, 480, 1, "unknown")
+assert(bad_style[0] == "ERR", "Monolith accepted an unknown style")
+
+make hanami_card := hanami["hanami_model_card"]()
+assert(hanami_card[0] == "reaper.visual-model.v1", "Hanami model card schema mismatch")
+assert(hanami_card[2] == "hanami-xl", "Hanami model id mismatch")
+
+make portrait_a := hanami["hanami_generate"]("silver hair green eyes mage ribbon", 768, 1024, 73, "happy")
+make portrait_b := hanami["hanami_generate"]("silver hair green eyes mage ribbon", 768, 1024, 73, "happy")
+assert(portrait_a[0] == "OK", "Hanami failed to generate a character portrait")
+assert(portrait_a == portrait_b, "Hanami output must be deterministic for a fixed seed")
+assert(contains(portrait_a[1][6], "<svg"), "Hanami must return a complete SVG document")
+assert(contains(portrait_a[1][6], "#d7e1ee"), "Hanami did not apply the silver hair prompt feature")
+
+make sheet := hanami["hanami_model_sheet_svg"]("blue hair cyber school character", 1200, 600, 7)
+assert(sheet[0] == "OK", "Hanami model sheet generation failed")
+assert(contains(sheet[1][5], "THREE QUARTER"), "Hanami model sheet is missing the three-quarter view")
+assert(contains(sheet[1][5], "PROFILE"), "Hanami model sheet is missing the profile view")
+assert(size(sheet[1][5]) > 1000, "Hanami model sheet is unexpectedly small")
+
+make invalid_expression := hanami["hanami_generate"]("anime character", 768, 1024, 7, "angry_unknown")
+assert(invalid_expression[0] == "ERR", "Hanami accepted an unknown expression")
+
+emit "REAPER_NATIVE_IMAGE_MODELS_V1_OK"
