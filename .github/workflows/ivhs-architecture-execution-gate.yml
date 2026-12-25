@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: architecture-execution-\${{ github.event.pull_request.number || github.ref }}
+  group: architecture-execution-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -32,13 +32,13 @@ jobs:
       - name: Test 100-item consolidation audit
         run: python -m unittest discover -s tests -p "test_architecture_consolidation_audit.py" -v
       - name: Validate 100-item consolidation register
-        run: python scripts/architecture_consolidation_audit.py --repository "\${{ github.repository }}" --check
+        run: python scripts/architecture_consolidation_audit.py --repository "${{ github.repository }}" --check
       - name: Validate repository architecture
         run: python scripts/ivhs_architecture_execution_gate.py --check
       - name: Emit machine-readable architecture receipt
         run: python scripts/ivhs_architecture_execution_gate.py --json > architecture-execution-report.json
       - name: Emit 100-item consolidation receipt
-        run: python scripts/architecture_consolidation_audit.py --repository "\${{ github.repository }}" --json > architecture-consolidation-report.json
+        run: python scripts/architecture_consolidation_audit.py --repository "${{ github.repository }}" --json > architecture-consolidation-report.json
       - name: Upload architecture receipts
         uses: actions/upload-artifact@v4
         with:
