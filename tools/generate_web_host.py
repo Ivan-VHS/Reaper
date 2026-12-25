@@ -9,13 +9,10 @@ import hashlib
 import json
 from pathlib import Path
 
-from tools.render_ui_tokens import render_ui_token_css
-
 
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE = ROOT / "runtime" / "web" / "reaper_web_host.template.js"
 STYLESHEET = ROOT / "runtime" / "web" / "reaper_web_host.css"
-TOKEN_SOURCE = ROOT / "stdlib" / "ecosystem_ui_tokens.rpr"
 PACKAGE_VERSION = "1.0.0"
 PLAN_SCHEMA = "reaper.web.render-plan.v1"
 
@@ -36,10 +33,7 @@ def generate(output_dir: Path) -> dict[str, object]:
         raise FileNotFoundError(f"Missing browser host stylesheet: {STYLESHEET}")
 
     host_source = TEMPLATE.read_bytes()
-    if not TOKEN_SOURCE.is_file():
-        raise FileNotFoundError(f"Missing Reaper design-token source: {TOKEN_SOURCE}")
-    token_css = render_ui_token_css().encode("utf-8")
-    style_source = STYLESHEET.read_bytes() + b"\n\n" + token_css
+    style_source = STYLESHEET.read_bytes()
     if b"reaper.web.render-plan.v1" not in host_source:
         raise ValueError("Host template does not declare the canonical render-plan schema")
     if b"innerHTML" in host_source or b"eval(" in host_source:
@@ -175,12 +169,6 @@ def generate(output_dir: Path) -> dict[str, object]:
             "sha256": digest(style_source),
         },
         "application_source": "Reaper .rpr",
-        "design_tokens": {
-            "source": "stdlib/ecosystem_ui_tokens.rpr",
-            "schema": "ivhs.ui.tokens.v1",
-            "source_sha256": digest(TOKEN_SOURCE.read_bytes()),
-            "generated_css_sha256": digest(token_css),
-        },
         "generated_entrypoint": True,
     }
     manifest_path = output_dir / "reaper_web_package.v1.json"
