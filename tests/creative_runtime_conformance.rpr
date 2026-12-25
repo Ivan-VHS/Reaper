@@ -107,8 +107,18 @@ assert(not creative["creative_adapter_registry_valid"]([graphics_adapter, graphi
        "duplicate adapters are rejected")
 
 make game_profile := [120, 1048576, 65536, 65536, 1048576, 4, 250000000]
+make game_native_profile := [
+    physics_world,
+    [gpu_frame, [gpu_command], gpu_device, [gpu_pipeline]],
+    [game_audio_config, game_audio_period, game_audio_state, game_audio_device, 8, 2],
+    [[game_key_down], game_focus, 0, 999],
+    [game_net_session, game_net_packet],
+    game_auth_request,
+    game_transaction,
+    [[], 1, 0, 0]]
 make integrated_preflight := creative["creative_runtime_preflight"](
-    render_profile, render_features, game_profile, audio_request, audio_route, adapters)
+    render_profile, render_features, game_profile, game_native_profile,
+    audio_request, audio_route, adapters)
 assert(integrated_preflight[0] == "OK", "graphics, game, audio and adapter contracts preflight together")
 
 make incomplete_evidence := [creative["CREATIVE_EVOLUTION_SCHEMA"], 10, 4, 1000, 100, true, true, true, false]
@@ -119,5 +129,38 @@ assert(creative["creative_evolution_decision"](ready_evidence)[1] == "eligible_f
        "complete evidence is only eligible for manual promotion review")
 assert(creative["creative_evolution_decision"]([creative["CREATIVE_EVOLUTION_SCHEMA"], 1, 0, 0, 0, true, true, true, true])[1] == "blocked",
        "missing negative and fuzz evidence block evolution")
+
+make evidence_ledger_empty := creative["creative_evidence_ledger_empty"]()
+make baseline_evidence := ["ev-baseline", "MEASUREMENT", "native-vector-baseline",
+                           "C17 compile evidence", "CI run 1",
+                           "baseline=known; candidate=unverified",
+                           ["candidate tests must pass before promotion"]]
+make evidence_append_result := creative["creative_evidence_append"](evidence_ledger_empty, baseline_evidence)
+assert(evidence_append_result[0] == "OK", "evidence records use the canonical IVHS ledger")
+make evidence_ledger := evidence_append_result[1]
+make improvement_ledger_empty := creative["creative_improvement_ledger_empty"]()
+make improvement_record := ["creative-runtime-v1", ["ev-baseline"],
+    ["frameworks/creative_runtime.rpr", "src/vector_canvas.c"],
+    "baseline evidence", "candidate evidence", "all required CI and review gates",
+    "IDENTIFIED", [], ["IDENTIFIED"]]
+make improvement_append_result := creative["creative_improvement_append"](
+    improvement_ledger_empty, evidence_ledger, improvement_record)
+assert(improvement_append_result[0] == "OK", "improvement proposals use the canonical IVHS ledger")
+make identified_ledger := improvement_append_result[1]
+make specified_ledger_result := creative["creative_improvement_transition"](
+    identified_ledger, evidence_ledger, "creative-runtime-v1", "SPECIFIED")
+assert(specified_ledger_result[0] == "OK", "proposal can advance only through legal states")
+make implemented_ledger_result := creative["creative_improvement_transition"](
+    specified_ledger_result[1], evidence_ledger, "creative-runtime-v1", "IMPLEMENTED")
+make tested_ledger_result := creative["creative_improvement_transition"](
+    implemented_ledger_result[1], evidence_ledger, "creative-runtime-v1", "TESTED")
+make verified_ledger_result := creative["creative_improvement_transition"](
+    tested_ledger_result[1], evidence_ledger, "creative-runtime-v1", "VERIFIED")
+assert(verified_ledger_result[0] == "OK", "verified proposal lifecycle is recorded by the existing Reaper core")
+assert(creative["creative_evolution_ledgers_valid"](evidence_ledger, verified_ledger_result[1]),
+       "evidence and improvement ledgers remain mutually consistent")
+assert(not creative["creative_evolution_ledgers_valid"](evidence_ledger, [ "broken", [] ]),
+       "invalid evolution ledgers are rejected")
+
 
 emit "REAPER_CREATIVE_RUNTIME_V1_OK"
