@@ -1,0 +1,18 @@
+# Duck Control Center — Reaper-authored product surface.
+import "../../stdlib/ivhs_control_center.rpr" as shell
+
+make compiled_plan := shell["build_control_center"](
+    "duck.control-center",
+    "Duck",
+    "MORA DESKTOP · OPERATING SYSTEM CONTROL CENTER",
+    "A Reaper-authored command surface for Duck workspaces, local applications, system settings and launchable tools. Kernel and compositor work stay in Duck's native host.",
+    [
+        ["workspace", "Workspaces", "open_workspaces", "Switch between local Mora workspaces and their pinned applications."],
+        ["applications", "Application launcher", "open_application_launcher", "Browse installed apps and request an application launch through Duck host services."],
+        ["files", "Files and storage", "open_file_manager", "Open Duck's native file manager and storage services."],
+        ["settings", "System settings", "open_system_settings", "Configure the desktop appearance, accessibility and local session preferences."],
+        ["health", "System health", "open_system_health", "Inspect system diagnostics supplied by Duck's native services."]
+    ]
+)
+assert(compiled_plan[0], "Duck control center compiles from Reaper source")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "Duck render-plan schema is canonical")
