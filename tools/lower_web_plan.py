@@ -619,6 +619,7 @@ def lower_plan(plan: Any) -> str:
     source.extend(handler_arrays)
     source.extend([
         "",
+        f"static const char application_id[] = {_c_string(metadata['application_id'])};",
         "static const ReaperWebNode application_nodes[] = {",
         ",\n".join(node_initializers),
         "};",
@@ -628,7 +629,8 @@ def lower_plan(plan: Any) -> str:
         "static uint32_t application_plan_ready = 0u;",
         "",
         "uint32_t reaper_web_app_abi_version(void) { return 1u; }",
-        f"const char *reaper_web_app_application_id(void) {{ return {_c_string(metadata['application_id'])}; }}",
+        "uint32_t reaper_web_app_application_id_ptr(void) { return (uint32_t)(uintptr_t)application_id; }",
+        f"uint32_t reaper_web_app_application_id_length(void) {{ return {len(metadata['application_id'].encode('utf-8'))}u; }}",
         f"uint32_t reaper_web_app_node_count(void) {{ return {node_count}u; }}",
         f"uint32_t reaper_web_app_handler_count(void) {{ return {len(metadata['handler_ids'])}u; }}",
         f"uint32_t reaper_web_app_instruction_capacity(void) {{ return {instruction_capacity}u; }}",
@@ -648,17 +650,35 @@ def lower_plan(plan: Any) -> str:
         "}",
         "",
     ])
-    source.append("const char *reaper_web_app_handler_name(uint32_t handler_id) {")
+    source.append("uint32_t reaper_web_app_handler_name_ptr(uint32_t handler_id) {")
     source.append("    switch (handler_id) {")
     for name, handler_id in sorted(metadata["handler_ids"].items(), key=lambda item: item[1]):
-        source.append(f"        case {handler_id}u: return {_c_string(name)};")
-    source.extend(["        default: return NULL;", "    }", "}", ""])
+        source.append(
+            f"        case {handler_id}u: return (uint32_t)(uintptr_t){_c_string(name)};"
+        )
+    source.extend(["        default: return 0u;", "    }", "}", ""])
+    source.append("uint32_t reaper_web_app_handler_name_length(uint32_t handler_id) {")
+    source.append("    switch (handler_id) {")
+    for name, handler_id in sorted(metadata["handler_ids"].items(), key=lambda item: item[1]):
+        source.append(
+            f"        case {handler_id}u: return {len(name.encode('utf-8'))}u;"
+        )
+    source.extend(["        default: return 0u;", "    }", "}", ""])
 
-    source.append("const char *reaper_web_app_node_name(uint32_t node_id) {")
+    source.append("uint32_t reaper_web_app_node_name_ptr(uint32_t node_id) {")
     source.append("    switch (node_id) {")
     for name, node_id in sorted(metadata["node_ids"].items(), key=lambda item: item[1]):
-        source.append(f"        case {node_id}u: return {_c_string(name)};")
-    source.extend(["        default: return NULL;", "    }", "}", ""])
+        source.append(
+            f"        case {node_id}u: return (uint32_t)(uintptr_t){_c_string(name)};"
+        )
+    source.extend(["        default: return 0u;", "    }", "}", ""])
+    source.append("uint32_t reaper_web_app_node_name_length(uint32_t node_id) {")
+    source.append("    switch (node_id) {")
+    for name, node_id in sorted(metadata["node_ids"].items(), key=lambda item: item[1]):
+        source.append(
+            f"        case {node_id}u: return {len(name.encode('utf-8'))}u;"
+        )
+    source.extend(["        default: return 0u;", "    }", "}", ""])
     source.append("uint32_t reaper_web_app_signal_count(void) { return " + str(metadata["signal_count"]) + "u; }")
     source.append("uint32_t reaper_web_app_binding_count(void) { return " + str(metadata["binding_count"]) + "u; }")
     source.append("uint32_t reaper_web_app_route_count(void) { return " + str(metadata["route_count"]) + "u; }")
