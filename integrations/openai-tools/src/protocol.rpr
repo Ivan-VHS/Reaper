@@ -46,6 +46,7 @@ craft modern_result(request_id, result) {
     when not ("resultType" in payload) {
         change payload["resultType"] := "complete"
     }
+    change payload["_meta"] := {"io.modelcontextprotocol/serverInfo": {"name": MCP_SERVER_NAME, "version": MCP_SERVER_VERSION}}
     yield rpc_result(request_id, payload)
 }
 
@@ -112,7 +113,10 @@ export craft handle_message(message) {
         yield rpc_error(request_id, -32602, "Invalid request metadata: protocolVersion is required in _meta.")
     }
     when version != nothing and not is_modern and version != MCP_LEGACY_PROTOCOL_VERSION {
-        yield rpc_error(request_id, -32602, "UnsupportedProtocolVersionError: supported versions are 2026-07-28 and 2025-11-25.")
+        yield rpc_error(request_id, -32022, "UnsupportedProtocolVersion: supported versions are 2026-07-28 and 2025-11-25.")
+    }
+    when method == "server/discover" and version == nothing {
+        yield rpc_error(request_id, -32602, "Invalid request metadata: server/discover requires the 2026-07-28 _meta envelope.")
     }
     when is_modern and not modern_metadata_valid(params) {
         yield rpc_error(request_id, -32602, "Invalid request metadata: protocolVersion, clientInfo and clientCapabilities are required.")
@@ -122,7 +126,7 @@ export craft handle_message(message) {
         yield modern_result(request_id, {
             "supportedVersions": [MCP_PROTOCOL_VERSION, MCP_LEGACY_PROTOCOL_VERSION],
             "capabilities": {"tools": {"listChanged": false}},
-            "serverInfo": {"name": MCP_SERVER_NAME, "title": MCP_SERVER_TITLE, "version": MCP_SERVER_VERSION},
+            "_meta": {"io.modelcontextprotocol/serverInfo": {"name": MCP_SERVER_NAME, "version": MCP_SERVER_VERSION}},
             "instructions": "Reaper exposes versioned tool contracts. Each tool reports its real adapter readiness and never fabricates external results.",
             "ttlMs": MCP_CATALOG_TTL_MS,
             "cacheScope": "private"

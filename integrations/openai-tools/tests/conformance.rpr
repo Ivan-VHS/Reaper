@@ -6,7 +6,7 @@ assert(size(catalog["mcp_tools"]()) == 50, "tools/list exports all 50 contracts"
 assert(catalog["catalog_readiness"]()["executable_adapters"] == 9, "nine local tools have real deterministic handlers")
 
 make metadata := {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientInfo": {"name": "conformance", "version": "1"}, "io.modelcontextprotocol/clientCapabilities": {}}
-make discovery := protocol["handle_message"]({"jsonrpc": "2.0", "id": 1, "method": "server/discover"})
+make discovery := protocol["handle_message"]({"jsonrpc": "2.0", "id": 1, "method": "server/discover", "params": {"_meta": metadata}})
 assert(discovery["result"]["resultType"] == "complete", "server discovery is typed")
 assert(discovery["result"]["ttlMs"] == 300000, "server discovery is cacheable")
 make modern_list := protocol["handle_message"]({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {"_meta": metadata}})
@@ -20,6 +20,7 @@ assert(unsupported["result"]["structuredContent"]["code"] == "ADAPTER_NOT_CONFIG
 # Real local CSV parser.
 make csv_result := catalog["dispatch_tool"]("csv_analyze", {"csv_text": "name,score\nAda,10\nLin,\n"})
 assert(csv_result["ok"] == true, "CSV analysis executes")
+assert(catalog["dispatch_tool"]("csv_analyze", {"csv_text": 42})["code"] == "INVALID_ARGUMENTS", "schema validator rejects wrong input types")
 assert(csv_result["row_count"] == 2, "CSV row count is correct")
 assert(csv_result["empty_cells"] == 1, "CSV empty cell count is correct")
 assert(catalog["dispatch_tool"]("csv_analyze", {"csv_text": "name,comment\nAda,\"hello, world\""})["code"] == "CSV_QUOTING_NOT_SUPPORTED", "quoted CSV is rejected rather than misparsed")

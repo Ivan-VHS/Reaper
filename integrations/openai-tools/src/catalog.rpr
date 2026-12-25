@@ -55,6 +55,67 @@ export craft tool_catalog_valid() {
     yield true
 }
 
+
+craft schema_value_valid(value, schema) {
+    when kind(schema) != "map" { yield false }
+    when "type" in schema {
+        when schema["type"] == "string" {
+            when kind(value) != "text" { yield false }
+            when "minLength" in schema and size(value) < schema["minLength"] { yield false }
+            when "maxLength" in schema and size(value) > schema["maxLength"] { yield false }
+        }
+        when schema["type"] == "number" {
+            when kind(value) != "number" or not is_finite(value) { yield false }
+            when "minimum" in schema and value < schema["minimum"] { yield false }
+            when "maximum" in schema and value > schema["maximum"] { yield false }
+        }
+        when schema["type"] == "integer" {
+            when kind(value) != "number" or not is_finite(value) or value % 1 != 0 { yield false }
+            when "minimum" in schema and value < schema["minimum"] { yield false }
+            when "maximum" in schema and value > schema["maximum"] { yield false }
+        }
+        when schema["type"] == "boolean" {
+            when kind(value) != "boolean" { yield false }
+        }
+        when schema["type"] == "object" {
+            when kind(value) != "map" { yield false }
+            when "required" in schema {
+                each required_key in schema["required"] {
+                    when not (required_key in value) { yield false }
+                }
+            }
+            when "properties" in schema {
+                each actual_key in keys(value) {
+                    when schema["additionalProperties"] == false and not (actual_key in keys(schema["properties"])) {
+                        yield false
+                    }
+                }
+                each property_name in keys(schema["properties"]) {
+                    when property_name in value {
+                        when not schema_value_valid(value[property_name], schema["properties"][property_name]) {
+                            yield false
+                        }
+                    }
+                }
+            }
+        }
+        when schema["type"] == "array" {
+            when kind(value) != "list" { yield false }
+            when "minItems" in schema and size(value) < schema["minItems"] { yield false }
+            when "maxItems" in schema and size(value) > schema["maxItems"] { yield false }
+            when "items" in schema {
+                each item in value {
+                    when not schema_value_valid(item, schema["items"]) { yield false }
+                }
+            }
+        }
+    }
+    when "enum" in schema {
+        when not contains(schema["enum"], value) { yield false }
+    }
+    yield true
+}
+
 export craft dispatch_tool(name, arguments) {
     make spec := tool_find(name)
     when spec == nothing {
@@ -67,6 +128,9 @@ export craft dispatch_tool(name, arguments) {
         when not (field in arguments) {
             yield {"ok": false, "code": "MISSING_ARGUMENT", "tool": name, "field": field, "message": "A required argument is missing."}
         }
+    }
+    when not schema_value_valid(arguments, spec["inputSchema"]) {
+        yield {"ok": false, "code": "INVALID_ARGUMENTS", "tool": name, "message": "One or more arguments do not match the declared JSON Schema."}
     }
     when spec["execution_status"] == "implemented" {
         yield local["dispatch_local"](name, arguments)

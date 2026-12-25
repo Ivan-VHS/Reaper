@@ -252,7 +252,7 @@ craft anki_cards(material, topic, target_level, card_limit) {
 }
 
 craft workflow_plan(steps, goal) {
-    when kind(steps) != "map" or not ("nodes" in steps) or kind(steps["nodes"]) != "list" {
+    when kind(steps) != "map" or not ("nodes" in steps) or kind(steps["nodes"]) != "list" or size(steps["nodes"]) == 0 {
         yield {"ok": false, "code": "INVALID_GRAPH", "message": "steps.nodes must be an array."}
     }
     make nodes := steps["nodes"]
