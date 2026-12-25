@@ -94,13 +94,17 @@ static void test_rejects_unsafe_or_malformed_data(void) {
     command.kind = REAPER_UI_COMP_IMAGE;
     command.bounds = (ReaperUiCompRect){0.0, 0.0, 64.0, 64.0};
     command.opacity = 1.0;
-    command.asset_key = "assets/../../secret.svg";
+    command.asset_key = "assets/preview.svg";
     description.abi_version = REAPER_UI_COMPOSITOR_ABI_V1;
     description.width = 64.0;
     description.height = 64.0;
     description.background = (ReaperUiCompColor){0u, 0u, 0u, 0u};
     description.commands = &command;
     description.command_count = 1u;
+    assert(reaper_ui_compositor_validate(&description) == REAPER_UI_COMP_OK);
+    command.asset_key = "assets/../../secret.svg";
+    assert(reaper_ui_compositor_validate(&description) == REAPER_UI_COMP_UNSAFE_ASSET);
+    command.asset_key = "https://example.invalid/image.svg";
     assert(reaper_ui_compositor_validate(&description) == REAPER_UI_COMP_UNSAFE_ASSET);
 
     command.kind = REAPER_UI_COMP_RECT;
