@@ -13,7 +13,7 @@ make complete := bootstrap.bootstrap_contract_make(
     "x86_64-unknown-linux-gnu", "x86_64", "reaper-platform-abi-v1",
     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    components, true, true, [], [], stages
+    true, true, components, [], [], stages
 )
 make accepted := bootstrap.bootstrap_contract_validate(complete)
 assert(accepted[0], "complete Reaper-only bootstrap contract must validate")
@@ -24,7 +24,7 @@ make with_python := bootstrap.bootstrap_contract_make(
     "x86_64-unknown-linux-gnu", "x86_64", "reaper-platform-abi-v1",
     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    components, true, true, ["Python"], [], stages
+    true, true, components, ["Python"], [], stages
 )
 make python_result := bootstrap.bootstrap_contract_evaluate(with_python)
 assert(python_result[0] == "BLOCKED" and python_result[1] == "RPR-BOOT-0007",
@@ -34,7 +34,7 @@ make with_cc := bootstrap.bootstrap_contract_make(
     "x86_64-unknown-linux-gnu", "x86_64", "reaper-platform-abi-v1",
     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    components, true, true, [], ["cc"], stages
+    true, true, components, [], ["cc"], stages
 )
 make cc_result := bootstrap.bootstrap_contract_evaluate(with_cc)
 assert(cc_result[0] == "BLOCKED" and cc_result[1] == "RPR-BOOT-0008",
@@ -44,7 +44,7 @@ make skipped_stage := bootstrap.bootstrap_contract_make(
     "x86_64-unknown-linux-gnu", "x86_64", "reaper-platform-abi-v1",
     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    components, true, true, [], [],
+    true, true, components, [], [],
     [
         ["stage0-reaper-seed", false],
         ["stage1-self-compile", true],
@@ -62,7 +62,7 @@ make missing_component := bootstrap.bootstrap_contract_make(
     "x86_64-unknown-linux-gnu", "x86_64", "reaper-platform-abi-v1",
     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    ["lexer", "parser"], true, true, [], [], stages
+    true, true, ["lexer", "parser"], [], [], stages
 )
 make missing_status := bootstrap.bootstrap_contract_evaluate(missing_component)
 assert(missing_status[0] == "PARTIAL" and size(missing_status[1]) > 0,
@@ -72,7 +72,7 @@ make bad_digest := bootstrap.bootstrap_contract_make(
     "x86_64-unknown-linux-gnu", "x86_64", "reaper-platform-abi-v1",
     "not-a-digest",
     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    components, true, true, [], [], stages
+    true, true, components, [], [], stages
 )
 make bad_digest_result := bootstrap.bootstrap_contract_validate(bad_digest)
 assert(not bad_digest_result[0] and bad_digest_result[1] == "RPR-BOOT-0004",
