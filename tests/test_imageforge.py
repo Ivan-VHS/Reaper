@@ -34,6 +34,10 @@ class ImageRequestTests(unittest.TestCase):
         with self.assertRaisesRegex(ImageForgeError, "num_images"):
             ImageRequest.from_payload({"model": "x", "prompt": "y", "num_images": 9})
 
+    def test_aggregate_batch_pixel_budget_is_bounded(self):
+        with self.assertRaisesRegex(ImageForgeError, "aggregate generation budget"):
+            ImageRequest.from_payload({"model": "x", "prompt": "y", "width": 4096, "height": 2048, "num_images": 4})
+
     def test_dimension_type_is_checked(self):
         with self.assertRaisesRegex(ImageForgeError, "width must be an integer"):
             ImageRequest.from_payload({"model": "x", "prompt": "y", "width": "1024"})
@@ -60,6 +64,7 @@ class ModelDiscoveryTests(unittest.TestCase):
             self.assertEqual([item.model_id for item in models], ["cinema-xl", "portrait"])
             self.assertTrue(models[0].supports("img2img"))
             self.assertEqual(models[1].pipeline_for("text2img"), "DiffusionPipeline")
+            self.assertFalse(models[1].supports("img2img"), "editing must be explicitly declared in the model manifest")
 
     def test_discovers_task_specific_model_pipelines(self):
         with tempfile.TemporaryDirectory() as temporary:
