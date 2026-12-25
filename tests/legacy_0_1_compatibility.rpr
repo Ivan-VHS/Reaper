@@ -12,6 +12,12 @@ craft counter() {
 make next := counter()
 assert(next() == 1 and next() == 2, "closures retain captured state")
 
+make original := [1, [2]]
+vary changed := original
+change changed := set_path(changed, [1, 0], 9)
+assert(original[1][0] == 2 and changed[1][0] == 9, "nested copy-on-write update")
+assert(list_set([4, 5, 6], -1, 8) == [4, 5, 8], "list_set compatibility helper")
+
 make values := range(1, 6)
 assert(min(values) == 1, "min compatibility alias")
 assert(max(values) == 5, "max compatibility alias")

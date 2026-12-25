@@ -37,7 +37,7 @@ The aliases are registered in both the runtime and static-call signature catalog
 
 The old `read_file` / `write_file` helpers are not reintroduced as ambient path-based I/O. Reaper 0.2 uses explicit managed-resource operations (`file_open`, `file_read`, `file_write`, `file_close`, or `with_file`) and bounded JSON helpers. Native FFI remains opt-in and capability-gated.
 
-The old 0.1 copy-on-write indexed assignment form (`change values[0] := ...`) is not silently emulated. Use the canonical pure map operations (`put`, `merge`, `pick`, `omit`) and collection transformations (`push`, `take`, `drop`, `concat`) to construct replacement values explicitly.
+The old 0.1 copy-on-write indexed assignment form (`change values[0] := ...`) is not parsed as assignment syntax in 0.2. Use `list_set(values, index, value)` for one list level or `set_path(value, [segments...], replacement)` for nested list/map updates. These helpers clone each container along the edited path and leave the original value unchanged. Map edits can also use `put`, `merge`, `pick`, and `omit`; collection transformations include `push`, `take`, `drop`, and `concat`.
 
 ## Verification
 
