@@ -1,6 +1,6 @@
 # Reaper first-party application suite
 
-The application suite packages 20 bounded, first-party JSON tools with the Reaper reference runtime. Each application is a separate module under `reaper/apps/`, has a manifest entry, and can be invoked from a valid `.rpr` front-end through the `app_run` runtime builtin.
+The application suite packages 20 bounded, first-party JSON tools with the Reaper reference runtime. Standalone products may also have manifest metadata; MEMENTO owns its separate SQLite-backed PWA runtime and is not dispatched through the bounded `app_run` handler registry. Each application is a separate module under `reaper/apps/`, has a manifest entry, and can be invoked from a valid `.rpr` front-end through the `app_run` runtime builtin.
 
 This is a service layer for the current Python reference runtime. It does not claim native C17 compiler parity or introduce new Reaper grammar. The supplied pseudocode used `fn`, `match`, anonymous functions and record literals that are not current Reaper syntax; the `.rpr` front-ends use the implemented `craft`, `make`, `ask`, `read_json`, `app_run` and `write_json` forms.
 
