@@ -1,0 +1,14 @@
+# Reference-runtime baseline smoke test.
+# This is deliberately broader than the bounded native compiler subset:
+# functions, each/list iteration and imports must work in the reference host.
+import "bootstrap_smoke_helper.rpr" as helper
+
+make values := [1, 2, 3]
+vary total := 0
+each value in values {
+    change total := total + value
+}
+make doubled := helper["double"](total)
+assert(doubled == 12, "function/list/import bootstrap smoke produced the wrong value")
+emit doubled
+emit "REAPER_BOOTSTRAP_RUNTIME_SMOKE:PASS"
