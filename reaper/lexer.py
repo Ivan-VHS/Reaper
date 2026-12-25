@@ -16,9 +16,21 @@ from .glyphs import ALPHABET as GLYPH_ALPHABET, match_glyph
 from .token_catalog import token_is_reserved
 from .unicode_xid import is_xid_continue, is_xid_start
 from .syntax_profiles import (
+    CLASSIC_KEYWORD_ALIASES,
+    KA_KEYWORD_ALIASES,
     MOST_UK_KEYWORD_ALIASES,
+    REAPER_KEYWORD_ALIASES,
     resolve_syntax_profile,
 )
+
+# Backwards-compatible union consumed by editor services. Tokenization itself
+# always resolves the active profile and never applies this global union.
+KEYWORD_ALIASES = {
+    **REAPER_KEYWORD_ALIASES,
+    **MOST_UK_KEYWORD_ALIASES,
+    **CLASSIC_KEYWORD_ALIASES,
+    **KA_KEYWORD_ALIASES,
+}
 
 
 MAX_SOURCE_CHARS = 4_000_000
