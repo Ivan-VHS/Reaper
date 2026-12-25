@@ -1,0 +1,50 @@
+name: Reaper bootstrap recovery
+
+on:
+  push:
+    branches: [main, "feat/**", "integration/**"]
+    paths:
+      - "reaper/cli.py"
+      - "reaper/parser.py"
+      - "selfhost/**"
+      - "tests/test_bootstrap_recovery.py"
+      - "tests/test_cli_operators.py"
+      - "tests/test_parser_block_spans.py"
+      - ".github/workflows/reaper-bootstrap-recovery.yml"
+  pull_request:
+    paths:
+      - "reaper/cli.py"
+      - "reaper/parser.py"
+      - "selfhost/**"
+      - "tests/test_bootstrap_recovery.py"
+      - "tests/test_cli_operators.py"
+      - "tests/test_parser_block_spans.py"
+      - ".github/workflows/reaper-bootstrap-recovery.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bootstrap-regression:
+    name: Bootstrap CLI, parser, self-host pipeline and C17 smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install the current reference bootstrap host
+        run: python -m pip install -e .
+      - name: Verify CLI and parser recovery regressions
+        run: |
+          python -m unittest tests.test_bootstrap_recovery tests.test_cli_operators tests.test_parser_block_spans tests.test_parser_limits -v
+      - name: Execute the Reaper-authored compiler pipeline
+        run: python -m reaper selfhost/compiler_pipeline.rpr
+      - name: Execute the Reaper-owned bootstrap contract tests
+        run: python -m reaper selfhost/bootstrap_contract_tests.rpr
+      - name: Compile and execute both generated C17 smoke programs
+        run: python -m unittest tests.test_selfhost_c17_codegen -v
+      - name: Verify the self-host compiler CLI
+        run: python -m unittest tests.test_selfhost_compiler_cli -v

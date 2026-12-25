@@ -686,7 +686,7 @@ class Parser:
             children=children,
         )
 
-    def _block_inner(self) -> Node:
+    def _block(self) -> Node:
         opening = self._consume("{", "expected '{' to start a block")
         statements = self._parse_statements("}")
         closing = self._consume("}", "expected '}' after block")
