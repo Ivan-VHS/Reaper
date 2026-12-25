@@ -27,7 +27,7 @@ class TypedUIIRVerificationError(ValueError):
 @dataclass(frozen=True, slots=True)
 class TypedUIValue:
     kind: str
-    value: bool | int | float | str
+    value: bool | int | float | str | tuple["TypedUIValue", ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,6 +108,8 @@ def _typed_value(value: Any) -> TypedUIValue:
         return TypedUIValue("number", value)
     if isinstance(value, str):
         return TypedUIValue("text", value)
+    if isinstance(value, list):
+        return TypedUIValue("list", tuple(_typed_value(item) for item in value))
     raise TypedUIIRVerificationError(
         f"unsupported Typed UI IR value type: {type(value).__name__}"
     )
@@ -241,6 +243,10 @@ def verify_typed_ui_ir(application: TypedUIApplication) -> None:
     for signal in application.signals:
         if type(signal.version) is not int or signal.version < 0:
             raise TypedUIIRVerificationError("signal versions must be non-negative integers")
+        if any(not isinstance(item, str) or not item for item in signal.dependencies):
+            raise TypedUIIRVerificationError("signal dependencies must be non-empty symbols")
+        if any(not isinstance(item, str) or not item for item in signal.subscribers):
+            raise TypedUIIRVerificationError("signal subscribers must be non-empty symbols")
         if len(signal.dependencies) != len(set(signal.dependencies)):
             raise TypedUIIRVerificationError("signal dependencies must be unique")
         if len(signal.subscribers) != len(set(signal.subscribers)):
