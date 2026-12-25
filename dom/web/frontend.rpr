@@ -562,7 +562,23 @@ craft route_exists(routes, path) {
     yield false
 }
 
-craft validate_action_operations(operations, signals, node_ids, routes) {
+craft find_node_role(tree_node, target_id) {
+    when kind(tree_node) != "list" or size(tree_node) != 7 {
+        yield ""
+    }
+    when tree_node[2] == target_id {
+        yield tree_node[1]
+    }
+    each child in tree_node[6] {
+        make role := find_node_role(child, target_id)
+        when role != "" {
+            yield role
+        }
+    }
+    yield ""
+}
+
+craft validate_action_operations(operations, signals, root_node, routes) {
     vary errors := []
     each operation in operations {
         when not valid_action_operation_shape(operation) {
@@ -616,8 +632,9 @@ craft validate_action_operations(operations, signals, node_ids, routes) {
                 }
             }
             when operation[0] == "focus" {
-                when kind(operation[1]) != "text" or not includes(node_ids, operation[1]) {
-                    change errors := push(errors, ["action-focus-node-missing", operation[1]])
+                make target_role := find_node_role(root_node, operation[1])
+                when kind(operation[1]) != "text" or not includes(["button", "input", "link", "menu_item"], target_role) {
+                    change errors := push(errors, ["action-focus-node-missing-or-not-focusable", operation[1]])
                 }
             }
         }
@@ -625,7 +642,7 @@ craft validate_action_operations(operations, signals, node_ids, routes) {
     yield [size(errors) == 0, errors]
 }
 
-craft validate_action_table(actions, signals, node_ids, routes) {
+craft validate_action_table(actions, signals, root_node, routes) {
     when kind(actions) != "list" or size(actions) > WEB_MAX_ACTIONS {
         yield [false, [], ["invalid-action-table"]]
     }
@@ -642,7 +659,7 @@ craft validate_action_table(actions, signals, node_ids, routes) {
                 change errors := push(errors, ["action-descriptor-operations"])
             } otherwise {
                 make operation_check := validate_action_operations(
-                    descriptor[2], signals, node_ids, routes
+                    descriptor[2], signals, root_node, routes
                 )
                 when not operation_check[0] {
                     change errors := push(errors, ["invalid-action-operations", descriptor[1], operation_check[1]])
@@ -679,7 +696,7 @@ export craft application_with_actions(app_id, root_node, global_style, signals, 
     when not tree_check[0] {
         yield [false, [], ["invalid-ui-tree"]]
     }
-    make action_check := validate_action_table(actions, signals, tree_check[1], routes)
+    make action_check := validate_action_table(actions, signals, root_node, routes)
     when not action_check[0] {
         yield [false, [], ["invalid-action-table", action_check[2]]]
     }
