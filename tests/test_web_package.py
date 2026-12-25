@@ -56,8 +56,50 @@ class WebPackageTests(unittest.TestCase):
                 hashlib.sha256(plan_bytes).hexdigest(),
             )
             self.assertFalse(manifest["render_plan"]["native_aot"])
+            typed_ir_path = output_dir / "reaper_web_typed_ui_ir.v1.json"
+            self.assertTrue(typed_ir_path.is_file())
+            typed_ir_bytes = typed_ir_path.read_bytes()
+            typed_ir = json.loads(typed_ir_bytes.decode("utf-8"))
+            self.assertEqual(typed_ir["schema"], "reaper.web.typed-ui-ir.v1")
+            self.assertEqual(typed_ir["version"], 1)
+            self.assertEqual(typed_ir["application_id"], "browser.conformance")
+            all_styles = {
+                style["key"]: style["value"]
+                for node in typed_ir["nodes"]
+                for style in node["styles"]
+            }
+            self.assertEqual(all_styles["font_family"], "ui_sans")
+            self.assertEqual(all_styles["line_height"], 1.2)
+            self.assertEqual(all_styles["flex_wrap"], "wrap")
+            self.assertEqual(all_styles["grid_column_gap"], 16)
+            self.assertEqual(manifest["typed_ui_ir"]["sha256"], hashlib.sha256(typed_ir_bytes).hexdigest())
+            self.assertEqual(manifest["typed_ui_ir"]["node_count"], len(typed_ir["nodes"]))
+            native_source_path = output_dir / "reaper_web_document.v1.c"
+            self.assertTrue(native_source_path.is_file())
+            native_source = native_source_path.read_text(encoding="utf-8")
+            native_metadata = manifest["native_application"]
+            self.assertEqual(native_metadata["c_source"], native_source_path.name)
+            self.assertEqual(
+                native_metadata["c_source_sha256"],
+                hashlib.sha256(native_source.encode("utf-8")).hexdigest(),
+            )
+            self.assertFalse(native_metadata["native_aot"])
+            self.assertIn("reaper_web_app_plan_build", native_source)
+            self.assertIn("reaper_web_app_signal_count(void) { return 1u; }", native_source)
+            self.assertIn("reaper_web_app_binding_count(void) { return 1u; }", native_source)
+            self.assertIn("reaper_web_app_route_count(void) { return 2u; }", native_source)
+            handler_source_path = output_dir / "reaper_web_handlers.v1.c"
+            self.assertTrue(handler_source_path.is_file())
+            handler_source = handler_source_path.read_text(encoding="utf-8")
+            handler_metadata = native_metadata["handler_source"]
+            self.assertEqual(handler_metadata["handler_count"], 2)
+            self.assertEqual(handler_metadata["abi"], "reaper.web.handler.scalar/1")
+            self.assertEqual(handler_metadata["sha256"], hashlib.sha256(handler_source.encode("utf-8")).hexdigest())
+            self.assertIn("reaper_web_handler_dispatch", handler_source)
+            self.assertIn("rpr_fn_", handler_source)
             self.assertIn("host", manifest)
             self.assertIn("bootstrap", manifest)
+            self.assertEqual(native_metadata["handler_source"]["handler_count"], 2)
             self.assertIn("styles", manifest)
             self.assertEqual(manifest["bootstrap"]["path"], "reaper_web_bootstrap.js")
             bootstrap_bytes = (output_dir / manifest["bootstrap"]["path"]).read_bytes()
@@ -85,6 +127,8 @@ class WebPackageTests(unittest.TestCase):
             self.assertIn("reaper:action", bootstrap)
             self.assertIn("crypto.subtle.digest", bootstrap)
             self.assertIn("application origin", bootstrap)
+            self.assertIn("nativeRuntime.handlerRuntime.dispatch(event)", bootstrap)
+            self.assertIn("Reaper JSON plan and native application document do not match", bootstrap)
             self.assertNotIn("innerHTML", bootstrap)
             self.assertNotIn("eval(", bootstrap)
 

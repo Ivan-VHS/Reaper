@@ -19,15 +19,20 @@
   const PROPERTY_NAMES = new Set([
     "text", "label", "value", "placeholder", "alt", "url", "name",
     "input_type", "disabled", "checked", "required", "multiple",
-    "selected", "visible", "component", "accessible_name", "role",
-    "min", "max", "step", "tab_index", "busy", "expanded", "pressed"
+    "selected", "visible", "component", "accessible_name", "role", "title",
+    "read_only", "autofocus", "min", "max", "step", "tab_index", "busy", "expanded", "pressed"
   ]);
   const STYLE_NAMES = new Set([
     "layout", "direction", "align", "justify", "gap", "padding",
     "width", "height", "min_width", "max_width", "surface", "ink",
     "font_scale", "font_weight", "corner", "border", "overflow",
     "motion", "opacity", "display", "position", "grid_columns",
-    "grid_rows", "z_index"
+    "grid_rows", "z_index", "margin", "border_width", "line_height",
+    "letter_spacing", "flex_grow", "flex_shrink", "grid_column_gap",
+    "grid_row_gap", "aspect_ratio", "order", "outline_width",
+    "overflow_x", "overflow_y", "text_align", "font_style", "text_decoration",
+    "white_space", "flex_wrap", "object_fit", "border_style", "cursor",
+    "visibility", "user_select", "pointer_events", "text_transform", "font_family"
   ]);
   const SURFACES = Object.freeze({
     canvas: "var(--rpr-color-canvas)",
@@ -53,7 +58,22 @@
     overflow: new Set(["visible", "hidden", "clip", "auto", "scroll"]),
     motion: new Set(["none", "standard", "emphasized"]),
     display: new Set(["block", "inline", "flex", "grid", "none"]),
-    position: new Set(["static", "relative", "absolute", "fixed", "sticky"])
+    position: new Set(["static", "relative", "absolute", "fixed", "sticky"]),
+    overflow_x: new Set(["visible", "hidden", "clip", "auto", "scroll"]),
+    overflow_y: new Set(["visible", "hidden", "clip", "auto", "scroll"]),
+    text_align: new Set(["start", "center", "end", "justify"]),
+    font_style: new Set(["normal", "italic"]),
+    text_decoration: new Set(["none", "underline", "line_through", "overline"]),
+    white_space: new Set(["normal", "nowrap", "pre", "pre_wrap", "pre_line"]),
+    flex_wrap: new Set(["nowrap", "wrap", "wrap_reverse"]),
+    object_fit: new Set(["contain", "cover", "fill", "none", "scale_down"]),
+    border_style: new Set(["none", "solid", "dashed", "dotted", "double"]),
+    cursor: new Set(["default", "pointer", "text", "grab", "not_allowed"]),
+    visibility: new Set(["visible", "hidden"]),
+    user_select: new Set(["auto", "none", "text"]),
+    pointer_events: new Set(["auto", "none"]),
+    text_transform: new Set(["none", "uppercase", "lowercase", "capitalize"]),
+    font_family: new Set(["ui_sans", "ui_serif", "ui_mono"])
   });
   const TOKEN_CSS = Object.freeze({
     surface: SURFACES,
@@ -149,6 +169,8 @@
       case "busy":
       case "expanded":
       case "pressed":
+      case "read_only":
+      case "autofocus":
         if (typeof value !== "boolean") fail("property " + key + " must be boolean");
         break;
       case "value":
@@ -190,12 +212,16 @@
       height: [0, 100000], min_width: [0, 100000], max_width: [0, 100000],
       font_scale: [0.25, 8], font_weight: [100, 900],
       corner: [0, 256], opacity: [0, 1], grid_columns: [1, 64],
-      grid_rows: [1, 64], z_index: [-100000, 100000]
+      grid_rows: [1, 64], z_index: [-100000, 100000],
+      margin: [-4096, 4096], border_width: [0, 64], line_height: [0.8, 4],
+      letter_spacing: [-64, 64], flex_grow: [0, 1000], flex_shrink: [0, 1000],
+      grid_column_gap: [0, 4096], grid_row_gap: [0, 4096],
+      aspect_ratio: [0.01, 1000], order: [-1000, 1000], outline_width: [0, 64]
     };
     const range = limits[key];
     if (!range || !numeric(value, range[0], range[1],
         key === "font_weight" || key === "grid_columns" ||
-        key === "grid_rows" || key === "z_index")) {
+        key === "grid_rows" || key === "z_index" || key === "order")) {
       fail("invalid numeric style " + key);
     }
     if (key === "font_weight" && value % 100 !== 0) fail("font_weight must use 100-step values");
@@ -209,6 +235,28 @@
         max_width: "--rpr-max-width", corner: "--rpr-corner"
       }[key];
       element.style.setProperty(cssKey, value + "px");
+    } else if (key === "margin") {
+      element.style.margin = value + "px";
+    } else if (key === "border_width") {
+      element.style.borderWidth = value + "px";
+    } else if (key === "line_height") {
+      element.style.lineHeight = String(value);
+    } else if (key === "letter_spacing") {
+      element.style.letterSpacing = value + "px";
+    } else if (key === "flex_grow") {
+      element.style.flexGrow = String(value);
+    } else if (key === "flex_shrink") {
+      element.style.flexShrink = String(value);
+    } else if (key === "grid_column_gap") {
+      element.style.columnGap = value + "px";
+    } else if (key === "grid_row_gap") {
+      element.style.rowGap = value + "px";
+    } else if (key === "aspect_ratio") {
+      element.style.aspectRatio = String(value);
+    } else if (key === "order") {
+      element.style.order = String(value);
+    } else if (key === "outline_width") {
+      element.style.outlineWidth = value + "px";
     } else {
       element.style.setProperty({
         font_weight: "--rpr-font-weight", opacity: "--rpr-opacity",
@@ -242,6 +290,26 @@
       else if (key === "motion") element.dataset.rprMotion = token;
       else if (key === "display") element.style.display = token;
       else if (key === "position") element.style.position = token;
+      else if (key === "overflow_x") element.style.overflowX = token;
+      else if (key === "overflow_y") element.style.overflowY = token;
+      else if (key === "text_align") element.style.textAlign = token;
+      else if (key === "font_style") element.style.fontStyle = token;
+      else if (key === "text_decoration") element.style.textDecorationLine =
+        token === "line_through" ? "line-through" : token;
+      else if (key === "white_space") element.style.whiteSpace = token.replaceAll("_", "-");
+      else if (key === "flex_wrap") element.style.flexWrap = token.replaceAll("_", "-");
+      else if (key === "object_fit") element.style.objectFit = token.replaceAll("_", "-");
+      else if (key === "border_style") element.style.borderStyle = token;
+      else if (key === "cursor") element.style.cursor = token === "not_allowed" ? "not-allowed" : token;
+      else if (key === "visibility") element.style.visibility = token;
+      else if (key === "user_select") element.style.userSelect = token.replaceAll("_", "-");
+      else if (key === "pointer_events") element.style.pointerEvents = token.replaceAll("_", "-");
+      else if (key === "text_transform") element.style.textTransform = token;
+      else if (key === "font_family") element.style.fontFamily = ({
+        ui_sans: 'Inter, "Segoe UI", system-ui, sans-serif',
+        ui_serif: 'Georgia, "Times New Roman", serif',
+        ui_mono: 'ui-monospace, "Cascadia Code", Consolas, monospace'
+      })[token];
       return;
     }
     if (typeof value === "number") {
@@ -311,10 +379,14 @@
       case "checked":
       case "required":
       case "multiple":
-        if (key in element) element[key] = value;
-        if (value) element.setAttribute(key, "");
-        else element.removeAttribute(key);
+      case "read_only":
+      case "autofocus": {
+        const propertyName = key === "read_only" ? "readOnly" : key;
+        if (propertyName in element) element[propertyName] = value;
+        if (value) element.setAttribute(key === "read_only" ? "readonly" : key, "");
+        else element.removeAttribute(key === "read_only" ? "readonly" : key);
         break;
+      }
       case "min":
       case "max":
       case "step":
@@ -661,11 +733,170 @@
       fail("WebAssembly memory layout table is invalid");
     }
     const layout = Array.from(new Uint32Array(exports.memory.buffer, layoutPointer, layoutCount));
+    let applicationPlan = null;
+    let handlerRuntime = null;
+    if (typeof exports.reaper_web_app_abi_version === "function") {
+      const appFunctions = [
+        "reaper_web_app_application_id_ptr",
+        "reaper_web_app_application_id_length",
+        "reaper_web_app_signal_count",
+        "reaper_web_app_binding_count",
+        "reaper_web_app_route_count",
+        "reaper_web_app_node_count",
+        "reaper_web_app_handler_count",
+        "reaper_web_app_instruction_capacity",
+        "reaper_web_app_instruction_count",
+        "reaper_web_app_plan_build",
+        "reaper_web_app_node_name_ptr",
+        "reaper_web_app_node_name_length",
+        "reaper_web_app_handler_name_ptr",
+        "reaper_web_app_handler_name_length"
+      ];
+      if (exports.reaper_web_app_abi_version() !== 1 ||
+          appFunctions.some(name => typeof exports[name] !== "function")) {
+        fail("generated Reaper application-plan ABI is incomplete");
+      }
+      const status = exports.reaper_web_app_plan_build();
+      if (status !== 0) fail("generated Reaper application plan failed validation with status " + status);
+      const readWasmText = (pointer, length, label) => {
+        if (typeof global.TextDecoder !== "function" ||
+            !Number.isSafeInteger(pointer) || pointer <= 0 ||
+            !Number.isSafeInteger(length) || length <= 0 ||
+            pointer > exports.memory.buffer.byteLength ||
+            length > exports.memory.buffer.byteLength - pointer) {
+          fail("invalid WASM string range for " + label);
+        }
+        return new global.TextDecoder("utf-8", { fatal: true }).decode(
+          new Uint8Array(exports.memory.buffer, pointer, length)
+        );
+      };
+      const applicationId = readWasmText(
+        exports.reaper_web_app_application_id_ptr(),
+        exports.reaper_web_app_application_id_length(),
+        "application ID"
+      );
+      const nodeCount = exports.reaper_web_app_node_count();
+      const handlerCount = exports.reaper_web_app_handler_count();
+      const signalCount = exports.reaper_web_app_signal_count();
+      const bindingCount = exports.reaper_web_app_binding_count();
+      const routeCount = exports.reaper_web_app_route_count();
+      const instructionCapacity = exports.reaper_web_app_instruction_capacity();
+      const instructionCount = exports.reaper_web_app_instruction_count();
+      if (typeof applicationId !== "string" || applicationId.length === 0 ||
+          ![nodeCount, handlerCount, signalCount, bindingCount, routeCount,
+            instructionCapacity, instructionCount].every(
+              value => Number.isSafeInteger(value) && value >= 0) ||
+          nodeCount < 1 || instructionCount > instructionCapacity) {
+        fail("generated Reaper application-plan metrics are invalid");
+      }
+      applicationPlan = Object.freeze({
+        abiVersion: 1,
+        applicationId,
+        nodeCount,
+        handlerCount,
+        signalCount,
+        bindingCount,
+        routeCount,
+        instructionCapacity,
+        instructionCount,
+        handlerName(handlerId) {
+          if (!Number.isSafeInteger(handlerId) || handlerId <= 0) return null;
+          const pointer = exports.reaper_web_app_handler_name_ptr(handlerId);
+          const length = exports.reaper_web_app_handler_name_length(handlerId);
+          return pointer === 0 || length === 0 ? null :
+            readWasmText(pointer, length, "handler name");
+        },
+        nodeName(nodeId) {
+          if (!Number.isSafeInteger(nodeId) || nodeId <= 0) return null;
+          const pointer = exports.reaper_web_app_node_name_ptr(nodeId);
+          const length = exports.reaper_web_app_node_name_length(nodeId);
+          return pointer === 0 || length === 0 ? null :
+            readWasmText(pointer, length, "node name");
+        }
+      });
+      if (handlerCount > 0) {
+        const handlerFunctions = [
+          "reaper_web_handler_abi_version",
+          "reaper_web_handler_count",
+          "reaper_web_handler_dispatch"
+        ];
+        if (handlerFunctions.some(name => typeof exports[name] !== "function") ||
+            exports.reaper_web_handler_abi_version() !== 1 ||
+            exports.reaper_web_handler_count() !== handlerCount) {
+          fail("compiled Reaper handler runtime ABI does not match the UI document");
+        }
+        const eventKinds = Object.freeze({
+          click: 1, input: 2, change: 3, submit: 4, focus: 5, blur: 6,
+          key_down: 7, key_up: 8, pointer_down: 9, pointer_up: 10
+        });
+        const symbolId = (prefix, name) => {
+          let hash = 2166136261;
+          const value = prefix + ":" + name;
+          for (let index = 0; index < value.length; index += 1) {
+            hash ^= value.charCodeAt(index);
+            hash = Math.imul(hash, 16777619) >>> 0;
+          }
+          return (hash & 0x7fffffff) || 1;
+        };
+        const encodePayload = payload => {
+          const value = payload && payload.value;
+          if (payload && typeof payload.checked === "boolean") {
+            return { kind: 1, length: 1, value: payload.checked ? 1n : 0n };
+          }
+          if (typeof value === "boolean") {
+            return { kind: 1, length: 1, value: value ? 1n : 0n };
+          }
+          if (typeof value === "number" && Number.isFinite(value)) {
+            if (Number.isSafeInteger(value)) {
+              return { kind: 2, length: 8, value: BigInt(value) };
+            }
+            const scaled = Math.round(value * 1000000);
+            if (!Number.isSafeInteger(scaled)) fail("numeric event payload is outside the Reaper i64 bridge range");
+            return { kind: 3, length: 8, value: BigInt(scaled) };
+          }
+          if (typeof value === "string") {
+            if (typeof global.TextEncoder !== "function") fail("TextEncoder is unavailable for Reaper event payloads");
+            const bytes = new global.TextEncoder().encode(value);
+            let hash = 2166136261;
+            for (const byte of bytes) hash = Math.imul(hash ^ byte, 16777619) >>> 0;
+            return { kind: 4, length: bytes.length, value: BigInt((hash & 0x7fffffff) || 1) };
+          }
+          return { kind: 0, length: 0, value: 0n };
+        };
+        handlerRuntime = Object.freeze({
+          abiVersion: 1,
+          handlerCount,
+          dispatch(event) {
+            if (!event || typeof event.handler !== "string" ||
+                typeof event.nodeId !== "string" || !Object.hasOwn(eventKinds, event.kind)) {
+              fail("invalid Reaper event passed to the WASM handler runtime");
+            }
+            const handlerId = symbolId("handler", event.handler);
+            const nodeId = symbolId("node", event.nodeId);
+            if (applicationPlan.handlerName(handlerId) !== event.handler ||
+                applicationPlan.nodeName(nodeId) !== event.nodeId) {
+              fail("event symbol or node identity is not present in the compiled Reaper application");
+            }
+            const payload = encodePayload(event.payload);
+            const result = exports.reaper_web_handler_dispatch(
+              handlerId, BigInt(nodeId), BigInt(eventKinds[event.kind]),
+              BigInt(payload.kind), BigInt(payload.length), payload.value
+            );
+            if (result === -9223372036854775807n) {
+              fail("Reaper event handler failed its bounded native execution contract");
+            }
+            return result;
+          }
+        });
+      }
+    }
     return Object.freeze({
       exports,
       memory: exports.memory,
       layout: Object.freeze(layout),
       abiVersion: 1,
+      applicationPlan,
+      handlerRuntime,
       buildPlan(offsets) {
         if (!offsets || typeof exports.reaper_web_wasm_plan_build !== "function") {
           fail("invalid WebAssembly plan offsets");
