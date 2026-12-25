@@ -76,3 +76,49 @@ python -m reaper.neural self-test
 ```
 
 The tests cover tensor gradients, broadcast accumulation, cross-entropy gradients, all eight model factories, supervised and unsupervised training, recurrent input layout, checkpoint round-trips and invalid-input rejection. Passing these focused tests qualifies only this Python CPU reference slice.
+
+## Reaper Vision Tensor v1
+
+The new reaper.vision reference runtime extends the existing rank-2 reverse-mode Tensor engine without changing the original neural API. Image tensors use an explicit NCHW contract flattened into one channel-first row per sample. This keeps the current autodiff, Adam and JSON checkpoint implementation compatible while adding differentiable image operators.
+
+Implemented operators and model path:
+
+- Conv2d: differentiable im2col + Reaper matrix multiplication; padding, stride and gradient scatter are covered by tests.
+- Spatial operators: average pooling, nearest-neighbor upsampling, channel-condition injection and NCHW/token conversion.
+- MultiHeadAttention: stable row-wise softmax, self-attention and cross-attention; attention residual and LayerNorm gradients.
+- ReaperConvVAE: convolutional encoder, learned mean/log-variance heads, reparameterization, convolutional decoder and reconstruction + KL objective.
+- ReaperDiffusionUNet: residual convolution blocks, sinusoidal timestep embeddings, attention at the downsampled latent bottleneck and skip-connected decode path.
+- DiffusionScheduler, DiffusionTrainer and sample_ddpm: linear-beta forward noising, epsilon-prediction training, Adam/gradient clipping, posterior-variance reverse sampling and deterministic seeds.
+- Local image directory loading and PNG sample writing through optional Pillow; checkpoints use Reaper's JSON state format, never pickle.
+
+## Training from a local image set
+
+Install the image I/O extra:
+
+~~~sh
+python -m pip install -e '.[vision]'
+~~~
+
+Train a small convolutional VAE first (the reference implementation is intentionally capped at 128 × 128):
+
+~~~sh
+reaper-vision train-vae --data ./dataset --width 16 --height 16 --channels 3 --epochs 20 --batch-size 4 --checkpoint ./checkpoints/reaper-vae.json
+~~~
+
+Then freeze the VAE encoder, prepare latent maps and train the DDPM denoiser:
+
+~~~sh
+reaper-vision train-diffusion --data ./dataset --vae-checkpoint ./checkpoints/reaper-vae.json --epochs 40 --batch-size 4 --timesteps 100 --checkpoint ./checkpoints/reaper-latent-ddpm.json
+~~~
+
+Generate images from the trained checkpoints:
+
+~~~sh
+reaper-vision sample --vae-checkpoint ./checkpoints/reaper-vae.json --diffusion-checkpoint ./checkpoints/reaper-latent-ddpm.json --count 4 --seed 2026 --output ./generated
+~~~
+
+The Reaper .rpr module remains the training-work-order/control plane at reaper/generative/vision_training.rpr. The executable reference trainer is reaper.vision; the .rpr contract validates model geometry, optimizer/training bounds, checkpoint paths and the explicit local-host action boundary.
+
+## Exact maturity boundary
+
+This is a real trainable convolutional VAE + unconditional latent DDPM path, but it is a small CPU reference backend, not a production GPU training stack. Image I/O requires Pillow; tensor math does not require PyTorch or NumPy. It has a 128-pixel edge limit, a 256-token attention limit, list-backed tensors, no CUDA kernels, no mixed precision, no distributed training, no EMA checkpoint, no text encoder/cross-attention conditioning wired into the DDPM U-Net, and no high-resolution tiled VAE. It cannot train an SDXL- or Animagine-quality foundation model or replace their quality with a few epochs. The cross-attention operator is implemented and tested as a reusable primitive, but the current DDPM model is unconditional. A GPU/native kernel backend, prompt/text-conditioning model, larger data loader, EMA and quality benchmark suite remain production gates.
