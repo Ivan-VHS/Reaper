@@ -19,6 +19,25 @@ class ParserBlockSpanTests(unittest.TestCase):
         self.assertEqual(span.end, source.rindex("}") + 1)
         self.assertEqual(source[span.start:span.end], "{ yield value * 2 }")
 
+    def test_nested_control_flow_blocks_parse_with_complete_spans(self) -> None:
+        source = "when true {\\n when false {\\n emit 1\\n }\\n}\\n"
+        tree = parse(source, "nested.rpr")
+        pending = [tree]
+        blocks = []
+        while pending:
+            node = pending.pop()
+            if node.kind == "block":
+                blocks.append(node)
+            pending.extend(
+                child for child in (node.children or [])
+                if hasattr(child, "kind")
+            )
+        self.assertEqual(len(blocks), 2)
+        for block in blocks:
+            self.assertIsNotNone(block.span)
+            self.assertEqual(block.span.source_id, "nested.rpr")
+            self.assertGreater(block.span.end, block.span.start)
+
 
 if __name__ == "__main__":
     unittest.main()
