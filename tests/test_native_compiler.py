@@ -188,7 +188,7 @@ class NativeCompilerTests(unittest.TestCase):
         except NativeToolchainError:
             self.skipTest("GCC-compatible C compiler is not installed")
 
-        source = "make minimum := -9223372036854775808\\nemit -minimum\\n"
+        source = "make minimum := -9223372036854775808\nemit -minimum\n"
         with tempfile.TemporaryDirectory(prefix="reaper-native-negate-min-") as folder:
             executable = build_executable(
                 source,
