@@ -1022,6 +1022,100 @@ class ReaperStudio(tk.Tk):
         """Toggle the project explorer from the persistent activity rail."""
         self._set_project_explorer_visible(not self._project_visible)
 
+    def toggle_architecture_inspector(self) -> None:
+        """Toggle the architecture inspector without discarding its source model."""
+        self._set_architecture_inspector_visible(not self._inspector_visible)
+        if self._inspector_visible:
+            self.refresh_architecture_inspector()
+
+    def _schedule_architecture_refresh(self) -> None:
+        """Debounce source-derived AST refreshes while the user is typing."""
+        try:
+            if self._inspector_refresh_job is not None:
+                self.after_cancel(self._inspector_refresh_job)
+        except tk.TclError:
+            pass
+        self._inspector_refresh_job = self.after(420, self.refresh_architecture_inspector)
+
+    def refresh_architecture_inspector(self) -> None:
+        """Rebuild the inspector from the canonical parser and the current buffer."""
+        if not hasattr(self, "architecture_tree"):
+            return
+        self._inspector_refresh_job = None
+        source = self._source()
+        source_bytes = len(source.encode("utf-8"))
+        line_count = max(1, len(source.splitlines()))
+        name = self.current_file.name if self.current_file else "Untitled.rpr"
+        dirty = "UNSAVED" if self._dirty else "SAVED"
+        self.document_status.set(
+            f"{name}\n{source_bytes:,} UTF-8 bytes  /  {line_count:,} lines  /  {dirty}"
+        )
+        self.architecture_tree.delete(*self.architecture_tree.get_children())
+        if source_bytes > 262_144:
+            self.architecture_status.set("INSPECTION LIMITED  /  256 KiB")
+            self.architecture_tree.insert(
+                "", "end", text="Source too large",
+                values=("Reduce the active buffer below 256 KiB for AST inspection.",),
+            )
+            return
+
+        try:
+            syntax_tree = parse(source, self._source_name())
+        except ReaperError as error:
+            self.architecture_status.set("PARSE FAILED  /  SOURCE NOT VALID")
+            self.architecture_tree.insert(
+                "", "end", text="Parser diagnostic",
+                values=(str(error).replace("\n", " ")[:180],),
+            )
+            return
+        except Exception as error:
+            self.architecture_status.set("INSPECTION FAILED  /  UNEXPECTED ERROR")
+            self.architecture_tree.insert(
+                "", "end", text=type(error).__name__,
+                values=(str(error).replace("\n", " ")[:180],),
+            )
+            return
+
+        self.architecture_status.set("SOURCE-DERIVED  /  CANONICAL PARSER")
+        roots = getattr(syntax_tree, "children", None) or []
+        root_iid = self.architecture_tree.insert(
+            "", "end", text="Program",
+            values=(f"{len(roots)} top-level nodes",), open=True,
+        )
+        pending = [(root_iid, node, 0) for node in reversed(roots)]
+        count = 0
+        while pending and count < 360:
+            parent, node, depth = pending.pop()
+            if depth > 48:
+                continue
+            count += 1
+            node_kind = str(getattr(node, "kind", type(node).__name__))
+            value = getattr(node, "value", None)
+            if value is None:
+                detail = ""
+            else:
+                try:
+                    detail = str(value).replace("\n", " ").replace("\r", " ")
+                except Exception:
+                    detail = "<value unavailable>"
+                if len(detail) > 120:
+                    detail = detail[:117] + "..."
+            children = getattr(node, "children", None) or []
+            iid = f"ast-{count}"
+            self.architecture_tree.insert(
+                parent, "end", iid=iid, text=node_kind,
+                values=(detail or f"{len(children)} child nodes",),
+                open=depth < 1,
+            )
+            for child in reversed(children):
+                pending.append((iid, child, depth + 1))
+
+        if pending:
+            self.architecture_tree.insert(
+                root_iid, "end", text="…",
+                values=("AST preview capped at 360 nodes.",),
+            )
+
     def _refresh_runtime_badges(self) -> None:
         """Reflect live worker/debugger state; never synthesize profiler readings."""
         try:
