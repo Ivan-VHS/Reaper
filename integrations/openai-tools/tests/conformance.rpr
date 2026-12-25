@@ -47,7 +47,7 @@ assert(experiment["relative_lift_percent"] == 13.333333333333334, "relative lift
 assert(experiment["statistical_significance_claimed"] == false, "descriptive statistics do not pretend to prove significance")
 
 # Real deterministic SVG monogram template.
-make svg := catalog["dispatch_tool"]("svg_asset_generate", {"brief": "Duck", "palette": ["#000000", "#FFFFFF", "#FFD400"]})
+make svg := catalog["dispatch_tool"]("svg_asset_generate", {"brief": "DUK", "palette": ["#000000", "#FFFFFF", "#FFD400"]})
 assert(svg["ok"] == true, "SVG monogram is generated")
 assert(contains(svg["svg"], "<svg"), "SVG output is present")
 assert(contains(svg["svg"], "#FFD400"), "palette is applied")

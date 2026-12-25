@@ -36,6 +36,7 @@ jobs:
 
           paths = [
               "integrations/openai-tools/src/catalog.rpr",
+              "integrations/openai-tools/src/local_handlers.rpr",
               "integrations/openai-tools/src/policy.rpr",
               "integrations/openai-tools/src/protocol.rpr",
               "integrations/openai-tools/server.rpr",
