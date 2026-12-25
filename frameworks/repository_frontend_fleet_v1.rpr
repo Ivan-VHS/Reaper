@@ -1,0 +1,93 @@
+# Reaper frontend fleet contract v1.
+# Snapshot inventory for the nine connected Ivan-VHS product repositories.
+# Counts are evidence from the 2026-12-25 default-branch tree inspection.
+export make REAPER_FRONTEND_FLEET_SCHEMA := "reaper.frontend.fleet.v1"
+export make REAPER_FRONTEND_FLEET_VERSION := 1
+
+# [repository, HTML paths, Reaper manifest routes, CSS files, JS files].
+# HTML routes are indexed, but their legacy host assets are not yet removable.
+export make REAPER_FRONTEND_FLEET := [
+    ["Pytyliki", 4, 4, 14, 1],
+    ["Reaper", 9, 9, 24, 9],
+    ["OPlague", 5, 5, 13, 2],
+    ["VentuSample", 4, 4, 13, 1],
+    ["DAK", 34, 34, 50, 46],
+    ["Kaskad", 3, 3, 16, 1],
+    ["SAM", 4, 4, 14, 2],
+    ["Kungen", 3, 3, 14, 1],
+    ["Potreby", 3, 3, 2, 7]
+]
+
+export craft repositories() { yield REAPER_FRONTEND_FLEET }
+
+export craft fleet_totals() {
+    vary html_paths := 0
+    vary manifest_routes := 0
+    vary css_files := 0
+    vary js_files := 0
+    each repository in REAPER_FRONTEND_FLEET {
+        change html_paths := html_paths + repository[1]
+        change manifest_routes := manifest_routes + repository[2]
+        change css_files := css_files + repository[3]
+        change js_files := js_files + repository[4]
+    }
+    yield [size(REAPER_FRONTEND_FLEET), html_paths, manifest_routes, css_files, js_files]
+}
+
+export craft fleet_contract_valid() {
+    when REAPER_FRONTEND_FLEET_VERSION != 1 { yield false }
+    when size(REAPER_FRONTEND_FLEET) != 9 { yield false }
+    vary repository_names := []
+    each repository in REAPER_FRONTEND_FLEET {
+        when kind(repository) != "list" or size(repository) != 5 { yield false }
+        when kind(repository[0]) != "text" or size(repository[0]) == 0 { yield false }
+        when contains(repository_names, repository[0]) { yield false }
+        when kind(repository[1]) != "number" or kind(repository[2]) != "number" or
+            kind(repository[3]) != "number" or kind(repository[4]) != "number" { yield false }
+        when repository[1] < 0 or repository[2] < 0 or repository[3] < 0 or repository[4] < 0 { yield false }
+        when repository[1] != repository[2] { yield false }
+        change repository_names := push(repository_names, repository[0])
+    }
+    make totals := fleet_totals()
+    when totals[0] != 9 or totals[1] != 69 or totals[2] != 69 or totals[3] != 160 or totals[4] != 70 { yield false }
+    yield true
+}
+
+# Removal remains blocked until each real execution/deployment gate passes.
+# A green manifest is not evidence of a runnable native or WASM frontend.
+export craft frontend_decommission_gate() {
+    yield ["BLOCKED", [
+        ["reaper_handler_execution_in_wasm_or_native_runtime", false],
+        ["native_window_and_input_host_adapters_qualified", false],
+        ["application_behavior_parity_tests_pass", false],
+        ["cross_platform_visual_and_accessibility_regression_pass", false],
+        ["production_build_and_release_artifacts_verified", false],
+        ["all_legacy_routes_switched_to_reaper_runtime", false]
+    ]]
+}
+
+export craft legacy_removal_allowed() {
+    make gate := frontend_decommission_gate()
+    when gate[0] != "READY" { yield false }
+    each item in gate[1] { when item[1] != true { yield false } }
+    yield true
+}
+
+export craft fleet_report() {
+    when not fleet_contract_valid() { yield ["ERR", "frontend fleet snapshot is invalid"] }
+    make totals := fleet_totals()
+    make gate := frontend_decommission_gate()
+    yield ["OK", [
+        ["schema", REAPER_FRONTEND_FLEET_SCHEMA],
+        ["repositories", totals[0]],
+        ["html_routes", totals[1]],
+        ["registered_reaper_routes", totals[2]],
+        ["route_coverage_percent", 100],
+        ["css_files_retained", totals[3]],
+        ["js_files_retained", totals[4]],
+        ["legacy_asset_files_retained", totals[3] + totals[4]],
+        ["legacy_removal", gate[0]],
+        ["source_of_truth", "Reaper .rpr"],
+        ["compatibility_host", "generated host/runtime assets retained until gates pass"]
+    ]]
+}
