@@ -11,6 +11,8 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import colorchooser, filedialog, messagebox, ttk
 
+from .ui_theme import apply_studio_surface, fit_studio_window
+
 from .gui_builder_project import (
     COMPONENT_DIMENSIONS,
     COMPONENT_NAMES,
@@ -73,9 +75,10 @@ class RguiDesignerWindow(tk.Toplevel):
 
     def __init__(self, master: tk.Misc, project_path: str | Path | None = None) -> None:
         super().__init__(master)
+        apply_studio_surface(self)
         self.title("RGUI Studio · Reaper")
-        self.geometry("1440x900")
-        self.minsize(1040, 680)
+        fit_studio_window(self, preferred_width=1600, preferred_height=1000,
+                          min_width=980, min_height=620, aspect_ratio=16 / 9)
         self.transient(master)
         self.project = new_project()
         self.history = ProjectHistory(self.project)
