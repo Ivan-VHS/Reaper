@@ -969,7 +969,7 @@ class ReaperStudio(tk.Tk):
         self._responsive_job = None
         try:
             mode = studio_2027_responsive_profile(max(0, int(self.winfo_width())))
-        except (OSError, RuntimeError, TypeError, ValueError):
+        except Exception:
             mode = "wide"
         if mode == self._responsive_mode:
             return
@@ -1354,6 +1354,8 @@ class ReaperStudio(tk.Tk):
             return False
         self.current_file = path
         self._refresh_title()
+        if hasattr(self, "architecture_tree"):
+            self.refresh_architecture_inspector()
         return True
 
     def _write_file(self, path: Path) -> bool:
