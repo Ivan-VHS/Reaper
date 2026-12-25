@@ -1,0 +1,62 @@
+{
+  "schema": "reaper.bootstrap-subset.v1",
+  "version": "1.0.0",
+  "status": "partial",
+  "entrypoint": "selfhost/compiler.rpr",
+  "hosted_stage0": "python-reference",
+  "policy": {
+    "source_language": "Reaper",
+    "source_extension": ".rpr",
+    "allow_python_imports": false,
+    "allow_imports_outside_selfhost": false,
+    "dependency_changes_require_manifest_update": true
+  },
+  "modules": [
+    {
+      "path": "selfhost/compiler.rpr",
+      "imports": [
+        "selfhost/ir_core.rpr",
+        "selfhost/lexer_core.rpr",
+        "selfhost/optimizer_core.rpr",
+        "selfhost/program_parser_core.rpr",
+        "selfhost/typed_ast_core.rpr"
+      ],
+      "role": "compiler entrypoint and pass orchestration"
+    },
+    {
+      "path": "selfhost/ir_core.rpr",
+      "imports": [],
+      "role": "typed intermediate representation"
+    },
+    {
+      "path": "selfhost/lexer_core.rpr",
+      "imports": [],
+      "role": "bootstrap lexer"
+    },
+    {
+      "path": "selfhost/optimizer_core.rpr",
+      "imports": [],
+      "role": "conservative optimization passes"
+    },
+    {
+      "path": "selfhost/program_parser_core.rpr",
+      "imports": [],
+      "role": "bootstrap program parser"
+    },
+    {
+      "path": "selfhost/typed_ast_core.rpr",
+      "imports": [],
+      "role": "typed AST representation and validation"
+    }
+  ],
+  "observed_closure": {
+    "module_count": 6,
+    "direct_import_edge_count": 5,
+    "transitive_import_depth": 1
+  },
+  "claim_limits": [
+    "This is the exact import closure of selfhost/compiler.rpr, not the full repository dependency inventory.",
+    "A Reaper-authored compiler source tree does not prove a native Reaper runtime or a seed binary.",
+    "The manifest does not claim stage2/stage3 reproducibility or a Python-absent self-host build."
+  ]
+}

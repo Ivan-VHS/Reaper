@@ -20,6 +20,12 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      - name: Enforce the exact Reaper compiler bootstrap dependency closure
+        run: node .github/scripts/verify_bootstrap_subset.mjs
+      - name: Verify bootstrap contract positive and negative cases
+        run: |
+          python -m reaper selfhost/bootstrap_contract_tests.rpr | tee bootstrap-contract.txt
+          grep -qx "SELFHOST_BOOTSTRAP_CONTRACT_OK" bootstrap-contract.txt
       - name: Verify CLI option registration and parser block handling
         run: python -m unittest tests.test_cli_parser tests.test_parser_block_spans -v
       - name: Execute the Reaper-authored compiler pipeline
