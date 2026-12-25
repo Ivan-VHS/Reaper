@@ -77,6 +77,8 @@ class ImageRequest:
             raise ImageForgeError("Width and height must be multiples of 8")
         if self.width * self.height > 16_000_000:
             raise ImageForgeError("Image exceeds the 16-megapixel generation safety limit")
+        if self.width * self.height * self.num_images > 64_000_000:
+            raise ImageForgeError("Batch exceeds the 64-megapixel aggregate generation budget")
         if not (1 <= self.steps <= 150):
             raise ImageForgeError("Steps must be between 1 and 150")
         if not (0.0 <= self.guidance_scale <= 30.0):
