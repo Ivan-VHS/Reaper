@@ -1,0 +1,96 @@
+# Reaper software-GPU target and virtual-VRAM policy conformance.
+import "../backend/software_gpu_vram_policy.rpr" as softgpu
+
+make nvidia_rtx30 := [
+    softgpu["SOFTGPU_PROFILE_SCHEMA"],
+    "nvidia-geforce-rtx-30-ampere",
+    "nvidia",
+    "Ampere",
+    3,
+    "GeForce RTX 3090"
+]
+make nvidia_rtx20 := [
+    softgpu["SOFTGPU_PROFILE_SCHEMA"],
+    "nvidia-geforce-rtx-20-turing",
+    "nvidia",
+    "Turing",
+    2,
+    "GeForce RTX 2080 Ti"
+]
+make amd_rdna2 := [
+    softgpu["SOFTGPU_PROFILE_SCHEMA"],
+    "amd-radeon-rx-6000-rdna2",
+    "amd",
+    "RDNA 2",
+    2,
+    "Radeon RX 6900 XT"
+]
+
+assert(softgpu["softgpu_profile_valid"](nvidia_rtx30, 5),
+       "the current generation and two predecessors are eligible")
+assert(not softgpu["softgpu_profile_valid"](nvidia_rtx20, 5),
+       "a target three generations behind is rejected")
+assert(softgpu["softgpu_profile_valid"](amd_rdna2, 4),
+       "generation windows are per vendor family")
+
+make memory_report := [
+    softgpu["SOFTGPU_VRAM_REPORT_SCHEMA"],
+    34359738368,
+    196608,
+    65536,
+    268435456,
+    65536,
+    0,
+    0,
+    65536,
+    "pageable_system_memory",
+    false,
+    false,
+    false,
+    false
+]
+assert(softgpu["softgpu_vram_report_valid"](memory_report),
+       "32 GiB logical memory is backed only by accounted host pages")
+make accepted := softgpu["softgpu_target_admission"](nvidia_rtx30, 5, memory_report)
+assert(accepted[1] == "accepted",
+       "valid target profile and memory report are admitted")
+
+make fake_vram := [
+    softgpu["SOFTGPU_VRAM_REPORT_SCHEMA"],
+    34359738368, 196608, 65536, 268435456, 65536,
+    34359738368, 0, 65536, "pageable_system_memory",
+    false, false, false, false
+]
+assert(not softgpu["softgpu_vram_report_valid"](fake_vram),
+       "system RAM cannot be reported as dedicated VRAM")
+
+make over_budget := [
+    softgpu["SOFTGPU_VRAM_REPORT_SCHEMA"],
+    34359738368, 196608, 536870912, 268435456, 536870912,
+    0, 0, 65536, "pageable_system_memory",
+    false, false, false, false
+]
+assert(not softgpu["softgpu_vram_report_valid"](over_budget),
+       "committed host pages cannot exceed the explicit budget")
+
+
+make committed_exceeds_reservation := [
+    softgpu["SOFTGPU_VRAM_REPORT_SCHEMA"],
+    34359738368,
+    65536,
+    131072,
+    268435456,
+    131072,
+    0,
+    0,
+    65536,
+    "pageable_system_memory",
+    false,
+    false,
+    false,
+    false
+]
+assert(not softgpu["softgpu_vram_report_valid"](committed_exceeds_reservation),
+       "committed pages cannot exceed reserved virtual pages")
+
+emit "REAPER_SOFTGPU_VRAM_POLICY:PASS"
