@@ -1228,7 +1228,8 @@ craft compiler_lower_cfg_module(typed_module) {
             make value := lower_expression(node[6][0])
             when value[0] != "OK" { yield value }
             make slot := fresh_slot()
-            make allocated := append_instruction(compiler_instruction("alloc", slot, [], "slot:" ++ node[1][1], span))
+            make value_type_name := node[6][0][1][1]
+            make allocated := append_instruction(compiler_instruction("alloc", slot, [], "slot:" ++ value_type_name, span))
             when allocated[0] != "OK" { yield allocated }
             change bindings := compiler_temp_bind(bindings, node[2], slot)
             make stored := append_instruction(compiler_instruction("store", slot, [value[1]], "unit", span))
