@@ -22,42 +22,94 @@ assert(creative["creative_game_profile_valid"](120, 1048576, 65536, 65536, 10485
 assert(not creative["creative_game_profile_valid"](0, 1, 1, 1, 1, 1, 1000000),
        "invalid game tick rate is rejected")
 
-make audio_request := [creative["CREATIVE_AUDIO_REQUEST_SCHEMA"], "mix-session-001", "render",
-                       [2001, 2002], "wav-24-48k",
-                       [["target_lufs", -14], ["true_peak_db", -1]],
-                       ["eq", "compressor", "limiter"]]
-assert(creative["creative_audio_request_valid"](audio_request),
-       "audio processing request is validated for VentuSample")
-make duplicate_assets := [creative["CREATIVE_AUDIO_REQUEST_SCHEMA"], "bad", "render",
-                          [2001, 2001], "wav-24-48k", [], ["limiter"]]
-assert(not creative["creative_audio_request_valid"](duplicate_assets),
-       "duplicate asset references are rejected")
-make unknown_audio_operation := [creative["CREATIVE_AUDIO_REQUEST_SCHEMA"], "bad", "auto-evolve",
-                                  [2001], "wav", [], []]
-assert(not creative["creative_audio_request_valid"](unknown_audio_operation),
-       "unknown audio operations are rejected")
+make audio_request := [48000, 2, 256000, "f32", 1]
+make audio_route := [0, 1, 0]
+assert(creative["creative_audio_offline_request_valid"](audio_request), "offline render request uses the VentuSample contract")
+assert(not creative["creative_audio_offline_request_valid"]([44100, 2, 256000, "f32", 1]), "unsupported rate is rejected")
+assert(creative["creative_audio_offline_route_valid"](audio_route), "offline route uses the VentuSample contract")
+assert(not creative["creative_audio_offline_route_valid"]([0, 0, 0]), "self routing is rejected")
+assert(creative["creative_audio_buffer_bytes"](256, 2, 4) == 2048, "buffer sizing delegates to VentuSample")
+
+make ventu_session := ["ventusample.session.v1", 42, 120, 4, 8, 960]
+make ventu_timebase := ["ventusample.timebase.v1", [[0, 120, 4, 4]]]
+make ventu_pack := ["ventusample.pack.v1", "creative-runtime-test", 1, 48000, 2, 16, 0]
+make ventu_analysis := ["ventusample.analysis.v1", 1, 0.8, 0.4, 3, 0]
+make ventu_processing_record := ["ventusample.system.049.v2", "ventusample", 1, [], "offline-chain"]
+assert(creative["creative_ventusample_catalog_valid"](), "canonical VentuSample catalog is connected")
+assert(creative["creative_ventusample_session_valid"](ventu_session), "VentuSample session contract is reused")
+assert(creative["creative_ventusample_timebase_valid"](ventu_timebase), "tempo/meter contract is reused")
+assert(creative["creative_ventusample_pack_manifest_valid"](ventu_pack), "pack contract is reused")
+assert(creative["creative_ventusample_chop_plan_valid"](4096, 4), "sample slicing delegates to VentuSample")
+assert(creative["creative_ventusample_analysis_valid"](ventu_analysis), "analysis metadata delegates to VentuSample")
+assert(creative["creative_ventusample_processing_record_valid"]("offline_chain", ventu_processing_record),
+       "offline DSP chain metadata uses the existing peer schema")
 
 assert(game["game_forge_validate"](), "game forge registry stays valid")
 
 make graphics_adapter := [creative["CREATIVE_ADAPTER_SCHEMA"], "vector-svg", "graphics",
                           "reaper.vector-canvas/v1", ["svg_paths", "bezier_curves"],
                           ["scene_packet"], [], "implemented"]
-make game_adapter := [creative["CREATIVE_ADAPTER_SCHEMA"], "dak-game-host", "game",
-                      "dak.game-engine-command.v1", ["game_tick", "entity_store"],
-                      ["render_commands", "audio_cues"], ["process", "memory"], "host_adapter_required"]
-make audio_adapter := [creative["CREATIVE_ADAPTER_SCHEMA"], "ventusample-dsp", "audio",
-                       "ventusample.offline-dsp/v1", ["offline_dsp", "sample_render"],
-                       ["audio_processing_request"], ["file_read", "file_write"], "delegated"]
+make game_adapter := [creative["CREATIVE_ADAPTER_SCHEMA"], "game-host", "game",
+                      "reaper.game-native-mechanisms/v1", ["physics", "gpu", "input", "network", "audio_device"],
+                      ["game_commands", "render_commands", "audio_cues"], ["process", "memory"], "host_adapter_required"]
+make audio_adapter := [creative["CREATIVE_ADAPTER_SCHEMA"], "ventusample-offline", "audio",
+                       "reaper.peer.ventusample.v2",
+                       ["offline_audio", "creative_session", "pack_manifest", "analysis", "chopping", "dsp"],
+                       ["offline_audio_request", "offline_audio_route"],
+                       ["file_read", "file_write"], "delegated"]
 make adapters := [graphics_adapter, game_adapter, audio_adapter]
 assert(creative["creative_adapter_registry_valid"](adapters), "cross-domain adapter boundaries validate")
-assert(creative["creative_ventusample_adapter_present"](adapters), "VentuSample owns audio processing")
-make game_profile := [120, 1048576, 65536, 65536, 1048576, 4, 250000000]
-make integrated_preflight := creative["creative_runtime_preflight"](
-    render_profile, render_features, game_profile, audio_request, adapters)
-assert(integrated_preflight[0] == "OK", "graphics, game, audio and adapter contracts preflight together")
-assert(creative["creative_game_audio_cue_valid"](["reaper.game-audio-cue/v1", 1, 16, 2001, 4294967295, 0, 900, 0, 130, 2, 0], 64, 4096), "game audio cue admission delegates to the game audio contract")
+assert(creative["creative_ventusample_adapter_present"](adapters), "VentuSample peer owns offline audio")
+
+make physics_world := [
+  [1, 1, 0, 0, 131072, 0, 0, 0, 0, 0, 65536, 65536, 65536, 32768, 65536, 0, 0, 16384, 0],
+  [2, 1, 98304, 0, 0, 0, 0, 0, 0, 0, 0, 0, 65536, 32768, 65536, 0, 0, 16384, 1]
+]
+make gpu_device := ["reaper.game-gpu/v1", [0, 1], "ready", "host-vulkan", 4096, 4096, 268435456, 4, ["graphics", "compute", "present"]]
+make gpu_pipeline := ["reaper.gpu-resource/v1", "pipeline", 7, 1, 65536, 1, 1, "rgba8", ["render"], "ready"]
+make gpu_frame := ["reaper.gpu-frame/v1", 0, 1, 1, 3, 1, 1920, 1080, "rgba8", 1, 4096, "fifo", 16]
+make gpu_command := ["reaper.gpu-command/v1", 1, 1, "bind_pipeline", 7, 1, 0, 0, 256, 0]
+make game_audio_device := ["reaper.game-audio-device/v1", [2, 1], "Built-in", 48000, 2, "f32", 128, 4, 20, "available", "host-wasapi"]
+make game_audio_config := ["reaper.audio-stream/v1", 2, 1, 4, 48000, 2, "f32", 128]
+make game_audio_period := ["reaper.audio-period/v1", 2, 1, 128, 1, 2048]
+make game_audio_state := ["reaper.audio-stream-state/v1", 2, 1, "running", 9]
+make game_focus := [2, 4]
+make game_key_down := ["reaper.system-input/v1", 1, 1000, "key_down", 65, 1, 0, 2, 4]
+make game_net_session := ["reaper.game-network/v1", "udp", "match.example", 27015, 1200, 1000, 1000, 64, 3, "established"]
+make game_net_tag := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+make game_net_packet := ["reaper.game-packet/v1", "session-1", "peer-1", 1, 0, 10, "input", 48, game_net_tag]
+make game_crypto_tag := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+make game_auth_request := ["reaper.game-crypto-auth/v1", "HMAC-SHA256", [4, 2], "session-1", "peer-1", 1, 128, game_crypto_tag, 2]
+make store_digest := "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+make game_transaction := ["reaper.game-durable-store/v1", "txn-1", "project-1", 4, 5, 4, 1024, store_digest, "idempotency-token-001", "directory_synced", "staging/txn-1.tmp"]
+make game_native_ok := creative["creative_game_native_preflight"](
+    physics_world,
+    [gpu_frame, [gpu_command], gpu_device, [gpu_pipeline]],
+    [game_audio_config, game_audio_period, game_audio_state, game_audio_device, 8, 2],
+    [[game_key_down], game_focus, 0, 999],
+    [game_net_session, game_net_packet],
+    game_auth_request,
+    game_transaction,
+    [[], 1, 0, 0])
+assert(game_native_ok, "physics, GPU, device audio, input, network, crypto, storage and engine contracts preflight together")
+assert(not creative["creative_game_native_preflight"](
+    physics_world,
+    [gpu_frame, [["reaper.gpu-command/v1", 1, 2, "draw", 7, 1, 0, 3, 256, 0]], gpu_device, [gpu_pipeline]],
+    [game_audio_config, game_audio_period, game_audio_state, game_audio_device, 8, 2],
+    [[game_key_down], game_focus, 0, 999],
+    [game_net_session, game_net_packet],
+    game_auth_request,
+    game_transaction,
+    [[], 1, 0, 0]), "invalid GPU generation blocks the integrated game profile")
+assert(creative["creative_game_audio_cue_valid"](["reaper.game-audio-cue/v1", 1, 16, 2001, 4294967295, 0, 900, 0, 130, 2, 0], 64, 4096),
+       "game SFX cues use the existing game-audio policy")
 assert(not creative["creative_adapter_registry_valid"]([graphics_adapter, graphics_adapter]),
        "duplicate adapters are rejected")
+
+make game_profile := [120, 1048576, 65536, 65536, 1048576, 4, 250000000]
+make integrated_preflight := creative["creative_runtime_preflight"](
+    render_profile, render_features, game_profile, audio_request, audio_route, adapters)
+assert(integrated_preflight[0] == "OK", "graphics, game, audio and adapter contracts preflight together")
 
 make incomplete_evidence := [creative["CREATIVE_EVOLUTION_SCHEMA"], 10, 4, 1000, 100, true, true, true, false]
 make ready_evidence := [creative["CREATIVE_EVOLUTION_SCHEMA"], 10, 4, 1000, 100, true, true, true, true]
