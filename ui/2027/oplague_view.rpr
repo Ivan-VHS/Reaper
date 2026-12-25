@@ -1,0 +1,42 @@
+# OPlague Control — read-only inspection and operator-plan view.
+# Run: python -m reaper ui/2027/oplague_view.rpr
+import "frameworks/ivhs_ui_2027.rpr" as ui
+
+make heading := ui["text"]("opl.heading", "OPlague heading", 24, 18, 900, 36, "OPLAGUE CONTROL", "primary", "bold")
+make subtitle := ui["text"]("opl.subtitle", "OPlague subtitle", 24, 58, 1200, 24, "Device inventory · signed packages · evidence · reviewed change plans", "secondary", "regular")
+
+make n1 := ui["menu_item"]("opl.nav.inventory", "Device inventory", 12, 18, 196, 40, "oplague.navigate.inventory", true, "")
+make n2 := ui["menu_item"]("opl.nav.drivers", "Driver store", 12, 66, 196, 40, "oplague.navigate.drivers", false, "")
+make n3 := ui["menu_item"]("opl.nav.packages", "Packages", 12, 114, 196, 40, "oplague.navigate.packages", false, "")
+make n4 := ui["menu_item"]("opl.nav.signatures", "Signatures", 12, 162, 196, 40, "oplague.navigate.signatures", false, "")
+make n5 := ui["menu_item"]("opl.nav.evidence", "Evidence", 12, 210, 196, 40, "oplague.navigate.evidence", false, "")
+make nav := ui["panel"]("opl.navigation", "OPlague navigation", 24, 100, 220, 680, "elevated", [n1[1], n2[1], n3[1], n4[1], n5[1]])
+
+make inv_title := ui["text"]("opl.inventory.title", "Inventory title", 18, 18, 520, 28, "DEVICE INVENTORY · SAMPLE", "primary", "bold")
+make dev1 := ui["text"]("opl.inventory.dev1", "Device one", 18, 66, 520, 22, "USB Audio Device · USB\\VID_1234", "primary", "semibold")
+make dev2 := ui["badge"]("opl.inventory.dev1.status", "REVIEW", 18, 94, 100, 24, "warning")
+make dev3 := ui["text"]("opl.inventory.dev2", "Device two", 18, 142, 520, 22, "Display adapter · PCI\\VEN_10DE", "primary", "semibold")
+make dev4 := ui["badge"]("opl.inventory.dev2.status", "PRESENT", 18, 170, 100, 24, "success")
+make dev5 := ui["text"]("opl.inventory.dev3", "Device three", 18, 218, 520, 22, "Network controller · PCI\\VEN_8086", "primary", "semibold")
+make dev6 := ui["badge"]("opl.inventory.dev3.status", "PRESENT", 18, 246, 100, 24, "success")
+make inventory := ui["panel"]("opl.inventory", "Read-only device inventory", 264, 100, 600, 680, "surface", [inv_title[1], dev1[1], dev2[1], dev3[1], dev4[1], dev5[1], dev6[1]])
+
+make driver_title := ui["text"]("opl.driver.title", "Driver detail title", 18, 18, 520, 28, "SELECTED DRIVER PACKAGE", "primary", "bold")
+make driver1 := ui["text"]("opl.driver.provider", "Provider detail", 18, 66, 620, 22, "Provider · Microsoft / sample metadata", "primary", "regular")
+make driver2 := ui["text"]("opl.driver.version", "Version detail", 18, 102, 620, 22, "Version · 10.0.x · illustrative value", "secondary", "mono")
+make driver3 := ui["badge"]("opl.driver.signature", "SIGNATURE METADATA ONLY", 18, 146, 220, 24, "info")
+make driver := ui["panel"]("opl.driver", "Driver package metadata", 884, 100, 692, 260, "surface", [driver_title[1], driver1[1], driver2[1], driver3[1]])
+
+make plan_title := ui["text"]("opl.plan.title", "Change plan title", 18, 18, 520, 28, "CHANGE PLAN · REVIEW FIRST", "primary", "bold")
+make plan1 := ui["text"]("opl.plan.backup", "Plan backup", 18, 66, 620, 22, "01 · Export existing package", "primary", "regular")
+make plan2 := ui["text"]("opl.plan.signer", "Plan signer", 18, 102, 620, 22, "02 · Verify Authenticode signer", "primary", "regular")
+make plan3 := ui["text"]("opl.plan.match", "Plan hardware match", 18, 138, 620, 22, "03 · Match one exact hardware ID", "primary", "regular")
+make plan4 := ui["text"]("opl.plan.apply", "Plan apply", 18, 174, 620, 22, "04 · Apply only after explicit host confirmation", "warning", "regular")
+make plan5 := ui["button"]("opl.plan.preview", "Preview plan only", 18, 220, 200, 40, "oplague.change_plan.preview", "secondary")
+make plan := ui["panel"]("opl.plan", "Operator-reviewed plan", 884, 390, 692, 390, "elevated", [plan_title[1], plan1[1], plan2[1], plan3[1], plan4[1], plan5[1]])
+
+make packet := ui["shell"]("oplague", "OPlague Control", "icon.oplague", "theme:oplague.audit.2027", [heading[1], subtitle[1], nav[1], inventory[1], driver[1], plan[1]])
+assert(packet[0] == "OK", "OPlague scene packet must validate")
+assert(packet[1][3] == "not_rendered", "OPlague must not claim native rendering")
+assert(packet[1][2][5][2] * 9 == packet[1][2][5][3] * 16, "OPlague scene must be 16:9")
+emit "OPLAGUE_UI_2027_RPR_PACKET_READY"
