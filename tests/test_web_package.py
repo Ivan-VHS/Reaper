@@ -56,6 +56,20 @@ class WebPackageTests(unittest.TestCase):
                 hashlib.sha256(plan_bytes).hexdigest(),
             )
             self.assertFalse(manifest["render_plan"]["native_aot"])
+            native_source_path = output_dir / "reaper_web_document.v1.c"
+            self.assertTrue(native_source_path.is_file())
+            native_source = native_source_path.read_text(encoding="utf-8")
+            native_metadata = manifest["native_application"]
+            self.assertEqual(native_metadata["c_source"], native_source_path.name)
+            self.assertEqual(
+                native_metadata["c_source_sha256"],
+                hashlib.sha256(native_source.encode("utf-8")).hexdigest(),
+            )
+            self.assertFalse(native_metadata["native_aot"])
+            self.assertIn("reaper_web_app_plan_build", native_source)
+            self.assertIn("reaper_web_app_signal_count(void) { return 1u; }", native_source)
+            self.assertIn("reaper_web_app_binding_count(void) { return 1u; }", native_source)
+            self.assertIn("reaper_web_app_route_count(void) { return 2u; }", native_source)
             self.assertIn("host", manifest)
             self.assertIn("bootstrap", manifest)
             self.assertIn("styles", manifest)
@@ -85,6 +99,7 @@ class WebPackageTests(unittest.TestCase):
             self.assertIn("reaper:action", bootstrap)
             self.assertIn("crypto.subtle.digest", bootstrap)
             self.assertIn("application origin", bootstrap)
+            self.assertIn("Reaper JSON plan and native application document do not match", bootstrap)
             self.assertNotIn("innerHTML", bootstrap)
             self.assertNotIn("eval(", bootstrap)
 
