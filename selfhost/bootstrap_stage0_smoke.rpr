@@ -1,0 +1,22 @@
+# Stage-zero baseline: functions, loops, lists, imports and observable output.
+import "bootstrap_stage0_smoke_helper.rpr" as helper
+
+craft triangular_sum(limit) {
+    vary total := 0
+    vary current := 1
+    loop while current <= limit {
+        change total := total + current
+        change current := current + 1
+    }
+    yield total
+}
+
+make values := [1, 2, 3, 4]
+vary sum := 0
+each value in values {
+    change sum := sum + value
+}
+
+make result := helper["add_offset"](triangular_sum(sum), 1)
+assert(result == 56, "function/list/import/loop smoke result mismatch")
+emit "BOOTSTRAP_STAGE0_SMOKE_OK"
