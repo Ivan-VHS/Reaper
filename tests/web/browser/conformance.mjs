@@ -70,7 +70,10 @@ async function runBrowser(name, browserType, baseUrl) {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await page.addInitScript(() => {
       window.reaperEvents = [];
+      window.reaperHandlerResults = [];
       window.addEventListener("reaper:action", event => window.reaperEvents.push(event.detail));
+      window.addEventListener("reaper:handler-result", event =>
+        window.reaperHandlerResults.push(event.detail));
     });
     await page.goto(baseUrl, { waitUntil: "load" });
     await page.waitForFunction(() => Boolean(window.ReaperApp && window.ReaperApp.root),
@@ -95,6 +98,14 @@ async function runBrowser(name, browserType, baseUrl) {
       name + ": event handlers dispatch to Reaper symbols");
     assert.equal(dispatched[0].kind, "click");
     assert.equal(dispatched[1].payload.value, "reaper compiler");
+
+    const handlerResults = await page.evaluate(() => window.reaperHandlerResults);
+    assert.deepEqual(handlerResults.map(item => item.handler), ["run_action", "search_changed"],
+      name + ": Reaper craft handlers execute in the WASM runtime");
+    assert.ok(handlerResults.every(item => /^-?\\d+$/.test(item.result)),
+      name + ": WASM handler results cross the generated host ABI as integer values");
+    assert.ok(handlerResults.every(item => item.result !== "-9223372036854775808"),
+      name + ": event names resolve to executable Reaper functions, not the missing-handler sentinel");
 
     assert.equal(await page.locator("#search").count(), 0, name + ": node ids stay data-bound");
     assert.equal(await page.locator("[data-rpr-node=search]").inputValue(), "initial",
