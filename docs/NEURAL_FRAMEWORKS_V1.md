@@ -111,6 +111,9 @@ Then freeze the VAE encoder, prepare latent maps and train the DDPM denoiser:
 # Unconditional latent DDPM
 reaper-vision train-diffusion --data ./dataset --vae-checkpoint ./checkpoints/reaper-vae.json --epochs 40 --batch-size 4 --timesteps 100 --checkpoint ./checkpoints/reaper-latent-ddpm.json
 
+# Caption-conditioned DDPM: each image requires a same-stem UTF-8 .txt file
+reaper-vision train-diffusion --data ./captioned-dataset --vae-checkpoint ./checkpoints/reaper-vae.json --captions --epochs 40 --batch-size 4 --timesteps 100 --max-vocab 4096 --max-text-tokens 64 --checkpoint ./checkpoints/reaper-caption-ddpm.json
+
 # Caption-conditioned DDPM: each image needs a same-stem UTF-8 .txt file
 reaper-vision train-diffusion --data ./captioned-dataset --vae-checkpoint ./checkpoints/reaper-vae.json --captions --epochs 40 --batch-size 4 --timesteps 100 --max-vocab 4096 --max-text-tokens 64 --checkpoint ./checkpoints/reaper-caption-ddpm.json
 ~~~
@@ -120,6 +123,9 @@ Generate images from the trained checkpoints:
 ~~~sh
 # Unconditional sampling
 reaper-vision sample --vae-checkpoint ./checkpoints/reaper-vae.json --diffusion-checkpoint ./checkpoints/reaper-latent-ddpm.json --count 4 --seed 2026 --output ./generated
+
+# Caption-conditioned sampling from the local vocabulary learned during training
+reaper-vision sample --vae-checkpoint ./checkpoints/reaper-vae.json --diffusion-checkpoint ./checkpoints/reaper-caption-ddpm.json --prompt "a red fox standing in fresh snow" --count 4 --seed 2026 --output ./generated-captioned
 
 # Caption-conditioned sampling from the locally learned vocabulary
 reaper-vision sample --vae-checkpoint ./checkpoints/reaper-vae.json --diffusion-checkpoint ./checkpoints/reaper-caption-ddpm.json --prompt "a red fox standing in fresh snow" --count 4 --seed 2026 --output ./generated-captioned
