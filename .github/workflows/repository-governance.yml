@@ -3,11 +3,6 @@ name: Repository Governance
 on:
   pull_request:
     branches: [main]
-    paths:
-      - ".github/CODEOWNERS"
-      - ".github/rulesets/**"
-      - "README.md"
-      - "LICENSE"
   push:
     branches: [main]
     paths:
