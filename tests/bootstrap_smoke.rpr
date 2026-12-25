@@ -1,0 +1,13 @@
+# Stage 0 semantic baseline: function, loop, list, import and observable output.
+import "fixtures/bootstrap_smoke_helpers.rpr" as helpers
+
+craft sum_values(items) {
+    vary total := 0
+    each item in items {
+        change total := total + item
+    }
+    yield total
+}
+
+make numbers := [1, 2, 3]
+emit helpers["double"](sum_values(numbers))
