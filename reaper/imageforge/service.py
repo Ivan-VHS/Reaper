@@ -1,10 +1,13 @@
 """Bounded loopback-only asynchronous HTTP API for local ImageForge clients."""
 from __future__ import annotations
 
+import hashlib
 import json
 import queue
+import re
 import threading
 import uuid
+from dataclasses import asdict
 from collections import OrderedDict
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -12,6 +15,10 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from .engine import ImageForge, ImageForgeError, ImageRequest
+
+
+class ImageForgeConflict(ImageForgeError):
+    """An idempotency key was reused for a different generation request."""
 
 
 def _utc_now() -> str:
@@ -37,6 +44,8 @@ class ImageForgeService:
         self.engine = engine
         self.max_history = max_history
         self.jobs: OrderedDict[str, dict[str, Any]] = OrderedDict()
+        self._idempotency: dict[str, tuple[str, str]] = {}
+        self._job_idempotency: dict[str, str] = {}
         self.lock = threading.Lock()
         self.pending: queue.Queue[tuple[str, ImageRequest] | None] = queue.Queue(
             maxsize=max_pending_jobs
@@ -65,6 +74,9 @@ class ImageForgeService:
                     "Generation history is full; wait for active jobs or restart the service"
                 )
             del self.jobs[removable]
+            idempotency_key = self._job_idempotency.pop(removable, None)
+            if idempotency_key is not None:
+                self._idempotency.pop(idempotency_key, None)
 
     def _work(self) -> None:
         while True:
@@ -101,8 +113,25 @@ class ImageForgeService:
             finally:
                 self.pending.task_done()
 
-    def submit(self, payload: dict[str, Any]) -> dict[str, Any]:
+    def submit(
+        self,
+        payload: dict[str, Any],
+        idempotency_key: str | None = None,
+    ) -> dict[str, Any]:
         request = ImageRequest.from_payload(payload)
+        fingerprint = hashlib.sha256(
+            json.dumps(asdict(request), sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
+        if idempotency_key is not None:
+            if (
+                not isinstance(idempotency_key, str)
+                or not 1 <= len(idempotency_key) <= 128
+                or not re.fullmatch(r"[A-Za-z0-9._:-]+", idempotency_key)
+            ):
+                raise ImageForgeError(
+                    "Idempotency-Key must be 1–128 characters from A-Z, a-z, 0-9, '.', '_', ':', '-'"
+                )
+
         job_id = uuid.uuid4().hex
         record = {
             "id": job_id,
@@ -113,6 +142,20 @@ class ImageForgeService:
         with self.lock:
             if self._closed:
                 raise ImageForgeError("ImageForge service is shutting down")
+            if idempotency_key is not None:
+                existing = self._idempotency.get(idempotency_key)
+                if existing is not None:
+                    existing_job_id, existing_fingerprint = existing
+                    if existing_fingerprint != fingerprint:
+                        raise ImageForgeConflict(
+                            "Idempotency-Key has already been used with a different request body"
+                        )
+                    existing_record = self.jobs.get(existing_job_id)
+                    if existing_record is not None:
+                        return dict(existing_record)
+                    self._idempotency.pop(idempotency_key, None)
+                    self._job_idempotency.pop(existing_job_id, None)
+
             if self.pending.full():
                 raise queue.Full("ImageForge generation queue is full")
             self._prune_history_locked()
@@ -122,6 +165,9 @@ class ImageForgeService:
             except queue.Full as exc:
                 del self.jobs[job_id]
                 raise queue.Full("ImageForge generation queue is full") from exc
+            if idempotency_key is not None:
+                self._idempotency[idempotency_key] = (job_id, fingerprint)
+                self._job_idempotency[job_id] = idempotency_key
 
         return dict(record)
 
@@ -226,7 +272,10 @@ def serve(
                 if len(raw_body) != length:
                     raise ImageForgeError("Request body ended before Content-Length bytes were received")
                 payload = json.loads(raw_body.decode("utf-8"))
-                self._send(202, service.submit(payload))
+                idempotency_key = self.headers.get("Idempotency-Key")
+                self._send(202, service.submit(payload, idempotency_key))
+            except ImageForgeConflict as exc:
+                self._send(409, {"error": str(exc)})
             except queue.Full:
                 self._send(429, {"error": "generation queue is full; retry after a job completes"})
             except (ValueError, UnicodeDecodeError, json.JSONDecodeError, ImageForgeError) as exc:
