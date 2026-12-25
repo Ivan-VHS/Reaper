@@ -7,6 +7,9 @@ on:
     paths:
       - "dom/web/**"
       - "stdlib/ecosystem_ui_tokens.rpr"
+      - "applications/duck/mora/**"
+      - "applications/kaskad/**"
+      - "tests/test_ecosystem_ui_applications.py"
       - "tools/ui_tokens_export.rpr"
       - "tools/render_ui_tokens.py"
       - "tests/test_ui_token_renderer.py"
@@ -97,7 +100,7 @@ jobs:
         run: ctest --test-dir build/cmake-web -R "native-web-frontend-event-queue|native-web-render-plan" --output-on-failure
 
       - name: Run Reaper source and generated package tests
-        run: python3 -m unittest tests.test_web_frontend tests.test_web_package tests.test_ui_token_renderer -v
+        run: python3 -m unittest tests.test_web_frontend tests.test_web_package tests.test_ui_token_renderer tests.test_ecosystem_ui_applications -v
 
       - name: Run strict native render-plan tests
         shell: bash
