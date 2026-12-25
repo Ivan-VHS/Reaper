@@ -1,7 +1,7 @@
 # Reaper Studio 2027 — graphite workbench
 
 **Executable visual contract:** `frameworks/studio_2027_visual_system.rpr`  
-**Manifest entry point:** `applications/studio_experience/visual_2027.rpr`  
+**Manifest entry point:** `applications/studio_experience/visual_2027.rpr` (returns a structured Reaper value to the host)  
 **Desktop adapter:** `reaper/studio_2027_ui.py`  
 **Verification:** `tests/test_studio_2027_ui.py`
 
@@ -13,7 +13,7 @@ The primary workspace is a three-zone developer layout: project navigation, the 
 
 ## Reaper owns the design contract
 
-The `.rpr` module owns the theme tokens, panel catalogue, keyboard contract, responsive breakpoints and window bounds. The Python adapter translates this contract to Tk's existing palette interface; it does not create a second product state or language implementation.
+The `.rpr` module owns the theme tokens, panel catalogue, keyboard contract, responsive breakpoints and window bounds. The manifest entry returns the structured Reaper map through `Interpreter.run`; it does not serialize a display-formatted `emit` string. The Python adapter translates this contract to Tk's existing palette interface; it does not create a second product state or language implementation.
 
 The shell targets 16:9 with a supported frame range of 640×360 through 2560×1440. At narrow widths the inspector becomes a drawer; at medium widths it is collapsible; at wide widths it remains visible.
 
