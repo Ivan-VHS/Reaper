@@ -69,66 +69,75 @@ export craft hanami_character_group(prompt, center_x, seed, expression, view) {
     when contains(prompt, "deep skin") { change skin := "#82523f" }
     when contains(prompt, "kimono") { change outfit := "#8c3f58" }
     when contains(prompt, "armor") { change outfit := "#667d91" }
-    when contains(prompt, "cyber") { change outfit := "#182a46" change accent := "#39d8ed" }
+    when contains(prompt, "cyber") {
+        change outfit := "#182a46"
+        change accent := "#39d8ed"
+    }
     when contains(prompt, "school") { change outfit := "#304c73" }
-    when contains(prompt, "mage") { change outfit := "#554173" change accent := "#d6a8ee" }
+    when contains(prompt, "mage") {
+        change outfit := "#554173"
+        change accent := "#d6a8ee"
+    }
 
-    vary group := "<g transform=""translate(" ++ text(center_x) ++ " 0)"">"
-    change group := group ++ "<path d=""M90 300 Q70 420 95 505 L305 505 Q330 405 310 300 Q280 100 200 95 Q110 105 90 300Z"" fill=""" ++ hair ++ """/>"
-    change group := group ++ "<path d=""M65 600 L85 390 Q110 325 160 315 L240 315 Q290 325 315 390 L335 600Z"" fill=""" ++ outfit ++ """/>"
-    change group := group ++ "<path d=""M150 330 L200 390 L250 330 L275 600 L125 600Z"" fill=""#f1eee9"" opacity="".94""/>"
-    change group := group ++ "<path d=""M178 270 L222 270 L230 345 L170 345Z"" fill=""" ++ skin ++ """/>"
-    change group := group ++ "<path d=""M135 310 L200 385 L265 310"" fill=""none"" stroke=""" ++ accent ++ """ stroke-width=""7""/>"
-    change group := group ++ "<ellipse cx=""200"" cy=""190"" rx=""105"" ry=""125"" fill=""" ++ skin ++ """/>"
+    vary group := "<g transform=\"translate(" ++ text(center_x) ++ " 0)\">"
+    change group := group ++ "<path d=\"M90 300 Q70 420 95 505 L305 505 Q330 405 310 300 Q280 100 200 95 Q110 105 90 300Z\" fill=\"" ++ hair ++ \""/>"
+    change group := group ++ "<path d=\"M65 600 L85 390 Q110 325 160 315 L240 315 Q290 325 315 390 L335 600Z\" fill=\"" ++ outfit ++ \""/>"
+    change group := group ++ "<path d=\"M150 330 L200 390 L250 330 L275 600 L125 600Z\" fill=\"#f1eee9\" opacity=\".94\"/>"
+    change group := group ++ "<path d=\"M178 270 L222 270 L230 345 L170 345Z\" fill=\"" ++ skin ++ \""/>"
+    change group := group ++ "<path d=\"M135 310 L200 385 L265 310\" fill=\"none\" stroke=\"" ++ accent ++ \"" stroke-width=\"7\"/>"
+    change group := group ++ "<ellipse cx=\"200\" cy=\"190\" rx=\"105\" ry=\"125\" fill=\"" ++ skin ++ \""/>"
 
     when view == "profile" {
-        change group := group ++ "<path d=""M245 155 Q280 180 272 215 Q260 240 278 252 Q260 275 235 273"" fill=""none"" stroke=""#9d6554"" stroke-width=""5"" stroke-linecap=""round""/>"
-        change group := group ++ "<ellipse cx=""236"" cy=""207"" rx=""15"" ry=""21"" fill=""#ffffff""/>"
-        change group := group ++ "<ellipse cx=""241"" cy=""207"" rx=""8"" ry=""15"" fill=""" ++ eyes ++ """/>"
-        change group := group ++ "<circle cx=""244"" cy=""207"" r=""5"" fill=""#20202b""/>"
+        change group := group ++ "<path d=\"M245 155 Q280 180 272 215 Q260 240 278 252 Q260 275 235 273\" fill=\"none\" stroke=\"#9d6554\" stroke-width=\"5\" stroke-linecap=\"round\"/>"
+        change group := group ++ "<ellipse cx=\"236\" cy=\"207\" rx=\"15\" ry=\"21\" fill=\"#ffffff\"/>"
+        change group := group ++ "<ellipse cx=\"241\" cy=\"207\" rx=\"8\" ry=\"15\" fill=\"" ++ eyes ++ \""/>"
+        change group := group ++ "<circle cx=\"244\" cy=\"207\" r=\"5\" fill=\"#20202b\"/>"
     } otherwise {
         make left_eye := 158
         make right_eye := 242
-        when view == "three_quarter" { change left_eye := 170 change right_eye := 250 }
-        change group := group ++ "<path d=""M125 205 Q" ++ text(left_eye) ++ " 180 185 205"" fill=""none"" stroke=""" ++ hair ++ """ stroke-width=""8"" stroke-linecap=""round""/>"
-        change group := group ++ "<path d=""M215 205 Q" ++ text(right_eye) ++ " 180 275 205"" fill=""none"" stroke=""" ++ hair ++ """ stroke-width=""8"" stroke-linecap=""round""/>"
-        change group := group ++ "<ellipse cx=""" ++ text(left_eye) ++ """ cy=""222"" rx=""25"" ry=""30"" fill=""#fffaf5""/>"
-        change group := group ++ "<ellipse cx=""" ++ text(right_eye) ++ """ cy=""222"" rx=""25"" ry=""30"" fill=""#fffaf5""/>"
-        change group := group ++ "<ellipse cx=""" ++ text(left_eye) ++ """ cy=""225"" rx=""15"" ry=""23"" fill=""" ++ eyes ++ """/>"
-        change group := group ++ "<ellipse cx=""" ++ text(right_eye) ++ """ cy=""225"" rx=""15"" ry=""23"" fill=""" ++ eyes ++ """/>"
-        change group := group ++ "<ellipse cx=""" ++ text(left_eye) ++ """ cy=""228"" rx=""7"" ry=""15"" fill=""#20202b""/>"
-        change group := group ++ "<ellipse cx=""" ++ text(right_eye) ++ """ cy=""228"" rx=""7"" ry=""15"" fill=""#20202b""/>"
-        change group := group ++ "<circle cx=""" ++ text(left_eye - 5) ++ """ cy=""216"" r=""5"" fill=""#ffffff""/>"
-        change group := group ++ "<circle cx=""" ++ text(right_eye - 5) ++ """ cy=""216"" r=""5"" fill=""#ffffff""/>"
+        when view == "three_quarter" {
+            change left_eye := 170
+            change right_eye := 250
+        }
+        change group := group ++ "<path d=\"M125 205 Q" ++ text(left_eye) ++ " 180 185 205\" fill=\"none\" stroke=\"" ++ hair ++ \"" stroke-width=\"8\" stroke-linecap=\"round\"/>"
+        change group := group ++ "<path d=\"M215 205 Q" ++ text(right_eye) ++ " 180 275 205\" fill=\"none\" stroke=\"" ++ hair ++ \"" stroke-width=\"8\" stroke-linecap=\"round\"/>"
+        change group := group ++ "<ellipse cx=\"" ++ text(left_eye) ++ \"" cy=\"222\" rx=\"25\" ry=\"30\" fill=\"#fffaf5\"/>"
+        change group := group ++ "<ellipse cx=\"" ++ text(right_eye) ++ \"" cy=\"222\" rx=\"25\" ry=\"30\" fill=\"#fffaf5\"/>"
+        change group := group ++ "<ellipse cx=\"" ++ text(left_eye) ++ \"" cy=\"225\" rx=\"15\" ry=\"23\" fill=\"" ++ eyes ++ \""/>"
+        change group := group ++ "<ellipse cx=\"" ++ text(right_eye) ++ \"" cy=\"225\" rx=\"15\" ry=\"23\" fill=\"" ++ eyes ++ \""/>"
+        change group := group ++ "<ellipse cx=\"" ++ text(left_eye) ++ \"" cy=\"228\" rx=\"7\" ry=\"15\" fill=\"#20202b\"/>"
+        change group := group ++ "<ellipse cx=\"" ++ text(right_eye) ++ \"" cy=\"228\" rx=\"7\" ry=\"15\" fill=\"#20202b\"/>"
+        change group := group ++ "<circle cx=\"" ++ text(left_eye - 5) ++ \"" cy=\"216\" r=\"5\" fill=\"#ffffff\"/>"
+        change group := group ++ "<circle cx=\"" ++ text(right_eye - 5) ++ \"" cy=\"216\" r=\"5\" fill=\"#ffffff\"/>"
     }
 
-    change group := group ++ "<path d=""M200 238 q-8 10 0 15"" fill=""none"" stroke=""#b77e6b"" stroke-width=""4"" stroke-linecap=""round""/>"
+    change group := group ++ "<path d=\"M200 238 q-8 10 0 15\" fill=\"none\" stroke=\"#b77e6b\" stroke-width=\"4\" stroke-linecap=\"round\"/>"
     when expression == "happy" {
-        change group := group ++ "<path d=""M170 270 Q200 300 230 270"" fill=""none"" stroke=""#9e4e5a"" stroke-width=""5"" stroke-linecap=""round""/>"
+        change group := group ++ "<path d=\"M170 270 Q200 300 230 270\" fill=\"none\" stroke=\"#9e4e5a\" stroke-width=\"5\" stroke-linecap=\"round\"/>"
     }
     when expression == "sad" {
-        change group := group ++ "<path d=""M170 286 Q200 260 230 286"" fill=""none"" stroke=""#9e4e5a"" stroke-width=""5"" stroke-linecap=""round""/>"
+        change group := group ++ "<path d=\"M170 286 Q200 260 230 286\" fill=\"none\" stroke=\"#9e4e5a\" stroke-width=\"5\" stroke-linecap=\"round\"/>"
     }
     when expression == "surprised" {
-        change group := group ++ "<ellipse cx=""200"" cy=""280"" rx=""12"" ry=""18"" fill=""#9e4e5a""/>"
+        change group := group ++ "<ellipse cx=\"200\" cy=\"280\" rx=\"12\" ry=\"18\" fill=\"#9e4e5a\"/>"
     }
     when expression == "serious" or expression == "determined" {
-        change group := group ++ "<path d=""M174 278 H226"" fill=""none"" stroke=""#9e4e5a"" stroke-width=""5"" stroke-linecap=""round""/>"
+        change group := group ++ "<path d=\"M174 278 H226\" fill=\"none\" stroke=\"#9e4e5a\" stroke-width=\"5\" stroke-linecap=\"round\"/>"
     }
     when expression == "neutral" {
-        change group := group ++ "<path d=""M178 280 Q200 286 222 280"" fill=""none"" stroke=""#9e4e5a"" stroke-width=""4"" stroke-linecap=""round""/>"
+        change group := group ++ "<path d=\"M178 280 Q200 286 222 280\" fill=\"none\" stroke=\"#9e4e5a\" stroke-width=\"4\" stroke-linecap=\"round\"/>"
     }
 
-    change group := group ++ "<path d=""M95 180 Q65 75 160 68 Q230 35 300 120 Q320 175 295 215 Q278 160 250 142 Q210 185 165 150 Q140 180 95 220Z"" fill=""" ++ hair ++ """/>"
-    change group := group ++ "<path d=""M105 145 Q145 115 160 185 Q180 120 200 180 Q225 118 240 184 Q265 128 292 160"" fill=""none"" stroke=""" ++ hair ++ """ stroke-width=""25"" stroke-linecap=""round""/>"
-    change group := group ++ "<path d=""M90 205 Q80 285 115 330"" fill=""none"" stroke=""" ++ hair ++ """ stroke-width=""28"" stroke-linecap=""round""/>"
-    change group := group ++ "<path d=""M310 205 Q320 285 285 330"" fill=""none"" stroke=""" ++ hair ++ """ stroke-width=""28"" stroke-linecap=""round""/>"
+    change group := group ++ "<path d=\"M95 180 Q65 75 160 68 Q230 35 300 120 Q320 175 295 215 Q278 160 250 142 Q210 185 165 150 Q140 180 95 220Z\" fill=\"" ++ hair ++ \""/>"
+    change group := group ++ "<path d=\"M105 145 Q145 115 160 185 Q180 120 200 180 Q225 118 240 184 Q265 128 292 160\" fill=\"none\" stroke=\"" ++ hair ++ \"" stroke-width=\"25\" stroke-linecap=\"round\"/>"
+    change group := group ++ "<path d=\"M90 205 Q80 285 115 330\" fill=\"none\" stroke=\"" ++ hair ++ \"" stroke-width=\"28\" stroke-linecap=\"round\"/>"
+    change group := group ++ "<path d=\"M310 205 Q320 285 285 330\" fill=\"none\" stroke=\"" ++ hair ++ \"" stroke-width=\"28\" stroke-linecap=\"round\"/>"
 
     when contains(prompt, "ribbon") or contains(prompt, "bow") {
-        change group := group ++ "<path d=""M285 115 Q330 70 338 125 Q325 160 285 145 Q260 115 285 115Z"" fill=""" ++ accent ++ """/><path d=""M285 135 L270 185 L300 165Z"" fill=""" ++ accent ++ """/>"
+        change group := group ++ "<path d=\"M285 115 Q330 70 338 125 Q325 160 285 145 Q260 115 285 115Z\" fill=\"" ++ accent ++ \""/><path d=\"M285 135 L270 185 L300 165Z\" fill=\"" ++ accent ++ \""/>"
     }
     when contains(prompt, "horn") {
-        change group := group ++ "<path d=""M130 95 Q85 30 112 18 Q155 40 155 94Z"" fill=""" ++ accent ++ """/><path d=""M265 95 Q315 30 288 18 Q245 40 245 94Z"" fill=""" ++ accent ++ """/>"
+        change group := group ++ "<path d=\"M130 95 Q85 30 112 18 Q155 40 155 94Z\" fill=\"" ++ accent ++ \""/><path d=\"M265 95 Q315 30 288 18 Q245 40 245 94Z\" fill=\"" ++ accent ++ \""/>"
     }
 
     vary state := seed + 31
@@ -138,10 +147,10 @@ export craft hanami_character_group(prompt, center_x, seed, expression, view) {
         make strand_x := 120 + state % 160
         change state := (state * 48271 + 1) % 2147483647
         make strand_y := 120 + state % 45
-        change group := group ++ "<path d=""M" ++ text(strand_x) ++ " " ++ text(strand_y) ++ " q-18 45 -8 83"" fill=""none"" stroke=""" ++ accent ++ """ stroke-opacity="".32"" stroke-width=""3""/>"
+        change group := group ++ "<path d=\"M" ++ text(strand_x) ++ " " ++ text(strand_y) ++ " q-18 45 -8 83\" fill=\"none\" stroke=\"" ++ accent ++ \"" stroke-opacity=\".32\" stroke-width=\"3\"/>"
         change strand_index := strand_index + 1
     }
-    change group := group ++ "<path d=""M80 390 Q200 445 320 390"" fill=""none"" stroke=""" ++ accent ++ """ stroke-width=""5"" opacity="".8""/>"
+    change group := group ++ "<path d=\"M80 390 Q200 445 320 390\" fill=\"none\" stroke=\"" ++ accent ++ \"" stroke-width=\"5\" opacity=\".8\"/>"
     change group := group ++ "</g>"
     yield ["OK", group]
 }
@@ -149,9 +158,9 @@ export craft hanami_character_group(prompt, center_x, seed, expression, view) {
 export craft hanami_character_svg(prompt, width, height, seed, expression) {
     make checked := hanami_validate(prompt, width, height, seed, expression)
     when checked[0] != "OK" { yield checked }
-    make character := hanami_character_group(prompt, width // 2 - 200, seed, expression, "front")
+    make character := hanami_character_group(prompt, 0, seed, expression, "front")
     when character[0] != "OK" { yield character }
-    make svg := "<svg xmlns=""http://www.w3.org/2000/svg"" width=""" ++ text(width) ++ """ height=""" ++ text(height) ++ """ viewBox=""0 0 400 600""><title>Reaper Hanami XL Character</title><defs><linearGradient id=""hanami-bg"" x1=""0"" y1=""0"" x2=""1"" y2=""1""><stop offset=""0"" stop-color=""#101b32""/><stop offset=""1"" stop-color=""#4b315e""/></linearGradient></defs><rect width=""400"" height=""600"" fill=""url(#hanami-bg)""/><circle cx=""200"" cy=""245"" r=""180"" fill=""#ffffff"" opacity="".045""/>"
+    make svg := "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" ++ text(width) ++ \"" height=\"" ++ text(height) ++ \"" viewBox=\"0 0 400 600\"><title>Reaper Hanami XL Character</title><defs><linearGradient id=\"hanami-bg\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#101b32\"/><stop offset=\"1\" stop-color=\"#4b315e\"/></linearGradient></defs><rect width=\"400\" height=\"600\" fill=\"url(#hanami-bg)\"/><circle cx=\"200\" cy=\"245\" r=\"180\" fill=\"#ffffff\" opacity=\".045\"/>"
     change svg := svg ++ character[1] ++ "</svg>"
     yield ["OK", [
         "reaper.hanami.character.v1",
@@ -181,9 +190,9 @@ export craft hanami_model_sheet_svg(prompt, width, height, seed) {
     when front[0] != "OK" or three_quarter[0] != "OK" or profile[0] != "OK" {
         yield ["ERR", "HAN-0012", "could not build the character turnaround"]
     }
-    make svg := "<svg xmlns=""http://www.w3.org/2000/svg"" width=""" ++ text(width) ++ """ height=""" ++ text(height) ++ """ viewBox=""0 0 1200 600""><title>Reaper Hanami XL Character Model Sheet</title><rect width=""1200"" height=""600"" fill=""#111827""/>"
-    change svg := svg ++ "<path d=""M400 0 V600 M800 0 V600"" stroke=""#ffffff"" stroke-opacity="".18"" stroke-width=""2""/>"
-    change svg := svg ++ "<g fill=""#f5f5f5"" font-family=""sans-serif"" font-size=""20"" opacity="".8""><text x=""20"" y=""32"">FRONT</text><text x=""420"" y=""32"">THREE QUARTER</text><text x=""820"" y=""32"">PROFILE</text></g>"
+    make svg := "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" ++ text(width) ++ \"" height=\"" ++ text(height) ++ \"" viewBox=\"0 0 1200 600\"><title>Reaper Hanami XL Character Model Sheet</title><rect width=\"1200\" height=\"600\" fill=\"#111827\"/>"
+    change svg := svg ++ "<path d=\"M400 0 V600 M800 0 V600\" stroke=\"#ffffff\" stroke-opacity=\".18\" stroke-width=\"2\"/>"
+    change svg := svg ++ "<g fill=\"#f5f5f5\" font-family=\"sans-serif\" font-size=\"20\" opacity=\".8\"><text x=\"20\" y=\"32\">FRONT</text><text x=\"420\" y=\"32\">THREE QUARTER</text><text x=\"820\" y=\"32\">PROFILE</text></g>"
     change svg := svg ++ front[1] ++ three_quarter[1] ++ profile[1] ++ "</svg>"
     yield ["OK", [
         "reaper.hanami.model-sheet.v1",
