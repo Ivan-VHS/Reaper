@@ -104,7 +104,7 @@ class GithubFleetManifestTests(unittest.TestCase):
         self.assertIn("does not claim to execute", policy)
         surfaces = {item["name"]: item for item in load_manifest()["language_surfaces"]}
         self.assertIn("arbitrary host-code execution", " ".join(surfaces["OPL v1"]["limits"]).lower())
-        self.assertIn("not the active game runtime", " ".join(surfaces["C#"]["limits"]).lower())
+        self.assertIn("not implemented in c#", " ".join(surfaces["C#"]["limits"]).lower())
 
 
 if __name__ == "__main__":
