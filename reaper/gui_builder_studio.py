@@ -156,7 +156,7 @@ class RguiDesignerWindow(tk.Toplevel):
         canvas_frame.pack(fill="both", expand=True)
         self.canvas = tk.Canvas(
             canvas_frame, background=self.project["theme"]["canvas"],
-            highlightthickness=1, highlightbackground="#344453",
+            highlightthickness=1, highlightbackground=self.project["theme"]["border"],
             width=820, height=650, scrollregion=(0, 0, 1100, 800),
         )
         horizontal = ttk.Scrollbar(canvas_frame, orient="horizontal", command=self.canvas.xview)
