@@ -1,0 +1,52 @@
+{
+  "schema": "reaper.openai-mcp-package.v1",
+  "package_id": "reaper-openai-tool-suite",
+  "name": "Reaper OpenAI Tool Suite",
+  "version": "0.1.0",
+  "owner": "Reaper",
+  "language": "reaper",
+  "entrypoint": "server.rpr",
+  "protocol": "MCP",
+  "protocol_version": "2025-11-25",
+  "transports": {
+    "implemented": [
+      "stdio"
+    ],
+    "specified": [
+      "streamable-http"
+    ],
+    "not_implemented": [
+      "secure-mcp-tunnel-agent"
+    ]
+  },
+  "tool_catalog": "src/catalog.v1.json",
+  "tool_count": 50,
+  "categories": [
+    {
+      "id": "search_web",
+      "count": 10
+    },
+    {
+      "id": "documents_files",
+      "count": 10
+    },
+    {
+      "id": "code_devops",
+      "count": 10
+    },
+    {
+      "id": "productivity_comms",
+      "count": 10
+    },
+    {
+      "id": "media_automation",
+      "count": 10
+    }
+  ],
+  "provider_adapters": {
+    "configured": 0,
+    "required": 50
+  },
+  "release_status": "preview_contract_only",
+  "execution_policy": "default_deny"
+}
