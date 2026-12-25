@@ -54,6 +54,16 @@ make search_input := web["node"](
 )
 assert(search_input[0], "search input validates")
 
+make counter_input := web["node"](
+    "input",
+    "counter",
+    [["input_type", "number"], ["value", 0], ["disabled", true], ["accessible_name", "Counter"]],
+    shared_style[1],
+    [],
+    []
+)
+assert(counter_input[0], "counter output is a typed Reaper input node")
+
 make detail_link := web["node"](
     "link",
     "details-link",
@@ -83,7 +93,7 @@ make row := web["node"](
     [],
     row_style[1],
     [],
-    [title[1], run_button[1], search_input[1], detail_link[1]]
+    [title[1], run_button[1], search_input[1], counter_input[1], detail_link[1]]
 )
 assert(row[0], "responsive row validates")
 
@@ -130,25 +140,35 @@ make root := web["node"](
 assert(root[0], "application root validates")
 
 make query_signal := web["create_signal"]("query", "initial", [])
-assert(query_signal[0], "query signal is created")
+make count_signal := web["create_signal"]("count", 0, [])
+assert(query_signal[0] and count_signal[0], "application signals are created")
 make query_binding := web["binding"]("query", "search", "value")
-assert(query_binding[0], "query signal binding validates")
+make count_binding := web["binding"]("count", "counter", "value")
+assert(query_binding[0] and count_binding[0], "signal bindings validate")
 make root_route := web["route"]("/", "main-view")
 make detail_route := web["route"]("/details", "detail-screen")
 assert(root_route[0] and detail_route[0], "application routes validate")
 
-make app := web["application"](
+make run_action := web["action"]("run_action", [["signal_add", "count", 1]])
+make search_action := web["action"]("search_changed", [["signal_from_event", "query", "value"]])
+assert(run_action[0] and search_action[0], "typed Reaper actions validate")
+make bad_action := web["action"]("bad_action", [["run_javascript", "alert(1)"]])
+assert(not bad_action[0], "unregistered action opcodes are rejected")
+
+make app := web["application_with_actions"](
     "browser.conformance",
     root[1],
     shared_style[1][1],
-    [query_signal[1]],
-    [query_binding[1]],
-    [root_route[1], detail_route[1]]
+    [query_signal[1], count_signal[1]],
+    [query_binding[1], count_binding[1]],
+    [root_route[1], detail_route[1]],
+    [run_action[1], search_action[1]]
 )
-assert(app[0], "browser conformance application validates")
+assert(app[0], "Reaper event/action references and types validate")
 
-make compiled_plan := web["render_plan"](app[1])
-assert(compiled_plan[0], "Reaper compiles the application to a render plan")
-assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "render-plan schema is versioned")
+make compiled_plan := web["render_plan_with_actions"](app[1])
+assert(compiled_plan[0], "Reaper compiles the application and actions to a render plan")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v2", "typed action render-plan schema is versioned")
 assert(compiled_plan[1][1] == "browser.conformance", "application identity is retained")
 assert(compiled_plan[1][2][1][0] == "create_node", "render plan starts with root creation")
+assert(size(compiled_plan[1][6]) == 2, "render plan includes both Reaper-authored actions")
