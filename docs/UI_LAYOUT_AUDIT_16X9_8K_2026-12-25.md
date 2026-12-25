@@ -86,6 +86,13 @@ Potreby's new Browser Visual Regression workflow targets `/Potreby_Combo_Arena.h
 
 ## 8. CI evidence and current verification boundary
 
-The PR commits triggered repository Actions workflows. The latest checks on the UI-change commits show `failure` for Reaper, Pytyliki, OPlague, VentuSample, Duck, Kaskad, SAM and Kungen. For those failed runs, the GitHub Actions API returned **zero job records, no job logs and no artifacts**. The actual failing step cannot be identified from the available evidence; it would be incorrect to attribute the failures to the new code or to claim those workflows passed. Potreby's `build-and-test` run returned success.
+All nine pull requests were opened as drafts and no branch was merged into `main`. The dedicated layout-contract workflows were added to all projects, and the test modules have `unittest.TestCase` adapters so repository CI can discover them through `python -m unittest`.
 
-The source files, layout contracts, tests, and workflow definitions are committed on the review branches, but successful test execution is not claimed where the runner did not expose job-level evidence. Re-run or inspect the affected Actions workflows in GitHub once job logs are available, then attach screenshots and the generated `report.json` before moving any PR from draft to ready for review.
+Two real checkout problems were found in available job logs:
+
+- **Kungen:** the first layout-contract workflow tried to fetch GitHub's synthetic PR merge SHA as a remote ref and failed with `couldn't find remote ref`. The layout-contract and design-review workflows in the eight SHA-1 repositories were changed to check out `github.event.pull_request.head.sha` directly.
+- **Potreby:** this repository uses SHA-256 Git object IDs. Its 64-character PR head SHA was interpreted by `actions/checkout` as a branch name, which produced a fetch of `refs/heads/<64-character-sha>` and failed. Its layout-contract and browser visual workflows were changed to use the actual PR branch names (`head.ref` and `base.ref`) instead.
+
+After those changes, the latest Actions summaries still show failures. For most runs, GitHub's run API returned zero job records and no downloadable logs or artifacts. The latest Potreby runs likewise returned no job records after the branch-ref correction. Therefore, the checkout fixes are committed but their success is **not yet verified**, and the layout test suite itself cannot be reported as passed. Several Browser Visual Regression runs also show a run-level failure without accessible job details; no 8K screenshot artifact has been validated in this session.
+
+The source, contracts, and workflow definitions are present on the review branches. The remaining gates are: obtain job-level logs for the latest runs, get the new `UI Layout Contract` jobs to execute and pass, generate the saved 7680×4320 PNG artifacts, review the image diffs, and complete the human inspection matrix before any PR is marked ready for review.
