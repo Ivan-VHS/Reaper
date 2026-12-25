@@ -129,7 +129,7 @@ class WebPackageTests(unittest.TestCase):
                 for instruction in instructions
                 if instruction[0] == "set_property"
             }
-            self.assertTrue({"component", "region", "data_binding", "theme"} <= properties)
+            self.assertTrue({"component", "region", "data_binding", "theme", "action_id", "action_kind", "capability", "confirmation_required", "shortcut", "action_target"} <= properties)
             self.assertGreater(opcodes.count("create_node"), 1)
             self.assertGreater(opcodes.count("bind_event"), 0)
             self.assertEqual(opcodes.count("register_route"), 1)

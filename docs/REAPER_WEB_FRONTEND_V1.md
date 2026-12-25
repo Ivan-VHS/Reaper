@@ -243,3 +243,18 @@ legacy page remain release gates. Existing HTML/CSS/JS compatibility sources
 must not be deleted until those gates pass. Generated browser host JavaScript,
 CSS and the minimal HTML entry shell remain compiler/runtime artifacts, not
 application-authored source.
+
+
+### Action metadata bridge
+
+Each interactive native scene node now carries its referenced action descriptor
+into the Reaper render plan and generated DOM metadata: stable action ID, action
+kind, required capability, confirmation requirement, shortcut and target. The
+browser event detail includes that descriptor alongside the node ID and input
+payload. A consuming `ReaperEventHost` can therefore resolve the declared
+operation and enforce capability/confirmation policy before execution.
+
+This remains a metadata bridge, not a claim that a Reaper runtime dispatcher is
+already embedded in the browser package. The generated bootstrap forwards the
+event to `ReaperEventHost.dispatch` when an application host provides it, or
+raises the documented `reaper:action` event for a native/container host.

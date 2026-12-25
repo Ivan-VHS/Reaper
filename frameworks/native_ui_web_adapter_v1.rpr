@@ -84,6 +84,13 @@ craft web_node_style(role, region) {
     ])
 }
 
+craft web_scene_action(scene, action_id) {
+    each action in scene[9] {
+        when action[0] == action_id { yield action }
+    }
+    yield nothing
+}
+
 craft web_node_properties(scene, source_node, role, child_count) {
     vary entries := [
         ["accessible_name", source_node[4]],
@@ -111,6 +118,15 @@ craft web_node_properties(scene, source_node, role, child_count) {
     }
     when source_node[5] != "" {
         change entries := push(entries, ["name", source_node[5]])
+        make action := web_scene_action(scene, source_node[5])
+        when action != nothing {
+            change entries := push(entries, ["action_id", action[0]])
+            change entries := push(entries, ["action_kind", action[1]])
+            change entries := push(entries, ["capability", action[2]])
+            change entries := push(entries, ["confirmation_required", action[3]])
+            change entries := push(entries, ["shortcut", action[4]])
+            change entries := push(entries, ["action_target", action[5]])
+        }
     }
     when role == "button" or role == "menu_item" {
         change entries := push(entries, ["label", source_node[4]])

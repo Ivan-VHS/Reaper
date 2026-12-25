@@ -35,7 +35,7 @@ craft valid_property_name(name) {
     make names := [
         "text", "label", "value", "placeholder", "alt", "url", "name",
         "input_type", "disabled", "checked", "required", "multiple",
-        "selected", "visible", "component", "accessible_name", "role", "region", "data_binding", "theme", "min", "max",
+        "selected", "visible", "component", "accessible_name", "role", "region", "data_binding", "theme", "action_id", "action_kind", "capability", "confirmation_required", "shortcut", "action_target", "min", "max",
         "step", "tab_index", "busy", "expanded", "pressed", "visible"
     ]
     yield includes(names, name)
@@ -89,7 +89,7 @@ craft valid_boolean(value) {
 craft valid_property_value(name, value) {
     when includes([
         "disabled", "checked", "required", "multiple", "selected",
-        "busy", "expanded", "pressed", "visible"
+        "busy", "expanded", "pressed", "visible", "confirmation_required"
     ], name) {
         yield valid_boolean(value)
     }
