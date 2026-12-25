@@ -1,0 +1,71 @@
+# Reaper policy for the Pytyliki sparse 32 GiB virtual-VRAM provider.
+# This module validates descriptors and makes routing decisions only. It does
+# not impersonate a PCI device, load a driver or submit GPU commands.
+
+export make SOFTGPU_VRAM_POLICY_SCHEMA := "reaper.softgpu-vram-policy/v1"
+export make SOFTGPU_VRAM_REPORT_SCHEMA := "pytyliki.softgpu-vram-report.v1"
+export make SOFTGPU_PROFILE_SCHEMA := "oplage.softgpu-profile/v1"
+export make SOFTGPU_VRAM_LOGICAL_BYTES := 34359738368
+export make SOFTGPU_VRAM_PAGE_BYTES := 65536
+export make SOFTGPU_MAX_GENERATION_LAG := 2
+
+export craft softgpu_policy_integer(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+export craft softgpu_profile_valid(profile, catalog_head_generation) {
+    when kind(profile) != "list" or size(profile) != 5 { yield false }
+    when profile[0] != SOFTGPU_PROFILE_SCHEMA or
+         kind(profile[1]) != "text" or profile[1] == "" or
+         not contains(["nvidia", "amd"], profile[2]) or
+         kind(profile[3]) != "text" or profile[3] == "" or
+         not softgpu_policy_integer(profile[4], 1, 64) or
+         not softgpu_policy_integer(catalog_head_generation, 1, 64) {
+        yield false
+    }
+    when profile[4] > catalog_head_generation { yield false }
+    yield catalog_head_generation - profile[4] <= SOFTGPU_MAX_GENERATION_LAG
+}
+
+# Report order:
+# [schema, logical_bytes, reserved_bytes, committed_host_bytes,
+#  host_budget_bytes, system_memory_backed_bytes, dedicated_vram_bytes,
+#  disk_backed_bytes, page_size_bytes, backing, physical_device,
+#  hardware_accelerated, host_memory_pinned, controls_performed]
+export craft softgpu_vram_report_valid(report) {
+    when kind(report) != "list" or size(report) != 14 { yield false }
+    when report[0] != SOFTGPU_VRAM_REPORT_SCHEMA or
+         report[1] != SOFTGPU_VRAM_LOGICAL_BYTES or
+         not softgpu_policy_integer(report[2], 0, SOFTGPU_VRAM_LOGICAL_BYTES) or
+         not softgpu_policy_integer(report[3], 0, SOFTGPU_VRAM_LOGICAL_BYTES) or
+         not softgpu_policy_integer(report[4], SOFTGPU_VRAM_PAGE_BYTES,
+                                    SOFTGPU_VRAM_LOGICAL_BYTES) or
+         report[5] != report[3] or
+         report[6] != 0 or report[7] != 0 or
+         report[8] != SOFTGPU_VRAM_PAGE_BYTES or
+         report[9] != "pageable_system_memory" or
+         report[10] != false or report[11] != false or
+         report[12] != false or report[13] != false {
+        yield false
+    }
+    when report[2] % SOFTGPU_VRAM_PAGE_BYTES != 0 or
+         report[3] % SOFTGPU_VRAM_PAGE_BYTES != 0 or
+         report[4] > report[1] or report[3] > report[4] or
+         report[2] > report[1] {
+        yield false
+    }
+    yield true
+}
+
+export craft softgpu_target_admission(profile, catalog_head_generation, report) {
+    when not softgpu_profile_valid(profile, catalog_head_generation) {
+        yield [SOFTGPU_VRAM_POLICY_SCHEMA, "rejected", "profile_outside_two_generation_window"]
+    }
+    when not softgpu_vram_report_valid(report) {
+        yield [SOFTGPU_VRAM_POLICY_SCHEMA, "rejected", "vram_accounting_or_truth_flags_invalid"]
+    }
+    yield [SOFTGPU_VRAM_POLICY_SCHEMA, "accepted", profile[1],
+           "32gib_virtual_address_space", "pageable_system_memory",
+           "dedicated_vram=0", "hardware_accelerated=false"]
+}
