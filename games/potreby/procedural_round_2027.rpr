@@ -55,16 +55,35 @@ export craft detect_neighbor_combo(plan, index) {
     when left == POTREBY_2027_HAND and center == POTREBY_2027_GUARD and right == POTREBY_2027_HAND { yield POTREBY_2027_SNAP_PARRY }
     yield POTREBY_2027_COMBO_NONE
 }
+# Arithmetic XOR keeps the reference interpreter independent from native bitwise frontends.
+export craft xor32(left, right) {
+    make a := left
+    make b := right
+    make result := 0
+    make place := 1
+    each ignored in range(0, 32) {
+        when (a % 2) != (b % 2) {
+            change result := result + place
+        }
+        change a := a // 2
+        change b := b // 2
+        change place := place * 2
+    }
+    yield result
+}
+
 # Same unsigned 32-bit xorshift state transition as the native C++ runtime.
+# Left shift is multiplication modulo 2^32; right shift is integer division.
 export craft xorshift32(seed) {
     make value := seed % 4294967296
     when value == 0 { change value := 1831565813 }
-    change value := (value ^ (value << 13)) % 4294967296
-    change value := (value ^ (value >> 17)) % 4294967296
-    change value := (value ^ (value << 5)) % 4294967296
+    change value := xor32(value, (value * 8192) % 4294967296)
+    change value := xor32(value, value // 131072)
+    change value := xor32(value, (value * 32) % 4294967296)
     when value == 0 { change value := 1831565813 }
     yield value
 }
+
 export craft cell_schedule(seed, cell_index, steps_per_cell) {
     assert(combat_integer(cell_index) and cell_index >= 0 and cell_index < 8,
         "POTREBY_2027_E003: cell index must be 0..7")
