@@ -27,6 +27,8 @@ on:
       - "tests/test_parser_block_spans.py"
       - ".github/workflows/bootstrap-stage0.yml"
 
+workflow_dispatch:
+
 permissions:
   contents: read
 
