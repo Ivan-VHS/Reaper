@@ -664,7 +664,8 @@
     let applicationPlan = null;
     if (typeof exports.reaper_web_app_abi_version === "function") {
       const appFunctions = [
-        "reaper_web_app_application_id",
+        "reaper_web_app_application_id_ptr",
+        "reaper_web_app_application_id_length",
         "reaper_web_app_signal_count",
         "reaper_web_app_binding_count",
         "reaper_web_app_route_count",
@@ -673,8 +674,10 @@
         "reaper_web_app_instruction_capacity",
         "reaper_web_app_instruction_count",
         "reaper_web_app_plan_build",
-        "reaper_web_app_node_name",
-        "reaper_web_app_handler_name"
+        "reaper_web_app_node_name_ptr",
+        "reaper_web_app_node_name_length",
+        "reaper_web_app_handler_name_ptr",
+        "reaper_web_app_handler_name_length"
       ];
       if (exports.reaper_web_app_abi_version() !== 1 ||
           appFunctions.some(name => typeof exports[name] !== "function")) {
@@ -682,7 +685,23 @@
       }
       const status = exports.reaper_web_app_plan_build();
       if (status !== 0) fail("generated Reaper application plan failed validation with status " + status);
-      const applicationId = exports.reaper_web_app_application_id();
+      const readWasmText = (pointer, length, label) => {
+        if (typeof global.TextDecoder !== "function" ||
+            !Number.isSafeInteger(pointer) || pointer <= 0 ||
+            !Number.isSafeInteger(length) || length <= 0 ||
+            pointer > exports.memory.buffer.byteLength ||
+            length > exports.memory.buffer.byteLength - pointer) {
+          fail("invalid WASM string range for " + label);
+        }
+        return new global.TextDecoder("utf-8", { fatal: true }).decode(
+          new Uint8Array(exports.memory.buffer, pointer, length)
+        );
+      };
+      const applicationId = readWasmText(
+        exports.reaper_web_app_application_id_ptr(),
+        exports.reaper_web_app_application_id_length(),
+        "application ID"
+      );
       const nodeCount = exports.reaper_web_app_node_count();
       const handlerCount = exports.reaper_web_app_handler_count();
       const signalCount = exports.reaper_web_app_signal_count();
@@ -708,15 +727,18 @@
         instructionCapacity,
         instructionCount,
         handlerName(handlerId) {
-          if (typeof exports.reaper_web_app_handler_name !== "function" ||
-              !Number.isSafeInteger(handlerId) || handlerId <= 0) return null;
-          const name = exports.reaper_web_app_handler_name(handlerId);
-          return typeof name === "string" ? name : null;
+          if (!Number.isSafeInteger(handlerId) || handlerId <= 0) return null;
+          const pointer = exports.reaper_web_app_handler_name_ptr(handlerId);
+          const length = exports.reaper_web_app_handler_name_length(handlerId);
+          return pointer === 0 || length === 0 ? null :
+            readWasmText(pointer, length, "handler name");
         },
         nodeName(nodeId) {
           if (!Number.isSafeInteger(nodeId) || nodeId <= 0) return null;
-          const name = exports.reaper_web_app_node_name(nodeId);
-          return typeof name === "string" ? name : null;
+          const pointer = exports.reaper_web_app_node_name_ptr(nodeId);
+          const length = exports.reaper_web_app_node_name_length(nodeId);
+          return pointer === 0 || length === 0 ? null :
+            readWasmText(pointer, length, "node name");
         }
       });
     }
