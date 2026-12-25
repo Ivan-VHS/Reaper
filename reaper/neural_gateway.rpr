@@ -1,0 +1,63 @@
+# Reaper Neural Gateway v1.
+# Language-facing typed gate for neural inference, offline batch work and
+# explicitly approved training. Runtime providers remain replaceable adapters.
+
+export make NEURAL_REQUEST_SCHEMA := "reaper.neural-request.v1"
+export make NEURAL_RESULT_SCHEMA := "reaper.neural-result.v1"
+export make MAX_MEMORY_BYTES := 8589934592
+export make MAX_STEP_BUDGET := 1000000
+
+export craft valid_integer(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+export craft request_valid(request) {
+    when kind(request) != "list" or size(request) != 12 { yield false }
+    when request[0] != NEURAL_REQUEST_SCHEMA or request[1] != 1 { yield false }
+    when kind(request[2]) != "text" or size(trim(request[2])) == 0 or size(request[2]) > 128 { yield false }
+    when kind(request[3]) != "text" or size(trim(request[3])) == 0 { yield false }
+    when not contains(["classify", "embed", "generate", "rank", "transcribe", "train"], request[4]) { yield false }
+    when not contains(["inference", "offline_batch", "offline_training"], request[5]) { yield false }
+    when kind(request[6]) != "text" or size(request[6]) != 64 { yield false }
+    when kind(request[7]) != "text" or size(trim(request[7])) == 0 { yield false }
+    when not valid_integer(request[8], 1, MAX_MEMORY_BYTES) { yield false }
+    when not valid_integer(request[9], 1, MAX_STEP_BUDGET) { yield false }
+    when not valid_integer(request[10], 0, 4294967295) { yield false }
+    when kind(request[11]) != "list" { yield false }
+    each effect in request[11] {
+        when effect != "compute" { yield false }
+    }
+    yield true
+}
+
+export craft admit_request(request, policy) {
+    when not request_valid(request) { yield ["DENY", "RPR-NN-0001", "invalid request envelope"] }
+    when kind(policy) != "list" or size(policy) != 5 { yield ["DENY", "RPR-NN-0002", "invalid runtime policy"] }
+    when request[8] > policy[0] or request[9] > policy[1] { yield ["DEFER", "RPR-NN-0003", "resource budget exceeded"] }
+    when request[5] == "offline_training" and policy[2] != true { yield ["DENY", "RPR-NN-0004", "training requires explicit approval"] }
+    when policy[3] != true { yield ["DENY", "RPR-NN-0005", "provider execution is disabled"] }
+    when policy[4] != true { yield ["DENY", "RPR-NN-0006", "compute-only effects are mandatory"] }
+    yield ["ALLOW_LOCAL", request[2], request[3], request[8], request[9], "no-network", "no-privileged-effects"]
+}
+
+export craft result_valid(result, request) {
+    when not request_valid(request) { yield false }
+    when kind(result) != "list" or size(result) != 10 { yield false }
+    when result[0] != NEURAL_RESULT_SCHEMA or result[1] != 1 { yield false }
+    when result[2] != request[2] or result[3] != request[3] { yield false }
+    when kind(result[4]) != "text" or size(trim(result[4])) == 0 { yield false }
+    when kind(result[5]) != "text" or size(trim(result[5])) == 0 { yield false }
+    when result[6] != request[6] { yield false }
+    when kind(result[7]) != "text" or size(result[7]) != 64 { yield false }
+    when kind(result[8]) != "number" or result[8] < 0 or result[8] > 1 { yield false }
+    when kind(result[9]) != "list" or size(result[9]) == 0 { yield false }
+    yield true
+}
+
+make smoke_request := [NEURAL_REQUEST_SCHEMA, 1, "req-smoke-001", "nscf-04", "classify", "inference", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "dataset.synthetic.v1", 1048576, 8192, 7, ["compute"]]
+make smoke_policy := [67108864, 65536, false, true, true]
+assert(request_valid(smoke_request), "valid request must pass")
+assert(admit_request(smoke_request, smoke_policy)[0] == "ALLOW_LOCAL", "bounded local inference must be admitted")
+assert(admit_request(smoke_request, [1024, 100, false, true, true])[0] == "DEFER", "oversized work must defer")
+assert(admit_request(smoke_request, [67108864, 65536, false, false, true])[0] == "DENY", "disabled provider must deny")
+emit "REAPER_NEURAL_GATEWAY:PASS"
