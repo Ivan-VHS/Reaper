@@ -10,18 +10,18 @@
 <rect x="26" y="24" width="1388" height="852" fill="#FFFFFF" stroke="#B9C8DC" stroke-width="2"/>
 <path d="M26 34l10-10h1378l-10 10v52H26Z" fill="url(#bar)" stroke="#D9E2EF"/>
 <text x="56" y="62" fill="#17243A" font-family="Segoe UI,Arial" font-size="21" font-weight="700">REAPER STUDIO</text>
-<text x="276" y="61" fill="#64748B" font-family="ui-monospace,monospace" font-size="13">workspace / semantic-core.rpr</text>
-<g fill="#64748B" font-family="ui-monospace,monospace" font-size="12"><text x="1120" y="61">LOCAL</text><text x="1208" y="61">NO EXECUTION</text><text x="1324" y="61" fill="#175FE8">READY</text></g>
+<text x="276" y="61" fill="#5F6F85" font-family="ui-monospace,monospace" font-size="13">workspace / semantic-core.rpr</text>
+<g fill="#5F6F85" font-family="ui-monospace,monospace" font-size="12"><text x="1120" y="61">LOCAL</text><text x="1208" y="61">NO EXECUTION</text><text x="1324" y="61" fill="#175FE8">READY</text></g>
 <rect x="26" y="86" width="220" height="742" fill="#FFFFFF" stroke="#D9E2EF"/>
 <text x="54" y="128" fill="#175FE8" font-family="ui-monospace,monospace" font-size="12" letter-spacing="2">PROJECT</text>
 <g font-family="Segoe UI,Arial" font-size="16" fill="#17243A">
- <text x="56" y="176">▣  semantic-core.rpr</text><text x="72" y="217" fill="#64748B">contracts/</text><text x="88" y="253">effects.rpr</text><text x="88" y="291">types.rpr</text><text x="72" y="339" fill="#64748B">tests/</text><text x="88" y="375">flow_cases.rpr</text><text x="56" y="448">▤  diagnostics</text><text x="56" y="492">◈  conformance</text><text x="56" y="536">⌁  execution traces</text>
+ <text x="56" y="176">▣  semantic-core.rpr</text><text x="72" y="217" fill="#5F6F85">contracts/</text><text x="88" y="253">effects.rpr</text><text x="88" y="291">types.rpr</text><text x="72" y="339" fill="#5F6F85">tests/</text><text x="88" y="375">flow_cases.rpr</text><text x="56" y="448">▤  diagnostics</text><text x="56" y="492">◈  conformance</text><text x="56" y="536">⌁  execution traces</text>
 </g>
 <rect x="246" y="86" width="824" height="492" fill="#FFFFFF" stroke="#D9E2EF"/>
 <rect x="246" y="86" width="824" height="42" fill="#F4F7FC"/>
 <text x="270" y="113" fill="#175FE8" font-family="ui-monospace,monospace" font-size="13">SOURCE / SEMANTIC-CORE.RPR</text>
 <g font-family="ui-monospace,Consolas,monospace" font-size="18">
- <g fill="#64748B"><text x="276" y="180">01</text><text x="276" y="220">02</text><text x="276" y="260">03</text><text x="276" y="300">04</text><text x="276" y="340">05</text><text x="276" y="380">06</text><text x="276" y="420">07</text></g>
+ <g fill="#5F6F85"><text x="276" y="180">01</text><text x="276" y="220">02</text><text x="276" y="260">03</text><text x="276" y="300">04</text><text x="276" y="340">05</text><text x="276" y="380">06</text><text x="276" y="420">07</text></g>
  <g fill="#35445D"><text x="326" y="180">input values : sequence&lt;number&gt;</text><text x="326" y="220">flow measure:</text><text x="366" y="260">values ~&gt; map(validate)</text><text x="366" y="300">~&gt; filter(is_supported)</text><text x="366" y="340">~&gt; collect(report)</text><text x="326" y="380">contract:</text><text x="366" y="420">requires bounded_input</text></g>
  <g fill="#6B35C8"><text x="326" y="220">flow</text><text x="326" y="380">contract</text></g>
  <g fill="#175FE8"><text x="326" y="460">effect read_only</text></g>
@@ -32,26 +32,26 @@
 <g font-family="Segoe UI,Arial" font-size="14">
  <text x="1094" y="164" fill="#35445D" font-weight="700">Semantic status</text>
  <rect x="1094" y="180" width="292" height="42" fill="#E8F3EC" stroke="#B8D8C6"/><circle cx="1113" cy="201" r="5" fill="#167A4A"/><text x="1128" y="206" fill="#167A4A">Contract resolved</text>
- <text x="1094" y="268" fill="#64748B">Type checks</text><text x="1368" y="268" fill="#175FE8" text-anchor="end">12 / 12</text>
+ <text x="1094" y="268" fill="#5F6F85">Type checks</text><text x="1368" y="268" fill="#175FE8" text-anchor="end">12 / 12</text>
  <rect x="1094" y="282" width="292" height="8" fill="#D9E2EF"/><rect x="1094" y="282" width="292" height="8" fill="#167A4A"/>
- <text x="1094" y="334" fill="#64748B">Effect boundary</text><text x="1368" y="334" fill="#1755B4" text-anchor="end">READ ONLY</text>
+ <text x="1094" y="334" fill="#5F6F85">Effect boundary</text><text x="1368" y="334" fill="#1755B4" text-anchor="end">READ ONLY</text>
  <path d="M1094 360h292" stroke="#D9E2EF"/>
  <text x="1094" y="402" fill="#35445D" font-weight="700">Diagnostics</text>
  <text x="1094" y="438" fill="#167A4A">✓ No blocking diagnostics</text>
- <text x="1094" y="488" fill="#64748B">Execution evidence</text>
+ <text x="1094" y="488" fill="#5F6F85">Execution evidence</text>
  <rect x="1094" y="506" width="292" height="86" fill="#F7F9FD" stroke="#D9E2EF"/>
  <text x="1110" y="536" fill="#1755B4" font-family="ui-monospace,monospace" font-size="12">TRACE / NOT RUN</text>
- <text x="1110" y="562" fill="#64748B" font-size="12">No runtime result is claimed.</text>
+ <text x="1110" y="562" fill="#5F6F85" font-size="12">No runtime result is claimed.</text>
 </g>
 <rect x="246" y="578" width="824" height="250" fill="#FFFFFF" stroke="#D9E2EF"/>
 <rect x="246" y="578" width="824" height="42" fill="#F4F7FC"/>
 <text x="270" y="605" fill="#1755B4" font-family="ui-monospace,monospace" font-size="13">EXECUTION / CONFORMANCE EVIDENCE</text>
 <g font-family="ui-monospace,monospace" font-size="13">
- <text x="274" y="662" fill="#64748B">CASE</text><text x="566" y="662" fill="#64748B">RESULT</text><text x="742" y="662" fill="#64748B">SOURCE</text><text x="968" y="662" fill="#64748B" text-anchor="end">STATE</text>
+ <text x="274" y="662" fill="#5F6F85">CASE</text><text x="566" y="662" fill="#5F6F85">RESULT</text><text x="742" y="662" fill="#5F6F85">SOURCE</text><text x="968" y="662" fill="#5F6F85" text-anchor="end">STATE</text>
  <path d="M270 676h774M270 726h774M270 776h774" stroke="#D9E2EF"/>
- <text x="274" y="709" fill="#17243A">FLOW-001</text><text x="566" y="709" fill="#167A4A">EXPECTED</text><text x="742" y="709" fill="#64748B">local fixture</text><text x="968" y="709" text-anchor="end" fill="#167A4A">READY</text>
- <text x="274" y="759" fill="#17243A">TYPE-014</text><text x="566" y="759" fill="#167A4A">EXPECTED</text><text x="742" y="759" fill="#64748B">conformance corpus</text><text x="968" y="759" text-anchor="end" fill="#167A4A">READY</text>
- <text x="274" y="809" fill="#17243A">EFFECT-003</text><text x="566" y="809" fill="#865300">NOT EXECUTED</text><text x="742" y="809" fill="#64748B">capability gated</text><text x="968" y="809" text-anchor="end" fill="#865300">PENDING</text>
+ <text x="274" y="709" fill="#17243A">FLOW-001</text><text x="566" y="709" fill="#167A4A">EXPECTED</text><text x="742" y="709" fill="#5F6F85">local fixture</text><text x="968" y="709" text-anchor="end" fill="#167A4A">READY</text>
+ <text x="274" y="759" fill="#17243A">TYPE-014</text><text x="566" y="759" fill="#167A4A">EXPECTED</text><text x="742" y="759" fill="#5F6F85">conformance corpus</text><text x="968" y="759" text-anchor="end" fill="#167A4A">READY</text>
+ <text x="274" y="809" fill="#17243A">EFFECT-003</text><text x="566" y="809" fill="#865300">NOT EXECUTED</text><text x="742" y="809" fill="#5F6F85">capability gated</text><text x="968" y="809" text-anchor="end" fill="#865300">PENDING</text>
 </g>
-<text x="1390" y="858" text-anchor="end" fill="#64748B" font-family="ui-monospace,monospace" font-size="11">ILLUSTRATIVE DESIGN PREVIEW • NOT A LIVE SCREENSHOT</text>
+<text x="1390" y="858" text-anchor="end" fill="#5F6F85" font-family="ui-monospace,monospace" font-size="11">ILLUSTRATIVE DESIGN PREVIEW • NOT A LIVE SCREENSHOT</text>
 </svg>
