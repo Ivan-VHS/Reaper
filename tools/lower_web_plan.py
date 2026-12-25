@@ -628,6 +628,7 @@ def lower_plan(plan: Any) -> str:
         "static uint32_t application_plan_ready = 0u;",
         "",
         "uint32_t reaper_web_app_abi_version(void) { return 1u; }",
+        f"const char *reaper_web_app_application_id(void) {{ return {_c_string(metadata['application_id'])}; }}",
         f"uint32_t reaper_web_app_node_count(void) {{ return {node_count}u; }}",
         f"uint32_t reaper_web_app_handler_count(void) {{ return {len(metadata['handler_ids'])}u; }}",
         f"uint32_t reaper_web_app_instruction_capacity(void) {{ return {instruction_capacity}u; }}",
