@@ -1884,8 +1884,10 @@ craft compiler_c17_instruction(module, instruction, function_record) {
     }
 
     when opcode == "array_get" {
+        vary failure := "return 4;"
+        when function_record != nothing { change failure := "exit(4);" }
         yield ["OK",
-            "    if (" ++ operands[1] ++ " < 0 || (uint64_t)(" ++ operands[1] ++ ") >= " ++ operands[0] ++ ".length) return 4;\n" ++
+            "    if (" ++ operands[1] ++ " < 0 || (uint64_t)(" ++ operands[1] ++ ") >= " ++ operands[0] ++ ".length) " ++ failure ++ "\n" ++
             "    " ++ destination ++ " = " ++ operands[0] ++ ".items[(size_t)(" ++ operands[1] ++ ")];\n"
         ]
     }
@@ -1919,7 +1921,10 @@ craft compiler_c17_instruction(module, instruction, function_record) {
         when opcode == "mul" { change helper := "rpr_mul_i64" }
         when opcode == "div" { change helper := "rpr_div_i64" }
         when opcode == "mod" { change helper := "rpr_mod_i64" }
-        yield ["OK", "    if (!" ++ helper ++ "(" ++ operands[0] ++ ", " ++ operands[1] ++ ", &" ++ destination ++ ")) return 2;\n"]
+        when function_record == nothing {
+            yield ["OK", "    if (!" ++ helper ++ "(" ++ operands[0] ++ ", " ++ operands[1] ++ ", &" ++ destination ++ ")) return 2;\n"]
+        }
+        yield ["OK", "    if (!" ++ helper ++ "(" ++ operands[0] ++ ", " ++ operands[1] ++ ", &" ++ destination ++ ")) exit(2);\n"]
     }
 
     when opcode == "compare" {
@@ -1930,12 +1935,18 @@ craft compiler_c17_instruction(module, instruction, function_record) {
         make operand_type := compiler_ir_value_type(module, operands[0])
         when operand_type[0] != "OK" { yield operand_type }
         when operand_type[1] == "text" {
-            yield ["OK", "    if (fputs(" ++ operands[0] ++ ", stdout) == EOF || putchar('\\n') == EOF) return 3;\n"]
+            when function_record == nothing {
+                yield ["OK", "    if (fputs(" ++ operands[0] ++ ", stdout) == EOF || putchar('\\n') == EOF) return 3;\n"]
+            }
+            yield ["OK", "    if (fputs(" ++ operands[0] ++ ", stdout) == EOF || putchar('\\n') == EOF) exit(3);\n"]
         }
         when operand_type[1] != "i64" and operand_type[1] != "bool" {
             yield ["ERR", "RPR-E5003", "native C17 emit supports i64, bool and text values only", 1, 1, operand_type[1]]
         }
-        yield ["OK", "    if (printf(\"%lld\\n\", (long long)(" ++ operands[0] ++ ")) < 0) return 3;\n"]
+        when function_record == nothing {
+            yield ["OK", "    if (printf(\"%lld\\n\", (long long)(" ++ operands[0] ++ ")) < 0) return 3;\n"]
+        }
+        yield ["OK", "    if (printf(\"%lld\\n\", (long long)(" ++ operands[0] ++ ")) < 0) exit(3);\n"]
     }
 
     when opcode == "jump" {
@@ -2038,7 +2049,7 @@ craft compiler_emit_c17(module, source_length) {
         yield ["ERR", "RPR-E5001", "C17 emission requires verified control-flow IR", 1, 1, valid]
     }
 
-    vary output := "#include <stdint.h>\n#include <inttypes.h>\n#include <stddef.h>\n#include <stdio.h>\n#include \"reaper/compiler_runtime.h\"\n\n"
+    vary output := "#include <stdint.h>\n#include <inttypes.h>\n#include <stddef.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include \"reaper/compiler_runtime.h\"\n\n"
     change output := output ++ "typedef struct { size_t length; int64_t items[4096]; } rpr_array_i64;\n\n"
 
     when size(module) == 5 {
