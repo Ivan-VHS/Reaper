@@ -17,6 +17,12 @@ if str(ROOT) not in sys.path:
 
 from reaper.runtime import Interpreter
 
+TOOLS_DIR = ROOT / "tools"
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
+
+from lower_web_plan import LoweringError, lower_plan
+
 
 PLAN_SCHEMA = "reaper.web.render-plan.v1"
 
@@ -78,6 +84,14 @@ def compile_plan(source_path: Path, variable: str, output_dir: Path) -> Path:
     output_path = output_dir / "reaper_web_plan.v1.json"
     output_path.write_bytes(payload)
 
+    try:
+        native_source = lower_plan(plan)
+    except LoweringError as error:
+        raise ValueError(f"Reaper render plan cannot be lowered to the C17 UI ABI: {error}") from error
+    native_source_path = output_dir / "reaper_web_document.v1.c"
+    native_source_path.write_text(native_source, encoding="utf-8", newline="\n")
+    native_source_digest = hashlib.sha256(native_source.encode("utf-8")).hexdigest()
+
     manifest_path = output_dir / "reaper_web_package.v1.json"
     if manifest_path.is_file():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -88,6 +102,14 @@ def compile_plan(source_path: Path, variable: str, output_dir: Path) -> Path:
             "render_plan_schema": PLAN_SCHEMA,
             "entry": "index.html",
         }
+    manifest["native_application"] = {
+        "c_source": native_source_path.name,
+        "c_source_sha256": native_source_digest,
+        "abi": "reaper.web.native-ui-plan/1",
+        "producer": "Reaper render-plan to typed C17 record lowering",
+        "native_aot": False,
+        "handler_execution": "symbol table only; Reaper function execution is not yet implemented",
+    }
     manifest["render_plan"] = {
         "path": output_path.name,
         "sha256": hashlib.sha256(payload).hexdigest(),
