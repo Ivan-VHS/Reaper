@@ -7,9 +7,13 @@ compile Reaper functions, execute event handlers, or claim native .rpr AOT.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import math
 import re
 from typing import Any
+
+from reaper.web_typed_ui_ir import TypedUIApplication, create_typed_ui_ir
 
 
 PLAN_SCHEMA = "reaper.web.render-plan.v1"
@@ -633,9 +637,16 @@ def _normalise_plan(plan: Any) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     }
 
 
-def lower_plan(plan: Any) -> str:
-    """Return deterministic C17 source for the typed node records in *plan*."""
+def lower_plan_artifacts(
+    plan: Any,
+    source_sha256: str | None = None,
+) -> tuple[str, TypedUIApplication]:
+    """Return deterministic C17 records and the immutable Typed UI IR."""
     nodes, metadata = _normalise_plan(plan)
+    if source_sha256 is None:
+        encoded_plan = json.dumps(plan, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+        source_sha256 = hashlib.sha256(encoded_plan.encode("utf-8")).hexdigest()
+    typed_ir = create_typed_ui_ir(nodes, metadata, plan, source_sha256)
     property_arrays: list[str] = []
     style_arrays: list[str] = []
     handler_arrays: list[str] = []
@@ -786,4 +797,10 @@ def lower_plan(plan: Any) -> str:
     source.append("uint32_t reaper_web_app_binding_count(void) { return " + str(metadata["binding_count"]) + "u; }")
     source.append("uint32_t reaper_web_app_route_count(void) { return " + str(metadata["route_count"]) + "u; }")
     source.append("")
-    return "\n".join(source)
+    return "\n".join(source), typed_ir
+
+
+def lower_plan(plan: Any) -> str:
+    """Compatibility helper returning only the C17 application descriptor."""
+    source, _ = lower_plan_artifacts(plan)
+    return source
