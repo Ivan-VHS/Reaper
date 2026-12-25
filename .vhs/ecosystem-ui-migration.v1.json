@@ -104,7 +104,7 @@
         "mora/",
         "applications/"
       ],
-      "reaper_increment": "ivhs.ui.surface-ir.v1 descriptor, typed state/event contracts and Duck/Kaskad example surfaces; semantic visual token catalog for the shared 66-swatch palette, light/dark themes, type roles and motion/spacing metrics",
+      "reaper_increment": "ivhs.ui.surface-ir.v1 descriptor, typed state/event contracts and Duck/Kaskad example surfaces; semantic visual token catalog for the shared 66-swatch palette, light/dark themes, type roles and motion/spacing metrics; first Reaper web render-plan application sources for Duck/Mora and Kaskad Matrix Studio",
       "renderer_status": "not_implemented"
     },
     {
@@ -120,7 +120,11 @@
           ],
           "verified_sources": [],
           "status": "legacy_compatibility",
-          "note": "README confirms a browser reference desktop; exact HTML/CSS/JS paths require a complete source scan."
+          "note": "README confirms a browser reference desktop; exact HTML/CSS/JS paths require a complete source scan.",
+          "reaper_source_files": [
+            "applications/duck/mora/desktop.rpr"
+          ],
+          "reaper_source_status": "pilot_render_plan_source_added_in_Reaper_not_yet_wired_into_DAK_release"
         },
         {
           "id": "duck-mobile-pwa",
@@ -163,7 +167,11 @@
           ],
           "verified_sources": [],
           "status": "inventory_pending",
-          "note": "Repository map exposes these product roots; source languages and active entry points require a complete source scan."
+          "note": "Repository map exposes these product roots; source languages and active entry points require a complete source scan.",
+          "reaper_source_files": [
+            "applications/kaskad/matrix_studio.rpr"
+          ],
+          "reaper_source_status": "pilot_render_plan_source_added_in_Reaper_not_yet_wired_into_Kaskad_release"
         }
       ],
       "reaper_increment": "Kaskad Matrix Studio surface descriptor",
