@@ -110,7 +110,7 @@ def build(compiler: Path, output_dir: Path) -> Path:
         *compile_sources,
         "-Wl,--no-entry",
         "-Wl,--export-memory",
-        "-Wl,--initial-memory=16777216",
+        "-Wl,--initial-memory=33554432",
         "-Wl,--max-memory=134217728",
         "-Wl,--strip-all",
         *(f"-Wl,--export={name}" for name in required_exports),
