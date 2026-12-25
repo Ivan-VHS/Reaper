@@ -11,7 +11,7 @@
   "summary": {
     "repositories": 6,
     "source_like_files": 3627,
-    "partial_ports_added": 16,
+    "partial_ports_added": 17,
     "excluded_nested_files": 393,
     "per_repository": {
       "Reaper": {
@@ -10209,8 +10209,8 @@
       "repository": "DAK",
       "path": "DAK/gaming/detection.py",
       "extension": ".py",
-      "migration_status": "UNREVIEWED",
-      "reaper_target": null
+      "migration_status": "PARTIAL_PORT_ADDED_NOT_SWITCHED",
+      "reaper_target": "DAK/gaming/reaper_detection_policy.rpr"
     },
     {
       "repository": "DAK",
