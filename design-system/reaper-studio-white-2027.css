@@ -6,9 +6,10 @@
   --rs-active: #E6EFFF;
   --rs-text: #17243A;
   --rs-text-secondary: #35445D;
-  --rs-text-muted: #64748B;
+  --rs-text-muted: #5F6F85;
   --rs-border: #D9E2EF;
-  --rs-border-strong: #B9C8DC;
+  --rs-border-strong: #7C94B4;
+  --rs-control-border: #7C94B4;
   --rs-accent: #175FE8;
   --rs-accent-hover: #0F4FCC;
   --rs-on-accent: #FFFFFF;
@@ -42,6 +43,7 @@
   --rs-text: #F7F7F3;
   --rs-text-secondary: #D0D0CB;
   --rs-text-muted: #A5A5A0;
+  --rs-control-border: #747474;
   --rs-border: #4A4A4A;
   --rs-border-strong: #666666;
   --rs-accent: #FFD700;
@@ -70,7 +72,10 @@
   border-radius: var(--rs-radius-panel);
   background: var(--rs-surface);
 }
-.reaper-studio :where(button, input, select, textarea, [role="button"]) { font: inherit; }
+.reaper-studio :where(button, input, select, textarea, [role="button"]) {
+  font: inherit;
+  border-color: var(--rs-control-border);
+ }
 .reaper-studio :where(button, [role="button"]) { min-height: var(--rs-control-height); }
 .reaper-studio :where(button, input, select, textarea, a, [tabindex]):focus-visible {
   outline: 2px solid var(--rs-focus);
