@@ -174,3 +174,27 @@ assert(ventusample_control_center["compiled_plan"][0], "VentuSample control cent
 assert(ventusample_control_center["compiled_plan"][1][0] == "reaper.web.render-plan.v1", "VentuSample control center render-plan is versioned")
 
 # Compile every product control-center module as part of the existing Reaper web conformance fixture.
+
+import "../applications/potreby/control_center.rpr" as potreby_control_center
+assert(potreby_control_center["compiled_plan"][0], "Potreby application compiles")
+assert(potreby_control_center["compiled_plan"][1][0] == "reaper.web.render-plan.v1", "Potreby application render-plan is versioned")
+
+import "../applications/sam/control_center.rpr" as sam_control_center
+assert(sam_control_center["compiled_plan"][0], "SAM application compiles")
+assert(sam_control_center["compiled_plan"][1][0] == "reaper.web.render-plan.v1", "SAM application render-plan is versioned")
+
+import "../applications/kungen/control_center.rpr" as kungen_control_center
+assert(kungen_control_center["compiled_plan"][0], "Kungen application compiles")
+assert(kungen_control_center["compiled_plan"][1][0] == "reaper.web.render-plan.v1", "Kungen application render-plan is versioned")
+
+import "../applications/reaper/control_center.rpr" as reaper_control_center
+assert(reaper_control_center["compiled_plan"][0], "Reaper application compiles")
+assert(reaper_control_center["compiled_plan"][1][0] == "reaper.web.render-plan.v1", "Reaper application render-plan is versioned")
+
+import "../applications/duck/mora/desktop.rpr" as duck_mora_desktop
+assert(duck_mora_desktop["compiled_plan"][0], "Duck Mora application compiles")
+assert(duck_mora_desktop["compiled_plan"][1][0] == "reaper.web.render-plan.v1", "Duck Mora application render-plan is versioned")
+
+import "../applications/kaskad/matrix_studio.rpr" as kaskad_matrix_studio
+assert(kaskad_matrix_studio["compiled_plan"][0], "Kaskad Matrix Studio application compiles")
+assert(kaskad_matrix_studio["compiled_plan"][1][0] == "reaper.web.render-plan.v1", "Kaskad Matrix Studio application render-plan is versioned")
