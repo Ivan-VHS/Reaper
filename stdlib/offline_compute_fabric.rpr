@@ -1,0 +1,126 @@
+# Reaper offline compute-fabric policy v1.
+# This module chooses among declared local providers only. It does not load a
+# driver, open a device, submit a kernel or authorize host/device side effects.
+
+export make OFFLINE_COMPUTE_SCHEMA := "reaper.offline-compute-fabric/v1"
+export make OFFLINE_COMPUTE_MAX_PROVIDERS := 64
+export make OFFLINE_COMPUTE_MAX_FEATURES := 64
+export make OFFLINE_COMPUTE_MAX_MEMORY_BYTES := 4398046511104
+export make OFFLINE_COMPUTE_PROVIDER_KINDS := [
+    "gpu_local", "npu_local", "cpu_simd", "cpu_reference"
+]
+export make OFFLINE_COMPUTE_FEATURES := [
+    "compute.matmul_f32", "compute.add_f32", "compute.mul_f32",
+    "compute.attention", "compute.convolution", "compute.image",
+    "tensor.fp32", "tensor.fp16", "tensor.bf16", "tensor.int8",
+    "render.raster", "render.ray_tracing", "video.decode", "video.encode"
+]
+
+export craft offline_compute_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 {
+        yield false
+    }
+    yield value >= minimum and value <= maximum
+}
+
+export craft offline_compute_feature_set_valid(features) {
+    when kind(features) != "list" or size(features) > OFFLINE_COMPUTE_MAX_FEATURES {
+        yield false
+    }
+    vary index := 0
+    loop while index < size(features) {
+        when kind(features[index]) != "text" or
+             not contains(OFFLINE_COMPUTE_FEATURES, features[index]) {
+            yield false
+        }
+        vary previous := 0
+        loop while previous < index {
+            when features[previous] == features[index] { yield false }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+# Provider: [stable_id, kind, memory_budget_bytes, local_only, feature_set].
+# memory_budget_bytes is an admission budget, not a report of VRAM or physical RAM.
+export craft offline_compute_provider_valid(provider) {
+    when kind(provider) != "list" or size(provider) != 5 or
+         kind(provider[0]) != "text" or provider[0] == "" or
+         not contains(OFFLINE_COMPUTE_PROVIDER_KINDS, provider[1]) or
+         not offline_compute_integer_between(
+             provider[2], 1, OFFLINE_COMPUTE_MAX_MEMORY_BYTES
+         ) or
+         kind(provider[3]) != "boolean" or provider[3] != true or
+         not offline_compute_feature_set_valid(provider[4]) {
+        yield false
+    }
+    yield true
+}
+
+# Network and remote execution are both forbidden in this policy. The fallback
+# flag only permits a declared local CPU reference provider to be selected.
+export craft offline_compute_policy_valid(policy) {
+    when kind(policy) != "list" or size(policy) != 5 or
+         policy[0] != OFFLINE_COMPUTE_SCHEMA or
+         kind(policy[1]) != "boolean" or policy[1] != false or
+         kind(policy[2]) != "boolean" or policy[2] != false or
+         kind(policy[3]) != "boolean" or
+         not offline_compute_integer_between(policy[4], 1, 4096) {
+        yield false
+    }
+    yield true
+}
+
+export craft offline_compute_provider_supports(provider, required_features,
+                                                 minimum_memory_bytes) {
+    when not offline_compute_provider_valid(provider) or
+         not offline_compute_feature_set_valid(required_features) or
+         not offline_compute_integer_between(
+             minimum_memory_bytes, 1, OFFLINE_COMPUTE_MAX_MEMORY_BYTES
+         ) or provider[2] < minimum_memory_bytes {
+        yield false
+    }
+    vary index := 0
+    loop while index < size(required_features) {
+        when not contains(provider[4], required_features[index]) {
+            yield false
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft offline_compute_provider_rank(provider) {
+    when not offline_compute_provider_valid(provider) { yield 0 }
+    when provider[1] == "gpu_local" { yield 4 }
+    when provider[1] == "npu_local" { yield 3 }
+    when provider[1] == "cpu_simd" { yield 2 }
+    yield 1
+}
+
+# The selector is deterministic: higher local-provider class wins, then the
+# earlier declared provider breaks ties. It never invents a missing device.
+export craft offline_compute_select_provider(providers, required_features,
+                                              minimum_memory_bytes,
+                                              allow_cpu_reference) {
+    when kind(providers) != "list" or size(providers) > OFFLINE_COMPUTE_MAX_PROVIDERS or
+         kind(allow_cpu_reference) != "boolean" {
+        yield []
+    }
+    vary selected := []
+    vary selected_rank := 0
+    each provider in providers {
+        when offline_compute_provider_supports(
+                 provider, required_features, minimum_memory_bytes
+             ) and (allow_cpu_reference or provider[1] != "cpu_reference") {
+            vary rank := offline_compute_provider_rank(provider)
+            when rank > selected_rank {
+                change selected := provider
+                change selected_rank := rank
+            }
+        }
+    }
+    yield selected
+}
