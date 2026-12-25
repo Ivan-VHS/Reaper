@@ -80,10 +80,11 @@ class BootstrapSubsetContractTests(unittest.TestCase):
             (ROOT / "selfhost" / module).read_text(encoding="utf-8")
             for module in CORE_MODULES
         )
-        for builtin in ("size", "push"):
+        for builtin in ("size", "push", "token_is_reserved"):
             with self.subTest(builtin=builtin):
                 self.assertRegex(runtime, rf'register\("{builtin}",')
                 self.assertRegex(source, rf"\b{builtin}\s*\(")
+        self.assertRegex(runtime, r'register\("assert",')
 
 
 if __name__ == "__main__":
