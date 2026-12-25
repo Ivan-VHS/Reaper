@@ -18,7 +18,7 @@ export make CREATIVE_MATURITY := [
     "pending_merge", "planned", "policy_denied"
 ]
 export make CREATIVE_DOMAINS := ["ui", "graphics", "game", "audio", "integration", "evolution"]
-export make CREATIVE_OWNERS := ["reaper", "hyr", "dak", "pytyliki", "ventusample", "platform-host"]
+export make CREATIVE_OWNERS := ["reaper", "hyr", "dak", "pytyliki", "ventusample", "platform-host", "unassigned"]
 export make CREATIVE_TRANSPORTS := ["in_process", "C_ABI", "DABI64", "versioned_file", "local_IPC", "host_callback"]
 export make CREATIVE_PROVIDER_STATES := ["verified", "partial", "unavailable"]
 
@@ -51,10 +51,10 @@ export craft creative_capability_catalog() {
         ["CR-008", "ui.font.shaping", "ui", "reaper", "platform-host", "delegated",
          "reaper.backend-envelope/v1", 1, "docs/REAPER_UI_RUNTIME_V1.md",
          ["text.shape", "text.measure", "text.fallback"], ["text.render"]],
-        ["CR-009", "graphics.raster.editing", "graphics", "reaper", "platform-host", "planned",
+        ["CR-009", "graphics.raster.editing", "graphics", "reaper", "unassigned", "planned",
          "reaper.visual-raster/v1", 1, "docs/REAPER_CONTENT_SUITE_BACKEND_V1.md",
          [], []],
-        ["CR-010", "graphics.3d.pipeline", "graphics", "reaper", "platform-host", "planned",
+        ["CR-010", "graphics.3d.pipeline", "graphics", "reaper", "unassigned", "planned",
          "reaper.visual-3d/v1", 1, "docs/REAPER_CONTENT_SUITE_BACKEND_V1.md",
          [], []],
         ["CR-011", "game.policy.catalog", "game", "reaper", "reaper", "implemented",
@@ -78,7 +78,7 @@ export craft creative_capability_catalog() {
         ["CR-017", "game.animation.timeline", "game", "reaper", "reaper", "partial",
          "reaper.game-engine-logic/v1", 1, "backend/game_engine_logic.rpr",
          ["animation.advance"], ["game.state.read"]],
-        ["CR-018", "game.ai.scheduler", "game", "reaper", "reaper", "specified",
+        ["CR-018", "game.ai.scheduler", "game", "reaper", "pytyliki", "specified",
          "reaper.game-forge/v1", 1, "backend/game_forge.rpr",
          [], []],
         ["CR-019", "game.netcode.rollback", "game", "reaper", "platform-host", "specified",
@@ -96,7 +96,7 @@ export craft creative_capability_catalog() {
         ["CR-023", "audio.offline.render", "audio", "reaper", "ventusample", "pending_merge",
          "ventusample.offline-render.v2", 2, "federation/ventusample/offline_pipeline_v1.rpr",
          ["render.preview", "render.enqueue", "render.cancel"], ["audio.offline.render", "filesystem.write"]],
-        ["CR-024", "audio.device.stream", "audio", "reaper", "ventusample", "delegated",
+        ["CR-024", "audio.device.stream", "audio", "reaper", "platform-host", "delegated",
          "reaper.game-audio-device/v1", 1, "backend/game_audio_device.rpr",
          ["audio.device.validate", "audio.stream.admit"], ["audio.device.request"]],
         ["CR-025", "audio.game.cues", "audio", "reaper", "reaper", "partial",
