@@ -1,0 +1,54 @@
+{
+  "checks": [
+    {
+      "command": "python -m unittest tests.test_result_runtime.ResultLanguageTests.test_zip_result_types_survive_direct_calls_and_pipelines_on_both_engines -v",
+      "id": "result-zip-static-typecheck",
+      "status": "unknown"
+    },
+    {
+      "command": "Python reference tree-walk and bytecode VM parity on tests/fixtures/result_zip_type_inference.rpr",
+      "id": "result-zip-treewalk-and-vm",
+      "status": "unknown"
+    },
+    {
+      "command": "C17 compiler-runtime unit target including INT64_MIN negation",
+      "id": "native-runtime-c17-negation",
+      "status": "unknown"
+    },
+    {
+      "command": "python -m unittest tests.test_native_compiler.NativeCompilerTests.test_native_negation_of_int64_min_fails_through_shared_runtime -v",
+      "id": "native-aot-negation-boundary",
+      "status": "unknown"
+    },
+    {
+      "command": "GitHub Actions run 51732440544: repository-quality.yml concluded failure; job detail endpoint returned an empty job list",
+      "id": "github-actions-repository-quality",
+      "status": "failed"
+    },
+    {
+      "command": "GitHub Actions run 51732439211: chatgpt-github-fabric-events.yml concluded failure; job detail endpoint returned an empty job list",
+      "id": "github-actions-fabric-events",
+      "status": "failed"
+    },
+    {
+      "command": "Brand Integrity, Repository completeness contract and Realization audit runs were queued when recorded",
+      "id": "github-actions-remaining-workflows",
+      "status": "unknown"
+    },
+    {
+      "command": "Verified the existing five-event SHA-256 chain and its declared head before appending this task",
+      "id": "task-journal-verification",
+      "status": "passed"
+    }
+  ],
+  "observations": [
+    "The existing Reaper repository already contains its reference interpreter, bytecode VM and native C17 AOT backend; this integration reuses them and adds no duplicate VM.",
+    "Static Result zip inference is improved for direct calls and the :: pipeline operator; a typed .rpr fixture exercises zip_ok and zip3_ok.",
+    "Generated C17 scalar arithmetic is routed through the shared checked compiler runtime; checked negation rejects INT64_MIN without mutating the output.",
+    "Full Python, C17 and generated-native regression suites have not yet been executed in this environment; their results remain unknown pending CI.",
+    "Two non-targeted GitHub Actions workflows returned failure and exposed no job details; the remaining queued workflow results are not yet known."
+  ],
+  "outcome": "partial",
+  "revision": "9ad851f9243fe36788dcfa9d526c20157c43df18",
+  "schema": "reaper.task-result.v1"
+}
