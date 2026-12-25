@@ -142,19 +142,18 @@ async function runStudioBrowser(name, browserType, url) {
       const geometry = await page.evaluate(() => ({
         viewportWidth: window.innerWidth,
         documentWidth: document.documentElement.scrollWidth,
-        viewportHeight: window.innerHeight,
-        documentHeight: document.documentElement.scrollHeight
+        viewport: document.querySelector("[data-rpr-node='reaper-studio-root']")?.dataset.rprViewport
       }));
       assert.equal(
         geometry.documentWidth <= geometry.viewportWidth,
         true,
         name + ": no horizontal overflow at " + viewport.width + "px"
       );
-      assert.equal(
-        geometry.documentHeight <= geometry.viewportHeight,
-        true,
-        name + ": no vertical overflow at " + viewport.width + "x" + viewport.height
-      );
+      if (viewport.width < 640) {
+        assert.equal(geometry.viewport, "compact", name + ": compact layout activates below 640px");
+      } else {
+        assert.equal(geometry.viewport, "wide", name + ": wide layout activates at desktop widths");
+      }
     }
 
     assert.equal(

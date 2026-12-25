@@ -7,6 +7,7 @@ on:
     paths:
       - "dom/web/**"
       - "studio/web/**"
+      - "studio/web/**"
       - "include/reaper/web_*.h"
       - "src/web_*.c"
       - "runtime/web/**"
@@ -28,6 +29,7 @@ on:
       - "main"
     paths:
       - "dom/web/**"
+      - "studio/web/**"
       - "include/reaper/web_*.h"
       - "src/web_*.c"
       - "runtime/web/**"
