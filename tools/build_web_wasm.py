@@ -82,9 +82,8 @@ def build(compiler: Path, output_dir: Path) -> Path:
             "reaper_web_app_instruction_count",
             "reaper_web_app_plan_build",
             "reaper_web_app_node_name",
+            "reaper_web_app_handler_name",
         ))
-        if app_metadata.get("handler_execution") == "symbol table only; Reaper function execution is not yet implemented":
-            required_exports.append("reaper_web_app_handler_name")
     elif app_source.exists():
         raise RuntimeError("generated Reaper C17 application document has no verified package manifest entry")
 
