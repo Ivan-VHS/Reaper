@@ -55,13 +55,13 @@
 #define ID_STATUS 2105
 
 /* Figma 2026 Reaper application windows: matte graphite with signal yellow. */
-#define COLOR_BG RGB(9, 10, 12)
-#define COLOR_PANEL RGB(20, 22, 24)
-#define COLOR_PANEL_ELEVATED RGB(31, 35, 38)
-#define COLOR_BORDER RGB(58, 64, 67)
-#define COLOR_TEXT RGB(242, 242, 232)
-#define COLOR_MUTED RGB(158, 166, 168)
-#define COLOR_ACCENT RGB(255, 199, 20)
+#define COLOR_BG RGB(5, 5, 5)
+#define COLOR_PANEL RGB(20, 20, 20)
+#define COLOR_PANEL_ELEVATED RGB(31, 31, 31)
+#define COLOR_BORDER RGB(58, 58, 58)
+#define COLOR_TEXT RGB(255, 255, 255)
+#define COLOR_MUTED RGB(184, 184, 184)
+#define COLOR_ACCENT RGB(255, 214, 0)
 
 static HINSTANCE g_instance;
 static HBRUSH g_background_brush;
