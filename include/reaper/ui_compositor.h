@@ -164,7 +164,7 @@ typedef struct {
 
 /* Validates all descriptors before rendering; no device or filesystem access occurs. */
 ReaperUiCompResult reaper_ui_compositor_validate(const ReaperUiCompositorDesc *description);
-/* Writes a bounded, self-contained SVG vector document. Asset keys stay host-resolved. */
+/* Writes bounded SVG markup; image asset keys remain host-resolved. */
 ReaperUiCompResult reaper_ui_compositor_render_svg(const ReaperUiCompositorDesc *description,
                                                     char *buffer, size_t capacity,
                                                     size_t *out_bytes);
