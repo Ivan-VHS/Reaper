@@ -1,5 +1,6 @@
 # Reaper N-2 software GPU catalogue conformance.
 import "../backend/software_gpu_catalog_v2.rpr" as catalog
+import "../backend/software_gpu_fallback.rpr" as fallback
 
 assert(catalog["software_gpu_catalog_valid"](catalog["SOFTWARE_GPU_CATALOG"]),
        "the checked-in N-2 catalogue is valid")
@@ -32,5 +33,15 @@ assert(not catalog["software_gpu_profile_request_valid"](
 assert(not catalog["software_gpu_profile_request_valid"](
     rdna2, 17179869185, 1024, false),
     "virtual VRAM cannot exceed the selected model profile")
+
+make route := fallback["software_gpu_n2_profile_route"](
+    "nvidia-geforce-rtx-3090", 7, 2, 67108864, 134217728)
+assert(route[0] == "reaper.gpu-route/v2" and route[1] == "software" and
+       route[3] == "cpu_host_memory_backed",
+       "Reaper routes a valid N-2 profile to the CPU provider")
+make rejected_route := fallback["software_gpu_n2_profile_route"](
+    "unknown-model", 7, 2, 67108864, 134217728)
+assert(rejected_route[1] == "unavailable",
+       "unknown GPU models fail closed")
 
 emit "REAPER_SOFTWARE_GPU_CATALOG_V2:PASS"
