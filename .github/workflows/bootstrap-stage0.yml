@@ -1,0 +1,60 @@
+name: Reaper Stage-0 Bootstrap Gate
+
+on:
+  push:
+    branches:
+      - "fix/bootstrap-stage0-cli-20261225"
+    paths:
+      - "reaper/cli.py"
+      - "reaper/parser.py"
+      - "reaper/runtime.py"
+      - "reaper/modules.py"
+      - "selfhost/**"
+      - "tests/test_cli_operators.py"
+      - "tests/test_bootstrap_stage0.py"
+      - "tests/test_parser_block_spans.py"
+      - ".github/workflows/bootstrap-stage0.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "reaper/cli.py"
+      - "reaper/parser.py"
+      - "reaper/runtime.py"
+      - "reaper/modules.py"
+      - "selfhost/**"
+      - "tests/test_cli_operators.py"
+      - "tests/test_bootstrap_stage0.py"
+      - "tests/test_parser_block_spans.py"
+      - ".github/workflows/bootstrap-stage0.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reaper-stage0-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  stage0-reference:
+    name: Stage-0 reference and selfhost regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Compile the Python reference package and focused tests
+        run: python -m compileall -q reaper tests
+      - name: Verify CLI, parser block spans and integrated language smoke
+        run: |
+          python -m unittest -v \
+            tests.test_cli_operators \
+            tests.test_parser_block_spans \
+            tests.test_bootstrap_stage0
+      - name: Execute Reaper-authored compiler pipeline
+        run: python -m reaper selfhost/compiler_pipeline.rpr
+      - name: Execute compiler authority contract
+        run: python -m reaper selfhost/compiler_authority_tests.rpr
+      - name: Compile and execute the generated C17 control-flow fixtures
+        run: python -m unittest -v tests.test_selfhost_c17_codegen tests.test_selfhost_compiler_cli
