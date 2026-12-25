@@ -2,7 +2,7 @@
   "schema": "reaper.ecosystem-source-inventory.v1",
   "generated_from": "GitHub recursive git trees for main branches",
   "date": "2026-12-25",
-  "note": "Source-like file inventory, not a declaration that every listed path is first-party executable code. Tests, generated files, vendored sources, platform-native adapters, embedded web assets and build helpers still require classification before conversion. Explicit excluded nested project trees are omitted.",
+  "note": "Source-like file inventory, not a declaration that every listed path is first-party executable code. Tests, generated files, vendored sources, platform-native adapters, embedded web assets and build helpers still require classification before conversion. Explicit excluded nested project trees are omitted. Potreby csharp/Contracts.cs has a partial Reaper contracts/validation port; C# PresentationRuntime.cs and HostAdapter.cs remain native/managed host code.",
   "excluded_repositories": [
     "OPlague",
     "Pytyliki",
@@ -11,7 +11,7 @@
   "summary": {
     "repositories": 6,
     "source_like_files": 3627,
-    "partial_ports_added": 15,
+    "partial_ports_added": 16,
     "excluded_nested_files": 393,
     "per_repository": {
       "Reaper": {
@@ -25364,8 +25364,8 @@
       "repository": "Potreby",
       "path": "csharp/Contracts.cs",
       "extension": ".cs",
-      "migration_status": "UNREVIEWED",
-      "reaper_target": null
+      "migration_status": "PARTIAL_PORT_ADDED_NOT_SWITCHED",
+      "reaper_target": "reaper/presentation_contracts.rpr"
     },
     {
       "repository": "Potreby",
