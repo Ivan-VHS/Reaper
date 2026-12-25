@@ -11,6 +11,19 @@ export make RVOID_DAK_MAX_PROMPT_CHARS := 1048576
 export make RVOID_DAK_MAX_OUTPUT_TOKENS := 4096
 export make RVOID_DAK_MAX_MEMORY_BYTES := 8589934592
 
+export craft neural_family_catalog() {
+    yield [
+        {"family_id": "balam", "architecture": "dense_feed_forward", "learning": "supervised", "runtime": "reaper.neural"},
+        {"family_id": "chinch_sopio_m", "architecture": "fixed_window_elman_rnn", "learning": "supervised_sequence", "runtime": "reaper.neural"},
+        {"family_id": "jjuuy", "architecture": "dense_encoder_decoder", "learning": "self_supervised_reconstruction", "runtime": "reaper.neural"},
+        {"family_id": "bell_ami", "architecture": "gaussian_radial_basis", "learning": "supervised", "runtime": "reaper.neural"},
+        {"family_id": "u_men_yart", "architecture": "residual_dense", "learning": "supervised", "runtime": "reaper.neural"},
+        {"family_id": "soni_spros", "architecture": "self_organizing_map", "learning": "unsupervised", "runtime": "reaper.neural"},
+        {"family_id": "pbravanchio", "architecture": "gated_dense", "learning": "supervised", "runtime": "reaper.neural"},
+        {"family_id": "evanjelly", "architecture": "joint_ensemble", "learning": "supervised", "runtime": "reaper.neural"}
+    ]
+}
+
 export craft backend_catalog() {
     yield [
         {
@@ -206,6 +219,7 @@ export craft fabric_health() {
         "schema": "reaper.neural-fabric-health.v1",
         "policy_language": "Reaper",
         "rvoid_text_transformer": "local_runtime_available_model_weights_required",
+        "neural_frameworks": "cpu_reference_engine_available_training_requires_local_data_and_approval",
         "imageforge": "local_diffusion_runtime_operator_models_required",
         "comfyui": "local_workflow_host_adapter_required",
         "audio_and_vision_specialists": "independent_local_adapters_required",
