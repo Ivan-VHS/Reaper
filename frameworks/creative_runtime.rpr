@@ -1,0 +1,341 @@
+# Reaper Creative Runtime v1.
+# Reaper owns portable project semantics and admission policy.
+# Native rendering/device access stays with qualified hosts; creative DSP stays VentuSample.
+
+import "graphics_minimums.rpr" as graphics
+import "../backend/game_forge.rpr" as game_forge
+import "../backend/game_engine_logic.rpr" as game_logic
+import "../games/audio/game_audio_core.rpr" as game_audio
+
+export make CREATIVE_RUNTIME_SCHEMA := "reaper.creative-runtime.v1"
+export make CREATIVE_AUDIO_SESSION_SCHEMA := "reaper.audio-session.v1"
+export make CREATIVE_AUDIO_EDIT_SCHEMA := "reaper.audio-edit.v1"
+export make CREATIVE_ADAPTER_SCHEMA := "reaper.creative-adapter.v1"
+export make CREATIVE_EVOLUTION_SCHEMA := "reaper.creative-evolution-gate.v1"
+export make CREATIVE_MAX_CLIPS := 2048
+export make CREATIVE_MAX_ADAPTERS := 64
+export make CREATIVE_MAX_FEATURES := 32
+export make CREATIVE_MAX_SAFE_INTEGER := 9007199254740991
+
+export make CREATIVE_RENDER_FEATURES := [
+    "svg_paths", "bezier_curves", "linear_gradients", "radial_gradients",
+    "affine_transforms", "opacity", "z_order", "scene_composition",
+    "retained_layout", "hit_testing", "focus_traversal", "accessibility",
+    "clip_paths", "alpha_masks", "text_shaping", "font_fallback",
+    "raster_images", "vector_images", "hdr_output", "gpu_compute",
+    "hardware_ray_tracing", "multi_viewport", "animation_timeline",
+    "procedural_materials", "post_processing"
+]
+
+export make CREATIVE_AUDIO_OPERATIONS := [
+    "move", "gain", "pan", "mute", "reverse", "fade", "bus"
+]
+
+export make CREATIVE_ADAPTER_DOMAINS := [
+    "graphics", "game", "audio", "interop", "evolution"
+]
+
+export make CREATIVE_ADAPTER_STATES := [
+    "implemented", "host_adapter_required", "delegated", "experimental"
+]
+
+export craft creative_text_valid(value, maximum) {
+    yield kind(value) == "text" and size(value) > 0 and size(value) <= maximum
+}
+
+export craft creative_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+export craft creative_boolean_valid(value) {
+    yield kind(value) == "boolean"
+}
+
+export craft creative_string_set_valid(values, known, maximum) {
+    when kind(values) != "list" or size(values) > maximum { yield false }
+    vary seen := []
+    each value in values {
+        when not creative_text_valid(value, 64) or not contains(known, value) {
+            yield false
+        }
+        when contains(seen, value) { yield false }
+        change seen := push(seen, value)
+    }
+    yield true
+}
+
+export craft creative_text_list_valid(values, maximum) {
+    when kind(values) != "list" or size(values) > maximum { yield false }
+    vary seen := []
+    each value in values {
+        when not creative_text_valid(value, 64) or contains(seen, value) {
+            yield false
+        }
+        change seen := push(seen, value)
+    }
+    yield true
+}
+
+# Visual request profile: [schema, width, height, scale_milli, quality, output, required_features].
+export craft creative_render_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 7 { yield false }
+    when profile[0] != CREATIVE_RUNTIME_SCHEMA { yield false }
+    when not creative_integer_between(profile[1], 1, 32768) or
+         not creative_integer_between(profile[2], 1, 32768) or
+         not creative_integer_between(profile[3], 250, 8000) or
+         not creative_integer_between(profile[4], 1, 4) or
+         not contains(["svg", "native", "gpu", "print"], profile[5]) {
+        yield false
+    }
+    yield creative_string_set_valid(profile[6], CREATIVE_RENDER_FEATURES, CREATIVE_MAX_FEATURES)
+}
+
+export craft creative_render_features_admissible(profile, available_features) {
+    when not creative_render_profile_valid(profile) or
+         not creative_string_set_valid(available_features, CREATIVE_RENDER_FEATURES, CREATIVE_MAX_FEATURES) {
+        yield false
+    }
+    each feature in profile[6] {
+        when not contains(available_features, feature) { yield false }
+    }
+    yield true
+}
+
+export craft creative_game_profile_valid(tick_rate_hz, entities, components,
+                                          input_capacity, packet_capacity,
+                                          substeps, max_frame_delta_ns) {
+    when not game_forge["game_forge_validate"]() { yield false }
+    when not game_forge["game_forge_profile_valid"](
+        tick_rate_hz, entities, components, input_capacity, packet_capacity) {
+        yield false
+    }
+    yield game_logic["game_logic_fixed_step_profile_valid"](
+        tick_rate_hz, substeps, max_frame_delta_ns)
+}
+
+# Clip tuple: [clip_id, asset_id, source_start, timeline_start, length,
+# gain_permille, pan_permille, fade_in, fade_out, bus_id, muted, reverse].
+export craft creative_audio_clip_valid(clip) {
+    when kind(clip) != "list" or size(clip) != 12 { yield false }
+    when not creative_text_valid(clip[0], 64) or
+         not creative_integer_between(clip[1], 1, CREATIVE_MAX_SAFE_INTEGER) or
+         not creative_integer_between(clip[2], 0, CREATIVE_MAX_SAFE_INTEGER) or
+         not creative_integer_between(clip[3], 0, CREATIVE_MAX_SAFE_INTEGER) or
+         not creative_integer_between(clip[4], 1, CREATIVE_MAX_SAFE_INTEGER) or
+         not creative_integer_between(clip[5], 0, 4000) or
+         not creative_integer_between(clip[6], -1000, 1000) or
+         not creative_integer_between(clip[7], 0, clip[4]) or
+         not creative_integer_between(clip[8], 0, clip[4]) or
+         not creative_integer_between(clip[9], 0, 15) or
+         not creative_boolean_valid(clip[10]) or
+         not creative_boolean_valid(clip[11]) {
+        yield false
+    }
+    when clip[7] + clip[8] > clip[4] { yield false }
+    when clip[2] + clip[4] > CREATIVE_MAX_SAFE_INTEGER or
+         clip[3] + clip[4] > CREATIVE_MAX_SAFE_INTEGER { yield false }
+    yield true
+}
+
+# Session tuple: [schema, revision, sample_rate, channels, tempo_milli, clip_rows].
+export craft creative_audio_session_valid(session) {
+    when kind(session) != "list" or size(session) != 6 { yield false }
+    when session[0] != CREATIVE_AUDIO_SESSION_SCHEMA or
+         not creative_integer_between(session[1], 1, CREATIVE_MAX_SAFE_INTEGER) or
+         not contains([22050, 32000, 44100, 48000, 88200, 96000, 176400, 192000], session[2]) or
+         not creative_integer_between(session[3], 1, 8) or
+         not creative_integer_between(session[4], 20000, 300000) or
+         kind(session[5]) != "list" or size(session[5]) > CREATIVE_MAX_CLIPS {
+        yield false
+    }
+    vary identifiers := []
+    each clip in session[5] {
+        when not creative_audio_clip_valid(clip) { yield false }
+        when contains(identifiers, clip[0]) { yield false }
+        change identifiers := push(identifiers, clip[0])
+    }
+    yield true
+}
+
+# Operation tuple: [schema, sequence, operation, clip_id, args].
+# move=[timeline_frame], gain=[permille], pan=[permille], mute=[bool],
+# reverse=[bool], fade=[fade_in, fade_out], bus=[0..15].
+export craft creative_audio_edit_valid(operation) {
+    when kind(operation) != "list" or size(operation) != 5 { yield false }
+    when operation[0] != CREATIVE_AUDIO_EDIT_SCHEMA or
+         not creative_integer_between(operation[1], 1, CREATIVE_MAX_SAFE_INTEGER) or
+         not contains(CREATIVE_AUDIO_OPERATIONS, operation[2]) or
+         not creative_text_valid(operation[3], 64) or
+         kind(operation[4]) != "list" {
+        yield false
+    }
+    when operation[2] == "move" {
+        yield size(operation[4]) == 1 and
+            creative_integer_between(operation[4][0], 0, CREATIVE_MAX_SAFE_INTEGER)
+    }
+    when operation[2] == "gain" {
+        yield size(operation[4]) == 1 and creative_integer_between(operation[4][0], 0, 4000)
+    }
+    when operation[2] == "pan" {
+        yield size(operation[4]) == 1 and creative_integer_between(operation[4][0], -1000, 1000)
+    }
+    when operation[2] == "mute" or operation[2] == "reverse" {
+        yield size(operation[4]) == 1 and creative_boolean_valid(operation[4][0])
+    }
+    when operation[2] == "fade" {
+        yield size(operation[4]) == 2 and
+            creative_integer_between(operation[4][0], 0, CREATIVE_MAX_SAFE_INTEGER) and
+            creative_integer_between(operation[4][1], 0, CREATIVE_MAX_SAFE_INTEGER)
+    }
+    when operation[2] == "bus" {
+        yield size(operation[4]) == 1 and creative_integer_between(operation[4][0], 0, 15)
+    }
+    yield false
+}
+
+export craft creative_audio_clip_apply(clip, operation) {
+    when clip[0] != operation[3] { yield clip }
+    make args := operation[4]
+    when operation[2] == "move" {
+        yield [clip[0], clip[1], clip[2], args[0], clip[4], clip[5], clip[6],
+               clip[7], clip[8], clip[9], clip[10], clip[11]]
+    }
+    when operation[2] == "gain" {
+        yield [clip[0], clip[1], clip[2], clip[3], clip[4], args[0], clip[6],
+               clip[7], clip[8], clip[9], clip[10], clip[11]]
+    }
+    when operation[2] == "pan" {
+        yield [clip[0], clip[1], clip[2], clip[3], clip[4], clip[5], args[0],
+               clip[7], clip[8], clip[9], clip[10], clip[11]]
+    }
+    when operation[2] == "mute" {
+        yield [clip[0], clip[1], clip[2], clip[3], clip[4], clip[5], clip[6],
+               clip[7], clip[8], clip[9], args[0], clip[11]]
+    }
+    when operation[2] == "reverse" {
+        yield [clip[0], clip[1], clip[2], clip[3], clip[4], clip[5], clip[6],
+               clip[7], clip[8], clip[9], clip[10], args[0]]
+    }
+    when operation[2] == "fade" {
+        yield [clip[0], clip[1], clip[2], clip[3], clip[4], clip[5], clip[6],
+               args[0], args[1], clip[9], clip[10], clip[11]]
+    }
+    when operation[2] == "bus" {
+        yield [clip[0], clip[1], clip[2], clip[3], clip[4], clip[5], clip[6],
+               clip[7], clip[8], args[0], clip[10], clip[11]]
+    }
+    yield clip
+}
+
+export craft creative_audio_edit_apply(session, operation) {
+    when not creative_audio_session_valid(session) or
+         not creative_audio_edit_valid(operation) {
+        yield ["ERR", "invalid audio session or edit operation"]
+    }
+    when session[1] >= CREATIVE_MAX_SAFE_INTEGER {
+        yield ["ERR", "audio session revision exhausted"]
+    }
+    vary found := false
+    vary next_clips := []
+    each clip in session[5] {
+        when clip[0] == operation[3] { change found := true }
+        make next_clip := creative_audio_clip_apply(clip, operation)
+        when not creative_audio_clip_valid(next_clip) {
+            yield ["ERR", "edit would violate clip bounds"]
+        }
+        change next_clips := push(next_clips, next_clip)
+    }
+    when not found { yield ["ERR", "audio clip not found"] }
+    make updated := [session[0], session[1] + 1, session[2], session[3], session[4], next_clips]
+    when not creative_audio_session_valid(updated) {
+        yield ["ERR", "edited session failed validation"]
+    }
+    yield ["OK", updated]
+}
+
+# Adapter: [schema, id, domain, contract, provides, accepts, effects, maturity].
+export craft creative_adapter_valid(adapter) {
+    when kind(adapter) != "list" or size(adapter) != 8 { yield false }
+    when adapter[0] != CREATIVE_ADAPTER_SCHEMA or
+         not creative_text_valid(adapter[1], 64) or
+         not contains(CREATIVE_ADAPTER_DOMAINS, adapter[2]) or
+         not creative_text_valid(adapter[3], 128) or
+         not creative_text_list_valid(adapter[4], CREATIVE_MAX_FEATURES) or
+         not creative_text_list_valid(adapter[5], CREATIVE_MAX_FEATURES) or
+         not creative_text_list_valid(adapter[6], 16) or
+         not contains(CREATIVE_ADAPTER_STATES, adapter[7]) {
+        yield false
+    }
+    yield true
+}
+
+export craft creative_adapter_registry_valid(adapters) {
+    when kind(adapters) != "list" or size(adapters) > CREATIVE_MAX_ADAPTERS {
+        yield false
+    }
+    vary ids := []
+    each adapter in adapters {
+        when not creative_adapter_valid(adapter) { yield false }
+        when contains(ids, adapter[1]) { yield false }
+        change ids := push(ids, adapter[1])
+    }
+    yield true
+}
+
+# Evidence tuple: [schema, positive, negative, fuzz, differential,
+# compatibility, security, rollback, maintainer_review].
+export craft creative_evolution_gate_valid(evidence) {
+    when kind(evidence) != "list" or size(evidence) != 9 { yield false }
+    when evidence[0] != CREATIVE_EVOLUTION_SCHEMA or
+         not creative_integer_between(evidence[1], 0, 1000000) or
+         not creative_integer_between(evidence[2], 0, 1000000) or
+         not creative_integer_between(evidence[3], 0, 10000000) or
+         not creative_integer_between(evidence[4], 0, 1000000) or
+         not creative_boolean_valid(evidence[5]) or
+         not creative_boolean_valid(evidence[6]) or
+         not creative_boolean_valid(evidence[7]) or
+         not creative_boolean_valid(evidence[8]) {
+        yield false
+    }
+    yield true
+}
+
+export craft creative_evolution_decision(evidence) {
+    when not creative_evolution_gate_valid(evidence) {
+        yield ["ERR", "invalid evolution evidence"]
+    }
+    when evidence[1] == 0 or evidence[2] == 0 or evidence[3] < 1000 or
+         evidence[4] < 100 or not evidence[5] or not evidence[6] or not evidence[7] {
+        yield ["OK", "blocked"]
+    }
+    when not evidence[8] { yield ["OK", "review_required"] }
+    yield ["OK", "eligible_for_manual_promotion_review"]
+}
+
+export craft creative_runtime_preflight(render_profile, available_features,
+                                         game_profile, audio_session, adapters) {
+    when not graphics["gm_graphics_minimums_contract_valid"]() {
+        yield ["ERR", "graphics minimums contract failed"]
+    }
+    when not creative_render_profile_valid(render_profile) or
+         not creative_render_features_admissible(render_profile, available_features) {
+        yield ["ERR", "render profile or host features are invalid"]
+    }
+    when kind(game_profile) != "list" or size(game_profile) != 7 or
+         not creative_game_profile_valid(game_profile[0], game_profile[1], game_profile[2],
+                                         game_profile[3], game_profile[4],
+                                         game_profile[5], game_profile[6]) {
+        yield ["ERR", "game profile failed bounded policy validation"]
+    }
+    when not creative_audio_session_valid(audio_session) {
+        yield ["ERR", "audio session failed validation"]
+    }
+    when not creative_adapter_registry_valid(adapters) {
+        yield ["ERR", "creative adapter registry failed validation"]
+    }
+    yield ["OK", [CREATIVE_RUNTIME_SCHEMA, "validated_contracts_only",
+                  "gpu_native_rendering_requires_host_adapter",
+                  "game_execution_requires_dak_host",
+                  "creative_dsp_requires_ventusample_adapter"]]
+}
