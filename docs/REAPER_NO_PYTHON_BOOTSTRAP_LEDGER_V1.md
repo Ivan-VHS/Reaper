@@ -30,6 +30,10 @@ The test harness `selfhost/compiler_pipeline.rpr` is the end-to-end conformance 
 
 **Limit:** this is an inspected source inventory, not proof that Stage 0 can compile all six modules. It does not classify every Python file in `reaper/` or establish all runtime dependencies of the complete project.
 
+## Merge-gate status
+
+GitHub currently reports `main` as protected, but the branch-protection readback has `required_status_checks.enforcement_level = off` and no required status-check contexts. Therefore this API view does not enforce the requested no-merge-before-green gate. The available GitHub actions can read branch protection but cannot update it; repository settings must require the relevant compiler/CI checks before this PR is eligible to merge.
+
 ## Existing implementation boundaries
 
 | Area | Repository evidence | Current qualification |
