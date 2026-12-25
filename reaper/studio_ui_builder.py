@@ -13,7 +13,7 @@ from tkinter import filedialog, font as tkfont, messagebox, ttk
 from time import perf_counter
 from typing import Any
 
-from .ui_theme import apply_studio_surface, fit_studio_window
+from .ui_theme import apply_studio_surface, fit_studio_window, studio_font
 
 from .ui_theme import contrast_ratio
 
@@ -534,7 +534,7 @@ class NativeUIBuilder:
         header = tk.Frame(screen, background=colors["bg"])
         header.pack(fill="x", pady=(0, int(12 * zoom)))
         tk.Label(header, text=self.document["name"], background=colors["bg"], foreground=colors["fg"],
-                 font=("Segoe UI", max(8, int(12 * zoom)), "bold")).pack(side="left")
+                 font=studio_font(self.window, "ui", max(8, int(12 * zoom)), "bold")).pack(side="left")
         tk.Label(header, text=self.document["route"], background=colors["bg"], foreground=colors["muted"],
                  font=("Consolas", max(7, int(8 * zoom)))).pack(side="right")
 
@@ -547,7 +547,7 @@ class NativeUIBuilder:
             label = self._locale_text(item["label"])
             if item["type"] != "switch.toggle":
                 title = tk.Label(block, text=label, anchor="w", background=colors["card"],
-                                 foreground=colors["fg"], font=("Segoe UI", max(8, int(10 * zoom))))
+                                 foreground=colors["fg"], font=studio_font(self.window, "ui", max(8, int(10 * zoom))))
                 title.pack(fill="x")
                 title.bind("<Button-1>", lambda event, identifier=item["id"]: self._select_preview(identifier))
             if item["type"] == "status.badge":
@@ -562,7 +562,7 @@ class NativeUIBuilder:
                 entry.bind("<FocusOut>", lambda _event: self._capture_form())
                 tk.Label(block, text=self._locale_text(item.get("placeholder", {})),
                          background=colors["card"], foreground=colors["muted"],
-                         font=("Segoe UI", max(7, int(8 * zoom)))).pack(anchor="w")
+                         font=studio_font(self.window, "ui", max(7, int(8 * zoom)))).pack(anchor="w")
                 entry.bind("<Button-1>", lambda event, identifier=item["id"]: self._select_preview(identifier), add="+")
             elif item["type"] == "slider.number":
                 variable = tk.DoubleVar(value=float(self.form_data.get("gainDb", -3.5)))
