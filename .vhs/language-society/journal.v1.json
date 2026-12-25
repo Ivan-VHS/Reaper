@@ -382,9 +382,84 @@
       "sequence": 6,
       "task_id": "reaper-result-zip-native-arithmetic-v1",
       "task_kind": "code"
+    },
+    {
+      "checks": [
+        {
+          "command": "python -m unittest tests.test_result_runtime.ResultLanguageTests.test_zip_result_types_survive_direct_calls_and_pipelines_on_both_engines -v",
+          "id": "result-zip-static-typecheck",
+          "status": "unknown"
+        },
+        {
+          "command": "Python reference tree-walk and bytecode VM parity on tests/fixtures/result_zip_type_inference.rpr",
+          "id": "result-zip-treewalk-and-vm",
+          "status": "unknown"
+        },
+        {
+          "command": "C17 compiler-runtime unit target including INT64_MIN negation",
+          "id": "native-runtime-c17-negation",
+          "status": "unknown"
+        },
+        {
+          "command": "python -m unittest tests.test_native_compiler.NativeCompilerTests.test_native_negation_of_int64_min_fails_through_shared_runtime -v",
+          "id": "native-aot-negation-boundary",
+          "status": "unknown"
+        },
+        {
+          "command": "GitHub Actions run 51732440544: repository-quality.yml concluded failure; job detail endpoint returned an empty job list",
+          "id": "github-actions-repository-quality",
+          "status": "failed"
+        },
+        {
+          "command": "GitHub Actions run 51732439211: chatgpt-github-fabric-events.yml concluded failure; job detail endpoint returned an empty job list",
+          "id": "github-actions-fabric-events",
+          "status": "failed"
+        },
+        {
+          "command": "Brand Integrity, Repository completeness contract and Realization audit runs were queued when recorded",
+          "id": "github-actions-remaining-workflows",
+          "status": "unknown"
+        },
+        {
+          "command": "Verified the existing five-event SHA-256 chain and its declared head before appending this task",
+          "id": "task-journal-verification",
+          "status": "passed"
+        }
+      ],
+      "event_hash": "b603c134cbb92abad83f53a05be33e7d6bded866173bf66ec5b55ae45e70090f",
+      "insights": [
+        "Recurring failure: check 'github-actions-fabric-events' failed 2 times in the latest 7 task records; investigate before changing a language profile.",
+        "Recurring failure: check 'github-actions-repository-quality' failed 2 times in the latest 7 task records; investigate before changing a language profile."
+      ],
+      "manifest_sha256": "cd1a5eacc876c77bf252d47951343d6f1b2eb3a12799082096d3aa161b532d4d",
+      "observations": [
+        "The existing Reaper repository already contains its reference interpreter, bytecode VM and native C17 AOT backend; this integration reuses them and adds no duplicate VM.",
+        "Static Result zip inference now preserves payload and error types for direct calls and the :: pipeline operator, using Reaper's canonical nested generic syntax such as Result<List<Float>, Text>.",
+        "Generated C17 scalar arithmetic now delegates to shared checked runtime helpers; checked negation rejects INT64_MIN without mutating the output.",
+        "The native AOT regression source was corrected to use actual newline escapes, and the generic List type spelling was corrected before final review.",
+        "Full Python, C17 and generated-native regression suites have not yet been executed in this environment; their results remain unknown pending CI.",
+        "Repository-quality and fabric-events workflow runs completed as failures with empty job lists; targeted compiler and source-policy workflows remain queued."
+      ],
+      "outcome": "partial",
+      "previous_hash": "255733a1341e64466288b80f3cd0676f0ae8317790b6213eb0680b7ed2aca1ad",
+      "primary_language": "reaper",
+      "primary_workstream": "language-engineering",
+      "recorded_at": "2026-12-25T05:35:41+00:00",
+      "repository": "Ivan-VHS/Reaper",
+      "result_sha256": "31438a1e6e1b863718ae555ffb970b4528e2c125795120b253da364ffeb17ba4",
+      "revision": "40ea4d416365402e5345d5968fb55e737c0e44a2",
+      "schema": "reaper.language-society-event.v1",
+      "selected_languages": [
+        "c",
+        "python",
+        "reaper"
+      ],
+      "sequence": 7,
+      "task_id": "reaper-result-zip-native-arithmetic-v1",
+      "task_kind": "code"
     }
   ],
-  "head_hash": "255733a1341e64466288b80f3cd0676f0ae8317790b6213eb0680b7ed2aca1ad",
+  "head_hash": "b603c134cbb92abad83f53a05be33e7d6bded866173bf66ec5b55ae45e70090f",
   "schema": "reaper.language-society-journal.v1",
   "version": 1
 }
