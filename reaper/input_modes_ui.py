@@ -1,6 +1,8 @@
 """Accessible joystick and switch-driven source builder for Reaper Studio."""
 from __future__ import annotations
 
+from .ui_theme import apply_studio_surface, fit_studio_window
+
 import tkinter as tk
 from tkinter import ttk
 from tkinter.scrolledtext import ScrolledText
@@ -27,13 +29,14 @@ class JoystickStudio(tk.Toplevel):
         on_close: Callable[[], None] | None = None,
     ) -> None:
         super().__init__(master)
+        apply_studio_surface(self)
         self.master = master
         self.on_insert = on_insert
         self.on_close = on_close
         self._closed = False
         self.title("Reaper Studio · Джойстик")
-        self.geometry("1040x760")
-        self.minsize(900, 680)
+        fit_studio_window(self, preferred_width=1280, preferred_height=900,
+                          min_width=840, min_height=620, aspect_ratio=16 / 9)
         self.transient(master)
 
         self._blocks: list[ProgramBlock] = []
