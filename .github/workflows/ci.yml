@@ -131,6 +131,14 @@ jobs:
           cmake -S . -B build/repo-rule-host -DREAPER_BUILD_TESTS=ON
           cmake --build build/repo-rule-host --target reaper-repo-rule-host-contract-tests
           ctest --test-dir build/repo-rule-host --output-on-failure -R native-repo-rule-host-contract
+      - name: Validate Ventu audio quality director
+        run: |
+          python -m reaper --check integrations/ventu_audio_quality.rpr
+          python -m reaper --check integrations/ventu_audio_quality_tests.rpr
+      - name: Run Ventu audio quality director conformance
+        run: |
+          python -m reaper integrations/ventu_audio_quality_tests.rpr | tee ventu-audio-quality.txt
+          grep -qx "REAPER_VENTU_QUALITY_DIRECTOR_V1:PASS" ventu-audio-quality.txt
       - name: Validate example
         run: python -m reaper --check examples/flow.rpr
       - name: Validate Semantic Vocabulary Engine v1 example
