@@ -686,6 +686,14 @@ class Parser:
             children=children,
         )
 
+    def _block(self) -> Node:
+        """Parse one brace-delimited statement block.
+
+        Keep the public parser call site stable while the implementation lives
+        in the bounded inner routine, which owns delimiter and span handling.
+        """
+        return self._block_inner()
+
     def _block_inner(self) -> Node:
         opening = self._consume("{", "expected '{' to start a block")
         statements = self._parse_statements("}")
