@@ -12,21 +12,22 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .reaper2 import Reaper2Error, Reaper2Installer
+from .ui_theme import apply_studio_surface, fit_studio_window
 
 
 PALETTE = {
-    "background": "#0B0D10",
-    "sidebar": "#111419",
-    "surface": "#171B21",
-    "card": "#1C2128",
-    "card_hover": "#232A33",
-    "text": "#F6F7F9",
-    "muted": "#A5ADB8",
-    "line": "#303741",
-    "accent": "#F3D34A",
-    "accent_text": "#171717",
-    "good": "#8ED6A5",
-    "warning": "#E7B66A",
+    "background": "#F2F5FA",
+    "sidebar": "#FFFFFF",
+    "surface": "#FFFFFF",
+    "card": "#FFFFFF",
+    "card_hover": "#E6EFFF",
+    "text": "#17243A",
+    "muted": "#64748B",
+    "line": "#D9E2EF",
+    "accent": "#175FE8",
+    "accent_text": "#FFFFFF",
+    "good": "#167A4A",
+    "warning": "#865300",
 }
 
 
@@ -34,9 +35,10 @@ class Reaper2Launcher(tk.Tk):
     def __init__(self, root: str | Path | None = None) -> None:
         super().__init__()
         self.installer = Reaper2Installer(root)
-        self.title("Reaper2")
-        self.geometry("1180x780")
-        self.minsize(900, 620)
+        apply_studio_surface(self)
+        self.title("Reaper Catalog")
+        fit_studio_window(self, preferred_width=1440, preferred_height=900,
+                          min_width=900, min_height=560, aspect_ratio=16 / 9)
         self.configure(background=PALETTE["background"])
         self._page = "catalog"
         self._query = tk.StringVar()
@@ -112,7 +114,7 @@ class Reaper2Launcher(tk.Tk):
         tk.Button(
             sidebar, text="Открыть Reaper Studio", command=self._launch_studio,
             background=PALETTE["accent"], foreground=PALETTE["accent_text"],
-            activebackground="#FFE47A", activeforeground=PALETTE["accent_text"],
+            activebackground="#0F4FCC", activeforeground=PALETTE["accent_text"],
             relief="flat", bd=0, cursor="hand2", padx=12, pady=10,
             font=("Segoe UI", 9, "bold"),
         ).pack(fill="x", padx=18, pady=(0, 18))
@@ -167,7 +169,7 @@ class Reaper2Launcher(tk.Tk):
         self.install_button = tk.Button(
             footer, text="УСТАНОВИТЬ ВЫБРАННОЕ", command=self._install_selected,
             background=PALETTE["accent"], foreground=PALETTE["accent_text"],
-            activebackground="#FFE47A", activeforeground=PALETTE["accent_text"],
+            activebackground="#0F4FCC", activeforeground=PALETTE["accent_text"],
             relief="flat", bd=0, cursor="hand2", padx=18, pady=10,
             font=("Segoe UI", 9, "bold"),
         )
@@ -340,7 +342,7 @@ class Reaper2Launcher(tk.Tk):
             parent, text=label, command=command,
             background=PALETTE["accent"] if primary else PALETTE["surface"],
             foreground=PALETTE["accent_text"] if primary else PALETTE["muted"],
-            activebackground="#FFE47A" if primary else PALETTE["card_hover"],
+            activebackground="#0F4FCC" if primary else PALETTE["card_hover"],
             activeforeground=PALETTE["accent_text"] if primary else PALETTE["text"],
             disabledforeground=PALETTE["muted"],
             state="normal" if enabled and not self._busy else "disabled",
