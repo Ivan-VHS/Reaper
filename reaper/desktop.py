@@ -60,7 +60,7 @@ class ReaperStudio(tk.Tk):
         super().__init__()
         self.title(APP_TITLE)
         screen_width = self.winfo_screenwidth()
-        preferred_width = 2560 if screen_width >= 5120 else 1920 if screen_width >= 2560 else 1600
+        preferred_width = 2560 if screen_width >= 2560 else 1920 if screen_width >= 1920 else 1600
         preferred_height = round(preferred_width * 9 / 16)
         self._theme_name = apply_theme(self, "reaper-studio")
         self._studio_palette = apply_studio_surface(self, self._theme_name)
