@@ -24,7 +24,7 @@ The current compiler source closure contains six canonical modules:
 5. `ir_core.rpr`
 6. `optimizer_core.rpr`
 
-The recorded direct graph has five imports from `compiler.rpr`; each stage module is currently represented as a dependency leaf in this closed inventory. The directly observed host builtin signatures are `size/1` and `push/2`. The source syntax inventory records 19 constructs.
+The recorded direct graph has five imports from `compiler.rpr`; each stage module is currently represented as a dependency leaf in this closed inventory. The directly observed compiler-module builtin signatures are `size/1`, `push/2`, and `token_is_reserved/1`. The separate conformance harness uses `assert/2`; it is listed separately because `compiler_pipeline.rpr` is a test entrypoint, not one of the six implementation modules. The source syntax inventory records 19 constructs.
 
 The test harness `selfhost/compiler_pipeline.rpr` is the end-to-end conformance entrypoint; it is not counted as one of the six compiler implementation modules. This inventory is deliberately closed and versioned. It must be regenerated and reviewed when the compiler import closure changes.
 
