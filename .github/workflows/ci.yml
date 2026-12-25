@@ -33,6 +33,16 @@ jobs:
         run: |
           python -m reaper --engine vm domains/genreflow/conformance.rpr | tee genreflow-vm.txt
           grep -qx "GENREFLOW_REAPER_CONTRACT:PASS" genreflow-vm.txt
+      - name: Validate Ventu creative-assist policy
+        run: python -m reaper --check ecosystem/ventusample/creative_assist_checks.rpr
+      - name: Execute Ventu creative-assist contract on reference engine
+        run: |
+          python -m reaper ecosystem/ventusample/creative_assist_checks.rpr | tee ventu-creative-assist-reference.txt
+          grep -qx "VENTU_CREATIVE_ASSIST_V1:PASS" ventu-creative-assist-reference.txt
+      - name: Execute Ventu creative-assist contract on VM
+        run: |
+          python -m reaper --engine vm ecosystem/ventusample/creative_assist_checks.rpr | tee ventu-creative-assist-vm.txt
+          grep -qx "VENTU_CREATIVE_ASSIST_V1:PASS" ventu-creative-assist-vm.txt
       - name: Verify C17 bootstrap source archive
         run: |
           echo "55f09e9619928490c8a9fc6587360e9fa20139ec0eacf85e655f5f1958bc5207  domains/genreflow/bootstrap-c17/source.tar.gz" | sha256sum --check
