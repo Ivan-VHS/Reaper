@@ -16,11 +16,9 @@ The existing \`ui_runtime\` scene/layout/renderer callback ABI is integrated int
 
 Reaper validates Game Forge dependencies, fixed-step limits, game commands, deterministic event order and audio cue policy. DAK remains the native runtime owner for entity storage, scheduling, memory and device mechanisms. This document does not claim Reaper itself now ships a complete game runtime or physics/GPU/audio device backend.
 
-## Audio editing and production
+## Audio processing and editing
 
-\`creative_audio_session\` is a non-destructive arrangement model: source assets are referenced by stable IDs, while clips hold source ranges, timeline positions, gain, pan, fades, bus, mute and reverse state. Edit operations return a new session revision and never mutate the caller's original value.
-
-This is an editing/arrangement contract, not a PCM DSP engine. Creative DSP, sample rendering, slicing, resampling and offline processing remain owned by VentuSample through a separately admitted adapter. DAK or another qualified host provides real-time device output.
+Reaper validates versioned requests for import, editing, processing, rendering, slicing, stem export and pack construction, then routes them through an explicit VentuSample adapter contract. Reaper does not duplicate the audio editing or DSP subsystem. VentuSample owns the actual project/session editing, creative DSP, sample rendering, slicing, resampling and offline processing. DAK or another qualified host provides real-time device output. Game SFX event/cue admission remains in the existing game-audio policy and is not a music-production editor.
 
 ## Interoperability
 
