@@ -1717,6 +1717,37 @@ craft compiler_cfg(module) {
     yield ["OK", ["reaper.cfg.v1", nodes]]
 }
 
+craft compiler_c_string(value) {
+    vary output := "\""
+    vary index := 0
+    loop while index < size(value) {
+        make character := value[index]
+        when character == "\\" {
+            change output := output ++ "\\\\"
+        } otherwise {
+            when character == "\"" {
+                change output := output ++ "\\\""
+            } otherwise {
+                when character == "\n" {
+                    change output := output ++ "\\n"
+                } otherwise {
+                    when character == "\r" {
+                        change output := output ++ "\\r"
+                    } otherwise {
+                        when character == "\t" {
+                            change output := output ++ "\\t"
+                        } otherwise {
+                            change output := output ++ character
+                        }
+                    }
+                }
+            }
+        }
+        change index := index + 1
+    }
+    yield output ++ "\""
+}
+
 craft compiler_c_i64(value) {
     when value == -9223372036854775808 { yield "INT64_MIN" }
     when value < 0 { yield "(-INT64_C(" ++ compiler_int_text(0 - value) ++ "))" }
