@@ -1,0 +1,52 @@
+# Positive and negative tests for the frozen bootstrap-subset v1 profile.
+import "bootstrap_subset.rpr" as subset
+
+make profile := subset.bootstrap_subset_profile()
+make accepted := subset.bootstrap_subset_validate_profile(profile)
+assert(accepted[0] == "OK", "canonical bootstrap subset must validate")
+assert(accepted[1] == "bootstrap-subset.v1", "bootstrap subset version mismatch")
+assert(accepted[2] == 7, "bootstrap module inventory count mismatch")
+assert(profile[1][0] == "size" and profile[1][1] == "push",
+    "bootstrap builtin inventory must remain minimal")
+assert(profile[4][0][1] == "selfhost/lexer_core.rpr",
+    "lexer core path is not canonical")
+assert(profile[4][5][1] == "selfhost/compiler.rpr",
+    "compiler core path is not canonical")
+assert(profile[4][6][2][0] == "compiler",
+    "compiler authority dependency is not explicit")
+
+make duplicate_modules := [
+    ["lexer", "selfhost/lexer_core.rpr", []],
+    ["lexer", "selfhost/lexer_copy.rpr", []]
+]
+make duplicate_result := subset.bootstrap_subset_validate_modules(duplicate_modules)
+assert(duplicate_result[0] == "ERR" and duplicate_result[1] == "RPR-BOOT-SUBSET-0004",
+    "duplicate canonical module names must be rejected")
+
+make forward_dependency := [
+    ["compiler", "selfhost/compiler.rpr", ["lexer"]],
+    ["lexer", "selfhost/lexer_core.rpr", []]
+]
+make forward_result := subset.bootstrap_subset_validate_modules(forward_dependency)
+assert(forward_result[0] == "ERR" and forward_result[1] == "RPR-BOOT-SUBSET-0005",
+    "a dependency must appear before its consumer")
+
+make missing_dependency := [
+    ["compiler", "selfhost/compiler.rpr", ["not-in-profile"]]
+]
+make missing_result := subset.bootstrap_subset_validate_modules(missing_dependency)
+assert(missing_result[0] == "ERR" and missing_result[1] == "RPR-BOOT-SUBSET-0005",
+    "an unknown dependency must be rejected")
+
+make changed_operators := [
+    profile[0],
+    profile[1],
+    profile[2],
+    push(profile[3], "**"),
+    profile[4]
+]
+make changed_result := subset.bootstrap_subset_validate_profile(changed_operators)
+assert(changed_result[0] == "ERR" and changed_result[1] == "RPR-BOOT-SUBSET-0010",
+    "bootstrap operator growth must require a profile version change")
+
+emit "SELFHOST_BOOTSTRAP_SUBSET_V1_OK"
