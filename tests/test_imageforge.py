@@ -85,6 +85,32 @@ class ImageRequestTests(unittest.TestCase):
                 required_fields=("prompt", "image"),
             )
 
+    def test_text_to_image_requires_requested_dimensions(self):
+        class PipelineWithoutSize:
+            def __call__(self, prompt, num_inference_steps, guidance_scale):
+                return None
+
+        with self.assertRaisesRegex(ImageForgeError, "width, height"):
+            ImageForge._adapt_pipeline_kwargs(
+                PipelineWithoutSize(),
+                {"prompt": "landscape", "num_inference_steps": 30,
+                 "guidance_scale": 7.0, "width": 1536, "height": 1024},
+                required_fields=("prompt", "num_inference_steps", "guidance_scale", "width", "height"),
+            )
+
+    def test_inference_steps_alias_is_mapped(self):
+        class StepsPipeline:
+            def __call__(self, prompt, steps, true_cfg_scale):
+                return None
+
+        adapted = ImageForge._adapt_pipeline_kwargs(
+            StepsPipeline(),
+            {"prompt": "portrait", "num_inference_steps": 28, "guidance_scale": 6.0},
+            required_fields=("prompt", "num_inference_steps", "guidance_scale"),
+        )
+        self.assertEqual(adapted["steps"], 28)
+        self.assertEqual(adapted["true_cfg_scale"], 6.0)
+
 
 class ModelDiscoveryTests(unittest.TestCase):
     def test_discovers_manifest_and_default_diffusers_model(self):
