@@ -3,6 +3,16 @@
 
 import "../dom/web/frontend.rpr" as web
 
+# These handlers are ordinary Reaper craft functions. The browser package
+# compiles this scalar, effect-free ABI to WASM and invokes it by stable ID.
+craft run_action(node_id, event_kind, payload_kind, payload_length, payload_value) {
+    yield node_id + event_kind + payload_kind + payload_length + payload_value
+}
+
+craft search_changed(node_id, event_kind, payload_kind, payload_length, payload_value) {
+    yield payload_value + payload_length + event_kind
+}
+
 make shared_style := web["style"]([
     ["surface", "panel"],
     ["ink", "text.primary"],
