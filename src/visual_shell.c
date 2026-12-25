@@ -56,6 +56,28 @@ static int valid_srgb(const ReaperVisualSrgb *c) {
         in_range(c->blue,0.0,1.0);
 }
 
+int reaper_visual_blend_srgb_linear(const ReaperVisualSrgb *samples, size_t sample_count,
+                                    ReaperVisualSrgb *output) {
+    double red = 0.0, green = 0.0, blue = 0.0;
+    size_t index;
+    ReaperVisualSrgb blended;
+
+    if (samples == NULL || output == NULL || sample_count < 2u || sample_count > 64u) return 0;
+    for (index = 0u; index < sample_count; ++index) {
+        if (!valid_srgb(&samples[index])) return 0;
+        red += decode_srgb(samples[index].red);
+        green += decode_srgb(samples[index].green);
+        blue += decode_srgb(samples[index].blue);
+    }
+
+    blended.red = clamp01(encode_srgb(red / (double)sample_count));
+    blended.green = clamp01(encode_srgb(green / (double)sample_count));
+    blended.blue = clamp01(encode_srgb(blue / (double)sample_count));
+    if (!isfinite(blended.red) || !isfinite(blended.green) || !isfinite(blended.blue)) return 0;
+    *output = blended;
+    return 1;
+}
+
 static double apca_y(const ReaperVisualSrgb *c) {
     return 0.2126729*pow(c->red,2.4) + 0.7151522*pow(c->green,2.4) +
         0.0721750*pow(c->blue,2.4);
