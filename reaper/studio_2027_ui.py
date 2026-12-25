@@ -43,7 +43,7 @@ def studio_2027_host_palette(theme: str) -> dict[str, str]:
         if isinstance(item, list) and len(item) == 3
     }
     required = {
-        "window", "surface", "surface_raised", "text_primary", "text_secondary",
+        "window", "surface", "surface_inset", "surface_raised", "text_primary", "text_secondary",
         "text_muted", "border", "border_active", "accent", "accent_hover",
         "accent_text", "selection", "selection_text", "syntax_keyword",
         "syntax_string", "syntax_number", "syntax_comment", "status_success",
@@ -60,6 +60,7 @@ def studio_2027_host_palette(theme: str) -> dict[str, str]:
     return {
         "bg": tokens["window"],
         "surface": tokens["surface"],
+        "surface_inset": tokens["surface_inset"],
         "elevated": tokens["surface_raised"],
         "fg": text,
         "secondary": tokens["text_secondary"],
