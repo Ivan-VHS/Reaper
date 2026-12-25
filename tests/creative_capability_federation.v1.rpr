@@ -1,0 +1,111 @@
+import "../federation/creative_capability_federation.v1.rpr" as creative
+
+make preflight := creative["creative_preflight"]()
+assert(preflight[0] == "OK", "creative federation preflight must validate all provider/domain registries")
+assert(preflight[1][0] == "reaper.creative-capability-federation/v1", "federation schema is stable")
+assert(preflight[1][1] == 32, "catalogue contains 32 capability records")
+
+make scene_binding := [
+    "reaper.creative-provider-binding/v1", "ui.scene.retained", "reaper",
+    "reaper.ui-runtime.v1", 1, "in_process", "verified",
+    ["scene.create", "scene.layout"], ["scene.read"], 4096, 1000, 1
+]
+make scene_admission := creative["creative_admission_decision"](scene_binding)
+assert(scene_admission[0] == "ADMIT", "implemented Reaper scene operations are admitted")
+
+make physics_binding := [
+    "reaper.creative-provider-binding/v1", "game.physics.obb2d", "reaper",
+    "reaper.game-physics/obb-q16-v1", 1, "in_process", "partial",
+    ["physics.step"], ["simulation.step"], 8192, 1000, 2
+]
+make physics_admission := creative["creative_admission_decision"](physics_binding)
+assert(physics_admission[0] == "ADMIT_LIMITED", "partial 2D physics is admitted only as a limited capability")
+
+make gpu_binding := [
+    "reaper.creative-provider-binding/v1", "ui.gpu.present", "dak",
+    "reaper.backend-envelope/v1", 1, "DABI64", "verified",
+    ["gpu.submit", "gpu.present"], ["gpu.submit", "gpu.present"], 65536, 2000, 7
+]
+make gpu_admission := creative["creative_admission_decision"](gpu_binding)
+assert(gpu_admission[0] == "ADMIT", "verified DAK GPU provider may be admitted through its versioned host boundary")
+assert(gpu_admission[1] == "verified_external_provider", "GPU admission retains external provider ownership")
+
+make bad_provider := [
+    "reaper.creative-provider-binding/v1", "ui.gpu.present", "reaper",
+    "reaper.backend-envelope/v1", 1, "DABI64", "verified",
+    ["gpu.submit", "gpu.present"], ["gpu.submit", "gpu.present"], 65536, 2000, 7
+]
+assert(not creative["creative_binding_valid"](bad_provider), "provider identity mismatch is rejected")
+
+make missing_effect := [
+    "reaper.creative-provider-binding/v1", "ui.gpu.present", "dak",
+    "reaper.backend-envelope/v1", 1, "DABI64", "verified",
+    ["gpu.submit", "gpu.present"], ["gpu.submit"], 65536, 2000, 7
+]
+assert(not creative["creative_binding_valid"](missing_effect), "missing required host effect is rejected")
+
+make unknown_operation := [
+    "reaper.creative-provider-binding/v1", "ui.scene.retained", "reaper",
+    "reaper.ui-runtime.v1", 1, "in_process", "verified",
+    ["scene.create", "scene.execute-shell"], ["scene.read"], 4096, 1000, 1
+]
+assert(not creative["creative_binding_valid"](unknown_operation), "undeclared capability operation is rejected")
+
+make compositor_binding := [
+    "reaper.creative-provider-binding/v1", "ui.paint.compositor.v2", "reaper",
+    "reaper.ui-compositor.v2", 2, "C_ABI", "partial",
+    ["render.shadows", "render.paths"], ["render.output"], 8192, 1000, 1
+]
+make compositor_admission := creative["creative_admission_decision"](compositor_binding)
+assert(compositor_admission[0] == "DENY", "unmerged compositor work cannot be invoked from main")
+assert(compositor_admission[1] == "implementation_not_on_main", "pending implementation is identified explicitly")
+
+make audio_binding := [
+    "reaper.creative-provider-binding/v1", "audio.offline.render", "ventusample",
+    "ventusample.offline-render.v2", 2, "in_process", "partial",
+    ["render.preview", "render.enqueue"], ["audio.offline.render", "filesystem.write"], 65536, 5000, 1
+]
+assert(creative["creative_binding_valid"](audio_binding), "VentuSample offline render contract binding is structurally valid")
+make audio_admission := creative["creative_admission_decision"](audio_binding)
+assert(audio_admission[0] == "DENY", "offline rendering remains unavailable until its integration is merged")
+assert(audio_admission[1] == "implementation_not_on_main", "offline rendering reports its pending merge state")
+
+make batch_ok := creative["creative_bindings_admit"]([scene_binding, physics_binding])
+assert(batch_ok[0] == "OK", "compatible admitted capabilities form a valid batch")
+make batch_denied := creative["creative_bindings_admit"]([scene_binding, compositor_binding])
+assert(batch_denied[0] == "ERR", "a pending capability rejects the entire batch atomically")
+
+make valid_proposal := [
+    "reaper.evolution-proposal/v1", "proposal-001",
+    "selfhost/engine.rpr", "selfhost/engine_tests.rpr",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    [true, true, true, true, true, true, true],
+    "author-a", "reviewer-b", 2, 120, 3, "rollback/base-sha"
+]
+make review := creative["creative_evolution_review_gate"](valid_proposal)
+assert(review[0] == "READY_FOR_HUMAN_REVIEW", "fully evidenced proposal may reach independent human review")
+
+make self_review := [
+    "reaper.evolution-proposal/v1", "proposal-002",
+    "selfhost/engine.rpr", "selfhost/engine_tests.rpr",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    [true, true, true, true, true, true, true],
+    "same-person", "same-person", 2, 120, 3, "rollback/base-sha"
+]
+assert(creative["creative_evolution_review_gate"](self_review)[0] == "DENY",
+       "proposal author cannot act as independent reviewer")
+
+make failed_check := [
+    "reaper.evolution-proposal/v1", "proposal-003",
+    "selfhost/engine.rpr", "selfhost/engine_tests.rpr",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    [true, true, true, false, true, true, true],
+    "author-a", "reviewer-b", 2, 120, 3, "rollback/base-sha"
+]
+assert(creative["creative_evolution_review_gate"](failed_check)[0] == "DENY",
+       "a failed gate prevents promotion to review-ready state")
+
+emit "REAPER_CREATIVE_CAPABILITY_FEDERATION_V1:PASS"
