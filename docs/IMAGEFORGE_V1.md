@@ -33,11 +33,11 @@ The default model directory is models/image/; output goes to output/image/. Each
   "id": "cinematic-xl",
   "name": "Cinematic XL",
   "description": "Local SDXL model for cinematic and photorealistic work",
-  "tasks": ["text2img", "img2img", "inpaint", "outpaint"],
+  "tasks": ["text2img", "img2img", "inpaint"],
   "pipelines": {
-    "text2img": "QwenImagePipeline",
-    "img2img": "QwenImageImg2ImgPipeline",
-    "inpaint": "QwenImageInpaintPipeline"
+    "text2img": "StableDiffusionXLPipeline",
+    "img2img": "StableDiffusionXLImg2ImgPipeline",
+    "inpaint": "StableDiffusionXLInpaintPipeline"
   }
 }
 ~~~
