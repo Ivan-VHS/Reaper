@@ -496,9 +496,11 @@ class NativeUIBuilder:
         width = max(1, self.preview_canvas.winfo_width())
         height = max(1, self.preview_canvas.winfo_height())
         for x in range(0, width, 20):
-            self.preview_canvas.create_line(x, 0, x, height, fill="#283341", tags="grid")
+            grid_color = "#E4EBF5" if self.preview_theme.get() == "light" else "#283341"
+            self.preview_canvas.create_line(x, 0, x, height, fill=grid_color, tags="grid")
         for y in range(0, height, 20):
-            self.preview_canvas.create_line(0, y, width, y, fill="#283341", tags="grid")
+            grid_color = "#E4EBF5" if self.preview_theme.get() == "light" else "#283341"
+            self.preview_canvas.create_line(0, y, width, y, fill=grid_color, tags="grid")
         self.preview_canvas.tag_lower("grid")
 
     def refresh_preview(self) -> None:
@@ -514,8 +516,8 @@ class NativeUIBuilder:
         self._preview_vars.clear()
         theme = self.preview_theme.get()
         if theme == "light":
-            colors = {"bg": "#F8FAFC", "fg": "#17212B", "card": "#FFFFFF", "border": "#CBD5E1",
-                      "accent": "#5B43B5", "muted": "#52616E"}
+            colors = {"bg": "#F2F5FA", "fg": "#17243A", "card": "#FFFFFF", "border": "#7C94B4",
+                      "accent": "#175FE8", "muted": "#5F6F85"}
         else:
             colors = {"bg": "#0F1720", "fg": "#EEF4F7", "card": "#172532", "border": "#385064",
                       "accent": "#8ABBD2", "muted": "#A6B7C1"}
