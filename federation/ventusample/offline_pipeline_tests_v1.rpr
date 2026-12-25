@@ -1,0 +1,82 @@
+import "offline_pipeline_v1.rpr" as pipeline
+
+make effects := [
+    ["slot-eq-1", "eq", true, true, true, 8, 0],
+    ["slot-sat-1", "saturation", true, true, true, 16, 0],
+    ["slot-delay-1", "delay", true, true, true, 24, 1200]
+]
+make routes := [
+    ["source", "bus_a", 2],
+    ["bus_a", "master", 2],
+    ["master", "output", 2]
+]
+make request := [
+    "ventusample.offline-render.v2", "render-20261225-001", 1,
+    "project-main", "preset-east-coast-93", 48000, 2, "wav_pcm24",
+    384000, 1337, 93000, 2, 512, 4, 120000, "local_project",
+    "renders/session-001/loop.wav", false, false, true, true, effects, routes
+]
+make policy := [4, 4096, 64, 3600000, 256]
+make empty_list := []
+
+assert(pipeline["binding_valid"](), "Reaper federation binding must resolve to VentuSample")
+assert(pipeline["render_request_valid"](request), "well-formed bounded offline request must pass")
+assert(pipeline["sample_rate_valid"](192000), "192 kHz is a supported sample rate")
+assert(not pipeline["sample_rate_valid"](88201), "unsupported sample rate must fail")
+assert(pipeline["sample_format_valid"]("wav_pcm24"), "PCM24 WAV must be supported")
+assert(not pipeline["sample_format_valid"]("mp3"), "unimplemented format must be rejected")
+assert(pipeline["local_relative_path_valid"]("renders/session-001/loop.wav"), "local relative output path accepted")
+assert(not pipeline["local_relative_path_valid"]("../outside.wav"), "path traversal rejected")
+assert(not pipeline["local_relative_path_valid"]("/tmp/out.wav"), "absolute output path rejected")
+assert(not pipeline["local_relative_path_valid"]("C:/out.wav"), "drive-qualified output path rejected")
+assert(not pipeline["local_relative_path_valid"]("renders\\loop.wav"), "backslash path rejected")
+assert(not pipeline["local_relative_path_valid"]("renders//loop.wav"), "empty path segment rejected")
+assert(not pipeline["effect_chain_valid"]([["bad-slot", "vst3_dynamic", true, true, true, 2, 0]]), "unregistered plug-in type rejected")
+assert(not pipeline["effect_chain_valid"]([["slot-1", "eq", true, false, true, 2, 0]]), "untrusted effect rejected")
+assert(not pipeline["effect_chain_valid"]([["slot-1", "eq", true, true, false, 2, 0]]), "non-deterministic effect rejected")
+assert(not pipeline["effect_chain_valid"]([["slot-1", "eq", true, true, true, 2, 0], ["slot-1", "delay", true, true, true, 2, 0]]), "duplicate effect slots rejected")
+assert(pipeline["routing_graph_valid"](routes), "acyclic ordered routing graph accepted")
+assert(not pipeline["routing_graph_valid"]([["master", "source", 2]]), "backward/cyclic route rejected")
+assert(not pipeline["routing_graph_valid"]([["bus_a", "bus_a", 2]]), "self-route rejected")
+assert(not pipeline["routing_graph_valid"]([["source", "output", 0]]), "invalid channel count rejected")
+assert(pipeline["render_memory_required_bytes"](384000, 2) == 10264576, "memory estimate is deterministic and exact")
+assert(pipeline["queue_policy_valid"](policy), "bounded queue policy accepted")
+assert(not pipeline["queue_policy_valid"]([0, 4096, 64, 3600000, 256]), "zero workers rejected")
+assert(pipeline["queue_admission"](request, policy, 0, 0) == "admit-bounded-queue", "request within budget admitted")
+assert(pipeline["queue_admission"](request, policy, 64, 0) == "deny-queue-full", "full queue applies backpressure")
+assert(pipeline["queue_admission"](request, [4, 128, 64, 3600000, 256], 0, 0) == "deny-memory-policy", "memory policy enforced")
+assert(pipeline["queue_admission"](request, policy, 1, 3800) == "deny-memory-pressure", "concurrent memory reservations cannot overcommit the queue budget")
+assert(pipeline["queue_admission"](request, policy, 1, 512) == "admit-bounded-queue", "bounded concurrent memory reservation admitted")
+assert(pipeline["queue_admission"](request, policy, 0, -1) == "deny-invalid-queue-depth-or-reservation", "negative reservation rejected")
+assert(pipeline["request_admission"](request, "preview")[0] == "ADMIT", "local preview admitted without mutation confirmation")
+assert(pipeline["request_admission"](request, "enqueue")[0] == "ADMIT", "confirmed render enqueue admitted")
+assert(pipeline["request_admission"](request, "remote-upload")[0] == "DENY", "unsupported and remote operations denied")
+assert(pipeline["job_transition_valid"]("queued", "rendering"), "queued render can start")
+assert(pipeline["job_transition_valid"]("rendering", "completed"), "running render can complete")
+assert(not pipeline["job_transition_valid"]("completed", "queued"), "completed render is terminal")
+assert(pipeline["cancellation_decision"]("rendering") == "request-cooperative-cancellation", "running work receives cooperative cancellation")
+assert(pipeline["cancellation_decision"]("completed") == "deny-terminal-job-state", "completed job cannot be cancelled")
+assert(pipeline["retry_decision"]("failed", "worker_unavailable", 0) == "admit-bounded-retry", "transient worker failure may retry")
+assert(pipeline["retry_decision"]("failed", "invalid_request", 0) == "deny-nontransient-error", "validation errors must not retry")
+assert(pipeline["retry_decision"]("failed", "worker_unavailable", 2) == "deny-retry-limit", "retry count is bounded")
+assert(pipeline["deadline_decision"](100, 200) == "admit-before-deadline", "future monotonic deadline admitted")
+assert(pipeline["deadline_decision"](200, 200) == "deny-deadline-exceeded", "expired deadline rejected")
+assert(pipeline["mutation_decision"]("op-1", 7, 7, false) == "admit-versioned-mutation", "matching generation admitted")
+assert(pipeline["mutation_decision"]("op-1", 7, 8, false) == "deny-generation-conflict", "stale generation rejected")
+assert(pipeline["mutation_decision"]("op-1", 7, 8, true) == "replay-existing-operation", "operation id replay is idempotent")
+assert(pipeline["stable_error_message"]("RPR-VS-1004") != "", "stable error code has a deterministic message")
+
+make bad_rate := ["ventusample.offline-render.v2", "r", 1, "p", "s", 44101, 2, "wav_pcm24", 384000, 1, 93000, 2, 512, 4, 120000, "local_project", "out.wav", false, false, true, true, empty_list, empty_list]
+make unsafe_callback := ["ventusample.offline-render.v2", "r", 1, "p", "s", 48000, 2, "wav_pcm24", 384000, 1, 93000, 2, 512, 4, 120000, "local_project", "out.wav", false, true, true, true, empty_list, empty_list]
+make overwrite := ["ventusample.offline-render.v2", "r", 1, "p", "s", 48000, 2, "wav_pcm24", 384000, 1, 93000, 2, 512, 4, 120000, "local_project", "out.wav", true, false, true, true, empty_list, empty_list]
+make unconfirmed := ["ventusample.offline-render.v2", "r", 1, "p", "s", 48000, 2, "wav_pcm24", 384000, 1, 93000, 2, 512, 4, 120000, "local_project", "out.wav", false, false, false, true, empty_list, empty_list]
+make nondeterministic := ["ventusample.offline-render.v2", "r", 1, "p", "s", 48000, 2, "wav_pcm24", 384000, 1, 93000, 2, 512, 4, 120000, "local_project", "out.wav", false, false, true, false, empty_list, empty_list]
+
+assert(not pipeline["render_request_valid"](bad_rate), "invalid sample rate rejected")
+assert(not pipeline["render_request_valid"](unsafe_callback), "audio callback render rejected")
+assert(not pipeline["render_request_valid"](overwrite), "overwrite disabled by v1 contract")
+assert(pipeline["render_request_valid"](unconfirmed), "valid preview request may remain unconfirmed")
+assert(not pipeline["render_request_valid"](nondeterministic), "nondeterministic output rejected in v1")
+assert(pipeline["request_admission"](unconfirmed, "enqueue")[0] == "DENY", "enqueue requires explicit confirmation")
+
+emit "REAPER_VENTUSAMPLE_OFFLINE_PIPELINE_V1:PASS"
