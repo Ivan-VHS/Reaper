@@ -56,6 +56,15 @@ class WebPackageTests(unittest.TestCase):
                 hashlib.sha256(plan_bytes).hexdigest(),
             )
             self.assertFalse(manifest["render_plan"]["native_aot"])
+            typed_ir_path = output_dir / "reaper_web_typed_ui_ir.v1.json"
+            self.assertTrue(typed_ir_path.is_file())
+            typed_ir_bytes = typed_ir_path.read_bytes()
+            typed_ir = json.loads(typed_ir_bytes.decode("utf-8"))
+            self.assertEqual(typed_ir["schema"], "reaper.web.typed-ui-ir.v1")
+            self.assertEqual(typed_ir["version"], 1)
+            self.assertEqual(typed_ir["application_id"], "browser.conformance")
+            self.assertEqual(manifest["typed_ui_ir"]["sha256"], hashlib.sha256(typed_ir_bytes).hexdigest())
+            self.assertEqual(manifest["typed_ui_ir"]["node_count"], len(typed_ir["nodes"]))
             native_source_path = output_dir / "reaper_web_document.v1.c"
             self.assertTrue(native_source_path.is_file())
             native_source = native_source_path.read_text(encoding="utf-8")
