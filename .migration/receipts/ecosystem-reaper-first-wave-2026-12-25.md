@@ -25,7 +25,7 @@ Where excluded projects are present as nested, vendored, mirrored or generated t
 
 | Repository | PR | Reaper source added | Scope |
 |---|---:|---|---|
-| Kaskad | [#520](https://github.com/Ivan-VHS/Kaskad/pull/520) | `reaper/right_zero_words.rpr`, `reaper/k3_radix_arithmetic.rpr` | Word projection and exact K3 radix arithmetic |
+| Kaskad | [#520](https://github.com/Ivan-VHS/Kaskad/pull/520) | `reaper/right_zero_words.rpr`, `reaper/k3_radix_arithmetic.rpr`, `reaper/k3_syntax_dialects.rpr` | Word projection, exact K3 arithmetic, PAD/RAW dialects |
 | SAM | [#232](https://github.com/Ivan-VHS/SAM/pull/232) | `policy/reaper_mergegate.rpr`, `policy/linear_resource_owner.rpr` | PR merge eligibility and linear-resource borrow policy |
 | Kungen | [#227](https://github.com/Ivan-VHS/Kungen/pull/227) | `training/practice_journal_policy.rpr`, `training/catalog_validation_policy.rpr`, `training/catalog_registry_policy.rpr` | Practice session, 148-candidate and 100-form Renkei catalogue validation |
 | DAK | [#924](https://github.com/Ivan-VHS/DAK/pull/924) | `DAK/gaming/reaper_transition_policy.rpr`, `DAK/gaming/reaper_detection_policy.rpr`, `DAK/install_plan_policy.rpr`, `DAK/manifest_policy.rpr` | Gaming lifecycle/detection, install preflight and system manifest policy |
@@ -48,7 +48,7 @@ The complete source-like inventory is stored at `.migration/inventory/reaper-sou
 | Potreby | 40 |
 | **Total** | **3,627** |
 
-The inventory deliberately includes candidates such as tests, shell/build helpers, HTML/CSS and possible generated/vendor sources. It is not a claim that all are first-party executable modules; they require classification before a conversion decision. It records 18 original source paths with partial Reaper ports added (including `csharp/Contracts.cs`), none switched to production. The nested DAK trees for OPlague, Pytyliki and VentuSample account for 393 source-like paths and were excluded from both migration work and the in-scope inventory.
+The inventory deliberately includes candidates such as tests, shell/build helpers, HTML/CSS and possible generated/vendor sources. It is not a claim that all are first-party executable modules; they require classification before a conversion decision. It records 19 original source paths with partial Reaper ports added (including `csharp/Contracts.cs`), none switched to production. The nested DAK trees for OPlague, Pytyliki and VentuSample account for 393 source-like paths and were excluded from both migration work and the in-scope inventory.
 
 ## Verification state
 
