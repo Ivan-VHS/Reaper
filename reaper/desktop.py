@@ -129,8 +129,8 @@ class ReaperStudio(tk.Tk):
             pass
         p = self._studio_palette
         surface, elevated, background = p.get("surface", "#FFFFFF"), p.get("elevated", "#F4F6FA"), p.get("bg", "#F2F5FA")
-        foreground, secondary, muted = p.get("fg", "#17243A"), p.get("secondary", "#35445D"), p.get("muted", "#64748B")
-        border, border_strong, accent = p.get("border", "#D9E2EF"), p.get("border_strong", "#B9C8DC"), p.get("brand", "#175FE8")
+        foreground, secondary, muted = p.get("fg", "#17243A"), p.get("secondary", "#35445D"), p.get("muted", "#5F6F85")
+        border, border_strong, accent = p.get("border", "#D9E2EF"), p.get("border_strong", "#7C94B4"), p.get("brand", "#175FE8")
         on_accent, selection, selection_text = p.get("on_brand", "#FFFFFF"), p.get("selection", "#E6EFFF"), p.get("selection_fg", foreground)
         fonts = getattr(self, "_studio_fonts", {})
         ui_font = fonts.get("ui", "TkDefaultFont")
@@ -1696,7 +1696,7 @@ class ReaperStudio(tk.Tk):
         if not hasattr(self, "line_numbers"):
             return
         p = getattr(self, "_studio_palette", self._dak_palette)
-        line_number_color, active_color = p.get("muted", "#64748B"), p.get("brand", "#175FE8")
+        line_number_color, active_color = p.get("muted", "#5F6F85"), p.get("brand", "#175FE8")
         self.line_numbers.delete("all")
         try:
             index = self.editor.index("@0,0")
