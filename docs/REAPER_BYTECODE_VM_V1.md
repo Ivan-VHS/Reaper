@@ -44,3 +44,12 @@ The Reaper-authored test program covers:
 - rejection of untyped division, floating-point literals, eager `and/or`, `::`, malformed opcodes and unknown function names.
 
 The dedicated workflow executes the same fixture through the tree-walk reference runtime and the existing bytecode VM. This verifies the Reaper-authored expression VM under both source execution engines; it does not establish a Python-free bootstrap or full language/backend parity.
+
+
+## Envelope and nested-record validation
+
+The v1 verifier validates the outer module as a three-field list with the exact `REAPER_BC` magic, an integral numeric version equal to 1, and a list-valued function table. It validates each function, parameter and instruction container before reading nested fields. Opcode tags, function names, parameter names, parameter indices and typed operator names are checked before use.
+
+The conformance fixture additionally rejects scalar/truncated module envelopes, wrong magic, text/fractional/unknown versions, non-list function tables, scalar function records, malformed parameter tables and records, scalar instruction streams, non-list instructions and non-text opcode tags. The VM entry point is checked against scalar and unsupported-version modules as well.
+
+The format remains an in-memory structured v1 contract, not a serialized binary container: this increment does not add a file encoder/decoder, cryptographic digest, checksum, canonical byte layout or cross-process loader. Versioning guards are implemented for the structured module representation only.

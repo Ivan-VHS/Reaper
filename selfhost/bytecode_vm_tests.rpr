@@ -219,4 +219,45 @@ make signed_division_overflow := ["REAPER_BC", 1, [
 make signed_division_overflow_result := vm["bytecode_vm_execute"](signed_division_overflow, "expression", [])
 assert(signed_division_overflow_result[0] == "ERR" and signed_division_overflow_result[1] == "RPR-VM-0026", "INT64_MIN divided by negative one must overflow explicitly")
 
+# Malformed envelope fixtures must be rejected before nested fields are indexed.
+assert(bytecode["bc_verify"](42)[0] == "ERROR", "scalar module envelope must be rejected")
+assert(bytecode["bc_verify"]("REAPER_BC")[0] == "ERROR", "text module envelope must be rejected")
+assert(bytecode["bc_verify"](["WRONG_MAGIC", 1, []])[0] == "ERROR", "wrong bytecode magic must be rejected")
+assert(bytecode["bc_verify"](["REAPER_BC", "1", []])[0] == "ERROR", "text bytecode version must be rejected")
+assert(bytecode["bc_verify"](["REAPER_BC", 1.5, []])[0] == "ERROR", "fractional bytecode version must be rejected")
+assert(bytecode["bc_verify"](["REAPER_BC", 2, []])[0] == "ERROR", "unknown bytecode version must be rejected")
+assert(bytecode["bc_verify"](["REAPER_BC", 1])[0] == "ERROR", "truncated module header must be rejected")
+assert(bytecode["bc_verify"](["REAPER_BC", 1, 7])[0] == "ERROR", "scalar function table must be rejected")
+assert(bytecode["bc_verify"](["REAPER_BC", 1, ["not a function"]])[0] == "ERROR", "scalar function entry must be rejected")
+
+make bad_parameters := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", 7, [["PUSH_CONST", "i64", "1"], ["RETURN"]]]
+]]
+assert(bytecode["bc_verify"](bad_parameters)[0] == "ERROR", "scalar parameter table must be rejected")
+
+make bad_parameter_record := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [["PARAM", "value", "zero"]], [["PUSH_CONST", "i64", "1"], ["RETURN"]]]
+]]
+assert(bytecode["bc_verify"](bad_parameter_record)[0] == "ERROR", "text parameter index must be rejected")
+
+make bad_code := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [], 9]
+]]
+assert(bytecode["bc_verify"](bad_code)[0] == "ERROR", "scalar instruction table must be rejected")
+
+make bad_instruction := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [], [9, ["RETURN"]]]
+]]
+assert(bytecode["bc_verify"](bad_instruction)[0] == "ERROR", "scalar instruction must be rejected")
+
+make bad_opcode := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [], [[9, "i64", "1"], ["RETURN"]]]
+]]
+assert(bytecode["bc_verify"](bad_opcode)[0] == "ERROR", "non-text opcode must be rejected")
+
+assert(vm["bytecode_vm_execute"](42, "expression", [])[0] == "ERR",
+    "VM must reject non-list module envelopes before dispatch")
+assert(vm["bytecode_vm_execute"](["REAPER_BC", 2, []], "expression", [])[0] == "ERR",
+    "VM must reject unsupported format versions before dispatch")
+
 emit "SELFHOST_BYTECODE_VM_OK"
