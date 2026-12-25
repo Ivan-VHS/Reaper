@@ -87,6 +87,15 @@ export craft handle_message(message) {
     make has_id := "id" in message
     make request_id := nothing
     when has_id { change request_id := message["id"] }
+    when has_id and request_id == nothing {
+        yield rpc_error(nothing, -32600, "Invalid Request: JSON-RPC id must not be null.")
+    }
+    when has_id and kind(request_id) != "text" and kind(request_id) != "number" {
+        yield rpc_error(nothing, -32600, "Invalid Request: JSON-RPC id must be a string or integer.")
+    }
+    when has_id and kind(request_id) == "number" and request_id % 1 != 0 {
+        yield rpc_error(nothing, -32600, "Invalid Request: numeric JSON-RPC id must be an integer.")
+    }
 
     make params := {}
     when "params" in message {
