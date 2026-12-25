@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Reaper Capability Provider Receipt v1",
+  "description": "A bounded provider-qualification receipt shape. This schema does not authenticate the provider, prove that tests ran, or grant host capabilities.",
+  "type": "array",
+  "prefixItems": [
+    {
+      "const": "reaper.capability-provider-receipt.v1"
+    },
+    {
+      "type": "string",
+      "pattern": "^(VIS|GAME|AUDIO|INT|EVO)-[0-9]{3}$"
+    },
+    {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    {
+      "type": "string",
+      "pattern": "^v[1-9][0-9]*$"
+    },
+    {
+      "type": "string",
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100000
+    },
+    {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100000
+    },
+    {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      }
+    }
+  ],
+  "minItems": 9,
+  "maxItems": 9,
+  "items": false
+}
