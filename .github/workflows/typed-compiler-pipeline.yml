@@ -177,10 +177,10 @@ jobs:
         run: |
           python -m reaper selfhost/bootstrap_feature_smoke.rpr | tee bootstrap-feature-smoke.txt
           cat > bootstrap-feature-smoke.expected <<'EOF'
-3
-6
-BOOTSTRAP_FEATURE_SMOKE:PASS
-EOF
+          3
+          6
+          BOOTSTRAP_FEATURE_SMOKE:PASS
+          EOF
           diff -u bootstrap-feature-smoke.expected bootstrap-feature-smoke.txt
       - name: Verify the canonical compiler bootstrap subset inventory
         run: |
