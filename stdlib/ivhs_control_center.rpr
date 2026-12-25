@@ -34,10 +34,6 @@ export craft build_control_center(product_id, product_name, product_tagline, pro
     make body_style := web["style"]([
         ["font_scale", 0.92], ["ink", "text.secondary"]
     ])
-    make primary_style := web["style"]([
-        ["surface", "action.primary"], ["ink", "text.on_action"],
-        ["corner", 8], ["padding", 10], ["font_weight", 700]
-    ])
     make secondary_style := web["style"]([
         ["surface", "action.secondary"], ["ink", "text.primary"],
         ["corner", 8], ["padding", 10], ["font_weight", 600]
@@ -48,7 +44,6 @@ export craft build_control_center(product_id, product_name, product_tagline, pro
 
     vary action_ids := []
     vary action_cards := []
-    vary focus_order := 1
     each action in actions {
         when kind(action) != "list" or size(action) != 4 {
             yield [false, [], "action-descriptor-shape"]
@@ -86,7 +81,6 @@ export craft build_control_center(product_id, product_name, product_tagline, pro
         )
         when not action_card[0] { yield [false, [], "action-card-construction-failed"] }
         change action_cards := push(action_cards, action_card[1])
-        change focus_order := focus_order + 1
     }
 
     make brand := web["node"](
