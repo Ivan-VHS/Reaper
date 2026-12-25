@@ -467,13 +467,12 @@ static void test_fractional_scale_and_damage_tracking(void) {
     assert(reaper_ui_scene_set_text(scene, second_id, "changed") == REAPER_UI_OK);
     assert(reaper_ui_scene_damage_count(scene) == 2u);
     assert(reaper_ui_scene_set_text(scene, overlap_id, "changed") == REAPER_UI_OK);
-    assert(reaper_ui_scene_damage_count(scene) == 2u);
+    /* The overlapping third region bridges the two earlier regions. */
+    assert(reaper_ui_scene_damage_count(scene) == 1u);
     assert(reaper_ui_scene_damage_at(scene, 0u, &damaged) == REAPER_UI_OK);
     assert(damaged.x == 10.0 && damaged.y == 10.0);
-    assert(damaged.width == 18.0 && damaged.height == 12.0);
-    assert(reaper_ui_scene_damage_at(scene, 1u, &damaged) == REAPER_UI_OK);
-    assert(damaged.x == 25.0 && damaged.y == 10.0);
-    assert(reaper_ui_scene_damage_at(scene, 2u, &damaged) == REAPER_UI_INVALID_ARGUMENT);
+    assert(damaged.width == 25.0 && damaged.height == 12.0);
+    assert(reaper_ui_scene_damage_at(scene, 1u, &damaged) == REAPER_UI_INVALID_ARGUMENT);
 
     assert(reaper_ui_scene_set_enabled(scene, second_id, 0) == REAPER_UI_OK);
     assert(reaper_ui_scene_set_visible(scene, first_id, 0) == REAPER_UI_OK);
