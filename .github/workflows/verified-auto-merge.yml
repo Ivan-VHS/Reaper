@@ -1,11 +1,9 @@
 name: Verified Mainline Auto-Merge
 
 on:
-  pull_request_review:
-    types: [submitted, edited, dismissed]
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    types: [opened, synchronize, reopened, ready_for_review]
 
   workflow_dispatch:
 
@@ -18,7 +16,7 @@ concurrency:
 
 jobs:
   python-tests:
-    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository)
     name: Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
     strategy:
@@ -56,7 +54,7 @@ jobs:
         run: python -m reaper examples/frameworks/manifest_client.rpr
 
   native-c:
-    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository)
     name: Native C build and tests
     runs-on: ubuntu-latest
     permissions:
