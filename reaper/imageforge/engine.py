@@ -215,7 +215,8 @@ class ImageForge:
         scheduler_type = getattr(diffusers, class_name, None)
         if scheduler_type is None:
             raise ImageForgeError(f"Scheduler {name} is unavailable in installed Diffusers")
-        pipeline.scheduler = scheduler_type.from_config(pipeline.scheduler.config)
+        config = default_scheduler[1] if default_scheduler is not None else pipeline.scheduler.config
+        pipeline.scheduler = scheduler_type.from_config(config)
 
     @staticmethod
     def _adapt_pipeline_kwargs(
