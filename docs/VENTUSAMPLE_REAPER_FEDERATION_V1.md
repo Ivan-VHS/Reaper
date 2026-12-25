@@ -29,7 +29,7 @@ The `.rpr` module validates a 23-field render request, deterministic built-in ef
 | 17–20 | Overwrite, callback, confirmation, determinism | Overwrite=false, callback=false, deterministic=true; mutations require confirmation |
 | 21–22 | Effect chain and routing graph | Bounded lists with allowlisted, deterministic local effects and acyclic node ordering |
 
-The memory admission estimate is `frames × channels × 12 + 1 MiB`, representing three float32 working planes plus a fixed reserve. It is a conservative admission estimate, not a measurement of the native renderer's actual peak RSS. Queue admission considers both the requested job and already-reserved memory, preventing declared-budget overcommit.
+The memory admission estimate is `frames × channels × 12 + effect_memory_mib × 1 MiB + 1 MiB`, representing three float32 working planes, the sum of declared per-effect working-memory reservations and a fixed reserve. The complete effect chain is bounded to 2,048 MiB declared working memory and 600,000 ms cumulative tail. These are admission estimates, not measurements of the native renderer's actual peak RSS or processor tail. Queue admission considers both the requested job and already-reserved memory, preventing declared-budget overcommit.
 
 ## Lifecycle and safety
 
@@ -39,7 +39,7 @@ The module rejects audio-callback execution, remote destinations, arbitrary/unre
 
 ## Verification
 
-The Reaper CI workflow parses and runs the conformance fixture in both the tree-walk reference runtime and bytecode VM. VentuSample's `reaper-language.yml` additionally imports this exact Reaper-owned file from its pinned Reaper checkout, proving the cross-repository binding. The tests establish policy behavior only; they do not claim native worker throughput, DAW real-time safety, VST3 host behavior or a completed persistent job queue.
+The Reaper CI workflow parses and runs the conformance fixture (including cumulative effect-memory and effect-tail rejection cases) in both the tree-walk reference runtime and bytecode VM. VentuSample's `reaper-language.yml` additionally imports this exact Reaper-owned file from its pinned Reaper checkout, proving the cross-repository binding. The tests establish policy behavior only; they do not claim native worker throughput, DAW real-time safety, VST3 host behavior or a completed persistent job queue.
 
 Stable diagnostics:
 
