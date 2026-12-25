@@ -1,0 +1,39 @@
+name: Ventu audio quality governor
+
+on:
+  pull_request:
+    paths:
+      - "reaper/ventu/audio_quality_governor_v1.rpr"
+      - "tests/ventu_audio_quality_governor_v1.rpr"
+      - "docs/VENTU_AUDIO_QUALITY_GOVERNOR_V1.md"
+      - ".github/workflows/ventu-audio-quality-governor.yml"
+  push:
+    branches: ["feat/**", "codex/**"]
+    paths:
+      - "reaper/ventu/audio_quality_governor_v1.rpr"
+      - "tests/ventu_audio_quality_governor_v1.rpr"
+      - ".github/workflows/ventu-audio-quality-governor.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Reaper reference runtime
+        run: python -m pip install -e .
+      - name: Check the governor module and its executable conformance fixture
+        run: |
+          python -m reaper --check reaper/ventu/audio_quality_governor_v1.rpr
+          python -m reaper --check tests/ventu_audio_quality_governor_v1.rpr
+      - name: Execute deterministic quality, AI and VST3 admission checks
+        run: |
+          python -m reaper tests/ventu_audio_quality_governor_v1.rpr | tee ventu-governor.txt
+          grep -qx "VENTU_AUDIO_QUALITY_GOVERNOR_V1:PASS" ventu-governor.txt
