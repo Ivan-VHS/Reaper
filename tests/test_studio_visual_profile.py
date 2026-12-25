@@ -1,3 +1,6 @@
+import re
+from pathlib import Path
+
 from reaper.studio_visual import (
     STUDIO_LIGHT,
     studio_layout_for_width,
@@ -11,8 +14,10 @@ def test_light_studio_profile_matches_white_cobalt_direction():
     assert palette["bg"] == "#F2F5FA"
     assert palette["surface"] == "#FFFFFF"
     assert palette["editor_bg"] == "#FFFFFF"
-    assert palette["brand"] == "#175FE8"
-    assert palette["signal_bottom"] == "#175FE8"
+    assert palette["brand"] == "#0F4AB5"
+    assert palette["signal_bottom"] == "#0F4AB5"
+    assert palette["brand_detail"] == "#3798E5"
+    assert contrast_ratio(palette["muted"], palette["bg"]) >= 4.5
     assert contrast_ratio(palette["fg"], palette["surface"]) >= 7.0
     assert contrast_ratio(palette["on_brand"], palette["brand"]) >= 4.5
 
@@ -59,3 +64,26 @@ def test_reaper_studio_uses_white_theme_on_first_launch(tmp_path, monkeypatch):
     monkeypatch.delenv("APPDATA", raising=False)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     assert _load_theme("reaper-studio") == "light"
+
+
+
+def test_white_cobalt_palette_matches_executable_reaper_source():
+    source = Path(__file__).parents[1] / "studio" / "reaper_studio_white_cobalt_v1.rpr"
+    content = source.read_text(encoding="utf-8")
+    token_rows = re.findall(
+        r'^\\s*\["([a-z_]+)",\s*"(#[0-9A-F]{6})",',
+        content,
+        re.MULTILINE,
+    )
+    assert len(token_rows) == len(STUDIO_LIGHT)
+    assert dict(token_rows) == STUDIO_LIGHT
+
+
+def test_white_cobalt_text_and_primary_button_contrast():
+    palette = studio_palette_for("light")
+    assert contrast_ratio(palette["fg"], palette["bg"]) >= 7.0
+    assert contrast_ratio(palette["muted"], palette["bg"]) >= 4.5
+    assert contrast_ratio(palette["on_brand"], palette["brand"]) >= 4.5
+    assert contrast_ratio(palette["on_brand"], palette["signal_top"]) >= 4.5
+    assert contrast_ratio(palette["on_brand"], palette["signal_bottom"]) >= 4.5
+    assert contrast_ratio(palette["on_brand_secondary"], palette["brand_secondary"]) >= 4.5
