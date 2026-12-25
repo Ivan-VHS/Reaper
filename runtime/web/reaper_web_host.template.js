@@ -662,6 +662,7 @@
     }
     const layout = Array.from(new Uint32Array(exports.memory.buffer, layoutPointer, layoutCount));
     let applicationPlan = null;
+    let handlerRuntime = null;
     if (typeof exports.reaper_web_app_abi_version === "function") {
       const appFunctions = [
         "reaper_web_app_application_id_ptr",
@@ -741,6 +742,77 @@
             readWasmText(pointer, length, "node name");
         }
       });
+      if (handlerCount > 0) {
+        const handlerFunctions = [
+          "reaper_web_handler_abi_version",
+          "reaper_web_handler_count",
+          "reaper_web_handler_dispatch"
+        ];
+        if (handlerFunctions.some(name => typeof exports[name] !== "function") ||
+            exports.reaper_web_handler_abi_version() !== 1 ||
+            exports.reaper_web_handler_count() !== handlerCount) {
+          fail("compiled Reaper handler runtime ABI does not match the UI document");
+        }
+        const eventKinds = Object.freeze({
+          click: 1, input: 2, change: 3, submit: 4, focus: 5, blur: 6,
+          key_down: 7, key_up: 8, pointer_down: 9, pointer_up: 10
+        });
+        const symbolId = (prefix, name) => {
+          let hash = 2166136261;
+          const value = prefix + ":" + name;
+          for (let index = 0; index < value.length; index += 1) {
+            hash ^= value.charCodeAt(index);
+            hash = Math.imul(hash, 16777619) >>> 0;
+          }
+          return (hash & 0x7fffffff) || 1;
+        };
+        const encodePayload = payload => {
+          const value = payload && payload.value;
+          if (payload && typeof payload.checked === "boolean") {
+            return { kind: 1, length: 1, value: payload.checked ? 1n : 0n };
+          }
+          if (typeof value === "boolean") {
+            return { kind: 1, length: 1, value: value ? 1n : 0n };
+          }
+          if (typeof value === "number" && Number.isFinite(value)) {
+            if (Number.isSafeInteger(value)) {
+              return { kind: 2, length: 8, value: BigInt(value) };
+            }
+            const scaled = Math.round(value * 1000000);
+            if (!Number.isSafeInteger(scaled)) fail("numeric event payload is outside the Reaper i64 bridge range");
+            return { kind: 3, length: 8, value: BigInt(scaled) };
+          }
+          if (typeof value === "string") {
+            if (typeof global.TextEncoder !== "function") fail("TextEncoder is unavailable for Reaper event payloads");
+            const bytes = new global.TextEncoder().encode(value);
+            let hash = 2166136261;
+            for (const byte of bytes) hash = Math.imul(hash ^ byte, 16777619) >>> 0;
+            return { kind: 4, length: bytes.length, value: BigInt((hash & 0x7fffffff) || 1) };
+          }
+          return { kind: 0, length: 0, value: 0n };
+        };
+        handlerRuntime = Object.freeze({
+          abiVersion: 1,
+          handlerCount,
+          dispatch(event) {
+            if (!event || typeof event.handler !== "string" ||
+                typeof event.nodeId !== "string" || !Object.hasOwn(eventKinds, event.kind)) {
+              fail("invalid Reaper event passed to the WASM handler runtime");
+            }
+            const handlerId = symbolId("handler", event.handler);
+            const nodeId = symbolId("node", event.nodeId);
+            if (applicationPlan.handlerName(handlerId) !== event.handler ||
+                applicationPlan.nodeName(nodeId) !== event.nodeId) {
+              fail("event symbol or node identity is not present in the compiled Reaper application");
+            }
+            const payload = encodePayload(event.payload);
+            return exports.reaper_web_handler_dispatch(
+              handlerId, BigInt(nodeId), BigInt(eventKinds[event.kind]),
+              BigInt(payload.kind), BigInt(payload.length), payload.value
+            );
+          }
+        });
+      }
     }
     return Object.freeze({
       exports,
@@ -748,6 +820,7 @@
       layout: Object.freeze(layout),
       abiVersion: 1,
       applicationPlan,
+      handlerRuntime,
       buildPlan(offsets) {
         if (!offsets || typeof exports.reaper_web_wasm_plan_build !== "function") {
           fail("invalid WebAssembly plan offsets");
