@@ -119,6 +119,12 @@ jobs:
         run: python -m unittest tests.test_conformance -v
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
+      - name: Validate and execute Reaper-native ImageForge contract
+        run: |
+          python -m reaper --check reaper/generative/imageforge.rpr
+          python -m reaper --check tests/imageforge_contract.rpr
+          python -m reaper tests/imageforge_contract.rpr | tee imageforge-contract.txt
+          grep -qx "REAPER_IMAGEFORGE_CONTRACT_OK" imageforge-contract.txt
       - name: Validate Reaper-native repository rule engine
         run: |
           python -m reaper --check tools/repo_rule_engine/domain.rpr
