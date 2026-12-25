@@ -5,7 +5,7 @@ import io
 import json
 import unittest
 
-from reaper.cli import main
+from reaper.cli import build_parser, main
 
 
 class OperatorCatalogueCliTests(unittest.TestCase):
@@ -26,6 +26,11 @@ class OperatorCatalogueCliTests(unittest.TestCase):
         self.assertIsInstance(payload, list)
         self.assertTrue(payload)
         self.assertTrue(all(isinstance(item, dict) for item in payload))
+
+    def test_operator_switches_are_mutually_exclusive(self) -> None:
+        parser = build_parser()
+        with self.assertRaises(SystemExit):
+            parser.parse_args(["--operators", "--operators-json"])
 
 
 if __name__ == "__main__":
