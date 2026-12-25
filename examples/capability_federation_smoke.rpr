@@ -1,6 +1,12 @@
 import "../backend/capability_federation.rpr" as federation
+import "../ecosystem/ventusample.rpr" as ventusample
+import "../ecosystem/duck.rpr" as duck
+import "../ecosystem/pytyliki.rpr" as pytyliki
 
 make catalog := federation["capability_catalog"]()
+assert(ventusample["REPOSITORY_ID"] == "ventusample" and ventusample["REPOSITORY_SCHEMA"] == "reaper.peer.ventusample.v2", "VentuSample provider contract changed")
+assert(duck["REPOSITORY_ID"] == "duck" and duck["REPOSITORY_SCHEMA"] == "reaper.peer.duck.v2", "Duck host contract changed")
+assert(pytyliki["REPOSITORY_ID"] == "pytyliki" and pytyliki["REPOSITORY_SCHEMA"] == "reaper.peer.pytyliki.v2", "Pytyliki native contract changed")
 assert(federation["capability_validate"](), "canonical capability registry must validate")
 assert(size(catalog) == 27, "registry must contain 27 capability records")
 assert(federation["capability_find"](catalog, "VIS-001") != nothing, "vector design capability must be discoverable")
@@ -39,5 +45,10 @@ make planned_receipt := ["reaper.capability-provider-receipt.v1", "VIS-006", "du
 assert(not federation["capability_provider_receipt_shape_valid"]("VIS-006", planned_receipt), "provider receipt must not activate a planned GPU renderer")
 assert(federation["capability_provider_receipt_status"]("VIS-006", planned_receipt)[0] == "ERR", "planned GPU renderer must remain blocked")
 assert(federation["capability_provider_receipt_status"]("UNKNOWN", audio_receipt)[0] == "ERR", "unknown capability receipt must fail")
+
+make duck_receipt := ["reaper.capability-provider-receipt.v1", "GAME-008", "duck", "reaper.peer.duck.v2", "v2", "c4151c61760093f71040a6702823329ec35997dc", 5, 5, ["host.window.surface", "host.input.read"]]
+assert(federation["capability_provider_receipt_shape_valid"]("GAME-008", duck_receipt), "Duck host receipt shape must match")
+make pytyliki_receipt := ["reaper.capability-provider-receipt.v1", "INT-002", "pytyliki", "reaper.peer.pytyliki.v2", "v2", "fcde9441e51712c1fd6b19fbdfb3712de50c75cb", 4, 4, []]
+assert(federation["capability_provider_receipt_shape_valid"]("INT-002", pytyliki_receipt), "Pytyliki provider receipt shape must match")
 
 emit "REAPER_CAPABILITY_FEDERATION_V1_OK"
