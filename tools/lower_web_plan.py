@@ -7,13 +7,15 @@ compile Reaper functions, execute event handlers, or claim native .rpr AOT.
 
 from __future__ import annotations
 
-import hashlib
 import math
 import re
 from typing import Any
 
 
 PLAN_SCHEMA = "reaper.web.render-plan.v1"
+MAX_SIGNALS = 16384
+MAX_BINDINGS = 262144
+MAX_ROUTES = 16384
 
 ROLES = {
     "screen": "REAPER_WEB_ROLE_SCREEN",
@@ -373,6 +375,9 @@ def _normalise_plan(plan: Any) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     ):
         raise LoweringError("unsupported Reaper render-plan envelope")
 
+    if len(plan[3]) > MAX_SIGNALS or len(plan[4]) > MAX_BINDINGS or len(plan[5]) > MAX_ROUTES:
+        raise LoweringError("signal, binding or route descriptors exceed the Reaper web limits")
+
     nodes: dict[str, dict[str, Any]] = {}
     ordered_ids: list[str] = []
     parent_of: dict[str, str] = {}
@@ -543,7 +548,6 @@ def _normalise_plan(plan: Any) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         raise LoweringError("every non-root node must have exactly one parent")
 
     ordered_nodes: list[dict[str, Any]] = []
-    depth_by_id: dict[str, int] = {}
     ancestry: list[str] = []
     for index, node_id in enumerate(ordered_ids):
         node = nodes[node_id]
@@ -566,7 +570,6 @@ def _normalise_plan(plan: Any) -> tuple[list[dict[str, Any]], dict[str, Any]]:
             ancestry.append(node_id)
         node["depth"] = depth
         node["parent"] = parent_of.get(node_id)
-        depth_by_id[node_id] = depth
         ordered_nodes.append(node)
 
     if global_styles:
