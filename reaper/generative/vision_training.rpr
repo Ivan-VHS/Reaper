@@ -64,7 +64,10 @@ export craft vision_build_vae_job(dataset_path, checkpoint_path, width, height, 
 export craft vision_build_latent_ddpm_job(dataset_path, vae_checkpoint, checkpoint_path, width, height, channels, base_channels, time_width, heads, timesteps, epochs, batch_size, seed) {
     make shape := vision_validate_image_shape(width, height, channels)
     when shape[0] != "OK" { yield shape }
-    when len(trim(dataset_path)) == 0 or len(trim(vae_checkpoint)) == 0 or len(trim(checkpoint_path)) == 0 {
+    when kind(dataset_path) != "text" or kind(vae_checkpoint) != "text" or kind(checkpoint_path) != "text" {
+        yield ["ERR", "RVT-DDPM-0001", "dataset, trained VAE checkpoint and DDPM checkpoint must be paths"]
+    }
+    when len(trim(dataset_path)) == 0 or len(trim(dataset_path)) > 1024 or len(trim(vae_checkpoint)) == 0 or len(trim(vae_checkpoint)) > 1024 or len(trim(checkpoint_path)) == 0 or len(trim(checkpoint_path)) > 1024 {
         yield ["ERR", "RVT-DDPM-0001", "dataset, trained VAE checkpoint and DDPM checkpoint are required"]
     }
     when kind(base_channels) != "number" or base_channels % 1 != 0 or base_channels < 4 or base_channels > 32 {
