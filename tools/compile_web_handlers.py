@@ -132,7 +132,7 @@ def compile_web_handlers(
         "    uint32_t handler_id, int64_t node_id, int64_t event_kind,",
         "    int64_t payload_kind, int64_t payload_length, int64_t payload_value",
         ") {",
-        "    int64_t result;",
+        "    int64_t result = 0;",
         "    rpr_failed = 0;",
         "    rpr_steps = 0u;",
         "    rpr_call_depth = 0u;",
