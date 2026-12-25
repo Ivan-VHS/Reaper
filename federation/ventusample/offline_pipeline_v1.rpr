@@ -12,6 +12,8 @@ export make VENTU_RENDER_REQUEST_FIELDS := 23
 export make VENTU_MAX_RENDER_FRAMES := 345600000
 export make VENTU_MAX_EFFECTS := 24
 export make VENTU_MAX_ROUTE_EDGES := 128
+export make VENTU_MAX_EFFECT_CHAIN_MEMORY_MIB := 2048
+export make VENTU_MAX_EFFECT_CHAIN_TAIL_MS := 600000
 
 export craft binding_valid() {
     make row := federation["backend_federation_find"](VENTU_SAMPLE_BINDING_ID)
@@ -62,6 +64,8 @@ export craft effect_type_valid(effect_type) {
 export craft effect_chain_valid(effects) {
     when kind(effects) != "list" or size(effects) > VENTU_MAX_EFFECTS { yield false }
     vary slot_ids := []
+    vary total_memory_mib := 0
+    vary total_tail_ms := 0
     each effect in effects {
         when kind(effect) != "list" or size(effect) != 7 { yield false }
         when not text_bounded(effect[0], 64) or not effect_type_valid(effect[1]) { yield false }
@@ -70,8 +74,21 @@ export craft effect_chain_valid(effects) {
         when not integer_bounded(effect[5], 0, 256) or not integer_bounded(effect[6], 0, 180000) { yield false }
         when contains(slot_ids, effect[0]) { yield false }
         change slot_ids := push(slot_ids, effect[0])
+        change total_memory_mib := total_memory_mib + effect[5]
+        change total_tail_ms := total_tail_ms + effect[6]
+        when total_memory_mib > VENTU_MAX_EFFECT_CHAIN_MEMORY_MIB or
+             total_tail_ms > VENTU_MAX_EFFECT_CHAIN_TAIL_MS { yield false }
     }
     yield true
+}
+
+export craft effect_chain_memory_required_mib(effects) {
+    when not effect_chain_valid(effects) { yield -1 }
+    vary total_memory_mib := 0
+    each effect in effects {
+        change total_memory_mib := total_memory_mib + effect[5]
+    }
+    yield total_memory_mib
 }
 
 # The ordered node ranks make every accepted route acyclic by construction.
@@ -101,12 +118,13 @@ export craft routing_graph_valid(graph) {
     yield true
 }
 
-export craft render_memory_required_bytes(frames, channels) {
-    when not integer_bounded(frames, 1, VENTU_MAX_RENDER_FRAMES) or not integer_bounded(channels, 1, 8) {
+export craft render_memory_required_bytes(frames, channels, effects) {
+    when not integer_bounded(frames, 1, VENTU_MAX_RENDER_FRAMES) or
+         not integer_bounded(channels, 1, 8) or not effect_chain_valid(effects) {
         yield -1
     }
-    # Three float32 working planes plus a 1 MiB fixed render/metadata reserve.
-    yield frames * channels * 12 + 1048576
+    # Three float32 working planes, declared effect working memory, and a fixed reserve.
+    yield frames * channels * 12 + 1048576 + effect_chain_memory_required_mib(effects) * 1048576
 }
 
 # Request layout:
@@ -136,7 +154,7 @@ export craft render_request_valid(request) {
          kind(request[19]) != "boolean" or kind(request[20]) != "boolean" { yield false }
     when request[17] != false or request[18] != false or request[20] != true { yield false }
     when not effect_chain_valid(request[21]) or not routing_graph_valid(request[22]) { yield false }
-    when render_memory_required_bytes(request[8], request[6]) > request[12] * 1048576 { yield false }
+    when render_memory_required_bytes(request[8], request[6], request[21]) > request[12] * 1048576 { yield false }
     yield true
 }
 
