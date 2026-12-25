@@ -98,7 +98,8 @@ def apply_studio_2027_theme(root: Any) -> bool:
     theme = getattr(root, "_dak_theme", "mora")
     try:
         palette = studio_2027_host_palette(str(theme))
-    except (OSError, RuntimeError, TypeError, ValueError):
+    except Exception:
+        # Keep the desktop usable with its last-known theme if a source contract fails.
         return False
     if not palette:
         return False
