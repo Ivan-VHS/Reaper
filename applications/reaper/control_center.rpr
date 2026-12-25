@@ -1,7 +1,7 @@
 # Reaper Control Center — Reaper-authored product surface.
 import "../../stdlib/ivhs_control_center.rpr" as shell
 
-make compiled_plan := shell["build_control_center"](
+export make compiled_plan := shell["build_control_center"](
     "reaper.control-center",
     "Reaper",
     "LANGUAGE ENGINEERING · PROJECT AND TOOLCHAIN CONTROL",
