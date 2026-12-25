@@ -75,6 +75,8 @@ class GithubFleetManifestTests(unittest.TestCase):
         self.assertIn("Audio implementation modules stay exclusively in VentuSample.",
                       domains["audio-production"]["restriction"])
         self.assertIn("dak", domains["os-platform"]["owners"])
+        dak = next(item for item in load_manifest()["repositories"] if item["id"] == "dak")
+        self.assertIn("DAK OS", dak["native_authority"])
 
     def test_improvement_policy_requires_reaper_source_and_evidence(self):
         policy = load_manifest()["improvement_policy"]

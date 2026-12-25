@@ -55,7 +55,7 @@
       "role": "operating_system_and_host_platform",
       "head_sha": "bc7f9206204c2297cc4837d3d556d72e063ce5ca",
       "default_branch": "main",
-      "native_authority": "Duck OS C11/DABI64; C++17/Qt desktop; Python host services"
+      "native_authority": "DAK OS C11/DABI64; C++17/Qt desktop; Python host services"
     },
     {
       "id": "kaskad",
@@ -786,7 +786,7 @@
         "dak"
       ],
       "scope": [
-        "Duck-kernel-and-boot-contracts",
+        "DAK-kernel-and-boot-contracts",
         "DABI64",
         "services",
         "MORA-host-desktop",

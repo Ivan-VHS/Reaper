@@ -63,7 +63,7 @@ export make FLEET_GUARDRAILS := [
     "A Reaper contract does not prove or invoke execution inside a foreign runtime.",
     "Preserve repository ownership, licence, ABI, numerical semantics and host security boundaries.",
     "Audio implementation modules stay in VentuSample.",
-    "Duck kernel and privileged services remain behind native DAK capability gates.",
+    "DAK kernel and privileged services remain behind native DAK capability gates.",
     "OPL is bounded and read-only; driver installation/loading is not an OPL capability.",
     "SAM network writes remain in the explicit GitHub/Bash adapter and GitHub rules remain authoritative.",
     "Potreby active game runtime remains C++20; Reaper integration is contract/prototype until parity is proven.",

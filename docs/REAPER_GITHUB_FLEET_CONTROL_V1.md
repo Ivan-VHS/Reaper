@@ -20,7 +20,7 @@ The connected GitHub integration exposes nine repositories on their `main` branc
 | Pytyliki | C11 processor/ABI and bounded hardware tools; Python workbench |
 | OPlague | OPL v1 bounded inspection plans; Python host; Rust 2024/Slint desktop |
 | VentuSample | C++ audio/sample runtime and C11 DSP compatibility |
-| DAK | Duck OS C11/DABI64; C++17/Qt host desktop; Python host services |
+| DAK | DAK OS C11/DABI64; C++17/Qt host desktop; Python host services |
 | Kaskad | Python exact finite K3 reference and C11 research tools |
 | SAM | Polyglot merge policy, queue adapters and explicit GitHub/Bash action boundary |
 | Kungen | Markdown curriculum and Python publishing tools; no DSL/runtime is claimed |
@@ -71,7 +71,7 @@ Potreby's adapter is deliberately **contract-only**. It records the C++20 produc
 | Curriculum/publication | Kungen | Content, provenance, practice and safeguarding contracts |
 | Fighting game | Potreby | Product/build/replay/ABI contracts; C++20 owns gameplay |
 
-Audio modules stay in VentuSample. Duck kernel and privileged services remain behind DAK's native capability gates. OPL stays bounded and read-only. GitHub network writes are not performed by a Reaper source file merely because it can describe a plan.
+Audio modules stay in VentuSample. DAK kernel and privileged services remain behind DAK's native capability gates. OPL stays bounded and read-only. GitHub network writes are not performed by a Reaper source file merely because it can describe a plan.
 
 ## Promotion gates
 
