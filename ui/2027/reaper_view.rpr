@@ -1,0 +1,40 @@
+# Reaper Studio IDE — 2027 semantic view.
+# Run: python -m reaper ui/2027/reaper_view.rpr
+import "frameworks/ivhs_ui_2027.rpr" as ui
+
+make heading := ui["text"]("rpr.heading", "Studio heading", 24, 18, 900, 36, "REAPER STUDIO", "primary", "bold")
+make subtitle := ui["text"]("rpr.subtitle", "Studio subtitle", 24, 58, 1100, 24, "Language IDE · .rpr source · diagnostics · Golden Runner · LSP / DAP surfaces", "secondary", "regular")
+
+make f1 := ui["menu_item"]("rpr.project.main", "main.rpr", 12, 18, 196, 40, "reaper.project.open.main", true, "")
+make f2 := ui["menu_item"]("rpr.project.core", "core.rpr", 12, 66, 196, 40, "reaper.project.open.core", false, "")
+make f3 := ui["menu_item"]("rpr.project.tests", "tests/", 12, 114, 196, 40, "reaper.project.open.tests", false, "")
+make f4 := ui["menu_item"]("rpr.project.docs", "docs/", 12, 162, 196, 40, "reaper.project.open.docs", false, "")
+make f5 := ui["menu_item"]("rpr.project.golden", "Golden cases", 12, 210, 196, 40, "reaper.project.open.golden", false, "")
+make project := ui["panel"]("rpr.project", "Reaper project tree", 24, 100, 220, 680, "elevated", [f1[1], f2[1], f3[1], f4[1], f5[1]])
+
+make editor_title := ui["text"]("rpr.editor.title", "Editor title", 18, 18, 600, 28, "main.rpr · EDITOR", "primary", "bold")
+make code1 := ui["text"]("rpr.editor.line1", "Code line one", 18, 66, 780, 22, "craft double(value) {", "primary", "mono")
+make code2 := ui["text"]("rpr.editor.line2", "Code line two", 18, 98, 780, 22, "    yield value * 2", "primary", "mono")
+make code3 := ui["text"]("rpr.editor.line3", "Code line three", 18, 130, 780, 22, "}", "primary", "mono")
+make code4 := ui["text"]("rpr.editor.line4", "Code line four", 18, 180, 780, 22, "make values := [1, 2, 3, 4, 5]", "primary", "mono")
+make code5 := ui["text"]("rpr.editor.line5", "Code line five", 18, 212, 780, 22, "make doubled := values :: map(double)", "info", "mono")
+make code6 := ui["text"]("rpr.editor.line6", "Code line six", 18, 244, 780, 22, "emit doubled", "primary", "mono")
+make editor := ui["panel"]("rpr.editor", "Reaper source editor", 264, 100, 870, 430, "surface", [editor_title[1], code1[1], code2[1], code3[1], code4[1], code5[1], code6[1]])
+
+make dtitle := ui["text"]("rpr.diagnostics.title", "Diagnostics title", 18, 18, 360, 28, "DIAGNOSTICS", "primary", "bold")
+make d1 := ui["text"]("rpr.diagnostics.one", "Diagnostic one", 18, 66, 340, 22, "RPR-E0013 · type mismatch", "warning", "mono")
+make d2 := ui["text"]("rpr.diagnostics.two", "Diagnostic two", 18, 102, 340, 22, "RPR-W0007 · unused binding", "secondary", "mono")
+make fix := ui["button"]("rpr.diagnostics.fix", "Preview quick fix", 18, 156, 200, 40, "reaper.diagnostics.quick_fix.preview", "secondary")
+make diagnostics := ui["panel"]("rpr.diagnostics", "Reaper diagnostics", 1154, 100, 422, 250, "surface", [dtitle[1], d1[1], d2[1], fix[1]])
+
+make runner_title := ui["text"]("rpr.runner.title", "Golden runner title", 18, 18, 360, 28, "GOLDEN RUNNER", "primary", "bold")
+make r1 := ui["text"]("rpr.runner.total", "Golden total", 18, 66, 340, 22, "Cases · 248", "primary", "semibold")
+make r2 := ui["text"]("rpr.runner.boundary", "Golden boundary", 18, 102, 360, 56, "Illustrative suite summary. This view does not execute the compiler or tests.", "secondary", "regular")
+make runner := ui["panel"]("rpr.runner", "Golden runner summary", 1154, 370, 422, 410, "elevated", [runner_title[1], r1[1], r2[1]])
+
+make build := ui["button"]("rpr.build", "Build source", 1320, 48, 220, 40, "reaper.build.preview", "primary")
+make packet := ui["shell"]("reaper", "Reaper Studio", "icon.reaper", "theme:reaper.studio.2027", [heading[1], subtitle[1], project[1], editor[1], diagnostics[1], runner[1], build[1]])
+assert(packet[0] == "OK", "Reaper scene packet must validate")
+assert(packet[1][3] == "not_rendered", "Reaper must not claim native rendering")
+assert(packet[1][2][5][2] * 9 == packet[1][2][5][3] * 16, "Reaper scene must be 16:9")
+emit "REAPER_UI_2027_RPR_PACKET_READY"
