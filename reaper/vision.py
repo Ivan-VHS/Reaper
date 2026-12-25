@@ -738,6 +738,8 @@ class ReaperDiffusionUNet(Model):
     ) -> None:
         if base_channels < 4 or base_channels > 32 or time_width < 8:
             raise ValueError("U-Net channels/time embedding are outside the reference profile")
+        if heads < 1 or (base_channels * 2) % heads:
+            raise ValueError("attention head count must divide the U-Net bottleneck channels")
         if image_shape.height < 2 or image_shape.width < 2:
             raise ValueError("diffusion latent map must be at least 2x2")
         rng = random.Random(seed)
@@ -1102,6 +1104,8 @@ def sample_ddpm(
             current = mean + noise * math.sqrt(max(0.0, posterior_variance))
         else:
             current = mean
+        # Sampling is inference-only; do not retain an autograd graph across DDPM steps.
+        current = Tensor(current.to_list())
     return Tensor([
         [min(4.0, max(-4.0, value)) for value in row]
         for row in current.data
