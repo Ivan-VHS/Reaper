@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: repo-language-symbiosis-\${{ github.ref }}
+  group: repo-language-symbiosis-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -43,11 +43,11 @@ jobs:
       - name: Validate JSON Schema
         run: |
           set -euo pipefail
-          npm exec --yes --package=ajv-cli@5 -- ajv validate --spec=draft2020 --strict=false \\
-            -s schemas/repo-language-symbiosis.v1.schema.json \\
+          npm exec --yes --package=ajv-cli@5 -- ajv validate --spec=draft2020 --strict=false \
+            -s schemas/repo-language-symbiosis.v1.schema.json \
             -d .vhs/repo-language-symbiosis.portfolio.v1.json
-          npm exec --yes --package=ajv-cli@5 -- ajv validate --spec=draft2020 --strict=false \\
-            -s schemas/repo-language-symbiosis.v1.schema.json \\
+          npm exec --yes --package=ajv-cli@5 -- ajv validate --spec=draft2020 --strict=false \
+            -s schemas/repo-language-symbiosis.v1.schema.json \
             -d .vhs/repo-language-symbiosis.v1.json
       - name: Validate explicit graph and extension policy
         shell: bash
@@ -119,10 +119,10 @@ jobs:
           npm exec --yes --package=ajv-cli@5 -- ajv validate --spec=draft2020 --strict=false -s "$schema" -d "$registry"
           contracts="$(jq -c '.contracts' "$registry")"
 
-          while IFS=$'\\t' read -r id repository profile_path; do
+          while IFS= read -r id repository profile_path; do
             profile_file="$(mktemp)"
-            curl --fail --silent --show-error --location --retry 3 \\
-              "https://raw.githubusercontent.com/\${repository}/main/\${profile_path}" -o "$profile_file"
+            curl --fail --silent --show-error --location --retry 3 \
+              "https://raw.githubusercontent.com/${repository}/main/${profile_path}" -o "$profile_file"
             npm exec --yes --package=ajv-cli@5 -- ajv validate --spec=draft2020 --strict=false -s "$schema" -d "$profile_file"
             jq -e --arg repo "$repository" --arg id "$id" --argjson contracts "$contracts" '
               .schema == "repo-language-symbiosis.repository.v1"
@@ -133,5 +133,21 @@ jobs:
               and .extension_policy.runtime_code_loading == "verified-adapter-only"
             ' "$profile_file" >/dev/null
             rm -f "$profile_file"
-            echo "Validated \${repository} (\${id})."
+            echo "Validated ${repository} (${id})."
+          done < <(jq -r '.repositories[] | [.id, .repository, .profile_path] | @tsv' "$registry")
+\t' read -r id repository profile_path; do
+            profile_file="$(mktemp)"
+            curl --fail --silent --show-error --location --retry 3 \
+              "https://raw.githubusercontent.com/${repository}/main/${profile_path}" -o "$profile_file"
+            npm exec --yes --package=ajv-cli@5 -- ajv validate --spec=draft2020 --strict=false -s "$schema" -d "$profile_file"
+            jq -e --arg repo "$repository" --arg id "$id" --argjson contracts "$contracts" '
+              .schema == "repo-language-symbiosis.repository.v1"
+              and .repository == $repo
+              and all(.provides[]; . as $contract | any($contracts[]; .id == $contract and (.providers | index($id)) != null))
+              and all(.consumes[]; . as $contract | any($contracts[]; .id == $contract and (.consumers | index($id)) != null))
+              and .extension_policy.live_grammar_mutation == false
+              and .extension_policy.runtime_code_loading == "verified-adapter-only"
+            ' "$profile_file" >/dev/null
+            rm -f "$profile_file"
+            echo "Validated ${repository} (${id})."
           done < <(jq -r '.repositories[] | [.id, .repository, .profile_path] | @tsv' "$registry")
