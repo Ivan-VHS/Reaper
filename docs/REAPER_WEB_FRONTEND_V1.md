@@ -217,3 +217,29 @@ node tests/web/browser/conformance.mjs
 ~~~
 
 The browser test checks safe text rendering, named event dispatch, signal updates, internal routes, responsive row layout, failure-atomic URL rejection, WASM ABI layout and its plan smoke test. The same commands are assembled in .github/workflows/reaper-web-conformance.yml. A clean run of that workflow is still required before claiming browser parity or production readiness.
+
+
+## Native scene adapter v1
+
+The native semantic scene contract now has a direct adapter into the canonical
+Reaper web frontend descriptor. `frameworks/native_ui_web_adapter_v1.rpr`
+converts the existing ten-field scene model into a validated Reaper application
+tree and render plan. It keeps stable node IDs, component kinds, layout regions,
+data-binding names, theme identity, focus order, visibility/disabled/selected
+state, and action IDs. Named UI events use the fixed
+`dispatch_scene_action` Reaper handler symbol.
+
+The adapter is exercised against every scene registered in
+`frameworks/web_surface_migration_v1.rpr`; the browser package test compiles the
+DAK desktop scene to the canonical render-plan schema and verifies node, event,
+route and metadata operations.
+
+This is a real scene-to-render-plan bridge, not a completed product cutover.
+The current browser host still needs a runtime-provided handler table that
+resolves each emitted event to the corresponding native scene action and invokes
+the Reaper function under the scene's capability/confirmation policy. Native
+AOT/WASM execution and visual, interaction and accessibility parity with each
+legacy page remain release gates. Existing HTML/CSS/JS compatibility sources
+must not be deleted until those gates pass. Generated browser host JavaScript,
+CSS and the minimal HTML entry shell remain compiler/runtime artifacts, not
+application-authored source.

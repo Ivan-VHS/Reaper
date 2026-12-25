@@ -20,6 +20,7 @@
     "text", "label", "value", "placeholder", "alt", "url", "name",
     "input_type", "disabled", "checked", "required", "multiple",
     "selected", "visible", "component", "accessible_name", "role",
+    "region", "data_binding", "theme",
     "min", "max", "step", "tab_index", "busy", "expanded", "pressed"
   ]);
   const STYLE_NAMES = new Set([
@@ -327,6 +328,15 @@
       case "title":
       case "component":
         element.setAttribute(key === "component" ? "data-rpr-component" : key, value);
+        break;
+      case "region":
+        element.setAttribute("data-rpr-region", value);
+        break;
+      case "data_binding":
+        element.setAttribute("data-rpr-binding", value);
+        break;
+      case "theme":
+        element.setAttribute("data-rpr-theme", value);
         break;
       case "role":
         element.setAttribute("role", value);

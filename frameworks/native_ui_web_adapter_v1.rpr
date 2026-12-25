@@ -1,0 +1,216 @@
+# Reaper Native UI Scene -> Web Frontend adapter v1.
+# This module compiles an existing semantic scene into the canonical Reaper
+# web application descriptor. It does not accept or generate authored JS/CSS.
+import "native_ui_scene_v1.rpr" as ui
+import "../dom/web/frontend.rpr" as web
+
+export make NATIVE_UI_WEB_ADAPTER_SCHEMA := "reaper.native-ui.web-adapter.v1"
+export make NATIVE_UI_WEB_ADAPTER_VERSION := 1
+
+craft web_role(component, action_id) {
+    when component == "window" or component == "surface" { yield "screen" }
+    when component == "header" { yield "heading" }
+    when component == "search" or component == "text_input" or component == "checkbox" {
+        yield "input"
+    }
+    when component == "list" { yield "list" }
+    when component == "list_item" { yield "list_item" }
+    when component == "table" { yield "table" }
+    when component == "table_row" { yield "table_row" }
+    when component == "table_cell" { yield "table_cell" }
+    when component == "canvas" { yield "canvas" }
+    when component == "form" { yield "form" }
+    when component == "dialog" { yield "modal" }
+    when component == "menu" { yield "menu" }
+    when component == "menu_item" { yield "menu_item" }
+    when action_id != "" { yield "button" }
+    yield "component"
+}
+
+craft web_event_kind(component) {
+    when component == "search" or component == "text_input" { yield "input" }
+    when component == "checkbox" { yield "change" }
+    yield "click"
+}
+
+craft web_node_style(role, region) {
+    when role == "screen" {
+        yield web["style"]([
+            ["layout", "flex"], ["direction", "column"], ["gap", 12],
+            ["padding", 16], ["surface", "canvas"], ["ink", "text.primary"],
+            ["width", "full"], ["motion", "standard"]
+        ])
+    }
+    when role == "button" or role == "menu_item" {
+        yield web["style"]([
+            ["surface", "action.primary"], ["ink", "text.on_action"],
+            ["padding", 10], ["corner", 8], ["border", "subtle"]
+        ])
+    }
+    when role == "input" {
+        yield web["style"]([
+            ["surface", "inset"], ["ink", "text.primary"],
+            ["padding", 10], ["corner", 8], ["border", "subtle"]
+        ])
+    }
+    when role == "heading" {
+        yield web["style"]([
+            ["ink", "text.primary"], ["font_scale", 1.25],
+            ["font_weight", 700], ["motion", "none"]
+        ])
+    }
+    when region == "toolbar" or region == "topbar" or region == "dock" {
+        yield web["style"]([
+            ["layout", "flex"], ["direction", "row"], ["gap", 8],
+            ["align", "center"], ["padding", 6], ["surface", "raised"],
+            ["corner", 8]
+        ])
+    }
+    when region == "navigation" {
+        yield web["style"]([
+            ["layout", "flex"], ["direction", "column"], ["gap", 4],
+            ["padding", 6], ["surface", "panel"], ["corner", 8]
+        ])
+    }
+    when region == "content" {
+        yield web["style"]([
+            ["layout", "flex"], ["direction", "column"], ["gap", 12],
+            ["padding", 8], ["surface", "canvas"]
+        ])
+    }
+    yield web["style"]([
+        ["surface", "panel"], ["ink", "text.primary"],
+        ["padding", 8], ["corner", 8], ["border", "subtle"]
+    ])
+}
+
+craft web_node_properties(scene, source_node, role, child_count) {
+    vary entries := [
+        ["accessible_name", source_node[4]],
+        ["component", source_node[2]],
+        ["region", source_node[3]],
+        ["data_binding", source_node[8]]
+    ]
+    when source_node[1] == "" {
+        change entries := push(entries, ["theme", scene[6]])
+    }
+    when source_node[6] == "hidden" or source_node[6] == "collapsed" {
+        change entries := push(entries, ["visible", false])
+    }
+    when source_node[6] == "disabled" or source_node[6] == "read_only" {
+        change entries := push(entries, ["disabled", true])
+    }
+    when source_node[6] == "selected" {
+        change entries := push(entries, ["selected", true])
+    }
+    when source_node[6] == "expanded" {
+        change entries := push(entries, ["expanded", true])
+    }
+    when source_node[7] > 0 {
+        change entries := push(entries, ["tab_index", source_node[7]])
+    }
+    when source_node[5] != "" {
+        change entries := push(entries, ["name", source_node[5]])
+    }
+    when role == "button" or role == "menu_item" {
+        change entries := push(entries, ["label", source_node[4]])
+    }
+    when role == "heading" or (child_count == 0 and role != "input") {
+        change entries := push(entries, ["text", source_node[4]])
+    }
+    when role == "input" {
+        make input_kind := "text"
+        when source_node[2] == "search" { change input_kind := "search" }
+        when source_node[2] == "checkbox" { change input_kind := "checkbox" }
+        change entries := push(entries, ["input_type", input_kind])
+        when source_node[2] == "checkbox" and source_node[6] == "selected" {
+            change entries := push(entries, ["checked", true])
+        }
+    }
+    yield entries
+}
+
+craft web_node(scene, source_node) {
+    make children := web_children(scene, source_node[0])
+    when not children[0] { yield children }
+
+    make role := web_role(source_node[2], source_node[5])
+    make properties := web_node_properties(scene, source_node, role, size(children[1]))
+    make style := web_node_style(role, source_node[3])
+    when not style[0] { yield [false, [], style[2]] }
+
+    vary events := []
+    when source_node[5] != "" {
+        make event := web["event"](web_event_kind(source_node[2]), "dispatch_scene_action")
+        when not event[0] { yield [false, [], event[2]] }
+        change events := push(events, event[1])
+    }
+
+    yield web["node"](
+        role,
+        source_node[0],
+        properties,
+        style[1],
+        events,
+        children[1]
+    )
+}
+
+craft web_children(scene, parent_id) {
+    vary children := []
+    each source_node in scene[8] {
+        when source_node[1] == parent_id {
+            make converted := web_node(scene, source_node)
+            when not converted[0] { yield converted }
+            change children := push(children, converted[1])
+        }
+    }
+    yield [true, children, "ok"]
+}
+
+craft scene_root(scene) {
+    each source_node in scene[8] {
+        when source_node[1] == "" { yield source_node }
+    }
+    yield nothing
+}
+
+export craft render_scene(scene) {
+    when not ui["ui_scene_valid"](scene) {
+        yield [false, [], "native-scene-contract-invalid"]
+    }
+    make root := scene_root(scene)
+    when root == nothing { yield [false, [], "native-scene-root-missing"] }
+
+    make converted_root := web_node(scene, root)
+    when not converted_root[0] {
+        yield [false, [], ["native-scene-node-conversion", converted_root[2]]]
+    }
+
+    make global_style := web["style"]([
+        ["layout", "flex"], ["direction", "column"], ["gap", 12],
+        ["padding", 12], ["surface", "canvas"], ["ink", "text.primary"],
+        ["motion", "standard"], ["min_width", scene[4]]
+    ])
+    when not global_style[0] {
+        yield [false, [], ["native-scene-global-style", global_style[2]]]
+    }
+
+    make root_route := web["route"]("/", root[0])
+    when not root_route[0] {
+        yield [false, [], ["native-scene-root-route", root_route[2]]]
+    }
+
+    make app := web["application"](
+        scene[1],
+        converted_root[1],
+        global_style[1][1],
+        [],
+        [],
+        [root_route[1]]
+    )
+    when not app[0] {
+        yield [false, [], ["native-scene-web-application", app[2]]]
+    }
+    yield web["render_plan"](app[1])
+}
