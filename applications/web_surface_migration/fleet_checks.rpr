@@ -1,0 +1,18 @@
+# Run: python -m reaper applications/web_surface_migration/fleet_checks.rpr
+import "../../frameworks/repository_frontend_fleet_v1.rpr" as fleet
+
+assert(fleet["fleet_contract_valid"](), "all nine repository inventories and route totals must match")
+make totals := fleet["fleet_totals"]()
+assert(totals[0] == 9, "all nine repositories must be represented")
+assert(totals[1] == 69, "the fleet HTML route inventory must contain 69 paths")
+assert(totals[2] == 69, "every indexed HTML route must have a Reaper manifest entry")
+assert(totals[3] == 160, "CSS retention count must match the inventory")
+assert(totals[4] == 70, "JavaScript retention count must match the inventory")
+
+make report := fleet["fleet_report"]()
+assert(report[0] == "OK", "fleet report must validate")
+make removal_gate := fleet["frontend_decommission_gate"]()
+assert(removal_gate[0] == "BLOCKED", "legacy assets must remain until native/runtime gates pass")
+assert(not fleet["legacy_removal_allowed"](), "legacy frontend assets must not be removed prematurely")
+
+emit "REAPER_FRONTEND_FLEET_V1:PASS"
