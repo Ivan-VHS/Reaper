@@ -15,7 +15,7 @@ The primary workspace is a three-zone developer layout: project navigation, the 
 
 The `.rpr` module owns the theme tokens, panel catalogue, keyboard contract, responsive breakpoints and window bounds. The manifest entry returns the structured Reaper map through `Interpreter.run`; it does not serialize a display-formatted `emit` string. The Python adapter translates this contract to Tk's existing palette interface; it does not create a second product state or language implementation.
 
-The shell targets 16:9 with a supported frame range of 640×360 through 2560×1440. At narrow widths the inspector becomes a drawer; at medium widths it is collapsible; at wide widths it remains visible.
+The shell targets 16:9 with a supported frame range of 640×360 through 2560×1440. The desktop host reads breakpoint thresholds from the Reaper manifest: narrow viewports collapse both side panes (available from the persistent activity rail/toolbar), medium viewports keep the project explorer and collapse the inspector, and wide viewports show all zones.
 
 ## Evidence and capability rules
 
