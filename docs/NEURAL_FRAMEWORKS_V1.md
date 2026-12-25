@@ -111,9 +111,6 @@ Then freeze the VAE encoder, prepare latent maps and train the DDPM denoiser:
 # Unconditional latent DDPM
 reaper-vision train-diffusion --data ./dataset --vae-checkpoint ./checkpoints/reaper-vae.json --epochs 40 --batch-size 4 --timesteps 100 --checkpoint ./checkpoints/reaper-latent-ddpm.json
 
-# Caption-conditioned DDPM: each image requires a same-stem UTF-8 .txt file
-reaper-vision train-diffusion --data ./captioned-dataset --vae-checkpoint ./checkpoints/reaper-vae.json --captions --epochs 40 --batch-size 4 --timesteps 100 --max-vocab 4096 --max-text-tokens 64 --checkpoint ./checkpoints/reaper-caption-ddpm.json
-
 # Caption-conditioned DDPM: each image needs a same-stem UTF-8 .txt file
 reaper-vision train-diffusion --data ./captioned-dataset --vae-checkpoint ./checkpoints/reaper-vae.json --captions --epochs 40 --batch-size 4 --timesteps 100 --max-vocab 4096 --max-text-tokens 64 --checkpoint ./checkpoints/reaper-caption-ddpm.json
 ~~~
@@ -124,10 +121,7 @@ Generate images from the trained checkpoints:
 # Unconditional sampling
 reaper-vision sample --vae-checkpoint ./checkpoints/reaper-vae.json --diffusion-checkpoint ./checkpoints/reaper-latent-ddpm.json --count 4 --seed 2026 --output ./generated
 
-# Caption-conditioned sampling from the local vocabulary learned during training
-reaper-vision sample --vae-checkpoint ./checkpoints/reaper-vae.json --diffusion-checkpoint ./checkpoints/reaper-caption-ddpm.json --prompt "a red fox standing in fresh snow" --count 4 --seed 2026 --output ./generated-captioned
-
-# Caption-conditioned sampling from the locally learned vocabulary
+# Caption-conditioned sampling from the vocabulary learned during training
 reaper-vision sample --vae-checkpoint ./checkpoints/reaper-vae.json --diffusion-checkpoint ./checkpoints/reaper-caption-ddpm.json --prompt "a red fox standing in fresh snow" --count 4 --seed 2026 --output ./generated-captioned
 ~~~
 
@@ -135,4 +129,4 @@ The Reaper .rpr module remains the training-work-order/control plane at reaper/g
 
 ## Exact maturity boundary
 
-This is a trainable convolutional VAE + latent DDPM reference stack with optional locally learned caption conditioning, but it is a small CPU reference backend, not a production GPU training stack. Image I/O requires Pillow; tensor math does not require PyTorch or NumPy. It has a 128-pixel edge limit, a 256-token attention limit, list-backed tensors, no CUDA kernels, no mixed precision, no distributed training, no EMA checkpoint, and no high-resolution tiled VAE. Caption conditioning uses a small word-level vocabulary learned from adjacent UTF-8 .txt sidecars, trainable word/position embeddings and cross-attention. It does not use pretrained CLIP/T5, tokenizers, text encoders or classifier-free guidance; its prompt semantics are limited by the vocabulary and captions supplied during training. It cannot train an SDXL- or Animagine-quality foundation model or replace their quality with a few epochs. A GPU/native kernel backend, stronger pretrained or substantially larger trainable text encoder, EMA, high-resolution image pipeline and quality benchmark suite remain production gates.
+This is a trainable convolutional VAE + latent DDPM reference stack with optional locally learned caption conditioning, but it is a small CPU reference backend, not a production GPU training stack. Image I/O requires Pillow; tensor math does not require PyTorch or NumPy. It has a 128-pixel edge limit, a 256-token attention limit, list-backed tensors, no CUDA kernels, no mixed precision, no distributed training, no EMA checkpoint, and no high-resolution tiled VAE. Caption conditioning uses a small word-level vocabulary learned from adjacent UTF-8 .txt sidecars, trainable word/position embeddings and cross-attention. It does not use a pretrained CLIP/T5-scale text encoder or tokenizer, nor classifier-free guidance. The native text path is only a learned word/position embedding table plus cross-attention, not a contextual transformer; prompt semantics are limited by the vocabulary and captions supplied during training. It cannot train an SDXL- or Animagine-quality foundation model or replace their quality with a few epochs. A GPU/native kernel backend, stronger pretrained or substantially larger trainable text encoder, EMA, high-resolution image pipeline and quality benchmark suite remain production gates.
