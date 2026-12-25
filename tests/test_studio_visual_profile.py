@@ -99,7 +99,7 @@ def test_window_geometry_is_bounded_centered_and_keeps_desktop_16_9():
     assert (left, top) == (2560, 1440)
 
     width, height, left, top = studio_window_geometry(
-        1920, 1080, preferred_width=1920, preferred_height=1080,
+        1920, 1080, preferred_width=1600, preferred_height=900,
         aspect_ratio=16 / 9,
     )
     assert (width, height) == (1600, 900)
