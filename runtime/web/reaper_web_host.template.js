@@ -169,6 +169,8 @@
       case "busy":
       case "expanded":
       case "pressed":
+      case "read_only":
+      case "autofocus":
         if (typeof value !== "boolean") fail("property " + key + " must be boolean");
         break;
       case "value":
@@ -211,8 +213,8 @@
       font_scale: [0.25, 8], font_weight: [100, 900],
       corner: [0, 256], opacity: [0, 1], grid_columns: [1, 64],
       grid_rows: [1, 64], z_index: [-100000, 100000],
-      margin: [0, 4096], border_width: [0, 64], line_height: [0.8, 4],
-      letter_spacing: [0, 64], flex_grow: [0, 1000], flex_shrink: [0, 1000],
+      margin: [-4096, 4096], border_width: [0, 64], line_height: [0.8, 4],
+      letter_spacing: [-64, 64], flex_grow: [0, 1000], flex_shrink: [0, 1000],
       grid_column_gap: [0, 4096], grid_row_gap: [0, 4096],
       aspect_ratio: [0.01, 1000], order: [-1000, 1000], outline_width: [0, 64]
     };
