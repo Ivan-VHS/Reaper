@@ -1,0 +1,55 @@
+# Reaper 0.1.0 source-surface migration checks.
+# Legacy names are aliases; the parser and execution semantics remain canonical 0.2.
+
+craft counter() {
+    vary calls := 0
+    yield craft() {
+        change calls := calls + 1
+        yield calls
+    }
+}
+
+make next := counter()
+assert(next() == 1 and next() == 2, "closures retain captured state")
+
+make values := range(1, 6)
+assert(min(values) == 1, "min compatibility alias")
+assert(max(values) == 5, "max compatibility alias")
+assert(sort([3, 1, 2]) == [1, 2, 3], "sort compatibility alias")
+assert(abs(-7) == 7, "abs compatibility alias")
+assert(floor(4.9) == 4, "floor compatibility alias")
+assert(sqrt(81) == 9, "sqrt compatibility alias")
+
+make config := json_parse(json_text({"name": "Reaper", "ready": true}))
+assert(config.name == "Reaper" and config.ready, "JSON compatibility aliases")
+assert(args() == program_args(), "argument compatibility alias")
+
+vary counts := map_new()
+each word in "to be or not to be" :: split(" ") {
+    change counts := put(counts, word, get(counts, word, 0) + 1)
+}
+assert(get(counts, "to", 0) == 2, "map accumulation")
+assert(get(counts, "be", 0) == 2, "map accumulation")
+
+vary cursor := 0
+vary total := 0
+while cursor < 5 {
+    change cursor := cursor + 1
+    if cursor == 2 { continue }
+    if cursor == 5 { break }
+    change total := total + cursor
+}
+assert(total == 8, "loop control")
+
+vary recovered := false
+vary finalized := false
+attempt {
+    throw "expected"
+} recover failure {
+    change recovered := failure == "expected"
+} finally {
+    change finalized := true
+}
+assert(recovered and finalized, "structured failure recovery")
+
+emit "REAPER_0_1_COMPATIBILITY:PASS"

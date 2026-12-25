@@ -1858,6 +1858,7 @@ class Interpreter:
         register("rest", lambda values: sequence(values)[1:], 1, 1)
         register("sum", lambda values: _sum(sequence(values)), 1, 1)
         register("sorted", lambda values, *options: self._sorted(sequence(values), callback, *options), 1, 3)
+        register("sort", lambda values, *options: self._sorted(sequence(values), callback, *options), 1, 3)
         register("sort_by", lambda values, fn, *direction: self._sort_by(sequence(values), callback, fn, direction[0] if direction else "asc"), 2, 3)
         register("stream", make_stream, 1, 1)
         register("map", map_values, 2, 2)
@@ -1922,9 +1923,40 @@ class Interpreter:
             except json.JSONDecodeError as error:
                 raise ValueError(f"invalid JSON text: {error}") from error
 
+        def compatibility_number(name: str, value: Any) -> int | float:
+            if not self._is_number(value):
+                raise TypeError(f"{name}() expects a number")
+            if isinstance(value, float) and not math.isfinite(value):
+                raise ValueError(f"{name}() expects a finite number")
+            return value
+
+        def compatibility_extreme(values: Any, name: str, choose_max: bool) -> Any:
+            items = sequence(values)
+            if not items:
+                raise ValueError(f"{name}() expects a non-empty sequence")
+            best = items[0]
+            token = Token("BUILTIN", name, 1, 1)
+            for candidate in items[1:]:
+                self._tick(token)
+                try:
+                    if candidate > best if choose_max else candidate < best:
+                        best = candidate
+                except TypeError as error:
+                    raise TypeError(f"{name}() values must be mutually comparable") from error
+            return best
+
         register("program_args", lambda: list(self.program_arguments), 0, 0)
+        register("args", lambda: list(self.program_arguments), 0, 0)
         register("json_encode", json_encode, 1, 1)
         register("json_decode", json_decode, 1, 1)
+        # Stable 0.1 spellings remain aliases of the bounded 0.2 implementations.
+        register("json_text", json_encode, 1, 1)
+        register("json_parse", json_decode, 1, 1)
+        register("min", lambda values: compatibility_extreme(values, "min", False), 1, 1)
+        register("max", lambda values: compatibility_extreme(values, "max", True), 1, 1)
+        register("abs", lambda value: abs(compatibility_number("abs", value)), 1, 1)
+        register("floor", lambda value: math.floor(compatibility_number("floor", value)), 1, 1)
+        register("sqrt", lambda value: math.sqrt(compatibility_number("sqrt", value)), 1, 1)
         register("say", lambda *values: self.output(" ".join(self._display(v) for v in values)), 1, None)
         register("ask", lambda prompt: input(self._display(prompt)), 1, 1)
         register("assert", self._assert, 1, 2)
