@@ -1,0 +1,75 @@
+# Reaper software-GPU fallback policy v1.
+# This module admits bounded Pytyliki CPU-backend work; it executes no kernels.
+
+export make SOFTWARE_GPU_SCHEMA := "reaper.software-gpu/v1"
+export make SOFTWARE_GPU_REQUEST_SCHEMA := "reaper.software-gpu-request/v1"
+export make SOFTWARE_GPU_MAX_DIMENSION := 4096
+export make SOFTWARE_GPU_MAX_BYTES := 1073741824
+export make SOFTWARE_GPU_MAX_SCALAR_OPERATIONS := 268435456
+
+export craft software_gpu_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+export craft software_gpu_handle_valid(handle) {
+    when kind(handle) != "list" or size(handle) != 2 { yield false }
+    yield software_gpu_integer_between(handle[0], 0, 1048575) and
+        software_gpu_integer_between(handle[1], 1, 4294967295)
+}
+
+export craft software_gpu_device_valid(device) {
+    when kind(device) != "list" or size(device) != 9 { yield false }
+    when device[0] != SOFTWARE_GPU_SCHEMA or
+         not software_gpu_handle_valid(device[1]) or
+         not contains(["ready", "degraded"], device[2]) or
+         device[3] != "pytyliki-softgpu" or
+         not software_gpu_integer_between(device[4], 1, SOFTWARE_GPU_MAX_DIMENSION) or
+         not software_gpu_integer_between(device[5], 1, SOFTWARE_GPU_MAX_DIMENSION) or
+         not software_gpu_integer_between(device[6], 1, SOFTWARE_GPU_MAX_BYTES) or
+         kind(device[7]) != "list" or
+         device[8] != false {
+        yield false
+    }
+    yield contains(device[7], "f32_vector") and
+        contains(device[7], "f32_matrix") and
+        contains(device[7], "rgba8_raster")
+}
+
+export craft software_gpu_request_valid(request, device) {
+    when not software_gpu_device_valid(device) or
+         kind(request) != "list" or size(request) != 9 {
+        yield false
+    }
+    when request[0] != SOFTWARE_GPU_REQUEST_SCHEMA or
+         request[1] != device[1][0] or request[2] != device[1][1] or
+         not software_gpu_integer_between(request[3], 1, 4294967295) or
+         not contains(["vector_add_f32", "matrix_multiply_f32",
+                       "clear_rgba8", "triangle_rgba8"], request[4]) or
+         not software_gpu_integer_between(request[5], 1, device[6]) or
+         not software_gpu_integer_between(request[6], 0,
+                                          SOFTWARE_GPU_MAX_SCALAR_OPERATIONS) or
+         not software_gpu_integer_between(request[7], 1, device[4]) or
+         not software_gpu_integer_between(request[8], 1, device[5]) {
+        yield false
+    }
+    when request[4] == "vector_add_f32" or request[4] == "matrix_multiply_f32" {
+        yield contains(device[7], "f32_vector") and
+            contains(device[7], "f32_matrix")
+    }
+    yield contains(device[7], "rgba8_raster")
+}
+
+export craft software_gpu_fallback_decision(hardware_device,
+                                             software_device, request) {
+    when game_gpu_device_valid(hardware_device) {
+        yield ["reaper.gpu-route/v1", "hardware",
+               hardware_device[1], "native_device_available"]
+    }
+    when not software_gpu_request_valid(request, software_device) {
+        yield ["reaper.gpu-route/v1", "unavailable", [],
+               "software_backend_or_request_rejected"]
+    }
+    yield ["reaper.gpu-route/v1", "software",
+           software_device[1], "hardware_unavailable"]
+}
