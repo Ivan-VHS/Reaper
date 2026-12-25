@@ -10,12 +10,11 @@ import argparse
 import json
 import math
 import random
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
-from .neural import Adam, Linear, Model, SGD, Tensor, load_checkpoint, mse_loss, save_checkpoint
+from .neural import Adam, Linear, Model, Tensor, load_checkpoint, mse_loss, save_checkpoint
 
 VISION_SCHEMA = "reaper.vision-tensor.v1"
 MAX_IMAGE_EDGE = 128
@@ -31,6 +30,8 @@ class ImageShape:
     width: int
 
     def __post_init__(self) -> None:
+        if any(not isinstance(value, int) or isinstance(value, bool) for value in (self.channels, self.height, self.width)):
+            raise ValueError("image dimensions and channels must be integers")
         if self.channels not in (1, 3):
             raise ValueError("image channels must be 1 or 3")
         if not (8 <= self.height <= MAX_IMAGE_EDGE and 8 <= self.width <= MAX_IMAGE_EDGE):
@@ -60,6 +61,8 @@ class FeatureShape:
     width: int
 
     def __post_init__(self) -> None:
+        if any(not isinstance(value, int) or isinstance(value, bool) for value in (self.channels, self.height, self.width)):
+            raise ValueError("feature-map dimensions must be integers")
         if self.channels < 1 or self.height < 2 or self.width < 2:
             raise ValueError("feature-map dimensions must be positive and at least 2x2")
         if self.height * self.width > MAX_ATTENTION_TOKENS * 4:
@@ -533,12 +536,10 @@ class LayerNorm:
             raise ValueError("LayerNorm epsilon must be finite and positive")
         normalized: list[list[float]] = []
         inverse_std: list[float] = []
-        means: list[float] = []
         for row in value.data:
             mean = sum(row) / self.width
             variance = sum((item - mean) ** 2 for item in row) / self.width
             inv = 1.0 / math.sqrt(variance + epsilon)
-            means.append(mean)
             inverse_std.append(inv)
             normalized.append([(item - mean) * inv for item in row])
         output = [
@@ -963,6 +964,8 @@ def clip_grad_norm(parameters: Iterable[Tensor], maximum: float = 1.0) -> float:
         if parameter.grad is not None:
             squared += sum(value * value for row in parameter.grad for value in row)
     norm = math.sqrt(squared)
+    if not math.isfinite(norm):
+        raise FloatingPointError("gradient norm became non-finite")
     if norm > maximum:
         factor = maximum / (norm + 1e-12)
         for parameter in params:
@@ -1184,6 +1187,10 @@ def save_tensor_images(
         from PIL import Image
     except ImportError as exc:
         raise RuntimeError("Pillow is required to write generated images") from exc
+    if not isinstance(prefix, str) or not prefix or len(prefix) > 48 or any(
+        not (character.isalnum() or character in {"-", "_"}) for character in prefix
+    ):
+        raise ValueError("image output prefix must contain only letters, digits, hyphens or underscores")
     destination = Path(output_directory).expanduser()
     destination.mkdir(parents=True, exist_ok=True)
     saved: list[str] = []
