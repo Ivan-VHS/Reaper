@@ -14,9 +14,9 @@
       "surfaceActive": "#E6EFFF",
       "text": "#17243A",
       "textSecondary": "#35445D",
-      "textMuted": "#64748B",
+      "textMuted": "#5F6F85",
       "border": "#D9E2EF",
-      "borderStrong": "#B9C8DC",
+      "borderStrong": "#7C94B4",
       "accent": "#175FE8",
       "accentHover": "#0F4FCC",
       "onAccent": "#FFFFFF",
@@ -24,7 +24,8 @@
       "success": "#167A4A",
       "warning": "#865300",
       "danger": "#B42318",
-      "info": "#1755B4"
+      "info": "#1755B4",
+      "controlBorder": "#7C94B4"
     },
     "dark": {
       "page": "#050505",
