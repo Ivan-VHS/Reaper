@@ -8,7 +8,7 @@
 - The CLI previously registered `--operators` and `--operators-json` twice. The duplicate registration is removed; the pair remains mutually exclusive.
 - A regression test now verifies the mutual-exclusion contract.
 - A stage-zero integration smoke test executes one small project containing an exported function, a module import, a list, a loop, indexing, and output.
-- The Python parser's `_block` method is present on the reviewed baseline. The existing `tests/test_parser_block_spans.py` also exercises a function block. The missing-method claim therefore needs no speculative parser rewrite.
+- Correction: the reviewed `main` parser contains `_block_inner()` but not the `_block()` wrapper used by parser call sites. The consolidated PR #1205 restores the bounded wrapper and its `finally`-based depth accounting. This branch does not contain that parser repair and is superseded.
 
 ## Existing implementation evidence and boundary
 
