@@ -1,0 +1,116 @@
+/* Reaper Studio White / Cobalt 2027 — scoped, no global portfolio overrides. */
+.reaper-studio {
+  --rs-page: #F2F5FA;
+  --rs-surface: #FFFFFF;
+  --rs-raised: #F7F9FD;
+  --rs-active: #E6EFFF;
+  --rs-text: #17243A;
+  --rs-text-secondary: #35445D;
+  --rs-text-muted: #64748B;
+  --rs-border: #D9E2EF;
+  --rs-border-strong: #B9C8DC;
+  --rs-accent: #175FE8;
+  --rs-accent-hover: #0F4FCC;
+  --rs-on-accent: #FFFFFF;
+  --rs-focus: #175FE8;
+  --rs-success: #167A4A;
+  --rs-warning: #865300;
+  --rs-danger: #B42318;
+  --rs-info: #1755B4;
+  --rs-space-1: 4px;
+  --rs-space-2: 8px;
+  --rs-space-3: 12px;
+  --rs-space-4: 16px;
+  --rs-space-6: 24px;
+  --rs-space-8: 32px;
+  --rs-radius-control: 4px;
+  --rs-radius-panel: 8px;
+  --rs-radius-window: 12px;
+  --rs-control-height: 44px;
+  color: var(--rs-text);
+  background: var(--rs-page);
+  color-scheme: light;
+  font-family: Inter, "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+.reaper-studio[data-theme="dark"] {
+  --rs-page: #050505;
+  --rs-surface: #111111;
+  --rs-raised: #1D1D1D;
+  --rs-active: #2E2E2E;
+  --rs-text: #F7F7F3;
+  --rs-text-secondary: #D0D0CB;
+  --rs-text-muted: #A5A5A0;
+  --rs-border: #4A4A4A;
+  --rs-border-strong: #666666;
+  --rs-accent: #FFD700;
+  --rs-accent-hover: #FFE36E;
+  --rs-on-accent: #070707;
+  --rs-focus: #FFF26B;
+  --rs-success: #6EDAA3;
+  --rs-warning: #FFD700;
+  --rs-danger: #FF7777;
+  --rs-info: #79B8FF;
+  color-scheme: dark;
+}
+.reaper-studio, .reaper-studio *, .reaper-studio *::before, .reaper-studio *::after { box-sizing: border-box; }
+.reaper-studio :where(.rs-workspace, .rs-grid, .rs-pane, .rs-inspector, .rs-editor) { min-width: 0; min-height: 0; }
+.reaper-studio .rs-workspace {
+  display: grid;
+  grid-template-columns: minmax(220px, 260px) minmax(0, 1fr) minmax(240px, 300px);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--rs-space-2);
+}
+.reaper-studio .rs-pane {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--rs-border);
+  border-radius: var(--rs-radius-panel);
+  background: var(--rs-surface);
+}
+.reaper-studio :where(button, input, select, textarea, [role="button"]) { font: inherit; }
+.reaper-studio :where(button, [role="button"]) { min-height: var(--rs-control-height); }
+.reaper-studio :where(button, input, select, textarea, a, [tabindex]):focus-visible {
+  outline: 2px solid var(--rs-focus);
+  outline-offset: 2px;
+}
+.reaper-studio :where(.rs-primary, .rs-action-primary) {
+  color: var(--rs-on-accent);
+  background: var(--rs-accent);
+  border: 1px solid var(--rs-accent);
+}
+.reaper-studio :where(.rs-primary, .rs-action-primary):hover { background: var(--rs-accent-hover); }
+.reaper-studio .rs-muted { color: var(--rs-text-muted); }
+.reaper-studio .rs-scroll { min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.reaper-studio .rs-code, .reaper-studio .rs-mono {
+  font-family: "JetBrains Mono", "Cascadia Code", Menlo, "DejaVu Sans Mono", Consolas, monospace;
+  font-variant-ligatures: none;
+}
+.reaper-studio .rs-workspace-canvas { aspect-ratio: 16 / 9; }
+@media (min-width: 2560px) {
+  .reaper-studio { --rs-control-height: 48px; }
+  .reaper-studio .rs-workspace { grid-template-columns: minmax(280px, 340px) minmax(0, 1fr) minmax(300px, 380px); }
+}
+@media (max-width: 1479px) {
+  .reaper-studio .rs-workspace { grid-template-columns: minmax(190px, 230px) minmax(0, 1fr) minmax(190px, 240px); }
+}
+@media (max-width: 1023px) {
+  .reaper-studio .rs-workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(320px, 1fr) auto; }
+  .reaper-studio .rs-inspector { order: 3; }
+}
+@media (max-width: 767px) {
+  .reaper-studio .rs-workspace { gap: var(--rs-space-3); }
+  .reaper-studio :where(.rs-toolbar, .rs-command-deck) { overflow-x: auto; flex-wrap: nowrap; }
+  .reaper-studio .rs-workspace-canvas { aspect-ratio: auto; }
+  .reaper-studio :where(.rs-pane, .rs-inspector) { border-radius: var(--rs-radius-control); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reaper-studio *, .reaper-studio *::before, .reaper-studio *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
