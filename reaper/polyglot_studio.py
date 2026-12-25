@@ -530,7 +530,7 @@ def launch_gui(workspace: Path | None = None) -> int:
     try:
         import tkinter as tk
         from tkinter import filedialog, messagebox, simpledialog, ttk
-        from reaper.ui_theme import apply_studio_surface, fit_studio_window
+        from reaper.ui_theme import apply_studio_surface, fit_studio_window, studio_font
     except ImportError as error:
         raise StudioError("Tkinter is required for the desktop interface") from error
 
@@ -574,8 +574,8 @@ def launch_gui(workspace: Path | None = None) -> int:
                 pass
             style.configure("TFrame", background="#090909")
             style.configure("TLabel", background="#090909", foreground="#f4f4f4")
-            style.configure("Title.TLabel", font=("Segoe UI Semibold", 17), foreground="#f5d800")
-            style.configure("Section.TLabel", font=("Segoe UI Semibold", 10), foreground="#f5d800")
+            style.configure("Title.TLabel", font=studio_font(self.root, "heading", 17), foreground="#f5d800")
+            style.configure("Section.TLabel", font=studio_font(self.root, "heading", 10), foreground="#f5d800")
             style.configure("TButton", padding=(8, 6), background="#1b1b1b", foreground="#f5f5f5")
             style.map("TButton", background=[("active", "#3a3400"), ("pressed", "#5b5000")])
             style.configure("Treeview", background="#111111", fieldbackground="#111111", foreground="#e8e8e8", rowheight=25)
@@ -780,7 +780,7 @@ def launch_gui(workspace: Path | None = None) -> int:
         def _output_tab(self, title: str) -> tk.Frame:
             frame = ttk.Frame(self.output_tabs if hasattr(self, "output_tabs") else self.root)
             text = tk.Text(frame, height=9, wrap="word", background="#101010", foreground="#e8e8e8",
-                           insertbackground="#f5d800", borderwidth=0, font=("Cascadia Code", 9))
+                           insertbackground="#f5d800", borderwidth=0, font=studio_font(self.root, "mono", 9))
             scroll = ttk.Scrollbar(frame, command=text.yview)
             text.configure(yscrollcommand=scroll.set, state="disabled")
             scroll.pack(side="right", fill="y")
@@ -1000,7 +1000,7 @@ def launch_gui(workspace: Path | None = None) -> int:
             frame = ttk.Frame(self.editor_tabs)
             editor = tk.Text(frame, undo=True, wrap="none", background="#0d0d0d", foreground="#eeeeee",
                              insertbackground="#f5d800", selectbackground="#5a4e00",
-                             font=("Cascadia Code", 10), padx=8, pady=8)
+                             font=studio_font(self.root, "mono", 10), padx=8, pady=8)
             yscroll = ttk.Scrollbar(frame, orient="vertical", command=editor.yview)
             xscroll = ttk.Scrollbar(frame, orient="horizontal", command=editor.xview)
             editor.configure(yscrollcommand=yscroll.set, xscrollcommand=xscroll.set)
@@ -2071,7 +2071,7 @@ def launch_gui(workspace: Path | None = None) -> int:
             entry = ttk.Entry(dialog, textvariable=query)
             entry.pack(fill="x", padx=10, pady=10)
             listing = tk.Listbox(dialog, background="#111111", foreground="#f4f4f4",
-                                 selectbackground="#5a4e00", font=("Segoe UI", 10))
+                                 selectbackground="#5a4e00", font=studio_font(self.root, "ui", 10))
             listing.pack(fill="both", expand=True, padx=10, pady=(0, 10))
             actions = [
                 ("Open workspace", self.choose_workspace), ("Open file", self.open_file),
