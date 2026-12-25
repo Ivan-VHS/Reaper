@@ -66,6 +66,18 @@ endif()
 
 add_library(reaper_ui_extent STATIC src/ui_extent.c)
 
+# Bounded high-fidelity vector paint and deterministic SVG export.
+add_library(reaper_ui_paint STATIC src/ui_paint.c)
+target_include_directories(reaper_ui_paint PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(UNIX)
+    target_link_libraries(reaper_ui_paint PUBLIC m)
+endif()
+if(MSVC)
+    target_compile_options(reaper_ui_paint PRIVATE /W4)
+else()
+    target_compile_options(reaper_ui_paint PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Typed, bounded host-neutral web render plan and browser event mailbox.
 add_library(reaper_web_frontend STATIC
     src/web_frontend.c
@@ -1308,6 +1320,11 @@ if(REAPER_BUILD_TESTS)
     reaper_enable_native_test_assertions(reaper-ui-extent-tests)
     add_test(NAME native-ui-extent-geometry COMMAND reaper-ui-extent-tests)
 
+    add_executable(reaper-ui-paint-tests tests/test_ui_paint.c)
+    target_link_libraries(reaper-ui-paint-tests PRIVATE reaper_ui_paint)
+    reaper_enable_native_test_assertions(reaper-ui-paint-tests)
+    add_test(NAME native-ui-paint-v1 COMMAND reaper-ui-paint-tests)
+
     add_executable(reaper-web-frontend-tests tests/test_web_frontend.c)
     target_link_libraries(reaper-web-frontend-tests PRIVATE reaper_web_frontend)
     reaper_enable_native_test_assertions(reaper-web-frontend-tests)
@@ -1388,6 +1405,8 @@ install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_toolforge ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
+install(TARGETS reaper_ui_paint ARCHIVE DESTINATION lib)
 install(TARGETS reaper_web_frontend ARCHIVE DESTINATION lib)
 install(FILES include/reaper/web_frontend.h include/reaper/web_render_plan.h include/reaper/web_wasm.h DESTINATION include/reaper)
+install(FILES include/reaper/ui_paint.h DESTINATION include/reaper)
 install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/hope_you_rise_combat.h include/reaper/hope_you_rise_presentation.h DESTINATION include/reaper)
