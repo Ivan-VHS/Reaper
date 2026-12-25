@@ -1,0 +1,264 @@
+# VentuSample intelligent generation and render-assurance policy v1.
+# Reaper owns orchestration and deterministic decision policy.
+# VentuSample owns actual audio generation, DSP, analysis and rendering.
+# This module proposes bounded parameter candidates; it never mutates audio.
+
+import "../../domains/genreflow/contract.rpr" as genreflow
+import "audio.rpr" as audio
+
+make CREATIVE_PROFILE_SCHEMA := "ventu.creative-profile.v1"
+make QUALITY_REPORT_FIELDS := 14
+make CANDIDATE_FIELDS := 6
+make MAX_REFINEMENT_ROUNDS := 6
+
+export craft generation_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 10 {
+        yield false
+    }
+    when profile[0] != CREATIVE_PROFILE_SCHEMA or kind(profile[1]) != "text" or profile[1] == "" {
+        yield false
+    }
+    when kind(profile[2]) != "number" or profile[2] < 20 or profile[2] > 400 {
+        yield false
+    }
+    when kind(profile[3]) != "number" or profile[3] < 0 or profile[3] > 1 {
+        yield false
+    }
+    when kind(profile[4]) != "number" or profile[4] < 0 or profile[4] > 1 {
+        yield false
+    }
+    when kind(profile[5]) != "number" or profile[5] < 0 or profile[5] > 1 {
+        yield false
+    }
+    when kind(profile[6]) != "number" or profile[6] < 0 or profile[6] > 1 {
+        yield false
+    }
+    when kind(profile[7]) != "number" or profile[7] < 0 or profile[7] > 1 {
+        yield false
+    }
+    when kind(profile[8]) != "number" or profile[8] % 1 != 0 or profile[8] < 1 or profile[8] > 64 {
+        yield false
+    }
+    when kind(profile[9]) != "number" or profile[9] % 1 != 0 or profile[9] < 0 or profile[9] > 4294967295 {
+        yield false
+    }
+    yield true
+}
+
+export craft generation_request_valid(profile, genre, render_request) {
+    when not generation_profile_valid(profile) or not genreflow.genre_contract_valid(genre) {
+        yield false
+    }
+    when profile[2] < genre[2] or profile[2] > genre[3] {
+        yield false
+    }
+    when profile[3] < genre[4] or profile[3] > genre[5] {
+        yield false
+    }
+    when profile[4] < genre[8] or profile[4] > genre[9] {
+        yield false
+    }
+    yield audio.valid_offline_audio_request(render_request)
+}
+
+export craft quality_report_valid(report) {
+    when kind(report) != "list" or size(report) != QUALITY_REPORT_FIELDS {
+        yield false
+    }
+    when kind(report[0]) != "number" or report[0] < 0 or report[0] > 100 {
+        yield false
+    }
+    when kind(report[1]) != "number" or report[1] < -120 or report[1] > 12 {
+        yield false
+    }
+    when kind(report[2]) != "number" or report[2] < -120 or report[2] > 12 {
+        yield false
+    }
+    when kind(report[3]) != "number" or report[3] < -120 or report[3] > 12 {
+        yield false
+    }
+    when kind(report[4]) != "number" or report[4] < 0 or report[4] > 60 {
+        yield false
+    }
+    when kind(report[5]) != "number" or report[5] < -1 or report[5] > 1 {
+        yield false
+    }
+    when kind(report[6]) != "number" or report[6] < 0 or report[6] > 1 {
+        yield false
+    }
+    when kind(report[7]) != "number" or report[7] < -1 or report[7] > 1 {
+        yield false
+    }
+    when kind(report[8]) != "number" or report[8] < 0 or report[8] > 2 {
+        yield false
+    }
+    when kind(report[9]) != "number" or report[9] < 0 or report[9] > 1 {
+        yield false
+    }
+    when kind(report[10]) != "number" or report[10] < 0 or report[10] > 1 {
+        yield false
+    }
+    when kind(report[11]) != "number" or report[11] < 0 or report[11] > 1 {
+        yield false
+    }
+    when kind(report[12]) != "number" or report[12] < 0 or report[12] > 1 {
+        yield false
+    }
+    when kind(report[13]) != "number" or report[13] < 0 or report[13] > 1 {
+        yield false
+    }
+    yield true
+}
+
+# Candidate fields: saturation, warmth, transient punch, stereo width,
+# de-harsh amount (0..1), then the requested offline true-peak ceiling in dBTP.
+export craft candidate_valid(candidate) {
+    when kind(candidate) != "list" or size(candidate) != CANDIDATE_FIELDS {
+        yield false
+    }
+    when kind(candidate[0]) != "number" or candidate[0] < 0 or candidate[0] > 1 {
+        yield false
+    }
+    when kind(candidate[1]) != "number" or candidate[1] < 0 or candidate[1] > 1 {
+        yield false
+    }
+    when kind(candidate[2]) != "number" or candidate[2] < 0 or candidate[2] > 1 {
+        yield false
+    }
+    when kind(candidate[3]) != "number" or candidate[3] < 0 or candidate[3] > 1 {
+        yield false
+    }
+    when kind(candidate[4]) != "number" or candidate[4] < 0 or candidate[4] > 1 {
+        yield false
+    }
+    when kind(candidate[5]) != "number" or candidate[5] < -6 or candidate[5] > 0 {
+        yield false
+    }
+    yield true
+}
+
+export craft quality_gate_passes(candidate, report) {
+    when not candidate_valid(candidate) or not quality_report_valid(report) {
+        yield false
+    }
+    yield report[0] >= 75 and
+        report[2] <= candidate[5] and
+        report[6] == 0 and
+        report[5] >= -0.005 and report[5] <= 0.005 and
+        report[7] >= -0.25 and
+        report[8] >= 0.70
+}
+
+export craft bounded_unit(value) {
+    when value < 0 {
+        yield 0
+    }
+    when value > 1 {
+        yield 1
+    }
+    yield value
+}
+
+export craft bounded_peak_ceiling(value) {
+    when value < -6 {
+        yield -6
+    }
+    when value > 0 {
+        yield 0
+    }
+    yield value
+}
+
+# Each pass changes only a small allow-listed subset. The next render must be
+# measured again; recommendations are not applied to the current source buffer.
+export craft propose_quality_iteration(candidate, report, iteration, approved) {
+    when not candidate_valid(candidate) or not quality_report_valid(report) {
+        yield ["reject", candidate, "invalid_candidate_or_report"]
+    }
+    when kind(iteration) != "number" or iteration % 1 != 0 or iteration < 0 or iteration > MAX_REFINEMENT_ROUNDS {
+        yield ["reject", candidate, "iteration_out_of_range"]
+    }
+    when kind(approved) != "boolean" {
+        yield ["reject", candidate, "approval_flag_invalid"]
+    }
+    when quality_gate_passes(candidate, report) {
+        yield ["accepted", candidate, "technical_gate_passed"]
+    }
+    when iteration >= MAX_REFINEMENT_ROUNDS {
+        yield ["stop", candidate, "refinement_round_limit"]
+    }
+
+    vary saturation := candidate[0]
+    vary warmth := candidate[1]
+    vary punch := candidate[2]
+    vary width := candidate[3]
+    vary de_harsh := candidate[4]
+    vary peak_ceiling := candidate[5]
+    vary changed := false
+
+    when report[6] > 0 or report[2] > peak_ceiling {
+        change saturation := bounded_unit(saturation - 0.05)
+        change peak_ceiling := bounded_peak_ceiling(peak_ceiling - 0.5)
+        change changed := true
+    }
+    when report[7] < -0.25 or report[8] < 0.70 {
+        change width := bounded_unit(width - 0.08)
+        change changed := true
+    }
+    when report[4] > 14 {
+        change punch := bounded_unit(punch - 0.04)
+        change saturation := bounded_unit(saturation + 0.02)
+        change changed := true
+    }
+    when report[12] > 0.35 {
+        change de_harsh := bounded_unit(de_harsh + 0.05)
+        change changed := true
+    }
+    when report[9] < 0.10 and report[10] < 0.25 {
+        change warmth := bounded_unit(warmth + 0.03)
+        change changed := true
+    }
+
+    make proposal := [saturation, warmth, punch, width, de_harsh, peak_ceiling]
+    when not changed {
+        yield ["manual_review", proposal, "no_safe_rule_matches_the_report"]
+    }
+    when not approved {
+        yield ["review_required", proposal, "owner_approval_required_before_next_render"]
+    }
+    yield ["approved_candidate", proposal, "render_again_and_measure_the_new_output"]
+}
+
+# Neural-model boundary. This admits only structured local/offline suggestions;
+# it does not load a model, call a provider, upload audio or apply a suggestion.
+export craft ai_suggestion_request_valid(request) {
+    when kind(request) != "list" or size(request) != 8 {
+        yield false
+    }
+    when request[0] != "ventu.ai-suggestion.v1" or request[1] != "local_model" {
+        yield false
+    }
+    when request[2] != "offline_worker" {
+        yield false
+    }
+    when kind(request[3]) != "number" or request[3] % 1 != 0 or request[3] < 0 or request[3] > 4294967295 {
+        yield false
+    }
+    when kind(request[4]) != "number" or request[4] % 1 != 0 or request[4] < 64 or request[4] > 8192 {
+        yield false
+    }
+    when request[5] != true or request[6] != false or request[7] != false {
+        yield false
+    }
+    yield true
+}
+
+export craft admit_ai_suggestion(request, suggestion) {
+    when not ai_suggestion_request_valid(request) {
+        yield "deny_ai_execution_profile"
+    }
+    when not candidate_valid(suggestion) {
+        yield "deny_unbounded_model_output"
+    }
+    yield "allow_local_suggestion_for_owner_review_only"
+}
