@@ -3,13 +3,13 @@
 <desc id="desc">Illustrative editor layout with source, semantic diagnostics and execution evidence. This is a design illustration, not a captured running application.</desc>
 <defs>
  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F2F5FA"/><stop offset="1" stop-color="#F2F5FA"/></linearGradient>
- <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#273643"/><stop offset="1" stop-color="#1A2631"/></linearGradient>
+ <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFFFFF"/><stop offset="1" stop-color="#F4F7FC"/></linearGradient>
  <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" stroke="#8CB3C0" stroke-opacity=".05" fill="none"/></pattern>
 </defs>
 <rect width="1440" height="900" fill="url(#bg)"/><!-- Flat surface: no decorative grid behind code or diagnostics. -->
 <rect x="26" y="24" width="1388" height="852" fill="#FFFFFF" stroke="#B9C8DC" stroke-width="2"/>
 <path d="M26 34l10-10h1378l-10 10v52H26Z" fill="url(#bar)" stroke="#D9E2EF"/>
-<text x="56" y="62" fill="#F3F5F7" font-family="Segoe UI,Arial" font-size="21" font-weight="700">REAPER STUDIO</text>
+<text x="56" y="62" fill="#17243A" font-family="Segoe UI,Arial" font-size="21" font-weight="700">REAPER STUDIO</text>
 <text x="276" y="61" fill="#64748B" font-family="ui-monospace,monospace" font-size="13">workspace / semantic-core.rpr</text>
 <g fill="#64748B" font-family="ui-monospace,monospace" font-size="12"><text x="1120" y="61">LOCAL</text><text x="1208" y="61">NO EXECUTION</text><text x="1324" y="61" fill="#175FE8">READY</text></g>
 <rect x="26" y="86" width="220" height="742" fill="#FFFFFF" stroke="#D9E2EF"/>
