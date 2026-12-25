@@ -27,7 +27,7 @@ class WebPackageTests(unittest.TestCase):
 
             plan_bytes = plan_path.read_bytes()
             plan = json.loads(plan_bytes.decode("utf-8"))
-            self.assertEqual(plan[0], "reaper.web.render-plan.v1")
+            self.assertEqual(plan[0], "reaper.web.render-plan.v2")
             self.assertEqual(plan[1], "browser.conformance")
 
             instructions = plan[2]
@@ -46,6 +46,15 @@ class WebPackageTests(unittest.TestCase):
                 if instruction[0] == "bind_event"
             ]
             self.assertEqual(handlers, ["run_action", "search_changed"])
+
+            actions = plan[6]
+            self.assertEqual(
+                [action[1] for action in actions],
+                ["run_action", "search_changed"],
+            )
+            self.assertEqual(actions[0][2], [["signal_add", "count", 1]])
+            self.assertEqual(actions[1][2], [["signal_from_event", "query", "value"]])
+
 
             manifest = json.loads(
                 (output_dir / "reaper_web_package.v1.json").read_text(encoding="utf-8")
