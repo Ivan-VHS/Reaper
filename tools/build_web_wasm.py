@@ -76,7 +76,8 @@ def build(compiler: Path, output_dir: Path) -> Path:
         compile_sources.append(str(app_source))
         required_exports.extend((
             "reaper_web_app_abi_version",
-            "reaper_web_app_application_id",
+            "reaper_web_app_application_id_ptr",
+            "reaper_web_app_application_id_length",
             "reaper_web_app_signal_count",
             "reaper_web_app_binding_count",
             "reaper_web_app_route_count",
@@ -85,8 +86,10 @@ def build(compiler: Path, output_dir: Path) -> Path:
             "reaper_web_app_instruction_capacity",
             "reaper_web_app_instruction_count",
             "reaper_web_app_plan_build",
-            "reaper_web_app_node_name",
-            "reaper_web_app_handler_name",
+            "reaper_web_app_node_name_ptr",
+            "reaper_web_app_node_name_length",
+            "reaper_web_app_handler_name_ptr",
+            "reaper_web_app_handler_name_length",
         ))
     elif app_source.exists():
         raise RuntimeError("generated Reaper C17 application document has no verified package manifest entry")
