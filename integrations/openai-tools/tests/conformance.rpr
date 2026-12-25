@@ -34,6 +34,7 @@ assert(diff_result["result"]["removed_lines"] == ["beta"], "document diff handle
 make diagram := catalog["dispatch_tool"]("architecture_diagram_export", {"format": "mermaid", "architecture": {"nodes": [{"id": "api", "label": "API"},{"id": "db", "label": "Database"}], "edges": [{"source": "api", "target": "db", "label": "reads"}]}})
 assert(diagram["ok"] == true, "Mermaid source is generated")
 assert(contains(diagram["source"], "api -->|reads| db"), "Mermaid edge is emitted")
+assert(catalog["dispatch_tool"]("architecture_diagram_export", {"format": "mermaid", "architecture": {"nodes": [{"id": "api);click", "label": "bad"}], "edges": []}})["code"] == "INVALID_NODE_ID", "Mermaid node injection is rejected")
 assert(catalog["dispatch_tool"]("architecture_diagram_export", {"format": "mermaid", "architecture": {"nodes": [{"id": "api", "label": "API"}], "edges": [{"source": "api", "target": "ghost"}]}})["code"] == "UNKNOWN_EDGE_ENDPOINT", "unknown diagram endpoints are rejected")
 
 # Real descriptive A/B metrics.
@@ -49,6 +50,8 @@ make svg := catalog["dispatch_tool"]("svg_asset_generate", {"brief": "Duck", "pa
 assert(svg["ok"] == true, "SVG monogram is generated")
 assert(contains(svg["svg"], "<svg"), "SVG output is present")
 assert(contains(svg["svg"], "#FFD400"), "palette is applied")
+assert(catalog["dispatch_tool"]("svg_asset_generate", {"brief": "<script>"})["code"] == "MONOGRAM_TOO_LONG", "oversized SVG label is rejected")
+assert(catalog["dispatch_tool"]("svg_asset_generate", {"brief": "OK", "palette": ["#000000\" onload=\"x", "#FFFFFF"]})["code"] == "INVALID_PALETTE", "untrusted palette text cannot inject SVG attributes")
 
 # Real source-grounded flashcards.
 make cards := catalog["dispatch_tool"]("tutor_anki_generate", {"material": "A process has an address space.\nA thread shares process memory.", "topic": "Operating Systems", "target_level": "beginner", "card_limit": 10})

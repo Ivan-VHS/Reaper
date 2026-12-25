@@ -709,7 +709,7 @@
     {
       "name": "semantic_file_search",
       "category": "documents_files",
-      "description": "Rank a supplied set of document texts using deterministic lexical token overlap. This is keyword relevance ranking, not embedding-based semantic search.",
+      "description": "Rank supplied document texts using deterministic lexical token overlap. This is keyword relevance ranking, not embedding-based semantic search.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1935,7 +1935,7 @@
     {
       "name": "svg_asset_generate",
       "category": "media_automation",
-      "description": "Generate a deterministic SVG monogram tile from a short brief and safe color palette. This is vector templating, not an image-model illustration.",
+      "description": "Generate a deterministic SVG monogram tile from a brief of at most three characters and an allowlisted color palette. This is vector templating, not an image-model illustration.",
       "inputSchema": {
         "type": "object",
         "properties": {

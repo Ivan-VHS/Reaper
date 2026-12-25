@@ -32,15 +32,11 @@ craft diff_text(left_text, right_text) {
         "schema": "reaper.document-diff.v1",
         "added_lines": added,
         "removed_lines": removed,
-        "added_count": sum(map(added, line_length)),
-        "removed_count": sum(map(removed, line_length)),
+        "added_count": size(added),
+        "removed_count": size(removed),
         "comparison": "duplicate-aware-line-multiset",
         "source_mutated": false
     }
-}
-
-craft line_length(value) {
-    yield 1
 }
 
 craft csv_parse_text(csv_text, delimiter) {
@@ -133,6 +129,15 @@ craft mean_difference(control, treatment, metric) {
     }
 }
 
+craft mermaid_id_valid(value) {
+    when kind(value) != "text" or size(trim(value)) == 0 or size(value) > 64 { yield false }
+    make residue := lower(trim(value))
+    each allowed in ["a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y","z","0","1","2","3","4","5","6","7","8","9","_","-","."," "] {
+        change residue := replace(residue, allowed, "")
+    }
+    yield size(residue) == 0
+}
+
 craft safe_mermaid_id(value) {
     make cleaned := lower(trim(value))
     change cleaned := replace(cleaned, " ", "_")
@@ -157,6 +162,9 @@ craft mermaid_diagram(architecture, format) {
         when kind(node) != "map" or not ("id" in node) or not ("label" in node) {
             yield {"ok": false, "code": "INVALID_NODE", "message": "Each node requires id and label."}
         }
+        when not mermaid_id_valid(node["id"]) {
+            yield {"ok": false, "code": "INVALID_NODE_ID", "message": "Node IDs may contain only letters, numbers, spaces, underscore, hyphen and dot."}
+        }
         make node_id := safe_mermaid_id(node["id"])
         when size(node_id) == 0 or contains(node_ids, node_id) {
             yield {"ok": false, "code": "DUPLICATE_OR_EMPTY_NODE_ID", "message": "Node identifiers must be non-empty and unique after normalization."}
@@ -167,6 +175,9 @@ craft mermaid_diagram(architecture, format) {
     each edge in architecture["edges"] {
         when kind(edge) != "map" or not ("source" in edge) or not ("target" in edge) {
             yield {"ok": false, "code": "INVALID_EDGE", "message": "Each edge requires source and target."}
+        }
+        when not mermaid_id_valid(edge["source"]) or not mermaid_id_valid(edge["target"]) {
+            yield {"ok": false, "code": "INVALID_EDGE_ENDPOINT", "message": "Edge endpoint IDs use unsupported characters."}
         }
         make source_id := safe_mermaid_id(edge["source"])
         make target_id := safe_mermaid_id(edge["target"])
@@ -205,12 +216,14 @@ craft svg_monogram(brief, palette) {
         when size(palette) > 1 { change foreground := palette[1] }
         when size(palette) > 2 { change accent := palette[2] }
     }
-    when not starts_with(background, "#") or not starts_with(foreground, "#") or not starts_with(accent, "#") {
-        yield {"ok": false, "code": "INVALID_PALETTE", "message": "Palette entries must be hex colors beginning with #."}
+    make safe_palette := ["#000000", "#111111", "#222222", "#333333", "#FFFFFF", "#FFD400", "#FFCC00", "#F5F5F5", "#808080"]
+    when not contains(safe_palette, background) or not contains(safe_palette, foreground) or not contains(safe_palette, accent) {
+        yield {"ok": false, "code": "INVALID_PALETTE", "message": "Palette color is not in the supported safe color set."}
     }
     make mark := upper(trim(brief))
-    when size(mark) > 3 { change mark := split(mark, " ")[0] }
-    when size(mark) > 3 { change mark := mark[0:3] }
+    when size(mark) > 3 {
+        yield {"ok": false, "code": "MONOGRAM_TOO_LONG", "message": "brief must be a monogram of at most three characters."}
+    }
     make svg := "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\" role=\"img\"><rect width=\"128\" height=\"128\" rx=\"24\" fill=\"" ++ background ++ "\"/><circle cx=\"64\" cy=\"54\" r=\"36\" fill=\"" ++ accent ++ "\"/><text x=\"64\" y=\"65\" text-anchor=\"middle\" font-family=\"Arial,sans-serif\" font-size=\"24\" font-weight=\"700\" fill=\"" ++ foreground ++ "\">" ++ svg_escape(mark) ++ "</text><path d=\"M28 102H100\" stroke=\"" ++ accent ++ "\" stroke-width=\"6\" stroke-linecap=\"round\"/></svg>"
     yield {"ok": true, "format": "image/svg+xml", "svg": svg, "vector": true, "model_generated": false}
 }
@@ -284,6 +297,10 @@ craft workflow_plan(steps, goal) {
     yield {"ok": true, "schema": "reaper.workflow-plan.v1", "goal": goal, "execution_order": completed, "node_count": size(nodes), "dry_run": true, "executed": false, "permissions_granted": false}
 }
 
+craft lexical_score(item) {
+    yield item["score"]
+}
+
 craft lexical_search(documents, query, limit) {
     when kind(documents) != "list" or size(documents) == 0 or kind(query) != "text" or size(trim(query)) == 0 {
         yield {"ok": false, "code": "INVALID_SEARCH_INPUT", "message": "documents and a non-empty query are required."}
@@ -307,7 +324,7 @@ craft lexical_search(documents, query, limit) {
             change ranked := push(ranked, {"path": document["path"], "score": score, "matched_terms": matched})
         }
     }
-    make ordered := sorted(ranked, "score", "desc")
+    make ordered := sort_by(ranked, lexical_score, "desc")
     make result := take(ordered, limit)
     yield {"ok": true, "schema": "reaper.lexical-search.v1", "results": result, "result_count": size(result), "ranking": "case-insensitive-token-overlap", "embeddings_used": false}
 }
@@ -318,6 +335,9 @@ craft dashboard_spec(dataset, charts, title) {
     }
     when not ("rows" in dataset) or kind(dataset["rows"]) != "list" {
         yield {"ok": false, "code": "INVALID_DATASET", "message": "dataset.rows must be an array."}
+    }
+    when size(dataset["rows"]) > 5000 or size(charts) > 20 {
+        yield {"ok": false, "code": "DASHBOARD_LIMIT", "message": "Dashboard limits are 5000 rows and 20 charts."}
     }
     each chart in charts {
         when kind(chart) != "map" or not ("type" in chart) or not ("title" in chart) {
