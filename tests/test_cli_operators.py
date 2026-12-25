@@ -5,7 +5,7 @@ import io
 import json
 import unittest
 
-from reaper.cli import main
+from reaper.cli import build_parser, main
 
 
 class OperatorCatalogueCliTests(unittest.TestCase):
@@ -16,6 +16,12 @@ class OperatorCatalogueCliTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("ID", output.getvalue())
         self.assertIn("NAME", output.getvalue())
+
+    def test_operator_modes_are_mutually_exclusive(self) -> None:
+        parser = build_parser()
+        with self.assertRaises(SystemExit) as raised:
+            parser.parse_args(["--operators", "--operators-json"])
+        self.assertEqual(raised.exception.code, 2)
 
     def test_json_catalogue_entry_point(self) -> None:
         output = io.StringIO()
