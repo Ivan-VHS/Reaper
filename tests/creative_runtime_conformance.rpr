@@ -22,35 +22,20 @@ assert(creative["creative_game_profile_valid"](120, 1048576, 65536, 65536, 10485
 assert(not creative["creative_game_profile_valid"](0, 1, 1, 1, 1, 1, 1000000),
        "invalid game tick rate is rejected")
 
-make clip_a := ["intro", 1001, 0, 0, 48000, 1000, 0, 1200, 1200, 0, false, false]
-make clip_b := ["impact", 1002, 0, 48000, 24000, 900, -200, 0, 0, 2, false, false]
-make audio_session := [creative["CREATIVE_AUDIO_SESSION_SCHEMA"], 1, 48000, 2, 120000,
-                        [clip_a, clip_b]]
-assert(creative["creative_audio_session_valid"](audio_session), "audio arrangement validates")
-assert(not creative["creative_audio_session_valid"]([creative["CREATIVE_AUDIO_SESSION_SCHEMA"], 1, 48000, 2, 120000, [clip_a, clip_a]]),
-       "duplicate clip identities are rejected")
-assert(not creative["creative_audio_clip_valid"](["bad", 1001, 0, 0, 100, 1000, 0, 80, 80, 0, false, false]),
-       "overlapping fade regions are rejected")
-
-make move := [creative["CREATIVE_AUDIO_EDIT_SCHEMA"], 1, "move", "intro", [96000]]
-make moved_result := creative["creative_audio_edit_apply"](audio_session, move)
-assert(moved_result[0] == "OK", "non-destructive clip move applies")
-assert(moved_result[1][1] == 2, "successful edit increments session revision")
-assert(moved_result[1][5][0][3] == 96000, "clip move changes only timeline position")
-assert(audio_session[5][0][3] == 0, "original session remains immutable")
-
-make gain := [creative["CREATIVE_AUDIO_EDIT_SCHEMA"], 2, "gain", "impact", [1500]]
-make gain_result := creative["creative_audio_edit_apply"](moved_result[1], gain)
-assert(gain_result[0] == "OK" and gain_result[1][5][1][5] == 1500,
-       "gain edit updates the selected clip")
-make fade := [creative["CREATIVE_AUDIO_EDIT_SCHEMA"], 3, "fade", "intro", [24000, 24000]]
-assert(creative["creative_audio_edit_apply"](audio_session, fade)[0] == "ERR",
-       "fade lengths that exceed clip duration are rejected")
-make unknown_clip := [creative["CREATIVE_AUDIO_EDIT_SCHEMA"], 4, "mute", "missing", [true]]
-assert(creative["creative_audio_edit_apply"](audio_session, unknown_clip)[0] == "ERR",
-       "edits cannot target a missing clip")
-assert(not creative["creative_audio_edit_valid"]([creative["CREATIVE_AUDIO_EDIT_SCHEMA"], 1, "shell", "intro", []]),
-       "unknown edit operations are rejected")
+make audio_request := [creative["CREATIVE_AUDIO_REQUEST_SCHEMA"], "mix-session-001", "render",
+                       [2001, 2002], "wav-24-48k",
+                       [["target_lufs", -14], ["true_peak_db", -1]],
+                       ["eq", "compressor", "limiter"]]
+assert(creative["creative_audio_request_valid"](audio_request),
+       "audio processing request is validated for VentuSample")
+make duplicate_assets := [creative["CREATIVE_AUDIO_REQUEST_SCHEMA"], "bad", "render",
+                          [2001, 2001], "wav-24-48k", [], ["limiter"]]
+assert(not creative["creative_audio_request_valid"](duplicate_assets),
+       "duplicate asset references are rejected")
+make unknown_audio_operation := [creative["CREATIVE_AUDIO_REQUEST_SCHEMA"], "bad", "auto-evolve",
+                                  [2001], "wav", [], []]
+assert(not creative["creative_audio_request_valid"](unknown_audio_operation),
+       "unknown audio operations are rejected")
 
 assert(game["game_forge_validate"](), "game forge registry stays valid")
 
@@ -62,9 +47,11 @@ make game_adapter := [creative["CREATIVE_ADAPTER_SCHEMA"], "dak-game-host", "gam
                       ["render_commands", "audio_cues"], ["process", "memory"], "host_adapter_required"]
 make audio_adapter := [creative["CREATIVE_ADAPTER_SCHEMA"], "ventusample-dsp", "audio",
                        "ventusample.offline-dsp/v1", ["offline_dsp", "sample_render"],
-                       ["audio_session"], ["file_read", "file_write"], "delegated"]
+                       ["audio_processing_request"], ["file_read", "file_write"], "delegated"]
 make adapters := [graphics_adapter, game_adapter, audio_adapter]
 assert(creative["creative_adapter_registry_valid"](adapters), "cross-domain adapter boundaries validate")
+assert(creative["creative_ventusample_adapter_present"](adapters), "VentuSample owns audio processing")
+assert(creative["creative_game_audio_cue_valid"](["reaper.game-audio-cue/v1", 1, 16, 2001, 4294967295, 0, 900, 0, 130, 2, 0], 64, 4096), "game audio cue admission delegates to the game audio contract")
 assert(not creative["creative_adapter_registry_valid"]([graphics_adapter, graphics_adapter]),
        "duplicate adapters are rejected")
 
