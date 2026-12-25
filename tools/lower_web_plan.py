@@ -456,7 +456,7 @@ def _style_initializer(name: str, value: Any) -> str:
     if name in NUMERIC_STYLES:
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise LoweringError(f"style {name!r} must be numeric")
-        if (value < 0 and name != "order") or value > 1_000_000:
+        if (value < 0 and name not in {"order", "margin", "letter_spacing"}) or value > 1_000_000:
             raise LoweringError(f"style {name!r} is outside the C17 ABI range")
         if name == "opacity" and value > 1:
             raise LoweringError("style 'opacity' must be between 0 and 1")
