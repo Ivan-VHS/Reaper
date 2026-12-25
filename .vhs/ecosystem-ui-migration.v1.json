@@ -104,7 +104,7 @@
         "mora/",
         "applications/"
       ],
-      "reaper_increment": "ivhs.ui.surface-ir.v1 descriptor, typed state/event contracts and Duck/Kaskad example surfaces",
+      "reaper_increment": "ivhs.ui.surface-ir.v1 descriptor, typed state/event contracts and Duck/Kaskad example surfaces; semantic visual token catalog for the shared 66-swatch palette, light/dark themes, type roles and motion/spacing metrics",
       "renderer_status": "not_implemented"
     },
     {
