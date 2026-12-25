@@ -28,7 +28,9 @@ The bridge is synchronous and host-serialized. It does not load plugins, create 
 
 ## Self-improvement
 
-The Reaper evolution loop remains evidence-driven: baseline, bounded candidate, tests, compatibility/security/rollback checks, then independent maintainer review. Missing evidence blocks a candidate. A complete evidence set can make a proposal reviewable but cannot auto-approve, commit, push, merge, alter grammar or self-grant capabilities.
+Creative Runtime is connected to the existing Reaper-native IVHS evidence and improvement ledgers in `selfhost/ivhs_evolution_core.rpr`. It uses the existing append-only evidence records, proposal dependencies and legal status transitions (`IDENTIFIED → SPECIFIED → IMPLEMENTED → TESTED → VERIFIED`, with rejection/rollback paths).
+
+The existing `reaper/self_improvement.py` host loop proposes a candidate diff through a caller-supplied provider, tests it in a disposable Git worktree, rejects out-of-scope/unsafe edits, and returns passing diffs for independent human review. It does not supply a model/provider itself, self-approve changes, commit/push, or merge. Creative Runtime adds a measurable evidence gate; missing negative/fuzz/differential/compatibility/security/rollback evidence blocks promotion. Native compiler and host-adapter claims still require their own CI and platform evidence.
 
 ## Verification targets
 
