@@ -16,7 +16,7 @@
   --rpr-color-focus: #f3ca42;
   --rpr-radius: 12px;
   --rpr-font-size: 1rem;
-  font-family: var(--rpr-font-ui, Inter, "Segoe UI", system-ui, sans-serif);
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
   background: var(--rpr-color-canvas);
   color: var(--rpr-color-text-primary);
 }
