@@ -19,7 +19,7 @@ from tkinter.scrolledtext import ScrolledText
 from typing import Any
 
 from reaper import Interpreter
-from .ui_theme import apply_studio_surface, fit_studio_window
+from .ui_theme import apply_studio_surface, fit_studio_window, studio_font
 
 PACKAGE_DIR = Path(__file__).resolve().with_name("ui_ux_builder")
 DOMAIN_PATH = PACKAGE_DIR / "domain.rpr"
@@ -251,8 +251,8 @@ class UIUXBuilderWindow(tk.Toplevel):
     def _build_styles(self) -> None:
         style = ttk.Style(self)
         style.configure("UIUX.TButton", padding=(9, 6))
-        style.configure("UIUX.TLabel", font=("Segoe UI", 9))
-        style.configure("UIUX.Heading.TLabel", font=("Segoe UI Semibold", 10))
+        style.configure("UIUX.TLabel", font=studio_font(self, "ui", 9))
+        style.configure("UIUX.Heading.TLabel", font=studio_font(self, "heading", 10))
         style.configure("UIUX.Treeview", rowheight=25)
         try:
             style.configure("UIUX.TNotebook", tabmargins=(3, 3, 3, 0))
@@ -403,10 +403,10 @@ class UIUXBuilderWindow(tk.Toplevel):
         ).pack(anchor="w", pady=(12, 0))
         ttk.Button(inspector_page, text="Apply properties", command=self._apply_inspector).pack(fill="x", pady=(12, 0))
 
-        self.source_view = ScrolledText(source_page, wrap="none", height=24, font=("Cascadia Code", 9))
+        self.source_view = ScrolledText(source_page, wrap="none", height=24, font=studio_font(self, "mono", 9))
         self.source_view.pack(fill="both", expand=True)
         self.source_view.configure(state="disabled")
-        self.validation_view = ScrolledText(validation_page, wrap="word", height=24, font=("Cascadia Code", 9))
+        self.validation_view = ScrolledText(validation_page, wrap="word", height=24, font=studio_font(self, "mono", 9))
         self.validation_view.pack(fill="both", expand=True)
         self.validation_view.configure(state="disabled")
         for view in (self.source_view, self.validation_view):
@@ -550,11 +550,11 @@ class UIUXBuilderWindow(tk.Toplevel):
                     yy = y1 + (y2-y1)*row/4
                     self.canvas.create_line(x1, yy, x2, yy, fill=self.palette["border"], tags=tags)
             if kind == "image":
-                self.canvas.create_text((x1+x2)/2, (y1+y2)/2, text="IMAGE", fill=self.palette["muted"], font=("Segoe UI", 9, "bold"), tags=tags)
+                self.canvas.create_text((x1+x2)/2, (y1+y2)/2, text="IMAGE", fill=self.palette["muted"], font=studio_font(self, "ui", 9, "bold"), tags=tags)
             self.canvas.create_text(
                 x1 + 10, y1 + min(20, max(13, 18*scale)), anchor="w",
                 text=node["label"], fill=text_color, width=max(30, x2-x1-20),
-                font=("Segoe UI", max(8, int(9*scale))), tags=tags,
+                font=studio_font(self, "ui", max(8, int(9*scale))), tags=tags,
             )
 
     def _select_node(self, node_id: str) -> None:
