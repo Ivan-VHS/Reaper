@@ -26,7 +26,7 @@ The connected GitHub integration exposes nine repositories on their `main` branc
 | Kungen | Markdown curriculum and Python publishing tools; no DSL/runtime is claimed |
 | Potreby | Active C++20 fighting game, optional C ABI module; Reaper game path is prototype-only |
 
-Immutable branch heads are recorded in `ecosystem/github_fleet.v1.json`. This is a connected-account inventory, not a claim that it enumerates every private or inaccessible GitHub repository.
+Immutable branch heads are recorded in `ecosystem/github_fleet.v1.json`. This is a connected-account inventory, not a claim that it enumerates every private or inaccessible GitHub repository. The older `ecosystem/catalog.v1.json` is a 2026-12-11 snapshot. `ecosystem/repository_federation.v3.json` is retained as a separate 774-system compatibility matrix; its historical membership includes Ynifed/MEMENTO and omits Potreby. Do not use either legacy file as the current connected-account roster. A federation v4 migration needs live peer adapters and fixtures first.
 
 ## Language federation
 

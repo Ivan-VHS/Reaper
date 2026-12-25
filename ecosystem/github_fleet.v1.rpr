@@ -34,7 +34,7 @@ export make FLEET_LANGUAGE_SURFACES := [
     ["Malbolge", "sam", "archival sentinel only"],
     ["Markdown", "all", "specification, curriculum and engineering documentation"],
     ["Slint", "oplague", "declarative desktop UI surface"],
-    ["HTML CSS JavaScript", "pytyliki oplague potreby", "optional/transitional presentation surfaces"],
+    ["HTML CSS JavaScript", "pytyliki oplague", "optional/transitional presentation surfaces"],
     ["JSON YAML TOML", "all", "metadata, schemas, manifests and build/CI configuration"]
 ]
 
@@ -58,7 +58,13 @@ export make FLEET_INTERNAL_FRAMEWORK_SETS := [
     ["pytyliki-scale3", "scale3", "Pytyliki/frameworks/scale3"]
 ]
 
-export make FLEET_GUARDRAILS := [
+export make FLEET_LEGACY_REGISTRY_POLICY := [
+    "ecosystem/catalog.v1.json is a historical 2026-12-11 snapshot; use github_fleet.v1.json for the current connected-account roster.",
+    "ecosystem/repository_federation.v3.json remains a 774-system compatibility matrix with historical membership; do not mistake it for the current connected fleet.",
+    "Federation v4 requires live peer adapters and positive/negative fixtures before replacing v3."
+]
+
+export make FLEET_GUARDRAILS :=
     "Reaper owns cross-project policy; native source remains in its original repository and language.",
     "A Reaper contract does not prove or invoke execution inside a foreign runtime.",
     "Preserve repository ownership, licence, ABI, numerical semantics and host security boundaries.",

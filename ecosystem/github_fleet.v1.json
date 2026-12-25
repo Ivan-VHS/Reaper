@@ -398,8 +398,7 @@
       "class": "compatibility_presentation_surfaces",
       "repositories": [
         "pytyliki",
-        "oplague",
-        "potreby"
+        "oplague"
       ],
       "maturity": "transitional_or_optional",
       "role": "Optional browser and transitional frontend surfaces.",
@@ -882,5 +881,19 @@
       "grant ambient filesystem/network/process/device/kernel/audio privilege",
       "merge language runtimes or ABIs without conformance evidence"
     ]
+  },
+  "legacy_registry_compatibility": {
+    "historical_catalog": {
+      "path": "ecosystem/catalog.v1.json",
+      "snapshot_date": "2026-12-11",
+      "status": "historical_snapshot",
+      "note": "Preserved for compatibility; not authoritative for the connected-account repository roster in this v1 fleet."
+    },
+    "legacy_federation": {
+      "path": "ecosystem/repository_federation.v3.json",
+      "status": "legacy_compatibility_matrix",
+      "note": "Retained unchanged because it has a dedicated 774-system CI contract. Its membership includes Ynifed and MEMENTO and omits Potreby; do not interpret it as the current nine-repository connected-account inventory.",
+      "migration": "A future federation v4 must add the live peer modules and positive/negative fixtures before replacing v3."
+    }
   }
 }

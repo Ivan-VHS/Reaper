@@ -49,6 +49,8 @@ class GithubFleetManifestTests(unittest.TestCase):
         for surface in load_manifest()["language_surfaces"]:
             self.assertTrue(surface["repositories"], surface["name"])
             self.assertTrue(set(surface["repositories"]).issubset(EXPECTED_REPOSITORIES), surface["name"])
+        surfaces = {item["name"]: item for item in load_manifest()["language_surfaces"]}
+        self.assertEqual(set(surfaces["HTML / CSS / JavaScript"]["repositories"]), {"pytyliki", "oplague"})
 
     def test_public_framework_registry_stays_at_six_jora_families(self):
         registry = load_manifest()["framework_registry"]
@@ -77,6 +79,11 @@ class GithubFleetManifestTests(unittest.TestCase):
         self.assertIn("dak", domains["os-platform"]["owners"])
         dak = next(item for item in load_manifest()["repositories"] if item["id"] == "dak")
         self.assertIn("DAK OS", dak["native_authority"])
+
+    def test_legacy_federation_is_not_misrepresented_as_current_fleet(self):
+        legacy = load_manifest()["legacy_registry_compatibility"]["legacy_federation"]
+        self.assertEqual(legacy["status"], "legacy_compatibility_matrix")
+        self.assertIn("includes Ynifed and MEMENTO and omits Potreby", legacy["note"])
 
     def test_improvement_policy_requires_reaper_source_and_evidence(self):
         policy = load_manifest()["improvement_policy"]
