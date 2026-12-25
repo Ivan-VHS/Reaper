@@ -3,6 +3,7 @@ import "bootstrap_subset_v1.rpr" as subset
 make modules := subset.bootstrap_subset_modules()
 make imports := subset.bootstrap_subset_import_graph()
 make builtins := subset.bootstrap_subset_builtins()
+make harness_builtins := subset.bootstrap_subset_harness_builtins()
 make constructs := subset.bootstrap_subset_constructs()
 
 assert(size(modules) == 6, "bootstrap source inventory must contain six canonical modules")
@@ -27,9 +28,14 @@ assert(imports[4][0] == "ir_core.rpr" and size(imports[4][1]) == 0,
 assert(imports[5][0] == "optimizer_core.rpr" and size(imports[5][1]) == 0,
     "optimizer_core.rpr must remain a dependency leaf")
 
-assert(size(builtins) == 2, "bootstrap builtin inventory changed")
+assert(size(builtins) == 3, "bootstrap builtin inventory changed")
 assert(builtins[0][0] == "size" and builtins[0][1] == 1, "size builtin signature changed")
 assert(builtins[1][0] == "push" and builtins[1][1] == 2, "push builtin signature changed")
+assert(builtins[2][0] == "token_is_reserved" and builtins[2][1] == 1,
+    "reserved-token lookup builtin signature changed")
+assert(size(harness_builtins) == 1 and
+       harness_builtins[0][0] == "assert" and harness_builtins[0][1] == 2,
+    "bootstrap conformance harness builtin signature changed")
 
 assert(size(constructs) == 19, "bootstrap source syntax inventory changed")
 assert(constructs[0] == "import" and constructs[1] == "export", "module syntax missing")
