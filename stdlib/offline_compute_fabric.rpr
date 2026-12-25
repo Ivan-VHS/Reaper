@@ -104,9 +104,9 @@ export craft offline_compute_provider_rank(provider) {
 # earlier declared provider breaks ties. It never invents a missing device.
 export craft offline_compute_select_provider(providers, required_features,
                                               minimum_memory_bytes,
-                                              allow_cpu_reference) {
+                                              allow_cpu_fallback) {
     when kind(providers) != "list" or size(providers) > OFFLINE_COMPUTE_MAX_PROVIDERS or
-         kind(allow_cpu_reference) != "boolean" {
+         kind(allow_cpu_fallback) != "boolean" {
         yield []
     }
     vary selected := []
@@ -114,11 +114,14 @@ export craft offline_compute_select_provider(providers, required_features,
     each provider in providers {
         when offline_compute_provider_supports(
                  provider, required_features, minimum_memory_bytes
-             ) and (allow_cpu_reference or provider[1] != "cpu_reference") {
-            vary rank := offline_compute_provider_rank(provider)
-            when rank > selected_rank {
-                change selected := provider
-                change selected_rank := rank
+             ) {
+            when allow_cpu_fallback or
+                 (provider[1] != "cpu_reference" and provider[1] != "cpu_simd") {
+                vary rank := offline_compute_provider_rank(provider)
+                when rank > selected_rank {
+                    change selected := provider
+                    change selected_rank := rank
+                }
             }
         }
     }
