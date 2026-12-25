@@ -19,11 +19,9 @@ _VISUAL_ENTRY = _REPOSITORY_ROOT / "applications" / "studio_experience" / "visua
 def load_studio_2027_manifest() -> dict[str, Any]:
     """Execute the checked-in .rpr visual contract and return its manifest."""
     source = _VISUAL_ENTRY.read_text(encoding="utf-8")
-    emitted: list[Any] = []
-    Interpreter(output=emitted.append).run(source, str(_VISUAL_ENTRY))
-    if len(emitted) != 1 or not isinstance(emitted[0], dict):
-        raise ValueError("Studio 2027 visual entry must emit exactly one manifest object")
-    manifest = emitted[0]
+    manifest = Interpreter(output=lambda _line: None).run(source, str(_VISUAL_ENTRY))
+    if not isinstance(manifest, dict):
+        raise ValueError("Studio 2027 visual entry must return one structured manifest object")
     if manifest.get("schema") != "reaper.studio-2027-visual-system.v1":
         raise ValueError("Studio 2027 visual manifest schema is not recognized")
     if manifest.get("version") != 1:
