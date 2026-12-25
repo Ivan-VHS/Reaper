@@ -96,6 +96,16 @@ build/reaper-python-exit-audit --self-test
 
 This is a real N0 inventory gate, not a language-runtime replacement. It does not yet remove existing Python services or establish full native runtime parity.
 
+## Stage-0 regression gates
+
+The bootstrap migration must not proceed on top of a broken reference-host baseline. The stage-0 regression suite therefore pins three prerequisites:
+
+- the CLI parser can be constructed and the operator listing modes remain mutually exclusive;
+- the shared host parser accepts function, loop and nested brace-delimited blocks through one `_block` entry point;
+- `selfhost/compiler_pipeline.rpr` executes to completion and emits both compiler-pipeline golden markers.
+
+The tests are compatibility gates for the current reference host. They still run through the Python reference runtime and are **not** evidence of a Python-free bootstrap. The separate native C17 and Python-absent workflows remain the only evidence for their explicitly bounded native targets.
+
 ## Definition of done
 
 A fresh environment with no Python executable can clone the repository, configure/build Reaper, run all tests and examples, build Studio/CLI artifacts, generate release packages, and verify checksums. CI must prove this in a dedicated Python-absent job. A separate repository scan must report zero required Python runtime/build surfaces. A successful CMake build alone is not sufficient evidence.
