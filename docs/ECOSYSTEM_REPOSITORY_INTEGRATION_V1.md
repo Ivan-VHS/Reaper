@@ -10,7 +10,7 @@
 See the [portfolio alignment audit](ECOSYSTEM_ALIGNMENT_AUDIT_V1.md) for the inspected repository inventory, current integration maturity and remaining source-modernization work.
 
 
-This document defines how the ten currently connected Ivan-VHS repositories share language policy, code quality and integration contracts without collapsing their separate products into one codebase. It sits above the narrower [Reaper Backend Federation v1](REAPER_BACKEND_FEDERATION_V1.md): the backend federation covers only repositories with a real backend or adapter relationship; this portfolio registry also records source-contract, CI-conformance and documentation-governance relationships.
+This document defines how the ten registered Ivan-VHS repository relationships share language policy, code quality and integration contracts without collapsing their separate products into one codebase. It sits above the narrower [Reaper Backend Federation v1](REAPER_BACKEND_FEDERATION_V1.md): the backend federation covers only repositories with a real backend or adapter relationship; this portfolio registry also records source-contract, CI-conformance and documentation-governance relationships.
 
 ## Authority and ownership
 
@@ -86,3 +86,12 @@ Portfolio alignment is complete only when every repository has an explicit owner
 ## Application routing and ownership
 
 The portfolio-level mapping of repository-owned systems into their primary product applications is maintained in [Portfolio Application Routing v1](PORTFOLIO_APPLICATION_ROUTING_V1.md), with the machine-readable registry at [portfolio-application-routing.v1.json](../federation/portfolio-application-routing.v1.json) and its [schema](../schemas/portfolio-application-routing.v1.schema.json). This map names application-level routes while preserving each repository's actual implementation and existing public symbols. A route is not evidence that an adapter or runtime call has already been implemented.
+
+
+## Repository access observation — 2026-12-25
+
+The registry retains ten portfolio relationships. During the 2026-12-25 GitHub API observation, eight repositories were resolvable by the connected integration: Reaper, Pytyliki, DAK, OPlague, VentuSample, Kaskad, SAM and Kungen. The API returned HTTP 404 for Ynifed and MEMENTO.
+
+Those two entries remain in the portfolio because a 404 does not distinguish deletion from a private repository, rename, permission boundary or other unresolved access condition. Their access state is `unavailable`; do not treat them as verified active repositories or enable automated writes against them until a later observation succeeds. Their documented relationship maturity remains separate from repository accessibility.
+
+The portfolio catalogue deliberately keeps the ten registered identities while the SAM automation allow-list controls which repositories are actively scanned. Access observations are timestamped and must be refreshed before restoring automation.
