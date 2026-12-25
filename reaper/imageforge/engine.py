@@ -218,6 +218,18 @@ class ImageForge:
         pipeline.scheduler = scheduler_type.from_config(pipeline.scheduler.config)
 
     @staticmethod
+    def _adapt_pipeline_kwargs(pipeline: Any, kwargs: dict[str, Any]) -> dict[str, Any]:
+        """Map common guidance aliases and omit arguments unsupported by a model pipeline."""
+        parameters = inspect.signature(pipeline.__call__).parameters
+        adapted = dict(kwargs)
+        if "guidance_scale" not in parameters and "true_cfg_scale" in parameters:
+            adapted["true_cfg_scale"] = adapted.pop("guidance_scale", 1.0)
+        accepts_extra = any(item.kind == inspect.Parameter.VAR_KEYWORD for item in parameters.values())
+        if not accepts_extra:
+            adapted = {name: value for name, value in adapted.items() if name in parameters}
+        return adapted
+
+    @staticmethod
     def _open_image(path: str, size: tuple[int, int] | None = None, mode: str = "RGB") -> Any:
         try:
             from PIL import Image
@@ -298,10 +310,7 @@ class ImageForge:
             pipeline.load_lora_weights(str(lora_path.parent), weight_name=lora_path.name)
         started = time.monotonic()
         try:
-            parameters = inspect.signature(pipeline.__call__).parameters
-            accepts_extra = any(item.kind == inspect.Parameter.VAR_KEYWORD for item in parameters.values())
-            if not accepts_extra:
-                kwargs = {name: value for name, value in kwargs.items() if name in parameters}
+            kwargs = self._adapt_pipeline_kwargs(pipeline, kwargs)
             with torch.inference_mode():
                 result = pipeline(**kwargs)
             images = getattr(result, "images", None)
