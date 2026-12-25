@@ -201,7 +201,7 @@ ReaperUiSvgFilterResult reaper_ui_svg_filter_parse(const char *markup, size_t by
                 free(copy); return REAPER_UI_SVG_FILTER_MALFORMED_XML;
             }
             memcpy(element, tag + 1u, name_length + 2u);
-            element[name_length + 3u] = '\0';
+            element[name_length + 2u] = '\0';
             memset(&node, 0, sizeof node);
             node.input_a = -1; node.input_b = -1;
             (void)attribute(tag, length, "in", in, sizeof in);
