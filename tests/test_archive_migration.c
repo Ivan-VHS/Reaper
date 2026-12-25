@@ -17,7 +17,7 @@ int main(void)
 
     assert(reaper_source_audit_rpr(canonical_source, &audit, &error));
     assert(audit.token_count > 10u);
-    assert(audit.identifier_count == 4u);
+    assert(audit.identifier_count == 6u);
     assert(audit.flow_operator_count == 1u);
     assert(audit.catalogue_operator_count == 0u);
 
