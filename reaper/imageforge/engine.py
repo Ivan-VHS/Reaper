@@ -242,7 +242,7 @@ class ImageForge:
             "guidance_scale": ("true_cfg_scale",),
             "num_inference_steps": ("steps",),
             "num_images_per_prompt": ("num_images",),
-            "image": ("input_image",),
+            "image": ("input_image", "control_image"),
             "mask_image": ("mask",),
             "controlnet_conditioning_scale": ("conditioning_scale",),
         }
@@ -351,8 +351,12 @@ class ImageForge:
             lora_path = Path(request.lora).expanduser().resolve()
             if not lora_path.is_file():
                 raise ImageForgeError(f"LoRA weights do not exist: {lora_path}")
-            if not hasattr(pipeline, "load_lora_weights"):
+            if not callable(getattr(pipeline, "load_lora_weights", None)):
                 raise ImageForgeError("This pipeline does not support LoRA adapters")
+            if not callable(getattr(pipeline, "unload_lora_weights", None)):
+                raise ImageForgeError(
+                    "This pipeline cannot unload LoRA adapters; refusing to retain cross-job adapter state"
+                )
             pipeline.load_lora_weights(str(lora_path.parent), weight_name=lora_path.name)
         started = time.monotonic()
         try:
