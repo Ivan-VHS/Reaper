@@ -1,0 +1,43 @@
+import "../backend/capability_federation.rpr" as federation
+
+make catalog := federation["capability_catalog"]()
+assert(federation["capability_validate"](), "canonical capability registry must validate")
+assert(size(catalog) == 27, "registry must contain 27 capability records")
+assert(federation["capability_find"](catalog, "VIS-001") != nothing, "vector design capability must be discoverable")
+assert(federation["capability_find"](catalog, "GAME-006") != nothing, "full physics roadmap capability must be discoverable")
+assert(federation["capability_find"](catalog, "AUDIO-002") != nothing, "audio editing provider capability must be discoverable")
+assert(federation["capability_find"](catalog, "INT-005") != nothing, "native source binding gap must be discoverable")
+assert(federation["capability_find"](catalog, "EVO-004") != nothing, "approved evolution gate must be discoverable")
+assert(federation["capability_find"](catalog, "UNKNOWN") == nothing, "unknown capability must not resolve")
+
+make visual_summary := federation["capability_domain_summary"](catalog, "visual")
+assert(visual_summary == ["visual", 6, 1, 2, 0, 3], "visual maturity summary mismatch")
+make game_summary := federation["capability_domain_summary"](catalog, "game")
+assert(game_summary == ["game", 9, 3, 3, 1, 2], "game maturity summary mismatch")
+make audio_summary := federation["capability_domain_summary"](catalog, "audio")
+assert(audio_summary == ["audio", 3, 0, 1, 2, 0], "audio maturity summary mismatch")
+make interop_summary := federation["capability_domain_summary"](catalog, "interop")
+assert(interop_summary == ["interop", 5, 1, 3, 0, 1], "interop maturity summary mismatch")
+make evolution_summary := federation["capability_domain_summary"](catalog, "evolution")
+assert(evolution_summary == ["evolution", 4, 1, 1, 0, 2], "evolution maturity summary mismatch")
+assert(federation["capability_domain_summary"](catalog, "unknown")[0] == "ERR", "unknown domain must fail")
+
+make audio_receipt := ["reaper.capability-provider-receipt.v1", "AUDIO-002", "ventusample", "reaper.peer.ventusample.v2", "v2", "5b2088d4476ac1fb07d41bb351ba4c369610f1bc", 8, 8, ["host.fs.read", "host.fs.write"]]
+assert(federation["capability_provider_receipt_shape_valid"]("AUDIO-002", audio_receipt), "matching provider receipt shape must pass")
+assert(federation["capability_provider_receipt_status"]("AUDIO-002", audio_receipt)[0] == "OK", "valid delegated receipt must be accepted as a shape")
+make wrong_provider := ["reaper.capability-provider-receipt.v1", "AUDIO-002", "reaper", "reaper.peer.ventusample.v2", "v2", "5b2088d4476ac1fb07d41bb351ba4c369610f1bc", 8, 8, ["host.fs.read", "host.fs.write"]]
+assert(not federation["capability_provider_receipt_shape_valid"]("AUDIO-002", wrong_provider), "provider mismatch must fail")
+make wrong_contract := ["reaper.capability-provider-receipt.v1", "AUDIO-002", "ventusample", "wrong.contract", "v2", "5b2088d4476ac1fb07d41bb351ba4c369610f1bc", 8, 8, ["host.fs.read", "host.fs.write"]]
+assert(not federation["capability_provider_receipt_shape_valid"]("AUDIO-002", wrong_contract), "contract mismatch must fail")
+make missing_grant := ["reaper.capability-provider-receipt.v1", "AUDIO-002", "ventusample", "reaper.peer.ventusample.v2", "v2", "5b2088d4476ac1fb07d41bb351ba4c369610f1bc", 8, 8, ["host.fs.read"]]
+assert(not federation["capability_provider_receipt_shape_valid"]("AUDIO-002", missing_grant), "missing host capability must fail")
+make incomplete_tests := ["reaper.capability-provider-receipt.v1", "AUDIO-002", "ventusample", "reaper.peer.ventusample.v2", "v2", "5b2088d4476ac1fb07d41bb351ba4c369610f1bc", 7, 8, ["host.fs.read", "host.fs.write"]]
+assert(not federation["capability_provider_receipt_shape_valid"]("AUDIO-002", incomplete_tests), "unpassed provider tests must fail")
+make malformed_revision := ["reaper.capability-provider-receipt.v1", "AUDIO-002", "ventusample", "reaper.peer.ventusample.v2", "v2", "short", 8, 8, ["host.fs.read", "host.fs.write"]]
+assert(not federation["capability_provider_receipt_shape_valid"]("AUDIO-002", malformed_revision), "malformed revision pin must fail")
+make planned_receipt := ["reaper.capability-provider-receipt.v1", "VIS-006", "duck.gpu-provider", "hope-you-rise.render-provider", "v1", "c4151c61760093f71040a6702823329ec35997dc", 8, 8, ["host.gpu.compute"]]
+assert(not federation["capability_provider_receipt_shape_valid"]("VIS-006", planned_receipt), "provider receipt must not activate a planned GPU renderer")
+assert(federation["capability_provider_receipt_status"]("VIS-006", planned_receipt)[0] == "ERR", "planned GPU renderer must remain blocked")
+assert(federation["capability_provider_receipt_status"]("UNKNOWN", audio_receipt)[0] == "ERR", "unknown capability receipt must fail")
+
+emit "REAPER_CAPABILITY_FEDERATION_V1_OK"
