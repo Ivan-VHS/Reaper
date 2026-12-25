@@ -111,13 +111,14 @@ export craft offline_compute_select_provider(providers, required_features,
     }
     vary selected := []
     vary selected_rank := 0
+    vary rank := 0
     each provider in providers {
         when offline_compute_provider_supports(
                  provider, required_features, minimum_memory_bytes
              ) {
             when allow_cpu_fallback or
                  (provider[1] != "cpu_reference" and provider[1] != "cpu_simd") {
-                vary rank := offline_compute_provider_rank(provider)
+                change rank := offline_compute_provider_rank(provider)
                 when rank > selected_rank {
                     change selected := provider
                     change selected_rank := rank
