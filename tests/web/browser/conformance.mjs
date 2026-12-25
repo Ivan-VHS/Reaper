@@ -91,6 +91,21 @@ async function runBrowser(name, browserType, baseUrl) {
     assert.equal(await page.locator("[data-rpr-node=title] script").count(), 0,
       name + ": no markup injection occurred");
 
+    const typography = await page.locator("[data-rpr-node=title]").evaluate(element => {
+      const style = getComputedStyle(element);
+      return { fontFamily: style.fontFamily, lineHeight: style.lineHeight };
+    });
+    assert.match(typography.fontFamily, /Inter/ , name + ": Reaper font-family token reaches browser CSS");
+    assert.equal(typography.lineHeight, "19.2px", name + ": Reaper line-height reaches browser CSS");
+    const wrapMode = await page.locator("[data-rpr-node=main-row]")
+      .evaluate(element => getComputedStyle(element).flexWrap);
+    assert.equal(wrapMode, "wrap", name + ": Reaper flex-wrap token reaches browser CSS");
+    const gridGaps = await page.locator("[data-rpr-node=tile-grid]").evaluate(element => {
+      const style = getComputedStyle(element);
+      return [style.columnGap, style.rowGap];
+    });
+    assert.deepEqual(gridGaps, ["16px", "12px"], name + ": Reaper grid gaps reach browser CSS");
+
     await page.getByRole("button", { name: "Run action" }).click();
     await page.getByRole("textbox", { name: "Search" }).fill("reaper compiler");
     const dispatched = await page.evaluate(() => window.reaperEvents);
