@@ -1,0 +1,57 @@
+# Reaper ImageForge application contract smoke test.
+import "../reaper/generative/imageforge.rpr" as imageforge
+
+make request := {
+    "model": "cinematic-xl",
+    "task": "text2img",
+    "prompt": "Photorealistic editorial portrait, natural skin texture and cinematic light",
+    "negative_prompt": "malformed anatomy, watermark, text",
+    "width": 1024,
+    "height": 1024,
+    "steps": 32,
+    "guidance_scale": 6.5,
+    "seed": 101,
+    "image": "",
+    "mask": "",
+    "control_image": "",
+    "strength": 0.65,
+    "scheduler": "dpmpp",
+    "lora": "",
+    "controlnet_scale": 1.0,
+    "num_images": 2
+}
+
+make checked := imageforge["validate_image_request"](request)
+assert(checked[0] == "OK", "valid ImageForge request must pass")
+
+make action := imageforge["build_image_generation_action"]("reaper_project", "portrait_001", "concept_art", request, "approval_001")
+assert(action[0] == "PLAN_READY", "valid request must compile to a host action")
+assert(action[1]["action"]["path"] == "/v1/generations", "local generation endpoint must be selected")
+assert(action[1]["action"]["execution_status"] == "HOST_ACTION_REQUIRED", "planning cannot claim generation has run")
+assert(action[1]["publish_policy"] == "candidate_requires_review", "generated assets need review")
+
+make invalid := {
+    "model": "cinematic-xl", "task": "inpaint", "prompt": "repair",
+    "negative_prompt": "", "width": 1024, "height": 1024, "steps": 30,
+    "guidance_scale": 7.0, "seed": -1, "image": "asset://source.png", "mask": "",
+    "control_image": "", "strength": 0.65, "scheduler": "default",
+    "lora": "", "controlnet_scale": 1.0, "num_images": 1
+}
+assert(imageforge["validate_image_request"](invalid)[0] == "ERR", "inpaint must require a mask")
+
+make completed := {
+    "status": "completed",
+    "image_path": "/output/portrait.png",
+    "image_paths": ["/output/portrait.png"],
+    "metadata_path": "/output/portrait.json",
+    "model": "cinematic-xl",
+    "task": "text2img",
+    "seed": 101,
+    "width": 1024,
+    "height": 1024
+}
+make reviewed := imageforge["validate_image_result"](request, completed)
+assert(reviewed[0] == "REVIEW", "completed images must enter a review state")
+assert(reviewed[1]["automatic_publish"] == false, "assets must never auto-publish")
+
+emit "REAPER_IMAGEFORGE_CONTRACT_OK"
