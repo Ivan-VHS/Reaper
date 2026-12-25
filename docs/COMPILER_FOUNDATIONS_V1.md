@@ -128,4 +128,4 @@ Repository-wide Python CI, native C/CTest, architecture contracts, security chec
 
 ## Result zip type inference
 
-The reference checker preserves the element and error types of `zip_ok` and `zip3_ok`. Payload types and error types are unified independently; for example, `Result<Int, Text>` zipped with `Result<Float, Text>` produces `Result<List[Float], Text>`. The same inference applies when the combinator is used through the `::` pipeline operator. Unknown host values remain conservative as `Any`.
+The reference checker preserves the element and error types of `zip_ok` and `zip3_ok`. Payload types and error types are unified independently; for example, `Result<Int, Text>` zipped with `Result<Float, Text>` produces `Result<List<Float>, Text>`. The same inference applies when the combinator is used through the `::` pipeline operator. Unknown host values remain conservative as `Any`.
