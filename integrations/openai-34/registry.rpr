@@ -1,0 +1,72 @@
+# UTKA OpenAI 34 — canonical Reaper registry.
+# ChatGPT skills run in ChatGPT; this module owns deterministic registry and policy metadata.
+export make OP34_SCHEMA := "reaper.openai-plugin-registry.v1"
+export make OP34_VERSION := "1.0.0"
+export make OP34_PLUGINS := [
+    ["utka-quick-answer", "UTKA Quick Answer", "communication"],
+    ["utka-deep-research", "UTKA Deep Research & Source Checker", "research"],
+    ["utka-brainstorm-studio", "UTKA Brainstorm & Idea Studio", "creative"],
+    ["utka-tutor-coach", "UTKA Tutor & Learning Coach", "learning"],
+    ["utka-notes-flashcards", "UTKA Notes & Flashcards Maker", "knowledge"],
+    ["utka-summarizer", "UTKA Long-Form Summarizer", "writing"],
+    ["utka-translator-localizer", "UTKA Translator & Localizer", "language"],
+    ["utka-editor-proofreader", "UTKA Editor & Proofreader", "writing"],
+    ["utka-email-writer", "UTKA Email & Message Writer", "communication"],
+    ["utka-document-builder", "UTKA Document & Report Builder", "writing"],
+    ["utka-presentation-storyline", "UTKA Presentation Storyline Builder", "communication"],
+    ["utka-decision-matrix", "UTKA Comparison & Decision Matrix", "analysis"],
+    ["utka-data-analyst", "UTKA Data Analysis & Insights", "analysis"],
+    ["utka-formula-calculator", "UTKA Calculator & Formula Lab", "analysis"],
+    ["utka-task-planner", "UTKA Task & Checklist Planner", "planning"],
+    ["utka-roadmap-strategist", "UTKA Roadmap & Priority Strategist", "planning"],
+    ["utka-meeting-brief", "UTKA Meeting Brief & Minutes", "productivity"],
+    ["utka-knowledge-organizer", "UTKA Knowledge Base Organizer", "knowledge"],
+    ["utka-code-architect", "UTKA Code Architect", "engineering"],
+    ["utka-debug-refactor", "UTKA Code Debugger & Refactorer", "engineering"],
+    ["utka-test-quality", "UTKA Test & Quality Engineer", "engineering"],
+    ["utka-api-contract", "UTKA API & Schema Designer", "engineering"],
+    ["utka-system-architect", "UTKA Systems & OS Architect", "systems"],
+    ["utka-security-reviewer", "UTKA Security & Threat Reviewer", "security"],
+    ["utka-github-pr-review", "UTKA GitHub PR Review Helper", "engineering"],
+    ["utka-automation-designer", "UTKA Automation Workflow Designer", "automation"],
+    ["utka-diagram-mapper", "UTKA Diagram & Process Mapper", "design"],
+    ["utka-ux-flow-reviewer", "UTKA UX & Product Flow Reviewer", "design"],
+    ["utka-creative-content", "UTKA Creative Naming & Content Studio", "creative"],
+    ["utka-visual-prompt", "UTKA Visual Prompt & Asset Designer", "media"],
+    ["utka-audio-production", "UTKA Audio & Sample Production Assistant", "media"],
+    ["utka-film-storyboard", "UTKA Film Director & Storyboard Planner", "media"],
+    ["utka-productivity-organizer", "UTKA Productivity & Focus Organizer", "productivity"],
+    ["utka-release-auditor", "UTKA Release Readiness Auditor", "engineering"]
+]
+export craft op34_catalog() { yield OP34_PLUGINS }
+export craft op34_count() { yield size(OP34_PLUGINS) }
+export craft op34_find(plugin_id) {
+    when kind(plugin_id) != "text" { yield ["ERR", "OP34-E0001", "plugin id must be text"] }
+    each plugin in OP34_PLUGINS {
+        when plugin[0] == plugin_id { yield ["OK", plugin] }
+    }
+    yield ["ERR", "OP34-E0002", "plugin id is not registered", plugin_id]
+}
+export craft op34_catalog_valid() {
+    when size(OP34_PLUGINS) != 34 { yield false }
+    vary ids := []
+    each plugin in OP34_PLUGINS {
+        when kind(plugin) != "list" or size(plugin) != 3 { yield false }
+        when kind(plugin[0]) != "text" or size(plugin[0]) == 0 { yield false }
+        change ids := push(ids, plugin[0])
+    }
+    yield size(unique(ids)) == 34
+}
+export craft op34_admit_action(action) {
+    when kind(action) != "text" { yield ["ERR", "OP34-E0003", "action must be text"] }
+    make safe_actions := ["answer", "explain", "brainstorm", "teach", "summarize", "translate", "edit", "draft", "analyze", "compare", "calculate", "plan", "review", "document", "test-design", "diagram"]
+    make confirm_actions := ["write-file", "modify-source", "create-branch", "open-pull-request", "merge", "publish", "deploy", "install", "driver-change", "system-change", "delete", "send-message", "send-email", "webhook", "automation-deploy"]
+    when contains(safe_actions, action) { yield ["ALLOW", "assistant-only workflow; no external side effect"] }
+    when contains(confirm_actions, action) { yield ["CONFIRM", "explicit user authorization and host confirmation required"] }
+    yield ["DENY", "unknown host action is not admitted", action]
+}
+export craft op34_plugin_contract(plugin_id) {
+    make found := op34_find(plugin_id)
+    when found[0] != "OK" { yield found }
+    yield {"schema": OP34_SCHEMA, "version": OP34_VERSION, "plugin": found[1], "execution_plane": "ChatGPT skill runtime", "Reaper_role": "catalog-and-admission-policy", "mcp_server_included": false, "provider_adapter_configured": false}
+}

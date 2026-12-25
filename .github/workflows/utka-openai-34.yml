@@ -1,0 +1,48 @@
+name: UTKA OpenAI 34 Reaper registry
+
+on:
+  push:
+    paths:
+      - "integrations/openai-34/**"
+      - "tests/test_openai_34.py"
+      - ".github/workflows/utka-openai-34.yml"
+  pull_request:
+    paths:
+      - "integrations/openai-34/**"
+      - "tests/test_openai_34.py"
+      - ".github/workflows/utka-openai-34.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  registry-conformance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+      - name: Set up Python Reaper reference runtime
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Parse Reaper sources
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from reaper.parser import parse
+          for name in [
+              "integrations/openai-34/registry.rpr",
+              "integrations/openai-34/tests/conformance.rpr",
+          ]:
+              path = Path(name)
+              parse(path.read_text(encoding="utf-8"), str(path))
+              print(f"{path}: Reaper grammar valid")
+          PY
+      - name: Run Reaper conformance fixture
+        run: python -m reaper integrations/openai-34/tests/conformance.rpr
+      - name: Run reference-runtime unittest
+        run: python -m unittest tests.test_openai_34 -v
+      - name: Validate package manifest
+        run: python -m json.tool integrations/openai-34/package.v1.json > /dev/null

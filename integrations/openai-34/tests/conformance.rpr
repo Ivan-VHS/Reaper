@@ -1,0 +1,16 @@
+# Reaper conformance fixture for UTKA OpenAI 34.
+import "../registry.rpr" as op34
+assert(op34["op34_count"]() == 34, "exactly 34 plugins are registered")
+assert(op34["op34_catalog_valid"](), "plugin IDs are unique and rows are valid")
+assert(op34["op34_find"]("utka-quick-answer")[0] == "OK", "first plugin resolves")
+assert(op34["op34_find"]("utka-release-auditor")[0] == "OK", "last plugin resolves")
+assert(op34["op34_find"]("missing-plugin")[0] == "ERR", "unknown plugin fails closed")
+assert(op34["op34_find"](nothing)[0] == "ERR", "non-text plugin ID is rejected")
+assert(op34["op34_admit_action"]("explain")[0] == "ALLOW", "pure assistant action is allowed")
+assert(op34["op34_admit_action"]("merge")[0] == "CONFIRM", "merge requires confirmation")
+assert(op34["op34_admit_action"]("publish")[0] == "CONFIRM", "publish requires confirmation")
+assert(op34["op34_admit_action"]("unknown-action")[0] == "DENY", "unknown action is denied")
+make contract := op34["op34_plugin_contract"]("utka-quick-answer")
+assert(contract["execution_plane"] == "ChatGPT skill runtime", "execution boundary is explicit")
+assert(contract["mcp_server_included"] == false, "no MCP service is falsely claimed")
+emit "UTKA_OPENAI_34_REGISTRY_V1:PASS"

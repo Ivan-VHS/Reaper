@@ -1,0 +1,19 @@
+{
+  "schema": "reaper.openai-agent-plugin-registry.v1",
+  "package_id": "utka-openai-34",
+  "name": "UTKA OpenAI 34",
+  "version": "1.0.0",
+  "language": "reaper",
+  "registry": "registry.rpr",
+  "conformance": "tests/conformance.rpr",
+  "plugin_count": 34,
+  "plugin_format": "34 independent private ChatGPT Agent Plugin packages with one SKILL.md each",
+  "execution_model": {
+    "skills": "ChatGPT plugin runtime",
+    "reaper_source": "deterministic catalogue and action-admission policy",
+    "mcp_server_included": false,
+    "provider_adapters_configured": 0
+  },
+  "release_status": "private_plugins_created_registry_branch_pending_ci",
+  "policy": "explicit authorization for external writes; unknown host actions denied"
+}
