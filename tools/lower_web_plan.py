@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import re
 from typing import Any
 
 
@@ -349,6 +350,7 @@ def _normalise_plan(plan: Any) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         or plan[0] != PLAN_SCHEMA
         or not isinstance(plan[1], str)
         or not isinstance(plan[2], list)
+        or any(not isinstance(plan[index], list) for index in (3, 4, 5))
     ):
         raise LoweringError("unsupported Reaper render-plan envelope")
 
@@ -372,9 +374,13 @@ def _normalise_plan(plan: Any) -> tuple[list[dict[str, Any]], dict[str, Any]]:
             if len(instruction) != 3:
                 raise LoweringError("create_node requires node ID and role")
             node_id, role = instruction[1], instruction[2]
-            if not isinstance(node_id, str) or not node_id or node_id in nodes:
+            if (
+                not isinstance(node_id, str)
+                or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}", node_id)
+                or node_id in nodes
+            ):
                 raise LoweringError(f"invalid or duplicate node ID {node_id!r}")
-            if role not in ROLES:
+            if not isinstance(role, str) or role not in ROLES:
                 raise LoweringError(f"unsupported node role {role!r}")
             nodes[node_id] = {
                 "id": node_id,
@@ -395,17 +401,26 @@ def _normalise_plan(plan: Any) -> tuple[list[dict[str, Any]], dict[str, Any]]:
             node = nodes[instruction[1]]
             if opcode == "set_property":
                 name, value = instruction[2], instruction[3]
+                if not isinstance(name, str):
+                    raise LoweringError("property name must be text")
                 if any(pair[0] == name for pair in node["properties"]):
                     raise LoweringError(f"duplicate property {name!r} on {instruction[1]!r}")
                 node["properties"].append((name, value))
             elif opcode == "set_style":
                 name, value = instruction[2], instruction[3]
+                if not isinstance(name, str):
+                    raise LoweringError("style name must be text")
                 if any(pair[0] == name for pair in node["styles"]):
                     raise LoweringError(f"duplicate style {name!r} on {instruction[1]!r}")
                 node["styles"].append((name, value))
             else:
                 event_kind, handler_name = instruction[2], instruction[3]
-                if event_kind not in EVENT_KINDS or not isinstance(handler_name, str):
+                if (
+                    not isinstance(event_kind, str)
+                    or event_kind not in EVENT_KINDS
+                    or not isinstance(handler_name, str)
+                    or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", handler_name, flags=re.ASCII)
+                ):
                     raise LoweringError("unsupported event kind or handler symbol")
                 if any(entry[0] == event_kind for entry in node["handlers"]):
                     raise LoweringError(f"duplicate {event_kind!r} event on {instruction[1]!r}")
