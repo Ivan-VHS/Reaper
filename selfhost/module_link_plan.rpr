@@ -34,7 +34,27 @@ craft module_link_sha256_valid(value) {
 
 craft module_link_source_path_valid(path) {
     when kind(path) != "text" or size(path) < 5 { yield false }
-    when path[0] == "/" or path[0] == "\\" { yield false }
+    when path[0] == "/" or path[0] == "\\" or path[1] == ":" { yield false }
+
+    vary segment_start := 0
+    vary index := 0
+    loop while index < size(path) {
+        when path[index] == "\\" { yield false }
+        when path[index] == "/" {
+            when index == segment_start { yield false }
+            when index - segment_start == 2 and
+                 path[segment_start] == "." and path[segment_start + 1] == "." {
+                yield false
+            }
+            change segment_start := index + 1
+        }
+        change index := index + 1
+    }
+    when size(path) == segment_start { yield false }
+    when size(path) - segment_start == 2 and
+         path[segment_start] == "." and path[segment_start + 1] == "." {
+        yield false
+    }
     when path[size(path) - 4] != "." or
          path[size(path) - 3] != "r" or
          path[size(path) - 2] != "p" or
@@ -73,6 +93,9 @@ export craft module_link_plan_validate(modules, target) {
             yield ["ERROR", "RPR-MOD-LINK-0007", "two modules cannot own the same source path", module[2]]
         }
         change source_paths := push(source_paths, module[2])
+        when kind(module[4]) != "list" {
+            yield ["ERROR", "RPR-MOD-LINK-0018", "module dependencies must be a list", module[1]]
+        }
         change graph_modules := push(graph_modules, ["MODULE", module[1], module[4]])
         when kind(module[5]) != "list" or kind(module[6]) != "list" {
             yield ["ERROR", "RPR-MOD-LINK-0008", "module exports and imports must be lists", module[1]]
@@ -110,6 +133,10 @@ export craft module_link_plan_validate(modules, target) {
             }
             make dependency := imported[0]
             make symbol := imported[1]
+            when kind(dependency) != "text" or size(dependency) == 0 or
+                 kind(symbol) != "text" or size(symbol) == 0 {
+                yield ["ERROR", "RPR-MOD-LINK-0019", "import module id and symbol must be non-empty text", module[1]]
+            }
             when not module_link_has(module[4], dependency) {
                 yield ["ERROR", "RPR-MOD-LINK-0013", "import target must be a declared module dependency", module[1], dependency]
             }

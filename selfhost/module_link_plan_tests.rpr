@@ -38,6 +38,21 @@ make cyclic_plan := module_link["module_link_plan_validate"](cyclic_modules, "ho
 assert(cyclic_plan[0] == "ERROR" and cyclic_plan[1] == "RPR-MOD-LINK-0011",
     "cyclic module graph must be rejected")
 
+make traversal_path_modules := [
+    ["MODULE", "core", "stdlib/../core.rpr", core_sha, [], ["sum"], []]
+]
+make traversal_path := module_link["module_link_plan_validate"](traversal_path_modules, "host-c17")
+assert(traversal_path[0] == "ERROR" and traversal_path[1] == "RPR-MOD-LINK-0005",
+    "parent traversal in a source path must be rejected")
+
+make empty_import_modules := [
+    ["MODULE", "core", "stdlib/core.rpr", core_sha, [], ["sum"], []],
+    ["MODULE", "app", "applications/app.rpr", app_sha, ["core"], ["main"], [["core", ""]]]
+]
+make empty_import := module_link["module_link_plan_validate"](empty_import_modules, "host-c17")
+assert(empty_import[0] == "ERROR" and empty_import[1] == "RPR-MOD-LINK-0019",
+    "empty imported symbol names must be rejected")
+
 make bad_digest_modules := [
     ["MODULE", "core", "stdlib/core.rpr", "not-a-sha256", [], ["sum"], []]
 ]
