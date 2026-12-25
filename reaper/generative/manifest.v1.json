@@ -60,6 +60,28 @@
       "entrypoint": "reaper.generative/kinetica.rpr",
       "scope": "MIDI-style note-event plans, ADSR evaluation, motion/easing, seeded particles, OBJ cube mesh, GLSL templates and storyboard layout",
       "maturity": "partial_engine"
+    },
+    {
+      "id": "monolith-vision-xl",
+      "name": "Reaper Monolith Vision XL",
+      "idea_range": [
+        101,
+        120
+      ],
+      "entrypoint": "reaper.generative/monolithxl.rpr",
+      "scope": "prompt-conditioned seeded cinematic landscape, skyline, ocean, forest, desert and night-scene SVG synthesis",
+      "maturity": "procedural_vector_engine_not_diffusion_foundation_model"
+    },
+    {
+      "id": "hanami-xl",
+      "name": "Reaper Hanami XL",
+      "idea_range": [
+        121,
+        140
+      ],
+      "entrypoint": "reaper.generative/hanamixl.rpr",
+      "scope": "prompt-conditioned anime character SVG portraits, expression variants and front/three-quarter/profile turnaround sheets",
+      "maturity": "procedural_vector_engine_not_diffusion_foundation_model"
     }
   ],
   "limits": {
@@ -73,7 +95,8 @@
     "audio": "Kinetica creates event/profile data; it does not render audio or synthesize speech.",
     "midi": "Kinetica emits note-event data; it does not serialize a Standard MIDI File in this increment.",
     "three_d": "OBJ output currently covers a parametric cube; arbitrary parametric modeling and 3D text extrusion are not complete.",
-    "hardware": "No device, printer, laser, filesystem, network or privileged adapter is invoked by these Reaper modules."
+    "hardware": "No device, printer, laser, filesystem, network or privileged adapter is invoked by these Reaper modules.",
+    "native_image_models": "Monolith Vision XL and Hanami XL are deterministic prompt-conditioned Reaper SVG generators. They do not contain trained diffusion weights, convolutional U-Nets, CLIP/T5 encoders or VAEs, and are not visual-quality equivalents of SDXL/Animagine."
   },
   "evidence": {
     "workbench": "applications/generative/workbench.rpr",
