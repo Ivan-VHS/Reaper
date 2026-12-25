@@ -1,0 +1,14 @@
+# Port of the Reaper Lang v1.0 recursive Fibonacci example.
+# The control flow is expressed in canonical Reaper syntax.
+
+craft fibonacci(value) {
+    when value <= 1 {
+        yield value
+    }
+    yield fibonacci(value - 1) + fibonacci(value - 2)
+}
+
+make inputs := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+each value in inputs {
+    emit fibonacci(value)
+}
