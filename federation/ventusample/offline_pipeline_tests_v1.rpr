@@ -39,7 +39,23 @@ assert(pipeline["routing_graph_valid"](routes), "acyclic ordered routing graph a
 assert(not pipeline["routing_graph_valid"]([["master", "source", 2]]), "backward/cyclic route rejected")
 assert(not pipeline["routing_graph_valid"]([["bus_a", "bus_a", 2]]), "self-route rejected")
 assert(not pipeline["routing_graph_valid"]([["source", "output", 0]]), "invalid channel count rejected")
-assert(pipeline["render_memory_required_bytes"](384000, 2) == 10264576, "memory estimate is deterministic and exact")
+assert(pipeline["effect_chain_memory_required_mib"](effects) == 48, "effect working memory is summed")
+assert(pipeline["render_memory_required_bytes"](384000, 2, effects) == 60596224, "render estimate includes working planes, effect reserve and fixed overhead")
+make oversized_effects := [
+    ["m1", "eq", true, true, true, 256, 0], ["m2", "eq", true, true, true, 256, 0],
+    ["m3", "eq", true, true, true, 256, 0], ["m4", "eq", true, true, true, 256, 0],
+    ["m5", "eq", true, true, true, 256, 0], ["m6", "eq", true, true, true, 256, 0],
+    ["m7", "eq", true, true, true, 256, 0], ["m8", "eq", true, true, true, 256, 0],
+    ["m9", "eq", true, true, true, 256, 0]
+]
+make long_tail_effects := [
+    ["t1", "delay", true, true, true, 1, 180000],
+    ["t2", "delay", true, true, true, 1, 180000],
+    ["t3", "delay", true, true, true, 1, 180000],
+    ["t4", "delay", true, true, true, 1, 180000]
+]
+assert(not pipeline["effect_chain_valid"](oversized_effects), "effect-chain memory ceiling is enforced")
+assert(not pipeline["effect_chain_valid"](long_tail_effects), "cumulative effect tail ceiling is enforced")
 assert(pipeline["queue_policy_valid"](policy), "bounded queue policy accepted")
 assert(not pipeline["queue_policy_valid"]([0, 4096, 64, 3600000, 256]), "zero workers rejected")
 assert(pipeline["queue_admission"](request, policy, 0, 0) == "admit-bounded-queue", "request within budget admitted")
