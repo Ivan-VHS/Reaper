@@ -348,8 +348,14 @@ class ImageForge:
             required_fields = ["prompt"]
             if request.task in {"img2img", "inpaint", "outpaint", "upscale", "controlnet"}:
                 required_fields.append("image")
-            if request.task == "inpaint" or request.task == "outpaint":
+            if request.task in {"img2img", "inpaint", "outpaint"}:
+                required_fields.append("strength")
+            if request.task in {"inpaint", "outpaint"}:
                 required_fields.append("mask_image")
+            if request.task == "controlnet":
+                required_fields.append("controlnet_conditioning_scale")
+            if request.num_images > 1:
+                required_fields.append("num_images_per_prompt")
             kwargs = self._adapt_pipeline_kwargs(pipeline, kwargs, tuple(required_fields))
             with torch.inference_mode():
                 result = pipeline(**kwargs)
