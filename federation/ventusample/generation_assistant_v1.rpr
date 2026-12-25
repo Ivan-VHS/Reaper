@@ -1,0 +1,173 @@
+# VentuSample generation assistant v1.
+# Reaper owns the deterministic local advisor and reviewed-feedback policy.
+# VentuSample remains the sole owner of audio generation, DSP and sample buffers.
+# This module returns suggestions only; it does not render, load plugins or write files.
+
+import "../../stdlib/neural_systems.rpr" as neural
+
+export make GENERATION_ASSISTANT_SCHEMA := "ventusample.generation-assistant.v1"
+export make GENERATION_MODEL_ID := "ventusample.style-regression.seed-v1"
+export make GENERATION_CONTROL_NAMES := [
+    "density",
+    "grit",
+    "saturation",
+    "stereo_width",
+    "transient_punch"
+]
+
+export craft generation_unit_valid(value) {
+    yield kind(value) == "number" and value == value and
+        value >= 0.0 and value <= 1.0
+}
+
+export craft generation_features_valid(features) {
+    when kind(features) != "list" or size(features) != 5 {
+        yield false
+    }
+    each value in features {
+        when not generation_unit_valid(value) { yield false }
+    }
+    yield true
+}
+
+# Input order: normalized tempo, swing, energy, brightness, sample affinity.
+# The caller obtains these coordinates from a reviewed Reaper genre descriptor.
+export craft generation_encode_genre(bpm, swing, energy, brightness, sample_affinity) {
+    when kind(bpm) != "number" or bpm % 1 != 0 or bpm < 60 or bpm > 190 {
+        yield ["ERR", "GEN-AI-E001: bpm must be an integer in 60..190"]
+    }
+    when not generation_unit_valid(swing) or
+         not generation_unit_valid(energy) or
+         not generation_unit_valid(brightness) or
+         not generation_unit_valid(sample_affinity) {
+        yield ["ERR", "GEN-AI-E002: genre coordinates must be normalized to 0..1"]
+    }
+    yield ["OK", [(bpm - 60) / 130.0, swing, energy, brightness, sample_affinity]]
+}
+
+craft generation_seed_samples() {
+    yield [
+        [[0.25, 0.61, 0.82, 0.38, 0.94], [0.74, 0.76, 0.70, 0.42, 0.90]],
+        [[0.22, 0.58, 0.72, 0.42, 0.92], [0.66, 0.62, 0.63, 0.38, 0.85]],
+        [[0.69, 0.52, 0.88, 0.67, 0.62], [0.78, 0.57, 0.69, 0.58, 0.79]],
+        [[0.62, 0.55, 0.92, 0.60, 0.35], [0.84, 0.63, 0.72, 0.55, 0.83]],
+        [[0.25, 0.60, 0.68, 0.76, 0.98], [0.72, 0.56, 0.61, 0.50, 0.85]],
+        [[0.27, 0.45, 0.45, 0.80, 0.70], [0.48, 0.33, 0.42, 0.72, 0.58]],
+        [[0.23, 0.59, 0.65, 0.43, 0.88], [0.64, 0.61, 0.62, 0.36, 0.86]],
+        [[0.62, 0.50, 0.78, 0.58, 0.65], [0.70, 0.50, 0.60, 0.64, 0.74]]
+    ]
+}
+
+export craft generation_seed_model() {
+    make zero_weights := [
+        [0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0, 0.0]
+    ]
+    yield neural["network"](
+        [5, 5],
+        [zero_weights],
+        [[0.0, 0.0, 0.0, 0.0, 0.0]],
+        ["linear"],
+        0.003,
+        2048
+    )
+}
+
+export craft generation_training_contract() {
+    make result := neural["make_contract"](
+        [
+            GENERATION_ASSISTANT_SCHEMA,
+            GENERATION_MODEL_ID,
+            "curated-style-controls-with-reviewed-feedback"
+        ],
+        generation_seed_model(),
+        "offline_batch",
+        8,
+        512
+    )
+    when result[0] != "OK" { yield result }
+    make failure := neural["validate_contract"](result[1])
+    when failure != "" { yield ["ERR", failure] }
+    yield ["OK", result[1]]
+}
+
+# Rebuilds the small local seed model deterministically. The data is an explicit
+# eight-example creative-control seed set, not a corpus of user audio.
+export craft generation_fit_seed_model() {
+    make contract := generation_training_contract()
+    when contract[0] != "OK" { yield contract }
+    make model := generation_seed_model()
+    make fitted := neural["train_batch"](model, generation_seed_samples(), 64)
+    when fitted[0] != "OK" { yield ["ERR", fitted[1]] }
+    yield ["OK", fitted[1], fitted[2][63], contract[1]]
+}
+
+craft generation_clamp_unit(value) {
+    when value < 0.0 { yield 0.0 }
+    when value > 1.0 { yield 1.0 }
+    yield value
+}
+
+export craft generation_suggest_from_features(features) {
+    when not generation_features_valid(features) {
+        yield ["ERR", "GEN-AI-E003: expected five finite normalized genre coordinates"]
+    }
+    make fitted := generation_fit_seed_model()
+    when fitted[0] != "OK" { yield fitted }
+    make prediction := neural["predict"](fitted[1], features)
+    when prediction[0] != "OK" { yield ["ERR", prediction[1]] }
+    make controls := {
+        "schema": GENERATION_ASSISTANT_SCHEMA,
+        "density": generation_clamp_unit(prediction[1][0]),
+        "grit": generation_clamp_unit(prediction[1][1]),
+        "saturation": generation_clamp_unit(prediction[1][2]),
+        "stereo_width": generation_clamp_unit(prediction[1][3]),
+        "transient_punch": generation_clamp_unit(prediction[1][4])
+    }
+    yield [
+        "OK",
+        controls,
+        "human_review_required",
+        "local_deterministic_seed_model",
+        fitted[2]
+    ]
+}
+
+export craft generation_suggest(bpm, swing, energy, brightness, sample_affinity) {
+    make features := generation_encode_genre(
+        bpm, swing, energy, brightness, sample_affinity
+    )
+    when features[0] != "OK" { yield features }
+    yield generation_suggest_from_features(features[1])
+}
+
+# One reviewed feedback item updates the caller-owned model in memory.
+# The caller must explicitly persist the returned model; no audio is changed.
+export craft generation_learn_from_feedback(
+    model, features, accepted_controls, human_approved
+) {
+    when human_approved != true {
+        yield ["DENY", "GEN-AI-E004: human approval is required for model feedback"]
+    }
+    make model_error := neural["validate_network"](model)
+    when model_error != "" { yield ["ERR", model_error] }
+    when not generation_features_valid(features) or
+         not generation_features_valid(accepted_controls) {
+        yield ["ERR", "GEN-AI-E005: feedback vectors must contain five normalized values"]
+    }
+    make updated := neural["train_step"](model, features, accepted_controls)
+    when updated[0] != "OK" { yield ["ERR", updated[1]] }
+    make updated_error := neural["validate_network"](updated[1])
+    when updated_error != "" { yield ["ERR", updated_error] }
+    yield [
+        "OK",
+        updated[1],
+        updated[2],
+        "caller_owned_model_update",
+        "explicit_persistence_required",
+        "no_audio_mutation"
+    ]
+}
