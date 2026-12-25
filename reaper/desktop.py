@@ -35,7 +35,7 @@ from reaper.codex66_ui import Codex66Window
 from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences
 from reaper.ui_ux_builder import UIUXBuilderWindow
 from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
-from reaper.studio_2027_ui import apply_studio_2027_theme
+from reaper.studio_2027_ui import apply_studio_2027_theme, studio_2027_responsive_profile
 
 APP_TITLE = "Reaper Studio 2027 · Ivan-VHS"
 EDITOR_FONT_MIN = 10
@@ -97,6 +97,9 @@ class ReaperStudio(tk.Tk):
         self._dirty = False
         self._highlight_job: str | None = None
         self._inspector_refresh_job: str | None = None
+        self._responsive_job: str | None = None
+        self._responsive_mode: str | None = None
+        self._project_visible = True
         self._inspector_visible = True
 
         self._configure_styles()
@@ -113,6 +116,8 @@ class ReaperStudio(tk.Tk):
         self.bind_all("<Control-Shift-G>", lambda _event: self.open_gui_builder(), add="+")
         self.editor.bind("<Control-k>", self._command_palette_shortcut, add="+")
         self._insert_starter()
+        self.bind("<Configure>", self._on_window_configure, add="+")
+        self.after_idle(self._apply_responsive_layout)
         self.after(50, self._drain_run_queue)
         self.after(900, self._refresh_runtime_badges)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
@@ -676,9 +681,9 @@ class ReaperStudio(tk.Tk):
         ).pack(fill="x")
         ttk.Separator(activity, orient="horizontal").pack(fill="x", padx=7, pady=(0, 7))
         for label, command in (
-            ("PRJ", self.open_folder),
+            ("FILE", self.toggle_project_explorer),
             ("SRC", lambda: self.editor.focus_set()),
-            ("AST", self.refresh_architecture_inspector),
+            ("AST", self.toggle_architecture_inspector),
             ("CMD", self.show_command_palette),
         ):
             ttk.Button(
@@ -691,6 +696,7 @@ class ReaperStudio(tk.Tk):
 
         # Project explorer.
         project = ttk.Frame(outer, width=230)
+        self._project_panel = project
         project_header = tk.Frame(project, background=raised, padx=12, pady=10)
         project_header.pack(fill="x")
         tk.Label(
@@ -947,112 +953,74 @@ class ReaperStudio(tk.Tk):
             font=("Cascadia Code", 8),
         ).pack(side="right")
 
-    def _schedule_architecture_refresh(self) -> None:
-        """Debounce source-derived AST refreshes while the user is typing."""
+    def _on_window_configure(self, event: tk.Event | None = None) -> None:
+        """Debounce resize events before applying the manifest-defined pane profile."""
+        if event is not None and getattr(event, "widget", self) is not self:
+            return
         try:
-            if self._inspector_refresh_job is not None:
-                self.after_cancel(self._inspector_refresh_job)
+            if self._responsive_job is not None:
+                self.after_cancel(self._responsive_job)
         except tk.TclError:
             pass
-        self._inspector_refresh_job = self.after(420, self.refresh_architecture_inspector)
+        self._responsive_job = self.after_idle(self._apply_responsive_layout)
 
-    def refresh_architecture_inspector(self) -> None:
-        """Rebuild the inspector from the canonical parser and the current buffer."""
-        if not hasattr(self, "architecture_tree"):
-            return
-        self._inspector_refresh_job = None
-        source = self._source()
-        source_bytes = len(source.encode("utf-8"))
-        line_count = max(1, len(source.splitlines()))
-        name = self.current_file.name if self.current_file else "Untitled.rpr"
-        dirty = "UNSAVED" if self._dirty else "SAVED"
-        self.document_status.set(
-            f"{name}\n{source_bytes:,} UTF-8 bytes  /  {line_count:,} lines  /  {dirty}"
-        )
-        self.architecture_tree.delete(*self.architecture_tree.get_children())
-        if source_bytes > 262_144:
-            self.architecture_status.set("INSPECTION LIMITED  /  256 KiB")
-            self.architecture_tree.insert(
-                "", "end", text="Source too large",
-                values=("Reduce the active buffer below 256 KiB for AST inspection.",),
-            )
-            return
-
+    def _apply_responsive_layout(self) -> None:
+        """Collapse side panes at the Reaper contract's narrow and medium breakpoints."""
+        self._responsive_job = None
         try:
-            syntax_tree = parse(source, self._source_name())
-        except ReaperError as error:
-            self.architecture_status.set("PARSE FAILED  /  SOURCE NOT VALID")
-            self.architecture_tree.insert(
-                "", "end", text="Parser diagnostic",
-                values=(str(error).replace("\n", " ")[:180],),
-            )
+            mode = studio_2027_responsive_profile(max(0, int(self.winfo_width())))
+        except (OSError, RuntimeError, TypeError, ValueError):
+            mode = "wide"
+        if mode == self._responsive_mode:
             return
-        except Exception as error:
-            self.architecture_status.set("INSPECTION FAILED  /  UNEXPECTED ERROR")
-            self.architecture_tree.insert(
-                "", "end", text=type(error).__name__,
-                values=(str(error).replace("\n", " ")[:180],),
-            )
-            return
+        self._responsive_mode = mode
+        if mode == "narrow":
+            self._set_project_explorer_visible(False)
+            self._set_architecture_inspector_visible(False)
+        elif mode == "medium":
+            self._set_project_explorer_visible(True)
+            self._set_architecture_inspector_visible(False)
+        else:
+            self._set_project_explorer_visible(True)
+            self._set_architecture_inspector_visible(True)
 
-        self.architecture_status.set("SOURCE-DERIVED  /  CANONICAL PARSER")
-        roots = getattr(syntax_tree, "children", None) or []
-        root_iid = self.architecture_tree.insert(
-            "", "end", text="Program",
-            values=(f"{len(roots)} top-level nodes",), open=True,
-        )
-        pending = [(root_iid, node, 0) for node in reversed(roots)]
-        count = 0
-        while pending and count < 360:
-            parent, node, depth = pending.pop()
-            if depth > 48:
-                continue
-            count += 1
-            node_kind = str(getattr(node, "kind", type(node).__name__))
-            value = getattr(node, "value", None)
-            if value is None:
-                detail = ""
-            else:
-                try:
-                    detail = str(value).replace("\n", " ").replace("\r", " ")
-                except Exception:
-                    detail = "<value unavailable>"
-                if len(detail) > 120:
-                    detail = detail[:117] + "..."
-            children = getattr(node, "children", None) or []
-            iid = f"ast-{count}"
-            self.architecture_tree.insert(
-                parent, "end", iid=iid, text=node_kind,
-                values=(detail or f"{len(children)} child nodes",),
-                open=depth < 1,
-            )
-            for child in reversed(children):
-                pending.append((iid, child, depth + 1))
-
-        if pending:
-            self.architecture_tree.insert(
-                root_iid, "end", text="…",
-                values=("AST preview capped at 360 nodes.",),
-            )
-
-    def toggle_architecture_inspector(self) -> None:
-        """Collapse/reopen the inspector without discarding the selected document."""
-        panel = getattr(self, "_inspector_panel", None)
+    def _set_project_explorer_visible(self, visible: bool) -> None:
+        """Show or hide the project pane while retaining its tree and selection."""
+        pane = getattr(self, "_project_panel", None)
         panes = getattr(self, "_layout_panes", None)
-        if panel is None or panes is None:
+        if pane is None or panes is None:
             return
         try:
-            if self._inspector_visible:
-                panes.forget(panel)
-                self._inspector_visible = False
-                self.inspector_button.configure(text="Show Inspector")
-            else:
-                panes.add(panel, weight=2)
-                self._inspector_visible = True
-                self.inspector_button.configure(text="Inspector")
-                self.refresh_architecture_inspector()
+            is_visible = str(pane) in panes.panes()
+            if visible and not is_visible:
+                panes.insert(1, pane, weight=1)
+            elif not visible and is_visible:
+                panes.forget(pane)
+            self._project_visible = visible
         except tk.TclError:
             return
+
+    def _set_architecture_inspector_visible(self, visible: bool) -> None:
+        """Show or hide the architecture pane while preserving its parsed source tree."""
+        pane = getattr(self, "_inspector_panel", None)
+        panes = getattr(self, "_layout_panes", None)
+        if pane is None or panes is None:
+            return
+        try:
+            is_visible = str(pane) in panes.panes()
+            if visible and not is_visible:
+                panes.add(pane, weight=2)
+            elif not visible and is_visible:
+                panes.forget(pane)
+            self._inspector_visible = visible
+            if hasattr(self, "inspector_button"):
+                self.inspector_button.configure(text="Inspector" if visible else "Show Inspector")
+        except tk.TclError:
+            return
+
+    def toggle_project_explorer(self) -> None:
+        """Toggle the project explorer from the persistent activity rail."""
+        self._set_project_explorer_visible(not self._project_visible)
 
     def _refresh_runtime_badges(self) -> None:
         """Reflect live worker/debugger state; never synthesize profiler readings."""
