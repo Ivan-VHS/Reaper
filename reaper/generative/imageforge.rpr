@@ -122,10 +122,41 @@ export craft build_image_generation_action(project_id, asset_id, asset_role, req
     }]
 }
 
-export craft validate_image_result(request, result) {
-    when result["status"] != "completed" {
-        yield ["PENDING", "RIF-IMG-QC-001: provider generation is not completed"]
+export craft normalize_imageforge_job_response(job) {
+    when job["status"] == "queued" or job["status"] == "running" {
+        yield ["PENDING", "RIF-IMG-JOB-001: provider generation is not complete"]
     }
+    when job["status"] == "failed" {
+        yield ["ERR", "RIF-IMG-JOB-002: " ++ str(job["error"])]
+    }
+    when job["status"] != "completed" {
+        yield ["ERR", "RIF-IMG-JOB-003: provider returned an unknown job state"]
+    }
+    when job["result"] == nothing {
+        yield ["ERR", "RIF-IMG-JOB-004: completed job has no result payload"]
+    }
+    make result := job["result"]
+    yield ["OK", {
+        "status": job["status"],
+        "generation_id": result["generation_id"],
+        "image_path": result["image_path"],
+        "image_paths": result["image_paths"],
+        "metadata_path": result["metadata_path"],
+        "model": result["model"],
+        "task": result["task"],
+        "seed": result["seed"],
+        "width": result["width"],
+        "height": result["height"],
+        "elapsed_seconds": result["elapsed_seconds"]
+    }]
+}
+
+export craft validate_image_result(request, job_response) {
+    make normalized := normalize_imageforge_job_response(job_response)
+    when normalized[0] != "OK" {
+        yield normalized
+    }
+    make result := normalized[1]
     when len(result["image_path"]) == 0 or len(result["metadata_path"]) == 0 {
         yield ["REJECT", "RIF-IMG-QC-002: output path and metadata sidecar are required"]
     }
@@ -140,6 +171,7 @@ export craft validate_image_result(request, result) {
     }
     yield ["REVIEW", {
         "schema": "reaper.imageforge.asset_candidate.v1",
+        "generation_id": result["generation_id"],
         "image_path": result["image_path"],
         "image_paths": result["image_paths"],
         "metadata_path": result["metadata_path"],
@@ -148,6 +180,7 @@ export craft validate_image_result(request, result) {
         "seed": result["seed"],
         "width": result["width"],
         "height": result["height"],
+        "elapsed_seconds": result["elapsed_seconds"],
         "approval_status": "REVIEW_REQUIRED",
         "automatic_publish": false
     }]
