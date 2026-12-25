@@ -101,9 +101,9 @@
   --mora-font-ui:"Segoe UI Variable","Segoe UI",Inter,system-ui,sans-serif;
   --mora-font-display:"Segoe UI Variable Display","Segoe UI",Inter,system-ui,sans-serif;
   --mora-font-code:"Cascadia Code","JetBrains Mono","IBM Plex Mono",Consolas,monospace;
-  --mora-radius-control:6px;--mora-radius-card:10px;--mora-radius-panel:12px;--mora-radius-window:14px;
+  --mora-radius-control:6px;--mora-radius-card:10px;--mora-radius-panel:12px;--mora-radius-window:18px;
   --mora-shadow-1:0 1px 2px rgba(0,0,0,.22);--mora-shadow-2:0 6px 18px rgba(0,0,0,.24);
-  --mora-xp-bevel:none;--mora-control-height:40px;--mora-touch-target:44px;--mora-motion:140ms;
+  --mora-xp-bevel:none;--mora-control-height:44px;--mora-touch-target:44px;--mora-motion:140ms;
  }
  [data-mora-theme="light"] {
   color-scheme:light;--mora-canvas:#f6f5f2;--mora-surface:#fff;--mora-raised:#eeede9;--mora-overlay:#fff;
