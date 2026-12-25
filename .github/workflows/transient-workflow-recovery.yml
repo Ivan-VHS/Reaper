@@ -25,8 +25,8 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: transient-workflow-recovery-${{ github.event.workflow_run.id }}
-  cancel-in-progress: true
+  group: transient-workflow-recovery-${{ github.repository }}
+  cancel-in-progress: false
 
 jobs:
   retry-transient-failure:
@@ -55,7 +55,7 @@ jobs:
             exit 0
           fi
 
-          transient_pattern='ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|connection reset by peer|TLS handshake timeout|HTTP (429|5[0-9]{2})|rate limit exceeded|Too Many Requests|Service Unavailable|Bad Gateway|Gateway Timeout|The hosted runner lost communication|Runner communication error|timed out waiting for a response|Operation timed out'
+          transient_pattern='ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|connection reset by peer|TLS handshake timeout|HTTP 5[0-9]{2}|Service Unavailable|Bad Gateway|Gateway Timeout|The hosted runner lost communication|Runner communication error|timed out waiting for a response|Operation timed out'
 
           if printf '%s\n' "${logs}" | grep -Eiq "${transient_pattern}"; then
             echo "retry=true" >> "${GITHUB_OUTPUT}"
