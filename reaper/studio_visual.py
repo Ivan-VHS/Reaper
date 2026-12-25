@@ -104,9 +104,9 @@ def studio_palette_for(theme: str, base: Mapping[str, str] | None = None) -> dic
     palette.setdefault("editor_fg", palette.get("fg", "#F7F7F3"))
     palette.setdefault("editor_line", "#17243A")
     palette.setdefault("editor_line_number", "#A7B6CB")
-    palette.setdefault("signal_top", palette.get("brand", "#FFD700"))
-    palette.setdefault("signal_bottom", palette.get("brand", "#FFD700"))
-    palette.setdefault("signal_ink", palette.get("on_brand", "#080808"))
+    palette.setdefault("signal_top", "#FFF1B5")
+    palette.setdefault("signal_bottom", "#DDAF28")
+    palette.setdefault("signal_ink", "#18150A")
     return palette
 
 
