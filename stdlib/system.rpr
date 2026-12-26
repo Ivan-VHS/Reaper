@@ -1,4 +1,12 @@
-import "dak_occult.rpr" as dak_occult
+import "dak_semantics.rpr" as semantic_domains
+
+# Reaper system semantic-domain API.
+export craft semantic_dispatch(term, context) { yield semantic_domains["semantic_dispatch"](term, context) }
+export craft semantic_invoke_id(symbol_id, context) { yield semantic_domains["semantic_invoke_id"](symbol_id, context) }
+export craft semantic_resolve(term) { yield semantic_domains["semantic_resolve"](term) }
+export craft semantic_symbol_count() { yield semantic_domains["semantic_symbol_count"]() }
+export craft semantic_operation_count() { yield semantic_domains["semantic_operation_count"]() }
+export craft semantic_runtime_info() { yield semantic_domains["semantic_runtime_info"]() }
 
 # Reaper system functions v1.
 # Import this module explicitly; no system capability is enabled implicitly.
@@ -57,25 +65,4 @@ export craft local_only_check(enabled, effects, imports) {
 
 export craft rollback_plan_check(migration, rollback, fixtures) {
     yield system_rollback_plan_check(migration, rollback, fixtures)
-}
-
-# DAK Occult Semantic Runtime — explicit, pure user-space system operations.
-export craft occult_dispatch(term, context) {
-    yield dak_occult["occult_dispatch"](term, context)
-}
-
-export craft occult_invoke_id(symbol_id, context) {
-    yield dak_occult["occult_invoke_id"](symbol_id, context)
-}
-
-export craft occult_resolve(term) {
-    yield dak_occult["occult_resolve"](term)
-}
-
-export craft occult_symbol_count() {
-    yield dak_occult["occult_symbol_count"]()
-}
-
-export craft occult_runtime_info() {
-    yield dak_occult["occult_runtime_info"]()
 }
