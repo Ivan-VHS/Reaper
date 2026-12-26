@@ -310,11 +310,23 @@ def parse_project_manifest(document: object, workspace: Path | str) -> tuple[Fab
             raise FabricError(f"task {task_id} uses an undeclared language")
         if not isinstance(argv, list) or not argv or any(not isinstance(arg, str) or not arg for arg in argv):
             raise FabricError(f"task {task_id} argv must be a non-empty string array")
-        shell_name = Path(argv[0]).name.casefold()
         shell_names = {"sh", "bash", "dash", "zsh", "cmd", "cmd.exe",
                        "powershell", "powershell.exe", "pwsh", "pwsh.exe"}
         shell_flags = {"-c", "-lc", "-cl", "/c", "-command", "-encodedcommand"}
-        if shell_name in shell_names and any(arg.casefold() in shell_flags for arg in argv[1:]):
+        def executable_name(value: str) -> str:
+            return value.replace("\\", "/").rsplit("/", 1)[-1].casefold()
+        command_index = 0
+        command_name = executable_name(argv[0])
+        if command_name in {"env", "env.exe", "sudo", "sudo.exe", "command"}:
+            for index, argument in enumerate(argv[1:], start=1):
+                if argument.startswith("-") or "=" in argument:
+                    continue
+                command_index = index
+                command_name = executable_name(argument)
+                break
+        if command_name in shell_names and any(
+            argument.casefold() in shell_flags for argument in argv[command_index + 1:]
+        ):
             raise FabricError(f"task {task_id} must not pass a shell command string")
         cwd_value = item.get("cwd", ".")
         if not isinstance(cwd_value, str):
