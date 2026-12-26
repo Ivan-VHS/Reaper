@@ -348,6 +348,31 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         ).encode("utf-8")
     ).hexdigest()
 
+    def display_module_path(filename: str) -> str:
+        path = Path(filename).resolve()
+        if _inside(path, root):
+            return path.relative_to(root).as_posix()
+        if _inside(path, package_stdlib):
+            return "reaper-stdlib/" + path.relative_to(package_stdlib).as_posix()
+        raise ProjectCheckError(f"module is outside project and packaged standard library: {filename}")
+
+    entrypoint_names = {
+        Path(filename).resolve().relative_to(root).as_posix()
+        for filename in document["_resolved_entrypoints"]
+    }
+    module_inventory: list[dict[str, Any]] = []
+    for filename, record in sorted(all_modules.items()):
+        module_path = display_module_path(filename)
+        module_inventory.append({
+            "path": module_path,
+            "imports": sorted(display_module_path(item) for item in record["imports"]),
+            "source_sha256": record["source_sha256"],
+            "size_bytes": record["size_bytes"],
+            "local_effects": sorted(record["local_effects"]),
+            "ok": record["ok"] is True,
+            "entrypoint": module_path in entrypoint_names,
+        })
+
     return {
         "schema": REPORT_SCHEMA,
         "project": document["_resolved_name"],
@@ -359,6 +384,7 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         "effect_closure": effect_closure,
         "denied_effects": sorted(denied_effects),
         "graph_sha256": graph_sha256,
+        "modules": module_inventory,
         "errors": errors,
     }
 
@@ -366,7 +392,7 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="reaper project",
-        description="Inspect and validate a Reaper multi-file project without executing it.",
+        description="Inspect, validate and visualize a Reaper multi-file project without executing it.",
     )
     commands = parser.add_subparsers(dest="command", required=True)
     check = commands.add_parser(
@@ -374,6 +400,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     check.add_argument("manifest", type=Path, help="path to reaper.project.json")
     check.add_argument("--json", action="store_true", help="emit a machine-readable report")
+
+    atlas = commands.add_parser(
+        "atlas", help="generate an offline visual atlas from the static project-check report"
+    )
+    atlas.add_argument("manifest", type=Path, help="path to reaper.project.json")
+    atlas.add_argument(
+        "--output", type=Path,
+        help="output directory (default: .reaper/atlas next to the manifest)",
+    )
+    atlas.add_argument("--json", action="store_true", help="emit artifact paths and state as JSON")
     args = parser.parse_args(argv)
 
     try:
@@ -383,6 +419,10 @@ def main(argv: list[str] | None = None) -> int:
             "schema": REPORT_SCHEMA,
             "project": args.manifest.parent.name,
             "ok": False,
+            "entrypoints": [],
+            "modules": [],
+            "effect_closure": [],
+            "denied_effects": [],
             "errors": [str(error)],
         }
     except (OSError, UnicodeError, ValueError) as error:
@@ -390,8 +430,39 @@ def main(argv: list[str] | None = None) -> int:
             "schema": REPORT_SCHEMA,
             "project": args.manifest.parent.name,
             "ok": False,
+            "entrypoints": [],
+            "modules": [],
+            "effect_closure": [],
+            "denied_effects": [],
             "errors": [f"{type(error).__name__}: {error}"],
         }
+
+    if args.command == "atlas":
+        from .project_atlas import write_project_atlas
+
+        destination = args.output or (args.manifest.parent / ".reaper" / "atlas")
+        try:
+            outputs = write_project_atlas(report, destination)
+        except (OSError, UnicodeError, ValueError) as error:
+            print(f"reaper project atlas: {type(error).__name__}: {error}", file=sys.stderr)
+            return 2
+        state = "READY" if report.get("ok") else "ATTENTION"
+        result = {
+            "schema": "reaper.project-atlas-result.v1",
+            "state": state,
+            "project": report.get("project", args.manifest.parent.name),
+            "outputs": outputs,
+            "errors": report.get("errors", []),
+        }
+        if args.json:
+            print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+        else:
+            print(f"{result['project']}: Atlas {state}")
+            print(f"HTML: {outputs['html']}")
+            print(f"JSON: {outputs['json']}")
+            for error in result["errors"]:
+                print("ERROR: " + error)
+        return 0 if report.get("ok") else 1
 
     if args.json:
         print(json.dumps(report, ensure_ascii=False, sort_keys=True))
