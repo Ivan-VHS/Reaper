@@ -145,8 +145,8 @@ class ReaperProjectAtlasTests(unittest.TestCase):
             self.assertFalse(result["report"]["ok"])
             self.assertNotIn(str(root), document)
             self.assertNotIn(str(root), machine_report)
-            self.assertIn("main.rpr", document)
-            self.assertIn("main.rpr", machine_report)
+            self.assertIn("./main.rpr", document)
+            self.assertIn("./main.rpr", machine_report)
 
     def test_atlas_refuses_to_overwrite_manifest(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
