@@ -530,7 +530,8 @@ export craft occult_resolve(term) {
     }
     make needle := term :: trim() :: lower()
     each symbol in OCCULT_SYMBOLS {
-        when symbol[1] :: lower() == needle {
+        make normalized_term := symbol[1] :: lower()
+        when normalized_term == needle {
             yield [true, symbol]
         }
     }
