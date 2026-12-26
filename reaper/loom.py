@@ -28,7 +28,7 @@ def inspect_project(path: str | Path) -> tuple[dict[str, Any], Path]:
         raise ProjectCheckError(f"project input is not a file: {candidate}")
 
     if candidate.suffix.casefold() not in supported_source_extensions():
-        return check_project(candidate), candidate.parent
+        return check_project(candidate, include_modules=True), candidate.parent
 
     manifest = {
         "schema": "reaper.project/v1",
@@ -49,7 +49,7 @@ def inspect_project(path: str | Path) -> tuple[dict[str, Any], Path]:
             json.dump(manifest, temporary, ensure_ascii=False, sort_keys=True)
             temporary.write("\n")
             temporary_path = Path(temporary.name)
-        return check_project(temporary_path), candidate.parent
+        return check_project(temporary_path, include_modules=True), candidate.parent
     finally:
         if temporary_path is not None:
             try:
