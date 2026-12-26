@@ -290,6 +290,7 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
                 "size_bytes": size_bytes,
                 "local_effects": module["local_effects"],
                 "imports": module["imports"],
+                "exports": module["exports"],
                 "ok": module["ok"],
             }
             for diagnostic in module["diagnostics"]:
@@ -348,6 +349,32 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         ).encode("utf-8")
     ).hexdigest()
 
+    def display_module_path(filename: str) -> str:
+        candidate = Path(filename).resolve()
+        if _inside(candidate, root):
+            return candidate.relative_to(root).as_posix()
+        if _inside(candidate, package_stdlib):
+            return "reaper-stdlib/" + candidate.relative_to(package_stdlib).as_posix()
+        return "external/" + candidate.name
+
+    public_modules: dict[str, dict[str, Any]] = {}
+    for filename, record in sorted(all_modules.items()):
+        logical_name = display_module_path(filename)
+        public_modules[logical_name] = {
+            "path": logical_name,
+            "source_sha256": record["source_sha256"],
+            "size_bytes": record["size_bytes"],
+            "local_effects": sorted(record["local_effects"]),
+            "imports": sorted(display_module_path(item) for item in record["imports"]),
+            "exports": record["exports"],
+            "ok": bool(record["ok"]),
+        }
+    public_edges = [
+        {"from": source, "to": target}
+        for source, record in sorted(public_modules.items())
+        for target in record["imports"]
+    ]
+
     return {
         "schema": REPORT_SCHEMA,
         "project": document["_resolved_name"],
@@ -359,6 +386,8 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         "effect_closure": effect_closure,
         "denied_effects": sorted(denied_effects),
         "graph_sha256": graph_sha256,
+        "modules": public_modules,
+        "edges": public_edges,
         "errors": errors,
     }
 
