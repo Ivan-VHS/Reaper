@@ -1,8 +1,0 @@
-{
-  "schema": "reaper.project/v1",
-  "name": "Studio Shell",
-  "entrypoints": ["src/studio.rpr"],
-  "policy": {
-    "deny_effects": ["network", "process", "device", "native", "unsafe"]
-  }
-}
