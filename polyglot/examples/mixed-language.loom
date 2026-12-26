@@ -1,0 +1,21 @@
+#!vhs-loom/1
+# One container, independently compiled source units, explicit output paths.
+%%vhs:unit {"id":"native-math","language":"c11","path":"native/math.c"}
+#include <stdint.h>
+
+int64_t loom_add(int64_t left, int64_t right)
+{
+    return left + right;
+}
+%%vhs:end
+%%vhs:unit {"id":"host-tool","language":"python","path":"tools/smoke.py"}
+from pathlib import Path
+
+print("This source unit is routed to Python's native host runtime.")
+print(Path(__file__).name)
+%%vhs:end
+%%vhs:unit {"id":"policy","language":"reaper","path":"policy/main.rpr"}
+export craft polyglot_bundle_version() {
+    yield "vhs.loom.v1"
+}
+%%vhs:end
