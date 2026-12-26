@@ -1,0 +1,81 @@
+# Reaper-owned loader and dispatcher for the canonical JSON Schema tool catalog.
+export make OPENAI_MCP_CATALOG_PATH := "integrations/openai-tools/src/catalog.v1.json"
+export make OPENAI_MCP_CATALOG_SCHEMA := "reaper.openai-mcp-tool-catalog.v1"
+export make OPENAI_MCP_TOOL_COUNT := 50
+
+export craft tool_catalog() {
+    make document := read_json(OPENAI_MCP_CATALOG_PATH)
+    yield document["tools"]
+}
+
+export craft mcp_tools() {
+    vary result := []
+    each item in tool_catalog() {
+        change result := push(result, {
+            "name": item["name"],
+            "description": item["description"],
+            "inputSchema": item["inputSchema"],
+            "annotations": item["annotations"]
+        })
+    }
+    yield result
+}
+
+export craft tool_find(name) {
+    when kind(name) != "text" { yield nothing }
+    each item in tool_catalog() {
+        when item["name"] == name { yield item }
+    }
+    yield nothing
+}
+
+export craft tool_catalog_valid() {
+    make tools := tool_catalog()
+    when size(tools) != OPENAI_MCP_TOOL_COUNT { yield false }
+    vary names := []
+    each item in tools {
+        when kind(item) != "map" { yield false }
+        when kind(item["name"]) != "text" or size(item["name"]) == 0 { yield false }
+        when kind(item["inputSchema"]) != "map" or item["inputSchema"]["type"] != "object" { yield false }
+        when item["execution_status"] != "adapter_required" { yield false }
+        change names := push(names, item["name"])
+    }
+    when size(unique(names)) != OPENAI_MCP_TOOL_COUNT { yield false }
+    each category in ["search_web", "documents_files", "code_devops", "productivity_comms", "media_automation"] {
+        vary count := 0
+        each item in tools {
+            when item["category"] == category { change count := count + 1 }
+        }
+        when count != 10 { yield false }
+    }
+    yield true
+}
+
+export craft dispatch_tool(name, arguments) {
+    make spec := tool_find(name)
+    when spec == nothing {
+        yield {"ok": false, "code": "UNKNOWN_TOOL", "tool": name, "message": "The requested tool is not registered."}
+    }
+    when kind(arguments) != "map" {
+        yield {"ok": false, "code": "INVALID_ARGUMENTS", "tool": name, "message": "Tool arguments must be a JSON object."}
+    }
+    each field in spec["inputSchema"]["required"] {
+        when not (field in arguments) {
+            yield {"ok": false, "code": "MISSING_ARGUMENT", "tool": name, "field": field, "message": "A required argument is missing."}
+        }
+    }
+    yield {
+        "ok": false,
+        "code": "ADAPTER_NOT_CONFIGURED",
+        "tool": name,
+        "category": spec["category"],
+        "adapter": spec["adapter"],
+        "execution_status": spec["execution_status"],
+        "required_effect": spec["effect"],
+        "approval": spec["approval"],
+        "message": "This tool is registered, but its provider adapter is not installed and configured. No external operation was attempted."
+    }
+}
+export craft catalog_readiness() {
+    yield {"schema": OPENAI_MCP_CATALOG_SCHEMA, "tool_count": OPENAI_MCP_TOOL_COUNT, "registered": tool_catalog_valid(), "executable_adapters": 0, "provider_adapters_required": OPENAI_MCP_TOOL_COUNT, "status": "contract_preview"}
+}
