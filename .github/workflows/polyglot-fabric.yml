@@ -90,6 +90,6 @@ jobs:
           assert report["execution_order"] == "source_stable_parallel"
           assert report["block_count"] == 3
           assert [block["syntax"] for block in report["blocks"]] == ["python", "forth", "brainfuck"]
-          assert report["output"] == ["python-worker\\n", "5 ", "A"]
+          assert report["output"] == ["python-worker\n", "5 ", "A"]
           print("Polyglot Fabric: three isolated frontends passed in parallel.")
           PY
