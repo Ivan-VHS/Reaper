@@ -29,7 +29,6 @@ def _pipeline(check: dict[str, Any], modules: list[dict[str, Any]]) -> list[dict
     types_ok = bool(modules) and all(item.get("ok", False) for item in modules)
     denied = set(check.get("denied_effects", []))
     used = set(check.get("effect_closure", []))
-    effects_ok = not bool(denied & used)
     effects_status = (
         "blocked" if denied & used
         else "passed" if graph_ok and types_ok
