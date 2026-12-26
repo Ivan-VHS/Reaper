@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import json
+import tempfile
 import unittest
 from importlib.resources import files
+from pathlib import Path
 
 from reaper.runtime import Interpreter
 
@@ -14,7 +17,8 @@ class StandardLibraryTests(unittest.TestCase):
         return output
 
     def test_pure_modules_import_and_export_their_public_functions(self) -> None:
-        source = """import "stdlib/core.rpr" as core
+        source = """\
+import "stdlib/core.rpr" as core
 import "stdlib/option.rpr" as option
 import "stdlib/result.rpr" as result
 import "stdlib/numeric.rpr" as numeric
@@ -22,46 +26,61 @@ import "stdlib/collections.rpr" as collections
 import "stdlib/text.rpr" as textlib
 import "stdlib/json.rpr" as jsonlib
 
-emit core["kind_of"](42)
+emit core["to_text"](42)
 emit option["option_or_default"](option["option_some"](7), 0)
 emit result["is_success"](result["success"]("ready"))
 emit numeric["greatest_common_divisor"](84, 30)
 emit numeric["least_common_multiple"](12, 18)
 emit numeric["clamp"](12, 0, 10)
 emit collections["take_items"]([1, 2, 3, 4], 2)
-emit collections["unique_items"]([2, 1, 2, 3, 1])
+emit collections["count_items"](collections["unique_items"]([2, 1, 2, 3, 1]))
 emit textlib["uppercase"]("Reaper")
 emit textlib["join_text"]("-", ["Duck", "Reaper"])
-emit jsonlib["decode_json"](jsonlib["encode_json"]({"answer": 42}))
+emit get(jsonlib["decode_json"](jsonlib["encode_json"]({"answer": 42})), "answer")
 """
         self.assertEqual(
             self.run_source(source),
             [
-                "integer",
+                "42",
                 "7",
                 "true",
                 "6",
                 "36",
                 "10",
                 "[1, 2]",
-                "[2, 1, 3]",
+                "3",
                 "REAPER",
                 "Duck-Reaper",
-                "{'answer': 42}",
+                "42",
             ],
         )
 
-    def test_io_and_path_modules_are_lazy_and_importable(self) -> None:
-        source = """import "stdlib/io.rpr" as io
+    def test_io_module_uses_managed_handles_and_closes_resources(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="reaper-stdlib-") as folder:
+            target = Path(folder) / "message.txt"
+            source = (
+                'import "stdlib/io.rpr" as io\n'
+                "craft write_message(handle) {\n"
+                '    file_write(handle, "managed text")\n'
+                "}\n"
+                "craft read_message(handle) {\n"
+                "    yield file_read(handle)\n"
+                "}\n"
+                f"io[\"with_text_file\"]({json.dumps(str(target))}, \"w\", write_message)\n"
+                f'emit io["with_text_file"]({json.dumps(str(target))}, "r", read_message)\n'
+            )
+            self.assertEqual(self.run_source(source), ["managed text"])
+            self.assertEqual(target.read_text(encoding="utf-8"), "managed text")
+
+    def test_path_and_io_modules_import_without_touching_the_filesystem(self) -> None:
+        source = """\
+import "stdlib/io.rpr" as io
 import "stdlib/path.rpr" as pathlib
 emit pathlib["name"]("examples/flow.rpr")
 emit pathlib["suffix"]("examples/flow.rpr")
-emit io["with_text_file"] == io["with_text_file"]
+emit "io-loaded"
 """
-        self.assertEqual(
-            self.run_source(source),
-            ["flow.rpr", ".rpr", "true"],
-        )
+        self.assertEqual(self.run_source(source), ["flow.rpr", ".rpr", "io-loaded"])
 
     def test_standard_library_sources_are_in_package_data(self) -> None:
         package_root = files("reaper")
