@@ -9,10 +9,5 @@
     "c",
     "reaper"
   ],
-  "rationale": "Reaper owns canonical domain models and orchestration; C17 supplies bounded deterministic primitives behind a versioned native API. Existing Compass and game subsystems remain authoritative owners for their current contracts.",
-  "safety_boundary": "Fictional metadata and abstract simulation only; no real-world weapon operation, explosives, coercion, crime, lock bypass, surveillance or evasion procedures.",
-  "verification": [
-    "native-frontier-runtime-v1",
-    "frontier-systems-conformance.rpr"
-  ]
+  "rationale": "Reaper owns canonical domain models and orchestration; C17 supplies bounded deterministic primitives behind a versioned native API. Existing Compass and game subsystems remain authoritative owners for their current contracts."
 }
