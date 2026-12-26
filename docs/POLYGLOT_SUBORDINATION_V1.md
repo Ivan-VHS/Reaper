@@ -1,6 +1,6 @@
 # Reaper Polyglot Subordination Integration v1
 
-**Status:** L0-L3 admission routing is implemented as an additive C17 API. Only synchronous C ABI dispatch is executable in this release.
+**Status:** L0-L3 admission routing is implemented as an additive C17 API. The Pytyliki host now also exposes a bounded finite-job parallel batch; streaming IPC and persistent service supervision remain separate work.
 
 ## Purpose and workbook interpretation
 
@@ -26,11 +26,12 @@ The verification value is an admission decision supplied by a trusted host. The 
 | Mode | v1 status | Contract |
 |---|---|---|
 | `sync-c-abi` | Implemented | Existing bounded C17 callback ABI, exact language/runtime pair, sealed registry |
+| `parallel-batch` | Host slice implemented | Pytyliki runs up to 64 preflighted sandboxed requests, with at most 16 concurrent invocations and stable result order |
 | `async-ipc` | Planned | External-process supervisor, bounded framing, cancellation and enforced resource limits |
 | `zero-copy-shm` | Planned | Host-owned shared-region lifecycle, bounds, ownership and synchronization |
 | `parallel-stream` | Planned | Host scheduler, explicit ordering, thread-safety and cancellation semantics |
 
-The modes are not interchangeable. A C ABI callback is not IPC, shared memory, a scheduler or a sandbox. Unsupported transports return `REAPER_POLYGLOT_UNSUPPORTED`; untrusted in-process dispatch returns `REAPER_POLYGLOT_ACCESS_DENIED`.
+The modes are not interchangeable. A C ABI callback is not IPC, shared memory, a scheduler or a sandbox. `parallel-batch` is finite job dispatch through the existing Pytyliki process sandbox; it is not a persistent worker daemon, streaming transport, hot-restart service manager or claim that all catalogued languages are installed. Unsupported transports return `REAPER_POLYGLOT_UNSUPPORTED`; untrusted in-process dispatch returns `REAPER_POLYGLOT_ACCESS_DENIED`.
 
 ## ABI and runtime integration
 
@@ -74,4 +75,4 @@ ctest --test-dir build -R native-polyglot-runtime-bridge-v1 --output-on-failure
 
 The native tests cover the route ABI, invalid tiers and transports, L0/L3 denial, L1 verification, L2 inspect-only behavior, unsupported transports and a successful host-authorized routed call.
 
-Passing these tests proves the C17 routing/dispatch contract only. It does not prove that a third-party compiler/runtime is installed, that a language frontend exists, or that a foreign program is semantically equivalent to Reaper code.
+Passing these tests proves the C17 routing/dispatch contract only. The bounded batch implementation and its CTest target live in [Pytyliki VHS Runtime Mesh v1](https://github.com/Ivan-VHS/Pytyliki/blob/main/docs/VHS_RUNTIME_MESH_V1.md). It does not prove that a third-party compiler/runtime is installed, that a language frontend exists, or that a foreign program is semantically equivalent to Reaper code.
