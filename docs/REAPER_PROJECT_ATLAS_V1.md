@@ -12,14 +12,14 @@ The HTML artifact is self-contained: no server, CDN, external font, telemetry or
 
 ## Generate
 
-From the project directory:
+Run the checked-in starter project from the repository root:
 
 ~~~sh
-python -m reaper project check reaper.project.json
-python -m reaper project atlas reaper.project.json
+python -m reaper project check examples/project-atlas/reaper.project.json
+python -m reaper project atlas examples/project-atlas/reaper.project.json
 ~~~
 
-The second command writes reaper-atlas.html beside the manifest. It does not overwrite an existing file unless --force is supplied.
+The second command writes reaper-atlas.html beside the manifest. Open that file in a browser to inspect the starter project's two-module dependency graph. It does not overwrite an existing file unless --force is supplied.
 
 Choose an explicit output path:
 
