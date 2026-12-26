@@ -1,0 +1,4 @@
+import "session.rpr" as session
+
+make session_ready := session["session_ready"]()
+say(session_ready)
