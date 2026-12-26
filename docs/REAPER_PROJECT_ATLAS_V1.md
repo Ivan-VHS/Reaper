@@ -39,7 +39,7 @@ The inventory supports path filtering and status filtering. Selecting a node sho
 
 Project Atlas is read-only. Opening or generating an atlas does not execute Reaper source, invoke a native compiler, grant runtime capabilities, install packages, access devices, or change project files. It does not infer control-flow edges from arbitrary source text; the graph is strictly the import graph returned by the canonical loader.
 
-The HTML escapes the project title and embeds report data with script-safe JSON encoding. Output files are written through a temporary file followed by an atomic replace. The manifest itself cannot be selected as an output target, and symlinked output targets are rejected.
+The HTML escapes the project title and embeds report data with script-safe JSON encoding. Output files are written through a temporary file followed by an atomic replace. The manifest and every project source module are protected from both HTML and JSON output paths; output suffixes are checked, and symlinked output targets are rejected.
 
 No grammar, Semantic Core, Typed AST, FlowIR, runtime, or `.rpr` syntax changes are introduced by this feature.
 
