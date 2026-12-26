@@ -241,7 +241,6 @@ def build_workspace(workspace_manifest: str | os.PathLike[str]) -> dict[str, Any
                 errors.extend(f"{project_id}: {item}" for item in project_errors)
 
             module_records = checked.get("modules", {})
-            module_ids: dict[str, str] = {}
             entrypoints = {
                 item.get("entrypoint")
                 for item in project_report["entrypoints"]
@@ -251,7 +250,6 @@ def build_workspace(workspace_manifest: str | os.PathLike[str]) -> dict[str, Any
                 if not isinstance(relative_path, str) or not isinstance(record, dict):
                     continue
                 node_id = _module_node_id(project_id, relative_path)
-                module_ids[relative_path] = node_id
                 is_stdlib = relative_path.startswith("reaper-stdlib/")
                 node = {
                     "id": node_id,
