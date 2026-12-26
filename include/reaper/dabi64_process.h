@@ -14,8 +14,9 @@ extern "C" {
 #define REAPER_DABI64_USER_DATA_SELECTOR UINT16_C(0x1b)
 
 /*
- * Kernel-owned snapshot of the DABI64 x86-64 SYSCALL register state.
- * It is not a user-provided pointer-bearing request structure.
+ * Canonical kernel-owned snapshot of DABI64 x86-64 user process state.
+ * Architecture entry code converts INT/IRETQ or SYSCALL/SYSRET state into
+ * this layout; this structure is not a user-provided request or authority token.
  */
 typedef struct ReaperDabi64ProcessFrameV1 {
     uint64_t r15;
