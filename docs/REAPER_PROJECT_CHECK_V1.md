@@ -52,7 +52,7 @@ Local save files and replay files may legitimately use a host-owned filesystem a
 
 ## Report and verification
 
-The JSON report includes the project name, each entrypoint, its transitive module count, effect closure, module source hashes, total source bytes, and a deterministic graph digest. Human-readable output ends with:
+The JSON report includes the project name, each entrypoint, its transitive module count, effect closure, module source hashes, total source bytes, and a deterministic graph digest. It also exposes a `modules` object keyed by project-relative source path (or `reaper-stdlib/...` for packaged standard-library modules); each record contains its SHA-256, size, imports, exports, local effects, diagnostics and static-check result. This structured projection is consumed by Reaper Loom and does not replace the canonical source or checker. Human-readable output ends with:
 
 - `REAPER_PROJECT_CHECK_V1:PASS`
 - `REAPER_PROJECT_CHECK_V1:FAIL`
