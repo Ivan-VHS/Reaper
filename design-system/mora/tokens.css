@@ -3,16 +3,16 @@
   :root, [data-mora-theme="dark"] {
     color-scheme: dark;
     --mora-canvas:#0A1017; --mora-surface:#111B25; --mora-raised:#192633; --mora-overlay:#202F3C;
-    --mora-text:#fff; --mora-text-secondary:#C6D1D9; --mora-muted:#9BAAB5; --mora-disabled:#71808B;
-    --mora-border:#344652; --mora-border-strong:#506674; --mora-border-subtle:#252525;
+    --mora-text:#EDF2F6; --mora-text-secondary:#C6D1D9; --mora-muted:#9BAAB5; --mora-disabled:#71808B;
+    --mora-border:#344652; --mora-border-strong:#506674; --mora-border-subtle:#263641;
     --mora-action:#66B9EC; --mora-action-hover:#91D0F3; --mora-on-action:#071725; --mora-action-subtle:#17374C;
     --mora-product-accent:#66B9EC; --mora-product-secondary:#E4AF65;
-    --mora-focus:#66B9EC; --mora-selection:#17374C; --mora-selection-text:#fff;
-    --mora-success:#6EDAA3; --mora-success-surface:#102D20;
-    --mora-warning:#66B9EC; --mora-warning-surface:#332900;
+    --mora-focus:#A5D9F1; --mora-selection:#244B65; --mora-selection-text:#fff;
+    --mora-success:#79C59B; --mora-success-surface:#102D20;
+    --mora-warning:#F0C16D; --mora-warning-surface:#332900;
     --mora-error:#F08A83; --mora-error-surface:#351414;
     --mora-info:#8FCBF0; --mora-info-surface:#112A42;
-    --mora-editor:#111B25; --mora-gutter:#192633; --mora-line:#1A1A1A;
+    --mora-editor:#111B25; --mora-gutter:#192633; --mora-line:#263641;
     --mora-syntax-declaration:#8FCBF0; --mora-syntax-control:#FF8A80; --mora-syntax-import:#E8C477;
     --mora-syntax-reserved:#B88B78; --mora-syntax-type:#8ED7E8; --mora-syntax-function:#E6AE78;
     --mora-syntax-builtin:#FFD36E; --mora-syntax-string:#A9C981; --mora-syntax-escape:#D9A5ED;
@@ -33,16 +33,16 @@
   [data-mora-theme="light"] {
     color-scheme:light;
     --mora-canvas:#F2F5F7; --mora-surface:#fff; --mora-raised:#E9EEF2; --mora-overlay:#fff;
-    --mora-text:#17212B; --mora-text-secondary:#35434F; --mora-muted:#5D6B76; --mora-disabled:#687680;
-    --mora-border:#C6D0D7; --mora-border-strong:#8999A5; --mora-border-subtle:#DFE5E9;
-    --mora-action:#795B00; --mora-action-hover:#614800; --mora-on-action:#fff; --mora-action-subtle:#F4E8B9;
-    --mora-product-accent:#5746A8; --mora-product-secondary:#176E65;
-    --mora-focus:#155D9B; --mora-selection:#D8E9F7; --mora-selection-text:#17212B;
-    --mora-success:#17643E; --mora-success-surface:#E1F2E8;
-    --mora-warning:#795B00; --mora-warning-surface:#F8F0D8;
-    --mora-error:#A52632; --mora-error-surface:#F9E4E5;
-    --mora-info:#155D9B; --mora-info-surface:#E2EFF8;
-    --mora-editor:#fff; --mora-gutter:#F1F4F6; --mora-line:#F4F7F9;
+    --mora-text:#172630; --mora-text-secondary:#344B59; --mora-muted:#506673; --mora-disabled:#687680;
+    --mora-border:#BAC8D0; --mora-border-strong:#8FA4B1; --mora-border-subtle:#DFE5E9;
+    --mora-action:#175D86; --mora-action-hover:#0E4C71; --mora-on-action:#FFFFFF; --mora-action-subtle:#D9EAF4;
+    --mora-product-accent:#175D86; --mora-product-secondary:#86551C;
+    --mora-focus:#165E89; --mora-selection:#C7DFED; --mora-selection-text:#142C3A;
+    --mora-success:#236A45; --mora-success-surface:#E1F2E8;
+    --mora-warning:#79500B; --mora-warning-surface:#F8F0D8;
+    --mora-error:#9A3034; --mora-error-surface:#F9E4E5;
+    --mora-info:#175D86; --mora-info-surface:#E2EFF8;
+    --mora-editor:#fff; --mora-gutter:#F8FAFB; --mora-line:#E9EEF1;
     --mora-syntax-declaration:#155D9B; --mora-syntax-control:#9A3449; --mora-syntax-import:#795A17;
     --mora-syntax-reserved:#76564B; --mora-syntax-type:#126477; --mora-syntax-function:#894A1B;
     --mora-syntax-builtin:#75520C; --mora-syntax-string:#496C2B; --mora-syntax-escape:#744F8C;
@@ -84,35 +84,4 @@
   [data-mora-theme="light"][data-mora-accent="shanks"]{--mora-persona-accent:#94343D;--mora-persona-deep:#4C202B}
   [data-mora-theme="light"][data-mora-accent="mora"]{--mora-persona-accent:#5842A1;--mora-persona-deep:#FFFFFF}
   @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
-}
-
-
-/* UTKA UI 2027 — semantic tokens, replacing the legacy blue chrome. */
-@layer mora.tokens {
- :root,[data-mora-theme="dark"] {
-  color-scheme:dark;
-  --mora-canvas:#0A1017;--mora-surface:#141414;--mora-raised:#1f1f1f;--mora-overlay:#191919;
-  --mora-text:#fff;--mora-text-secondary:#e4e4e4;--mora-muted:#b8b8b8;--mora-disabled:#8d8d8d;
-  --mora-border:#3a3a3a;--mora-border-strong:#666;--mora-border-subtle:#282828;
-  --mora-action:#ffd600;--mora-action-hover:#ffe66e;--mora-on-action:#080808;--mora-action-subtle:#332b00;
-  --mora-product-accent:#ffd600;--mora-product-secondary:#e4e4e4;--mora-focus:#ffd600;--mora-selection:#514400;--mora-selection-text:#fff;
-  --mora-success:#c1d0a7;--mora-success-surface:#20291b;--mora-warning:#f0d27a;--mora-warning-surface:#30280f;
-  --mora-error:#e2a09b;--mora-error-surface:#321a19;--mora-info:#b6c9d8;--mora-info-surface:#1d2932;
-  --mora-font-ui:"Segoe UI Variable","Segoe UI",Inter,system-ui,sans-serif;
-  --mora-font-display:"Segoe UI Variable Display","Segoe UI",Inter,system-ui,sans-serif;
-  --mora-font-code:"Cascadia Code","JetBrains Mono","IBM Plex Mono",Consolas,monospace;
-  --mora-radius-control:6px;--mora-radius-card:10px;--mora-radius-panel:12px;--mora-radius-window:18px;
-  --mora-shadow-1:0 1px 2px rgba(0,0,0,.22);--mora-shadow-2:0 6px 18px rgba(0,0,0,.24);
-  --mora-xp-bevel:none;--mora-control-height:44px;--mora-touch-target:44px;--mora-motion:140ms;
- }
- [data-mora-theme="light"] {
-  color-scheme:light;--mora-canvas:#f6f5f2;--mora-surface:#fff;--mora-raised:#eeede9;--mora-overlay:#fff;
-  --mora-text:#080808;--mora-text-secondary:#303030;--mora-muted:#506674;--mora-disabled:#686868;
-  --mora-border:#d0cfca;--mora-border-strong:#8b8982;--mora-border-subtle:#dedcd5;
-  --mora-action:#d6a900;--mora-action-hover:#f0c900;--mora-on-action:#080808;--mora-action-subtle:#fff4b8;
-  --mora-product-accent:#d6a900;--mora-product-secondary:#303030;--mora-focus:#080808;--mora-selection:#f4e28a;--mora-selection-text:#080808;
-  --mora-success:#344a2a;--mora-success-surface:#e9eee3;--mora-warning:#5d4a13;--mora-warning-surface:#f5efd9;
-  --mora-error:#7b302b;--mora-error-surface:#f5e7e5;--mora-info:#304b60;--mora-info-surface:#e7edf1;
-  --mora-shadow-1:0 1px 2px rgba(0,0,0,.08);--mora-shadow-2:0 6px 18px rgba(0,0,0,.08);
- }
 }
