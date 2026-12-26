@@ -66,6 +66,7 @@ from .source import SourceMap
 from .token_catalog import token_catalog, token_info, token_is_reserved
 from .streaming import ResultValue, StreamValue
 from .system_functions import OverrideAuthority, ReaperSystemFunctions, WorkerBudgetExceeded
+from .file_formats import file_format_registry as list_file_formats
 
 
 def _is_register_number(value: Any) -> bool:
