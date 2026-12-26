@@ -154,6 +154,13 @@ jobs:
           cmake -S . -B build/repo-rule-host -DREAPER_BUILD_TESTS=ON
           cmake --build build/repo-rule-host --target reaper-repo-rule-host-contract-tests
           ctest --test-dir build/repo-rule-host --output-on-failure -R native-repo-rule-host-contract
+      - name: Smoke-test function, loop, list, import and output
+        run: |
+          python -m reaper tests/bootstrap_smoke.rpr | tee bootstrap-smoke-treewalk.txt
+          grep -qx "12" bootstrap-smoke-treewalk.txt
+          python -m reaper --engine vm tests/bootstrap_smoke.rpr | tee bootstrap-smoke-vm.txt
+          grep -qx "12" bootstrap-smoke-vm.txt
+
       - name: Validate example
         run: python -m reaper --check examples/flow.rpr
       - name: Validate Semantic Vocabulary Engine v1 example

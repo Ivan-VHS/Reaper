@@ -686,6 +686,18 @@ class Parser:
             children=children,
         )
 
+    def _block(self) -> Node:
+        """Parse a block while enforcing the configured nesting limit."""
+        if self._block_depth >= MAX_BLOCK_DEPTH:
+            raise self._error(
+                self._peek(), f"block nesting limit ({MAX_BLOCK_DEPTH}) exceeded"
+            )
+        self._block_depth += 1
+        try:
+            return self._block_inner()
+        finally:
+            self._block_depth -= 1
+
     def _block_inner(self) -> Node:
         opening = self._consume("{", "expected '{' to start a block")
         statements = self._parse_statements("}")
