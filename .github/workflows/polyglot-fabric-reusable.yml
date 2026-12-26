@@ -25,6 +25,9 @@ on:
 permissions:
   contents: read
 
+env:
+  PYTHONUNBUFFERED: "1"
+
 jobs:
   execute:
     name: Parallel language fabric
