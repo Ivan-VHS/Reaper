@@ -170,10 +170,10 @@ class ReaperProjectCheckTests(unittest.TestCase):
             )
             source = manifest.parent / "policy.rpr"
             source.write_text(
-                "export craft policy_ready() {\\n"
-                "    say(\\"blocked\\")\\n"
-                "    yield true\\n"
-                "}\\n",
+                "export craft policy_ready() {\n"
+                "    say(\"blocked\")\n"
+                "    yield true\n"
+                "}\n",
                 encoding="utf-8",
             )
             report = check_project(manifest)
