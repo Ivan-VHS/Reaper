@@ -919,7 +919,7 @@ class Parser:
             suffix = f"(found {found})"
         return ParseError(
             f"{self.filename}:{token.line}:{token.column}: {detail} {suffix}",
-            _span_override=span_for_token(token, self.filename),
+            span=span_for_token(token, self.filename),
             syntax_mode=token.syntax_mode,
             locale=token.locale,
         )
