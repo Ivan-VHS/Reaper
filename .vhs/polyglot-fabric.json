@@ -1,0 +1,132 @@
+{
+  "schema": "vhs.polyglot-fabric.v1",
+  "id": "Reaper",
+  "name": "Reaper · Language and Native Compiler Fabric",
+  "lanes": [
+    {
+      "id": "reaper-source-check",
+      "language": "Reaper",
+      "argv": [
+        "{python}",
+        "-m",
+        "reaper",
+        "--check",
+        "examples/flow.rpr"
+      ],
+      "optional": false,
+      "timeout_seconds": 300
+    },
+    {
+      "id": "python-tests",
+      "language": "Python",
+      "argv": [
+        "{python}",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-v"
+      ],
+      "optional": false,
+      "timeout_seconds": 2400
+    },
+    {
+      "id": "c17-native-configure",
+      "language": "C/C++",
+      "argv": [
+        "cmake",
+        "-S",
+        ".",
+        "-B",
+        "{build_dir}",
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DBUILD_TESTING=ON",
+        "-DFETCHCONTENT_FULLY_DISCONNECTED=ON"
+      ],
+      "build_key": "c17-native",
+      "requires": [
+        "cmake"
+      ],
+      "optional": true,
+      "timeout_seconds": 900
+    },
+    {
+      "id": "c17-native-build",
+      "language": "C/C++",
+      "argv": [
+        "cmake",
+        "--build",
+        "{build_dir}",
+        "--config",
+        "Release",
+        "--parallel",
+        "2"
+      ],
+      "build_key": "c17-native",
+      "depends_on": [
+        "c17-native-configure"
+      ],
+      "requires": [
+        "cmake"
+      ],
+      "optional": true,
+      "timeout_seconds": 1800
+    },
+    {
+      "id": "c17-native-tests",
+      "language": "C/C++",
+      "argv": [
+        "ctest",
+        "--test-dir",
+        "{build_dir}",
+        "-C",
+        "Release",
+        "--output-on-failure"
+      ],
+      "build_key": "c17-native",
+      "depends_on": [
+        "c17-native-build"
+      ],
+      "requires": [
+        "ctest"
+      ],
+      "optional": true,
+      "timeout_seconds": 1200
+    },
+    {
+      "id": "swift-embedded-tests",
+      "language": "Swift",
+      "argv": [
+        "swift",
+        "test",
+        "--package-path",
+        "native/embedded",
+        "--skip-update"
+      ],
+      "requires": [
+        "swift"
+      ],
+      "optional": true,
+      "timeout_seconds": 1200
+    },
+    {
+      "id": "csharp-native-interop",
+      "language": "C#",
+      "argv": [
+        "dotnet",
+        "build",
+        "examples/native-languages/csharp/NativeInterop.csproj",
+        "--configuration",
+        "Release",
+        "--no-restore"
+      ],
+      "requires": [
+        "dotnet",
+        "examples/native-languages/csharp/obj/project.assets.json"
+      ],
+      "optional": true,
+      "timeout_seconds": 900
+    }
+  ]
+}
