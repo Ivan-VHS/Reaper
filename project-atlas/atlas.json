@@ -76,6 +76,13 @@
       "layer": "Developer surfaces",
       "description": "Frontends over shared compiler services, not parallel compilers.",
       "path": "README.md"
+    },
+    {
+      "id": "project-atlas",
+      "title": "Reaper Project Atlas",
+      "layer": "Workspace intelligence",
+      "description": "A read-only graph of .rpr entrypoints, imports, effects, diagnostics and source hashes for each managed Reaper project.",
+      "path": "reaper/project_atlas.py"
     }
   ],
   "sources": [
@@ -102,6 +109,12 @@
       "path": "GETTING_STARTED.md",
       "kind": "guide",
       "note": "Installation and first project workflow."
+    },
+    {
+      "label": "Per-project dependency explorer",
+      "path": "docs/REAPER_PROJECT_ATLAS_V1.md",
+      "kind": "tool",
+      "note": "Offline module graph, diagnostics and deterministic JSON report for reaper.project.json workspaces."
     }
   ],
   "verification": [
@@ -114,6 +127,11 @@
       "label": "Check an .rpr program",
       "command": "python -m reaper --check examples/flow.rpr",
       "scope": "Runs the documented command-line validation path."
+    },
+    {
+      "label": "Build a project dependency atlas",
+      "command": "reaper-atlas ./path/to/reaper.project.json --output build/project-atlas.html",
+      "scope": "Generate an offline .rpr module graph and JSON sidecar without executing source files."
     }
   ],
   "boundaries": [
