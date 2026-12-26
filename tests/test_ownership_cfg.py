@@ -12,6 +12,10 @@ from reaper.semantic_obligations import (
     OwnershipEvent,
     Resource,
     SemanticObligationError,
+    SemanticObligationContract,
+    ResourceBudget,
+    TargetABI,
+    analyze_semantic_obligations,
 )
 
 
@@ -136,6 +140,41 @@ class ControlFlowOwnershipTests(unittest.TestCase):
         ))
         with self.assertRaisesRegex(SemanticObligationError, "unreachable basic block"):
             verify_ownership_cfg(self.regions, self.linear, graph)
+
+
+    def test_semantic_admission_can_use_cfg_ownership(self):
+        contract = SemanticObligationContract(
+            target=TargetABI("x86_64-unknown-linux-gnu", 8, 8, "dabi64"),
+            granted_effects=(),
+            functions=(),
+            regions=self.regions,
+            resources=self.linear,
+            ownership_events=(),
+            budget=ResourceBudget(10, 1024, 100, 0),
+        )
+        graph = self.cfg((
+            OwnershipBlock("entry", (self.drop(),), ("exit",)),
+            OwnershipBlock("exit"),
+        ))
+        result = analyze_semantic_obligations(contract, ownership_cfg=graph)
+        self.assertEqual(result.required_effects, ())
+
+    def test_semantic_admission_rejects_mixed_ownership_representations(self):
+        contract = SemanticObligationContract(
+            target=TargetABI("x86_64-unknown-linux-gnu", 8, 8, "dabi64"),
+            granted_effects=(),
+            functions=(),
+            regions=self.regions,
+            resources=self.linear,
+            ownership_events=(self.drop(),),
+            budget=ResourceBudget(10, 1024, 100, 0),
+        )
+        graph = self.cfg((
+            OwnershipBlock("entry", (self.drop(),), ("exit",)),
+            OwnershipBlock("exit"),
+        ))
+        with self.assertRaisesRegex(SemanticObligationError, "use either the linear ownership trace"):
+            analyze_semantic_obligations(contract, ownership_cfg=graph)
 
     def test_duplicate_static_borrow_ids_are_rejected(self):
         graph = self.cfg((
