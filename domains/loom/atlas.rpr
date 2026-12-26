@@ -34,20 +34,6 @@ craft _loom_relative_path_valid(value, suffix) {
     yield ends_with(value, suffix)
 }
 
-craft _loom_module_exists(modules, wanted_id) {
-    each module in modules {
-        when module["id"] == wanted_id { yield true }
-    }
-    yield false
-}
-
-craft _loom_project_exists(projects, wanted_id) {
-    each project in projects {
-        when project["id"] == wanted_id { yield true }
-    }
-    yield false
-}
-
 craft _loom_limits_valid(limits) {
     when kind(limits) != "map" or size(limits) > 3 { yield false }
     each key in ["max_projects", "max_modules", "max_edges"] {
@@ -212,7 +198,10 @@ export craft loom_workspace_report(workspace) {
             "kind": "project",
             "project_id": project_id,
             "label": project["name"],
-            "module_count": size(project["modules"])
+            "module_count": size(project["modules"]),
+            "entrypoint_count": size(project["entrypoints"]),
+            "entrypoints": project["entrypoints"],
+            "depends_on": project["depends_on"]
         })
         change project_records := push(project_records, {
             "id": project_id,
@@ -318,7 +307,8 @@ export craft loom_report_valid(report) {
     when not ("projects" in report) or kind(report["projects"]) != "list" { yield false }
     when not ("dependency_order" in report) or kind(report["dependency_order"]) != "list" { yield false }
     when not ("summary" in report) or kind(report["summary"]) != "map" { yield false }
-    when report["graph_validation"] != "passed" { yield false }
+    when not ("graph_validation" in report) or report["graph_validation"] != "passed" { yield false }
+    when not ("workspace" in report) or not _loom_text_valid(report["workspace"], 128) { yield false }
     when size(report["nodes"]) != size(report["dependency_order"]) { yield false }
     when size(report["modules"]) != report["summary"]["module_count"] { yield false }
 
