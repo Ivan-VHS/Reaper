@@ -34,9 +34,20 @@ EXT = {
     ".cs":"csharp", ".fs":"fsharp", ".fsx":"fsharp", ".vb":"visualbasic", ".rb":"ruby", ".php":"php", ".pl":"perl", ".lua":"lua",
     ".sh":"bash", ".bash":"bash", ".ps1":"powershell", ".rpr":"reaper", ".opl":"opl", ".oplag":"oplag", ".asm":"assembly", ".s":"assembly",
     ".swift":"swift", ".kt":"kotlin", ".kts":"kotlin", ".dart":"dart", ".ex":"elixir", ".exs":"elixir", ".erl":"erlang",
-    ".hs":"haskell", ".ml":"ocaml", ".scala":"scala", ".clj":"clojure", ".jl":"julia", ".r":"r", ".zig":"zig", ".nim":"nim", ".sql":"sql"
+    ".hs":"haskell", ".ml":"ocaml", ".scala":"scala", ".clj":"clojure", ".jl":"julia", ".r":"r", ".zig":"zig", ".nim":"nim", ".sql":"sql",
+    ".ptl":"pytyliki", ".vnt":"ventusample", ".vas":"ventusample", ".yni":"ynifed",
+    ".ka":"reaper", ".most":"reaper", ".most-uk":"reaper", ".rclass":"reaper", ".rflow":"reaper"
 }
-POLY_EXT = {"python":".py", "javascript":".js", "typescript":".ts", "bash":".sh", "powershell":".ps1", "ruby":".rb", "php":".php", "perl":".pl", "lua":".lua", "c":".c", "cpp":".cpp", "rust":".rs", "go":".go", "reaper":".rpr", "opl":".opl", "oplag":".oplag"}
+POLY_EXT = {
+    "python":".py", "javascript":".js", "typescript":".ts", "bash":".sh",
+    "powershell":".ps1", "ruby":".rb", "php":".php", "perl":".pl",
+    "lua":".lua", "c":".c", "cpp":".cpp", "rust":".rs", "go":".go",
+    "reaper":".rpr", "opl":".opl", "oplag":".oplag", "swift":".swift",
+    "java":".java", "kotlin":".kts", "haskell":".hs", "erlang":".erl",
+    "elixir":".ex", "fsharp":".fsx", "ocaml":".ml", "scala":".scala",
+    "clojure":".clj", "julia":".jl", "r":".r", "nim":".nim",
+    "dart":".dart", "zig":".zig"
+}
 RUNTIMES = {
     "python":{"command":["python","{file}"]},
     "javascript":{"command":["node","{file}"]},
