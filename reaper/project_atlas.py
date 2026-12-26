@@ -379,7 +379,7 @@ def _relative_report_paths(
     """Remove host-specific absolute roots from every nested report string."""
     replacements = (
         (str(standard_library_root.resolve()), "reaper-stdlib"),
-        (str(project_root.resolve()), ""),
+        (str(project_root.resolve()), "."),
     )
     patterns = [
         (
