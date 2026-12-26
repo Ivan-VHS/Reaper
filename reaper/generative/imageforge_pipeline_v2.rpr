@@ -1,0 +1,283 @@
+# Reaper ImageForge Visual Pipeline v2.
+# Reaper owns model execution contracts; DIND supplies creative context.
+# This module compiles a capability-declared plan. It does not fabricate model weights,
+# run a GPU kernel, or claim a rendered image without a qualified host adapter.
+
+export craft imageforge_visual_pipeline_contract() {
+    yield {
+        "schema": "reaper.imageforge.visual_pipeline.v2",
+        "catalog": "reaper.visual_catalog.v2",
+        "runtime_provider": "reaper.imageforge.local.v1",
+        "legacy_request_schema": "reaper.imageforge.request.v1",
+        "pipeline_schema": "reaper.imageforge.pipeline.v2",
+        "execution_boundary": "qualified_local_host_adapter_required",
+        "weights_policy": "operator_installed_local_assets_only",
+        "remote_code_execution": false,
+        "remote_model_downloads": false,
+        "stages": [
+            "preflight",
+            "text_embedding",
+            "visual_tokenization",
+            "multimodal_conditioning",
+            "diffusion_sampling",
+            "latent_decoding",
+            "neural_render",
+            "restoration_and_upscale",
+            "pbr_and_color_finish",
+            "quality_control",
+            "provenance_commit"
+        ]
+    }
+}
+
+export craft visual_catalog_category_ids() {
+    yield [
+        "diffusion_models",
+        "samplers_and_guidance",
+        "conditioning_and_geometry",
+        "restoration_and_quality",
+        "pbr_render_and_color",
+        "camera_and_composition",
+        "visual_styles",
+        "traditional_art_and_craft",
+        "materials_and_surfaces",
+        "vfx_and_science_fiction",
+        "environment_and_weather",
+        "architecture_and_locations",
+        "design_and_deliverables",
+        "motion_and_content",
+        "data_trust_and_provenance",
+        "technical_optics_and_graphics"
+    ]
+}
+
+export craft visual_catalog_v2() {
+    yield {
+        "schema": "reaper.visual_catalog.v2",
+        "language": "ru",
+        "category_count": 16,
+        "categories": [
+            {"id": "diffusion_models", "label": "Модели и диффузионная архитектура", "tags": ["диффузионный сэмплер","латентный декодер","текстовый эмбеддинг","мультимодальный трансформер","визуальный токенизатор","генеративный конвейер","нейросетевой рендер","адаптивный чекпоинт","квантованная модель","дистиллированный движок","каскадная генерация","пошаговый денойзинг","шумовой график","косинусное расписание","CFG-шкала","гид классификации","сэмплирование без классификатора","инверсия шума","DDIM-шаг","DPM-солвер","эйлеров шаг","ансамбль весов","слияние моделей","лора-адаптер","гиперсеть","текстовая инверсия","персональный токен","локальный инференс","квантизация INT8","FP16","BF16","тензорные ядра","CUDA-ускорение","Vulkan-рендер","DirectML","ONNX-модель","SafeTensors","ComfyUI-граф","нодовый пайплайн","кастомный узел","автоматизация сцен","сид-фиксация","воспроизводимость","детерминизм","вариативный сид","бленд-сид","интерполяция сидов","мета-промпт","промпт-расширитель","авто-описание","обратный промпт","captioning","VLM-описание","визуальный агент","генеративный редактор"]},
+            {"id": "samplers_and_guidance", "label": "Сэмплирование и управление генерацией", "tags": ["DPM++ 2M","DPM++ SDE","Euler","Euler Ancestral","DDIM","UniPC","Karras schedule","cosine schedule","linear schedule","custom sigma schedule","CFG rescale","dynamic thresholding","ансамбль чекпоинтов","каскадный апскейл","latent consistency","noise offset","разделение positive/negative conditioning","strength img2img","denoise start/end","шаги сэмплера","solver order","adaptive steps","refiner pass","high-resolution fix","seed locking","latent noise injection"]},
+            {"id": "conditioning_and_geometry", "label": "Контроль, геометрия и идентичность", "tags": ["контроль позы","скелетный каркас","карта нормалей","карта глубины","карта краёв","кани-детектор","сегментационная маска","выравнивание лица","сохранение идентичности","лицо-свап","перенос мимики","локальная маска","умная кисть","восстановительная заливка","перо-выделение","магнитное лассо","трекинг контуров","детекция объектов","карта смещения","карта шероховатости","альбедо","эмиссия","карта движения","оптический поток","контроль силуэта","IP-Adapter","reference conditioning","pose conditioning","depth conditioning","edge conditioning","normal conditioning","tile conditioning","face landmark map","identity embedding","expression control","UV-развёртка","нормаль-бэйкинг","лайтмапа","текстурный атлас","спрайт-лист","тайлсет"]},
+            {"id": "restoration_and_quality", "label": "Реставрация, апскейл и визуальный QC", "tags": ["реставрация фото","апскейлинг нейросетью","суперразрешение","тайловый рендер","бесшовная текстура","тайлинг","коррекция анатомии","исправление кистей","выравнивание глаз","симметрия кадра","рекомпозиция","кадрирование","панорамная склейка","деартифактинг","устранение артефактов","антиалиасинг","сглаживание контуров","резкость краёв","микроконтраст","локальный контраст","оценка сходства","метрика CLIP","эстетический фильтр","проверка идентичности","проверка дрожания","контроль детализации","контроль шума","контроль целостности","контроль резкости","контроль цветового сдвига","проверка метаданных"]},
+            {"id": "pbr_render_and_color", "label": "PBR, освещение и цветоуправление", "tags": ["металличность","PBR-текстуры","альбедо","эмиссия","подповерхностное рассеяние","каустика","волюметрика","глобальное освещение","затенённый угол","фотометрия","колориметрический баланс","гамма-коррекция","цветовое пространство","sRGB","AdobeRGB","ACES","ACEScg","тональная компрессия","баланс белого","сплит-тонирование","кривые тонов","запекание света","отражающая сфера","HDR","экспозиция","микроконтраст","локальный контраст","тени","света","цветовой охват","display transform","look development","ACES/OCIO"]},
+            {"id": "camera_and_composition", "label": "Оптика, камера и композиция", "tags": ["экспозамер","выдержка","диафрагма","светосила","боке-кружки","контрастный кадр","теневой рисунок","ключёвой свет","заполняющий свет","контровик","рим-лайт","рембрандтовский свет","бабочка","портретный объектив","широкоугольник","телеобъектив","фишай","анаморфот","блик объектива","виньетирование","хроматический ореол","дифракция","преломление света","оптическая призма","панорамная склейка","сферическая проекция","кубмапа","кубическая карта","параллакс","стереоглубина","анаглиф","3D-экструзия","изометрическая сцена","диорамный вид","миниатюра","тилт-шифт","макродеталь","оптический шум","зерно эмульсии","гало-эффект","цветовой сдвиг","нижний ракурс","верхний ракурс","птичий полёт","голландский угол","крупный план","средний план","общий план","сверхкрупный план","силуэтный кадр","теневая драма","динамичный ракурс"]},
+            {"id": "visual_styles", "label": "Художественные направления и стили", "tags": ["кибер-неон","биопанк","дизельпанк","атомпанк","соларпанк","теслапанк","дарк-фэнтези","высокий фэнтези","урбан-фэнтези","космоопера","ретрофутуризм","брутализм","конструктивизм","супрематизм","дадаизм","фовизм","кубизм","экспрессионизм","романтизм","классицизм","рококо","ампир","викторианство","сканди-стиль","японизм","укиё-э","суми-э","ар-нуво","баухаус","мемфис","китч","тр assembledэш-полька","глитч-арт","датамошинг","VHS-фактура","CRT-развёртка","киноплёнка","Kodak-эстетика","Fuji-тональность","Ilford-контраст","Polaroid-рамка","8-бит","16-бит","воксельный стиль","ретро-анимация","нео-нуар","кинематографический реализм","аниме-эстетика","манга","графический роман"]},
+            {"id": "traditional_art_and_craft", "label": "Традиционные техники и ремёсла", "tags": ["тушь","пастель","уголь","сангина","сепия-рисунок","меловой скетч","штриховка","гравировка по меди","литография","шелкография","трафарет","витраж","мозаика","фреска","гобелен","вышивка","оригами","папье-маше","глина","керамическая глазурь","стеклодувное искусство","эмаль","чеканка","филигрань","хромировка","матовый металл","патина","коллаж из вырезок","бумажная аппликация","кукольный театр","стоп-моушн","пластилиновая анимация","войлочная текстура","вязаный узор","каллиграфия","акварель","масляная живопись","темпера","линогравюра","сухая игла","резьба по дереву"]},
+            {"id": "materials_and_surfaces", "label": "Материалы и поверхности", "tags": ["ржавчина","окисление","выветривание","мох","лишайник","иней","кристаллы","лёдник","лава","магма","пепел","карбон","кевлар","титан","бронза","медь","латунь","золото","серебро","платина","обсидиан","мрамор","гранит","бетон","кирпич","штукатурка","дерево-браш","фанера","бамбук","ротанг","пробка","глина-терракота","фарфор","хрусталь","витражное стекло","неоновая трубка","бархат","шёлк","атлас","замша","джинсовая фактура","шерсть","кожа","бумага","матовый металл","полированный металл","сатинированная сталь"]},
+            {"id": "vfx_and_science_fiction", "label": "VFX, фантастика и энергия", "tags": ["дымовая завеса","голографический экран","кибер-имплант","экзоскелет","мех","дрон","космический корабль","орбитальная станция","портал","аномалия","разлом","энергия плазмы","молния","дуговая вспышка","искровой поток","частицный вихрь","пылевой столб","звёздная пыль","туманность","сверхновая","чёрная дыра","горизонт событий","экзопланета","плазменный шар","лазерный луч","голограмма-проекция","проекционный маппинг","световое шоу","фейерверк","дымовая шашка","пепельный вихрь","калейдоскопный узор","фрактальная геометрия","мандельброт","вороной","шум Перлина","симплекс-шум","генеративный орнамент","арабеска","кельтский узор","славянский орнамент"]},
+            {"id": "environment_and_weather", "label": "Природа, биомы и погода", "tags": ["туманный лес","ночной город","дождевой асфальт","мокрые отражения","неоновые вывески","звёздное небо","Млечный путь","туманность Ориона","комета","метеоритный дождь","полярный день","тропический ливень","песчаная буря","пылевой вихрь","осенний листопад","весеннее цветение","летний зной","зимний мороз","утренняя роса","иней на стекле","пар над чашкой","тени жалюзи","оконный свет","айсберг","каньон","дюны","вулканический кратер","степь","тайга","саванна","тропики","оазис","водопад","гейзер","облачный океан","грозовой фронт","закатное небо","рассветная дымка","лунный свет","северное сияние","затмение","белые ночи","полнолуние","ливневый поток","водяная рябь","пенный прибой","подводный луч","солнечный столб","сумерки","снежная буря"]},
+            {"id": "architecture_and_locations", "label": "Архитектура и пространства", "tags": ["древний храм","руины цивилизации","монолит","катакомбы","подводный город","коралловый риф","бездна","мансарда","чердак","лофт-студия","галерея","музей","мастерская","сцена","подиум","павильон","бункер","станция метро","вокзал","аэропорт","маяк","пристань","палуба","каюта","библиотека","архив","лаборатория","серверная","реактор","цех","завод","ангар","теплица","оранжерея","сад","парк","аллея","площадь","проспект","набережная","мост-арка","виадук","туннель","крепость","цитадель","собор","мечеть","пагода","ступа","тории","сфинкс","обелиск","пирамида","курган","менгир","дольмен","лабиринт","портал-врата","тронный зал","кузница","таверна","рынок","базар","кофейня","бар","клуб","кинотеатр","обсерватория","планетарий"]},
+            {"id": "design_and_deliverables", "label": "Дизайн, графика и визуальные продукты", "tags": ["портрет персонажа","концепт-лист","turnaround","лист эмоций","костюмный дизайн","реквизит героя","оружие будущего","артефакт эпохи","талисман","амулет","герб","эмблема","лого-концепт","айдентика","бренд-визуал","упаковочный дизайн","этикетка продукта","мокап коробки","мокап стакана","мокап футболки","постер фильма","афиша концерта","обложка альбома","виниловый конверт","книжная обложка","артбук","комикс-панель","раскадровка сцены","сториборд-кадр","аниматик","ключевой кадр"]},
+            {"id": "motion_and_content", "label": "Анимация и контент-производство", "tags": ["фазовка","интерполяция движения","плавный переход","морф-анимация","цикл ходьбы","эффект присутствия","иммерсивность","фотобанк ИИ","стоковый генератор","синтетический фотосток","генеративный каталог","контент-фабрика","автогенерация","пакетный рендеринг","конвейер промптов","мультипромпт","композитный промпт","весовой промпт","негативный фильтр","стоп-слова генерации","анти-спам теги","семантический поиск","векторный индекс","латентный кластер","тематическая выборка","аугментация данных","синтетический датасет","балансировка классов","разметка масок"]},
+            {"id": "data_trust_and_provenance", "label": "Данные, доверие и происхождение", "tags": ["модерация контента","водяной знак ИИ","криптографическая подпись","происхождение файла","C2PA","аудит модели","прозрачность генерации","лицензирование весов","открытые веса","закрытый API","локальный инференс","контроль лицензии","хеш модели","хеш исходника","журнал генерации","метаданные промпта","подпись результата","проверка целостности","проверка происхождения","политика хранения референсов"]},
+            {"id": "technical_optics_and_graphics", "label": "Графические и оптические эффекты", "tags": ["отражающая сфера","хроматический ореол","дифракция","преломление света","оптическая призма","воксельная сетка","изометрическая сетка","UV-развёртка","нормаль-бэйкинг","запекание света","лайтмапа","частотный спектр","резонанс","гармоника","импульс","сигнал","матрица данных","код образа","нейро-синтез","ИИ-визуализация","АИ-рендеринг","генеративный кадр","нейросетевой холст","умный генератор"]}
+        ],
+        "selection_policy": {
+            "max_categories": 16,
+            "max_tags": 64,
+            "unknown_tags": "preserve_as_freeform_metadata",
+            "deduplication": "casefold_and_trim",
+            "catalog_revision": "immutable_versioned"
+        }
+    }
+}
+
+export craft imageforge_pipeline_profile_defaults() {
+    yield {
+        "sampler": "dpmpp",
+        "noise_schedule": "karras",
+        "solver": "dpmpp_2m",
+        "cfg_mode": "classifier_free",
+        "cfg_rescale": 0.0,
+        "precision": "fp16",
+        "quantization": "none",
+        "distillation": "none",
+        "latent_decoder": "vae",
+        "tile_size": 512,
+        "tile_overlap": 64,
+        "noise_inversion": false,
+        "cascade_generation": false,
+        "attention_backend": "default"
+    }
+}
+
+export craft validate_imageforge_pipeline_profile(profile) {
+    when profile["sampler"] != "default" and profile["sampler"] != "dpmpp" and profile["sampler"] != "euler" and profile["sampler"] != "ddim" and profile["sampler"] != "unipc" {
+        yield ["ERR", "RIF-VIS-001: sampler is not supported by the current ImageForge contract"]
+    }
+    when profile["noise_schedule"] != "default" and profile["noise_schedule"] != "cosine" and profile["noise_schedule"] != "karras" {
+        yield ["ERR", "RIF-VIS-002: unsupported noise schedule"]
+    }
+    when profile["cfg_mode"] != "classifier_free" and profile["cfg_mode"] != "cfg_rescale" and profile["cfg_mode"] != "distilled" and profile["cfg_mode"] != "none" {
+        yield ["ERR", "RIF-VIS-003: unsupported guidance mode"]
+    }
+    when profile["precision"] != "fp32" and profile["precision"] != "fp16" and profile["precision"] != "bf16" {
+        yield ["ERR", "RIF-VIS-004: precision must be fp32, fp16 or bf16"]
+    }
+    when profile["quantization"] != "none" and profile["quantization"] != "int8" and profile["quantization"] != "int4" {
+        yield ["ERR", "RIF-VIS-005: quantization must be none, int8 or int4"]
+    }
+    when profile["distillation"] != "none" and profile["distillation"] != "latent_consistency" and profile["distillation"] != "turbo" {
+        yield ["ERR", "RIF-VIS-006: unsupported distillation profile"]
+    }
+    when profile["latent_decoder"] != "vae" and profile["latent_decoder"] != "tiled_vae" {
+        yield ["ERR", "RIF-VIS-007: unsupported latent decoder mode"]
+    }
+    when profile["tile_size"] < 128 or profile["tile_size"] > 2048 {
+        yield ["ERR", "RIF-VIS-008: tile size must be within 128..2048"]
+    }
+    when profile["tile_overlap"] < 0 or profile["tile_overlap"] > 256 or profile["tile_overlap"] >= profile["tile_size"] {
+        yield ["ERR", "RIF-VIS-009: tile overlap must be smaller than the tile size and at most 256"]
+    }
+    when profile["cfg_rescale"] < 0 or profile["cfg_rescale"] > 1 {
+        yield ["ERR", "RIF-VIS-010: CFG rescale must be within 0..1"]
+    }
+    yield ["OK", {
+        "profile": profile,
+        "advanced_backend_features": [
+            "scheduler_noise_schedule_override",
+            "solver_variant_selection",
+            "quantized_model_loading",
+            "distilled_model_routing",
+            "tiled_latent_decode",
+            "noise_inversion",
+            "cascade_generation",
+            "attention_backend_selection"
+        ],
+        "execution_status": "DECLARED_NOT_HOST_VERIFIED"
+    }]
+}
+
+export craft validate_visual_brief(brief) {
+    when len(brief["prompt"]) == 0 {
+        yield ["ERR", "RIF-VIS-011: visual brief needs a positive creative prompt"]
+    }
+    when len(brief["style_categories"]) > 16 or len(brief["visual_tags"]) > 64 {
+        yield ["ERR", "RIF-VIS-012: visual selection exceeds catalog limits"]
+    }
+    when len(brief["reference_ids"]) > 16 {
+        yield ["ERR", "RIF-VIS-013: at most 16 references may be attached"]
+    }
+    when brief["identity_mode"] == "face_swap" and len(brief["identity_permission_ref"]) == 0 {
+        yield ["ERR", "RIF-VIS-014: face replacement requires an explicit identity-permission reference"]
+    }
+    make known_categories := visual_catalog_category_ids()
+    each selected in brief["style_categories"] {
+        vary found := false
+        each known in known_categories {
+            when selected == known { change found := true }
+        }
+        when not found {
+            yield ["ERR", "RIF-VIS-015: unknown visual category " ++ selected]
+        }
+    }
+    yield ["OK", {
+        "schema": "reaper.visual_brief.v2",
+        "prompt_ready": true,
+        "style_category_count": len(brief["style_categories"]),
+        "visual_tag_count": len(brief["visual_tags"]),
+        "reference_count": len(brief["reference_ids"]),
+        "identity_mode": brief["identity_mode"]
+    }]
+}
+
+export craft compile_imageforge_visual_pipeline(request, profile, brief, conditioning, approval_ref) {
+    make visual_check := validate_visual_brief(brief)
+    when visual_check[0] != "OK" {
+        yield visual_check
+    }
+    make profile_check := validate_imageforge_pipeline_profile(profile)
+    when profile_check[0] != "OK" {
+        yield profile_check
+    }
+    when len(approval_ref) == 0 {
+        yield ["ERR", "RIF-VIS-016: generation requires a plan-bound approval reference"]
+    }
+    when len(request["model"]) == 0 or len(request["prompt"]) == 0 {
+        yield ["ERR", "RIF-VIS-017: local model id and runtime prompt are required"]
+    }
+    when request["width"] < 64 or request["width"] > 4096 or request["height"] < 64 or request["height"] > 4096 {
+        yield ["ERR", "RIF-VIS-018: runtime dimensions must be within 64..4096"]
+    }
+    when request["width"] % 8 != 0 or request["height"] % 8 != 0 or request["width"] * request["height"] > 16000000 {
+        yield ["ERR", "RIF-VIS-019: runtime dimensions must be divisible by 8 and stay within 16 megapixels"]
+    }
+    make style_prompt := request["prompt"] ++ "\nVisual direction: " ++ str(brief["visual_tags"]) ++ "\nStyle groups: " ++ str(brief["style_categories"])
+    make runtime_request := {
+        "model": request["model"],
+        "task": request["task"],
+        "prompt": style_prompt,
+        "negative_prompt": request["negative_prompt"],
+        "width": request["width"],
+        "height": request["height"],
+        "steps": request["steps"],
+        "guidance_scale": request["guidance_scale"],
+        "seed": request["seed"],
+        "image": request["image"],
+        "mask": request["mask"],
+        "control_image": request["control_image"],
+        "strength": request["strength"],
+        "scheduler": request["scheduler"],
+        "lora": request["lora"],
+        "controlnet_scale": request["controlnet_scale"],
+        "num_images": request["num_images"]
+    }
+    yield ["PLAN_READY", {
+        "schema": "reaper.imageforge.visual_generation_plan.v2",
+        "provider_id": "reaper.imageforge.local.v1",
+        "catalog_id": "reaper.visual_catalog.v2",
+        "runtime_request_schema": "reaper.imageforge.request.v1",
+        "runtime_request": runtime_request,
+        "pipeline_profile": profile,
+        "conditioning": conditioning,
+        "visual_brief": brief,
+        "stages": [
+            {"stage": "preflight", "component": "model_and_hardware_gate", "requires": "imageforge.preflight"},
+            {"stage": "text_embedding", "component": "text_encoder", "requires": "image.text_embedding"},
+            {"stage": "visual_tokenization", "component": "visual_tokenizer", "requires": "image.visual_tokenizer"},
+            {"stage": "multimodal_conditioning", "component": "multimodal_transformer", "requires": "image.multimodal_conditioning"},
+            {"stage": "diffusion_sampling", "component": "diffusion_sampler", "requires": "image.diffusion_sampler"},
+            {"stage": "latent_decoding", "component": "latent_decoder", "requires": "image.latent_decoder"},
+            {"stage": "neural_render", "component": "neural_renderer", "requires": "image.neural_render"},
+            {"stage": "restoration_and_upscale", "component": "restoration_super_resolution", "requires": "image.super_resolution"},
+            {"stage": "pbr_and_color_finish", "component": "pbr_color_management", "requires": "image.color_pipeline"},
+            {"stage": "quality_control", "component": "anatomy_identity_artifact_qc", "requires": "image.visual_qc"},
+            {"stage": "provenance_commit", "component": "hash_signature_c2pa_manifest", "requires": "image.provenance"}
+        ],
+        "required_host_capabilities": [
+            "imageforge.preflight",
+            "image.text_embedding",
+            "image.visual_tokenizer",
+            "image.multimodal_conditioning",
+            "image.diffusion_sampler",
+            "image.latent_decoder",
+            "image.neural_render",
+            "image.super_resolution",
+            "image.color_pipeline",
+            "image.visual_qc",
+            "image.provenance"
+        ],
+        "compatibility": {
+            "base_api": "v1",
+            "only_v1_fields_are_sent_to_the_current_service": true,
+            "advanced_controls_are_host_manifest_metadata_until_runtime_support_is_verified": true,
+            "unsupported_request_fields_are_never_forwarded": true
+        },
+        "approval": {
+            "required": true,
+            "approval_ref": approval_ref,
+            "identity_permission_ref": brief["identity_permission_ref"]
+        },
+        "reproducibility": {
+            "seed": request["seed"],
+            "deterministic_request": true,
+            "checkpoint_id": request["model"],
+            "catalog_id": "reaper.visual_catalog.v2"
+        },
+        "execution_status": "HOST_ADAPTER_REQUIRED",
+        "asset_status": "GENERATED_CANDIDATE_REVIEW_REQUIRED",
+        "automatic_publish": false
+    }]
+}
