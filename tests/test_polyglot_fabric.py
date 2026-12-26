@@ -1,91 +1,103 @@
 from __future__ import annotations
 
+import importlib.util
 import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from reaper import fabric
+ROOT = Path(__file__).resolve().parents[1]
+RUNNER_PATH = ROOT / ".polyglot-fabric" / "runner.py"
+SPEC = importlib.util.spec_from_file_location("polyglot_fabric_runner", RUNNER_PATH)
+fabric = importlib.util.module_from_spec(SPEC)
+assert SPEC is not None and SPEC.loader is not None
+SPEC.loader.exec_module(fabric)
 
 
 class PolyglotFabricTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
-        self.path = self.root / ".polyglot-fabric.json"
+        self.manifest = {
+            "schema_version": 1,
+            "project": {"name": "fabric-test"},
+            "discovery": {"extensions": {}},
+            "interoperability": {"contracts": ["versioned-json"]},
+            "runtimes": {},
+            "build": {"targets": {"default": {"steps": []}}},
+            "services": [],
+        }
 
     def tearDown(self):
         self.temp.cleanup()
 
-    def write(self, tasks, parallelism=None):
-        payload = {
-            "schema": fabric.SCHEMA,
-            "project": "example/project",
-            "parallelism": parallelism or {"max_local_workers": 2},
-            "tasks": tasks,
-        }
-        self.path.write_text(json.dumps(payload), encoding="utf-8")
+    def test_manifest_accepts_known_contract(self):
+        path = self.root / "polyglot.fabric.json"
+        path.write_text(json.dumps(self.manifest), encoding="utf-8")
+        loaded = fabric.load(path)
+        self.assertEqual(loaded["project"]["name"], "fabric-test")
 
-    @staticmethod
-    def task(task_id, code, **extra):
-        item = {
-            "id": task_id, "label": task_id, "language": "Python",
-            "runtime": "python", "commands": [[sys.executable, "-c", code]],
-        }
-        item.update(extra)
-        return item
+    def test_manifest_rejects_unknown_schema_version(self):
+        path = self.root / "polyglot.fabric.json"
+        self.manifest["schema_version"] = 99
+        path.write_text(json.dumps(self.manifest), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "schema_version"):
+            fabric.load(path)
 
-    def test_valid_manifest_and_repo_root(self):
-        self.write([self.task("smoke", "print('ok')")])
-        data, root = fabric.load_manifest(str(self.path))
-        self.assertEqual(data["project"], "example/project")
-        self.assertEqual(root, self.root)
+    def test_scan_counts_source_families_and_skips_build_folders(self):
+        (self.root / "src").mkdir()
+        (self.root / "build").mkdir()
+        (self.root / "src" / "main.py").write_text("print('ok')", encoding="utf-8")
+        (self.root / "src" / "engine.rs").write_text("fn main() {}", encoding="utf-8")
+        (self.root / "build" / "generated.js").write_text("ignored()", encoding="utf-8")
+        result = fabric.scan(self.root, self.manifest)
+        counts = {item["name"]: item["files"] for item in result["languages"]}
+        self.assertEqual(counts, {"python": 1, "rust": 1})
+        self.assertEqual(result["files"], 2)
 
-    def test_duplicate_ids_are_rejected(self):
-        item = self.task("dup", "pass")
-        self.write([item, item])
-        with self.assertRaises(fabric.FabricError):
-            fabric.load_manifest(str(self.path))
+    def test_independent_steps_run_and_dependency_waits(self):
+        first = self.root / "first.txt"
+        second = self.root / "second.txt"
+        self.manifest["build"]["targets"]["default"]["steps"] = [
+            {"id": "first", "command": [sys.executable, "-c", f"open(r'{first}', 'w').write('1')"]},
+            {"id": "second", "command": [sys.executable, "-c", f"open(r'{second}', 'w').write('2')"]},
+            {"id": "join", "depends_on": ["first", "second"],
+             "command": [sys.executable, "-c", f"assert open(r'{first}').read() + open(r'{second}').read() == '12'"]},
+        ]
+        self.assertEqual(fabric.build(self.root, self.manifest, "default", 2), 0)
 
-    def test_shell_strings_are_rejected(self):
-        item = self.task("unsafe", "pass")
-        item["commands"] = ["python -c pass"]
-        self.write([item])
-        with self.assertRaisesRegex(fabric.FabricError, "argv arrays"):
-            fabric.load_manifest(str(self.path))
+    def test_build_graph_cycle_fails_closed(self):
+        self.manifest["build"]["targets"]["default"]["steps"] = [
+            {"id": "first", "depends_on": ["second"], "command": ["echo", "1"]},
+            {"id": "second", "depends_on": ["first"], "command": ["echo", "2"]},
+        ]
+        self.assertEqual(fabric.build(self.root, self.manifest, "default", 2), 2)
 
-    def test_path_escape_is_rejected(self):
-        self.write([self.task("escape", "pass", working_directory="../outside")])
-        with self.assertRaisesRegex(fabric.FabricError, "escapes"):
-            fabric.load_manifest(str(self.path))
+    def test_working_directory_cannot_escape_repository(self):
+        with self.assertRaisesRegex(ValueError, "escapes repository root"):
+            fabric.safe_cwd(self.root, "../outside")
 
-    def test_missing_required_tool_is_blocked(self):
-        self.write([self.task("blocked", "pass", requires=["tool-that-does-not-exist-xyz"])])
-        data, root = fabric.load_manifest(str(self.path))
-        result = fabric.run_task(data["tasks"][0], root, root / "results")
-        self.assertEqual(result["status"], "blocked")
+    def test_mixed_source_parser_keeps_language_blocks_separate(self):
+        path = self.root / "smoke.poly"
+        path.write_text(
+            "%% python name=python_worker\nprint('python')\n%% end\n"
+            "%% javascript name=javascript_worker\nconsole.log('javascript')\n%% end\n",
+            encoding="utf-8",
+        )
+        blocks = fabric.parse_poly(path)
+        self.assertEqual([item["language"] for item in blocks], ["python", "javascript"])
+        self.assertEqual(fabric.run_poly(path, self.root, self.manifest, 2), 0)
 
-    def test_nonzero_command_is_failed(self):
-        self.write([self.task("fail", "raise SystemExit(7)")])
-        data, root = fabric.load_manifest(str(self.path))
-        result = fabric.run_task(data["tasks"][0], root, root / "results")
-        self.assertEqual(result["exit_code"], 7)
-        self.assertEqual(result["status"], "failed")
-
-    def test_success_writes_json_and_log(self):
-        self.write([self.task("ok", "print('fabric-ok')")])
-        data, root = fabric.load_manifest(str(self.path))
-        report_dir = root / "results"
-        result = fabric.run_task(data["tasks"][0], root, report_dir)
-        self.assertEqual(result["status"], "passed")
-        self.assertTrue((report_dir / "ok.json").exists())
-        self.assertIn("fabric-ok", (report_dir / "ok.log").read_text())
-
-    def test_parallelism_is_validated(self):
-        self.write([self.task("one", "pass")], {"max_local_workers": -1})
-        with self.assertRaisesRegex(fabric.FabricError, "max_local_workers"):
-            fabric.load_manifest(str(self.path))
+    def test_duplicate_mixed_block_names_are_rejected(self):
+        path = self.root / "duplicate.poly"
+        path.write_text(
+            "%% python name=worker\nprint(1)\n%% end\n"
+            "%% javascript name=worker\nconsole.log(2)\n%% end\n",
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "duplicate block name"):
+            fabric.parse_poly(path)
 
 
 if __name__ == "__main__":
