@@ -102,5 +102,66 @@ class WebPackageTests(unittest.TestCase):
                 self.assertIn('integrity="' + sri + '"', index)
 
 
+    def test_reaper_studio_workbench_compiles_to_the_generated_package(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="reaper-studio-web-") as temporary:
+            output_dir = Path(temporary)
+            generate(output_dir)
+            plan_path = compile_plan(
+                ROOT / "studio" / "web" / "reaper_studio.rpr",
+                "compiled_plan",
+                output_dir,
+            )
+
+            plan_bytes = plan_path.read_bytes()
+            plan = json.loads(plan_bytes.decode("utf-8"))
+            self.assertEqual(plan[0], "reaper.web.render-plan.v1")
+            self.assertEqual(plan[1], "reaper.studio.workbench.2027")
+
+            instructions = plan[2]
+            node_ids = {
+                instruction[1]
+                for instruction in instructions
+                if instruction[0] == "create_node"
+            }
+            self.assertTrue({
+                "reaper-studio-root",
+                "project-explorer",
+                "source-editor",
+                "type-inspector",
+                "output-console",
+                "workspace-search",
+                "build-button",
+                "run-button",
+                "save-button",
+            }.issubset(node_ids))
+
+            handlers = [
+                instruction[3]
+                for instruction in instructions
+                if instruction[0] == "bind_event"
+            ]
+            self.assertEqual(
+                handlers,
+                [
+                    "studio_search_changed",
+                    "studio_build_requested",
+                    "studio_run_requested",
+                    "studio_save_requested",
+                ],
+            )
+            bindings = [instruction for instruction in instructions if instruction[0] == "bind_signal"]
+            self.assertEqual(bindings, [["bind_signal", "workspace_query", "workspace-search", "value"]])
+
+            manifest = json.loads(
+                (output_dir / "reaper_web_package.v1.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(manifest["render_plan"]["application_id"], plan[1])
+            self.assertEqual(
+                manifest["render_plan"]["sha256"],
+                hashlib.sha256(plan_bytes).hexdigest(),
+            )
+            self.assertFalse(manifest["render_plan"]["native_aot"])
+
+
 if __name__ == "__main__":
     unittest.main()

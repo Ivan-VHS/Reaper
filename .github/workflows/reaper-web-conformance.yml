@@ -6,6 +6,8 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "dom/web/**"
+      - "studio/web/**"
+      - "studio/web/**"
       - "include/reaper/web_*.h"
       - "src/web_*.c"
       - "runtime/web/**"
@@ -27,6 +29,7 @@ on:
       - "main"
     paths:
       - "dom/web/**"
+      - "studio/web/**"
       - "include/reaper/web_*.h"
       - "src/web_*.c"
       - "runtime/web/**"
@@ -87,7 +90,7 @@ jobs:
         run: cmake -S . -B build/cmake-web -DREAPER_BUILD_TESTS=ON -DREAPER_BUILD_WEB_PACKAGE=ON -DREAPER_BUILD_WEB_WASM=ON
 
       - name: Build the Reaper browser package and WebAssembly backend
-        run: cmake --build build/cmake-web --target reaper-web-frontend-tests reaper-web-render-plan-tests reaper-web-wasm
+        run: cmake --build build/cmake-web --target reaper-web-frontend-tests reaper-web-render-plan-tests reaper-web-wasm reaper-web-studio reaper-web-studio-wasm
 
       - name: Run registered CMake web tests
         run: ctest --test-dir build/cmake-web -R "native-web-frontend-event-queue|native-web-render-plan" --output-on-failure
@@ -104,6 +107,12 @@ jobs:
             -Iinclude src/web_render_plan.c tests/test_web_plan.c -lm \
             -o "${RUNNER_TEMP}/reaper-web-plan-tests"
           "${RUNNER_TEMP}/reaper-web-plan-tests"
+
+
+      - name: Run Reaper Studio workbench browser conformance
+        env:
+          REAPER_STUDIO_PACKAGE_DIR: ${{ github.workspace }}/build/cmake-web/web-studio
+        run: node tests/web/browser/studio.mjs
 
       - name: Run real Chromium, Firefox and WebKit conformance
         env:

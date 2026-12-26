@@ -1,0 +1,397 @@
+# Reaper Studio Workbench 2027
+# Canonical application UI source. Browser HTML/CSS/JS are generated artifacts.
+# Application behavior remains in Reaper; C17 owns bounded native host mechanisms.
+
+import "../../dom/web/frontend.rpr" as web
+
+make shell_style := web["style"]([
+    ["layout", "flex"],
+    ["direction", "column"],
+    ["surface", "canvas"],
+    ["ink", "text.primary"],
+    ["padding", 14],
+    ["gap", 12]
+])
+make topbar_style := web["style"]([
+    ["layout", "flex"],
+    ["direction", "row"],
+    ["align", "center"],
+    ["gap", 12],
+    ["surface", "panel"],
+    ["padding", 12],
+    ["corner", 10]
+])
+make row_style := web["style"]([
+    ["layout", "flex"],
+    ["direction", "row"],
+    ["align", "center"],
+    ["gap", 10]
+])
+make panel_style := web["style"]([
+    ["layout", "flex"],
+    ["direction", "column"],
+    ["surface", "panel"],
+    ["ink", "text.primary"],
+    ["padding", 14],
+    ["gap", 9],
+    ["corner", 10],
+    ["border", "subtle"]
+])
+make sidebar_style := web["style"]([
+    ["layout", "flex"],
+    ["direction", "column"],
+    ["surface", "panel"],
+    ["padding", 12],
+    ["gap", 8],
+    ["corner", 10],
+    ["width", 224],
+    ["border", "subtle"]
+])
+make inspector_style := web["style"]([
+    ["layout", "flex"],
+    ["direction", "column"],
+    ["surface", "panel"],
+    ["padding", 12],
+    ["gap", 9],
+    ["corner", 10],
+    ["width", 252],
+    ["border", "subtle"]
+])
+make editor_style := web["style"]([
+    ["layout", "flex"],
+    ["direction", "column"],
+    ["surface", "inset"],
+    ["ink", "text.primary"],
+    ["padding", 16],
+    ["gap", 8],
+    ["corner", 8],
+    ["overflow", "auto"]
+])
+make editor_column_style := web["style"]([
+    ["layout", "flex"],
+    ["direction", "column"],
+    ["surface", "panel"],
+    ["padding", 12],
+    ["gap", 10],
+    ["corner", 10],
+    ["border", "subtle"]
+])
+make accent_style := web["style"]([
+    ["surface", "action.primary"],
+    ["ink", "text.on_action"],
+    ["font_weight", 700],
+    ["font_scale", 1.05],
+    ["padding", 10],
+    ["corner", 8]
+])
+make action_style := web["style"]([
+    ["surface", "raised"],
+    ["ink", "text.primary"],
+    ["font_weight", 600],
+    ["padding", 10],
+    ["corner", 8],
+    ["border", "subtle"]
+])
+make title_style := web["style"]([
+    ["ink", "text.primary"],
+    ["font_scale", 1.35],
+    ["font_weight", 700]
+])
+make section_style := web["style"]([
+    ["ink", "text.secondary"],
+    ["font_scale", 0.82],
+    ["font_weight", 700]
+])
+make muted_style := web["style"]([
+    ["ink", "text.muted"],
+    ["font_scale", 0.88]
+])
+make code_style := web["style"]([
+    ["surface", "inset"],
+    ["ink", "text.primary"],
+    ["font_scale", 0.92],
+    ["padding", 14],
+    ["corner", 8],
+    ["border", "subtle"]
+])
+make status_style := web["style"]([
+    ["surface", "raised"],
+    ["ink", "text.secondary"],
+    ["font_scale", 0.82],
+    ["padding", 8],
+    ["corner", 7]
+])
+make console_style := web["style"]([
+    ["layout", "flex"],
+    ["direction", "column"],
+    ["surface", "panel"],
+    ["padding", 12],
+    ["gap", 8],
+    ["corner", 10],
+    ["border", "subtle"]
+])
+
+assert(shell_style[0] and topbar_style[0] and row_style[0], "shell styles validate")
+assert(panel_style[0] and sidebar_style[0] and inspector_style[0], "panel styles validate")
+assert(editor_style[0] and editor_column_style[0] and console_style[0], "workspace styles validate")
+assert(accent_style[0] and action_style[0] and title_style[0], "action and title styles validate")
+assert(section_style[0] and muted_style[0] and code_style[0] and status_style[0], "content styles validate")
+
+# Header and command deck.
+make brand_mark := web["node"](
+    "heading", "brand-mark",
+    [["text", "R"], ["accessible_name", "Reaper Studio"]],
+    accent_style[1], [], []
+)
+make brand_title := web["node"](
+    "heading", "brand-title",
+    [["text", "REAPER STUDIO"]],
+    title_style[1], [], []
+)
+make workspace_context := web["text_node"](
+    "workspace-context", "LANGUAGE CORE / WORKSPACE", muted_style[1]
+)
+make search_event := web["event"]("input", "studio_search_changed")
+make search_field := web["node"](
+    "input", "workspace-search",
+    [
+        ["input_type", "search"],
+        ["placeholder", "Search files, symbols and commands"],
+        ["accessible_name", "Search workspace"]
+    ],
+    action_style[1], [search_event[1]], []
+)
+make build_event := web["event"]("click", "studio_build_requested")
+make run_event := web["event"]("click", "studio_run_requested")
+make save_event := web["event"]("click", "studio_save_requested")
+make build_button := web["node"](
+    "button", "build-button",
+    [["label", "Build"], ["accessible_name", "Request workspace build"], ["disabled", false]],
+    accent_style[1], [build_event[1]], []
+)
+make run_button := web["node"](
+    "button", "run-button",
+    [["label", "Run"], ["accessible_name", "Request source run"], ["disabled", false]],
+    action_style[1], [run_event[1]], []
+)
+make save_button := web["node"](
+    "button", "save-button",
+    [["label", "Save"], ["accessible_name", "Request source save"], ["disabled", false]],
+    action_style[1], [save_event[1]], []
+)
+assert(brand_mark[0] and brand_title[0] and workspace_context[0], "brand nodes validate")
+assert(search_field[0] and build_button[0] and run_button[0] and save_button[0], "command controls validate")
+
+make brand_group := web["node"](
+    "row", "brand-group", [], row_style[1], [],
+    [brand_mark[1], brand_title[1], workspace_context[1]]
+)
+make command_group := web["node"](
+    "row", "command-group", [], row_style[1], [],
+    [search_field[1], build_button[1], run_button[1], save_button[1]]
+)
+make topbar := web["node"](
+    "row", "studio-topbar", [], topbar_style[1], [],
+    [brand_group[1], command_group[1]]
+)
+assert(brand_group[0] and command_group[0] and topbar[0], "topbar composition validates")
+
+# Explorer: all application languages are visible under their actual ownership.
+make explorer_title := web["node"](
+    "heading", "explorer-title", [["text", "EXPLORER"]],
+    title_style[1], [], []
+)
+make group_open := web["text_node"]("group-open", "OPEN EDITORS", section_style[1])
+make file_main := web["text_node"]("file-main", "▸  main.rpr", muted_style[1])
+make file_ui := web["text_node"]("file-ui", "▸  dom/web/frontend.rpr", muted_style[1])
+make group_native := web["text_node"]("group-native", "NATIVE HOST / C17", section_style[1])
+make file_frontend_c := web["text_node"]("file-frontend-c", "▸  src/web_frontend.c", muted_style[1])
+make file_render_c := web["text_node"]("file-render-c", "▸  src/web_render_plan.c", muted_style[1])
+make group_reference := web["text_node"]("group-reference", "REFERENCE / PYTHON", section_style[1])
+make file_parser_py := web["text_node"]("file-parser-py", "▸  reaper/parser.py", muted_style[1])
+make file_runtime_py := web["text_node"]("file-runtime-py", "▸  reaper/runtime.py", muted_style[1])
+make group_host := web["text_node"]("group-host", "GENERATED BROWSER HOST", section_style[1])
+make file_host_js := web["text_node"]("file-host-js", "▸  reaper_web_host.js", muted_style[1])
+make file_host_css := web["text_node"]("file-host-css", "▸  reaper_web_host.css", muted_style[1])
+make explorer_note := web["text_node"](
+    "explorer-note", "Reaper owns application logic. C17 owns bounded native mechanisms. Python remains the reference and test path.", muted_style[1]
+)
+assert(explorer_title[0] and group_open[0] and file_main[0] and file_ui[0], "Reaper source tree validates")
+assert(group_native[0] and file_frontend_c[0] and file_render_c[0], "C17 source tree validates")
+assert(group_reference[0] and file_parser_py[0] and file_runtime_py[0], "Python reference tree validates")
+assert(group_host[0] and file_host_js[0] and file_host_css[0] and explorer_note[0], "generated host tree validates")
+make explorer := web["node"](
+    "stack", "project-explorer", [],
+    sidebar_style[1], [],
+    [
+        explorer_title[1], group_open[1], file_main[1], file_ui[1],
+        group_native[1], file_frontend_c[1], file_render_c[1],
+        group_reference[1], file_parser_py[1], file_runtime_py[1],
+        group_host[1], file_host_js[1], file_host_css[1], explorer_note[1]
+    ]
+)
+assert(explorer[0], "explorer panel validates")
+
+# Source editor. Content is displayed as text, never interpreted as markup.
+make editor_heading := web["node"](
+    "heading", "editor-heading", [["text", "SOURCE EDITOR"]],
+    title_style[1], [], []
+)
+make editor_file_path := web["text_node"](
+    "editor-file-path", "src / main.rpr    ·    Reaper Core v1", muted_style[1]
+)
+make tab_main := web["text_node"]("tab-main", "●  main.rpr", title_style[1])
+make tab_ui := web["text_node"]("tab-ui", "frontend.rpr", muted_style[1])
+make tab_backend := web["text_node"]("tab-backend", "web_frontend.c", muted_style[1])
+make editor_tabs := web["node"](
+    "row", "editor-tabs", [], row_style[1], [],
+    [tab_main[1], tab_ui[1], tab_backend[1]]
+)
+make code_line_1 := web["text_node"]("code-line-1", "01  import std::io", code_style[1])
+make code_line_2 := web["text_node"]("code-line-2", "02  module::declare(\"workspace\")", code_style[1])
+make code_line_3 := web["text_node"]("code-line-3", "03", code_style[1])
+make code_line_4 := web["text_node"]("code-line-4", "04  craft main() {", code_style[1])
+make code_line_5 := web["text_node"]("code-line-5", "05      make project := \"Reaper Studio\"", code_style[1])
+make code_line_6 := web["text_node"]("code-line-6", "06      make source := \".rpr\"", code_style[1])
+make code_line_7 := web["text_node"]("code-line-7", "07      yield project", code_style[1])
+make code_line_8 := web["text_node"]("code-line-8", "08  }", code_style[1])
+make code_line_9 := web["text_node"]("code-line-9", "09", code_style[1])
+make code_line_10 := web["text_node"]("code-line-10", "10  # C17 and Python remain verified by shared fixtures", code_style[1])
+assert(editor_heading[0] and editor_file_path[0] and editor_tabs[0], "editor chrome validates")
+assert(code_line_1[0] and code_line_2[0] and code_line_3[0] and code_line_4[0] and code_line_5[0], "editor source lines 1-5 validate")
+assert(code_line_6[0] and code_line_7[0] and code_line_8[0] and code_line_9[0] and code_line_10[0], "editor source lines 6-10 validate")
+make code_surface := web["node"](
+    "stack", "code-surface", [],
+    editor_style[1], [],
+    [
+        code_line_1[1], code_line_2[1], code_line_3[1], code_line_4[1],
+        code_line_5[1], code_line_6[1], code_line_7[1], code_line_8[1],
+        code_line_9[1], code_line_10[1]
+    ]
+)
+make editor_panel := web["node"](
+    "stack", "source-editor", [],
+    editor_column_style[1], [],
+    [editor_heading[1], editor_file_path[1], editor_tabs[1], code_surface[1]]
+)
+assert(code_surface[0] and editor_panel[0], "editor composition validates")
+
+# Inspector: show only evidence-backed or explicitly unverified states.
+make inspector_title := web["node"](
+    "heading", "inspector-title", [["text", "INSPECTOR"]],
+    title_style[1], [], []
+)
+make inspector_symbol := web["text_node"]("inspector-symbol", "Selected symbol", section_style[1])
+make inspector_symbol_value := web["text_node"]("inspector-symbol-value", "main", muted_style[1])
+make inspector_kind := web["text_node"]("inspector-kind", "Kind  ·  Function", muted_style[1])
+make inspector_type := web["text_node"]("inspector-type", "Type  ·  inferred by active language service", muted_style[1])
+make pipeline_title := web["text_node"]("pipeline-title", "FRONTEND PIPELINE", section_style[1])
+make pipeline_source := web["text_node"]("pipeline-source", "01  .rpr source  ·  CANONICAL", muted_style[1])
+make pipeline_plan := web["text_node"]("pipeline-plan", "02  JSON render plan  ·  PARTIAL", muted_style[1])
+make pipeline_dom := web["text_node"]("pipeline-dom", "03  DOM host  ·  GENERATED", muted_style[1])
+make pipeline_native := web["text_node"]("pipeline-native", "04  Native AOT / WASM  ·  UNVERIFIED", muted_style[1])
+make languages_title := web["text_node"]("languages-title", "LANGUAGE FABRIC", section_style[1])
+make language_rpr := web["text_node"]("language-rpr", "Reaper .rpr  /  application source", muted_style[1])
+make language_c := web["text_node"]("language-c", "C17  /  bounded native contracts", muted_style[1])
+make language_py := web["text_node"]("language-py", "Python  /  reference interpreter", muted_style[1])
+make language_web := web["text_node"]("language-web", "JS + CSS  /  generated host only", muted_style[1])
+make inspector_note := web["text_node"](
+    "inspector-note", "A generated host is not a second application language. Runtime handlers and native AOT remain explicit integration gates.", muted_style[1]
+)
+assert(inspector_title[0] and inspector_symbol[0] and inspector_symbol_value[0], "inspector identity validates")
+assert(inspector_kind[0] and inspector_type[0] and pipeline_title[0], "inspector metadata validates")
+assert(pipeline_source[0] and pipeline_plan[0] and pipeline_dom[0] and pipeline_native[0], "pipeline stages validate")
+assert(languages_title[0] and language_rpr[0] and language_c[0] and language_py[0] and language_web[0], "language ownership labels validate")
+assert(inspector_note[0], "inspector note validates")
+make inspector := web["node"](
+    "stack", "type-inspector", [],
+    inspector_style[1], [],
+    [
+        inspector_title[1], inspector_symbol[1], inspector_symbol_value[1],
+        inspector_kind[1], inspector_type[1], pipeline_title[1],
+        pipeline_source[1], pipeline_plan[1], pipeline_dom[1], pipeline_native[1],
+        languages_title[1], language_rpr[1], language_c[1], language_py[1],
+        language_web[1], inspector_note[1]
+    ]
+)
+assert(inspector[0], "inspector panel validates")
+
+make workbench := web["node"](
+    "row", "workbench-layout", [], row_style[1], [],
+    [explorer[1], editor_panel[1], inspector[1]]
+)
+assert(workbench[0], "three-column workbench validates")
+
+# Output and diagnostics drawer. No synthetic pass counts or success states.
+make output_title := web["node"](
+    "heading", "output-title", [["text", "OUTPUT / DIAGNOSTICS"]],
+    title_style[1], [], []
+)
+make output_info := web["text_node"](
+    "output-info", "Workspace loaded from the Reaper source contract. No build has been run in this view.", muted_style[1]
+)
+make diagnostic_state := web["text_node"](
+    "diagnostic-state", "Diagnostics  ·  NOT EVALUATED", muted_style[1]
+)
+make test_state := web["text_node"](
+    "test-state", "Golden tests  ·  NOT RUN", muted_style[1]
+)
+make target_state := web["text_node"](
+    "target-state", "Target  ·  x86_64 / ELF  ·  UNVERIFIED", muted_style[1]
+)
+make console_panel := web["node"](
+    "stack", "output-console", [],
+    console_style[1], [],
+    [output_title[1], output_info[1], diagnostic_state[1], test_state[1], target_state[1]]
+)
+assert(output_title[0] and output_info[0] and diagnostic_state[0] and test_state[0] and target_state[0], "output panel validates")
+
+# Status strip remains textual and truthful.
+make status_left := web["text_node"](
+    "status-left", "REAPER STUDIO  /  WORKSPACE", status_style[1]
+)
+make status_file := web["text_node"](
+    "status-file", "main.rpr  ·  UTF-8", status_style[1]
+)
+make status_service := web["text_node"](
+    "status-service", "Language service  ·  UNVERIFIED", status_style[1]
+)
+make status_target := web["text_node"](
+    "status-target", "x86_64-elf  ·  NOT BUILT", status_style[1]
+)
+make statusbar := web["node"](
+    "row", "statusbar", [], row_style[1], [],
+    [status_left[1], status_file[1], status_service[1], status_target[1]]
+)
+assert(output_title[0] and output_info[0] and diagnostic_state[0] and test_state[0] and target_state[0], "output state validates")
+assert(status_left[0] and status_file[0] and status_service[0] and status_target[0], "status strip validates")
+
+make root := web["node"](
+    "screen", "reaper-studio-root",
+    [["role", "main"], ["accessible_name", "Reaper Studio Workbench"]],
+    shell_style[1], [],
+    [topbar[1], workbench[1], console_panel[1], statusbar[1]]
+)
+assert(root[0], "complete Reaper Studio root validates")
+
+make query_signal := web["create_signal"]("workspace_query", "", [])
+assert(query_signal[0], "workspace search signal validates")
+make query_binding := web["binding"]("workspace_query", "workspace-search", "value")
+assert(query_binding[0], "workspace search binding validates")
+make home_route := web["route"]("/", "reaper-studio-root")
+assert(home_route[0], "Studio root route validates")
+
+make application := web["application"](
+    "reaper.studio.workbench.2027",
+    root[1],
+    shell_style[1][1],
+    [query_signal[1]],
+    [query_binding[1]],
+    [home_route[1]]
+)
+assert(application[0], "complete Studio application validates")
+
+make compiled_plan := web["render_plan"](application[1])
+assert(compiled_plan[0], "Studio application compiles to a render plan")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "render plan schema is canonical")
+assert(compiled_plan[1][1] == "reaper.studio.workbench.2027", "Studio application identity is retained")
