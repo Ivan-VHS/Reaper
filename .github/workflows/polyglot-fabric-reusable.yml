@@ -21,6 +21,11 @@ on:
         required: false
         default: 8
         type: number
+      system_packages:
+        description: Optional Ubuntu packages required by this repository's native build.
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -53,6 +58,14 @@ jobs:
           ref: ${{ inputs.engine_ref }}
           path: .polyglot-fabric-engine
           persist-credentials: false
+      - name: Install repository-specific native dependencies
+        if: inputs.system_packages != ''
+        env:
+          FABRIC_APT_PACKAGES: ${{ inputs.system_packages }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y $FABRIC_APT_PACKAGES
       - name: Verify the shared runner's contracts
         run: python -m unittest discover -s .polyglot-fabric-engine/tests -p test_polyglot_fabric.py -v
       - name: Install the Reaper language runtime
