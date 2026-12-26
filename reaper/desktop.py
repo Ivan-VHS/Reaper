@@ -11,6 +11,7 @@ import queue
 import re
 import subprocess
 import threading
+import webbrowser
 from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
@@ -220,6 +221,10 @@ class ReaperStudio(tk.Tk):
         file_menu.add_command(label="Выход", command=self._on_close)
         menu.add_cascade(label="Файл", menu=file_menu)
 
+        project_menu = tk.Menu(menu, tearoff=False)
+        project_menu.add_command(label="Сформировать Project Atlas…", command=self.open_project_atlas)
+        menu.add_cascade(label="Проект", menu=project_menu)
+
         edit_menu = tk.Menu(menu, tearoff=False)
         edit_menu.add_command(label="Найти…", command=self.find_text, accelerator="Ctrl+F")
         edit_menu.add_command(label="Перейти к строке…", command=self.goto_line, accelerator="Ctrl+G")
@@ -325,6 +330,7 @@ class ReaperStudio(tk.Tk):
             ("Открыть папку проекта", self.open_folder),
             ("Сохранить файл", self.save_file),
             ("Проверить исходный код", self.check_source),
+            ("Сформировать Project Atlas", self.open_project_atlas),
             ("Инспекция AST", self.inspect_ast),
             ("Запустить программу", self.run_source),
             ("Запустить отладку", self.debug_source),
@@ -535,6 +541,7 @@ class ReaperStudio(tk.Tk):
         ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=8, pady=4)
         ttk.Button(bar, text="UI Builder", command=self.open_gui_builder, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
         ttk.Button(bar, text="Plugins", command=self.show_plugins, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
+        ttk.Button(bar, text="Project Atlas", command=self.open_project_atlas, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
         ttk.Button(bar, text="Embedded build", command=self.embedded_build, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
         self.run_button = HardwareButton(bar, text="Run  F5", command=self.run_source, palette=self._studio_palette, width=100, height=46, variant="primary")
         self.run_button.pack(side="left", padx=(12, 5))
@@ -1096,6 +1103,64 @@ class ReaperStudio(tk.Tk):
         self.project_root = Path(folder)
         self._populate_project_tree()
         self.status.set(f"Проект: {self.project_root}")
+
+    def open_project_atlas(self) -> None:
+        """Generate and open a visual, read-only map from a canonical project manifest."""
+        root = self.project_root or (
+            self.current_file.parent if self.current_file is not None else None
+        )
+        candidate = root / "reaper.project.json" if root is not None else None
+        manifest = candidate if candidate is not None and candidate.is_file() else None
+        if manifest is None:
+            selected = filedialog.askopenfilename(
+                parent=self,
+                title="Выберите манифест проекта Reaper",
+                initialdir=str(root) if root is not None else None,
+                filetypes=(
+                    ("Reaper project manifest", "reaper.project.json"),
+                    ("JSON files", "*.json"),
+                    ("All files", "*.*"),
+                ),
+            )
+            if not selected:
+                return
+            manifest = Path(selected)
+
+        try:
+            from reaper.project_atlas import write_project_atlas
+
+            result = write_project_atlas(manifest)
+        except (OSError, UnicodeError, ValueError, RuntimeError) as error:
+            messagebox.showerror("Reaper Project Atlas", str(error), parent=self)
+            return
+
+        atlas_path = Path(result["html_path"])
+        report = result["report"]
+        try:
+            opened = webbrowser.open(atlas_path.resolve().as_uri())
+        except (OSError, webbrowser.Error) as error:
+            opened = False
+            open_error = str(error)
+        else:
+            open_error = ""
+
+        state = "PASS" if report.get("ok") else "NEEDS ATTENTION"
+        summary = (
+            f"PROJECT ATLAS · {state}\n"
+            f"Project: {report.get('project', manifest.parent.name)}\n"
+            f"Modules: {report.get('module_count', 0)} · "
+            f"Imports: {len(report.get('edges', []))}\n"
+            f"Artifact: {atlas_path}"
+        )
+        self._append_output(summary)
+        self.status.set(f"Project Atlas · {state}")
+        if not opened:
+            messagebox.showinfo(
+                "Reaper Project Atlas",
+                f"Атлас сформирован, но браузер не открылся автоматически.\n\n"
+                f"Файл: {atlas_path}\n{open_error}",
+                parent=self,
+            )
 
     def _populate_project_tree(self) -> None:
         self.project_tree.delete(*self.project_tree.get_children())
