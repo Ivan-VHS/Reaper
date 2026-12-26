@@ -15,6 +15,9 @@ The implementation is in `reaper/ownership_cfg.py`:
 - `OwnershipBlock(block_id, events, successors)`
 - `OwnershipCFG(entry_block, exit_blocks, blocks)`
 - `verify_ownership_cfg(regions, resources, cfg)`
+- `verify_ownership_cfg_document(document)`
+
+The language-neutral JSON wire contract is `language-fabric/v2/ownership-cfg.v1.schema.json` (`vhs.ownership-cfg.v1`). Reaper, OPL/OPLAG, Kremniy/PTL, K3, Ventu and other frontends can exchange the same ownership graph without changing their surface grammars. The schema constrains the interchange shape; the verifier performs graph-wide semantic checks and applies aggregate resource bounds.
 
 The common semantic admission API accepts the graph as a keyword-only argument:
 
@@ -25,7 +28,7 @@ analysis = analyze_semantic_obligations(
 )
 ```
 
-The contract's resource and region tables are shared by both ownership modes. When `ownership_cfg` is supplied, `ownership_events` must be empty. This prevents contradictory dual representations. Existing callers that omit `ownership_cfg` continue to use the original linear event-trace verifier.
+The contract's resource and region tables are shared by both ownership modes. When `ownership_cfg` is supplied, `ownership_events` must be empty. This prevents contradictory dual representations. The JSON adapter accepts decoded mappings only; it does not parse source files or execute a language frontend. Existing callers that omit `ownership_cfg` continue to use the original linear event-trace verifier.
 
 ## Verified properties
 
