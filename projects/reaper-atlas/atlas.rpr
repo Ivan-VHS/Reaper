@@ -1,0 +1,10 @@
+# Reaper Atlas reference project: one entrypoint composed from small .rpr modules.
+import "modules/graph.rpr" as graph
+import "modules/health.rpr" as health
+
+make primary := graph["atlas_module"]("atlas.rpr", 2, 0, true)
+make status := health["atlas_status"](true, 0)
+
+export craft overview() {
+    yield ["reaper.project-atlas.v1", status, primary]
+}
