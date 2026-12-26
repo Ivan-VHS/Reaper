@@ -52,7 +52,7 @@ jobs:
           expected = {
               "core.rpr", "option.rpr", "result.rpr", "numeric.rpr",
               "collections.rpr", "text.rpr", "json.rpr", "io.rpr",
-              "path.rpr", "system.rpr",
+              "path.rpr", "crypto.rpr", "time.rpr", "system.rpr",
           }
           with ZipFile(wheel) as archive:
               present = {
@@ -63,5 +63,9 @@ jobs:
           missing = expected - present
           if missing:
               raise SystemExit(f"wheel is missing standard-library modules: {sorted(missing)}")
-          print(f"REAPER_STDLIB_WHEEL:PASS ({len(expected)} required modules)")
+          manifest = "reaper/stdlib/manifest.v1.json"
+          with ZipFile(wheel) as archive:
+              if manifest not in archive.namelist():
+                  raise SystemExit("wheel is missing reaper/stdlib/manifest.v1.json")
+          print(f"REAPER_STDLIB_WHEEL:PASS ({len(expected)} modules + manifest)")
           PY
