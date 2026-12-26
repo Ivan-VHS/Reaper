@@ -1,0 +1,14 @@
+# Reaper entrypoint for the DAK Occult Semantic Runtime.
+import "occult.rpr" as occult
+
+make info := occult["occult_runtime_info"]()
+make lucifer := occult["occult_dispatch"]("люцифер", [])
+make possession := occult["occult_dispatch"]("одержимость", [])
+make poison := occult["occult_dispatch"]("яд", [])
+make torture := occult["occult_dispatch"]("пытки", [])
+
+emit info
+emit lucifer
+emit possession
+emit poison
+emit torture
