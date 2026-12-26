@@ -36,6 +36,11 @@ craft _loom_relative_path_valid(value, suffix) {
 
 craft _loom_limits_valid(limits) {
     when kind(limits) != "map" or size(limits) > 3 { yield false }
+    each supplied_key in map_keys(limits) {
+        when supplied_key != "max_projects" and supplied_key != "max_modules" and supplied_key != "max_edges" {
+            yield false
+        }
+    }
     each key in ["max_projects", "max_modules", "max_edges"] {
         when key in limits {
             when kind(limits[key]) != "number" or limits[key] % 1 != 0 { yield false }
@@ -131,6 +136,9 @@ export craft loom_workspace_validate(workspace) {
     }
     when not ("projects" in workspace) or kind(workspace["projects"]) != "list" or size(workspace["projects"]) == 0 {
         yield [false, "workspace-projects"]
+    }
+    when size(workspace) == 4 and not has_key(workspace, "limits") {
+        yield [false, "workspace-unknown-field"]
     }
     when size(workspace["projects"]) > LOOM_HARD_MAX_PROJECTS { yield [false, "workspace-project-limit"] }
     when "limits" in workspace and not _loom_limits_valid(workspace["limits"]) {
@@ -307,10 +315,15 @@ export craft loom_report_valid(report) {
     when not ("projects" in report) or kind(report["projects"]) != "list" { yield false }
     when not ("dependency_order" in report) or kind(report["dependency_order"]) != "list" { yield false }
     when not ("summary" in report) or kind(report["summary"]) != "map" { yield false }
+    when size(report["summary"]) != 4 { yield false }
+    when not has_key(report["summary"], "project_count") or not has_key(report["summary"], "module_count") or not has_key(report["summary"], "edge_count") or not has_key(report["summary"], "entrypoint_count") { yield false }
     when not ("graph_validation" in report) or report["graph_validation"] != "passed" { yield false }
     when not ("workspace" in report) or not _loom_text_valid(report["workspace"], 128) { yield false }
-    when size(report["nodes"]) != size(report["dependency_order"]) { yield false }
+    when not ("node_records" in report) or kind(report["node_records"]) != "list" { yield false }
+    when size(report["nodes"]) != size(report["dependency_order"]) or size(report["nodes"]) != size(report["node_records"]) { yield false }
     when size(report["modules"]) != report["summary"]["module_count"] { yield false }
+    when size(report["projects"]) != report["summary"]["project_count"] { yield false }
+    when size(report["edges"]) != report["summary"]["edge_count"] { yield false }
 
     vary pairs := []
     each edge in report["edges"] {
@@ -319,5 +332,8 @@ export craft loom_report_valid(report) {
         change pairs := push(pairs, [edge["from"], edge["to"]])
     }
     make checked := graph["graph_validate"](report["nodes"], pairs)
-    yield checked[0]
+    when not checked[0] { yield false }
+    make expected_order := graph["graph_topological_order"](report["nodes"], pairs)
+    when not expected_order[0] { yield false }
+    yield expected_order[1] == report["dependency_order"]
 }
