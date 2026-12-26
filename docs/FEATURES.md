@@ -4,6 +4,10 @@
 
 | Component | Current scope | Status |
 |---|---|---|
+| Reaper Project Hub v1 | Bounded .rpr inventory, existing static import/type/effect graph, package and lock integrity, deterministic JSON report and offline HTML dashboard | Python CLI and dashboard source + focused tests committed; CI pending |
+
+| Component | Current scope | Status |
+|---|---|---|
 | Backend Conformance Gate | Versioned feature × backend registry, AST requirement extraction, strict target admission, evidence-path validation and CLI | source + focused tests committed; CI pending |
 | Diagnostic Contract | Family-aware stable ID, severity, stage, source-span and catalogue uniqueness validation | source + focused tests committed; current IDs preserved |
 | Pure Effect Policy | Existing call-graph analysis, builtin effect map, strict unknown/dynamic call rejection and resolved-import effect summaries | source + focused tests committed; not an OS sandbox |
