@@ -32,7 +32,7 @@ The project contract lives at polyglot/project.v1.json. Add tasks to its tasks a
 }
 ~~~
 
-Task fields are explicit: id, declared language, argv, optional relative cwd, depends_on, outputs and timeout_seconds. Commands are argument arrays, never shell strings. The runner uses shell=False, confines working directories to the selected repository, limits timeouts, validates the DAG and uses declared output paths as concurrency locks.
+Task fields are explicit: id, declared language, argv, optional relative cwd, depends_on, outputs and timeout_seconds. Commands are argument arrays, never shell strings; common shell -c / -Command forms are rejected. The runner uses shell=False, confines working directories to the selected repository, limits timeouts, validates the DAG and uses declared output paths as concurrency locks.
 
 The argv array is executed as authored after the executable is resolved on PATH. Project tasks are trusted build instructions: review a manifest before running it. The runner does not interpolate shell syntax, install tools, download runtimes, access the network by itself or grant host capabilities.
 
@@ -52,7 +52,7 @@ print("Python source, run by the Python host")
 
 The header must have exactly id, language and path. Unit IDs are unique; output paths must be normalized, repository-relative and have an extension registered for the declared language. Nested units, duplicate paths, path traversal, unknown languages, unclosed blocks and oversized containers are rejected. A literal line beginning with a reserved %%vhs: marker is escaped by prefixing it with a backslash.
 
-Extraction does not overwrite existing files unless --overwrite is explicitly supplied. Extracted units remain separate files so language servers, debuggers, compiler diagnostics and source maps keep native source identity.
+Extraction does not overwrite existing files unless --overwrite is explicitly supplied. Extracted units remain separate files so language servers, debuggers and compiler diagnostics retain each unit's native language and path.
 
 ## Cross-language applications
 
@@ -68,7 +68,7 @@ A language being listed in a manifest is inventory, not proof that its compiler 
 
 - Independent graph nodes are dispatched in parallel up to max_parallel_tasks (1–32).
 - Declared dependencies are honored; dependency failure skips downstream work while unrelated tasks continue.
-- Tasks with the same working directory and no declared outputs are serialized. Declared overlapping output paths are also serialized.
+- Tasks that omit output declarations are serialized against all other tasks. Declared equal or nested output paths are also serialized; disjoint sibling outputs may run concurrently.
 - Each task has a bounded timeout. argv is passed directly to the executable with no shell.
 - Unknown languages, malformed paths, dependency cycles and unavailable executables fail closed.
 - The runner does not claim to sandbox in-process native code. Use isolated processes/containers for untrusted code and grant effects through the host's capability policy.
