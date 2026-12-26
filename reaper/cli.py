@@ -113,6 +113,9 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     arguments = sys.argv[1:] if argv is None else argv
     if arguments and arguments[0] == "project":
+        if len(arguments) > 1 and arguments[1] == "atlas":
+            from .project_atlas import main as project_atlas_main
+            return project_atlas_main(arguments[2:])
         from .project_cli import main as project_main
         return project_main(arguments[1:])
     if arguments and arguments[0] == "--explain":
