@@ -242,11 +242,12 @@ def render_dashboard(report: dict[str, Any], project_root: str | Path) -> str:
         search_text = " ".join((path, state, effects_text)).casefold()
         digest = str(node["source_sha256"])
         digest_label = digest[:12] if digest else "—"
+        entry_badge = '<span class="entry-pill">ENTRY</span>' if node["entrypoint"] else ""
+        state_class = "good" if node["ok"] and not node["missing"] else "bad"
         rows.append(
             f'<tr data-module-row data-search="{html.escape(search_text, quote=True)}">'
-            f'<td><code>{html.escape(path)}</code>'
-            f'{" <span class=\"entry-pill\">ENTRY</span>" if node["entrypoint"] else ""}</td>'
-            f'<td><span class="state {"good" if node["ok"] and not node["missing"] else "bad"}">'
+            f'<td><code>{html.escape(path)}</code>{entry_badge}</td>'
+            f'<td><span class="state {state_class}">'
             f'{html.escape(state)}</span></td>'
             f'<td>{imports}</td><td>{int(node["size_bytes"]):,}</td>'
             f'<td><code>{html.escape(digest_label)}</code></td>'
