@@ -101,6 +101,28 @@
       "limitations": [
         "a callback and sealed registry do not imply parallel execution"
       ]
+    },
+    {
+      "id": "parallel-batch",
+      "kind": "bounded-parallel-external-process-batch",
+      "availability": "implemented_host_slice",
+      "requirements": [
+        "Pytyliki VHS Language Host",
+        "preflight every request before first launch",
+        "one unique sandbox directory per request",
+        "explicit consent and capabilities per request",
+        "verified adapter and local toolchain",
+        "bounded memory and wall-time budgets",
+        "maximum 64 requests per batch",
+        "maximum 16 concurrent host invocations"
+      ],
+      "limitations": [
+        "finite batch only; no persistent daemon",
+        "no streaming IPC or shared-memory transport",
+        "no automatic language installation",
+        "does not imply all catalogued languages are available",
+        "service restart and live health monitoring remain separate"
+      ]
     }
   ],
   "domains": [
@@ -571,6 +593,28 @@
         "language-fabric/v1/toolchains.v1.json"
       ],
       "boundary": "Toolchain discovery is read-only; runtime version selection remains explicit and adapter-specific."
+    },
+    {
+      "id": "runtime-mesh-batch-dispatch",
+      "section": 25,
+      "sheet": "25_Runtime_Mesh",
+      "title": "Bounded polyglot runtime mesh dispatch",
+      "languages": [
+        "Reaper",
+        "Pytyliki",
+        "C11",
+        "C17",
+        "Polyglot adapters"
+      ],
+      "owner": "Pytyliki",
+      "status": "implemented_host_slice",
+      "evidence": [
+        "src/vhs_runtime_mesh.h",
+        "src/vhs_runtime_mesh.c",
+        "tests/test_vhs_runtime_mesh.c",
+        "docs/VHS_RUNTIME_MESH_V1.md"
+      ],
+      "boundary": "Finite preflighted sandboxed process batches only; persistent service supervision, streaming IPC, shared memory and universal language availability are not implied."
     }
   ],
   "dashboard": {
