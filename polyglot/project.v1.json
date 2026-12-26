@@ -1,0 +1,24 @@
+{
+  "schema": "vhs.polyglot-project.v1",
+  "version": "1.0.0",
+  "repository": "Ivan-VHS/Reaper",
+  "languages": [
+    {"id": "reaper", "role": "Canonical source language, semantic policy and orchestration", "maturity": "partial", "extensions": [".rpr", ".ka"], "execution": "reaper-native-toolchain"},
+    {"id": "c17", "role": "Native compiler frontend, backend and runtime adapters", "maturity": "partial", "extensions": [".c", ".h"], "execution": "native-c-abi"},
+    {"id": "python", "role": "Reference runtime, test harness and developer orchestration", "maturity": "partial", "extensions": [".py", ".pyi"], "execution": "host-process"}
+  ],
+  "interop": [
+    {"id": "reaper-polyglot-runtime-bridge-v1", "status": "implemented", "purpose": "Bounded adapter registry, exact language/runtime selection and capability-gated dispatch", "authority": "Reaper host policy"},
+    {"id": "vhs.module-call.v1", "status": "contracted", "purpose": "Bounded language-neutral JSON call envelope for approved module adapters", "authority": "Reaper semantic and capability policy"}
+  ],
+  "runtime": {
+    "execution": "on-demand",
+    "max_parallel_tasks": 8,
+    "auto_install_toolchains": false,
+    "always_on_processes": false,
+    "shell": false,
+    "unknown_toolchain": "blocked",
+    "source_container": "vhs.loom.v1"
+  },
+  "tasks": []
+}
