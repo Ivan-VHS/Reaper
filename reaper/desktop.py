@@ -1100,11 +1100,18 @@ class ReaperStudio(tk.Tk):
         target: Path | None = None
         if self.project_root is not None:
             project_manifest = self.project_root / "reaper.project.json"
-            repository_atlas = self.project_root / "project-atlas" / "atlas.json"
-            if project_manifest.is_file() or repository_atlas.is_file():
+            if project_manifest.is_file():
                 target = self.project_root
-        if target is None and self.current_file is not None:
+        if (
+            target is None
+            and self.current_file is not None
+            and self.current_file.suffix.casefold() in SOURCE_EXTENSIONS
+        ):
             target = self.current_file
+        if target is None and self.project_root is not None:
+            repository_atlas = self.project_root / "project-atlas" / "atlas.json"
+            if repository_atlas.is_file():
+                target = self.project_root
         if target is None:
             selected = filedialog.askopenfilename(
                 parent=self,
