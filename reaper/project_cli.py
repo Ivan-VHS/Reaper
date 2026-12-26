@@ -402,7 +402,7 @@ def main(argv: list[str] | None = None) -> int:
         output_path = args.output or args.manifest.parent / "reaper-project-atlas.html"
         try:
             written_path = write_project_atlas(atlas_report, output_path)
-        except OSError as error:
+        except (OSError, ValueError) as error:
             print(f"REAPER_PROJECT_ATLAS_V1:FAIL — cannot write Atlas: {error}")
             return 1
         state = "PASS" if atlas_report.get("ok") else "FAIL"
