@@ -358,7 +358,10 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
     ]
     graph_payload = {
         "schema": REPORT_SCHEMA,
-        "entrypoints": entry_reports,
+        "entrypoints": [
+            {key: value for key, value in item.items() if key != "graph_sha256"}
+            for item in entry_reports
+        ],
         "modules": module_payload,
         "edges": edges,
     }
