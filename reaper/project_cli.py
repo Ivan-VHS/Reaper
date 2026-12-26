@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -290,6 +291,8 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
                 "size_bytes": size_bytes,
                 "local_effects": module["local_effects"],
                 "imports": module["imports"],
+                "exports": module["exports"],
+                "diagnostics": module["diagnostics"],
                 "ok": module["ok"],
             }
             for diagnostic in module["diagnostics"]:
@@ -332,15 +335,63 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         for report in entry_reports
         for effect in report["effect_closure"]
     })
+    def portable_module_id(filename: str) -> str | None:
+        path = Path(filename).resolve()
+        if _inside(path, root):
+            return path.relative_to(root).as_posix()
+        if _inside(path, package_stdlib):
+            return "@stdlib/" + path.relative_to(package_stdlib).as_posix()
+        return None
+
+    module_ids = {
+        filename: portable_module_id(filename)
+        for filename in all_modules
+    }
+    portable_modules: dict[str, dict[str, Any]] = {}
+    for filename, record in sorted(all_modules.items()):
+        module_id = module_ids.get(filename)
+        if module_id is None:
+            continue
+        imports = sorted({
+            module_ids.get(str(Path(item).resolve()))
+            for item in record["imports"]
+        } - {None})
+        portable_modules[module_id] = {
+            **record,
+            "kind": "stdlib" if module_id.startswith("@stdlib/") else "project",
+            "imports": imports,
+        }
+
+    edges = [
+        {"from": module_id, "to": dependency}
+        for module_id, record in sorted(portable_modules.items())
+        for dependency in record["imports"]
+    ]
+
+    def portable_text(value: Any) -> Any:
+        if isinstance(value, str):
+            return value.replace(str(root), ".").replace(str(package_stdlib), "@stdlib")
+        if isinstance(value, list):
+            return [portable_text(item) for item in value]
+        if isinstance(value, dict):
+            return {key: portable_text(item) for key, item in value.items()}
+        return value
+
+    portable_entry_reports = [
+        {
+            "entrypoint": item["entrypoint"],
+            "ok": item["ok"],
+            "error": portable_text(item.get("error")),
+            "effect_closure": item["effect_closure"],
+            "module_count": item["module_count"],
+            "errors": portable_text(item.get("errors", [])),
+        }
+        for item in entry_reports
+    ]
     graph_payload = {
         "schema": REPORT_SCHEMA,
-        "entrypoints": entry_reports,
-        "modules": {
-            Path(filename).relative_to(root).as_posix()
-            if _inside(Path(filename), root)
-            else "reaper-stdlib/" + Path(filename).relative_to(package_stdlib).as_posix(): record
-            for filename, record in sorted(all_modules.items())
-        },
+        "entrypoints": portable_entry_reports,
+        "modules": portable_modules,
     }
     graph_sha256 = hashlib.sha256(
         json.dumps(
@@ -359,7 +410,9 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         "effect_closure": effect_closure,
         "denied_effects": sorted(denied_effects),
         "graph_sha256": graph_sha256,
-        "errors": errors,
+        "modules": portable_modules,
+        "edges": edges,
+        "errors": portable_text(errors),
     }
 
 
@@ -374,7 +427,32 @@ def main(argv: list[str] | None = None) -> int:
     )
     check.add_argument("manifest", type=Path, help="path to reaper.project.json")
     check.add_argument("--json", action="store_true", help="emit a machine-readable report")
+    atlas = commands.add_parser(
+        "atlas", help="generate a self-contained visual map of a Reaper project"
+    )
+    atlas.add_argument("manifest", type=Path, help="path to reaper.project.json")
+    atlas.add_argument(
+        "--output", type=Path, default=Path("build/reaper-atlas.html"),
+        help="HTML artifact destination (default: build/reaper-atlas.html)",
+    )
     args = parser.parse_args(argv)
+
+    if args.command == "atlas":
+        try:
+            from .project_atlas import write_atlas
+
+            report, output = write_atlas(args.manifest, args.output)
+        except (ProjectCheckError, OSError, UnicodeError, ValueError) as error:
+            print(f"ERROR: {error}", file=sys.stderr)
+            print("REAPER_PROJECT_ATLAS_V1:FAIL")
+            return 1
+        state = "PASS" if report["ok"] else "FAIL"
+        print(
+            f"Reaper Atlas: {output} — "
+            f"{report.get('module_count', 0)} module(s)"
+        )
+        print(f"REAPER_PROJECT_ATLAS_V1:{state}")
+        return 0 if report["ok"] else 1
 
     try:
         report = check_project(args.manifest)
