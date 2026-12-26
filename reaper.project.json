@@ -2,7 +2,8 @@
   "schema": "reaper.project/v1",
   "name": "Reaper Self-Hosted Compiler Pipeline",
   "entrypoints": [
-    "selfhost/compiler.rpr"
+    "selfhost/compiler_authority.rpr",
+    "selfhost/execution_kernel.rpr"
   ],
   "policy": {
     "deny_effects": [
