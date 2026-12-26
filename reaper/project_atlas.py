@@ -390,10 +390,29 @@ def write_project_atlas(
         else manifest.parent / "reaper-project-atlas.html"
     )
     json_path = _safe_target(json_output_path) if json_output_path is not None else None
-    if html_path == manifest:
-        raise ValueError("atlas output must not overwrite the project manifest")
-    if json_path is not None and json_path in {manifest, html_path}:
-        raise ValueError("JSON report output must be distinct from the manifest and HTML atlas")
+
+    protected_paths = {manifest}
+    for entry in report.get("entrypoints", []):
+        if isinstance(entry, dict) and isinstance(entry.get("entrypoint"), str):
+            protected_paths.add((manifest.parent / entry["entrypoint"]).resolve())
+    for module in report.get("modules", []):
+        if not isinstance(module, dict) or not isinstance(module.get("path"), str):
+            continue
+        module_path = module["path"]
+        if not module_path.startswith("reaper-stdlib/"):
+            protected_paths.add((manifest.parent / module_path).resolve())
+
+    for label, target in (("HTML atlas", html_path), ("JSON report", json_path)):
+        if target is None:
+            continue
+        if target in protected_paths:
+            raise ValueError(f"{label} output must not overwrite a project input: {target}")
+    if html_path.suffix.casefold() not in {".html", ".htm"}:
+        raise ValueError("HTML atlas output must use an .html or .htm extension")
+    if json_path is not None and json_path.suffix.casefold() != ".json":
+        raise ValueError("JSON report output must use a .json extension")
+    if json_path is not None and json_path == html_path:
+        raise ValueError("JSON report output must be distinct from the HTML atlas")
 
     _atomic_write_text(html_path, build_project_atlas(report))
     if json_path is not None:
