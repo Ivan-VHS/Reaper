@@ -1,0 +1,56 @@
+{
+  "schema": "reaper.workspace/v1",
+  "name": "Reaper",
+  "version": "1.0",
+  "components": [
+    {
+      "id": "language-core",
+      "title": "Language Core",
+      "role": "Canonical language frontend, semantic services, module resolution and diagnostics.",
+      "roots": ["reaper"],
+      "consumes": []
+    },
+    {
+      "id": "native-pipeline",
+      "title": "Native Pipeline",
+      "role": "Native compiler sources, public ABI headers, runtime implementation and target profiles.",
+      "roots": ["src", "include/reaper", "runtime", "targets"],
+      "consumes": ["language-core"]
+    },
+    {
+      "id": "language-sources",
+      "title": "Language Sources",
+      "role": "Reaper standard library, self-hosted compiler sources and canonical language examples.",
+      "roots": ["stdlib", "selfhost", "examples"],
+      "consumes": ["language-core"]
+    },
+    {
+      "id": "studio",
+      "title": "Reaper Studio",
+      "role": "Declarative Studio surfaces and the language workbench experience contracts.",
+      "roots": ["studio"],
+      "consumes": ["language-core"]
+    },
+    {
+      "id": "verification",
+      "title": "Verification & Conformance",
+      "role": "Tests and language specifications that provide evidence for compiler and runtime behavior.",
+      "roots": ["tests", "spec"],
+      "consumes": ["language-core", "native-pipeline"]
+    },
+    {
+      "id": "ecosystem-contracts",
+      "title": "Ecosystem Contracts",
+      "role": "Versioned schemas and cross-project language/toolchain integration contracts.",
+      "roots": ["schemas", ".vhs", "vhs", "reaper_ecosystem"],
+      "consumes": ["language-core"]
+    },
+    {
+      "id": "delivery-tooling",
+      "title": "Delivery & Tooling",
+      "role": "Build tools, repository automation and developer-facing validation utilities.",
+      "roots": ["tools", "scripts", ".github"],
+      "consumes": ["language-core", "native-pipeline", "verification"]
+    }
+  ]
+}
