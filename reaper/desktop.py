@@ -11,6 +11,7 @@ import queue
 import re
 import subprocess
 import threading
+import webbrowser
 from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
@@ -201,6 +202,7 @@ class ReaperStudio(tk.Tk):
             ("CHECK", self.check_source, "Studio.Nav.TButton"),
             ("RUN", self.run_source, "Studio.Nav.TButton"),
             ("DEBUG", self.debug_source, "Studio.Nav.TButton"),
+            ("NEXUS", self.open_nexus_workbench, "Studio.Nav.TButton"),
             ("TARGETS", self.embedded_show_targets, "Studio.Nav.TButton"),
         ):
             ttk.Button(nav, text=label, command=command, style=style_name).pack(side="left", padx=2)
@@ -214,6 +216,7 @@ class ReaperStudio(tk.Tk):
         file_menu.add_command(label="Создать", command=self.new_file, accelerator="Ctrl+N")
         file_menu.add_command(label="Открыть…", command=self.open_file, accelerator="Ctrl+O")
         file_menu.add_command(label="Открыть папку проекта…", command=self.open_folder)
+        file_menu.add_command(label="Открыть Reaper Nexus…", command=self.open_nexus_workbench)
         file_menu.add_command(label="Сохранить", command=self.save_file, accelerator="Ctrl+S")
         file_menu.add_command(label="Сохранить как…", command=self.save_as, accelerator="Ctrl+Shift+S")
         file_menu.add_separator()
@@ -323,6 +326,7 @@ class ReaperStudio(tk.Tk):
             ("Создать файл", self.new_file),
             ("Открыть файл", self.open_file),
             ("Открыть папку проекта", self.open_folder),
+            ("Открыть Reaper Nexus", self.open_nexus_workbench),
             ("Сохранить файл", self.save_file),
             ("Проверить исходный код", self.check_source),
             ("Инспекция AST", self.inspect_ast),
@@ -534,6 +538,7 @@ class ReaperStudio(tk.Tk):
             ttk.Button(bar, text=label, command=command, style="Studio.Toolbar.TButton").pack(side="left", padx=(0, 5))
         ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=8, pady=4)
         ttk.Button(bar, text="UI Builder", command=self.open_gui_builder, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
+        ttk.Button(bar, text="Nexus", command=self.open_nexus_workbench, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
         ttk.Button(bar, text="Plugins", command=self.show_plugins, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
         ttk.Button(bar, text="Embedded build", command=self.embedded_build, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
         self.run_button = HardwareButton(bar, text="Run  F5", command=self.run_source, palette=self._studio_palette, width=100, height=46, variant="primary")
@@ -1096,6 +1101,64 @@ class ReaperStudio(tk.Tk):
         self.project_root = Path(folder)
         self._populate_project_tree()
         self.status.set(f"Проект: {self.project_root}")
+
+    def open_nexus_workbench(self) -> None:
+        """Build and open the unified, non-executing project snapshot."""
+        if not self._confirm_discard():
+            return
+
+        root = self.project_root
+        if root is None and self.current_file is not None:
+            root = self.current_file.parent
+        if root is None:
+            folder = filedialog.askdirectory(
+                parent=self,
+                title="Выбрать корень проекта для Reaper Nexus",
+            )
+            if not folder:
+                return
+            root = Path(folder).expanduser().resolve()
+            self.project_root = root
+            self._populate_project_tree()
+
+        try:
+            from reaper.nexus import build_nexus_report, write_artifacts
+
+            root = root.expanduser().resolve(strict=True)
+            if not root.is_dir():
+                raise ValueError(f"Project root is not a directory: {root}")
+            report = build_nexus_report(root)
+            artifacts = write_artifacts(report, root / "build" / "reaper-nexus")
+            dashboard = Path(artifacts["dashboard"])
+            opened = webbrowser.open_new_tab(dashboard.as_uri())
+        except (OSError, RuntimeError, ValueError, webbrowser.Error) as error:
+            messagebox.showerror(
+                "Reaper Nexus",
+                f"Не удалось собрать рабочую панель проекта:\n{error}",
+                parent=self,
+            )
+            return
+
+        summary = report["summary"]
+        self.status.set(
+            f"Nexus · {report['status']} · {summary['modules']} modules · "
+            f"{summary['edges']} connections"
+        )
+        self._append_output(
+            "REAPER NEXUS SNAPSHOT READY\n"
+            f"Project: {report['project']['name']}\n"
+            f"Status: {report['status']}\n"
+            f"Sources: {summary['sources']} · Modules: {summary['modules']} · "
+            f"Connections: {summary['edges']}\n"
+            f"Dashboard: {dashboard}\n"
+            "Execution: not performed"
+        )
+        if not opened:
+            messagebox.showinfo(
+                "Reaper Nexus",
+                f"Панель собрана, но браузер не открылся автоматически.\n\n{dashboard}",
+                parent=self,
+            )
 
     def _populate_project_tree(self) -> None:
         self.project_tree.delete(*self.project_tree.get_children())
