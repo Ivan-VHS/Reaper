@@ -19,12 +19,15 @@ Reaper is a language and tooling project for readable systems and application co
 
 ## Quick start
 
-Install the source package and check an example:
+Install the source package, check an example, or build an offline project map:
 
 ~~~sh
 python -m pip install -e .
 python -m reaper --check examples/flow.rpr
+python -m reaper project atlas projects/reaper-atlas/reaper.project.json
 ~~~
+
+The Atlas command writes a local `.reaper/atlas/index.html` dashboard and a normalized JSON report from the static project checker. See [Reaper Project Atlas v1](docs/REAPER_PROJECT_ATLAS_V1.md).
 
 ## Status
 
