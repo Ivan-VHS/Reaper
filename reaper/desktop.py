@@ -1144,7 +1144,12 @@ class ReaperStudio(tk.Tk):
                 f"HTML-отчёт сохранён локально:\n{atlas_path}",
                 parent=self,
             )
-        if report.get("ok"):
+        if not report.get("static_check", True):
+            architecture = report.get("architecture") or {}
+            self.status.set(
+                f"Project Atlas проиндексирован · {len(architecture.get('modules', []))} компонентов архитектуры · {atlas_path.name}"
+            )
+        elif report.get("ok"):
             self.status.set(
                 f"Project Atlas готов · {report.get('module_count', 0)} модулей · {atlas_path.name}"
             )
