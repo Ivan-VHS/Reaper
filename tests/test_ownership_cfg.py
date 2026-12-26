@@ -1,0 +1,157 @@
+from __future__ import annotations
+
+import unittest
+
+from reaper.ownership_cfg import (
+    OwnershipBlock,
+    OwnershipCFG,
+    verify_ownership_cfg,
+)
+from reaper.semantic_obligations import (
+    MemoryRegion,
+    OwnershipEvent,
+    Resource,
+    SemanticObligationError,
+)
+
+
+class ControlFlowOwnershipTests(unittest.TestCase):
+    def setUp(self):
+        self.regions = (MemoryRegion(0), MemoryRegion(1, 0))
+        self.linear = (Resource(10, 0, "owned", True),)
+        self.affine = (Resource(10, 0, "owned", False),)
+
+    def cfg(self, blocks, *, entry="entry", exits=("exit",)):
+        return OwnershipCFG(entry, exits, tuple(blocks))
+
+    def drop(self):
+        return OwnershipEvent(10, "drop")
+
+    def test_identical_consumption_on_both_branch_arms_is_valid(self):
+        graph = self.cfg((
+            OwnershipBlock("entry", (), ("left", "right")),
+            OwnershipBlock("left", (self.drop(),), ("join",)),
+            OwnershipBlock("right", (self.drop(),), ("join",)),
+            OwnershipBlock("join", (), ("exit",)),
+            OwnershipBlock("exit"),
+        ))
+        report = verify_ownership_cfg(self.regions, self.linear, graph)
+        self.assertEqual(report.block_count, 5)
+        self.assertEqual(report.edge_count, 5)
+        self.assertEqual(report.event_count, 2)
+        self.assertEqual(report.exit_blocks, ("exit",))
+
+    def test_join_rejects_different_ownership_states(self):
+        graph = self.cfg((
+            OwnershipBlock("entry", (), ("left", "right")),
+            OwnershipBlock("left", (self.drop(),), ("join",)),
+            OwnershipBlock("right", (), ("join",)),
+            OwnershipBlock("join", (), ("exit",)),
+            OwnershipBlock("exit"),
+        ))
+        with self.assertRaisesRegex(SemanticObligationError, "RPR-SEM-0010.*differs across incoming"):
+            verify_ownership_cfg(self.regions, self.linear, graph)
+
+    def test_every_exit_must_consume_linear_resources(self):
+        graph = self.cfg((
+            OwnershipBlock("entry", (), ("done", "forgotten")),
+            OwnershipBlock("done", (self.drop(),)),
+            OwnershipBlock("forgotten"),
+        ), exits=("done", "forgotten"))
+        with self.assertRaisesRegex(SemanticObligationError, "must be moved or dropped on every exit"):
+            verify_ownership_cfg(self.regions, self.linear, graph)
+
+    def test_use_after_drop_is_rejected_across_blocks(self):
+        graph = self.cfg((
+            OwnershipBlock("entry", (self.drop(),), ("again",)),
+            OwnershipBlock("again", (self.drop(),), ("exit",)),
+            OwnershipBlock("exit"),
+        ))
+        with self.assertRaisesRegex(SemanticObligationError, "used after dropped"):
+            verify_ownership_cfg(self.regions, self.linear, graph)
+
+    def test_active_borrow_cannot_escape_function_exit(self):
+        graph = self.cfg((
+            OwnershipBlock(
+                "entry",
+                (OwnershipEvent(10, "borrow_mut", 70, 1),),
+                ("exit",),
+            ),
+            OwnershipBlock("exit"),
+        ))
+        with self.assertRaisesRegex(SemanticObligationError, "exit has active borrows"):
+            verify_ownership_cfg(self.regions, self.linear, graph)
+
+    def test_loop_without_ownership_transition_reaches_fixed_point(self):
+        graph = self.cfg((
+            OwnershipBlock("entry", (), ("loop",)),
+            OwnershipBlock("loop", (), ("loop", "exit")),
+            OwnershipBlock("exit", (self.drop(),)),
+        ))
+        report = verify_ownership_cfg(self.regions, self.linear, graph)
+        self.assertEqual(report.reachable_blocks, ("entry", "exit", "loop"))
+
+    def test_loop_cannot_repeat_a_linear_consumption(self):
+        graph = self.cfg((
+            OwnershipBlock("entry", (), ("loop",)),
+            OwnershipBlock("loop", (self.drop(),), ("loop", "exit")),
+            OwnershipBlock("exit"),
+        ))
+        with self.assertRaisesRegex(SemanticObligationError, "differs across incoming"):
+            verify_ownership_cfg(self.regions, self.linear, graph)
+
+    def test_affine_resource_may_remain_live_at_exit(self):
+        graph = self.cfg((
+            OwnershipBlock("entry", (), ("exit",)),
+            OwnershipBlock("exit"),
+        ))
+        report = verify_ownership_cfg(self.regions, self.affine, graph)
+        self.assertEqual(report.exit_blocks, ("exit",))
+
+    def test_borrow_can_start_and_end_across_block_boundary(self):
+        graph = self.cfg((
+            OwnershipBlock(
+                "entry",
+                (OwnershipEvent(10, "borrow_shared", 71, 1),),
+                ("use",),
+            ),
+            OwnershipBlock(
+                "use",
+                (
+                    OwnershipEvent(10, "borrow_read", 71),
+                    OwnershipEvent(10, "end_borrow", 71),
+                    self.drop(),
+                ),
+                ("exit",),
+            ),
+            OwnershipBlock("exit"),
+        ))
+        verify_ownership_cfg(self.regions, self.linear, graph)
+
+    def test_unreachable_blocks_are_rejected(self):
+        graph = self.cfg((
+            OwnershipBlock("entry", (), ("exit",)),
+            OwnershipBlock("exit"),
+            OwnershipBlock("orphan"),
+        ))
+        with self.assertRaisesRegex(SemanticObligationError, "unreachable basic block"):
+            verify_ownership_cfg(self.regions, self.linear, graph)
+
+    def test_duplicate_static_borrow_ids_are_rejected(self):
+        graph = self.cfg((
+            OwnershipBlock(
+                "entry",
+                (OwnershipEvent(10, "borrow_shared", 71, 1),),
+                ("left", "right"),
+            ),
+            OwnershipBlock("left", (OwnershipEvent(10, "end_borrow", 71),), ("join",)),
+            OwnershipBlock("right", (OwnershipEvent(10, "end_borrow", 71),), ("join",)),
+            OwnershipBlock("join", (self.drop(),), ("exit",)),
+            OwnershipBlock("exit"),
+        ))
+        with self.assertRaisesRegex(SemanticObligationError, "borrow identifiers must be unique"):
+            verify_ownership_cfg(self.regions, self.linear, graph)
+
+
+if __name__ == "__main__":
+    unittest.main()
