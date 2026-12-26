@@ -1,0 +1,13 @@
+{
+  "schema": "reaper.loom-workspace/v1",
+  "name": "Reaper Studio Workspace",
+  "projects": [
+    { "id": "language-core", "manifest": "language-core/reaper.project.json" },
+    { "id": "studio-shell", "manifest": "studio-shell/reaper.project.json" }
+  ],
+  "limits": {
+    "max_projects": 16,
+    "max_total_modules": 2048,
+    "max_total_source_bytes": 64000000
+  }
+}
