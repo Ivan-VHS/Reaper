@@ -35,7 +35,7 @@ CLIP/text encoders, embeddings, schedulers, samplers, latent decoders and denois
 - The module only creates a validated request. A separately configured runtime performs inference.
 - Generated assets remain candidates until reviewed; no automatic publication or in-place replacement of an approved reference.
 - Record model id, seed, task, dimensions, prompts, source image and conditioning mode for reproducibility.
-- Use `python -m reaper --check reaper/generative/imageforge_visual_language.rpr` to perform a syntax check when the Reaper runtime is installed.
+- Run `python -m reaper tests/test_imageforge_visual_language.rpr` to execute the contract fixture when the Reaper runtime is installed.
 
 ## Example
 
