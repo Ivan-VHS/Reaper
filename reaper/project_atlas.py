@@ -11,6 +11,10 @@ from typing import Any
 _MAX_GRAPH_MODULES = 96
 
 
+class ProjectAtlasError(ValueError):
+    """A requested Atlas output would overwrite a project input or is not HTML."""
+
+
 def _safe(value: Any) -> str:
     return escape(str(value), quote=True)
 
@@ -76,11 +80,6 @@ def _graph_svg(
         return '<div class="empty-state">No module graph is available for this report.</div>'
 
     by_path = {item["path"]: item for item in modules}
-    ordered_paths = list(dict.fromkeys(
-        [item["entrypoint"] for item in []]  # keeps ordering explicit below
-    ))
-    del ordered_paths
-
     preferred = [item["path"] for item in modules if item["path"] in entrypoints]
     visible_paths = list(dict.fromkeys(preferred + [item["path"] for item in modules]))[:_MAX_GRAPH_MODULES]
     visible = set(visible_paths)
@@ -250,7 +249,8 @@ def render_project_atlas(report: dict[str, Any]) -> str:
         if not isinstance(size_bytes, int) or size_bytes < 0:
             size_bytes = 0
         source_hash = record.get("source_sha256")
-        short_hash = source_hash[:16] if isinstance(source_hash, str) else "—"
+        full_hash = source_hash if isinstance(source_hash, str) else "not available"
+        short_hash = full_hash[:16] if isinstance(source_hash, str) else "—"
         effect_markup = "".join(
             f'<span class="tag effect">{_safe(effect)}</span>'
             for effect in sorted(set(str(value) for value in effects))
@@ -282,10 +282,11 @@ def render_project_atlas(report: dict[str, Any]) -> str:
             '</div>'
             '<div class="module-stats">'
             f'<span><small>SIZE</small>{size_bytes:,} B</span>'
-            f'<span><small>SHA-256</small><code>{_safe(short_hash)}</code></span>'
+            f'<span><small>SHA-256</small><code title="{_safe(full_hash)}">{_safe(short_hash)}</code></span>'
             f'<span><small>EXPORTS</small>{len(export_names)}</span>'
             f'<span><small>DIAGNOSTICS</small>{len(diagnostic_errors)}</span>'
             '</div>'
+            f'<div class="module-row"><span class="row-label">SOURCE SHA-256</span><div class="digest">{_safe(full_hash)}</div></div>'
             f'<div class="module-row"><span class="row-label">LOCAL EFFECTS</span><div class="tags">{effect_markup}</div></div>'
             f'<div class="module-row"><span class="row-label">IMPORTS</span><div class="import-list">{imports_markup}</div></div>'
             f'<div class="module-row"><span class="row-label">EXPORTS</span><div>{exports_markup}</div></div>'
@@ -318,6 +319,7 @@ def render_project_atlas(report: dict[str, Any]) -> str:
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; img-src 'data:'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Reaper Project Atlas · @@PROJECT@@</title>
 <style>
 :root{color-scheme:dark;--bg:#090a0c;--panel:#111318;--panel2:#171a20;--line:#282c34;--muted:#8d949f;--text:#f5f6f7;--accent:#f0c928;--green:#80c69b;--red:#f08c83}
@@ -349,7 +351,8 @@ h1{font-size:clamp(34px,5vw,62px);line-height:1.02;letter-spacing:-.055em;margin
 .stage{min-width:0;border:1px solid var(--line);border-radius:10px;padding:12px;background:#0e1014}
 .stage strong{display:block;font-size:12px;margin-bottom:3px}
 .stage span{color:var(--muted);font-size:10px}
-.stage .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--green);margin-right:7px}
+.stage .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#747b86;margin-right:7px}
+.stage.good .dot{background:var(--green)}.stage.bad .dot{background:var(--red)}
 .stage.pending .dot{background:#747b86}
 .graph-wrap{overflow:auto;border:1px solid var(--line);border-radius:14px;background:linear-gradient(145deg,#12151b,#0d0f13);padding:12px}
 .dependency-graph{display:block;min-width:720px;width:100%;height:auto;color:var(--accent);overflow:visible}
@@ -519,8 +522,33 @@ h1{font-size:clamp(34px,5vw,62px);line-height:1.02;letter-spacing:-.055em;margin
 
 
 def write_project_atlas(report: dict[str, Any], output_path: str | Path) -> Path:
-    """Write an HTML atlas and return the resolved output path."""
-    target = Path(output_path).expanduser()
+    """Write an HTML atlas without allowing project inputs to be overwritten."""
+    target = Path(output_path).expanduser().resolve()
+    if target.suffix.casefold() not in {".html", ".htm"}:
+        raise ProjectAtlasError("Atlas output must use an .html or .htm extension")
+
+    protected: set[Path] = set()
+    manifest = report.get("manifest")
+    if isinstance(manifest, str) and manifest:
+        manifest_path = Path(manifest).expanduser().resolve()
+        protected.add(manifest_path)
+        project_root = manifest_path.parent
+        entrypoints = report.get("entrypoints", [])
+        if isinstance(entrypoints, list):
+            for item in entrypoints:
+                if isinstance(item, dict) and isinstance(item.get("entrypoint"), str):
+                    protected.add((project_root / item["entrypoint"]).resolve())
+        modules = report.get("modules", {})
+        if isinstance(modules, dict):
+            for name in modules:
+                if isinstance(name, str) and not name.startswith("reaper-stdlib/"):
+                    protected.add((project_root / name).resolve())
+
+    if target in protected:
+        raise ProjectAtlasError(
+            f"Atlas output would overwrite a project input: {target}"
+        )
+
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(render_project_atlas(report), encoding="utf-8")
-    return target.resolve()
+    return target
