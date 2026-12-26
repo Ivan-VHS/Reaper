@@ -36,7 +36,7 @@ craft _loom_relative_path_valid(value, suffix) {
 
 craft _loom_limits_valid(limits) {
     when kind(limits) != "map" or size(limits) > 3 { yield false }
-    each supplied_key in map_keys(limits) {
+    each supplied_key in keys(limits) {
         when supplied_key != "max_projects" and supplied_key != "max_modules" and supplied_key != "max_edges" {
             yield false
         }
