@@ -547,10 +547,22 @@ def write_atlas(
     output_path: str | Path,
 ) -> tuple[dict[str, Any], Path]:
     """Generate the static project report and atomically replace the chosen output."""
-    report = check_project(manifest_path)
+    manifest = Path(manifest_path).expanduser().resolve(strict=True)
+    report = check_project(manifest)
     target = Path(output_path).expanduser()
     if target.exists() and target.is_dir():
         raise ValueError(f"atlas output path names a directory: {target}")
+    if target.suffix.lower() not in {".html", ".htm"}:
+        raise ValueError("atlas output must use the .html or .htm extension")
+    target_identity = target.resolve()
+    if target_identity == manifest:
+        raise ValueError("atlas output must not overwrite the project manifest")
+    for module_id in (report.get("modules") or {}):
+        if module_id.startswith("@stdlib/"):
+            continue
+        source_path = (manifest.parent / module_id).resolve()
+        if target_identity == source_path:
+            raise ValueError("atlas output must not overwrite a Reaper source module")
     target.parent.mkdir(parents=True, exist_ok=True)
     rendered = render_atlas(report)
 
