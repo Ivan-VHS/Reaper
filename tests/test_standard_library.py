@@ -82,6 +82,30 @@ emit "io-loaded"
 """
         self.assertEqual(self.run_source(source), ["flow.rpr", ".rpr", "io-loaded"])
 
+    def test_packaged_stdlib_namespace_cannot_be_shadowed_by_local_files(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="reaper-stdlib-shadow-") as folder:
+            root = Path(folder)
+            decoy = root / "stdlib" / "core.rpr"
+            decoy.parent.mkdir()
+            decoy.write_text('export make fake := true\n', encoding="utf-8")
+            importer = root / "main.rpr"
+            resolved = Interpreter().module_loader.resolve("stdlib/core.rpr", str(importer))
+            packaged = Path(__file__).resolve().parents[1] / "reaper" / "stdlib" / "core.rpr"
+            self.assertEqual(resolved, packaged.resolve())
+            self.assertNotEqual(resolved, decoy.resolve())
+
+    def test_standard_library_modules_pass_static_analysis(self) -> None:
+        from reaper.typecheck import check_source
+
+        stdlib_root = Path(__file__).resolve().parents[1] / "reaper" / "stdlib"
+        for source_path in sorted(stdlib_root.glob("*.rpr")):
+            with self.subTest(module=source_path.name):
+                result = check_source(
+                    source_path.read_text(encoding="utf-8"),
+                    filename=str(source_path),
+                )
+                self.assertTrue(result.ok, result.as_dict())
+
     def test_standard_library_sources_are_in_package_data(self) -> None:
         package_root = files("reaper")
         for name in (
