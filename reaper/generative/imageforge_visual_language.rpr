@@ -19,7 +19,7 @@ export craft visual_taxonomy_v1() {
         "materials": ["skin", "natural_skin_texture", "leather", "suede", "fur", "silk", "velvet", "fabric", "wood", "stone", "clay", "ceramic", "porcelain", "paper", "canvas", "metal", "steel", "bronze", "gold", "silver", "copper", "chrome", "brass", "rust", "patina", "glass", "crystal", "mirror", "water", "ice", "snow", "fire", "smoke", "steam", "cloud", "gemstone", "crystal_formation"],
         "atmosphere": ["fog", "haze", "mist", "smoke", "dust", "rain", "wet_asphalt", "lightning", "storm", "snowfall", "frost", "ocean_spray", "water_droplets", "embers", "sparks", "bioluminescence", "phosphorescence", "laser_beams", "hologram", "projection", "glitch", "scanlines", "light_prism", "light_dispersion", "archival_texture", "weathered_surface"],
         "environments": ["mountain", "cliff", "canyon", "cave", "forest", "jungle", "taiga", "tundra", "desert", "dunes", "oasis", "ocean", "sea", "river", "lake", "waterfall", "swamp", "meadow", "garden", "flower_field", "city", "megacity", "street", "skyscraper", "architecture", "interior", "studio", "workshop", "laboratory", "library", "temple", "castle", "ruins", "factory", "train_station", "spaceport", "futuristic_city", "medieval_city", "alien_planet", "galaxy", "nebula", "planetary_surface"],
-        "subjects": ["person", "crowd", "animal", "bird", "mythical_creature", "dragon", "griffin", "robot", "android", "cyborg", "drone", "mechanism", "car", "motorcycle", "train", "ship", "aircraft", "spacecraft", "still_life", "food", "product", "building", "landscape", "map", "dioryama", "miniature"],
+        "subjects": ["person", "crowd", "animal", "bird", "mythical_creature", "dragon", "griffin", "robot", "android", "cyborg", "drone", "mechanism", "car", "motorcycle", "train", "ship", "aircraft", "spacecraft", "still_life", "food", "product", "building", "landscape", "map", "diorama", "miniature"],
         "deliverables": ["concept_art", "character_sheet", "environment_concept", "prop_sheet", "storyboard", "poster", "cover_art", "book_illustration", "album_cover", "game_art", "splash_art", "loading_screen", "character_card", "icon", "logo", "emblem", "pattern", "seamless_texture", "texture_map", "ornament", "typographic_poster", "infographic", "diagram", "isometric_map", "3d_diorama", "architectural_visualization", "product_visual", "editorial_photo"],
         "quality_controls": ["coherent_anatomy", "correct_hands", "five_fingers_when_visible", "consistent_face_identity", "natural_skin_texture", "plausible_materials", "clean_edges", "legible_geometry", "balanced_composition", "controlled_highlights", "natural_shadows", "artifact_detection", "aesthetic_scoring", "detail_preservation", "high_resolution", "no_unrequested_text", "no_watermark", "no_duplicate_subjects"],
         "diffusion_terms": ["latent_diffusion", "latent_compression", "latent_noise", "noise_schedule", "denoising", "reverse_diffusion", "diffusion_sampler", "checkpoint", "quantized_model", "distilled_model", "cascaded_generation", "latent_decoder", "text_embedding", "multimodal_transformer", "visual_tokenizer", "text_encoder", "clip_embedding", "style_embedding", "prompt_weights", "negative_prompt", "super_resolution", "diffusion_upscaling", "face_restoration", "neural_retouching"]
@@ -50,6 +50,15 @@ export craft validate_visual_profile(profile) {
     }
     when profile["seed"] < -1 {
         yield ["ERR", "IMAGEFORGE-VISUAL-008: seed must be -1 or non-negative"]
+    }
+    when profile["strength"] <= 0 or profile["strength"] > 1 {
+        yield ["ERR", "IMAGEFORGE-VISUAL-015: strength must be greater than 0 and at most 1"]
+    }
+    when profile["controlnet_scale"] < 0 or profile["controlnet_scale"] > 2 {
+        yield ["ERR", "IMAGEFORGE-VISUAL-016: ControlNet scale must be within 0..2"]
+    }
+    when profile["scheduler"] != "default" and profile["scheduler"] != "dpmpp" and profile["scheduler"] != "euler" and profile["scheduler"] != "ddim" and profile["scheduler"] != "unipc" {
+        yield ["ERR", "IMAGEFORGE-VISUAL-017: unsupported scheduler"]
     }
     when profile["num_images"] < 1 or profile["num_images"] > 8 {
         yield ["ERR", "IMAGEFORGE-VISUAL-009: batch size must be within 1..8"]
