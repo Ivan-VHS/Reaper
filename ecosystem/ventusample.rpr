@@ -89,7 +89,8 @@ export make SYSTEMS := [
     ["VS-083", "Render Receipt", "Validate the versioned Pack / Render Receipt handoff record; peer execution remains authoritative.", "ventusample.system.083.v2", "system_083_render_receipt", "reference_runtime_contract"],
     ["VS-084", "Sha256 Manifest", "Validate the versioned Pack / Sha256 Manifest handoff record; peer execution remains authoritative.", "ventusample.system.084.v2", "system_084_sha256_manifest", "reference_runtime_contract"],
     ["VS-085", "Offline Job", "Validate the versioned Pack / Offline Job handoff record; peer execution remains authoritative.", "ventusample.system.085.v2", "system_085_offline_job", "reference_runtime_contract"],
-    ["VS-086", "Production Report", "Validate the versioned Pack / Production Report handoff record; peer execution remains authoritative.", "ventusample.system.086.v2", "system_086_production_report", "reference_runtime_contract"]
+    ["VS-086", "Production Report", "Validate the versioned Pack / Production Report handoff record; peer execution remains authoritative.", "ventusample.system.086.v2", "system_086_production_report", "reference_runtime_contract"],
+    ["VS-087", "Generation Intelligence", "Validate local candidate-search admission and recommendation handoff; audio scoring remains authoritative in VentuSample.", "ventusample.generation-intelligence.v1", "generation_intelligence_plan", "reference_runtime_contract"]
 ]
 
 export craft systems() {
@@ -558,4 +559,8 @@ export craft system_085_offline_job(record) {
 
 export craft system_086_production_report(record) {
     yield system_record_valid(record, "ventusample.system.086.v2", "VS-E0086")
+}
+
+export craft system_087_generation_intelligence(record) {
+    yield system_record_valid(record, "ventusample.generation-intelligence.v1", "VS-E0087")
 }
