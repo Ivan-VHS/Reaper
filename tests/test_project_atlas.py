@@ -115,6 +115,21 @@ class ReaperProjectAtlasTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 write_project_atlas(manifest, manifest.parent / "atlas.html", manifest.parent / "report.html")
 
+    def test_repository_manifest_tracks_the_self_hosted_compiler(self) -> None:
+        repository = Path(__file__).resolve().parents[1]
+        manifest = repository / "reaper.project.json"
+        report = check_project(manifest)
+
+        self.assertTrue(report["ok"], report["errors"])
+        modules = {item["path"] for item in report["modules"]}
+        self.assertIn("selfhost/compiler.rpr", modules)
+        self.assertIn("selfhost/lexer_core.rpr", modules)
+        self.assertIn("selfhost/program_parser_core.rpr", modules)
+        self.assertIn(
+            {"from": "selfhost/compiler.rpr", "to": "selfhost/lexer_core.rpr"},
+            report["edges"],
+        )
+
     def test_atlas_refuses_to_overwrite_manifest(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             manifest = self._project(Path(directory) / "fixture")
