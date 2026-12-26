@@ -1,0 +1,48 @@
+{
+  "schema": "ivhs.polyglot-fabric.v1",
+  "version": "1.0.0",
+  "repository": "Ivan-VHS/Reaper",
+  "source_of_truth": "LANGUAGE_PORTFOLIO.json",
+  "mode": "parallel-host-readiness",
+  "parallelism": "auto",
+  "policy": {
+    "toolchain_discovery": "read-only-path-lookup",
+    "automatic_install": false,
+    "automatic_code_execution": false,
+    "adapter_verification": "separate-required-gate",
+    "language_tests": "existing-language-specific-workflows"
+  },
+  "surfaces": [
+    {
+      "id": "reaper-language",
+      "language": "Reaper (.rpr) / KA (.ka)",
+      "kind": "language",
+      "maturity": "partial",
+      "execution": "toolchain-or-adapter",
+      "toolchains": [
+        "reaper-cli"
+      ]
+    },
+    {
+      "id": "native-c17-backend",
+      "language": "C17",
+      "kind": "native-runtime",
+      "maturity": "partial",
+      "execution": "toolchain-or-adapter",
+      "toolchains": [
+        "c",
+        "cmake"
+      ]
+    },
+    {
+      "id": "conformance-tooling",
+      "language": "Python / JSON",
+      "kind": "workflow",
+      "maturity": "partial",
+      "execution": "toolchain-or-adapter",
+      "toolchains": [
+        "python"
+      ]
+    }
+  ]
+}
