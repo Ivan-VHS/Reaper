@@ -503,6 +503,29 @@ def render_project_atlas(
     display_modules = module_count if static_check else len((architecture or {}).get("modules") or [])
     display_edges = len(edges) if static_check else max(0, len((architecture or {}).get("flow") or []) - 1)
     module_metric_label = "Project modules" if static_check else "Architecture modules"
+    edge_metric_value = str(len(edges)) if static_check else "NOT RUN"
+    module_records_value = str(module_count) if static_check else "NOT RUN"
+    module_panel_title = "Module inventory" if static_check else "Project module inventory"
+    module_panel_subtitle = (
+        "Source identity · import relation · static status"
+        if static_check else
+        "Not populated by a repository-only architecture manifest"
+    )
+    module_empty_text = (
+        "No module records are available."
+        if static_check else
+        "Choose a .rpr source or project manifest to build the real import graph."
+    )
+    selected_module_empty_text = (
+        "Choose a module in the graph or inventory."
+        if static_check else
+        "This is a repository-only map. Choose a .rpr file to inspect source modules."
+    )
+    graph_empty_text = (
+        "No modules to display"
+        if static_check else
+        "Choose a .rpr source to build the project dependency graph"
+    )
     edge_metric_label = "Import connections" if static_check else "Pipeline transitions"
     entry_metric_value = str(len(entrypoints)) if static_check else "—"
     byte_metric_value = format(int(report.get("total_source_bytes") or 0), ",") if static_check else "—"
@@ -548,7 +571,7 @@ def render_project_atlas(
         '<span class="status ' + ("pass" if item.get("ok") else "fail") + '">' +
         ("PASS" if item.get("ok") else "FAIL") + "</span></button>"
         for index, item in enumerate(modules)
-    ) or '<div class="empty">No module records are available.</div>'
+    ) or '<div class="empty">' + html.escape(module_empty_text) + "</div>"
 
     error_rows = "".join(
         '<li><span class="error-dot"></span><span>' + html.escape(str(item)) + "</span></li>"
@@ -602,12 +625,12 @@ a{color:inherit}.wrap{max-width:1500px;margin:0 auto;padding:34px clamp(18px,4vw
 """ + architecture_html + """
 <div class="grid">
 <main>
-<section class="panel"><div class="panel-head"><div><div class="panel-title">Dependency constellation</div><div class="panel-kicker">Select a node to inspect its source evidence</div></div><span class="panel-kicker">""" + str(len(edges)) + """ EDGES</span></div><div class="panel-body"><svg id="dependency-graph" class="graph" role="img" aria-label="Project module dependency graph" viewBox="0 0 900 330"></svg><div class="legend"><span>Entrypoint</span><span>Module</span><span>Static check failed</span></div></div></section>
-<section class="panel"><div class="panel-head"><div><div class="panel-title">Module inventory</div><div class="panel-kicker">Source identity · import relation · static status</div></div><span class="panel-kicker">""" + str(module_count) + """ RECORDS</span></div><div class="panel-body"><input class="search" id="module-search" type="search" placeholder="Filter by module path or effect…" aria-label="Filter modules"><div class="module-list" id="module-list">""" + module_rows + """</div></div></section>
+<section class="panel"><div class="panel-head"><div><div class="panel-title">Dependency constellation</div><div class="panel-kicker">Select a node to inspect its source evidence</div></div><span class="panel-kicker">""" + edge_metric_value + """</span></div><div class="panel-body"><svg id="dependency-graph" class="graph" role="img" aria-label="Project module dependency graph" viewBox="0 0 900 330"></svg><div class="legend"><span>Entrypoint</span><span>Module</span><span>Static check failed</span></div></div></section>
+<section class="panel"><div class="panel-head"><div><div class="panel-title">""" + module_panel_title + """</div><div class="panel-kicker">""" + module_panel_subtitle + """</div></div><span class="panel-kicker">""" + module_records_value + """</span></div><div class="panel-body"><input class="search" id="module-search" type="search" placeholder="Filter by module path or effect…" aria-label="Filter modules"><div class="module-list" id="module-list">""" + module_rows + """</div></div></section>
 <section class="panel"><div class="panel-head"><div class="panel-title">Entrypoint coverage</div><span class="panel-kicker">IMPORT CLOSURE</span></div><div class="panel-body table-wrap"><table><thead><tr><th>Entrypoint</th><th>Static</th><th>Modules</th><th>Effects</th></tr></thead><tbody>""" + entry_rows + """</tbody></table></div></section>
 </main>
 <aside>
-<section class="panel"><div class="panel-head"><div class="panel-title">Selected module</div><span class="panel-kicker">INSPECTOR</span></div><div class="panel-body details" id="module-details"><div class="muted">Choose a module in the graph or inventory.</div></div></section>
+<section class="panel"><div class="panel-head"><div class="panel-title">Selected module</div><span class="panel-kicker">INSPECTOR</span></div><div class="panel-body details" id="module-details"><div class="muted">""" + html.escape(selected_module_empty_text) + """</div></div></section>
 <section class="panel"><div class="panel-head"><div class="panel-title">Effect closure</div><span class="panel-kicker">STATIC REQUIREMENTS</span></div><div class="panel-body"><div class="effects">""" + effect_pills + """</div><p class="panel-kicker" style="margin-top:12px">Denied effects: """ + html.escape(", ".join(map(str, report.get("denied_effects") or [])) or "none") + """</p></div></section>
 <section class="panel"><div class="panel-head"><div class="panel-title">Verification boundary</div><span class="panel-kicker">HONEST MATURITY</span></div><div class="panel-body"><div class="maturity"><div><b>Source graph</b><small>""" + html.escape(boundary_source_text) + """</small></div><div><b>Build / compile</b><small>Not assessed by Project Atlas.</small></div><div><b>Tests / runtime</b><small>Not assessed by Project Atlas.</small></div></div></div></section>
 <section class="panel"><div class="panel-head"><div class="panel-title">Project diagnostics</div><span class="panel-kicker">""" + str(len(errors)) + """ FINDINGS</span></div><div class="panel-body"><ul class="error-list">""" + error_rows + """</ul></div></section>
@@ -645,7 +668,7 @@ function selectModule(index){
 function renderGraph(){
  svg.replaceChildren();
  const width=900,count=modules.length;
- if(!count){text(svg,"No modules to display",{x:450,y:165,"text-anchor":"middle"});return;}
+ if(!count){text(svg,report.atlas_kind==="repository"?"Choose a .rpr source to build the project dependency graph":"No modules to display",{x:450,y:165,"text-anchor":"middle"});return;}
  const cols=Math.min(4,Math.max(1,Math.ceil(Math.sqrt(count*1.8)))),rows=Math.ceil(count/cols),height=Math.max(330,rows*82+28),cellW=width/cols,cellH=(height-28)/rows,positions=new Map();
  svg.setAttribute("viewBox","0 0 "+width+" "+height);svg.style.height=height+"px";
  modules.forEach((item,index)=>positions.set(item.path,{x:cellW*(index%cols)+cellW/2,y:25+cellH*Math.floor(index/cols)+cellH/2}));
