@@ -3,9 +3,11 @@ from __future__ import annotations
 import json
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 
-from reaper.project_cli import ProjectCheckError, check_project, render_project_atlas
+from reaper.project_cli import ProjectCheckError, check_project, main as project_main, render_project_atlas
 
 
 class ReaperProjectCheckTests(unittest.TestCase):
@@ -150,6 +152,20 @@ class ReaperProjectCheckTests(unittest.TestCase):
             self.assertIn("no program execution", first)
             self.assertNotIn("script src=", first)
             self.assertNotIn("https://", first)
+
+    def test_loom_cli_writes_html_to_requested_path(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            manifest = self._project(Path(temp) / "loom")
+            output = Path(temp) / "artifacts" / "atlas.html"
+            stdout = StringIO()
+            with redirect_stdout(stdout):
+                status = project_main([
+                    "loom", str(manifest), "--output", str(output)
+                ])
+            self.assertEqual(status, 0)
+            self.assertTrue(output.is_file())
+            self.assertIn("Offline Fixture", output.read_text(encoding="utf-8"))
+            self.assertIn("REAPER_LOOM_V1:COHERENT", stdout.getvalue())
 
     def test_loom_escapes_untrusted_project_metadata(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
