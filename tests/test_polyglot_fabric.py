@@ -196,6 +196,15 @@ class TaskGraphTests(unittest.TestCase):
                 {"id": "b", "language": "c11", "argv": ["x"], "depends_on": ["a"]},
             ]), self.root)
 
+    def test_rejects_shell_command_strings(self) -> None:
+        for argv in (["bash", "-lc", "echo unsafe"], ["cmd.exe", "/c", "echo unsafe"],
+                     ["powershell", "-Command", "Write-Host unsafe"]):
+            with self.subTest(argv=argv):
+                with self.assertRaises(FabricError):
+                    parse_project_manifest(self.manifest([
+                        {"id": "shell", "language": "python", "argv": argv},
+                    ]), self.root)
+
     def test_rejects_workspace_escape_and_undeclared_language(self) -> None:
         with self.assertRaises(FabricError):
             parse_project_manifest(self.manifest([
