@@ -59,6 +59,21 @@ class ReaperLoomTests(unittest.TestCase):
             self.assertTrue(manifest.is_file())
             self.assertTrue((root / "main.rpr").is_file())
 
+    def test_html_symlink_cannot_replace_a_project_source(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "fixture"
+            manifest = self._project(root)
+            source = root / "main.rpr"
+            original = source.read_text(encoding="utf-8")
+            alias = root / "atlas.html"
+            try:
+                alias.symlink_to(source)
+            except OSError as error:
+                self.skipTest(f"symbolic links are unavailable: {error}")
+            with self.assertRaises(ProjectCheckError):
+                create_loom_artifact(manifest, alias)
+            self.assertEqual(source.read_text(encoding="utf-8"), original)
+
     def test_rendered_labels_are_html_escaped(self) -> None:
         report = {
             "project": '<script>alert("loom")</script>',
