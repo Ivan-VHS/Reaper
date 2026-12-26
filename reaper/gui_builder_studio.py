@@ -11,6 +11,8 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import colorchooser, filedialog, messagebox, ttk
 
+from .ui_theme import apply_studio_surface, fit_studio_window, studio_font
+
 from .gui_builder_project import (
     COMPONENT_DIMENSIONS,
     COMPONENT_NAMES,
@@ -73,9 +75,10 @@ class RguiDesignerWindow(tk.Toplevel):
 
     def __init__(self, master: tk.Misc, project_path: str | Path | None = None) -> None:
         super().__init__(master)
+        apply_studio_surface(self)
         self.title("RGUI Studio · Reaper")
-        self.geometry("1440x900")
-        self.minsize(1040, 680)
+        fit_studio_window(self, preferred_width=1600, preferred_height=1000,
+                          min_width=980, min_height=620, aspect_ratio=16 / 9)
         self.transient(master)
         self.project = new_project()
         self.history = ProjectHistory(self.project)
@@ -125,7 +128,7 @@ class RguiDesignerWindow(tk.Toplevel):
 
         palette = ttk.Frame(workspace, padding=8)
         workspace.add(palette, weight=1)
-        ttk.Label(palette, text="COMPONENT PALETTE", font=("Segoe UI", 9, "bold")).pack(anchor="w")
+        ttk.Label(palette, text="COMPONENT PALETTE", font=studio_font(self, "ui", 9, "bold")).pack(anchor="w")
         ttk.Entry(palette, textvariable=self._component_filter).pack(fill="x", pady=(7, 8))
         self.palette_tree = ttk.Treeview(palette, show="tree", selectmode="browse", height=24)
         self.palette_tree.pack(fill="both", expand=True)
@@ -147,13 +150,13 @@ class RguiDesignerWindow(tk.Toplevel):
         workspace.add(canvas_host, weight=4)
         canvas_toolbar = ttk.Frame(canvas_host)
         canvas_toolbar.pack(fill="x", pady=(0, 7))
-        ttk.Label(canvas_toolbar, text="DESIGN CANVAS", font=("Segoe UI", 9, "bold")).pack(side="left")
+        ttk.Label(canvas_toolbar, text="DESIGN CANVAS", font=studio_font(self, "ui", 9, "bold")).pack(side="left")
         ttk.Label(canvas_toolbar, textvariable=self._selected_label).pack(side="right")
         canvas_frame = ttk.Frame(canvas_host)
         canvas_frame.pack(fill="both", expand=True)
         self.canvas = tk.Canvas(
             canvas_frame, background=self.project["theme"]["canvas"],
-            highlightthickness=1, highlightbackground="#344453",
+            highlightthickness=1, highlightbackground=self.project["theme"]["border"],
             width=820, height=650, scrollregion=(0, 0, 1100, 800),
         )
         horizontal = ttk.Scrollbar(canvas_frame, orient="horizontal", command=self.canvas.xview)
@@ -171,7 +174,7 @@ class RguiDesignerWindow(tk.Toplevel):
 
         inspector = ttk.Frame(workspace, padding=8)
         workspace.add(inspector, weight=2)
-        ttk.Label(inspector, text="OBJECT INSPECTOR", font=("Segoe UI", 9, "bold")).pack(anchor="w")
+        ttk.Label(inspector, text="OBJECT INSPECTOR", font=studio_font(self, "ui", 9, "bold")).pack(anchor="w")
         self.inspector_tabs = ttk.Notebook(inspector)
         self.inspector_tabs.pack(fill="both", expand=True, pady=(8, 0))
         properties_tab = ttk.Frame(self.inspector_tabs, padding=8)
@@ -238,7 +241,7 @@ class RguiDesignerWindow(tk.Toplevel):
         ).pack(anchor="w", pady=(12, 0))
 
     def _build_events_tab(self, parent: ttk.Frame) -> None:
-        ttk.Label(parent, text="EVENT DESIGNER", font=("Segoe UI", 9, "bold")).pack(anchor="w")
+        ttk.Label(parent, text="EVENT DESIGNER", font=studio_font(self, "ui", 9, "bold")).pack(anchor="w")
         ttk.Label(parent, text="Supported event").pack(anchor="w", pady=(12, 3))
         self._event_action_var = tk.StringVar(value="")
         ttk.Combobox(
@@ -256,7 +259,7 @@ class RguiDesignerWindow(tk.Toplevel):
         ).pack(anchor="w", pady=(12, 0))
 
     def _build_theme_tab(self, parent: ttk.Frame) -> None:
-        ttk.Label(parent, text="THEME STUDIO", font=("Segoe UI", 9, "bold")).pack(anchor="w")
+        ttk.Label(parent, text="THEME STUDIO", font=studio_font(self, "ui", 9, "bold")).pack(anchor="w")
         for key, label in (
             ("canvas", "Canvas"), ("surface", "Surface"), ("text", "Text"),
             ("muted", "Muted"), ("accent", "Accent"), ("border", "Border"),
@@ -362,7 +365,7 @@ class RguiDesignerWindow(tk.Toplevel):
         self.canvas.create_text(
             root_box[0] + 14, root_box[1] + 12, anchor="nw",
             text=self.project.get("metadata", {}).get("title", "RGUI Application"),
-            fill=theme["muted"], font=("Segoe UI", max(8, int(10 * self._scale))),
+            fill=theme["muted"], font=studio_font(self, "ui", max(8, int(10 * self._scale))),
         )
         # The canvas grid is a visual aid and never becomes a serialized component.
         grid = max(12, int(20 * self._scale))
@@ -403,7 +406,7 @@ class RguiDesignerWindow(tk.Toplevel):
             self.canvas.create_text(
                 left + 8, top + max(5, 8 * self._scale), anchor="nw",
                 text=label, fill=text_color,
-                font=("Segoe UI", max(7, int(9 * self._scale))),
+                font=studio_font(self, "ui", max(7, int(9 * self._scale))),
                 width=max(10, right - left - 16),
             )
             if selected:

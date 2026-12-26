@@ -13,6 +13,8 @@ from tkinter import filedialog, font as tkfont, messagebox, ttk
 from time import perf_counter
 from typing import Any
 
+from .ui_theme import apply_studio_surface, fit_studio_window, studio_font
+
 from .ui_theme import contrast_ratio
 
 UI_DOCUMENT_FORMAT = "reaper-studio-ui/v1"
@@ -225,16 +227,17 @@ class NativeUIBuilder:
     def __init__(self, parent: tk.Misc) -> None:
         self.parent = parent
         self.window = tk.Toplevel(parent)
+        apply_studio_surface(self.window)
         self.window.title("Reaper Studio — Native UI Builder")
-        self.window.geometry("1420x900")
-        self.window.minsize(1120, 720)
+        fit_studio_window(self.window, preferred_width=1600, preferred_height=1000,
+                          min_width=980, min_height=620, aspect_ratio=16 / 9)
         self.document = default_ui_document()
         self.document_path: Path | None = None
         self._dirty = False
         self.selected_id: str | None = None
         self.locale = tk.StringVar(value="ru")
         self.device = tk.StringVar(value="Desktop")
-        self.preview_theme = tk.StringVar(value="dark")
+        self.preview_theme = tk.StringVar(value="light")
         self.mode = tk.StringVar(value="builder")
         self.show_grid = tk.BooleanVar(value=True)
         self.zoom = tk.IntVar(value=100)
@@ -493,9 +496,11 @@ class NativeUIBuilder:
         width = max(1, self.preview_canvas.winfo_width())
         height = max(1, self.preview_canvas.winfo_height())
         for x in range(0, width, 20):
-            self.preview_canvas.create_line(x, 0, x, height, fill="#283341", tags="grid")
+            grid_color = "#E4EBF5" if self.preview_theme.get() == "light" else "#283341"
+            self.preview_canvas.create_line(x, 0, x, height, fill=grid_color, tags="grid")
         for y in range(0, height, 20):
-            self.preview_canvas.create_line(0, y, width, y, fill="#283341", tags="grid")
+            grid_color = "#E4EBF5" if self.preview_theme.get() == "light" else "#283341"
+            self.preview_canvas.create_line(0, y, width, y, fill=grid_color, tags="grid")
         self.preview_canvas.tag_lower("grid")
 
     def refresh_preview(self) -> None:
@@ -511,8 +516,8 @@ class NativeUIBuilder:
         self._preview_vars.clear()
         theme = self.preview_theme.get()
         if theme == "light":
-            colors = {"bg": "#F8FAFC", "fg": "#17212B", "card": "#FFFFFF", "border": "#CBD5E1",
-                      "accent": "#5B43B5", "muted": "#52616E"}
+            colors = {"bg": "#F2F5FA", "fg": "#17243A", "card": "#FFFFFF", "border": "#7C94B4",
+                      "accent": "#175FE8", "muted": "#5F6F85"}
         else:
             colors = {"bg": "#0F1720", "fg": "#EEF4F7", "card": "#172532", "border": "#385064",
                       "accent": "#8ABBD2", "muted": "#A6B7C1"}
@@ -531,7 +536,7 @@ class NativeUIBuilder:
         header = tk.Frame(screen, background=colors["bg"])
         header.pack(fill="x", pady=(0, int(12 * zoom)))
         tk.Label(header, text=self.document["name"], background=colors["bg"], foreground=colors["fg"],
-                 font=("Segoe UI", max(8, int(12 * zoom)), "bold")).pack(side="left")
+                 font=studio_font(self.window, "ui", max(8, int(12 * zoom)), "bold")).pack(side="left")
         tk.Label(header, text=self.document["route"], background=colors["bg"], foreground=colors["muted"],
                  font=("Consolas", max(7, int(8 * zoom)))).pack(side="right")
 
@@ -544,7 +549,7 @@ class NativeUIBuilder:
             label = self._locale_text(item["label"])
             if item["type"] != "switch.toggle":
                 title = tk.Label(block, text=label, anchor="w", background=colors["card"],
-                                 foreground=colors["fg"], font=("Segoe UI", max(8, int(10 * zoom))))
+                                 foreground=colors["fg"], font=studio_font(self.window, "ui", max(8, int(10 * zoom))))
                 title.pack(fill="x")
                 title.bind("<Button-1>", lambda event, identifier=item["id"]: self._select_preview(identifier))
             if item["type"] == "status.badge":
@@ -559,7 +564,7 @@ class NativeUIBuilder:
                 entry.bind("<FocusOut>", lambda _event: self._capture_form())
                 tk.Label(block, text=self._locale_text(item.get("placeholder", {})),
                          background=colors["card"], foreground=colors["muted"],
-                         font=("Segoe UI", max(7, int(8 * zoom)))).pack(anchor="w")
+                         font=studio_font(self.window, "ui", max(7, int(8 * zoom)))).pack(anchor="w")
                 entry.bind("<Button-1>", lambda event, identifier=item["id"]: self._select_preview(identifier), add="+")
             elif item["type"] == "slider.number":
                 variable = tk.DoubleVar(value=float(self.form_data.get("gainDb", -3.5)))

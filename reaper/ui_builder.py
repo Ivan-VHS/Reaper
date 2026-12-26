@@ -6,6 +6,8 @@ one-way code-export format is introduced.
 """
 from __future__ import annotations
 
+from .ui_theme import apply_studio_surface, fit_studio_window, studio_font
+
 from dataclasses import dataclass, field, replace
 import json
 import math
@@ -424,6 +426,7 @@ class ReaperUIBuilder(tk.Toplevel):
         source_name_provider: Callable[[], str],
     ) -> None:
         super().__init__(master)
+        apply_studio_surface(self)
         self.source_provider = source_provider
         self.source_setter = source_setter
         self.source_name_provider = source_name_provider
@@ -445,8 +448,8 @@ class ReaperUIBuilder(tk.Toplevel):
         self.disabled_var = tk.BooleanVar(value=False)
         self.status_var = tk.StringVar(value="AST-backed design · изменения синхронизируются с редактором")
         self.title("Reaper Studio // UI Builder")
-        self.geometry("1320x780")
-        self.minsize(1040, 640)
+        fit_studio_window(self, preferred_width=1440, preferred_height=900,
+                          min_width=960, min_height=580, aspect_ratio=16 / 9)
         self.transient(master)
         self._build()
         self._refresh_tree()
@@ -500,12 +503,12 @@ class ReaperUIBuilder(tk.Toplevel):
         preview_header = ttk.Frame(center)
         preview_header.pack(fill="x")
         ttk.Label(preview_header, text="ЖИВОЙ ПРЕДПРОСМОТР", style="PaneTitle.TLabel").pack(side="left")
-        ttk.Label(preview_header, text="чёрный · белый · жёлтый", style="Muted.TLabel").pack(side="right")
+        ttk.Label(preview_header, text="белый · кобальт · нейтральный", style="Muted.TLabel").pack(side="right")
         canvas_frame = ttk.Frame(center)
         canvas_frame.pack(fill="both", expand=True, pady=(6, 0))
         self.canvas = tk.Canvas(
-            canvas_frame, background="#050507", highlightthickness=1,
-            highlightbackground="#303238", width=650, height=600,
+            canvas_frame, background=self._studio_palette["bg"], highlightthickness=1,
+            highlightbackground=self._studio_palette["border_strong"], width=650, height=600,
         )
         scrollbar = ttk.Scrollbar(canvas_frame, orient="vertical", command=self.canvas.yview)
         self.canvas.configure(yscrollcommand=scrollbar.set)
@@ -784,6 +787,7 @@ class ReaperUIBuilder(tk.Toplevel):
             return
         canvas = self.canvas
         canvas.delete("all")
+        palette = self._studio_palette
         logical_width = self.viewport_width.get()
         canvas_width = max(360, canvas.winfo_width())
         scale = min(0.92, max(0.24, (canvas_width - 54) / logical_width))
@@ -793,11 +797,11 @@ class ReaperUIBuilder(tk.Toplevel):
         device_height = 820.0 * scale
         canvas.create_text(
             x0, 8, anchor="sw", text=f"PREVIEW · {logical_width} px",
-            fill="#A1A6B3", font=("Segoe UI", 9, "bold"),
+            fill=palette["muted"], font=studio_font(self, "ui", 9, "bold"),
         )
         canvas.create_rectangle(
             x0 - 8, y0, x0 + device_width + 8, y0 + device_height,
-            fill="#101116", outline="#34363B", width=1,
+            fill=palette["surface"], outline=palette["border_strong"], width=1,
         )
         content_x = x0 + 8 + 12 * scale
         content_y = y0 + 14 * scale
@@ -810,13 +814,17 @@ class ReaperUIBuilder(tk.Toplevel):
         height = self._measure(node, width, scale)
         selected = node.id == self.selected_id
         is_container = node.type in CONTAINER_TYPES
+        palette = self._studio_palette
         fill = {
-            "default": "#17191F", "muted": "#101116", "accent": "#FFD600",
-            "surface": "#101116", "raised": "#1D2028",
-        }.get(str(node.props.get("tone", "surface")), "#101116")
+            "default": palette["surface"],
+            "muted": palette["bg"],
+            "accent": palette["brand_secondary"],
+            "surface": palette["surface"],
+            "raised": palette["elevated"],
+        }.get(str(node.props.get("tone", "surface")), palette["surface"])
         if node.type == "card":
-            fill = "#17191F"
-        outline = "#FFD600" if selected else "#34363B"
+            fill = palette["surface"]
+        outline = palette["focus"] if selected else palette["border_strong"]
         canvas = self.canvas
 
         if is_container:
@@ -828,7 +836,7 @@ class ReaperUIBuilder(tk.Toplevel):
             canvas.create_text(
                 x + 8 * scale, y + 7 * scale, anchor="nw",
                 text=f"{node.type.upper()} · {node.id}",
-                fill="#A1A6B3", font=("Segoe UI", max(7, int(9 * scale)), "bold"),
+                fill=palette["muted"], font=studio_font(self, "ui", max(7, int(9 * scale)), "bold"),
                 tags=(f"component:{node.id}",),
             )
             padding = float(node.props.get("padding", 12)) * scale
@@ -849,17 +857,23 @@ class ReaperUIBuilder(tk.Toplevel):
         else:
             if node.type == "button":
                 variant = node.props.get("variant", "primary")
-                fill = "#FFD600" if variant == "primary" else "#242831"
-                foreground = "#050507" if variant == "primary" else "#F2F3F5"
+                if variant == "primary":
+                    fill, foreground = palette["brand"], palette["on_brand"]
+                elif variant == "destructive":
+                    fill, foreground = palette["surface"], palette["error"]
+                elif variant == "ghost":
+                    fill, foreground = palette["bg"], palette["brand"]
+                else:
+                    fill, foreground = palette["elevated"], palette["fg"]
             elif node.type == "text":
-                fill = "#101116"
-                foreground = "#FFD600" if node.props.get("tone") == "accent" else "#F2F3F5"
+                fill = palette["surface"]
+                foreground = palette["brand"] if node.props.get("tone") == "accent" else palette["fg"]
             elif node.type == "spacer":
-                fill = "#101116"
-                foreground = "#A1A6B3"
+                fill = palette["bg"]
+                foreground = palette["muted"]
             else:
-                fill = "#17191F"
-                foreground = "#F2F3F5"
+                fill = palette["elevated"]
+                foreground = palette["fg"]
             canvas.create_rectangle(
                 x, y, x + width, y + height,
                 fill=fill, outline=outline, width=2 if selected else 1,
@@ -880,18 +894,18 @@ class ReaperUIBuilder(tk.Toplevel):
             canvas.create_text(
                 text_x, y + height / 2, anchor="center" if anchor == "center" else "w",
                 text=label, fill=foreground,
-                font=("Segoe UI", max(8, int((13 if node.type == "text" else 11) * scale))),
+                font=studio_font(self, "ui", max(8, int((13 if node.type == "text" else 11) * scale))),
                 width=max(20, width - 20 * scale),
                 tags=(f"component:{node.id}",),
             )
             if node.type == "slider":
                 track_y = y + height - 12 * scale
-                canvas.create_line(x + 12 * scale, track_y, x + width - 12 * scale, track_y, fill="#A1A6B3", width=2)
+                canvas.create_line(x + 12 * scale, track_y, x + width - 12 * scale, track_y, fill=palette["border_strong"], width=2)
                 value = float(node.props.get("value", 50))
                 low = float(node.props.get("minimum", 0))
                 high = float(node.props.get("maximum", 100))
                 point_x = x + 12 * scale + (width - 24 * scale) * ((value - low) / (high - low))
-                canvas.create_oval(point_x - 4 * scale, track_y - 4 * scale, point_x + 4 * scale, track_y + 4 * scale, fill="#FFD600", outline="")
+                canvas.create_oval(point_x - 4 * scale, track_y - 4 * scale, point_x + 4 * scale, track_y + 4 * scale, fill=palette["brand"], outline="")
         self.canvas.tag_bind(f"component:{node.id}", "<Button-1>", lambda _e, item=node.id: self._select_canvas(item))
         return height
 

@@ -1,5 +1,7 @@
 """Native Tk workbench for Reaper Retro."""
 from __future__ import annotations
+
+from .ui_theme import apply_studio_surface, fit_studio_window, studio_font
 import time
 import tkinter as tk
 from pathlib import Path
@@ -14,9 +16,10 @@ class RetroStudioWindow(tk.Toplevel):
     """Focused native frontend; guest CPU work is split into bounded UI ticks."""
     def __init__(self, master: tk.Misc) -> None:
         super().__init__(master)
+        apply_studio_surface(self)
         self.title("Reaper Retro · Game Workbench")
-        self.geometry("1120x760")
-        self.minsize(900, 620)
+        fit_studio_window(self, preferred_width=1440, preferred_height=900,
+                          min_width=900, min_height=560, aspect_ratio=16 / 9)
         self.transient(master)
         self._session: RetroSession | None = None
         self._library: RetroLibrary | None = None
@@ -43,35 +46,36 @@ class RetroStudioWindow(tk.Toplevel):
         self.after(16, self._tick)
 
     def _build_shell(self) -> None:
-        self.configure(background="#101318")
+        palette = getattr(self, "_studio_palette", {})
+        self.configure(background=palette.get("bg", "#F2F5FA"))
         top = ttk.Frame(self, padding=(14,12)); top.pack(fill="x")
-        ttk.Label(top, text="REAPER RETRO", font=("Segoe UI Semibold",16)).pack(side="left")
-        ttk.Label(top, text="NATIVE GAME WORKBENCH / ABI 1", foreground="#84909d").pack(side="left",padx=14)
+        ttk.Label(top, text="REAPER RETRO", font=studio_font(self, "heading",16)).pack(side="left")
+        ttk.Label(top, text="NATIVE GAME WORKBENCH / ABI 1", foreground=palette.get("muted", "#64748B")).pack(side="left",padx=14)
         ttk.Button(top,text="Открыть ROM…",command=self.open_rom).pack(side="right")
         ttk.Button(top,text="Сброс",command=self.reset).pack(side="right",padx=6)
         self._play=ttk.Button(top,text="▶ Запустить",command=self.toggle_run); self._play.pack(side="right",padx=6)
         panes=ttk.Panedwindow(self,orient="horizontal"); panes.pack(fill="both",expand=True,padx=12,pady=(0,10))
         left,center,right=ttk.Frame(panes,padding=8),ttk.Frame(panes,padding=8),ttk.Frame(panes,padding=8)
         panes.add(left,weight=1); panes.add(center,weight=4); panes.add(right,weight=2)
-        ttk.Label(left,text="ПЛАТФОРМЫ",font=("Segoe UI Semibold",10)).pack(anchor="w",pady=(0,8))
+        ttk.Label(left,text="ПЛАТФОРМЫ",font=studio_font(self, "heading",10)).pack(anchor="w",pady=(0,8))
         self._systems=ttk.Treeview(left,show="tree",selectmode="browse",height=18); self._systems.pack(fill="both",expand=True)
         self._systems.bind("<<TreeviewSelect>>",self._select_platform)
         heading=ttk.Frame(center); heading.pack(fill="x",pady=(0,8))
-        self._title=tk.StringVar(value="Нет загруженной игры"); ttk.Label(heading,textvariable=self._title,font=("Segoe UI Semibold",11)).pack(side="left")
+        self._title=tk.StringVar(value="Нет загруженной игры"); ttk.Label(heading,textvariable=self._title,font=studio_font(self, "heading",11)).pack(side="left")
         self._state=tk.StringVar(value="ОЖИДАНИЕ ROM"); ttk.Label(heading,textvariable=self._state,foreground="#84909d").pack(side="right")
-        self._screen=tk.Canvas(center,background="#050608",highlightthickness=1,highlightbackground="#303843",takefocus=True)
+        self._screen=tk.Canvas(center,background="#050608",highlightthickness=1,highlightbackground=palette.get("border", "#D9E2EF"),takefocus=True)
         self._screen.pack(fill="both",expand=True); self._screen.bind("<Configure>",lambda _e:self._render()); self._screen.bind("<Button-1>",lambda _e:self._screen.focus_set())
         controls=ttk.Frame(center,padding=(0,8,0,0)); controls.pack(fill="x")
         ttk.Label(controls,text="Клавиатура CHIP-8: 1234 / QWER / ASDF / ZXCV",foreground="#84909d").pack(side="left")
         ttk.Button(controls,text="Шаг",command=self.step).pack(side="right")
-        ttk.Label(right,text="СОСТОЯНИЕ МАШИНЫ",font=("Segoe UI Semibold",10)).pack(anchor="w",pady=(0,8))
+        ttk.Label(right,text="СОСТОЯНИЕ МАШИНЫ",font=studio_font(self, "heading",10)).pack(anchor="w",pady=(0,8))
         self._rom_info=tk.StringVar(value="ROM: —"); self._profile_info=tk.StringVar(value="Профиль: CHIP-8")
         self._stats=tk.StringVar(value="CPU: —\nPC: —\nI: —\nStack: —\nDT / ST: —")
         ttk.Label(right,textvariable=self._rom_info,wraplength=240).pack(anchor="w",pady=3)
         ttk.Label(right,textvariable=self._profile_info,wraplength=240).pack(anchor="w",pady=3)
         ttk.Separator(right).pack(fill="x",pady=8)
-        ttk.Label(right,text="РЕГИСТРЫ",font=("Segoe UI Semibold",9)).pack(anchor="w")
-        self._registers=tk.Text(right,height=12,width=25,relief="flat",wrap="none",font=("Cascadia Code",9),state="disabled")
+        ttk.Label(right,text="РЕГИСТРЫ",font=studio_font(self, "heading",9)).pack(anchor="w")
+        self._registers=tk.Text(right,height=12,width=25,relief="flat",wrap="none",font=(getattr(self, "_studio_fonts", {}).get("mono", "TkFixedFont"), 9),state="disabled")
         self._registers.pack(fill="both",expand=True,pady=(5,8))
         ttk.Label(right,textvariable=self._stats,foreground="#84909d",justify="left").pack(anchor="w")
         footer=ttk.Frame(self,padding=(14,7)); footer.pack(fill="x")
