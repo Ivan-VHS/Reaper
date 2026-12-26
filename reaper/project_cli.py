@@ -222,7 +222,9 @@ def _read_manifest(manifest_path: Path) -> tuple[Path, dict[str, Any]]:
     return root, document
 
 
-def check_project(manifest_path: str | Path) -> dict[str, Any]:
+def check_project(
+    manifest_path: str | Path, *, include_modules: bool = False
+) -> dict[str, Any]:
     """Statically parse and type-check every entrypoint and its import closure.
 
     No Reaper program is executed. Imports are confined to the project root
@@ -348,7 +350,7 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         ).encode("utf-8")
     ).hexdigest()
 
-    return {
+    report = {
         "schema": REPORT_SCHEMA,
         "project": document["_resolved_name"],
         "manifest": str(Path(manifest_path).expanduser().resolve()),
@@ -361,6 +363,26 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         "graph_sha256": graph_sha256,
         "errors": errors,
     }
+    if include_modules:
+        report["modules"] = {
+            (
+                Path(filename).relative_to(root).as_posix()
+                if _inside(Path(filename), root)
+                else "reaper-stdlib/" + Path(filename).relative_to(package_stdlib).as_posix()
+            ): {
+                **record,
+                "imports": [
+                    (
+                        Path(imported).relative_to(root).as_posix()
+                        if _inside(Path(imported), root)
+                        else "reaper-stdlib/" + Path(imported).relative_to(package_stdlib).as_posix()
+                    )
+                    for imported in record["imports"]
+                ],
+            }
+            for filename, record in sorted(all_modules.items())
+        }
+    return report
 
 
 def main(argv: list[str] | None = None) -> int:
