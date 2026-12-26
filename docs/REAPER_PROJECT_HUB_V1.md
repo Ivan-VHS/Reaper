@@ -65,7 +65,7 @@ A missing package manifest is not an error. A missing project-check manifest is 
 
 - The Hub never evaluates or executes .rpr code, build hooks, package hooks or external commands.
 - The Hub delegates import parsing and type/effect analysis to the existing checker; it does not add a second parser.
-- The inventory skips VCS metadata, generated/build/cache directories and symlinked directories. It is capped at 4096 regular .rpr files.
+- The inventory skips VCS metadata, generated/build/cache directories and symlinks. It is capped at 4096 regular .rpr files and 50000 visited filesystem entries.
 - The package manager remains authoritative for package allowlists, local dependency resolution, lockfiles, and verified bundles.
 - All project-controlled strings are HTML-escaped before rendering. The HTML output is written atomically and an output symlink is rejected.
 - A clean report is a static snapshot. It does not certify native backend support, runtime execution, host capability admission, or the safety of arbitrary dynamic/native code.
