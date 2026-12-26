@@ -71,11 +71,11 @@ static void test_ledger_transitions_are_atomic(void)
     assert(reaper_frontier_ledger_credit(
         &ledger, REAPER_FRONTIER_WATER, UINT64_MAX) ==
         REAPER_FRONTIER_OVERFLOW);
-    assert(memcmp(&ledger, &before, sizeof(ledger)) == 0);
+    assert(ledger_equal(&ledger, &before));
     assert(reaper_frontier_ledger_credit(
         &ledger, (ReaperFrontierResource)99, 1u) ==
         REAPER_FRONTIER_OUT_OF_RANGE);
-    assert(memcmp(&ledger, &before, sizeof(ledger)) == 0);
+    assert(ledger_equal(&ledger, &before));
     assert(reaper_frontier_ledger_init(NULL) ==
         REAPER_FRONTIER_INVALID_ARGUMENT);
 }
@@ -111,7 +111,7 @@ static void test_random_stream_is_reproducible_and_bounded(void)
     assert(reaper_frontier_rng_roll(&first, 1u, &untouched) ==
         REAPER_FRONTIER_OUT_OF_RANGE);
     assert(untouched == 777u);
-    assert(memcmp(&first, &before, sizeof(first)) == 0);
+    assert(rng_equal(&first, &before));
     assert(reaper_frontier_rng_seed(NULL, 1u) ==
         REAPER_FRONTIER_INVALID_ARGUMENT);
 }
@@ -144,13 +144,13 @@ static void test_meter_steps_are_bounded_and_failure_atomic(void)
     forcing.drain_per_tick[0] = 0u;
     assert(reaper_frontier_advance(&after, &forcing, 0u, &after) ==
         REAPER_FRONTIER_OUT_OF_RANGE);
-    assert(memcmp(&after, &untouched, sizeof(after)) == 0);
+    assert(meters_equal(&after, &untouched));
 
     after.tick = UINT64_MAX;
     untouched = after;
     assert(reaper_frontier_advance(&after, &forcing, 1u, &after) ==
         REAPER_FRONTIER_OVERFLOW);
-    assert(memcmp(&after, &untouched, sizeof(after)) == 0);
+    assert(meters_equal(&after, &untouched));
     assert(!reaper_frontier_meters_valid(NULL));
     assert(!reaper_frontier_forcing_valid(NULL));
 }
