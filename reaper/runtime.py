@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import math
 import json
 import re
+import secrets
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -1921,6 +1924,65 @@ class Interpreter:
                 return json.loads(value, object_pairs_hook=unique_object, parse_constant=reject_constant)
             except json.JSONDecodeError as error:
                 raise ValueError(f"invalid JSON text: {error}") from error
+
+        def sha256_text(value: Any) -> str:
+            return hashlib.sha256(self._require_text(value).encode("utf-8")).hexdigest()
+
+        def hmac_sha256_text(key: Any, value: Any) -> str:
+            key_bytes = self._require_text(key).encode("utf-8")
+            value_bytes = self._require_text(value).encode("utf-8")
+            return hmac.new(key_bytes, value_bytes, hashlib.sha256).hexdigest()
+
+        def constant_time_text_equal(left: Any, right: Any) -> bool:
+            left_bytes = self._require_text(left).encode("utf-8")
+            right_bytes = self._require_text(right).encode("utf-8")
+            return hmac.compare_digest(left_bytes, right_bytes)
+
+        def secure_random_hex(byte_count: Any) -> str:
+            if type(byte_count) is not int or not 1 <= byte_count <= 4096:
+                raise ValueError("secure_random_hex byte count must be an integer in 1..4096")
+            return secrets.token_hex(byte_count)
+
+        def secure_random_int(lower: Any, upper: Any) -> int:
+            if type(lower) is not int or type(upper) is not int:
+                raise TypeError("secure_random_int bounds must be whole integers")
+            width = upper - lower
+            if width < 1 or width > (1 << 63):
+                raise ValueError("secure_random_int requires an exclusive upper bound and a range no larger than 2^63")
+            return lower + secrets.randbelow(width)
+
+        def secure_random_token(byte_count: Any = 32) -> str:
+            if type(byte_count) is not int or not 1 <= byte_count <= 4096:
+                raise ValueError("secure_random_token byte count must be an integer in 1..4096")
+            token = secrets.token_urlsafe(byte_count)
+            if len(token) > self.max_text_length:
+                raise ValueError("secure random token exceeds the configured text limit")
+            return token
+
+        def unix_time_ns() -> int:
+            return time.time_ns()
+
+        def monotonic_time_ns() -> int:
+            return time.monotonic_ns()
+
+        def sleep_ms(milliseconds: Any) -> None:
+            if type(milliseconds) is not int or not 0 <= milliseconds <= 60_000:
+                raise ValueError("sleep_ms accepts an integer duration in 0..60000 milliseconds")
+            time.sleep(milliseconds / 1000)
+
+        def utc_now_rfc3339() -> str:
+            return datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
+
+        register("sha256_text", sha256_text, 1, 1)
+        register("hmac_sha256_text", hmac_sha256_text, 2, 2)
+        register("constant_time_text_equal", constant_time_text_equal, 2, 2)
+        register("secure_random_hex", secure_random_hex, 1, 1)
+        register("secure_random_int", secure_random_int, 2, 2)
+        register("secure_random_token", secure_random_token, 0, 1)
+        register("unix_time_ns", unix_time_ns, 0, 0)
+        register("monotonic_time_ns", monotonic_time_ns, 0, 0)
+        register("sleep_ms", sleep_ms, 1, 1)
+        register("utc_now_rfc3339", utc_now_rfc3339, 0, 0)
 
         register("program_args", lambda: list(self.program_arguments), 0, 0)
         register("json_encode", json_encode, 1, 1)
