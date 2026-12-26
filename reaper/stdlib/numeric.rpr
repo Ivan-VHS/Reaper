@@ -2,6 +2,7 @@
 # Integer overflow, divide-by-zero and non-finite arithmetic remain runtime errors.
 
 export craft absolute_integer(value) {
+    assert(kind(value) == "integer", "absolute_integer expects an integer")
     when value < 0 {
         yield 0 - value
     }
@@ -34,14 +35,17 @@ export craft clamp(value, lower_bound, upper_bound) {
 }
 
 export craft is_even_integer(value) {
+    assert(kind(value) == "integer", "is_even_integer expects an integer")
     yield value % 2 == 0
 }
 
 export craft is_odd_integer(value) {
+    assert(kind(value) == "integer", "is_odd_integer expects an integer")
     yield value % 2 != 0
 }
 
 export craft sign_integer(value) {
+    assert(kind(value) == "integer", "sign_integer expects an integer")
     when value < 0 {
         yield -1
     }
@@ -52,6 +56,7 @@ export craft sign_integer(value) {
 }
 
 export craft greatest_common_divisor(left, right) {
+    assert(kind(left) == "integer" and kind(right) == "integer", "greatest_common_divisor expects integers")
     vary a := absolute_integer(left)
     vary b := absolute_integer(right)
     loop while b != 0 {
@@ -63,6 +68,7 @@ export craft greatest_common_divisor(left, right) {
 }
 
 export craft least_common_multiple(left, right) {
+    assert(kind(left) == "integer" and kind(right) == "integer", "least_common_multiple expects integers")
     when left == 0 or right == 0 {
         yield 0
     }
@@ -77,9 +83,11 @@ export craft mean(values) {
 }
 
 export craft euclidean_quotient(dividend, divisor) {
+    assert(kind(dividend) == "integer" and kind(divisor) == "integer", "euclidean_quotient expects integers")
     yield quotient(dividend, divisor)
 }
 
 export craft euclidean_remainder(dividend, divisor) {
+    assert(kind(dividend) == "integer" and kind(divisor) == "integer", "euclidean_remainder expects integers")
     yield remainder(dividend, divisor)
 }
