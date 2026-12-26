@@ -11,6 +11,7 @@ import queue
 import re
 import subprocess
 import threading
+import webbrowser
 from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
@@ -214,6 +215,7 @@ class ReaperStudio(tk.Tk):
         file_menu.add_command(label="Создать", command=self.new_file, accelerator="Ctrl+N")
         file_menu.add_command(label="Открыть…", command=self.open_file, accelerator="Ctrl+O")
         file_menu.add_command(label="Открыть папку проекта…", command=self.open_folder)
+        file_menu.add_command(label="Project Atlas…", command=self.open_project_atlas)
         file_menu.add_command(label="Сохранить", command=self.save_file, accelerator="Ctrl+S")
         file_menu.add_command(label="Сохранить как…", command=self.save_as, accelerator="Ctrl+Shift+S")
         file_menu.add_separator()
@@ -323,6 +325,7 @@ class ReaperStudio(tk.Tk):
             ("Создать файл", self.new_file),
             ("Открыть файл", self.open_file),
             ("Открыть папку проекта", self.open_folder),
+            ("Построить Project Atlas", self.open_project_atlas),
             ("Сохранить файл", self.save_file),
             ("Проверить исходный код", self.check_source),
             ("Инспекция AST", self.inspect_ast),
@@ -530,7 +533,7 @@ class ReaperStudio(tk.Tk):
         """Create a quiet command deck with one tactile primary action."""
         bar = ttk.Frame(self, style="Studio.Command.TFrame", padding=(12, 7))
         bar.pack(fill="x")
-        for label, command in (("New", self.new_file), ("Open", self.open_file), ("Folder", self.open_folder), ("Save", self.save_file)):
+        for label, command in (("New", self.new_file), ("Open", self.open_file), ("Folder", self.open_folder), ("Atlas", self.open_project_atlas), ("Save", self.save_file)):
             ttk.Button(bar, text=label, command=command, style="Studio.Toolbar.TButton").pack(side="left", padx=(0, 5))
         ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=8, pady=4)
         ttk.Button(bar, text="UI Builder", command=self.open_gui_builder, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
@@ -1088,6 +1091,65 @@ class ReaperStudio(tk.Tk):
             "Formal proof, computational evidence and counterexamples remain separate. "
             "Reaper owns the executable mathematical semantics; Pytyliki supplies independent native checks."
         )
+
+    def open_project_atlas(self) -> None:
+        """Generate and open a source-backed map for the active Reaper project."""
+        if self._dirty and not self.save_file():
+            return
+
+        target: Path | None = None
+        if self.project_root is not None:
+            project_manifest = self.project_root / "reaper.project.json"
+            if project_manifest.is_file():
+                target = self.project_root
+        if target is None and self.current_file is not None:
+            target = self.current_file
+        if target is None:
+            selected = filedialog.askopenfilename(
+                parent=self,
+                title="Выберите Reaper project manifest или .rpr source",
+                filetypes=[
+                    ("Reaper project/source", "reaper.project.json *.rpr"),
+                    ("Project manifest", "reaper.project.json"),
+                    ("Reaper source", "*.rpr"),
+                    ("All files", "*.*"),
+                ],
+            )
+            if not selected:
+                return
+            target = Path(selected)
+
+        try:
+            from reaper.project_atlas import write_project_atlas
+
+            atlas_path, report = write_project_atlas(target)
+        except (ImportError, OSError, UnicodeError, ValueError, RuntimeError) as error:
+            messagebox.showerror(
+                "Project Atlas",
+                f"Не удалось построить карту проекта:\n{error}",
+                parent=self,
+            )
+            self.status.set("Project Atlas: generation failed")
+            return
+
+        try:
+            opened = webbrowser.open(atlas_path.as_uri(), new=2)
+        except Exception:
+            opened = False
+        if not opened:
+            messagebox.showinfo(
+                "Project Atlas",
+                f"HTML-отчёт сохранён локально:\n{atlas_path}",
+                parent=self,
+            )
+        if report.get("ok"):
+            self.status.set(
+                f"Project Atlas готов · {report.get('module_count', 0)} модулей · {atlas_path.name}"
+            )
+        else:
+            self.status.set(
+                f"Project Atlas построен · обнаружены проблемы статической проверки · {atlas_path.name}"
+            )
 
     def open_folder(self) -> None:
         folder = filedialog.askdirectory(parent=self, title="Открыть папку проекта")
