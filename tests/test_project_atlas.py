@@ -122,11 +122,19 @@ class ReaperProjectAtlasTests(unittest.TestCase):
 
         self.assertTrue(report["ok"], report["errors"])
         modules = {item["path"] for item in report["modules"]}
+        self.assertIn("selfhost/compiler_authority.rpr", modules)
+        self.assertIn("selfhost/execution_kernel.rpr", modules)
         self.assertIn("selfhost/compiler.rpr", modules)
         self.assertIn("selfhost/lexer_core.rpr", modules)
         self.assertIn("selfhost/program_parser_core.rpr", modules)
+        self.assertIn("selfhost/vm_core.rpr", modules)
+        self.assertIn("selfhost/native_backend_core.rpr", modules)
         self.assertIn(
-            {"from": "selfhost/compiler.rpr", "to": "selfhost/lexer_core.rpr"},
+            {"from": "selfhost/compiler_authority.rpr", "to": "selfhost/compiler.rpr"},
+            report["edges"],
+        )
+        self.assertIn(
+            {"from": "selfhost/execution_kernel.rpr", "to": "selfhost/compiler.rpr"},
             report["edges"],
         )
 
