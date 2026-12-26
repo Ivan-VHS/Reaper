@@ -376,6 +376,27 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
             ],
         })
 
+    loom_payload = {
+        "schema": "reaper.project-loom-graph/v1",
+        "project": document["_resolved_name"],
+        "entrypoints": [
+            {
+                "entrypoint": item["entrypoint"],
+                "ok": item["ok"],
+                "effect_closure": item["effect_closure"],
+            }
+            for item in entry_reports
+        ],
+        "denied_effects": sorted(denied_effects),
+        "effect_closure": effect_closure,
+        "modules": module_summaries,
+    }
+    loom_sha256 = hashlib.sha256(
+        json.dumps(
+            loom_payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
+    ).hexdigest()
+
     graph_payload = {
         "schema": REPORT_SCHEMA,
         "entrypoints": entry_reports,
@@ -404,6 +425,7 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         "effect_closure": effect_closure,
         "denied_effects": sorted(denied_effects),
         "graph_sha256": graph_sha256,
+        "loom_sha256": loom_sha256,
         "errors": errors,
     }
 
@@ -502,7 +524,7 @@ def render_project_atlas(report: dict[str, Any]) -> str:
     overall_ok = bool(report.get("ok"))
     state = "COHERENT" if overall_ok else "NEEDS ATTENTION"
     state_class = "good" if overall_ok else "warn"
-    graph_hash = html.escape(str(report.get("graph_sha256") or "not available"), quote=True)
+    graph_hash = html.escape(str(report.get("loom_sha256") or report.get("graph_sha256") or "not available"), quote=True)
     effect_list = report.get("effect_closure", [])
     effects_html = "".join(
         '<span class="chip">' + html.escape(str(effect), quote=True) + "</span>"
