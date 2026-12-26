@@ -49,6 +49,10 @@ The root [README](../README.md) describes the language, current implementation m
 
 The Python tree-walk runtime is a temporary compatibility implementation and differential oracle. It is not the semantic authority. Native C17, typed IR, VM and self-hosting milestones remain independently gated.
 
+## Project workflows
+
+- [Reaper Project Hub v1](REAPER_PROJECT_HUB_V1.md) — единый офлайн-обзор .rpr-модулей, import-графа, статической проверки, package manifest и lock integrity.
+
 ## Compiler and runtime
 
 - [Neural Frameworks v1](NEURAL_FRAMEWORKS_V1.md) — in-process offline CPU learning engine, model catalogue, training API and current backend boundaries.
