@@ -1115,7 +1115,7 @@ class ReaperStudio(tk.Tk):
             selected = filedialog.askopenfilename(
                 parent=self,
                 title="Выберите манифест проекта Reaper",
-                initialdir=str(root) if root is not None else None,
+                initialdir=str(root) if root is not None else str(Path.cwd()),
                 filetypes=(
                     ("Reaper project manifest", "reaper.project.json"),
                     ("JSON files", "*.json"),
