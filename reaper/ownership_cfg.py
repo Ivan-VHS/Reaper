@@ -8,6 +8,7 @@ contract rather than an implicit merge.
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from .semantic_obligations import (
@@ -370,3 +371,82 @@ def verify_ownership_cfg(
         reachable_blocks=tuple(sorted(reachable)),
         exit_blocks=tuple(sorted(cfg.exit_blocks)),
     )
+
+
+OWNERSHIP_CFG_SCHEMA = "vhs.ownership-cfg.v1"
+OWNERSHIP_CFG_VERSION = "1.0.0"
+
+
+def verify_ownership_cfg_document(document: object) -> OwnershipCFGReport:
+    """Validate a portable JSON-compatible CFG ownership document.
+
+    Any language frontend may emit this closed interchange shape, then hand it
+    to the common verifier. The function accepts decoded mappings and does not
+    parse source code or grant execution capabilities.
+    """
+    if not isinstance(document, Mapping):
+        _fail("$", "ownership CFG document must be an object")
+    expected_root = {
+        "schema", "version", "regions", "resources",
+        "entry_block", "exit_blocks", "blocks",
+    }
+    if set(document) != expected_root:
+        _fail("$", "ownership CFG document has missing or unknown fields")
+    if document.get("schema") != OWNERSHIP_CFG_SCHEMA or document.get("version") != OWNERSHIP_CFG_VERSION:
+        _fail("$.schema", "unsupported ownership CFG schema or version")
+
+    def array(value: object, path: str) -> list:
+        if not isinstance(value, list):
+            _fail(path, "expected an array")
+        return value
+
+    def record(value: object, path: str, required: set[str], optional: set[str] = set()) -> Mapping:
+        if not isinstance(value, Mapping):
+            _fail(path, "expected an object")
+        keys = set(value)
+        if not required.issubset(keys) or keys - required - optional:
+            _fail(path, "record has missing or unknown fields")
+        return value
+
+    regions: list[MemoryRegion] = []
+    for index, value in enumerate(array(document["regions"], "$.regions")):
+        path = f"$.regions[{index}]"
+        item = record(value, path, {"region_id", "parent_region_id"})
+        regions.append(MemoryRegion(item["region_id"], item["parent_region_id"]))
+
+    resources: list[Resource] = []
+    for index, value in enumerate(array(document["resources"], "$.resources")):
+        path = f"$.resources[{index}]"
+        item = record(
+            value, path,
+            {"resource_id", "region_id", "ownership", "must_consume", "mutable_access"},
+        )
+        resources.append(Resource(
+            item["resource_id"], item["region_id"], item["ownership"],
+            item["must_consume"], item["mutable_access"],
+        ))
+
+    blocks: list[OwnershipBlock] = []
+    for index, value in enumerate(array(document["blocks"], "$.blocks")):
+        path = f"$.blocks[{index}]"
+        item = record(value, path, {"block_id", "events", "successors"})
+        events: list[OwnershipEvent] = []
+        for event_index, event_value in enumerate(array(item["events"], f"{path}.events")):
+            event_path = f"{path}.events[{event_index}]"
+            event = record(
+                event_value, event_path, {"resource_id", "operation"},
+                {"borrow_id", "region_id"},
+            )
+            events.append(OwnershipEvent(
+                event["resource_id"], event["operation"],
+                event.get("borrow_id"), event.get("region_id"),
+            ))
+        successors = tuple(array(item["successors"], f"{path}.successors"))
+        blocks.append(OwnershipBlock(item["block_id"], tuple(events), successors))
+
+    cfg = OwnershipCFG(
+        document["entry_block"],
+        tuple(array(document["exit_blocks"], "$.exit_blocks")),
+        tuple(blocks),
+    )
+    return verify_ownership_cfg(tuple(regions), tuple(resources), cfg)
