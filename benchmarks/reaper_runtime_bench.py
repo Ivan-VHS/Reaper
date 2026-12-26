@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import shutil
 import statistics
 import subprocess
 import tempfile
@@ -19,8 +18,8 @@ from reaper.native_compiler import build_executable, find_c_compiler
 from reaper.runtime import Interpreter
 
 
-ROOT = Path(__file__).resolve().parents[1]
-PROGRAM = """vary total := 0
+PROGRAM = """\
+vary total := 0
 loop while total < {iterations} {{
     change total := total + 1
 }}
@@ -28,7 +27,7 @@ emit total
 """
 
 
-def median_runtime(engine: str, source: str, rounds: int) -> float:
+def median_runtime(engine: str, source: str, rounds: int, expected: int) -> float:
     samples: list[float] = []
     for _ in range(rounds):
         output: list[str] = []
@@ -40,11 +39,8 @@ def median_runtime(engine: str, source: str, rounds: int) -> float:
         start = time.perf_counter()
         runtime.run(source, filename="<benchmark>", engine=engine)
         samples.append(time.perf_counter() - start)
-        if output != [source.split("total < ", 1)[1].split(" ", 1)[0] + "}}"]:
-            # The source text is formatted with one closing brace on its own
-            # line. Check the actual program result below without timing it.
-            if not output or not output[0].isdigit():
-                raise RuntimeError(f"{engine} benchmark produced invalid output: {output!r}")
+        if output != [str(expected)]:
+            raise RuntimeError(f"{engine} benchmark produced invalid output: {output!r}")
     return statistics.median(samples)
 
 
@@ -63,8 +59,8 @@ def main() -> int:
         "schema": "reaper.runtime-benchmark.v1",
         "iterations": args.iterations,
         "rounds": args.rounds,
-        "treewalk_median_seconds": median_runtime("treewalk", source, args.rounds),
-        "vm_median_seconds": median_runtime("vm", source, args.rounds),
+        "treewalk_median_seconds": median_runtime("treewalk", source, args.rounds, args.iterations),
+        "vm_median_seconds": median_runtime("vm", source, args.rounds, args.iterations),
     }
 
     compiler = find_c_compiler(args.cc)
