@@ -365,7 +365,16 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
             }
             for item in entry_reports
         ],
-        "modules": normalized_modules,
+        "modules": {
+            path: {
+                key: module[key]
+                for key in (
+                    "source_sha256", "size_bytes", "local_effects",
+                    "imports", "exports", "ok",
+                )
+            }
+            for path, module in sorted(normalized_modules.items())
+        },
     }
     graph_sha256 = hashlib.sha256(
         json.dumps(
