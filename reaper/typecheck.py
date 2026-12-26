@@ -338,7 +338,14 @@ class TypeChecker:
         self.function_stack: list[FunctionInfo] = []
 
     @staticmethod
-    def _top_level_functions(tree: Node):
+    def _top_level_functions(tree: Node) -> list[Node]:
+        return [
+            statement for statement in tree.children or []
+            if statement.kind == "function"
+        ]
+
+    def check(self, tree: Node) -> TypeCheckResult:
+        self._collect_functions(tree)
         for statement in tree.children or []:
             if statement.kind == "function":
                 self._check_function(statement)
