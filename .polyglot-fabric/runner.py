@@ -38,13 +38,34 @@ EXT = {
 }
 POLY_EXT = {"python":".py", "javascript":".js", "typescript":".ts", "bash":".sh", "powershell":".ps1", "ruby":".rb", "php":".php", "perl":".pl", "lua":".lua", "c":".c", "cpp":".cpp", "rust":".rs", "go":".go", "reaper":".rpr", "opl":".opl", "oplag":".oplag"}
 RUNTIMES = {
-    "python":{"command":["python","{file}"]}, "javascript":{"command":["node","{file}"]},
-    "bash":{"command":["bash","{file}"]}, "powershell":{"command":["pwsh","-File","{file}"]},
-    "ruby":{"command":["ruby","{file}"]}, "php":{"command":["php","{file}"]}, "perl":{"command":["perl","{file}"]},
-    "lua":{"command":["lua","{file}"]}, "go":{"command":["go","run","{file}"]},
+    "python":{"command":["python","{file}"]},
+    "javascript":{"command":["node","{file}"]},
+    "typescript":{"command":["node","--experimental-strip-types","{file}"]},
+    "bash":{"command":["bash","{file}"]},
+    "powershell":{"command":["pwsh","-File","{file}"]},
+    "ruby":{"command":["ruby","{file}"]},
+    "php":{"command":["php","{file}"]},
+    "perl":{"command":["perl","{file}"]},
+    "lua":{"command":["lua","{file}"]},
+    "go":{"command":["go","run","{file}"]},
     "c":{"compile":["cc","{file}","-o","{binary}"],"run":["{binary}"]},
     "cpp":{"compile":["c++","-std=c++20","{file}","-o","{binary}"],"run":["{binary}"]},
-    "rust":{"compile":["rustc","{file}","-o","{binary}"],"run":["{binary}"]}
+    "rust":{"compile":["rustc","{file}","-o","{binary}"],"run":["{binary}"]},
+    "swift":{"command":["swift","{file}"]},
+    "java":{"command":["jshell","{file}"]},
+    "kotlin":{"command":["kotlinc","-script","{file}"]},
+    "haskell":{"command":["runghc","{file}"]},
+    "erlang":{"command":["escript","{file}"]},
+    "elixir":{"command":["elixir","{file}"]},
+    "fsharp":{"command":["dotnet","fsi","{file}"]},
+    "ocaml":{"command":["ocaml","{file}"]},
+    "scala":{"command":["scala","{file}"]},
+    "clojure":{"command":["clojure","-M","{file}"]},
+    "julia":{"command":["julia","{file}"]},
+    "r":{"command":["Rscript","{file}"]},
+    "nim":{"command":["nim","r","{file}"]},
+    "dart":{"command":["dart","{file}"]},
+    "zig":{"command":["zig","run","{file}"]}
 }
 HEADER = re.compile(r"^%%\s+([A-Za-z0-9_+.#-]+)(?:\s+name=([A-Za-z0-9_.-]+))?\s*$")
 
@@ -81,6 +102,17 @@ def scan(root, manifest):
     return {"project":manifest.get("project",{}).get("name",root.name), "files":sum(counts.values()),
             "languages":[{"name":k,"files":counts[k],"examples":samples[k]} for k in sorted(counts)]}
 
+def safe_cwd(root, value="."):
+    base = root.resolve()
+    cwd = (base / value).resolve()
+    try:
+        cwd.relative_to(base)
+    except ValueError as exc:
+        raise ValueError("working directory escapes repository root: " + str(value)) from exc
+    if not cwd.is_dir():
+        raise ValueError("working directory does not exist: " + str(value))
+    return cwd
+
 def check(root, manifest):
     errors = []
     for target, value in manifest.get("build", {}).get("targets", {}).items():
@@ -108,7 +140,7 @@ def fmt(command, context):
     return [str(x).format(**context) for x in command]
 
 def execute(step, root, label):
-    cwd = (root / step.get("cwd",".")).resolve()
+    cwd = safe_cwd(root,step.get("cwd","."))
     env = os.environ.copy()
     env.update({str(k):str(v) for k,v in step.get("env",{}).items()})
     args = fmt(step["command"], {"root":str(root),"cwd":str(cwd)})
@@ -165,7 +197,7 @@ def run_services(root, manifest):
     try:
         for service in services:
             name = service.get("name","service")
-            cwd = (root / service.get("cwd",".")).resolve()
+            cwd = safe_cwd(root,service.get("cwd","."))
             env = os.environ.copy(); env.update({str(k):str(v) for k,v in service.get("env",{}).items()})
             command = fmt(service["command"],{"root":str(root),"cwd":str(cwd)})
             print("[fabric] starting {}: {}".format(name," ".join(command)),flush=True)
@@ -222,14 +254,16 @@ def run_block(block, root, manifest, temp):
         if "compile" in config:
             command = fmt(config["compile"],ctx)
             print("[{}] compile: {}".format(name," ".join(command)),flush=True)
-            result = subprocess.run(command,cwd=root,check=False)
+            result = subprocess.run(command,cwd=root,timeout=config.get('timeout',120),check=False)
             if result.returncode: return result.returncode
             command = fmt(config.get("run",["{binary}"]),ctx)
         else: command = fmt(config.get("command",[]),ctx)
         print("[{}] run: {}".format(name," ".join(command)),flush=True)
-        return subprocess.run(command,cwd=root,check=False).returncode
+        return subprocess.run(command,cwd=root,timeout=config.get('timeout',120),check=False).returncode
     except FileNotFoundError:
         print("[{}] compiler/runtime not found".format(name),file=sys.stderr); return 127
+    except subprocess.TimeoutExpired:
+        print("[{}] compiler/runtime exceeded its timeout".format(name),file=sys.stderr); return 124
 
 def run_poly(path, root, manifest, workers):
     try: blocks = parse_poly(path)
