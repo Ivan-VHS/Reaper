@@ -1254,6 +1254,19 @@ class Interpreter:
                     raise ValueError(f"collection item limit ({self.max_collection_items}) exceeded")
             return result
 
+        def filter_entries(value: Any, function: Any) -> dict[Any, Any]:
+            callback(function)
+            source = record_fields(value)
+            if len(source) > self.max_collection_items:
+                raise ValueError(f"collection item limit ({self.max_collection_items}) exceeded")
+            token = Token("BUILTIN", "filter_entries", 1, 1)
+            result: dict[Any, Any] = {}
+            for key, item in source.items():
+                self._tick(token)
+                if self._truthy(self._call(function, [key, item], token)):
+                    result[key] = item
+            return result
+
         def map_new() -> dict[str, Any]:
             return {}
 
