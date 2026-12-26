@@ -47,7 +47,7 @@ static ReaperSystemHost make_host(FakeHost *fake, uint64_t capabilities) {
 
 static void test_catalog(void) {
     size_t index;
-    assert(reaper_system_operation_count() == 67U);
+    assert(reaper_system_operation_count() == 68U);
     for (index = 0U; index < reaper_system_operation_count(); ++index) {
         const ReaperSystemOperationInfo *info = reaper_system_operation_at(index);
         assert(info != NULL);
@@ -56,7 +56,7 @@ static void test_catalog(void) {
         assert(info->effect != NULL && info->effect[0] != '\0');
         assert(reaper_system_operation_find(info->operation) == info);
     }
-    assert(reaper_system_operation_at(67U) == NULL);
+    assert(reaper_system_operation_at(68U) == NULL);
     assert(reaper_system_operation_find(REAPER_SYSTEM_DESKTOP_OUTPUT_ENUMERATE) != NULL);
     assert(reaper_system_operation_find(REAPER_SYSTEM_DESKTOP_WINDOW_CREATE) != NULL);
     assert(reaper_system_operation_find(REAPER_SYSTEM_DESKTOP_SESSION_SWITCH) != NULL);
@@ -68,6 +68,12 @@ static void test_catalog(void) {
     assert(reaper_system_operation_find(REAPER_SYSTEM_GPU_COMMAND_SUBMIT) != NULL);
     assert(reaper_system_operation_find(REAPER_SYSTEM_AUDIO_DEVICE_ENUMERATE) != NULL);
     assert(reaper_system_operation_find(REAPER_SYSTEM_AUDIO_STREAM_SUBMIT) != NULL);
+    const ReaperSystemOperationInfo *console_write =
+        reaper_system_operation_find(REAPER_SYSTEM_CONSOLE_WRITE);
+    assert(console_write != NULL);
+    assert(console_write->domain == REAPER_SYSTEM_DOMAIN_CONSOLE);
+    assert(console_write->required_capabilities == REAPER_SYSTEM_CAP_CONSOLE_WRITE);
+    assert(strcmp(console_write->name, "console.write") == 0);
     assert(reaper_system_operation_find((ReaperSystemOperation)0x7fff) == NULL);
 }
 

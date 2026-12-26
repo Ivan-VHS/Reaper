@@ -578,7 +578,10 @@ if(REAPER_BUILD_TESTS)
     add_test(NAME native-reaper2-catalog-selection COMMAND reaper2-catalog-tests)
 endif()
 
-add_library(reaper_system STATIC src/system.c)
+add_library(reaper_system STATIC
+    src/system.c
+    src/system_catalog.c
+)
 target_include_directories(reaper_system PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(MSVC)
  target_compile_options(reaper_system PRIVATE /W4)
