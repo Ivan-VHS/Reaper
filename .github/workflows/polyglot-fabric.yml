@@ -45,3 +45,5 @@ jobs:
         run: python -m unittest tests.test_polyglot_fabric tests.test_polyglot_studio -v
       - name: Validate an empty task plan without executing code
         run: python -m reaper.polyglot_fabric plan --root .
+      - name: Validate the ten-repository fleet manifest
+        run: python -m reaper.polyglot_fabric fleet-plan --workspace-root .
