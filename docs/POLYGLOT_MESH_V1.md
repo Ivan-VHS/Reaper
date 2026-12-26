@@ -59,7 +59,7 @@ A configured token is supplied as \`{"op":"health","token":"..."}\`. Requests an
 
 ## Service-manager example
 
-A sample systemd unit is provided at \`deploy/systemd/vhs-polyglot-mesh.service\`. Adapt the manifest and working-directory paths for the target host, install the unit, then enable it with the host service manager. On Windows, register the same command through Task Scheduler or a service wrapper configured to restart on failure.
+A sample systemd unit is provided at \`deploy/systemd/vhs-polyglot-mesh.service\`. Create a dedicated `vhsmesh` account/group with read access to the Reaper checkout and all sibling repository checkouts, adapt the manifest and working-directory paths for the target host, install the unit, then enable it with the host service manager. On Windows, register the same command through Task Scheduler or a service wrapper configured to restart on failure.
 
 ## Safety and compatibility boundaries
 
