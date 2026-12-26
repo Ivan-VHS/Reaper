@@ -13,7 +13,7 @@ import shutil
 import subprocess
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 from typing import Callable, Iterable, Sequence
 
@@ -455,6 +455,81 @@ def execute_graph(
                 raise FabricError("task graph cannot make progress; check dependencies and resource locks")
 
     return tuple(completed[task_id] for task_id in sorted(completed))
+
+
+def load_fleet_tasks(
+    workspace: Path | str,
+    fleet_manifest: Path | str | None = None,
+) -> tuple[tuple[FabricTask, ...], tuple[tuple[str, str], ...]]:
+    """Load every local project's declared task graph into one namespaced DAG."""
+    workspace_root = Path(workspace).expanduser().resolve()
+    if not workspace_root.is_dir():
+        raise FabricError("fleet workspace root must be an existing directory")
+    if fleet_manifest is None:
+        manifest_path = Path(__file__).resolve().parents[1] / "polyglot" / "fleet.v1.json"
+    else:
+        manifest_path = Path(fleet_manifest).expanduser()
+        if not manifest_path.is_absolute():
+            manifest_path = workspace_root / manifest_path
+    try:
+        if manifest_path.stat().st_size > MAX_MANIFEST_BYTES:
+            raise FabricError("fleet manifest exceeds the size limit")
+        fleet = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise FabricError(f"cannot read fleet manifest: {error}") from error
+    if not isinstance(fleet, dict) or fleet.get("schema") != "vhs.polyglot-fleet.v1":
+        raise FabricError("fleet manifest schema must be vhs.polyglot-fleet.v1")
+    repositories = fleet.get("repositories")
+    if not isinstance(repositories, list):
+        raise FabricError("fleet manifest repositories must be an array")
+
+    tasks: list[FabricTask] = []
+    skipped: list[tuple[str, str]] = []
+    seen_ids: set[str] = set()
+    seen_paths: set[str] = set()
+    for item in repositories:
+        if not isinstance(item, dict):
+            raise FabricError("each fleet repository must be an object")
+        repo_id, repo_path = item.get("id"), item.get("path")
+        if not isinstance(repo_id, str) or not re.fullmatch(r"[a-z][a-z0-9_.-]{0,63}", repo_id):
+            raise FabricError("fleet repository id must be a lowercase identifier")
+        safe_repo_path = _safe_relative_path(repo_path, f"path for fleet repository {repo_id}")
+        if repo_id in seen_ids or safe_repo_path.as_posix().casefold() in seen_paths:
+            raise FabricError(f"duplicate fleet repository id or path: {repo_id}")
+        seen_ids.add(repo_id)
+        seen_paths.add(safe_repo_path.as_posix().casefold())
+
+        repo_root = _workspace_path(workspace_root, safe_repo_path.as_posix(), must_exist=False)
+        if not repo_root.is_dir():
+            skipped.append((repo_id, "checkout directory is missing"))
+            continue
+        if repo_root.is_symlink() or (repo_root / ".git").is_symlink():
+            skipped.append((repo_id, "checkout path or .git metadata is a symlink"))
+            continue
+        if not (repo_root / ".git").exists():
+            skipped.append((repo_id, "directory is not a Git checkout"))
+            continue
+        project_path = _workspace_path(repo_root, "polyglot/project.v1.json", must_exist=False)
+        if not project_path.is_file():
+            skipped.append((repo_id, "polyglot/project.v1.json is missing"))
+            continue
+        project = load_project_manifest(project_path)
+        project_tasks = parse_project_manifest(project, repo_root)
+        for task in project_tasks:
+            namespaced_id = f"{repo_id}.{task.task_id}"
+            namespaced_dependencies = tuple(f"{repo_id}.{dependency}" for dependency in task.depends_on)
+            namespaced_outputs = tuple(
+                PurePosixPath(safe_repo_path.as_posix(), output).as_posix()
+                for output in task.outputs
+            )
+            tasks.append(replace(
+                task,
+                task_id=namespaced_id,
+                depends_on=namespaced_dependencies,
+                outputs=namespaced_outputs,
+            ))
+    _validate_dag(tasks)
+    return tuple(tasks), tuple(skipped)
 
 
 def load_project_manifest(path: Path | str) -> dict[str, object]:
