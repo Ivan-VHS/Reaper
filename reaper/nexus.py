@@ -11,9 +11,7 @@ import sys
 import tempfile
 from typing import Any, Iterable
 
-from .platform_v2.core import compile_source
 from .platform_v2.environment import Workspace
-from .platform_v2.runtime import DEFAULT_EFFECTS
 from .project_cli import (
     _DEFAULT_LIMITS,
     _ProjectModuleLoader,
@@ -239,25 +237,9 @@ def build_nexus_report(target: str | Path = ".") -> dict[str, Any]:
         selected_entries = [requested]
         project_name = requested.stem
         manifest_schema = "single-source"
-        analysis: dict[str, Any] = {}
+        analysis: dict[str, Any] = {"mode": "existing-module-analyzer"}
         entry_status = "not-run"
         entry_errors: list[str] = []
-        try:
-            compilation = compile_source(
-                requested.read_text(encoding="utf-8"),
-                str(requested),
-                allowed_effects=DEFAULT_EFFECTS,
-            )
-            analysis = compilation.as_dict(include_ast=False)
-            entry_status = "passed" if compilation.ok else "failed"
-            entry_errors.extend(
-                item.get("message", "compiler diagnostic")
-                for item in compilation.diagnostics
-                if item.get("severity") == "error"
-            )
-        except (OSError, UnicodeError, ValueError, RuntimeError) as error:
-            entry_status = "failed"
-            entry_errors.append(f"{type(error).__name__}: {error}")
     else:
         if not requested.is_dir() and not explicit_manifest:
             raise NexusError("input must be a workspace directory, a supported source file, or a project manifest")
@@ -347,6 +329,8 @@ def build_nexus_report(target: str | Path = ".") -> dict[str, Any]:
         selected_entries,
         limits=selected_limits,
     ) if selected_entries else ([], [], [])
+    if manifest_schema == "single-source":
+        entry_status = "failed" if graph_errors else "passed"
 
     diagnostics = [
         _diagnostic(message, code="RPR-NEXUS-1001")
