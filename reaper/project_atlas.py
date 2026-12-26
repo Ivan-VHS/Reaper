@@ -515,7 +515,7 @@ def render_project_atlas(
     )
     header_meta = "LOCAL · STATIC ANALYSIS · OFFLINE REPORT" if static_check else "LOCAL · DECLARED ARCHITECTURE · OFFLINE REPORT"
     boundary_source_text = (
-        """" + boundary_source_text + """"
+        "Analyzed using the existing Reaper module loader and static type contracts."
         if static_check else
         "Repository architecture manifest validated; source dependency analysis not run."
     )
@@ -566,6 +566,7 @@ def render_project_atlas(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
+<meta name="generator" content="REAPER_PROJECT_ATLAS_V1">
 <title>Project Atlas · """ + project_name + """</title>
 <style>
 :root{color-scheme:dark;--bg:#090a0d;--panel:#111318;--panel2:#171a21;--line:#292d37;--text:#f3f4f6;--muted:#9399a8;--gold:#e5bd62;--mint:#78d8ad;--red:#ff8585;--violet:#aaa0ff;--blue:#82b8ff}
@@ -608,7 +609,7 @@ a{color:inherit}.wrap{max-width:1500px;margin:0 auto;padding:34px clamp(18px,4vw
 <aside>
 <section class="panel"><div class="panel-head"><div class="panel-title">Selected module</div><span class="panel-kicker">INSPECTOR</span></div><div class="panel-body details" id="module-details"><div class="muted">Choose a module in the graph or inventory.</div></div></section>
 <section class="panel"><div class="panel-head"><div class="panel-title">Effect closure</div><span class="panel-kicker">STATIC REQUIREMENTS</span></div><div class="panel-body"><div class="effects">""" + effect_pills + """</div><p class="panel-kicker" style="margin-top:12px">Denied effects: """ + html.escape(", ".join(map(str, report.get("denied_effects") or [])) or "none") + """</p></div></section>
-<section class="panel"><div class="panel-head"><div class="panel-title">Verification boundary</div><span class="panel-kicker">HONEST MATURITY</span></div><div class="panel-body"><div class="maturity"><div><b>Source graph</b><small>Analyzed using existing Reaper module loader and static type contracts.</small></div><div><b>Build / compile</b><small>Not assessed by Project Atlas.</small></div><div><b>Tests / runtime</b><small>Not assessed by Project Atlas.</small></div></div></div></section>
+<section class="panel"><div class="panel-head"><div class="panel-title">Verification boundary</div><span class="panel-kicker">HONEST MATURITY</span></div><div class="panel-body"><div class="maturity"><div><b>Source graph</b><small>""" + html.escape(boundary_source_text) + """</small></div><div><b>Build / compile</b><small>Not assessed by Project Atlas.</small></div><div><b>Tests / runtime</b><small>Not assessed by Project Atlas.</small></div></div></div></section>
 <section class="panel"><div class="panel-head"><div class="panel-title">Project diagnostics</div><span class="panel-kicker">""" + str(len(errors)) + """ FINDINGS</span></div><div class="panel-body"><ul class="error-list">""" + error_rows + """</ul></div></section>
 <section class="panel"><div class="panel-head"><div class="panel-title">Project identity</div><span class="panel-kicker">CONTRACT</span></div><div class="panel-body details"><div class="detail-grid"><div class="detail-cell"><label>Project ID</label><span>""" + project_id + """</span></div><div class="detail-cell"><label>Revision</label><span>""" + html.escape(revision_label) + """</span></div></div><div class="detail-cell"><label>Manifest schema</label><span>""" + manifest_schema + """</span></div><div class="detail-cell"><label>Graph SHA-256</label><span class="hash">""" + html.escape(str(report.get("graph_sha256") or "unavailable")) + """</span></div><div class="detail-cell"><label>Manifest / source</label><span class="hash">""" + html.escape(str(report.get("manifest") or "")) + """</span></div></div></section>
 </aside>
