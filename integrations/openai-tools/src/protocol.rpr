@@ -1,0 +1,59 @@
+# MCP JSON-RPC protocol layer. One request line in, one response line out.
+import "catalog.rpr" as catalog
+export make MCP_PROTOCOL_VERSION := "2025-11-25"
+export make MCP_SERVER_NAME := "reaper-openai-tools"
+export make MCP_SERVER_VERSION := "0.1.0"
+craft rpc_result(request_id, result) {
+    yield {"jsonrpc": "2.0", "id": request_id, "result": result}
+}
+craft rpc_error(request_id, code, message) {
+    yield {"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}}
+}
+export craft is_exit_notification(message) {
+    when kind(message) != "map" { yield false }
+    when "id" in message { yield false }
+    when not ("method" in message) { yield false }
+    yield message["method"] == "exit"
+}
+export craft handle_message(message) {
+    when kind(message) != "map" { yield rpc_error(nothing, -32600, "Invalid Request: expected a JSON object.") }
+    when not ("jsonrpc" in message) or message["jsonrpc"] != "2.0" { yield rpc_error(nothing, -32600, "Invalid Request: jsonrpc must be 2.0.") }
+    when not ("method" in message) or kind(message["method"]) != "text" { yield rpc_error(nothing, -32600, "Invalid Request: method must be a string.") }
+    make method := message["method"]
+    make has_id := "id" in message
+    make request_id := nothing
+    when has_id { change request_id := message["id"] }
+    when not has_id { yield nothing }
+    make params := {}
+    when "params" in message {
+        when kind(message["params"]) != "map" { yield rpc_error(request_id, -32602, "Invalid params: params must be an object.") }
+        change params := message["params"]
+    }
+    when method == "initialize" {
+        when not ("protocolVersion" in params) or kind(params["protocolVersion"]) != "text" {
+            yield rpc_error(request_id, -32602, "Invalid params: protocolVersion is required.")
+        }
+        make requested := params["protocolVersion"]
+        when requested != "2025-11-25" and requested != "2025-06-18" and requested != "2025-03-26" and requested != "2024-11-05" {
+            yield rpc_error(request_id, -32602, "Unsupported MCP protocol version.")
+        }
+        yield rpc_result(request_id, {"protocolVersion": requested, "capabilities": {"tools": {"listChanged": false}}, "serverInfo": {"name": MCP_SERVER_NAME, "title": "Reaper OpenAI Tool Suite", "version": MCP_SERVER_VERSION}})
+    }
+    when method == "ping" { yield rpc_result(request_id, {}) }
+    when method == "tools/list" { yield rpc_result(request_id, {"tools": catalog["mcp_tools"]()}) }
+    when method == "tools/call" {
+        when not ("name" in params) or kind(params["name"]) != "text" {
+            yield rpc_error(request_id, -32602, "Invalid params: tools/call requires a string name.")
+        }
+        make arguments := {}
+        when "arguments" in params {
+            when kind(params["arguments"]) != "map" { yield rpc_error(request_id, -32602, "Invalid params: arguments must be an object.") }
+            change arguments := params["arguments"]
+        }
+        make outcome := catalog["dispatch_tool"](params["name"], arguments)
+        make encoded := json_encode(outcome)
+        yield rpc_result(request_id, {"content": [{"type": "text", "text": encoded}], "structuredContent": outcome, "isError": outcome["ok"] != true})
+    }
+    when method == "shutdown" { yield rpc_result(request_id, {}) }
+    yield rpc_error(request_id, -32601, "Method not found: " ++ method)
+}
