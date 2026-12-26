@@ -11,7 +11,15 @@ import sys
 import tempfile
 from typing import Any
 
-from .project_cli import ProjectCheckError, check_project
+from .project_cli import (
+    ProjectCheckError,
+    _DEFAULT_LIMITS,
+    _ProjectModuleLoader,
+    check_project,
+)
+from .platform_v2 import Workspace, compile_source
+from .platform_v2.runtime import DEFAULT_EFFECTS
+from .syntax_profiles import supported_source_extensions
 
 
 _STYLE = """
@@ -288,12 +296,235 @@ def render_loom_html(report: dict[str, Any]) -> str:
 """
 
 
+def _inside(path: Path, root: Path) -> bool:
+    try:
+        path.relative_to(root)
+    except ValueError:
+        return False
+    return True
+
+
+def _safe_entrypoint(root: Path, value: Any) -> Path:
+    if not isinstance(value, str) or not value or "\\" in value or "\x00" in value:
+        raise ProjectCheckError("project entrypoint must be a normalized relative path")
+    from pathlib import PurePosixPath
+    relative = PurePosixPath(value)
+    if relative.is_absolute() or relative.as_posix() != value:
+        raise ProjectCheckError("project entrypoint must be a normalized relative path")
+    if any(part in {"", ".", ".."} for part in relative.parts):
+        raise ProjectCheckError("project entrypoint must not contain dot or parent components")
+    if Path(value).suffix.casefold() not in set(supported_source_extensions()):
+        raise ProjectCheckError("project entrypoint uses an unsupported Reaper source extension")
+    try:
+        candidate = (root / Path(*relative.parts)).resolve(strict=True)
+    except OSError as error:
+        raise ProjectCheckError(f"cannot resolve project entrypoint: {error}") from error
+    if not _inside(candidate, root):
+        raise ProjectCheckError("project entrypoint escapes its workspace root")
+    if not candidate.is_file():
+        raise ProjectCheckError("project entrypoint is not a regular file")
+    return candidate
+
+
+def _check_modern_workspace(
+    manifest_path: Path,
+    *,
+    entry_value: str,
+    project_name: str,
+    allowed_effects: Any,
+) -> dict[str, Any]:
+    root = manifest_path.parent.resolve(strict=True)
+    entrypoint = _safe_entrypoint(root, entry_value)
+    if not isinstance(allowed_effects, (list, tuple, set, frozenset)):
+        raise ProjectCheckError("allowed effects must be a collection of effect names")
+    if any(not isinstance(item, str) for item in allowed_effects):
+        raise ProjectCheckError("allowed effects must contain only text values")
+    allowed = frozenset(allowed_effects)
+
+    package_stdlib = (Path(__file__).resolve().parent / "stdlib").resolve()
+    limits = dict(_DEFAULT_LIMITS)
+    budget: dict[str, Any] = {"paths": set(), "total_source_bytes": 0}
+    loader = _ProjectModuleLoader(
+        (root, package_stdlib),
+        max_depth=limits["max_import_depth"],
+        max_source_bytes=limits["max_source_bytes"],
+        max_modules=limits["max_modules"],
+        max_total_source_bytes=limits["max_total_source_bytes"],
+        budget_state=budget,
+    )
+
+    try:
+        graph = loader.scan(str(entrypoint))
+    except Exception as error:
+        raise ProjectCheckError(f"cannot build the Reaper import graph: {error}") from error
+
+    modules: dict[str, dict[str, Any]] = {}
+    all_effects: set[str] = set()
+    errors: list[str] = []
+    entry_reports: list[dict[str, Any]] = []
+    entry_errors: list[str] = []
+
+    for filename in sorted(graph):
+        path = Path(filename).resolve()
+        if not (_inside(path, root) or _inside(path, package_stdlib)):
+            raise ProjectCheckError(f"module escapes the workspace and packaged standard library: {path}")
+        try:
+            raw = path.read_bytes()
+            text_source = raw.decode("utf-8")
+        except (OSError, UnicodeError) as error:
+            raise ProjectCheckError(f"cannot read module {path}: {error}") from error
+
+        compilation = compile_source(text_source, str(path), allowed_effects=allowed)
+        local_effects: set[str] = set()
+        if compilation.effects is not None:
+            local_effects.update(compilation.effects.module_effects)
+            for function_effects in compilation.effects.function_effects.values():
+                local_effects.update(function_effects)
+        all_effects.update(local_effects)
+
+        relative_name = (
+            path.relative_to(root).as_posix()
+            if _inside(path, root)
+            else "reaper-stdlib/" + path.relative_to(package_stdlib).as_posix()
+        )
+        imports = [
+            target for target in graph.get(filename, [])
+        ]
+        diagnostics = list(compilation.diagnostics)
+        module_ok = compilation.ok
+        modules[relative_name] = {
+            "source_sha256": compilation.source_digest,
+            "size_bytes": len(raw),
+            "local_effects": sorted(local_effects),
+            "imports": imports,
+            "diagnostics": diagnostics,
+            "ok": module_ok,
+        }
+
+        for item in diagnostics:
+            if item.get("severity") != "error":
+                continue
+            message = (
+                f"{relative_name}:{item.get('line', 1)}:{item.get('column', 1)} "
+                f"{item.get('code', 'RPR-ERROR')}: {item.get('message', 'static analysis failed')}"
+            )
+            errors.append(message)
+            if path == entrypoint:
+                entry_errors.append(message)
+
+        if path != entrypoint and not module_ok:
+            entry_errors.append(f"{relative_name}: imported module failed static analysis")
+
+    denied = sorted(all_effects - set(allowed))
+    if denied:
+        errors.append("project effect closure exceeds allowed effects: " + ", ".join(denied))
+        entry_errors.append("project effect closure exceeds allowed effects: " + ", ".join(denied))
+
+    entry_report = {
+        "entrypoint": entrypoint.relative_to(root).as_posix(),
+        "ok": not entry_errors and not errors,
+        "error": None,
+        "effect_closure": sorted(all_effects),
+        "module_count": len(modules),
+        "graph_sha256": None,
+        "errors": entry_errors,
+    }
+    entry_reports.append(entry_report)
+
+    graph_payload = {
+        "schema": "reaper.project-check-report/v2",
+        "entrypoints": entry_reports,
+        "modules": modules,
+    }
+    import hashlib
+    graph_sha256 = hashlib.sha256(
+        json.dumps(
+            graph_payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
+    ).hexdigest()
+    entry_report["graph_sha256"] = graph_sha256
+    graph_payload["entrypoints"] = entry_reports
+
+    return {
+        "schema": "reaper.project-check-report/v2",
+        "project": project_name,
+        "manifest": str(manifest_path.resolve()),
+        "ok": not errors,
+        "entrypoints": entry_reports,
+        "modules": modules,
+        "module_count": len(modules),
+        "total_source_bytes": int(budget["total_source_bytes"]),
+        "effect_closure": sorted(all_effects),
+        "denied_effects": denied,
+        "graph_sha256": graph_sha256,
+        "errors": errors,
+    }
+
+
+def _check_manifest(manifest_path: str | Path) -> dict[str, Any]:
+    path = Path(manifest_path).expanduser().resolve(strict=True)
+    if not path.is_file():
+        raise ProjectCheckError("project manifest path must name a regular file")
+    if path.name != "reaper.project.json":
+        raise ProjectCheckError("Loom expects a reaper.project.json manifest")
+    try:
+        raw = path.read_bytes()
+        if len(raw) > 256 * 1024:
+            raise ProjectCheckError("project manifest exceeds the 256 KiB limit")
+        document = json.loads(raw.decode("utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise ProjectCheckError(f"cannot read project manifest: {error}") from error
+    if not isinstance(document, dict):
+        raise ProjectCheckError("project manifest must be a JSON object")
+
+    schema = document.get("schema")
+    if schema == "reaper.project/v1":
+        return check_project(path)
+
+    if schema == "reaper.project.v2":
+        try:
+            workspace = Workspace.open(path.parent)
+        except (OSError, UnicodeError, ValueError) as error:
+            raise ProjectCheckError(f"invalid Reaper v2 workspace: {error}") from error
+        return _check_modern_workspace(
+            path,
+            entry_value=workspace.config.entry,
+            project_name=workspace.config.name,
+            allowed_effects=workspace.config.allowed_effects,
+        )
+
+    if schema == "reaper.studio-project.v1":
+        required = {"schema", "project_id", "name", "revision", "entrypoint"}
+        if set(document) != required:
+            raise ProjectCheckError("Studio project manifest has an unsupported shape")
+        project_id = document.get("project_id")
+        name = document.get("name")
+        revision = document.get("revision")
+        if not isinstance(project_id, str) or not project_id or len(project_id) > 64:
+            raise ProjectCheckError("Studio project_id must be non-empty text")
+        if not isinstance(name, str) or not name.strip() or len(name) > 96:
+            raise ProjectCheckError("Studio project name must be non-empty text of at most 96 characters")
+        if type(revision) is not int or not 1 <= revision <= 2_147_483_647:
+            raise ProjectCheckError("Studio project revision must be a positive 32-bit integer")
+        return _check_modern_workspace(
+            path,
+            entry_value=document.get("entrypoint"),
+            project_name=name.strip(),
+            allowed_effects=DEFAULT_EFFECTS,
+        )
+
+    raise ProjectCheckError(
+        "unsupported project schema; expected reaper.project/v1, "
+        "reaper.project.v2 or reaper.studio-project.v1"
+    )
+
+
 def create_loom_artifact(
     manifest_path: str | Path,
     output_path: str | Path | None = None,
 ) -> dict[str, Any]:
     """Check a project and atomically write its offline HTML atlas."""
-    report = check_project(manifest_path)
+    report = _check_manifest(manifest_path)
     root = Path(report["manifest"]).parent.resolve()
     destination = (
         Path(output_path).expanduser()
