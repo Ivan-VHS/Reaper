@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+import io
 import json
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+
+from reaper.project_cli import main as project_main
 
 from reaper.project_atlas import (
     ATLAS_SCHEMA,
@@ -81,6 +85,19 @@ class ReaperProjectAtlasTests(unittest.TestCase):
         self.assertEqual(atlas["modules"], [])
         self.assertFalse(atlas["check"]["ok"])
         self.assertIn("manifest missing", render_atlas_html(atlas))
+
+    def test_project_cli_exposes_atlas_command(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest = self._project(root / "demo")
+            output = root / "atlas"
+            with redirect_stdout(io.StringIO()):
+                exit_code = project_main([
+                    "atlas", str(manifest), "--out", str(output),
+                ])
+            self.assertEqual(exit_code, 0)
+            self.assertTrue((output / "index.html").is_file())
+            self.assertTrue((output / "project-atlas.json").is_file())
 
     def test_writer_emits_matching_html_and_json_artifacts(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
