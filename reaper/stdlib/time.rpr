@@ -1,0 +1,26 @@
+# Reaper Standard Library: monotonic and wall-clock time.
+# sleep_for_ms is bounded to 60 seconds per call by the runtime.
+
+export craft unix_timestamp_ns() {
+    yield unix_time_ns()
+}
+
+export craft monotonic_timestamp_ns() {
+    yield monotonic_time_ns()
+}
+
+export craft sleep_for_ms(milliseconds) {
+    yield sleep_ms(milliseconds)
+}
+
+export craft utc_now() {
+    yield utc_now_rfc3339()
+}
+
+export craft parse_timestamp(value) {
+    yield parse_rfc3339(value)
+}
+
+export craft try_parse_timestamp(value) {
+    yield try_rfc3339(value)
+}
