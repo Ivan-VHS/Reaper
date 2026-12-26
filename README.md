@@ -27,7 +27,7 @@ python -m pip install -e .
 python -m reaper --check examples/flow.rpr
 
 # For a multi-file project with reaper.project.json:
-python -m reaper project atlas path/to/reaper.project.json --output build/reaper-atlas.html
+python -m reaper project atlas examples/project-atlas/reaper.project.json --output build/reaper-atlas.html
 ~~~
 
 ## Status
