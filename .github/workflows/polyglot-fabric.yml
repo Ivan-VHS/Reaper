@@ -1,0 +1,28 @@
+name: Polyglot Fabric
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "POLYGLOT_FABRIC.json"
+      - "**/*.polyglot"
+      - ".github/workflows/polyglot-fabric.yml"
+      - ".github/workflows/reusable-polyglot-fabric.yml"
+  pull_request:
+    paths:
+      - "POLYGLOT_FABRIC.json"
+      - "**/*.polyglot"
+      - ".github/workflows/polyglot-fabric.yml"
+      - ".github/workflows/reusable-polyglot-fabric.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  conformance:
+    uses: ./.github/workflows/reusable-polyglot-fabric.yml
+    with:
+      engine_ref: ${{ github.sha }}
+      expected_repository: ${{ github.repository }}
+      profile_path: POLYGLOT_FABRIC.json
