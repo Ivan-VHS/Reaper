@@ -356,13 +356,16 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
 
     graph_payload = {
         "schema": REPORT_SCHEMA,
-        "entrypoints": entry_reports,
-        "modules": {
-            Path(filename).relative_to(root).as_posix()
-            if _inside(Path(filename), root)
-            else "reaper-stdlib/" + Path(filename).relative_to(package_stdlib).as_posix(): record
-            for filename, record in sorted(all_modules.items())
-        },
+        "entrypoints": [
+            {
+                "entrypoint": item["entrypoint"],
+                "ok": item["ok"],
+                "effect_closure": item["effect_closure"],
+                "module_count": item["module_count"],
+            }
+            for item in entry_reports
+        ],
+        "modules": normalized_modules,
     }
     graph_sha256 = hashlib.sha256(
         json.dumps(
