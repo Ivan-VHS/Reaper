@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import sys
 import tempfile
 from typing import Any
@@ -307,7 +308,6 @@ def _inside(path: Path, root: Path) -> bool:
 def _safe_entrypoint(root: Path, value: Any) -> Path:
     if not isinstance(value, str) or not value or "\\" in value or "\x00" in value:
         raise ProjectCheckError("project entrypoint must be a normalized relative path")
-    from pathlib import PurePosixPath
     relative = PurePosixPath(value)
     if relative.is_absolute() or relative.as_posix() != value:
         raise ProjectCheckError("project entrypoint must be a normalized relative path")
@@ -374,7 +374,10 @@ def _check_modern_workspace(
         except (OSError, UnicodeError) as error:
             raise ProjectCheckError(f"cannot read module {path}: {error}") from error
 
-        compilation = compile_source(text_source, str(path), allowed_effects=allowed)
+        try:
+            compilation = compile_source(text_source, str(path), allowed_effects=allowed)
+        except Exception as error:
+            raise ProjectCheckError(f"static analysis failed for {path}: {error}") from error
         local_effects: set[str] = set()
         if compilation.effects is not None:
             local_effects.update(compilation.effects.module_effects)
@@ -436,7 +439,6 @@ def _check_modern_workspace(
         "entrypoints": entry_reports,
         "modules": modules,
     }
-    import hashlib
     graph_sha256 = hashlib.sha256(
         json.dumps(
             graph_payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
