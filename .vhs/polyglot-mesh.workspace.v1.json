@@ -1,0 +1,27 @@
+{
+  "schema": "vhs.polyglot-mesh.v1",
+  "version": 1,
+  "service": {
+    "host": "127.0.0.1",
+    "port": 8765,
+    "max_parallel": 16,
+    "max_pending": 256,
+    "default_timeout_ms": 30000,
+    "max_timeout_ms": 300000,
+    "max_output_bytes": 65536,
+    "probe_interval_seconds": 30,
+    "probe_timeout_ms": 5000
+  },
+  "peer_manifests": [
+    "../Pytyliki/.vhs/polyglot-mesh.peer.v1.json",
+    "../Reaper/.vhs/polyglot-mesh.peer.v1.json",
+    "../OPlague/.vhs/polyglot-mesh.peer.v1.json",
+    "../VentuSample/.vhs/polyglot-mesh.peer.v1.json",
+    "../DAK/.vhs/polyglot-mesh.peer.v1.json",
+    "../Kaskad/.vhs/polyglot-mesh.peer.v1.json",
+    "../SAM/.vhs/polyglot-mesh.peer.v1.json",
+    "../Kungen/.vhs/polyglot-mesh.peer.v1.json",
+    "../Potreby/.vhs/polyglot-mesh.peer.v1.json",
+    "../DIND/.vhs/polyglot-mesh.peer.v1.json"
+  ]
+}
