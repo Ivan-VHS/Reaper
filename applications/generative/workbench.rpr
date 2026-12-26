@@ -4,6 +4,8 @@ import "../../reaper/generative/markforge.rpr" as markforge
 import "../../reaper/generative/surfacecraft.rpr" as surfacecraft
 import "../../reaper/generative/diagramica.rpr" as diagramica
 import "../../reaper/generative/kinetica.rpr" as kinetica
+import "../../reaper/generative/monolithxl.rpr" as monolith
+import "../../reaper/generative/hanamixl.rpr" as hanami
 
 # Glyph construction and font-metric contracts.
 make glyph_bitmap := [[0, 1, 0], [1, 1, 1], [0, 1, 0]]
@@ -65,5 +67,14 @@ make cube := kinetica["kinetica_cube_obj"](100, 80, 60)
 assert(cube[0] == "OK" and contains(cube[1], "f 1 2 3 4"), "parametric OBJ generation failed")
 assert(kinetica["kinetica_shader_source"]("grayscale")[0] == "OK", "shader template generation failed")
 assert(kinetica["kinetica_storyboard_layout"](6, 1280, 720, 12)[0] == "OK", "storyboard layout failed")
+
+# Native visual models (vector generation; no diffusion weights).
+make monolith_scene := monolith["monolith_generate"]("mountain city skyline at night", "", 1280, 720, 123, "night")
+assert(monolith_scene[0] == "OK", "Monolith Vision XL failed")
+assert(contains(monolith_scene[1][6], "<svg"), "Monolith Vision XL did not return SVG")
+
+make hanami_portrait := hanami["hanami_generate"]("silver hair green eyes mage", 768, 1024, 123, "happy")
+assert(hanami_portrait[0] == "OK", "Hanami XL failed")
+assert(contains(hanami_portrait[1][6], "<svg"), "Hanami XL did not return SVG")
 
 emit "GENERATIVE_STUDIOS_V1_OK"
