@@ -41,7 +41,7 @@ export craft and_then(value, function) {
     yield result_and_then(value, function)
 }
 
-export craft recover(value, function) {
+export craft recover_result(value, function) {
     yield result_recover(value, function)
 }
 
