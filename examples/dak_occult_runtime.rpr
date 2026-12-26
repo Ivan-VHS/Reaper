@@ -1,14 +1,13 @@
-# Reaper entrypoint for the DAK Occult Semantic Runtime.
-import "occult.rpr" as occult
+# Reaper system API and individual semantic-word functions.
+import "stdlib/system.rpr" as system
+import "stdlib/dak_occult.rpr" as words
 
-make info := occult["occult_runtime_info"]()
-make lucifer := occult["occult_dispatch"]("люцифер", [])
-make possession := occult["occult_dispatch"]("одержимость", [])
-make poison := occult["occult_dispatch"]("яд", [])
-make torture := occult["occult_dispatch"]("пытки", [])
+make runtime := system["occult_runtime_info"]()
+make lucifer_route := system["occult_dispatch"]("люцифер", [])
+make satan_route := system["occult_dispatch"]("сатана", [])
+make direct_word_function := words["occ_0001_lyutsifer"]([])
 
-emit info
-emit lucifer
-emit possession
-emit poison
-emit torture
+emit runtime
+emit lucifer_route
+emit satan_route
+emit direct_word_function
