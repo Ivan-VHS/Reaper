@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
+from reaper.project_cli import main as project_main
 from reaper.project_loom import (
     build_project_loom,
     render_project_loom_html,
@@ -122,6 +125,21 @@ class ReaperProjectLoomTests(unittest.TestCase):
         self.assertIn("&amp; project", rendered)
         self.assertNotIn("<script>alert('loom')</script>", rendered)
         self.assertIn("Module constellation", rendered)
+
+    def test_cli_writes_a_standalone_html_artifact(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self.create_project(Path(temporary) / "fixture")
+            destination = root / "build" / "project-loom.html"
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                exit_code = project_main([
+                    "loom", str(root), "--format", "html", "--output", str(destination)
+                ])
+
+            self.assertEqual(exit_code, 0)
+            self.assertTrue(destination.is_file())
+            self.assertIn("REAPER_PROJECT_LOOM_V1:VERIFIED", output.getvalue())
+            self.assertIn("Module constellation", destination.read_text(encoding="utf-8"))
 
     def test_artifact_writer_replaces_output_atomically(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
