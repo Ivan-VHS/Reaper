@@ -4,7 +4,8 @@ After=network.target
 
 [Service]
 Type=simple
-User=%i
+User=vhsmesh
+Group=vhsmesh
 WorkingDirectory=/opt/ivan-vhs/Reaper
 EnvironmentFile=-/etc/vhs/polyglot-mesh.env
 ExecStart=/usr/bin/python3 -m reaper.polyglot_mesh --manifest /opt/ivan-vhs/Reaper/.vhs/polyglot-mesh.workspace.v1.json serve
