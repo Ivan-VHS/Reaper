@@ -5,13 +5,25 @@ on:
     branches: [main, "feat/**"]
     paths:
       - "reaper/stdlib/**"
+      - "reaper/runtime.py"
+      - "reaper/modules.py"
+      - "reaper/typecheck.py"
+      - "reaper/native_compiler.py"
+      - "reaper/selfhost_compiler.py"
       - "tests/test_standard_library.py"
+      - "tests/test_native_compiler.py"
       - "pyproject.toml"
       - ".github/workflows/reaper-stdlib.yml"
   pull_request:
     paths:
       - "reaper/stdlib/**"
+      - "reaper/runtime.py"
+      - "reaper/modules.py"
+      - "reaper/typecheck.py"
+      - "reaper/native_compiler.py"
+      - "reaper/selfhost_compiler.py"
       - "tests/test_standard_library.py"
+      - "tests/test_native_compiler.py"
       - "pyproject.toml"
       - ".github/workflows/reaper-stdlib.yml"
   workflow_dispatch:
