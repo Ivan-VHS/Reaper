@@ -50,6 +50,8 @@ jobs:
           ref: ${{ inputs.engine_ref }}
           path: .polyglot-fabric-engine
           persist-credentials: false
+      - name: Verify the shared runner's contracts
+        run: python -m unittest discover -s .polyglot-fabric-engine/tests -p test_polyglot_fabric.py -v
       - name: Install the Reaper language runtime
         run: python -m pip install --disable-pip-version-check -e .polyglot-fabric-engine --no-deps
       - name: Validate the project fabric contract
