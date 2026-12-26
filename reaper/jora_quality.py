@@ -17,12 +17,21 @@ from typing import Any
 
 from .jora import (
     APPLICATION_SCHEMA,
+    FRAMEWORK_CATALOG_SCHEMA,
+    FRAMEWORK_SET_SCHEMA,
+    NEURAL_APPLICATIONS_SCHEMA,
     LOCALES,
     _COMPONENTS,
     _DEPENDENCIES,
     _render_mermaid_graph,
     _resolve_dependencies,
     _validate_generated_sources,
+    list_frameworks,
+    list_legacy_inventories,
+    list_neural_applications,
+    list_neural_backend_modules,
+    resolve_frameworks,
+    resolve_neural_applications,
 )
 
 QUALITY_REPORT_SCHEMA = "reaper.jora.quality-report.v1"
@@ -183,7 +192,7 @@ def _validate_manifest(manifest: dict[str, Any]) -> None:
         "schema", "version", "id", "name", "description", "formula", "components",
         "dependency_order", "dependencies", "locales", "preferred_locale", "syntax",
         "implementation", "installable", "executable_capabilities", "limitations",
-        "naming", "graphs",
+        "naming", "graphs", "frameworks", "neural_applications",
     }
     if set(manifest) != allowed_manifest_fields:
         raise JoraQualityError("application manifest has missing or unknown top-level fields")
@@ -370,6 +379,16 @@ def _validate_manifest(manifest: dict[str, Any]) -> None:
     if manifest["dependencies"] != expected_dependencies:
         raise JoraQualityError("application dependencies do not match the canonical dependency catalogue")
 
+    expected_frameworks = resolve_frameworks(expected_component_ids)
+    if manifest["frameworks"] != expected_frameworks:
+        raise JoraQualityError("application frameworks do not match the canonical Jora framework closure")
+
+    expected_neural_applications = resolve_neural_applications(expected_component_ids)
+    if manifest["neural_applications"] != expected_neural_applications:
+        raise JoraQualityError(
+            "application neural_applications do not match the canonical Jora integration catalogue"
+        )
+
 
 def _json_text(value: Any, *, sort_keys: bool = True) -> str:
     return json.dumps(
@@ -386,12 +405,16 @@ def _expected_artifacts(manifest: dict[str, Any]) -> dict[str, str]:
     components = manifest["components"]
     locales = manifest["locales"]
     graphs = manifest["graphs"]
+    frameworks = manifest["frameworks"]
+    neural_applications = manifest["neural_applications"]
     component_names = [item["name"] for item in components]
+    framework_names = " + ".join(item["name"] for item in frameworks)
     result: dict[str, str] = {}
 
     result["src/main.rpr"] = (
         f'emit "Jora application: {manifest["name"]}"\n'
         f'emit "Composed from: {manifest["formula"]["expression"]}"\n'
+        f'emit "Framework closure: {framework_names}"\n'
         'emit "Scaffold only: capability packs require implementation."\n'
     )
     for component in components:
@@ -413,6 +436,22 @@ def _expected_artifacts(manifest: dict[str, Any]) -> dict[str, str]:
         result[f"locales/{locale}.json"] = _json_text(payload)
 
     result["jora.graphs.json"] = _json_text(graphs)
+    framework_payload = {
+        "schema": FRAMEWORK_SET_SCHEMA,
+        "catalog_schema": FRAMEWORK_CATALOG_SCHEMA,
+        "available": list_frameworks(),
+        "selected": frameworks,
+        "legacy_compatibility": list_legacy_inventories(),
+    }
+    result["jora.frameworks.json"] = _json_text(framework_payload)
+    neural_apps_payload = {
+        "schema": NEURAL_APPLICATIONS_SCHEMA,
+        "available": list_neural_applications(),
+        "selected": neural_applications,
+        "backend_modules": list_neural_backend_modules(),
+    }
+    result["jora.neural-apps.json"] = _json_text(neural_apps_payload)
+
     for index, graph in enumerate(graphs["variants"], start=1):
         result[f"graphs/variant-{index:02d}.mmd"] = _render_mermaid_graph(graph)
 
@@ -440,7 +479,10 @@ def _expected_artifacts(manifest: dict[str, Any]) -> dict[str, str]:
         "selected_graph": graphs["selected"],
         "selected_graph_score": selected_graph["metrics"]["objective_score"],
         "graph_signatures": [item["signature"] for item in graphs["variants"]],
-        "generator": "Reaper Jora 2.0",
+        "framework_ids": [item["id"] for item in frameworks],
+        "framework_versions": {item["id"]: item["version"] for item in frameworks},
+        "neural_application_ids": [item["id"] for item in neural_applications],
+        "generator": "Reaper Jora 2.2",
     }
     result["jora.lock.json"] = _json_text(lock, sort_keys=False)
 
@@ -455,14 +497,16 @@ def _expected_artifacts(manifest: dict[str, Any]) -> dict[str, str]:
         "- jora.app.json: versioned application manifest.\n"
         "- jora.lock.json: resolved component, dependency, naming and graph versions.\n"
         "- jora.graphs.json: reproducible graph variants, nodes, typed edges and compatibility metrics.\n"
+        "- jora.frameworks.json: canonical six-family registry plus the selected framework closure.\n"
+        "- jora.neural-apps.json: Content Foundry/Kontexa integration records and selected application bindings.\n"
         "- graphs/variant-*.mmd: readable Mermaid diagrams for each graph alternative.\n\n"
         "## Maturity\n\n"
         "This directory is a reproducible scaffold, not an installable application. "
-        "The selected feature packs are specification-only. Storage, translation and "
-        "audio host adapters need separate implementations. No source was executed.\n"
+        "The selected feature packs and final framework families remain contract/specification-only. "
+        "Neural providers, model artifacts, storage, translation and media host adapters need separate "
+        "implementations and explicit grants. No source was executed.\n"
     )
     return result
-
 
 def _load_requirements(
     root: Path,

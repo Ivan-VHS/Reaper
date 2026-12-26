@@ -53,6 +53,36 @@ class JoraQualityTests(unittest.TestCase):
         self.assertEqual(report["release_status"], "blocked")
         self.assertFalse(report["generated_source_executed"])
         self.assertEqual(report["component_maturity"][0]["maturity"], "specification_only")
+        self.assertTrue((self.project / "jora.frameworks.json").is_file())
+        self.assertTrue((self.project / "jora.neural-apps.json").is_file())
+        self.assertEqual(report["artifacts"]["missing"], [])
+
+    def test_framework_and_neural_catalog_artifacts_are_repairable(self):
+        framework_file = self.project / "jora.frameworks.json"
+        neural_file = self.project / "jora.neural-apps.json"
+        framework_file.unlink()
+        neural_file.unlink()
+
+        dry_run = repair_project(self.project)
+        self.assertEqual(dry_run["status"], "planned")
+        self.assertIn("jora.frameworks.json", dry_run["planned"])
+        self.assertIn("jora.neural-apps.json", dry_run["planned"])
+
+        repaired = repair_project(self.project, apply=True)
+        self.assertEqual(repaired["status"], "repaired")
+        self.assertIn("jora.frameworks.json", repaired["created"])
+        self.assertIn("jora.neural-apps.json", repaired["created"])
+        self.assertEqual(repaired["audit"]["structural_status"], "complete")
+
+    def test_framework_closure_must_match_the_canonical_catalogue(self):
+        manifest_path = self.project / "jora.app.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["frameworks"][0]["id"] = "jora.framework.untrusted.v1"
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+        report = audit_project(self.project)
+        self.assertEqual(report["structural_status"], "invalid")
+        self.assertTrue(any("canonical Jora framework closure" in error for error in report["errors"]))
 
     def test_dry_run_lists_missing_artifacts_without_writing(self):
         missing = self.project / "locales" / "ru.json"
