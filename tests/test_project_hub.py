@@ -117,6 +117,33 @@ class ReaperProjectHubTests(unittest.TestCase):
                 ["src/main.rpr"],
             )
 
+    def test_broken_project_manifest_symlink_is_not_treated_as_unconfigured(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            try:
+                (root / "reaper.project.json").symlink_to(root / "missing.json")
+            except (OSError, NotImplementedError):
+                self.skipTest("file symlinks are unavailable on this host")
+
+            report = build_project_hub(root)
+
+            self.assertEqual(report["state"], "attention")
+            self.assertEqual(report["project_contract"]["status"], "invalid")
+
+    def test_broken_package_lock_symlink_is_not_treated_as_unlocked(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self._project(Path(temporary) / "sample")
+            (root / "reaper.lock.json").unlink()
+            try:
+                (root / "reaper.lock.json").symlink_to(root / "missing-lock.json")
+            except (OSError, NotImplementedError):
+                self.skipTest("file symlinks are unavailable on this host")
+
+            report = build_project_hub(root)
+
+            self.assertEqual(report["state"], "attention")
+            self.assertEqual(report["package"]["status"], "invalid")
+
     def test_project_root_symlink_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             base = Path(temporary)
