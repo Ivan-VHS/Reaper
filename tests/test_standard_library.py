@@ -181,28 +181,5 @@ emit "io-loaded"
             "packaged standard-library manifest is missing",
         )
 
-    def _legacy_removed_placeholder(self) -> None:
-        package_root = files("reaper")
-        for name in (
-            "core.rpr",
-            "option.rpr",
-            "result.rpr",
-            "numeric.rpr",
-            "collections.rpr",
-            "text.rpr",
-            "json.rpr",
-            "io.rpr",
-            "path.rpr",
-            "crypto.rpr",
-            "time.rpr",
-            "system.rpr",
-        ):
-            with self.subTest(module=name):
-                self.assertTrue(
-                    package_root.joinpath("stdlib", name).is_file(),
-                    f"packaged standard-library module is missing: {name}",
-                )
-
-
 if __name__ == "__main__":
     unittest.main()
