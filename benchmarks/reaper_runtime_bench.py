@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import statistics
 import subprocess
 import tempfile
@@ -65,7 +66,7 @@ def main() -> int:
 
     compiler = find_c_compiler(args.cc)
     with tempfile.TemporaryDirectory(prefix="reaper-bench-") as folder:
-        executable = Path(folder) / "benchmark"
+        executable = Path(folder) / ("benchmark.exe" if os.name == "nt" else "benchmark")
         start = time.perf_counter()
         build_executable(
             source,
