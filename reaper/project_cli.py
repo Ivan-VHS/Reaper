@@ -359,7 +359,6 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         "effect_closure": effect_closure,
         "denied_effects": sorted(denied_effects),
         "graph_sha256": graph_sha256,
-        "modules": graph_payload["modules"],
         "errors": errors,
     }
 
