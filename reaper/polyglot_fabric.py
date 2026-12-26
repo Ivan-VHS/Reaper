@@ -308,6 +308,12 @@ def parse_project_manifest(document: object, workspace: Path | str) -> tuple[Fab
             raise FabricError(f"task {task_id} uses an undeclared language")
         if not isinstance(argv, list) or not argv or any(not isinstance(arg, str) or not arg for arg in argv):
             raise FabricError(f"task {task_id} argv must be a non-empty string array")
+        shell_name = Path(argv[0]).name.casefold()
+        shell_names = {"sh", "bash", "dash", "zsh", "cmd", "cmd.exe",
+                       "powershell", "powershell.exe", "pwsh", "pwsh.exe"}
+        shell_flags = {"-c", "-lc", "-cl", "/c", "-command", "-encodedcommand"}
+        if shell_name in shell_names and any(arg.casefold() in shell_flags for arg in argv[1:]):
+            raise FabricError(f"task {task_id} must not pass a shell command string")
         cwd_value = item.get("cwd", ".")
         if not isinstance(cwd_value, str):
             raise FabricError(f"task {task_id} cwd must be a relative path")
@@ -322,8 +328,12 @@ def parse_project_manifest(document: object, workspace: Path | str) -> tuple[Fab
         raw_outputs = item.get("outputs", [])
         if not isinstance(raw_outputs, list):
             raise FabricError(f"task {task_id} outputs must be an array")
-        outputs = tuple(_safe_relative_path(value, f"output of task {task_id}").as_posix()
-                        for value in raw_outputs)
+        output_paths: list[str] = []
+        for value in raw_outputs:
+            safe_output = _safe_relative_path(value, f"output of task {task_id}").as_posix()
+            _workspace_path(root, safe_output, must_exist=False)
+            output_paths.append(safe_output)
+        outputs = tuple(output_paths)
         timeout = item.get("timeout_seconds", 300)
         if isinstance(timeout, bool) or not isinstance(timeout, int) or not 1 <= timeout <= 7200:
             raise FabricError(f"task {task_id} timeout_seconds must be between 1 and 7200")
@@ -336,7 +346,8 @@ def parse_project_manifest(document: object, workspace: Path | str) -> tuple[Fab
 
 def _outputs_conflict(left: FabricTask, right: FabricTask) -> bool:
     if not left.outputs or not right.outputs:
-        return left.cwd == right.cwd
+        # A task with undeclared outputs is conservatively exclusive.
+        return True
     for left_output in left.outputs:
         left_parts = PurePosixPath(left_output).parts
         for right_output in right.outputs:
