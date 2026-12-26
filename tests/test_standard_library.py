@@ -72,6 +72,42 @@ emit get(jsonlib["decode_json"](jsonlib["encode_json"]({"answer": 42})), "answer
             self.assertEqual(self.run_source(source), ["managed text"])
             self.assertEqual(target.read_text(encoding="utf-8"), "managed text")
 
+    def test_crypto_module_vectors_and_os_randomness(self) -> None:
+        source = """\
+import "stdlib/crypto.rpr" as crypto
+emit crypto["sha256"]("abc")
+emit crypto["hmac_sha256"]("key", "The quick brown fox jumps over the lazy dog")
+emit crypto["constant_time_equal"]("same", "same")
+emit size(crypto["random_hex"](16))
+make chosen := crypto["random_integer"](-7, 8)
+emit chosen >= -7 and chosen < 8
+emit size(crypto["random_token"]()) > 10
+"""
+        self.assertEqual(
+            self.run_source(source),
+            [
+                "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8",
+                "true",
+                "32",
+                "true",
+                "true",
+            ],
+        )
+
+    def test_time_module_exposes_monotonic_and_wall_clock_operations(self) -> None:
+        source = """\
+import "stdlib/time.rpr" as timelib
+make before := timelib["monotonic_timestamp_ns"]()
+timelib["sleep_for_ms"](1)
+make after := timelib["monotonic_timestamp_ns"]()
+emit after >= before
+emit timelib["unix_timestamp_ns"]() > 0
+emit size(timelib["utc_now"]()) >= 20
+emit result_is_err(timelib["try_parse_timestamp"]("not-a-timestamp"))
+"""
+        self.assertEqual(self.run_source(source), ["true", "true", "true", "true"])
+
     def test_path_and_io_modules_import_without_touching_the_filesystem(self) -> None:
         source = """\
 import "stdlib/io.rpr" as io
@@ -118,6 +154,8 @@ emit "io-loaded"
             "json.rpr",
             "io.rpr",
             "path.rpr",
+            "crypto.rpr",
+            "time.rpr",
             "system.rpr",
         ):
             with self.subTest(module=name):
