@@ -65,7 +65,7 @@ class ReaperProjectAtlasTests(unittest.TestCase):
             )
             html = render_html(build_project_atlas(manifest))
             self.assertIn("REAPER / PROJECT ATLAS", html)
-            self.assertIn("Dependency map", html)
+            self.assertIn("Module dependency map", html)
             self.assertIn(r"\u003c/script\u003e", html)
             self.assertNotIn('</script><img src=x onerror="boom">', html)
             self.assertNotIn("https://", html)
