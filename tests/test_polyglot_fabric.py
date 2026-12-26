@@ -99,6 +99,26 @@ class PolyglotFabricTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate block name"):
             fabric.parse_poly(path)
 
+    def test_every_builtin_runtime_has_a_matching_temp_source_suffix(self):
+        self.assertGreaterEqual(len(fabric.RUNTIMES), 20)
+        for language in fabric.RUNTIMES:
+            with self.subTest(language=language):
+                self.assertIn(language, fabric.POLY_EXT)
+
+    def test_vhs_domain_files_are_discoverable(self):
+        expected = {
+            ".rpr": "reaper",
+            ".ptl": "pytyliki",
+            ".vnt": "ventusample",
+            ".vas": "ventusample",
+            ".yni": "ynifed",
+            ".opl": "opl",
+            ".oplag": "oplag",
+        }
+        for suffix, language in expected.items():
+            with self.subTest(suffix=suffix):
+                self.assertEqual(fabric.EXT.get(suffix), language)
+
 
 if __name__ == "__main__":
     unittest.main()
