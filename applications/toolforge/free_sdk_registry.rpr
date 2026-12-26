@@ -1,0 +1,200 @@
+# Reaper Free SDK Registry v1
+# License-aware SDK intake. This module registers candidates; it does not download,
+# build, link or execute third-party code.
+export make FREE_SDK_SCHEMA := "reaper.free-sdk.v1"
+export make FREE_SDK_REGISTRY_VERSION := 1
+export make FREE_SDK_MAX_ENTRIES := 128
+
+export craft free_sdk_license_class(license_id) {
+    when kind(license_id) != "text" {
+        yield "unverified"
+    }
+    when contains([
+        "MIT", "MIT-0", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause",
+        "ISC", "Zlib", "BSL-1.0", "CC0-1.0", "Unlicense",
+        "Unicode-3.0", "PostgreSQL"
+    ], license_id) {
+        yield "permissive"
+    }
+    when license_id == "Public-Domain-SQLite" {
+        yield "public_domain"
+    }
+    when contains([
+        "GPL-2.0-only", "GPL-2.0-or-later", "GPL-3.0-only", "GPL-3.0-or-later",
+        "LGPL-2.1-only", "LGPL-2.1-or-later", "LGPL-3.0-only", "LGPL-3.0-or-later",
+        "MPL-2.0", "EPL-2.0", "AGPL-3.0-only", "AGPL-3.0-or-later"
+    ], license_id) {
+        yield "copyleft_review"
+    }
+    yield "unverified"
+}
+
+export craft free_sdk_category_valid(category) {
+    yield contains([
+        "gui", "graphics", "audio", "typography", "documents",
+        "network", "database", "systems", "testing"
+    ], category)
+}
+
+export craft free_sdk_owner_valid(owner) {
+    yield contains([
+        "Reaper", "Pytyliki", "OPlague", "VentuSample",
+        "Kaskad", "SAM", "Kungen", "Potreby"
+    ], owner)
+}
+
+export craft free_sdk_distribution_mode_valid(mode) {
+    yield contains(["same_binary", "dynamic_link", "separate_process"], mode)
+}
+
+# Record:
+# [schema, id, name, category, license_id, source_url, primary_owner, distribution_mode, adoption_state]
+export craft free_sdk_record_valid(record) {
+    when kind(record) != "list" or size(record) != 9 {
+        yield false
+    }
+    when record[0] != FREE_SDK_SCHEMA {
+        yield false
+    }
+    when kind(record[1]) != "text" or size(record[1]) == 0 or size(record[1]) > 64 or
+         kind(record[2]) != "text" or size(record[2]) == 0 or size(record[2]) > 128 {
+        yield false
+    }
+    when kind(record[3]) != "text" or kind(record[4]) != "text" or
+         kind(record[5]) != "text" or kind(record[6]) != "text" or
+         kind(record[7]) != "text" or kind(record[8]) != "text" {
+        yield false
+    }
+    when not free_sdk_category_valid(record[3]) or
+         free_sdk_license_class(record[4]) == "unverified" {
+        yield false
+    }
+    when kind(record[5]) != "text" or size(record[5]) < 12 or
+         not contains(record[5], "https://") {
+        yield false
+    }
+    when not free_sdk_owner_valid(record[6]) or
+         not free_sdk_distribution_mode_valid(record[7]) {
+        yield false
+    }
+    when record[8] != "candidate_not_installed" and
+         record[8] != "review_required" and record[8] != "blocked" {
+        yield false
+    }
+    when free_sdk_license_class(record[4]) == "copyleft_review" and
+         record[8] != "review_required" and record[8] != "blocked" {
+        yield false
+    }
+    yield true
+}
+
+export craft free_sdk_registry_valid(records) {
+    when kind(records) != "list" or size(records) == 0 or
+         size(records) > FREE_SDK_MAX_ENTRIES {
+        yield false
+    }
+    vary ids := []
+    each record in records {
+        when not free_sdk_record_valid(record) or contains(ids, record[1]) {
+            yield false
+        }
+        change ids := push(ids, record[1])
+    }
+    yield size(unique(ids)) == size(ids)
+}
+
+# A permissive/public-domain license can enter the candidate queue after upstream
+# notices are captured. Copyleft is never auto-cleared by this registry.
+export craft free_sdk_integration_decision(license_id, distribution_mode) {
+    make license_class := free_sdk_license_class(license_id)
+    when not free_sdk_distribution_mode_valid(distribution_mode) {
+        yield ["BLOCKED", "unknown_distribution_mode"]
+    }
+    when license_class == "permissive" or license_class == "public_domain" {
+        yield ["ALLOW_CANDIDATE", "preserve_license_and_upstream_notices"]
+    }
+    when license_class == "copyleft_review" {
+        when distribution_mode == "separate_process" {
+            yield ["REVIEW_REQUIRED", "review_aggregation_network_and_source_obligations"]
+        }
+        when contains([
+            "LGPL-2.1-only", "LGPL-2.1-or-later",
+            "LGPL-3.0-only", "LGPL-3.0-or-later"
+        ], license_id) and distribution_mode == "dynamic_link" {
+            yield ["REVIEW_REQUIRED", "review_lgpl_relinking_notice_and_installation_terms"]
+        }
+        yield ["BLOCKED", "copyleft_license_not_cleared_for_this_linkage"]
+    }
+    yield ["BLOCKED", "license_unverified_or_proprietary"]
+}
+
+export craft free_sdk_find(records, package_id) {
+    each record in records {
+        when record[1] == package_id {
+            yield record
+        }
+    }
+    yield nothing
+}
+
+export craft free_sdk_catalog() {
+    yield [
+        [FREE_SDK_SCHEMA, "sdl3", "SDL 3", "gui", "Zlib", "https://github.com/libsdl-org/SDL", "Pytyliki", "same_binary", "candidate_not_installed"],
+        [FREE_SDK_SCHEMA, "glfw", "GLFW", "gui", "Zlib", "https://github.com/glfw/glfw", "Pytyliki", "same_binary", "candidate_not_installed"],
+        [FREE_SDK_SCHEMA, "lvgl", "LVGL core library", "gui", "MIT", "https://github.com/lvgl/lvgl", "Pytyliki", "same_binary", "candidate_not_installed"],
+        [FREE_SDK_SCHEMA, "vulkan-headers", "Vulkan-Headers", "graphics", "Apache-2.0", "https://github.com/KhronosGroup/Vulkan-Headers", "Pytyliki", "same_binary", "candidate_not_installed"],
+        [FREE_SDK_SCHEMA, "raylib", "raylib", "graphics", "Zlib", "https://github.com/raysan5/raylib", "Potreby", "same_binary", "candidate_not_installed"],
+        [FREE_SDK_SCHEMA, "harfbuzz", "HarfBuzz", "typography", "MIT", "https://github.com/harfbuzz/harfbuzz", "Reaper", "same_binary", "candidate_not_installed"],
+        [FREE_SDK_SCHEMA, "icu", "ICU", "typography", "Unicode-3.0", "https://github.com/unicode-org/icu", "Reaper", "same_binary", "candidate_not_installed"],
+        [FREE_SDK_SCHEMA, "qpdf", "qpdf", "documents", "Apache-2.0", "https://github.com/qpdf/qpdf", "OPlague", "same_binary", "candidate_not_installed"],
+        [FREE_SDK_SCHEMA, "clap", "CLAP SDK", "audio", "MIT", "https://github.com/free-audio/clap", "VentuSample", "same_binary", "candidate_not_installed"],
+        [FREE_SDK_SCHEMA, "miniaudio", "miniaudio", "audio", "MIT-0", "https://github.com/mackron/miniaudio", "VentuSample", "same_binary", "candidate_not_installed"],
+        [FREE_SDK_SCHEMA, "duckdb", "DuckDB", "database", "MIT", "https://github.com/duckdb/duckdb", "Kaskad", "same_binary", "candidate_not_installed"],
+        [FREE_SDK_SCHEMA, "postgresql", "PostgreSQL client/server", "database", "PostgreSQL", "https://github.com/postgres/postgres", "OPlague", "separate_process", "candidate_not_installed"],
+        [FREE_SDK_SCHEMA, "sqlite", "SQLite core source", "database", "Public-Domain-SQLite", "https://sqlite.org", "Kaskad", "same_binary", "candidate_not_installed"]
+    ]
+}
+
+# Qt-shaped capability coverage is a status map, not a claim of Qt API/ABI parity.
+export craft free_sdk_qt_surface_catalog() {
+    yield [
+        ["Core / package services", "applications/toolforge/packages.rpr; applications/toolforge/workflow.rpr", "policy_implemented", "Reaper package and workflow policy; not a Qt API implementation"],
+        ["GUI / Widgets", "frameworks/studio_ui.rpr; frameworks/native_ui_scene_v1.rpr", "host_adapter_partial", "Native window, input and rendering host still required"],
+        ["Graphics / shaders", "frameworks/graphics_minimums.rpr", "host_adapter_required", "GPU/vector raster backend is not qualified by this contract"],
+        ["Network", "applications/toolforge/workflow.rpr", "host_contract_only", "Transport is host-dispatched and capability-gated"],
+        ["Text / localization", "HarfBuzz; ICU", "candidate_not_installed", "Upstream SDKs registered; no binary linkage claimed"],
+        ["Multimedia / audio", "VentuSample; Pytyliki", "domain_owned_external", "Audio implementation remains owned by the audio/native projects"],
+        ["SQL / storage", "SQLite; DuckDB; PostgreSQL", "candidate_not_installed", "Database SDK candidates only; no Qt SQL driver parity claimed"],
+        ["Test / tooling", "tests/toolforge_contracts.rpr", "conformance_partial", "Reaper-native contracts; no Qt Test compatibility claim"]
+    ]
+}
+
+export craft free_sdk_qt_surface_valid(rows) {
+    when kind(rows) != "list" or size(rows) != 8 {
+        yield false
+    }
+    each row in rows {
+        when kind(row) != "list" or size(row) != 4 {
+            yield false
+        }
+        each field in row {
+            when kind(field) != "text" or size(field) == 0 {
+                yield false
+            }
+        }
+    }
+    yield true
+}
+
+export craft free_sdk_registry_report() {
+    make catalog := free_sdk_catalog()
+    make surfaces := free_sdk_qt_surface_catalog()
+    yield [
+        FREE_SDK_SCHEMA,
+        FREE_SDK_REGISTRY_VERSION,
+        size(catalog),
+        free_sdk_registry_valid(catalog),
+        free_sdk_qt_surface_valid(surfaces),
+        "catalog_only_no_download_no_link_no_runtime_execution"
+    ]
+}
