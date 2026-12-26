@@ -7,11 +7,11 @@ craft require_integer(value) {
 }
 
 export craft absolute_integer(value) {
-    make value := require_integer(value)
-    when value < 0 {
-        yield 0 - value
+    make integer_value := require_integer(value)
+    when integer_value < 0 {
+        yield 0 - integer_value
     }
-    yield value
+    yield integer_value
 }
 
 export craft minimum(left, right) {
@@ -40,21 +40,21 @@ export craft clamp(value, lower_bound, upper_bound) {
 }
 
 export craft is_even_integer(value) {
-    make value := require_integer(value)
-    yield value % 2 == 0
+    make integer_value := require_integer(value)
+    yield integer_value % 2 == 0
 }
 
 export craft is_odd_integer(value) {
-    make value := require_integer(value)
-    yield value % 2 != 0
+    make integer_value := require_integer(value)
+    yield integer_value % 2 != 0
 }
 
 export craft sign_integer(value) {
-    make value := require_integer(value)
-    when value < 0 {
+    make integer_value := require_integer(value)
+    when integer_value < 0 {
         yield -1
     }
-    when value > 0 {
+    when integer_value > 0 {
         yield 1
     }
     yield 0
@@ -72,13 +72,13 @@ export craft greatest_common_divisor(left, right) {
 }
 
 export craft least_common_multiple(left, right) {
-    make left := require_integer(left)
-    make right := require_integer(right)
-    when left == 0 or right == 0 {
+    make integer_left := require_integer(left)
+    make integer_right := require_integer(right)
+    when integer_left == 0 or integer_right == 0 {
         yield 0
     }
-    make divisor := greatest_common_divisor(left, right)
-    yield absolute_integer((left // divisor) * right)
+    make divisor := greatest_common_divisor(integer_left, integer_right)
+    yield absolute_integer((integer_left // divisor) * integer_right)
 }
 
 export craft mean(values) {
