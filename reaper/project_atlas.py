@@ -114,17 +114,29 @@ def _render_graph(atlas: dict[str, Any]) -> str:
             continue
         sx, sy = positions[source]
         tx, ty = positions[target]
-        if ty >= sy:
-            start_x, start_y = sx + node_width // 2, sy + node_height
-            end_x, end_y = tx + node_width // 2, ty
+        if ty == sy:
+            if tx >= sx:
+                start_x, end_x = sx + node_width, tx
+            else:
+                start_x, end_x = sx, tx + node_width
+            start_y = end_y = sy + node_height // 2
+            bend = max(24, abs(end_x - start_x) // 2)
+            path_data = (
+                f"M {start_x} {start_y} "
+                f"C {start_x + bend} {start_y}, {end_x - bend} {end_y}, {end_x} {end_y}"
+            )
         else:
-            start_x, start_y = sx + node_width // 2, sy
-            end_x, end_y = tx + node_width // 2, ty + node_height
-        bend = max(28, abs(end_y - start_y) // 2)
-        path_data = (
-            f"M {start_x} {start_y} "
-            f"C {start_x} {start_y + bend}, {end_x} {end_y - bend}, {end_x} {end_y}"
-        )
+            if ty > sy:
+                start_x, start_y = sx + node_width // 2, sy + node_height
+                end_x, end_y = tx + node_width // 2, ty
+            else:
+                start_x, start_y = sx + node_width // 2, sy
+                end_x, end_y = tx + node_width // 2, ty + node_height
+            bend = max(28, abs(end_y - start_y) // 2)
+            path_data = (
+                f"M {start_x} {start_y} "
+                f"C {start_x} {start_y + bend}, {end_x} {end_y - bend}, {end_x} {end_y}"
+            )
         paths.append(f'<path class="edge" d="{path_data}" marker-end="url(#atlas-arrow)" />')
 
     nodes: list[str] = []
