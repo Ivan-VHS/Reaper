@@ -6,6 +6,7 @@ on:
     paths:
       - "reaper/stdlib/**"
       - "reaper/runtime.py"
+      - "reaper/parser.py"
       - "reaper/modules.py"
       - "reaper/typecheck.py"
       - "reaper/native_compiler.py"
@@ -18,6 +19,7 @@ on:
     paths:
       - "reaper/stdlib/**"
       - "reaper/runtime.py"
+      - "reaper/parser.py"
       - "reaper/modules.py"
       - "reaper/typecheck.py"
       - "reaper/native_compiler.py"
@@ -81,3 +83,13 @@ jobs:
                   raise SystemExit("wheel is missing reaper/stdlib/manifest.v1.json")
           print(f"REAPER_STDLIB_WHEEL:PASS ({len(expected)} modules + manifest)")
           PY
+      - name: Measure tree-walk, VM and native AOT performance
+        if: runner.os == 'Linux'
+        run: python benchmarks/reaper_runtime_bench.py --iterations 100000 --rounds 5 --optimization 2 > reaper-runtime-benchmark.json
+      - name: Upload performance baseline
+        if: runner.os == 'Linux' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reaper-runtime-benchmark
+          path: reaper-runtime-benchmark.json
+          if-no-files-found: ignore
