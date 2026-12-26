@@ -1,0 +1,32 @@
+{
+  "schema": "vhs.task.v1",
+  "id": "frameforge-studio-v1",
+  "title": "FrameForge frame-by-frame animation studio",
+  "primary_workstream": "Domain & Integration Engineering",
+  "primary_repository": "Ivan-VHS/Reaper",
+  "primary_language": "Reaper",
+  "native_owner": "Ivan-VHS/DAK",
+  "native_language_boundary": ["C11", "C++20", "Qt6"],
+  "project_contract": "dak.frameforge.project.v1",
+  "goals": [
+    "Define Reaper-owned project policy and adapter ownership",
+    "Use DAK-owned C11 allocation-free transform evaluation",
+    "Provide frame-by-frame raster cels, onion skin and keyframe transforms in a user-space Qt application",
+    "Export PNG sequences and optionally encode MP4 with an installed FFmpeg executable",
+    "Integrate domain adapters without duplicating domain truth or moving audio outside VentuSample"
+  ],
+  "safety": {
+    "default_mode": "local_user_space",
+    "no_shell_execution": true,
+    "no_network_rendering": true,
+    "no_privileged_os_operations": true,
+    "optional_ffmpeg": "explicit_local_executable_only"
+  },
+  "acceptance": {
+    "core_contract_tests": "required",
+    "reaper_contract_check": "required",
+    "qt_native_build": "required_in_CI_when_Qt6_available",
+    "png_export_smoke": "required_before_native_release",
+    "mp4_export": "host_dependent_until_ffmpeg_smoke_passes"
+  }
+}
