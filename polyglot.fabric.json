@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "project": {
+    "name": "Reaper",
+    "model": "polyglot",
+    "description": "Language-neutral integration layer; original toolchains remain authoritative."
+  },
+  "discovery": {
+    "exclude_dirs": [],
+    "extensions": {
+      ".rpr": "reaper",
+      ".opl": "opl",
+      ".oplag": "oplag"
+    }
+  },
+  "interoperability": {
+    "contracts": [
+      "versioned-json",
+      "stdin-stdout",
+      "local-ipc",
+      "native-ffi"
+    ],
+    "artifact_root": "build/polyglot"
+  },
+  "runtimes": {
+    "reaper": {
+      "command": [
+        "python",
+        "-m",
+        "reaper",
+        "--check",
+        "{file}"
+      ]
+    }
+  },
+  "build": {
+    "targets": {
+      "default": {
+        "steps": [
+          {
+            "id": "reaper-example",
+            "command": [
+              "python",
+              "-m",
+              "reaper",
+              "--check",
+              "examples/flow.rpr"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "services": []
+}
