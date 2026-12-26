@@ -54,6 +54,8 @@ LANGUAGE_EXTENSIONS: dict[str, frozenset[str]] = {
     "markdown": frozenset({".md", ".markdown"}),
     "opl": frozenset({".opl", ".oplag"}),
     "ptl": frozenset({".ptl"}),
+    "slint": frozenset({".slint"}),
+    "malbolge": frozenset({".mb"}),
     "glsl": frozenset({".glsl", ".vert", ".frag"}),
 }
 
