@@ -343,6 +343,15 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
             return "@stdlib/" + path.relative_to(package_stdlib).as_posix()
         return None
 
+    def portable_text(value: Any) -> Any:
+        if isinstance(value, str):
+            return value.replace(str(root), ".").replace(str(package_stdlib), "@stdlib")
+        if isinstance(value, list):
+            return [portable_text(item) for item in value]
+        if isinstance(value, dict):
+            return {key: portable_text(item) for key, item in value.items()}
+        return value
+
     module_ids = {
         filename: portable_module_id(filename)
         for filename in all_modules
@@ -356,26 +365,17 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
             module_ids.get(str(Path(item).resolve()))
             for item in record["imports"]
         } - {None})
-        portable_modules[module_id] = {
+        portable_modules[module_id] = portable_text({
             **record,
             "kind": "stdlib" if module_id.startswith("@stdlib/") else "project",
             "imports": imports,
-        }
+        })
 
     edges = [
         {"from": module_id, "to": dependency}
         for module_id, record in sorted(portable_modules.items())
         for dependency in record["imports"]
     ]
-
-    def portable_text(value: Any) -> Any:
-        if isinstance(value, str):
-            return value.replace(str(root), ".").replace(str(package_stdlib), "@stdlib")
-        if isinstance(value, list):
-            return [portable_text(item) for item in value]
-        if isinstance(value, dict):
-            return {key: portable_text(item) for key, item in value.items()}
-        return value
 
     portable_entry_reports = [
         {
