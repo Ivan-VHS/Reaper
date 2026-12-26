@@ -1,7 +1,8 @@
 # Reaper Evolution Profile v1
 
 **Status:** versioned capability inventory and evolution contract  
-**Machine-readable profile:** [`reaper/evolution_profile.v1.json`](../reaper/evolution_profile.v1.json)  
+**Machine-readable profile:** [`reaper/evolution_profile.v1.json`](../reaper/evolution_profile.v1.json)    
+**Runnable contract example:** [`examples/language_evolution_contracts.rpr`](../examples/language_evolution_contracts.rpr) · [Russian contract notes](REAPER_LANGUAGE_EVOLUTION_CONTRACTS_V1_RU.md)  
 **CLI:** `python -m reaper --language-capabilities` and `python -m reaper --language-capability QUERY`  
 **Normative language authority:** [Language Canon v1](LANGUAGE_CANON.md)
 
