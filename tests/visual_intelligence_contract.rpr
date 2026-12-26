@@ -1,0 +1,79 @@
+# Reaper Visual Intelligence v1 — executable contract fixture.
+import "../reaper/generative/visual_intelligence.rpr" as visual
+
+make brief := {
+    "project_id": "visual_lab_001",
+    "asset_id": "hero_concept_001",
+    "asset_role": "character_concept",
+    "model": "cinematic-xl",
+    "task": "text2img",
+    "subject": "a lone explorer in a weathered ivory flight coat",
+    "action": "standing calmly on a cliff and looking toward a distant storm",
+    "environment": "rugged basalt coast with layered sea cliffs and ocean spray",
+    "style": "cinematic concept art with restrained painterly realism",
+    "composition": "three-quarter full figure on the right third, strong negative space on the left",
+    "camera": "35mm lens, eye-level camera, natural perspective, medium-wide framing",
+    "lighting": "cool storm skylight with a warm narrow rim light",
+    "palette": "slate blue, charcoal, ivory and muted amber",
+    "mood": "resolute, quiet and monumental",
+    "materials": "worn canvas, brushed metal, wet basalt and natural skin",
+    "render_intent": "high-detail master still with clean edges and controlled film grain",
+    "negative_prompt": "plastic skin, oversharpening",
+    "negative_constraints": "no extra limbs, no costume redesign, no typography",
+    "width": 1024,
+    "height": 1024,
+    "steps": 32,
+    "guidance_scale": 6.5,
+    "seed": 80421,
+    "image": "",
+    "mask": "",
+    "control_image": "",
+    "strength": 0.65,
+    "scheduler": "dpmpp",
+    "lora": "",
+    "controlnet_scale": 1.0,
+    "num_images": 2
+}
+
+assert(visual["visual_intelligence_contract"]()["schema"] == "reaper.visual_intelligence.contract.v1", "contract schema must be stable")
+assert(visual["validate_visual_brief"](brief)[0] == "OK", "complete visual brief must validate")
+make prompt := visual["compile_visual_prompt"](brief)
+assert(len(prompt) > 200, "prompt compiler must preserve all visual direction")
+make plan := visual["build_visual_generation_plan"](brief, "approval_visual_001")
+assert(plan[0] == "PLAN_READY", "valid brief must compile to a generation plan")
+assert(plan[1]["generation"]["action"]["execution_status"] == "HOST_ACTION_REQUIRED", "planning must not claim inference ran")
+assert(plan[1]["generation"]["action"]["requires_user_approval"] == true, "generation must remain approval-bound")
+assert(plan[1]["automatic_publish"] == false, "generated art must not auto-publish")
+
+make good_report := {
+    "identity_similarity": 0.97,
+    "palette_similarity": 0.95,
+    "composition_similarity": 0.93,
+    "prompt_alignment": 0.96,
+    "anatomy_errors": 0,
+    "artifact_count": 0
+}
+assert(visual["evaluate_visual_quality"](good_report)[0] == "PASS_FOR_HUMAN_REVIEW", "clean image must still require human signoff")
+
+make bad_report := {
+    "identity_similarity": 0.72,
+    "palette_similarity": 0.81,
+    "composition_similarity": 0.70,
+    "prompt_alignment": 0.75,
+    "anatomy_errors": 2,
+    "artifact_count": 1
+}
+make quality := visual["evaluate_visual_quality"](bad_report)
+assert(quality[0] == "REPAIR_REQUIRED", "weak image must be routed to repair")
+make repair := visual["build_visual_repair_plan"]("hero_concept_001", bad_report, "approval_repair_001")
+assert(repair[0] == "REPAIR_PLAN_READY", "repair plan must be approval-bound")
+assert(length(repair[1]["repairs"]) == 6, "all failed quality dimensions must produce repair notes")
+assert(repair[1]["max_iterations"] == 2, "repair loop must be bounded")
+
+make feedback := visual["build_visual_feedback_event"](
+    "hero_concept_001", "cinematic-xl", 80421, prompt, "approved", 0.96, ["identity_consistent", "palette_approved"]
+)
+assert(feedback[0] == "FEEDBACK_EVENT_READY", "review must produce a structured feedback event")
+assert(feedback[1]["online_weight_updates"] == false, "feedback must not silently mutate model weights")
+
+emit "REAPER_VISUAL_INTELLIGENCE_V1_OK"
