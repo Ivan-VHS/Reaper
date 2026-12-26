@@ -265,7 +265,13 @@ function matches(node){
 }
 function filteredNodes(){
   if(!state.report)return [];
-  return state.report.node_records.filter(matches);
+  const matched=state.report.node_records.filter(matches);
+  const ids=new Set(matched.map(node=>node.id));
+  matched.filter(node=>node.kind==="module").forEach(node=>{
+    const parent="project:"+node.project_id;
+    if(state.report.node_records.some(candidate=>candidate.id===parent))ids.add(parent);
+  });
+  return state.report.node_records.filter(node=>ids.has(node.id));
 }
 function filteredEdges(visible){
   const ids=new Set(visible.map(node=>node.id));
@@ -310,25 +316,27 @@ function renderOrder(){
 }
 function layoutGraph(nodes){
   const projects=state.report.projects;
-  const visibleModules=new Set(nodes.filter(n=>n.kind==="module").map(n=>n.id));
-  const groups=projects.map(project=>({
-    project,
-    projectNode:nodeFor("project:"+project.id),
-    modules:nodes.filter(node=>node.kind==="module"&&node.project_id===project.id)
-  })).filter(group=>group.projectNode&&nodes.some(node=>node.id===group.projectNode.id));
+  const visibleIds=new Set(nodes.map(node=>node.id));
+  const order=new Map(state.report.dependency_order.map((id,index)=>[id,index]));
+  const groups=projects.map(project=>{
+    const projectNode=nodeFor("project:"+project.id);
+    const modules=nodes.filter(node=>node.kind==="module"&&node.project_id===project.id)
+      .sort((a,b)=>(order.get(a.id)??Number.MAX_SAFE_INTEGER)-(order.get(b.id)??Number.MAX_SAFE_INTEGER));
+    return {project,projectNode,modules};
+  }).filter(group=>group.projectNode&&visibleIds.has(group.projectNode.id));
   const width=Math.max(940,groups.length*460+80);
   const positions=new Map();
   let maxY=100;
   groups.forEach((group,index)=>{
     const x=38+index*460;
-    let y=86;
-    positions.set(group.projectNode.id,{x,y,width:370,height:48});
-    y+=84;
+    let y=75;
     group.modules.forEach(module=>{
       positions.set(module.id,{x:x+24,y,width:346,height:44});
       y+=62;
     });
-    maxY=Math.max(maxY,y+25);
+    y+=8;
+    positions.set(group.projectNode.id,{x,y,width:370,height:48});
+    maxY=Math.max(maxY,y+76);
   });
   return {groups,positions,width,height:Math.max(380,maxY)};
 }
@@ -343,13 +351,15 @@ function renderGraph(){
   root.setAttribute("viewBox","0 0 "+layout.width+" "+layout.height);
   root.setAttribute("height",layout.height);
   const lookup=new Map(nodes.map(node=>[node.id,node]));
-  edges.forEach(edge=>{
+  edges.forEach((edge,index)=>{
     const source=layout.positions.get(edge.from),target=layout.positions.get(edge.to);
     if(!source||!target)return;
-    const sx=source.x+source.width,sy=source.y+source.height/2;
-    const tx=target.x,ty=target.y+target.height/2;
-    const bend=Math.max(30,Math.abs(tx-sx)*.38);
-    const path=svg("path",{d:"M "+sx+" "+sy+" C "+(sx+bend)+" "+sy+", "+(tx-bend)+" "+ty+", "+tx+" "+ty,class:"edge-path "+edge.kind});
+    const midX=source.x+source.width/2;
+    const sourceBelow=source.y>target.y;
+    const sx=midX,sy=sourceBelow?source.y:source.y+source.height;
+    const tx=target.x+target.width/2,ty=sourceBelow?target.y+target.height:target.y;
+    const offset=(index%2===0?1:-1)*Math.min(150,Math.max(54,Math.abs(sy-ty)*.24));
+    const path=svg("path",{d:"M "+sx+" "+sy+" C "+(sx+offset)+" "+sy+", "+(tx+offset)+" "+ty+", "+tx+" "+ty,class:"edge-path "+edge.kind});
     root.append(path);
   });
   layout.groups.forEach(group=>{
