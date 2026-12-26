@@ -349,7 +349,8 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
             display_paths[filename] = "external/" + path.name
 
     module_summaries: list[dict[str, Any]] = []
-    for filename, record in sorted(all_modules.items()):
+    for filename in sorted(all_modules, key=lambda item: display_paths[item]):
+        record = all_modules[filename]
         module_summaries.append({
             "path": display_paths[filename],
             "origin": (
