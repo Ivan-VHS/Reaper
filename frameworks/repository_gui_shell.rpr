@@ -22,6 +22,14 @@ export craft gui_product_profiles() {
 
 
 
+export craft gui_product_profile(product_id) {
+    when kind(product_id) != "text" { yield nothing }
+    each profile in gui_product_profiles() {
+        when profile[0] == product_id { yield profile }
+    }
+    yield nothing
+}
+
 # Canonical UI entry point for each repository-backed product.
 # The domain files remain in their owning repositories; this registry only
 # connects their Reaper/Mora presentation source to the shared native shell.
@@ -62,14 +70,6 @@ export craft gui_repository_ui_sources_valid() {
         change known_products := push(known_products, source[0])
     }
     yield true
-}
-
-export craft gui_product_profile(product_id) {
-    when kind(product_id) != "text" { yield nothing }
-    each profile in gui_product_profiles() {
-        when profile[0] == product_id { yield profile }
-    }
-    yield nothing
 }
 
 export craft gui_product_profile_valid(profile) {
