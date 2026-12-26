@@ -76,8 +76,15 @@ def _require_text(value: Any, label: str, *, maximum: int = 1024) -> str:
 
 
 def _validate_repository_path(root: Path, value: Any, label: str) -> str:
-    if not isinstance(value, str) or not value or "\\" in value or "\x00" in value:
-        raise ProjectAtlasError(f"{label} must be a clean repository-relative path")
+    if (
+        not isinstance(value, str)
+        or not value
+        or len(value) > 512
+        or "\\" in value
+        or ":" in value
+        or "\x00" in value
+    ):
+        raise ProjectAtlasError(f"{label} must be a clean repository-relative path of at most 512 characters")
     relative = PurePosixPath(value)
     if relative.is_absolute() or any(part in {"", ".", ".."} for part in relative.parts):
         raise ProjectAtlasError(f"{label} must stay inside the repository root")
@@ -274,8 +281,16 @@ def _validate_studio_manifest(document: dict[str, Any]) -> dict[str, Any]:
         raise ProjectAtlasError("Studio project revision must be a positive 32-bit integer")
 
     entrypoint = document["entrypoint"]
-    if not isinstance(entrypoint, str) or not entrypoint or "\\" in entrypoint or "\x00" in entrypoint:
-        raise ProjectAtlasError("Studio entrypoint must be a clean project-relative path")
+    if (
+        not isinstance(entrypoint, str)
+        or not entrypoint
+        or len(entrypoint) > 512
+        or "\\" in entrypoint
+        or ":" in entrypoint
+        or "\x00" in entrypoint
+        or "//" in entrypoint
+    ):
+        raise ProjectAtlasError("Studio entrypoint must be a clean project-relative path of at most 512 characters")
     relative = PurePosixPath(entrypoint)
     if relative.is_absolute() or any(part in {"", ".", ".."} for part in relative.parts):
         raise ProjectAtlasError("Studio entrypoint must stay inside the project root")
