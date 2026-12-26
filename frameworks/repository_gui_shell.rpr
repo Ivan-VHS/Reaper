@@ -13,9 +13,14 @@ export craft gui_product_profiles() {
         ["kaskad", "Kaskad Research Workspace", "#D5BD83", "mathematical_research_workspace", "Foundations, definitions, theory and research corpus", "Claims, proof obligations, counterexamples and computational evidence", "Source -> claim -> evidence kind -> review", "Mathematical source remains authoritative; computation is not proof and no OS shell is implied", ["research_home", "foundations", "theory", "definitions", "claim_graph", "proofs", "counterexamples", "computational_evidence", "crosswalks", "review", "publications", "settings"]],
         ["ynifed", "Ynifed Decision Archive", "#C4A7E7", "decision_context_archive", "Decision capture, alternatives and durable snapshots", "Relations, timelines, lifecycle and provenance inspector", "Capture -> snapshot -> relation graph -> audit", "Archive and YNI contracts are domain-owned; peer repositories remain independently owned", ["capture", "snapshots", "alternatives", "timeline", "graph", "audit", "analysis", "export"]],
         ["memento", "MEMENTO RIFT", "#E7C66A", "local_first_memory_workspace", "Capture, stickers, inbox and context timeline", "Links, lifecycle, reminders and capsule state", "Local state -> history -> notification projection -> capsule", "Persistent domain state is independent of visibility and transient presentation state", ["capture", "inbox", "stickers", "timeline", "graph", "notifications", "archive", "search", "settings"]],
-        ["sam", "SAM Control Plane", "#8FC7E8", "merge_governance_workspace", "Repository fleet, pull requests and merge queue", "Checks, reviews, policy gates, risk and audit", "Repository -> PR evidence -> eligibility -> auto-merge request", "The UI may inspect and plan; only the admitted host adapter requests auto-merge and never bypasses review or checks", ["fleet", "queue", "checks", "reviews", "policy", "risk_graph", "attempts", "audit", "settings"]]
+        ["sam", "SAM Control Plane", "#8FC7E8", "merge_governance_workspace", "Repository fleet, pull requests and merge queue", "Checks, reviews, policy gates, risk and audit", "Repository -> PR evidence -> eligibility -> auto-merge request", "The UI may inspect and plan; only the admitted host adapter requests auto-merge and never bypasses review or checks", ["fleet", "queue", "checks", "reviews", "policy", "risk_graph", "attempts", "audit", "settings"]],
+        ["kungen", "Kungen Digital Handbook", "#C8A96B", "karate_handbook", "Offline karate curriculum and technique reference", "Source, terminology, training safety and revision context", "Curriculum -> technique reference -> sourced learning material", "Read-only handbook surface; no grading, certification, lineage claims or replacement for qualified instruction", ["curriculum_index", "technique_references", "training_material", "offline_handbook", "revision_context", "safety_reference"]],
+        ["potreby", "Potreby Tactical Fighting", "#E0A84F", "fighting_game_frontend", "Fighter selection, tactical planning and arena workspace", "Eight-cell combat plan, combo review and native match handoff", "Fight desk -> fighter select -> tactical plan -> native game host", "Reaper owns menu and planning semantics; the C++20 host owns the 60 Hz combat simulation and match rendering", ["fight", "fighters", "plan", "arena"]],
+        ["dind", "DIND AI Production Studio", "#B9A0E8", "ai_film_production_studio", "Projects, storyboards, shots and production timeline", "Character bible, animation, compositing, sound and delivery QC", "Brief -> storyboard -> animation -> composite -> delivery", "Reaper owns approved production plans; external host adapters perform inference and rendering; a plan is never a completed master", ["overview", "edit", "animate", "generate", "composite", "deliver"]]
     ]
 }
+
+
 
 export craft gui_product_profile(product_id) {
     when kind(product_id) != "text" { yield nothing }
@@ -23,6 +28,48 @@ export craft gui_product_profile(product_id) {
         when profile[0] == product_id { yield profile }
     }
     yield nothing
+}
+
+# Canonical UI entry point for each repository-backed product.
+# The domain files remain in their owning repositories; this registry only
+# connects their Reaper/Mora presentation source to the shared native shell.
+export craft gui_repository_ui_sources() {
+    yield [
+        ["reaper", "Ivan-VHS/Reaper", "studio/experience_shell.rpr"],
+        ["dak", "Ivan-VHS/DAK", "dak/ui/desktop_view.rpr"],
+        ["pytyliki", "Ivan-VHS/Pytyliki", "desktop/workbench_shell.rpr"],
+        ["oplague", "Ivan-VHS/OPlague", "integrations/reaper/workbench_shell.rpr"],
+        ["ventusample", "Ivan-VHS/VentuSample", "studio/experience_shell.rpr"],
+        ["kaskad", "Ivan-VHS/Kaskad", "desktop/research_workspace_shell.rpr"],
+        ["sam", "Ivan-VHS/SAM", "dashboard/github_studio_pro.rpr"],
+        ["kungen", "Ivan-VHS/Kungen", "integrations/mora/workbench.v1.json"],
+        ["potreby", "Ivan-VHS/Potreby", "ui/2027/potreby_view.rpr"],
+        ["dind", "Ivan-VHS/DIND", "studio/screens.rpr"]
+    ]
+}
+
+export craft gui_repository_ui_source(product_id) {
+    when kind(product_id) != "text" { yield nothing }
+    each source in gui_repository_ui_sources() {
+        when source[0] == product_id { yield source }
+    }
+    yield nothing
+}
+
+export craft gui_repository_ui_sources_valid() {
+    make sources := gui_repository_ui_sources()
+    when kind(sources) != "list" or size(sources) != 10 { yield false }
+    vary known_products := []
+    each source in sources {
+        when kind(source) != "list" or size(source) != 3 { yield false }
+        each field in source {
+            when kind(field) != "text" or size(trim(field)) == 0 { yield false }
+        }
+        when gui_product_profile(source[0]) == nothing { yield false }
+        when contains(known_products, source[0]) { yield false }
+        change known_products := push(known_products, source[0])
+    }
+    yield true
 }
 
 export craft gui_product_profile_valid(profile) {
@@ -194,9 +241,10 @@ export craft gui_action_admission(action_id, granted_capability, required_capabi
 
 export craft gui_shell_contract_valid() {
     when REPOSITORY_GUI_SHELL_VERSION != 1 { yield false }
-    when size(gui_product_profiles()) != 9 { yield false }
+    when size(gui_product_profiles()) != 12 { yield false }
     when size(gui_component_catalog()) != 28 { yield false }
     when size(gui_keyboard_contract()) != 7 { yield false }
+    when not gui_repository_ui_sources_valid() { yield false }
     each profile in gui_product_profiles() {
         when not gui_product_profile_valid(profile) { yield false }
         when not gui_shell_nodes_valid(profile[0]) { yield false }
@@ -208,6 +256,7 @@ export craft gui_shell_report() {
     yield [
         ["schema", REPOSITORY_GUI_SHELL_SCHEMA],
         ["products", size(gui_product_profiles())],
+        ["repository_ui_sources", size(gui_repository_ui_sources())],
         ["components", size(gui_component_catalog())],
         ["regions", size(gui_shell_regions())],
         ["keyboard_contracts", size(gui_keyboard_contract())],
