@@ -1,7 +1,7 @@
 {
   "schema": "vhs.polyglot-fleet.v1",
   "version": "1.0.0",
-  "max_parallel_tasks": 12,
+  "max_parallel_tasks": 8,
   "repositories": [
     {
       "id": "reaper",
