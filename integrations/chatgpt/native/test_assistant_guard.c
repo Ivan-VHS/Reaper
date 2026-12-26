@@ -59,7 +59,7 @@ static void test_invalid_and_oversized_inputs_are_rejected(void) {
 
 static void test_additional_header_credentials_are_redacted(void) {
     const char input[] =
-        "X-API-Key: vendor-secret\\nCookie: session=private-value; path=/";
+        "X-API-Key: vendor-secret\nCookie: session=private-value; path=/";
     char output[256];
     size_t output_size = 0u;
 
