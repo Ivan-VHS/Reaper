@@ -5,7 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from reaper.project_cli import ProjectCheckError, check_project
+from reaper.project_atlas import render_atlas
+from reaper.project_cli import ProjectCheckError, check_project, main as project_main
 
 
 class ReaperProjectCheckTests(unittest.TestCase):
@@ -41,6 +42,73 @@ class ReaperProjectCheckTests(unittest.TestCase):
             self.assertEqual(report["module_count"], 2)
             self.assertEqual(report["effect_closure"], [])
             self.assertEqual(len(report["graph_sha256"]), 64)
+
+    def test_report_exposes_portable_module_graph_and_exports(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "game"
+            manifest = self._project(root)
+            report = check_project(manifest)
+
+            self.assertEqual(set(report["modules"]), {"main.rpr", "policy.rpr"})
+            self.assertEqual(report["modules"]["main.rpr"]["imports"], ["policy.rpr"])
+            exported_names = {
+                item["name"] for item in report["modules"]["policy.rpr"]["exports"]
+            }
+            self.assertIn("policy_ready", exported_names)
+            self.assertEqual(
+                report["edges"],
+                [{"from": "main.rpr", "to": "policy.rpr"}],
+            )
+            serialized_graph = json.dumps(
+                {"modules": report["modules"], "edges": report["edges"]}
+            )
+            self.assertNotIn(str(root), serialized_graph)
+
+    def test_graph_fingerprint_is_independent_of_checkout_location(self) -> None:
+        with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
+            first_report = check_project(self._project(Path(first) / "game"))
+            second_report = check_project(self._project(Path(second) / "game"))
+
+        self.assertTrue(first_report["ok"])
+        self.assertTrue(second_report["ok"])
+        self.assertEqual(first_report["graph_sha256"], second_report["graph_sha256"])
+
+    def test_atlas_cli_writes_a_standalone_html_artifact(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "game"
+            manifest = self._project(root)
+            output = Path(temp) / "artifacts" / "atlas.html"
+
+            result = project_main([
+                "atlas", str(manifest), "--output", str(output)
+            ])
+
+            self.assertEqual(result, 0)
+            self.assertTrue(output.is_file())
+            rendered = output.read_text(encoding="utf-8")
+            self.assertIn("<title>Reaper Atlas</title>", rendered)
+            self.assertIn("policy.rpr", rendered)
+            self.assertNotIn(str(root), rendered)
+
+    def test_atlas_escapes_untrusted_project_metadata(self) -> None:
+        report = {
+            "schema": "reaper.project-check-report/v1",
+            "project": "</script><script>alert(1)</script>",
+            "ok": True,
+            "entrypoints": [],
+            "module_count": 0,
+            "total_source_bytes": 0,
+            "effect_closure": [],
+            "denied_effects": [],
+            "graph_sha256": "a" * 64,
+            "errors": [],
+            "modules": {},
+        }
+        rendered = render_atlas(report)
+
+        self.assertNotIn("</script><script>alert(1)</script>", rendered)
+        self.assertIn("\\u003c/script\\u003e", rendered)
+        self.assertNotIn("__ATLAS_DATA__", rendered)
 
     def test_denied_effect_in_imported_module_fails_project(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
