@@ -1,0 +1,102 @@
+import "../examples/audio/generation_quality_advisor.rpr" as advisor
+
+make PROFILE := [
+    "ventusample.quality-target.v1",
+    "heavyweight_hiphop",
+    -1.0,
+    0.12,
+    7.0,
+    -22.0,
+    5.5,
+    13.5,
+    0.005,
+    0
+]
+
+make CLEAN := [
+    "ventusample.audio-quality-receipt.v1",
+    48000,
+    2,
+    -1.2,
+    0.25,
+    8.0,
+    0.001,
+    0,
+    false,
+    0.06,
+    5.0,
+    -18.0,
+    96000,
+    false
+]
+
+make HOT := [
+    "ventusample.audio-quality-receipt.v1",
+    48000,
+    2,
+    0.3,
+    0.4,
+    3.0,
+    0.01,
+    12,
+    true,
+    0.25,
+    10.0,
+    -25.0,
+    48000,
+    false
+]
+
+assert(advisor["quality_profile_valid"](PROFILE), "bounded heavyweight profile must pass")
+assert(not advisor["quality_profile_valid"]([ "ventusample.quality-target.v1", "unknown", -1.0, 0.12, 7.0, -22.0, 5.5, 13.5, 0.005, 0 ]), "unknown targets must fail")
+assert(advisor["quality_metrics_valid"](CLEAN), "complete clean metrics must pass")
+assert(not advisor["quality_metrics_valid"]([ "ventusample.audio-quality-receipt.v1", 48000, 8, -1.2, 0.25, 8.0, 0.001, 0, false, 0.06, 5.0, -18.0, 96000, false ]), "unsupported channel layouts must fail")
+
+make clean_flags := advisor["build_quality_flags"](CLEAN, PROFILE)
+assert(advisor["quality_flags_valid"](clean_flags), "clean flags must preserve the versioned flag schema")
+assert(advisor["quality_readiness_score"](clean_flags) == 100, "clean measured signal must receive full diagnostic readiness")
+assert(advisor["quality_grade"](clean_flags)[0] == "clean", "clean profile must remain clean")
+
+make hot_flags := advisor["build_quality_flags"](HOT, PROFILE)
+assert(advisor["quality_flags_valid"](hot_flags), "hot signal flags must be well formed")
+assert(hot_flags[1] and hot_flags[2] and hot_flags[3] and hot_flags[4], "peak, clipping, DC and phase risks must be visible")
+assert(hot_flags[5] and hot_flags[6] and hot_flags[7] and hot_flags[8], "low-end, tonal and crest risks must be visible")
+assert(advisor["quality_readiness_score"](hot_flags) == 16, "weighted triage score must be deterministic")
+assert(advisor["quality_grade"](hot_flags)[0] == "rework", "multiple severe findings must require review")
+
+make LOCAL_REQUEST := [
+    "ventusample.generation-request.v1", "local_procedural", 1337,
+    true, "offline_worker", false, false
+]
+assert(advisor["generation_request_admission"](LOCAL_REQUEST)[0] == "ALLOW_LOCAL_PROCEDURAL", "local deterministic generation must be admitted")
+assert(advisor["generation_request_admission"]([
+    "ventusample.generation-request.v1", "remote_model", 1337,
+    true, "offline_worker", false, false
+])[0] == "REJECT", "remote model execution must remain disabled")
+assert(advisor["generation_request_admission"]([
+    "ventusample.generation-request.v1", "local_procedural", 1337,
+    true, "offline_worker", true, false
+])[0] == "REJECT", "network access must remain disabled")
+assert(advisor["audio_operation_context_admission"]("generation", "audio_callback") == "DENY_NON_REALTIME_WORK_IN_CALLBACK", "generation must never run in an audio callback")
+assert(advisor["audio_operation_context_admission"]("analysis", "offline_worker") == "ALLOW_BOUNDED_OFFLINE_WORK", "analysis may run in a bounded offline worker")
+
+make APPROVED_FEEDBACK := [
+    "ventusample.generation-feedback.v1", "heavyweight_hiphop",
+    1337, 4, 5, true, true, "offline_worker",
+    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+]
+make REJECTED_FEEDBACK := [
+    "ventusample.generation-feedback.v1", "heavyweight_hiphop",
+    1337, 4, 1, false, true, "offline_worker",
+    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+]
+assert(advisor["feedback_record_valid"](APPROVED_FEEDBACK), "explicit feedback receipt must validate")
+assert(advisor["feedback_next_step"](APPROVED_FEEDBACK)[0] == "RETAIN_APPROVED_VARIATION", "positive feedback must retain the accepted variation")
+assert(advisor["feedback_next_step"](REJECTED_FEEDBACK)[0] == "PROPOSE_NEXT_DETERMINISTIC_VARIATION", "negative feedback must propose the next deterministic variation")
+assert(advisor["feedback_next_step"]([
+    "ventusample.generation-feedback.v1", "heavyweight_hiphop",
+    1337, 4, 1, false, false, "offline_worker",
+    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+])[0] == "REJECT", "feedback without explicit confirmation must not alter the loop")
+
+emit "REAPER_VENTUSAMPLE_GENERATION_QUALITY_ADVISOR:PASS"
