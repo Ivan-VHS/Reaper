@@ -1,0 +1,13 @@
+# Port of the Reaper 1.0 archive's flow-first example.
+# Canonical Reaper uses :: for data flow; |> is intentionally rejected.
+
+craft double(value) {
+    yield value * 2
+}
+
+craft add_ten(value) {
+    yield value + 10
+}
+
+make result := 5 :: double :: add_ten
+emit result

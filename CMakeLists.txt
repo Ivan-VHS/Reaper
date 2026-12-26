@@ -327,6 +327,7 @@ add_subdirectory(native/compute)
 
 reaper_add_source_module(reaper_frontend_objects
     src/lexer.c
+    src/source_audit.c
     src/parser.c
     src/typed_expression.c
     src/token_catalog.c
@@ -803,6 +804,10 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-lexer-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-lexer-tests)
  add_test(NAME native-lexer COMMAND reaper-lexer-tests)
+ add_executable(reaper-archive-migration-tests tests/test_archive_migration.c)
+ target_link_libraries(reaper-archive-migration-tests PRIVATE reaper_core)
+ reaper_enable_native_test_assertions(reaper-archive-migration-tests)
+ add_test(NAME native-archive-migration-audit COMMAND reaper-archive-migration-tests)
  add_executable(reaper-music-genre-tests tests/test_music_genre.c)
  target_link_libraries(reaper-music-genre-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-music-genre-tests)
