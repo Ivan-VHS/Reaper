@@ -1,0 +1,10 @@
+# A small, explicit project-health policy for Reaper-native consumers.
+export craft atlas_status(is_valid, issue_count) {
+    when is_valid and issue_count == 0 {
+        yield "READY"
+    }
+    when issue_count > 0 {
+        yield "ATTENTION"
+    }
+    yield "UNKNOWN"
+}
