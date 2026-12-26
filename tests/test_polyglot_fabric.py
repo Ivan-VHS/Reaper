@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import tempfile
 import threading
 import time
@@ -125,7 +126,7 @@ class FleetGraphTests(unittest.TestCase):
                     }],
                 }
                 (polyglot / "project.v1.json").write_text(
-                    __import__("json").dumps(document), encoding="utf-8"
+                    json.dumps(document), encoding="utf-8"
                 )
             fleet = {
                 "schema": "vhs.polyglot-fleet.v1",
@@ -136,7 +137,7 @@ class FleetGraphTests(unittest.TestCase):
                 ],
             }
             manifest = workspace / "fleet.json"
-            manifest.write_text(__import__("json").dumps(fleet), encoding="utf-8")
+            manifest.write_text(json.dumps(fleet), encoding="utf-8")
 
             tasks, skipped = load_fleet_tasks(workspace, manifest)
             self.assertEqual([task.task_id for task in tasks], ["pytyliki.test", "reaper.test"])
