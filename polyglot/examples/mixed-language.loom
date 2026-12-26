@@ -1,6 +1,6 @@
 #!vhs-loom/1
 # One container, independently compiled source units, explicit output paths.
-%%vhs:unit {"id":"native-math","language":"c11","path":"native/math.c"}
+%%vhs:unit {"id":"native-math","language":"c17","path":"native/math.c"}
 #include <stdint.h>
 
 int64_t loom_add(int64_t left, int64_t right)
