@@ -255,7 +255,10 @@ class TaskGraphTests(unittest.TestCase):
 
     def test_rejects_shell_command_strings(self) -> None:
         for argv in (["bash", "-lc", "echo unsafe"], ["cmd.exe", "/c", "echo unsafe"],
-                     ["powershell", "-Command", "Write-Host unsafe"]):
+                     ["powershell", "-Command", "Write-Host unsafe"],
+                     [r"C:\Windows\System32\cmd.exe", "/c", "echo unsafe"],
+                     ["env", "bash", "-c", "echo unsafe"],
+                     ["sudo", "--", "sh", "-c", "echo unsafe"]):
             with self.subTest(argv=argv):
                 with self.assertRaises(FabricError):
                     parse_project_manifest(self.manifest([
