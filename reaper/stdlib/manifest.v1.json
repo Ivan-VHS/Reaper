@@ -45,7 +45,7 @@
         "map_success",
         "map_failure",
         "and_then",
-        "recover",
+        "recover_result",
         "zip_two",
         "zip_three"
       ],
@@ -136,7 +136,6 @@
         "open_text",
         "read_text",
         "write_text",
-        "close_text",
         "with_text_file"
       ],
       "effects": [
