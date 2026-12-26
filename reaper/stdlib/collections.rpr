@@ -1,0 +1,81 @@
+# Reaper Standard Library: bounded collection helpers.
+# The runtime enforces its configured collection-item ceiling for these operations.
+
+export craft count_items(values) {
+    yield size(values)
+}
+
+export craft is_empty(values) {
+    yield size(values) == 0
+}
+
+export craft is_not_empty(values) {
+    yield size(values) != 0
+}
+
+export craft head_or(values, fallback) {
+    when size(values) == 0 {
+        yield fallback
+    }
+    yield first(values)
+}
+
+export craft tail(values) {
+    yield rest(values)
+}
+
+export craft append_item(values, item) {
+    yield push(values, item)
+}
+
+export craft append_all(values, additions) {
+    yield extend(values, additions)
+}
+
+export craft map_items(values, function) {
+    yield map(values, function)
+}
+
+export craft filter_items(values, predicate) {
+    yield filter(values, predicate)
+}
+
+export craft fold_items(values, initial, function) {
+    yield fold(values, initial, function)
+}
+
+export craft reduce_items(values, initial, function) {
+    yield reduce(values, initial, function)
+}
+
+export craft take_items(values, count) {
+    yield take(values, count)
+}
+
+export craft drop_items(values, count) {
+    yield drop(values, count)
+}
+
+export craft chunks(values, width) {
+    yield chunk(values, width)
+}
+
+export craft flatten_items(values) {
+    yield flatten(values)
+}
+
+export craft unique_items(values) {
+    yield unique(values)
+}
+
+export craft reverse_items(values) {
+    yield reverse(values)
+}
+
+export craft sorted_items(values) {
+    yield sorted(values)
+}
+
+export craft partition_items(values, parts) {
+    yield partition(values, parts)
+}
