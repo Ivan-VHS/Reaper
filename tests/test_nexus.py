@@ -113,6 +113,27 @@ class ReaperNexusTests(unittest.TestCase):
         self.assertEqual(report["summary"]["rpr_sources"], 1)
         self.assertEqual(report["checks"]["compiler"], "not-configured")
 
+    def test_symlinked_project_manifest_is_rejected(self) -> None:
+        (self.root / "main.rpr").write_text("make answer := 42\n", encoding="utf-8")
+        outside = Path(self.temporary.name) / "outside-project.json"
+        outside.write_text(json.dumps({
+            "schema": "reaper.project/v1",
+            "name": "Outside",
+            "entrypoints": ["../project/main.rpr"],
+            "policy": {"deny_effects": []},
+            "limits": {},
+        }), encoding="utf-8")
+        manifest_link = self.root / "reaper.project.json"
+        try:
+            manifest_link.symlink_to(outside)
+        except (OSError, NotImplementedError):
+            self.skipTest("symbolic links are unavailable on this host")
+
+        report = build_nexus_report(self.root)
+        self.assertEqual(report["status"], "issues")
+        self.assertEqual(report["checks"]["manifest"], "invalid")
+        self.assertTrue(report["diagnostics"])
+
     def test_snapshot_is_deterministic_for_unchanged_sources(self) -> None:
         (self.root / "main.rpr").write_text("make answer := 42\n", encoding="utf-8")
         first = build_nexus_report(self.root)
