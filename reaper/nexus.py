@@ -274,6 +274,7 @@ def build_nexus_report(target: str | Path = ".") -> dict[str, Any]:
         entry_errors: list[str] = []
 
         if selected_manifest.is_symlink():
+            manifest_schema = "invalid"
             entry_status = "failed"
             entry_errors.append("project manifest must not be a symbolic link")
         elif selected_manifest.is_file():
