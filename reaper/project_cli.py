@@ -389,14 +389,21 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
             for item in entry_reports
         ],
         "denied_effects": sorted(denied_effects),
+        "limits": document["_resolved_limits"],
         "effect_closure": effect_closure,
         "modules": module_summaries,
     }
-    loom_sha256 = hashlib.sha256(
-        json.dumps(
-            loom_payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
-        ).encode("utf-8")
-    ).hexdigest()
+    loom_complete = bool(entry_reports) and all(
+        item.get("graph_sha256") for item in entry_reports
+    )
+    loom_sha256 = (
+        hashlib.sha256(
+            json.dumps(
+                loom_payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+            ).encode("utf-8")
+        ).hexdigest()
+        if loom_complete else None
+    )
 
     graph_payload = {
         "schema": REPORT_SCHEMA,
@@ -525,7 +532,7 @@ def render_project_atlas(report: dict[str, Any]) -> str:
     overall_ok = bool(report.get("ok"))
     state = "COHERENT" if overall_ok else "NEEDS ATTENTION"
     state_class = "good" if overall_ok else "warn"
-    graph_hash = html.escape(str(report.get("loom_sha256") or report.get("graph_sha256") or "not available"), quote=True)
+    graph_hash = html.escape(str(report.get("loom_sha256") or "unavailable — at least one import graph could not be scanned"), quote=True)
     effect_list = report.get("effect_closure", [])
     effects_html = "".join(
         '<span class="chip">' + html.escape(str(effect), quote=True) + "</span>"
