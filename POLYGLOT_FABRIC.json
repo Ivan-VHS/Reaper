@@ -28,7 +28,7 @@
   ],
   "execution_frontends": [
     "reaper",
-    "python-subset",
+    "python",
     "pipeline",
     "lisp",
     "forth",
