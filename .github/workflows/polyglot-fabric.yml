@@ -15,5 +15,7 @@ jobs:
   fabric:
     uses: ./.github/workflows/polyglot-fabric-reusable.yml
     with:
-      manifest_path: .polyglot-fabric.json
-      engine_ref: ${{ github.sha }}
+      manifest_path: polyglot.fabric.json
+      engine_ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      build_target: default
+      workers: 8
