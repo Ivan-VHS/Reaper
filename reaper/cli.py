@@ -115,6 +115,9 @@ def main(argv: list[str] | None = None) -> int:
     if arguments and arguments[0] == "project":
         from .project_cli import main as project_main
         return project_main(arguments[1:])
+    if arguments and arguments[0] == "nexus":
+        from .nexus import main as nexus_main
+        return nexus_main(arguments[1:])
     if arguments and arguments[0] == "--explain":
         if len(arguments) != 2:
             print("Usage: python -m reaper --explain RPR-E0013", file=sys.stderr)
