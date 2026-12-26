@@ -41,6 +41,7 @@ jobs:
       - name: Run standard library conformance
         run: python -m unittest discover -s tests -p "test_standard_library.py" -v
       - name: Build wheel and verify bundled modules
+        shell: bash
         run: |
           python -m pip wheel . --no-deps --wheel-dir wheelhouse
           python - <<'PY'
