@@ -1,0 +1,243 @@
+# Reaper Hanami XL v1
+# Reaper-native anime character and model-sheet generator.
+# Prompt-conditioned deterministic vector illustration; not a pretrained diffusion checkpoint.
+
+export craft hanami_integer(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+export craft hanami_model_card() {
+    yield [
+        "reaper.visual-model.v1",
+        "Reaper Hanami XL",
+        "hanami-xl",
+        "native_reaper_anime_character_generator",
+        "prompt-conditioned deterministic character illustration and turnaround layouts",
+        ["anime_portrait", "full_body_character", "character_sheet", "front_view", "three_quarter_view", "profile_view", "expression_variants"],
+        ["svg", "editable_vector_character"],
+        "no_external_model_weights",
+        "not_a_diffusion_foundation_model",
+        "source_language=Reaper"
+    ]
+}
+
+export craft hanami_validate(prompt, width, height, seed, expression) {
+    when kind(prompt) != "text" or size(trim(prompt)) == 0 or size(prompt) > 512 {
+        yield ["ERR", "HAN-0001", "character prompt must contain 1..512 characters"]
+    }
+    when not hanami_integer(width, 320, 4096) or not hanami_integer(height, 320, 4096) {
+        yield ["ERR", "HAN-0002", "canvas dimensions must be integers in 320..4096"]
+    }
+    when width * height > 16777216 {
+        yield ["ERR", "HAN-0003", "canvas exceeds the 16-megapixel limit"]
+    }
+    when not hanami_integer(seed, 0, 2147483646) {
+        yield ["ERR", "HAN-0004", "seed must be an integer in 0..2147483646"]
+    }
+    when not contains(["neutral", "happy", "serious", "sad", "determined", "surprised"], expression) {
+        yield ["ERR", "HAN-0005", "expression is not supported"]
+    }
+    yield ["OK", "reaper.hanami.request.v1"]
+}
+
+export craft hanami_character_group(prompt, center_x, seed, expression, view) {
+    when not hanami_integer(center_x, 0, 20000) or not hanami_integer(seed, 0, 2147483646) {
+        yield ["ERR", "HAN-0006", "character position or seed is invalid"]
+    }
+    when not contains(["neutral", "happy", "serious", "sad", "determined", "surprised"], expression) {
+        yield ["ERR", "HAN-0007", "expression is not supported"]
+    }
+    when not contains(["front", "three_quarter", "profile"], view) {
+        yield ["ERR", "HAN-0008", "view must be front, three_quarter or profile"]
+    }
+
+    vary hair := "#25243b"
+    vary eyes := "#56c4d8"
+    vary skin := "#f3c9b6"
+    vary outfit := "#263a5a"
+    vary accent := "#e6b84b"
+    when contains(prompt, "silver") or contains(prompt, "white hair") {
+        change hair := "#d7e1ee"
+    }
+    when contains(prompt, "blue hair") {
+        change hair := "#347bb9"
+    }
+    when contains(prompt, "pink hair") {
+        change hair := "#ec82b6"
+    }
+    when contains(prompt, "red hair") {
+        change hair := "#b84b45"
+    }
+    when contains(prompt, "blonde") or contains(prompt, "gold hair") {
+        change hair := "#e6c26d"
+    }
+    when contains(prompt, "green eyes") {
+        change eyes := "#60bd87"
+    }
+    when contains(prompt, "red eyes") {
+        change eyes := "#d94d6a"
+    }
+    when contains(prompt, "gold eyes") {
+        change eyes := "#dfb45e"
+    }
+    when contains(prompt, "violet eyes") {
+        change eyes := "#a98be8"
+    }
+    when contains(prompt, "dark skin") {
+        change skin := "#a96d55"
+    }
+    when contains(prompt, "deep skin") {
+        change skin := "#82523f"
+    }
+    when contains(prompt, "kimono") {
+        change outfit := "#8c3f58"
+    }
+    when contains(prompt, "armor") {
+        change outfit := "#667d91"
+    }
+    when contains(prompt, "cyber") {
+        change outfit := "#182a46"
+        change accent := "#39d8ed"
+    }
+    when contains(prompt, "school") {
+        change outfit := "#304c73"
+    }
+    when contains(prompt, "mage") {
+        change outfit := "#554173"
+        change accent := "#d6a8ee"
+    }
+
+    vary group := "<g transform='translate(" ++ text(center_x) ++ " 0)'>"
+    change group := group ++ "<path d='M90 300 Q70 420 95 505 L305 505 Q330 405 310 300 Q280 100 200 95 Q110 105 90 300Z' fill='" ++ hair ++ "'/>"
+    change group := group ++ "<path d='M65 600 L85 390 Q110 325 160 315 L240 315 Q290 325 315 390 L335 600Z' fill='" ++ outfit ++ "'/>"
+    change group := group ++ "<path d='M150 330 L200 390 L250 330 L275 600 L125 600Z' fill='#f1eee9' opacity='.94'/>"
+    change group := group ++ "<path d='M178 270 L222 270 L230 345 L170 345Z' fill='" ++ skin ++ "'/>"
+    change group := group ++ "<path d='M135 310 L200 385 L265 310' fill='none' stroke='" ++ accent ++ "' stroke-width='7'/>"
+    change group := group ++ "<ellipse cx='200' cy='190' rx='105' ry='125' fill='" ++ skin ++ "'/>"
+
+    when view == "profile" {
+        change group := group ++ "<path d='M245 155 Q280 180 272 215 Q260 240 278 252 Q260 275 235 273' fill='none' stroke='#9d6554' stroke-width='5' stroke-linecap='round'/>"
+        change group := group ++ "<ellipse cx='236' cy='207' rx='15' ry='21' fill='#fffaf5'/>"
+        change group := group ++ "<ellipse cx='241' cy='207' rx='8' ry='15' fill='" ++ eyes ++ "'/>"
+        change group := group ++ "<circle cx='244' cy='207' r='5' fill='#20202b'/>"
+    } otherwise {
+        make left_eye := 158
+        make right_eye := 242
+        when view == "three_quarter" {
+            change left_eye := 170
+            change right_eye := 250
+        }
+        change group := group ++ "<path d='M125 205 Q" ++ text(left_eye) ++ " 180 185 205' fill='none' stroke='" ++ hair ++ "' stroke-width='8' stroke-linecap='round'/>"
+        change group := group ++ "<path d='M215 205 Q" ++ text(right_eye) ++ " 180 275 205' fill='none' stroke='" ++ hair ++ "' stroke-width='8' stroke-linecap='round'/>"
+        change group := group ++ "<ellipse cx='" ++ text(left_eye) ++ "' cy='222' rx='25' ry='30' fill='#fffaf5'/>"
+        change group := group ++ "<ellipse cx='" ++ text(right_eye) ++ "' cy='222' rx='25' ry='30' fill='#fffaf5'/>"
+        change group := group ++ "<ellipse cx='" ++ text(left_eye) ++ "' cy='225' rx='15' ry='23' fill='" ++ eyes ++ "'/>"
+        change group := group ++ "<ellipse cx='" ++ text(right_eye) ++ "' cy='225' rx='15' ry='23' fill='" ++ eyes ++ "'/>"
+        change group := group ++ "<ellipse cx='" ++ text(left_eye) ++ "' cy='228' rx='7' ry='15' fill='#20202b'/>"
+        change group := group ++ "<ellipse cx='" ++ text(right_eye) ++ "' cy='228' rx='7' ry='15' fill='#20202b'/>"
+        change group := group ++ "<circle cx='" ++ text(left_eye - 5) ++ "' cy='216' r='5' fill='#ffffff'/>"
+        change group := group ++ "<circle cx='" ++ text(right_eye - 5) ++ "' cy='216' r='5' fill='#ffffff'/>"
+    }
+
+    change group := group ++ "<path d='M200 238 q-8 10 0 15' fill='none' stroke='#b77e6b' stroke-width='4' stroke-linecap='round'/>"
+    when expression == "happy" {
+        change group := group ++ "<path d='M170 270 Q200 300 230 270' fill='none' stroke='#9e4e5a' stroke-width='5' stroke-linecap='round'/>"
+    }
+    when expression == "sad" {
+        change group := group ++ "<path d='M170 286 Q200 260 230 286' fill='none' stroke='#9e4e5a' stroke-width='5' stroke-linecap='round'/>"
+    }
+    when expression == "surprised" {
+        change group := group ++ "<ellipse cx='200' cy='280' rx='12' ry='18' fill='#9e4e5a'/>"
+    }
+    when expression == "serious" or expression == "determined" {
+        change group := group ++ "<path d='M174 278 H226' fill='none' stroke='#9e4e5a' stroke-width='5' stroke-linecap='round'/>"
+    }
+    when expression == "neutral" {
+        change group := group ++ "<path d='M178 280 Q200 286 222 280' fill='none' stroke='#9e4e5a' stroke-width='4' stroke-linecap='round'/>"
+    }
+
+    change group := group ++ "<path d='M95 180 Q65 75 160 68 Q230 35 300 120 Q320 175 295 215 Q278 160 250 142 Q210 185 165 150 Q140 180 95 220Z' fill='" ++ hair ++ "'/>"
+    change group := group ++ "<path d='M105 145 Q145 115 160 185 Q180 120 200 180 Q225 118 240 184 Q265 128 292 160' fill='none' stroke='" ++ hair ++ "' stroke-width='25' stroke-linecap='round'/>"
+    change group := group ++ "<path d='M90 205 Q80 285 115 330' fill='none' stroke='" ++ hair ++ "' stroke-width='28' stroke-linecap='round'/>"
+    change group := group ++ "<path d='M310 205 Q320 285 285 330' fill='none' stroke='" ++ hair ++ "' stroke-width='28' stroke-linecap='round'/>"
+
+    when contains(prompt, "ribbon") or contains(prompt, "bow") {
+        change group := group ++ "<path d='M285 115 Q330 70 338 125 Q325 160 285 145 Q260 115 285 115Z' fill='" ++ accent ++ "'/><path d='M285 135 L270 185 L300 165Z' fill='" ++ accent ++ "'/>"
+    }
+    when contains(prompt, "horn") {
+        change group := group ++ "<path d='M130 95 Q85 30 112 18 Q155 40 155 94Z' fill='" ++ accent ++ "'/><path d='M265 95 Q315 30 288 18 Q245 40 245 94Z' fill='" ++ accent ++ "'/>"
+    }
+
+    vary state := seed + 31
+    vary strand_index := 0
+    loop while strand_index < 5 {
+        change state := (state * 48271 + 1) % 2147483647
+        make strand_x := 120 + state % 160
+        change state := (state * 48271 + 1) % 2147483647
+        make strand_y := 120 + state % 45
+        change group := group ++ "<path d='M" ++ text(strand_x) ++ " " ++ text(strand_y) ++ " q-18 45 -8 83' fill='none' stroke='" ++ accent ++ "' stroke-opacity='.32' stroke-width='3'/>"
+        change strand_index := strand_index + 1
+    }
+    change group := group ++ "<path d='M80 390 Q200 445 320 390' fill='none' stroke='" ++ accent ++ "' stroke-width='5' opacity='.8'/>"
+    change group := group ++ "</g>"
+    yield ["OK", group]
+}
+
+export craft hanami_character_svg(prompt, width, height, seed, expression) {
+    make checked := hanami_validate(prompt, width, height, seed, expression)
+    when checked[0] != "OK" {
+        yield checked
+    }
+    make character := hanami_character_group(prompt, 0, seed, expression, "front")
+    when character[0] != "OK" {
+        yield character
+    }
+    make svg := "<svg xmlns='http://www.w3.org/2000/svg' width='" ++ text(width) ++ "' height='" ++ text(height) ++ "' viewBox='0 0 400 600'><title>Reaper Hanami XL Character</title><defs><linearGradient id='hanami-bg' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#101b32'/><stop offset='1' stop-color='#4b315e'/></linearGradient></defs><rect width='400' height='600' fill='url(#hanami-bg)'/><circle cx='200' cy='245' r='180' fill='#ffffff' opacity='.045'/>"
+    change svg := svg ++ character[1] ++ "</svg>"
+    yield ["OK", [
+        "reaper.hanami.character.v1",
+        "hanami-xl",
+        seed,
+        width,
+        height,
+        expression,
+        svg,
+        ["prompt_conditioned", "seeded", "vector_character", "offline", "no_external_weights"]
+    ]]
+}
+
+export craft hanami_model_sheet_svg(prompt, width, height, seed) {
+    when kind(prompt) != "text" or size(trim(prompt)) == 0 or size(prompt) > 512 {
+        yield ["ERR", "HAN-0009", "character prompt must contain 1..512 characters"]
+    }
+    when not hanami_integer(width, 960, 4096) or not hanami_integer(height, 480, 2048) {
+        yield ["ERR", "HAN-0010", "model sheet dimensions must be width 960..4096 and height 480..2048"]
+    }
+    when not hanami_integer(seed, 0, 2147483646) {
+        yield ["ERR", "HAN-0011", "seed must be an integer in 0..2147483646"]
+    }
+    make front := hanami_character_group(prompt, 0, seed, "neutral", "front")
+    make three_quarter := hanami_character_group(prompt, 400, seed, "determined", "three_quarter")
+    make profile := hanami_character_group(prompt, 800, seed, "neutral", "profile")
+    when front[0] != "OK" or three_quarter[0] != "OK" or profile[0] != "OK" {
+        yield ["ERR", "HAN-0012", "could not build the character turnaround"]
+    }
+    make svg := "<svg xmlns='http://www.w3.org/2000/svg' width='" ++ text(width) ++ "' height='" ++ text(height) ++ "' viewBox='0 0 1200 600'><title>Reaper Hanami XL Character Model Sheet</title><rect width='1200' height='600' fill='#111827'/>"
+    change svg := svg ++ "<path d='M400 0 V600 M800 0 V600' stroke='#ffffff' stroke-opacity='.18' stroke-width='2'/>"
+    change svg := svg ++ "<g fill='#f5f5f5' font-family='sans-serif' font-size='20' opacity='.8'><text x='20' y='32'>FRONT</text><text x='420' y='32'>THREE QUARTER</text><text x='820' y='32'>PROFILE</text></g>"
+    change svg := svg ++ front[1] ++ three_quarter[1] ++ profile[1] ++ "</svg>"
+    yield ["OK", [
+        "reaper.hanami.model-sheet.v1",
+        "hanami-xl",
+        seed,
+        width,
+        height,
+        svg,
+        ["front", "three_quarter", "profile"],
+        ["deterministic", "vector_turnaround", "same_seed_identity", "offline"]
+    ]]
+}
+
+export craft hanami_generate(prompt, width, height, seed, expression) {
+    yield hanami_character_svg(prompt, width, height, seed, expression)
+}
