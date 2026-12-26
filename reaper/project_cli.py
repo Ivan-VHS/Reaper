@@ -391,6 +391,8 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
     graph_payload = {
         "schema": REPORT_SCHEMA,
         "entrypoints": portable_entry_reports,
+        "effect_closure": effect_closure,
+        "denied_effects": sorted(denied_effects),
         "modules": portable_modules,
     }
     graph_sha256 = hashlib.sha256(
