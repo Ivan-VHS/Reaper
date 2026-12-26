@@ -90,6 +90,38 @@ class ReaperProjectCheckTests(unittest.TestCase):
             self.assertIn("policy.rpr", rendered)
             self.assertNotIn(str(root), rendered)
 
+    def test_graph_fingerprint_includes_project_effect_policy(self) -> None:
+        with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
+            first_report = check_project(self._project(Path(first) / "game"))
+            second_report = check_project(
+                self._project(Path(second) / "game", denied_effects=["network"])
+            )
+
+        self.assertNotEqual(first_report["denied_effects"], second_report["denied_effects"])
+        self.assertNotEqual(first_report["graph_sha256"], second_report["graph_sha256"])
+
+    def test_atlas_keeps_failed_static_check_visible_and_returns_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "game"
+            manifest = self._project(root, denied_effects=["console"])
+            (root / "policy.rpr").write_text(
+                "export craft notify(message: Text) -> Nothing effects(console) {\n"
+                "    say(message)\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            output = Path(temp) / "atlas.html"
+
+            result = project_main([
+                "atlas", str(manifest), "--output", str(output)
+            ])
+
+            self.assertEqual(result, 1)
+            self.assertTrue(output.is_file())
+            rendered = output.read_text(encoding="utf-8")
+            self.assertIn("STATIC CHECK FAILED", rendered)
+            self.assertIn("forbidden effect", rendered)
+
     def test_atlas_escapes_untrusted_project_metadata(self) -> None:
         report = {
             "schema": "reaper.project-check-report/v1",
