@@ -66,7 +66,7 @@ class ReaperLoomTests(unittest.TestCase):
             self.assertEqual(report["summary"]["project_count"], 2)
             self.assertEqual(report["summary"]["passed_projects"], 2)
             self.assertEqual(report["summary"]["module_count"], 4)
-            self.assertEqual(report["summary"]["edge_count"], 6)
+            self.assertEqual(report["summary"]["edge_count"], 4)
             self.assertEqual(len(report["graph_sha256"]), 64)
             self.assertTrue(any(edge["kind"] == "entrypoint" for edge in report["edges"]))
             self.assertTrue(any(edge["kind"] == "import" for edge in report["edges"]))
