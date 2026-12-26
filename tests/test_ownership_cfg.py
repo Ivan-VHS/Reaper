@@ -6,6 +6,7 @@ from reaper.ownership_cfg import (
     OwnershipBlock,
     OwnershipCFG,
     verify_ownership_cfg,
+    verify_ownership_cfg_document,
 )
 from reaper.semantic_obligations import (
     MemoryRegion,
@@ -141,6 +142,54 @@ class ControlFlowOwnershipTests(unittest.TestCase):
         with self.assertRaisesRegex(SemanticObligationError, "unreachable basic block"):
             verify_ownership_cfg(self.regions, self.linear, graph)
 
+
+    def test_portable_document_is_accepted_by_the_shared_verifier(self):
+        document = {
+            "schema": "vhs.ownership-cfg.v1",
+            "version": "1.0.0",
+            "regions": [
+                {"region_id": 0, "parent_region_id": None},
+                {"region_id": 1, "parent_region_id": 0},
+            ],
+            "resources": [
+                {
+                    "resource_id": 10,
+                    "region_id": 0,
+                    "ownership": "owned",
+                    "must_consume": True,
+                    "mutable_access": False,
+                }
+            ],
+            "entry_block": "entry",
+            "exit_blocks": ["exit"],
+            "blocks": [
+                {
+                    "block_id": "entry",
+                    "events": [{"resource_id": 10, "operation": "drop"}],
+                    "successors": ["exit"],
+                },
+                {"block_id": "exit", "events": [], "successors": []},
+            ],
+        }
+        report = verify_ownership_cfg_document(document)
+        self.assertEqual(report.event_count, 1)
+        self.assertEqual(report.reachable_blocks, ("entry", "exit"))
+
+    def test_portable_document_rejects_unknown_fields(self):
+        document = {
+            "schema": "vhs.ownership-cfg.v1",
+            "version": "1.0.0",
+            "regions": [],
+            "resources": [],
+            "entry_block": "entry",
+            "exit_blocks": ["exit"],
+            "blocks": [
+                {"block_id": "entry", "events": [], "successors": ["exit"], "execute": True},
+                {"block_id": "exit", "events": [], "successors": []},
+            ],
+        }
+        with self.assertRaisesRegex(SemanticObligationError, "missing or unknown fields"):
+            verify_ownership_cfg_document(document)
 
     def test_semantic_admission_can_use_cfg_ownership(self):
         contract = SemanticObligationContract(
