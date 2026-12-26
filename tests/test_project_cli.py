@@ -127,6 +127,15 @@ class ReaperProjectCheckTests(unittest.TestCase):
             self.assertEqual(len(modules["main.rpr"]["source_sha256"]), 64)
             self.assertFalse(Path(modules["main.rpr"]["path"]).is_absolute())
 
+    def test_loom_fingerprint_is_stable_across_checkout_roots(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            first_manifest = self._project(Path(temp) / "checkout-a")
+            second_manifest = self._project(Path(temp) / "checkout-b")
+            first = check_project(first_manifest)
+            second = check_project(second_manifest)
+            self.assertEqual(first["loom_sha256"], second["loom_sha256"])
+            self.assertEqual(len(first["loom_sha256"]), 64)
+
     def test_loom_html_is_self_contained_and_deterministic(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             manifest = self._project(Path(temp) / "loom")
@@ -138,7 +147,7 @@ class ReaperProjectCheckTests(unittest.TestCase):
             self.assertIn("LOOM", first)
             self.assertIn("main.rpr", first)
             self.assertIn("policy.rpr", first)
-            self.assertIn("No program execution", first)
+            self.assertIn("no program execution", first)
             self.assertNotIn("script src=", first)
             self.assertNotIn("https://", first)
 
