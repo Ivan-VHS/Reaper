@@ -1,0 +1,88 @@
+# NGF-14: contracts can be inspected without claiming provider or hardware execution.
+import "../stdlib/nextgen_fabric.rpr" as ngf
+
+make catalog := ngf["ngf_catalog"]()
+assert(size(catalog) == 14, "all capability families must be catalogued")
+assert(ngf["ngf_catalog_valid"](), "catalog IDs and names must be unique")
+
+make typed_tensor_profile := [
+    "reaper.ngf.tensor.v1",
+    "Bounded tensor profile",
+    "tensor",
+    2,
+    ["model.infer", "allocate"],
+    ["model.infer", "allocate"],
+    ["simd"],
+    ["simd", "matrix"],
+    "pytyliki.sve2.v1",
+    "",
+    "",
+    "",
+    "",
+    "",
+    false,
+    false
+]
+assert(ngf["ngf_profile_valid"](typed_tensor_profile), "typed profile must satisfy declared effects and target facts")
+
+make denied_effect_profile := [
+    "reaper.ngf.crypto.v1",
+    "PQC provider request",
+    "crypto",
+    2,
+    ["crypto", "network"],
+    ["crypto"],
+    [],
+    [],
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    false,
+    false
+]
+assert(not ngf["ngf_profile_valid"](denied_effect_profile), "missing network grant must reject the request")
+
+make unverified_profile := [
+    "reaper.ngf.machine-code.v1",
+    "Machine-code lowering",
+    "machine-code",
+    4,
+    ["native"],
+    ["native"],
+    ["simd"],
+    ["simd"],
+    "",
+    "reaper.verifier.v1",
+    "0000000000000000000000000000000000000000000000000000000000000000",
+    "",
+    "",
+    "",
+    false,
+    false
+]
+assert(not ngf["ngf_profile_valid"](unverified_profile), "lowering cannot proceed without a target profile")
+
+make measured_execution_profile := [
+    "reaper.ngf.tensor-benchmark.v1",
+    "Measured tensor backend",
+    "tensor",
+    5,
+    ["model.infer", "allocate", "native"],
+    ["model.infer", "allocate", "native"],
+    ["simd", "matrix"],
+    ["simd", "matrix"],
+    "pytyliki.sve2.v1",
+    "reaper.verifier.v1",
+    "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+    "receipt.tensor.001",
+    "bench.tensor.001",
+    "baseline.scalar.001",
+    false,
+    true
+]
+assert(ngf["ngf_profile_valid"](measured_execution_profile), "speed claims require an execution receipt and named baseline")
+
+emit "REAPER_NEXTGEN_SEMANTIC_FABRIC:PASS"
