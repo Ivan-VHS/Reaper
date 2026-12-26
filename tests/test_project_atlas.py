@@ -41,7 +41,7 @@ class ReaperProjectAtlasTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             atlas = build_atlas(self._project(Path(temp) / "demo"))
             self.assertEqual(atlas["schema"], ATLAS_SCHEMA)
-            self.assertEqual(atlas["status"], "verified")
+            self.assertEqual(atlas["status"], "check_passed")
             self.assertEqual(
                 {item["path"] for item in atlas["modules"]},
                 {"main.rpr", "policy.rpr"},
@@ -51,6 +51,15 @@ class ReaperProjectAtlasTests(unittest.TestCase):
                 atlas["edges"],
             )
             self.assertEqual(atlas["check"]["module_count"], 2)
+
+    def test_graph_digest_is_stable_across_workspace_roots(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            first = build_atlas(self._project(Path(temp) / "first"))
+            second = build_atlas(self._project(Path(temp) / "second"))
+            self.assertEqual(
+                first["check"]["graph_sha256"],
+                second["check"]["graph_sha256"],
+            )
 
     def test_dashboard_is_self_contained_and_labels_unrun_stages(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
