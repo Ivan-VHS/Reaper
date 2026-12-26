@@ -9,6 +9,8 @@ from pathlib import Path
 
 import reaper.native_compiler as native_compiler
 
+from reaper.runtime import Interpreter
+
 from reaper.native_compiler import (
     NativeCompileError,
     NativeToolchainError,
@@ -151,6 +153,7 @@ class NativeCompilerTests(unittest.TestCase):
                     link_libraries=("sqlite3",), cache_dir=cache,
                 )
 
+            self.assertIn("-fstack-protector-strong", observed)
             self.assertIn(f"-I{root.resolve()}", observed)
             self.assertIn(f"-L{root.resolve()}", observed)
             self.assertIn("-lsqlite3", observed)
@@ -287,6 +290,57 @@ emit index
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, "3\n")
         self.assertEqual(result.stderr, "")
+
+    def test_native_aot_matches_treewalk_and_vm_semantics(self) -> None:
+        source = """\
+vary index := 0
+loop while index < 8 {
+    change index := index + 3
+}
+craft square(value) {
+    yield value * value
+}
+emit index
+emit -7 // 3
+emit -7 % 3
+emit false and (1 // 0 == 0)
+emit 0 or 5
+emit square(index)
+"""
+        reference_outputs: dict[str, list[str]] = {}
+        for engine in ("treewalk", "vm"):
+            output: list[str] = []
+            runtime = Interpreter(output=output.append)
+            runtime.run(source, filename="aot-differential.rpr", engine=engine)
+            reference_outputs[engine] = output
+
+        self.assertEqual(reference_outputs["treewalk"], reference_outputs["vm"])
+        try:
+            compiler = find_c_compiler()
+        except NativeToolchainError:
+            self.skipTest("GCC-compatible C compiler is not installed")
+
+        with tempfile.TemporaryDirectory(prefix="reaper-aot-differential-") as folder:
+            executable = Path(folder) / ("program.exe" if os.name == "nt" else "program")
+            build_executable(
+                source,
+                executable,
+                filename="aot-differential.rpr",
+                compiler=compiler,
+                optimization="2",
+            )
+            native = subprocess.run(
+                [str(executable)],
+                cwd=folder,
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=30,
+            )
+
+        self.assertEqual(native.returncode, 0, native.stderr)
+        self.assertEqual(native.stderr, "")
+        self.assertEqual(native.stdout.splitlines(), reference_outputs["treewalk"])
 
     def test_native_short_circuit_rejects_mixed_static_operand_types(self) -> None:
         with self.assertRaisesRegex(NativeCompileError, "matching operand types"):

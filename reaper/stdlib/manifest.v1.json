@@ -1,0 +1,218 @@
+{
+  "$schema": "reaper.stdlib-manifest.v1",
+  "api_version": "1.0.0",
+  "language": "Reaper",
+  "stability": "experimental",
+  "modules": [
+    {
+      "name": "core",
+      "source": "core.rpr",
+      "exports": [
+        "kind_of",
+        "to_text",
+        "is_finite_number",
+        "parse_integer",
+        "parse_decimal",
+        "parse_timestamp"
+      ],
+      "effects": []
+    },
+    {
+      "name": "option",
+      "source": "option.rpr",
+      "exports": [
+        "option_some",
+        "option_none",
+        "option_has_value",
+        "option_is_empty",
+        "option_unwrap",
+        "option_or_default",
+        "option_coalesce"
+      ],
+      "effects": []
+    },
+    {
+      "name": "result",
+      "source": "result.rpr",
+      "exports": [
+        "success",
+        "failure",
+        "is_success",
+        "is_failure",
+        "unwrap_success",
+        "error_of",
+        "value_or",
+        "map_success",
+        "map_failure",
+        "and_then",
+        "recover_result",
+        "zip_two",
+        "zip_three"
+      ],
+      "effects": []
+    },
+    {
+      "name": "numeric",
+      "source": "numeric.rpr",
+      "exports": [
+        "absolute_integer",
+        "minimum",
+        "maximum",
+        "clamp",
+        "is_even_integer",
+        "is_odd_integer",
+        "sign_integer",
+        "greatest_common_divisor",
+        "least_common_multiple",
+        "mean",
+        "euclidean_quotient",
+        "euclidean_remainder"
+      ],
+      "effects": []
+    },
+    {
+      "name": "collections",
+      "source": "collections.rpr",
+      "exports": [
+        "count_items",
+        "is_empty",
+        "is_not_empty",
+        "head_or",
+        "tail",
+        "append_item",
+        "append_all",
+        "map_items",
+        "filter_items",
+        "fold_items",
+        "reduce_items",
+        "take_items",
+        "drop_items",
+        "chunks",
+        "flatten_items",
+        "unique_items",
+        "reverse_items",
+        "sorted_items",
+        "partition_items"
+      ],
+      "effects": []
+    },
+    {
+      "name": "text",
+      "source": "text.rpr",
+      "exports": [
+        "text_length",
+        "is_empty_text",
+        "trim_text",
+        "lowercase",
+        "uppercase",
+        "replace_text",
+        "split_text",
+        "split_text_limit",
+        "join_text",
+        "contains_text",
+        "starts_with_text",
+        "ends_with_text"
+      ],
+      "effects": []
+    },
+    {
+      "name": "json",
+      "source": "json.rpr",
+      "exports": [
+        "encode_json",
+        "decode_json",
+        "read_json_file",
+        "write_json_file"
+      ],
+      "effects": [
+        "file.read",
+        "file.write"
+      ]
+    },
+    {
+      "name": "io",
+      "source": "io.rpr",
+      "exports": [
+        "open_text",
+        "read_text",
+        "write_text",
+        "with_text_file"
+      ],
+      "effects": [
+        "file.read",
+        "file.write"
+      ]
+    },
+    {
+      "name": "path",
+      "source": "path.rpr",
+      "exports": [
+        "absolute",
+        "join",
+        "name",
+        "stem",
+        "suffix",
+        "exists",
+        "is_file",
+        "is_directory"
+      ],
+      "effects": [
+        "file.read"
+      ]
+    },
+    {
+      "name": "crypto",
+      "source": "crypto.rpr",
+      "exports": [
+        "sha256",
+        "hmac_sha256",
+        "constant_time_equal",
+        "random_hex",
+        "random_integer",
+        "random_token",
+        "random_token_sized"
+      ],
+      "effects": [
+        "randomness"
+      ]
+    },
+    {
+      "name": "time",
+      "source": "time.rpr",
+      "exports": [
+        "unix_timestamp_ns",
+        "monotonic_timestamp_ns",
+        "sleep_for_ms",
+        "utc_now",
+        "parse_timestamp",
+        "try_parse_timestamp"
+      ],
+      "effects": [
+        "clock"
+      ]
+    },
+    {
+      "name": "system",
+      "source": "system.rpr",
+      "exports": [
+        "contract_graph_check",
+        "arena_slot",
+        "worker_budget",
+        "diff_reconcile",
+        "reconcile_apply",
+        "ephemeral_match",
+        "guarded_mutation",
+        "revision_log",
+        "lease_window",
+        "latency_measure",
+        "latency_report",
+        "latency_reset",
+        "local_only_check",
+        "rollback_plan_check"
+      ],
+      "effects": [
+        "host.system"
+      ]
+    }
+  ]
+}

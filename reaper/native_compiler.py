@@ -1683,7 +1683,7 @@ def build_executable(
         compiler_sha256 = _stable_file_hash(compiler_path)
         command_flags = [
             *compiler_target_flags,
-            "-std=c17", f"-O{optimization}", "-Wall", "-Wextra", "-Wpedantic",
+            "-std=c17", f"-O{optimization}", "-fstack-protector-strong", "-Wall", "-Wextra", "-Wpedantic",
             f"-I{compiler_include_dir}",
             *link_flags,
         ]
@@ -1740,7 +1740,7 @@ def build_executable(
         temporary_executable = temporary_root / executable_name
         c_file.write_text(generated, encoding="utf-8", newline="\n")
         command = [
-            cc, "-std=c17", f"-O{optimization}", "-Wall", "-Wextra",
+            cc, "-std=c17", f"-O{optimization}", "-fstack-protector-strong", "-Wall", "-Wextra",
             "-Wpedantic",
             f"-I{compiler_include_dir}",
             *(f"-I{directory}" for directory in normalized_includes),

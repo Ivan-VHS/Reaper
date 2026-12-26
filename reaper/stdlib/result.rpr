@@ -1,0 +1,54 @@
+# Reaper Standard Library: explicit success/failure values.
+# Errors remain values until a caller deliberately unwraps or recovers them.
+
+export craft success(value) {
+    yield ok(value)
+}
+
+export craft failure(error) {
+    yield err(error)
+}
+
+export craft is_success(value) {
+    yield result_is_ok(value)
+}
+
+export craft is_failure(value) {
+    yield result_is_err(value)
+}
+
+export craft unwrap_success(value) {
+    yield result_value(value)
+}
+
+export craft error_of(value) {
+    yield result_error(value)
+}
+
+export craft value_or(value, fallback) {
+    yield unwrap_or(value, fallback)
+}
+
+export craft map_success(value, function) {
+    yield map_ok(value, function)
+}
+
+export craft map_failure(value, function) {
+    yield map_err(value, function)
+}
+
+export craft and_then(value, function) {
+    yield result_and_then(value, function)
+}
+
+export craft recover_result(value, function) {
+    yield result_recover(value, function)
+}
+
+export craft zip_two(left, right) {
+    yield zip_ok(left, right)
+}
+
+export craft zip_three(first, second, third) {
+    yield zip3_ok(first, second, third)
+}

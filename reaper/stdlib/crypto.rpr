@@ -1,0 +1,31 @@
+# Reaper Standard Library: cryptographic hashes and OS-backed randomness.
+# Hashing/authentication uses the host standard library; random values come from
+# the operating system CSPRNG. Secret material is text in this v1 API.
+
+export craft sha256(value) {
+    yield sha256_text(value)
+}
+
+export craft hmac_sha256(key, value) {
+    yield hmac_sha256_text(key, value)
+}
+
+export craft constant_time_equal(left, right) {
+    yield constant_time_text_equal(left, right)
+}
+
+export craft random_hex(byte_count) {
+    yield secure_random_hex(byte_count)
+}
+
+export craft random_integer(lower, upper) {
+    yield secure_random_int(lower, upper)
+}
+
+export craft random_token() {
+    yield secure_random_token()
+}
+
+export craft random_token_sized(byte_count) {
+    yield secure_random_token(byte_count)
+}

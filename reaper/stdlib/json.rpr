@@ -1,0 +1,18 @@
+# Reaper Standard Library: strict JSON helpers.
+# The runtime rejects duplicate object keys and non-finite JSON numbers.
+
+export craft encode_json(value) {
+    yield json_encode(value)
+}
+
+export craft decode_json(source) {
+    yield json_decode(source)
+}
+
+export craft read_json_file(path) {
+    yield read_json(path)
+}
+
+export craft write_json_file(path, value) {
+    yield write_json(path, value)
+}

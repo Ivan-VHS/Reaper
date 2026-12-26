@@ -686,6 +686,14 @@ class Parser:
             children=children,
         )
 
+    def _block(self) -> Node:
+        """Parse a nested block while tracking declaration scope depth."""
+        self._block_depth += 1
+        try:
+            return self._block_inner()
+        finally:
+            self._block_depth -= 1
+
     def _block_inner(self) -> Node:
         opening = self._consume("{", "expected '{' to start a block")
         statements = self._parse_statements("}")
@@ -728,7 +736,7 @@ class Parser:
                 closing = self._consume("]", "expected ']' after index")
                 left = Node(
                     "index", token, children=[left, index],
-                    span=SourceSpan.cover(left.span, token.span, closing.span),
+                    _span_override=SourceSpan.cover(left.span, token.span, closing.span),
                 )
                 continue
 
@@ -770,7 +778,7 @@ class Parser:
         closing = self._consume(")", "expected ')' after arguments")
         return Node(
             "call", token, children=[callee, *arguments],
-            span=SourceSpan.cover(callee.span, token.span, closing.span),
+            _span_override=SourceSpan.cover(callee.span, token.span, closing.span),
         )
 
     def _prefix(self) -> Node:
@@ -827,7 +835,7 @@ class Parser:
                 "list",
                 token,
                 children=items,
-                span=SourceSpan.cover(token.span, *(item.span for item in items), closing.span),
+                _span_override=SourceSpan.cover(token.span, *(item.span for item in items), closing.span),
                 end_token=closing,
                 start_token=token,
             )
@@ -851,7 +859,7 @@ class Parser:
                 "map",
                 token,
                 children=entries,
-                span=SourceSpan.cover(token.span, *(item.span for item in entries), closing.span),
+                _span_override=SourceSpan.cover(token.span, *(item.span for item in entries), closing.span),
                 end_token=closing,
                 start_token=token,
             )

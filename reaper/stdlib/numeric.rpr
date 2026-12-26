@@ -1,0 +1,96 @@
+# Reaper Standard Library: checked numeric helpers.
+# Integer overflow, divide-by-zero and non-finite arithmetic remain runtime errors.
+
+craft require_integer(value) {
+    assert(kind(value) == "number" and result_is_ok(try_int(value)), "expected a whole numeric value")
+    yield to_int(value)
+}
+
+export craft absolute_integer(value) {
+    make integer_value := require_integer(value)
+    when integer_value < 0 {
+        yield 0 - integer_value
+    }
+    yield integer_value
+}
+
+export craft minimum(left, right) {
+    when left <= right {
+        yield left
+    }
+    yield right
+}
+
+export craft maximum(left, right) {
+    when left >= right {
+        yield left
+    }
+    yield right
+}
+
+export craft clamp(value, lower_bound, upper_bound) {
+    assert(lower_bound <= upper_bound, "clamp lower bound exceeds upper bound")
+    when value < lower_bound {
+        yield lower_bound
+    }
+    when value > upper_bound {
+        yield upper_bound
+    }
+    yield value
+}
+
+export craft is_even_integer(value) {
+    make integer_value := require_integer(value)
+    yield integer_value % 2 == 0
+}
+
+export craft is_odd_integer(value) {
+    make integer_value := require_integer(value)
+    yield integer_value % 2 != 0
+}
+
+export craft sign_integer(value) {
+    make integer_value := require_integer(value)
+    when integer_value < 0 {
+        yield -1
+    }
+    when integer_value > 0 {
+        yield 1
+    }
+    yield 0
+}
+
+export craft greatest_common_divisor(left, right) {
+    vary a := absolute_integer(require_integer(left))
+    vary b := absolute_integer(require_integer(right))
+    loop while b != 0 {
+        make remainder_value := a % b
+        change a := b
+        change b := remainder_value
+    }
+    yield a
+}
+
+export craft least_common_multiple(left, right) {
+    make integer_left := require_integer(left)
+    make integer_right := require_integer(right)
+    when integer_left == 0 or integer_right == 0 {
+        yield 0
+    }
+    make divisor := greatest_common_divisor(integer_left, integer_right)
+    yield absolute_integer((integer_left // divisor) * integer_right)
+}
+
+export craft mean(values) {
+    make count := size(values)
+    assert(count > 0, "mean requires at least one value")
+    yield sum(values) / count
+}
+
+export craft euclidean_quotient(dividend, divisor) {
+    yield quotient(require_integer(dividend), require_integer(divisor))
+}
+
+export craft euclidean_remainder(dividend, divisor) {
+    yield remainder(require_integer(dividend), require_integer(divisor))
+}

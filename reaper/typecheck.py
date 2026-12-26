@@ -16,6 +16,8 @@ from .errors import ReaperError
 from .parser import Node, parse
 from .fixed_width import fixed_integer_fits, is_fixed_integer_type
 from .source_profile import localize_type_message, span_for_node
+from .shellfish_taxonomy import SHELLFISH_FUNCTION_NAMES
+from .effects import CALLBACK_ARGUMENTS
 
 def _integer_literal_value(node: Node) -> int | None:
     if node.kind == "literal" and isinstance(node.value, int) and not isinstance(node.value, bool):
@@ -36,13 +38,18 @@ SUPPORTED_EFFECTS = frozenset({
     "bridge",
     "clock",
     "console",
+    "device.read",
+    "device.write",
     "ffi",
+    "file.read",
+    "file.write",
     "filesystem",
     "hardware",
     "memory",
     "network",
     "process",
     "random",
+    "randomness",
     "security",
     "ui",
 })
@@ -88,6 +95,20 @@ BUILTIN_ARITY: dict[str, tuple[int, int | None]] = {
     "partition": (2, 2), "distribute": (2, 2), "proportional_split": (2, 2),
     "size": (1, 1), "len": (1, 1), "text": (1, 1), "to_str": (1, 1),
     "number": (1, 1), "to_int": (1, 2), "kind": (1, 1),
+    "is_finite": (1, 1), "try_int": (1, 1), "try_float": (1, 1),
+    "try_rfc3339": (1, 1), "parse_rfc3339": (1, 1), "json_encode": (1, 1), "json_decode": (1, 1),
+    "absolute_path": (1, 1), "path_join": (1, None), "path_name": (1, 1),
+    "path_stem": (1, 1), "path_suffix": (1, 1), "path_exists": (1, 1),
+    "path_is_file": (1, 1), "path_is_dir": (1, 1), "program_args": (0, 0),
+    "max_or": (2, 2), "split_limit": (3, 3), "extend": (2, 2),
+    "result_map": (2, 2), "result_bind": (2, 2), "result_and_then": (2, 2),
+    "result_recover": (2, 2), "result_or": (2, 2), "unwrap_or": (2, 2),
+    "coalesce": (2, 2),
+    "sha256_text": (1, 1), "hmac_sha256_text": (2, 2),
+    "constant_time_text_equal": (2, 2), "secure_random_hex": (1, 1),
+    "secure_random_int": (2, 2), "secure_random_token": (0, 1),
+    "unix_time_ns": (0, 0), "monotonic_time_ns": (0, 0),
+    "sleep_ms": (1, 1), "utc_now_rfc3339": (0, 0),
     "has_key": (2, 2), "get": (2, 3),
     "range": (1, 3), "push": (2, 2), "first": (1, 1), "rest": (1, 1),
     "sum": (1, 1), "sorted": (1, 3), "sort_by": (2, 3),
@@ -125,6 +146,21 @@ BUILTIN_RETURN: dict[str, str] = {
     "partition": "List[Any]", "distribute": "List[Int]",
     "proportional_split": "List[Int]", "size": "Int", "text": "Text",
     "number": "Number", "kind": "Text", "range": "Range[Int]",
+    "is_finite": "Bool", "try_int": "Result[Int, Text]",
+    "try_float": "Result[Float, Text]", "try_rfc3339": "Result[Any, Text]", "parse_rfc3339": ANY,
+    "json_encode": "Text", "json_decode": ANY, "absolute_path": "Text",
+    "path_join": "Text", "path_name": "Text", "path_stem": "Text",
+    "path_suffix": "Text", "path_exists": "Bool", "path_is_file": "Bool",
+    "path_is_dir": "Bool", "program_args": "List[Text]",
+    "max_or": ANY, "split_limit": "List[Text]", "extend": "List[Any]",
+    "result_map": "Result[Any, Any]", "result_bind": "Result[Any, Any]",
+    "result_and_then": "Result[Any, Any]", "result_recover": "Result[Any, Any]",
+    "result_or": ANY, "unwrap_or": ANY, "coalesce": ANY,
+    "sha256_text": "Text", "hmac_sha256_text": "Text",
+    "constant_time_text_equal": "Bool", "secure_random_hex": "Text",
+    "secure_random_int": "Int", "secure_random_token": "Text",
+    "unix_time_ns": "Int", "monotonic_time_ns": "Int",
+    "sleep_ms": "Nothing", "utc_now_rfc3339": "Text",
     "push": "List[Any]", "first": ANY, "rest": "List[Any]", "sum": "Number",
     "sorted": "List[Any]", "sort_by": "List[Any]", "map": "List[Any]",
     "keep": "List[Any]", "filter": "List[Any]", "fold": ANY, "reduce": ANY,
@@ -184,6 +220,16 @@ BUILTIN_EFFECTS: dict[str, str] = {
     "ffi_close": "device.write",
     "pytyliki_open": "device.read",
     "maza_refresh": "network",
+    "path_exists": "file.read",
+    "path_is_file": "file.read",
+    "path_is_dir": "file.read",
+    "unix_time_ns": "clock",
+    "monotonic_time_ns": "clock",
+    "sleep_ms": "clock",
+    "utc_now_rfc3339": "clock",
+    "secure_random_hex": "randomness",
+    "secure_random_int": "randomness",
+    "secure_random_token": "randomness",
 }
 
 
@@ -293,7 +339,14 @@ class TypeChecker:
         self.function_stack: list[FunctionInfo] = []
 
     @staticmethod
-    def _top_level_functions(tree: Node):
+    def _top_level_functions(tree: Node) -> list[Node]:
+        return [
+            statement for statement in tree.children or []
+            if statement.kind == "function"
+        ]
+
+    def check(self, tree: Node) -> TypeCheckResult:
+        self._collect_functions(tree)
         for statement in tree.children or []:
             if statement.kind == "function":
                 self._check_function(statement)
