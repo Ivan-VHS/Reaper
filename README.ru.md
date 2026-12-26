@@ -15,6 +15,7 @@ Reaper — язык и набор инструментов для читаемо
 - Диагностика и conformance-тесты поведения языка.
 - Командные сценарии и настольная среда Studio.
 - Общие контракты и интеграции в экосистеме Ivan-VHS.
+- Reaper Loom — единая HTML-карта модулей, зависимостей, диагностики и эффектов проекта.
 
 ## Быстрый старт
 
@@ -23,10 +24,11 @@ Reaper — язык и набор инструментов для читаемо
 ~~~sh
 python -m pip install -e .
 python -m reaper --check examples/flow.rpr
+python -m reaper loom examples/flow.rpr
 ~~~
 
 ## Статус
 
 Зрелость компилятора, runtime, самохостинга и настольных пакетов учитывается раздельно. Перед использованием возможностей и загрузкой бинарных сборок проверь документацию по функциям и раздел Releases.
 
-**Подробнее:** [Обзор языка](LANGUAGE.md) · [Архитектура](ARCHITECTURE.md) · [Начало работы](GETTING_STARTED.md) · [Релизы](https://github.com/Ivan-VHS/Reaper/releases) · [Лицензия](LICENSE)
+**Подробнее:** [Reaper Loom](docs/REAPER_LOOM_V1.md) · [Обзор языка](LANGUAGE.md) · [Архитектура](ARCHITECTURE.md) · [Начало работы](GETTING_STARTED.md) · [Релизы](https://github.com/Ivan-VHS/Reaper/releases) · [Лицензия](LICENSE)
