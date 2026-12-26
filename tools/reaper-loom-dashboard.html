@@ -137,7 +137,7 @@ svg text{font-family:Inter,ui-sans-serif,system-ui,sans-serif}
       <div class="action-row">
         <input id="file-input" type="file" accept="application/json,.json">
         <button class="primary" id="load-button" type="button">Load report JSON ↗</button>
-        <button class="secondary" id="sample-button" type="button">Load sample</button>
+        
       </div>
       <div id="load-status" aria-live="polite">Select reaper-loom-report.json or drop it anywhere on this page.</div>
     </div>
@@ -229,7 +229,12 @@ function safeReport(value){
   for(const key of keys) if(!(key in value)) throw new Error("Missing report field: "+key);
   if(value.graph_validation!=="passed") throw new Error("Graph has no passed validation state.");
   if(!Array.isArray(value.projects)||!Array.isArray(value.modules)||!Array.isArray(value.node_records)||!Array.isArray(value.nodes)||!Array.isArray(value.edges)||!Array.isArray(value.dependency_order)) throw new Error("Report arrays are malformed.");
+  if(value.projects.length>32||value.modules.length>224||value.nodes.length>256||value.edges.length>2048) throw new Error("Report exceeds the Loom v1 graph limits.");
+  if(value.dependency_order.length!==value.nodes.length||value.node_records.length!==value.nodes.length) throw new Error("Report node/order counts do not agree.");
   if(!value.summary || typeof value.summary!=="object") throw new Error("Report summary is malformed.");
+  ["project_count","module_count","edge_count","entrypoint_count"].forEach(key=>{
+    if(!Number.isSafeInteger(value.summary[key])||value.summary[key]<0)throw new Error("Invalid summary counter: "+key);
+  });
   const nodeIds=new Set();
   value.nodes.forEach(node=>{if(typeof node!=="string"||nodeIds.has(node))throw new Error("Invalid or duplicate graph node.");nodeIds.add(node);});
   value.edges.forEach(edge=>{
@@ -241,6 +246,7 @@ function safeReport(value){
 }
 function loadText(text, label){
   try{
+    if(text.length>2000000)throw new Error("Report exceeds the 2 MB viewer limit.");
     const report=safeReport(JSON.parse(text));
     state.report=report;state.selected=null;state.query="";state.edgeKind="all";
     byId("search").value="";byId("edge-filter").value="all";
@@ -431,9 +437,6 @@ byId("file-input").addEventListener("change",event=>{
   reader.onload=()=>loadText(String(reader.result),file.name);
   reader.onerror=()=>setStatus("Browser could not read that file.");
   reader.readAsText(file);
-});
-byId("sample-button").addEventListener("click",()=>{
-  setStatus("Sample reports are not embedded. Run the Reaper Loom build script, then load its JSON output.");
 });
 byId("search").addEventListener("input",event=>{state.query=event.target.value;state.selected=null;renderGraph();});
 byId("edge-filter").addEventListener("change",event=>{state.edgeKind=event.target.value;renderGraph();});
