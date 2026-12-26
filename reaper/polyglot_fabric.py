@@ -568,6 +568,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         if name == "run":
             command.add_argument("--max-workers", type=int, default=None)
 
+    for name in ("fleet-plan", "fleet-run"):
+        command = subparsers.add_parser(name)
+        command.add_argument("--workspace-root", default=".", help="parent directory containing repository checkouts")
+        command.add_argument("--fleet-manifest", default=None)
+        if name == "fleet-run":
+            command.add_argument("--max-workers", type=int, default=None)
+
     extract = subparsers.add_parser("extract")
     extract.add_argument("source")
     extract.add_argument("destination")
@@ -579,6 +586,46 @@ def main(argv: Sequence[str] | None = None) -> int:
             paths = extract_loom(args.source, args.destination, overwrite=args.overwrite)
             print(json.dumps({"status": "extracted", "files": [str(path) for path in paths]}, indent=2))
             return 0
+
+        if args.command.startswith("fleet-"):
+            workspace = Path(args.workspace_root).expanduser().resolve()
+            tasks, skipped = load_fleet_tasks(workspace, args.fleet_manifest)
+            if args.command == "fleet-plan":
+                print(json.dumps({
+                    "schema": "vhs.fleet-task-graph-plan.v1",
+                    "workspace": str(workspace),
+                    "task_count": len(tasks),
+                    "skipped_repositories": [{"id": name, "reason": reason} for name, reason in skipped],
+                    "tasks": [{
+                        "id": task.task_id,
+                        "language": task.language,
+                        "argv": list(task.argv),
+                        "cwd": str(task.cwd),
+                        "depends_on": list(task.depends_on),
+                        "outputs": list(task.outputs),
+                        "timeout_seconds": task.timeout_seconds,
+                    } for task in tasks],
+                }, indent=2))
+                return 0
+
+            workers = args.max_workers
+            if workers is None:
+                workers = 8
+            results = execute_graph(tasks, max_workers=workers)
+            print(json.dumps({
+                "schema": "vhs.fleet-task-graph-result.v1",
+                "workspace": str(workspace),
+                "task_count": len(tasks),
+                "passed": sum(item.status == "passed" for item in results),
+                "failed": sum(item.status == "failed" for item in results),
+                "blocked": sum(item.status == "blocked" for item in results),
+                "skipped_tasks": sum(item.status == "skipped" for item in results),
+                "skipped_repositories": [{"id": name, "reason": reason} for name, reason in skipped],
+                "results": [_result_json(item) for item in results],
+            }, indent=2))
+            if not tasks:
+                return 0
+            return 0 if not skipped and all(item.status == "passed" for item in results) else 1
 
         root = Path(args.root).expanduser().resolve()
         manifest_path = Path(args.manifest)
