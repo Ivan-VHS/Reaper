@@ -409,9 +409,14 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         "schema": REPORT_SCHEMA,
         "entrypoints": entry_reports,
         "modules": {
-            Path(filename).relative_to(root).as_posix()
-            if _inside(Path(filename), root)
-            else "reaper-stdlib/" + Path(filename).relative_to(package_stdlib).as_posix(): record
+            (
+                Path(filename).relative_to(root).as_posix()
+                if _inside(Path(filename), root)
+                else "reaper-stdlib/" + Path(filename).relative_to(package_stdlib).as_posix()
+            ): {
+                key: record[key]
+                for key in ("source_sha256", "size_bytes", "local_effects", "imports", "ok")
+            }
             for filename, record in sorted(all_modules.items())
         },
     }
