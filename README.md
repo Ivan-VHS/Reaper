@@ -17,6 +17,16 @@ Reaper is a language and tooling project for readable systems and application co
 - Shared contracts and integrations across the Ivan-VHS project family.
 - **ImageForge:** offline local AI image generation, model registry, inference runtime, Reaper Studio UI and loopback API for Duck, Potreby and DIND.
 
+## Project Atlas
+
+Turn an existing multi-file Reaper project into one searchable, offline project map:
+
+~~~sh
+python -m reaper project atlas path/to/reaper.project.json
+~~~
+
+The generated HTML connects the .rpr module graph, static checks, effects, exports, file formats and source hashes. See [Reaper Project Atlas v1](docs/REAPER_PROJECT_ATLAS_V1.md).
+
 ## Quick start
 
 Install the source package and check an example:
