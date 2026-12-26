@@ -73,23 +73,22 @@ reconciliation invariants/checksums, host-issued overrides, local-only checks,
 latency percentiles and migration rollback fixtures.
 
 
-## DAK Occult Semantic Runtime
 
-The system module also exposes a bounded semantic symbol dispatcher backed by
-`stdlib/dak_occult.rpr`:
 
-| API | Purpose |
-|---|---|
-| `occult_dispatch(term, context)` | Resolve a lower/upper-case UTF-8 term and return its typed route result. |
-| `occult_invoke_id(symbol_id, context)` | Invoke a stable numeric symbol ID. |
-| `occult_resolve(term)` | Return the registered Reaper function and operation metadata. |
-| `occult_symbol_count()` | Return the number of individually exported term functions. |
-| `occult_runtime_info()` | Return the schema, version, count and zero-capability execution boundary. |
+## DAK Semantic Domains v2
 
-Every unique term also has its own exported `craft` function in
-`stdlib/dak_occult.rpr`. These are runtime symbols, not parser keywords.
-The runtime only creates deterministic user-space semantic records. Ritual,
-summoning, toxic-material and medical actions are not executed; hazardous and
-health-related terms enter safety gates, and violence requests are denied.
-This extension does not grant host I/O, kernel or device capabilities and does
-not imply native AOT or DABI64 execution parity.
+The system module exposes a typed runtime vocabulary in which each registered
+term is an individually callable Reaper function. The vocabulary is interpreted
+as programmer concepts across runtime, compiler, memory, scheduler, resource
+accounting, streaming, events, IPC, security, storage, testing and observability.
+
+- `semantic_dispatch(term, context)` resolves a UTF-8 term and evaluates its pure semantic operation.
+- `semantic_invoke_id(symbol_id, context)` invokes a stable symbol ID.
+- `semantic_resolve(term)` returns function/domain/operation/result-type metadata.
+- `semantic_symbol_count()` and `semantic_operation_count()` return registry sizes.
+- `semantic_runtime_info()` returns schema/version and execution boundary.
+
+The v2 registry is `language/dak_semantics.v2.json`; the Reaper functions are
+in `stdlib/dak_semantics.rpr`. The lexer and grammar remain unchanged.
+Operations return deterministic plans; they do not implicitly acquire host I/O,
+process, device or kernel authority.
