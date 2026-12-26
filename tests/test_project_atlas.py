@@ -130,6 +130,24 @@ class ReaperProjectAtlasTests(unittest.TestCase):
             report["edges"],
         )
 
+    def test_failed_project_report_keeps_diagnostics_portable(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "fixture"
+            manifest = self._project(root)
+            (root / "main.rpr").write_text("make broken :=\n", encoding="utf-8")
+            html_path = root / "out" / "atlas.html"
+            json_path = root / "out" / "atlas.json"
+
+            result = write_project_atlas(manifest, html_path, json_path)
+            document = html_path.read_text(encoding="utf-8")
+            machine_report = json_path.read_text(encoding="utf-8")
+
+            self.assertFalse(result["report"]["ok"])
+            self.assertNotIn(str(root), document)
+            self.assertNotIn(str(root), machine_report)
+            self.assertIn("main.rpr", document)
+            self.assertIn("main.rpr", machine_report)
+
     def test_atlas_refuses_to_overwrite_manifest(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             manifest = self._project(Path(directory) / "fixture")
