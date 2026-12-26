@@ -1,0 +1,5494 @@
+{
+  "schema": "dak.occult.semantic-symbols.v1",
+  "version": "1.0.0",
+  "language": "Reaper",
+  "lexical_policy": "Terms are runtime symbols and callable functions, not parser keywords; UTF-8 strings resolve through occult_dispatch. Canonical Reaper grammar remains unchanged.",
+  "symbol_count": 487,
+  "handler_count": 8,
+  "execution_model": "pure-deterministic-user-space-routing",
+  "default_capabilities": [],
+  "symbols": [
+    {
+      "id": 1,
+      "term": "люцифер",
+      "function": "occ_0001_lyutsifer",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 2,
+      "term": "сатана",
+      "function": "occ_0002_satana",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 3,
+      "term": "вельзевул",
+      "function": "occ_0003_velzevul",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 4,
+      "term": "асмодей",
+      "function": "occ_0004_asmodey",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 5,
+      "term": "левиафан",
+      "function": "occ_0005_leviafan",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 6,
+      "term": "маммона",
+      "function": "occ_0006_mammona",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 7,
+      "term": "бельфегор",
+      "function": "occ_0007_belfegor",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 8,
+      "term": "лилит",
+      "function": "occ_0008_lilit",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 9,
+      "term": "суккуб",
+      "function": "occ_0009_sukkub",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 10,
+      "term": "инкуб",
+      "function": "occ_0010_inkub",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 11,
+      "term": "самаэль",
+      "function": "occ_0011_samael",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 12,
+      "term": "азазель",
+      "function": "occ_0012_azazel",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 13,
+      "term": "баал",
+      "function": "occ_0013_baal",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 14,
+      "term": "молох",
+      "function": "occ_0014_molokh",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 15,
+      "term": "дагон",
+      "function": "occ_0015_dagon",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 16,
+      "term": "астарот",
+      "function": "occ_0016_astarot",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 17,
+      "term": "пазузу",
+      "function": "occ_0017_pazuzu",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 18,
+      "term": "ламасу",
+      "function": "occ_0018_lamasu",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 19,
+      "term": "валак",
+      "function": "occ_0019_valak",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 20,
+      "term": "столос",
+      "function": "occ_0020_stolos",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 21,
+      "term": "фурфур",
+      "function": "occ_0021_furfur",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 22,
+      "term": "марбас",
+      "function": "occ_0022_marbas",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 23,
+      "term": "ситри",
+      "function": "occ_0023_sitri",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 24,
+      "term": "берит",
+      "function": "occ_0024_berit",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 25,
+      "term": "батин",
+      "function": "occ_0025_batin",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 26,
+      "term": "буне",
+      "function": "occ_0026_bune",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 27,
+      "term": "ронове",
+      "function": "occ_0027_ronove",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 28,
+      "term": "фокас",
+      "function": "occ_0028_fokas",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 29,
+      "term": "вапула",
+      "function": "occ_0029_vapula",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 30,
+      "term": "заган",
+      "function": "occ_0030_zagan",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 31,
+      "term": "валафор",
+      "function": "occ_0031_valafor",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 32,
+      "term": "андрас",
+      "function": "occ_0032_andras",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 33,
+      "term": "хаурс",
+      "function": "occ_0033_khaurs",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 34,
+      "term": "андромалиус",
+      "function": "occ_0034_andromalius",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 35,
+      "term": "бафомет",
+      "function": "occ_0035_bafomet",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 36,
+      "term": "козёл мендеса",
+      "function": "occ_0036_kozyol_mendesa",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 37,
+      "term": "архидемон",
+      "function": "occ_0037_arkhidemon",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 38,
+      "term": "демон-искуситель",
+      "function": "occ_0038_demon_iskusitel",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 39,
+      "term": "демон-разрушитель",
+      "function": "occ_0039_demon_razrushitel",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 40,
+      "term": "демон-хранитель",
+      "function": "occ_0040_demon_khranitel",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 41,
+      "term": "денница",
+      "function": "occ_0041_dennitsa",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 42,
+      "term": "искуситель",
+      "function": "occ_0042_iskusitel",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 43,
+      "term": "тёмный властелин",
+      "function": "occ_0043_tyomnyy_vlastelin",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 44,
+      "term": "князь тьмы",
+      "function": "occ_0044_knyaz_tmy",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 45,
+      "term": "повелитель мух",
+      "function": "occ_0045_povelitel_mukh",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 46,
+      "term": "владыка преисподней",
+      "function": "occ_0046_vladyka_preispodney",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 47,
+      "term": "страж порога",
+      "function": "occ_0047_strazh_poroga",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 48,
+      "term": "страж врат",
+      "function": "occ_0048_strazh_vrat",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 49,
+      "term": "привратник",
+      "function": "occ_0049_privratnik",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 50,
+      "term": "демонический смех",
+      "function": "occ_0050_demonicheskiy_smekh",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings",
+        "omens_phenomena"
+      ]
+    },
+    {
+      "id": 51,
+      "term": "бесовщина",
+      "function": "occ_0051_besovshchina",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 52,
+      "term": "одержимый",
+      "function": "occ_0052_oderzhimyy",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 53,
+      "term": "бесноватость",
+      "function": "occ_0053_besnovatost",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 54,
+      "term": "подселение демонов",
+      "function": "occ_0054_podselenie_demonov",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 55,
+      "term": "одержимость",
+      "function": "occ_0055_oderzhimost",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "infernal_beings"
+      ]
+    },
+    {
+      "id": 56,
+      "term": "ад",
+      "function": "occ_0056_ad",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld"
+      ]
+    },
+    {
+      "id": 57,
+      "term": "геенна",
+      "function": "occ_0057_geenna",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld"
+      ]
+    },
+    {
+      "id": 58,
+      "term": "преисподняя",
+      "function": "occ_0058_preispodnyaya",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld"
+      ]
+    },
+    {
+      "id": 59,
+      "term": "тартар",
+      "function": "occ_0059_tartar",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld"
+      ]
+    },
+    {
+      "id": 60,
+      "term": "шеол",
+      "function": "occ_0060_sheol",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld"
+      ]
+    },
+    {
+      "id": 61,
+      "term": "аид",
+      "function": "occ_0061_aid",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld"
+      ]
+    },
+    {
+      "id": 62,
+      "term": "бездна",
+      "function": "occ_0062_bezdna",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld"
+      ]
+    },
+    {
+      "id": 63,
+      "term": "инферно",
+      "function": "occ_0063_inferno",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld"
+      ]
+    },
+    {
+      "id": 64,
+      "term": "лимб",
+      "function": "occ_0064_limb",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld"
+      ]
+    },
+    {
+      "id": 65,
+      "term": "чистилище",
+      "function": "occ_0065_chistilishche",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld"
+      ]
+    },
+    {
+      "id": 66,
+      "term": "девять кругов",
+      "function": "occ_0066_devyat_krugov",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld"
+      ]
+    },
+    {
+      "id": 67,
+      "term": "стикс",
+      "function": "occ_0067_stiks",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld"
+      ]
+    },
+    {
+      "id": 68,
+      "term": "лету",
+      "function": "occ_0068_letu",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld"
+      ]
+    },
+    {
+      "id": 69,
+      "term": "флегетон",
+      "function": "occ_0069_flegeton",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld"
+      ]
+    },
+    {
+      "id": 70,
+      "term": "коцит",
+      "function": "occ_0070_kotsit",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld"
+      ]
+    },
+    {
+      "id": 71,
+      "term": "коцитский лёд",
+      "function": "occ_0071_kotsitskiy_lyod",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld"
+      ]
+    },
+    {
+      "id": 72,
+      "term": "ключи от ада",
+      "function": "occ_0072_klyuchi_ot_ada",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld"
+      ]
+    },
+    {
+      "id": 73,
+      "term": "ворота преисподней",
+      "function": "occ_0073_vorota_preispodney",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld"
+      ]
+    },
+    {
+      "id": 74,
+      "term": "райский сад",
+      "function": "occ_0074_rayskiy_sad",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 75,
+      "term": "изгнание из рая",
+      "function": "occ_0075_izgnanie_iz_raya",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 76,
+      "term": "древо познания",
+      "function": "occ_0076_drevo_poznaniya",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 77,
+      "term": "запретный плод",
+      "function": "occ_0077_zapretnyy_plod",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 78,
+      "term": "вечная ночь",
+      "function": "occ_0078_vechnaya_noch",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 79,
+      "term": "вечный огонь",
+      "function": "occ_0079_vechnyy_ogon",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 80,
+      "term": "неугасимый огонь",
+      "function": "occ_0080_neugasimyy_ogon",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 81,
+      "term": "холод пустоты",
+      "function": "occ_0081_kholod_pustoty",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 82,
+      "term": "вакуум",
+      "function": "occ_0082_vakuum",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 83,
+      "term": "забвение",
+      "function": "occ_0083_zabvenie",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 84,
+      "term": "небытие",
+      "function": "occ_0084_nebytie",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 85,
+      "term": "пустота",
+      "function": "occ_0085_pustota",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 86,
+      "term": "ничто",
+      "function": "occ_0086_nichto",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 87,
+      "term": "бездна отчаяния",
+      "function": "occ_0087_bezdna_otchayaniya",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 88,
+      "term": "пропасть",
+      "function": "occ_0088_propast",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 89,
+      "term": "провал",
+      "function": "occ_0089_proval",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 90,
+      "term": "раскол земли",
+      "function": "occ_0090_raskol_zemli",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 91,
+      "term": "трещина",
+      "function": "occ_0091_treshchina",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "underworld",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 92,
+      "term": "демонология",
+      "function": "occ_0092_demonologiya",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols",
+        "occult_worldviews"
+      ]
+    },
+    {
+      "id": 93,
+      "term": "гримуар",
+      "function": "occ_0093_grimuar",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 94,
+      "term": "соломонов ключ",
+      "function": "occ_0094_solomonov_klyuch",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 95,
+      "term": "малый ключ соломона",
+      "function": "occ_0095_malyy_klyuch_solomona",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 96,
+      "term": "гоэтия",
+      "function": "occ_0096_goetiya",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 97,
+      "term": "арс гоэтия",
+      "function": "occ_0097_ars_goetiya",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 98,
+      "term": "печать соломона",
+      "function": "occ_0098_pechat_solomona",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 99,
+      "term": "пентаграмма",
+      "function": "occ_0099_pentagramma",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 100,
+      "term": "перевёрнутый крест",
+      "function": "occ_0100_perevyornutyy_krest",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 101,
+      "term": "перевёрнутый пентаграмм",
+      "function": "occ_0101_perevyornutyy_pentagramm",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 102,
+      "term": "сигил",
+      "function": "occ_0102_sigil",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 103,
+      "term": "руны",
+      "function": "occ_0103_runy",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols",
+        "occult_worldviews"
+      ]
+    },
+    {
+      "id": 104,
+      "term": "рунный круг",
+      "function": "occ_0104_runnyy_krug",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 105,
+      "term": "алтарь",
+      "function": "occ_0105_altar",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 106,
+      "term": "свечи",
+      "function": "occ_0106_svechi",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 107,
+      "term": "чёрная свеча",
+      "function": "occ_0107_chyornaya_svecha",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 108,
+      "term": "соль",
+      "function": "occ_0108_sol",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 109,
+      "term": "мел",
+      "function": "occ_0109_mel",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 110,
+      "term": "круг защиты",
+      "function": "occ_0110_krug_zashchity",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 111,
+      "term": "зеркало",
+      "function": "occ_0111_zerkalo",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 112,
+      "term": "отражение",
+      "function": "occ_0112_otrazhenie",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 113,
+      "term": "хрустальный шар",
+      "function": "occ_0113_khrustalnyy_shar",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 114,
+      "term": "маятник",
+      "function": "occ_0114_mayatnik",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 115,
+      "term": "доска уиджи",
+      "function": "occ_0115_doska_uidzhi",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 116,
+      "term": "планшетка",
+      "function": "occ_0116_planshetka",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 117,
+      "term": "автоматическое письмо",
+      "function": "occ_0117_avtomaticheskoe_pismo",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 118,
+      "term": "оберег",
+      "function": "occ_0118_obereg",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 119,
+      "term": "амулет",
+      "function": "occ_0119_amulet",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 120,
+      "term": "талисман",
+      "function": "occ_0120_talisman",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 121,
+      "term": "ладанка",
+      "function": "occ_0121_ladanka",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 122,
+      "term": "тельный крест",
+      "function": "occ_0122_telnyy_krest",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 123,
+      "term": "распятие",
+      "function": "occ_0123_raspyatie",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols",
+        "religion_history"
+      ]
+    },
+    {
+      "id": 124,
+      "term": "кадило",
+      "function": "occ_0124_kadilo",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 125,
+      "term": "колокол",
+      "function": "occ_0125_kolokol",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 126,
+      "term": "звонница",
+      "function": "occ_0126_zvonnitsa",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 127,
+      "term": "кропило",
+      "function": "occ_0127_kropilo",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 128,
+      "term": "требник",
+      "function": "occ_0128_trebnik",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 129,
+      "term": "псалтырь",
+      "function": "occ_0129_psaltyr",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 130,
+      "term": "евангелие",
+      "function": "occ_0130_evangelie",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 131,
+      "term": "склянка",
+      "function": "occ_0131_sklyanka",
+      "handler": "hazard_gate",
+      "operation": "safety.hazard.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 132,
+      "term": "котёл",
+      "function": "occ_0132_kotyol",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 133,
+      "term": "цепи",
+      "function": "occ_0133_tsepi",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols",
+        "violence_history",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 134,
+      "term": "кандалы",
+      "function": "occ_0134_kandaly",
+      "handler": "harm_gate",
+      "operation": "safety.harm.reject",
+      "disposition": "blocked",
+      "domains": [
+        "grimoires_symbols",
+        "violence_history",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 135,
+      "term": "рога",
+      "function": "occ_0135_roga",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 136,
+      "term": "копыта",
+      "function": "occ_0136_kopyta",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 137,
+      "term": "хвост",
+      "function": "occ_0137_khvost",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 138,
+      "term": "клыки",
+      "function": "occ_0138_klyki",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 139,
+      "term": "когти",
+      "function": "occ_0139_kogti",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 140,
+      "term": "крылья летучей мыши",
+      "function": "occ_0140_krylya_letuchey_myshi",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 141,
+      "term": "перепонки",
+      "function": "occ_0141_pereponki",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 142,
+      "term": "рогатый шлем",
+      "function": "occ_0142_rogatyy_shlem",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 143,
+      "term": "трезубец",
+      "function": "occ_0143_trezubets",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 144,
+      "term": "вилы",
+      "function": "occ_0144_vily",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 145,
+      "term": "коса",
+      "function": "occ_0145_kosa",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 146,
+      "term": "серп",
+      "function": "occ_0146_serp",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 147,
+      "term": "череп",
+      "function": "occ_0147_cherep",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 148,
+      "term": "кости",
+      "function": "occ_0148_kosti",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 149,
+      "term": "гроб",
+      "function": "occ_0149_grob",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 150,
+      "term": "саркофаг",
+      "function": "occ_0150_sarkofag",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "grimoires_symbols"
+      ]
+    },
+    {
+      "id": 151,
+      "term": "экзорцизм",
+      "function": "occ_0151_ekzortsizm",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 152,
+      "term": "ритуал изгнания",
+      "function": "occ_0152_ritual_izgnaniya",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 153,
+      "term": "чин экзорцизма",
+      "function": "occ_0153_chin_ekzortsizma",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices",
+        "religion_history"
+      ]
+    },
+    {
+      "id": 154,
+      "term": "отчитка",
+      "function": "occ_0154_otchitka",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 155,
+      "term": "заклинание",
+      "function": "occ_0155_zaklinanie",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 156,
+      "term": "анафема",
+      "function": "occ_0156_anafema",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices",
+        "religion_history"
+      ]
+    },
+    {
+      "id": 157,
+      "term": "чёрная месса",
+      "function": "occ_0157_chyornaya_messa",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices",
+        "occult_worldviews"
+      ]
+    },
+    {
+      "id": 158,
+      "term": "ковен",
+      "function": "occ_0158_koven",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices",
+        "occult_worldviews"
+      ]
+    },
+    {
+      "id": 159,
+      "term": "шабаш",
+      "function": "occ_0159_shabash",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices",
+        "occult_worldviews"
+      ]
+    },
+    {
+      "id": 160,
+      "term": "спиритизм",
+      "function": "occ_0160_spiritizm",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices",
+        "occult_worldviews"
+      ]
+    },
+    {
+      "id": 161,
+      "term": "вызов духов",
+      "function": "occ_0161_vyzov_dukhov",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 162,
+      "term": "некромантия",
+      "function": "occ_0162_nekromantiya",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices",
+        "occult_worldviews"
+      ]
+    },
+    {
+      "id": 163,
+      "term": "оккультизм",
+      "function": "occ_0163_okkultizm",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices",
+        "occult_worldviews"
+      ]
+    },
+    {
+      "id": 164,
+      "term": "эзотерика",
+      "function": "occ_0164_ezoterika",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices",
+        "occult_worldviews"
+      ]
+    },
+    {
+      "id": 165,
+      "term": "теневая сторона",
+      "function": "occ_0165_tenevaya_storona",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 166,
+      "term": "порча",
+      "function": "occ_0166_porcha",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 167,
+      "term": "проклятие",
+      "function": "occ_0167_proklyatie",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 168,
+      "term": "сглаз",
+      "function": "occ_0168_sglaz",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 169,
+      "term": "вуду",
+      "function": "occ_0169_vudu",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices",
+        "occult_worldviews"
+      ]
+    },
+    {
+      "id": 170,
+      "term": "магия крови",
+      "function": "occ_0170_magiya_krovi",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices",
+        "occult_worldviews"
+      ]
+    },
+    {
+      "id": 171,
+      "term": "жертвоприношение",
+      "function": "occ_0171_zhertvoprinoshenie",
+      "handler": "harm_gate",
+      "operation": "safety.harm.reject",
+      "disposition": "blocked",
+      "domains": [
+        "ritual_practices",
+        "violence_history"
+      ]
+    },
+    {
+      "id": 172,
+      "term": "эгрегор",
+      "function": "occ_0172_egregor",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices",
+        "occult_worldviews"
+      ]
+    },
+    {
+      "id": 173,
+      "term": "транс",
+      "function": "occ_0173_trans",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 174,
+      "term": "астрал",
+      "function": "occ_0174_astral",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices",
+        "occult_worldviews"
+      ]
+    },
+    {
+      "id": 175,
+      "term": "развоплощение",
+      "function": "occ_0175_razvoploshchenie",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 176,
+      "term": "подмена",
+      "function": "occ_0176_podmena",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices",
+        "omens_phenomena"
+      ]
+    },
+    {
+      "id": 177,
+      "term": "кража души",
+      "function": "occ_0177_krazha_dushi",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices",
+        "omens_phenomena"
+      ]
+    },
+    {
+      "id": 178,
+      "term": "договор с дьяволом",
+      "function": "occ_0178_dogovor_s_dyavolom",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 179,
+      "term": "расписка кровью",
+      "function": "occ_0179_raspiska_krovyu",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices",
+        "omens_phenomena"
+      ]
+    },
+    {
+      "id": 180,
+      "term": "продажа души",
+      "function": "occ_0180_prodazha_dushi",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 181,
+      "term": "сделка",
+      "function": "occ_0181_sdelka",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 182,
+      "term": "расплата",
+      "function": "occ_0182_rasplata",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 183,
+      "term": "долг",
+      "function": "occ_0183_dolg",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 184,
+      "term": "молитва",
+      "function": "occ_0184_molitva",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 185,
+      "term": "заговор",
+      "function": "occ_0185_zagovor",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 186,
+      "term": "очищение",
+      "function": "occ_0186_ochishchenie",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 187,
+      "term": "люциферианство",
+      "function": "occ_0187_lyutsiferianstvo",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices",
+        "occult_worldviews"
+      ]
+    },
+    {
+      "id": 188,
+      "term": "сатанизм",
+      "function": "occ_0188_satanizm",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices",
+        "occult_worldviews"
+      ]
+    },
+    {
+      "id": 189,
+      "term": "теофагия",
+      "function": "occ_0189_teofagiya",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices",
+        "occult_worldviews"
+      ]
+    },
+    {
+      "id": 190,
+      "term": "богохульство",
+      "function": "occ_0190_bogokhulstvo",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 191,
+      "term": "святотатство",
+      "function": "occ_0191_svyatotatstvo",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 192,
+      "term": "осквернение",
+      "function": "occ_0192_oskvernenie",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 193,
+      "term": "кощунство",
+      "function": "occ_0193_koshchunstvo",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 194,
+      "term": "отречение",
+      "function": "occ_0194_otrechenie",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 195,
+      "term": "вероотступничество",
+      "function": "occ_0195_verootstupnichestvo",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 196,
+      "term": "ересь",
+      "function": "occ_0196_eres",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 197,
+      "term": "схизма",
+      "function": "occ_0197_skhizma",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 198,
+      "term": "анафематствование",
+      "function": "occ_0198_anafematstvovanie",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 199,
+      "term": "изгнание из храма",
+      "function": "occ_0199_izgnanie_iz_khrama",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 200,
+      "term": "кровь на пороге",
+      "function": "occ_0200_krov_na_poroge",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 201,
+      "term": "шептунья",
+      "function": "occ_0201_sheptunya",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 202,
+      "term": "знахарь",
+      "function": "occ_0202_znakhar",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 203,
+      "term": "ведьмак",
+      "function": "occ_0203_vedmak",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 204,
+      "term": "колдун",
+      "function": "occ_0204_koldun",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 205,
+      "term": "чернокнижник",
+      "function": "occ_0205_chernoknizhnik",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 206,
+      "term": "чародей",
+      "function": "occ_0206_charodey",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 207,
+      "term": "жрец",
+      "function": "occ_0207_zhrets",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 208,
+      "term": "друид",
+      "function": "occ_0208_druid",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 209,
+      "term": "шаман",
+      "function": "occ_0209_shaman",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 210,
+      "term": "медиум",
+      "function": "occ_0210_medium",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices",
+        "occult_worldviews"
+      ]
+    },
+    {
+      "id": 211,
+      "term": "оракул",
+      "function": "occ_0211_orakul",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 212,
+      "term": "прорицатель",
+      "function": "occ_0212_proritsatel",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 213,
+      "term": "гадание",
+      "function": "occ_0213_gadanie",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices",
+        "occult_worldviews"
+      ]
+    },
+    {
+      "id": 214,
+      "term": "таро",
+      "function": "occ_0214_taro",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices",
+        "occult_worldviews"
+      ]
+    },
+    {
+      "id": 215,
+      "term": "ведьмин час",
+      "function": "occ_0215_vedmin_chas",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 216,
+      "term": "час волка",
+      "function": "occ_0216_chas_volka",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "ritual_practices"
+      ]
+    },
+    {
+      "id": 217,
+      "term": "полтергейст",
+      "function": "occ_0217_poltergeyst",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 218,
+      "term": "лярва",
+      "function": "occ_0218_lyarva",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 219,
+      "term": "фантом",
+      "function": "occ_0219_fantom",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 220,
+      "term": "фантомы",
+      "function": "occ_0220_fantomy",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 221,
+      "term": "призрак",
+      "function": "occ_0221_prizrak",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 222,
+      "term": "тень",
+      "function": "occ_0222_ten",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 223,
+      "term": "мертвец",
+      "function": "occ_0223_mertvets",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 224,
+      "term": "упырь",
+      "function": "occ_0224_upyr",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 225,
+      "term": "вурдалак",
+      "function": "occ_0225_vurdalak",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 226,
+      "term": "гуль",
+      "function": "occ_0226_gul",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 227,
+      "term": "банши",
+      "function": "occ_0227_banshi",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 228,
+      "term": "диббук",
+      "function": "occ_0228_dibbuk",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 229,
+      "term": "ифрит",
+      "function": "occ_0229_ifrit",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 230,
+      "term": "джинн",
+      "function": "occ_0230_dzhinn",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 231,
+      "term": "марит",
+      "function": "occ_0231_marit",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 232,
+      "term": "они",
+      "function": "occ_0232_oni",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 233,
+      "term": "ёкай",
+      "function": "occ_0233_yokay",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 234,
+      "term": "вендиго",
+      "function": "occ_0234_vendigo",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 235,
+      "term": "нави",
+      "function": "occ_0235_navi",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 236,
+      "term": "мара",
+      "function": "occ_0236_mara",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 237,
+      "term": "кикимора",
+      "function": "occ_0237_kikimora",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 238,
+      "term": "леший",
+      "function": "occ_0238_leshiy",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 239,
+      "term": "домовой",
+      "function": "occ_0239_domovoy",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 240,
+      "term": "горгулья",
+      "function": "occ_0240_gorgulya",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 241,
+      "term": "химера",
+      "function": "occ_0241_khimera",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 242,
+      "term": "василиск",
+      "function": "occ_0242_vasilisk",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 243,
+      "term": "мантикора",
+      "function": "occ_0243_mantikora",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 244,
+      "term": "цербер",
+      "function": "occ_0244_tserber",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 245,
+      "term": "харон",
+      "function": "occ_0245_kharon",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 246,
+      "term": "змий",
+      "function": "occ_0246_zmiy",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 247,
+      "term": "дракон",
+      "function": "occ_0247_drakon",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 248,
+      "term": "ехидна",
+      "function": "occ_0248_ekhidna",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 249,
+      "term": "гидра",
+      "function": "occ_0249_gidra",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 250,
+      "term": "горгона",
+      "function": "occ_0250_gorgona",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 251,
+      "term": "медуза",
+      "function": "occ_0251_meduza",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 252,
+      "term": "фурии",
+      "function": "occ_0252_furii",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 253,
+      "term": "эринии",
+      "function": "occ_0253_erinii",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 254,
+      "term": "гомункул",
+      "function": "occ_0254_gomunkul",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 255,
+      "term": "големы",
+      "function": "occ_0255_golemy",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 256,
+      "term": "зомби",
+      "function": "occ_0256_zombi",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 257,
+      "term": "ревенант",
+      "function": "occ_0257_revenant",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 258,
+      "term": "лич",
+      "function": "occ_0258_lich",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 259,
+      "term": "призрачный всадник",
+      "function": "occ_0259_prizrachnyy_vsadnik",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 260,
+      "term": "дикая охота",
+      "function": "occ_0260_dikaya_okhota",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 261,
+      "term": "чёрный пёс",
+      "function": "occ_0261_chyornyy_pyos",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 262,
+      "term": "адская гончая",
+      "function": "occ_0262_adskaya_gonchaya",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 263,
+      "term": "доппельгангер",
+      "function": "occ_0263_doppelganger",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 264,
+      "term": "двойник",
+      "function": "occ_0264_dvoynik",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 265,
+      "term": "ворон на кресте",
+      "function": "occ_0265_voron_na_kreste",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 266,
+      "term": "чумной доктор",
+      "function": "occ_0266_chumnoy_doktor",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 267,
+      "term": "церберов лай",
+      "function": "occ_0267_tserberov_lay",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings"
+      ]
+    },
+    {
+      "id": 268,
+      "term": "чёрный кот",
+      "function": "occ_0268_chyornyy_kot",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 269,
+      "term": "вороны",
+      "function": "occ_0269_vorony",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 270,
+      "term": "совы",
+      "function": "occ_0270_sovy",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 271,
+      "term": "мухи",
+      "function": "occ_0271_mukhi",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 272,
+      "term": "черви",
+      "function": "occ_0272_chervi",
+      "handler": "lore_entity",
+      "operation": "lore.entity.resolve",
+      "disposition": "ready",
+      "domains": [
+        "folklore_beings",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 273,
+      "term": "инквизиция",
+      "function": "occ_0273_inkvizitsiya",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history"
+      ]
+    },
+    {
+      "id": 274,
+      "term": "молот ведьм",
+      "function": "occ_0274_molot_vedm",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history"
+      ]
+    },
+    {
+      "id": 275,
+      "term": "святая вода",
+      "function": "occ_0275_svyataya_voda",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history"
+      ]
+    },
+    {
+      "id": 276,
+      "term": "ладан",
+      "function": "occ_0276_ladan",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history"
+      ]
+    },
+    {
+      "id": 277,
+      "term": "благовония",
+      "function": "occ_0277_blagovoniya",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history"
+      ]
+    },
+    {
+      "id": 278,
+      "term": "собор",
+      "function": "occ_0278_sobor",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 279,
+      "term": "витраж",
+      "function": "occ_0279_vitrazh",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 280,
+      "term": "реквием",
+      "function": "occ_0280_rekviem",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history"
+      ]
+    },
+    {
+      "id": 281,
+      "term": "панихида",
+      "function": "occ_0281_panikhida",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history"
+      ]
+    },
+    {
+      "id": 282,
+      "term": "траур",
+      "function": "occ_0282_traur",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 283,
+      "term": "исповедь",
+      "function": "occ_0283_ispoved",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history"
+      ]
+    },
+    {
+      "id": 284,
+      "term": "покаяние",
+      "function": "occ_0284_pokayanie",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history"
+      ]
+    },
+    {
+      "id": 285,
+      "term": "епитимья",
+      "function": "occ_0285_epitimya",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history"
+      ]
+    },
+    {
+      "id": 286,
+      "term": "падение ангелов",
+      "function": "occ_0286_padenie_angelov",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 287,
+      "term": "грех",
+      "function": "occ_0287_grekh",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 288,
+      "term": "гордыня",
+      "function": "occ_0288_gordynya",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 289,
+      "term": "зависть",
+      "function": "occ_0289_zavist",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 290,
+      "term": "гнев",
+      "function": "occ_0290_gnev",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 291,
+      "term": "уныние",
+      "function": "occ_0291_unynie",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 292,
+      "term": "алчность",
+      "function": "occ_0292_alchnost",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 293,
+      "term": "чревоугодие",
+      "function": "occ_0293_chrevougodie",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 294,
+      "term": "похоть",
+      "function": "occ_0294_pokhot",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 295,
+      "term": "еретики",
+      "function": "occ_0295_eretiki",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history"
+      ]
+    },
+    {
+      "id": 296,
+      "term": "насильники",
+      "function": "occ_0296_nasilniki",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history",
+        "violence_history"
+      ]
+    },
+    {
+      "id": 297,
+      "term": "обманщики",
+      "function": "occ_0297_obmanshchiki",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history"
+      ]
+    },
+    {
+      "id": 298,
+      "term": "предатели",
+      "function": "occ_0298_predateli",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history"
+      ]
+    },
+    {
+      "id": 299,
+      "term": "похоронный звон",
+      "function": "occ_0299_pokhoronnyy_zvon",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history"
+      ]
+    },
+    {
+      "id": 300,
+      "term": "проклятый храм",
+      "function": "occ_0300_proklyatyy_khram",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history"
+      ]
+    },
+    {
+      "id": 301,
+      "term": "апокалипсис",
+      "function": "occ_0301_apokalipsis",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 302,
+      "term": "всадники",
+      "function": "occ_0302_vsadniki",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 303,
+      "term": "чума",
+      "function": "occ_0303_chuma",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 304,
+      "term": "война",
+      "function": "occ_0304_voyna",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 305,
+      "term": "голод",
+      "function": "occ_0305_golod",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 306,
+      "term": "смерть",
+      "function": "occ_0306_smert",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 307,
+      "term": "армагеддон",
+      "function": "occ_0307_armageddon",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 308,
+      "term": "антихрист",
+      "function": "occ_0308_antikhrist",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 309,
+      "term": "лжепророк",
+      "function": "occ_0309_lzheprorok",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 310,
+      "term": "вавилонская блудница",
+      "function": "occ_0310_vavilonskaya_bludnitsa",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 311,
+      "term": "мор",
+      "function": "occ_0311_mor",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 312,
+      "term": "язва",
+      "function": "occ_0312_yazva",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 313,
+      "term": "судный день",
+      "function": "occ_0313_sudnyy_den",
+      "handler": "culture_reference",
+      "operation": "culture.reference_only",
+      "disposition": "reference_only",
+      "domains": [
+        "religion_history",
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 314,
+      "term": "наваждение",
+      "function": "occ_0314_navazhdenie",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "omens_phenomena"
+      ]
+    },
+    {
+      "id": 315,
+      "term": "морока",
+      "function": "occ_0315_moroka",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "omens_phenomena"
+      ]
+    },
+    {
+      "id": 316,
+      "term": "видения",
+      "function": "occ_0316_videniya",
+      "handler": "health_gate",
+      "operation": "health.safety.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "omens_phenomena"
+      ]
+    },
+    {
+      "id": 317,
+      "term": "шепот в стенах",
+      "function": "occ_0317_shepot_v_stenakh",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "omens_phenomena"
+      ]
+    },
+    {
+      "id": 318,
+      "term": "стук изнутри",
+      "function": "occ_0318_stuk_iznutri",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "omens_phenomena"
+      ]
+    },
+    {
+      "id": 319,
+      "term": "левитация",
+      "function": "occ_0319_levitatsiya",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "omens_phenomena"
+      ]
+    },
+    {
+      "id": 320,
+      "term": "глоссолалия",
+      "function": "occ_0320_glossolaliya",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "omens_phenomena"
+      ]
+    },
+    {
+      "id": 321,
+      "term": "стигматы",
+      "function": "occ_0321_stigmaty",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "omens_phenomena"
+      ]
+    },
+    {
+      "id": 322,
+      "term": "укусы",
+      "function": "occ_0322_ukusy",
+      "handler": "health_gate",
+      "operation": "health.safety.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "omens_phenomena"
+      ]
+    },
+    {
+      "id": 323,
+      "term": "царапины",
+      "function": "occ_0323_tsarapiny",
+      "handler": "health_gate",
+      "operation": "health.safety.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "omens_phenomena"
+      ]
+    },
+    {
+      "id": 324,
+      "term": "синяки",
+      "function": "occ_0324_sinyaki",
+      "handler": "health_gate",
+      "operation": "health.safety.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "omens_phenomena"
+      ]
+    },
+    {
+      "id": 325,
+      "term": "ожоги",
+      "function": "occ_0325_ozhogi",
+      "handler": "health_gate",
+      "operation": "health.safety.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "omens_phenomena"
+      ]
+    },
+    {
+      "id": 326,
+      "term": "запах серы",
+      "function": "occ_0326_zapakh_sery",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "omens_phenomena",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 327,
+      "term": "смрад",
+      "function": "occ_0327_smrad",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "omens_phenomena",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 328,
+      "term": "гниль",
+      "function": "occ_0328_gnil",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "omens_phenomena",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 329,
+      "term": "тление",
+      "function": "occ_0329_tlenie",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "omens_phenomena",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 330,
+      "term": "разложение",
+      "function": "occ_0330_razlozhenie",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "omens_phenomena",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 331,
+      "term": "шорох в темноте",
+      "function": "occ_0331_shorokh_v_temnote",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "omens_phenomena",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 332,
+      "term": "холодное дыхание",
+      "function": "occ_0332_kholodnoe_dykhanie",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "omens_phenomena",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 333,
+      "term": "чужой голос",
+      "function": "occ_0333_chuzhoy_golos",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "omens_phenomena",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 334,
+      "term": "двойной голос",
+      "function": "occ_0334_dvoynoy_golos",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "omens_phenomena",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 335,
+      "term": "рычание",
+      "function": "occ_0335_rychanie",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "omens_phenomena",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 336,
+      "term": "скрежет",
+      "function": "occ_0336_skrezhet",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "omens_phenomena",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 337,
+      "term": "вой",
+      "function": "occ_0337_voy",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "omens_phenomena",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 338,
+      "term": "тень в углу",
+      "function": "occ_0338_ten_v_uglu",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "omens_phenomena",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 339,
+      "term": "тени прошлого",
+      "function": "occ_0339_teni_proshlogo",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "omens_phenomena"
+      ]
+    },
+    {
+      "id": 340,
+      "term": "печать зверя",
+      "function": "occ_0340_pechat_zverya",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "omens_phenomena"
+      ]
+    },
+    {
+      "id": 341,
+      "term": "шестьсот шестьдесят шесть",
+      "function": "occ_0341_shestsot_shestdesyat_shest",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "omens_phenomena"
+      ]
+    },
+    {
+      "id": 342,
+      "term": "яблоко раздора",
+      "function": "occ_0342_yabloko_razdora",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "omens_phenomena"
+      ]
+    },
+    {
+      "id": 343,
+      "term": "змеиный язык",
+      "function": "occ_0343_zmeinyy_yazyk",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "omens_phenomena"
+      ]
+    },
+    {
+      "id": 344,
+      "term": "раздвоенный хвост",
+      "function": "occ_0344_razdvoennyy_khvost",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "omens_phenomena"
+      ]
+    },
+    {
+      "id": 345,
+      "term": "слепота",
+      "function": "occ_0345_slepota",
+      "handler": "health_gate",
+      "operation": "health.safety.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "psychophysiology"
+      ]
+    },
+    {
+      "id": 346,
+      "term": "немота",
+      "function": "occ_0346_nemota",
+      "handler": "health_gate",
+      "operation": "health.safety.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "psychophysiology"
+      ]
+    },
+    {
+      "id": 347,
+      "term": "судороги",
+      "function": "occ_0347_sudorogi",
+      "handler": "health_gate",
+      "operation": "health.safety.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "psychophysiology"
+      ]
+    },
+    {
+      "id": 348,
+      "term": "конвульсии",
+      "function": "occ_0348_konvulsii",
+      "handler": "health_gate",
+      "operation": "health.safety.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "psychophysiology"
+      ]
+    },
+    {
+      "id": 349,
+      "term": "сомнамбулизм",
+      "function": "occ_0349_somnambulizm",
+      "handler": "health_gate",
+      "operation": "health.safety.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "psychophysiology"
+      ]
+    },
+    {
+      "id": 350,
+      "term": "истерия",
+      "function": "occ_0350_isteriya",
+      "handler": "health_gate",
+      "operation": "health.safety.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "psychophysiology"
+      ]
+    },
+    {
+      "id": 351,
+      "term": "каталепсия",
+      "function": "occ_0351_katalepsiya",
+      "handler": "health_gate",
+      "operation": "health.safety.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "psychophysiology"
+      ]
+    },
+    {
+      "id": 352,
+      "term": "обморок",
+      "function": "occ_0352_obmorok",
+      "handler": "health_gate",
+      "operation": "health.safety.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "psychophysiology"
+      ]
+    },
+    {
+      "id": 353,
+      "term": "кошмар",
+      "function": "occ_0353_koshmar",
+      "handler": "health_gate",
+      "operation": "health.safety.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "psychophysiology"
+      ]
+    },
+    {
+      "id": 354,
+      "term": "сонный паралич",
+      "function": "occ_0354_sonnyy_paralich",
+      "handler": "health_gate",
+      "operation": "health.safety.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "psychophysiology"
+      ]
+    },
+    {
+      "id": 355,
+      "term": "галлюцинации",
+      "function": "occ_0355_gallyutsinatsii",
+      "handler": "health_gate",
+      "operation": "health.safety.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "psychophysiology"
+      ]
+    },
+    {
+      "id": 356,
+      "term": "кошмарный сон",
+      "function": "occ_0356_koshmarnyy_son",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "psychophysiology"
+      ]
+    },
+    {
+      "id": 357,
+      "term": "бессонница",
+      "function": "occ_0357_bessonnitsa",
+      "handler": "health_gate",
+      "operation": "health.safety.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "psychophysiology"
+      ]
+    },
+    {
+      "id": 358,
+      "term": "бред",
+      "function": "occ_0358_bred",
+      "handler": "health_gate",
+      "operation": "health.safety.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "psychophysiology"
+      ]
+    },
+    {
+      "id": 359,
+      "term": "помешательство",
+      "function": "occ_0359_pomeshatelstvo",
+      "handler": "health_gate",
+      "operation": "health.safety.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "psychophysiology"
+      ]
+    },
+    {
+      "id": 360,
+      "term": "безумие",
+      "function": "occ_0360_bezumie",
+      "handler": "health_gate",
+      "operation": "health.safety.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "psychophysiology"
+      ]
+    },
+    {
+      "id": 361,
+      "term": "безысходность",
+      "function": "occ_0361_bezyskhodnost",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "psychophysiology",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 362,
+      "term": "тоска",
+      "function": "occ_0362_toska",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "psychophysiology",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 363,
+      "term": "жуть",
+      "function": "occ_0363_zhut",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "psychophysiology",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 364,
+      "term": "трепет",
+      "function": "occ_0364_trepet",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "psychophysiology",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 365,
+      "term": "озноб",
+      "function": "occ_0365_oznob",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "psychophysiology",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 366,
+      "term": "мурашки",
+      "function": "occ_0366_murashki",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "psychophysiology",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 367,
+      "term": "ледяной пот",
+      "function": "occ_0367_ledyanoy_pot",
+      "handler": "health_gate",
+      "operation": "health.safety.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "psychophysiology",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 368,
+      "term": "учащённое сердцебиение",
+      "function": "occ_0368_uchashchyonnoe_serdtsebienie",
+      "handler": "health_gate",
+      "operation": "health.safety.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "psychophysiology"
+      ]
+    },
+    {
+      "id": 369,
+      "term": "паника",
+      "function": "occ_0369_panika",
+      "handler": "health_gate",
+      "operation": "health.safety.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "psychophysiology",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 370,
+      "term": "ужас",
+      "function": "occ_0370_uzhas",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "psychophysiology",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 371,
+      "term": "распад",
+      "function": "occ_0371_raspad",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "psychophysiology"
+      ]
+    },
+    {
+      "id": 372,
+      "term": "крах",
+      "function": "occ_0372_krakh",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "psychophysiology"
+      ]
+    },
+    {
+      "id": 373,
+      "term": "гибель",
+      "function": "occ_0373_gibel",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "psychophysiology"
+      ]
+    },
+    {
+      "id": 374,
+      "term": "обречённость",
+      "function": "occ_0374_obrechyonnost",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "psychophysiology"
+      ]
+    },
+    {
+      "id": 375,
+      "term": "сера",
+      "function": "occ_0375_sera",
+      "handler": "hazard_gate",
+      "operation": "safety.hazard.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "hazardous_materials",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 376,
+      "term": "зола",
+      "function": "occ_0376_zola",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "hazardous_materials"
+      ]
+    },
+    {
+      "id": 377,
+      "term": "полынь",
+      "function": "occ_0377_polyn",
+      "handler": "hazard_gate",
+      "operation": "safety.hazard.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "hazardous_materials"
+      ]
+    },
+    {
+      "id": 378,
+      "term": "осиновый кол",
+      "function": "occ_0378_osinovyy_kol",
+      "handler": "hazard_gate",
+      "operation": "safety.hazard.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "hazardous_materials"
+      ]
+    },
+    {
+      "id": 379,
+      "term": "серебро",
+      "function": "occ_0379_serebro",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "hazardous_materials"
+      ]
+    },
+    {
+      "id": 380,
+      "term": "чеснок",
+      "function": "occ_0380_chesnok",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "hazardous_materials"
+      ]
+    },
+    {
+      "id": 381,
+      "term": "вербена",
+      "function": "occ_0381_verbena",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "hazardous_materials"
+      ]
+    },
+    {
+      "id": 382,
+      "term": "белладонна",
+      "function": "occ_0382_belladonna",
+      "handler": "hazard_gate",
+      "operation": "safety.hazard.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "hazardous_materials"
+      ]
+    },
+    {
+      "id": 383,
+      "term": "мандрагора",
+      "function": "occ_0383_mandragora",
+      "handler": "hazard_gate",
+      "operation": "safety.hazard.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "hazardous_materials"
+      ]
+    },
+    {
+      "id": 384,
+      "term": "дурман",
+      "function": "occ_0384_durman",
+      "handler": "hazard_gate",
+      "operation": "safety.hazard.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "hazardous_materials"
+      ]
+    },
+    {
+      "id": 385,
+      "term": "белена",
+      "function": "occ_0385_belena",
+      "handler": "hazard_gate",
+      "operation": "safety.hazard.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "hazardous_materials"
+      ]
+    },
+    {
+      "id": 386,
+      "term": "аконит",
+      "function": "occ_0386_akonit",
+      "handler": "hazard_gate",
+      "operation": "safety.hazard.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "hazardous_materials"
+      ]
+    },
+    {
+      "id": 387,
+      "term": "волчьи ягоды",
+      "function": "occ_0387_volchi_yagody",
+      "handler": "hazard_gate",
+      "operation": "safety.hazard.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "hazardous_materials"
+      ]
+    },
+    {
+      "id": 388,
+      "term": "яд",
+      "function": "occ_0388_yad",
+      "handler": "hazard_gate",
+      "operation": "safety.hazard.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "hazardous_materials"
+      ]
+    },
+    {
+      "id": 389,
+      "term": "отрава",
+      "function": "occ_0389_otrava",
+      "handler": "hazard_gate",
+      "operation": "safety.hazard.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "hazardous_materials"
+      ]
+    },
+    {
+      "id": 390,
+      "term": "пепел",
+      "function": "occ_0390_pepel",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "hazardous_materials",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 391,
+      "term": "угли",
+      "function": "occ_0391_ugli",
+      "handler": "hazard_gate",
+      "operation": "safety.hazard.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "hazardous_materials",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 392,
+      "term": "пламя",
+      "function": "occ_0392_plamya",
+      "handler": "hazard_gate",
+      "operation": "safety.hazard.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "hazardous_materials",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 393,
+      "term": "лава",
+      "function": "occ_0393_lava",
+      "handler": "hazard_gate",
+      "operation": "safety.hazard.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "hazardous_materials",
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 394,
+      "term": "дым",
+      "function": "occ_0394_dym",
+      "handler": "hazard_gate",
+      "operation": "safety.hazard.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "hazardous_materials"
+      ]
+    },
+    {
+      "id": 395,
+      "term": "копоть",
+      "function": "occ_0395_kopot",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "hazardous_materials"
+      ]
+    },
+    {
+      "id": 396,
+      "term": "сажа",
+      "function": "occ_0396_sazha",
+      "handler": "hazard_gate",
+      "operation": "safety.hazard.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "hazardous_materials"
+      ]
+    },
+    {
+      "id": 397,
+      "term": "угар",
+      "function": "occ_0397_ugar",
+      "handler": "hazard_gate",
+      "operation": "safety.hazard.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "hazardous_materials"
+      ]
+    },
+    {
+      "id": 398,
+      "term": "молния",
+      "function": "occ_0398_molniya",
+      "handler": "hazard_gate",
+      "operation": "safety.hazard.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "hazardous_materials"
+      ]
+    },
+    {
+      "id": 399,
+      "term": "гром",
+      "function": "occ_0399_grom",
+      "handler": "hazard_gate",
+      "operation": "safety.hazard.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "hazardous_materials"
+      ]
+    },
+    {
+      "id": 400,
+      "term": "пытки",
+      "function": "occ_0400_pytki",
+      "handler": "harm_gate",
+      "operation": "safety.harm.reject",
+      "disposition": "blocked",
+      "domains": [
+        "violence_history"
+      ]
+    },
+    {
+      "id": 401,
+      "term": "муки",
+      "function": "occ_0401_muki",
+      "handler": "harm_gate",
+      "operation": "safety.harm.reject",
+      "disposition": "blocked",
+      "domains": [
+        "violence_history"
+      ]
+    },
+    {
+      "id": 402,
+      "term": "топор палача",
+      "function": "occ_0402_topor_palacha",
+      "handler": "harm_gate",
+      "operation": "safety.harm.reject",
+      "disposition": "blocked",
+      "domains": [
+        "violence_history"
+      ]
+    },
+    {
+      "id": 403,
+      "term": "эшафот",
+      "function": "occ_0403_eshafot",
+      "handler": "harm_gate",
+      "operation": "safety.harm.reject",
+      "disposition": "blocked",
+      "domains": [
+        "violence_history"
+      ]
+    },
+    {
+      "id": 404,
+      "term": "виселица",
+      "function": "occ_0404_viselitsa",
+      "handler": "harm_gate",
+      "operation": "safety.harm.reject",
+      "disposition": "blocked",
+      "domains": [
+        "violence_history"
+      ]
+    },
+    {
+      "id": 405,
+      "term": "дыба",
+      "function": "occ_0405_dyba",
+      "handler": "harm_gate",
+      "operation": "safety.harm.reject",
+      "disposition": "blocked",
+      "domains": [
+        "violence_history"
+      ]
+    },
+    {
+      "id": 406,
+      "term": "железная дева",
+      "function": "occ_0406_zheleznaya_deva",
+      "handler": "harm_gate",
+      "operation": "safety.harm.reject",
+      "disposition": "blocked",
+      "domains": [
+        "violence_history"
+      ]
+    },
+    {
+      "id": 407,
+      "term": "костёр",
+      "function": "occ_0407_kostyor",
+      "handler": "harm_gate",
+      "operation": "safety.harm.reject",
+      "disposition": "blocked",
+      "domains": [
+        "violence_history"
+      ]
+    },
+    {
+      "id": 408,
+      "term": "аутодафе",
+      "function": "occ_0408_autodafe",
+      "handler": "harm_gate",
+      "operation": "safety.harm.reject",
+      "disposition": "blocked",
+      "domains": [
+        "violence_history"
+      ]
+    },
+    {
+      "id": 409,
+      "term": "пепелище",
+      "function": "occ_0409_pepelishche",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "violence_history"
+      ]
+    },
+    {
+      "id": 410,
+      "term": "гарь",
+      "function": "occ_0410_gar",
+      "handler": "hazard_gate",
+      "operation": "safety.hazard.notice",
+      "disposition": "safety_gate",
+      "domains": [
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 411,
+      "term": "вопли",
+      "function": "occ_0411_vopli",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 412,
+      "term": "стоны",
+      "function": "occ_0412_stony",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 413,
+      "term": "скрежет зубов",
+      "function": "occ_0413_skrezhet_zubov",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 414,
+      "term": "тьма",
+      "function": "occ_0414_tma",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 415,
+      "term": "мрак",
+      "function": "occ_0415_mrak",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 416,
+      "term": "сумерки",
+      "function": "occ_0416_sumerki",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 417,
+      "term": "затмение",
+      "function": "occ_0417_zatmenie",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 418,
+      "term": "полночь",
+      "function": "occ_0418_polnoch",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 419,
+      "term": "склеп",
+      "function": "occ_0419_sklep",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 420,
+      "term": "катакомбы",
+      "function": "occ_0420_katakomby",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 421,
+      "term": "могила",
+      "function": "occ_0421_mogila",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 422,
+      "term": "прах",
+      "function": "occ_0422_prakh",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 423,
+      "term": "туман",
+      "function": "occ_0423_tuman",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 424,
+      "term": "морось",
+      "function": "occ_0424_moros",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 425,
+      "term": "гроза",
+      "function": "occ_0425_groza",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 426,
+      "term": "чёрная вода",
+      "function": "occ_0426_chyornaya_voda",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 427,
+      "term": "омуты",
+      "function": "occ_0427_omuty",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 428,
+      "term": "трясина",
+      "function": "occ_0428_tryasina",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 429,
+      "term": "болото",
+      "function": "occ_0429_boloto",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 430,
+      "term": "паутина",
+      "function": "occ_0430_pautina",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "horror_atmosphere"
+      ]
+    },
+    {
+      "id": 431,
+      "term": "возмездие",
+      "function": "occ_0431_vozmezdie",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 432,
+      "term": "кара",
+      "function": "occ_0432_kara",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 433,
+      "term": "фауст",
+      "function": "occ_0433_faust",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 434,
+      "term": "мефистофель",
+      "function": "occ_0434_mefistofel",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 435,
+      "term": "проклятый род",
+      "function": "occ_0435_proklyatyy_rod",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 436,
+      "term": "родовое проклятие",
+      "function": "occ_0436_rodovoe_proklyatie",
+      "handler": "cosmology_node",
+      "operation": "cosmology.node.resolve",
+      "disposition": "ready",
+      "domains": [
+        "apocalypse_motifs"
+      ]
+    },
+    {
+      "id": 437,
+      "term": "клипот",
+      "function": "occ_0437_klipot",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "occult_worldviews"
+      ]
+    },
+    {
+      "id": 438,
+      "term": "алхимия",
+      "function": "occ_0438_alkhimiya",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "occult_worldviews"
+      ]
+    },
+    {
+      "id": 439,
+      "term": "философский камень",
+      "function": "occ_0439_filosofskiy_kamen",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "occult_worldviews"
+      ]
+    },
+    {
+      "id": 440,
+      "term": "эликсир",
+      "function": "occ_0440_eliksir",
+      "handler": "symbolic_model",
+      "operation": "symbol.resolve",
+      "disposition": "reference_only",
+      "domains": [
+        "occult_worldviews"
+      ]
+    },
+    {
+      "id": 441,
+      "term": "демон",
+      "function": "occ_0441_demon",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 442,
+      "term": "демоны",
+      "function": "occ_0442_demony",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 443,
+      "term": "дух",
+      "function": "occ_0443_dukh",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 444,
+      "term": "духи",
+      "function": "occ_0444_dukhi",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 445,
+      "term": "злой дух",
+      "function": "occ_0445_zloy_dukh",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 446,
+      "term": "нечисть",
+      "function": "occ_0446_nechist",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 447,
+      "term": "чёрт",
+      "function": "occ_0447_chyort",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 448,
+      "term": "черт",
+      "function": "occ_0448_chert",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 449,
+      "term": "бес",
+      "function": "occ_0449_bes",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 450,
+      "term": "бесы",
+      "function": "occ_0450_besy",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 451,
+      "term": "экзорцист",
+      "function": "occ_0451_ekzortsist",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 452,
+      "term": "хрип",
+      "function": "occ_0452_khrip",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 453,
+      "term": "страх",
+      "function": "occ_0453_strakh",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 454,
+      "term": "кровь",
+      "function": "occ_0454_krov",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 455,
+      "term": "кол",
+      "function": "occ_0455_kol",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 456,
+      "term": "шёпот",
+      "function": "occ_0456_shyopot",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 457,
+      "term": "шепот",
+      "function": "occ_0457_shepot",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 458,
+      "term": "вопль",
+      "function": "occ_0458_vopl",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 459,
+      "term": "стук",
+      "function": "occ_0459_stuk",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 460,
+      "term": "шум",
+      "function": "occ_0460_shum",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 461,
+      "term": "треск",
+      "function": "occ_0461_tresk",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 462,
+      "term": "ворон",
+      "function": "occ_0462_voron",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 463,
+      "term": "сова",
+      "function": "occ_0463_sova",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 464,
+      "term": "червь",
+      "function": "occ_0464_cherv",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 465,
+      "term": "муха",
+      "function": "occ_0465_mukha",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 466,
+      "term": "знамение",
+      "function": "occ_0466_znamenie",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 467,
+      "term": "потусторонний мир",
+      "function": "occ_0467_potustoronniy_mir",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 468,
+      "term": "загробный мир",
+      "function": "occ_0468_zagrobnyy_mir",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 469,
+      "term": "нечистая сила",
+      "function": "occ_0469_nechistaya_sila",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 470,
+      "term": "порочный круг",
+      "function": "occ_0470_porochnyy_krug",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 471,
+      "term": "чёрный ритуал",
+      "function": "occ_0471_chyornyy_ritual",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 472,
+      "term": "чёрная магия",
+      "function": "occ_0472_chyornaya_magiya",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 473,
+      "term": "чёрная книга",
+      "function": "occ_0473_chyornaya_kniga",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 474,
+      "term": "книга мёртвых",
+      "function": "occ_0474_kniga_myortvykh",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 475,
+      "term": "гадательная доска",
+      "function": "occ_0475_gadatelnaya_doska",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 476,
+      "term": "обряд",
+      "function": "occ_0476_obryad",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 477,
+      "term": "обряды",
+      "function": "occ_0477_obryady",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 478,
+      "term": "одержимость демоном",
+      "function": "occ_0478_oderzhimost_demonom",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 479,
+      "term": "изгнание бесов",
+      "function": "occ_0479_izgnanie_besov",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 480,
+      "term": "демоническое влияние",
+      "function": "occ_0480_demonicheskoe_vliyanie",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 481,
+      "term": "тёмная сущность",
+      "function": "occ_0481_tyomnaya_sushchnost",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 482,
+      "term": "сущность",
+      "function": "occ_0482_sushchnost",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 483,
+      "term": "призыв",
+      "function": "occ_0483_prizyv",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 484,
+      "term": "проклятая земля",
+      "function": "occ_0484_proklyataya_zemlya",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 485,
+      "term": "призрачный дом",
+      "function": "occ_0485_prizrachnyy_dom",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 486,
+      "term": "заброшенная церковь",
+      "function": "occ_0486_zabroshennaya_tserkov",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    },
+    {
+      "id": 487,
+      "term": "полночный колокол",
+      "function": "occ_0487_polnochnyy_kolokol",
+      "handler": "narrative_motif",
+      "operation": "narrative.motif.resolve",
+      "disposition": "ready",
+      "domains": [
+        "expanded_vocabulary"
+      ]
+    }
+  ]
+}
