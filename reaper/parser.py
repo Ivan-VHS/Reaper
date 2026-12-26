@@ -686,6 +686,14 @@ class Parser:
             children=children,
         )
 
+    def _block(self) -> Node:
+        """Parse a nested block while tracking declaration scope depth."""
+        self._block_depth += 1
+        try:
+            return self._block_inner()
+        finally:
+            self._block_depth -= 1
+
     def _block_inner(self) -> Node:
         opening = self._consume("{", "expected '{' to start a block")
         statements = self._parse_statements("}")
