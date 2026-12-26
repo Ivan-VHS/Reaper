@@ -72,14 +72,21 @@ def _source_inventory(root: Path) -> tuple[list[dict[str, Any]], bool]:
 
 def _project_contract(root: Path) -> dict[str, Any]:
     manifest = root / PROJECT_MANIFEST
-    if not manifest.exists():
-        return {"configured": False, "status": "not-configured", "ok": None}
-    if manifest.is_symlink() or not manifest.is_file():
+    if manifest.is_symlink():
         return {
             "configured": True,
             "status": "invalid",
             "ok": False,
             "errors": [f"{PROJECT_MANIFEST} must be a regular file, not a symlink"],
+        }
+    if not manifest.exists():
+        return {"configured": False, "status": "not-configured", "ok": None}
+    if not manifest.is_file():
+        return {
+            "configured": True,
+            "status": "invalid",
+            "ok": False,
+            "errors": [f"{PROJECT_MANIFEST} must be a regular file"],
         }
     try:
         report = check_project(manifest)
@@ -100,13 +107,25 @@ def _project_contract(root: Path) -> dict[str, Any]:
 def _package_contract(root: Path) -> dict[str, Any]:
     manifest = root / PACKAGE_MANIFEST
     lockfile = root / LOCKFILE
-    if not manifest.exists():
-        return {"configured": False, "status": "not-configured"}
-    if manifest.is_symlink() or not manifest.is_file():
+    if manifest.is_symlink():
         return {
             "configured": True,
             "status": "invalid",
             "errors": [f"{PACKAGE_MANIFEST} must be a regular file, not a symlink"],
+        }
+    if not manifest.exists():
+        return {"configured": False, "status": "not-configured"}
+    if not manifest.is_file():
+        return {
+            "configured": True,
+            "status": "invalid",
+            "errors": [f"{PACKAGE_MANIFEST} must be a regular file"],
+        }
+    if lockfile.is_symlink():
+        return {
+            "configured": True,
+            "status": "invalid",
+            "errors": [f"{LOCKFILE} must be a regular file, not a symlink"],
         }
 
     try:
