@@ -221,7 +221,7 @@ def verify_ownership_cfg(
             _fail(f"{path}.resource_id", "duplicate resource identifier")
         if region_id not in parents:
             _fail(f"{path}.region_id", "resource references an unknown region")
-        if resource.ownership not in {"owned", "borrowed"}:
+        if not isinstance(resource.ownership, str) or resource.ownership not in {"owned", "borrowed"}:
             _fail(f"{path}.ownership", "ownership must be 'owned' or 'borrowed'")
         if type(resource.must_consume) is not bool or type(resource.mutable_access) is not bool:
             _fail(path, "ownership flags must be booleans")
@@ -230,8 +230,12 @@ def verify_ownership_cfg(
         resources_by_id[resource_id] = resource
         initial_states[resource_id] = "live"
 
-    if len(cfg.exit_blocks) == 0 or len(set(cfg.exit_blocks)) != len(cfg.exit_blocks):
-        _fail("$.cfg.exit_blocks", "at least one unique exit block is required")
+    if (
+        not cfg.exit_blocks
+        or any(not isinstance(item, str) or not item for item in cfg.exit_blocks)
+        or len(set(cfg.exit_blocks)) != len(cfg.exit_blocks)
+    ):
+        _fail("$.cfg.exit_blocks", "at least one unique non-empty exit identifier is required")
     if not isinstance(cfg.entry_block, str) or not cfg.entry_block:
         _fail("$.cfg.entry_block", "entry block must be non-empty text")
 
@@ -249,10 +253,10 @@ def verify_ownership_cfg(
             _fail(f"{path}.block_id", "duplicate block identifier")
         if not isinstance(block.events, tuple) or not isinstance(block.successors, tuple):
             _fail(path, "events and successors must be immutable tuples")
-        if len(set(block.successors)) != len(block.successors):
-            _fail(f"{path}.successors", "duplicate successor edge")
         if any(not isinstance(item, str) or not item for item in block.successors):
             _fail(f"{path}.successors", "successor identifiers must be non-empty text")
+        if len(set(block.successors)) != len(block.successors):
+            _fail(f"{path}.successors", "duplicate successor edge")
         total_edges += len(block.successors)
         total_events += len(block.events)
         if total_edges > MAX_CFG_EDGES or total_events > MAX_OWNERSHIP_EVENTS:
@@ -260,6 +264,8 @@ def verify_ownership_cfg(
         for event_index, event in enumerate(block.events):
             if not isinstance(event, OwnershipEvent):
                 _fail(f"{path}.events[{event_index}]", "expected an OwnershipEvent record")
+            if not isinstance(event.operation, str):
+                _fail(f"{path}.events[{event_index}].operation", "operation must be text")
             if event.operation in {"borrow_shared", "borrow_mut"}:
                 borrow_id = _uint(
                     event.borrow_id, (1 << 32) - 2,
