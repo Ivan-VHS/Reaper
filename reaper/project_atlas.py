@@ -30,6 +30,11 @@ def _pipeline(check: dict[str, Any], modules: list[dict[str, Any]]) -> list[dict
     denied = set(check.get("denied_effects", []))
     used = set(check.get("effect_closure", []))
     effects_ok = not bool(denied & used)
+    effects_status = (
+        "blocked" if denied & used
+        else "passed" if graph_ok and types_ok
+        else _NOT_RUN
+    )
     return [
         {"id": "manifest", "label": "Project manifest", "status": "passed"},
         {
@@ -45,7 +50,7 @@ def _pipeline(check: dict[str, Any], modules: list[dict[str, Any]]) -> list[dict
         {
             "id": "effects",
             "label": "Effect policy",
-            "status": "passed" if effects_ok else "blocked",
+            "status": effects_status,
         },
         {"id": "backend", "label": "Native backend", "status": _NOT_RUN},
         {"id": "tests", "label": "Conformance tests", "status": _NOT_RUN},
@@ -87,7 +92,7 @@ def build_atlas(manifest_path: str | Path) -> dict[str, Any]:
         "report_schema": REPORT_SCHEMA,
         "project": check.get("project", Path(manifest_path).parent.name),
         "manifest": check.get("manifest", str(manifest_path)),
-        "status": "verified" if check.get("ok") else "issues",
+        "status": "check_passed" if check.get("ok") else "issues",
         "check": {
             "ok": bool(check.get("ok")),
             "module_count": int(check.get("module_count", len(modules))),
@@ -251,10 +256,10 @@ def render_atlas_html(atlas: dict[str, Any]) -> str:
     check = atlas["check"]
     project = _escape(atlas.get("project", "Reaper project"))
     status = atlas.get("status", "issues")
-    status_label = "CHECK PASSED" if status == "verified" else (
+    status_label = "CHECK PASSED" if status == "check_passed" else (
         "MANIFEST INVALID" if status == "invalid" else "CHECK HAS ISSUES"
     )
-    status_class = "good" if status == "verified" else "bad"
+    status_class = "good" if status == "check_passed" else "bad"
     bytes_label = f'{check.get("total_source_bytes", 0):,}'.replace(",", " ")
     digest = check.get("graph_sha256") or "not available"
 
