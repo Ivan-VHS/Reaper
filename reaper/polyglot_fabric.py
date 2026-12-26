@@ -327,7 +327,8 @@ def parse_project_manifest(document: object, workspace: Path | str) -> tuple[Fab
         timeout = item.get("timeout_seconds", 300)
         if isinstance(timeout, bool) or not isinstance(timeout, int) or not 1 <= timeout <= 7200:
             raise FabricError(f"task {task_id} timeout_seconds must be between 1 and 7200")
-        tasks.append(FabricTask(task_id, language, tuple(argv), cwd_path,
+        expanded_argv = tuple(arg.replace("{workspace}", str(root)).replace("{cwd}", str(cwd_path)) for arg in argv)
+        tasks.append(FabricTask(task_id, language, expanded_argv, cwd_path,
                                 tuple(raw_deps), outputs, timeout))
     _validate_dag(tasks)
     return tuple(tasks)
@@ -341,9 +342,9 @@ def _outputs_conflict(left: FabricTask, right: FabricTask) -> bool:
         for right_output in right.outputs:
             right_parts = PurePosixPath(right_output).parts
             shared = min(len(left_parts), len(right_parts))
-            if tuple(part.casefold() for part in left_parts[:shared]) == tuple(
-                part.casefold() for part in right_parts[:shared]
-            ):
+            left_prefix = tuple(part.casefold() for part in left_parts[:shared])
+            right_prefix = tuple(part.casefold() for part in right_parts[:shared])
+            if left_prefix == right_prefix and (len(left_parts) == shared or len(right_parts) == shared):
                 return True
     return False
 
