@@ -25,6 +25,7 @@ classifiers = [
 
 [project.optional-dependencies]
 rvoid = ["numpy>=1.24", "torch>=2.2"]
+vision = ["Pillow>=10.0"]
 imageforge = [
   "Pillow>=10.0",
   "torch>=2.2",
@@ -57,6 +58,7 @@ kontexa = "kontexa.server:main"
 reaper-rvoid = "reaper.rvoid.__main__:main"
 reaper-rvoid-train = "reaper.rvoid.train:main"
 reaper-imageforge = "reaper.imageforge.cli:main"
+reaper-vision = "reaper.vision:main"
 reaper-imageforge-studio = "reaper.imageforge.studio:main"
 
 [project.gui-scripts]

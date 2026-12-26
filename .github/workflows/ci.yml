@@ -125,6 +125,12 @@ jobs:
           python -m reaper --check tests/imageforge_contract.rpr
           python -m reaper tests/imageforge_contract.rpr | tee imageforge-contract.txt
           grep -qx "REAPER_IMAGEFORGE_CONTRACT_OK" imageforge-contract.txt
+      - name: Validate and execute Reaper Vision Tensor control plane
+        run: |
+          python -m reaper --check reaper/generative/vision_training.rpr
+          python -m reaper --check tests/vision_training_contract.rpr
+          python -m reaper tests/vision_training_contract.rpr | tee vision-training-contract.txt
+          grep -qx "REAPER_VISION_TENSOR_CONTRACT_OK" vision-training-contract.txt
       - name: Validate and execute native Reaper visual models
         run: |
           python -m reaper --check reaper/generative/monolithxl.rpr
