@@ -71,3 +71,25 @@ The integration suite exercises the Reaper API through both `treewalk` and
 `vm`, including cycle rejection, bounded regions, cooperative worker halts,
 reconciliation invariants/checksums, host-issued overrides, local-only checks,
 latency percentiles and migration rollback fixtures.
+
+
+## DAK Occult Semantic Runtime
+
+The system module also exposes a bounded semantic symbol dispatcher backed by
+`stdlib/dak_occult.rpr`:
+
+| API | Purpose |
+|---|---|
+| `occult_dispatch(term, context)` | Resolve a lower/upper-case UTF-8 term and return its typed route result. |
+| `occult_invoke_id(symbol_id, context)` | Invoke a stable numeric symbol ID. |
+| `occult_resolve(term)` | Return the registered Reaper function and operation metadata. |
+| `occult_symbol_count()` | Return the number of individually exported term functions. |
+| `occult_runtime_info()` | Return the schema, version, count and zero-capability execution boundary. |
+
+Every unique term also has its own exported `craft` function in
+`stdlib/dak_occult.rpr`. These are runtime symbols, not parser keywords.
+The runtime only creates deterministic user-space semantic records. Ritual,
+summoning, toxic-material and medical actions are not executed; hazardous and
+health-related terms enter safety gates, and violence requests are denied.
+This extension does not grant host I/O, kernel or device capabilities and does
+not imply native AOT or DABI64 execution parity.
