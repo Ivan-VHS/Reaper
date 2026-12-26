@@ -157,6 +157,7 @@ typedef struct {
 } ReaperUiTheme;
 
 typedef struct ReaperUiScene ReaperUiScene;
+typedef struct ReaperUiDamageList ReaperUiDamageList;
 
 /* A renderer consumes already-laid-out primitives. It never owns application state. */
 typedef struct {
@@ -177,6 +178,14 @@ ReaperUiResult reaper_ui_scene_create(double width, double height, size_t node_c
 void reaper_ui_scene_destroy(ReaperUiScene *scene);
 uint32_t reaper_ui_scene_root_id(const ReaperUiScene *scene);
 size_t reaper_ui_scene_node_count(const ReaperUiScene *scene);
+
+/* Damage is tracked in logical scene coordinates. Clearing damage acknowledges
+ * the frame and resets every node's dirty bit. */
+ReaperUiResult reaper_ui_scene_get_damage(
+    const ReaperUiScene *scene, ReaperUiDamageList *out_damage);
+ReaperUiResult reaper_ui_scene_clear_damage(ReaperUiScene *scene);
+ReaperUiResult reaper_ui_scene_node_is_dirty(
+    const ReaperUiScene *scene, uint32_t node_id, int *out_dirty);
 
 /* Strings are copied into scene-owned bounded storage. parent_id=0 means the root. */
 ReaperUiResult reaper_ui_scene_add_node(ReaperUiScene *scene, const ReaperUiNodeDesc *description,

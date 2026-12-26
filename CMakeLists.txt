@@ -66,6 +66,22 @@ endif()
 
 add_library(reaper_ui_extent STATIC src/ui_extent.c)
 
+# Retained UI scene and deterministic CPU reference compositor.
+add_library(reaper_ui_runtime STATIC
+    src/ui_runtime.c
+    src/ui_compositor.c
+)
+target_include_directories(reaper_ui_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_ui_runtime PUBLIC reaper_ui_extent)
+if(UNIX)
+    target_link_libraries(reaper_ui_runtime PUBLIC m)
+endif()
+if(MSVC)
+    target_compile_options(reaper_ui_runtime PRIVATE /W4)
+else()
+    target_compile_options(reaper_ui_runtime PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Typed, bounded host-neutral web render plan and browser event mailbox.
 add_library(reaper_web_frontend STATIC
     src/web_frontend.c
@@ -1308,6 +1324,16 @@ if(REAPER_BUILD_TESTS)
     reaper_enable_native_test_assertions(reaper-ui-extent-tests)
     add_test(NAME native-ui-extent-geometry COMMAND reaper-ui-extent-tests)
 
+    add_executable(reaper-ui-runtime-tests tests/test_ui_runtime.c)
+    target_link_libraries(reaper-ui-runtime-tests PRIVATE reaper_ui_runtime)
+    reaper_enable_native_test_assertions(reaper-ui-runtime-tests)
+    add_test(NAME native-ui-runtime-v1 COMMAND reaper-ui-runtime-tests)
+
+    add_executable(reaper-ui-compositor-tests tests/test_ui_compositor.c)
+    target_link_libraries(reaper-ui-compositor-tests PRIVATE reaper_ui_runtime)
+    reaper_enable_native_test_assertions(reaper-ui-compositor-tests)
+    add_test(NAME native-ui-compositor-v1 COMMAND reaper-ui-compositor-tests)
+
     add_executable(reaper-web-frontend-tests tests/test_web_frontend.c)
     target_link_libraries(reaper-web-frontend-tests PRIVATE reaper_web_frontend)
     reaper_enable_native_test_assertions(reaper-web-frontend-tests)
@@ -1388,6 +1414,7 @@ install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_toolforge ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
+install(TARGETS reaper_ui_runtime ARCHIVE DESTINATION lib)
 install(TARGETS reaper_web_frontend ARCHIVE DESTINATION lib)
 install(FILES include/reaper/web_frontend.h include/reaper/web_render_plan.h include/reaper/web_wasm.h DESTINATION include/reaper)
-install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/hope_you_rise_combat.h include/reaper/hope_you_rise_presentation.h DESTINATION include/reaper)
+install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/ui_runtime.h include/reaper/ui_compositor.h include/reaper/hope_you_rise_combat.h include/reaper/hope_you_rise_presentation.h DESTINATION include/reaper)
