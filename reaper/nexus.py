@@ -295,6 +295,11 @@ def build_nexus_report(target: str | Path = ".") -> dict[str, Any]:
             entry_errors.append("project manifest must not be a symbolic link")
         elif selected_manifest.is_file():
             try:
+                manifest_size = selected_manifest.stat().st_size
+                if manifest_size > MAX_MANIFEST_BYTES:
+                    raise NexusError(
+                        f"{selected_manifest.name} exceeds the {MAX_MANIFEST_BYTES}-byte limit"
+                    )
                 raw_manifest = selected_manifest.read_bytes()
                 manifest_document = _strict_json(raw_manifest, selected_manifest.name)
                 manifest_schema = str(manifest_document.get("schema", ""))
@@ -394,15 +399,20 @@ def build_nexus_report(target: str | Path = ".") -> dict[str, Any]:
         status = "ready"
 
     manifest_info = None
-    if selected_manifest is not None and selected_manifest.is_file():
+    if (
+        selected_manifest is not None
+        and selected_manifest.is_file()
+        and not selected_manifest.is_symlink()
+    ):
         try:
-            raw = selected_manifest.read_bytes()
+            manifest_size = selected_manifest.stat().st_size
             manifest_info = {
                 "path": selected_manifest.resolve().relative_to(root).as_posix(),
                 "schema": manifest_schema,
-                "sha256": _sha256_bytes(raw),
-                "size_bytes": len(raw),
+                "size_bytes": manifest_size,
             }
+            if manifest_size <= MAX_MANIFEST_BYTES:
+                manifest_info["sha256"] = _sha256_bytes(selected_manifest.read_bytes())
         except (OSError, ValueError):
             manifest_info = {"path": selected_manifest.name, "schema": manifest_schema}
 
