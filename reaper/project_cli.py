@@ -332,15 +332,35 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         for report in entry_reports
         for effect in report["effect_closure"]
     })
+    def module_label(filename: str) -> str:
+        path = Path(filename).resolve()
+        if _inside(path, root):
+            return path.relative_to(root).as_posix()
+        if _inside(path, package_stdlib):
+            return "reaper-stdlib/" + path.relative_to(package_stdlib).as_posix()
+        raise ProjectCheckError(f"module is outside the project and standard library: {filename}")
+
+    module_payload: dict[str, dict[str, Any]] = {}
+    edge_set: set[tuple[str, str]] = set()
+    for filename, record in sorted(all_modules.items()):
+        module_id = module_label(filename)
+        imports = sorted({module_label(target) for target in record["imports"]})
+        module_payload[module_id] = {
+            **record,
+            "imports": imports,
+        }
+        for target in imports:
+            edge_set.add((module_id, target))
+
+    edges = [
+        {"from": source, "to": target}
+        for source, target in sorted(edge_set)
+    ]
     graph_payload = {
         "schema": REPORT_SCHEMA,
         "entrypoints": entry_reports,
-        "modules": {
-            Path(filename).relative_to(root).as_posix()
-            if _inside(Path(filename), root)
-            else "reaper-stdlib/" + Path(filename).relative_to(package_stdlib).as_posix(): record
-            for filename, record in sorted(all_modules.items())
-        },
+        "modules": module_payload,
+        "edges": edges,
     }
     graph_sha256 = hashlib.sha256(
         json.dumps(
@@ -359,6 +379,8 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         "effect_closure": effect_closure,
         "denied_effects": sorted(denied_effects),
         "graph_sha256": graph_sha256,
+        "modules": module_payload,
+        "edges": edges,
         "errors": errors,
     }
 
