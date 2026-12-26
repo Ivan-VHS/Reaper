@@ -5,6 +5,10 @@ on:
     branches: [main, "feat/**"]
     paths:
       - "reaper/stdlib/**"
+      - "reaper/apps/manifest.json"
+      - "reaper/apps/__init__.py"
+      - "reaper/effects.py"
+      - "tests/test_apps.py"
       - "reaper/runtime.py"
       - "reaper/parser.py"
       - "reaper/modules.py"
@@ -18,6 +22,10 @@ on:
   pull_request:
     paths:
       - "reaper/stdlib/**"
+      - "reaper/apps/manifest.json"
+      - "reaper/apps/__init__.py"
+      - "reaper/effects.py"
+      - "tests/test_apps.py"
       - "reaper/runtime.py"
       - "reaper/parser.py"
       - "reaper/modules.py"
