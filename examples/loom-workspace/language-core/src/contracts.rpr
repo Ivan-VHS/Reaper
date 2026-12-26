@@ -1,3 +1,0 @@
-export craft language_ready() {
-    yield true
-}
