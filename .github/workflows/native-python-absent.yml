@@ -8,6 +8,9 @@ on:
     paths:
       - "CMakeLists.txt"
       - "cmake/**"
+      - "reaper/**"
+      - "selfhost/**"
+      - "migration/**"
       - "include/**"
       - "src/**"
       - "tools/python_exit_audit/**"

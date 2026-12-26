@@ -17,6 +17,14 @@ class OperatorCatalogueCliTests(unittest.TestCase):
         self.assertIn("ID", output.getvalue())
         self.assertIn("NAME", output.getvalue())
 
+    def test_text_and_json_modes_are_mutually_exclusive(self) -> None:
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors):
+            with self.assertRaises(SystemExit) as caught:
+                main(["--operators", "--operators-json"])
+        self.assertEqual(caught.exception.code, 2)
+        self.assertIn("not allowed with argument", errors.getvalue())
+
     def test_json_catalogue_entry_point(self) -> None:
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
