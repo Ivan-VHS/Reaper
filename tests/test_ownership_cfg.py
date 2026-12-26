@@ -139,14 +139,26 @@ class ControlFlowOwnershipTests(unittest.TestCase):
 
     def test_duplicate_static_borrow_ids_are_rejected(self):
         graph = self.cfg((
+            OwnershipBlock("entry", (), ("left", "right")),
             OwnershipBlock(
-                "entry",
-                (OwnershipEvent(10, "borrow_shared", 71, 1),),
-                ("left", "right"),
+                "left",
+                (
+                    OwnershipEvent(10, "borrow_shared", 71, 1),
+                    OwnershipEvent(10, "end_borrow", 71),
+                    self.drop(),
+                ),
+                ("join",),
             ),
-            OwnershipBlock("left", (OwnershipEvent(10, "end_borrow", 71),), ("join",)),
-            OwnershipBlock("right", (OwnershipEvent(10, "end_borrow", 71),), ("join",)),
-            OwnershipBlock("join", (self.drop(),), ("exit",)),
+            OwnershipBlock(
+                "right",
+                (
+                    OwnershipEvent(10, "borrow_shared", 71, 1),
+                    OwnershipEvent(10, "end_borrow", 71),
+                    self.drop(),
+                ),
+                ("join",),
+            ),
+            OwnershipBlock("join", (), ("exit",)),
             OwnershipBlock("exit"),
         ))
         with self.assertRaisesRegex(SemanticObligationError, "borrow identifiers must be unique"):
