@@ -1,0 +1,333 @@
+# Reaper Loom — canonical Reaper-language workspace atlas.
+# This module owns the workspace contract and graph composition policy.
+# It consumes declared .rpr module records; it does not pretend to scan source files.
+import "../../frameworks/Shinnn/src/graph.rpr" as graph
+
+export make LOOM_WORKSPACE_SCHEMA := "reaper.loom-workspace.v1"
+export make LOOM_REPORT_SCHEMA := "reaper.loom-report.v1"
+export make LOOM_DEFAULT_MAX_PROJECTS := 16
+export make LOOM_DEFAULT_MAX_MODULES := 192
+export make LOOM_DEFAULT_MAX_EDGES := 1024
+export make LOOM_HARD_MAX_PROJECTS := 32
+export make LOOM_HARD_MAX_MODULES := 224
+export make LOOM_HARD_MAX_EDGES := 2048
+
+craft _loom_text_valid(value, maximum) {
+    yield kind(value) == "text" and size(trim(value)) > 0 and size(value) <= maximum
+}
+
+craft _loom_identifier_valid(value) {
+    when not _loom_text_valid(value, 64) { yield false }
+    when starts_with(value, ".") or ends_with(value, ".") { yield false }
+    when contains(value, "..") or contains(value, " ") { yield false }
+    when contains(value, "/") or contains(value, "\\") or contains(value, ":") { yield false }
+    when contains(value, "\t") or contains(value, "\n") { yield false }
+    yield true
+}
+
+craft _loom_relative_path_valid(value, suffix) {
+    when not _loom_text_valid(value, 512) { yield false }
+    when starts_with(value, "/") or contains(value, "\\") or contains(value, ":") { yield false }
+    when contains(value, "//") or starts_with(value, "./") or starts_with(value, "../") { yield false }
+    when value == "." or value == ".." or ends_with(value, "/") { yield false }
+    when contains(value, "/./") or contains(value, "/../") or ends_with(value, "/.") or ends_with(value, "/..") { yield false }
+    yield ends_with(value, suffix)
+}
+
+craft _loom_module_exists(modules, wanted_id) {
+    each module in modules {
+        when module["id"] == wanted_id { yield true }
+    }
+    yield false
+}
+
+craft _loom_project_exists(projects, wanted_id) {
+    each project in projects {
+        when project["id"] == wanted_id { yield true }
+    }
+    yield false
+}
+
+craft _loom_limits_valid(limits) {
+    when kind(limits) != "map" or size(limits) > 3 { yield false }
+    each key in ["max_projects", "max_modules", "max_edges"] {
+        when key in limits {
+            when kind(limits[key]) != "number" or limits[key] % 1 != 0 { yield false }
+        }
+    }
+    when "max_projects" in limits {
+        when limits["max_projects"] < 1 or limits["max_projects"] > LOOM_HARD_MAX_PROJECTS { yield false }
+    }
+    when "max_modules" in limits {
+        when limits["max_modules"] < 1 or limits["max_modules"] > LOOM_HARD_MAX_MODULES { yield false }
+    }
+    when "max_edges" in limits {
+        when limits["max_edges"] < 1 or limits["max_edges"] > LOOM_HARD_MAX_EDGES { yield false }
+    }
+    yield true
+}
+
+craft _loom_effective_limits(workspace) {
+    vary max_projects := LOOM_DEFAULT_MAX_PROJECTS
+    vary max_modules := LOOM_DEFAULT_MAX_MODULES
+    vary max_edges := LOOM_DEFAULT_MAX_EDGES
+    when "limits" in workspace {
+        make supplied := workspace["limits"]
+        when "max_projects" in supplied { change max_projects := supplied["max_projects"] }
+        when "max_modules" in supplied { change max_modules := supplied["max_modules"] }
+        when "max_edges" in supplied { change max_edges := supplied["max_edges"] }
+    }
+    yield {
+        "max_projects": max_projects,
+        "max_modules": max_modules,
+        "max_edges": max_edges
+    }
+}
+
+craft _loom_project_valid(project) {
+    when kind(project) != "map" or size(project) != 5 { yield [false, "project-shape"] }
+    when not ("id" in project) or not _loom_identifier_valid(project["id"]) { yield [false, "project-id"] }
+    when not ("name" in project) or not _loom_text_valid(project["name"], 128) { yield [false, "project-name"] }
+    when not ("depends_on" in project) or kind(project["depends_on"]) != "list" or size(project["depends_on"]) > LOOM_HARD_MAX_PROJECTS { yield [false, "project-dependencies"] }
+    when not ("entrypoints" in project) or kind(project["entrypoints"]) != "list" or size(project["entrypoints"]) == 0 { yield [false, "project-entrypoints"] }
+    when not ("modules" in project) or kind(project["modules"]) != "list" or size(project["modules"]) == 0 or size(project["modules"]) > LOOM_HARD_MAX_MODULES { yield [false, "project-modules"] }
+
+    when size(unique(project["depends_on"])) != size(project["depends_on"]) { yield [false, "duplicate-project-dependency"] }
+    when size(unique(project["entrypoints"])) != size(project["entrypoints"]) { yield [false, "duplicate-entrypoint"] }
+
+    vary module_ids := []
+    vary module_paths := []
+    each module in project["modules"] {
+        when kind(module) != "map" or size(module) != 4 { yield [false, "module-shape"] }
+        when not ("id" in module) or not _loom_identifier_valid(module["id"]) { yield [false, "module-id"] }
+        when not ("path" in module) or not _loom_relative_path_valid(module["path"], ".rpr") { yield [false, "module-path"] }
+        when not ("role" in module) or not _loom_identifier_valid(module["role"]) { yield [false, "module-role"] }
+        when not ("imports" in module) or kind(module["imports"]) != "list" or size(module["imports"]) > LOOM_HARD_MAX_MODULES { yield [false, "module-imports"] }
+        when size(unique(module["imports"])) != size(module["imports"]) { yield [false, "duplicate-module-import"] }
+        change module_ids := push(module_ids, module["id"])
+        change module_paths := push(module_paths, module["path"])
+        each imported_id in module["imports"] {
+            when not _loom_identifier_valid(imported_id) { yield [false, "import-id"] }
+        }
+    }
+    when size(unique(module_ids)) != size(module_ids) { yield [false, "duplicate-module-id"] }
+    when size(unique(module_paths)) != size(module_paths) { yield [false, "duplicate-module-path"] }
+
+    each entrypoint_id in project["entrypoints"] {
+        when not _loom_identifier_valid(entrypoint_id) or not contains(module_ids, entrypoint_id) {
+            yield [false, "entrypoint-module-missing"]
+        }
+    }
+    each dependency_id in project["depends_on"] {
+        when not _loom_identifier_valid(dependency_id) or dependency_id == project["id"] {
+            yield [false, "invalid-project-dependency"]
+        }
+    }
+    each module in project["modules"] {
+        each imported_id in module["imports"] {
+            when imported_id == module["id"] or not contains(module_ids, imported_id) {
+                yield [false, "imported-module-missing-or-self"]
+            }
+        }
+    }
+    yield [true, []]
+}
+
+export craft loom_workspace_validate(workspace) {
+    when kind(workspace) != "map" or (size(workspace) != 3 and size(workspace) != 4) {
+        yield [false, "workspace-shape"]
+    }
+    when not ("schema" in workspace) or workspace["schema"] != LOOM_WORKSPACE_SCHEMA {
+        yield [false, "workspace-schema"]
+    }
+    when not ("name" in workspace) or not _loom_text_valid(workspace["name"], 128) {
+        yield [false, "workspace-name"]
+    }
+    when not ("projects" in workspace) or kind(workspace["projects"]) != "list" or size(workspace["projects"]) == 0 {
+        yield [false, "workspace-projects"]
+    }
+    when size(workspace["projects"]) > LOOM_HARD_MAX_PROJECTS { yield [false, "workspace-project-limit"] }
+    when "limits" in workspace and not _loom_limits_valid(workspace["limits"]) {
+        yield [false, "workspace-limits"]
+    }
+
+    make limits := _loom_effective_limits(workspace)
+    when size(workspace["projects"]) > limits["max_projects"] { yield [false, "workspace-project-budget"] }
+
+    vary project_ids := []
+    vary module_count := 0
+    vary edge_count := 0
+    each project in workspace["projects"] {
+        make checked_project := _loom_project_valid(project)
+        when not checked_project[0] { yield [false, checked_project[1]] }
+        change project_ids := push(project_ids, project["id"])
+        change module_count := module_count + size(project["modules"])
+        change edge_count := edge_count + size(project["depends_on"]) + size(project["entrypoints"])
+        each module in project["modules"] {
+            change edge_count := edge_count + size(module["imports"])
+        }
+    }
+    when size(unique(project_ids)) != size(project_ids) { yield [false, "duplicate-project-id"] }
+    when module_count > limits["max_modules"] { yield [false, "workspace-module-budget"] }
+    when edge_count > limits["max_edges"] { yield [false, "workspace-edge-budget"] }
+
+    each project in workspace["projects"] {
+        each dependency_id in project["depends_on"] {
+            when not contains(project_ids, dependency_id) { yield [false, "project-dependency-missing"] }
+        }
+    }
+    yield [true, []]
+}
+
+export craft loom_module_node_id(project_id, module_id) {
+    yield "module:" ++ project_id ++ ":" ++ module_id
+}
+
+export craft loom_project_node_id(project_id) {
+    yield "project:" ++ project_id
+}
+
+# The report is derived only from the declared module/import registry.
+# Shinnn owns duplicate, endpoint, cycle and deterministic ordering checks.
+export craft loom_workspace_report(workspace) {
+    make workspace_check := loom_workspace_validate(workspace)
+    when not workspace_check[0] { yield [false, workspace_check[1]] }
+
+    make limits := _loom_effective_limits(workspace)
+    vary graph_nodes := []
+    vary graph_edges := []
+    vary node_records := []
+    vary project_records := []
+    vary module_records := []
+    vary edge_records := []
+    vary module_count := 0
+    vary entrypoint_count := 0
+
+    each project in workspace["projects"] {
+        make project_id := project["id"]
+        make project_node := loom_project_node_id(project_id)
+        change graph_nodes := push(graph_nodes, project_node)
+        change node_records := push(node_records, {
+            "id": project_node,
+            "kind": "project",
+            "project_id": project_id,
+            "label": project["name"],
+            "module_count": size(project["modules"])
+        })
+        change project_records := push(project_records, {
+            "id": project_id,
+            "name": project["name"],
+            "entrypoints": project["entrypoints"],
+            "module_count": size(project["modules"]),
+            "depends_on": project["depends_on"]
+        })
+
+        each dependency_id in project["depends_on"] {
+            make target_node := loom_project_node_id(dependency_id)
+            change graph_edges := push(graph_edges, [project_node, target_node])
+            change edge_records := push(edge_records, {
+                "from": project_node,
+                "to": target_node,
+                "kind": "project-dependency"
+            })
+        }
+
+        each module in project["modules"] {
+            make module_id := module["id"]
+            make module_node := loom_module_node_id(project_id, module_id)
+            make is_entrypoint := contains(project["entrypoints"], module_id)
+            change graph_nodes := push(graph_nodes, module_node)
+            change module_count := module_count + 1
+            when is_entrypoint {
+                change entrypoint_count := entrypoint_count + 1
+                change graph_edges := push(graph_edges, [project_node, module_node])
+                change edge_records := push(edge_records, {
+                    "from": project_node,
+                    "to": module_node,
+                    "kind": "entrypoint"
+                })
+            }
+
+            vary imported_nodes := []
+            each imported_id in module["imports"] {
+                make imported_node := loom_module_node_id(project_id, imported_id)
+                change imported_nodes := push(imported_nodes, imported_node)
+                change graph_edges := push(graph_edges, [module_node, imported_node])
+                change edge_records := push(edge_records, {
+                    "from": module_node,
+                    "to": imported_node,
+                    "kind": "import"
+                })
+            }
+
+            change node_records := push(node_records, {
+                "id": module_node,
+                "kind": "module",
+                "project_id": project_id,
+                "module_id": module_id,
+                "label": module_id,
+                "path": module["path"],
+                "role": module["role"],
+                "entrypoint": is_entrypoint,
+                "imports": imported_nodes
+            })
+            change module_records := push(module_records, {
+                "id": module_node,
+                "project_id": project_id,
+                "module_id": module_id,
+                "path": module["path"],
+                "role": module["role"],
+                "entrypoint": is_entrypoint,
+                "imports": imported_nodes
+            })
+        }
+    }
+
+    make max_nodes := limits["max_projects"] + limits["max_modules"]
+    make checked_graph := graph["graph_validate_bounded"](graph_nodes, graph_edges, max_nodes, limits["max_edges"])
+    when not checked_graph[0] { yield [false, "graph-" ++ checked_graph[1]] }
+
+    make ordered := graph["graph_topological_order"](graph_nodes, graph_edges)
+    when not ordered[0] { yield [false, "graph-" ++ ordered[1]] }
+
+    yield [true, {
+        "schema": LOOM_REPORT_SCHEMA,
+        "workspace": workspace["name"],
+        "projects": project_records,
+        "modules": module_records,
+        "nodes": graph_nodes,
+        "node_records": node_records,
+        "edges": edge_records,
+        "dependency_order": ordered[1],
+        "summary": {
+            "project_count": size(project_records),
+            "module_count": module_count,
+            "edge_count": size(edge_records),
+            "entrypoint_count": entrypoint_count
+        },
+        "graph_validation": "passed"
+    }]
+}
+
+export craft loom_report_valid(report) {
+    when kind(report) != "map" or size(report) != 10 { yield false }
+    when not ("schema" in report) or report["schema"] != LOOM_REPORT_SCHEMA { yield false }
+    when not ("nodes" in report) or kind(report["nodes"]) != "list" { yield false }
+    when not ("edges" in report) or kind(report["edges"]) != "list" { yield false }
+    when not ("modules" in report) or kind(report["modules"]) != "list" { yield false }
+    when not ("projects" in report) or kind(report["projects"]) != "list" { yield false }
+    when not ("dependency_order" in report) or kind(report["dependency_order"]) != "list" { yield false }
+    when not ("summary" in report) or kind(report["summary"]) != "map" { yield false }
+    when report["graph_validation"] != "passed" { yield false }
+    when size(report["nodes"]) != size(report["dependency_order"]) { yield false }
+    when size(report["modules"]) != report["summary"]["module_count"] { yield false }
+
+    vary pairs := []
+    each edge in report["edges"] {
+        when kind(edge) != "map" or size(edge) != 3 { yield false }
+        when not ("from" in edge) or not ("to" in edge) or not ("kind" in edge) { yield false }
+        change pairs := push(pairs, [edge["from"], edge["to"]])
+    }
+    make checked := graph["graph_validate"](report["nodes"], pairs)
+    yield checked[0]
+}
