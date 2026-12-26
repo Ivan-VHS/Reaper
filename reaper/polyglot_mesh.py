@@ -135,7 +135,11 @@ class TaskResult:
 class RuntimeMesh:
 
     def __init__(self, settings: MeshSettings, runtimes: list[RuntimeSpec]) -> None:
-        if not ipaddress.ip_address(settings.host).is_loopback:
+        try:
+            bind_address = ipaddress.ip_address(settings.host)
+        except (TypeError, ValueError) as exc:
+            raise MeshError('service.host must be a valid loopback IP address') from exc
+        if not bind_address.is_loopback:
             raise MeshError('v1 control server must bind to a loopback address')
         if isinstance(settings.port, bool) or not isinstance(settings.port, int) or (not 1 <= settings.port <= 65535):
             raise MeshError('service.port must be between 1 and 65535')
@@ -294,6 +298,19 @@ class RuntimeMesh:
             except (ProcessLookupError, PermissionError):
                 pass
             await process.wait()
+        except asyncio.CancelledError:
+            try:
+                if os.name != 'nt':
+                    os.killpg(process.pid, signal.SIGKILL)
+                else:
+                    process.kill()
+            except (ProcessLookupError, PermissionError):
+                pass
+            await process.wait()
+            stdout_task.cancel()
+            stderr_task.cancel()
+            await asyncio.gather(stdout_task, stderr_task, return_exceptions=True)
+            raise
         stdout, out_truncated = await stdout_task
         stderr, err_truncated = await stderr_task
         duration = int((time.monotonic() - started) * 1000)
