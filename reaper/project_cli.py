@@ -10,6 +10,7 @@ from typing import Any
 
 from .modules import ModuleLoader
 from .syntax_profiles import supported_source_extensions
+from .project_atlas import write_project_atlas
 
 
 MANIFEST_SCHEMA = "reaper.project/v1"
@@ -374,7 +375,40 @@ def main(argv: list[str] | None = None) -> int:
     )
     check.add_argument("manifest", type=Path, help="path to reaper.project.json")
     check.add_argument("--json", action="store_true", help="emit a machine-readable report")
+    atlas = commands.add_parser(
+        "atlas", help="generate a portable visual map of the checked project"
+    )
+    atlas.add_argument("manifest", type=Path, help="path to reaper.project.json")
+    atlas.add_argument("--output", type=Path, help="HTML output path (default: beside the manifest)")
     args = parser.parse_args(argv)
+
+    if args.command == "atlas":
+        try:
+            atlas_report = check_project(args.manifest)
+        except (ProjectCheckError, OSError, UnicodeError, ValueError) as error:
+            atlas_report = {
+                "schema": REPORT_SCHEMA,
+                "project": args.manifest.parent.name,
+                "manifest": str(args.manifest.expanduser()),
+                "ok": False,
+                "entrypoints": [],
+                "modules": {},
+                "module_count": 0,
+                "total_source_bytes": 0,
+                "effect_closure": [],
+                "denied_effects": [],
+                "errors": [str(error)],
+            }
+        output_path = args.output or args.manifest.parent / "reaper-project-atlas.html"
+        try:
+            written_path = write_project_atlas(atlas_report, output_path)
+        except OSError as error:
+            print(f"REAPER_PROJECT_ATLAS_V1:FAIL — cannot write Atlas: {error}")
+            return 1
+        state = "PASS" if atlas_report.get("ok") else "FAIL"
+        print(f"Atlas: {written_path}")
+        print(f"REAPER_PROJECT_ATLAS_V1:{state}")
+        return 0 if atlas_report.get("ok") else 1
 
     try:
         report = check_project(args.manifest)
