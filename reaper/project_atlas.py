@@ -9,6 +9,7 @@ from __future__ import annotations
 import html
 import json
 import os
+import re
 from pathlib import Path
 import tempfile
 from typing import Any
@@ -370,6 +371,44 @@ def _atomic_write_text(destination: Path, content: str) -> None:
         raise
 
 
+def _relative_report_paths(
+    report: dict[str, Any],
+    project_root: Path,
+    standard_library_root: Path,
+) -> dict[str, Any]:
+    """Remove host-specific absolute roots from every nested report string."""
+    replacements = (
+        (str(standard_library_root.resolve()), "reaper-stdlib"),
+        (str(project_root.resolve()), ""),
+    )
+    patterns = [
+        (
+            re.compile(re.escape(root.rstrip("/\\")) + r"([\\/]|$)"),
+            replacement,
+        )
+        for root, replacement in sorted(replacements, key=lambda item: len(item[0]), reverse=True)
+    ]
+
+    def normalize(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {key: normalize(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [normalize(item) for item in value]
+        if isinstance(value, tuple):
+            return [normalize(item) for item in value]
+        if isinstance(value, str):
+            normalized = value
+            for pattern, replacement in patterns:
+                normalized = pattern.sub(
+                    lambda match: replacement + ("/" if match.group(1) else ""),
+                    normalized,
+                )
+            return normalized
+        return value
+
+    return normalize(report)
+
+
 def write_project_atlas(
     manifest_path: str | Path,
     output_path: str | Path | None = None,
@@ -382,6 +421,8 @@ def write_project_atlas(
     if not manifest.is_file():
         raise ValueError("project manifest path must name a file")
     report = check_project(manifest)
+    standard_library_root = (Path(__file__).resolve().parent / "stdlib").resolve()
+    report = _relative_report_paths(report, manifest.parent, standard_library_root)
     # Project-local artifacts should not disclose the exporting machine's absolute path.
     report["manifest"] = manifest.name
 
