@@ -1,6 +1,6 @@
 # Reaper first-party application suite
 
-The application suite packages 17 bounded, first-party JSON tools with the Reaper reference runtime. Each application is a separate module under `reaper/apps/`, has a manifest entry, and can be invoked from a valid `.rpr` front-end through the `app_run` runtime builtin.
+The application suite packages 20 bounded, first-party JSON tools with the Reaper reference runtime. Standalone products may also have manifest metadata; MEMENTO owns its separate SQLite-backed PWA runtime and is not dispatched through the bounded `app_run` handler registry. Each application is a separate module under `reaper/apps/`, has a manifest entry, and can be invoked from a valid `.rpr` front-end through the `app_run` runtime builtin.
 
 This is a service layer for the current Python reference runtime. It does not claim native C17 compiler parity or introduce new Reaper grammar. The supplied pseudocode used `fn`, `match`, anonymous functions and record literals that are not current Reaper syntax; the `.rpr` front-ends use the implemented `craft`, `make`, `ask`, `read_json`, `app_run` and `write_json` forms.
 
@@ -25,6 +25,7 @@ This is a service layer for the current Python reference runtime. It does not cl
 | `bf_vm` | Bounded implementation of all eight Brainfuck commands | `code`, optional input and VM limits |
 | `content_foundry` | Unified creative content workspace; deterministic assets and read-only six-modality local neural-provider routing | `task` plus task-specific fields |
 | `application_forge` | Requirement analysis, evidence-gap audit, deterministic repair planning and bounded scaffolding | `task`, `project`, `source_tool_ids?`, `requirements[]`, `inventory?` |
+| `motion_studio` | DIND frame-animation project validation and render-plan hand-off; no renderer process is launched | `task`, `project` |
 
 The complete machine-readable registry is `reaper/apps/manifest.json`. Every CLI operation returns JSON. Applications validate input and reject non-finite numeric values or invalid record shapes.
 

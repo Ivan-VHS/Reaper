@@ -19,6 +19,7 @@ from . import (
     ledger_reconcile,
     log_sieve,
     most_build,
+    motion_studio,
     physics_bench,
     secret_patrol,
     span_indexer,
@@ -46,6 +47,7 @@ _HANDLERS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "ledger_reconcile": ledger_reconcile.run,
     "driver_manifest": driver_manifest.run,
     "most_build": most_build.run,
+    "motion_studio": motion_studio.run,
     "text_shield": text_shield.run,
     "physics_bench": physics_bench.run,
     "bf_vm": bf_vm.run,
@@ -53,21 +55,27 @@ _HANDLERS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
 }
 _CATALOG = {item["id"]: item for item in _MANIFEST["applications"]}
 
-if set(_CATALOG) != set(_HANDLERS):
-    raise RuntimeError("application manifest and executable handler registry differ")
+# The manifest may describe standalone products that do not execute through
+# app_run (for example, MEMENTO owns its own SQLite-backed PWA runtime).
+# Every bounded app_run handler must have a catalog entry; metadata-only
+# product entries are deliberately excluded from the executable app list.
+if not set(_HANDLERS).issubset(_CATALOG):
+    raise RuntimeError("an executable application handler has no manifest entry")
+
+_RUNNABLE_CATALOG = {app_id: _CATALOG[app_id] for app_id in _HANDLERS}
 
 
 def list_apps() -> dict[str, Any]:
     return {
         "schema": "reaper.application-suite.v1",
         "version": _MANIFEST["version"],
-        "count": len(_CATALOG),
-        "applications": [_CATALOG[key] for key in sorted(_CATALOG)],
+        "count": len(_RUNNABLE_CATALOG),
+        "applications": [_RUNNABLE_CATALOG[key] for key in sorted(_RUNNABLE_CATALOG)],
     }
 
 
 def describe_app(app_id: str) -> dict[str, Any]:
-    if not isinstance(app_id, str) or app_id not in _CATALOG:
+    if not isinstance(app_id, str) or app_id not in _RUNNABLE_CATALOG:
         raise ApplicationInputError(f"unknown Reaper application: {app_id}")
     return {"schema": "reaper.application-info.v1", **_CATALOG[app_id]}
 
