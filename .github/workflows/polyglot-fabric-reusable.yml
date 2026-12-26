@@ -26,6 +26,11 @@ on:
         required: false
         default: false
         type: boolean
+      git_object_format:
+        description: Git object format of the calling repository.
+        required: false
+        default: sha1
+        type: string
       system_packages:
         description: Optional Ubuntu packages required by this repository's native build.
         required: false
@@ -44,10 +49,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      - name: Configure caller repository Git object format
+        if: inputs.git_object_format == 'sha256'
+        run: git config --global init.defaultObjectFormat sha256
       - name: Check out the calling repository
         uses: actions/checkout@v4
         with:
           submodules: ${{ inputs.submodules }}
+      - name: Restore SHA-1 default for shared engine checkout
+        if: inputs.git_object_format == 'sha256'
+        run: git config --global --unset init.defaultObjectFormat
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
