@@ -7,13 +7,13 @@
 
 ## Overview
 
-Reaper is a language and tooling project for readable systems and application code. The repository brings together the language frontend, reference runtime, compiler/toolchain work, diagnostics, tests, and Reaper Studio.
+Reaper is a language and tooling project for readable systems and application code. The repository brings together the language frontend, reference runtime, compiler/toolchain work, diagnostics, tests, and Reaper Studio.\n\n**Reaper Nexus** assembles a non-executing workspace snapshot: source hashes, the resolved `.rpr` import graph, static diagnostics, and an offline HTML dashboard. It uses the existing project manifests and compiler/module services rather than introducing a second project format or parser.
 
 ## Highlights
 
 - Explicit language syntax and typed program structures.
 - Diagnostics and conformance tests for language behavior.
-- Command-line workflows and a desktop Studio environment.
+- Command-line workflows and a desktop Studio environment.\n- **Reaper Nexus:** one project view for `.rpr` sources, module connections, static analysis and provenance.
 - Shared contracts and integrations across the Ivan-VHS project family.
 - **ImageForge:** offline local AI image generation, model registry, inference runtime, Reaper Studio UI and loopback API for Duck, Potreby and DIND.
 
@@ -23,10 +23,10 @@ Install the source package and check an example:
 
 ~~~sh
 python -m pip install -e .
-python -m reaper --check examples/flow.rpr
+python -m reaper --check examples/flow.rpr\npython -m reaper nexus examples/platform_v2 --out build/reaper-nexus
 ~~~
 
-## Status
+Open `build/reaper-nexus/index.html` to inspect the generated offline dashboard. Nexus performs static inspection only; it never executes project source. See [Reaper Nexus v1](docs/REAPER_NEXUS_V1.md).\n\n## Status
 
 Compiler, runtime, self-hosting, and desktop-package maturity are tracked separately. Check the feature documentation and Releases before assuming a capability or binary is available.
 
