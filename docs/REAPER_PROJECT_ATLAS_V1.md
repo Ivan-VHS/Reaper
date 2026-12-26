@@ -1,14 +1,14 @@
 # Reaper Project Atlas v1
 
-**Contract:** \`reaper.project-atlas.v1\`  
-**CLI:** \`reaper project atlas\`  
+**Contract:** `reaper.project-atlas.v1`  
+**CLI:** `reaper project atlas`  
 **Host surface:** Reaper Studio command, toolbar and File menu  
 **Output:** self-contained local HTML  
 **Status:** implemented static project-map slice; build, test and runtime orchestration are not claimed
 
 ## 1. Purpose
 
-Project Atlas turns a multi-file Reaper source project into one inspectable artifact. It presents the entrypoints, transitive \`.rpr\` imports, dependency edges, per-module source hashes, static-check status and inferred effect closure in a single offline report.
+Project Atlas turns a multi-file Reaper source project into one inspectable artifact. It presents the entrypoints, transitive `.rpr` imports, dependency edges, per-module source hashes, static-check status and inferred effect closure in a single offline report.
 
 Atlas is a projection over the existing Reaper project checker and module loader. It does not introduce a second parser, a second type checker, new language syntax, a package resolver or a parallel project graph.
 
@@ -16,18 +16,18 @@ Atlas is a projection over the existing Reaper project checker and module loader
 
 The command accepts four forms:
 
-1. A directory containing \`reaper.project.json\`.
-2. A \`reaper.project/v1\` project manifest.
-3. A Studio-managed \`reaper.studio-project.v1\` manifest.
-4. One Reaper source file, including \`.rpr\`.
+1. A directory containing `reaper.project.json`.
+2. A `reaper.project/v1` project manifest.
+3. A Studio-managed `reaper.studio-project.v1` manifest.
+4. One Reaper source file, including `.rpr`.
 
 The two existing project manifests are deliberately adapted at the Atlas boundary:
 
 | Existing schema | Source of truth | Atlas treatment |
 |---|---|---|
-| \`reaper.project/v1\` | Project checker | Validated unchanged by \`check_project\` |
-| \`reaper.studio-project.v1\` | Studio project backend | Strictly validated, then mapped in memory to one checker entrypoint |
-| Single \`.rpr\` source | Source file | Mapped in memory to a single-entrypoint project |
+| `reaper.project/v1` | Project checker | Validated unchanged by `check_project` |
+| `reaper.studio-project.v1` | Studio project backend | Strictly validated, then mapped in memory to one checker entrypoint |
+| Single `.rpr` source | Source file | Mapped in memory to a single-entrypoint project |
 
 The source manifest is never rewritten by Atlas. Studio project identifiers and revisions remain visible in the report.
 
@@ -56,13 +56,13 @@ When the active editor buffer has unsaved changes, Studio asks the existing save
 
 ## 4. Report model
 
-The static report extends \`reaper.project-check-report/v1\` with a normalized graph projection:
+The static report extends `reaper.project-check-report/v1` with a normalized graph projection:
 
-- \`modules[]\`: relative path, module kind, SHA-256, source byte length, local effects, imports and static analysis status.
-- \`edges[]\`: resolved \`from\` / \`to\` module relationships.
-- \`project_module_count\`: count of modules under the project root.
-- \`project_id\`, \`revision\`, \`manifest_schema\`: project identity when supplied by Studio.
-- \`graph_sha256\`: deterministic digest of the checked entrypoint/module graph.
+- `modules[]`: relative path, module kind, SHA-256, source byte length, local effects, imports and static analysis status.
+- `edges[]`: resolved `from` / `to` module relationships.
+- `project_module_count`: count of modules under the project root.
+- `project_id`, `revision`, `manifest_schema`: project identity when supplied by Studio.
+- `graph_sha256`: deterministic digest of the checked entrypoint/module graph.
 
 Module kinds distinguish project sources from the packaged Reaper standard library. File paths in the report are project-relative rather than machine-specific absolute paths, except for the manifest location retained as report provenance.
 
@@ -82,7 +82,7 @@ The HTML file is self-contained: its CSS, graph renderer, report data and intera
 
 ## 6. Evidence and maturity rules
 
-Atlas runs the existing non-executing \`check_project\` analysis. It parses each entrypoint and transitive import, performs the existing static module checks, observes path and source-size limits, and reports the inferred effect closure.
+Atlas runs the existing non-executing `check_project` analysis. It parses each entrypoint and transitive import, performs the existing static module checks, observes path and source-size limits, and reports the inferred effect closure.
 
 Atlas does **not**:
 
