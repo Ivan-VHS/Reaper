@@ -134,10 +134,13 @@ class ReaperNexusTests(unittest.TestCase):
         self.assertEqual(report["checks"]["manifest"], "invalid")
         self.assertTrue(report["diagnostics"])
 
-    def test_snapshot_is_deterministic_for_unchanged_sources(self) -> None:
+    def test_snapshot_is_deterministic_and_workspace_portable(self) -> None:
         (self.root / "main.rpr").write_text("make answer := 42\n", encoding="utf-8")
         first = build_nexus_report(self.root)
-        second = build_nexus_report(self.root)
+        relocated = Path(self.temporary.name) / "relocated" / self.root.name
+        relocated.mkdir(parents=True)
+        (relocated / "main.rpr").write_text("make answer := 42\n", encoding="utf-8")
+        second = build_nexus_report(relocated)
         self.assertEqual(
             first["provenance"]["snapshot_sha256"],
             second["provenance"]["snapshot_sha256"],
