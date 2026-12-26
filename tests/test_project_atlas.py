@@ -97,7 +97,7 @@ class ReaperProjectAtlasTests(unittest.TestCase):
 
             self.assertFalse(report["ok"])
             self.assertIn("Diagnostics", html)
-            self.assertIn("JSONDecodeError", html)
+            self.assertIn("not valid UTF-8 JSON", html)
             self.assertIn("NEEDS ATTENTION", html)
 
 
