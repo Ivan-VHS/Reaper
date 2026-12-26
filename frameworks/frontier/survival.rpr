@@ -1,0 +1,92 @@
+# Bounded, deterministic simulation meters.
+# These are game/application resource gauges, not health or wilderness advice.
+
+import "./core.rpr" as core
+
+export make FRONTIER_SURVIVAL_SCHEMA := "reaper.frontier.survival/v1"
+export make FRONTIER_SURVIVAL_METER_COUNT := 5
+
+export craft frontier_survival_state_valid(state) {
+    when kind(state) != "list" or size(state) != 7 {
+        yield false
+    }
+    when state[0] != FRONTIER_SURVIVAL_SCHEMA or
+         not core["frontier_integer_between"](state[1], 0, core["FRONTIER_MAX_SAFE_INTEGER"]) {
+        yield false
+    }
+    vary index := 2
+    each meter in [state[2], state[3], state[4], state[5], state[6]] {
+        when not core["frontier_integer_between"](meter, 0, core["FRONTIER_METER_MAX"]) {
+            yield false
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft frontier_survival_forcing_valid(forcing) {
+    when kind(forcing) != "list" or size(forcing) != 3 {
+        yield false
+    }
+    when forcing[0] != FRONTIER_SURVIVAL_SCHEMA or
+         kind(forcing[1]) != "list" or kind(forcing[2]) != "list" or
+         size(forcing[1]) != FRONTIER_SURVIVAL_METER_COUNT or
+         size(forcing[2]) != FRONTIER_SURVIVAL_METER_COUNT {
+        yield false
+    }
+    each rate in forcing[1] {
+        when not core["frontier_integer_between"](rate, 0, core["FRONTIER_METER_MAX"]) {
+            yield false
+        }
+    }
+    each rate in forcing[2] {
+        when not core["frontier_integer_between"](rate, 0, core["FRONTIER_METER_MAX"]) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft frontier_meter_advance(current, drain_per_tick, recovery_per_tick, elapsed_ticks) {
+    when not core["frontier_integer_between"](current, 0, core["FRONTIER_METER_MAX"]) or
+         not core["frontier_integer_between"](drain_per_tick, 0, core["FRONTIER_METER_MAX"]) or
+         not core["frontier_integer_between"](recovery_per_tick, 0, core["FRONTIER_METER_MAX"]) or
+         not core["frontier_integer_between"](elapsed_ticks, 1, core["FRONTIER_MAX_STEP_TICKS"]) {
+        yield -1
+    }
+
+    vary drained := current - drain_per_tick * elapsed_ticks
+    when drained < 0 {
+        change drained := 0
+    }
+
+    vary result := drained + recovery_per_tick * elapsed_ticks
+    when result > core["FRONTIER_METER_MAX"] {
+        change result := core["FRONTIER_METER_MAX"]
+    }
+    yield result
+}
+
+export craft frontier_survival_advance(state, forcing, elapsed_ticks) {
+    when not frontier_survival_state_valid(state) or
+         not frontier_survival_forcing_valid(forcing) or
+         not core["frontier_integer_between"](elapsed_ticks, 1, core["FRONTIER_MAX_STEP_TICKS"]) {
+        yield nothing
+    }
+    when state[1] > core["FRONTIER_MAX_SAFE_INTEGER"] - elapsed_ticks {
+        yield nothing
+    }
+
+    make meters := [
+        frontier_meter_advance(state[2], forcing[1][0], forcing[2][0], elapsed_ticks),
+        frontier_meter_advance(state[3], forcing[1][1], forcing[2][1], elapsed_ticks),
+        frontier_meter_advance(state[4], forcing[1][2], forcing[2][2], elapsed_ticks),
+        frontier_meter_advance(state[5], forcing[1][3], forcing[2][3], elapsed_ticks),
+        frontier_meter_advance(state[6], forcing[1][4], forcing[2][4], elapsed_ticks)
+    ]
+    yield [
+        FRONTIER_SURVIVAL_SCHEMA,
+        state[1] + elapsed_ticks,
+        meters[0], meters[1], meters[2], meters[3], meters[4]
+    ]
+}
