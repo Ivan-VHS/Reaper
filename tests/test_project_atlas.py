@@ -4,7 +4,6 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 from reaper.project_atlas import (
     ATLAS_SCHEMA,
@@ -108,6 +107,8 @@ class ReaperProjectAtlasTests(unittest.TestCase):
             self.assertEqual(atlas["summary"]["status"], "blocked")
             self.assertFalse(atlas["verification"]["ok"])
             self.assertTrue(atlas["verification"]["errors"])
+            html_report = render_project_atlas_html(atlas)
+            self.assertIn("missing_name", html_report)
 
 
 if __name__ == "__main__":
