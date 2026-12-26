@@ -290,6 +290,7 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
                 "size_bytes": size_bytes,
                 "local_effects": module["local_effects"],
                 "imports": module["imports"],
+                "diagnostics": module["diagnostics"],
                 "ok": module["ok"],
             }
             for diagnostic in module["diagnostics"]:
@@ -348,6 +349,36 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         ).encode("utf-8")
     ).hexdigest()
 
+    def module_id(filename: str) -> str:
+        path = Path(filename)
+        if _inside(path, root):
+            return path.relative_to(root).as_posix()
+        return "reaper-stdlib/" + path.relative_to(package_stdlib).as_posix()
+
+    module_ids = {filename: module_id(filename) for filename in all_modules}
+    modules = []
+    edges = []
+    for filename, record in sorted(all_modules.items()):
+        identifier = module_ids[filename]
+        imports = [
+            module_ids[target]
+            for target in record["imports"]
+            if target in module_ids
+        ]
+        modules.append({
+            "path": identifier,
+            "source_sha256": record["source_sha256"],
+            "size_bytes": record["size_bytes"],
+            "local_effects": sorted(record["local_effects"]),
+            "imports": sorted(imports),
+            "diagnostics": record["diagnostics"],
+            "ok": record["ok"],
+        })
+        edges.extend(
+            {"from": identifier, "to": target}
+            for target in imports
+        )
+
     return {
         "schema": REPORT_SCHEMA,
         "project": document["_resolved_name"],
@@ -359,6 +390,8 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         "effect_closure": effect_closure,
         "denied_effects": sorted(denied_effects),
         "graph_sha256": graph_sha256,
+        "modules": modules,
+        "edges": sorted(edges, key=lambda edge: (edge["from"], edge["to"])),
         "errors": errors,
     }
 
