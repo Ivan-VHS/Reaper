@@ -1,0 +1,60 @@
+{
+  "checks": [
+    {
+      "command": "Reviewed C17 filter, SVG, partial-render, GPU, X11/Win32, HarfBuzz APIs, CMake platform gates and Reaper policy.",
+      "id": "source-and-abi-review",
+      "status": "passed"
+    },
+    {
+      "command": "Not run locally against the exact branch sources; CTest target native-ui-filters-v1 added.",
+      "id": "native-ui-filters-build",
+      "status": "skipped"
+    },
+    {
+      "command": "Not run locally against the exact branch sources; CTest target native-ui-svg-filter-v1 added.",
+      "id": "native-ui-svg-filter-build",
+      "status": "skipped"
+    },
+    {
+      "command": "Not run locally; optional Vulkan/Direct3D/Metal compilation and device discovery are gated by SDK/platform.",
+      "id": "native-ui-gpu-device-bootstrap",
+      "status": "skipped"
+    },
+    {
+      "command": "Not run locally; optional HarfBuzz package detection and fallback API added.",
+      "id": "native-ui-harfbuzz-shaping",
+      "status": "skipped"
+    },
+    {
+      "command": "Not run locally against the exact branch source; X11 host build and no-display CTest target added.",
+      "id": "native-ui-host-x11",
+      "status": "skipped"
+    },
+    {
+      "command": "Not run locally; Win32 HWND/message-pump backend is compiled only on Windows.",
+      "id": "native-ui-host-win32",
+      "status": "skipped"
+    },
+    {
+      "command": "Not run locally; glslc, dxc and xcrun compilation targets are created only when toolchains are available.",
+      "id": "ui-shader-compilation",
+      "status": "skipped"
+    },
+    {
+      "command": "Interpreter-backed unittest and CTest registration added; not run locally.",
+      "id": "reaper-ui-render-pipeline-v2-contract",
+      "status": "skipped"
+    }
+  ],
+  "observations": [
+    "The partial renderer uses a separate ABI, clears and clips dirty regions, redraws only intersecting retained-scene nodes, and clears damage only after a successful frame.",
+    "Added a bounded CPU RGBA8 filter graph with Gaussian blur, color matrix, offset, flood, Porter-Duff composition, blend modes, alpha/luminance masks and SourceAlpha; intermediate memory is capped at 64 MiB.",
+    "Added a strict SVG filter subset parser for Gaussian blur, matrix-only color matrix, offset, flood, composite and blend. DTDs, entities, scripts and external URLs are rejected; this is not a complete SVG 2.0 renderer.",
+    "Added X11 and Win32 native window/event/presentation adapters. Wayland and Cocoa are not implemented.",
+    "Added optional Vulkan, D3D11, D3D12 and Metal device/queue bootstrap code plus GLSL/HLSL/Metal shader assets. Runtime swapchains, rendering/compute pipelines and shader dispatch are not implemented; this is not yet a GPU compositor.",
+    "Added optional HarfBuzz shaping with explicit backend-unavailable behavior when the dependency is absent; font rasterization and native IME integration remain separate."
+  ],
+  "outcome": "partial",
+  "revision": "b334f7fc94fcb1b58ec3d3e1c97c002455064d08",
+  "schema": "reaper.task-result.v1"
+}

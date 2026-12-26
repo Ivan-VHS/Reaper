@@ -15,6 +15,9 @@ extern "C" {
 #define REAPER_UI_RUNTIME_LABEL_BYTES 256u
 #define REAPER_UI_RUNTIME_TEXT_BYTES 4096u
 #define REAPER_UI_RUNTIME_ASSET_BYTES 256u
+#define REAPER_UI_RUNTIME_MAX_DAMAGE_RECTS 64u
+#define REAPER_UI_RUNTIME_MIN_DEVICE_SCALE 0.5
+#define REAPER_UI_RUNTIME_MAX_DEVICE_SCALE 4.0
 #define REAPER_UI_RUNTIME_GEOMETRY_MAX 1000000.0
 
 typedef enum {
@@ -94,6 +97,14 @@ typedef struct {
     double height;
 } ReaperUiRect;
 
+/* Conservative integer-pixel bounds. Width and height are non-negative. */
+typedef struct {
+    int32_t x;
+    int32_t y;
+    int32_t width;
+    int32_t height;
+} ReaperUiDeviceRect;
+
 typedef struct {
     const char *name;
     const char *text;
@@ -171,6 +182,19 @@ typedef struct {
     int (*end)(void *context);
 } ReaperUiRenderer;
 
+#define REAPER_UI_PARTIAL_RENDERER_ABI_V1 1u
+
+/* Separate ABI: old ReaperUiRenderer callers keep their original layout.
+ * clear_region must clear exactly the supplied logical region; push/pop clip
+ * constrain subsequent primitive callbacks to that region. */
+typedef struct {
+    uint32_t abi_version;
+    ReaperUiRenderer renderer;
+    int (*clear_region)(void *context, const ReaperUiRect *region);
+    int (*push_clip)(void *context, const ReaperUiRect *region);
+    int (*pop_clip)(void *context);
+} ReaperUiPartialRenderer;
+
 /* Creation allocates a bounded scene. Node zero is reserved; root id is always 1. */
 ReaperUiResult reaper_ui_scene_create(double width, double height, size_t node_capacity,
                                       ReaperUiScene **out_scene);
@@ -189,6 +213,23 @@ ReaperUiResult reaper_ui_scene_set_enabled(ReaperUiScene *scene, uint32_t node_i
 
 /* Layout is deterministic and uses logical pixels. Re-run after viewport/DPI changes. */
 ReaperUiResult reaper_ui_scene_layout(ReaperUiScene *scene, double width, double height);
+
+/* Per-window device scale. Scene geometry remains in logical pixels. */
+ReaperUiResult reaper_ui_scene_set_device_scale(ReaperUiScene *scene, double scale_x, double scale_y);
+ReaperUiResult reaper_ui_scene_get_device_scale(const ReaperUiScene *scene, double *scale_x, double *scale_y);
+/* Convert a logical rect to conservative physical bounds: floor origin, ceil far edges. */
+ReaperUiResult reaper_ui_scene_logical_to_device(const ReaperUiScene *scene,
+                                                  const ReaperUiRect *logical_rect,
+                                                  ReaperUiDeviceRect *out_device);
+
+/* Damage is stored in logical pixels, clipped to the scene viewport and coalesced.
+ * Queue overflow collapses to one full-viewport region. Rendering remains host-owned. */
+size_t reaper_ui_scene_damage_count(const ReaperUiScene *scene);
+ReaperUiResult reaper_ui_scene_damage_at(const ReaperUiScene *scene, size_t index,
+                                          ReaperUiRect *out_rect);
+ReaperUiResult reaper_ui_scene_damage_is_full(const ReaperUiScene *scene, int *out_full);
+ReaperUiResult reaper_ui_scene_damage_clear(ReaperUiScene *scene);
+
 ReaperUiResult reaper_ui_scene_validate_accessibility(const ReaperUiScene *scene);
 size_t reaper_ui_scene_accessibility_count(const ReaperUiScene *scene);
 ReaperUiResult reaper_ui_scene_accessibility_at(const ReaperUiScene *scene, size_t index,
@@ -205,6 +246,9 @@ ReaperUiResult reaper_ui_theme_get(ReaperUiThemeMode mode, ReaperUiTheme *out_th
 
 /* Generic backend entry point and a dependency-free SVG reference renderer. */
 ReaperUiResult reaper_ui_scene_render(const ReaperUiScene *scene, const ReaperUiRenderer *renderer);
+/* Renders only queued damage regions. Dirty regions are retained on any failure. */
+ReaperUiResult reaper_ui_scene_render_partial(ReaperUiScene *scene,
+                                               const ReaperUiPartialRenderer *renderer);
 ReaperUiResult reaper_ui_scene_render_svg(const ReaperUiScene *scene, char *buffer,
                                           size_t buffer_capacity, size_t *out_bytes);
 const char *reaper_ui_result_name(ReaperUiResult result);

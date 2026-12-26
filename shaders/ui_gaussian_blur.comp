@@ -1,0 +1,31 @@
+#version 450
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+layout(set = 0, binding = 0, rgba8) readonly uniform image2D input_image;
+layout(set = 0, binding = 1, rgba8) writeonly uniform image2D output_image;
+
+layout(push_constant) uniform BlurParameters {
+    ivec2 direction;
+    int radius;
+    float sigma;
+} parameters;
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 extent = imageSize(input_image);
+    if (any(greaterThanEqual(pixel, extent))) return;
+
+    int radius = clamp(parameters.radius, 0, 32);
+    float sigma = clamp(parameters.sigma, 0.001, 32.0);
+    vec4 accumulated = vec4(0.0);
+    float total_weight = 0.0;
+    for (int offset = -radius; offset <= radius; ++offset) {
+        float distance = float(offset);
+        float weight = exp(-(distance * distance) / (2.0 * sigma * sigma));
+        ivec2 sample_point = clamp(pixel + parameters.direction * offset,
+                                   ivec2(0), extent - ivec2(1));
+        accumulated += imageLoad(input_image, sample_point) * weight;
+        total_weight += weight;
+    }
+    imageStore(output_image, pixel, accumulated / max(total_weight, 0.000001));
+}

@@ -1,6 +1,4 @@
 {
-  "schema": "reaper.language-society-journal.v1",
-  "version": 1,
   "events": [
     {
       "checks": [
@@ -188,54 +186,43 @@
       "task_kind": "code"
     },
     {
-      "schema": "reaper.language-society-event.v1",
-      "sequence": 4,
-      "task_id": "reaper-contextual-lexer-pratt",
-      "repository": "Ivan-VHS/Reaper",
-      "task_kind": "code",
-      "primary_workstream": "language-engineering",
-      "primary_language": "reaper",
-      "selected_languages": [
-        "reaper",
-        "c",
-        "python"
-      ],
-      "outcome": "partial",
-      "revision": "54cd4bd11207f8860a867e670edfb82f5612e953",
-      "manifest_sha256": "698992ec28a75c0920afd2643061bd5740761f1a283b0f0994a43dded70ae4d2",
-      "result_sha256": "a8237de3d83552970d7c93086c68afa8fdbfbae1b749129c8dbc551d7eea50b5",
       "checks": [
         {
+          "command": "Fetched merged main src/lexer.c and src/parser.c; confirmed ZDMO token handling, prefix rejection, right-associative binding powers and a single public lexer/free implementation.",
           "id": "main-source-presence",
-          "status": "passed",
-          "command": "Fetched merged main src/lexer.c and src/parser.c; confirmed ZDMO token handling, prefix rejection, right-associative binding powers and a single public lexer/free implementation."
+          "status": "passed"
         },
         {
+          "command": "GitHub Actions Reaper Native C run #15941 remained queued on merge commit 54cd4bd11207f8860a867e670edfb82f5612e953.",
           "id": "native-c17-lexer-parser-ci",
-          "status": "unknown",
-          "command": "GitHub Actions Reaper Native C run #15941 remained queued on merge commit 54cd4bd11207f8860a867e670edfb82f5612e953."
+          "status": "unknown"
         },
         {
+          "command": "GitHub Actions Reaper CI run #15995 remained queued on merge commit 54cd4bd11207f8860a867e670edfb82f5612e953.",
           "id": "reaper-ci-python-matrix",
-          "status": "unknown",
-          "command": "GitHub Actions Reaper CI run #15995 remained queued on merge commit 54cd4bd11207f8860a867e670edfb82f5612e953."
+          "status": "unknown"
         },
         {
+          "command": "GitHub Actions reaper-source-conformance job in run #786 remained queued on merge commit 54cd4bd11207f8860a867e670edfb82f5612e953.",
           "id": "selfhosted-source-conformance",
-          "status": "unknown",
-          "command": "GitHub Actions reaper-source-conformance job in run #786 remained queued on merge commit 54cd4bd11207f8860a867e670edfb82f5612e953."
+          "status": "unknown"
         },
         {
+          "command": "GitHub Actions .github/workflows/repository-quality.yml run #9093 reported failure; the API returned no job rows or logs, so attribution to this change is unknown.",
           "id": "repository-quality-workflow",
-          "status": "failed",
-          "command": "GitHub Actions .github/workflows/repository-quality.yml run #9093 reported failure; the API returned no job rows or logs, so attribution to this change is unknown."
+          "status": "failed"
         },
         {
+          "command": "CLI record/verify/summary commands could not be executed because this session had no local repository checkout or shell access; journal structure and SHA-256 chain are checked before upload.",
           "id": "task-evolution-cli-roundtrip",
-          "status": "skipped",
-          "command": "CLI record/verify/summary commands could not be executed because this session had no local repository checkout or shell access; journal structure and SHA-256 chain are checked before upload."
+          "status": "skipped"
         }
       ],
+      "event_hash": "36809825c811e0ca5c421f4b93b62f8dad05bb3cc1343389c7dd92261cdcc9b2",
+      "insights": [
+        "No repeated pattern is established yet; preserve the observation and collect more verified task evidence."
+      ],
+      "manifest_sha256": "698992ec28a75c0920afd2643061bd5740761f1a283b0f0994a43dded70ae4d2",
       "observations": [
         "PR #1164 merged into main at merge commit 54cd4bd11207f8860a867e670edfb82f5612e953; the PR changed 10 files.",
         "Main-branch source review confirms the canonical Reaper boundary: :: remains pipeline, ::: remains a reserved catalogue token, # remains a line comment, and no ::#tag or ::domain syntax was introduced.",
@@ -244,74 +231,222 @@
         "No successful native, Python, or self-hosted test result is claimed; the relevant CI jobs were queued when this result was recorded, and the repository-quality workflow returned failure without job details.",
         "The C17 lexer continues to allocate owned token text; the optional arena-backed AST parser is not a fully zero-allocation frontend."
       ],
-      "recorded_at": "2026-12-24T15:36:40+00:00",
+      "outcome": "partial",
       "previous_hash": "e37d18ace5bc5eacb482171e1714fdf7651988d7b2946fa2ea179d9939fe6332",
+      "primary_language": "reaper",
+      "primary_workstream": "language-engineering",
+      "recorded_at": "2026-12-24T15:36:40+00:00",
+      "repository": "Ivan-VHS/Reaper",
+      "result_sha256": "a8237de3d83552970d7c93086c68afa8fdbfbae1b749129c8dbc551d7eea50b5",
+      "revision": "54cd4bd11207f8860a867e670edfb82f5612e953",
+      "schema": "reaper.language-society-event.v1",
+      "selected_languages": [
+        "reaper",
+        "c",
+        "python"
+      ],
+      "sequence": 4,
+      "task_id": "reaper-contextual-lexer-pratt",
+      "task_kind": "code"
+    },
+    {
+      "checks": [
+        {
+          "command": "Reviewed reaper_parse_program, ReaperAst program/sequence layout, and AST-clearing behavior; the runner uses the public C17 API.",
+          "id": "program-frontend-api-review",
+          "status": "passed"
+        },
+        {
+          "command": "Reviewed three positive, negative and recovery fixtures against parse_program delimiter handling and sequence construction; no executable test pass is claimed.",
+          "id": "program-golden-fixture-review",
+          "status": "passed"
+        },
+        {
+          "command": "Not run locally: no repository checkout/toolchain was available in this session; PR CI is required.",
+          "id": "native-c17-build",
+          "status": "skipped"
+        },
+        {
+          "command": "CTest registration is present; runtime execution awaits CI.",
+          "id": "native-program-frontend-golden",
+          "status": "skipped"
+        },
+        {
+          "command": "The public program parser still returns a message and source coordinates, not stable diagnostic IDs; RPR-E0013 in the test report is a harness-side classification.",
+          "id": "stable-diagnostic-id-contract",
+          "status": "unknown"
+        },
+        {
+          "command": "The program parser remains strict; recovery verifies AST clearing and a successful independent follow-up parse, not recovery within the malformed source.",
+          "id": "same-source-statement-recovery",
+          "status": "unknown"
+        }
+      ],
+      "event_hash": "87a465aa6855b932e240240f96dca59c14a2e7eb53d4a170c796c3d4a36f7751",
       "insights": [
         "No repeated pattern is established yet; preserve the observation and collect more verified task evidence."
       ],
-      "event_hash": "36809825c811e0ca5c421f4b93b62f8dad05bb3cc1343389c7dd92261cdcc9b2"
-    },
-    {
-      "schema": "reaper.language-society-event.v1",
-      "sequence": 5,
-      "task_id": "reaper-c17-program-golden-runner-v1",
-      "repository": "Ivan-VHS/Reaper",
-      "task_kind": "code",
-      "primary_workstream": "language-engineering",
-      "primary_language": "reaper",
-      "selected_languages": [
-        "c",
-        "reaper"
-      ],
-      "outcome": "partial",
-      "revision": "503ddeba23fd2587d4bf88a48e7f96c5c7fbaec2",
       "manifest_sha256": "2d5a484420e27056affc2fb32f9b72a8a052aba7c0e39c626b001efc205c6675",
-      "result_sha256": "bcc2c2428c9ea7cdb0aefbdbe7845e1954c539f1ab55cea1bccc93179663f37b",
-      "checks": [
-        {
-          "id": "program-frontend-api-review",
-          "status": "passed",
-          "command": "Reviewed reaper_parse_program, ReaperAst program/sequence layout, and AST-clearing behavior; the runner uses the public C17 API."
-        },
-        {
-          "id": "program-golden-fixture-review",
-          "status": "passed",
-          "command": "Reviewed three positive, negative and recovery fixtures against parse_program delimiter handling and sequence construction; no executable test pass is claimed."
-        },
-        {
-          "id": "native-c17-build",
-          "status": "skipped",
-          "command": "Not run locally: no repository checkout/toolchain was available in this session; PR CI is required."
-        },
-        {
-          "id": "native-program-frontend-golden",
-          "status": "skipped",
-          "command": "CTest registration is present; runtime execution awaits CI."
-        },
-        {
-          "id": "stable-diagnostic-id-contract",
-          "status": "unknown",
-          "command": "The public program parser still returns a message and source coordinates, not stable diagnostic IDs; RPR-E0013 in the test report is a harness-side classification."
-        },
-        {
-          "id": "same-source-statement-recovery",
-          "status": "unknown",
-          "command": "The program parser remains strict; recovery verifies AST clearing and a successful independent follow-up parse, not recovery within the malformed source."
-        }
-      ],
       "observations": [
         "The current main branch already contains an expression-only tests/golden_runner.c; this change preserves it and adds complementary complete-program coverage.",
         "The new positive case verifies a function, declaration and conditional block as three top-level program roots.",
         "The negative case verifies rejection of trailing expression tokens in a program; the recovery case checks that failed parse output is cleared and a later independent program yields two roots.",
         "The harness uses fixed-size result and fixture buffers, but the lexer and program parser still allocate token and AST storage internally; end-to-end zero-allocation is not claimed."
       ],
-      "recorded_at": "2026-12-24T15:39:50+00:00",
+      "outcome": "partial",
       "previous_hash": "36809825c811e0ca5c421f4b93b62f8dad05bb3cc1343389c7dd92261cdcc9b2",
+      "primary_language": "reaper",
+      "primary_workstream": "language-engineering",
+      "recorded_at": "2026-12-24T15:39:50+00:00",
+      "repository": "Ivan-VHS/Reaper",
+      "result_sha256": "bcc2c2428c9ea7cdb0aefbdbe7845e1954c539f1ab55cea1bccc93179663f37b",
+      "revision": "503ddeba23fd2587d4bf88a48e7f96c5c7fbaec2",
+      "schema": "reaper.language-society-event.v1",
+      "selected_languages": [
+        "c",
+        "reaper"
+      ],
+      "sequence": 5,
+      "task_id": "reaper-c17-program-golden-runner-v1",
+      "task_kind": "code"
+    },
+    {
+      "checks": [
+        {
+          "command": "Reviewed the branch C17 source, public API, CMake wiring, Reaper contract and regression fixtures through the repository API.",
+          "id": "repository-source-review",
+          "status": "passed"
+        },
+        {
+          "command": "Not run locally: no usable checkout/compiler was available in this session; verify in GitHub Actions.",
+          "id": "native-ui-runtime-build",
+          "status": "skipped"
+        },
+        {
+          "command": "Not run locally; native-ui-runtime-v1 was registered with CTest.",
+          "id": "native-ui-runtime-ctest",
+          "status": "skipped"
+        },
+        {
+          "command": "Interpreter-backed unittest was added but not run locally.",
+          "id": "reaper-rendering-contract",
+          "status": "skipped"
+        }
+      ],
+      "event_hash": "e2343cc001795dcc80a5fe102993d409151089cedbb6184e3a90de37ec8890aa",
       "insights": [
         "No repeated pattern is established yet; preserve the observation and collect more verified task evidence."
       ],
-      "event_hash": "87a465aa6855b932e240240f96dca59c14a2e7eb53d4a170c796c3d4a36f7751"
+      "manifest_sha256": "9d3b2d6deb5c60d2241389dae9d363411da9276730dd77485891c93e553ca842",
+      "observations": [
+        "Implemented additive C17 APIs for per-scene fractional X/Y device scale (0.5x..4.0x) and conservative floor-origin/ceil-far-edge conversion.",
+        "Added bounded logical-pixel damage tracking: viewport clipping, transitive overlap/touch coalescing, full-scene invalidation and safe full-viewport fallback after 64 regions.",
+        "Added a Reaper-language policy module and interpreter-backed conformance fixture; integrated native and Reaper tests into the root CMake build.",
+        "GPU submission, platform display discovery, native partial-frame painting and platform renderer adapters remain explicitly outside this implementation slice."
+      ],
+      "outcome": "partial",
+      "previous_hash": "87a465aa6855b932e240240f96dca59c14a2e7eb53d4a170c796c3d4a36f7751",
+      "primary_language": "reaper",
+      "primary_workstream": "domain-integration-engineering",
+      "recorded_at": "2026-12-25T05:51:33+00:00",
+      "repository": "Ivan-VHS/Reaper",
+      "result_sha256": "f801f6e866cc328f675812a45b5e347d5bbfa0470a8264db0179ca078a6b6e68",
+      "revision": "61e3e382cf8a9ecf11bfd7a3bb66df1b92e060b4",
+      "schema": "reaper.language-society-event.v1",
+      "selected_languages": [
+        "reaper",
+        "c",
+        "python"
+      ],
+      "sequence": 6,
+      "task_id": "reaper-ui-runtime-dpi-damage-v1",
+      "task_kind": "code"
+    },
+    {
+      "checks": [
+        {
+          "command": "Reviewed C17 filter, SVG, partial-render, GPU, X11/Win32, HarfBuzz APIs, CMake platform gates and Reaper policy.",
+          "id": "source-and-abi-review",
+          "status": "passed"
+        },
+        {
+          "command": "Not run locally against the exact branch sources; CTest target native-ui-filters-v1 added.",
+          "id": "native-ui-filters-build",
+          "status": "skipped"
+        },
+        {
+          "command": "Not run locally against the exact branch sources; CTest target native-ui-svg-filter-v1 added.",
+          "id": "native-ui-svg-filter-build",
+          "status": "skipped"
+        },
+        {
+          "command": "Not run locally; optional Vulkan/Direct3D/Metal compilation and device discovery are gated by SDK/platform.",
+          "id": "native-ui-gpu-device-bootstrap",
+          "status": "skipped"
+        },
+        {
+          "command": "Not run locally; optional HarfBuzz package detection and fallback API added.",
+          "id": "native-ui-harfbuzz-shaping",
+          "status": "skipped"
+        },
+        {
+          "command": "Not run locally against the exact branch source; X11 host build and no-display CTest target added.",
+          "id": "native-ui-host-x11",
+          "status": "skipped"
+        },
+        {
+          "command": "Not run locally; Win32 HWND/message-pump backend is compiled only on Windows.",
+          "id": "native-ui-host-win32",
+          "status": "skipped"
+        },
+        {
+          "command": "Not run locally; glslc, dxc and xcrun compilation targets are created only when toolchains are available.",
+          "id": "ui-shader-compilation",
+          "status": "skipped"
+        },
+        {
+          "command": "Interpreter-backed unittest and CTest registration added; not run locally.",
+          "id": "reaper-ui-render-pipeline-v2-contract",
+          "status": "skipped"
+        }
+      ],
+      "event_hash": "be841cd303cb5b12942aa466ba79c4e5c3e4f0de6754fc91ec233209bc863937",
+      "insights": [
+        "No repeated pattern is established yet; retain the partial implementation and gather CI evidence before promoting backend maturity."
+      ],
+      "manifest_sha256": "dd49ef79536ad9f4bbf20e58ec48ec5eefcf4d81c276fd8760405e2fb2dc85d2",
+      "observations": [
+        "The partial renderer uses a separate ABI, clears and clips dirty regions, redraws only intersecting retained-scene nodes, and clears damage only after a successful frame.",
+        "Added a bounded CPU RGBA8 filter graph with Gaussian blur, color matrix, offset, flood, Porter-Duff composition, blend modes, alpha/luminance masks and SourceAlpha; intermediate memory is capped at 64 MiB.",
+        "Added a strict SVG filter subset parser for Gaussian blur, matrix-only color matrix, offset, flood, composite and blend. DTDs, entities, scripts and external URLs are rejected; this is not a complete SVG 2.0 renderer.",
+        "Added X11 and Win32 native window/event/presentation adapters. Wayland and Cocoa are not implemented.",
+        "Added optional Vulkan, D3D11, D3D12 and Metal device/queue bootstrap code plus GLSL/HLSL/Metal shader assets. Runtime swapchains, rendering/compute pipelines and shader dispatch are not implemented; this is not yet a GPU compositor.",
+        "Added optional HarfBuzz shaping with explicit backend-unavailable behavior when the dependency is absent; font rasterization and native IME integration remain separate."
+      ],
+      "outcome": "partial",
+      "previous_hash": "e2343cc001795dcc80a5fe102993d409151089cedbb6184e3a90de37ec8890aa",
+      "primary_language": "reaper",
+      "primary_workstream": "domain-integration-engineering",
+      "recorded_at": "2026-12-25T06:19:19+00:00",
+      "repository": "Ivan-VHS/Reaper",
+      "result_sha256": "ef542eaba54cc3661da1d13430aea94d926bb651a4f78b757abfc226127ff1f0",
+      "revision": "b334f7fc94fcb1b58ec3d3e1c97c002455064d08",
+      "schema": "reaper.language-society-event.v1",
+      "selected_languages": [
+        "reaper",
+        "c",
+        "objective-c",
+        "glsl",
+        "hlsl",
+        "metal",
+        "python"
+      ],
+      "sequence": 7,
+      "task_id": "reaper-ui-render-pipeline-v2",
+      "task_kind": "code"
     }
   ],
-  "head_hash": "87a465aa6855b932e240240f96dca59c14a2e7eb53d4a170c796c3d4a36f7751"
+  "head_hash": "be841cd303cb5b12942aa466ba79c4e5c3e4f0de6754fc91ec233209bc863937",
+  "schema": "reaper.language-society-journal.v1",
+  "version": 1
 }
