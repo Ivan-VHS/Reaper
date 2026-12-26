@@ -78,6 +78,7 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 - [Studio Experience Engine 2026](REAPER_STUDIO_EXPERIENCE_ENGINE_2026.md) — shared Studio shell, semantic view model and evidence-governed experience evolution.
 
 - [Studio and IDE](REAPER_IDE.md) — current LSP/DAP transport and supported protocol slice.
+- [Reaper Loom v1 — Workspace Atlas](REAPER_LOOM_V1.md) — compose checked Reaper projects and their .rpr import graphs into one deterministic JSON and offline HTML workspace artifact.
 - [Examples](../examples/README.md) — runnable and illustrative language examples with implementation boundaries.
 - [Applications](../applications/README.md) — application-layer source and build guidance.
 - [Frameworks](../frameworks/README.md) — framework catalogue and maturity.
