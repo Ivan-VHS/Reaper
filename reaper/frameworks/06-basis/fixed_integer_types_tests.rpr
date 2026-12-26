@@ -1,0 +1,28 @@
+# Fixed-width integer conformance for Reaper tree-walk and VM engines.
+import "fixed_integer_types.rpr" as fixed
+
+assert(fixed["reaper_fixed_integer_type_supported"]("i8"), "i8 must be supported")
+assert(fixed["reaper_fixed_integer_type_supported"]("u64"), "u64 must be supported")
+assert(not fixed["reaper_fixed_integer_type_supported"]("f32"), "floating types are not fixed integers")
+
+assert(fixed["reaper_fixed_integer_bounds"]("i8") == [-128, 127], "i8 bounds must match two's-complement range")
+assert(fixed["reaper_fixed_integer_bounds"]("u8") == [0, 255], "u8 bounds must be unsigned")
+assert(fixed["reaper_fixed_integer_bounds"]("i16") == [-32768, 32767], "i16 bounds must be exact")
+assert(fixed["reaper_fixed_integer_bounds"]("u32") == [0, 4294967295], "u32 upper bound must be exact")
+assert(fixed["reaper_fixed_integer_bounds"]("i64") == [-9223372036854775808, 9223372036854775807], "i64 bounds must be exact")
+assert(fixed["reaper_fixed_integer_bounds"]("u64") == [0, 18446744073709551615], "u64 bounds must be exact")
+
+assert(fixed["reaper_fixed_integer_fits"](0, "i8"), "zero fits signed integer")
+assert(fixed["reaper_fixed_integer_fits"](255, "u8"), "unsigned upper bound fits")
+assert(fixed["reaper_fixed_integer_fits"](-128, "i8"), "signed lower bound fits")
+assert(not fixed["reaper_fixed_integer_fits"](256, "u8"), "unsigned overflow must fail")
+assert(not fixed["reaper_fixed_integer_fits"](-1, "u8"), "unsigned underflow must fail")
+assert(not fixed["reaper_fixed_integer_fits"](1.0, "u8"), "integral floats are not integers")
+assert(not fixed["reaper_fixed_integer_fits"](true, "u8"), "booleans are not integers")
+
+assert(fixed["reaper_fixed_integer_admission"](255, "u8") == ["ok", 255], "valid values must be admitted")
+assert(fixed["reaper_fixed_integer_admission"](256, "u8") == ["out-of-range", [0, 255]], "overflow needs explicit bounds")
+assert(fixed["reaper_fixed_integer_admission"](1.0, "u8") == ["not-an-integer", nothing], "integral floats need a distinct rejection")
+assert(fixed["reaper_fixed_integer_admission"](1, "f32") == ["unsupported-type", nothing], "unknown fixed-width types must fail closed")
+
+emit "REAPER_FIXED_INTEGER_TYPES_V1:PASS"

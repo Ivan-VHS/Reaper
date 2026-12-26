@@ -111,6 +111,12 @@ class FixedWidthRuntimeTests(unittest.TestCase):
                 with self.assertRaisesRegex(ReaperRuntimeError, "overflows u8"):
                     self.run_program("make value: u8 := 2\nemit value ** 8", engine)
 
+    def test_is_integer_distinguishes_integral_floats_and_booleans(self) -> None:
+        source = "emit is_integer(1)\nemit is_integer(1.0)\nemit is_integer(true)"
+        expected = ["true", "false", "false"]
+        self.assertEqual(self.run_program(source, "treewalk"), expected)
+        self.assertEqual(self.run_program(source, "vm"), expected)
+
 
 class FixedWidthTypeCheckerTests(unittest.TestCase):
     def test_accepts_fixed_width_types_and_contextual_integer_literals(self) -> None:
