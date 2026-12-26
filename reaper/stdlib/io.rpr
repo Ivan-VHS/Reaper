@@ -14,10 +14,6 @@ export craft write_text(handle, value) {
     yield file_write(handle, value)
 }
 
-export craft close_text(handle) {
-    yield file_close(handle)
-}
-
 export craft with_text_file(path, mode, function) {
     yield with_file(path, mode, function)
 }
