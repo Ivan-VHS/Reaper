@@ -1,9 +1,9 @@
 # Reaper Nexus v1
 
-**Schema:** \`reaper.nexus-report.v1\`  
-**Graph schema:** \`reaper.nexus-module-graph.v1\`  
+**Schema:** `reaper.nexus-report.v1`  
+**Graph schema:** `reaper.nexus-module-graph.v1`  
 **Status:** local snapshot generator and offline HTML dashboard  
-**Entry point:** \`python -m reaper nexus [workspace|source.rpr|manifest.json]\`
+**Entry point:** `python -m reaper nexus [workspace|source.rpr|manifest.json]`
 
 ## Purpose
 
@@ -11,9 +11,9 @@ Nexus gives Reaper one visible project artifact assembled from its existing proj
 
 The generated artifact set is:
 
-- \`index.html\` — offline, interactive project overview and module inspector;
-- \`reaper-nexus.json\` — machine-readable workspace snapshot;
-- \`module-graph.json\` — separately consumable import graph.
+- `index.html` — offline, interactive project overview and module inspector;
+- `reaper-nexus.json` — machine-readable workspace snapshot;
+- `module-graph.json` — separately consumable import graph.
 
 The snapshot records source paths, sizes and SHA-256 digests; configured entry points; checked module metadata; import edges; static diagnostics; and a deterministic snapshot digest. It does not embed source contents.
 
@@ -21,17 +21,17 @@ The snapshot records source paths, sizes and SHA-256 digests; configured entry p
 
 Nexus accepts:
 
-1. a workspace directory containing the existing \`reaper.project.json\`;
-2. a single supported \`.rpr\` source file;
+1. a workspace directory containing the existing `reaper.project.json`;
+2. a single supported `.rpr` source file;
 3. an explicit project manifest JSON file.
 
-The existing \`reaper.project/v1\` and \`reaper.project.v2\` schemas remain authoritative. Version 1 projects are validated through \`reaper.project_cli.check_project\`; version 2 projects are loaded with \`reaper.platform_v2.environment.Workspace\` and checked using the Platform v2 compiler. A directory without a manifest is indexed; only a conventional \`main.rpr\` is treated as an implicit entry point. Nexus never guesses an entry point from an arbitrary library file.
+The existing `reaper.project/v1` and `reaper.project.v2` schemas remain authoritative. Version 1 projects are validated through `reaper.project_cli.check_project`; version 2 projects are loaded with `reaper.platform_v2.environment.Workspace` and checked using the Platform v2 compiler. A directory without a manifest is indexed; only a conventional `main.rpr` is treated as an implicit entry point. Nexus never guesses an entry point from an arbitrary library file.
 
 The import graph is scanned with the existing Reaper module parser and type checker. The project-bound loader restricts imported modules to the selected workspace and packaged Reaper standard library, and retains configured resource limits.
 
 ## Safety and determinism
 
-- Source inspection is static; no \`.rpr\` program is run.
+- Source inspection is static; no `.rpr` program is run.
 - Workspace and manifest paths are resolved before processing.
 - Source inventory does not follow symbolic links.
 - Imports are root-confined through the existing bounded project module loader.
@@ -50,9 +50,9 @@ python -m reaper nexus path/to/reaper.project.json --out build/reaper-nexus
 python -m reaper nexus . --json
 ~~~
 
-The default artifact directory is \`<workspace>/build/reaper-nexus\`. Open \`index.html\` in a local browser. The dashboard has no remote assets, server, telemetry or network dependency.
+The default artifact directory is `<workspace>/build/reaper-nexus`. Open `index.html` in a local browser. The dashboard has no remote assets, server, telemetry or network dependency.
 
-Exit codes: \`0\` means a project is ready or an unconfigured source directory was successfully indexed; \`1\` means the snapshot was generated but compiler or graph checks found issues; \`2\` means the input or artifact operation could not be processed.
+Exit codes: `0` means a project is ready or an unconfigured source directory was successfully indexed; `1` means the snapshot was generated but compiler or graph checks found issues; `2` means the input or artifact operation could not be processed.
 
 ## Ownership boundaries
 
