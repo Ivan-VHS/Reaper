@@ -74,6 +74,13 @@
       "entrypoint": "reaper.generative/hanamixl.rpr",
       "scope": "prompt-conditioned anime character SVG portraits, expression variants and front/three-quarter/profile turnaround sheets",
       "maturity": "procedural_vector_engine_not_diffusion_foundation_model"
+    },
+    {
+      "id": "imageforge-visual-pipeline-v2",
+      "name": "Reaper ImageForge Visual Pipeline 2.0",
+      "entrypoint": "reaper/generative/imageforge_pipeline_v2.rpr",
+      "scope": "versioned visual vocabulary, diffusion execution profiles, conditioning contracts, latent/render stages, restoration, PBR/color finishing, quality and provenance plans",
+      "maturity": "host_capability_contract_partial_engine"
     }
   ],
   "limits": {
@@ -88,12 +95,14 @@
     "midi": "Kinetica emits note-event data; it does not serialize a Standard MIDI File in this increment.",
     "three_d": "OBJ output currently covers a parametric cube; arbitrary parametric modeling and 3D text extrusion are not complete.",
     "hardware": "No device, printer, laser, filesystem, network or privileged adapter is invoked by these Reaper modules.",
-    "native_image_models": "Monolith Vision XL and Hanami XL are deterministic prompt-conditioned Reaper SVG generators. They do not contain trained diffusion weights, convolutional U-Nets, CLIP/T5 encoders or VAEs, and are not visual-quality equivalents of SDXL/Animagine."
+    "native_image_models": "Monolith Vision XL and Hanami XL are deterministic prompt-conditioned Reaper SVG generators. They do not contain trained diffusion weights, convolutional U-Nets, CLIP/T5 encoders or VAEs, and are not visual-quality equivalents of SDXL/Animagine.",
+    "visual_pipeline_v2": "The .rpr source compiles capability-declared plans. Advanced transformer, quantized/distilled model, tiled VAE, neural-render, restoration and measured visual-QC stages require a qualified host adapter; base ImageForge v1 request fields remain unchanged."
   },
   "evidence": {
     "workbench": "applications/generative/workbench.rpr",
     "test": "tests/test_generative_studios.py",
-    "capability_map": "reaper/generative/capability-map.v1.json"
+    "capability_map": "reaper/generative/capability-map.v1.json",
+    "visual_pipeline_v2": "tests/imageforge_visual_pipeline_v2.rpr"
   },
   "release_status": "engine_increment_not_full_product_release"
 }

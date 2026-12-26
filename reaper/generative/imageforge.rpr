@@ -1,4 +1,5 @@
 # Reaper ImageForge — Reaper-native application contract.
+import "imageforge_pipeline_v2.rpr" as visual_pipeline
 # Inference is performed by the local Python runtime; this file owns
 # application-facing validation and auditable generation work orders.
 
@@ -184,4 +185,34 @@ export craft validate_image_result(request, job_response) {
         "approval_status": "REVIEW_REQUIRED",
         "automatic_publish": false
     }]
+}
+
+
+# Visual Pipeline v2 — advanced rendering contract and canonical creative vocabulary.
+export craft imageforge_visual_pipeline_contract() {
+    yield visual_pipeline["imageforge_visual_pipeline_contract"]()
+}
+
+export craft imageforge_visual_catalog_v2() {
+    yield visual_pipeline["visual_catalog_v2"]()
+}
+
+export craft imageforge_pipeline_profile_defaults() {
+    yield visual_pipeline["imageforge_pipeline_profile_defaults"]()
+}
+
+export craft validate_imageforge_pipeline_profile(profile) {
+    yield visual_pipeline["validate_imageforge_pipeline_profile"](profile)
+}
+
+export craft validate_visual_brief(brief) {
+    yield visual_pipeline["validate_visual_brief"](brief)
+}
+
+export craft compile_imageforge_visual_pipeline(request, profile, brief, conditioning, approval_ref) {
+    make checked := validate_image_request(request)
+    when checked[0] != "OK" {
+        yield checked
+    }
+    yield visual_pipeline["compile_imageforge_visual_pipeline"](request, profile, brief, conditioning, approval_ref)
 }
