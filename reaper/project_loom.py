@@ -600,12 +600,13 @@ code{{color:#f2e9a0;font:12px ui-monospace,Consolas,monospace;overflow-wrap:anyw
 def write_project_loom(content: str, output: str | os.PathLike[str]) -> Path:
     """Atomically write a generated Loom artifact to an explicit destination."""
     target = Path(output).expanduser()
-    if target.exists() and target.is_symlink():
+    if target.is_symlink():
         raise ProjectLoomError("output path may not be a symbolic link")
     try:
+        target.parent.mkdir(parents=True, exist_ok=True)
         parent = target.parent.resolve(strict=True)
     except OSError as error:
-        raise ProjectLoomError(f"output directory does not exist: {error}") from error
+        raise ProjectLoomError(f"cannot prepare output directory: {error}") from error
     if not parent.is_dir():
         raise ProjectLoomError("output parent must be a directory")
     destination = parent / target.name
