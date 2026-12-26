@@ -11,7 +11,7 @@ import "ir_core.rpr" as ir
 import "optimizer_core.rpr" as optimizer
 
 craft compiler_type(name) {
-    when name == "Array<i64>" {
+    when name == "Array" or name == "Array<i64>" {
         yield ["compound", "Array", [compiler_type("i64")], []]
     }
     yield ["primitive", name, [], []]
@@ -322,6 +322,28 @@ craft compiler_analyze_expression(source, node, symbols) {
         make typed := compiler_typed_node("list", "Array<i64>", nothing, list_effects, span, nothing, typed_items, source_length)
         when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed array literal", node[1]) }
         yield ["OK", typed[1]]
+    }
+
+    when kind == "index" {
+        make array_value := compiler_analyze_expression(source, node[3][0], symbols)
+        when array_value[0] != "OK" { yield array_value }
+        when array_value[1][1][0] != "compound" or array_value[1][1][1] != "Array" {
+            yield compiler_error("RPR-E3135", "indexing requires an Array<i64> value", node[1])
+        }
+        make index_value := compiler_analyze_expression(source, node[3][1], symbols)
+        when index_value[0] != "OK" { yield index_value }
+        when index_value[1][1][1] != "i64" {
+            yield compiler_error("RPR-E3136", "array index must be an i64 integer", node[1])
+        }
+        make index_effects := compiler_effect_union(array_value[1][3], index_value[1][3])
+        make typed_index := compiler_typed_node(
+            "index", "i64", nothing, index_effects, span, nothing,
+            [array_value[1], index_value[1]], source_length
+        )
+        when typed_index[0] != "OK" {
+            yield compiler_error("RPR-E3199", "could not construct typed array index", node[1])
+        }
+        yield ["OK", typed_index[1]]
     }
 
     when kind == "binary" {
@@ -1080,6 +1102,19 @@ craft compiler_lower_cfg_module(typed_module) {
             yield ["OK", destination]
         }
 
+        when kind == "index" {
+            make array_value := lower_expression(node[6][0])
+            when array_value[0] != "OK" { yield array_value }
+            make index_value := lower_expression(node[6][1])
+            when index_value[0] != "OK" { yield index_value }
+            make destination := fresh_temp()
+            make loaded := append_instruction(
+                compiler_instruction("array_get", destination, [array_value[1], index_value[1]], "i64", span)
+            )
+            when loaded[0] != "OK" { yield loaded }
+            yield ["OK", destination]
+        }
+
         when kind == "call" {
             vary arguments := []
             each child in node[6] {
@@ -1193,7 +1228,8 @@ craft compiler_lower_cfg_module(typed_module) {
             make value := lower_expression(node[6][0])
             when value[0] != "OK" { yield value }
             make slot := fresh_slot()
-            make allocated := append_instruction(compiler_instruction("alloc", slot, [], "slot:" ++ node[1][1], span))
+            make value_type_name := node[6][0][1][1]
+            make allocated := append_instruction(compiler_instruction("alloc", slot, [], "slot:" ++ value_type_name, span))
             when allocated[0] != "OK" { yield allocated }
             change bindings := compiler_temp_bind(bindings, node[2], slot)
             make stored := append_instruction(compiler_instruction("store", slot, [value[1]], "unit", span))
@@ -1369,7 +1405,7 @@ craft compiler_lower_cfg_module(typed_module) {
             make array_value := lower_expression(node[6][0])
             when array_value[0] != "OK" { yield array_value }
             make array_slot := fresh_slot()
-            make array_alloc := append_instruction(compiler_instruction("alloc", array_slot, [], "slot:i64", span))
+            make array_alloc := append_instruction(compiler_instruction("alloc", array_slot, [], "slot:Array", span))
             when array_alloc[0] != "OK" { yield array_alloc }
             make array_store := append_instruction(compiler_instruction("store", array_slot, [array_value[1]], "unit", span))
             when array_store[0] != "OK" { yield array_store }
@@ -1681,10 +1717,51 @@ craft compiler_cfg(module) {
     yield ["OK", ["reaper.cfg.v1", nodes]]
 }
 
+craft compiler_c_string(value) {
+    vary output := "\""
+    vary index := 0
+    loop while index < size(value) {
+        make character := value[index]
+        when character == "\\" {
+            change output := output ++ "\\\\"
+        } otherwise {
+            when character == "\"" {
+                change output := output ++ "\\\""
+            } otherwise {
+                when character == "\n" {
+                    change output := output ++ "\\n"
+                } otherwise {
+                    when character == "\r" {
+                        change output := output ++ "\\r"
+                    } otherwise {
+                        when character == "\t" {
+                            change output := output ++ "\\t"
+                        } otherwise {
+                            change output := output ++ character
+                        }
+                    }
+                }
+            }
+        }
+        change index := index + 1
+    }
+    yield output ++ "\""
+}
+
 craft compiler_c_i64(value) {
     when value == -9223372036854775808 { yield "INT64_MIN" }
     when value < 0 { yield "(-INT64_C(" ++ compiler_int_text(0 - value) ++ "))" }
     yield "INT64_C(" ++ compiler_int_text(value) ++ ")"
+}
+
+craft compiler_c_type(type_name) {
+    when type_name == "text" or type_name == "slot:text" {
+        yield "const char *"
+    }
+    when type_name == "Array<i64>" or type_name == "slot:Array<i64>" or type_name == "slot:Array" {
+        yield "rpr_array_i64"
+    }
+    yield "int64_t"
 }
 
 craft compiler_ir_value_producer(opcode) {
@@ -1692,7 +1769,8 @@ craft compiler_ir_value_producer(opcode) {
     when opcode == "load" or opcode == "add" { yield true }
     when opcode == "sub" or opcode == "mul" { yield true }
     when opcode == "div" or opcode == "mod" { yield true }
-    when opcode == "compare" { yield true }
+    when opcode == "compare" or opcode == "arg" or opcode == "call" { yield true }
+    when opcode == "array" or opcode == "array_len" or opcode == "array_get" { yield true }
     yield false
 }
 
@@ -1707,7 +1785,46 @@ craft compiler_ir_value_type(module, value_name) {
     yield ["ERR", "IR value has no typed producer", value_name]
 }
 
-craft compiler_c17_instruction(module, instruction) {
+craft compiler_c_function_symbol(module, function_name) {
+    when size(module) != 5 {
+        yield ["ERR", "RPR-E5010", "C17 call target requires an explicit IR function table", function_name]
+    }
+    vary function_index := 0
+    loop while function_index < size(module[4]) {
+        when module[4][function_index][0] == function_name {
+            yield ["OK", "rpr_fn_" ++ compiler_int_text(function_index)]
+        }
+        change function_index := function_index + 1
+    }
+    yield ["ERR", "RPR-E5011", "C17 call target is not present in the verified function table", function_name]
+}
+
+craft compiler_ir_reachable_blocks(module, entry_id) {
+    make entry := ir["ir_find_block"](module[3], entry_id)
+    when entry[0] != "OK" { yield entry }
+    vary queue := [entry_id]
+    vary visited := []
+    vary cursor := 0
+    loop while cursor < size(queue) {
+        make current_id := queue[cursor]
+        when not compiler_effect_has(visited, current_id) {
+            change visited := push(visited, current_id)
+            make block_index := ir["ir_find_block"](module[3], current_id)
+            when block_index[0] != "OK" { yield block_index }
+            make successors := ir["ir_successors"](module[3][block_index[1]])
+            when successors[0] != "OK" { yield successors }
+            each target_id in successors[1] {
+                when not compiler_effect_has(visited, target_id) and not compiler_effect_has(queue, target_id) {
+                    change queue := push(queue, target_id)
+                }
+            }
+        }
+        change cursor := cursor + 1
+    }
+    yield ["OK", visited]
+}
+
+craft compiler_c17_instruction(module, instruction, function_record) {
     make opcode := instruction[0]
     make destination := instruction[1]
     make operands := instruction[2]
@@ -1715,6 +1832,9 @@ craft compiler_c17_instruction(module, instruction) {
     when opcode == "alloc" {
         when instruction[3] == "slot:text" {
             yield ["OK", "    " ++ destination ++ " = NULL;\n"]
+        }
+        when instruction[3] == "slot:Array" or instruction[3] == "slot:Array<i64>" {
+            yield ["OK", "    " ++ destination ++ " = (rpr_array_i64){0};\n"]
         }
         yield ["OK", "    " ++ destination ++ " = 0;\n"]
     }
@@ -1746,13 +1866,65 @@ craft compiler_c17_instruction(module, instruction) {
         yield ["OK", "    " ++ destination ++ " = " ++ operands[0] ++ ";\n"]
     }
 
+    when opcode == "array" {
+        when size(operands) > 4096 {
+            yield ["ERR", "RPR-E5012", "C17 array literal exceeds the 4096 element limit", 1, 1]
+        }
+        vary output := "    " ++ destination ++ ".length = " ++ compiler_int_text(size(operands)) ++ ";\n"
+        vary index := 0
+        loop while index < size(operands) {
+            change output := output ++ "    " ++ destination ++ ".items[" ++ compiler_int_text(index) ++ "] = " ++ operands[index] ++ ";\n"
+            change index := index + 1
+        }
+        yield ["OK", output]
+    }
+
+    when opcode == "array_len" {
+        yield ["OK", "    " ++ destination ++ " = (int64_t)(" ++ operands[0] ++ ".length);\n"]
+    }
+
+    when opcode == "array_get" {
+        vary failure := "return 4;"
+        when function_record != nothing { change failure := "exit(4);" }
+        yield ["OK",
+            "    if (" ++ operands[1] ++ " < 0 || (uint64_t)(" ++ operands[1] ++ ") >= " ++ operands[0] ++ ".length) " ++ failure ++ "\n" ++
+            "    " ++ destination ++ " = " ++ operands[0] ++ ".items[(size_t)(" ++ operands[1] ++ ")];\n"
+        ]
+    }
+
+    when opcode == "arg" {
+        when function_record == nothing {
+            yield ["ERR", "RPR-E5013", "argument load appeared outside a C17 craft function", 1, 1]
+        }
+        when operands[0] < 0 or operands[0] >= size(function_record[1]) {
+            yield ["ERR", "RPR-E5014", "function argument index is outside its signature", 1, 1, operands[0]]
+        }
+        yield ["OK", "    " ++ destination ++ " = p" ++ compiler_int_text(operands[0]) ++ ";\n"]
+    }
+
+    when opcode == "call" {
+        make target := compiler_c_function_symbol(module, operands[0])
+        when target[0] != "OK" { yield target }
+        vary arguments := ""
+        vary argument_index := 0
+        loop while argument_index < size(operands[1]) {
+            when argument_index > 0 { change arguments := arguments ++ ", " }
+            change arguments := arguments ++ operands[1][argument_index]
+            change argument_index := argument_index + 1
+        }
+        yield ["OK", "    " ++ destination ++ " = " ++ target[1] ++ "(" ++ arguments ++ ");\n"]
+    }
+
     when opcode == "add" or opcode == "sub" or opcode == "mul" or opcode == "div" or opcode == "mod" {
         vary helper := "rpr_add_i64"
         when opcode == "sub" { change helper := "rpr_sub_i64" }
         when opcode == "mul" { change helper := "rpr_mul_i64" }
         when opcode == "div" { change helper := "rpr_div_i64" }
         when opcode == "mod" { change helper := "rpr_mod_i64" }
-        yield ["OK", "    if (!" ++ helper ++ "(" ++ operands[0] ++ ", " ++ operands[1] ++ ", &" ++ destination ++ ")) return 2;\n"]
+        when function_record == nothing {
+            yield ["OK", "    if (!" ++ helper ++ "(" ++ operands[0] ++ ", " ++ operands[1] ++ ", &" ++ destination ++ ")) return 2;\n"]
+        }
+        yield ["OK", "    if (!" ++ helper ++ "(" ++ operands[0] ++ ", " ++ operands[1] ++ ", &" ++ destination ++ ")) exit(2);\n"]
     }
 
     when opcode == "compare" {
@@ -1763,12 +1935,18 @@ craft compiler_c17_instruction(module, instruction) {
         make operand_type := compiler_ir_value_type(module, operands[0])
         when operand_type[0] != "OK" { yield operand_type }
         when operand_type[1] == "text" {
-            yield ["OK", "    if (fputs(" ++ operands[0] ++ ", stdout) == EOF || putchar('\\n') == EOF) return 3;\n"]
+            when function_record == nothing {
+                yield ["OK", "    if (fputs(" ++ operands[0] ++ ", stdout) == EOF || putchar('\\n') == EOF) return 3;\n"]
+            }
+            yield ["OK", "    if (fputs(" ++ operands[0] ++ ", stdout) == EOF || putchar('\\n') == EOF) exit(3);\n"]
         }
         when operand_type[1] != "i64" and operand_type[1] != "bool" {
             yield ["ERR", "RPR-E5003", "native C17 emit supports i64, bool and text values only", 1, 1, operand_type[1]]
         }
-        yield ["OK", "    if (printf(\"%lld\\n\", (long long)(" ++ operands[0] ++ ")) < 0) return 3;\n"]
+        when function_record == nothing {
+            yield ["OK", "    if (printf(\"%lld\\n\", (long long)(" ++ operands[0] ++ ")) < 0) return 3;\n"]
+        }
+        yield ["OK", "    if (printf(\"%lld\\n\", (long long)(" ++ operands[0] ++ ")) < 0) exit(3);\n"]
     }
 
     when opcode == "jump" {
@@ -1780,13 +1958,89 @@ craft compiler_c17_instruction(module, instruction) {
     }
 
     when opcode == "return" {
-        when size(operands) != 0 {
-            yield ["ERR", "RPR-E5004", "C17 program entry currently supports unit return only", 1, 1]
+        when size(operands) == 1 {
+            when function_record == nothing {
+                yield ["ERR", "RPR-E5004", "C17 main entry cannot return a craft value", 1, 1]
+            }
+            yield ["OK", "    return " ++ operands[0] ++ ";\n"]
         }
         yield ["OK", "    return 0;\n"]
     }
 
     yield ["ERR", "RPR-E5005", "IR opcode has no host C17 implementation", 1, 1, opcode]
+}
+
+craft compiler_c17_emit_body(module, block_ids, entry_id, function_record) {
+    vary slots := []
+    vary slot_types := []
+    vary temporaries := []
+    vary temporary_types := []
+
+    each block in module[3] {
+        when compiler_effect_has(block_ids, block[0]) {
+            each instruction in block[1] {
+                when instruction[0] == "alloc" {
+                    when not compiler_effect_has(slots, instruction[1]) {
+                        change slots := push(slots, instruction[1])
+                        change slot_types := push(slot_types, instruction[3])
+                    }
+                }
+                when compiler_ir_value_producer(instruction[0]) {
+                    when not compiler_effect_has(temporaries, instruction[1]) {
+                        change temporaries := push(temporaries, instruction[1])
+                        change temporary_types := push(temporary_types, instruction[3])
+                    }
+                }
+            }
+        }
+    }
+
+    vary output := ""
+    vary declaration_index := 0
+    loop while declaration_index < size(slots) {
+        change output := output ++ "    " ++ compiler_c_type(slot_types[declaration_index]) ++ " " ++ slots[declaration_index] ++ " = {0};\n"
+        change declaration_index := declaration_index + 1
+    }
+    change declaration_index := 0
+    loop while declaration_index < size(temporaries) {
+        change output := output ++ "    " ++ compiler_c_type(temporary_types[declaration_index]) ++ " " ++ temporaries[declaration_index] ++ " = {0};\n"
+        change declaration_index := declaration_index + 1
+    }
+
+    when function_record != nothing {
+        vary parameter_index := 0
+        loop while parameter_index < size(function_record[1]) {
+            change output := output ++ "    (void)p" ++ compiler_int_text(parameter_index) ++ ";\n"
+            change parameter_index := parameter_index + 1
+        }
+    }
+
+    change output := output ++ "    goto L" ++ compiler_int_text(entry_id) ++ ";\n"
+    each block in module[3] {
+        when compiler_effect_has(block_ids, block[0]) {
+            change output := output ++ "\nL" ++ compiler_int_text(block[0]) ++ ": ;\n"
+            each instruction in block[1] {
+                make emitted := compiler_c17_instruction(module, instruction, function_record)
+                when emitted[0] != "OK" { yield emitted }
+                change output := output ++ emitted[1]
+            }
+        }
+    }
+    yield ["OK", output]
+}
+
+craft compiler_c17_function_signature(function_record, function_index) {
+    vary output := "int64_t rpr_fn_" ++ compiler_int_text(function_index) ++ "("
+    when size(function_record[1]) == 0 {
+        yield output ++ "void)"
+    }
+    vary parameter_index := 0
+    loop while parameter_index < size(function_record[1]) {
+        when parameter_index > 0 { change output := output ++ ", " }
+        change output := output ++ "int64_t p" ++ compiler_int_text(parameter_index)
+        change parameter_index := parameter_index + 1
+    }
+    yield output ++ ")"
 }
 
 craft compiler_emit_c17(module, source_length) {
@@ -1795,54 +2049,36 @@ craft compiler_emit_c17(module, source_length) {
         yield ["ERR", "RPR-E5001", "C17 emission requires verified control-flow IR", 1, 1, valid]
     }
 
-    vary slots := []
-    vary slot_types := []
-    vary temporaries := []
-    vary temporary_types := []
-    each block in module[3] {
-        each instruction in block[1] {
-            when instruction[0] == "alloc" {
-                when not compiler_effect_has(slots, instruction[1]) {
-                    change slots := push(slots, instruction[1])
-                    change slot_types := push(slot_types, instruction[3])
-                }
-            }
-            when instruction[0] == "const" or instruction[0] == "copy" or
-                 instruction[0] == "load" or instruction[0] == "add" or
-                 instruction[0] == "sub" or instruction[0] == "mul" or
-                 instruction[0] == "div" or instruction[0] == "mod" or
-                 instruction[0] == "compare" {
-                when not compiler_effect_has(temporaries, instruction[1]) {
-                    change temporaries := push(temporaries, instruction[1])
-                    change temporary_types := push(temporary_types, instruction[3])
-                }
-            }
+    vary output := "#include <stdint.h>\n#include <inttypes.h>\n#include <stddef.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include \"reaper/compiler_runtime.h\"\n\n"
+    change output := output ++ "typedef struct { size_t length; int64_t items[4096]; } rpr_array_i64;\n\n"
+
+    when size(module) == 5 {
+        vary function_index := 0
+        loop while function_index < size(module[4]) {
+            change output := output ++ compiler_c17_function_signature(module[4][function_index], function_index) ++ ";\n"
+            change function_index := function_index + 1
+        }
+        when size(module[4]) > 0 { change output := output ++ "\n" }
+
+        change function_index := 0
+        loop while function_index < size(module[4]) {
+            make function_record := module[4][function_index]
+            make reachable := compiler_ir_reachable_blocks(module, function_record[2])
+            when reachable[0] != "OK" { yield ["ERR", "RPR-E5015", "cannot find a function's CFG body", 1, 1, reachable] }
+            make body := compiler_c17_emit_body(module, reachable[1], function_record[2], function_record)
+            when body[0] != "OK" { yield body }
+            change output := output ++ compiler_c17_function_signature(function_record, function_index) ++ " {\n"
+            change output := output ++ body[1] ++ "}\n\n"
+            change function_index := function_index + 1
         }
     }
 
-    vary output := "#include <stdint.h>\n#include <inttypes.h>\n#include <stdio.h>\n#include \"reaper/compiler_runtime.h\"\n\n"
-    change output := output ++ "int main(void) {\n"
+    make main_reachable := compiler_ir_reachable_blocks(module, module[2])
+    when main_reachable[0] != "OK" { yield ["ERR", "RPR-E5016", "cannot find the main CFG body", 1, 1, main_reachable] }
+    make main_body := compiler_c17_emit_body(module, main_reachable[1], module[2], nothing)
+    when main_body[0] != "OK" { yield main_body }
+    change output := output ++ "int main(void) {\n" ++ main_body[1] ++ "}\n"
 
-    vary declaration_index := 0
-    loop while declaration_index < size(slots) {
-        change output := output ++ "    " ++ compiler_c_type(slot_types[declaration_index]) ++ " " ++ slots[declaration_index] ++ ";\n"
-        change declaration_index := declaration_index + 1
-    }
-    change declaration_index := 0
-    loop while declaration_index < size(temporaries) {
-        change output := output ++ "    " ++ compiler_c_type(temporary_types[declaration_index]) ++ " " ++ temporaries[declaration_index] ++ ";\n"
-        change declaration_index := declaration_index + 1
-    }
-
-    change output := output ++ "    goto L" ++ compiler_int_text(module[2]) ++ ";\n"
-    each block in module[3] {
-        change output := output ++ "\nL" ++ compiler_int_text(block[0]) ++ ": ;\n"
-        each instruction in block[1] {
-            make emitted := compiler_c17_instruction(module, instruction)
-            when emitted[0] != "OK" { yield emitted }
-            change output := output ++ emitted[1]
-        }
-    }
     when size(output) > 4000000 {
         yield ["ERR", "RPR-E5006", "generated C17 source exceeds the 4 MiB output limit", 1, 1]
     }

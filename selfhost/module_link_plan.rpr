@@ -1,0 +1,175 @@
+# Reaper-authored native module-link plan v1.
+# This validates deterministic module admission and symbol resolution. It does not
+# claim that the current selfhost C17 emitter creates separately linkable objects.
+import "module_graph.rpr" as graph
+
+craft module_link_has(values, wanted) {
+    vary index := 0
+    loop while index < size(values) {
+        when values[index] == wanted { yield true }
+        change index := index + 1
+    }
+    yield false
+}
+
+craft module_link_find(modules, wanted) {
+    vary index := 0
+    loop while index < size(modules) {
+        when modules[index][1] == wanted { yield ["OK", modules[index]] }
+        change index := index + 1
+    }
+    yield ["ERROR", "module is not declared: " ++ wanted]
+}
+
+craft module_link_sha256_valid(value) {
+    when kind(value) != "text" or size(value) != 64 { yield false }
+    each character in value {
+        when not (
+            (character >= "0" and character <= "9") or
+            (character >= "a" and character <= "f")
+        ) { yield false }
+    }
+    yield true
+}
+
+craft module_link_source_path_valid(path) {
+    when kind(path) != "text" or size(path) < 5 { yield false }
+    when path[0] == "/" or path[0] == "\\" or path[1] == ":" { yield false }
+
+    vary segment_start := 0
+    vary index := 0
+    loop while index < size(path) {
+        when path[index] == "\\" { yield false }
+        when path[index] == "/" {
+            when index == segment_start { yield false }
+            when index - segment_start == 2 and
+                 path[segment_start] == "." and path[segment_start + 1] == "." {
+                yield false
+            }
+            change segment_start := index + 1
+        }
+        change index := index + 1
+    }
+    when size(path) == segment_start { yield false }
+    when size(path) - segment_start == 2 and
+         path[segment_start] == "." and path[segment_start + 1] == "." {
+        yield false
+    }
+    when path[size(path) - 4] != "." or
+         path[size(path) - 3] != "r" or
+         path[size(path) - 2] != "p" or
+         path[size(path) - 1] != "r" {
+        yield false
+    }
+    yield true
+}
+
+export craft module_link_plan_validate(modules, target) {
+    when target != "host-c17" and target != "linux-x86_64-elf" {
+        yield ["ERROR", "RPR-MOD-LINK-0001", "unsupported module-link target"]
+    }
+    when kind(modules) != "list" or size(modules) == 0 or size(modules) > 1024 {
+        yield ["ERROR", "RPR-MOD-LINK-0002", "module list must contain 1..1024 records"]
+    }
+
+    vary graph_modules := []
+    vary source_paths := []
+    vary index := 0
+    loop while index < size(modules) {
+        make module := modules[index]
+        when kind(module) != "list" or size(module) != 7 or module[0] != "MODULE" {
+            yield ["ERROR", "RPR-MOD-LINK-0003", "module record must contain tag, id, path, digest, dependencies, exports and imports", index]
+        }
+        when kind(module[1]) != "text" or size(module[1]) == 0 {
+            yield ["ERROR", "RPR-MOD-LINK-0004", "module id must be non-empty", index]
+        }
+        when not module_link_source_path_valid(module[2]) {
+            yield ["ERROR", "RPR-MOD-LINK-0005", "module source path must be a relative .rpr path", module[2]]
+        }
+        when not module_link_sha256_valid(module[3]) {
+            yield ["ERROR", "RPR-MOD-LINK-0006", "module source digest must be lowercase SHA-256", module[1]]
+        }
+        when module_link_has(source_paths, module[2]) {
+            yield ["ERROR", "RPR-MOD-LINK-0007", "two modules cannot own the same source path", module[2]]
+        }
+        change source_paths := push(source_paths, module[2])
+        when kind(module[4]) != "list" {
+            yield ["ERROR", "RPR-MOD-LINK-0018", "module dependencies must be a list", module[1]]
+        }
+        change graph_modules := push(graph_modules, ["MODULE", module[1], module[4]])
+        when kind(module[5]) != "list" or kind(module[6]) != "list" {
+            yield ["ERROR", "RPR-MOD-LINK-0008", "module exports and imports must be lists", module[1]]
+        }
+        vary export_index := 0
+        loop while export_index < size(module[5]) {
+            when kind(module[5][export_index]) != "text" or size(module[5][export_index]) == 0 {
+                yield ["ERROR", "RPR-MOD-LINK-0009", "export symbol must be non-empty text", module[1]]
+            }
+            vary prior_export := 0
+            loop while prior_export < export_index {
+                when module[5][prior_export] == module[5][export_index] {
+                    yield ["ERROR", "RPR-MOD-LINK-0010", "module contains a duplicate export", module[1], module[5][export_index]]
+                }
+                change prior_export := prior_export + 1
+            }
+            change export_index := export_index + 1
+        }
+        change index := index + 1
+    }
+
+    make ordered := graph["module_graph_resolve"](graph_modules)
+    when ordered[0] != "OK" {
+        yield ["ERROR", "RPR-MOD-LINK-0011", "module dependency graph is invalid", ordered]
+    }
+
+    change index := 0
+    loop while index < size(modules) {
+        make module := modules[index]
+        vary import_index := 0
+        loop while import_index < size(module[6]) {
+            make imported := module[6][import_index]
+            when kind(imported) != "list" or size(imported) != 2 {
+                yield ["ERROR", "RPR-MOD-LINK-0012", "import record must contain target module id and symbol name", module[1]]
+            }
+            make dependency := imported[0]
+            make symbol := imported[1]
+            when kind(dependency) != "text" or size(dependency) == 0 or
+                 kind(symbol) != "text" or size(symbol) == 0 {
+                yield ["ERROR", "RPR-MOD-LINK-0019", "import module id and symbol must be non-empty text", module[1]]
+            }
+            when not module_link_has(module[4], dependency) {
+                yield ["ERROR", "RPR-MOD-LINK-0013", "import target must be a declared module dependency", module[1], dependency]
+            }
+            make provider := module_link_find(modules, dependency)
+            when provider[0] != "OK" {
+                yield ["ERROR", "RPR-MOD-LINK-0014", "import provider is not declared", dependency]
+            }
+            when not module_link_has(provider[1][5], symbol) {
+                yield ["ERROR", "RPR-MOD-LINK-0015", "imported symbol is not exported by its declared provider", dependency, symbol]
+            }
+            vary previous_import := 0
+            loop while previous_import < import_index {
+                when module[6][previous_import][0] == dependency and
+                     module[6][previous_import][1] == symbol {
+                    yield ["ERROR", "RPR-MOD-LINK-0016", "duplicate import record", module[1], dependency, symbol]
+                }
+                change previous_import := previous_import + 1
+            }
+            change import_index := import_index + 1
+        }
+        change index := index + 1
+    }
+
+    vary ordered_units := []
+    each module_id in ordered[1] {
+        make module := module_link_find(modules, module_id)
+        when module[0] != "OK" {
+            yield ["ERROR", "RPR-MOD-LINK-0017", "resolved graph lost a module record", module_id]
+        }
+        change ordered_units := push(ordered_units, [
+            "UNIT", module[1][1], module[1][2], module[1][3],
+            module[1][5], module[1][6]
+        ])
+    }
+    yield ["OK", ["reaper.native-module-link-plan.v1", target, ordered_units]]
+}

@@ -1,0 +1,193 @@
+# Canonical bootstrap-subset v1 for the Reaper compiler core.
+# This profile records observed Reaper syntax and host builtins required by
+# lexer_core, program_parser_core, typed_ast_core, ir_core, optimizer_core,
+# compiler and the compiler-authority facade.
+#
+# It is intentionally narrower than the full language and does not claim
+# that Python or C is absent from the repository build graph.
+
+export craft bootstrap_subset_version() {
+    yield "bootstrap-subset.v1"
+}
+
+export craft bootstrap_subset_builtins() {
+    yield ["size", "push"]
+}
+
+export craft bootstrap_subset_constructs() {
+    yield [
+        "craft",
+        "nested craft",
+        "make",
+        "vary",
+        "change",
+        "yield",
+        "emit",
+        "when",
+        "otherwise",
+        "each",
+        "loop while",
+        "match",
+        "case",
+        "break",
+        "continue",
+        "import",
+        "export",
+        "as",
+        "integer literals",
+        "text literals",
+        "boolean literals",
+        "nothing literal",
+        "list literals",
+        "indexing",
+        "function calls",
+        "recursive calls",
+        "module-member indexing"
+    ]
+}
+
+export craft bootstrap_subset_operators() {
+    yield [
+        "+",
+        "-",
+        "*",
+        "//",
+        "%",
+        "++",
+        "==",
+        "!=",
+        "<",
+        "<=",
+        ">",
+        ">=",
+        "and",
+        "or",
+        "not"
+    ]
+}
+
+export craft bootstrap_subset_modules() {
+    yield [
+        ["lexer", "selfhost/lexer_core.rpr", []],
+        ["parser", "selfhost/program_parser_core.rpr", []],
+        ["typed-ast", "selfhost/typed_ast_core.rpr", []],
+        ["ir", "selfhost/ir_core.rpr", []],
+        ["optimizer", "selfhost/optimizer_core.rpr", []],
+        ["compiler", "selfhost/compiler.rpr", ["lexer", "parser", "typed-ast", "ir", "optimizer"]],
+        ["compiler-authority", "selfhost/compiler_authority.rpr", ["compiler"]]
+    ]
+}
+
+export craft bootstrap_subset_profile() {
+    yield [
+        bootstrap_subset_version(),
+        bootstrap_subset_builtins(),
+        bootstrap_subset_constructs(),
+        bootstrap_subset_operators(),
+        bootstrap_subset_modules()
+    ]
+}
+
+craft bootstrap_subset_list_equal(left, right) {
+    when size(left) != size(right) { yield false }
+    vary index := 0
+    loop while index < size(left) {
+        when left[index] != right[index] { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft bootstrap_subset_modules_equal(left, right) {
+    when size(left) != size(right) { yield false }
+    vary module_index := 0
+    loop while module_index < size(left) {
+        when size(left[module_index]) != 3 or size(right[module_index]) != 3 {
+            yield false
+        }
+        when left[module_index][0] != right[module_index][0] or left[module_index][1] != right[module_index][1] {
+            yield false
+        }
+        when not bootstrap_subset_list_equal(left[module_index][2], right[module_index][2]) {
+            yield false
+        }
+        change module_index := module_index + 1
+    }
+    yield true
+}
+
+export craft bootstrap_subset_validate_modules(modules) {
+    when size(modules) == 0 {
+        yield ["ERR", "RPR-BOOT-SUBSET-0001", "bootstrap module list is empty"]
+    }
+
+    vary module_index := 0
+    loop while module_index < size(modules) {
+        make module := modules[module_index]
+        when size(module) != 3 {
+            yield ["ERR", "RPR-BOOT-SUBSET-0002", "module record must have name, path and dependencies", module_index]
+        }
+        when size(module[0]) == 0 or size(module[1]) == 0 {
+            yield ["ERR", "RPR-BOOT-SUBSET-0003", "module name and path must be non-empty", module_index]
+        }
+
+        vary prior_index := 0
+        loop while prior_index < module_index {
+            when modules[prior_index][0] == module[0] {
+                yield ["ERR", "RPR-BOOT-SUBSET-0004", "duplicate bootstrap module name", module[0]]
+            }
+            change prior_index := prior_index + 1
+        }
+
+        vary dependency_index := 0
+        loop while dependency_index < size(module[2]) {
+            vary dependency_found := false
+            change prior_index := 0
+            loop while prior_index < module_index {
+                when modules[prior_index][0] == module[2][dependency_index] {
+                    change dependency_found := true
+                }
+                change prior_index := prior_index + 1
+            }
+            when not dependency_found {
+                yield [
+                    "ERR",
+                    "RPR-BOOT-SUBSET-0005",
+                    "dependency must name an earlier canonical module",
+                    module[0],
+                    module[2][dependency_index]
+                ]
+            }
+            change dependency_index := dependency_index + 1
+        }
+
+        change module_index := module_index + 1
+    }
+
+    yield ["OK", size(modules)]
+}
+
+export craft bootstrap_subset_validate_profile(profile) {
+    when size(profile) != 5 {
+        yield ["ERR", "RPR-BOOT-SUBSET-0006", "bootstrap profile must contain five fields"]
+    }
+    when profile[0] != bootstrap_subset_version() {
+        yield ["ERR", "RPR-BOOT-SUBSET-0007", "unsupported bootstrap subset version"]
+    }
+    when not bootstrap_subset_list_equal(profile[1], bootstrap_subset_builtins()) {
+        yield ["ERR", "RPR-BOOT-SUBSET-0008", "bootstrap builtin set changed without a profile version"]
+    }
+    when not bootstrap_subset_list_equal(profile[2], bootstrap_subset_constructs()) {
+        yield ["ERR", "RPR-BOOT-SUBSET-0009", "bootstrap construct set changed without a profile version"]
+    }
+    when not bootstrap_subset_list_equal(profile[3], bootstrap_subset_operators()) {
+        yield ["ERR", "RPR-BOOT-SUBSET-0010", "bootstrap operator set changed without a profile version"]
+    }
+
+    make modules_result := bootstrap_subset_validate_modules(profile[4])
+    when modules_result[0] != "OK" { yield modules_result }
+    when not bootstrap_subset_modules_equal(profile[4], bootstrap_subset_modules()) {
+        yield ["ERR", "RPR-BOOT-SUBSET-0011", "canonical bootstrap module graph changed without a profile version"]
+    }
+    yield ["OK", bootstrap_subset_version(), modules_result[1]]
+}

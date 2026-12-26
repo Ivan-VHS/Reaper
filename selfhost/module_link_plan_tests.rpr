@@ -1,0 +1,67 @@
+# Positive and negative tests for the native module-link plan contract.
+import "module_link_plan.rpr" as module_link
+
+make core_sha := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+make app_sha := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+make valid_modules := [
+    ["MODULE", "core", "stdlib/core.rpr", core_sha, [], ["sum"], []],
+    ["MODULE", "app", "applications/app.rpr", app_sha, ["core"], ["main"], [["core", "sum"]]]
+]
+make valid_plan := module_link["module_link_plan_validate"](valid_modules, "host-c17")
+assert(valid_plan[0] == "OK", "valid module import plan must be accepted")
+assert(valid_plan[1][0] == "reaper.native-module-link-plan.v1", "module link plan schema mismatch")
+assert(valid_plan[1][2][0][1] == "core", "provider must precede consumer in link order")
+assert(valid_plan[1][2][1][1] == "app", "consumer missing from link plan")
+assert(valid_plan[1][2][1][5][0] == ["core", "sum"], "import record was not preserved")
+
+make missing_export_modules := [
+    valid_modules[0],
+    ["MODULE", "app", "applications/app.rpr", app_sha, ["core"], ["main"], [["core", "absent"]]]
+]
+make missing_export := module_link["module_link_plan_validate"](missing_export_modules, "host-c17")
+assert(missing_export[0] == "ERROR" and missing_export[1] == "RPR-MOD-LINK-0015",
+    "an imported but unexported symbol must be rejected")
+
+make missing_dependency_modules := [
+    valid_modules[0],
+    ["MODULE", "app", "applications/app.rpr", app_sha, [], ["main"], [["core", "sum"]]]
+]
+make missing_dependency := module_link["module_link_plan_validate"](missing_dependency_modules, "host-c17")
+assert(missing_dependency[0] == "ERROR" and missing_dependency[1] == "RPR-MOD-LINK-0013",
+    "imports must be declared as module dependencies")
+
+make cyclic_modules := [
+    ["MODULE", "core", "stdlib/core.rpr", core_sha, ["app"], ["sum"], []],
+    ["MODULE", "app", "applications/app.rpr", app_sha, ["core"], ["main"], [["core", "sum"]]]
+]
+make cyclic_plan := module_link["module_link_plan_validate"](cyclic_modules, "host-c17")
+assert(cyclic_plan[0] == "ERROR" and cyclic_plan[1] == "RPR-MOD-LINK-0011",
+    "cyclic module graph must be rejected")
+
+make traversal_path_modules := [
+    ["MODULE", "core", "stdlib/../core.rpr", core_sha, [], ["sum"], []]
+]
+make traversal_path := module_link["module_link_plan_validate"](traversal_path_modules, "host-c17")
+assert(traversal_path[0] == "ERROR" and traversal_path[1] == "RPR-MOD-LINK-0005",
+    "parent traversal in a source path must be rejected")
+
+make empty_import_modules := [
+    ["MODULE", "core", "stdlib/core.rpr", core_sha, [], ["sum"], []],
+    ["MODULE", "app", "applications/app.rpr", app_sha, ["core"], ["main"], [["core", ""]]]
+]
+make empty_import := module_link["module_link_plan_validate"](empty_import_modules, "host-c17")
+assert(empty_import[0] == "ERROR" and empty_import[1] == "RPR-MOD-LINK-0019",
+    "empty imported symbol names must be rejected")
+
+make bad_digest_modules := [
+    ["MODULE", "core", "stdlib/core.rpr", "not-a-sha256", [], ["sum"], []]
+]
+make bad_digest := module_link["module_link_plan_validate"](bad_digest_modules, "host-c17")
+assert(bad_digest[0] == "ERROR" and bad_digest[1] == "RPR-MOD-LINK-0006",
+    "source modules require a canonical SHA-256 identity")
+
+make bad_target := module_link["module_link_plan_validate"](valid_modules, "windows-x64")
+assert(bad_target[0] == "ERROR" and bad_target[1] == "RPR-MOD-LINK-0001",
+    "unqualified target must be rejected")
+
+emit "SELFHOST_MODULE_LINK_PLAN_V1_OK"

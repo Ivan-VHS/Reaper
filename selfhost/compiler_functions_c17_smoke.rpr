@@ -1,0 +1,14 @@
+# C17 compiler fixture: direct function calls, parameters, arrays and indexing.
+import "compiler.rpr" as compiler
+
+make source := "craft add(left, right) {\n    yield left + right\n}\nmake values := [20, 22]\nvary total := 0\neach item in values {\n    change total := total + item\n}\nemit add(values[0], values[1])\nemit total\n"
+make artifact := compiler["compile_c17"](
+    source,
+    "memory:compiler-functions-and-arrays"
+)
+assert(artifact[0] == "OK", "Reaper compiler failed to emit functions and array operations")
+assert(artifact[1][0] == "reaper.c17-artifact.v1", "unexpected native function artifact schema")
+assert(size(artifact[1][2]) == 5, "function and array lowering must use the explicit function-table IR")
+assert(size(artifact[1][2][4]) == 1, "expected exactly one compiled craft function")
+assert(artifact[1][2][4][0][0] == "add", "compiled function table lost its source name")
+emit artifact[1][3]

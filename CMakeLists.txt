@@ -696,6 +696,41 @@ else()
   target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
  endforeach()
 endif()
+add_library(reaper_bootstrap_evidence STATIC src/bootstrap_evidence.c)
+target_include_directories(reaper_bootstrap_evidence PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_bootstrap_evidence PUBLIC reaper_sha256)
+if(MSVC)
+ target_compile_options(reaper_bootstrap_evidence PRIVATE /W4)
+else()
+ target_compile_options(reaper_bootstrap_evidence PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+add_executable(reaper-bootstrap-evidence tools/bootstrap_evidence/main.c)
+target_link_libraries(reaper-bootstrap-evidence PRIVATE reaper_bootstrap_evidence)
+
+set(REAPER_BOOTSTRAP_STAGE2_C17 "" CACHE FILEPATH "Stage2 generated C17 translation unit")
+set(REAPER_BOOTSTRAP_STAGE3_C17 "" CACHE FILEPATH "Stage3 generated C17 translation unit")
+if(REAPER_BOOTSTRAP_STAGE2_C17 AND REAPER_BOOTSTRAP_STAGE3_C17)
+    add_custom_target(reaper-verify-stage2-stage3-parity
+        COMMAND $<TARGET_FILE:reaper-bootstrap-evidence> compare-c17
+                "\${REAPER_BOOTSTRAP_STAGE2_C17}" "\${REAPER_BOOTSTRAP_STAGE3_C17}"
+        DEPENDS reaper-bootstrap-evidence
+        COMMENT "Checking byte-identical Stage2/Stage3 C17 output"
+        VERBATIM
+    )
+endif()
+
+set(REAPER_BOOTSTRAP_SEED "" CACHE FILEPATH "Reaper self-host seed executable")
+set(REAPER_BOOTSTRAP_SEED_SHA256 "" CACHE STRING "Pinned lowercase SHA-256 for the Reaper seed executable")
+if(REAPER_BOOTSTRAP_SEED AND REAPER_BOOTSTRAP_SEED_SHA256)
+    add_custom_target(reaper-verify-bootstrap-seed
+        COMMAND $<TARGET_FILE:reaper-bootstrap-evidence> verify-seed
+                "\${REAPER_BOOTSTRAP_SEED}" "\${REAPER_BOOTSTRAP_SEED_SHA256}"
+        DEPENDS reaper-bootstrap-evidence
+        COMMENT "Verifying the pinned Reaper bootstrap seed"
+        VERBATIM
+    )
+endif()
+
 add_library(reaper_compiler_runtime STATIC src/compiler_runtime.c)
 target_include_directories(reaper_compiler_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(MSVC)
@@ -742,6 +777,17 @@ if(REAPER_BUILD_TESTS)
    target_compile_options(${target} PRIVATE -UNDEBUG)
   endif()
  endfunction()
+ add_executable(reaper-bootstrap-evidence-tests tests/test_bootstrap_evidence.c)
+ target_link_libraries(reaper-bootstrap-evidence-tests PRIVATE reaper_bootstrap_evidence)
+ reaper_enable_native_test_assertions(reaper-bootstrap-evidence-tests)
+ add_test(NAME native-bootstrap-evidence COMMAND reaper-bootstrap-evidence-tests)
+ add_test(NAME native-bootstrap-source-digest
+  COMMAND reaper-bootstrap-evidence sha256 ${CMAKE_CURRENT_SOURCE_DIR}/selfhost/compiler.rpr)
+ add_test(NAME native-bootstrap-reproducibility-preflight
+  COMMAND ${CMAKE_COMMAND}
+   "-DREAPER_COMPILER=$<TARGET_FILE:reaper-c>"
+   "-DREAPER_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/examples/hello.rpr"
+   -P "${CMAKE_CURRENT_SOURCE_DIR}/scripts/bootstrap_check.cmake")
  add_executable(reaper-compiler-runtime-tests tests/test_compiler_runtime.c)
  target_link_libraries(reaper-compiler-runtime-tests PRIVATE reaper_compiler_runtime)
  reaper_enable_native_test_assertions(reaper-compiler-runtime-tests)
@@ -1215,11 +1261,11 @@ add_executable(reaper-ffi-tests tests/test_ffi.c)
  reaper_enable_native_test_assertions(reaper-repo-forge-tests)
  add_test(NAME native-repo-forge-registry COMMAND reaper-repo-forge-tests)
  find_package(Python3 COMPONENTS Interpreter)
-  add_test(NAME python-seven-scenario-backend-parity COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_backend_parity_seven)
-  add_test(NAME python-bua-contract COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_bua)
-  add_test(NAME python-bua-source-integration COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_bua_integration)
-  set_tests_properties(python-seven-scenario-backend-parity PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
  if(Python3_Interpreter_FOUND)
+   add_test(NAME python-seven-scenario-backend-parity COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_backend_parity_seven)
+   add_test(NAME python-bua-contract COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_bua)
+   add_test(NAME python-bua-source-integration COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_bua_integration)
+   set_tests_properties(python-seven-scenario-backend-parity python-bua-contract python-bua-source-integration PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   add_test(NAME python-package-manager-v1 COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_package_manager)
    set_tests_properties(python-package-manager-v1 PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
    add_test(NAME python-processor-fabric-typed-ir COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_processor_fabric.py)
@@ -1256,7 +1302,6 @@ add_executable(reaper-ffi-tests tests/test_ffi.c)
   add_test(NAME python-noo-tah-bridge COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_noo_tah.py)
   add_test(NAME python-rfs01 COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_rfs01.py)
   add_test(NAME python-rfs01-ffi COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_rfs01_ffi.py)
-  add_test(NAME bootstrap-reproducibility-preflight COMMAND ${Python3_EXECUTABLE} scripts/bootstrap_check.py --compiler $<TARGET_FILE:reaper-c> --source ${CMAKE_CURRENT_SOURCE_DIR}/examples/hello.rpr)
   set_tests_properties(python-processor-fabric-typed-ir PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   set_tests_properties(python-bua-contract PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   set_tests_properties(python-bua-source-integration PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})

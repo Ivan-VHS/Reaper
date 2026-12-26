@@ -5,6 +5,9 @@
 
 import "bytecode_vm_tests.rpr" as bytecode_vm_tests
 import "bootstrap_contract_tests.rpr" as bootstrap_contract_tests
+import "bootstrap_subset_tests.rpr" as bootstrap_subset_tests
+import "module_link_plan_tests.rpr" as module_link_plan_tests
+import "compiler_stage_corpus.rpr" as compiler_stage_corpus
 import "elf64_writer_tests.rpr" as elf64_writer_tests
 import "object_pipeline_tests.rpr" as object_pipeline_tests
 import "x86_64_codegen_tests.rpr" as x86_64_codegen_tests
@@ -18,6 +21,9 @@ import "frontend_operator_contract_2027.rpr" as frontend_operator_contract_2027
 make test_manifest := [
     ["bytecode-vm", "passed"],
     ["bootstrap-contract", "passed"],
+    ["bootstrap-subset-v1", "passed"],
+    ["native-module-link-plan-v1", "passed"],
+    ["compiler-stage-corpus-v1", "passed"],
     ["elf64-writer", "passed"],
     ["object-pipeline", "passed"],
     ["x86-64-codegen", "passed"],
@@ -29,7 +35,7 @@ make test_manifest := [
     ["frontend-operator-collisions-2027", "passed"]
 ]
 
-assert(size(test_manifest) == 11, "Reaper test manifest count mismatch")
+assert(size(test_manifest) == 14, "Reaper test manifest count mismatch")
 each test_case in test_manifest {
     assert(test_case[1] == "passed", "Reaper test manifest contains a non-passing test")
 }
