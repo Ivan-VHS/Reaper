@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -290,6 +291,8 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
                 "size_bytes": size_bytes,
                 "local_effects": module["local_effects"],
                 "imports": module["imports"],
+                "exports": module["exports"],
+                "diagnostics": module["diagnostics"],
                 "ok": module["ok"],
             }
             for diagnostic in module["diagnostics"]:
@@ -359,11 +362,17 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         "effect_closure": effect_closure,
         "denied_effects": sorted(denied_effects),
         "graph_sha256": graph_sha256,
+        "modules": graph_payload["modules"],
         "errors": errors,
     }
 
 
 def main(argv: list[str] | None = None) -> int:
+    arguments = sys.argv[1:] if argv is None else argv
+    if arguments and arguments[0] == "atlas":
+        from .project_atlas import main as atlas_main
+        return atlas_main(arguments[1:])
+
     parser = argparse.ArgumentParser(
         prog="reaper project",
         description="Inspect and validate a Reaper multi-file project without executing it.",
@@ -374,7 +383,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     check.add_argument("manifest", type=Path, help="path to reaper.project.json")
     check.add_argument("--json", action="store_true", help="emit a machine-readable report")
-    args = parser.parse_args(argv)
+    args = parser.parse_args(arguments)
 
     try:
         report = check_project(args.manifest)
