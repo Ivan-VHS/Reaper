@@ -407,7 +407,27 @@ def main(argv: list[str] | None = None) -> int:
     )
     check.add_argument("manifest", type=Path, help="path to reaper.project.json")
     check.add_argument("--json", action="store_true", help="emit a machine-readable report")
+    hub = commands.add_parser(
+        "hub", help="create a unified project overview and offline HTML dashboard"
+    )
+    hub.add_argument("path", nargs="?", type=Path, default=Path("."))
+    hub.add_argument("--json", action="store_true", help="emit the complete Project Hub report")
+    hub.add_argument(
+        "--html", nargs="?", const="",
+        help="write an offline HTML dashboard (default: .reaper/project-hub.html)",
+    )
     args = parser.parse_args(argv)
+
+    if args.command == "hub":
+        from .project_hub import main as hub_main
+        forwarded = [str(args.path)]
+        if args.json:
+            forwarded.append("--json")
+        if args.html is not None:
+            forwarded.append("--html")
+            if args.html:
+                forwarded.append(args.html)
+        return hub_main(forwarded)
 
     try:
         report = check_project(args.manifest)
