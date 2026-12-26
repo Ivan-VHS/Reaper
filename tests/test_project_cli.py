@@ -43,6 +43,22 @@ class ReaperProjectCheckTests(unittest.TestCase):
             self.assertEqual(report["effect_closure"], [])
             self.assertEqual(len(report["graph_sha256"]), 64)
 
+    def test_repository_atlas_example_is_checkable_and_generates_html(self) -> None:
+        repository_root = Path(__file__).resolve().parents[1]
+        manifest = repository_root / "examples" / "project-atlas" / "reaper.project.json"
+
+        report = check_project(manifest)
+        self.assertTrue(report["ok"], report["errors"])
+        self.assertEqual(set(report["modules"]), {"main.rpr", "policy.rpr"})
+        self.assertEqual(report["modules"]["main.rpr"]["imports"], ["policy.rpr"])
+
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / "reaper-atlas.html"
+            result = project_main(["atlas", str(manifest), "--output", str(output)])
+            self.assertEqual(result, 0)
+            self.assertTrue(output.is_file())
+            self.assertIn("Reaper Atlas Example", output.read_text(encoding="utf-8"))
+
     def test_report_exposes_portable_module_graph_and_exports(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / "game"
