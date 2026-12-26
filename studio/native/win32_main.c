@@ -54,13 +54,13 @@
 #define ID_INSPECTOR 2104
 #define ID_STATUS 2105
 
-/* Figma 2026 Reaper application windows: matte graphite with signal yellow. */
-#define COLOR_BG RGB(5, 5, 5)
-#define COLOR_PANEL RGB(20, 20, 20)
-#define COLOR_PANEL_ELEVATED RGB(31, 31, 31)
-#define COLOR_BORDER RGB(58, 58, 58)
+/* Reaper Studio 2027: high-contrast graphite, chalk text and signal yellow. */
+#define COLOR_BG RGB(8, 8, 8)
+#define COLOR_PANEL RGB(18, 18, 18)
+#define COLOR_PANEL_ELEVATED RGB(34, 34, 34)
+#define COLOR_BORDER RGB(82, 82, 82)
 #define COLOR_TEXT RGB(255, 255, 255)
-#define COLOR_MUTED RGB(184, 184, 184)
+#define COLOR_MUTED RGB(202, 202, 202)
 #define COLOR_ACCENT RGB(255, 214, 0)
 
 static HINSTANCE g_instance;
@@ -1722,7 +1722,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous,
     if (!RegisterClassExW(&window_class)) return 1;
     window = CreateWindowExW(0, APP_CLASS_NAME, APP_TITLE,
         WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
-        CW_USEDEFAULT, CW_USEDEFAULT, 1480, 920,
+        CW_USEDEFAULT, CW_USEDEFAULT, 1600, 900,
         NULL, create_main_menu(), instance, NULL);
     if (window == NULL) return 1;
     {
