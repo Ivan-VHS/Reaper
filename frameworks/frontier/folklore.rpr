@@ -1,0 +1,50 @@
+# Folklore, omen, ancestor and ritual vocabulary as deterministic narrative events.
+# Symbols and traditions are story data; no supernatural claims or harmful procedures.
+
+import "./core.rpr" as core
+
+export make FRONTIER_FOLKLORE_SCHEMA := "reaper.frontier.folklore/v1"
+export make FRONTIER_FOLKLORE_EVENT_KINDS := [
+    "omen", "ancestor", "totem", "chant", "vision",
+    "oath", "dream", "legend", "seasonal_sign"
+]
+export make FRONTIER_MAX_FOLKLORE_EVENTS := 1024
+
+export craft frontier_folklore_event_valid(event) {
+    when kind(event) != "list" or size(event) != 6 {
+        yield false
+    }
+    when event[0] != FRONTIER_FOLKLORE_SCHEMA or
+         not core["frontier_integer_between"](event[1], 1, core["FRONTIER_MAX_SAFE_INTEGER"]) or
+         kind(event[3]) != "text" {
+        yield false
+    }
+    when not core["frontier_member"](event[2], FRONTIER_FOLKLORE_EVENT_KINDS) or
+         not core["frontier_integer_between"](event[4], 0, core["FRONTIER_METER_MAX"]) {
+        yield false
+    }
+    when kind(event[5]) != "list" or size(event[5]) > 16 {
+        yield false
+    }
+    each tag in event[5] {
+        when kind(tag) != "text" {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft frontier_folklore_sequence_valid(events) {
+    when kind(events) != "list" or size(events) > FRONTIER_MAX_FOLKLORE_EVENTS {
+        yield false
+    }
+    vary previous_sequence := 0
+    each event in events {
+        when not frontier_folklore_event_valid(event) or
+             event[1] <= previous_sequence {
+            yield false
+        }
+        change previous_sequence := event[1]
+    }
+    yield true
+}
