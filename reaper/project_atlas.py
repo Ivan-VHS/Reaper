@@ -50,7 +50,6 @@ def build_project_atlas(manifest_path: str | Path) -> dict[str, Any]:
 
     modules: list[dict[str, Any]] = []
     edges: list[dict[str, str]] = []
-    module_names = set(report.get("modules", {}))
 
     for logical_name, record in sorted(report.get("modules", {}).items()):
         imports: list[str] = []
@@ -377,8 +376,12 @@ def main(argv: list[str] | None = None) -> int:
         resolved_destination = destination.resolve(strict=False)
         protected_paths = {manifest}
         project_root = manifest.parent
+        stdlib_root = Path(__file__).resolve().parent / "stdlib"
         for node in atlas["modules"]:
-            if not node["path"].startswith("reaper-stdlib/"):
+            if node["path"].startswith("reaper-stdlib/"):
+                relative_stdlib_path = node["path"].removeprefix("reaper-stdlib/")
+                protected_paths.add((stdlib_root / relative_stdlib_path).resolve())
+            else:
                 protected_paths.add((project_root / node["path"]).resolve())
         if resolved_destination in protected_paths:
             raise ProjectAtlasError("output must not overwrite the project manifest or a source module")
