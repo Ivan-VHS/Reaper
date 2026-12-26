@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:vhs:polyglot-mesh-peer:v1",
+  "title": "VHS Polyglot Mesh repository peer manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "version", "repository", "runtimes"],
+  "properties": {
+    "schema": {"const": "vhs.polyglot-mesh.peer.v1"},
+    "version": {"const": 1},
+    "repository": {"type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"},
+    "runtimes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "language", "probe_any"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._/-]{0,95}$"},
+          "language": {"type": "string", "minLength": 1, "maxLength": 80},
+          "probe_any": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/argv"}},
+          "max_parallel": {"type": "integer", "minimum": 1, "maximum": 32},
+          "tasks": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "required": ["steps"],
+              "properties": {
+                "cwd": {"type": "string", "minLength": 1},
+                "steps": {"type": "array", "minItems": 1, "maxItems": 16, "items": {"$ref": "#/$defs/argv"}},
+                "argv": {"$ref": "#/$defs/argv"},
+                "files": {"type": "object", "maxProperties": 16, "additionalProperties": {"type": "string", "maxLength": 65536}},
+                "source_file": {"type": "string"},
+                "timeout_ms": {"type": "integer", "minimum": 1, "maximum": 3600000}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "argv": {"type": "array", "minItems": 1, "maxItems": 64, "items": {"type": "string", "minLength": 1}}
+  }
+}
