@@ -203,6 +203,7 @@ int assistant_guard_sanitize(const char *input,
         output_capacity == 0u) {
         return -1;
     }
+    *output_size = 0u;
     if (input_size > ASSISTANT_GUARD_MAX_INPUT) {
         return -2;
     }
@@ -211,7 +212,6 @@ int assistant_guard_sanitize(const char *input,
     }
 
     output[0] = '\0';
-    *output_size = 0u;
 
     while (index < input_size) {
         size_t prefix_size = 0u;
