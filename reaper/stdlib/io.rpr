@@ -1,0 +1,23 @@
+# Reaper Standard Library: explicit text-file handles.
+# Importing this module does not open files. Operations use the runtime's
+# managed resource table and configured open-handle limits.
+
+export craft open_text(path, mode) {
+    yield file_open(path, mode)
+}
+
+export craft read_text(handle) {
+    yield file_read(handle)
+}
+
+export craft write_text(handle, value) {
+    yield file_write(handle, value)
+}
+
+export craft close_text(handle) {
+    yield file_close(handle)
+}
+
+export craft with_text_file(path, mode, function) {
+    yield with_file(path, mode, function)
+}
