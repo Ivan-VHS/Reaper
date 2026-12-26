@@ -33,10 +33,10 @@ The initial registry includes 30 language and project profiles: Reaper, Python, 
 | VentuSample | Deterministic audio generation and DSP | C, C++, Python |
 | DAK | Duck platform foundations and desktop surfaces | C, C++, Python, JavaScript, HTML, CSS |
 | Kaskad | K3 research and exact computational tools | Python, C, HTML, CSS |
-| Ynifed | Decision archive, federation and typed data/proof tools | Python, C, Reaper, SQL |
-| MEMENTO | Local-first task and context contracts | C, Python, C++, Reaper |
-| SAM | Polyglot safe auto-merge control plane | C#, TypeScript, Go, Rust, Kotlin, Swift, PHP, SQL, Bash, Lua, Zig, Haskell, Erlang, Reaper |
-| Kungen | Karate-dō curriculum and editorial knowledge base | Markdown, JSON, HTML, CSS |
+| SAM | Polyglot policy and safe auto-merge control plane | C#, TypeScript, Go, Rust, Kotlin, Swift, PHP, SQL, Bash, Lua, Zig, Haskell, Erlang, Reaper |
+| Kungen | Karate-dō curriculum and editorial knowledge base | Markdown, JSON, HTML, CSS, Python |
+| Potreby | Game runtime, combat systems and gameplay integration | C++, C, Python, C#, Reaper |
+| DIND | Reaper-native animation, video, compositing and render studio | Reaper, Python tooling |
 
 The fleet list is an index of peer projects. It does not authorize the IDE to move files between repositories, overwrite their manifests, infer licenses, or silently merge their implementations.
 
