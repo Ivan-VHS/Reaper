@@ -1,0 +1,4 @@
+import "contracts.rpr" as contracts
+
+make language_ready := contracts["language_ready"]()
+say(language_ready)
