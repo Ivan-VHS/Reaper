@@ -185,7 +185,7 @@ def _graph_data(report: dict[str, Any], project_root: Path) -> tuple[list[dict[s
             state = "attention"
             state_label = "ISSUES"
         label = key if len(key) <= 29 else "…" + key[-28:]
-        entry_mark = '<span class="loom-entry">ENTRY</span>' if node["entrypoint"] else ""
+        entry_mark = '<text class="loom-entry" x="175" y="21">ENTRY</text>' if node["entrypoint"] else ""
         node_markup.append(
             f'<g class="loom-node {state}" transform="translate({x} {y})">'
             f'<title>{html.escape(key)}</title>'
