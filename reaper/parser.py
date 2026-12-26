@@ -736,7 +736,7 @@ class Parser:
                 closing = self._consume("]", "expected ']' after index")
                 left = Node(
                     "index", token, children=[left, index],
-                    span=SourceSpan.cover(left.span, token.span, closing.span),
+                    _span_override=SourceSpan.cover(left.span, token.span, closing.span),
                 )
                 continue
 
@@ -778,7 +778,7 @@ class Parser:
         closing = self._consume(")", "expected ')' after arguments")
         return Node(
             "call", token, children=[callee, *arguments],
-            span=SourceSpan.cover(callee.span, token.span, closing.span),
+            _span_override=SourceSpan.cover(callee.span, token.span, closing.span),
         )
 
     def _prefix(self) -> Node:
@@ -835,7 +835,7 @@ class Parser:
                 "list",
                 token,
                 children=items,
-                span=SourceSpan.cover(token.span, *(item.span for item in items), closing.span),
+                _span_override=SourceSpan.cover(token.span, *(item.span for item in items), closing.span),
                 end_token=closing,
                 start_token=token,
             )
@@ -859,7 +859,7 @@ class Parser:
                 "map",
                 token,
                 children=entries,
-                span=SourceSpan.cover(token.span, *(item.span for item in entries), closing.span),
+                _span_override=SourceSpan.cover(token.span, *(item.span for item in entries), closing.span),
                 end_token=closing,
                 start_token=token,
             )
@@ -919,7 +919,7 @@ class Parser:
             suffix = f"(found {found})"
         return ParseError(
             f"{self.filename}:{token.line}:{token.column}: {detail} {suffix}",
-            span=span_for_token(token, self.filename),
+            _span_override=span_for_token(token, self.filename),
             syntax_mode=token.syntax_mode,
             locale=token.locale,
         )
