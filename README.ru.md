@@ -23,6 +23,7 @@ Reaper — язык и набор инструментов для читаемо
 ~~~sh
 python -m pip install -e .
 python -m reaper --check examples/flow.rpr
+python -m reaper loom path/to/reaper.project.json
 ~~~
 
 ## Статус
