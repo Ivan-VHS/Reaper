@@ -20,5 +20,35 @@ class ParserBlockSpanTests(unittest.TestCase):
         self.assertEqual(source[span.start:span.end], "{ yield value * 2 }")
 
 
+    def test_nested_control_flow_blocks_are_parsed(self) -> None:
+        source = (
+            "craft compute(value) {\n"
+            " when value > 0 {\n"
+            "  loop while value > 1 {\n"
+            "   change value := value - 1\n"
+            "  }\n"
+            " } otherwise {\n"
+            "  yield 0\n"
+            " }\n"
+            " yield value\n"
+            "}\n"
+        )
+
+        tree = parse(source)
+
+        self.assertEqual(tree.children[0].kind, "function")
+        self.assertEqual(tree.children[0].children[0].kind, "block")
+
+    def test_block_nesting_limit_is_enforced(self) -> None:
+        from reaper.errors import ParseError
+        from reaper.parser import MAX_BLOCK_DEPTH
+
+        nesting = MAX_BLOCK_DEPTH + 1
+        source = ("when true {\n" * nesting) + "emit 1" + ("\n}" * nesting)
+
+        with self.assertRaisesRegex(ParseError, "block nesting limit"):
+            parse(source)
+
+
 if __name__ == "__main__":
     unittest.main()
