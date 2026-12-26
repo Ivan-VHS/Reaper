@@ -460,7 +460,9 @@ def main(argv: list[str] | None = None) -> int:
             for module_path in report.get("modules", {}):
                 if isinstance(module_path, str) and not module_path.startswith("reaper-stdlib/"):
                     protected_paths.add((manifest_path.parent / module_path).resolve())
-            if output_path.expanduser().resolve() in protected_paths:
+            output_resolved = output_path.expanduser().resolve()
+            is_source_file = output_resolved.suffix.casefold() in set(supported_source_extensions())
+            if output_resolved in protected_paths or is_source_file:
                 print("ERROR: atlas output cannot replace the project manifest or a source module")
                 return 2
             if output_path.exists() and not args.force:
