@@ -7,7 +7,7 @@
 
 ## Purpose
 
-Reaper brings the language frontend, native pipeline, runtime, standard library, self-hosted sources, Studio, conformance suite and ecosystem contracts into one repository. The Workspace Atlas gives these pieces one declared composition map and generates a portable, browsable artifact from the actual workspace tree.
+Reaper brings the language frontend, native pipeline, standard library, self-hosted sources, Studio, domain workspaces, conformance suite and ecosystem contracts into one repository. The Workspace Atlas gives these pieces one declared composition map and generates a portable, browsable artifact from the actual workspace tree.
 
 The manifest records component ownership and explicit consumes relationships. It is a small repository-level contract; it does not replace the compiler graph, CMake target graph, package manifests or per-project import manifests.
 
@@ -28,18 +28,20 @@ The generated dashboard has no external assets, network requests, telemetry or r
 | Component | Owns / groups | Consumes |
 |---|---|---|
 | Language Core | canonical frontend and semantic services | — |
-| Native Pipeline | native compiler, runtime and targets | Language Core |
-| Language Sources | standard library and self-hosted sources | Language Core |
-| Reaper Studio | declarative workbench surfaces | Language Core |
-| Verification & Conformance | tests and language specifications | Language Core, Native Pipeline |
-| Ecosystem Contracts | schemas and cross-project contracts | Language Core |
-| Delivery & Tooling | build utilities and repository automation | Language Core, Native Pipeline, Verification |
+| Native Pipeline | native compiler, runtime, platform and targets | Language Core |
+| Language Sources | standard library, self-hosted sources and examples | Language Core |
+| Reaper Studio & UX | Studio, editors, Mora and shared design surfaces | Language Core |
+| RPR Product Workspaces | domains, frameworks, applications and backend modules written in Reaper | Language Core, Language Sources |
+| Verification & Conformance | tests, specifications, conformance and audit evidence | Language Core, Native Pipeline, RPR Product Workspaces |
+| Ecosystem Contracts | schemas, federation, governance and cross-project contracts | Language Core |
+| Delivery & Tooling | build utilities, automation, release and packaging | Language Core, Native Pipeline, Verification |
+| Documentation & Product Content | documentation, site, localization and assets | Language Core, Studio, RPR Product Workspaces |
 
 The paths are explicit in reaper.workspace.json. A path can have only one component owner; overlapping roots, unknown dependencies and component dependency cycles fail validation. Files outside declared roots remain visible as unassigned, exposing repository areas that need an ownership decision rather than silently absorbing them.
 
 ## Integrity model
 
-The Atlas inventories source and configuration files, counts .rpr modules, computes bounded SHA-256 content fingerprints and records indexed paths and sizes. Where the hash budget is exceeded, files remain visible but are marked as unhashed; the report does not claim a complete content fingerprint.
+The Atlas inventories source and configuration files, counts .rpr modules across the workspace, computes bounded SHA-256 content fingerprints and records indexed paths and sizes. Product/domain folders containing Reaper source are first-class workspace components, rather than being hidden inside a generic source bucket. Where the hash budget is exceeded, files remain visible but are marked as unhashed; the report does not claim a complete content fingerprint.
 
 Nested reaper.project.json manifests are checked with the existing project checker. Their transitive import closure, static diagnostics, effect closure and deterministic graph digest are summarized. Nested reaper.package.json manifests are checked with the existing package manager, including its content-addressed tree digest.
 
