@@ -103,4 +103,8 @@ No production theory job may rely on Python or another external language runtime
 
 ## Status
 
-Design contract only. Native runtime parity, modules, bridge, and Kaskad integration are not yet implemented.
+The broader theory-processing pipeline remains a design contract: typed theory IR, complete native document ingestion, incremental proof-obligation generation, the Pytyliki evidence bridge and end-to-end Kaskad jobs are not yet implemented.
+
+A first bounded supporting component now exists in `reaper_kaskad_cascade`: deterministic SCC analysis, modular-domain validation, cycle-budget gates, invalidation closure and stable state fingerprints. It is linked into `reaper_core` and covered by a dedicated CTest target. The matching `.rpr` vocabulary is syntax-checked by the Kaskad differential workflow.
+
+This component does not yet provide an in-language FFI call path, execute arbitrary node evaluators, implement `GF(p^k)` extensions or evaluate custom number-theory rewrite systems. It does not establish theorem truth or replace Kaskad's source-of-truth records.
