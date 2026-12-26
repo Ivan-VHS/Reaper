@@ -24,6 +24,7 @@ Install the source package and check an example:
 ~~~sh
 python -m pip install -e .
 python -m reaper --check examples/flow.rpr
+python -m reaper loom path/to/reaper.project.json
 ~~~
 
 ## Status
