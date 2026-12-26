@@ -304,7 +304,12 @@ def create_loom_artifact(
         raise ProjectCheckError("Loom output path must use the .html or .htm extension")
 
     destination = destination.resolve()
+    if destination.suffix.casefold() not in {".html", ".htm"}:
+        raise ProjectCheckError("resolved Loom output must still be an HTML file")
     protected_paths = {Path(report["manifest"]).resolve()}
+    for entry in report.get("entrypoints", []):
+        if isinstance(entry, dict) and entry.get("entrypoint"):
+            protected_paths.add((root / Path(str(entry["entrypoint"]))).resolve())
     for module_name in report.get("modules", {}):
         name = str(module_name)
         if not name.startswith("reaper-stdlib/"):
