@@ -36,6 +36,19 @@ Task fields are explicit: id, declared language, argv, optional relative cwd, de
 
 The argv array is executed as authored after the executable is resolved on PATH. Project tasks are trusted build instructions: review a manifest before running it. The runner does not interpolate shell syntax, install tools, download runtimes, access the network by itself or grant host capabilities.
 
+## Multi-repository fleet
+
+The Reaper distribution includes \`polyglot/fleet.v1.json\`, an allow-listed set of sibling checkout directories. Each checkout contributes only its declared \`polyglot/project.v1.json\` tasks; task IDs are namespaced by repository and output locks are rooted under that repository path.
+
+~~~sh
+python -m reaper.polyglot_fabric fleet-plan --workspace-root /work/ivan-vhs
+python -m reaper.polyglot_fabric fleet-run --workspace-root /work/ivan-vhs --max-workers 12
+~~~
+
+The parent folder should contain the named repository checkouts (for example \`/work/ivan-vhs/Reaper\`, \`/work/ivan-vhs/Pytyliki\`, and so on). Missing or non-Git folders are reported as skipped repositories. The fleet runner does not clone, fetch, pull, merge or modify repository sources.
+
+The project task arrays are intentionally empty until each native build/test command is verified and registered. Therefore the first fleet plan may contain zero runnable tasks; it reports the missing checkouts and the registered language surfaces rather than inventing build commands.
+
 ## .loom format
 
 A .loom file begins with #!vhs-loom/1. Each source unit has a JSON header and its own ending marker:
