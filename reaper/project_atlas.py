@@ -339,11 +339,11 @@ if (modules.length) selectModule(modules[0].path);
 
 def _safe_target(path: str | Path) -> Path:
     candidate = Path(path).expanduser()
-    if candidate.exists() and candidate.is_symlink():
+    if candidate.is_symlink():
         raise ValueError(f"refusing to replace a symlinked atlas output: {candidate}")
     candidate.parent.mkdir(parents=True, exist_ok=True)
     target = candidate.parent.resolve() / candidate.name
-    if target.exists() and target.is_symlink():
+    if target.is_symlink():
         raise ValueError(f"refusing to replace a symlinked atlas output: {target}")
     return target
 
