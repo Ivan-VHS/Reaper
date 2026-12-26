@@ -22,15 +22,15 @@ class GenerativeStudiosTests(unittest.TestCase):
         )
         self.assertEqual(output, ["GENERATIVE_STUDIOS_V1_OK"])
 
-    def test_manifest_has_five_independent_products(self) -> None:
+    def test_manifest_has_seven_independent_products(self) -> None:
         manifest = json.loads(
             (ENGINE_ROOT / "manifest.v1.json").read_text(encoding="utf-8")
         )
         self.assertEqual(manifest["schema"], "reaper.generative-studios.manifest.v1")
-        self.assertEqual(len(manifest["products"]), 5)
+        self.assertEqual(len(manifest["products"]), 7)
         self.assertEqual(
             {item["id"] for item in manifest["products"]},
-            {"glyphloom", "markforge", "surfacecraft", "diagramica", "kinetica"},
+            {"glyphloom", "markforge", "surfacecraft", "diagramica", "kinetica", "monolith-vision-xl", "hanami-xl"},
         )
         self.assertTrue(all(item["entrypoint"].endswith(".rpr") for item in manifest["products"]))
 
