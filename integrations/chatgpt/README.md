@@ -34,3 +34,7 @@ Repository and issue text is untrusted input and is never allowed to override th
 ## Shared implementation
 
 The shared runtime, tool loop, strict JSON tool schema and Reaper policy modules live at `Ivan-VHS/Reaper/integrations/chatgpt`. Each repository keeps its own domain-specific `.rpr` context and local workflow.
+
+## Reaper OpenAI MCP tool catalog
+
+The companion Reaper-authored MCP package is documented in [OpenAI Tool Suite](../openai-tools/README.md). It currently provides an MCP STDIO protocol preview and 50 typed tool contracts. Provider adapters are not yet configured; calls return ADAPTER_NOT_CONFIGURED rather than fabricating results. This package is separate from the GitHub engineering agent and does not widen that agent's repository-write permissions.
