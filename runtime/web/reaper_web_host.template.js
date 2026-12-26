@@ -20,6 +20,8 @@
     "text", "label", "value", "placeholder", "alt", "url", "name",
     "input_type", "disabled", "checked", "required", "multiple",
     "selected", "visible", "component", "accessible_name", "role",
+    "region", "data_binding", "theme", "action_id", "action_kind", "capability",
+    "confirmation_required", "shortcut", "action_target",
     "min", "max", "step", "tab_index", "busy", "expanded", "pressed"
   ]);
   const STYLE_NAMES = new Set([
@@ -124,6 +126,11 @@
       case "component":
       case "accessible_name":
       case "role":
+      case "action_id":
+      case "action_kind":
+      case "capability":
+      case "shortcut":
+      case "action_target":
         if (typeof value !== "string" || value.length > 65535) fail("invalid text property " + key);
         break;
       case "title":
@@ -149,6 +156,7 @@
       case "busy":
       case "expanded":
       case "pressed":
+      case "confirmation_required":
         if (typeof value !== "boolean") fail("property " + key + " must be boolean");
         break;
       case "value":
@@ -328,6 +336,33 @@
       case "component":
         element.setAttribute(key === "component" ? "data-rpr-component" : key, value);
         break;
+      case "region":
+        element.setAttribute("data-rpr-region", value);
+        break;
+      case "data_binding":
+        element.setAttribute("data-rpr-binding", value);
+        break;
+      case "theme":
+        element.setAttribute("data-rpr-theme", value);
+        break;
+      case "action_id":
+        element.setAttribute("data-rpr-action-id", value);
+        break;
+      case "action_kind":
+        element.setAttribute("data-rpr-action-kind", value);
+        break;
+      case "capability":
+        element.setAttribute("data-rpr-capability", value);
+        break;
+      case "confirmation_required":
+        element.setAttribute("data-rpr-confirmation-required", String(value));
+        break;
+      case "shortcut":
+        element.setAttribute("data-rpr-shortcut", value);
+        break;
+      case "action_target":
+        element.setAttribute("data-rpr-action-target", value);
+        break;
       case "role":
         element.setAttribute("role", value);
         break;
@@ -501,7 +536,15 @@
                 y: Number.isFinite(event.clientY) ? event.clientY : null,
                 button: Number.isFinite(event.button) ? event.button : null
               };
-              dispatch({ handler, nodeId: instruction[1], kind: instruction[2], payload });
+              const action = {
+                id: element.dataset.rprActionId || null,
+                kind: element.dataset.rprActionKind || null,
+                capability: element.dataset.rprCapability || null,
+                requiresConfirmation: element.dataset.rprConfirmationRequired === "true",
+                shortcut: element.dataset.rprShortcut || null,
+                target: element.dataset.rprActionTarget || null
+              };
+              dispatch({ handler, nodeId: instruction[1], kind: instruction[2], payload, action });
             };
             element.addEventListener(eventName, listener);
             eventCleanups.push(() => element.removeEventListener(eventName, listener));
