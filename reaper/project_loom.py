@@ -2,7 +2,8 @@
 
 Project Loom composes the existing language project checker and package lock
 verifier into one bounded, read-only project map. It never executes project
-source, invokes a compiler, or guesses that missing evidence is successful.
+source or launches a native compiler backend/build, and never guesses that
+missing evidence is successful.
 """
 from __future__ import annotations
 
@@ -364,7 +365,8 @@ def build_project_loom(path: str | os.PathLike[str]) -> dict[str, Any]:
         "attention": attention,
         "principles": {
             "source_executed": False,
-            "compiler_invoked": False,
+            "static_checker_invoked": language["status"] in {"verified", "failed"},
+            "native_backend_invoked": False,
             "host_commands_invoked": False,
             "claims_require_evidence": True,
         },
