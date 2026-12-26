@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from reaper.project_atlas import render_project_atlas, write_project_atlas
+from reaper.project_atlas import ProjectAtlasError, render_project_atlas, write_project_atlas
 from reaper.project_cli import check_project, main as project_main
 
 
@@ -72,6 +72,26 @@ class ReaperProjectAtlasTests(unittest.TestCase):
             self.assertEqual(result, output.resolve())
             self.assertTrue(output.is_file())
             self.assertIn("PROJECT ATLAS", output.read_text(encoding="utf-8"))
+
+    def test_atlas_refuses_to_overwrite_project_sources(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            manifest = self._project(Path(temp) / "protected")
+            report = check_project(manifest)
+
+            with self.assertRaises(ProjectAtlasError):
+                write_project_atlas(report, manifest.parent / "main.rpr")
+            with self.assertRaises(ProjectAtlasError):
+                write_project_atlas(report, manifest)
+
+            self.assertTrue(manifest.is_file())
+            self.assertIn("import", (manifest.parent / "main.rpr").read_text(encoding="utf-8"))
+
+    def test_atlas_requires_an_html_extension(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            report = check_project(self._project(Path(temp) / "extension"))
+
+            with self.assertRaises(ProjectAtlasError):
+                write_project_atlas(report, Path(temp) / "atlas.json")
 
     def test_cli_atlas_command_writes_a_portable_report(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
