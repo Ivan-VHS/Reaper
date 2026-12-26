@@ -27,6 +27,7 @@ MANIFEST_NAME = "reaper.project.json"
 MAX_MANIFEST_BYTES = 256 * 1024
 MAX_SOURCE_FILES = 5000
 MAX_INVENTORY_FILE_BYTES = 2_000_000
+MAX_INVENTORY_TOTAL_BYTES = 64_000_000
 IGNORED_DIRS = frozenset({
     ".git", ".hg", ".svn", ".venv", "venv", "__pycache__", ".pytest_cache",
     ".mypy_cache", ".ruff_cache", ".tox", "node_modules", "build", "dist",
@@ -95,6 +96,7 @@ def _inventory_sources(root: Path) -> tuple[list[dict[str, Any]], list[str], boo
     records: list[dict[str, Any]] = []
     warnings: list[str] = []
     truncated = False
+    total_bytes = 0
 
     for current, directories, filenames in os.walk(root, topdown=True, followlinks=False):
         current_path = Path(current)
@@ -115,6 +117,12 @@ def _inventory_sources(root: Path) -> tuple[list[dict[str, Any]], list[str], boo
                 if not _inside(resolved, root) or metadata.st_size > MAX_INVENTORY_FILE_BYTES:
                     warnings.append(f"Skipped source outside inventory limits: {candidate.relative_to(root).as_posix()}")
                     continue
+                if total_bytes + metadata.st_size > MAX_INVENTORY_TOTAL_BYTES:
+                    truncated = True
+                    warnings.append(
+                        f"Source inventory capped at {MAX_INVENTORY_TOTAL_BYTES} total bytes"
+                    )
+                    return records, warnings, truncated
                 if len(records) >= MAX_SOURCE_FILES:
                     truncated = True
                     warnings.append(f"Source inventory capped at {MAX_SOURCE_FILES} files")
@@ -129,6 +137,7 @@ def _inventory_sources(root: Path) -> tuple[list[dict[str, Any]], list[str], boo
                     "size_bytes": metadata.st_size,
                     "sha256": digest.hexdigest(),
                 })
+                total_bytes += metadata.st_size
             except OSError as error:
                 warnings.append(
                     f"Could not inventory {candidate.relative_to(root).as_posix()}: {error}"
@@ -206,6 +215,29 @@ def _scan_import_graph(
     if budget_state["total_source_bytes"] > selected_limits["max_total_source_bytes"]:
         errors.append("project source closure exceeds the configured byte limit")
     return ordered_modules, edges, errors
+
+
+def _portable_value(value: Any, root: Path) -> Any:
+    """Replace workspace-specific absolute paths so snapshots can move intact."""
+    roots = {str(root), root.as_posix()}
+
+    def clean_text(text: str) -> str:
+        for prefix in sorted(roots, key=len, reverse=True):
+            text = text.replace(prefix, "<workspace>")
+        return text
+
+    if isinstance(value, str):
+        return clean_text(value)
+    if isinstance(value, list):
+        return [_portable_value(item, root) for item in value]
+    if isinstance(value, tuple):
+        return [_portable_value(item, root) for item in value]
+    if isinstance(value, dict):
+        return {
+            clean_text(key) if isinstance(key, str) else key: _portable_value(item, root)
+            for key, item in value.items()
+        }
+    return value
 
 
 def _diagnostic(
@@ -335,6 +367,11 @@ def build_nexus_report(target: str | Path = ".") -> dict[str, Any]:
     ) if selected_entries else ([], [], [])
     if manifest_schema == "single-source":
         entry_status = "failed" if graph_errors else "passed"
+
+    analysis = _portable_value(analysis, root)
+    entry_errors = [_portable_value(item, root) for item in entry_errors]
+    graph_errors = [_portable_value(item, root) for item in graph_errors]
+    modules = _portable_value(modules, root)
 
     diagnostics = [
         _diagnostic(message, code="RPR-NEXUS-1001")
