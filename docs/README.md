@@ -37,6 +37,7 @@ The root [README](../README.md) describes the language, current implementation m
 ## Language authority
 
 - [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md) — normative behavior for the currently supported `.rpr` language slice.
+- [Reaper Project Loom v1](REAPER_PROJECT_LOOM_V1.md) — unified read-only project map of `.rpr` imports, static analysis, package lock integrity and delivery evidence.
 - [Universal language expansion v1](REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md) — target design for a general-purpose `.rpr` language, native systems programming, kernel/firmware, hosted applications, runtime profiles and complete backend gates; specification only.
 - [Language grammar v1](REAPER_LANGUAGE_GRAMMAR_V1.md) — lexer profile and accepted grammar.
 - [Frontend 2027 integration map](REAPER_FRONTEND_2027_INTEGRATION.md) — canonical ownership across C17, Python and self-hosted frontends; operator collisions, golden tests, recovery boundaries and evidence gates.
