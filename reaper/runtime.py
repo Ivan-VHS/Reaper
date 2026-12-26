@@ -1925,35 +1925,55 @@ class Interpreter:
             except json.JSONDecodeError as error:
                 raise ValueError(f"invalid JSON text: {error}") from error
 
+        def bounded_crypto_text(value: Any, label: str) -> str:
+            source = self._require_text(value)
+            if len(source) > self.max_text_length:
+                raise ValueError(f"{label} exceeds the configured text limit")
+            return source
+
         def sha256_text(value: Any) -> str:
-            return hashlib.sha256(self._require_text(value).encode("utf-8")).hexdigest()
+            source = bounded_crypto_text(value, "SHA-256 input")
+            return hashlib.sha256(source.encode("utf-8")).hexdigest()
 
         def hmac_sha256_text(key: Any, value: Any) -> str:
-            key_bytes = self._require_text(key).encode("utf-8")
-            value_bytes = self._require_text(value).encode("utf-8")
+            key_bytes = bounded_crypto_text(key, "HMAC key").encode("utf-8")
+            value_bytes = bounded_crypto_text(value, "HMAC input").encode("utf-8")
             return hmac.new(key_bytes, value_bytes, hashlib.sha256).hexdigest()
 
         def constant_time_text_equal(left: Any, right: Any) -> bool:
-            left_bytes = self._require_text(left).encode("utf-8")
-            right_bytes = self._require_text(right).encode("utf-8")
+            left_bytes = bounded_crypto_text(left, "comparison input").encode("utf-8")
+            right_bytes = bounded_crypto_text(right, "comparison input").encode("utf-8")
             return hmac.compare_digest(left_bytes, right_bytes)
 
         def secure_random_hex(byte_count: Any) -> str:
-            if type(byte_count) is not int or not 1 <= byte_count <= 4096:
-                raise ValueError("secure_random_hex byte count must be an integer in 1..4096")
+            if isinstance(byte_count, bool) or not isinstance(byte_count, int):
+                raise TypeError("secure_random_hex byte count must be a whole integer")
+            byte_count = int(byte_count)
+            if not 1 <= byte_count <= 4096:
+                raise ValueError("secure_random_hex byte count must be in 1..4096")
+            if byte_count * 2 > self.max_text_length:
+                raise ValueError("secure random output exceeds the configured text limit")
             return secrets.token_hex(byte_count)
 
         def secure_random_int(lower: Any, upper: Any) -> int:
-            if type(lower) is not int or type(upper) is not int:
+            if (
+                isinstance(lower, bool) or not isinstance(lower, int)
+                or isinstance(upper, bool) or not isinstance(upper, int)
+            ):
                 raise TypeError("secure_random_int bounds must be whole integers")
+            lower = int(lower)
+            upper = int(upper)
             width = upper - lower
             if width < 1 or width > (1 << 63):
                 raise ValueError("secure_random_int requires an exclusive upper bound and a range no larger than 2^63")
             return lower + secrets.randbelow(width)
 
         def secure_random_token(byte_count: Any = 32) -> str:
-            if type(byte_count) is not int or not 1 <= byte_count <= 4096:
-                raise ValueError("secure_random_token byte count must be an integer in 1..4096")
+            if isinstance(byte_count, bool) or not isinstance(byte_count, int):
+                raise TypeError("secure_random_token byte count must be a whole integer")
+            byte_count = int(byte_count)
+            if not 1 <= byte_count <= 4096:
+                raise ValueError("secure_random_token byte count must be in 1..4096")
             token = secrets.token_urlsafe(byte_count)
             if len(token) > self.max_text_length:
                 raise ValueError("secure random token exceeds the configured text limit")
@@ -1966,9 +1986,13 @@ class Interpreter:
             return time.monotonic_ns()
 
         def sleep_ms(milliseconds: Any) -> None:
-            if type(milliseconds) is not int or not 0 <= milliseconds <= 60_000:
+            if (
+                isinstance(milliseconds, bool)
+                or not isinstance(milliseconds, int)
+                or not 0 <= int(milliseconds) <= 60_000
+            ):
                 raise ValueError("sleep_ms accepts an integer duration in 0..60000 milliseconds")
-            time.sleep(milliseconds / 1000)
+            time.sleep(int(milliseconds) / 1000)
 
         def utc_now_rfc3339() -> str:
             return datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
