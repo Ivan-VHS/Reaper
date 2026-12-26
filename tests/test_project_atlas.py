@@ -101,6 +101,23 @@ class ReaperProjectAtlasTests(unittest.TestCase):
             self.assertEqual(result, 0)
             self.assertIn("REAPER / PROJECT ATLAS", output.read_text(encoding="utf-8"))
 
+    def test_output_cannot_replace_a_project_source(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "project"
+            manifest = self._project(root)
+            source_before = (root / "main.rpr").read_text(encoding="utf-8")
+            with redirect_stdout(StringIO()):
+                result = main([
+                    "atlas", str(manifest),
+                    "--output", str(root / "main.rpr"),
+                    "--force",
+                ])
+            self.assertEqual(result, 2)
+            self.assertEqual(
+                (root / "main.rpr").read_text(encoding="utf-8"),
+                source_before,
+            )
+
     def test_json_mode_writes_to_stdout_without_an_output_path(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             manifest = self._project(Path(temp) / "project")
