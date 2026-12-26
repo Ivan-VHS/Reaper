@@ -290,6 +290,7 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
                 "size_bytes": size_bytes,
                 "local_effects": module["local_effects"],
                 "imports": module["imports"],
+                "diagnostics": module["diagnostics"],
                 "ok": module["ok"],
             }
             for diagnostic in module["diagnostics"]:
@@ -354,6 +355,7 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         "manifest": str(Path(manifest_path).expanduser().resolve()),
         "ok": not errors,
         "entrypoints": entry_reports,
+        "modules": graph_payload["modules"],
         "module_count": module_count,
         "total_source_bytes": total_source_bytes,
         "effect_closure": effect_closure,
