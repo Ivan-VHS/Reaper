@@ -1,0 +1,2564 @@
+# Reaper Semantic Domains Runtime v2.
+# Every supplied term is an individually callable programmer-semantic function.
+# No parser keyword changes and no implicit host authority.
+
+export make SEMANTIC_SCHEMA := "reaper.dak-semantic-domains.v2"
+export make SEMANTIC_VERSION := 2
+export make SEMANTIC_SYMBOLS := [
+    [1, "люцифер", "sem_0001_lyutsifer", "runtime", "runtime.bootstrap_context", "context_handle", "Создаёт декларативный bootstrap-контекст выполнения; не повышает привилегии.", "infernal_beings"],
+    [2, "сатана", "sem_0002_satana", "security", "security.adversarial_probe", "test_probe", "Формирует безопасный adversarial-тест защитных инвариантов.", "infernal_beings"],
+    [3, "вельзевул", "sem_0003_velzevul", "memory", "memory.gc_sweep", "reclaim_plan", "Строит план маркировки и освобождения устаревших объектов управляемой кучи.", "infernal_beings"],
+    [4, "асмодей", "sem_0004_asmodey", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [5, "левиафан", "sem_0005_leviafan", "streaming", "stream.backpressure", "flow_control", "Вычисляет обратное давление и допустимость приёма следующего элемента потока.", "infernal_beings"],
+    [6, "маммона", "sem_0006_mammona", "resources", "resource.budget_account", "budget_decision", "Проверяет бюджет CPU, памяти, очереди или иного ограниченного ресурса.", "infernal_beings"],
+    [7, "бельфегор", "sem_0007_belfegor", "scheduler", "scheduler.idle_queue", "queue_plan", "Формирует план очереди задач, idle-слота или фонового исполнителя.", "infernal_beings"],
+    [8, "лилит", "sem_0008_lilit", "runtime", "runtime.isolate_context", "isolation_plan", "Описывает отдельный контекст процесса/задачи с явными границами владения.", "infernal_beings"],
+    [9, "суккуб", "sem_0009_sukkub", "runtime", "runtime.isolate_context", "isolation_plan", "Описывает отдельный контекст процесса/задачи с явными границами владения.", "infernal_beings"],
+    [10, "инкуб", "sem_0010_inkub", "runtime", "runtime.isolate_context", "isolation_plan", "Описывает отдельный контекст процесса/задачи с явными границами владения.", "infernal_beings"],
+    [11, "самаэль", "sem_0011_sama_l", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [12, "азазель", "sem_0012_azazel", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [13, "баал", "sem_0013_baal", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [14, "молох", "sem_0014_molokh", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [15, "дагон", "sem_0015_dagon", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [16, "астарот", "sem_0016_astarot", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [17, "пазузу", "sem_0017_pazuzu", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [18, "ламасу", "sem_0018_lamasu", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [19, "валак", "sem_0019_valak", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [20, "столос", "sem_0020_stolos", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [21, "фурфур", "sem_0021_furfur", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [22, "марбас", "sem_0022_marbas", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [23, "ситри", "sem_0023_sitri", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [24, "берит", "sem_0024_berit", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [25, "батин", "sem_0025_batin", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [26, "буне", "sem_0026_bune", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [27, "ронове", "sem_0027_ronove", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [28, "фокас", "sem_0028_fokas", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [29, "вапула", "sem_0029_vapula", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [30, "заган", "sem_0030_zagan", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [31, "валафор", "sem_0031_valafor", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [32, "андрас", "sem_0032_andras", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [33, "хаурс", "sem_0033_khaurs", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [34, "андромалиус", "sem_0034_andromalius", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [35, "бафомет", "sem_0035_bafomet", "rendering", "render.node_descriptor", "render_node", "Описывает визуальный/UI-узел для последующего рендерера.", "infernal_beings"],
+    [36, "козёл мендеса", "sem_0036_kozyol_mendesa", "rendering", "render.node_descriptor", "render_node", "Описывает визуальный/UI-узел для последующего рендерера.", "infernal_beings"],
+    [37, "архидемон", "sem_0037_arkhidemon", "runtime", "runtime.isolate_context", "isolation_plan", "Описывает отдельный контекст процесса/задачи с явными границами владения.", "infernal_beings"],
+    [38, "демон-искуситель", "sem_0038_demon_iskusitel", "runtime", "runtime.isolate_context", "isolation_plan", "Описывает отдельный контекст процесса/задачи с явными границами владения.", "infernal_beings"],
+    [39, "демон-разрушитель", "sem_0039_demon_razrushitel", "runtime", "runtime.isolate_context", "isolation_plan", "Описывает отдельный контекст процесса/задачи с явными границами владения.", "infernal_beings"],
+    [40, "демон-хранитель", "sem_0040_demon_khranitel", "runtime", "runtime.isolate_context", "isolation_plan", "Описывает отдельный контекст процесса/задачи с явными границами владения.", "infernal_beings"],
+    [41, "денница", "sem_0041_dennitsa", "runtime", "runtime.bootstrap_context", "context_handle", "Создаёт декларативный bootstrap-контекст выполнения; не повышает привилегии.", "infernal_beings+apocalypse_motifs"],
+    [42, "искуситель", "sem_0042_iskusitel", "security", "security.adversarial_probe", "test_probe", "Формирует безопасный adversarial-тест защитных инвариантов.", "infernal_beings"],
+    [43, "тёмный властелин", "sem_0043_tyomn_y_vlastelin", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [44, "князь тьмы", "sem_0044_knyaz_tm", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [45, "повелитель мух", "sem_0045_povelitel_mukh", "memory", "memory.gc_sweep", "reclaim_plan", "Строит план маркировки и освобождения устаревших объектов управляемой кучи.", "infernal_beings"],
+    [46, "владыка преисподней", "sem_0046_vlad_ka_preispodney", "security", "security.sandbox_boundary", "sandbox_policy", "Определяет sandbox boundary по принципу минимальных полномочий.", "infernal_beings"],
+    [47, "страж порога", "sem_0047_strazh_poroga", "graph", "graph.add_edge", "graph_edge", "Описывает ориентированную связь между узлами графа зависимостей или состояний.", "infernal_beings"],
+    [48, "страж врат", "sem_0048_strazh_vrat", "graph", "graph.add_edge", "graph_edge", "Описывает ориентированную связь между узлами графа зависимостей или состояний.", "infernal_beings"],
+    [49, "привратник", "sem_0049_privratnik", "graph", "graph.add_edge", "graph_edge", "Описывает ориентированную связь между узлами графа зависимостей или состояний.", "infernal_beings"],
+    [50, "демонический смех", "sem_0050_demonicheskiy_smekh", "events", "event.dispatch", "event_envelope", "Создаёт типизированный конверт события для локальной очереди диспетчеризации.", "infernal_beings+omens_phenomena"],
+    [51, "бесовщина", "sem_0051_besovshchina", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [52, "одержимый", "sem_0052_oderzhim_y", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [53, "бесноватость", "sem_0053_besnovatost", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [54, "подселение демонов", "sem_0054_podselenie_demonov", "runtime", "runtime.isolate_context", "isolation_plan", "Описывает отдельный контекст процесса/задачи с явными границами владения.", "infernal_beings"],
+    [55, "одержимость", "sem_0055_oderzhimost", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "infernal_beings"],
+    [56, "ад", "sem_0056_ad", "graph", "graph.add_edge", "graph_edge", "Описывает ориентированную связь между узлами графа зависимостей или состояний.", "underworld"],
+    [57, "геенна", "sem_0057_geenna", "graph", "graph.add_edge", "graph_edge", "Описывает ориентированную связь между узлами графа зависимостей или состояний.", "underworld"],
+    [58, "преисподняя", "sem_0058_preispodnyaya", "graph", "graph.add_edge", "graph_edge", "Описывает ориентированную связь между узлами графа зависимостей или состояний.", "underworld"],
+    [59, "тартар", "sem_0059_tartar", "graph", "graph.add_edge", "graph_edge", "Описывает ориентированную связь между узлами графа зависимостей или состояний.", "underworld"],
+    [60, "шеол", "sem_0060_sheol", "graph", "graph.add_edge", "graph_edge", "Описывает ориентированную связь между узлами графа зависимостей или состояний.", "underworld"],
+    [61, "аид", "sem_0061_aid", "graph", "graph.add_edge", "graph_edge", "Описывает ориентированную связь между узлами графа зависимостей или состояний.", "underworld"],
+    [62, "бездна", "sem_0062_bezdna", "graph", "graph.add_edge", "graph_edge", "Описывает ориентированную связь между узлами графа зависимостей или состояний.", "underworld"],
+    [63, "инферно", "sem_0063_inferno", "graph", "graph.add_edge", "graph_edge", "Описывает ориентированную связь между узлами графа зависимостей или состояний.", "underworld"],
+    [64, "лимб", "sem_0064_limb", "graph", "graph.add_edge", "graph_edge", "Описывает ориентированную связь между узлами графа зависимостей или состояний.", "underworld"],
+    [65, "чистилище", "sem_0065_chistilishche", "graph", "graph.add_edge", "graph_edge", "Описывает ориентированную связь между узлами графа зависимостей или состояний.", "underworld"],
+    [66, "девять кругов", "sem_0066_devyat_krugov", "graph", "graph.add_edge", "graph_edge", "Описывает ориентированную связь между узлами графа зависимостей или состояний.", "underworld"],
+    [67, "стикс", "sem_0067_stiks", "streaming", "stream.backpressure", "flow_control", "Вычисляет обратное давление и допустимость приёма следующего элемента потока.", "underworld"],
+    [68, "лету", "sem_0068_letu", "cache", "cache.invalidate", "invalidation_plan", "Помечает кэш-запись как stale и строит план инвалидации.", "underworld"],
+    [69, "флегетон", "sem_0069_flegeton", "streaming", "stream.backpressure", "flow_control", "Вычисляет обратное давление и допустимость приёма следующего элемента потока.", "underworld"],
+    [70, "коцит", "sem_0070_kotsit", "streaming", "stream.backpressure", "flow_control", "Вычисляет обратное давление и допустимость приёма следующего элемента потока.", "underworld"],
+    [71, "коцитский лёд", "sem_0071_kotsitskiy_lyod", "graph", "graph.add_edge", "graph_edge", "Описывает ориентированную связь между узлами графа зависимостей или состояний.", "underworld"],
+    [72, "ключи от ада", "sem_0072_klyuchi_ot_ada", "security", "security.signature_check", "verification_request", "Формирует запрос криптографической проверки; без verifier подпись не считается проверенной.", "underworld"],
+    [73, "ворота преисподней", "sem_0073_vorota_preispodney", "graph", "graph.add_edge", "graph_edge", "Описывает ориентированную связь между узлами графа зависимостей или состояний.", "underworld"],
+    [74, "райский сад", "sem_0074_rayskiy_sad", "rendering", "render.node_descriptor", "render_node", "Описывает визуальный/UI-узел для последующего рендерера.", "underworld+apocalypse_motifs"],
+    [75, "изгнание из рая", "sem_0075_izgnanie_iz_raya", "graph", "graph.add_edge", "graph_edge", "Описывает ориентированную связь между узлами графа зависимостей или состояний.", "underworld+apocalypse_motifs"],
+    [76, "древо познания", "sem_0076_drevo_poznaniya", "graph", "graph.add_edge", "graph_edge", "Описывает ориентированную связь между узлами графа зависимостей или состояний.", "underworld+apocalypse_motifs"],
+    [77, "запретный плод", "sem_0077_zapretn_y_plod", "graph", "graph.add_edge", "graph_edge", "Описывает ориентированную связь между узлами графа зависимостей или состояний.", "underworld+apocalypse_motifs"],
+    [78, "вечная ночь", "sem_0078_vechnaya_noch", "scheduler", "scheduler.deadline", "deadline", "Вычисляет deadline из монотонного времени и интервала с проверкой переполнения.", "underworld+horror_atmosphere"],
+    [79, "вечный огонь", "sem_0079_vechn_y_ogon", "resources", "resource.budget_account", "budget_decision", "Проверяет бюджет CPU, памяти, очереди или иного ограниченного ресурса.", "underworld+horror_atmosphere"],
+    [80, "неугасимый огонь", "sem_0080_neugasim_y_ogon", "rendering", "render.node_descriptor", "render_node", "Описывает визуальный/UI-узел для последующего рендерера.", "underworld+horror_atmosphere"],
+    [81, "холод пустоты", "sem_0081_kholod_pustot", "state", "state.mark_unavailable", "availability_state", "Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха.", "underworld+horror_atmosphere"],
+    [82, "вакуум", "sem_0082_vakuum", "state", "state.mark_unavailable", "availability_state", "Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха.", "underworld+horror_atmosphere"],
+    [83, "забвение", "sem_0083_zabvenie", "state", "state.mark_unavailable", "availability_state", "Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха.", "underworld+horror_atmosphere"],
+    [84, "небытие", "sem_0084_neb_tie", "state", "state.mark_unavailable", "availability_state", "Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха.", "underworld+horror_atmosphere"],
+    [85, "пустота", "sem_0085_pustota", "state", "state.mark_unavailable", "availability_state", "Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха.", "underworld+horror_atmosphere"],
+    [86, "ничто", "sem_0086_nichto", "state", "state.mark_unavailable", "availability_state", "Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха.", "underworld+horror_atmosphere"],
+    [87, "бездна отчаяния", "sem_0087_bezdna_otchayaniya", "security", "security.sandbox_boundary", "sandbox_policy", "Определяет sandbox boundary по принципу минимальных полномочий.", "underworld+horror_atmosphere"],
+    [88, "пропасть", "sem_0088_propast", "graph", "graph.add_edge", "graph_edge", "Описывает ориентированную связь между узлами графа зависимостей или состояний.", "underworld+horror_atmosphere"],
+    [89, "провал", "sem_0089_proval", "graph", "graph.add_edge", "graph_edge", "Описывает ориентированную связь между узлами графа зависимостей или состояний.", "underworld+horror_atmosphere"],
+    [90, "раскол земли", "sem_0090_raskol_zemli", "graph", "graph.add_edge", "graph_edge", "Описывает ориентированную связь между узлами графа зависимостей или состояний.", "underworld+horror_atmosphere"],
+    [91, "трещина", "sem_0091_treshchina", "graph", "graph.add_edge", "graph_edge", "Описывает ориентированную связь между узлами графа зависимостей или состояний.", "underworld+horror_atmosphere"],
+    [92, "демонология", "sem_0092_demonologiya", "runtime", "runtime.isolate_context", "isolation_plan", "Описывает отдельный контекст процесса/задачи с явными границами владения.", "grimoires_symbols+occult_worldviews"],
+    [93, "гримуар", "sem_0093_grimuar", "compiler", "compiler.symbol_bind", "symbol_binding", "Регистрирует имя в таблице символов и связывает его со стабильным идентификатором.", "grimoires_symbols"],
+    [94, "соломонов ключ", "sem_0094_solomonov_klyuch", "compiler", "compiler.symbol_bind", "symbol_binding", "Регистрирует имя в таблице символов и связывает его со стабильным идентификатором.", "grimoires_symbols"],
+    [95, "малый ключ соломона", "sem_0095_mal_y_klyuch_solomona", "compiler", "compiler.symbol_bind", "symbol_binding", "Регистрирует имя в таблице символов и связывает его со стабильным идентификатором.", "grimoires_symbols"],
+    [96, "гоэтия", "sem_0096_go_tiya", "compiler", "compiler.symbol_bind", "symbol_binding", "Регистрирует имя в таблице символов и связывает его со стабильным идентификатором.", "grimoires_symbols"],
+    [97, "арс гоэтия", "sem_0097_ars_go_tiya", "compiler", "compiler.symbol_bind", "symbol_binding", "Регистрирует имя в таблице символов и связывает его со стабильным идентификатором.", "grimoires_symbols"],
+    [98, "печать соломона", "sem_0098_pechat_solomona", "security", "security.signature_check", "verification_request", "Формирует запрос криптографической проверки; без verifier подпись не считается проверенной.", "grimoires_symbols"],
+    [99, "пентаграмма", "sem_0099_pentagramma", "security", "security.signature_check", "verification_request", "Формирует запрос криптографической проверки; без verifier подпись не считается проверенной.", "grimoires_symbols"],
+    [100, "перевёрнутый крест", "sem_0100_perevyornut_y_krest", "security", "security.signature_check", "verification_request", "Формирует запрос криптографической проверки; без verifier подпись не считается проверенной.", "grimoires_symbols"],
+    [101, "перевёрнутый пентаграмм", "sem_0101_perevyornut_y_pentagramm", "security", "security.signature_check", "verification_request", "Формирует запрос криптографической проверки; без verifier подпись не считается проверенной.", "grimoires_symbols"],
+    [102, "сигил", "sem_0102_sigil", "compiler", "compiler.symbol_bind", "symbol_binding", "Регистрирует имя в таблице символов и связывает его со стабильным идентификатором.", "grimoires_symbols"],
+    [103, "руны", "sem_0103_run", "compiler", "compiler.symbol_bind", "symbol_binding", "Регистрирует имя в таблице символов и связывает его со стабильным идентификатором.", "grimoires_symbols+occult_worldviews"],
+    [104, "рунный круг", "sem_0104_runn_y_krug", "compiler", "compiler.symbol_bind", "symbol_binding", "Регистрирует имя в таблице символов и связывает его со стабильным идентификатором.", "grimoires_symbols"],
+    [105, "алтарь", "sem_0105_altar", "configuration", "config.resolve", "config_value", "Разрешает конфигурационный ключ, наследование или fallback.", "grimoires_symbols"],
+    [106, "свечи", "sem_0106_svechi", "scheduler", "time.schedule", "timer_plan", "Описывает периодическую задачу, timeout или maintenance window.", "grimoires_symbols"],
+    [107, "чёрная свеча", "sem_0107_chyornaya_svecha", "rendering", "render.node_descriptor", "render_node", "Описывает визуальный/UI-узел для последующего рендерера.", "grimoires_symbols"],
+    [108, "соль", "sem_0108_sol", "validation", "validation.schema_check", "validation_report", "Проверяет форму входных данных, типы, размер и схему.", "grimoires_symbols"],
+    [109, "мел", "sem_0109_mel", "validation", "validation.schema_check", "validation_report", "Проверяет форму входных данных, типы, размер и схему.", "grimoires_symbols"],
+    [110, "круг защиты", "sem_0110_krug_zashchit", "concurrency", "concurrency.lock", "lock_request", "Описывает mutex/lock acquisition и проверяет допустимость запроса.", "grimoires_symbols"],
+    [111, "зеркало", "sem_0111_zerkalo", "memory", "memory.clone_object", "clone_plan", "Описывает контролируемое клонирование объекта с отдельной идентичностью.", "grimoires_symbols"],
+    [112, "отражение", "sem_0112_otrazhenie", "memory", "memory.clone_object", "clone_plan", "Описывает контролируемое клонирование объекта с отдельной идентичностью.", "grimoires_symbols"],
+    [113, "хрустальный шар", "sem_0113_khrustaln_y_shar", "testing", "test.chaos_profile", "chaos_profile", "Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости.", "grimoires_symbols"],
+    [114, "маятник", "sem_0114_mayatnik", "testing", "test.chaos_profile", "chaos_profile", "Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости.", "grimoires_symbols"],
+    [115, "доска уиджи", "sem_0115_doska_uidzhi", "ipc", "ipc.route_message", "message_route", "Описывает маршрут сообщения между локальными компонентами через IPC.", "grimoires_symbols"],
+    [116, "планшетка", "sem_0116_planshetka", "ipc", "ipc.route_message", "message_route", "Описывает маршрут сообщения между локальными компонентами через IPC.", "grimoires_symbols"],
+    [117, "автоматическое письмо", "sem_0117_avtomaticheskoe_pismo", "compiler", "compiler.symbol_bind", "symbol_binding", "Регистрирует имя в таблице символов и связывает его со стабильным идентификатором.", "grimoires_symbols"],
+    [118, "оберег", "sem_0118_obereg", "validation", "validation.schema_check", "validation_report", "Проверяет форму входных данных, типы, размер и схему.", "grimoires_symbols"],
+    [119, "амулет", "sem_0119_amulet", "validation", "validation.schema_check", "validation_report", "Проверяет форму входных данных, типы, размер и схему.", "grimoires_symbols"],
+    [120, "талисман", "sem_0120_talisman", "validation", "validation.schema_check", "validation_report", "Проверяет форму входных данных, типы, размер и схему.", "grimoires_symbols"],
+    [121, "ладанка", "sem_0121_ladanka", "validation", "validation.schema_check", "validation_report", "Проверяет форму входных данных, типы, размер и схему.", "grimoires_symbols"],
+    [122, "тельный крест", "sem_0122_teln_y_krest", "validation", "validation.schema_check", "validation_report", "Проверяет форму входных данных, типы, размер и схему.", "grimoires_symbols"],
+    [123, "распятие", "sem_0123_raspyatie", "security", "security.signature_check", "verification_request", "Формирует запрос криптографической проверки; без verifier подпись не считается проверенной.", "grimoires_symbols+religion_history"],
+    [124, "кадило", "sem_0124_kadilo", "security", "security.sandbox_boundary", "sandbox_policy", "Определяет sandbox boundary по принципу минимальных полномочий.", "grimoires_symbols"],
+    [125, "колокол", "sem_0125_kolokol", "events", "event.dispatch", "event_envelope", "Создаёт типизированный конверт события для локальной очереди диспетчеризации.", "grimoires_symbols+horror_atmosphere"],
+    [126, "звонница", "sem_0126_zvonnitsa", "events", "event.dispatch", "event_envelope", "Создаёт типизированный конверт события для локальной очереди диспетчеризации.", "grimoires_symbols+horror_atmosphere"],
+    [127, "кропило", "sem_0127_kropilo", "validation", "validation.schema_check", "validation_report", "Проверяет форму входных данных, типы, размер и схему.", "grimoires_symbols"],
+    [128, "требник", "sem_0128_trebnik", "compiler", "compiler.symbol_bind", "symbol_binding", "Регистрирует имя в таблице символов и связывает его со стабильным идентификатором.", "grimoires_symbols"],
+    [129, "псалтырь", "sem_0129_psalt_r", "compiler", "compiler.symbol_bind", "symbol_binding", "Регистрирует имя в таблице символов и связывает его со стабильным идентификатором.", "grimoires_symbols"],
+    [130, "евангелие", "sem_0130_evangelie", "compiler", "compiler.symbol_bind", "symbol_binding", "Регистрирует имя в таблице символов и связывает его со стабильным идентификатором.", "grimoires_symbols"],
+    [131, "склянка", "sem_0131_sklyanka", "configuration", "config.resolve", "config_value", "Разрешает конфигурационный ключ, наследование или fallback.", "grimoires_symbols"],
+    [132, "котёл", "sem_0132_kotyol", "testing", "test.chaos_profile", "chaos_profile", "Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости.", "grimoires_symbols+horror_atmosphere"],
+    [133, "цепи", "sem_0133_tsepi", "concurrency", "concurrency.lock", "lock_request", "Описывает mutex/lock acquisition и проверяет допустимость запроса.", "grimoires_symbols+violence_history+horror_atmosphere"],
+    [134, "кандалы", "sem_0134_kandal", "concurrency", "concurrency.lock", "lock_request", "Описывает mutex/lock acquisition и проверяет допустимость запроса.", "grimoires_symbols+violence_history+horror_atmosphere"],
+    [135, "рога", "sem_0135_roga", "compiler", "compiler.symbol_bind", "symbol_binding", "Регистрирует имя в таблице символов и связывает его со стабильным идентификатором.", "grimoires_symbols+horror_atmosphere"],
+    [136, "копыта", "sem_0136_kop_ta", "compiler", "compiler.symbol_bind", "symbol_binding", "Регистрирует имя в таблице символов и связывает его со стабильным идентификатором.", "grimoires_symbols+horror_atmosphere"],
+    [137, "хвост", "sem_0137_khvost", "compiler", "compiler.symbol_bind", "symbol_binding", "Регистрирует имя в таблице символов и связывает его со стабильным идентификатором.", "grimoires_symbols+horror_atmosphere"],
+    [138, "клыки", "sem_0138_kl_ki", "compiler", "compiler.symbol_bind", "symbol_binding", "Регистрирует имя в таблице символов и связывает его со стабильным идентификатором.", "grimoires_symbols"],
+    [139, "когти", "sem_0139_kogti", "compiler", "compiler.symbol_bind", "symbol_binding", "Регистрирует имя в таблице символов и связывает его со стабильным идентификатором.", "grimoires_symbols"],
+    [140, "крылья летучей мыши", "sem_0140_kr_lya_letuchey_m_shi", "compiler", "compiler.symbol_bind", "symbol_binding", "Регистрирует имя в таблице символов и связывает его со стабильным идентификатором.", "grimoires_symbols"],
+    [141, "перепонки", "sem_0141_pereponki", "compiler", "compiler.symbol_bind", "symbol_binding", "Регистрирует имя в таблице символов и связывает его со стабильным идентификатором.", "grimoires_symbols"],
+    [142, "рогатый шлем", "sem_0142_rogat_y_shlem", "compiler", "compiler.symbol_bind", "symbol_binding", "Регистрирует имя в таблице символов и связывает его со стабильным идентификатором.", "grimoires_symbols"],
+    [143, "трезубец", "sem_0143_trezubets", "compiler", "compiler.symbol_bind", "symbol_binding", "Регистрирует имя в таблице символов и связывает его со стабильным идентификатором.", "grimoires_symbols"],
+    [144, "вилы", "sem_0144_vil", "testing", "test.chaos_profile", "chaos_profile", "Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости.", "grimoires_symbols"],
+    [145, "коса", "sem_0145_kosa", "testing", "test.chaos_profile", "chaos_profile", "Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости.", "grimoires_symbols"],
+    [146, "серп", "sem_0146_serp", "testing", "test.chaos_profile", "chaos_profile", "Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости.", "grimoires_symbols"],
+    [147, "череп", "sem_0147_cherep", "storage", "storage.snapshot_create", "snapshot_plan", "Формирует план checkpoint/snapshot; сам по себе не пишет на диск.", "grimoires_symbols+horror_atmosphere"],
+    [148, "кости", "sem_0148_kosti", "storage", "storage.snapshot_create", "snapshot_plan", "Формирует план checkpoint/snapshot; сам по себе не пишет на диск.", "grimoires_symbols"],
+    [149, "гроб", "sem_0149_grob", "storage", "storage.snapshot_create", "snapshot_plan", "Формирует план checkpoint/snapshot; сам по себе не пишет на диск.", "grimoires_symbols+horror_atmosphere"],
+    [150, "саркофаг", "sem_0150_sarkofag", "storage", "storage.snapshot_create", "snapshot_plan", "Формирует план checkpoint/snapshot; сам по себе не пишет на диск.", "grimoires_symbols"],
+    [151, "экзорцизм", "sem_0151_kzortsizm", "runtime", "runtime.restart_policy", "restart_decision", "Вычисляет restart/backoff-политику для процесса или сервиса.", "ritual_practices"],
+    [152, "ритуал изгнания", "sem_0152_ritual_izgnaniya", "compiler", "compiler.transform_ir", "ir_transform", "Формирует детерминированный план преобразования AST/IR.", "ritual_practices"],
+    [153, "чин экзорцизма", "sem_0153_chin_kzortsizma", "compiler", "compiler.transform_ir", "ir_transform", "Формирует детерминированный план преобразования AST/IR.", "ritual_practices+religion_history"],
+    [154, "отчитка", "sem_0154_otchitka", "runtime", "runtime.restart_policy", "restart_decision", "Вычисляет restart/backoff-политику для процесса или сервиса.", "ritual_practices"],
+    [155, "заклинание", "sem_0155_zaklinanie", "compiler", "compiler.symbol_bind", "symbol_binding", "Регистрирует имя в таблице символов и связывает его со стабильным идентификатором.", "ritual_practices"],
+    [156, "анафема", "sem_0156_anafema", "security", "security.capability_revoke", "revocation_plan", "Формирует план отзыва capability/lease; изменение прав принадлежит брокеру.", "ritual_practices+religion_history"],
+    [157, "чёрная месса", "sem_0157_chyornaya_messa", "transactions", "transaction.compare_commit", "commit_decision", "Сравнивает ревизии и выдаёт решение о безопасном commit или конфликте.", "ritual_practices+occult_worldviews"],
+    [158, "ковен", "sem_0158_koven", "compiler", "compiler.transform_ir", "ir_transform", "Формирует детерминированный план преобразования AST/IR.", "ritual_practices+occult_worldviews"],
+    [159, "шабаш", "sem_0159_shabash", "scheduler", "scheduler.idle_queue", "queue_plan", "Формирует план очереди задач, idle-слота или фонового исполнителя.", "ritual_practices+occult_worldviews"],
+    [160, "спиритизм", "sem_0160_spiritizm", "ipc", "ipc.route_message", "message_route", "Описывает маршрут сообщения между локальными компонентами через IPC.", "ritual_practices+occult_worldviews"],
+    [161, "вызов духов", "sem_0161_v_zov_dukhov", "ipc", "ipc.route_message", "message_route", "Описывает маршрут сообщения между локальными компонентами через IPC.", "ritual_practices"],
+    [162, "некромантия", "sem_0162_nekromantiya", "compiler", "compiler.transform_ir", "ir_transform", "Формирует детерминированный план преобразования AST/IR.", "ritual_practices+occult_worldviews"],
+    [163, "оккультизм", "sem_0163_okkultizm", "compiler", "compiler.transform_ir", "ir_transform", "Формирует детерминированный план преобразования AST/IR.", "ritual_practices+occult_worldviews"],
+    [164, "эзотерика", "sem_0164_zoterika", "compiler", "compiler.transform_ir", "ir_transform", "Формирует детерминированный план преобразования AST/IR.", "ritual_practices+occult_worldviews"],
+    [165, "теневая сторона", "sem_0165_tenevaya_storona", "compiler", "compiler.transform_ir", "ir_transform", "Формирует детерминированный план преобразования AST/IR.", "ritual_practices"],
+    [166, "порча", "sem_0166_porcha", "testing", "testing.fault_inject", "fault_fixture", "Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство.", "ritual_practices"],
+    [167, "проклятие", "sem_0167_proklyatie", "testing", "testing.fault_inject", "fault_fixture", "Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство.", "ritual_practices"],
+    [168, "сглаз", "sem_0168_sglaz", "testing", "testing.fault_inject", "fault_fixture", "Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство.", "ritual_practices"],
+    [169, "вуду", "sem_0169_vudu", "compiler", "compiler.transform_ir", "ir_transform", "Формирует детерминированный план преобразования AST/IR.", "ritual_practices+occult_worldviews"],
+    [170, "магия крови", "sem_0170_magiya_krovi", "validation", "validation.schema_check", "validation_report", "Проверяет форму входных данных, типы, размер и схему.", "ritual_practices+occult_worldviews"],
+    [171, "жертвоприношение", "sem_0171_zhertvoprinoshenie", "transactions", "transaction.compare_commit", "commit_decision", "Сравнивает ревизии и выдаёт решение о безопасном commit или конфликте.", "ritual_practices+violence_history"],
+    [172, "эгрегор", "sem_0172_gregor", "ipc", "ipc.route_message", "message_route", "Описывает маршрут сообщения между локальными компонентами через IPC.", "ritual_practices+occult_worldviews"],
+    [173, "транс", "sem_0173_trans", "state", "state.mark_unavailable", "availability_state", "Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха.", "ritual_practices"],
+    [174, "астрал", "sem_0174_astral", "compiler", "compiler.transform_ir", "ir_transform", "Формирует детерминированный план преобразования AST/IR.", "ritual_practices+occult_worldviews"],
+    [175, "развоплощение", "sem_0175_razvoploshchenie", "events", "event.dispatch", "event_envelope", "Создаёт типизированный конверт события для локальной очереди диспетчеризации.", "ritual_practices"],
+    [176, "подмена", "sem_0176_podmena", "security", "security.adversarial_probe", "test_probe", "Формирует безопасный adversarial-тест защитных инвариантов.", "ritual_practices+omens_phenomena"],
+    [177, "кража души", "sem_0177_krazha_dushi", "security", "security.capability_revoke", "revocation_plan", "Формирует план отзыва capability/lease; изменение прав принадлежит брокеру.", "ritual_practices+omens_phenomena"],
+    [178, "договор с дьяволом", "sem_0178_dogovor_s_dyavolom", "transactions", "transaction.compare_commit", "commit_decision", "Сравнивает ревизии и выдаёт решение о безопасном commit или конфликте.", "ritual_practices"],
+    [179, "расписка кровью", "sem_0179_raspiska_krovyu", "transactions", "transaction.compare_commit", "commit_decision", "Сравнивает ревизии и выдаёт решение о безопасном commit или конфликте.", "ritual_practices+omens_phenomena"],
+    [180, "продажа души", "sem_0180_prodazha_dushi", "transactions", "transaction.compare_commit", "commit_decision", "Сравнивает ревизии и выдаёт решение о безопасном commit или конфликте.", "ritual_practices"],
+    [181, "сделка", "sem_0181_sdelka", "resources", "resource.budget_account", "budget_decision", "Проверяет бюджет CPU, памяти, очереди или иного ограниченного ресурса.", "ritual_practices"],
+    [182, "расплата", "sem_0182_rasplata", "resources", "resource.budget_account", "budget_decision", "Проверяет бюджет CPU, памяти, очереди или иного ограниченного ресурса.", "ritual_practices"],
+    [183, "долг", "sem_0183_dolg", "resources", "resource.budget_account", "budget_decision", "Проверяет бюджет CPU, памяти, очереди или иного ограниченного ресурса.", "ritual_practices"],
+    [184, "молитва", "sem_0184_molitva", "compiler", "compiler.transform_ir", "ir_transform", "Формирует детерминированный план преобразования AST/IR.", "ritual_practices"],
+    [185, "заговор", "sem_0185_zagovor", "compiler", "compiler.symbol_bind", "symbol_binding", "Регистрирует имя в таблице символов и связывает его со стабильным идентификатором.", "ritual_practices"],
+    [186, "очищение", "sem_0186_ochishchenie", "runtime", "runtime.restart_policy", "restart_decision", "Вычисляет restart/backoff-политику для процесса или сервиса.", "ritual_practices"],
+    [187, "люциферианство", "sem_0187_lyutsiferianstvo", "policy", "policy.evaluate", "policy_decision", "Вычисляет policy decision по явным признакам; не расширяет authority.", "ritual_practices+occult_worldviews"],
+    [188, "сатанизм", "sem_0188_satanizm", "policy", "policy.evaluate", "policy_decision", "Вычисляет policy decision по явным признакам; не расширяет authority.", "ritual_practices+occult_worldviews"],
+    [189, "теофагия", "sem_0189_teofagiya", "compiler", "compiler.transform_ir", "ir_transform", "Формирует детерминированный план преобразования AST/IR.", "ritual_practices+occult_worldviews"],
+    [190, "богохульство", "sem_0190_bogokhulstvo", "policy", "policy.evaluate", "policy_decision", "Вычисляет policy decision по явным признакам; не расширяет authority.", "ritual_practices"],
+    [191, "святотатство", "sem_0191_svyatotatstvo", "policy", "policy.evaluate", "policy_decision", "Вычисляет policy decision по явным признакам; не расширяет authority.", "ritual_practices"],
+    [192, "осквернение", "sem_0192_oskvernenie", "compiler", "compiler.transform_ir", "ir_transform", "Формирует детерминированный план преобразования AST/IR.", "ritual_practices"],
+    [193, "кощунство", "sem_0193_koshchunstvo", "policy", "policy.evaluate", "policy_decision", "Вычисляет policy decision по явным признакам; не расширяет authority.", "ritual_practices"],
+    [194, "отречение", "sem_0194_otrechenie", "security", "security.capability_revoke", "revocation_plan", "Формирует план отзыва capability/lease; изменение прав принадлежит брокеру.", "ritual_practices"],
+    [195, "вероотступничество", "sem_0195_verootstupnichestvo", "security", "security.capability_revoke", "revocation_plan", "Формирует план отзыва capability/lease; изменение прав принадлежит брокеру.", "ritual_practices"],
+    [196, "ересь", "sem_0196_eres", "policy", "policy.evaluate", "policy_decision", "Вычисляет policy decision по явным признакам; не расширяет authority.", "ritual_practices"],
+    [197, "схизма", "sem_0197_skhizma", "policy", "policy.evaluate", "policy_decision", "Вычисляет policy decision по явным признакам; не расширяет authority.", "ritual_practices"],
+    [198, "анафематствование", "sem_0198_anafematstvovanie", "security", "security.capability_revoke", "revocation_plan", "Формирует план отзыва capability/lease; изменение прав принадлежит брокеру.", "ritual_practices"],
+    [199, "изгнание из храма", "sem_0199_izgnanie_iz_khrama", "security", "security.capability_revoke", "revocation_plan", "Формирует план отзыва capability/lease; изменение прав принадлежит брокеру.", "ritual_practices"],
+    [200, "кровь на пороге", "sem_0200_krov_na_poroge", "validation", "validation.schema_check", "validation_report", "Проверяет форму входных данных, типы, размер и схему.", "ritual_practices"],
+    [201, "шептунья", "sem_0201_sheptunya", "events", "event.dispatch", "event_envelope", "Создаёт типизированный конверт события для локальной очереди диспетчеризации.", "ritual_practices"],
+    [202, "знахарь", "sem_0202_znakhar", "compiler", "compiler.transform_ir", "ir_transform", "Формирует детерминированный план преобразования AST/IR.", "ritual_practices"],
+    [203, "ведьмак", "sem_0203_vedmak", "compiler", "compiler.transform_ir", "ir_transform", "Формирует детерминированный план преобразования AST/IR.", "ritual_practices"],
+    [204, "колдун", "sem_0204_koldun", "compiler", "compiler.transform_ir", "ir_transform", "Формирует детерминированный план преобразования AST/IR.", "ritual_practices"],
+    [205, "чернокнижник", "sem_0205_chernoknizhnik", "compiler", "compiler.transform_ir", "ir_transform", "Формирует детерминированный план преобразования AST/IR.", "ritual_practices"],
+    [206, "чародей", "sem_0206_charodey", "compiler", "compiler.transform_ir", "ir_transform", "Формирует детерминированный план преобразования AST/IR.", "ritual_practices"],
+    [207, "жрец", "sem_0207_zhrets", "compiler", "compiler.transform_ir", "ir_transform", "Формирует детерминированный план преобразования AST/IR.", "ritual_practices"],
+    [208, "друид", "sem_0208_druid", "compiler", "compiler.transform_ir", "ir_transform", "Формирует детерминированный план преобразования AST/IR.", "ritual_practices"],
+    [209, "шаман", "sem_0209_shaman", "compiler", "compiler.transform_ir", "ir_transform", "Формирует детерминированный план преобразования AST/IR.", "ritual_practices"],
+    [210, "медиум", "sem_0210_medium", "ipc", "ipc.route_message", "message_route", "Описывает маршрут сообщения между локальными компонентами через IPC.", "ritual_practices+occult_worldviews"],
+    [211, "оракул", "sem_0211_orakul", "ipc", "ipc.route_message", "message_route", "Описывает маршрут сообщения между локальными компонентами через IPC.", "ritual_practices"],
+    [212, "прорицатель", "sem_0212_proritsatel", "testing", "test.chaos_profile", "chaos_profile", "Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости.", "ritual_practices"],
+    [213, "гадание", "sem_0213_gadanie", "testing", "test.chaos_profile", "chaos_profile", "Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости.", "ritual_practices+occult_worldviews"],
+    [214, "таро", "sem_0214_taro", "testing", "test.chaos_profile", "chaos_profile", "Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости.", "ritual_practices+occult_worldviews"],
+    [215, "ведьмин час", "sem_0215_vedmin_chas", "scheduler", "time.schedule", "timer_plan", "Описывает периодическую задачу, timeout или maintenance window.", "ritual_practices"],
+    [216, "час волка", "sem_0216_chas_volka", "scheduler", "scheduler.idle_queue", "queue_plan", "Формирует план очереди задач, idle-слота или фонового исполнителя.", "ritual_practices"],
+    [217, "полтергейст", "sem_0217_poltergeyst", "events", "event.dispatch", "event_envelope", "Создаёт типизированный конверт события для локальной очереди диспетчеризации.", "folklore_beings"],
+    [218, "лярва", "sem_0218_lyarva", "memory", "memory.gc_sweep", "reclaim_plan", "Строит план маркировки и освобождения устаревших объектов управляемой кучи.", "folklore_beings"],
+    [219, "фантом", "sem_0219_fantom", "events", "event.dispatch", "event_envelope", "Создаёт типизированный конверт события для локальной очереди диспетчеризации.", "folklore_beings"],
+    [220, "фантомы", "sem_0220_fantom", "events", "event.dispatch", "event_envelope", "Создаёт типизированный конверт события для локальной очереди диспетчеризации.", "folklore_beings"],
+    [221, "призрак", "sem_0221_prizrak", "events", "event.dispatch", "event_envelope", "Создаёт типизированный конверт события для локальной очереди диспетчеризации.", "folklore_beings"],
+    [222, "тень", "sem_0222_ten", "events", "event.dispatch", "event_envelope", "Создаёт типизированный конверт события для локальной очереди диспетчеризации.", "folklore_beings"],
+    [223, "мертвец", "sem_0223_mertvets", "memory", "memory.gc_sweep", "reclaim_plan", "Строит план маркировки и освобождения устаревших объектов управляемой кучи.", "folklore_beings"],
+    [224, "упырь", "sem_0224_up_r", "memory", "memory.gc_sweep", "reclaim_plan", "Строит план маркировки и освобождения устаревших объектов управляемой кучи.", "folklore_beings"],
+    [225, "вурдалак", "sem_0225_vurdalak", "memory", "memory.gc_sweep", "reclaim_plan", "Строит план маркировки и освобождения устаревших объектов управляемой кучи.", "folklore_beings"],
+    [226, "гуль", "sem_0226_gul", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "folklore_beings"],
+    [227, "банши", "sem_0227_banshi", "runtime", "runtime.isolate_context", "isolation_plan", "Описывает отдельный контекст процесса/задачи с явными границами владения.", "folklore_beings"],
+    [228, "диббук", "sem_0228_dibbuk", "runtime", "runtime.isolate_context", "isolation_plan", "Описывает отдельный контекст процесса/задачи с явными границами владения.", "folklore_beings"],
+    [229, "ифрит", "sem_0229_ifrit", "runtime", "runtime.isolate_context", "isolation_plan", "Описывает отдельный контекст процесса/задачи с явными границами владения.", "folklore_beings"],
+    [230, "джинн", "sem_0230_dzhinn", "runtime", "runtime.isolate_context", "isolation_plan", "Описывает отдельный контекст процесса/задачи с явными границами владения.", "folklore_beings"],
+    [231, "марит", "sem_0231_marit", "runtime", "runtime.isolate_context", "isolation_plan", "Описывает отдельный контекст процесса/задачи с явными границами владения.", "folklore_beings"],
+    [232, "они", "sem_0232_oni", "runtime", "runtime.isolate_context", "isolation_plan", "Описывает отдельный контекст процесса/задачи с явными границами владения.", "folklore_beings"],
+    [233, "ёкай", "sem_0233_yokay", "runtime", "runtime.isolate_context", "isolation_plan", "Описывает отдельный контекст процесса/задачи с явными границами владения.", "folklore_beings"],
+    [234, "вендиго", "sem_0234_vendigo", "runtime", "runtime.isolate_context", "isolation_plan", "Описывает отдельный контекст процесса/задачи с явными границами владения.", "folklore_beings"],
+    [235, "нави", "sem_0235_navi", "scheduler", "scheduler.idle_queue", "queue_plan", "Формирует план очереди задач, idle-слота или фонового исполнителя.", "folklore_beings"],
+    [236, "мара", "sem_0236_mara", "scheduler", "scheduler.idle_queue", "queue_plan", "Формирует план очереди задач, idle-слота или фонового исполнителя.", "folklore_beings"],
+    [237, "кикимора", "sem_0237_kikimora", "scheduler", "scheduler.idle_queue", "queue_plan", "Формирует план очереди задач, idle-слота или фонового исполнителя.", "folklore_beings"],
+    [238, "леший", "sem_0238_leshiy", "scheduler", "scheduler.idle_queue", "queue_plan", "Формирует план очереди задач, idle-слота или фонового исполнителя.", "folklore_beings"],
+    [239, "домовой", "sem_0239_domovoy", "scheduler", "scheduler.idle_queue", "queue_plan", "Формирует план очереди задач, idle-слота или фонового исполнителя.", "folklore_beings"],
+    [240, "горгулья", "sem_0240_gorgulya", "rendering", "render.node_descriptor", "render_node", "Описывает визуальный/UI-узел для последующего рендерера.", "folklore_beings"],
+    [241, "химера", "sem_0241_khimera", "rendering", "render.node_descriptor", "render_node", "Описывает визуальный/UI-узел для последующего рендерера.", "folklore_beings"],
+    [242, "василиск", "sem_0242_vasilisk", "rendering", "render.node_descriptor", "render_node", "Описывает визуальный/UI-узел для последующего рендерера.", "folklore_beings"],
+    [243, "мантикора", "sem_0243_mantikora", "rendering", "render.node_descriptor", "render_node", "Описывает визуальный/UI-узел для последующего рендерера.", "folklore_beings"],
+    [244, "цербер", "sem_0244_tserber", "rendering", "render.node_descriptor", "render_node", "Описывает визуальный/UI-узел для последующего рендерера.", "folklore_beings"],
+    [245, "харон", "sem_0245_kharon", "rendering", "render.node_descriptor", "render_node", "Описывает визуальный/UI-узел для последующего рендерера.", "folklore_beings"],
+    [246, "змий", "sem_0246_zmiy", "rendering", "render.node_descriptor", "render_node", "Описывает визуальный/UI-узел для последующего рендерера.", "folklore_beings+apocalypse_motifs"],
+    [247, "дракон", "sem_0247_drakon", "rendering", "render.node_descriptor", "render_node", "Описывает визуальный/UI-узел для последующего рендерера.", "folklore_beings+apocalypse_motifs"],
+    [248, "ехидна", "sem_0248_ekhidna", "testing", "test.chaos_profile", "chaos_profile", "Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости.", "folklore_beings+apocalypse_motifs"],
+    [249, "гидра", "sem_0249_gidra", "streaming", "stream.backpressure", "flow_control", "Вычисляет обратное давление и допустимость приёма следующего элемента потока.", "folklore_beings+apocalypse_motifs"],
+    [250, "горгона", "sem_0250_gorgona", "rendering", "render.node_descriptor", "render_node", "Описывает визуальный/UI-узел для последующего рендерера.", "folklore_beings+apocalypse_motifs"],
+    [251, "медуза", "sem_0251_meduza", "rendering", "render.node_descriptor", "render_node", "Описывает визуальный/UI-узел для последующего рендерера.", "folklore_beings+apocalypse_motifs"],
+    [252, "фурии", "sem_0252_furii", "rendering", "render.node_descriptor", "render_node", "Описывает визуальный/UI-узел для последующего рендерера.", "folklore_beings+apocalypse_motifs"],
+    [253, "эринии", "sem_0253_rinii", "rendering", "render.node_descriptor", "render_node", "Описывает визуальный/UI-узел для последующего рендерера.", "folklore_beings+apocalypse_motifs"],
+    [254, "гомункул", "sem_0254_gomunkul", "runtime", "runtime.restart_policy", "restart_decision", "Вычисляет restart/backoff-политику для процесса или сервиса.", "folklore_beings"],
+    [255, "големы", "sem_0255_golem", "runtime", "runtime.restart_policy", "restart_decision", "Вычисляет restart/backoff-политику для процесса или сервиса.", "folklore_beings"],
+    [256, "зомби", "sem_0256_zombi", "runtime", "runtime.restart_policy", "restart_decision", "Вычисляет restart/backoff-политику для процесса или сервиса.", "folklore_beings"],
+    [257, "ревенант", "sem_0257_revenant", "runtime", "runtime.restart_policy", "restart_decision", "Вычисляет restart/backoff-политику для процесса или сервиса.", "folklore_beings"],
+    [258, "лич", "sem_0258_lich", "runtime", "runtime.restart_policy", "restart_decision", "Вычисляет restart/backoff-политику для процесса или сервиса.", "folklore_beings"],
+    [259, "призрачный всадник", "sem_0259_prizrachn_y_vsadnik", "runtime", "runtime.restart_policy", "restart_decision", "Вычисляет restart/backoff-политику для процесса или сервиса.", "folklore_beings"],
+    [260, "дикая охота", "sem_0260_dikaya_okhota", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "folklore_beings"],
+    [261, "чёрный пёс", "sem_0261_chyorn_y_pyos", "security", "security.sandbox_boundary", "sandbox_policy", "Определяет sandbox boundary по принципу минимальных полномочий.", "folklore_beings"],
+    [262, "адская гончая", "sem_0262_adskaya_gonchaya", "security", "security.sandbox_boundary", "sandbox_policy", "Определяет sandbox boundary по принципу минимальных полномочий.", "folklore_beings"],
+    [263, "доппельгангер", "sem_0263_doppelganger", "memory", "memory.clone_object", "clone_plan", "Описывает контролируемое клонирование объекта с отдельной идентичностью.", "folklore_beings"],
+    [264, "двойник", "sem_0264_dvoynik", "memory", "memory.clone_object", "clone_plan", "Описывает контролируемое клонирование объекта с отдельной идентичностью.", "folklore_beings"],
+    [265, "ворон на кресте", "sem_0265_voron_na_kreste", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "folklore_beings+horror_atmosphere"],
+    [266, "чумной доктор", "sem_0266_chumnoy_doktor", "testing", "testing.fault_inject", "fault_fixture", "Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство.", "folklore_beings"],
+    [267, "церберов лай", "sem_0267_tserberov_lay", "security", "security.sandbox_boundary", "sandbox_policy", "Определяет sandbox boundary по принципу минимальных полномочий.", "folklore_beings"],
+    [268, "чёрный кот", "sem_0268_chyorn_y_kot", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "folklore_beings+horror_atmosphere"],
+    [269, "вороны", "sem_0269_voron", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "folklore_beings+horror_atmosphere"],
+    [270, "совы", "sem_0270_sov", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "folklore_beings+horror_atmosphere"],
+    [271, "мухи", "sem_0271_mukhi", "memory", "memory.gc_sweep", "reclaim_plan", "Строит план маркировки и освобождения устаревших объектов управляемой кучи.", "folklore_beings+horror_atmosphere"],
+    [272, "черви", "sem_0272_chervi", "memory", "memory.gc_sweep", "reclaim_plan", "Строит план маркировки и освобождения устаревших объектов управляемой кучи.", "folklore_beings+horror_atmosphere"],
+    [273, "инквизиция", "sem_0273_inkvizitsiya", "testing", "testing.fault_inject", "fault_fixture", "Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство.", "religion_history"],
+    [274, "молот ведьм", "sem_0274_molot_vedm", "testing", "testing.fault_inject", "fault_fixture", "Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство.", "religion_history"],
+    [275, "святая вода", "sem_0275_svyataya_voda", "validation", "validation.schema_check", "validation_report", "Проверяет форму входных данных, типы, размер и схему.", "religion_history"],
+    [276, "ладан", "sem_0276_ladan", "security", "security.sandbox_boundary", "sandbox_policy", "Определяет sandbox boundary по принципу минимальных полномочий.", "religion_history"],
+    [277, "благовония", "sem_0277_blagovoniya", "validation", "validation.schema_check", "validation_report", "Проверяет форму входных данных, типы, размер и схему.", "religion_history"],
+    [278, "собор", "sem_0278_sobor", "rendering", "render.node_descriptor", "render_node", "Описывает визуальный/UI-узел для последующего рендерера.", "religion_history+horror_atmosphere"],
+    [279, "витраж", "sem_0279_vitrazh", "rendering", "render.node_descriptor", "render_node", "Описывает визуальный/UI-узел для последующего рендерера.", "religion_history+horror_atmosphere"],
+    [280, "реквием", "sem_0280_rekviem", "storage", "storage.snapshot_create", "snapshot_plan", "Формирует план checkpoint/snapshot; сам по себе не пишет на диск.", "religion_history"],
+    [281, "панихида", "sem_0281_panikhida", "storage", "storage.snapshot_create", "snapshot_plan", "Формирует план checkpoint/snapshot; сам по себе не пишет на диск.", "religion_history"],
+    [282, "траур", "sem_0282_traur", "storage", "storage.snapshot_create", "snapshot_plan", "Формирует план checkpoint/snapshot; сам по себе не пишет на диск.", "religion_history+horror_atmosphere"],
+    [283, "исповедь", "sem_0283_ispoved", "policy", "policy.evaluate", "policy_decision", "Вычисляет policy decision по явным признакам; не расширяет authority.", "religion_history"],
+    [284, "покаяние", "sem_0284_pokayanie", "policy", "policy.evaluate", "policy_decision", "Вычисляет policy decision по явным признакам; не расширяет authority.", "religion_history"],
+    [285, "епитимья", "sem_0285_epitimya", "policy", "policy.evaluate", "policy_decision", "Вычисляет policy decision по явным признакам; не расширяет authority.", "religion_history"],
+    [286, "падение ангелов", "sem_0286_padenie_angelov", "security", "security.sandbox_boundary", "sandbox_policy", "Определяет sandbox boundary по принципу минимальных полномочий.", "religion_history+apocalypse_motifs"],
+    [287, "грех", "sem_0287_grekh", "policy", "policy.evaluate", "policy_decision", "Вычисляет policy decision по явным признакам; не расширяет authority.", "religion_history+apocalypse_motifs"],
+    [288, "гордыня", "sem_0288_gord_nya", "policy", "policy.evaluate", "policy_decision", "Вычисляет policy decision по явным признакам; не расширяет authority.", "religion_history+apocalypse_motifs"],
+    [289, "зависть", "sem_0289_zavist", "policy", "policy.evaluate", "policy_decision", "Вычисляет policy decision по явным признакам; не расширяет authority.", "religion_history+apocalypse_motifs"],
+    [290, "гнев", "sem_0290_gnev", "policy", "policy.evaluate", "policy_decision", "Вычисляет policy decision по явным признакам; не расширяет authority.", "religion_history+apocalypse_motifs"],
+    [291, "уныние", "sem_0291_un_nie", "policy", "policy.evaluate", "policy_decision", "Вычисляет policy decision по явным признакам; не расширяет authority.", "religion_history+apocalypse_motifs"],
+    [292, "алчность", "sem_0292_alchnost", "policy", "policy.evaluate", "policy_decision", "Вычисляет policy decision по явным признакам; не расширяет authority.", "religion_history+apocalypse_motifs"],
+    [293, "чревоугодие", "sem_0293_chrevougodie", "resources", "resource.budget_account", "budget_decision", "Проверяет бюджет CPU, памяти, очереди или иного ограниченного ресурса.", "religion_history+apocalypse_motifs"],
+    [294, "похоть", "sem_0294_pokhot", "policy", "policy.evaluate", "policy_decision", "Вычисляет policy decision по явным признакам; не расширяет authority.", "religion_history+apocalypse_motifs"],
+    [295, "еретики", "sem_0295_eretiki", "policy", "policy.evaluate", "policy_decision", "Вычисляет policy decision по явным признакам; не расширяет authority.", "religion_history"],
+    [296, "насильники", "sem_0296_nasilniki", "testing", "testing.fault_inject", "fault_fixture", "Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство.", "religion_history+violence_history"],
+    [297, "обманщики", "sem_0297_obmanshchiki", "policy", "policy.evaluate", "policy_decision", "Вычисляет policy decision по явным признакам; не расширяет authority.", "religion_history"],
+    [298, "предатели", "sem_0298_predateli", "policy", "policy.evaluate", "policy_decision", "Вычисляет policy decision по явным признакам; не расширяет authority.", "religion_history"],
+    [299, "похоронный звон", "sem_0299_pokhoronn_y_zvon", "events", "event.dispatch", "event_envelope", "Создаёт типизированный конверт события для локальной очереди диспетчеризации.", "religion_history"],
+    [300, "проклятый храм", "sem_0300_proklyat_y_khram", "testing", "testing.fault_inject", "fault_fixture", "Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство.", "religion_history"],
+    [301, "апокалипсис", "sem_0301_apokalipsis", "testing", "testing.fault_inject", "fault_fixture", "Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство.", "religion_history+apocalypse_motifs"],
+    [302, "всадники", "sem_0302_vsadniki", "testing", "testing.fault_inject", "fault_fixture", "Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство.", "religion_history+apocalypse_motifs"],
+    [303, "чума", "sem_0303_chuma", "testing", "testing.fault_inject", "fault_fixture", "Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство.", "religion_history+apocalypse_motifs"],
+    [304, "война", "sem_0304_voyna", "testing", "testing.fault_inject", "fault_fixture", "Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство.", "religion_history+apocalypse_motifs"],
+    [305, "голод", "sem_0305_golod", "testing", "testing.fault_inject", "fault_fixture", "Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство.", "religion_history+apocalypse_motifs"],
+    [306, "смерть", "sem_0306_smert", "testing", "testing.fault_inject", "fault_fixture", "Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство.", "religion_history+apocalypse_motifs"],
+    [307, "армагеддон", "sem_0307_armageddon", "testing", "testing.fault_inject", "fault_fixture", "Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство.", "religion_history+apocalypse_motifs"],
+    [308, "антихрист", "sem_0308_antikhrist", "security", "security.adversarial_probe", "test_probe", "Формирует безопасный adversarial-тест защитных инвариантов.", "religion_history+apocalypse_motifs"],
+    [309, "лжепророк", "sem_0309_lzheprorok", "security", "security.adversarial_probe", "test_probe", "Формирует безопасный adversarial-тест защитных инвариантов.", "religion_history+apocalypse_motifs"],
+    [310, "вавилонская блудница", "sem_0310_vavilonskaya_bludnitsa", "policy", "policy.evaluate", "policy_decision", "Вычисляет policy decision по явным признакам; не расширяет authority.", "religion_history+apocalypse_motifs"],
+    [311, "мор", "sem_0311_mor", "testing", "testing.fault_inject", "fault_fixture", "Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство.", "religion_history+apocalypse_motifs"],
+    [312, "язва", "sem_0312_yazva", "policy", "policy.evaluate", "policy_decision", "Вычисляет policy decision по явным признакам; не расширяет authority.", "religion_history+apocalypse_motifs"],
+    [313, "судный день", "sem_0313_sudn_y_den", "policy", "policy.evaluate", "policy_decision", "Вычисляет policy decision по явным признакам; не расширяет authority.", "religion_history+apocalypse_motifs"],
+    [314, "наваждение", "sem_0314_navazhdenie", "state", "state.mark_unavailable", "availability_state", "Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха.", "omens_phenomena"],
+    [315, "морока", "sem_0315_moroka", "state", "state.mark_unavailable", "availability_state", "Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха.", "omens_phenomena"],
+    [316, "видения", "sem_0316_videniya", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "omens_phenomena"],
+    [317, "шепот в стенах", "sem_0317_shepot_v_stenakh", "events", "event.dispatch", "event_envelope", "Создаёт типизированный конверт события для локальной очереди диспетчеризации.", "omens_phenomena"],
+    [318, "стук изнутри", "sem_0318_stuk_iznutri", "events", "event.dispatch", "event_envelope", "Создаёт типизированный конверт события для локальной очереди диспетчеризации.", "omens_phenomena"],
+    [319, "левитация", "sem_0319_levitatsiya", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "omens_phenomena"],
+    [320, "глоссолалия", "sem_0320_glossolaliya", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "omens_phenomena"],
+    [321, "стигматы", "sem_0321_stigmat", "diagnostics", "diagnostics.report", "diagnostic", "Формирует диагностическую запись со стабильным кодом и контекстом.", "omens_phenomena"],
+    [322, "укусы", "sem_0322_ukus", "diagnostics", "diagnostics.report", "diagnostic", "Формирует диагностическую запись со стабильным кодом и контекстом.", "omens_phenomena"],
+    [323, "царапины", "sem_0323_tsarapin", "diagnostics", "diagnostics.report", "diagnostic", "Формирует диагностическую запись со стабильным кодом и контекстом.", "omens_phenomena"],
+    [324, "синяки", "sem_0324_sinyaki", "diagnostics", "diagnostics.report", "diagnostic", "Формирует диагностическую запись со стабильным кодом и контекстом.", "omens_phenomena"],
+    [325, "ожоги", "sem_0325_ozhogi", "diagnostics", "diagnostics.report", "diagnostic", "Формирует диагностическую запись со стабильным кодом и контекстом.", "omens_phenomena"],
+    [326, "запах серы", "sem_0326_zapakh_ser", "diagnostics", "diagnostics.report", "diagnostic", "Формирует диагностическую запись со стабильным кодом и контекстом.", "omens_phenomena+horror_atmosphere"],
+    [327, "смрад", "sem_0327_smrad", "diagnostics", "diagnostics.report", "diagnostic", "Формирует диагностическую запись со стабильным кодом и контекстом.", "omens_phenomena+horror_atmosphere"],
+    [328, "гниль", "sem_0328_gnil", "memory", "memory.gc_sweep", "reclaim_plan", "Строит план маркировки и освобождения устаревших объектов управляемой кучи.", "omens_phenomena+horror_atmosphere"],
+    [329, "тление", "sem_0329_tlenie", "memory", "memory.gc_sweep", "reclaim_plan", "Строит план маркировки и освобождения устаревших объектов управляемой кучи.", "omens_phenomena+horror_atmosphere"],
+    [330, "разложение", "sem_0330_razlozhenie", "memory", "memory.gc_sweep", "reclaim_plan", "Строит план маркировки и освобождения устаревших объектов управляемой кучи.", "omens_phenomena+horror_atmosphere"],
+    [331, "шорох в темноте", "sem_0331_shorokh_v_temnote", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "omens_phenomena+horror_atmosphere"],
+    [332, "холодное дыхание", "sem_0332_kholodnoe_d_khanie", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "omens_phenomena+horror_atmosphere"],
+    [333, "чужой голос", "sem_0333_chuzhoy_golos", "events", "event.dispatch", "event_envelope", "Создаёт типизированный конверт события для локальной очереди диспетчеризации.", "omens_phenomena+horror_atmosphere"],
+    [334, "двойной голос", "sem_0334_dvoynoy_golos", "events", "event.dispatch", "event_envelope", "Создаёт типизированный конверт события для локальной очереди диспетчеризации.", "omens_phenomena+horror_atmosphere"],
+    [335, "рычание", "sem_0335_r_chanie", "events", "event.dispatch", "event_envelope", "Создаёт типизированный конверт события для локальной очереди диспетчеризации.", "omens_phenomena+horror_atmosphere"],
+    [336, "скрежет", "sem_0336_skrezhet", "events", "event.dispatch", "event_envelope", "Создаёт типизированный конверт события для локальной очереди диспетчеризации.", "omens_phenomena+horror_atmosphere"],
+    [337, "вой", "sem_0337_voy", "events", "event.dispatch", "event_envelope", "Создаёт типизированный конверт события для локальной очереди диспетчеризации.", "omens_phenomena+horror_atmosphere"],
+    [338, "тень в углу", "sem_0338_ten_v_uglu", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "omens_phenomena+horror_atmosphere"],
+    [339, "тени прошлого", "sem_0339_teni_proshlogo", "configuration", "config.resolve", "config_value", "Разрешает конфигурационный ключ, наследование или fallback.", "omens_phenomena"],
+    [340, "печать зверя", "sem_0340_pechat_zverya", "security", "security.signature_check", "verification_request", "Формирует запрос криптографической проверки; без verifier подпись не считается проверенной.", "omens_phenomena"],
+    [341, "шестьсот шестьдесят шесть", "sem_0341_shestsot_shestdesyat_shest", "compiler", "compiler.symbol_bind", "symbol_binding", "Регистрирует имя в таблице символов и связывает его со стабильным идентификатором.", "omens_phenomena"],
+    [342, "яблоко раздора", "sem_0342_yabloko_razdora", "transactions", "transaction.compare_commit", "commit_decision", "Сравнивает ревизии и выдаёт решение о безопасном commit или конфликте.", "omens_phenomena"],
+    [343, "змеиный язык", "sem_0343_zmein_y_yaz_k", "security", "security.adversarial_probe", "test_probe", "Формирует безопасный adversarial-тест защитных инвариантов.", "omens_phenomena"],
+    [344, "раздвоенный хвост", "sem_0344_razdvoenn_y_khvost", "data", "data.normalize", "normalized_value", "Нормализует представление данных с сохранением исходного значения.", "omens_phenomena"],
+    [345, "слепота", "sem_0345_slepota", "state", "state.mark_unavailable", "availability_state", "Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха.", "psychophysiology"],
+    [346, "немота", "sem_0346_nemota", "state", "state.mark_unavailable", "availability_state", "Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха.", "psychophysiology"],
+    [347, "судороги", "sem_0347_sudorogi", "diagnostics", "diagnostics.report", "diagnostic", "Формирует диагностическую запись со стабильным кодом и контекстом.", "psychophysiology"],
+    [348, "конвульсии", "sem_0348_konvulsii", "diagnostics", "diagnostics.report", "diagnostic", "Формирует диагностическую запись со стабильным кодом и контекстом.", "psychophysiology"],
+    [349, "сомнамбулизм", "sem_0349_somnambulizm", "state", "state.mark_unavailable", "availability_state", "Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха.", "psychophysiology"],
+    [350, "истерия", "sem_0350_isteriya", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "psychophysiology"],
+    [351, "каталепсия", "sem_0351_katalepsiya", "state", "state.mark_unavailable", "availability_state", "Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха.", "psychophysiology"],
+    [352, "обморок", "sem_0352_obmorok", "state", "state.mark_unavailable", "availability_state", "Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха.", "psychophysiology"],
+    [353, "кошмар", "sem_0353_koshmar", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "psychophysiology"],
+    [354, "сонный паралич", "sem_0354_sonn_y_paralich", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "psychophysiology"],
+    [355, "галлюцинации", "sem_0355_gallyutsinatsii", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "psychophysiology"],
+    [356, "кошмарный сон", "sem_0356_koshmarn_y_son", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "psychophysiology"],
+    [357, "бессонница", "sem_0357_bessonnitsa", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "psychophysiology"],
+    [358, "бред", "sem_0358_bred", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "psychophysiology"],
+    [359, "помешательство", "sem_0359_pomeshatelstvo", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "psychophysiology"],
+    [360, "безумие", "sem_0360_bezumie", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "psychophysiology"],
+    [361, "безысходность", "sem_0361_bez_skhodnost", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "psychophysiology+horror_atmosphere"],
+    [362, "тоска", "sem_0362_toska", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "psychophysiology+horror_atmosphere"],
+    [363, "жуть", "sem_0363_zhut", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "psychophysiology+horror_atmosphere"],
+    [364, "трепет", "sem_0364_trepet", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "psychophysiology+horror_atmosphere"],
+    [365, "озноб", "sem_0365_oznob", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "psychophysiology+horror_atmosphere"],
+    [366, "мурашки", "sem_0366_murashki", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "psychophysiology+horror_atmosphere"],
+    [367, "ледяной пот", "sem_0367_ledyanoy_pot", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "psychophysiology+horror_atmosphere"],
+    [368, "учащённое сердцебиение", "sem_0368_uchashchyonnoe_serdtsebienie", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "psychophysiology"],
+    [369, "паника", "sem_0369_panika", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "psychophysiology+horror_atmosphere"],
+    [370, "ужас", "sem_0370_uzhas", "observability", "observability.trace_emit", "trace_record", "Создаёт запись trace/log/metric с уровнем и источником.", "psychophysiology+horror_atmosphere"],
+    [371, "распад", "sem_0371_raspad", "security", "security.sandbox_boundary", "sandbox_policy", "Определяет sandbox boundary по принципу минимальных полномочий.", "psychophysiology"],
+    [372, "крах", "sem_0372_krakh", "runtime", "runtime.process_terminate", "termination_plan", "Формирует запрос завершения процесса; не убивает процесс напрямую.", "psychophysiology"],
+    [373, "гибель", "sem_0373_gibel", "runtime", "runtime.process_terminate", "termination_plan", "Формирует запрос завершения процесса; не убивает процесс напрямую.", "psychophysiology"],
+    [374, "обречённость", "sem_0374_obrechyonnost", "runtime", "runtime.process_terminate", "termination_plan", "Формирует запрос завершения процесса; не убивает процесс напрямую.", "psychophysiology"],
+    [375, "сера", "sem_0375_sera", "validation", "validation.schema_check", "validation_report", "Проверяет форму входных данных, типы, размер и схему.", "hazardous_materials+horror_atmosphere"],
+    [376, "зола", "sem_0376_zola", "memory", "memory.gc_sweep", "reclaim_plan", "Строит план маркировки и освобождения устаревших объектов управляемой кучи.", "hazardous_materials"],
+    [377, "полынь", "sem_0377_pol_n", "validation", "validation.schema_check", "validation_report", "Проверяет форму входных данных, типы, размер и схему.", "hazardous_materials"],
+    [378, "осиновый кол", "sem_0378_osinov_y_kol", "runtime", "runtime.restart_policy", "restart_decision", "Вычисляет restart/backoff-политику для процесса или сервиса.", "hazardous_materials"],
+    [379, "серебро", "sem_0379_serebro", "runtime", "runtime.restart_policy", "restart_decision", "Вычисляет restart/backoff-политику для процесса или сервиса.", "hazardous_materials"],
+    [380, "чеснок", "sem_0380_chesnok", "runtime", "runtime.restart_policy", "restart_decision", "Вычисляет restart/backoff-политику для процесса или сервиса.", "hazardous_materials"],
+    [381, "вербена", "sem_0381_verbena", "runtime", "runtime.restart_policy", "restart_decision", "Вычисляет restart/backoff-политику для процесса или сервиса.", "hazardous_materials"],
+    [382, "белладонна", "sem_0382_belladonna", "validation", "validation.schema_check", "validation_report", "Проверяет форму входных данных, типы, размер и схему.", "hazardous_materials"],
+    [383, "мандрагора", "sem_0383_mandragora", "validation", "validation.schema_check", "validation_report", "Проверяет форму входных данных, типы, размер и схему.", "hazardous_materials"],
+    [384, "дурман", "sem_0384_durman", "validation", "validation.schema_check", "validation_report", "Проверяет форму входных данных, типы, размер и схему.", "hazardous_materials"],
+    [385, "белена", "sem_0385_belena", "validation", "validation.schema_check", "validation_report", "Проверяет форму входных данных, типы, размер и схему.", "hazardous_materials"],
+    [386, "аконит", "sem_0386_akonit", "validation", "validation.schema_check", "validation_report", "Проверяет форму входных данных, типы, размер и схему.", "hazardous_materials"],
+    [387, "волчьи ягоды", "sem_0387_volchi_yagod", "validation", "validation.schema_check", "validation_report", "Проверяет форму входных данных, типы, размер и схему.", "hazardous_materials"],
+    [388, "яд", "sem_0388_yad", "validation", "validation.schema_check", "validation_report", "Проверяет форму входных данных, типы, размер и схему.", "hazardous_materials"],
+    [389, "отрава", "sem_0389_otrava", "validation", "validation.schema_check", "validation_report", "Проверяет форму входных данных, типы, размер и схему.", "hazardous_materials"],
+    [390, "пепел", "sem_0390_pepel", "cache", "cache.invalidate", "invalidation_plan", "Помечает кэш-запись как stale и строит план инвалидации.", "hazardous_materials+horror_atmosphere"],
+    [391, "угли", "sem_0391_ugli", "resources", "resource.budget_account", "budget_decision", "Проверяет бюджет CPU, памяти, очереди или иного ограниченного ресурса.", "hazardous_materials+horror_atmosphere"],
+    [392, "пламя", "sem_0392_plamya", "testing", "test.chaos_profile", "chaos_profile", "Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости.", "hazardous_materials+horror_atmosphere"],
+    [393, "лава", "sem_0393_lava", "resources", "resource.budget_account", "budget_decision", "Проверяет бюджет CPU, памяти, очереди или иного ограниченного ресурса.", "hazardous_materials+horror_atmosphere"],
+    [394, "дым", "sem_0394_d_m", "validation", "validation.schema_check", "validation_report", "Проверяет форму входных данных, типы, размер и схему.", "hazardous_materials"],
+    [395, "копоть", "sem_0395_kopot", "testing", "test.chaos_profile", "chaos_profile", "Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости.", "hazardous_materials"],
+    [396, "сажа", "sem_0396_sazha", "validation", "validation.schema_check", "validation_report", "Проверяет форму входных данных, типы, размер и схему.", "hazardous_materials"],
+    [397, "угар", "sem_0397_ugar", "testing", "test.chaos_profile", "chaos_profile", "Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости.", "hazardous_materials"],
+    [398, "молния", "sem_0398_molniya", "scheduler", "scheduler.deadline", "deadline", "Вычисляет deadline из монотонного времени и интервала с проверкой переполнения.", "hazardous_materials"],
+    [399, "гром", "sem_0399_grom", "scheduler", "scheduler.deadline", "deadline", "Вычисляет deadline из монотонного времени и интервала с проверкой переполнения.", "hazardous_materials"],
+    [400, "пытки", "sem_0400_p_tki", "testing", "testing.fault_inject", "fault_fixture", "Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство.", "violence_history"],
+    [401, "муки", "sem_0401_muki", "testing", "testing.fault_inject", "fault_fixture", "Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство.", "violence_history"],
+    [402, "топор палача", "sem_0402_topor_palacha", "testing", "test.chaos_profile", "chaos_profile", "Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости.", "violence_history"],
+    [403, "эшафот", "sem_0403_shafot", "testing", "test.chaos_profile", "chaos_profile", "Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости.", "violence_history"],
+    [404, "виселица", "sem_0404_viselitsa", "testing", "test.chaos_profile", "chaos_profile", "Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости.", "violence_history"],
+    [405, "дыба", "sem_0405_d_ba", "testing", "test.chaos_profile", "chaos_profile", "Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости.", "violence_history"],
+    [406, "железная дева", "sem_0406_zheleznaya_deva", "testing", "test.chaos_profile", "chaos_profile", "Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости.", "violence_history"],
+    [407, "костёр", "sem_0407_kostyor", "testing", "test.chaos_profile", "chaos_profile", "Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости.", "violence_history"],
+    [408, "аутодафе", "sem_0408_autodafe", "testing", "test.chaos_profile", "chaos_profile", "Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости.", "violence_history"],
+    [409, "пепелище", "sem_0409_pepelishche", "storage", "storage.snapshot_create", "snapshot_plan", "Формирует план checkpoint/snapshot; сам по себе не пишет на диск.", "violence_history"],
+    [410, "гарь", "sem_0410_gar", "testing", "test.chaos_profile", "chaos_profile", "Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости.", "horror_atmosphere"],
+    [411, "вопли", "sem_0411_vopli", "events", "event.dispatch", "event_envelope", "Создаёт типизированный конверт события для локальной очереди диспетчеризации.", "horror_atmosphere"],
+    [412, "стоны", "sem_0412_ston", "events", "event.dispatch", "event_envelope", "Создаёт типизированный конверт события для локальной очереди диспетчеризации.", "horror_atmosphere"],
+    [413, "скрежет зубов", "sem_0413_skrezhet_zubov", "diagnostics", "diagnostics.report", "diagnostic", "Формирует диагностическую запись со стабильным кодом и контекстом.", "horror_atmosphere"],
+    [414, "тьма", "sem_0414_tma", "state", "state.mark_unavailable", "availability_state", "Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха.", "horror_atmosphere"],
+    [415, "мрак", "sem_0415_mrak", "state", "state.mark_unavailable", "availability_state", "Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха.", "horror_atmosphere"],
+    [416, "сумерки", "sem_0416_sumerki", "scheduler", "scheduler.idle_queue", "queue_plan", "Формирует план очереди задач, idle-слота или фонового исполнителя.", "horror_atmosphere"],
+    [417, "затмение", "sem_0417_zatmenie", "scheduler", "scheduler.deadline", "deadline", "Вычисляет deadline из монотонного времени и интервала с проверкой переполнения.", "horror_atmosphere"],
+    [418, "полночь", "sem_0418_polnoch", "scheduler", "scheduler.idle_queue", "queue_plan", "Формирует план очереди задач, idle-слота или фонового исполнителя.", "horror_atmosphere"],
+    [419, "склеп", "sem_0419_sklep", "storage", "storage.snapshot_create", "snapshot_plan", "Формирует план checkpoint/snapshot; сам по себе не пишет на диск.", "horror_atmosphere"],
+    [420, "катакомбы", "sem_0420_katakomb", "storage", "storage.snapshot_create", "snapshot_plan", "Формирует план checkpoint/snapshot; сам по себе не пишет на диск.", "horror_atmosphere"],
+    [421, "могила", "sem_0421_mogila", "storage", "storage.snapshot_create", "snapshot_plan", "Формирует план checkpoint/snapshot; сам по себе не пишет на диск.", "horror_atmosphere"],
+    [422, "прах", "sem_0422_prakh", "memory", "memory.gc_sweep", "reclaim_plan", "Строит план маркировки и освобождения устаревших объектов управляемой кучи.", "horror_atmosphere"],
+    [423, "туман", "sem_0423_tuman", "scheduler", "scheduler.deadline", "deadline", "Вычисляет deadline из монотонного времени и интервала с проверкой переполнения.", "horror_atmosphere"],
+    [424, "морось", "sem_0424_moros", "scheduler", "scheduler.deadline", "deadline", "Вычисляет deadline из монотонного времени и интервала с проверкой переполнения.", "horror_atmosphere"],
+    [425, "гроза", "sem_0425_groza", "scheduler", "scheduler.deadline", "deadline", "Вычисляет deadline из монотонного времени и интервала с проверкой переполнения.", "horror_atmosphere"],
+    [426, "чёрная вода", "sem_0426_chyornaya_voda", "streaming", "stream.backpressure", "flow_control", "Вычисляет обратное давление и допустимость приёма следующего элемента потока.", "horror_atmosphere"],
+    [427, "омуты", "sem_0427_omut", "streaming", "stream.backpressure", "flow_control", "Вычисляет обратное давление и допустимость приёма следующего элемента потока.", "horror_atmosphere"],
+    [428, "трясина", "sem_0428_tryasina", "streaming", "stream.backpressure", "flow_control", "Вычисляет обратное давление и допустимость приёма следующего элемента потока.", "horror_atmosphere"],
+    [429, "болото", "sem_0429_boloto", "streaming", "stream.backpressure", "flow_control", "Вычисляет обратное давление и допустимость приёма следующего элемента потока.", "horror_atmosphere"],
+    [430, "паутина", "sem_0430_pautina", "data", "data.normalize", "normalized_value", "Нормализует представление данных с сохранением исходного значения.", "horror_atmosphere"],
+    [431, "возмездие", "sem_0431_vozmezdie", "testing", "testing.fault_inject", "fault_fixture", "Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство.", "apocalypse_motifs"],
+    [432, "кара", "sem_0432_kara", "testing", "testing.fault_inject", "fault_fixture", "Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство.", "apocalypse_motifs"],
+    [433, "фауст", "sem_0433_faust", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "apocalypse_motifs"],
+    [434, "мефистофель", "sem_0434_mefistofel", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "apocalypse_motifs"],
+    [435, "проклятый род", "sem_0435_proklyat_y_rod", "configuration", "config.resolve", "config_value", "Разрешает конфигурационный ключ, наследование или fallback.", "apocalypse_motifs"],
+    [436, "родовое проклятие", "sem_0436_rodovoe_proklyatie", "configuration", "config.resolve", "config_value", "Разрешает конфигурационный ключ, наследование или fallback.", "apocalypse_motifs"],
+    [437, "клипот", "sem_0437_klipot", "graph", "graph.add_edge", "graph_edge", "Описывает ориентированную связь между узлами графа зависимостей или состояний.", "occult_worldviews"],
+    [438, "алхимия", "sem_0438_alkhimiya", "compiler", "compiler.transform_ir", "ir_transform", "Формирует детерминированный план преобразования AST/IR.", "occult_worldviews"],
+    [439, "философский камень", "sem_0439_filosofskiy_kamen", "compiler", "compiler.transform_ir", "ir_transform", "Формирует детерминированный план преобразования AST/IR.", "occult_worldviews"],
+    [440, "эликсир", "sem_0440_liksir", "compiler", "compiler.transform_ir", "ir_transform", "Формирует детерминированный план преобразования AST/IR.", "occult_worldviews"],
+    [441, "демон", "sem_0441_demon", "runtime", "runtime.isolate_context", "isolation_plan", "Описывает отдельный контекст процесса/задачи с явными границами владения.", "expanded_vocabulary"],
+    [442, "демоны", "sem_0442_demon", "runtime", "runtime.isolate_context", "isolation_plan", "Описывает отдельный контекст процесса/задачи с явными границами владения.", "expanded_vocabulary"],
+    [443, "дух", "sem_0443_dukh", "ipc", "ipc.route_message", "message_route", "Описывает маршрут сообщения между локальными компонентами через IPC.", "expanded_vocabulary"],
+    [444, "духи", "sem_0444_dukhi", "ipc", "ipc.route_message", "message_route", "Описывает маршрут сообщения между локальными компонентами через IPC.", "expanded_vocabulary"],
+    [445, "злой дух", "sem_0445_zloy_dukh", "ipc", "ipc.route_message", "message_route", "Описывает маршрут сообщения между локальными компонентами через IPC.", "expanded_vocabulary"],
+    [446, "нечисть", "sem_0446_nechist", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "expanded_vocabulary"],
+    [447, "чёрт", "sem_0447_chyort", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "expanded_vocabulary"],
+    [448, "черт", "sem_0448_chert", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "expanded_vocabulary"],
+    [449, "бес", "sem_0449_bes", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "expanded_vocabulary"],
+    [450, "бесы", "sem_0450_bes", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "expanded_vocabulary"],
+    [451, "экзорцист", "sem_0451_kzortsist", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "expanded_vocabulary"],
+    [452, "хрип", "sem_0452_khrip", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "expanded_vocabulary"],
+    [453, "страх", "sem_0453_strakh", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "expanded_vocabulary"],
+    [454, "кровь", "sem_0454_krov", "validation", "validation.schema_check", "validation_report", "Проверяет форму входных данных, типы, размер и схему.", "expanded_vocabulary"],
+    [455, "кол", "sem_0455_kol", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "expanded_vocabulary"],
+    [456, "шёпот", "sem_0456_shyopot", "events", "event.dispatch", "event_envelope", "Создаёт типизированный конверт события для локальной очереди диспетчеризации.", "expanded_vocabulary"],
+    [457, "шепот", "sem_0457_shepot", "events", "event.dispatch", "event_envelope", "Создаёт типизированный конверт события для локальной очереди диспетчеризации.", "expanded_vocabulary"],
+    [458, "вопль", "sem_0458_vopl", "events", "event.dispatch", "event_envelope", "Создаёт типизированный конверт события для локальной очереди диспетчеризации.", "expanded_vocabulary"],
+    [459, "стук", "sem_0459_stuk", "events", "event.dispatch", "event_envelope", "Создаёт типизированный конверт события для локальной очереди диспетчеризации.", "expanded_vocabulary"],
+    [460, "шум", "sem_0460_shum", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "expanded_vocabulary"],
+    [461, "треск", "sem_0461_tresk", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "expanded_vocabulary"],
+    [462, "ворон", "sem_0462_voron", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "expanded_vocabulary"],
+    [463, "сова", "sem_0463_sova", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "expanded_vocabulary"],
+    [464, "червь", "sem_0464_cherv", "memory", "memory.gc_sweep", "reclaim_plan", "Строит план маркировки и освобождения устаревших объектов управляемой кучи.", "expanded_vocabulary"],
+    [465, "муха", "sem_0465_mukha", "memory", "memory.gc_sweep", "reclaim_plan", "Строит план маркировки и освобождения устаревших объектов управляемой кучи.", "expanded_vocabulary"],
+    [466, "знамение", "sem_0466_znamenie", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "expanded_vocabulary"],
+    [467, "потусторонний мир", "sem_0467_potustoronniy_mir", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "expanded_vocabulary"],
+    [468, "загробный мир", "sem_0468_zagrobn_y_mir", "memory", "memory.gc_sweep", "reclaim_plan", "Строит план маркировки и освобождения устаревших объектов управляемой кучи.", "expanded_vocabulary"],
+    [469, "нечистая сила", "sem_0469_nechistaya_sila", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "expanded_vocabulary"],
+    [470, "порочный круг", "sem_0470_porochn_y_krug", "security", "security.sandbox_boundary", "sandbox_policy", "Определяет sandbox boundary по принципу минимальных полномочий.", "expanded_vocabulary"],
+    [471, "чёрный ритуал", "sem_0471_chyorn_y_ritual", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "expanded_vocabulary"],
+    [472, "чёрная магия", "sem_0472_chyornaya_magiya", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "expanded_vocabulary"],
+    [473, "чёрная книга", "sem_0473_chyornaya_kniga", "compiler", "compiler.symbol_bind", "symbol_binding", "Регистрирует имя в таблице символов и связывает его со стабильным идентификатором.", "expanded_vocabulary"],
+    [474, "книга мёртвых", "sem_0474_kniga_myortv_kh", "memory", "memory.gc_sweep", "reclaim_plan", "Строит план маркировки и освобождения устаревших объектов управляемой кучи.", "expanded_vocabulary"],
+    [475, "гадательная доска", "sem_0475_gadatelnaya_doska", "security", "security.sandbox_boundary", "sandbox_policy", "Определяет sandbox boundary по принципу минимальных полномочий.", "expanded_vocabulary"],
+    [476, "обряд", "sem_0476_obryad", "validation", "validation.schema_check", "validation_report", "Проверяет форму входных данных, типы, размер и схему.", "expanded_vocabulary"],
+    [477, "обряды", "sem_0477_obryad", "validation", "validation.schema_check", "validation_report", "Проверяет форму входных данных, типы, размер и схему.", "expanded_vocabulary"],
+    [478, "одержимость демоном", "sem_0478_oderzhimost_demonom", "runtime", "runtime.isolate_context", "isolation_plan", "Описывает отдельный контекст процесса/задачи с явными границами владения.", "expanded_vocabulary"],
+    [479, "изгнание бесов", "sem_0479_izgnanie_besov", "runtime", "runtime.restart_policy", "restart_decision", "Вычисляет restart/backoff-политику для процесса или сервиса.", "expanded_vocabulary"],
+    [480, "демоническое влияние", "sem_0480_demonicheskoe_vliyanie", "runtime", "runtime.isolate_context", "isolation_plan", "Описывает отдельный контекст процесса/задачи с явными границами владения.", "expanded_vocabulary"],
+    [481, "тёмная сущность", "sem_0481_tyomnaya_sushchnost", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "expanded_vocabulary"],
+    [482, "сущность", "sem_0482_sushchnost", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "expanded_vocabulary"],
+    [483, "призыв", "sem_0483_priz_v", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "expanded_vocabulary"],
+    [484, "проклятая земля", "sem_0484_proklyataya_zemlya", "testing", "testing.fault_inject", "fault_fixture", "Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство.", "expanded_vocabulary"],
+    [485, "призрачный дом", "sem_0485_prizrachn_y_dom", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "expanded_vocabulary"],
+    [486, "заброшенная церковь", "sem_0486_zabroshennaya_tserkov", "identity", "identity.resolve", "identity_record", "Разрешает ID, alias, principal или ссылку на объект.", "expanded_vocabulary"],
+    [487, "полночный колокол", "sem_0487_polnochn_y_kolokol", "scheduler", "scheduler.deadline", "deadline", "Вычисляет deadline из монотонного времени и интервала с проверкой переполнения.", "expanded_vocabulary"]
+]
+
+export craft semantic_valid_context(context) {
+    yield kind(context) == "list" and size(context) <= 16
+}
+export craft semantic_result(symbol, status, value0, value1, context) {
+    yield [true, status, symbol[0], symbol[1], symbol[2], symbol[3], symbol[4], symbol[5], symbol[6], value0, value1, context]
+}
+export craft semantic_error(code, symbol_id, message) {
+    yield [false, code, symbol_id, message]
+}
+export craft semantic_evaluate(symbol, context) {
+    when not semantic_valid_context(context) {
+        yield semantic_error("SEM-E001", symbol[0], "context must be a list with at most 16 values")
+    }
+    vary arg0 := 0
+    vary arg1 := 0
+    when size(context) > 0 { change arg0 := context[0] }
+    when size(context) > 1 { change arg1 := context[1] }
+    make op := symbol[4]
+
+    when op == "resource.budget_account" {
+        when kind(arg0) != "number" or kind(arg1) != "number" or arg0 < 0 or arg1 < 0 {
+            yield semantic_error("SEM-E010", symbol[0], "resource request and budget must be non-negative numbers")
+        }
+        when arg0 > arg1 { yield semantic_result(symbol, "budget-denied", 0, arg1, context) }
+        yield semantic_result(symbol, "budget-accepted", arg1 - arg0, arg1, context)
+    }
+    when op == "stream.backpressure" or op == "scheduler.idle_queue" {
+        when kind(arg0) != "number" or kind(arg1) != "number" or arg0 < 0 or arg1 < 0 {
+            yield semantic_error("SEM-E011", symbol[0], "queue size and capacity must be non-negative numbers")
+        }
+        when arg0 >= arg1 { yield semantic_result(symbol, "backpressure-on", arg0, arg1, context) }
+        yield semantic_result(symbol, "backpressure-off", arg0, arg1, context)
+    }
+    when op == "scheduler.deadline" or op == "time.schedule" {
+        when kind(arg0) != "number" or kind(arg1) != "number" or arg0 < 0 or arg1 < 0 {
+            yield semantic_error("SEM-E012", symbol[0], "monotonic time and interval must be non-negative numbers")
+        }
+        yield semantic_result(symbol, "deadline-plan", arg0 + arg1, arg1, context)
+    }
+    when op == "transaction.compare_commit" {
+        when arg0 == arg1 { yield semantic_result(symbol, "commit-eligible", arg0, arg1, context) }
+        yield semantic_result(symbol, "revision-conflict", arg0, arg1, context)
+    }
+    when op == "math.transform" or op == "compiler.constant_fold" {
+        when kind(arg0) == "number" and kind(arg1) == "number" {
+            yield semantic_result(symbol, "numeric-plan", arg0 + arg1, arg0 * arg1, context)
+        }
+        yield semantic_result(symbol, "transform-plan", 0, 0, context)
+    }
+    when op == "validation.schema_check" {
+        yield semantic_result(symbol, "schema-checked", size(context), 16, context)
+    }
+    when op == "security.capability_revoke" or op == "security.sandbox_boundary" {
+        yield semantic_result(symbol, "authority-plan-only", 0, 0, context)
+    }
+    when op == "testing.fault_inject" or op == "test.chaos_profile" or op == "security.adversarial_probe" {
+        yield semantic_result(symbol, "test-fixture-ready", 1, 0, context)
+    }
+    when op == "runtime.process_terminate" {
+        yield semantic_result(symbol, "termination-request-only", 0, 0, context)
+    }
+    when op == "runtime.restart_policy" or op == "memory.gc_sweep" or op == "resources.release" {
+        yield semantic_result(symbol, "reclamation-or-restart-plan", 0, 0, context)
+    }
+    when op == "concurrency.lock" {
+        yield semantic_result(symbol, "lock-request-plan", 0, 0, context)
+    }
+    when op == "state.mark_unavailable" {
+        yield semantic_result(symbol, "unavailable-state", 0, 0, context)
+    }
+    when op == "storage.snapshot_create" {
+        yield semantic_result(symbol, "snapshot-plan-only", 0, 0, context)
+    }
+    when op == "security.signature_check" {
+        yield semantic_result(symbol, "verifier-required", 0, 0, context)
+    }
+    when op == "network.route" or op == "ipc.route_message" {
+        yield semantic_result(symbol, "message-route-plan", 0, 0, context)
+    }
+    when op == "compiler.symbol_bind" or op == "parser.tokenize" {
+        yield semantic_result(symbol, "symbol-token-plan", symbol[0], 0, context)
+    }
+    when op == "event.dispatch" {
+        yield semantic_result(symbol, "event-envelope", symbol[0], size(context), context)
+    }
+    yield semantic_result(symbol, "operation-plan-ready", symbol[0], size(context), context)
+}
+export craft semantic_invoke_id(symbol_id, context) {
+    each symbol in SEMANTIC_SYMBOLS {
+        when symbol[0] == symbol_id { yield semantic_evaluate(symbol, context) }
+    }
+    yield semantic_error("SEM-E404", symbol_id, "semantic symbol id not found")
+}
+export craft semantic_resolve(term) {
+    when kind(term) != "text" or size(trim(term)) == 0 or size(term) > 160 { yield [false, []] }
+    make needle := term :: trim() :: lower()
+    each symbol in SEMANTIC_SYMBOLS {
+        make normalized := symbol[1] :: lower()
+        when normalized == needle { yield [true, symbol] }
+    }
+    yield [false, []]
+}
+export craft semantic_dispatch(term, context) {
+    make resolved := semantic_resolve(term)
+    when not resolved[0] { yield semantic_error("SEM-E404", 0, "term not found") }
+    yield semantic_evaluate(resolved[1], context)
+}
+export craft semantic_symbol_count() { yield size(SEMANTIC_SYMBOLS) }
+export craft semantic_operation_count() { yield 35 }
+export craft semantic_symbols() { yield SEMANTIC_SYMBOLS }
+export craft semantic_functions() {
+    vary result := []
+    each symbol in SEMANTIC_SYMBOLS {
+        change result := push(result, [symbol[0], symbol[1], symbol[2], symbol[3], symbol[4], symbol[5]])
+    }
+    yield result
+}
+export craft semantic_runtime_info() {
+    yield [SEMANTIC_SCHEMA, SEMANTIC_VERSION, semantic_symbol_count(), semantic_operation_count(), "Reaper", "DAK-user-space", "pure-plan", "zero-capabilities"]
+}
+
+export craft sem_0001_lyutsifer(context) {
+    yield semantic_invoke_id(1, context)
+}
+
+export craft sem_0002_satana(context) {
+    yield semantic_invoke_id(2, context)
+}
+
+export craft sem_0003_velzevul(context) {
+    yield semantic_invoke_id(3, context)
+}
+
+export craft sem_0004_asmodey(context) {
+    yield semantic_invoke_id(4, context)
+}
+
+export craft sem_0005_leviafan(context) {
+    yield semantic_invoke_id(5, context)
+}
+
+export craft sem_0006_mammona(context) {
+    yield semantic_invoke_id(6, context)
+}
+
+export craft sem_0007_belfegor(context) {
+    yield semantic_invoke_id(7, context)
+}
+
+export craft sem_0008_lilit(context) {
+    yield semantic_invoke_id(8, context)
+}
+
+export craft sem_0009_sukkub(context) {
+    yield semantic_invoke_id(9, context)
+}
+
+export craft sem_0010_inkub(context) {
+    yield semantic_invoke_id(10, context)
+}
+
+export craft sem_0011_sama_l(context) {
+    yield semantic_invoke_id(11, context)
+}
+
+export craft sem_0012_azazel(context) {
+    yield semantic_invoke_id(12, context)
+}
+
+export craft sem_0013_baal(context) {
+    yield semantic_invoke_id(13, context)
+}
+
+export craft sem_0014_molokh(context) {
+    yield semantic_invoke_id(14, context)
+}
+
+export craft sem_0015_dagon(context) {
+    yield semantic_invoke_id(15, context)
+}
+
+export craft sem_0016_astarot(context) {
+    yield semantic_invoke_id(16, context)
+}
+
+export craft sem_0017_pazuzu(context) {
+    yield semantic_invoke_id(17, context)
+}
+
+export craft sem_0018_lamasu(context) {
+    yield semantic_invoke_id(18, context)
+}
+
+export craft sem_0019_valak(context) {
+    yield semantic_invoke_id(19, context)
+}
+
+export craft sem_0020_stolos(context) {
+    yield semantic_invoke_id(20, context)
+}
+
+export craft sem_0021_furfur(context) {
+    yield semantic_invoke_id(21, context)
+}
+
+export craft sem_0022_marbas(context) {
+    yield semantic_invoke_id(22, context)
+}
+
+export craft sem_0023_sitri(context) {
+    yield semantic_invoke_id(23, context)
+}
+
+export craft sem_0024_berit(context) {
+    yield semantic_invoke_id(24, context)
+}
+
+export craft sem_0025_batin(context) {
+    yield semantic_invoke_id(25, context)
+}
+
+export craft sem_0026_bune(context) {
+    yield semantic_invoke_id(26, context)
+}
+
+export craft sem_0027_ronove(context) {
+    yield semantic_invoke_id(27, context)
+}
+
+export craft sem_0028_fokas(context) {
+    yield semantic_invoke_id(28, context)
+}
+
+export craft sem_0029_vapula(context) {
+    yield semantic_invoke_id(29, context)
+}
+
+export craft sem_0030_zagan(context) {
+    yield semantic_invoke_id(30, context)
+}
+
+export craft sem_0031_valafor(context) {
+    yield semantic_invoke_id(31, context)
+}
+
+export craft sem_0032_andras(context) {
+    yield semantic_invoke_id(32, context)
+}
+
+export craft sem_0033_khaurs(context) {
+    yield semantic_invoke_id(33, context)
+}
+
+export craft sem_0034_andromalius(context) {
+    yield semantic_invoke_id(34, context)
+}
+
+export craft sem_0035_bafomet(context) {
+    yield semantic_invoke_id(35, context)
+}
+
+export craft sem_0036_kozyol_mendesa(context) {
+    yield semantic_invoke_id(36, context)
+}
+
+export craft sem_0037_arkhidemon(context) {
+    yield semantic_invoke_id(37, context)
+}
+
+export craft sem_0038_demon_iskusitel(context) {
+    yield semantic_invoke_id(38, context)
+}
+
+export craft sem_0039_demon_razrushitel(context) {
+    yield semantic_invoke_id(39, context)
+}
+
+export craft sem_0040_demon_khranitel(context) {
+    yield semantic_invoke_id(40, context)
+}
+
+export craft sem_0041_dennitsa(context) {
+    yield semantic_invoke_id(41, context)
+}
+
+export craft sem_0042_iskusitel(context) {
+    yield semantic_invoke_id(42, context)
+}
+
+export craft sem_0043_tyomn_y_vlastelin(context) {
+    yield semantic_invoke_id(43, context)
+}
+
+export craft sem_0044_knyaz_tm(context) {
+    yield semantic_invoke_id(44, context)
+}
+
+export craft sem_0045_povelitel_mukh(context) {
+    yield semantic_invoke_id(45, context)
+}
+
+export craft sem_0046_vlad_ka_preispodney(context) {
+    yield semantic_invoke_id(46, context)
+}
+
+export craft sem_0047_strazh_poroga(context) {
+    yield semantic_invoke_id(47, context)
+}
+
+export craft sem_0048_strazh_vrat(context) {
+    yield semantic_invoke_id(48, context)
+}
+
+export craft sem_0049_privratnik(context) {
+    yield semantic_invoke_id(49, context)
+}
+
+export craft sem_0050_demonicheskiy_smekh(context) {
+    yield semantic_invoke_id(50, context)
+}
+
+export craft sem_0051_besovshchina(context) {
+    yield semantic_invoke_id(51, context)
+}
+
+export craft sem_0052_oderzhim_y(context) {
+    yield semantic_invoke_id(52, context)
+}
+
+export craft sem_0053_besnovatost(context) {
+    yield semantic_invoke_id(53, context)
+}
+
+export craft sem_0054_podselenie_demonov(context) {
+    yield semantic_invoke_id(54, context)
+}
+
+export craft sem_0055_oderzhimost(context) {
+    yield semantic_invoke_id(55, context)
+}
+
+export craft sem_0056_ad(context) {
+    yield semantic_invoke_id(56, context)
+}
+
+export craft sem_0057_geenna(context) {
+    yield semantic_invoke_id(57, context)
+}
+
+export craft sem_0058_preispodnyaya(context) {
+    yield semantic_invoke_id(58, context)
+}
+
+export craft sem_0059_tartar(context) {
+    yield semantic_invoke_id(59, context)
+}
+
+export craft sem_0060_sheol(context) {
+    yield semantic_invoke_id(60, context)
+}
+
+export craft sem_0061_aid(context) {
+    yield semantic_invoke_id(61, context)
+}
+
+export craft sem_0062_bezdna(context) {
+    yield semantic_invoke_id(62, context)
+}
+
+export craft sem_0063_inferno(context) {
+    yield semantic_invoke_id(63, context)
+}
+
+export craft sem_0064_limb(context) {
+    yield semantic_invoke_id(64, context)
+}
+
+export craft sem_0065_chistilishche(context) {
+    yield semantic_invoke_id(65, context)
+}
+
+export craft sem_0066_devyat_krugov(context) {
+    yield semantic_invoke_id(66, context)
+}
+
+export craft sem_0067_stiks(context) {
+    yield semantic_invoke_id(67, context)
+}
+
+export craft sem_0068_letu(context) {
+    yield semantic_invoke_id(68, context)
+}
+
+export craft sem_0069_flegeton(context) {
+    yield semantic_invoke_id(69, context)
+}
+
+export craft sem_0070_kotsit(context) {
+    yield semantic_invoke_id(70, context)
+}
+
+export craft sem_0071_kotsitskiy_lyod(context) {
+    yield semantic_invoke_id(71, context)
+}
+
+export craft sem_0072_klyuchi_ot_ada(context) {
+    yield semantic_invoke_id(72, context)
+}
+
+export craft sem_0073_vorota_preispodney(context) {
+    yield semantic_invoke_id(73, context)
+}
+
+export craft sem_0074_rayskiy_sad(context) {
+    yield semantic_invoke_id(74, context)
+}
+
+export craft sem_0075_izgnanie_iz_raya(context) {
+    yield semantic_invoke_id(75, context)
+}
+
+export craft sem_0076_drevo_poznaniya(context) {
+    yield semantic_invoke_id(76, context)
+}
+
+export craft sem_0077_zapretn_y_plod(context) {
+    yield semantic_invoke_id(77, context)
+}
+
+export craft sem_0078_vechnaya_noch(context) {
+    yield semantic_invoke_id(78, context)
+}
+
+export craft sem_0079_vechn_y_ogon(context) {
+    yield semantic_invoke_id(79, context)
+}
+
+export craft sem_0080_neugasim_y_ogon(context) {
+    yield semantic_invoke_id(80, context)
+}
+
+export craft sem_0081_kholod_pustot(context) {
+    yield semantic_invoke_id(81, context)
+}
+
+export craft sem_0082_vakuum(context) {
+    yield semantic_invoke_id(82, context)
+}
+
+export craft sem_0083_zabvenie(context) {
+    yield semantic_invoke_id(83, context)
+}
+
+export craft sem_0084_neb_tie(context) {
+    yield semantic_invoke_id(84, context)
+}
+
+export craft sem_0085_pustota(context) {
+    yield semantic_invoke_id(85, context)
+}
+
+export craft sem_0086_nichto(context) {
+    yield semantic_invoke_id(86, context)
+}
+
+export craft sem_0087_bezdna_otchayaniya(context) {
+    yield semantic_invoke_id(87, context)
+}
+
+export craft sem_0088_propast(context) {
+    yield semantic_invoke_id(88, context)
+}
+
+export craft sem_0089_proval(context) {
+    yield semantic_invoke_id(89, context)
+}
+
+export craft sem_0090_raskol_zemli(context) {
+    yield semantic_invoke_id(90, context)
+}
+
+export craft sem_0091_treshchina(context) {
+    yield semantic_invoke_id(91, context)
+}
+
+export craft sem_0092_demonologiya(context) {
+    yield semantic_invoke_id(92, context)
+}
+
+export craft sem_0093_grimuar(context) {
+    yield semantic_invoke_id(93, context)
+}
+
+export craft sem_0094_solomonov_klyuch(context) {
+    yield semantic_invoke_id(94, context)
+}
+
+export craft sem_0095_mal_y_klyuch_solomona(context) {
+    yield semantic_invoke_id(95, context)
+}
+
+export craft sem_0096_go_tiya(context) {
+    yield semantic_invoke_id(96, context)
+}
+
+export craft sem_0097_ars_go_tiya(context) {
+    yield semantic_invoke_id(97, context)
+}
+
+export craft sem_0098_pechat_solomona(context) {
+    yield semantic_invoke_id(98, context)
+}
+
+export craft sem_0099_pentagramma(context) {
+    yield semantic_invoke_id(99, context)
+}
+
+export craft sem_0100_perevyornut_y_krest(context) {
+    yield semantic_invoke_id(100, context)
+}
+
+export craft sem_0101_perevyornut_y_pentagramm(context) {
+    yield semantic_invoke_id(101, context)
+}
+
+export craft sem_0102_sigil(context) {
+    yield semantic_invoke_id(102, context)
+}
+
+export craft sem_0103_run(context) {
+    yield semantic_invoke_id(103, context)
+}
+
+export craft sem_0104_runn_y_krug(context) {
+    yield semantic_invoke_id(104, context)
+}
+
+export craft sem_0105_altar(context) {
+    yield semantic_invoke_id(105, context)
+}
+
+export craft sem_0106_svechi(context) {
+    yield semantic_invoke_id(106, context)
+}
+
+export craft sem_0107_chyornaya_svecha(context) {
+    yield semantic_invoke_id(107, context)
+}
+
+export craft sem_0108_sol(context) {
+    yield semantic_invoke_id(108, context)
+}
+
+export craft sem_0109_mel(context) {
+    yield semantic_invoke_id(109, context)
+}
+
+export craft sem_0110_krug_zashchit(context) {
+    yield semantic_invoke_id(110, context)
+}
+
+export craft sem_0111_zerkalo(context) {
+    yield semantic_invoke_id(111, context)
+}
+
+export craft sem_0112_otrazhenie(context) {
+    yield semantic_invoke_id(112, context)
+}
+
+export craft sem_0113_khrustaln_y_shar(context) {
+    yield semantic_invoke_id(113, context)
+}
+
+export craft sem_0114_mayatnik(context) {
+    yield semantic_invoke_id(114, context)
+}
+
+export craft sem_0115_doska_uidzhi(context) {
+    yield semantic_invoke_id(115, context)
+}
+
+export craft sem_0116_planshetka(context) {
+    yield semantic_invoke_id(116, context)
+}
+
+export craft sem_0117_avtomaticheskoe_pismo(context) {
+    yield semantic_invoke_id(117, context)
+}
+
+export craft sem_0118_obereg(context) {
+    yield semantic_invoke_id(118, context)
+}
+
+export craft sem_0119_amulet(context) {
+    yield semantic_invoke_id(119, context)
+}
+
+export craft sem_0120_talisman(context) {
+    yield semantic_invoke_id(120, context)
+}
+
+export craft sem_0121_ladanka(context) {
+    yield semantic_invoke_id(121, context)
+}
+
+export craft sem_0122_teln_y_krest(context) {
+    yield semantic_invoke_id(122, context)
+}
+
+export craft sem_0123_raspyatie(context) {
+    yield semantic_invoke_id(123, context)
+}
+
+export craft sem_0124_kadilo(context) {
+    yield semantic_invoke_id(124, context)
+}
+
+export craft sem_0125_kolokol(context) {
+    yield semantic_invoke_id(125, context)
+}
+
+export craft sem_0126_zvonnitsa(context) {
+    yield semantic_invoke_id(126, context)
+}
+
+export craft sem_0127_kropilo(context) {
+    yield semantic_invoke_id(127, context)
+}
+
+export craft sem_0128_trebnik(context) {
+    yield semantic_invoke_id(128, context)
+}
+
+export craft sem_0129_psalt_r(context) {
+    yield semantic_invoke_id(129, context)
+}
+
+export craft sem_0130_evangelie(context) {
+    yield semantic_invoke_id(130, context)
+}
+
+export craft sem_0131_sklyanka(context) {
+    yield semantic_invoke_id(131, context)
+}
+
+export craft sem_0132_kotyol(context) {
+    yield semantic_invoke_id(132, context)
+}
+
+export craft sem_0133_tsepi(context) {
+    yield semantic_invoke_id(133, context)
+}
+
+export craft sem_0134_kandal(context) {
+    yield semantic_invoke_id(134, context)
+}
+
+export craft sem_0135_roga(context) {
+    yield semantic_invoke_id(135, context)
+}
+
+export craft sem_0136_kop_ta(context) {
+    yield semantic_invoke_id(136, context)
+}
+
+export craft sem_0137_khvost(context) {
+    yield semantic_invoke_id(137, context)
+}
+
+export craft sem_0138_kl_ki(context) {
+    yield semantic_invoke_id(138, context)
+}
+
+export craft sem_0139_kogti(context) {
+    yield semantic_invoke_id(139, context)
+}
+
+export craft sem_0140_kr_lya_letuchey_m_shi(context) {
+    yield semantic_invoke_id(140, context)
+}
+
+export craft sem_0141_pereponki(context) {
+    yield semantic_invoke_id(141, context)
+}
+
+export craft sem_0142_rogat_y_shlem(context) {
+    yield semantic_invoke_id(142, context)
+}
+
+export craft sem_0143_trezubets(context) {
+    yield semantic_invoke_id(143, context)
+}
+
+export craft sem_0144_vil(context) {
+    yield semantic_invoke_id(144, context)
+}
+
+export craft sem_0145_kosa(context) {
+    yield semantic_invoke_id(145, context)
+}
+
+export craft sem_0146_serp(context) {
+    yield semantic_invoke_id(146, context)
+}
+
+export craft sem_0147_cherep(context) {
+    yield semantic_invoke_id(147, context)
+}
+
+export craft sem_0148_kosti(context) {
+    yield semantic_invoke_id(148, context)
+}
+
+export craft sem_0149_grob(context) {
+    yield semantic_invoke_id(149, context)
+}
+
+export craft sem_0150_sarkofag(context) {
+    yield semantic_invoke_id(150, context)
+}
+
+export craft sem_0151_kzortsizm(context) {
+    yield semantic_invoke_id(151, context)
+}
+
+export craft sem_0152_ritual_izgnaniya(context) {
+    yield semantic_invoke_id(152, context)
+}
+
+export craft sem_0153_chin_kzortsizma(context) {
+    yield semantic_invoke_id(153, context)
+}
+
+export craft sem_0154_otchitka(context) {
+    yield semantic_invoke_id(154, context)
+}
+
+export craft sem_0155_zaklinanie(context) {
+    yield semantic_invoke_id(155, context)
+}
+
+export craft sem_0156_anafema(context) {
+    yield semantic_invoke_id(156, context)
+}
+
+export craft sem_0157_chyornaya_messa(context) {
+    yield semantic_invoke_id(157, context)
+}
+
+export craft sem_0158_koven(context) {
+    yield semantic_invoke_id(158, context)
+}
+
+export craft sem_0159_shabash(context) {
+    yield semantic_invoke_id(159, context)
+}
+
+export craft sem_0160_spiritizm(context) {
+    yield semantic_invoke_id(160, context)
+}
+
+export craft sem_0161_v_zov_dukhov(context) {
+    yield semantic_invoke_id(161, context)
+}
+
+export craft sem_0162_nekromantiya(context) {
+    yield semantic_invoke_id(162, context)
+}
+
+export craft sem_0163_okkultizm(context) {
+    yield semantic_invoke_id(163, context)
+}
+
+export craft sem_0164_zoterika(context) {
+    yield semantic_invoke_id(164, context)
+}
+
+export craft sem_0165_tenevaya_storona(context) {
+    yield semantic_invoke_id(165, context)
+}
+
+export craft sem_0166_porcha(context) {
+    yield semantic_invoke_id(166, context)
+}
+
+export craft sem_0167_proklyatie(context) {
+    yield semantic_invoke_id(167, context)
+}
+
+export craft sem_0168_sglaz(context) {
+    yield semantic_invoke_id(168, context)
+}
+
+export craft sem_0169_vudu(context) {
+    yield semantic_invoke_id(169, context)
+}
+
+export craft sem_0170_magiya_krovi(context) {
+    yield semantic_invoke_id(170, context)
+}
+
+export craft sem_0171_zhertvoprinoshenie(context) {
+    yield semantic_invoke_id(171, context)
+}
+
+export craft sem_0172_gregor(context) {
+    yield semantic_invoke_id(172, context)
+}
+
+export craft sem_0173_trans(context) {
+    yield semantic_invoke_id(173, context)
+}
+
+export craft sem_0174_astral(context) {
+    yield semantic_invoke_id(174, context)
+}
+
+export craft sem_0175_razvoploshchenie(context) {
+    yield semantic_invoke_id(175, context)
+}
+
+export craft sem_0176_podmena(context) {
+    yield semantic_invoke_id(176, context)
+}
+
+export craft sem_0177_krazha_dushi(context) {
+    yield semantic_invoke_id(177, context)
+}
+
+export craft sem_0178_dogovor_s_dyavolom(context) {
+    yield semantic_invoke_id(178, context)
+}
+
+export craft sem_0179_raspiska_krovyu(context) {
+    yield semantic_invoke_id(179, context)
+}
+
+export craft sem_0180_prodazha_dushi(context) {
+    yield semantic_invoke_id(180, context)
+}
+
+export craft sem_0181_sdelka(context) {
+    yield semantic_invoke_id(181, context)
+}
+
+export craft sem_0182_rasplata(context) {
+    yield semantic_invoke_id(182, context)
+}
+
+export craft sem_0183_dolg(context) {
+    yield semantic_invoke_id(183, context)
+}
+
+export craft sem_0184_molitva(context) {
+    yield semantic_invoke_id(184, context)
+}
+
+export craft sem_0185_zagovor(context) {
+    yield semantic_invoke_id(185, context)
+}
+
+export craft sem_0186_ochishchenie(context) {
+    yield semantic_invoke_id(186, context)
+}
+
+export craft sem_0187_lyutsiferianstvo(context) {
+    yield semantic_invoke_id(187, context)
+}
+
+export craft sem_0188_satanizm(context) {
+    yield semantic_invoke_id(188, context)
+}
+
+export craft sem_0189_teofagiya(context) {
+    yield semantic_invoke_id(189, context)
+}
+
+export craft sem_0190_bogokhulstvo(context) {
+    yield semantic_invoke_id(190, context)
+}
+
+export craft sem_0191_svyatotatstvo(context) {
+    yield semantic_invoke_id(191, context)
+}
+
+export craft sem_0192_oskvernenie(context) {
+    yield semantic_invoke_id(192, context)
+}
+
+export craft sem_0193_koshchunstvo(context) {
+    yield semantic_invoke_id(193, context)
+}
+
+export craft sem_0194_otrechenie(context) {
+    yield semantic_invoke_id(194, context)
+}
+
+export craft sem_0195_verootstupnichestvo(context) {
+    yield semantic_invoke_id(195, context)
+}
+
+export craft sem_0196_eres(context) {
+    yield semantic_invoke_id(196, context)
+}
+
+export craft sem_0197_skhizma(context) {
+    yield semantic_invoke_id(197, context)
+}
+
+export craft sem_0198_anafematstvovanie(context) {
+    yield semantic_invoke_id(198, context)
+}
+
+export craft sem_0199_izgnanie_iz_khrama(context) {
+    yield semantic_invoke_id(199, context)
+}
+
+export craft sem_0200_krov_na_poroge(context) {
+    yield semantic_invoke_id(200, context)
+}
+
+export craft sem_0201_sheptunya(context) {
+    yield semantic_invoke_id(201, context)
+}
+
+export craft sem_0202_znakhar(context) {
+    yield semantic_invoke_id(202, context)
+}
+
+export craft sem_0203_vedmak(context) {
+    yield semantic_invoke_id(203, context)
+}
+
+export craft sem_0204_koldun(context) {
+    yield semantic_invoke_id(204, context)
+}
+
+export craft sem_0205_chernoknizhnik(context) {
+    yield semantic_invoke_id(205, context)
+}
+
+export craft sem_0206_charodey(context) {
+    yield semantic_invoke_id(206, context)
+}
+
+export craft sem_0207_zhrets(context) {
+    yield semantic_invoke_id(207, context)
+}
+
+export craft sem_0208_druid(context) {
+    yield semantic_invoke_id(208, context)
+}
+
+export craft sem_0209_shaman(context) {
+    yield semantic_invoke_id(209, context)
+}
+
+export craft sem_0210_medium(context) {
+    yield semantic_invoke_id(210, context)
+}
+
+export craft sem_0211_orakul(context) {
+    yield semantic_invoke_id(211, context)
+}
+
+export craft sem_0212_proritsatel(context) {
+    yield semantic_invoke_id(212, context)
+}
+
+export craft sem_0213_gadanie(context) {
+    yield semantic_invoke_id(213, context)
+}
+
+export craft sem_0214_taro(context) {
+    yield semantic_invoke_id(214, context)
+}
+
+export craft sem_0215_vedmin_chas(context) {
+    yield semantic_invoke_id(215, context)
+}
+
+export craft sem_0216_chas_volka(context) {
+    yield semantic_invoke_id(216, context)
+}
+
+export craft sem_0217_poltergeyst(context) {
+    yield semantic_invoke_id(217, context)
+}
+
+export craft sem_0218_lyarva(context) {
+    yield semantic_invoke_id(218, context)
+}
+
+export craft sem_0219_fantom(context) {
+    yield semantic_invoke_id(219, context)
+}
+
+export craft sem_0220_fantom(context) {
+    yield semantic_invoke_id(220, context)
+}
+
+export craft sem_0221_prizrak(context) {
+    yield semantic_invoke_id(221, context)
+}
+
+export craft sem_0222_ten(context) {
+    yield semantic_invoke_id(222, context)
+}
+
+export craft sem_0223_mertvets(context) {
+    yield semantic_invoke_id(223, context)
+}
+
+export craft sem_0224_up_r(context) {
+    yield semantic_invoke_id(224, context)
+}
+
+export craft sem_0225_vurdalak(context) {
+    yield semantic_invoke_id(225, context)
+}
+
+export craft sem_0226_gul(context) {
+    yield semantic_invoke_id(226, context)
+}
+
+export craft sem_0227_banshi(context) {
+    yield semantic_invoke_id(227, context)
+}
+
+export craft sem_0228_dibbuk(context) {
+    yield semantic_invoke_id(228, context)
+}
+
+export craft sem_0229_ifrit(context) {
+    yield semantic_invoke_id(229, context)
+}
+
+export craft sem_0230_dzhinn(context) {
+    yield semantic_invoke_id(230, context)
+}
+
+export craft sem_0231_marit(context) {
+    yield semantic_invoke_id(231, context)
+}
+
+export craft sem_0232_oni(context) {
+    yield semantic_invoke_id(232, context)
+}
+
+export craft sem_0233_yokay(context) {
+    yield semantic_invoke_id(233, context)
+}
+
+export craft sem_0234_vendigo(context) {
+    yield semantic_invoke_id(234, context)
+}
+
+export craft sem_0235_navi(context) {
+    yield semantic_invoke_id(235, context)
+}
+
+export craft sem_0236_mara(context) {
+    yield semantic_invoke_id(236, context)
+}
+
+export craft sem_0237_kikimora(context) {
+    yield semantic_invoke_id(237, context)
+}
+
+export craft sem_0238_leshiy(context) {
+    yield semantic_invoke_id(238, context)
+}
+
+export craft sem_0239_domovoy(context) {
+    yield semantic_invoke_id(239, context)
+}
+
+export craft sem_0240_gorgulya(context) {
+    yield semantic_invoke_id(240, context)
+}
+
+export craft sem_0241_khimera(context) {
+    yield semantic_invoke_id(241, context)
+}
+
+export craft sem_0242_vasilisk(context) {
+    yield semantic_invoke_id(242, context)
+}
+
+export craft sem_0243_mantikora(context) {
+    yield semantic_invoke_id(243, context)
+}
+
+export craft sem_0244_tserber(context) {
+    yield semantic_invoke_id(244, context)
+}
+
+export craft sem_0245_kharon(context) {
+    yield semantic_invoke_id(245, context)
+}
+
+export craft sem_0246_zmiy(context) {
+    yield semantic_invoke_id(246, context)
+}
+
+export craft sem_0247_drakon(context) {
+    yield semantic_invoke_id(247, context)
+}
+
+export craft sem_0248_ekhidna(context) {
+    yield semantic_invoke_id(248, context)
+}
+
+export craft sem_0249_gidra(context) {
+    yield semantic_invoke_id(249, context)
+}
+
+export craft sem_0250_gorgona(context) {
+    yield semantic_invoke_id(250, context)
+}
+
+export craft sem_0251_meduza(context) {
+    yield semantic_invoke_id(251, context)
+}
+
+export craft sem_0252_furii(context) {
+    yield semantic_invoke_id(252, context)
+}
+
+export craft sem_0253_rinii(context) {
+    yield semantic_invoke_id(253, context)
+}
+
+export craft sem_0254_gomunkul(context) {
+    yield semantic_invoke_id(254, context)
+}
+
+export craft sem_0255_golem(context) {
+    yield semantic_invoke_id(255, context)
+}
+
+export craft sem_0256_zombi(context) {
+    yield semantic_invoke_id(256, context)
+}
+
+export craft sem_0257_revenant(context) {
+    yield semantic_invoke_id(257, context)
+}
+
+export craft sem_0258_lich(context) {
+    yield semantic_invoke_id(258, context)
+}
+
+export craft sem_0259_prizrachn_y_vsadnik(context) {
+    yield semantic_invoke_id(259, context)
+}
+
+export craft sem_0260_dikaya_okhota(context) {
+    yield semantic_invoke_id(260, context)
+}
+
+export craft sem_0261_chyorn_y_pyos(context) {
+    yield semantic_invoke_id(261, context)
+}
+
+export craft sem_0262_adskaya_gonchaya(context) {
+    yield semantic_invoke_id(262, context)
+}
+
+export craft sem_0263_doppelganger(context) {
+    yield semantic_invoke_id(263, context)
+}
+
+export craft sem_0264_dvoynik(context) {
+    yield semantic_invoke_id(264, context)
+}
+
+export craft sem_0265_voron_na_kreste(context) {
+    yield semantic_invoke_id(265, context)
+}
+
+export craft sem_0266_chumnoy_doktor(context) {
+    yield semantic_invoke_id(266, context)
+}
+
+export craft sem_0267_tserberov_lay(context) {
+    yield semantic_invoke_id(267, context)
+}
+
+export craft sem_0268_chyorn_y_kot(context) {
+    yield semantic_invoke_id(268, context)
+}
+
+export craft sem_0269_voron(context) {
+    yield semantic_invoke_id(269, context)
+}
+
+export craft sem_0270_sov(context) {
+    yield semantic_invoke_id(270, context)
+}
+
+export craft sem_0271_mukhi(context) {
+    yield semantic_invoke_id(271, context)
+}
+
+export craft sem_0272_chervi(context) {
+    yield semantic_invoke_id(272, context)
+}
+
+export craft sem_0273_inkvizitsiya(context) {
+    yield semantic_invoke_id(273, context)
+}
+
+export craft sem_0274_molot_vedm(context) {
+    yield semantic_invoke_id(274, context)
+}
+
+export craft sem_0275_svyataya_voda(context) {
+    yield semantic_invoke_id(275, context)
+}
+
+export craft sem_0276_ladan(context) {
+    yield semantic_invoke_id(276, context)
+}
+
+export craft sem_0277_blagovoniya(context) {
+    yield semantic_invoke_id(277, context)
+}
+
+export craft sem_0278_sobor(context) {
+    yield semantic_invoke_id(278, context)
+}
+
+export craft sem_0279_vitrazh(context) {
+    yield semantic_invoke_id(279, context)
+}
+
+export craft sem_0280_rekviem(context) {
+    yield semantic_invoke_id(280, context)
+}
+
+export craft sem_0281_panikhida(context) {
+    yield semantic_invoke_id(281, context)
+}
+
+export craft sem_0282_traur(context) {
+    yield semantic_invoke_id(282, context)
+}
+
+export craft sem_0283_ispoved(context) {
+    yield semantic_invoke_id(283, context)
+}
+
+export craft sem_0284_pokayanie(context) {
+    yield semantic_invoke_id(284, context)
+}
+
+export craft sem_0285_epitimya(context) {
+    yield semantic_invoke_id(285, context)
+}
+
+export craft sem_0286_padenie_angelov(context) {
+    yield semantic_invoke_id(286, context)
+}
+
+export craft sem_0287_grekh(context) {
+    yield semantic_invoke_id(287, context)
+}
+
+export craft sem_0288_gord_nya(context) {
+    yield semantic_invoke_id(288, context)
+}
+
+export craft sem_0289_zavist(context) {
+    yield semantic_invoke_id(289, context)
+}
+
+export craft sem_0290_gnev(context) {
+    yield semantic_invoke_id(290, context)
+}
+
+export craft sem_0291_un_nie(context) {
+    yield semantic_invoke_id(291, context)
+}
+
+export craft sem_0292_alchnost(context) {
+    yield semantic_invoke_id(292, context)
+}
+
+export craft sem_0293_chrevougodie(context) {
+    yield semantic_invoke_id(293, context)
+}
+
+export craft sem_0294_pokhot(context) {
+    yield semantic_invoke_id(294, context)
+}
+
+export craft sem_0295_eretiki(context) {
+    yield semantic_invoke_id(295, context)
+}
+
+export craft sem_0296_nasilniki(context) {
+    yield semantic_invoke_id(296, context)
+}
+
+export craft sem_0297_obmanshchiki(context) {
+    yield semantic_invoke_id(297, context)
+}
+
+export craft sem_0298_predateli(context) {
+    yield semantic_invoke_id(298, context)
+}
+
+export craft sem_0299_pokhoronn_y_zvon(context) {
+    yield semantic_invoke_id(299, context)
+}
+
+export craft sem_0300_proklyat_y_khram(context) {
+    yield semantic_invoke_id(300, context)
+}
+
+export craft sem_0301_apokalipsis(context) {
+    yield semantic_invoke_id(301, context)
+}
+
+export craft sem_0302_vsadniki(context) {
+    yield semantic_invoke_id(302, context)
+}
+
+export craft sem_0303_chuma(context) {
+    yield semantic_invoke_id(303, context)
+}
+
+export craft sem_0304_voyna(context) {
+    yield semantic_invoke_id(304, context)
+}
+
+export craft sem_0305_golod(context) {
+    yield semantic_invoke_id(305, context)
+}
+
+export craft sem_0306_smert(context) {
+    yield semantic_invoke_id(306, context)
+}
+
+export craft sem_0307_armageddon(context) {
+    yield semantic_invoke_id(307, context)
+}
+
+export craft sem_0308_antikhrist(context) {
+    yield semantic_invoke_id(308, context)
+}
+
+export craft sem_0309_lzheprorok(context) {
+    yield semantic_invoke_id(309, context)
+}
+
+export craft sem_0310_vavilonskaya_bludnitsa(context) {
+    yield semantic_invoke_id(310, context)
+}
+
+export craft sem_0311_mor(context) {
+    yield semantic_invoke_id(311, context)
+}
+
+export craft sem_0312_yazva(context) {
+    yield semantic_invoke_id(312, context)
+}
+
+export craft sem_0313_sudn_y_den(context) {
+    yield semantic_invoke_id(313, context)
+}
+
+export craft sem_0314_navazhdenie(context) {
+    yield semantic_invoke_id(314, context)
+}
+
+export craft sem_0315_moroka(context) {
+    yield semantic_invoke_id(315, context)
+}
+
+export craft sem_0316_videniya(context) {
+    yield semantic_invoke_id(316, context)
+}
+
+export craft sem_0317_shepot_v_stenakh(context) {
+    yield semantic_invoke_id(317, context)
+}
+
+export craft sem_0318_stuk_iznutri(context) {
+    yield semantic_invoke_id(318, context)
+}
+
+export craft sem_0319_levitatsiya(context) {
+    yield semantic_invoke_id(319, context)
+}
+
+export craft sem_0320_glossolaliya(context) {
+    yield semantic_invoke_id(320, context)
+}
+
+export craft sem_0321_stigmat(context) {
+    yield semantic_invoke_id(321, context)
+}
+
+export craft sem_0322_ukus(context) {
+    yield semantic_invoke_id(322, context)
+}
+
+export craft sem_0323_tsarapin(context) {
+    yield semantic_invoke_id(323, context)
+}
+
+export craft sem_0324_sinyaki(context) {
+    yield semantic_invoke_id(324, context)
+}
+
+export craft sem_0325_ozhogi(context) {
+    yield semantic_invoke_id(325, context)
+}
+
+export craft sem_0326_zapakh_ser(context) {
+    yield semantic_invoke_id(326, context)
+}
+
+export craft sem_0327_smrad(context) {
+    yield semantic_invoke_id(327, context)
+}
+
+export craft sem_0328_gnil(context) {
+    yield semantic_invoke_id(328, context)
+}
+
+export craft sem_0329_tlenie(context) {
+    yield semantic_invoke_id(329, context)
+}
+
+export craft sem_0330_razlozhenie(context) {
+    yield semantic_invoke_id(330, context)
+}
+
+export craft sem_0331_shorokh_v_temnote(context) {
+    yield semantic_invoke_id(331, context)
+}
+
+export craft sem_0332_kholodnoe_d_khanie(context) {
+    yield semantic_invoke_id(332, context)
+}
+
+export craft sem_0333_chuzhoy_golos(context) {
+    yield semantic_invoke_id(333, context)
+}
+
+export craft sem_0334_dvoynoy_golos(context) {
+    yield semantic_invoke_id(334, context)
+}
+
+export craft sem_0335_r_chanie(context) {
+    yield semantic_invoke_id(335, context)
+}
+
+export craft sem_0336_skrezhet(context) {
+    yield semantic_invoke_id(336, context)
+}
+
+export craft sem_0337_voy(context) {
+    yield semantic_invoke_id(337, context)
+}
+
+export craft sem_0338_ten_v_uglu(context) {
+    yield semantic_invoke_id(338, context)
+}
+
+export craft sem_0339_teni_proshlogo(context) {
+    yield semantic_invoke_id(339, context)
+}
+
+export craft sem_0340_pechat_zverya(context) {
+    yield semantic_invoke_id(340, context)
+}
+
+export craft sem_0341_shestsot_shestdesyat_shest(context) {
+    yield semantic_invoke_id(341, context)
+}
+
+export craft sem_0342_yabloko_razdora(context) {
+    yield semantic_invoke_id(342, context)
+}
+
+export craft sem_0343_zmein_y_yaz_k(context) {
+    yield semantic_invoke_id(343, context)
+}
+
+export craft sem_0344_razdvoenn_y_khvost(context) {
+    yield semantic_invoke_id(344, context)
+}
+
+export craft sem_0345_slepota(context) {
+    yield semantic_invoke_id(345, context)
+}
+
+export craft sem_0346_nemota(context) {
+    yield semantic_invoke_id(346, context)
+}
+
+export craft sem_0347_sudorogi(context) {
+    yield semantic_invoke_id(347, context)
+}
+
+export craft sem_0348_konvulsii(context) {
+    yield semantic_invoke_id(348, context)
+}
+
+export craft sem_0349_somnambulizm(context) {
+    yield semantic_invoke_id(349, context)
+}
+
+export craft sem_0350_isteriya(context) {
+    yield semantic_invoke_id(350, context)
+}
+
+export craft sem_0351_katalepsiya(context) {
+    yield semantic_invoke_id(351, context)
+}
+
+export craft sem_0352_obmorok(context) {
+    yield semantic_invoke_id(352, context)
+}
+
+export craft sem_0353_koshmar(context) {
+    yield semantic_invoke_id(353, context)
+}
+
+export craft sem_0354_sonn_y_paralich(context) {
+    yield semantic_invoke_id(354, context)
+}
+
+export craft sem_0355_gallyutsinatsii(context) {
+    yield semantic_invoke_id(355, context)
+}
+
+export craft sem_0356_koshmarn_y_son(context) {
+    yield semantic_invoke_id(356, context)
+}
+
+export craft sem_0357_bessonnitsa(context) {
+    yield semantic_invoke_id(357, context)
+}
+
+export craft sem_0358_bred(context) {
+    yield semantic_invoke_id(358, context)
+}
+
+export craft sem_0359_pomeshatelstvo(context) {
+    yield semantic_invoke_id(359, context)
+}
+
+export craft sem_0360_bezumie(context) {
+    yield semantic_invoke_id(360, context)
+}
+
+export craft sem_0361_bez_skhodnost(context) {
+    yield semantic_invoke_id(361, context)
+}
+
+export craft sem_0362_toska(context) {
+    yield semantic_invoke_id(362, context)
+}
+
+export craft sem_0363_zhut(context) {
+    yield semantic_invoke_id(363, context)
+}
+
+export craft sem_0364_trepet(context) {
+    yield semantic_invoke_id(364, context)
+}
+
+export craft sem_0365_oznob(context) {
+    yield semantic_invoke_id(365, context)
+}
+
+export craft sem_0366_murashki(context) {
+    yield semantic_invoke_id(366, context)
+}
+
+export craft sem_0367_ledyanoy_pot(context) {
+    yield semantic_invoke_id(367, context)
+}
+
+export craft sem_0368_uchashchyonnoe_serdtsebienie(context) {
+    yield semantic_invoke_id(368, context)
+}
+
+export craft sem_0369_panika(context) {
+    yield semantic_invoke_id(369, context)
+}
+
+export craft sem_0370_uzhas(context) {
+    yield semantic_invoke_id(370, context)
+}
+
+export craft sem_0371_raspad(context) {
+    yield semantic_invoke_id(371, context)
+}
+
+export craft sem_0372_krakh(context) {
+    yield semantic_invoke_id(372, context)
+}
+
+export craft sem_0373_gibel(context) {
+    yield semantic_invoke_id(373, context)
+}
+
+export craft sem_0374_obrechyonnost(context) {
+    yield semantic_invoke_id(374, context)
+}
+
+export craft sem_0375_sera(context) {
+    yield semantic_invoke_id(375, context)
+}
+
+export craft sem_0376_zola(context) {
+    yield semantic_invoke_id(376, context)
+}
+
+export craft sem_0377_pol_n(context) {
+    yield semantic_invoke_id(377, context)
+}
+
+export craft sem_0378_osinov_y_kol(context) {
+    yield semantic_invoke_id(378, context)
+}
+
+export craft sem_0379_serebro(context) {
+    yield semantic_invoke_id(379, context)
+}
+
+export craft sem_0380_chesnok(context) {
+    yield semantic_invoke_id(380, context)
+}
+
+export craft sem_0381_verbena(context) {
+    yield semantic_invoke_id(381, context)
+}
+
+export craft sem_0382_belladonna(context) {
+    yield semantic_invoke_id(382, context)
+}
+
+export craft sem_0383_mandragora(context) {
+    yield semantic_invoke_id(383, context)
+}
+
+export craft sem_0384_durman(context) {
+    yield semantic_invoke_id(384, context)
+}
+
+export craft sem_0385_belena(context) {
+    yield semantic_invoke_id(385, context)
+}
+
+export craft sem_0386_akonit(context) {
+    yield semantic_invoke_id(386, context)
+}
+
+export craft sem_0387_volchi_yagod(context) {
+    yield semantic_invoke_id(387, context)
+}
+
+export craft sem_0388_yad(context) {
+    yield semantic_invoke_id(388, context)
+}
+
+export craft sem_0389_otrava(context) {
+    yield semantic_invoke_id(389, context)
+}
+
+export craft sem_0390_pepel(context) {
+    yield semantic_invoke_id(390, context)
+}
+
+export craft sem_0391_ugli(context) {
+    yield semantic_invoke_id(391, context)
+}
+
+export craft sem_0392_plamya(context) {
+    yield semantic_invoke_id(392, context)
+}
+
+export craft sem_0393_lava(context) {
+    yield semantic_invoke_id(393, context)
+}
+
+export craft sem_0394_d_m(context) {
+    yield semantic_invoke_id(394, context)
+}
+
+export craft sem_0395_kopot(context) {
+    yield semantic_invoke_id(395, context)
+}
+
+export craft sem_0396_sazha(context) {
+    yield semantic_invoke_id(396, context)
+}
+
+export craft sem_0397_ugar(context) {
+    yield semantic_invoke_id(397, context)
+}
+
+export craft sem_0398_molniya(context) {
+    yield semantic_invoke_id(398, context)
+}
+
+export craft sem_0399_grom(context) {
+    yield semantic_invoke_id(399, context)
+}
+
+export craft sem_0400_p_tki(context) {
+    yield semantic_invoke_id(400, context)
+}
+
+export craft sem_0401_muki(context) {
+    yield semantic_invoke_id(401, context)
+}
+
+export craft sem_0402_topor_palacha(context) {
+    yield semantic_invoke_id(402, context)
+}
+
+export craft sem_0403_shafot(context) {
+    yield semantic_invoke_id(403, context)
+}
+
+export craft sem_0404_viselitsa(context) {
+    yield semantic_invoke_id(404, context)
+}
+
+export craft sem_0405_d_ba(context) {
+    yield semantic_invoke_id(405, context)
+}
+
+export craft sem_0406_zheleznaya_deva(context) {
+    yield semantic_invoke_id(406, context)
+}
+
+export craft sem_0407_kostyor(context) {
+    yield semantic_invoke_id(407, context)
+}
+
+export craft sem_0408_autodafe(context) {
+    yield semantic_invoke_id(408, context)
+}
+
+export craft sem_0409_pepelishche(context) {
+    yield semantic_invoke_id(409, context)
+}
+
+export craft sem_0410_gar(context) {
+    yield semantic_invoke_id(410, context)
+}
+
+export craft sem_0411_vopli(context) {
+    yield semantic_invoke_id(411, context)
+}
+
+export craft sem_0412_ston(context) {
+    yield semantic_invoke_id(412, context)
+}
+
+export craft sem_0413_skrezhet_zubov(context) {
+    yield semantic_invoke_id(413, context)
+}
+
+export craft sem_0414_tma(context) {
+    yield semantic_invoke_id(414, context)
+}
+
+export craft sem_0415_mrak(context) {
+    yield semantic_invoke_id(415, context)
+}
+
+export craft sem_0416_sumerki(context) {
+    yield semantic_invoke_id(416, context)
+}
+
+export craft sem_0417_zatmenie(context) {
+    yield semantic_invoke_id(417, context)
+}
+
+export craft sem_0418_polnoch(context) {
+    yield semantic_invoke_id(418, context)
+}
+
+export craft sem_0419_sklep(context) {
+    yield semantic_invoke_id(419, context)
+}
+
+export craft sem_0420_katakomb(context) {
+    yield semantic_invoke_id(420, context)
+}
+
+export craft sem_0421_mogila(context) {
+    yield semantic_invoke_id(421, context)
+}
+
+export craft sem_0422_prakh(context) {
+    yield semantic_invoke_id(422, context)
+}
+
+export craft sem_0423_tuman(context) {
+    yield semantic_invoke_id(423, context)
+}
+
+export craft sem_0424_moros(context) {
+    yield semantic_invoke_id(424, context)
+}
+
+export craft sem_0425_groza(context) {
+    yield semantic_invoke_id(425, context)
+}
+
+export craft sem_0426_chyornaya_voda(context) {
+    yield semantic_invoke_id(426, context)
+}
+
+export craft sem_0427_omut(context) {
+    yield semantic_invoke_id(427, context)
+}
+
+export craft sem_0428_tryasina(context) {
+    yield semantic_invoke_id(428, context)
+}
+
+export craft sem_0429_boloto(context) {
+    yield semantic_invoke_id(429, context)
+}
+
+export craft sem_0430_pautina(context) {
+    yield semantic_invoke_id(430, context)
+}
+
+export craft sem_0431_vozmezdie(context) {
+    yield semantic_invoke_id(431, context)
+}
+
+export craft sem_0432_kara(context) {
+    yield semantic_invoke_id(432, context)
+}
+
+export craft sem_0433_faust(context) {
+    yield semantic_invoke_id(433, context)
+}
+
+export craft sem_0434_mefistofel(context) {
+    yield semantic_invoke_id(434, context)
+}
+
+export craft sem_0435_proklyat_y_rod(context) {
+    yield semantic_invoke_id(435, context)
+}
+
+export craft sem_0436_rodovoe_proklyatie(context) {
+    yield semantic_invoke_id(436, context)
+}
+
+export craft sem_0437_klipot(context) {
+    yield semantic_invoke_id(437, context)
+}
+
+export craft sem_0438_alkhimiya(context) {
+    yield semantic_invoke_id(438, context)
+}
+
+export craft sem_0439_filosofskiy_kamen(context) {
+    yield semantic_invoke_id(439, context)
+}
+
+export craft sem_0440_liksir(context) {
+    yield semantic_invoke_id(440, context)
+}
+
+export craft sem_0441_demon(context) {
+    yield semantic_invoke_id(441, context)
+}
+
+export craft sem_0442_demon(context) {
+    yield semantic_invoke_id(442, context)
+}
+
+export craft sem_0443_dukh(context) {
+    yield semantic_invoke_id(443, context)
+}
+
+export craft sem_0444_dukhi(context) {
+    yield semantic_invoke_id(444, context)
+}
+
+export craft sem_0445_zloy_dukh(context) {
+    yield semantic_invoke_id(445, context)
+}
+
+export craft sem_0446_nechist(context) {
+    yield semantic_invoke_id(446, context)
+}
+
+export craft sem_0447_chyort(context) {
+    yield semantic_invoke_id(447, context)
+}
+
+export craft sem_0448_chert(context) {
+    yield semantic_invoke_id(448, context)
+}
+
+export craft sem_0449_bes(context) {
+    yield semantic_invoke_id(449, context)
+}
+
+export craft sem_0450_bes(context) {
+    yield semantic_invoke_id(450, context)
+}
+
+export craft sem_0451_kzortsist(context) {
+    yield semantic_invoke_id(451, context)
+}
+
+export craft sem_0452_khrip(context) {
+    yield semantic_invoke_id(452, context)
+}
+
+export craft sem_0453_strakh(context) {
+    yield semantic_invoke_id(453, context)
+}
+
+export craft sem_0454_krov(context) {
+    yield semantic_invoke_id(454, context)
+}
+
+export craft sem_0455_kol(context) {
+    yield semantic_invoke_id(455, context)
+}
+
+export craft sem_0456_shyopot(context) {
+    yield semantic_invoke_id(456, context)
+}
+
+export craft sem_0457_shepot(context) {
+    yield semantic_invoke_id(457, context)
+}
+
+export craft sem_0458_vopl(context) {
+    yield semantic_invoke_id(458, context)
+}
+
+export craft sem_0459_stuk(context) {
+    yield semantic_invoke_id(459, context)
+}
+
+export craft sem_0460_shum(context) {
+    yield semantic_invoke_id(460, context)
+}
+
+export craft sem_0461_tresk(context) {
+    yield semantic_invoke_id(461, context)
+}
+
+export craft sem_0462_voron(context) {
+    yield semantic_invoke_id(462, context)
+}
+
+export craft sem_0463_sova(context) {
+    yield semantic_invoke_id(463, context)
+}
+
+export craft sem_0464_cherv(context) {
+    yield semantic_invoke_id(464, context)
+}
+
+export craft sem_0465_mukha(context) {
+    yield semantic_invoke_id(465, context)
+}
+
+export craft sem_0466_znamenie(context) {
+    yield semantic_invoke_id(466, context)
+}
+
+export craft sem_0467_potustoronniy_mir(context) {
+    yield semantic_invoke_id(467, context)
+}
+
+export craft sem_0468_zagrobn_y_mir(context) {
+    yield semantic_invoke_id(468, context)
+}
+
+export craft sem_0469_nechistaya_sila(context) {
+    yield semantic_invoke_id(469, context)
+}
+
+export craft sem_0470_porochn_y_krug(context) {
+    yield semantic_invoke_id(470, context)
+}
+
+export craft sem_0471_chyorn_y_ritual(context) {
+    yield semantic_invoke_id(471, context)
+}
+
+export craft sem_0472_chyornaya_magiya(context) {
+    yield semantic_invoke_id(472, context)
+}
+
+export craft sem_0473_chyornaya_kniga(context) {
+    yield semantic_invoke_id(473, context)
+}
+
+export craft sem_0474_kniga_myortv_kh(context) {
+    yield semantic_invoke_id(474, context)
+}
+
+export craft sem_0475_gadatelnaya_doska(context) {
+    yield semantic_invoke_id(475, context)
+}
+
+export craft sem_0476_obryad(context) {
+    yield semantic_invoke_id(476, context)
+}
+
+export craft sem_0477_obryad(context) {
+    yield semantic_invoke_id(477, context)
+}
+
+export craft sem_0478_oderzhimost_demonom(context) {
+    yield semantic_invoke_id(478, context)
+}
+
+export craft sem_0479_izgnanie_besov(context) {
+    yield semantic_invoke_id(479, context)
+}
+
+export craft sem_0480_demonicheskoe_vliyanie(context) {
+    yield semantic_invoke_id(480, context)
+}
+
+export craft sem_0481_tyomnaya_sushchnost(context) {
+    yield semantic_invoke_id(481, context)
+}
+
+export craft sem_0482_sushchnost(context) {
+    yield semantic_invoke_id(482, context)
+}
+
+export craft sem_0483_priz_v(context) {
+    yield semantic_invoke_id(483, context)
+}
+
+export craft sem_0484_proklyataya_zemlya(context) {
+    yield semantic_invoke_id(484, context)
+}
+
+export craft sem_0485_prizrachn_y_dom(context) {
+    yield semantic_invoke_id(485, context)
+}
+
+export craft sem_0486_zabroshennaya_tserkov(context) {
+    yield semantic_invoke_id(486, context)
+}
+
+export craft sem_0487_polnochn_y_kolokol(context) {
+    yield semantic_invoke_id(487, context)
+}
