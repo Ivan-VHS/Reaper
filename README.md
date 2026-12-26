@@ -16,7 +16,7 @@ Reaper is a language and tooling project for readable systems and application co
 - Explicit language syntax and typed program structures.
 - Diagnostics and conformance tests for language behavior.
 - Command-line workflows and a desktop Studio environment.
-- **Reaper Nexus:** one project view for `.rpr` sources, module connections, static analysis and provenance.
+- **Reaper Nexus:** one project view for `.rpr` sources, module connections, static analysis and provenance. Reaper Studio can generate and open the same dashboard directly from its Nexus controls.
 - Shared contracts and integrations across the Ivan-VHS project family.
 - **ImageForge:** offline local AI image generation, model registry, inference runtime, Reaper Studio UI and loopback API for Duck, Potreby and DIND.
 
