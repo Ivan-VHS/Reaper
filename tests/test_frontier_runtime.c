@@ -3,7 +3,39 @@
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <string.h>
+
+static int ledger_equal(const ReaperFrontierLedger *first, const ReaperFrontierLedger *second)
+{
+    if (first->generation != second->generation) {
+        return 0;
+    }
+    for (size_t index = 0u; index < REAPER_FRONTIER_RESOURCE_COUNT; ++index) {
+        if (first->available[index] != second->available[index] ||
+            first->reserved[index] != second->reserved[index] ||
+            first->consumed[index] != second->consumed[index]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int rng_equal(const ReaperFrontierRng *first, const ReaperFrontierRng *second)
+{
+    return first->state == second->state && first->draws == second->draws;
+}
+
+static int meters_equal(const ReaperFrontierMeters *first, const ReaperFrontierMeters *second)
+{
+    if (first->tick != second->tick) {
+        return 0;
+    }
+    for (size_t index = 0u; index < REAPER_FRONTIER_METER_COUNT; ++index) {
+        if (first->meters[index] != second->meters[index]) {
+            return 0;
+        }
+    }
+    return 1;
+}
 
 static void test_ledger_transitions_are_atomic(void)
 {
@@ -24,7 +56,7 @@ static void test_ledger_transitions_are_atomic(void)
     assert(reaper_frontier_ledger_reserve(
         &ledger, REAPER_FRONTIER_WATER, 13u) ==
         REAPER_FRONTIER_INSUFFICIENT_RESOURCE);
-    assert(memcmp(&ledger, &before, sizeof(ledger)) == 0);
+    assert(ledger_equal(&ledger, &before));
 
     assert(reaper_frontier_ledger_commit(
         &ledger, REAPER_FRONTIER_WATER, 6u) == REAPER_FRONTIER_OK);
@@ -75,7 +107,7 @@ static void test_random_stream_is_reproducible_and_bounded(void)
     assert(reaper_frontier_rng_bounded(&first, 0u, &untouched) ==
         REAPER_FRONTIER_OUT_OF_RANGE);
     assert(untouched == 777u);
-    assert(memcmp(&first, &before, sizeof(first)) == 0);
+    assert(rng_equal(&first, &before));
     assert(reaper_frontier_rng_roll(&first, 1u, &untouched) ==
         REAPER_FRONTIER_OUT_OF_RANGE);
     assert(untouched == 777u);
@@ -107,7 +139,7 @@ static void test_meter_steps_are_bounded_and_failure_atomic(void)
     forcing.drain_per_tick[0] = 1001u;
     assert(reaper_frontier_advance(&after, &forcing, 1u, &after) ==
         REAPER_FRONTIER_OUT_OF_RANGE);
-    assert(memcmp(&after, &untouched, sizeof(after)) == 0);
+    assert(meters_equal(&after, &untouched));
 
     forcing.drain_per_tick[0] = 0u;
     assert(reaper_frontier_advance(&after, &forcing, 0u, &after) ==
