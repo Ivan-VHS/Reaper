@@ -9,7 +9,7 @@ make report := system["contract_graph_check"](contracts)
 emit report["ok"]
 ```
 
-The module exposes ten original system-function families plus the DAK Occult Semantic Runtime extension. The functions are executable in
+The module exposes ten original system-function families plus the DAK Semantic Domains v2 extension. The functions are executable in
 the current Python reference runtime through the ordinary Reaper `craft` API.
 They are not yet implemented by the partial native C17 frontend/runtime.
 
