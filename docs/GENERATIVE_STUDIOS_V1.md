@@ -3,11 +3,11 @@
 **Contract:** `reaper.generative-studios.manifest.v1`  
 **Source language:** Reaper `.rpr`  
 **Package:** `reaper.generative`  
-**Status:** implemented backend increment; not a full five-GUI product release
+**Status:** seven-source backend increment; not a full GUI product release
 
 ## 1. Purpose and repository ownership
 
-This increment maps the user-supplied catalogue of 100 generator concepts into five independent product engines. The engines are written in Reaper source and share Reaper's existing lexer, parser, module loader and reference runtime. Python is used only by the existing test harness and package/build integration; the generation algorithms and value contracts in this increment are Reaper `.rpr` modules.
+This increment maps the user-supplied catalogue of 100 generator concepts into five catalogue engines plus two native visual-model engines. The engines are written in Reaper source and share Reaper's existing lexer, parser, module loader and reference runtime. Python is used only by the existing test harness and package/build integration; the generation algorithms and value contracts in this increment are Reaper `.rpr` modules.
 
 | Product | Source IDs | Responsibility |
 |---|---:|---|
@@ -17,7 +17,7 @@ This increment maps the user-supplied catalogue of 100 generator concepts into f
 | **Diagramica** | 61–80 | Graphs, chart geometry, timelines, palettes, grids, constellations and visual layouts |
 | **Kinetica** | 81–100 | Note-event plans, ADSR, motion, particles, parametric mesh output and shader templates |
 
-Product names are independent from the platform and each module has a stable product ID. The five `.rpr` sources are packaged in `reaper.generative`; their release manifest and the 100-item coverage matrix ship beside them.
+Product names are independent from the platform and each module has a stable product ID. The seven `.rpr` sources are packaged in `reaper.generative`; their release manifest and the 100-item coverage matrix ship beside them.
 
 ## 2. Build and run
 
@@ -146,3 +146,15 @@ Do not interpret a registry entry, parameter profile or schema as a completed pr
 The remaining work is not cosmetic: complete font container/shaping, raster image generation, material baking, QR/barcode encoding, audio DSP and file rendering, speech providers, MIDI serialization, general mesh/3D tooling, GPU shader execution, advanced diagrams and the 17 currently unimplemented concepts. Each needs a concrete module, a versioned I/O contract, bounded resource behavior, trusted host boundary where required, positive/negative tests and generated-artifact validation.
 
 The current increment is a usable Reaper-native algorithmic foundation and a reproducible coverage ledger. It must not be described as five feature-complete desktop applications until the remaining engines, application shells and adapters exist.
+
+
+## 7. Native visual model extensions
+
+Two additional source-language engines extend this family without changing the original 100-idea catalogue:
+
+| Product | Reaper source | Current output |
+|---|---|---|
+| **Monolith Vision XL** | `reaper/generative/monolithxl.rpr` | Prompt-conditioned, seeded cinematic environment SVG: skyline, mountains, ocean, forest, desert and night compositions |
+| **Hanami XL** | `reaper/generative/hanamixl.rpr` | Prompt-conditioned anime character SVG portraits, expression variants and front / three-quarter / profile sheets |
+
+These are complete within their declared vector-generation scope and run in the Reaper reference interpreter. They are not SDXL/Animagine-class foundation models: no learned diffusion weights, convolutional U-Net, text encoder or VAE is present. Output is editable SVG, not photorealistic raster output. CI exercises both modules in `tests/native_image_models.rpr` and the integrated workbench.

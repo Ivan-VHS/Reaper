@@ -23,6 +23,10 @@ permissions:
   pull-requests: read
   actions: read
 
+concurrency:
+  group: chatgpt-github-fabric-${{ github.repository }}-${{ github.event.pull_request.number || github.event.issue.number || github.event.workflow_run.head_sha || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   assistant:
     name: Repository assistant
