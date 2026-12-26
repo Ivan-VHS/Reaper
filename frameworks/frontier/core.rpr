@@ -1,0 +1,69 @@
+# Reaper Frontier Systems — shared, deterministic contracts.
+# Domain values are simulation and application metadata, not real-world instructions.
+
+export make FRONTIER_CORE_SCHEMA := "reaper.frontier.core/v1"
+export make FRONTIER_MAX_SAFE_INTEGER := 9007199254740991
+export make FRONTIER_MAX_COLLECTION := 4096
+export make FRONTIER_MAX_STEP_TICKS := 10000
+export make FRONTIER_METER_MAX := 1000
+
+export make frontier_resource_ids := [
+    "water", "food", "fuel", "material", "medicine", "trophy", "currency"
+]
+
+export make frontier_archetype_ids := [
+    "scout", "ranger", "survivor", "guardian", "trickster", "leader",
+    "mystic", "gambler", "craftsman", "scholar", "broker", "warden"
+]
+
+export make frontier_item_categories := [
+    "tool", "wearable", "consumable", "material", "relic", "document",
+    "container", "fictional_gear", "die", "trophy"
+]
+
+export make frontier_event_kinds := [
+    "world", "weather", "resource", "discovery",
+    "narrative", "encounter", "hazard", "quest"
+]
+
+export craft frontier_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 {
+        yield false
+    }
+    yield value >= minimum and value <= maximum
+}
+
+export craft frontier_member(value, values) {
+    when kind(values) != "list" or kind(value) != "text" {
+        yield false
+    }
+    each candidate in values {
+        when candidate == value {
+            yield true
+        }
+    }
+    yield false
+}
+
+export craft frontier_resource_valid(resource) {
+    yield frontier_member(resource, frontier_resource_ids)
+}
+
+export craft frontier_archetype_valid(archetype) {
+    yield frontier_member(archetype, frontier_archetype_ids)
+}
+
+export craft frontier_item_category_valid(category) {
+    yield frontier_member(category, frontier_item_categories)
+}
+
+export craft frontier_event_kind_valid(event_kind) {
+    yield frontier_member(event_kind, frontier_event_kinds)
+}
+
+export craft frontier_core_validate() {
+    yield size(frontier_resource_ids) == 7 and
+        size(frontier_archetype_ids) == 12 and
+        size(frontier_item_categories) == 10 and
+        size(frontier_event_kinds) == 8
+}
