@@ -142,7 +142,46 @@ emit "io-loaded"
                 )
                 self.assertTrue(result.ok, result.as_dict())
 
+    def test_manifest_matches_loaded_runtime_exports(self) -> None:
+        package_root = files("reaper").joinpath("stdlib")
+        manifest = json.loads(package_root.joinpath("manifest.v1.json").read_text(encoding="utf-8"))
+        loader = Interpreter().module_loader
+        self.assertEqual(manifest["api_version"], "1.0.0")
+        for module in manifest["modules"]:
+            with self.subTest(module=module["name"]):
+                exports = loader.load(f"stdlib/{module['source']}", "<manifest-test>")
+                missing = set(module["exports"]) - set(exports)
+                self.assertEqual(missing, set(), f"manifest exports missing from module: {sorted(missing)}")
+
     def test_standard_library_sources_are_in_package_data(self) -> None:
+        package_root = files("reaper")
+        for name in (
+            "core.rpr",
+            "option.rpr",
+            "result.rpr",
+            "numeric.rpr",
+            "collections.rpr",
+            "text.rpr",
+            "json.rpr",
+            "io.rpr",
+            "path.rpr",
+            "crypto.rpr",
+            "time.rpr",
+            "system.rpr",
+        ):
+            with self.subTest(module=name):
+                self.assertTrue(
+                    package_root.joinpath("stdlib", name).is_file(),
+                    f"packaged standard-library module is missing: {name}",
+                )
+
+    def test_manifest_file_is_packaged(self) -> None:
+        self.assertTrue(
+            files("reaper").joinpath("stdlib", "manifest.v1.json").is_file(),
+            "packaged standard-library manifest is missing",
+        )
+
+    def _legacy_removed_placeholder(self) -> None:
         package_root = files("reaper")
         for name in (
             "core.rpr",
