@@ -278,7 +278,7 @@ def render_loom_html(report: dict[str, Any]) -> str:
 
   <footer class="foot">
     <span><strong>REAPER LOOM / V1</strong> · READ-ONLY SOURCE ATLAS</span>
-    <span>Graph SHA-256 · <code>{_escape(graph_digest := str(report.get("graph_sha256") or "unavailable"))}</code></span>
+    <span>Graph SHA-256 · <code>{_escape(str(report.get("graph_sha256") or "unavailable"))}</code></span>
     <span>No network · No code execution · Local artifact</span>
   </footer>
 </main>
