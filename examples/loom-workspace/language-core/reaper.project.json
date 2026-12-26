@@ -1,0 +1,8 @@
+{
+  "schema": "reaper.project/v1",
+  "name": "Language Core",
+  "entrypoints": ["src/main.rpr"],
+  "policy": {
+    "deny_effects": ["network", "process", "device", "native", "unsafe"]
+  }
+}
