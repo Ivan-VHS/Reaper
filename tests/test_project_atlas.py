@@ -40,6 +40,15 @@ class ReaperProjectAtlasTests(unittest.TestCase):
             self.assertEqual(report["modules"]["main.rpr"]["imports"], ["policy.rpr"])
             self.assertEqual(len(report["modules"]["main.rpr"]["source_sha256"]), 64)
 
+    def test_graph_digest_is_independent_of_absolute_project_path(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            first = build_atlas_report(self._project(Path(temp) / "first"))
+            second = build_atlas_report(self._project(Path(temp) / "second"))
+
+            self.assertTrue(first["ok"])
+            self.assertTrue(second["ok"])
+            self.assertEqual(first["graph_sha256"], second["graph_sha256"])
+
     def test_html_has_searchable_module_cards_and_dependency_anchor(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             manifest = self._project(Path(temp) / "game")
