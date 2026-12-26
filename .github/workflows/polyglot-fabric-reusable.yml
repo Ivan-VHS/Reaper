@@ -1,0 +1,154 @@
+name: VHS Polyglot Fabric (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      manifest_path:
+        description: Path to the calling repository's Polyglot Fabric manifest.
+        required: true
+        type: string
+      engine_ref:
+        description: Immutable Reaper commit or reviewed ref providing the Fabric engine.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    name: Discover language tasks
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - name: Check out the calling repository
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Check out the Reaper-owned Fabric engine
+        uses: actions/checkout@v7
+        with:
+          repository: Ivan-VHS/Reaper
+          ref: ${{ inputs.engine_ref }}
+          path: .polyglot-fabric-engine
+          persist-credentials: false
+      - name: Validate manifest and produce matrix
+        id: matrix
+        shell: bash
+        run: |
+          set -euo pipefail
+          python .polyglot-fabric-engine/reaper/fabric.py --manifest "${{ inputs.manifest_path }}" matrix >> "$GITHUB_OUTPUT"
+
+  execute:
+    name: ${{ matrix.label }} · ${{ matrix.runtime }}
+    needs: discover
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.timeout_minutes }}
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix: ${{ fromJson(needs.discover.outputs.matrix) }}
+    steps:
+      - name: Check out the calling repository
+        uses: actions/checkout@v7
+      - name: Check out the Reaper-owned Fabric engine
+        uses: actions/checkout@v7
+        with:
+          repository: Ivan-VHS/Reaper
+          ref: ${{ inputs.engine_ref }}
+          path: .polyglot-fabric-engine
+          persist-credentials: false
+      - name: Set up Python
+        if: matrix.runtime == 'python'
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.version || '3.12' }}
+      - name: Set up Node.js
+        if: matrix.runtime == 'node'
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.version || '22' }}
+      - name: Set up Rust
+        if: matrix.runtime == 'rust'
+        uses: dtolnay/rust-toolchain@stable
+      - name: Set up .NET
+        if: matrix.runtime == 'dotnet'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ matrix.version || '8.0.x' }}
+      - name: Set up PHP
+        if: matrix.runtime == 'php'
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.version || '8.3' }}
+      - name: Set up Erlang/OTP
+        if: matrix.runtime == 'erlang'
+        uses: erlef/setup-beam@v1
+        with:
+          otp-version: ${{ matrix.version || '27' }}
+      - name: Set up Haskell
+        if: matrix.runtime == 'haskell'
+        uses: haskell-actions/setup@v2
+        with:
+          ghc-version: ${{ matrix.version || '9.6' }}
+      - name: Set up Java for Kotlin
+        if: matrix.runtime == 'kotlin'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.version || '17' }}
+      - name: Set up Gradle for Kotlin
+        if: matrix.runtime == 'kotlin'
+        uses: gradle/actions/setup-gradle@v4
+      - name: Set up Zig
+        if: matrix.runtime == 'zig'
+        uses: mlugg/setup-zig@v2
+        with:
+          version: ${{ matrix.version || '0.13.0' }}
+      - name: Execute this language task
+        shell: bash
+        run: |
+          set -euo pipefail
+          python .polyglot-fabric-engine/reaper/fabric.py --manifest "${{ inputs.manifest_path }}" run-one --task-id "${{ matrix.id }}" --report-dir .polyglot-fabric-results
+      - name: Upload task result and log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: polyglot-fabric-${{ matrix.id }}
+          path: .polyglot-fabric-results/${{ matrix.id }}.*
+          if-no-files-found: warn
+          retention-days: 14
+
+  report:
+    name: Aggregate language health
+    if: always()
+    needs: [discover, execute]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the calling repository
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Check out the Reaper-owned Fabric engine
+        uses: actions/checkout@v7
+        with:
+          repository: Ivan-VHS/Reaper
+          ref: ${{ inputs.engine_ref }}
+          path: .polyglot-fabric-engine
+          persist-credentials: false
+      - name: Download parallel task results
+        if: always()
+        uses: actions/download-artifact@v4
+        with:
+          pattern: polyglot-fabric-*
+          path: .polyglot-fabric-results
+          merge-multiple: true
+      - name: Publish the unified health report
+        if: always()
+        run: |
+          python .polyglot-fabric-engine/reaper/fabric.py --manifest "${{ inputs.manifest_path }}" summary --report-dir .polyglot-fabric-results --github-step-summary
