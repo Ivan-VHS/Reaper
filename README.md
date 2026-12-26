@@ -24,7 +24,7 @@ Install the source package and check an example:
 ~~~sh
 python -m pip install -e .
 python -m reaper --check examples/flow.rpr
-python -m reaper project atlas reaper.project.json
+python -m reaper project atlas examples/project-atlas/reaper.project.json
 ~~~
 
 ## Status
