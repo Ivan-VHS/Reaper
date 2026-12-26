@@ -1,0 +1,15 @@
+{
+  "schema": "reaper.project/v1",
+  "name": "Reaper Project Atlas Starter",
+  "entrypoints": [
+    "main.rpr"
+  ],
+  "policy": {
+    "deny_effects": [
+      "network",
+      "process",
+      "device",
+      "unsafe"
+    ]
+  }
+}
