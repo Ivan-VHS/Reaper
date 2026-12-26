@@ -1,0 +1,72 @@
+# Reaper UI Paint v1 — source-language contract for the native vector paint leaf.
+# The C17 host renders pixels/SVG; this module validates portable paint metadata.
+export make REAPER_UI_PAINT_SCHEMA := "reaper.ui-paint.v1"
+export make REAPER_UI_PAINT_VERSION := 1
+export make REAPER_UI_PAINT_MAX_GRADIENT_STOPS := 8
+export make REAPER_UI_PAINT_MAX_PATH_COMMANDS := 256
+
+export craft ui_paint_feature_catalog() {
+    yield [
+        ["vector_paths", "move, line, quadratic and cubic Bézier segments"],
+        ["gradient_fills", "linear and radial gradients with alpha stops"],
+        ["stroke_geometry", "width, cap, join and dash patterns"],
+        ["affine_transforms", "2D matrix transforms per visual element"],
+        ["clipping", "bounded rectangular clip regions"],
+        ["drop_shadows", "bounded Gaussian blur, offset and color"],
+        ["blend_modes", "normal, multiply, screen, overlay, darken and lighten"],
+        ["text_paint", "escaped text with explicit font family, weight and alignment"],
+        ["svg_export", "deterministic, script-free vector export"]
+    ]
+}
+
+export craft ui_paint_number_between(value, minimum, maximum) {
+    when kind(value) != "number" or value != value { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+export craft ui_paint_color_valid(color) {
+    when kind(color) != "list" or size(color) != 4 { yield false }
+    each channel in color {
+        when not ui_paint_number_between(channel, 0, 255) or channel % 1 != 0 { yield false }
+    }
+    yield true
+}
+
+# Stop: [offset, [red, green, blue, alpha]]. Offsets are strictly increasing.
+export craft ui_paint_gradient_stops_valid(stops) {
+    when kind(stops) != "list" or size(stops) < 2 or size(stops) > REAPER_UI_PAINT_MAX_GRADIENT_STOPS { yield false }
+    vary previous := -1
+    each stop in stops {
+        when kind(stop) != "list" or size(stop) != 2 { yield false }
+        when not ui_paint_number_between(stop[0], 0, 1) or stop[0] <= previous { yield false }
+        when not ui_paint_color_valid(stop[1]) { yield false }
+        change previous := stop[0]
+    }
+    yield true
+}
+
+# Affine transform: [enabled, a, b, c, d, e, f].
+export craft ui_paint_transform_valid(transform) {
+    when kind(transform) != "list" or size(transform) != 7 { yield false }
+    when kind(transform[0]) != "boolean" { yield false }
+    each value in [transform[1], transform[2], transform[3], transform[4], transform[5], transform[6]] {
+        when not ui_paint_number_between(value, -1000000, 1000000) { yield false }
+    }
+    yield true
+}
+
+# Clip: [enabled, x, y, width, height].
+export craft ui_paint_clip_valid(clip) {
+    when kind(clip) != "list" or size(clip) != 5 or kind(clip[0]) != "boolean" { yield false }
+    when not clip[0] { yield true }
+    when not ui_paint_number_between(clip[1], -1000000, 1000000) or not ui_paint_number_between(clip[2], -1000000, 1000000) { yield false }
+    when not ui_paint_number_between(clip[3], 0.001, 1000000) or not ui_paint_number_between(clip[4], 0.001, 1000000) { yield false }
+    yield true
+}
+
+export craft ui_paint_contract_valid() {
+    yield REAPER_UI_PAINT_VERSION == 1
+        and REAPER_UI_PAINT_MAX_GRADIENT_STOPS == 8
+        and REAPER_UI_PAINT_MAX_PATH_COMMANDS == 256
+        and size(ui_paint_feature_catalog()) == 9
+}
