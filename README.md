@@ -9,6 +9,14 @@
 
 [Open the interactive project map](https://cdn.jsdelivr.net/gh/Ivan-VHS/Reaper@main/PROJECT_ATLAS.html) · [Machine-readable manifest](project-atlas/atlas.json) · [Builder and validation](tools/project_atlas.py)
 
+Generate a local map for a real `.rpr` project, including its resolved imports and static checks:
+
+```sh
+python -m reaper project atlas path/to/project
+```
+
+Reaper Studio exposes the same action through **File → Project Atlas…** and the **Atlas** toolbar command.
+
 ## Overview
 
 Reaper is a language and tooling project for readable systems and application code. The repository brings together the language frontend, reference runtime, compiler/toolchain work, diagnostics, tests, and Reaper Studio.
