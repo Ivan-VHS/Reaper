@@ -237,6 +237,7 @@ def build_nexus_report(target: str | Path = ".") -> dict[str, Any]:
         selected_entries = [requested]
         project_name = requested.stem
         manifest_schema = "single-source"
+        manifest_valid = True
         analysis: dict[str, Any] = {"mode": "existing-module-analyzer"}
         entry_status = "not-run"
         entry_errors: list[str] = []
@@ -251,6 +252,7 @@ def build_nexus_report(target: str | Path = ".") -> dict[str, Any]:
         selected_entries: list[Path] = []
         project_name = root.name
         manifest_schema = "not-configured"
+        manifest_valid = False
         analysis = {}
         entry_status = "not-configured"
         entry_errors: list[str] = []
@@ -269,6 +271,7 @@ def build_nexus_report(target: str | Path = ".") -> dict[str, Any]:
                 if manifest_schema == "reaper.project/v1":
                     checked = check_project(selected_manifest)
                     _, normalized = _read_manifest(selected_manifest)
+                    manifest_valid = True
                     selected_entries = [
                         Path(item).resolve()
                         for item in normalized["_resolved_entrypoints"]
@@ -281,6 +284,7 @@ def build_nexus_report(target: str | Path = ".") -> dict[str, Any]:
                     if len(raw_manifest) > 64 * 1024:
                         raise NexusError("reaper.project.json exceeds the 65536-byte platform limit")
                     workspace = Workspace.open(root)
+                    manifest_valid = True
                     project_name = workspace.config.name
                     selected_entries = [workspace.entry_path]
                     try:
@@ -399,10 +403,10 @@ def build_nexus_report(target: str | Path = ".") -> dict[str, Any]:
         },
         "summary": summary,
         "checks": {
-            "manifest": "valid" if manifest_schema in {
-                "reaper.project/v1", "reaper.project.v2", "single-source"
-            } and (manifest_info is not None or manifest_schema == "single-source") else (
-                "not-configured" if manifest_schema in {"not-configured", "implicit-main-entry"} else "invalid"
+            "manifest": "valid" if manifest_valid else (
+                "not-configured"
+                if selected_manifest is not None and not selected_manifest.exists()
+                else "invalid"
             ),
             "compiler": entry_status,
             "module_graph": "passed" if selected_entries and not graph_errors else (
