@@ -4,7 +4,7 @@
 **Application:** VHS Foundry  
 **Canonical control language:** Reaper  
 **Native mechanism and host language:** Pytyliki  
-**Status:** architecture and versioned contracts introduced; general foreign-language execution is not implemented by this change.
+**Status:** architecture and versioned contracts introduced; Pytyliki now provides a bounded parallel batch host slice. Full foreign-language coverage and persistent always-on service supervision are not implemented.
 
 > **Migration direction (15 December 2026):** first-party product logic is converging on its owning internal language. Existing Python, C/C++, Rust, JavaScript/TypeScript and shell implementations are migration sources, not permanent default owners of product behavior. They remain temporarily where required for compiler bootstrap, platform ABI, third-party dependencies or parity testing. Retire a source only after the internal implementation is executable, integrated and passes differential and target-level verification. The repository-by-repository scope and baseline are governed by [Internal Language Migration v1](INTERNAL_LANGUAGE_MIGRATION_V1.md) and [.vhs/internal-language-migration.v1.json](../.vhs/internal-language-migration.v1.json). This does not merge Reaper, Pytyliki, VENTU or OPL/OPLAG grammars.
 
@@ -15,3 +15,5 @@ VLF gives every Ivan-VHS repository one language identity, one module contract, 
 The objective is not to replace every grammar with Reaper syntax. It is to remove incompatible project boundaries: each module declares what language it is, what adapter understands it, which semantic contract applies, what it may do and what evidence makes execution admissible.
 
 **One contract, two canonical ecosystem languages, an open adapter ecosystem.**
+
+The bounded execution path is documented in [VHS Runtime Mesh v1](https://github.com/Ivan-VHS/Pytyliki/blob/main/docs/VHS_RUNTIME_MESH_V1.md). It dispatches only explicitly admitted, independently sandboxed jobs. It is not a permanent service daemon and does not turn catalog entries into installed or running runtimes.
