@@ -138,6 +138,20 @@ class ReaperProjectCheckTests(unittest.TestCase):
             self.assertIn("STATIC CHECK FAILED", rendered)
             self.assertIn("forbidden effect", rendered)
 
+    def test_atlas_refuses_to_overwrite_a_project_input(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "game"
+            manifest = self._project(root)
+            original_manifest = manifest.read_text(encoding="utf-8")
+
+            result = project_main([
+                "atlas", str(manifest), "--output", str(root / "main.rpr")
+            ])
+
+            self.assertEqual(result, 1)
+            self.assertEqual(manifest.read_text(encoding="utf-8"), original_manifest)
+            self.assertTrue((root / "main.rpr").read_text(encoding="utf-8").startswith("import "))
+
     def test_atlas_escapes_untrusted_project_metadata(self) -> None:
         report = {
             "schema": "reaper.project-check-report/v1",
