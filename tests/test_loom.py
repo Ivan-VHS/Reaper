@@ -80,6 +80,29 @@ class ReaperLoomTests(unittest.TestCase):
             self.assertIn("Loom V2 Workspace", document)
             self.assertIn("helpers.rpr", document)
 
+    def test_v2_import_cannot_escape_workspace_root(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            root = base / "workspace"
+            root.mkdir()
+            (base / "outside.rpr").write_text("emit 1\n", encoding="utf-8")
+            (root / "main.rpr").write_text(
+                'import "../outside.rpr" as outside\n',
+                encoding="utf-8",
+            )
+            manifest = root / "reaper.project.json"
+            manifest.write_text(json.dumps({
+                "schema": "reaper.project.v2",
+                "name": "Confined Workspace",
+                "entry": "main.rpr",
+                "engine": "treewalk",
+                "allowed_effects": ["io", "alloc", "panic"],
+                "limits": {},
+            }), encoding="utf-8")
+            with self.assertRaises(ProjectCheckError):
+                create_loom_artifact(manifest)
+            self.assertFalse((root / "reaper.loom.html").exists())
+
     def test_supports_reaper_studio_project_manifest(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / "studio-project"
