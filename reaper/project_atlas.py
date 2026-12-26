@@ -12,6 +12,7 @@ import re
 import tempfile
 from pathlib import Path, PurePosixPath
 from typing import Any
+from urllib.parse import quote
 
 from .project_cli import (
     MANIFEST_SCHEMA,
@@ -384,27 +385,150 @@ def _safe_json(value: Any) -> str:
     )
 
 
-def render_project_atlas(report: dict[str, Any]) -> str:
+
+def _repository_link(root: str, relative_path: str, output_directory: Path) -> str:
+    try:
+        base = Path(root).resolve(strict=True)
+        target = (base / Path(*PurePosixPath(relative_path).parts)).resolve(strict=True)
+        target.relative_to(base)
+        relative = os.path.relpath(target, output_directory.resolve()).replace(os.sep, "/")
+    except (OSError, ValueError):
+        return ""
+    return html.escape(quote(relative, safe="/.-_~"), quote=True)
+
+
+def _render_architecture_panel(
+    architecture: dict[str, Any] | None,
+    output_directory: Path,
+) -> str:
+    if not architecture:
+        return ""
+    root = str(architecture.get("root", ""))
+    repository = architecture.get("repository") or {}
+    flow = architecture.get("flow") or []
+    modules = architecture.get("modules") or []
+    sources = architecture.get("sources") or []
+    verification = architecture.get("verification") or []
+    boundaries = architecture.get("boundaries") or []
+    ecosystem = architecture.get("ecosystem") or []
+
+    flow_cards = "".join(
+        '<div class="flow-step"><span class="step-index">' + f"{index + 1:02d}" +
+        '</span><strong>' + html.escape(str(item.get("label", ""))) +
+        '</strong><p>' + html.escape(str(item.get("detail", ""))) + "</p></div>"
+        for index, item in enumerate(flow)
+    )
+    module_cards = "".join(
+        '<a class="arch-module" href="' + _repository_link(root, str(item.get("path", "")), output_directory) +
+        '" target="_blank" rel="noopener noreferrer"><span>' + html.escape(str(item.get("layer", ""))) +
+        '</span><strong>' + html.escape(str(item.get("title", ""))) +
+        '</strong><p>' + html.escape(str(item.get("description", ""))) +
+        '</p><small>' + html.escape(str(item.get("path", ""))) + " ↗</small></a>"
+        for item in modules
+    )
+    source_rows = "".join(
+        '<div class="registry-row"><div><strong>' + html.escape(str(item.get("label", ""))) +
+        '</strong><small>' + html.escape(str(item.get("kind", ""))) +
+        ' · ' + html.escape(str(item.get("note", ""))) +
+        '</small></div><a href="' + _repository_link(root, str(item.get("path", "")), output_directory) +
+        '" target="_blank" rel="noopener noreferrer">' + html.escape(str(item.get("path", ""))) + " ↗</a></div>"
+        for item in sources
+    )
+    verification_rows = "".join(
+        '<div class="verify-row"><strong>' + html.escape(str(item.get("label", ""))) +
+        '</strong><code>' + html.escape(str(item.get("command", ""))) +
+        '</code><small>' + html.escape(str(item.get("scope", ""))) + "</small></div>"
+        for item in verification
+    )
+    boundary_rows = "".join(
+        '<div class="boundary-row"><strong>' + html.escape(str(item.get("title", ""))) +
+        '</strong><p>' + html.escape(str(item.get("detail", ""))) + "</p></div>"
+        for item in boundaries
+    )
+    ecosystem_rows = "".join(
+        '<div class="ecosystem-row"><strong>' + html.escape(str(item.get("name", ""))) +
+        '</strong><code>' + html.escape(str(item.get("full_name", ""))) +
+        '</code><p>' + html.escape(str(item.get("role", ""))) + "</p></div>"
+        for item in ecosystem
+    )
+    repo_name = html.escape(str(repository.get("full_name") or repository.get("name") or "Repository"))
+    subtitle = html.escape(str(repository.get("subtitle") or ""))
+    summary = html.escape(str(architecture.get("summary") or ""))
+    return (
+        '<section class="panel architecture-panel"><div class="panel-head"><div><div class="panel-title">Repository architecture spine</div>'
+        '<div class="panel-kicker">' + repo_name + " · " + subtitle +
+        '</div></div><span class="panel-kicker">DECLARED MAP · NOT A BUILD RESULT</span></div>'
+        '<div class="panel-body"><p class="architecture-summary">' + summary + "</p>"
+        '<div class="flow-strip">' + flow_cards + "</div>"
+        '<div class="architecture-columns"><section><div class="subheading">SYSTEM MODULE CATALOG</div>'
+        '<div class="arch-modules">' + module_cards + "</div></section>"
+        '<section><div class="subheading">CANONICAL SOURCES</div>' + source_rows +
+        '<div class="subheading verify-heading">VERIFICATION RECIPES · NOT EXECUTED</div>' + verification_rows +
+        "</section></div>"
+        '<div class="architecture-columns lower-columns"><section><div class="subheading">OWNERSHIP BOUNDARIES</div>'
+        + boundary_rows + '</section><section><div class="subheading">ECOSYSTEM CONNECTIONS</div>'
+        + ecosystem_rows + "</section></div></div></section>"
+    )
+
+
+def render_project_atlas(
+    report: dict[str, Any],
+    *,
+    output_directory: Path | None = None,
+) -> str:
     """Render a standalone HTML atlas; all user/source text is escaped."""
     data = {
         "schema": PROJECT_ATLAS_SCHEMA,
         "report": report,
     }
     encoded = _safe_json(data)
+    static_check = bool(report.get("static_check", True))
     passed = bool(report.get("ok"))
-    state = "PASS" if passed else "NEEDS ATTENTION"
-    state_class = "pass" if passed else "fail"
+    state = ("PASS" if passed else "NEEDS ATTENTION") if static_check else "INDEXED"
+    state_class = ("pass" if passed else "fail") if static_check else "indexed"
     project_name = html.escape(str(report.get("project") or "Unnamed project"))
     project_id = html.escape(str(report.get("project_id") or "local project"))
     revision = report.get("revision")
     revision_label = f"r{revision}" if isinstance(revision, int) else "working tree"
     manifest_schema = html.escape(str(report.get("manifest_schema") or MANIFEST_SCHEMA))
+    architecture = report.get("architecture") or None
+    output_directory = (output_directory or Path.cwd()).resolve()
+    architecture_html = _render_architecture_panel(architecture, output_directory)
+    modules = report.get("modules") or []
     module_count = int(report.get("module_count") or 0)
     entrypoints = report.get("entrypoints") or []
-    modules = report.get("modules") or []
     edges = report.get("edges") or []
     effects = report.get("effect_closure") or []
     errors = report.get("errors") or []
+    display_modules = module_count if static_check else len((architecture or {}).get("modules") or [])
+    display_edges = len(edges) if static_check else max(0, len((architecture or {}).get("flow") or []) - 1)
+    module_metric_label = "Project modules" if static_check else "Architecture modules"
+    edge_metric_label = "Import connections" if static_check else "Pipeline transitions"
+    entry_metric_value = str(len(entrypoints)) if static_check else "—"
+    byte_metric_value = format(int(report.get("total_source_bytes") or 0), ",") if static_check else "—"
+    intro_text = (
+        "A dual-layer map: repository architecture above, verified .rpr import relationships below."
+        if static_check and architecture else
+        "A source-linked map of modules, imports, entrypoints and declared effects, backed by the existing Reaper analyzer."
+        if static_check else
+        "A navigable repository architecture map, built from the checked-in Project Atlas manifest. Source-level dependency analysis has not been run."
+    )
+    header_meta = "LOCAL · STATIC ANALYSIS · OFFLINE REPORT" if static_check else "LOCAL · DECLARED ARCHITECTURE · OFFLINE REPORT"
+    boundary_source_text = (
+        """" + boundary_source_text + """"
+        if static_check else
+        "Repository architecture manifest validated; source dependency analysis not run."
+    )
+    empty_errors_text = (
+        "No static project errors were reported."
+        if static_check else
+        "No source diagnostics were run; the repository map manifest and its document references validated."
+    )
+    empty_entry_text = (
+        "No entrypoints were discovered."
+        if static_check else
+        "No project entrypoint is declared by the repository architecture manifest."
+    )
 
     entry_rows = "".join(
         "<tr><td><code>" + html.escape(str(item.get("entrypoint", ""))) +
@@ -414,7 +538,7 @@ def render_project_atlas(report: dict[str, Any]) -> str:
         html.escape(", ".join(map(str, item.get("effect_closure") or [])) or "none") +
         "</td></tr>"
         for item in entrypoints
-    ) or '<tr><td colspan="4" class="empty">No entrypoints were discovered.</td></tr>'
+    ) or '<tr><td colspan="4" class="empty">' + html.escape(empty_entry_text) + "</td></tr>"
 
     module_rows = "".join(
         '<button class="module-row" type="button" data-module="' + str(index) + '">' +
@@ -429,12 +553,12 @@ def render_project_atlas(report: dict[str, Any]) -> str:
     error_rows = "".join(
         '<li><span class="error-dot"></span><span>' + html.escape(str(item)) + "</span></li>"
         for item in errors
-    ) or '<li class="empty">No static project errors were reported.</li>'
+    ) or '<li class="empty">' + html.escape(empty_errors_text) + "</li>"
 
     effect_pills = "".join(
         '<span class="effect-pill">' + html.escape(str(effect)) + "</span>"
         for effect in effects
-    ) or '<span class="muted">No effects in the discovered closure.</span>'
+    ) or '<span class="muted">' + ("No effects in the discovered closure." if static_check else "No static effect analysis was run.") + "</span>"
 
     return """<!doctype html>
 <html lang="en">
@@ -447,7 +571,7 @@ def render_project_atlas(report: dict[str, Any]) -> str:
 :root{color-scheme:dark;--bg:#090a0d;--panel:#111318;--panel2:#171a21;--line:#292d37;--text:#f3f4f6;--muted:#9399a8;--gold:#e5bd62;--mint:#78d8ad;--red:#ff8585;--violet:#aaa0ff;--blue:#82b8ff}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 82% -10%,#302719 0,transparent 34%),radial-gradient(ellipse at 5% 12%,#201c35 0,transparent 28%),var(--bg);color:var(--text);font:14px/1.5 Inter,Segoe UI,system-ui,sans-serif;min-height:100vh}
 a{color:inherit}.wrap{max-width:1500px;margin:0 auto;padding:34px clamp(18px,4vw,56px) 60px}.topline{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line);padding-bottom:17px}.brand{display:flex;align-items:center;gap:12px;letter-spacing:.13em;font-size:11px;font-weight:800}.mark{width:34px;height:34px;border:1px solid #79633c;border-radius:10px;display:grid;place-items:center;color:var(--gold);font-size:19px;background:linear-gradient(145deg,#2a2419,#111318)}.eyebrow{color:var(--gold);font-size:10px;letter-spacing:.2em;text-transform:uppercase;font-weight:800}.topmeta{color:var(--muted);font:11px ui-monospace,monospace}
-.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;padding:38px 0 26px}.hero h1{font-size:clamp(29px,5vw,54px);line-height:1.03;letter-spacing:-.045em;margin:9px 0 11px;font-weight:750}.hero p{color:var(--muted);max-width:760px;margin:0}.hero-state{border:1px solid var(--line);border-radius:14px;padding:12px 16px;min-width:150px;background:#111318cc}.state-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mint);margin-right:8px;box-shadow:0 0 14px currentColor}.hero-state.fail .state-dot{background:var(--red)}.hero-state strong{font-size:11px;letter-spacing:.1em}.hero-state small{display:block;color:var(--muted);font-size:10px;margin:5px 0 0 15px}
+.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;padding:38px 0 26px}.hero h1{font-size:clamp(29px,5vw,54px);line-height:1.03;letter-spacing:-.045em;margin:9px 0 11px;font-weight:750}.hero p{color:var(--muted);max-width:760px;margin:0}.hero-state{border:1px solid var(--line);border-radius:14px;padding:12px 16px;min-width:150px;background:#111318cc}.state-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mint);margin-right:8px;box-shadow:0 0 14px currentColor}.hero-state.fail .state-dot{background:var(--red)}.hero-state.indexed .state-dot{background:var(--gold)}.hero-state strong{font-size:11px;letter-spacing:.1em}.hero-state small{display:block;color:var(--muted);font-size:10px;margin:5px 0 0 15px}
 .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:8px 0 25px}.metric{background:linear-gradient(150deg,#171a21,#101217);border:1px solid var(--line);border-radius:14px;padding:17px 18px;min-height:100px}.metric label{display:block;color:var(--muted);font-size:10px;letter-spacing:.12em;text-transform:uppercase}.metric strong{display:block;font:600 26px/1.2 ui-monospace,monospace;margin-top:9px}.metric small{color:var(--muted);font-size:10px}
 .grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(330px,.8fr);gap:13px;align-items:start}.panel{background:linear-gradient(160deg,#15181f,#101217);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-bottom:13px}.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 18px;border-bottom:1px solid var(--line)}.panel-title{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.panel-kicker{color:var(--muted);font-size:10px}.panel-body{padding:17px 18px}.graph{width:100%;min-height:270px;display:block;background:radial-gradient(circle at center,#1b202b 0,transparent 68%);border-radius:10px}.graph .edge{stroke:#51596d;stroke-width:1.3;opacity:.8}.graph .edge-label{fill:#8f97a8;font:9px ui-monospace,monospace}.graph .node rect{fill:#1b2029;stroke:#50596a;stroke-width:1.1}.graph .node.entry rect{stroke:var(--gold);stroke-width:1.7}.graph .node.failed rect{stroke:var(--red)}.graph .node text{fill:#f3f4f6;font:10px ui-monospace,monospace}.graph .node .kind{fill:#9ca5b8;font:8px system-ui,sans-serif;letter-spacing:.08em}.graph .node{cursor:pointer}.graph .node:focus rect,.graph .node:hover rect{stroke:var(--gold);stroke-width:2}
 .legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:10px;margin-top:8px}.legend span:before{content:"";display:inline-block;width:7px;height:7px;border-radius:2px;background:var(--gold);margin-right:6px}.legend span:nth-child(2):before{background:var(--violet)}.legend span:nth-child(3):before{background:var(--red)}
@@ -455,25 +579,26 @@ a{color:inherit}.wrap{max-width:1500px;margin:0 auto;padding:34px clamp(18px,4vw
 .details{display:grid;gap:12px}.detail-path{font:12px ui-monospace,monospace;overflow-wrap:anywhere;color:var(--gold)}.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.detail-cell{background:#0c0f14;border:1px solid var(--line);border-radius:9px;padding:10px}.detail-cell label{display:block;color:var(--muted);font-size:9px;letter-spacing:.1em;text-transform:uppercase}.detail-cell span{display:block;margin-top:5px;font:11px ui-monospace,monospace;overflow-wrap:anywhere}.hash{font-size:9px!important;color:#aab4c7}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:11px}th{text-align:left;color:var(--muted);font-size:9px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;padding:0 10px 10px}td{padding:11px 10px;border-top:1px solid var(--line);vertical-align:top}code{font:10px ui-monospace,monospace;color:#d8dced;overflow-wrap:anywhere}
 .effects{display:flex;gap:7px;flex-wrap:wrap}.effect-pill{border:1px solid #4c426c;background:#211d31;color:#c6bdff;border-radius:20px;padding:5px 9px;font:10px ui-monospace,monospace}
 .error-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}.error-list li{display:flex;gap:9px;align-items:flex-start;color:#e3dfe1;font-size:11px;overflow-wrap:anywhere}.error-dot{width:6px;height:6px;border-radius:50%;background:var(--red);margin-top:6px;flex:none}
-.maturity{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.maturity div{padding:11px;background:#0c0f14;border:1px solid var(--line);border-radius:9px}.maturity b{display:block;font-size:10px}.maturity small{display:block;color:var(--muted);font-size:9px;margin-top:5px}
+.architecture-panel{margin-bottom:15px}.architecture-summary{color:#bdc3d0;margin:0 0 15px;max-width:1100px}.flow-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin:13px 0 20px}.flow-step{position:relative;border:1px solid #4b4438;background:linear-gradient(145deg,#211e19,#14161c);border-radius:10px;padding:12px;min-height:112px}.step-index{display:block;color:var(--gold);font:10px ui-monospace,monospace;margin-bottom:9px}.flow-step strong{font-size:12px}.flow-step p{margin:5px 0 0;color:var(--muted);font-size:10px}.architecture-columns{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:20px;margin-top:16px}.arch-modules{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:7px}.arch-module{display:block;text-decoration:none;border:1px solid var(--line);border-radius:9px;background:#0d1015;padding:11px}.arch-module:hover{border-color:var(--gold)}.arch-module span,.arch-module small{display:block;color:var(--muted);font-size:9px}.arch-module strong{display:block;font-size:11px;margin:4px 0}.arch-module p{color:#aab1bf;font-size:10px;margin:0 0 7px}.subheading{font-size:9px;color:var(--gold);letter-spacing:.13em;font-weight:800;margin:7px 0 9px}.registry-row,.verify-row,.boundary-row,.ecosystem-row{border-top:1px solid var(--line);padding:9px 0}.registry-row{display:flex;justify-content:space-between;gap:10px}.registry-row strong,.boundary-row strong,.ecosystem-row strong,.verify-row strong{display:block;font-size:10px}.registry-row small,.boundary-row p,.ecosystem-row p,.verify-row small{display:block;color:var(--muted);font-size:9px;margin:3px 0 0}.registry-row a{font:9px ui-monospace,monospace;color:var(--blue);text-decoration:none;white-space:nowrap}.verify-row code,.ecosystem-row code{display:block;font-size:9px;margin:5px 0;overflow-wrap:anywhere}.boundary-row p,.ecosystem-row p{font-size:10px}.verify-heading{margin-top:16px}.lower-columns{margin-top:16px}.maturity{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.maturity div{padding:11px;background:#0c0f14;border:1px solid var(--line);border-radius:9px}.maturity b{display:block;font-size:10px}.maturity small{display:block;color:var(--muted);font-size:9px;margin-top:5px}
 .foot{border-top:1px solid var(--line);margin-top:24px;padding-top:14px;color:var(--muted);font-size:10px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}.foot strong{color:#d9c38b}
-@media(max-width:950px){.grid{grid-template-columns:1fr}.hero{align-items:flex-start;flex-direction:column}.hero-state{min-width:0}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:950px){.grid{grid-template-columns:1fr}.architecture-columns{grid-template-columns:1fr}.hero{align-items:flex-start;flex-direction:column}.hero-state{min-width:0}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.metrics{grid-template-columns:1fr 1fr;gap:7px}.metric{padding:12px}.metric strong{font-size:20px}.module-row{grid-template-columns:53px minmax(0,1fr) 52px}.module-row .status{display:none}.maturity{grid-template-columns:1fr}.topmeta{display:none}}
 </style>
 </head>
 <body>
 <div class="wrap">
-<header class="topline"><div class="brand"><div class="mark">R</div><span>REAPER / PROJECT ATLAS</span></div><div class="topmeta">LOCAL · STATIC ANALYSIS · OFFLINE REPORT</div></header>
+<header class="topline"><div class="brand"><div class="mark">R</div><span>REAPER / PROJECT ATLAS</span></div><div class="topmeta">""" + header_meta + """</div></header>
 <section class="hero">
-<div><div class="eyebrow">PROJECT INTELLIGENCE / 01</div><h1>""" + project_name + """</h1><p>A source-linked map of modules, imports, entrypoints and declared effect requirements. One view of the project structure, backed by the existing Reaper analyzer.</p></div>
-<div class="hero-state """ + state_class + """><div><i class="state-dot"></i><strong>""" + state + """</strong></div><small>STATIC PROJECT CHECK</small></div>
+<div><div class="eyebrow">PROJECT INTELLIGENCE / 01</div><h1>""" + project_name + """</h1><p>""" + intro_text + """</p></div>
+<div class="hero-state """ + state_class + """><div><i class="state-dot"></i><strong>""" + state + """</strong></div><small>""" + ("STATIC PROJECT CHECK" if static_check else "REPOSITORY MANIFEST VALIDATED") + """</small></div>
 </section>
 <section class="metrics">
-<div class="metric"><label>Modules discovered</label><strong>""" + str(module_count) + """</strong><small>Project + packaged standard library</small></div>
-<div class="metric"><label>Import connections</label><strong>""" + str(len(edges)) + """</strong><small>Resolved module edges</small></div>
-<div class="metric"><label>Entrypoints</label><strong>""" + str(len(entrypoints)) + """</strong><small>Declared project entrypoints</small></div>
-<div class="metric"><label>Source footprint</label><strong>""" + format(int(report.get("total_source_bytes") or 0), ",") + """</strong><small>Bytes in checked module closure</small></div>
+<div class="metric"><label>""" + module_metric_label + """</label><strong>""" + str(display_modules) + """</strong><small>""" + ("Project + packaged standard library" if static_check else "Declared system components") + """</small></div>
+<div class="metric"><label>""" + edge_metric_label + """</label><strong>""" + str(display_edges) + """</strong><small>""" + ("Resolved module edges" if static_check else "Transitions in the declared compiler flow") + """</small></div>
+<div class="metric"><label>Entrypoints</label><strong>""" + entry_metric_value + """</strong><small>""" + ("Declared project entrypoints" if static_check else "Not defined at repository-map level") + """</small></div>
+<div class="metric"><label>Source footprint</label><strong>""" + byte_metric_value + """</strong><small>""" + ("Bytes in checked module closure" if static_check else "Not measured by manifest validation") + """</small></div>
 </section>
+""" + architecture_html + """
 <div class="grid">
 <main>
 <section class="panel"><div class="panel-head"><div><div class="panel-title">Dependency constellation</div><div class="panel-kicker">Select a node to inspect its source evidence</div></div><span class="panel-kicker">""" + str(len(edges)) + """ EDGES</span></div><div class="panel-body"><svg id="dependency-graph" class="graph" role="img" aria-label="Project module dependency graph" viewBox="0 0 900 330"></svg><div class="legend"><span>Entrypoint</span><span>Module</span><span>Static check failed</span></div></div></section>
