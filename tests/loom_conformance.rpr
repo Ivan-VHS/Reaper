@@ -138,6 +138,49 @@ make missing_dependency_workspace := {
 }
 assert(not loom["loom_workspace_validate"](missing_dependency_workspace)[0], "undeclared project dependency must be rejected")
 
+make alpha_project := {
+    "id": "alpha",
+    "name": "Alpha Project",
+    "depends_on": ["beta"],
+    "entrypoints": ["main"],
+    "modules": [
+        {"id": "main", "path": "alpha/main.rpr", "role": "fixture", "imports": []}
+    ]
+}
+make beta_project := {
+    "id": "beta",
+    "name": "Beta Project",
+    "depends_on": ["alpha"],
+    "entrypoints": ["main"],
+    "modules": [
+        {"id": "main", "path": "beta/main.rpr", "role": "fixture", "imports": []}
+    ]
+}
+make project_cycle_workspace := {
+    "schema": "reaper.loom-workspace.v1",
+    "name": "Project Dependency Cycle",
+    "projects": [alpha_project, beta_project]
+}
+assert(loom["loom_workspace_validate"](project_cycle_workspace)[0], "declared project-cycle fixture must pass structural validation")
+make project_cycle_report := loom["loom_workspace_report"](project_cycle_workspace)
+assert(not project_cycle_report[0] and project_cycle_report[1] == "graph-dependency_cycle", "project dependency cycles must be rejected by Shinnn")
+
+make unknown_limit_workspace := {
+    "schema": "reaper.loom-workspace.v1",
+    "name": "Unknown Limit",
+    "projects": [base_project],
+    "limits": {"max_projects": 4, "unbounded_mode": 1}
+}
+assert(not loom["loom_workspace_validate"](unknown_limit_workspace)[0], "unknown workspace limits must be rejected")
+
+make unknown_workspace_field := {
+    "schema": "reaper.loom-workspace.v1",
+    "name": "Unknown Field",
+    "projects": [base_project],
+    "unbounded_mode": true
+}
+assert(not loom["loom_workspace_validate"](unknown_workspace_field)[0], "unknown workspace fields must be rejected")
+
 make too_small_workspace := {
     "schema": "reaper.loom-workspace.v1",
     "name": "Bounded Workspace",
