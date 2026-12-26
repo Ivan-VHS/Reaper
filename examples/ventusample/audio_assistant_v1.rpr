@@ -1,0 +1,122 @@
+# Reaper conformance fixture for VentuSample's local generation and quality advisors.
+# The fixtures use metadata only; they do not contain or process audio samples.
+
+import "../../federation/ventusample/generation_assistant_v1.rpr" as generation
+import "../../federation/ventusample/audio_quality_advisor_v1.rpr" as quality
+
+make suggested := generation["generation_suggest"](93, 0.61, 0.82, 0.38, 0.94)
+assert(suggested[0] == "OK", "the bounded local generation advisor must return a suggestion")
+assert(suggested[2] == "human_review_required", "creative controls must require human review")
+assert(suggested[3] == "local_deterministic_seed_model", "suggestions must disclose their local model")
+assert(generation["generation_unit_valid"](suggested[1].density), "density must remain normalized")
+assert(generation["generation_unit_valid"](suggested[1].grit), "grit must remain normalized")
+assert(generation["generation_unit_valid"](suggested[1].saturation), "saturation must remain normalized")
+assert(generation["generation_unit_valid"](suggested[1].stereo_width), "stereo width must remain normalized")
+assert(generation["generation_unit_valid"](suggested[1].transient_punch), "transient punch must remain normalized")
+
+make repeated := generation["generation_suggest"](93, 0.61, 0.82, 0.38, 0.94)
+assert(suggested[1] == repeated[1], "fixed inputs and seed examples must produce identical suggestions")
+
+make invalid_tempo := generation["generation_suggest"](30, 0.61, 0.82, 0.38, 0.94)
+assert(invalid_tempo[0] == "ERR", "tempo below the accepted range must fail")
+make invalid_feature := generation["generation_suggest_from_features"]([0.2, 0.6, 0.8, 0.4, 1.2])
+assert(invalid_feature[0] == "ERR", "out-of-range genre features must fail")
+
+make fitted := generation["generation_fit_seed_model"]()
+assert(fitted[0] == "OK", "bounded offline seed-model training must complete")
+make refused_feedback := generation["generation_learn_from_feedback"](
+    fitted[1],
+    [0.25, 0.61, 0.82, 0.38, 0.94],
+    [0.80, 0.78, 0.72, 0.40, 0.92],
+    false
+)
+assert(refused_feedback[0] == "DENY", "model feedback without human approval must be rejected")
+make accepted_feedback := generation["generation_learn_from_feedback"](
+    fitted[1],
+    [0.25, 0.61, 0.82, 0.38, 0.94],
+    [0.80, 0.78, 0.72, 0.40, 0.92],
+    true
+)
+assert(accepted_feedback[0] == "OK", "reviewed user feedback must return an updated in-memory model")
+assert(accepted_feedback[4] == "explicit_persistence_required", "model persistence must remain explicit")
+assert(accepted_feedback[5] == "no_audio_mutation", "learning must not change audio")
+
+make loudness_report := {
+    "schema": "pytyliki.audio-loudness.v1",
+    "algorithm": "itu-r.bs.1770-5",
+    "mode": "ebu-r128",
+    "sample_rate": 48000,
+    "channels": 2,
+    "frames": 240000,
+    "momentary_valid": true,
+    "momentary_lufs_milli": -16000,
+    "short_term_valid": true,
+    "short_term_lufs_milli": -16000,
+    "integrated_valid": true,
+    "integrated_lufs_milli": -16000,
+    "integrated_blocks_total": 47,
+    "integrated_blocks_used": 47
+}
+
+make audio_summary := {
+    "schema": "ventusample.audio-quality-summary.v1",
+    "sample_rate": 48000,
+    "channels": 2,
+    "frames": 240000,
+    "sample_peak": 0.88,
+    "crest_db": 10.5,
+    "dc_offset": 0.0004,
+    "clipped_samples": 0,
+    "true_peak_dbtp": -2.0,
+    "stereo_correlation_valid": true,
+    "stereo_correlation": 0.25,
+    "loudness_report": loudness_report
+}
+
+make user_policy := {
+    "schema": "ventusample.audio-quality-policy.v1",
+    "maximum_peak": 0.98,
+    "maximum_abs_dc_offset": 0.005,
+    "maximum_clipped_samples": 0,
+    "true_peak_ceiling_dbtp": -1.0,
+    "target_lufs_milli": -14000,
+    "minimum_crest_db": 7.0,
+    "maximum_crest_db": 14.0,
+    "minimum_stereo_correlation": -0.15
+}
+
+assert(quality["audio_quality_summary_valid"](audio_summary), "measured Ventu/Pytyliki summary must validate")
+assert(quality["audio_quality_policy_valid"](user_policy), "explicit delivery policy must validate")
+make clean_result := quality["audio_quality_assess"](audio_summary, user_policy)
+assert(clean_result[0] == "OK", "valid measured summary must be assessable")
+assert(clean_result[1] == true, "fixture within the selected delivery policy must pass hard quality gates")
+assert(clean_result[3][0] == true, "valid integrated loudness must produce an advisory gain plan")
+assert(clean_result[3][1] == "HEADROOM_LIMITED_REMEASURE_REQUIRED", "true-peak headroom must cap a positive loudness gain request")
+assert(clean_result[3][2] == 1000, "a +2 LU request must be capped to the measured +1 dBTP headroom")
+assert(clean_result[4] == "ADVISORY_ONLY", "quality decisions must not mutate audio")
+
+make damaged_summary := audio_summary
+change damaged_summary.sample_peak := 1.08
+change damaged_summary.dc_offset := 0.02
+change damaged_summary.clipped_samples := 4
+change damaged_summary.true_peak_dbtp := -0.2
+change damaged_summary.stereo_correlation := -0.8
+change damaged_summary.crest_db := 3.0
+make damaged_result := quality["audio_quality_assess"](damaged_summary, user_policy)
+assert(damaged_result[0] == "OK", "well-formed damaged measurements must remain reportable")
+assert(damaged_result[1] == false, "clipping, peak, DC and true-peak violations must fail hard gates")
+assert(contains(damaged_result[2], "clipped-samples-detected"), "clipping must be called out explicitly")
+assert(contains(damaged_result[2], "dc-offset-over-policy"), "DC offset must be called out explicitly")
+assert(contains(damaged_result[2], "true-peak-over-ceiling"), "true-peak overs must be called out explicitly")
+assert(contains(damaged_result[2], "stereo-phase-risk-review-before-width-processing"), "phase risk must block automatic width expansion")
+assert(contains(damaged_result[2], "crest-below-user-target-preserve-transients"), "low crest factor must request transient-preserving review")
+
+make mismatched_summary := audio_summary
+change mismatched_summary.sample_rate := 96000
+assert(not quality["audio_quality_summary_valid"](mismatched_summary), "loudness metadata must match the measured audio shape")
+
+make invalid_policy := user_policy
+change invalid_policy.target_lufs_milli := 1000
+assert(not quality["audio_quality_policy_valid"](invalid_policy), "out-of-range loudness targets must fail closed")
+
+emit "VENTUSAMPLE_GENERATION_AND_QUALITY_ASSISTANT_V1:PASS"
