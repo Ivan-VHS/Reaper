@@ -37,7 +37,7 @@ The import graph is scanned with the existing Reaper module parser and type chec
 - Imports are root-confined through the existing bounded project module loader.
 - JSON duplicate keys are rejected by the Nexus manifest preflight.
 - Source inventory ignores common generated and dependency directories and is capped at 5,000 files.
-- Each inventory source is capped at 2 MB; project graph limits continue to come from the selected project contract or existing defaults.
+- Each inventory source is capped at 2 MB, the inventory is capped at 5,000 source files and 64 MB total, and project graph limits continue to come from the selected project contract or existing defaults.
 - Artifact writes use same-directory temporary files and atomic replacement.
 - Snapshot hashing uses canonical JSON with sorted keys and no generation timestamp, so unchanged inputs produce the same digest.
 
@@ -50,7 +50,7 @@ python -m reaper nexus path/to/reaper.project.json --out build/reaper-nexus
 python -m reaper nexus . --json
 ~~~
 
-The default artifact directory is `<workspace>/build/reaper-nexus`. Open `index.html` in a local browser. The dashboard has no remote assets, server, telemetry or network dependency.
+The default artifact directory is `<workspace>/build/reaper-nexus`. Open `index.html` in a local browser. The dashboard has no remote assets, server, telemetry or network dependency. Reaper Studio exposes the same operation through its Nexus toolbar button, top navigation, command palette and File menu; it generates the snapshot for the open project and opens the local dashboard.
 
 Exit codes: `0` means a project is ready or an unconfigured source directory was successfully indexed; `1` means the snapshot was generated but compiler or graph checks found issues; `2` means the input or artifact operation could not be processed.
 
