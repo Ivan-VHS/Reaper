@@ -3,15 +3,36 @@ name: Engineering platform matrix
 on:
   push:
     branches: [main]
+    paths:
+      - "reaper/**"
+      - "tests/**"
+      - "**/*.py"
+      - "**/*.c"
+      - "**/*.h"
+      - "**/*.cpp"
+      - "**/*.hpp"
+      - "CMakeLists.txt"
+      - "pyproject.toml"
   pull_request:
     branches: [main]
+    paths:
+      - "reaper/**"
+      - "tests/**"
+      - "**/*.py"
+      - "**/*.c"
+      - "**/*.h"
+      - "**/*.cpp"
+      - "**/*.hpp"
+      - "CMakeLists.txt"
+      - "pyproject.toml"
   workflow_dispatch:
+
 
 permissions:
   contents: read
 
 concurrency:
-  group: engineering-platform-matrix-\${{ github.workflow }}-\${{ github.ref }}
+  group: engineering-platform-matrix-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:

@@ -3,7 +3,17 @@ name: Mental Wellbeing Code Guardrails
 on:
   push:
     branches: [main, "feat/**", "fix/**", "security/**"]
+    paths:
+      - "mental-wellbeing-code-safety.v1.json"
+      - "docs/MENTAL_WELLBEING_CODE_SAFETY_V1.md"
+      - "scripts/check_mental_wellbeing_guardrails.py"
+      - ".github/workflows/mental-wellbeing-guardrails.yml"
   pull_request:
+    paths:
+      - "mental-wellbeing-code-safety.v1.json"
+      - "docs/MENTAL_WELLBEING_CODE_SAFETY_V1.md"
+      - "scripts/check_mental_wellbeing_guardrails.py"
+      - ".github/workflows/mental-wellbeing-guardrails.yml"
   workflow_dispatch:
 
 permissions:

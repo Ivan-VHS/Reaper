@@ -3,9 +3,28 @@ name: Orchestration Contract
 on:
   pull_request:
     branches: [main]
+    paths:
+      - ".github/scripts/validate_orchestration_contract.py"
+      - ".github/orchestration-contract.v1.json"
+      - ".github/auto-merge-omega-policy.v1.json"
+      - ".github/auto-merge-omega.sh"
+      - ".github/workflows/merge-conveyor.yml"
+      - ".github/workflows/update-behind-pr-branches.yml"
+      - ".github/workflows/verified-auto-merge.yml"
+      - ".github/workflows/orchestration-contract.yml"
   push:
     branches: [main]
+    paths:
+      - ".github/scripts/validate_orchestration_contract.py"
+      - ".github/orchestration-contract.v1.json"
+      - ".github/auto-merge-omega-policy.v1.json"
+      - ".github/auto-merge-omega.sh"
+      - ".github/workflows/merge-conveyor.yml"
+      - ".github/workflows/update-behind-pr-branches.yml"
+      - ".github/workflows/verified-auto-merge.yml"
+      - ".github/workflows/orchestration-contract.yml"
   workflow_dispatch:
+
 
 permissions:
   contents: read

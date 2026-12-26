@@ -3,7 +3,39 @@ name: Language portfolio evidence
 on:
   push:
     branches: [main]
+    paths:
+      - "LANGUAGE_PORTFOLIO.json"
+      - "verify_language_portfolio.py"
+      - "**/*.rpr"
+      - "**/*.py"
+      - "**/*.c"
+      - "**/*.h"
+      - "**/*.cpp"
+      - "**/*.hpp"
+      - "**/*.mjs"
+      - "**/*.js"
+      - "**/*.ts"
+      - "**/*.rs"
+      - "**/*.go"
+      - "**/*.lua"
+      - "**/*.zig"
   pull_request:
+    paths:
+      - "LANGUAGE_PORTFOLIO.json"
+      - "verify_language_portfolio.py"
+      - "**/*.rpr"
+      - "**/*.py"
+      - "**/*.c"
+      - "**/*.h"
+      - "**/*.cpp"
+      - "**/*.hpp"
+      - "**/*.mjs"
+      - "**/*.js"
+      - "**/*.ts"
+      - "**/*.rs"
+      - "**/*.go"
+      - "**/*.lua"
+      - "**/*.zig"
   workflow_dispatch:
 
 permissions:

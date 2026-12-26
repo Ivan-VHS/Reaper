@@ -3,7 +3,17 @@ name: IVHS Architecture Execution Gate
 on:
   push:
     branches: [main, "feat/**", "integration/**", "architecture/**"]
+    paths:
+      - ".architecture/**"
+      - "scripts/ivhs_architecture_execution_gate.py"
+      - "tests/test_ivhs_architecture_execution_gate.py"
+      - "docs/IVAN_VHS_SYSTEM_ARCHITECTURE_V1.md"
   pull_request:
+    paths:
+      - ".architecture/**"
+      - "scripts/ivhs_architecture_execution_gate.py"
+      - "tests/test_ivhs_architecture_execution_gate.py"
+      - "docs/IVAN_VHS_SYSTEM_ARCHITECTURE_V1.md"
   workflow_dispatch:
   schedule:
     - cron: "23 05 * * 1"

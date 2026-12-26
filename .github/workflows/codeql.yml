@@ -6,7 +6,33 @@ on:
       - "security/**"
       - main
       - feat/mental-wellbeing-code-safety-v1
+    paths:
+      - "**/*.py"
+      - "**/*.c"
+      - "**/*.h"
+      - "**/*.cpp"
+      - "**/*.hpp"
+      - ".github/workflows/**"
+      - ".github/actions/**"
+      - ".github/scripts/**"
+      - "pyproject.toml"
+      - "requirements*.txt"
+      - "CMakeLists.txt"
+      - "cmake/**"
   pull_request:
+    paths:
+      - "**/*.py"
+      - "**/*.c"
+      - "**/*.h"
+      - "**/*.cpp"
+      - "**/*.hpp"
+      - ".github/workflows/**"
+      - ".github/actions/**"
+      - ".github/scripts/**"
+      - "pyproject.toml"
+      - "requirements*.txt"
+      - "CMakeLists.txt"
+      - "cmake/**"
   schedule:
     - cron: "23 4 * * 1"
   workflow_dispatch:

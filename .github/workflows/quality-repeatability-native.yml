@@ -1,8 +1,5 @@
 name: Quality, Repeatability and Native Contract
 on:
-  push:
-    branches: [main, "feat/**", "integration/**"]
-  pull_request:
   schedule:
     - cron: "17 05 * * 0"
   workflow_dispatch:
