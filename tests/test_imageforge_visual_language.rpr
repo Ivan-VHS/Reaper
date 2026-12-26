@@ -1,0 +1,30 @@
+# Reaper ImageForge Visual Language v1 — contract fixture.
+import "../reaper/generative/imageforge_visual_language.rpr" as visual
+
+make profile := visual["imageforge_visual_example"]()
+make taxonomy := visual["visual_taxonomy_v1"]()
+assert(taxonomy["schema"] == "reaper.imageforge.visual_taxonomy.v1", "taxonomy must be versioned")
+assert(len(taxonomy["composition"]) > 10, "composition vocabulary must be available")
+assert(len(taxonomy["traditional_media"]) > 10, "traditional media vocabulary must be available")
+assert(len(taxonomy["digital_media"]) > 10, "digital media vocabulary must be available")
+
+make prompt := visual["compose_visual_prompt"](profile)
+assert(prompt[0] == "OK", "complete art direction must compose")
+assert(prompt[1]["prompt"] != "", "positive prompt must be retained")
+assert(prompt[1]["negative_prompt"] != "", "negative prompt must be retained")
+
+make request := visual["compile_visual_request"](profile)
+assert(request[0] == "REQUEST_READY", "valid profile must compile to ImageForge request")
+assert(request[1]["task"] == "text2img", "task must retain its ImageForge identifier")
+assert(request[1]["execution_status"] == "VALIDATED_NOT_SUBMITTED", "compilation must not claim inference ran")
+assert(request[1]["creative_profile"]["prompt_version"] == "imageforge.visual_prompt.v1", "prompt provenance must be versioned")
+
+make invalid := visual["imageforge_visual_example"]()
+change invalid["width"] := 1001
+assert(visual["validate_visual_profile"](invalid)[0] == "ERR", "non-aligned dimensions must be rejected")
+
+make invalid_task := visual["imageforge_visual_example"]()
+change invalid_task["task"] := "unknown"
+assert(visual["validate_visual_profile"](invalid_task)[0] == "ERR", "unsupported task must be rejected")
+
+emit "IMAGEFORGE_VISUAL_LANGUAGE_V1_OK"
