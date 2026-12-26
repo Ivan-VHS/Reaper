@@ -1,20 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://reaper-lang.org/schemas/reaper-loom-workspace.v1.schema.json",
+  "$id": "urn:reaper:schema:reaper-loom-workspace.v1",
   "title": "Reaper Loom Workspace",
-  "description": "A bounded index of independently checked Reaper project manifests.",
+  "description": "A declared graph of Reaper projects and .rpr modules. Source discovery is a separate capability.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema", "projects"],
+  "required": ["schema", "name", "projects"],
   "properties": {
-    "schema": {
-      "const": "reaper.loom-workspace/v1"
-    },
-    "name": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 128
-    },
+    "schema": { "const": "reaper.loom-workspace.v1" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 128 },
     "projects": {
       "type": "array",
       "minItems": 1,
@@ -22,17 +16,62 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "manifest"],
+        "required": ["id", "name", "depends_on", "entrypoints", "modules"],
         "properties": {
           "id": {
             "type": "string",
-            "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
-          },
-          "manifest": {
-            "type": "string",
             "minLength": 1,
-            "maxLength": 512,
-            "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?/)(?!.*\\\\).+$"
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          },
+          "name": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "depends_on": {
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 32,
+            "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+          },
+          "entrypoints": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+          },
+          "modules": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 224,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "path", "role", "imports"],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+                },
+                "path": {
+                  "type": "string",
+                  "minLength": 5,
+                  "maxLength": 512,
+                  "pattern": "^(?!/)(?!.*(?:^|/)(?:\\.{1,2})(?:/|$))(?!.*\\\\).+\\.rpr$"
+                },
+                "role": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 48,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+                },
+                "imports": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "maxItems": 224,
+                  "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+                }
+              }
+            }
           }
         }
       }
@@ -41,24 +80,9 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "max_projects": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 32,
-          "default": 16
-        },
-        "max_total_modules": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 4096,
-          "default": 2048
-        },
-        "max_total_source_bytes": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 256000000,
-          "default": 64000000
-        }
+        "max_projects": { "type": "integer", "minimum": 1, "maximum": 32, "default": 16 },
+        "max_modules": { "type": "integer", "minimum": 1, "maximum": 224, "default": 192 },
+        "max_edges": { "type": "integer", "minimum": 1, "maximum": 2048, "default": 1024 }
       }
     }
   }
