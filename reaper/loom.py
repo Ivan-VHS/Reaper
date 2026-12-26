@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import html
 import json
 import os
 import re
@@ -195,7 +194,6 @@ def build_workspace(workspace_manifest: str | os.PathLike[str]) -> dict[str, Any
     nodes: dict[str, dict[str, Any]] = {}
     edges: set[tuple[str, str, str]] = set()
     errors: list[str] = []
-    total_bytes = 0
     scan_stopped = False
 
     for spec in project_specs:
@@ -302,7 +300,7 @@ def build_workspace(workspace_manifest: str | os.PathLike[str]) -> dict[str, Any
                     if not isinstance(imported_path, str):
                         continue
                     imported = Path(imported_path).resolve()
-                    if _inside(imported, root):
+                    if _inside(imported, manifest_path.parent.resolve()):
                         target_relative = imported.relative_to(manifest_path.parent.resolve()).as_posix()
                         target_id = _module_node_id(project_id, target_relative)
                     elif _inside(imported, stdlib_root):
@@ -313,13 +311,6 @@ def build_workspace(workspace_manifest: str | os.PathLike[str]) -> dict[str, Any
                     if source_id in nodes and target_id in nodes:
                         edges.add((source_id, target_id, "import"))
 
-            total_bytes = sum(
-                item["size_bytes"] for item in nodes.values()
-                if item["kind"] == "module" and item["project_id"] != "@stdlib"
-            ) + sum(
-                item["size_bytes"] for item in nodes.values()
-                if item["kind"] == "module" and item["project_id"] == "@stdlib"
-            )
         except (ProjectCheckError, OSError, UnicodeError, ValueError, TypeError) as error:
             message = f"{type(error).__name__}: {error}"
             project_report = {
