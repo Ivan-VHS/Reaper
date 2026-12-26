@@ -19,6 +19,7 @@ PACKAGE_MANIFEST = "reaper.package.json"
 LOCKFILE = "reaper.lock.json"
 REPORT_SCHEMA = "reaper.project-hub.v1"
 MAX_INVENTORY_FILES = 4096
+MAX_SCAN_ENTRIES = 50_000
 _SKIP_DIRECTORIES = {
     ".git", ".hg", ".svn", ".reaper", "__pycache__", ".pytest_cache",
     ".mypy_cache", ".ruff_cache", ".venv", "venv", "node_modules",
@@ -27,35 +28,46 @@ _SKIP_DIRECTORIES = {
 
 
 def _source_inventory(root: Path) -> tuple[list[dict[str, Any]], bool]:
-    """List project-owned .rpr files without following symlinks or build trees."""
+    """List project-owned .rpr files with entry, file and symlink bounds."""
     records: list[dict[str, Any]] = []
-    truncated = False
+    pending = [root]
+    scanned_entries = 0
 
-    for directory, names, filenames in os.walk(root, topdown=True, followlinks=False):
-        base = Path(directory)
-        names[:] = sorted(
-            name for name in names
-            if name not in _SKIP_DIRECTORIES and not (base / name).is_symlink()
-        )
-        for filename in sorted(filenames):
-            path = base / filename
-            if path.suffix.casefold() != ".rpr" or path.is_symlink():
-                continue
-            try:
-                metadata = path.stat()
-                if not path.is_file():
-                    continue
-            except OSError:
-                continue
-            if len(records) >= MAX_INVENTORY_FILES:
-                truncated = True
-                return records, truncated
-            records.append({
-                "path": path.relative_to(root).as_posix(),
-                "size_bytes": metadata.st_size,
-            })
+    while pending:
+        base = pending.pop()
+        directories: list[Path] = []
+        try:
+            with os.scandir(base) as entries:
+                for entry in entries:
+                    scanned_entries += 1
+                    if scanned_entries > MAX_SCAN_ENTRIES:
+                        records.sort(key=lambda item: item["path"])
+                        return records, True
+                    if entry.is_symlink():
+                        continue
+                    if entry.is_dir(follow_symlinks=False):
+                        if entry.name not in _SKIP_DIRECTORIES:
+                            directories.append(Path(entry.path))
+                        continue
+                    if not entry.is_file(follow_symlinks=False):
+                        continue
+                    if Path(entry.name).suffix.casefold() != ".rpr":
+                        continue
+                    metadata = entry.stat(follow_symlinks=False)
+                    if len(records) >= MAX_INVENTORY_FILES:
+                        records.sort(key=lambda item: item["path"])
+                        return records, True
+                    path = Path(entry.path)
+                    records.append({
+                        "path": path.relative_to(root).as_posix(),
+                        "size_bytes": metadata.st_size,
+                    })
+        except OSError:
+            continue
+        pending.extend(reversed(sorted(directories)))
 
-    return records, truncated
+    records.sort(key=lambda item: item["path"])
+    return records, False
 
 
 def _project_contract(root: Path) -> dict[str, Any]:
@@ -153,9 +165,11 @@ def build_project_hub(path: str | Path) -> dict[str, Any]:
         for item in package.get("errors", [])
     )
 
-    if not project["configured"]:
+    if package.get("status") == "invalid":
+        state = "attention"
+    elif not project["configured"]:
         state = "unconfigured"
-    elif project.get("ok") is not True or package.get("status") == "invalid":
+    elif project.get("ok") is not True:
         state = "attention"
     elif package.get("status") == "verified":
         state = "verified"
