@@ -236,6 +236,7 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
 
     entry_reports: list[dict[str, Any]] = []
     all_modules: dict[str, dict[str, Any]] = {}
+    all_exports: dict[str, list[dict[str, Any]]] = {}
     errors: list[str] = []
     project_budget: dict[str, Any] = {
         "paths": set(),
@@ -290,9 +291,9 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
                 "size_bytes": size_bytes,
                 "local_effects": module["local_effects"],
                 "imports": module["imports"],
-                "exports": module["exports"],
                 "ok": module["ok"],
             }
+            all_exports[str(path)] = module["exports"]
             for diagnostic in module["diagnostics"]:
                 if diagnostic.get("severity") == "error":
                     entry_errors.append(
@@ -366,7 +367,7 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
             "size_bytes": record["size_bytes"],
             "local_effects": sorted(record["local_effects"]),
             "imports": sorted(display_module_path(item) for item in record["imports"]),
-            "exports": record["exports"],
+            "exports": all_exports.get(filename, []),
             "ok": bool(record["ok"]),
         }
     public_edges = [
