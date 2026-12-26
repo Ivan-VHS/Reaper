@@ -1107,28 +1107,36 @@ class ReaperStudio(tk.Tk):
         if not self._confirm_discard():
             return
 
-        root = self.project_root
-        if root is None and self.current_file is not None:
-            root = self.current_file.parent
-        if root is None:
+        target = self.project_root
+        if target is None and self.current_file is not None:
+            target = (
+                self.current_file
+                if self.current_file.suffix.casefold() == ".rpr"
+                else self.current_file.parent
+            )
+        if target is None:
             folder = filedialog.askdirectory(
                 parent=self,
                 title="Выбрать корень проекта для Reaper Nexus",
             )
             if not folder:
                 return
-            root = Path(folder).expanduser().resolve()
-            self.project_root = root
+            target = Path(folder).expanduser().resolve()
+            self.project_root = target
             self._populate_project_tree()
 
         try:
             from reaper.nexus import build_nexus_report, write_artifacts
 
-            root = root.expanduser().resolve(strict=True)
-            if not root.is_dir():
-                raise ValueError(f"Project root is not a directory: {root}")
-            report = build_nexus_report(root)
-            artifacts = write_artifacts(report, root / "build" / "reaper-nexus")
+            target = target.expanduser().resolve(strict=True)
+            artifact_root = target.parent if target.is_file() else target
+            if not artifact_root.is_dir():
+                raise ValueError(f"Project root is not a directory: {artifact_root}")
+            report = build_nexus_report(target)
+            artifacts = write_artifacts(
+                report,
+                artifact_root / "build" / "reaper-nexus",
+            )
             dashboard = Path(artifacts["dashboard"])
             opened = webbrowser.open_new_tab(dashboard.as_uri())
         except (OSError, RuntimeError, ValueError, webbrowser.Error) as error:
