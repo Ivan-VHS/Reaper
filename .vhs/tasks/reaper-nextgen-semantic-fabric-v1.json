@@ -1,0 +1,32 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-nextgen-semantic-fabric-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": ["reaper", "c", "python"],
+  "artifacts": [
+    "stdlib/nextgen_fabric.rpr",
+    "examples/nextgen_fabric.rpr",
+    "include/reaper/nextgen_fabric.h",
+    "src/nextgen_fabric.c",
+    "tests/test_nextgen_fabric.c",
+    "tests/test_nextgen_semantic_fabric.py",
+    "language/nextgen_fabric.v1.json",
+    "schemas/reaper.nextgen-fabric.v1.schema.json",
+    "docs/REAPER_NEXTGEN_SEMANTIC_FABRIC_V1.md"
+  ],
+  "ownership": {
+    "reaper": "Grammar, semantic profile contracts, effect admission and evidence policy.",
+    "pytyliki": "Native ISA, SIMD, tensor kernels, host hardware characterization and memory mechanisms.",
+    "dak": "Kernel, device lifecycle, DMA and privileged OS integration.",
+    "provider_adapter": "Cryptographic primitives, model inference engines and external proof systems."
+  },
+  "verification": {
+    "native": "native-nextgen-semantic-fabric-v1",
+    "reference": "python-nextgen-semantic-fabric-v1",
+    "claims": "No hardware, cryptographic, inference or benchmark superiority claim without independent target and provenance evidence."
+  },
+  "rationale": "Introduce an executable Reaper reference contract and a bounded C17 native validator so next-generation language, model, crypto and hardware work can be admitted without pretending the external engines or devices are already implemented."
+}
