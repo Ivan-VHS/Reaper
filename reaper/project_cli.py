@@ -342,6 +342,43 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
             for filename, record in sorted(all_modules.items())
         },
     }
+    entrypoint_paths = set(document["_resolved_entrypoints"])
+
+    def module_id(filename: str) -> str:
+        path = Path(filename).resolve()
+        if _inside(path, root):
+            return path.relative_to(root).as_posix()
+        return "reaper-stdlib/" + path.relative_to(package_stdlib).as_posix()
+
+    module_nodes = []
+    module_edges = set()
+    for filename, record in sorted(all_modules.items()):
+        path = Path(filename).resolve()
+        identity = module_id(filename)
+        in_project = _inside(path, root)
+        module_nodes.append({
+            "id": identity,
+            "kind": (
+                "entrypoint" if in_project and str(path) in entrypoint_paths
+                else "module" if in_project else "stdlib"
+            ),
+            "source_sha256": record["source_sha256"],
+            "size_bytes": record["size_bytes"],
+            "local_effects": sorted(record["local_effects"]),
+            "ok": record["ok"],
+        })
+        for imported in record.get("imports", []):
+            module_edges.add((identity, module_id(imported)))
+
+    module_graph = {
+        "schema": "reaper.project-module-graph/v1",
+        "nodes": module_nodes,
+        "edges": [
+            {"source": source, "target": target}
+            for source, target in sorted(module_edges)
+        ],
+    }
+
     graph_sha256 = hashlib.sha256(
         json.dumps(
             graph_payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
@@ -359,6 +396,7 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         "effect_closure": effect_closure,
         "denied_effects": sorted(denied_effects),
         "graph_sha256": graph_sha256,
+        "module_graph": module_graph,
         "errors": errors,
     }
 
@@ -374,7 +412,39 @@ def main(argv: list[str] | None = None) -> int:
     )
     check.add_argument("manifest", type=Path, help="path to reaper.project.json")
     check.add_argument("--json", action="store_true", help="emit a machine-readable report")
+    loom = commands.add_parser(
+        "loom", help="assemble source, imports, package integrity and delivery evidence"
+    )
+    loom.add_argument("root", nargs="?", type=Path, default=Path("."))
+    loom.add_argument("--format", choices=("json", "html"), default="json")
+    loom.add_argument("-o", "--output", type=Path, help="write the report to this file")
     args = parser.parse_args(argv)
+
+    if args.command == "loom":
+        from .project_loom import (
+            ProjectLoomError,
+            build_project_loom,
+            render_project_loom_html,
+            write_project_loom,
+        )
+
+        try:
+            atlas = build_project_loom(args.root)
+            rendered = (
+                json.dumps(atlas, ensure_ascii=False, sort_keys=True, indent=2)
+                if args.format == "json"
+                else render_project_loom_html(atlas)
+            )
+            if args.output is not None:
+                destination = write_project_loom(rendered, args.output)
+                print(f"REAPER_PROJECT_LOOM_V1:{atlas['state'].upper()}")
+                print(f"Artifact: {destination}")
+            else:
+                print(rendered)
+        except ProjectLoomError as error:
+            print(f"reaper project loom: {error}", file=__import__("sys").stderr)
+            return 2
+        return 0 if atlas["ok"] else 1
 
     try:
         report = check_project(args.manifest)
