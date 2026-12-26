@@ -273,7 +273,10 @@ def build_nexus_report(target: str | Path = ".") -> dict[str, Any]:
         entry_status = "not-configured"
         entry_errors: list[str] = []
 
-        if selected_manifest.is_file():
+        if selected_manifest.is_symlink():
+            entry_status = "failed"
+            entry_errors.append("project manifest must not be a symbolic link")
+        elif selected_manifest.is_file():
             try:
                 raw_manifest = selected_manifest.read_bytes()
                 manifest_document = _strict_json(raw_manifest, selected_manifest.name)
@@ -411,7 +414,9 @@ def build_nexus_report(target: str | Path = ".") -> dict[str, Any]:
         },
         "summary": summary,
         "checks": {
-            "manifest": "valid" if manifest_info or manifest_schema == "single-source" else (
+            "manifest": "valid" if manifest_schema in {
+                "reaper.project/v1", "reaper.project.v2", "single-source"
+            } and (manifest_info is not None or manifest_schema == "single-source") else (
                 "not-configured" if manifest_schema in {"not-configured", "implicit-main-entry"} else "invalid"
             ),
             "compiler": entry_status,
