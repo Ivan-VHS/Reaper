@@ -1,0 +1,106 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from reaper.project_atlas import build_project_atlas, write_project_atlas
+from reaper.project_cli import check_project
+
+
+class ReaperProjectAtlasTests(unittest.TestCase):
+    def _project(self, root: Path) -> Path:
+        root.mkdir(parents=True, exist_ok=True)
+        (root / "policy.rpr").write_text(
+            "export craft policy_ready() { yield true }\n",
+            encoding="utf-8",
+        )
+        (root / "main.rpr").write_text(
+            'import "policy.rpr" as policy\n'
+            'make ready := policy["policy_ready"]()\n',
+            encoding="utf-8",
+        )
+        manifest = root / "reaper.project.json"
+        manifest.write_text(json.dumps({
+            "schema": "reaper.project/v1",
+            "name": "Atlas Fixture",
+            "entrypoints": ["main.rpr"],
+            "policy": {"deny_effects": []},
+        }), encoding="utf-8")
+        return manifest
+
+    def test_check_report_exposes_project_relative_nodes_and_edges(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = self._project(Path(directory) / "fixture")
+            report = check_project(manifest)
+
+            self.assertTrue(report["ok"])
+            self.assertEqual({item["path"] for item in report["modules"]},
+                             {"main.rpr", "policy.rpr"})
+            self.assertIn({"from": "main.rpr", "to": "policy.rpr"}, report["edges"])
+            self.assertTrue(all(not Path(item["path"]).is_absolute()
+                                for item in report["modules"]))
+
+    def test_atlas_writes_offline_html_and_optional_json_report(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "fixture"
+            manifest = self._project(root)
+            html_path = root / "out" / "atlas.html"
+            json_path = root / "out" / "atlas.json"
+
+            result = write_project_atlas(manifest, html_path, json_path)
+            document = html_path.read_text(encoding="utf-8")
+            machine_report = json.loads(json_path.read_text(encoding="utf-8"))
+
+            self.assertTrue(result["report"]["ok"])
+            self.assertEqual(result["html_path"], str(html_path))
+            self.assertEqual(result["json_path"], str(json_path))
+            self.assertIn("Module dependency graph", document)
+            self.assertIn("main.rpr", document)
+            self.assertIn("policy.rpr", document)
+            self.assertEqual(len(machine_report["edges"]), 1)
+            self.assertNotIn(str(root), document)
+            self.assertNotIn(str(root), json_path.read_text(encoding="utf-8"))
+
+    def test_atlas_embeds_untrusted_text_without_script_injection(self) -> None:
+        report = {
+            "schema": "reaper.project-check-report/v1",
+            "project": '</title><script>alert("project")</script>',
+            "ok": False,
+            "module_count": 1,
+            "total_source_bytes": 12,
+            "entrypoints": [{"entrypoint": "main.rpr", "ok": False}],
+            "modules": [{
+                "path": '</script><script>alert("module")</script>.rpr',
+                "source_sha256": "a" * 64,
+                "size_bytes": 12,
+                "local_effects": [],
+                "imports": [],
+                "exports": [],
+                "diagnostics": [],
+                "ok": False,
+            }],
+            "edges": [],
+            "effect_closure": [],
+            "denied_effects": [],
+            "graph_sha256": "b" * 64,
+            "errors": ['</script><script>alert("error")</script>'],
+        }
+        document = build_project_atlas(report)
+
+        self.assertNotIn('</script><script>alert("project")', document)
+        self.assertNotIn('</script><script>alert("module")', document)
+        self.assertNotIn('</script><script>alert("error")', document)
+        self.assertIn(r'\u003c/script\u003e', document)
+        self.assertIn("NEEDS ATTENTION", document)
+
+    def test_atlas_refuses_to_overwrite_manifest(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = self._project(Path(directory) / "fixture")
+            with self.assertRaises(ValueError):
+                write_project_atlas(manifest, manifest)
+
+
+if __name__ == "__main__":
+    unittest.main()
