@@ -396,7 +396,28 @@ def main(argv: list[str] | None = None) -> int:
     )
     check.add_argument("manifest", type=Path, help="path to reaper.project.json")
     check.add_argument("--json", action="store_true", help="emit a machine-readable report")
+
+    atlas = commands.add_parser(
+        "atlas", help="generate a visual HTML and JSON map of a Reaper project"
+    )
+    atlas.add_argument("manifest", type=Path, help="path to reaper.project.json")
+    atlas.add_argument(
+        "--out", type=Path, default=Path("build/reaper-atlas"),
+        help="output directory (default: build/reaper-atlas)",
+    )
+    atlas.add_argument(
+        "--open", action="store_true",
+        help="open the generated local HTML atlas in the default browser",
+    )
     args = parser.parse_args(argv)
+
+    if args.command == "atlas":
+        from .project_atlas import main as atlas_main
+
+        atlas_args = [str(args.manifest), "--out", str(args.out)]
+        if args.open:
+            atlas_args.append("--open")
+        return atlas_main(atlas_args)
 
     try:
         report = check_project(args.manifest)
