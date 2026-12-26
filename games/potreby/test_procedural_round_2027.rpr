@@ -1,0 +1,28 @@
+# Reaper reference-runtime acceptance tests for Potreby's 2027 eight-cell flow.
+import "procedural_round_2027.rpr" as combat
+make punch_plan := [0, 0, 0, 2, 2, 2, 2, 1]
+make guard_plan := [2, 2, 2, 2, 2, 2, 2, 2]
+assert(combat["POTREBY_2027_CELL_COUNT"] == 8, "the round has exactly eight cells")
+assert(combat["POTREBY_2027_HZ"] == 60, "the runtime is locked to 60 Hz")
+assert(combat["ring_left"](0) == 7, "cell zero wraps to seven on the left")
+assert(combat["ring_right"](7) == 0, "cell seven wraps to zero on the right")
+assert(combat["xorshift32"](305419896) == 2274908837, "xorshift32 must match the native 32-bit sequence")
+assert(combat["detect_neighbor_combo"](punch_plan, 0) == "COMBO_CRUSH_RIFT", "wraparound combo resolves")
+assert(combat["detect_neighbor_combo"]([2,1,0,2,2,2,2,2], 1) == "COMBO_SWEEP_SHIFT", "Sweep Shift resolves")
+assert(combat["detect_neighbor_combo"]([2,2,1,2,2,2,2,2], 1) == "COMBO_IRON_COUNTER", "Iron Counter resolves")
+assert(combat["detect_neighbor_combo"]([0,0,0,2,2,2,2,2], 1) == "COMBO_CHAIN_STORM", "Chain Storm resolves")
+assert(combat["detect_neighbor_combo"]([1,1,2,2,2,2,2,2], 1) == "COMBO_HIGH_WALL", "High Wall resolves")
+assert(combat["detect_neighbor_combo"]([0,2,0,2,2,2,2,2], 1) == "COMBO_SNAP_PARRY", "Snap Parry resolves")
+assert(not combat["combat_plan_valid"]([0,1,2,0,1,2,0]), "seven cells are rejected")
+assert(not combat["combat_plan_valid"]([0,1,2,0,1,2,0,9]), "unknown actions are rejected")
+make a := combat["cell_schedule"](305419896, 0, 15)
+make b := combat["cell_schedule"](305419896, 0, 15)
+assert(a[0] >= 5 and a[0] <= 15, "cell length remains within spec")
+assert(a[1] == a[0] * 60, "cell length uses the 60 Hz clock")
+assert(a[2] == 15 and size(a[3]) == 15, "default is fifteen micro-moves")
+assert(a[0] == b[0] and a[4] == b[4], "same seed reproduces schedule")
+assert(size(combat["round_combo_table"](punch_plan)) == 8, "all ring slots receive a combo result")
+vary round := combat["new_procedural_round"](305419896, guard_plan, guard_plan, 15)
+loop while round[4] != "Ended" { change round := combat["step_procedural_round"](round) }
+assert(round[1] == 7 and round[2] == 0 and round[3] > 0, "round ends after cell seven")
+emit "POTREBY PROCEDURAL ROUND 2027: PASS"
