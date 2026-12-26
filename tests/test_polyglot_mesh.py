@@ -86,6 +86,34 @@ class PolyglotMeshTests(unittest.TestCase):
             self.assertEqual(result["status"], "timeout")
         asyncio.run(run())
 
+    def test_run_all_dispatches_online_peers_concurrently(self) -> None:
+        peer_path = self.root / "peer" / ".vhs" / "polyglot-mesh.peer.v1.json"
+        peer = json.loads(peer_path.read_text(encoding="utf-8"))
+        second = json.loads(json.dumps(peer["runtimes"][0]))
+        second["id"] = "python-alt"
+        peer["runtimes"].append(second)
+        peer_path.write_text(json.dumps(peer), encoding="utf-8")
+
+        async def run() -> None:
+            mesh = RuntimeMesh.from_manifest(self.manifest)
+            await mesh.probe_all()
+            report = await mesh.handle_request({"op": "run_all", "task": "echo"})
+            self.assertEqual(report["summary"].get("ok"), 2)
+            self.assertEqual(len(report["results"]), 2)
+        asyncio.run(run())
+
+    def test_cancelled_task_reaps_and_releases_pending_slot(self) -> None:
+        async def run() -> None:
+            mesh = RuntimeMesh.from_manifest(self.manifest)
+            await mesh.probe_all()
+            task = asyncio.create_task(mesh.run_task("fixture/python", "slow"))
+            await asyncio.sleep(0.05)
+            task.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+            self.assertEqual(mesh._pending, 0)
+        asyncio.run(run())
+
     def test_run_all_reports_offline_runtimes_without_launching_them(self) -> None:
         async def run() -> None:
             mesh = RuntimeMesh.from_manifest(self.manifest)
