@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ecosystem-single-pass-${{ github.repository }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
   ecosystem:
     uses: Ivan-VHS/SAM/.github/workflows/reusable-ecosystem-single-pass.yml@2268d18f8a9466337a79539402ba339290a742bed65739be4671f758034c1e0c
