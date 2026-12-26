@@ -86,7 +86,7 @@ class ReaperLoomTests(unittest.TestCase):
             manifest = self._workspace(root)
             broken = root / "studio" / "src" / "policy.rpr"
             broken.write_text(
-                "export craft policy_ready() {\n    yield missing_name\n}\n",
+                "export craft policy_ready( {\n",
                 encoding="utf-8",
             )
             report = build_workspace(manifest)
