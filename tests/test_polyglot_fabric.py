@@ -12,6 +12,7 @@ from reaper.polyglot_fabric import (
     TaskResult,
     execute_graph,
     extract_loom,
+    load_fleet_tasks,
     parse_loom,
     parse_project_manifest,
 )
@@ -102,6 +103,48 @@ class LoomContainerTests(unittest.TestCase):
                 "fn main() {}",
                 "%%vhs:end",
             )))
+
+
+class FleetGraphTests(unittest.TestCase):
+    def test_aggregates_namespaced_tasks_and_reports_missing_checkouts(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            workspace = Path(temp)
+            for repo_name, output in (("Reaper", "build/reaper"), ("Pytyliki", "build/pytyliki")):
+                checkout = workspace / repo_name
+                (checkout / ".git").mkdir(parents=True)
+                polyglot = checkout / "polyglot"
+                polyglot.mkdir()
+                document = {
+                    "schema": "vhs.polyglot-project.v1",
+                    "languages": [{"id": "python", "role": "test host", "maturity": "partial"}],
+                    "tasks": [{
+                        "id": "test",
+                        "language": "python",
+                        "argv": [sys.executable, "-c", "pass"],
+                        "outputs": [output],
+                    }],
+                }
+                (polyglot / "project.v1.json").write_text(
+                    __import__("json").dumps(document), encoding="utf-8"
+                )
+            fleet = {
+                "schema": "vhs.polyglot-fleet.v1",
+                "repositories": [
+                    {"id": "reaper", "path": "Reaper"},
+                    {"id": "pytyliki", "path": "Pytyliki"},
+                    {"id": "dind", "path": "DIND"},
+                ],
+            }
+            manifest = workspace / "fleet.json"
+            manifest.write_text(__import__("json").dumps(fleet), encoding="utf-8")
+
+            tasks, skipped = load_fleet_tasks(workspace, manifest)
+            self.assertEqual([task.task_id for task in tasks], ["pytyliki.test", "reaper.test"])
+            self.assertEqual(
+                {task.outputs[0] for task in tasks},
+                {"Pytyliki/build/pytyliki", "Reaper/build/reaper"},
+            )
+            self.assertEqual(skipped, (("dind", "checkout directory is missing"),))
 
 
 class TaskGraphTests(unittest.TestCase):
