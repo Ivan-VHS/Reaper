@@ -74,6 +74,19 @@ class LoomContainerTests(unittest.TestCase):
                 with self.assertRaises(FabricError):
                     parse_loom(source)
 
+    def test_accepts_slint_and_archival_language_units(self) -> None:
+        source = "\n".join((
+            "#!vhs-loom/1",
+            '%%vhs:unit {"id":"view","language":"slint","path":"ui/main.slint"}',
+            "export component MainWindow {}",
+            "%%vhs:end",
+            '%%vhs:unit {"id":"archive","language":"malbolge","path":"archive/seed.mb"}',
+            "('&%:# !~}|{",
+            "%%vhs:end",
+        ))
+        units = parse_loom(source)
+        self.assertEqual([unit.language for unit in units], ["slint", "malbolge"])
+
     def test_rejects_unclosed_and_nested_units(self) -> None:
         with self.assertRaises(FabricError):
             parse_loom("\n".join((
