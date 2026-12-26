@@ -50,6 +50,61 @@ class ReaperLoomTests(unittest.TestCase):
             self.assertIn("module-filter", document)
             self.assertIn("No code execution", document)
 
+    def test_supports_language_platform_v2_workspace_manifest(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "v2"
+            root.mkdir(parents=True)
+            (root / "helpers.rpr").write_text(
+                "export craft answer() { yield 42 }\n",
+                encoding="utf-8",
+            )
+            (root / "main.rpr").write_text(
+                'import "helpers.rpr" as helpers\n'
+                'emit "workspace ready"\n',
+                encoding="utf-8",
+            )
+            manifest = root / "reaper.project.json"
+            manifest.write_text(json.dumps({
+                "schema": "reaper.project.v2",
+                "name": "Loom V2 Workspace",
+                "entry": "main.rpr",
+                "engine": "treewalk",
+                "allowed_effects": ["io", "alloc", "panic"],
+                "limits": {"max_steps": 1000},
+            }), encoding="utf-8")
+
+            result = create_loom_artifact(manifest)
+            document = (root / "reaper.loom.html").read_text(encoding="utf-8")
+            self.assertTrue(result["ok"], result["errors"])
+            self.assertEqual(result["module_count"], 2)
+            self.assertIn("Loom V2 Workspace", document)
+            self.assertIn("helpers.rpr", document)
+
+    def test_supports_reaper_studio_project_manifest(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "studio-project"
+            source_dir = root / "src"
+            source_dir.mkdir(parents=True)
+            (source_dir / "main.rpr").write_text(
+                "make answer := 42\nsay(answer)\n",
+                encoding="utf-8",
+            )
+            manifest = root / "reaper.project.json"
+            manifest.write_text(json.dumps({
+                "schema": "reaper.studio-project.v1",
+                "project_id": "loom-fixture",
+                "name": "Studio Loom Fixture",
+                "revision": 1,
+                "entrypoint": "src/main.rpr",
+            }), encoding="utf-8")
+
+            result = create_loom_artifact(manifest)
+            document = (root / "reaper.loom.html").read_text(encoding="utf-8")
+            self.assertTrue(result["ok"], result["errors"])
+            self.assertEqual(result["entrypoint_count"], 1)
+            self.assertIn("Studio Loom Fixture", document)
+            self.assertIn("src/main.rpr", document)
+
     def test_atlas_output_cannot_replace_manifest_or_source(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / "fixture"
