@@ -15,6 +15,7 @@ Reaper is a language and tooling project for readable systems and application co
 - Diagnostics and conformance tests for language behavior.
 - Command-line workflows and a desktop Studio environment.
 - Shared contracts and integrations across the Ivan-VHS project family.
+- **Reaper Loom:** a self-contained offline atlas for `.rpr` import graphs, module effects, static findings and project integrity fingerprints.
 - **ImageForge:** offline local AI image generation, model registry, inference runtime, Reaper Studio UI and loopback API for Duck, Potreby and DIND.
 
 ## Quick start
