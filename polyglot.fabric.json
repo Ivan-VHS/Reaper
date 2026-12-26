@@ -3,34 +3,32 @@
   "project": {
     "name": "Reaper",
     "model": "polyglot",
-    "description": "Language-neutral integration layer; original toolchains remain authoritative."
+    "description": "Reaper-owned source, tooling and native ABI lanes coordinated by the shared Polyglot Fabric runner."
   },
   "discovery": {
-    "exclude_dirs": [],
+    "exclude_dirs": ["build", "build-debug", "build-release"],
     "extensions": {
       ".rpr": "reaper",
       ".opl": "opl",
-      ".oplag": "oplag"
+      ".oplag": "oplag",
+      ".ptl": "pytyliki",
+      ".vnt": "ventusample",
+      ".vas": "ventusample",
+      ".yni": "ynifed",
+      ".ka": "reaper",
+      ".most": "reaper",
+      ".rclass": "reaper",
+      ".rflow": "reaper"
     }
   },
   "interoperability": {
-    "contracts": [
-      "versioned-json",
-      "stdin-stdout",
-      "local-ipc",
-      "native-ffi"
-    ],
-    "artifact_root": "build/polyglot"
+    "contracts": ["versioned-json", "stdin-stdout", "local-ipc", "native-ffi"],
+    "artifact_root": "build/polyglot-fabric"
   },
   "runtimes": {
     "reaper": {
-      "command": [
-        "python",
-        "-m",
-        "reaper",
-        "--check",
-        "{file}"
-      ]
+      "command": ["python", "-m", "reaper", "--check", "{file}"],
+      "timeout": 120
     }
   },
   "build": {
@@ -38,14 +36,41 @@
       "default": {
         "steps": [
           {
-            "id": "reaper-example",
-            "command": [
-              "python",
-              "-m",
-              "reaper",
-              "--check",
-              "examples/flow.rpr"
-            ]
+            "id": "reaper-python-compile",
+            "command": ["python", "-m", "compileall", "-q", "reaper", "tests"],
+            "timeout": 180
+          },
+          {
+            "id": "node-traceability",
+            "command": ["node", "tools/validate_conformance_traceability.mjs"],
+            "timeout": 120
+          },
+          {
+            "id": "node-traceability-tests",
+            "command": ["node", "--test", "tests/conformance-traceability.test.mjs"],
+            "timeout": 120
+          },
+          {
+            "id": "native-configure",
+            "command": ["cmake", "-S", "examples/native-languages", "-B", "build/polyglot-fabric-native", "-DCMAKE_BUILD_TYPE=Release", "-DIVHS_C_STANDARD=17", "-DIVHS_ENABLE_NASM=OFF"],
+            "timeout": 300
+          },
+          {
+            "id": "native-build",
+            "command": ["cmake", "--build", "build/polyglot-fabric-native", "--parallel", "2"],
+            "depends_on": ["native-configure"],
+            "timeout": 900
+          },
+          {
+            "id": "native-tests",
+            "command": ["ctest", "--test-dir", "build/polyglot-fabric-native", "--output-on-failure"],
+            "depends_on": ["native-build"],
+            "timeout": 300
+          },
+          {
+            "id": "reaper-source-check",
+            "command": ["python", "-m", "reaper", "--check", "examples/flow.rpr"],
+            "timeout": 120
           }
         ]
       }
