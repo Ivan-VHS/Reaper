@@ -1,0 +1,204 @@
+# Reaper Language Evolution Contracts v1
+# Executable policy and vocabulary map. This file does not extend the grammar by itself.
+# Canonical source: .rpr | canonical flow operator: ::
+
+make profile_id := "reaper.language-evolution-contracts.v1"
+make syntax_profile := "reaper.syntax/core-v2"
+make semantic_contract := "reaper.semantic-core/v1"
+make typed_ast_contract := "reaper.typed-ast/v2"
+make canonical_flow_operator := "::"
+
+make core_invariants := [
+    ["source", ".rpr is the canonical source format"],
+    ["flow", ":: remains the canonical left-to-right flow operator"],
+    ["semantics", "one semantic authority is shared by reference runtime, VM and backends"],
+    ["source_map", "source spans preserve UTF-8 byte offsets and source identity"],
+    ["effects", "filesystem, process, network, device and unsafe access require explicit grants"],
+    ["compatibility", "v1 meaning is never silently reinterpreted by a newer syntax profile"],
+    ["evidence", "a keyword, proposal or parser token is not proof of executable support"]
+]
+
+make feature_groups := [
+    ["frontend", [
+        "язык программирования", "синтаксис", "семантика", "широта охвата",
+        "удобство", "разность", "разница", "усиление", "трендинг",
+        "автосквопинг", "улучшение", "модный", "компилятор", "интерпретатор",
+        "грамматика", "лексема", "токен", "AST", "абстрактное синтаксическое дерево",
+        "парсер", "лексер", "BNF", "EBNF", "поток выражений",
+        "приоритет операций", "ассоциативность", "область видимости",
+        "лексический скоуп", "затенение имён", "сахар синтаксиса",
+        "синтаксический сахар", "кастомизация синтаксиса", "локализация языка",
+        "восстановление после ошибок", "толерантность к опечаткам", "автокоррекция"
+    ]],
+    ["paradigms-and-expression", [
+        "выразительность", "декларативность", "императивность", "функциональность",
+        "объектно-ориентированность", "метапрограммирование", "макросы",
+        "замыкания", "лямбды", "монады", "эффекты", "детерминизм",
+        "перегрузка операторов", "читаемость", "лаконичность", "эргономика кода",
+        "антипаттерн", "идиома", "ортогональность", "единообразие",
+        "предсказуемость", "прозрачность", "компонуемость", "переиспользуемость",
+        "расширяемость", "декомпозиция", "связность", "зацепление",
+        "когнитивная нагрузка", "порог входа", "кривая обучения",
+        "чистота функций", "побочные эффекты", "иммутабельность",
+        "ленивые вычисления", "мемоизация", "кэширование результатов"
+    ]],
+    ["types-and-formal-semantics", [
+        "типизация", "статическая типизация", "динамическая типизация",
+        "вывод типов", "полиморфизм", "дженерики", "трейты", "концепты",
+        "ковариантность", "контравариантность", "инвариантность",
+        "нуллабельность", "опциональные типы", "паттерн-матчинг",
+        "алгебраические типы", "кортежи", "структуры", "перечисления",
+        "аннотации", "контракты", "предусловия", "постусловия", "инварианты",
+        "верификация", "формальная семантика", "операционная семантика",
+        "денотационная семантика", "аксиоматическая семантика",
+        "предикаты", "обратный вывод", "инференс", "логика условий",
+        "SI-единицы", "размерность", "эквивалентность", "изоморфизм",
+        "семантический сдвиг", "точная разница", "системный сдвиг"
+    ]],
+    ["compiler-and-execution", [
+        "контекст выполнения", "среда исполнения", "рантайм", "байткод",
+        "нативный код", "транспиляция", "кросс-компиляция",
+        "семантический анализ", "композиция модулей", "пайплайн",
+        "конвейер данных", "оптимизация", "инлайнинг", "векторизация",
+        "распараллеливание", "компоновщик", "линкер", "символьные таблицы",
+        "отладочная информация", "DWARF", "PDB", "декомпиляция",
+        "дизассемблирование", "профилирование", "бенчмаркинг",
+        "телеметрия компилятора", "инкрементальная сборка", "кэширование AST",
+        "параллельный парсинг", "динамическая загрузка", "FFI", "биндинги",
+        "обёртки", "кодогенерация", "автогенерация кода", "рефлексия",
+        "интроспекция", "профили оптимизации", "PGO", "LTO"
+    ]],
+    ["memory-effects-and-errors", [
+        "изоляция памяти", "владение", "заимствование", "времена жизни",
+        "сборка мусора", "подсчёт ссылок", "RAII",
+        "детерминированное освобождение", "обработка исключений",
+        "Result-типы", "паника", "откат состояния", "транзакционность",
+        "копирование при записи", "CoW", "структурное разделение",
+        "защита от переполнения", "контроль границ", "безопасные срезы",
+        "строгие режимы", "предупреждения", "контроль доступа",
+        "видимость символов", "экспорт API", "ABI-стабильность",
+        "бинарный интерфейс", "каскадная зависимость", "кэш-локальность",
+        "выравнивание структур", "плотность данных", "компактность",
+        "нуллабельность", "песочница", "изоляция модулей"
+    ]],
+    ["concurrency-and-streams", [
+        "асинхронность", "корутины", "акторы", "итераторы", "генераторы",
+        "промисы", "фьючерсы", "реактивность", "потоки событий",
+        "backpressure", "граф вычислений", "парсинг потоков",
+        "каскадная зависимость", "распараллеливание", "детерминизм",
+        "транзакционность", "ребалансировка", "автосвопинг", "автосвоп"
+    ]],
+    ["tooling-and-quality", [
+        "автодополнение", "рефакторинг", "линтинг", "форматирование",
+        "диагностика ошибок", "стек-трейс", "LSP", "языковой сервер",
+        "подсветка синтаксиса", "семантическая раскраска", "единый стиль",
+        "кодстайл", "конвенции", "соглашения об именовании",
+        "плагины", "хуки", "коллбэки", "метрики сложности",
+        "цикломатическая сложность", "документация", "примеры кода",
+        "тесты", "TDD", "property-based тесты", "фаззинг",
+        "верификация свойств", "моделирование", "симуляция",
+        "анализ ошибок", "ветвление", "циклы", "скрапинг",
+        "автосканирование", "автосбор", "автосборка"
+    ]],
+    ["ecosystem-and-compatibility", [
+        "стандартная библиотека", "экосистема", "пакетный менеджер",
+        "модульность", "инкапсуляция", "абстракция", "полиморфный вызов",
+        "диспетчеризация", "виртуальные таблицы", "версионирование", "semver",
+        "депрекация", "полифиллы", "адаптеры", "мосты", "трансляторы",
+        "обратная совместимость", "миграция версий", "дифф", "дельта",
+        "расхождение", "асимметрия", "регрессия", "эволюция языка",
+        "локализация языка", "доменно-ориентированный язык", "DSL",
+        "встраиваемый язык", "скриптовый слой", "REPL",
+        "мультиплатформенность", "расширяемость", "переиспользуемость"
+    ]],
+    ["performance-and-hardware", [
+        "горячий путь", "узкие места", "ускорение инференса",
+        "тонкая настройка", "адаптация под железо", "мультиплатформенность",
+        "кэширование", "оптимизация", "инлайнинг", "векторизация",
+        "распараллеливание", "выравнивание структур", "кэш-локальность",
+        "плотность данных", "компактность", "энергоэффективность",
+        "низкая латентность", "пропускная способность", "ресурсные лимиты",
+        "санитайзеры", "ASan", "UBSan", "TSan",
+        "флаги сборки", "профили оптимизации", "PGO", "LTO"
+    ]],
+    ["product-trends-and-research", [
+        "тренды разработки", "хайп-стек", "актуальный синтаксис",
+        "современный идиоматичный код", "трендовый дизайн",
+        "культовый стек", "свежий релиз", "виральный фреймворк",
+        "эстетика кода", "архитектурная чистота", "прагматизм",
+        "гибкость правил", "минимализм", "максимализм", "усиление",
+        "улучшение", "модный", "трендинг", "автосквопинг"
+    ]]
+]
+
+make design_tradeoffs := [
+    ["static_dynamic_inferred_types", "режим типизации выбирается на границе модуля/API; unknown не маскируется как доказанный тип"],
+    ["declarative_imperative_functional_oop", "парадигмы композиционны; одна не меняет неявно семантику другой"],
+    ["deterministic_probabilistic", "детерминированное ядро отделено от явно seeded или внешне вероятностных операций"],
+    ["minimalist_maximalist", "грамматическое ядро минимально; широта переносится в типы, библиотеки и адаптеры"],
+    ["sync_async_parallel_reactive", "модель исполнения задаётся контрактом задачи/API вместе с отменой, порядком и backpressure"],
+    ["immutable_mutable", "изменяемость выражается явно; make остаётся immutable, vary — mutable"],
+    ["covariant_contravariant_invariant", "variance задаётся типовым контрактом конкретного generic-типа, а не глобальной настройкой"],
+    ["compatibility_evolution", "новый профиль синтаксиса аддитивен; breaking change требует версии и мигратора"]
+]
+
+make compiler_pipeline := [
+    "UTF-8 source and SourceMap",
+    "lexer and token stream",
+    "parser and canonical AST",
+    "name resolution and lexical-scope analysis",
+    "type inference and semantic analysis",
+    "effect and capability checking",
+    "versioned Typed AST",
+    "verified canonical IR",
+    "optimization passes with invariants",
+    "bytecode or target-specific backend",
+    "runtime policy and bounded execution",
+    "differential conformance and diagnostics"
+]
+
+make evidence_gates := [
+    ["GATE-FRONTEND", "grammar + lexer/parser goldens + recovery + byte-accurate spans"],
+    ["GATE-SEMANTIC", "type/effect rules + positive/negative/boundary conformance"],
+    ["GATE-IR", "versioned Typed AST/IR + structural verifier + source provenance"],
+    ["GATE-RUNTIME", "resource bounds + deterministic error behavior + rollback/cleanup"],
+    ["GATE-BACKEND", "target-specific build + runtime parity for the declared feature subset"],
+    ["GATE-TOOLS", "formatter idempotence + LSP diagnostics + safe code actions"],
+    ["GATE-RELEASE", "migration notes + ABI/API compatibility + reproducible package"]
+]
+
+make vocabulary_resolution := [
+    ["автосквопинг", "scope-analysis", "считать термином анализа/автоматизации scope; не вводить новое ключевое слово без отдельной грамматики"],
+    ["автосвопинг", "runtime-swap", "отдельно от scope analysis; ресурсный механизм требует host contract и лимитов"],
+    ["автосвоп", "runtime-swap", "не считать синонимом lexical scope"],
+    ["скрапинг", "network-io", "только через явный сетевой эффект, разрешённый адаптер и ресурсные ограничения"],
+    ["трендинг", "product-metadata", "сигнал исследования экосистемы, не семантическое свойство языка"],
+    ["модный", "product-metadata", "не является критерием качества компилятора или грамматики"]
+]
+
+# A feature is promotable only when every compiler and conformance boundary is present.
+craft feature_promotion_gate(lexer, parser, semantics, typed_ir, verifier, backend, positive_tests, negative_tests, boundary_tests) {
+    yield lexer and parser and semantics and typed_ir and verifier and backend and positive_tests and negative_tests and boundary_tests
+}
+
+# Existing v1 programs remain valid without a migration. New syntax requires an explicit migration path.
+craft compatibility_gate(is_v1_source, migration_is_explicit) {
+    yield is_v1_source or migration_is_explicit
+}
+
+# A trend becomes an engineering candidate only after evidence and a stable contract exist.
+craft trend_candidate_gate(problem_is_named, benefit_is_measured, source_is_current, contract_exists, tests_pass) {
+    yield problem_is_named and benefit_is_measured and source_is_current and contract_exists and tests_pass
+}
+
+# Contract tests for the promotion and compatibility rules.
+assert(feature_promotion_gate(true, true, true, true, true, true, true, true, true), "complete feature evidence must pass")
+assert(not feature_promotion_gate(true, true, true, true, true, true, true, false, true), "missing negative tests must block promotion")
+assert(not feature_promotion_gate(true, true, true, true, false, true, true, true, true), "unverified IR must block promotion")
+assert(compatibility_gate(true, false), "v1 source must remain valid without migration")
+assert(compatibility_gate(false, true), "new syntax may ship with an explicit migration")
+assert(not compatibility_gate(false, false), "unversioned breaking syntax must be rejected")
+assert(trend_candidate_gate(true, true, true, true, true), "evidenced trend candidate must pass")
+assert(not trend_candidate_gate(true, false, true, true, true), "unmeasured hype must not pass")
+
+emit "REAPER_LANGUAGE_EVOLUTION_CONTRACTS_V1_OK"
