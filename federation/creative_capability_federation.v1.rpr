@@ -1,0 +1,360 @@
+# Reaper creative capability federation v1.
+# Reaper owns capability contracts, provider admission and deterministic orchestration.
+# Domain engines and privileged host mechanisms remain in their owning projects.
+
+import "../backend/federation.v1.rpr" as backends
+import "../backend/game_forge.rpr" as game_forge
+
+export make CREATIVE_FEDERATION_SCHEMA := "reaper.creative-capability-federation/v1"
+export make CREATIVE_BINDING_SCHEMA := "reaper.creative-provider-binding/v1"
+export make CREATIVE_CAPABILITY_COUNT := 32
+export make CREATIVE_MAX_BINDINGS := 32
+export make CREATIVE_MAX_OPERATIONS := 16
+export make CREATIVE_MAX_PAYLOAD_BYTES := 1048576
+export make CREATIVE_MAX_TIMEOUT_MS := 60000
+
+export make CREATIVE_MATURITY := [
+    "implemented", "partial", "specified", "delegated",
+    "pending_merge", "planned", "policy_denied"
+]
+export make CREATIVE_DOMAINS := ["ui", "graphics", "game", "audio", "integration", "evolution"]
+export make CREATIVE_OWNERS := ["reaper", "hyr", "dak", "pytyliki", "ventusample", "platform-host", "unassigned"]
+export make CREATIVE_TRANSPORTS := ["in_process", "C_ABI", "DABI64", "versioned_file", "local_IPC", "host_callback"]
+export make CREATIVE_PROVIDER_STATES := ["verified", "partial", "unavailable"]
+
+# Row:
+# [stable_id, key, domain, contract_owner, mechanism_owner, maturity,
+#  contract_id, contract_version, evidence_path, operations, required_effects]
+export craft creative_capability_catalog() {
+    yield [
+        ["CR-001", "ui.scene.retained", "ui", "reaper", "reaper", "implemented",
+         "reaper.ui-runtime.v1", 1, "include/reaper/ui_runtime.h",
+         ["scene.create", "scene.layout", "scene.hit_test", "scene.accessibility"], ["scene.read"]],
+        ["CR-002", "ui.svg.reference", "ui", "reaper", "reaper", "implemented",
+         "reaper.ui-runtime.v1", 1, "src/ui_runtime.c",
+         ["render.svg"], ["scene.read", "render.output"]],
+        ["CR-003", "ui.cpu.compositor", "ui", "reaper", "reaper", "pending_merge",
+         "reaper.ui-render-pipeline.v1", 1, "src/ui_compositor.c",
+         ["render.cpu", "render.gradients", "render.blend", "render.blur"], ["render.cpu"]],
+        ["CR-004", "ui.paint.compositor.v2", "ui", "reaper", "reaper", "pending_merge",
+         "reaper.ui-compositor.v2", 2, "src/ui_compositor_v2.c",
+         ["render.shadows", "render.paths", "render.transforms", "render.clipping"], ["render.output"]],
+        ["CR-005", "ui.dpi.damage", "ui", "reaper", "reaper", "pending_merge",
+         "reaper.ui-runtime.dpi-damage.v1", 1, "src/ui_runtime.c",
+         ["ui.scale.fractional", "ui.damage.merge"], ["scene.mutate"]],
+        ["CR-006", "ui.native.window", "ui", "reaper", "dak", "delegated",
+         "reaper.backend-envelope/v1", 1, "docs/REAPER_BACKEND_FEDERATION_V1.md",
+         ["window.create", "window.present", "input.deliver"], ["window.present", "input.read"]],
+        ["CR-007", "ui.gpu.present", "ui", "reaper", "dak", "delegated",
+         "reaper.backend-envelope/v1", 1, "docs/REAPER_BACKEND_FEDERATION_V1.md",
+         ["gpu.submit", "gpu.present", "gpu.recover"], ["gpu.submit", "gpu.present"]],
+        ["CR-008", "ui.font.shaping", "ui", "reaper", "platform-host", "delegated",
+         "reaper.backend-envelope/v1", 1, "docs/REAPER_UI_RUNTIME_V1.md",
+         ["text.shape", "text.measure", "text.fallback"], ["text.render"]],
+        ["CR-009", "graphics.raster.editing", "graphics", "reaper", "unassigned", "planned",
+         "reaper.visual-raster/v1", 1, "docs/REAPER_CONTENT_SUITE_BACKEND_V1.md",
+         [], []],
+        ["CR-010", "graphics.3d.pipeline", "graphics", "reaper", "unassigned", "planned",
+         "reaper.visual-3d/v1", 1, "docs/REAPER_CONTENT_SUITE_BACKEND_V1.md",
+         [], []],
+        ["CR-011", "game.policy.catalog", "game", "reaper", "reaper", "implemented",
+         "reaper.game-forge/v1", 1, "backend/game_forge.rpr",
+         ["game.catalog.validate"], ["game.policy.read"]],
+        ["CR-012", "game.physics.obb2d", "game", "reaper", "reaper", "partial",
+         "reaper.game-physics/obb-q16-v1", 1, "backend/game_physics_solver.rpr",
+         ["physics.world.validate", "physics.step"], ["simulation.step"]],
+        ["CR-013", "game.runtime.hyr", "game", "reaper", "hyr", "partial",
+         "reaper.hyr-c17/v1", 1, "hyr/include/hyr/hyr.h",
+         ["world.step", "scene.evaluate", "render.cpu_rect"], ["simulation.step", "render.cpu"]],
+        ["CR-014", "game.gpu.intent", "game", "reaper", "reaper", "partial",
+         "reaper.game-gpu/v1", 1, "backend/game_gpu.rpr",
+         ["gpu.device.validate", "gpu.frame.validate", "gpu.command.validate"], ["gpu.intent.validate"]],
+        ["CR-015", "game.gpu.submit", "game", "reaper", "dak", "delegated",
+         "reaper.backend-envelope/v1", 1, "docs/HYR_ENGINE_V1.md",
+         ["gpu.submit", "gpu.present"], ["gpu.submit", "gpu.present"]],
+        ["CR-016", "game.input.timeline", "game", "reaper", "reaper", "partial",
+         "reaper.game-engine-logic/v1", 1, "backend/game_engine_logic.rpr",
+         ["input.timeline.validate"], ["input.read"]],
+        ["CR-017", "game.animation.timeline", "game", "reaper", "reaper", "partial",
+         "reaper.game-engine-logic/v1", 1, "backend/game_engine_logic.rpr",
+         ["animation.advance"], ["game.state.read"]],
+        ["CR-018", "game.ai.scheduler", "game", "reaper", "pytyliki", "specified",
+         "reaper.game-forge/v1", 1, "backend/game_forge.rpr",
+         [], []],
+        ["CR-019", "game.netcode.rollback", "game", "reaper", "platform-host", "specified",
+         "reaper.game-engine-logic/v1", 1, "backend/game_engine_logic.rpr",
+         [], []],
+        ["CR-020", "game.asset.streaming", "game", "reaper", "platform-host", "delegated",
+         "reaper.backend-envelope/v1", 1, "docs/HYR_ENGINE_V1.md",
+         ["asset.resolve", "asset.stream"], ["filesystem.read"]],
+        ["CR-021", "audio.project.editing", "audio", "reaper", "ventusample", "planned",
+         "ventusample.audio-edit/v1", 1, "docs/REAPER_CONTENT_SUITE_BACKEND_V1.md",
+         [], []],
+        ["CR-022", "audio.dsp.graph", "audio", "reaper", "ventusample", "delegated",
+         "ventusample.audio", 1, "backend/federation.v1.rpr",
+         ["audio.graph.validate", "audio.dsp.process"], ["audio.render"]],
+        ["CR-023", "audio.offline.render", "audio", "reaper", "ventusample", "pending_merge",
+         "ventusample.offline-render.v2", 2, "federation/ventusample/offline_pipeline_v1.rpr",
+         ["render.preview", "render.enqueue", "render.cancel"], ["audio.offline.render", "filesystem.write"]],
+        ["CR-024", "audio.device.stream", "audio", "reaper", "platform-host", "delegated",
+         "reaper.game-audio-device/v1", 1, "backend/game_audio_device.rpr",
+         ["audio.device.validate", "audio.stream.admit"], ["audio.device.request"]],
+        ["CR-025", "audio.game.cues", "audio", "reaper", "reaper", "partial",
+         "reaper.game-engine-logic/v1", 1, "backend/game_engine_logic.rpr",
+         ["audio.intent.validate"], ["audio.intent"]],
+        ["CR-026", "integration.backend.registry", "integration", "reaper", "reaper", "implemented",
+         "reaper.backend-federation/v1", 1, "backend/federation.v1.rpr",
+         ["federation.catalog.validate", "federation.provider.resolve"], ["federation.read"]],
+        ["CR-027", "integration.versioned.handoff", "integration", "reaper", "reaper", "specified",
+         "reaper.backend-envelope/v1", 1, "docs/REAPER_BACKEND_FEDERATION_V1.md",
+         [], []],
+        ["CR-028", "integration.capability.admission", "integration", "reaper", "reaper", "implemented",
+         "reaper.creative-capability-federation/v1", 1, "federation/creative_capability_federation.v1.rpr",
+         ["binding.validate", "profile.admit"], ["capability.validate"]],
+        ["CR-029", "evolution.evidence.ledger", "evolution", "reaper", "reaper", "implemented",
+         "ivhs.evidence-ledger.v1", 1, "selfhost/ivhs_evolution_core.rpr",
+         ["evidence.append", "improvement.transition"], ["evidence.read"]],
+        ["CR-030", "evolution.bounded.proposals", "evolution", "reaper", "reaper", "implemented",
+         "reaper.self-improvement/v1", 1, "reaper/self_improvement.py",
+         ["proposal.validate", "candidate.test"], ["git.worktree.write"]],
+        ["CR-031", "evolution.review.gate", "evolution", "reaper", "reaper", "specified",
+         "reaper.native-quality-standard/v1", 1, "docs/engineering/native-quality-standard.md",
+         ["review.require"], []],
+        ["CR-032", "evolution.autonomous.merge", "evolution", "reaper", "reaper", "policy_denied",
+         "reaper.native-quality-standard/v1", 1, "docs/engineering/native-quality-standard.md",
+         [], []]
+    ]
+}
+
+export craft creative_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+export craft creative_text_valid(value, maximum) {
+    when kind(value) != "text" or size(value) == 0 { yield false }
+    yield size(value) <= maximum
+}
+
+export craft creative_capability_find(key) {
+    when kind(key) != "text" { yield nothing }
+    each row in creative_capability_catalog() {
+        when row[0] == key or row[1] == key { yield row }
+    }
+    yield nothing
+}
+
+export craft creative_registry_validate_rows(rows) {
+    when kind(rows) != "list" or size(rows) != CREATIVE_CAPABILITY_COUNT { yield false }
+    vary ids := []
+    vary keys := []
+    each row in rows {
+        when kind(row) != "list" or size(row) != 11 { yield false }
+        each index in [0, 1, 2, 3, 4, 5, 6, 8] {
+            when not creative_text_valid(row[index], 256) { yield false }
+        }
+        when not contains(CREATIVE_DOMAINS, row[2]) or
+             row[3] != "reaper" or
+             not contains(CREATIVE_OWNERS, row[4]) or
+             not contains(CREATIVE_MATURITY, row[5]) or
+             not creative_integer_between(row[7], 1, 16) {
+            yield false
+        }
+        when kind(row[9]) != "list" or kind(row[10]) != "list" or
+             size(row[9]) > CREATIVE_MAX_OPERATIONS or size(row[10]) > CREATIVE_MAX_OPERATIONS {
+            yield false
+        }
+        each operation in row[9] {
+            when not creative_text_valid(operation, 96) { yield false }
+        }
+        each effect in row[10] {
+            when not creative_text_valid(effect, 96) { yield false }
+        }
+        when size(unique(row[9])) != size(row[9]) or size(unique(row[10])) != size(row[10]) {
+            yield false
+        }
+        when row[5] == "policy_denied" and size(row[9]) != 0 { yield false }
+        change ids := push(ids, row[0])
+        change keys := push(keys, row[1])
+    }
+    yield size(unique(ids)) == size(ids) and size(unique(keys)) == size(keys)
+}
+
+export craft creative_registry_validate() {
+    yield creative_registry_validate_rows(creative_capability_catalog())
+}
+
+# Binding:
+# [schema, capability_key, provider_id, contract_id, contract_version, transport,
+#  provider_status, operations, granted_effects, payload_bytes, timeout_ms, expected_generation]
+export craft creative_binding_valid(binding) {
+    when kind(binding) != "list" or size(binding) != 12 { yield false }
+    when binding[0] != CREATIVE_BINDING_SCHEMA or
+         not creative_text_valid(binding[1], 128) or
+         not creative_text_valid(binding[2], 128) or
+         not creative_text_valid(binding[3], 128) or
+         not creative_integer_between(binding[4], 1, 16) or
+         not contains(CREATIVE_TRANSPORTS, binding[5]) or
+         not contains(CREATIVE_PROVIDER_STATES, binding[6]) or
+         kind(binding[7]) != "list" or kind(binding[8]) != "list" or
+         size(binding[7]) == 0 or size(binding[7]) > CREATIVE_MAX_OPERATIONS or
+         size(binding[8]) > CREATIVE_MAX_OPERATIONS or
+         not creative_integer_between(binding[9], 0, CREATIVE_MAX_PAYLOAD_BYTES) or
+         not creative_integer_between(binding[10], 1, CREATIVE_MAX_TIMEOUT_MS) or
+         not creative_integer_between(binding[11], 0, 4294967295) {
+        yield false
+    }
+
+    make row := creative_capability_find(binding[1])
+    when row == nothing { yield false }
+    when binding[2] != row[4] or binding[3] != row[6] or binding[4] != row[7] {
+        yield false
+    }
+    each operation in binding[7] {
+        when kind(operation) != "text" or not contains(row[9], operation) { yield false }
+    }
+    each effect in binding[8] {
+        when kind(effect) != "text" or not contains(row[10], effect) { yield false }
+    }
+    each required_effect in row[10] {
+        when not contains(binding[8], required_effect) { yield false }
+    }
+    yield size(unique(binding[7])) == size(binding[7]) and
+          size(unique(binding[8])) == size(binding[8])
+}
+
+export craft creative_admission_decision(binding) {
+    when not creative_binding_valid(binding) {
+        yield ["DENY", "invalid_provider_binding"]
+    }
+    make row := creative_capability_find(binding[1])
+    when row[5] == "policy_denied" {
+        yield ["DENY", "policy_denied", row[1]]
+    }
+    when row[5] == "pending_merge" {
+        yield ["DENY", "implementation_not_on_main", row[1]]
+    }
+    when row[5] == "planned" or row[5] == "specified" {
+        yield ["DENY", "contract_only_no_implementation", row[1]]
+    }
+    when binding[6] == "unavailable" {
+        yield ["DENY", "provider_unavailable", row[1]]
+    }
+    when row[5] == "partial" {
+        yield ["ADMIT_LIMITED", "declared_operations_only", row[4], row[6], binding[7]]
+    }
+    when binding[6] != "verified" {
+        yield ["DENY", "provider_evidence_not_verified", row[1]]
+    }
+    when row[5] == "delegated" {
+        yield ["ADMIT", "verified_external_provider", row[4], row[6], binding[7]]
+    }
+    yield ["ADMIT", "verified_reaper_implementation", row[4], row[6], binding[7]]
+}
+
+export craft creative_bindings_admit(bindings) {
+    when kind(bindings) != "list" or size(bindings) == 0 or
+         size(bindings) > CREATIVE_MAX_BINDINGS {
+        yield ["ERR", "RPR-CR-0001", "invalid or over-limit binding batch"]
+    }
+    vary keys := []
+    vary decisions := []
+    each binding in bindings {
+        when not creative_binding_valid(binding) {
+            yield ["ERR", "RPR-CR-0002", "provider binding failed validation"]
+        }
+        when contains(keys, binding[1]) {
+            yield ["ERR", "RPR-CR-0003", "duplicate capability in one admission batch", binding[1]]
+        }
+        make decision := creative_admission_decision(binding)
+        when decision[0] == "DENY" {
+            yield ["ERR", "RPR-CR-0004", "batch rejected atomically", decision]
+        }
+        change keys := push(keys, binding[1])
+        change decisions := push(decisions, decision)
+    }
+    yield ["OK", decisions]
+}
+
+export craft creative_sha256_valid(digest) {
+    when not creative_text_valid(digest, 64) or size(digest) != 64 { yield false }
+    each character in digest {
+        when not contains([
+            "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+            "a", "b", "c", "d", "e", "f",
+            "A", "B", "C", "D", "E", "F"
+        ], character) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft creative_selfhost_rpr_path_valid(path, regression_file) {
+    when not creative_text_valid(path, 512) or
+         not starts_with(path, "selfhost/") or
+         contains(path, "..") or contains(path, "\\") or
+         not ends_with(path, ".rpr") {
+        yield false
+    }
+    when kind(regression_file) != "boolean" { yield false }
+    when regression_file and not ends_with(path, "_tests.rpr") { yield false }
+    when not regression_file and ends_with(path, "_tests.rpr") { yield false }
+    yield true
+}
+
+export craft creative_evolution_proposal_valid(proposal) {
+    when kind(proposal) != "list" or size(proposal) != 13 { yield false }
+    when proposal[0] != "reaper.evolution-proposal/v1" or
+         not creative_text_valid(proposal[1], 128) or
+         not creative_text_valid(proposal[2], 512) or
+         not creative_text_valid(proposal[3], 512) or
+         not creative_text_valid(proposal[4], 64) or
+         not creative_text_valid(proposal[5], 64) or
+         kind(proposal[6]) != "list" or size(proposal[6]) != 7 or
+         not creative_text_valid(proposal[7], 128) or
+         not creative_text_valid(proposal[8], 128) or
+         proposal[7] == proposal[8] or
+         not creative_integer_between(proposal[9], 1, 32) or
+         not creative_integer_between(proposal[10], 1, 5000) or
+         not creative_integer_between(proposal[11], 1, 8) or
+         not creative_text_valid(proposal[12], 512) {
+        yield false
+    }
+    when not creative_sha256_valid(proposal[4]) or
+         not creative_sha256_valid(proposal[5]) or
+         not creative_selfhost_rpr_path_valid(proposal[2], false) or
+         not creative_selfhost_rpr_path_valid(proposal[3], true) {
+        yield false
+    }
+    each check in proposal[6] {
+        when kind(check) != "boolean" or not check { yield false }
+    }
+    yield true
+}
+
+export craft creative_evolution_review_gate(proposal) {
+    when not creative_evolution_proposal_valid(proposal) {
+        yield ["DENY", "RPR-CR-0010", "proposal lacks complete bounded verification evidence"]
+    }
+    yield ["READY_FOR_HUMAN_REVIEW", proposal[1], proposal[4], proposal[5],
+           proposal[2], proposal[3], proposal[7], proposal[8]]
+}
+
+export craft creative_preflight() {
+    when not creative_registry_validate() {
+        yield ["ERR", "RPR-CR-0020", "creative capability registry is invalid"]
+    }
+    when not backends["backend_federation_validate"]() {
+        yield ["ERR", "RPR-CR-0021", "backend federation registry is invalid"]
+    }
+    when not game_forge["game_forge_validate"]() {
+        yield ["ERR", "RPR-CR-0022", "game forge registry is invalid"]
+    }
+    when backends["backend_federation_find"]("ventusample") == nothing {
+        yield ["ERR", "RPR-CR-0023", "VentuSample provider binding is missing"]
+    }
+    yield ["OK", [CREATIVE_FEDERATION_SCHEMA, CREATIVE_CAPABILITY_COUNT,
+                   size(backends["backend_federation_catalog"]()),
+                   size(game_forge["game_forge_catalog"]())]]
+}

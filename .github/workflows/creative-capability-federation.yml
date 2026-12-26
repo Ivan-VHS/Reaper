@@ -1,0 +1,45 @@
+name: Creative capability federation
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - "federation/creative_capability_federation.v1.rpr"
+      - "tests/creative_capability_federation.v1.rpr"
+      - ".github/workflows/creative-capability-federation.yml"
+  pull_request:
+    paths:
+      - "federation/creative_capability_federation.v1.rpr"
+      - "tests/creative_capability_federation.v1.rpr"
+      - ".github/workflows/creative-capability-federation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-creative-federation:
+    name: Validate capability registry in both Reaper engines
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Reaper reference runtime
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Parse registry and conformance fixture
+        run: |
+          set -euo pipefail
+          python -m reaper --check federation/creative_capability_federation.v1.rpr
+          python -m reaper --check tests/creative_capability_federation.v1.rpr
+      - name: Execute tree-walk conformance
+        run: |
+          set -euo pipefail
+          python -m reaper tests/creative_capability_federation.v1.rpr | tee creative-federation-tree.txt
+          grep -qx "REAPER_CREATIVE_CAPABILITY_FEDERATION_V1:PASS" creative-federation-tree.txt
+      - name: Execute bytecode VM conformance
+        run: |
+          set -euo pipefail
+          python -m reaper --engine vm tests/creative_capability_federation.v1.rpr | tee creative-federation-vm.txt
+          grep -qx "REAPER_CREATIVE_CAPABILITY_FEDERATION_V1:PASS" creative-federation-vm.txt
