@@ -16,6 +16,7 @@ Reaper is a language and tooling project for readable systems and application co
 - Command-line workflows and a desktop Studio environment.
 - Shared contracts and integrations across the Ivan-VHS project family.
 - **ImageForge:** offline local AI image generation, model registry, inference runtime, Reaper Studio UI and loopback API for Duck, Potreby and DIND.
+- **Visual Intelligence:** structured creative briefs, deterministic prompt compilation, visual QC, bounded repair planning and curated feedback events.
 
 ## Quick start
 
@@ -30,4 +31,4 @@ python -m reaper --check examples/flow.rpr
 
 Compiler, runtime, self-hosting, and desktop-package maturity are tracked separately. Check the feature documentation and Releases before assuming a capability or binary is available.
 
-**Explore:** [ImageForge](docs/IMAGEFORGE_V1.md) · [Language overview](LANGUAGE.md) · [Architecture](ARCHITECTURE.md) · [Getting started](GETTING_STARTED.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [License](LICENSE)
+**Explore:** [ImageForge](docs/IMAGEFORGE_V1.md) · [Visual Intelligence](docs/VISUAL_INTELLIGENCE_V1.md) · [Language overview](LANGUAGE.md) · [Architecture](ARCHITECTURE.md) · [Getting started](GETTING_STARTED.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [License](LICENSE)

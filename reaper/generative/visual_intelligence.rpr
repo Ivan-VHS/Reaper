@@ -1,0 +1,268 @@
+# Reaper Visual Intelligence v1 — structured visual reasoning and generation plans.
+# Reaper owns deterministic application logic. ImageForge performs local model inference.
+import "imageforge.rpr" as imageforge
+
+export craft visual_intelligence_contract() {
+    yield {
+        "schema": "reaper.visual_intelligence.contract.v1",
+        "planner": "reaper.visual_intelligence.v1",
+        "inference_provider": "reaper.imageforge.local.v1",
+        "reasoning_boundary": "structured_brief_compiler_and_policy_gates",
+        "capabilities": [
+            "semantic_visual_brief",
+            "structured_prompt_compilation",
+            "scene_and_subject_decomposition",
+            "composition_camera_lens_and_perspective",
+            "lighting_material_and_color_direction",
+            "negative_constraints_and_identity_invariants",
+            "text_to_image_and_image_edit_work_orders",
+            "deterministic_seed_and_model_provenance",
+            "visual_quality_gate",
+            "bounded_repair_planning",
+            "curated_human_feedback_events"
+        ],
+        "execution": {
+            "inference": "local_imageforge_host_runtime",
+            "remote_model_downloads": false,
+            "remote_code_execution": false,
+            "automatic_publish": false,
+            "automatic_weight_mutation": false
+        },
+        "learning_policy": {
+            "feedback_events": "emit_curation_records",
+            "online_training": false,
+            "weight_updates": "separate_explicit_training_job_required",
+            "dataset_policy": "consented_and_curated_assets_only"
+        }
+    }
+}
+
+export craft validate_visual_brief(brief) {
+    when len(brief["project_id"]) == 0 or len(brief["asset_id"]) == 0 or len(brief["asset_role"]) == 0 {
+        yield ["ERR", "RVI-001: project, asset and asset role identifiers are required"]
+    }
+    when len(brief["model"]) == 0 or len(brief["subject"]) == 0 or len(brief["action"]) == 0 {
+        yield ["ERR", "RVI-002: model, subject and action are required"]
+    }
+    when len(brief["environment"]) == 0 or len(brief["style"]) == 0 or len(brief["composition"]) == 0 {
+        yield ["ERR", "RVI-003: environment, style and composition are required"]
+    }
+    when len(brief["camera"]) == 0 or len(brief["lighting"]) == 0 or len(brief["palette"]) == 0 {
+        yield ["ERR", "RVI-004: camera, lighting and palette direction are required"]
+    }
+    when len(brief["mood"]) == 0 or len(brief["materials"]) == 0 or len(brief["render_intent"]) == 0 {
+        yield ["ERR", "RVI-005: mood, materials and render intent are required"]
+    }
+    when brief["task"] != "text2img" and brief["task"] != "img2img" and brief["task"] != "inpaint" and brief["task"] != "outpaint" and brief["task"] != "upscale" and brief["task"] != "controlnet" {
+        yield ["ERR", "RVI-006: unsupported ImageForge task"]
+    }
+    yield ["OK", {
+        "schema": "reaper.visual_brief.v1",
+        "project_id": brief["project_id"],
+        "asset_id": brief["asset_id"],
+        "asset_role": brief["asset_role"],
+        "model": brief["model"],
+        "task": brief["task"],
+        "status": "BRIEF_VALIDATED"
+    }]
+}
+
+export craft compile_visual_prompt(brief) {
+    make checked := validate_visual_brief(brief)
+    when checked[0] != "OK" {
+        yield checked
+    }
+    yield "Primary subject: " ++ brief["subject"] ++
+        ". Physical action and expression: " ++ brief["action"] ++
+        ". Environment and spatial context: " ++ brief["environment"] ++
+        ". Composition and subject placement: " ++ brief["composition"] ++
+        ". Camera, framing and perspective: " ++ brief["camera"] ++
+        ". Lighting design: " ++ brief["lighting"] ++
+        ". Color palette and contrast: " ++ brief["palette"] ++
+        ". Art direction and style: " ++ brief["style"] ++
+        ". Materials and surface response: " ++ brief["materials"] ++
+        ". Mood and visual atmosphere: " ++ brief["mood"] ++
+        ". Render intent and finishing: " ++ brief["render_intent"] ++
+        ". Preserve all supplied identity, silhouette, costume, pose and scene invariants."
+}
+
+export craft build_visual_generation_plan(brief, approval_ref) {
+    make checked := validate_visual_brief(brief)
+    when checked[0] != "OK" {
+        yield checked
+    }
+    when len(approval_ref) == 0 {
+        yield ["ERR", "RVI-007: explicit approval reference is required"]
+    }
+
+    make prompt := compile_visual_prompt(brief)
+    make negative_prompt := brief["negative_prompt"] ++
+        ", " ++ brief["negative_constraints"] ++
+        ", identity drift, inconsistent anatomy, malformed hands, extra fingers, duplicate limbs, broken perspective, incoherent composition, unwanted text, watermark, compression artifacts"
+
+    make request := {
+        "model": brief["model"],
+        "task": brief["task"],
+        "prompt": prompt,
+        "negative_prompt": negative_prompt,
+        "width": brief["width"],
+        "height": brief["height"],
+        "steps": brief["steps"],
+        "guidance_scale": brief["guidance_scale"],
+        "seed": brief["seed"],
+        "image": brief["image"],
+        "mask": brief["mask"],
+        "control_image": brief["control_image"],
+        "strength": brief["strength"],
+        "scheduler": brief["scheduler"],
+        "lora": brief["lora"],
+        "controlnet_scale": brief["controlnet_scale"],
+        "num_images": brief["num_images"]
+    }
+
+    make request_check := imageforge["validate_image_request"](request)
+    when request_check[0] != "OK" {
+        yield request_check
+    }
+
+    make generation := imageforge["build_image_generation_action"](
+        brief["project_id"],
+        brief["asset_id"],
+        brief["asset_role"],
+        request,
+        approval_ref
+    )
+    when generation[0] != "PLAN_READY" {
+        yield generation
+    }
+
+    yield ["PLAN_READY", {
+        "schema": "reaper.visual_intelligence.plan.v1",
+        "project_id": brief["project_id"],
+        "asset_id": brief["asset_id"],
+        "asset_role": brief["asset_role"],
+        "visual_brief": checked[1],
+        "compiled_prompt": prompt,
+        "request": request,
+        "generation": generation[1],
+        "pipeline": [
+            "brief_validation",
+            "semantic_prompt_compilation",
+            "local_model_task_validation",
+            "approval_bound_generation",
+            "artifact_provenance_validation",
+            "visual_quality_gate",
+            "human_art_review",
+            "approved_asset_promotion"
+        ],
+        "quality_gate": {
+            "identity_similarity_min": 0.92,
+            "palette_similarity_min": 0.90,
+            "composition_similarity_min": 0.88,
+            "prompt_alignment_min": 0.90,
+            "anatomy_errors_max": 0,
+            "artifact_count_max": 0,
+            "max_repair_iterations": 2
+        },
+        "execution_status": "HOST_ACTION_REQUIRED",
+        "automatic_publish": false
+    }]
+}
+
+export craft evaluate_visual_quality(report) {
+    vary issues := []
+    when report["identity_similarity"] < 0.92 {
+        change issues := push(issues, "identity_drift")
+    }
+    when report["palette_similarity"] < 0.90 {
+        change issues := push(issues, "palette_mismatch")
+    }
+    when report["composition_similarity"] < 0.88 {
+        change issues := push(issues, "composition_mismatch")
+    }
+    when report["prompt_alignment"] < 0.90 {
+        change issues := push(issues, "prompt_alignment_low")
+    }
+    when report["anatomy_errors"] > 0 {
+        change issues := push(issues, "anatomy_defects")
+    }
+    when report["artifact_count"] > 0 {
+        change issues := push(issues, "visible_artifacts")
+    }
+
+    when len(issues) == 0 {
+        yield ["PASS_FOR_HUMAN_REVIEW", {
+            "schema": "reaper.visual_quality_report.v1",
+            "issues": [],
+            "automatic_publish": false,
+            "human_signoff_required": true
+        }]
+    }
+    yield ["REPAIR_REQUIRED", {
+        "schema": "reaper.visual_quality_report.v1",
+        "issues": issues,
+        "automatic_publish": false,
+        "max_repair_iterations": 2,
+        "rerun_quality_gate_after_repair": true
+    }]
+}
+
+export craft build_visual_repair_plan(asset_id, report, approval_ref) {
+    when len(asset_id) == 0 or len(approval_ref) == 0 {
+        yield ["ERR", "RVI-008: asset id and explicit repair approval are required"]
+    }
+    make decision := evaluate_visual_quality(report)
+    when decision[0] == "PASS_FOR_HUMAN_REVIEW" {
+        yield ["NO_REPAIR", {
+            "asset_id": asset_id,
+            "reason": "quality thresholds passed",
+            "human_signoff_required": true
+        }]
+    }
+
+    vary repairs := []
+    each issue in decision[1]["issues"] {
+        change repairs := push(repairs, {
+            "issue": issue,
+            "asset_id": asset_id,
+            "requires_user_approval": true,
+            "approval_ref": approval_ref,
+            "execution_status": "HOST_ACTION_REQUIRED"
+        })
+    }
+    yield ["REPAIR_PLAN_READY", {
+        "schema": "reaper.visual_repair_plan.v1",
+        "asset_id": asset_id,
+        "repairs": repairs,
+        "max_iterations": 2,
+        "preserve_approved_references": true,
+        "rerun_quality_gate_after_repair": true,
+        "automatic_publish": false
+    }]
+}
+
+export craft build_visual_feedback_event(asset_id, model_id, seed, prompt, disposition, score, tags) {
+    when len(asset_id) == 0 or len(model_id) == 0 or len(prompt) == 0 {
+        yield ["ERR", "RVI-009: asset, model and prompt are required for feedback"]
+    }
+    when disposition != "approved" and disposition != "rejected" and disposition != "revise" {
+        yield ["ERR", "RVI-010: disposition must be approved, rejected or revise"]
+    }
+    when score < 0 or score > 1 {
+        yield ["ERR", "RVI-011: normalized score must be within 0..1"]
+    }
+    yield ["FEEDBACK_EVENT_READY", {
+        "schema": "reaper.visual_feedback.v1",
+        "asset_id": asset_id,
+        "model_id": model_id,
+        "seed": seed,
+        "prompt": prompt,
+        "disposition": disposition,
+        "normalized_score": score,
+        "tags": tags,
+        "persistence_status": "HOST_LEDGER_REQUIRED",
+        "training_status": "CURATION_REQUIRED",
+        "online_weight_updates": false,
+        "training_requires_explicit_approval": true
+    }]
+}
