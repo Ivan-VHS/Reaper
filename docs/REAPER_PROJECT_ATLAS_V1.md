@@ -16,8 +16,8 @@ Atlas is a presentation of the existing project-analysis graph. It does not add 
 From the Reaper repository or an installed Reaper environment:
 
 ~~~sh
-python -m reaper project atlas path/to/reaper.project.json
-python -m reaper project atlas path/to/reaper.project.json --output build/reaper-atlas.html
+python -m reaper project atlas examples/project-atlas/reaper.project.json
+python -m reaper project atlas examples/project-atlas/reaper.project.json --output build/reaper-atlas.html
 ~~~
 
 The default output is `build/reaper-atlas.html`. The file is self-contained: styles, graph layout, interaction code and the bounded analysis report are embedded in the document. Open it locally in a browser or share the HTML file with a reviewer.
