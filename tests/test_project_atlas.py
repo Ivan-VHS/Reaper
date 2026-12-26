@@ -293,5 +293,43 @@ class ReaperProjectAtlasTests(unittest.TestCase):
                 inspect_project(root)
 
 
+    def test_studio_manifest_rejects_windows_and_non_normalized_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "project"
+            root.mkdir()
+            manifest = root / "reaper.project.json"
+            invalid_paths = (
+                "C:/outside.rpr",
+                "src//main.rpr",
+                "src/" + ("a" * 520) + ".rpr",
+            )
+            for entrypoint in invalid_paths:
+                with self.subTest(entrypoint=entrypoint[:40]):
+                    manifest.write_text(
+                        json.dumps({
+                            "schema": "reaper.studio-project.v1",
+                            "project_id": "demo",
+                            "name": "Demo",
+                            "revision": 1,
+                            "entrypoint": entrypoint,
+                        }),
+                        encoding="utf-8",
+                    )
+                    with self.assertRaises(ProjectAtlasError):
+                        inspect_project(manifest)
+
+    def test_repository_manifest_rejects_windows_drive_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "repository"
+            root.mkdir()
+            manifest = self._repository_map(root)
+            document = json.loads(manifest.read_text(encoding="utf-8"))
+            document["modules"][0]["path"] = "C:/outside.md"
+            manifest.write_text(json.dumps(document), encoding="utf-8")
+
+            with self.assertRaises(ProjectAtlasError):
+                inspect_project(root)
+
+
 if __name__ == "__main__":
     unittest.main()
