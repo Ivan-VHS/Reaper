@@ -52,7 +52,7 @@ RUNTIMES = {
     "cpp":{"compile":["c++","-std=c++20","{file}","-o","{binary}"],"run":["{binary}"]},
     "rust":{"compile":["rustc","{file}","-o","{binary}"],"run":["{binary}"]},
     "swift":{"command":["swift","{file}"]},
-    "java":{"command":["jshell","{file}"]},
+    "java":{"command":["java","{file}"]},
     "kotlin":{"command":["kotlinc","-script","{file}"]},
     "haskell":{"command":["runghc","{file}"]},
     "erlang":{"command":["escript","{file}"]},
@@ -124,11 +124,29 @@ def check(root, manifest):
         for i, step in enumerate(steps):
             if not isinstance(step,dict) or not isinstance(step.get("command"),list) or not step["command"]:
                 errors.append("target " + target + " step " + str(i+1) + " needs a command array")
-            elif set(step.get("depends_on",[])) - ids:
+                continue
+            dependencies = step.get("depends_on", [])
+            if not isinstance(dependencies, list) or any(not isinstance(dep, str) for dep in dependencies):
+                errors.append("target " + target + " step " + str(i+1) + " depends_on must be a string array")
+            elif set(dependencies) - ids:
                 errors.append("target " + target + " step " + str(i+1) + " has an unknown dependency")
+            try:
+                safe_cwd(root, step.get("cwd", "."))
+            except ValueError as exc:
+                errors.append("target " + target + " step " + str(i+1) + ": " + str(exc))
+            timeout = step.get("timeout", 1800)
+            if not isinstance(timeout, (int, float)) or timeout <= 0:
+                errors.append("target " + target + " step " + str(i+1) + " timeout must be positive")
     for service in manifest.get("services",[]):
         if not isinstance(service,dict) or not isinstance(service.get("command"),list) or not service["command"]:
             errors.append("each service needs a command array")
+            continue
+        try:
+            safe_cwd(root, service.get("cwd", "."))
+        except ValueError as exc:
+            errors.append("service " + str(service.get("name", "service")) + ": " + str(exc))
+        if not isinstance(service.get("env", {}), dict):
+            errors.append("service environment must be an object")
     if errors:
         for e in errors: print("ERROR:",e,file=sys.stderr)
         return 2
@@ -231,7 +249,12 @@ def parse_poly(path):
             match = HEADER.match(line)
             if not match: raise ValueError("{}:{}: expected %% language [name=block]".format(path,number))
             lang,name = match.groups()
-            current = {"language":lang.lower(),"name":name or "{}-{}".format(lang.lower(),len(blocks)+1)}
+            block_name = name or "{}-{}".format(lang.lower(),len(blocks)+1)
+            if any(item["name"] == block_name for item in blocks):
+                raise ValueError("{}:{}: duplicate block name '{}'".format(path, number, block_name))
+            if len(blocks) >= 64:
+                raise ValueError("{}:{}: a mixed source file may contain at most 64 blocks".format(path, number))
+            current = {"language":lang.lower(),"name":block_name}
             code = []
         elif line.strip() == "%% end":
             current["code"] = "\n".join(code) + "\n"; blocks.append(current); current = None
