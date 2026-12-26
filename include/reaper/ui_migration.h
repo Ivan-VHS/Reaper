@@ -1,6 +1,7 @@
 #ifndef REAPER_UI_MIGRATION_H
 #define REAPER_UI_MIGRATION_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -49,6 +50,23 @@ int reaper_ui_migration_missing_evidence(uint64_t evidence, uint64_t *missing);
  * Retirement is allowed only when every required evidence bit is present.
  */
 int reaper_ui_migration_can_retire_legacy(uint64_t evidence, int *can_retire);
+
+
+/* Maximum independently qualified surfaces in one atomic retirement batch. */
+#define REAPER_UI_MIGRATION_MAX_SURFACES 256u
+
+/*
+ * The batch can retire only when every surface has all required evidence.
+ * All masks are validated before output is written. Input/output arrays may
+ * alias because per-surface results are staged before they are copied.
+ */
+int reaper_ui_migration_can_retire_batch(
+    const uint64_t *surface_evidence,
+    size_t surface_count,
+    uint64_t *missing_by_surface,
+    size_t missing_capacity,
+    int *can_retire
+);
 
 #ifdef __cplusplus
 }

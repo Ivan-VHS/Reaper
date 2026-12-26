@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.ui_migration_gate import validate_changes
+from tools.ui_migration_gate import validate_changes, validate_inventory_coverage
 
 INVENTORY = {
     "surfaces": [
@@ -18,6 +18,66 @@ INVENTORY = {
 
 
 class UiMigrationGateTests(unittest.TestCase):
+    def test_inventory_coverage_reports_unindexed_html_and_css_sources(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for relative in ("site/index.html", "design-system/theme.css"):
+                path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                content = "/* theme */" if relative.endswith(".css") else "<main></main>"
+                path.write_text(content, encoding="utf-8")
+            errors = validate_inventory_coverage(
+                INVENTORY, root, ["site/index.html", "design-system/theme.css"]
+            )
+        self.assertEqual(len(errors), 2)
+        self.assertTrue(all("missing from .vhs/frontend-migration.v1.json" in error for error in errors))
+
+    def test_inventory_coverage_accepts_document_pages_and_python_ui_when_listed(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            html = root / "docs" / "guide.html"
+            desktop = root / "reaper" / "desktop.py"
+            html.parent.mkdir(parents=True)
+            desktop.parent.mkdir(parents=True)
+            html.write_text("<main>guide</main>", encoding="utf-8")
+            desktop.write_text("from tkinter import Tk\\n", encoding="utf-8")
+            inventory = {
+                "surfaces": [{
+                    "id": "docs-and-studio",
+                    "source_files": ["docs/guide.html", "reaper/desktop.py"]
+                }]
+            }
+            errors = validate_inventory_coverage(
+                inventory, root, ["docs/guide.html", "reaper/desktop.py"]
+            )
+        self.assertEqual(errors, [])
+
+    def test_inventory_coverage_includes_plain_application_javascript(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            policy = root / "applications" / "memento" / "policy.js"
+            policy.parent.mkdir(parents=True)
+            policy.write_text("export const allowed = true;\\n", encoding="utf-8")
+            errors = validate_inventory_coverage(
+                {"surfaces": []}, root, ["applications/memento/policy.js"]
+            )
+        self.assertEqual(len(errors), 1)
+        self.assertIn("policy.js", errors[0])
+
+    def test_inventory_coverage_ignores_tooling_mjs_and_test_fixtures(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            tooling = root / "tools" / "build.mjs"
+            fixture = root / "tests" / "fixture.html"
+            tooling.parent.mkdir(parents=True)
+            fixture.parent.mkdir(parents=True)
+            tooling.write_text("export const build = true;\\n", encoding="utf-8")
+            fixture.write_text("<main>fixture</main>", encoding="utf-8")
+            errors = validate_inventory_coverage(
+                {"surfaces": []}, root, ["tools/build.mjs", "tests/fixture.html"]
+            )
+        self.assertEqual(errors, [])
+
     def test_existing_inventory_frontend_may_be_changed_during_transition(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

@@ -1,0 +1,16 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-frontend-asset-inventory-v2",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "reaper",
+    "c",
+    "python",
+    "json",
+    "markdown"
+  ],
+  "rationale": "Complete tracked HTML/CSS/JavaScript source accounting in Reaper, enforce inventory coverage and batch legacy-retirement evidence, and add executable regression checks."
+}

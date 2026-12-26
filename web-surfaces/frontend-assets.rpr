@@ -1,0 +1,110 @@
+# Canonical Reaper-native inventory of tracked frontend assets.
+# This contract classifies sources and does not claim renderer parity.
+
+export make FRONTEND_ASSET_SCHEMA := "reaper.frontend-asset-inventory.v1"
+export make FRONTEND_ASSETS := [
+    ["applications/memento/index.html", "html", "legacy-authored", "memento", "web-surfaces/reaper-applications-memento-index.rpr"],
+    ["control-center/index.html", "html", "legacy-authored", "control-center", "web-surfaces/reaper-control-center-index.rpr"],
+    ["design-system/ghost-cable/preview.html", "html", "legacy-authored", "ghost-cable-preview", "web-surfaces/reaper-design-system-ghost-cable-preview.rpr"],
+    ["design-system/mora/preview.html", "html", "legacy-authored", "mora-preview", "web-surfaces/reaper-design-system-mora-preview.rpr"],
+    ["docs/reaper2-launcher/index.html", "html", "legacy-authored", "reaper2-launcher", "web-surfaces/reaper-docs-reaper2-launcher-index.rpr"],
+    ["docs/resource-allocation-500-uah.html", "html", "legacy-authored", "budget-500-uah", "web-surfaces/reaper-docs-resource-allocation-500-uah.rpr"],
+    ["kontexa/web/index.html", "html", "legacy-authored", "kontexa", "web-surfaces/reaper-kontexa-web-index.rpr"],
+    ["mini-apps/index.html", "html", "legacy-authored", "mini-apps", "web-surfaces/reaper-mini-apps-index.rpr"],
+    ["site/index.html", "html", "legacy-authored", "reaper-site", "web-surfaces/reaper-site-index.rpr"],
+    ["assets/identity/tokens.css", "css", "legacy-authored", "design-tokens", "frameworks/ui_ux/reaper_design_system.rpr"],
+    ["design-system/concept-visual-system.v1.css", "css", "legacy-authored", "design-tokens", "frameworks/ui_ux/reaper_design_system.rpr"],
+    ["design-system/east-coast-night-v1.css", "css", "legacy-authored", "design-tokens", "frameworks/ui_ux/reaper_design_system.rpr"],
+    ["design-system/future-luminous-functionalism-v1.css", "css", "legacy-authored", "design-tokens", "frameworks/ui_ux/reaper_design_system.rpr"],
+    ["design-system/ghost-cable/components.css", "css", "legacy-authored", "design-tokens", "frameworks/ui_ux/reaper_design_system.rpr"],
+    ["design-system/ghost-cable/tokens.css", "css", "legacy-authored", "design-tokens", "frameworks/ui_ux/reaper_design_system.rpr"],
+    ["design-system/ivhs-color-system-v1.css", "css", "legacy-authored", "design-tokens", "frameworks/ui_ux/reaper_design_system.rpr"],
+    ["design-system/ivhs-concept-2027.css", "css", "legacy-authored", "design-tokens", "frameworks/ui_ux/reaper_design_system.rpr"],
+    ["design-system/ivhs-concept-surface.v2.css", "css", "legacy-authored", "design-tokens", "frameworks/ui_ux/reaper_design_system.rpr"],
+    ["design-system/mora/components.css", "css", "legacy-authored", "design-tokens", "frameworks/ui_ux/reaper_design_system.rpr"],
+    ["design-system/mora/tokens.css", "css", "legacy-authored", "design-tokens", "frameworks/ui_ux/reaper_design_system.rpr"],
+    ["design-system/typography-v1.css", "css", "legacy-authored", "design-tokens", "frameworks/ui_ux/reaper_design_system.rpr"],
+    ["design-system/ui-resolution-layout-v2.css", "css", "legacy-authored", "design-tokens", "frameworks/ui_ux/reaper_design_system.rpr"],
+    ["applications/memento/styles.css", "css", "legacy-authored", "memento", "web-surfaces/reaper-applications-memento-index.rpr"],
+    ["applications/memento/styles-part-2.css", "css", "legacy-authored", "memento", "web-surfaces/reaper-applications-memento-index.rpr"],
+    ["applications/memento/styles-part-3.css", "css", "legacy-authored", "memento", "web-surfaces/reaper-applications-memento-index.rpr"],
+    ["applications/memento/styles-part-4.css", "css", "legacy-authored", "memento", "web-surfaces/reaper-applications-memento-index.rpr"],
+    ["control-center/styles.css", "css", "legacy-authored", "control-center", "web-surfaces/reaper-control-center-index.rpr"],
+    ["kontexa/web/app.css", "css", "legacy-authored", "kontexa", "web-surfaces/reaper-kontexa-web-index.rpr"],
+    ["kontexa/web/cognition.css", "css", "legacy-authored", "kontexa", "web-surfaces/reaper-kontexa-web-index.rpr"],
+    ["kontexa/web/linguistics.css", "css", "legacy-authored", "kontexa", "web-surfaces/reaper-kontexa-web-index.rpr"],
+    ["docs/reaper2-launcher/launcher.css", "css", "legacy-authored", "reaper2-launcher", "web-surfaces/reaper-docs-reaper2-launcher-index.rpr"],
+    ["editors/browser/theme.css", "css", "legacy-authored", "browser-editor", "studio/interaction_experience_v1.rpr"],
+    ["runtime/web/reaper_web_host.css", "css", "compatibility-host-template", "generated-web-host", "dom/web/frontend.rpr"],
+    ["applications/memento/app.js", "js", "legacy-authored", "memento", "web-surfaces/reaper-applications-memento-index.rpr"],
+    ["applications/memento/policy.js", "js", "legacy-authored", "memento", "web-surfaces/reaper-applications-memento-index.rpr"],
+    ["applications/memento/sw.js", "js", "legacy-authored", "memento", "web-surfaces/reaper-applications-memento-index.rpr"],
+    ["control-center/app.js", "js", "legacy-authored", "control-center", "web-surfaces/reaper-control-center-index.rpr"],
+    ["editors/browser/content.js", "js", "legacy-authored", "browser-editor", "studio/interaction_experience_v1.rpr"],
+    ["kontexa/web/app.js", "js", "legacy-authored", "kontexa", "web-surfaces/reaper-kontexa-web-index.rpr"],
+    ["kontexa/web/cognition.js", "js", "legacy-authored", "kontexa", "web-surfaces/reaper-kontexa-web-index.rpr"],
+    ["kontexa/web/linguistics.js", "js", "legacy-authored", "kontexa", "web-surfaces/reaper-kontexa-web-index.rpr"],
+    ["runtime/web/reaper_web_host.template.js", "js", "compatibility-host-template", "generated-web-host", "dom/web/frontend.rpr"]
+]
+
+export craft assets() { yield FRONTEND_ASSETS }
+export craft source_count() { yield size(FRONTEND_ASSETS) }
+
+export craft count_kind(asset_kind) {
+    vary count := 0
+    each asset in FRONTEND_ASSETS {
+        when asset[1] == asset_kind { change count := count + 1 }
+    }
+    yield count
+}
+
+export craft count_origin(origin) {
+    vary count := 0
+    each asset in FRONTEND_ASSETS {
+        when asset[2] == origin { change count := count + 1 }
+    }
+    yield count
+}
+
+export craft find(path) {
+    each asset in FRONTEND_ASSETS {
+        when asset[0] == path { yield asset }
+    }
+    yield nothing
+}
+
+export craft inventory_valid() {
+    vary html_count := 0
+    vary css_count := 0
+    vary js_count := 0
+    vary legacy_count := 0
+    vary compatibility_count := 0
+
+    each asset in FRONTEND_ASSETS {
+        when kind(asset) != "list" or size(asset) != 5 { yield false }
+        when kind(asset[0]) != "text" or size(asset[0]) == 0 { yield false }
+        when not (asset[1] == "html" or asset[1] == "css" or asset[1] == "js") { yield false }
+        when not (asset[2] == "legacy-authored" or asset[2] == "compatibility-host-template") { yield false }
+        when kind(asset[3]) != "text" or size(asset[3]) == 0 { yield false }
+        when kind(asset[4]) != "text" or size(asset[4]) == 0 { yield false }
+
+        when asset[1] == "html" { change html_count := html_count + 1 }
+        when asset[1] == "css" { change css_count := css_count + 1 }
+        when asset[1] == "js" { change js_count := js_count + 1 }
+        when asset[2] == "legacy-authored" { change legacy_count := legacy_count + 1 }
+        when asset[2] == "compatibility-host-template" { change compatibility_count := compatibility_count + 1 }
+    }
+
+    vary index := 0
+    loop while index < size(FRONTEND_ASSETS) {
+        vary other := index + 1
+        loop while other < size(FRONTEND_ASSETS) {
+            when FRONTEND_ASSETS[index][0] == FRONTEND_ASSETS[other][0] { yield false }
+            change other := other + 1
+        }
+        change index := index + 1
+    }
+
+    yield (size(FRONTEND_ASSETS) == 42 and html_count == 9 and css_count == 24 and
+        js_count == 9 and legacy_count == 40 and compatibility_count == 2)
+}
