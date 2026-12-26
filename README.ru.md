@@ -31,10 +31,12 @@ python -m reaper --check examples/flow.rpr
 
 ## Единая карта рабочего пространства
 
-Reaper Loom собирает несколько проектов и их `.rpr`-модули в один проверяемый граф с импортами, точками входа, статусами и SHA-256. Он формирует автономную HTML-панель и JSON-отчёт без исполнения исходного кода:
+**Reaper Loom** объединяет объявленные проекты, `.rpr`-модули, точки входа и связи импортов в один Reaper-native граф. Он формирует JSON-паспорт рабочего пространства, который открывается в автономной HTML-панели:
 
 ~~~sh
-python -m reaper loom build examples/loom-workspace/reaper.loom.json
+reaper examples/reaper_loom_build.rpr
 ~~~
 
-**Подробнее:** [Контракт Reaper Loom](docs/REAPER_LOOM_V1.md) · [Обзор языка](LANGUAGE.md) · [Архитектура](ARCHITECTURE.md) · [Начало работы](GETTING_STARTED.md) · [Релизы](https://github.com/Ivan-VHS/Reaper/releases) · [Лицензия](LICENSE)
+Затем открой `tools/reaper-loom-dashboard.html` и загрузи `reaper-loom-report.json`. В v1 состав модулей задаётся явно в `examples/reaper_loom_workspace.json`: автоматическое сканирование, проверка существования файлов и компиляция исходников пока не заявляются.
+
+**Подробнее:** [Контракт Reaper Loom](docs/REAPER_LOOM_V1.md) · [Офлайн-панель](tools/reaper-loom-dashboard.html) · [Обзор языка](LANGUAGE.md) · [Архитектура](ARCHITECTURE.md) · [Начало работы](GETTING_STARTED.md) · [Релизы](https://github.com/Ivan-VHS/Reaper/releases) · [Лицензия](LICENSE)
