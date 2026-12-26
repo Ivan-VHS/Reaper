@@ -95,6 +95,26 @@ class ReaperProjectAtlasTests(unittest.TestCase):
         self.assertIn(r'\u003c/script\u003e', document)
         self.assertIn("NEEDS ATTENTION", document)
 
+
+    def test_atlas_refuses_to_overwrite_entrypoints_and_imported_modules(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "fixture"
+            manifest = self._project(root)
+            with self.assertRaises(ValueError):
+                write_project_atlas(manifest, root / "main.rpr")
+            with self.assertRaises(ValueError):
+                write_project_atlas(manifest, root / "atlas.html", root / "policy.rpr")
+            self.assertIn("import", (root / "main.rpr").read_text(encoding="utf-8"))
+            self.assertIn("export craft", (root / "policy.rpr").read_text(encoding="utf-8"))
+
+    def test_atlas_rejects_misleading_output_extensions(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = self._project(Path(directory) / "fixture")
+            with self.assertRaises(ValueError):
+                write_project_atlas(manifest, manifest.parent / "atlas.rpr")
+            with self.assertRaises(ValueError):
+                write_project_atlas(manifest, manifest.parent / "atlas.html", manifest.parent / "report.html")
+
     def test_atlas_refuses_to_overwrite_manifest(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             manifest = self._project(Path(directory) / "fixture")
