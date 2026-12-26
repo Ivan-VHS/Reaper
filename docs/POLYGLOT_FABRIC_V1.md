@@ -1,65 +1,74 @@
 # VHS Polyglot Fabric v1
 
-**Owner:** Reaper  
-**Scope:** concurrent language-toolchain checks across the Ivan-VHS repository fleet  
-**Manifest:** `.polyglot-fabric.json` in each participating repository  
-**Schema:** [`polyglot-fabric.v1.schema.json`](../schemas/polyglot-fabric.v1.schema.json)  
-**Registry:** [`.vhs/polyglot-fabric.v1.json`](../.vhs/polyglot-fabric.v1.json)
+**Canonical coordinator:** Reaper  
+**Canonical runner:** `.polyglot-fabric/runner.py`  
+**Repository contract:** `polyglot.fabric.json`  
+**Fleet index:** `.vhs/polyglot-fabric.v1.json`
 
 ## Purpose
 
-Polyglot Fabric makes a multi-language repository behave like one observable engineering system without pretending its languages share a compiler or runtime. Each language keeps its own compiler, VM, package manager, tests and semantics. Fabric provides the common execution plane: one manifest, one task contract, concurrent execution, isolated CI jobs, captured logs and one health report.
+Polyglot Fabric is a language-neutral execution and supervision layer for the Ivan-VHS repository fleet. It does not combine unrelated languages into one compiler or pretend every recognized file has a working frontend. Each language keeps its own compiler, interpreter, package manager, tests and semantic rules. Fabric joins their independent processes through one inventory, one manifest contract, one concurrent build graph and a unified CI entry point.
 
-Reaper owns the cross-repository contract and coordinator. Each repository owns the exact commands and language surfaces it declares. Existing language-specific workflows remain authoritative for deeper platform qualification; Fabric adds a comparable fleet-wide entry point rather than replacing those workflows.
+Reaper owns the canonical runner and reusable GitHub Actions workflow. Each repository owns its manifest and the actual commands that prove its build and tests. Existing language-specific CI remains authoritative for deeper runtime and platform evidence; Fabric provides a common fleet view and launches declared lanes.
 
-## Execution model
+## Three concurrent execution modes
 
-1. **Discover.** Validate the local manifest, task IDs, working directories, runtime names and argv commands.
-2. **Fan out.** Run each task in an independent GitHub Actions matrix job. Locally, `reaper-fabric run` starts task subprocesses concurrently up to the configured worker limit.
-3. **Keep runtimes separate.** Each lane uses its native toolchain. C/C++, Rust, Python, Node, .NET, Swift, PHP, Erlang, Haskell, Kotlin and Zig are not merged into an artificial runtime.
-4. **Capture.** Each task writes JSON status and a plain-text log. The aggregate report distinguishes passed, failed, blocked and optional skipped lanes.
-5. **Interoperate through contracts.** Cross-language calls stay behind versioned boundaries such as C ABI, JSON-RPC/stdio or repository-owned adapters. A green build does not prove ABI compatibility unless the owner tests that boundary.
+### 1. Independent build graph
 
-## Commands
+`python .polyglot-fabric/runner.py build default --workers 8` executes build steps concurrently when their dependencies are satisfied. `depends_on` defines barriers; a step only starts after all declared prerequisites succeed. A failed prerequisite blocks downstream work while unrelated steps are allowed to finish. Cycles and unresolved dependencies fail closed.
 
-Install the Reaper package or run the module from a Reaper checkout:
+### 2. Mixed-language source blocks
 
-```bash
-reaper-fabric --manifest .polyglot-fabric.json validate
-reaper-fabric --manifest .polyglot-fabric.json run
+A `.poly` file can hold multiple explicit language blocks:
+
+```text
+%% python name=prepare
+print("python worker ready")
+%% end
+
+%% javascript name=frontend
+console.log("javascript worker ready")
+%% end
 ```
 
-A manifest task uses a list of argv arrays, not a shell string. This makes argument boundaries explicit and avoids shell interpolation. Missing required executables are reported as blocked, not silently treated as success.
+`python .polyglot-fabric/runner.py poly example.poly --workers 2` gives each block a temporary source file and invokes its own toolchain in parallel. The default adapter registry covers common runtimes such as Python, JavaScript/TypeScript, C/C++, Rust, Go, Swift, Java, Kotlin, Haskell, Erlang, Elixir, F#, OCaml, Scala, Clojure, Julia, R, Nim, Dart and Zig. A manifest can override or add runtime commands. A listed adapter still requires its compiler/interpreter to be installed; a missing runtime is a real failure, not a fake green status.
 
-GitHub Actions uses the reusable workflow in this repository. Participating repositories have a small caller workflow and a local manifest. Source changes and pull requests fan out declared language tasks; a scheduled run repeats the health check every six hours, and `workflow_dispatch` permits an on-demand run. SAM retains its existing comprehensive polyglot workflow and adds a common roll-up report rather than duplicating its language jobs.
+### 3. Long-lived service supervision
 
-## “Always online” boundary
+`python .polyglot-fabric/runner.py run` starts all explicitly declared `services` concurrently, streams their output and terminates the group when stopped or when a service fails. No services start implicitly: a project must opt in by declaring exact command, working directory and environment. This is for application workers and local daemons, not for keeping every compiler busy.
 
-Fabric keeps every declared language lane continuously represented in the repository's health surface and rechecks it on changes and on a recurring schedule. It does **not** keep every compiler or application process burning CPU in the background. Long-running application services should be supervised by their own service manager; Fabric validates and launches bounded engineering tasks. A local runtime is marked blocked when its toolchain is absent, rather than being presented as running.
+## Repository manifest
 
-## Task contract
+Each `polyglot.fabric.json` declares:
 
-Each task declares a stable ID, label, language, runtime adapter, GitHub runner, optional version, repository-relative working directory, sequential argv commands, bounded timeout, executable prerequisites and optional string environment values. Credentials do not belong in the manifest.
+- `project`: stable repository identity and description.
+- `discovery`: source extensions and explicit language aliases.
+- `interoperability`: allowed cross-process contract families and artifact root.
+- `runtimes`: custom per-language command or compile/run adapters.
+- `build.targets`: DAGs of argv-based commands, dependencies, working directories and timeouts.
+- `services`: explicitly opted-in long-lived processes.
 
-Tasks run independently. A failed command fails its lane; `fail-fast: false` lets other language lanes finish and report their own state.
+Commands are arrays of arguments, not shell strings. Build and service working directories must stay inside the repository root. Timeouts and separate process boundaries keep failures visible and bounded. Credentials should come from GitHub secrets or the runtime environment, never from committed manifests.
 
-## Safety and ownership
+## CI and continuous health
 
-- Commands are passed to subprocesses as argv arrays; Fabric never uses `shell=True`.
-- Working directories must resolve inside the repository root.
-- Fabric does not download arbitrary toolchains or perform privileged host operations.
-- Use GitHub secrets only in repository-owned workflows when a task genuinely needs credentials.
-- Hardware, MMIO, DMA, firmware and privileged service operations remain behind target-specific capability and approval contracts.
-- A static sentinel is not evidence of a shipped interpreter or production runtime.
-- Existing CI, language conformance, native ABI and release workflows remain in place. Fabric is their fleet-level companion, not a replacement.
+The shared reusable workflow is invoked by each repository's own `.github/workflows/polyglot-fabric.yml`. It checks out the calling repository plus the reviewed Reaper runner, validates the local manifest, inventories source languages, executes the selected build target using its parallel DAG, runs a Python/JavaScript concurrent smoke test, and uploads logs and inventory evidence.
 
-## Status vocabulary
+The workflow runs on pushes, pull requests, manual dispatch and a six-hour health schedule. This keeps every declared lane continuously represented in CI without pretending that a hosted CI worker is a permanent daemon. Persistent application services should instead be managed by the operating system's service supervisor or a repository-owned runtime manager.
 
-| Status | Meaning |
+SAM already has an extensive independent polyglot conformance workflow. Fabric calls its fleet-audit manifest as the portfolio-level roll-up and does not create duplicate language builds.
+
+## Interoperability boundary
+
+Different runtimes communicate through versioned JSON, stdin/stdout, local IPC or native FFI only where an explicit contract exists. The C ABI, for example, must have its own ownership, layout, error and conformance tests. A successful build in two languages does not prove their values or memory models are interchangeable.
+
+## Status semantics
+
+| Result | Meaning |
 |---|---|
-| `passed` | All commands completed successfully. |
-| `failed` | A command failed, could not start or exceeded its timeout. |
-| `blocked` | A required executable is missing. |
-| `skipped` | An optional lane was not run because its prerequisite is absent. |
+| Passed | All commands in the lane completed successfully. |
+| Failed | A command failed, could not start or exceeded its timeout. |
+| Blocked | A prerequisite executable or declared dependency is unavailable. |
+| Skipped | A declared optional lane was not required for this run. |
 
-The aggregate is green only when every lane passed or was explicitly optional and skipped.
+A detected source extension is only an inventory observation. Parser, semantic, compiler, runtime and ABI readiness are separate evidence levels. Fabric reports what each repository actually builds instead of upgrading a language's maturity based on its file extension.
