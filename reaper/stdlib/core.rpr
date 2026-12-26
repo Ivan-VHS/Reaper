@@ -1,0 +1,26 @@
+# Reaper Standard Library: core values and checked conversions.
+# Pure helpers only. No host capability is requested by importing this module.
+
+export craft kind_of(value) {
+    yield kind(value)
+}
+
+export craft to_text(value) {
+    yield text(value)
+}
+
+export craft is_finite_number(value) {
+    yield is_finite(value)
+}
+
+export craft parse_integer(value) {
+    yield try_int(value)
+}
+
+export craft parse_decimal(value) {
+    yield try_float(value)
+}
+
+export craft parse_timestamp(value) {
+    yield try_rfc3339(value)
+}
