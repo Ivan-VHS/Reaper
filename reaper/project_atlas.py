@@ -328,9 +328,10 @@ function selectModule(index){
 }
 function renderGraph(){
  svg.replaceChildren();
- const width=900,height=330,count=modules.length;
+ const width=900,count=modules.length;
  if(!count){text(svg,"No modules to display",{x:450,y:165,"text-anchor":"middle"});return;}
- const cols=Math.min(4,Math.max(1,Math.ceil(Math.sqrt(count*1.8)))),rows=Math.ceil(count/cols),cellW=width/cols,cellH=Math.max(74,(height-28)/rows),positions=new Map();
+ const cols=Math.min(4,Math.max(1,Math.ceil(Math.sqrt(count*1.8)))),rows=Math.ceil(count/cols),height=Math.max(330,rows*82+28),cellW=width/cols,cellH=(height-28)/rows,positions=new Map();
+ svg.setAttribute("viewBox","0 0 "+width+" "+height);svg.style.height=height+"px";
  modules.forEach((item,index)=>positions.set(item.path,{x:cellW*(index%cols)+cellW/2,y:25+cellH*Math.floor(index/cols)+cellH/2}));
  edges.forEach(edge=>{
   const a=positions.get(edge.from),b=positions.get(edge.to);if(!a||!b)return;
