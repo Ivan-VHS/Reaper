@@ -332,6 +332,38 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         for report in entry_reports
         for effect in report["effect_closure"]
     })
+    module_paths: dict[str, str] = {}
+    for filename in sorted(all_modules):
+        source_path = Path(filename).resolve()
+        if _inside(source_path, root):
+            display_path = source_path.relative_to(root).as_posix()
+        else:
+            display_path = "reaper-stdlib/" + source_path.relative_to(package_stdlib).as_posix()
+        module_paths[str(source_path)] = display_path
+
+    atlas_modules: dict[str, dict[str, Any]] = {}
+    atlas_edges: list[dict[str, str]] = []
+    for filename, record in sorted(all_modules.items()):
+        source_path = Path(filename).resolve()
+        display_path = module_paths[str(source_path)]
+        imports = sorted({
+            module_paths[str(Path(imported).resolve())]
+            for imported in record["imports"]
+            if str(Path(imported).resolve()) in module_paths
+        })
+        atlas_modules[display_path] = {
+            "source_sha256": record["source_sha256"],
+            "size_bytes": record["size_bytes"],
+            "local_effects": sorted(record["local_effects"]),
+            "imports": imports,
+            "ok": bool(record["ok"]),
+        }
+        atlas_edges.extend(
+            {"source": display_path, "target": target}
+            for target in imports
+        )
+    atlas_edges.sort(key=lambda edge: (edge["source"], edge["target"]))
+
     graph_payload = {
         "schema": REPORT_SCHEMA,
         "entrypoints": entry_reports,
@@ -359,6 +391,8 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         "effect_closure": effect_closure,
         "denied_effects": sorted(denied_effects),
         "graph_sha256": graph_sha256,
+        "modules": atlas_modules,
+        "edges": atlas_edges,
         "errors": errors,
     }
 
@@ -374,6 +408,18 @@ def main(argv: list[str] | None = None) -> int:
     )
     check.add_argument("manifest", type=Path, help="path to reaper.project.json")
     check.add_argument("--json", action="store_true", help="emit a machine-readable report")
+
+    atlas = commands.add_parser(
+        "atlas", help="generate an offline visual map of a Reaper project"
+    )
+    atlas.add_argument("manifest", type=Path, help="path to reaper.project.json")
+    atlas.add_argument("--format", choices=("html", "json"), default="html",
+                       help="artifact format (default: html)")
+    atlas.add_argument("--output", type=Path,
+                       help="output path; HTML defaults to reaper-atlas.html beside the manifest")
+    atlas.add_argument("--force", action="store_true",
+                       help="replace an existing output file")
+
     args = parser.parse_args(argv)
 
     try:
@@ -392,6 +438,36 @@ def main(argv: list[str] | None = None) -> int:
             "ok": False,
             "errors": [f"{type(error).__name__}: {error}"],
         }
+
+    if args.command == "atlas":
+        from .project_atlas import create_project_atlas, render_project_atlas_html
+
+        atlas_document = create_project_atlas(report)
+        rendered = (
+            render_project_atlas_html(atlas_document)
+            if args.format == "html"
+            else json.dumps(atlas_document, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
+        )
+        output_path = args.output
+        if output_path is None and args.format == "html":
+            output_path = args.manifest.expanduser().resolve().parent / "reaper-atlas.html"
+
+        if output_path is None:
+            print(rendered, end="")
+        else:
+            if output_path.exists() and not args.force:
+                print(f"ERROR: output already exists: {output_path} (use --force to replace)")
+                return 2
+            try:
+                output_path.parent.mkdir(parents=True, exist_ok=True)
+                output_path.write_text(rendered, encoding="utf-8")
+            except OSError as error:
+                print(f"ERROR: cannot write project atlas: {error}")
+                return 2
+            state = "PASS" if report.get("ok") else "FAIL"
+            print(f"Wrote {output_path.resolve()}")
+            print(f"REAPER_PROJECT_ATLAS_V1:{state}")
+        return 0 if report.get("ok") else 1
 
     if args.json:
         print(json.dumps(report, ensure_ascii=False, sort_keys=True))
