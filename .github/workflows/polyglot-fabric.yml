@@ -1,0 +1,47 @@
+name: VHS Polyglot Fabric
+
+on:
+  push:
+    branches:
+      - feat/vhs-polyglot-fabric-20261227
+    paths:
+      - "reaper/polyglot_fabric.py"
+      - "tests/test_polyglot_fabric.py"
+      - "tests/test_polyglot_studio.py"
+      - "reaper/polyglot_studio.py"
+      - "polyglot/project.v1.json"
+      - "polyglot/project.v1.schema.json"
+      - "polyglot/examples/**"
+      - "docs/POLYGLOT_FABRIC_V1.md"
+      - ".github/workflows/polyglot-fabric.yml"
+  pull_request:
+    paths:
+      - "reaper/polyglot_fabric.py"
+      - "tests/test_polyglot_fabric.py"
+      - "tests/test_polyglot_studio.py"
+      - "reaper/polyglot_studio.py"
+      - "polyglot/project.v1.json"
+      - "polyglot/project.v1.schema.json"
+      - "polyglot/examples/**"
+      - "docs/POLYGLOT_FABRIC_V1.md"
+      - ".github/workflows/polyglot-fabric.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fabric-contract:
+    name: Loom, manifest and parallel DAG contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Validate project manifest JSON
+        run: python -m json.tool polyglot/project.v1.json
+      - name: Run focused fabric and studio tests
+        run: python -m unittest tests.test_polyglot_fabric tests.test_polyglot_studio -v
+      - name: Validate an empty task plan without executing code
+        run: python -m reaper.polyglot_fabric plan --root .
