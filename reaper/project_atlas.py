@@ -706,6 +706,10 @@ def write_project_atlas(
     for item in report.get("modules") or []:
         if item.get("kind") == "project":
             protected_paths.add((root / str(item.get("path", ""))).resolve())
+    architecture = report.get("architecture") or {}
+    architecture_root = Path(str(architecture.get("root") or root))
+    for item in [*(architecture.get("modules") or []), *(architecture.get("sources") or [])]:
+        protected_paths.add((architecture_root / str(item.get("path", ""))).resolve())
     if destination.resolve(strict=False) in protected_paths:
         raise ProjectAtlasError("Atlas output cannot overwrite a project manifest or source module")
     if destination.exists() and not destination.is_file():
@@ -713,7 +717,7 @@ def write_project_atlas(
     if destination.is_symlink():
         raise ProjectAtlasError("Atlas output must not be a symbolic link")
 
-    rendered = render_project_atlas(report)
+    rendered = render_project_atlas(report, output_directory=parent)
     temporary_path: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(
