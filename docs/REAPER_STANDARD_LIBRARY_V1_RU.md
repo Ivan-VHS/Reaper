@@ -1,62 +1,82 @@
 # Reaper Standard Library v1
 
-**Статус:** первый подключённый набор модулей над runtime API. Это не заявление о завершённой полноте всей стандартной библиотеки.
+**Статус:** первый подключённый, версионированный набор модулей поверх runtime API. Это рабочая база и начальная поверхность стандартной библиотеки, но не заявление о полной стандартизации языка или production-ready полноте всех backend.
 
-## Принцип
+## Принципы
 
-Стандартная библиотека Reaper — набор версионируемых исходных модулей `.rpr`, импортируемых явно. Импорт чистого модуля не должен открывать файл, сеть, процесс, FFI или другое внешнее право. Эффекты возникают только при вызове соответствующей функции; отказ capability должен происходить до host-операции.
+Стандартная библиотека Reaper состоит из исходных модулей `.rpr`, импортируемых явно. Простое объявление импорта загружает и проверяет модуль; внешние действия выполняются только при вызове соответствующей функции. Namespace `stdlib/` зарезервирован: проектный файл с таким же именем не может подменить установленный модуль.
 
-Примеры:
+Runtime сохраняет ограничения шагов, глубины вызовов, размера текста, количества элементов, heap и числа открытых ресурсов. Модули не должны обходить эти пределы.
+
+## Модули
+
+| Модуль | Поверхность API | Эффекты |
+|---|---|---|
+| `stdlib/core.rpr` | kind, text conversion, finite values, checked parse results | нет |
+| `stdlib/option.rpr` | Option: some/none, проверка, unwrap, fallback | нет |
+| `stdlib/result.rpr` | Result: success/failure, map/bind/recover, zip | нет |
+| `stdlib/numeric.rpr` | min/max/clamp, знак, целочисленные проверки, GCD/LCM, mean, Euclidean division | нет |
+| `stdlib/collections.rpr` | bounded map/filter/fold, take/drop/chunk, flatten, unique, reverse, sort, partition | нет |
+| `stdlib/text.rpr` | length, trim/case, split/join/replace, contains/prefix/suffix | нет |
+| `stdlib/json.rpr` | строгий JSON encode/decode и файловые адаптеры | filesystem для файловых функций |
+| `stdlib/io.rpr` | managed text handles, чтение/запись, закрытие через `with_text_file` | filesystem |
+| `stdlib/path.rpr` | path join/name/stem/suffix, exists/is_file/is_directory | filesystem metadata |
+| `stdlib/crypto.rpr` | SHA-256, HMAC-SHA256, constant-time equality, CSPRNG-backed random values | randomness |
+| `stdlib/time.rpr` | Unix/monotonic nanoseconds, UTC RFC3339, bounded sleep, timestamp parse | clock |
+| `stdlib/system.rpr` | budgets, reconciliation, guarded mutation, revision/latency helpers | host/system API |
+
+Публичные exports и объявленная версия модулей перечислены в `reaper/stdlib/manifest.v1.json`. Этот manifest проверяется тестом против фактически загруженных exports.
+
+Пример:
 
 ```reaper
 import "stdlib/numeric.rpr" as numeric
 import "stdlib/collections.rpr" as collections
 import "stdlib/text.rpr" as textlib
+import "stdlib/crypto.rpr" as crypto
 
 emit numeric["greatest_common_divisor"](84, 30)
 emit collections["take_items"]([10, 20, 30, 40], 2)
 emit textlib["uppercase"]("Reaper")
+emit crypto["sha256"]("hello")
 ```
 
-## Модули
+## Сборка и backend
 
-| Модуль | Назначение | Внешние эффекты |
-|---|---|---|
-| `stdlib/core.rpr` | тип значения, безопасное преобразование числа, проверка конечности, разбор RFC 3339 | нет |
-| `stdlib/option.rpr` | `Option`: создание, проверка, извлечение и fallback | нет |
-| `stdlib/result.rpr` | `Result`: success/failure, map/bind/recover, zip | нет |
-| `stdlib/numeric.rpr` | min/max/clamp, знак, чётность, GCD/LCM, mean, деление Евклида | нет |
-| `stdlib/collections.rpr` | bounded map/filter/fold, срезы, chunk, flatten, unique, partition | нет |
-| `stdlib/text.rpr` | размер, trim/case, split/join/replace, поиск префикса/суффикса | нет |
-| `stdlib/json.rpr` | строгий JSON encode/decode и файловые адаптеры | filesystem для файловых функций |
-| `stdlib/io.rpr` | управляемые текстовые файловые дескрипторы и гарантированное закрытие через with | filesystem |
-| `stdlib/path.rpr` | абсолютный путь, join, имя, расширение и проверки типа пути | filesystem |
-| `stdlib/system.rpr` | существующий системный набор: budgets, reconciliation, latency, guarded mutation | зависит от операции |
+В проекте сейчас есть три разных пути, и у них разные границы поддержки:
 
-Все значения и коллекции проходят через текущие ограничения runtime: шаги, глубина вызовов, размер текста, количество элементов, heap и открытые ресурсы. Точные значения задаются параметрами Interpreter/CLI; библиотека не увеличивает их автоматически.
+1. Обычный Reaper runtime (tree-walk reference runtime и bytecode VM) — наиболее широкий исполняемый путь. Их семантика всё ещё нуждается в полном differential conformance corpus.
+2. `reaper build app.rpr -O2` — host AOT backend. Он проверяет поддерживаемый поднабор Reaper, генерирует C17 и вызывает GCC/Clang-compatible compiler. Есть оптимизации 0/1/2/3/s, атомарная публикация бинарника и content-addressed cache с проверкой SHA-256. Unsupported syntax/types должны давать диагностику, а не молча переходить в интерпретатор.
+3. `reaper compile app.rpr --emit-c out.c` или `--native out` — Reaper-authored CFG compiler. Это отдельный self-host path с пока ограниченным scalar/control-flow профилем; он ещё не является компилятором всего языка.
 
-## Компиляция и исполнение
+Native build использует предупреждения компилятора как ошибки там, где настроено, C17 strict flags и `-fstack-protector-strong`. Это повышает базовую защиту native stack, но не устраняет все классы ошибок и не делает генерируемый процесс изолированным.
 
-На 26 декабря 2026 года у Reaper есть несколько различающихся путей:
+### Измерение производительности
 
-- `reaper run` / обычный запуск: reference tree-walk или bytecode VM;
-- `reaper build app.rpr`: host AOT-путь для поддерживаемого подмножества языка; генерирует C17 и использует GCC/Clang-compatible компилятор;
-- `reaper compile app.rpr --emit-c out.c`: Reaper-authored компилятор с текущим ограниченным CFG/scalar-профилем.
+Запуск benchmark:
 
-Это разные backend-профили. Успешный импорт в интерпретаторе не означает, что модуль поддержан native AOT. AOT обязан завершаться диагностикой на неподдерживаемом узле, а не подменять его другим исполнением.
+```sh
+python benchmarks/reaper_runtime_bench.py --iterations 100000 --rounds 5 --optimization 2
+```
 
-## Safety baseline
+Измеритель проверяет корректность результата и сообщает медиану tree-walk, VM, native build time и native execution time, а также фактические speedup ratios. Он намеренно не навязывает пороги CI: runner load и разные компиляторы делают абсолютные цифры нестабильными. Пока benchmark не запущен на целевых машинах, никакой конкретный коэффициент ускорения не заявляется.
 
-- Нет shell-string запуска в native build orchestration: компилятор вызывается аргументным массивом.
-- Native runtime проверяет целочисленное переполнение, деление на ноль, лимиты heap/string/array и шаги выполнения.
-- FFI отключён по умолчанию и требует явного `--allow-native-ffi`.
-- Файлы доступны через managed handles; `with_text_file` закрывает ресурс в `finally` runtime wrapper.
+## Границы безопасности
+
+- Native build orchestration вызывает компилятор массивом аргументов, без shell-string интерпретации.
+- C17 runtime проверяет signed/unsigned overflow, деление на ноль, размеры коллекций/строк/heap и шаги исполнения.
+- Строки и коллекции имеют runtime ceilings; модули используют эти bounded API, а не отдельный неограниченный allocator.
+- FFI выключен по умолчанию и требует явного `--allow-native-ffi`.
+- Текстовые файлы открываются через resource manager; `with_text_file` закрывает handle через `finally`, в том числе при исключении callback.
 - JSON codec отвергает duplicate keys и NaN/Infinity.
-- Content-addressed native build cache проверяет manifest и SHA-256 перед повторным использованием.
-- Эти свойства не равны полной изоляции процесса, доказанной memory safety или sandbox. Для недоверенного кода нужны отдельный sandbox/OS policy и capability allowlist.
+- SHA-256/HMAC используют стандартные host primitives; случайные токены используют системный CSPRNG через `secrets`, сравнение MAC/токенов может выполняться через `constant_time_equal`. Эти helpers не заменяют проверенный протокол аутентификации, KDF или управление ключами.
+- `stdlib/` загружается только из package root, с проверкой выхода разрешённого пути; project-local shadowing запрещён.
+- Typechecker маркирует файловые, clock и randomness эффекты, но на текущем этапе эти метки являются статической информацией/контрактами. Полная runtime capability allowlist и ОС-песочница для недоверенного кода ещё не реализованы.
+- Ни stack protector, ни heap limit, ни managed IO по отдельности не означают memory safety, process isolation или доказанную безопасность компилятора.
 
-## Что ещё не закрыто
+## Что не считается закрытым
 
-Следующие крупные части не объявляются готовыми этим выпуском: стабильная семантическая parity между tree-walk/VM/native AOT/self-host compiler; полная поддержка generics, ownership, async/concurrency, network/process/crypto APIs из Reaper source; полноценная API/ABI версия для всех модулей; Python-free bootstrap; cross-target object/linker/loader; дифференциальный corpus и fuzzing по всему языку.
+Эта ветка не заявляет готовность полной грамматики и семантики Reaper в каждом backend. Открытые направления: parity tree-walk/VM/native/self-host, полные generics и trait system в native codegen, полноценная ownership/borrow model, decimal/floating and rich collection lowering, object files/linker/loader и Python-free bootstrap, async/concurrency, сетевой стек и process APIs в стандартной библиотеке, универсальная capability sandbox, cross-compilation matrix, fuzzing и differential corpus.
 
-Следующий стандартный этап — формальный API manifest с сигнатурами/effects для каждого модуля, тесты всех exported функций, пакетные тесты wheel/sdist, а также differential tests между reference runtime, VM и native backend.
+Production-критерий для следующих релизов: одна спецификация поведения, conformance suite на каждый публичный builtin, differential tests на каждый backend, fuzz/property tests, wheel/sdist install tests на Windows/Linux/macOS, воспроизводимые benchmark baselines на целевом hardware и независимый security review.
+
