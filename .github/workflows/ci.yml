@@ -2,7 +2,7 @@ name: Reaper CI
 
 on:
   push:
-    branches: [main, "feat/**", "integration/**"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -15,6 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      - name: Configure SHA-256 Git object format
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
@@ -67,6 +69,8 @@ jobs:
       matrix:
         python-version: ["3.10", "3.11", "3.12"]
     steps:
+      - name: Configure SHA-256 Git object format
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
@@ -102,7 +106,7 @@ jobs:
       - name: Build wheel and verify bundled contract data
         run: |
           python -m pip wheel . --no-deps --wheel-dir dist
-          python -c "import glob, zipfile; wheel=glob.glob('dist/*.whl'); assert len(wheel)==1; z=zipfile.ZipFile(wheel[0]); names=set(z.namelist()); chunks=[f'reaper/harvest_bundle/chunk-{i:03d}.b64' for i in range(1,17)]; missing=[name for name in chunks if name not in names]; assert not missing, f'HARVEST wheel data missing: {missing}'; assert 'reaper/mathematical_research.v1.json' in names, 'mathematical research catalog missing from wheel'"
+          python -c "import glob, zipfile; wheel=glob.glob('dist/*.whl'); assert len(wheel)==1; z=zipfile.ZipFile(wheel[0]); names=set(z.namelist()); chunks=[f'reaper/harvest_bundle/chunk-{i:03d}.b64' for i in range(1,17)]; missing=[name for name in chunks if name not in names]; assert not missing, f'HARVEST wheel data missing: {missing}'; assert 'reaper/mathematical_research.v1.json' in names, 'mathematical research catalog missing from wheel'; assert 'reaper/generative/imageforge.rpr' in names, 'ImageForge Reaper contract missing from wheel'; assert 'reaper/generative/monolithxl.rpr' in names, 'Monolith Vision XL missing from wheel'; assert 'reaper/generative/hanamixl.rpr' in names, 'Hanami XL missing from wheel'; assert 'reaper/generative/manifest.v1.json' in names, 'Generative model manifest missing from wheel'"
           wheel="$(python -c "import glob; paths=glob.glob('dist/reaper_lang-*.whl'); assert len(paths)==1; print(paths[0])")"
           venv="$RUNNER_TEMP/reaper-runtime-wheel"
           python -m venv "$venv"
@@ -115,6 +119,25 @@ jobs:
         run: python -m unittest tests.test_conformance -v
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
+      - name: Validate and execute Reaper-native ImageForge contract
+        run: |
+          python -m reaper --check reaper/generative/imageforge.rpr
+          python -m reaper --check tests/imageforge_contract.rpr
+          python -m reaper tests/imageforge_contract.rpr | tee imageforge-contract.txt
+          grep -qx "REAPER_IMAGEFORGE_CONTRACT_OK" imageforge-contract.txt
+      - name: Validate and execute Reaper Vision Tensor control plane
+        run: |
+          python -m reaper --check reaper/generative/vision_training.rpr
+          python -m reaper --check tests/vision_training_contract.rpr
+          python -m reaper tests/vision_training_contract.rpr | tee vision-training-contract.txt
+          grep -qx "REAPER_VISION_TENSOR_CONTRACT_OK" vision-training-contract.txt
+      - name: Validate and execute native Reaper visual models
+        run: |
+          python -m reaper --check reaper/generative/monolithxl.rpr
+          python -m reaper --check reaper/generative/hanamixl.rpr
+          python -m reaper --check tests/native_image_models.rpr
+          python -m reaper tests/native_image_models.rpr | tee native-image-models.txt
+          grep -qx "REAPER_NATIVE_IMAGE_MODELS_V1_OK" native-image-models.txt
       - name: Validate Reaper-native repository rule engine
         run: |
           python -m reaper --check tools/repo_rule_engine/domain.rpr
@@ -243,6 +266,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Configure SHA-256 Git object format
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v7
       - name: Configure HYR and Reaper native policy tests
         run: cmake -S . -B build-hyr -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON

@@ -1,0 +1,56 @@
+name: Reaper OpenAI MCP tool suite
+
+on:
+  push:
+    paths:
+      - "integrations/openai-tools/**"
+      - ".github/workflows/openai-mcp-tools.yml"
+  pull_request:
+    paths:
+      - "integrations/openai-tools/**"
+      - ".github/workflows/openai-mcp-tools.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reaper-contracts:
+    name: Reaper MCP protocol and catalog conformance
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+
+      - name: Set up Python Reaper reference runtime
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Parse MCP Reaper sources
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from reaper.parser import parse
+
+          paths = [
+              "integrations/openai-tools/src/catalog.rpr",
+              "integrations/openai-tools/src/policy.rpr",
+              "integrations/openai-tools/src/protocol.rpr",
+              "integrations/openai-tools/server.rpr",
+              "integrations/openai-tools/tests/conformance.rpr",
+          ]
+          for name in paths:
+              path = Path(name)
+              parse(path.read_text(encoding="utf-8"), str(path))
+              print(f"{path}: Reaper grammar valid")
+          PY
+
+      - name: Run Reaper conformance fixture
+        run: python -m reaper integrations/openai-tools/tests/conformance.rpr
+
+      - name: Validate package manifests
+        run: |
+          python -m json.tool integrations/openai-tools/src/catalog.v1.json > /dev/null
+          python -m json.tool integrations/openai-tools/package.v1.json > /dev/null

@@ -1,0 +1,114 @@
+# Reaper Vision Tensor control-plane conformance.
+import "../reaper/generative/vision_training.rpr" as vision
+
+make valid_shape := vision["vision_validate_image_shape"](16, 16, 3)
+assert(valid_shape[0] == "OK", "valid RGB image shape rejected")
+assert(valid_shape[1][4] == 768, "flattened RGB feature count mismatch")
+
+make invalid_shape := vision["vision_validate_image_shape"](12, 16, 3)
+assert(invalid_shape[0] == "ERR", "non-eight-aligned image size accepted")
+
+make vae_job := vision["vision_build_vae_job"](
+    "datasets/portraits",
+    "checkpoints/vae.json",
+    16,
+    16,
+    3,
+    4,
+    8,
+    25,
+    4,
+    123
+)
+assert(vae_job[0] == "PLAN_READY", "valid VAE training plan rejected")
+assert(vae_job[1]["runtime"] == "reaper.vision", "VAE job does not route to Reaper Vision")
+assert(vae_job[1]["execution"] == "LOCAL_HOST_ACTION_REQUIRED", "VAE work order must remain host-bound")
+
+make ddpm_job := vision["vision_build_latent_ddpm_job"](
+    "datasets/portraits",
+    "checkpoints/vae.json",
+    "checkpoints/ddpm.json",
+    16,
+    16,
+    3,
+    8,
+    32,
+    4,
+    100,
+    40,
+    4,
+    321
+)
+assert(ddpm_job[0] == "PLAN_READY", "valid latent DDPM training plan rejected")
+assert(ddpm_job[1]["latent_shape"] == [3, 4, 4], "latent shape derivation mismatch")
+assert(ddpm_job[1]["attention"] == "multi_head_self_attention", "attention path missing")
+
+make bad_heads := vision["vision_build_latent_ddpm_job"](
+    "datasets/portraits",
+    "checkpoints/vae.json",
+    "checkpoints/ddpm.json",
+    16,
+    16,
+    3,
+    8,
+    32,
+    3,
+    100,
+    40,
+    4,
+    321
+)
+assert(bad_heads[0] == "ERR", "non-divisible attention heads accepted")
+
+make caption_job := vision["vision_build_captioned_ddpm_job"](
+    "datasets/captioned",
+    "checkpoints/vae.json",
+    "checkpoints/caption-ddpm.json",
+    16,
+    16,
+    3,
+    8,
+    32,
+    4,
+    100,
+    40,
+    4,
+    321,
+    4096,
+    64
+)
+assert(caption_job[0] == "PLAN_READY", "valid caption-conditioned training plan rejected")
+assert(caption_job[1]["caption_sidecars"] == "same_stem_utf8_txt_required", "caption sidecar policy missing")
+assert(caption_job[1]["pretrained_text_encoder"] == false, "native Reaper text conditioning must not claim pretrained weights")
+assert(caption_job[1]["attention"] == "multi_head_cross_attention", "caption cross-attention missing")
+
+make bad_caption_budget := vision["vision_build_captioned_ddpm_job"](
+    "datasets/captioned",
+    "checkpoints/vae.json",
+    "checkpoints/caption-ddpm.json",
+    16,
+    16,
+    3,
+    8,
+    32,
+    4,
+    100,
+    40,
+    4,
+    321,
+    4096,
+    512
+)
+assert(bad_caption_budget[0] == "ERR", "caption token budget above 256 was accepted")
+
+make sample_job := vision["vision_build_sampling_job"](
+    "checkpoints/vae.json",
+    "checkpoints/ddpm.json",
+    "generated",
+    2,
+    99
+)
+assert(sample_job[0] == "PLAN_READY", "sampling job plan rejected")
+assert(sample_job[1]["output_format"] == "PNG", "sampling output format mismatch")
+
+emit "REAPER_VISION_TENSOR_CONTRACT_OK"
