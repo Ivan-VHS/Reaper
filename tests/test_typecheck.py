@@ -6,6 +6,16 @@ from reaper.typecheck import BUILTIN_EFFECTS, SUPPORTED_EFFECTS, check_source
 
 
 class StaticTypeCheckerTests(unittest.TestCase):
+    def test_typechecker_exposes_a_complete_check_entrypoint(self):
+        from reaper.lexer import lex
+        from reaper.parser import parse
+        from reaper.typecheck import TypeChecker
+
+        tree = parse("make answer := 42")
+        result = TypeChecker("entrypoint.rpr").check(tree)
+        self.assertTrue(result.ok, result.as_dict())
+        self.assertEqual(result.filename, "entrypoint.rpr")
+
     def test_accepts_numeric_expressions_and_inferred_lists(self):
         result = check_source("""
         make subtotal := 40 + 2
