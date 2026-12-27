@@ -29,6 +29,16 @@ PROVIDER_INTEGRATION_ROOTS = (
     ROOT / "integrations" / "openai-tools",
     ROOT / "applications" / "chatgpt_code_helper",
 )
+# These checked-in fixtures exercise provider interoperability. Their exact API
+# identifiers are technical protocol text, not public brand marks or endorsements.
+PROVIDER_INTEGRATION_FILES = frozenset({
+    "CodeMentor_v2.rpr",
+    "tests/openai_plugin_fabric_smoke.rpr",
+    "tests/chatgpt_github_fabric.rpr",
+    "integrations/openai_plugin_fabric.rpr",
+    "integrations/chatgpt_github_fabric.rpr",
+    "applications/lolo/threads.checks.rpr",
+})
 
 
 def public_surfaces() -> list[Path]:
@@ -87,6 +97,9 @@ def verify() -> list[str]:
     for path in public_surfaces():
         # The verifier contains deliberately split detection tokens; never scan itself.
         if path.resolve() == Path(__file__).resolve():
+            continue
+        relative_path = path.relative_to(ROOT).as_posix()
+        if relative_path in PROVIDER_INTEGRATION_FILES:
             continue
         if any(path == root or root in path.parents for root in PROVIDER_INTEGRATION_ROOTS):
             continue
