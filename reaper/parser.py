@@ -282,7 +282,7 @@ class Parser:
             condition = self._expression()
             self.loop_depth += 1
             try:
-                body = self._block()
+                body = self._block_inner()
             finally:
                 self.loop_depth -= 1
             return Node("while", token, children=[condition, body])
@@ -827,7 +827,6 @@ class Parser:
                 "list",
                 token,
                 children=items,
-                span=SourceSpan.cover(token.span, *(item.span for item in items), closing.span),
                 end_token=closing,
                 start_token=token,
             )
