@@ -1,0 +1,160 @@
+{
+  "schema": "project-atlas.v1",
+  "version": 1,
+  "repository": {
+    "name": "Reaper",
+    "full_name": "Ivan-VHS/Reaper",
+    "kind": "Programming language and toolchain",
+    "subtitle": "One compiler graph · typed FlowIR · Reaper Studio"
+  },
+  "summary": "Reaper unifies source syntax, semantic analysis, typed intermediate representation, verification, lowering and target packaging into one compiler graph. Studio, CLI, LSP and DAP are clients of shared services.",
+  "flow": [
+    {
+      "label": "Source",
+      "detail": "Read canonical .rpr files and explicit composition using ::."
+    },
+    {
+      "label": "Frontend",
+      "detail": "Lexing, parsing, source profiles and source spans."
+    },
+    {
+      "label": "Meaning",
+      "detail": "Resolution, types, effects and stable diagnostics."
+    },
+    {
+      "label": "FlowIR",
+      "detail": "Build a typed and explicit representation of program behavior."
+    },
+    {
+      "label": "Verify",
+      "detail": "Check IR invariants, capability use, bounds and target constraints."
+    },
+    {
+      "label": "Lower",
+      "detail": "Lower only verified IR through a versioned target pack to an artifact."
+    }
+  ],
+  "modules": [
+    {
+      "id": "frontend",
+      "title": "Flow Frontend",
+      "layer": "Compiler core",
+      "description": "Lexer, parser, grammar and source profiles.",
+      "path": "ARCHITECTURE.md"
+    },
+    {
+      "id": "meaning",
+      "title": "Meaning and diagnostics",
+      "layer": "Semantic core",
+      "description": "Name resolution, types, effects and stable error codes.",
+      "path": "ARCHITECTURE.md"
+    },
+    {
+      "id": "ir",
+      "title": "Typed FlowIR",
+      "layer": "Canonical representation",
+      "description": "The one explicit intermediate model shared by compiler clients.",
+      "path": "ARCHITECTURE.md"
+    },
+    {
+      "id": "verify",
+      "title": "Effect Gate and Verifier",
+      "layer": "Trust boundary",
+      "description": "Declared capabilities, invariants, bounds and target constraints.",
+      "path": "ARCHITECTURE.md"
+    },
+    {
+      "id": "targets",
+      "title": "Lowering and Target Packs",
+      "layer": "Artifact pipeline",
+      "description": "Versioned ABI, object format, linker and runtime requirements.",
+      "path": "ARCHITECTURE.md"
+    },
+    {
+      "id": "studio",
+      "title": "Studio, CLI, LSP and DAP",
+      "layer": "Developer surfaces",
+      "description": "Frontends over shared compiler services, not parallel compilers.",
+      "path": "README.md"
+    }
+  ],
+  "sources": [
+    {
+      "label": "Product overview",
+      "path": "README.md",
+      "kind": "overview",
+      "note": "Language, tools, current capability boundaries and ImageForge integration."
+    },
+    {
+      "label": "Canonical compiler architecture",
+      "path": "ARCHITECTURE.md",
+      "kind": "architecture",
+      "note": "One compiler graph, domain ownership and verification invariants."
+    },
+    {
+      "label": "Language reference",
+      "path": "LANGUAGE.md",
+      "kind": "reference",
+      "note": "The language-facing syntax and semantics entry point."
+    },
+    {
+      "label": "Getting started",
+      "path": "GETTING_STARTED.md",
+      "kind": "guide",
+      "note": "Installation and first project workflow."
+    }
+  ],
+  "verification": [
+    {
+      "label": "Install editable package",
+      "command": "python -m pip install -e .",
+      "scope": "Installs the local development package."
+    },
+    {
+      "label": "Check an .rpr program",
+      "command": "python -m reaper --check examples/flow.rpr",
+      "scope": "Runs the documented command-line validation path."
+    }
+  ],
+  "boundaries": [
+    {
+      "title": "One semantic authority",
+      "detail": "Grammar, type/effect semantics, diagnostics and FlowIR have one canonical implementation; IDE and CLI surfaces must not fork them."
+    },
+    {
+      "title": "No ambient authority",
+      "detail": "I/O, state, process, device and network effects require explicit capabilities."
+    },
+    {
+      "title": "Domain ownership stays separate",
+      "detail": "Pytyliki owns host characterization, DAK owns OS/kernel policy, and VentuSample owns audio/DSP; Reaper integrates through versioned contracts."
+    }
+  ],
+  "ecosystem": [
+    {
+      "name": "Pytyliki",
+      "full_name": "Ivan-VHS/Pytyliki",
+      "role": "Optional validated host-profile input; hardware probing is not duplicated in the compiler."
+    },
+    {
+      "name": "DAK",
+      "full_name": "Ivan-VHS/DAK",
+      "role": "Owns the OS/kernel implementation; Reaper owns language and DABI64 target contracts."
+    },
+    {
+      "name": "VentuSample",
+      "full_name": "Ivan-VHS/VentuSample",
+      "role": "Owns audio and DSP; Reaper can provide language integration without a second audio engine."
+    },
+    {
+      "name": "DIND",
+      "full_name": "Ivan-VHS/DIND",
+      "role": "A Reaper-native production application and pipeline planner."
+    },
+    {
+      "name": "SAM",
+      "full_name": "Ivan-VHS/SAM",
+      "role": "Uses Reaper as a readable policy authoring/validation surface."
+    }
+  ]
+}
