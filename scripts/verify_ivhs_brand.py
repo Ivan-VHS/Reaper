@@ -21,6 +21,14 @@ EXCLUDED_PARTS = {
     ".git", ".venv", "venv", "node_modules", "vendor", "third_party",
     "third-party", "build", "dist", "target", "__pycache__",
 }
+# Vendor names are identifiers in these first-party integration adapters, not
+# endorsements or the repository's product identity. Keep scanning README and
+# other presentation surfaces while allowing exact upstream API terminology.
+PROVIDER_INTEGRATION_ROOTS = (
+    ROOT / "integrations" / "chatgpt",
+    ROOT / "integrations" / "openai-tools",
+    ROOT / "applications" / "chatgpt_code_helper",
+)
 
 
 def public_surfaces() -> list[Path]:
@@ -79,6 +87,8 @@ def verify() -> list[str]:
     for path in public_surfaces():
         # The verifier contains deliberately split detection tokens; never scan itself.
         if path.resolve() == Path(__file__).resolve():
+            continue
+        if any(path == root or root in path.parents for root in PROVIDER_INTEGRATION_ROOTS):
             continue
         if path.name.upper().startswith(("LICENSE", "NOTICE", "COPYING", "COPYRIGHT", "PATENTS")):
             continue
