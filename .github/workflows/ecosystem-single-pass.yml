@@ -16,6 +16,10 @@ concurrency:
 
 jobs:
   ecosystem:
-    uses: Ivan-VHS/SAM/.github/workflows/reusable-ecosystem-single-pass.yml@2268d18f8a9466337a79539402ba339290a742bed65739be4671f758034c1e0c
+    uses: Ivan-VHS/SAM/.github/workflows/reusable-ecosystem-single-pass.yml@e7dbff4bfd883cd23329245bb4c6ff7e83ece1a4c4cccfc43faeb710ddceb397
     with:
-      control-plane-ref: 2268d18f8a9466337a79539402ba339290a742bed65739be4671f758034c1e0c
+      control-plane-ref: e7dbff4bfd883cd23329245bb4c6ff7e83ece1a4c4cccfc43faeb710ddceb397
+      caller-repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+      caller-ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      caller-sha: ${{ github.event.pull_request.head.sha || github.sha }}
+      caller-object-format: sha1
