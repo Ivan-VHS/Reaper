@@ -340,6 +340,11 @@ reaper_add_source_module(reaper_ir_objects
     src/lower.c
 )
 
+# Keep the standalone compiler-IR implementation in the native core object graph.
+reaper_add_source_module(reaper_compiler_ir_objects
+    src/compiler_ir.c
+)
+
 # Bounded caller-workspace CFG dominance analysis for canonical SSA verification.
 add_library(reaper_cfg_dominance STATIC src/cfg_dominance.c)
 target_include_directories(reaper_cfg_dominance PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
