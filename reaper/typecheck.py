@@ -293,8 +293,9 @@ class TypeChecker:
         self.return_types: list[list[str]] = []
         self.function_stack: list[FunctionInfo] = []
 
-    @staticmethod
-    def _top_level_functions(tree: Node):
+    def check(self, tree: Node) -> TypeCheckResult:
+        """Run one complete type-and-effect pass over a parsed source tree."""
+        self._collect_functions(tree)
         for statement in tree.children or []:
             if statement.kind == "function":
                 self._check_function(statement)
@@ -325,6 +326,13 @@ class TypeChecker:
             for name, info in sorted(self.functions.items())
         )
         return TypeCheckResult(self.filename, tuple(self.diagnostics), summaries)
+
+    @staticmethod
+    def _top_level_functions(tree: Node):
+        return (
+            statement for statement in tree.children or []
+            if statement.kind == "function"
+        )
 
     def _infer_function_effects(self) -> dict[str, frozenset[str]]:
         """Compute a bounded call-graph fixed point for known function effects."""
