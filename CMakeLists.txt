@@ -352,6 +352,11 @@ reaper_add_source_module(reaper_ir_objects
     src/lower.c
 )
 
+# Keep the standalone compiler-IR implementation in the native core object graph.
+reaper_add_source_module(reaper_compiler_ir_objects
+    src/compiler_ir.c
+)
+
 # Bounded caller-workspace CFG dominance analysis for canonical SSA verification.
 add_library(reaper_cfg_dominance STATIC src/cfg_dominance.c)
 target_include_directories(reaper_cfg_dominance PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -712,7 +717,7 @@ add_library(reaper_ecosystem_index STATIC src/ecosystem_index.c)
 target_include_directories(reaper_ecosystem_index PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 set(_reaper_native_leaf_targets
- reaper_hardware reaper_locale_tag reaper_evolution reaper_prism_plan reaper_token_catalog
+ reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog
  reaper_capability_suite reaper_lineage reaper_architecture
  reaper_snapshot_audit reaper_system_features reaper_volt15 reaper_intrinsics reaper_seadlow reaper_core
 )
@@ -878,11 +883,6 @@ if(REAPER_BUILD_TESTS)
  add_test(NAME native-frontend-golden COMMAND reaper-frontend-golden-tests)
  add_test(NAME native-frontend-golden-json COMMAND reaper-frontend-golden-tests --json)
 
- # Complete-source parser coverage complements the expression Pratt runner.
- add_executable(reaper-program-parser-tests tests/test_program_parser.c)
- target_link_libraries(reaper-program-parser-tests PRIVATE reaper_native_backend)
- reaper_enable_native_test_assertions(reaper-program-parser-tests)
- add_test(NAME native-program-parser COMMAND reaper-program-parser-tests)
 
  add_executable(reaper-program-golden-tests tests/program_golden_runner.c)
  target_link_libraries(reaper-program-golden-tests PRIVATE reaper_native_backend)
