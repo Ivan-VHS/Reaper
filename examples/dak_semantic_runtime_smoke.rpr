@@ -1,0 +1,14 @@
+# Reaper semantic-domain conformance test.
+import "dak_semantics.rpr" as sem
+when sem["semantic_symbol_count"]() != 487 { throw "SEM-E900: symbol count mismatch" }
+make lucifer := sem["semantic_dispatch"]("Люцифер", [])
+when not lucifer[0] or lucifer[6] != "runtime.bootstrap_context" { throw "SEM-E901: bootstrap mapping mismatch" }
+make leviathan := sem["semantic_dispatch"]("левиафан", [10, 10])
+when leviathan[1] != "backpressure-on" { throw "SEM-E902: stream backpressure mismatch" }
+make mammon := sem["semantic_dispatch"]("маммона", [40, 100])
+when mammon[1] != "budget-accepted" or mammon[9] != 60 { throw "SEM-E903: budget accounting mismatch" }
+make faust := sem["semantic_dispatch"]("чёрная месса", [10, 11])
+when faust[1] != "revision-conflict" { throw "SEM-E904: transaction mapping mismatch" }
+emit "REAPER SEMANTIC DOMAINS v2: PASS"
+emit "symbols=" ++ text(sem["semantic_symbol_count"]())
+emit "operations=" ++ text(sem["semantic_operation_count"]())
