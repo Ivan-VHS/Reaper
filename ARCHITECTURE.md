@@ -40,6 +40,12 @@ Reaper owns grammar, type system, standard library, IR, diagnostics, compiler, d
 
 Every language feature needs grammar/API, implementation, positive and negative tests, stable diagnostics, docs and reproducible target evidence. Compile documentation examples. Fuzz malformed source and IR; test deterministic builds and effect rejection.
 
+### Shared developer-service contract
+
+The reference frontend exposes one source entrypoint, `reaper.typecheck.check_source`, and one already-parsed-AST entrypoint, `check_tree`. CLI checks, LanguageService/LSP, BackendService/Studio and module validation use these APIs rather than owning separate parse/type-check sequences. Cross-layer exception mapping uses `reaper.diagnostics.diagnostic_from_error`. The adapter contract and compatibility gates are documented in [Compiler Service Unification v1](docs/COMPILER_SERVICE_UNIFICATION_V1.md).
+
+This unifies the supported reference semantic path only. Language Platform v2, Quarry IR, the VM bytecode path, native C17 AOT and self-hosted compiler stages retain separate maturity and conformance gates.
+
 - One grammar and semantic definition per construct.
 - No backend accepts unverified IR.
 - No ambient authority; effects require explicit capabilities.
