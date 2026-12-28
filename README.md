@@ -20,7 +20,7 @@ Reaper is a language and tooling project for readable systems and application co
 - Command-line workflows and a desktop Studio environment.
 - **RPR File Editor:** a multi-document `.rpr` source workbench integrated into Reaper Studio, with canonical syntax/type diagnostics, syntax highlighting, safe saves and formatting.
 - Shared contracts and integrations across the Ivan-VHS project family.
-- **ImageForge:** offline local AI image generation, model registry, inference runtime, Reaper Studio UI and loopback API for Duck, Potreby and DIND.
+- **ImageForge:** offline local AI image generation, model registry, inference runtime, embedded Reaper Studio page and loopback API for Duck, Potreby and DIND.
 
 ## Quick start
 
@@ -33,7 +33,7 @@ python -m reaper --check examples/flow.rpr
 
 ## Reaper Studio RPR File Editor
 
-Open the dedicated editor from **Reaper Studio → Internal Products → RPR File Editor**, the toolbar, or `Ctrl+Shift+R`. It supports multiple `.rpr` tabs, UTF-8 open/save, bounded document size, syntax highlighting, canonical parser/type-check diagnostics (`F5`), and token-preserving formatting (`Ctrl+Shift+F`). Saving uses an atomic same-directory replacement and refuses symbolic-link targets. Source is edited but never executed implicitly. See [RPR File Editor](docs/RPR_FILE_EDITOR.md).
+Open the embedded editor from **Reaper Studio → Workspace → RPR Files**, the shared toolbar, or `Ctrl+Shift+R`. It supports multiple `.rpr` tabs, UTF-8 open/save, bounded document size, syntax highlighting, canonical parser/type-check diagnostics (`F5`), and token-preserving formatting (`Ctrl+Shift+F`). Saving uses an atomic same-directory replacement and refuses symbolic-link targets. Source is edited but never executed implicitly. See [RPR File Editor](docs/RPR_FILE_EDITOR.md).
 
 ## Status
 
