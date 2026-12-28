@@ -37,7 +37,7 @@ The Windows 11 Studio screenshot must come from a real desktop build/run. Never 
 
 ### Palette, lighting and composition
 
-Follow the [UI/UX 2026 convergence contract](UI_UX_2026_CONVERGENCE.md): AETHER-ANAS white/blue/red, blue for normal navigation/focus, red for critical or destructive state, opaque readable work surfaces and native platform controls. Light, glow, gradients and transparency may be used sparingly in cover art, never to reduce code or data legibility.
+Follow the [UI/UX 2026 convergence contract](UI_UX_2026_CONVERGENCE.md) and Sovereign semantic roles: graphite/white structure, gold primary action and focus, and red only for critical or destructive states. Use opaque readable work surfaces and native platform controls. Light, glow, gradients and transparency may be used sparingly in cover art, never to reduce code or data legibility.
 
 ### Motion and effects
 
