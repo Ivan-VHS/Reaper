@@ -3,7 +3,7 @@
 **Owner:** Reaper  
 **Status:** Implemented in PR #1368. Focused Python and native C17 compatibility checks passed in isolated harnesses; the full Reaper CMake build, project-wide test suite and GitHub CI remain unverified.
 
-NEKO is the single owner of two-letter extension-code normalization, code-chain validation, ordered code composition, filename extension classification and arbitrary file joining. Legacy Reaper extension APIs remain compatibility adapters over NEKO. Domain-specific Reaper source checks may call NEKO, but they do not maintain a second extension-composition algorithm.
+NEKO is the single owner of two-letter extension-code normalization, code-chain validation, ordered code composition, filename extension classification, arbitrary file joining and its explicitly loaded add-on catalog. Legacy Reaper extension APIs remain compatibility adapters over NEKO. Domain-specific Reaper source checks may call NEKO, but they do not maintain a second extension-composition algorithm.
 
 ## Universal file operation
 
@@ -70,3 +70,16 @@ reaper_neko_compose_file_extension("image.png", "notes.txt", code, sizeof code) 
 reaper_neko_compose_codes("ne", "ka", code, sizeof code, &length) returns neka.
 
 The native test target is reaper-neko-tests; the Python tests are tests/test_neko.py.
+
+
+## NEKO polyglot add-on
+
+The former standalone NEKA-27 catalog is now packaged as the **NEKO Polyglot Add-on**. Its registry, schema, reference epoch facade and catalog CLI are owned by NEKO; there is no independent NEKA executable or runtime.
+
+```sh
+reaper-neko addon validate
+reaper-neko addon list --category language-adapter
+reaper-neko addon show flow --json
+```
+
+The catalog contains 63 normalized module profiles. Its source workbook filename and worksheet names are retained solely as provenance. Catalog entries do not imply executable support: the 14 foreign adapter families remain `catalog-only`. The native C17 descriptor validator enforces the declared category/readiness contract. See [NEKO Polyglot Add-on](NEKO_POLYGLOT_ADDON_V1.md).
