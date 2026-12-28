@@ -1,0 +1,66 @@
+# Shared capability registry with source-neutral domain routing.
+export make CAPABILITY_SCHEMA := "reaper.capability-registry.v1"
+export make CAPABILITY_ABI := 1
+export make CAPABILITY_DOMAINS := ["system", "host", "security", "video", "audio", "combat", "research", "delivery", "records", "learning", "tools"]
+
+export craft capability_known(domain) {
+    when kind(domain) != "text" { yield false }
+    yield contains(CAPABILITY_DOMAINS, domain)
+}
+
+export craft capability_route(domain) {
+    when domain == "system" { yield "system-core" }
+    otherwise {
+        when domain == "host" or domain == "tools" { yield "host-inspection" }
+        otherwise {
+            when domain == "security" { yield "device-workbench" }
+            otherwise {
+                when domain == "video" { yield "production-studio" }
+                otherwise {
+                    when domain == "audio" { yield "audio-engine" }
+                    otherwise {
+                        when domain == "combat" { yield "game-runtime" }
+                        otherwise {
+                            when domain == "research" { yield "research-corpus" }
+                            otherwise {
+                                when domain == "delivery" or domain == "records" { yield "delivery-control" }
+                                otherwise {
+                                    when domain == "learning" { yield "learning-library" }
+                                    otherwise { yield "unrouted" }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export craft module_contract_valid(schema, abi, entry_ready, checks_ready) {
+    when kind(schema) != "text" or kind(abi) != "number" { yield false }
+    when schema != CAPABILITY_SCHEMA { yield false }
+    yield abi == CAPABILITY_ABI and entry_ready == true and checks_ready == true
+}
+
+export craft capability_may_execute(effect, granted, confirmed) {
+    when kind(effect) != "text" { yield false }
+    when effect == "inspect" or effect == "calculate" or effect == "plan" { yield true }
+    when granted != true { yield false }
+    when effect == "write" or effect == "install" or effect == "device-change" or effect == "publish" {
+        yield confirmed == true
+    }
+    yield false
+}
+
+export craft readiness_state(required, available, checks_passed, authority_ready) {
+    when required < 0 or available < 0 or checks_passed < 0 { yield "invalid" }
+    when available < required { yield "missing-capability" }
+    when checks_passed < required { yield "verification-incomplete" }
+    when authority_ready != true { yield "authority-required" }
+    yield "ready"
+}
+
+export craft dependency_set_valid(dependencies_resolved, cycle_free, versions_compatible) {
+    yield dependencies_resolved == true and cycle_free == true and versions_compatible == true
+}
