@@ -46,35 +46,13 @@ PALETTES: dict[str, dict[str, str]] = {
     },
 }
 
-# Preserve the previously shipped atmospheric theme presets alongside the
-# 2026 light/dark semantic defaults. They remain selectable via REAPER_UI_THEME.
+# Preserve historical user settings without maintaining duplicate palettes.
+# These names are compatibility aliases; the canonical visual identities are light/dark.
 PALETTES.update({
-    "dawn": {
-        "bg": "#FCFBF7", "surface": "#FFFFFF", "elevated": "#F1F0EB",
-        "fg": "#0A0A0A", "secondary": "#303030", "muted": "#4A4A4A",
-        "heading": "#0A0A0A", "blue": "#A78BFA", "blue_hover": "#C4B5FD", "on_blue": "#080808",
-        "red": "#B42318", "red_hover": "#922018", "on_red": "#FFFFFF",
-        "border": "#D4D4D4", "focus": "#A78BFA", "selection": "#E9E1FF",
-        "selection_fg": "#080808", "disabled": "#696969",
-    },
-    "sunset": {
-        "bg": "#FCFBF7", "surface": "#FFFFFF", "elevated": "#F1F0EB",
-        "fg": "#0A0A0A", "secondary": "#303030", "muted": "#4A4A4A",
-        "heading": "#0A0A0A", "blue": "#A78BFA", "blue_hover": "#C4B5FD", "on_blue": "#080808",
-        "red": "#B42318", "red_hover": "#922018", "on_red": "#FFFFFF",
-        "border": "#D4D4D4", "focus": "#A78BFA", "selection": "#E9E1FF",
-        "selection_fg": "#080808", "disabled": "#696969",
-    },
-    "night": {
-        "bg": "#050505", "surface": "#111111", "elevated": "#1D1D1D",
-        "fg": "#F7F7F3", "secondary": "#D0D0CB", "muted": "#A5A5A0",
-        "heading": "#F7F7F3", "blue": "#A78BFA", "blue_hover": "#C4B5FD", "on_blue": "#080808",
-        "red": "#FF7777", "red_hover": "#FF9A9A", "on_red": "#080808",
-        "border": "#303030", "focus": "#C4B5FD", "selection": "#342A50",
-        "selection_fg": "#FFFFFF", "disabled": "#858585",
-    },
+    "dawn": dict(PALETTES["light"]),
+    "sunset": dict(PALETTES["light"]),
+    "night": dict(PALETTES["dark"]),
 })
-
 
 
 def contrast_ratio(foreground: str, background: str) -> float:
