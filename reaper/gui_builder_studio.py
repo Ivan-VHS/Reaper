@@ -113,6 +113,7 @@ class RguiDesignerWindow(tk.Frame):
         for label, action in (
             ("New", self.new_document),
             ("Open", self.open_project_dialog),
+            ("Import Flow", self.import_legacy_flow_dialog),
             ("Save", self.save_project_dialog),
             ("Undo", self.undo),
             ("Redo", self.redo),
@@ -745,6 +746,44 @@ class RguiDesignerWindow(tk.Frame):
         self.project_path = None
         self.selected_id = None
         self._render_all()
+
+    def import_legacy_flow_dialog(self) -> None:
+        path = filedialog.askopenfilename(
+            parent=self,
+            title="Import legacy Flow UI source",
+            filetypes=(("Legacy Reaper Flow UI", "*.rpr"), ("All files", "*.*")),
+        )
+        if not path:
+            return
+        if self.project != self._saved_snapshot:
+            choice = messagebox.askyesnocancel(
+                "Unsaved RGUI project",
+                "Save current changes before importing another design?",
+                parent=self,
+            )
+            if choice is None:
+                return
+            if choice and not self.save_project_dialog():
+                return
+        source_path = Path(path)
+        try:
+            from .gui_builder_flow_import import import_flow_file
+            project = import_flow_file(source_path, write=False)
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Cannot import legacy Flow UI", str(exc), parent=self)
+            return
+
+        self.project = copy.deepcopy(project)
+        self.history = ProjectHistory(self.project)
+        self._saved_snapshot = {}
+        self.project_path = source_path.with_suffix(".rgui.json")
+        self.selected_id = None
+        title = project.get("metadata", {}).get("title", "Reaper Application")
+        self.title(f"{title} · RGUI Studio")
+        self._render_all()
+        self._status_var.set(
+            f"Imported {source_path.name} · Save to create {self.project_path.name}"
+        )
 
     def open_project_dialog(self) -> None:
         path = filedialog.askopenfilename(
