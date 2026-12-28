@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 import unittest
+from pathlib import Path
 
 from reaper.ide_support import highlight_spans
 from reaper.syntax_spectrum import (
@@ -17,7 +19,15 @@ def role_map(source: str) -> dict[str, str]:
     }
 
 
+ROOT = Path(__file__).parents[1]
+
+
 class ReaperSpectrumTests(unittest.TestCase):
+    def test_repository_tokens_match_runtime_spectrum(self) -> None:
+        tokens = json.loads((ROOT / "design-system" / "mora" / "tokens.v1.json").read_text(encoding="utf-8"))
+        self.assertEqual(tokens["themes"]["dark"]["syntax"], DARK_SYNTAX_PALETTE)
+        self.assertEqual(tokens["themes"]["light"]["syntax"], LIGHT_SYNTAX_PALETTE)
+        self.assertEqual(tokens["themes"]["high_contrast"]["syntax"], HIGH_CONTRAST_SYNTAX_PALETTE)
     def test_all_modes_publish_the_same_semantic_roles(self) -> None:
         expected = set(DARK_SYNTAX_PALETTE)
         self.assertEqual(set(LIGHT_SYNTAX_PALETTE), expected)
