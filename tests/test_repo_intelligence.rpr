@@ -1,0 +1,48 @@
+# Reaper Repository Intelligence v1 conformance fixture.
+import "../frameworks/ecosystem/repo_intelligence.rpr" as intelligence
+
+make project := {
+    "project_id": "fixture.reaper.core",
+    "modules": [
+        ["core", "runtime", "1.0.0", "core.api.v1", [], "digest-core", "Reaper"],
+        ["shell", "ui", "1.0.0", "shell.api.v1", ["core"], "digest-shell", "Reaper"],
+        ["shell.compat", "ui", "1.0.0", "shell.api.v1", ["core"], "digest-shell", "Reaper"]
+    ],
+    "declared_paths": ["src/core.rpr", "src/shell.rpr", "docs/architecture.md"],
+    "observed_paths": ["src/core.rpr", "src/shell.rpr", "tmp/generated.bin"]
+}
+make report := intelligence["analyze_project"](project)
+assert(report["schema"] == "reaper.repository-intelligence.v1", "stable report schema")
+assert(report["status"] == "review_required", "path drift must require review")
+assert(size(report["duplicate_ids"]) == 0, "unique module identifiers")
+assert(size(report["consolidation_candidates"]) == 1, "exact duplicate implementation candidate")
+assert(size(report["missing_paths"]) == 1, "missing declared path detected")
+assert(size(report["undeclared_paths"]) == 1, "undeclared path detected")
+assert(report["dependency_order_status"] == "ok", "dependency order resolved")
+
+make plan := intelligence["build_refactor_plan"](project)
+assert(plan["execution"] == "proposal_only", "refactor plan never executes")
+assert(plan["filesystem_mutation"] == false, "analysis cannot mutate repository files")
+assert(plan["actions"][0]["apply_automatically"] == false, "merge candidates require review")
+
+make cyclic_project := {
+    "project_id": "fixture.cycle",
+    "modules": [
+        ["a", "runtime", "1.0.0", "a.v1", ["b"], "digest-a", "owner"],
+        ["b", "runtime", "1.0.0", "b.v1", ["a"], "digest-b", "owner"]
+    ],
+    "declared_paths": [],
+    "observed_paths": []
+}
+make cyclic_report := intelligence["analyze_project"](cyclic_project)
+assert(cyclic_report["dependency_order_status"] == "cycle_or_unresolved_edge", "dependency cycle is reported")
+assert(cyclic_report["status"] == "review_required", "cycle blocks a clean report")
+
+make matrix := intelligence["compare_target_profiles"]([
+    ["win-x64", "windows", "x86_64", "msvc", "verified"],
+    ["linux-arm64", "linux", "aarch64", "gnu", "partial"],
+    ["unknown-target", "unknown", "unknown", "unknown", "planned"]
+])
+assert(size(matrix["verified"]) == 1, "verified targets remain distinct")
+assert(size(matrix["partial"]) == 1, "partial targets remain distinct")
+assert(size(matrix["unsupported_or_unverified"]) == 1, "planned target is not promoted")
