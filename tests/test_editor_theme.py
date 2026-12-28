@@ -9,15 +9,16 @@ EXTENSION = ROOT / "editors" / "vscode"
 
 
 class EditorThemeTests(unittest.TestCase):
-    def test_package_declares_mora_themes_and_preserves_legacy_theme(self) -> None:
+    def test_package_declares_sovereign_mora_and_spectrum_themes(self) -> None:
         package = json.loads((EXTENSION / "package.json").read_text(encoding="utf-8"))
         themes = package["contributes"]["themes"]
         by_label = {theme["label"]: theme for theme in themes}
         self.assertIn("MORA Dark", by_label)
         self.assertIn("MORA Light", by_label)
+        self.assertNotIn("MOST White Red Blue", by_label)
+        self.assertFalse((EXTENSION / "themes" / "most-white-red-blue-color-theme.json").exists())
         self.assertEqual(by_label["MORA Dark"]["uiTheme"], "vs-dark")
         self.assertEqual(by_label["MORA Light"]["uiTheme"], "vs")
-        self.assertIn("MOST White Red Blue", by_label)
         for theme in themes:
             self.assertTrue((EXTENSION / theme["path"].removeprefix("./")).is_file())
 
@@ -37,22 +38,21 @@ class EditorThemeTests(unittest.TestCase):
         light_scopes = {entry["scope"] for entry in light["tokenColors"]}
         self.assertEqual(dark_scopes, light_scopes)
 
-    def test_most_theme_keeps_white_red_blue_palette(self) -> None:
-        theme=json.loads((EXTENSION/"themes"/"most-white-red-blue-color-theme.json").read_text(encoding="utf-8"))
-        colors=theme["colors"]
-        self.assertEqual(colors["editor.background"],"#FAFCFF")
-        self.assertEqual(colors["editorCursor.foreground"],"#235EA8")
-        self.assertEqual(colors["errorForeground"],"#B82C37")
-        self.assertEqual(colors["button.foreground"],"#FFFFFF")
-        self.assertTrue(theme["tokenColors"])
-
     def test_reaper_theme_uses_full_ghost_cable_spectrum(self) -> None:
-        theme=json.loads((EXTENSION/"themes"/"reaper-ghost-cable-color-theme.json").read_text(encoding="utf-8"))
-        self.assertEqual(theme["colors"]["editor.background"],"#080E14")
-        scopes={scope for rule in theme["tokenColors"] for scope in (rule["scope"] if isinstance(rule["scope"],list) else [rule["scope"]])}
-        for scope in ("keyword.declaration.reaper","keyword.control.reaper","keyword.import.reaper","keyword.other.reserved.reaper","constant.numeric.reaper","storage.type.reaper"):
-            self.assertIn(scope,scopes)
+        theme = json.loads((EXTENSION / "themes" / "reaper-ghost-cable-color-theme.json").read_text(encoding="utf-8"))
+        self.assertEqual(theme["colors"]["editor.background"], "#080E14")
+        scopes = {
+            scope for rule in theme["tokenColors"]
+            for scope in (rule["scope"] if isinstance(rule["scope"], list) else [rule["scope"]])
+        }
+        for scope in (
+            "keyword.declaration.reaper", "keyword.control.reaper",
+            "keyword.import.reaper", "keyword.other.reserved.reaper",
+            "constant.numeric.reaper", "storage.type.reaper",
+        ):
+            self.assertIn(scope, scopes)
         self.assertTrue(theme["semanticHighlighting"])
+
 
 class RetroFutureShellTokenTests(unittest.TestCase):
     def test_kontexa_loads_the_shared_reaper_identity_token_source(self) -> None:
@@ -74,13 +74,9 @@ class RetroFutureShellTokenTests(unittest.TestCase):
     def test_kontexa_uses_adaptive_tactile_shell_without_touching_content_plane(self) -> None:
         css = (ROOT / "kontexa" / "web" / "app.css").read_text(encoding="utf-8")
         for contract in (
-            ".nav-item {",
-            "min-height:44px",
-            ".panel-heading {",
-            ".editor-panel textarea {",
-            "@media (max-width: 900px)",
-            "@media (prefers-reduced-motion:reduce)",
-            "var(--kontexa-metal-edge)",
+            ".nav-item {", "min-height:44px", ".panel-heading {",
+            ".editor-panel textarea {", "@media (max-width: 900px)",
+            "@media (prefers-reduced-motion:reduce)", "var(--kontexa-metal-edge)",
         ):
             self.assertIn(contract, css)
 
