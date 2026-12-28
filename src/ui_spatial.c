@@ -14,7 +14,8 @@ typedef struct {
 typedef struct {
     float inset;
     float z;
-    float bevel_normal_z;
+    float normal_radial_scale;
+    float normal_z;
 } ReaperUiSpatialRing;
 
 static int finite_between(float value, float minimum, float maximum) {
@@ -69,36 +70,51 @@ static void contour_point(const ReaperUiSpatialRoundedRectDesc *description,
     *tangent_y = cosine;
 }
 
-static ReaperUiSpatialRing ring_at(const ReaperUiSpatialRoundedRectDesc *description,
-                                   size_t ring_index, size_t ring_count) {
+static ReaperUiSpatialRing ring_at(
+    const ReaperUiSpatialRoundedRectDesc *description,
+    size_t segment_index, size_t segment_count, size_t local_ring) {
+    const float bevel = description->bevel;
+    const float half_normal = 0.70710678118f;
     ReaperUiSpatialRing ring;
-    if (ring_count == 2u) {
+
+    if (bevel <= 0.0f) {
         ring.inset = 0.0f;
-        ring.z = ring_index == 0u ? 0.0f : description->depth;
-        ring.bevel_normal_z = 0.0f;
-    } else {
-        switch (ring_index) {
-            case 0u:
-                ring.inset = description->bevel;
-                ring.z = 0.0f;
-                ring.bevel_normal_z = -1.0f;
-                break;
-            case 1u:
-                ring.inset = 0.0f;
-                ring.z = description->bevel;
-                ring.bevel_normal_z = -1.0f;
-                break;
-            case 2u:
-                ring.inset = 0.0f;
-                ring.z = description->depth - description->bevel;
-                ring.bevel_normal_z = 1.0f;
-                break;
-            default:
-                ring.inset = description->bevel;
-                ring.z = description->depth;
-                ring.bevel_normal_z = 1.0f;
-                break;
+        ring.z = local_ring == 0u ? 0.0f : description->depth;
+        ring.normal_radial_scale = 1.0f;
+        ring.normal_z = 0.0f;
+        return ring;
+    }
+
+    if (segment_count == 2u) {
+        if (segment_index == 0u) {
+            ring.inset = local_ring == 0u ? bevel : 0.0f;
+            ring.z = local_ring == 0u ? 0.0f : bevel;
+            ring.normal_radial_scale = half_normal;
+            ring.normal_z = -half_normal;
+        } else {
+            ring.inset = local_ring == 0u ? 0.0f : bevel;
+            ring.z = local_ring == 0u ? description->depth - bevel : description->depth;
+            ring.normal_radial_scale = half_normal;
+            ring.normal_z = half_normal;
         }
+        return ring;
+    }
+
+    if (segment_index == 0u) {
+        ring.inset = local_ring == 0u ? bevel : 0.0f;
+        ring.z = local_ring == 0u ? 0.0f : bevel;
+        ring.normal_radial_scale = half_normal;
+        ring.normal_z = -half_normal;
+    } else if (segment_index == 1u) {
+        ring.inset = 0.0f;
+        ring.z = local_ring == 0u ? bevel : description->depth - bevel;
+        ring.normal_radial_scale = 1.0f;
+        ring.normal_z = 0.0f;
+    } else {
+        ring.inset = local_ring == 0u ? 0.0f : bevel;
+        ring.z = local_ring == 0u ? description->depth - bevel : description->depth;
+        ring.normal_radial_scale = half_normal;
+        ring.normal_z = half_normal;
     }
     return ring;
 }
@@ -122,12 +138,14 @@ static ReaperUiSpatialVertex make_side_vertex(
     vertex.position.y = point.y;
     vertex.position.z = ring->z;
 
+    normal_x *= ring->normal_radial_scale;
+    normal_y *= ring->normal_radial_scale;
     normal_length = sqrtf(normal_x * normal_x + normal_y * normal_y +
-                          ring->bevel_normal_z * ring->bevel_normal_z);
+                          ring->normal_z * ring->normal_z);
     if (normal_length > REAPER_UI_SPATIAL_EPSILON) {
         vertex.normal.x = normal_x / normal_length;
         vertex.normal.y = normal_y / normal_length;
-        vertex.normal.z = ring->bevel_normal_z / normal_length;
+        vertex.normal.z = ring->normal_z / normal_length;
     }
 
     vertex.tangent[0] = tangent_x;
@@ -192,12 +210,14 @@ ReaperUiSpatialResult reaper_ui_spatial_rounded_rect_mesh(
     ReaperUiSpatialMesh *mesh) {
     size_t points_per_corner;
     size_t point_count;
-    size_t ring_count;
+    size_t segment_count;
+    size_t side_ring_count;
     size_t side_vertex_count;
     size_t required_vertices;
     size_t required_indices;
     size_t cursor;
-    size_t ring_index;
+    size_t segment_index;
+    size_t local_ring;
     size_t point_index;
     size_t cap_start;
     ReaperUiSpatialRing first_ring;
@@ -210,12 +230,14 @@ ReaperUiSpatialResult reaper_ui_spatial_rounded_rect_mesh(
 
     points_per_corner = (size_t)description->corner_segments + 1u;
     point_count = points_per_corner * 4u;
-    ring_count = description->bevel > 0.0f
-        ? (description->bevel * 2.0f >= description->depth ? 3u : 4u)
-        : 2u;
-    side_vertex_count = ring_count * point_count;
+    if (description->bevel <= 0.0f) segment_count = 1u;
+    else if (description->bevel * 2.0f >= description->depth) segment_count = 2u;
+    else segment_count = 3u;
+
+    side_ring_count = segment_count * 2u;
+    side_vertex_count = side_ring_count * point_count;
     required_vertices = side_vertex_count + 2u * (point_count + 1u);
-    required_indices = ring_count * point_count * 6u;
+    required_indices = segment_count * point_count * 6u + point_count * 6u;
     if (required_vertices > REAPER_UI_SPATIAL_MAX_VERTICES ||
         required_indices > REAPER_UI_SPATIAL_MAX_INDICES) {
         return REAPER_UI_SPATIAL_INVALID_ARGUMENT;
@@ -224,17 +246,20 @@ ReaperUiSpatialResult reaper_ui_spatial_rounded_rect_mesh(
         return REAPER_UI_SPATIAL_BUFFER_TOO_SMALL;
     }
 
-    for (ring_index = 0u; ring_index < ring_count; ++ring_index) {
-        const ReaperUiSpatialRing ring = ring_at(description, ring_index, ring_count);
-        for (point_index = 0u; point_index < point_count; ++point_index) {
-            const size_t vertex_index = ring_index * point_count + point_index;
-            mesh->vertices[vertex_index] = make_side_vertex(
-                description, &ring, point_index, points_per_corner, point_count);
+    for (segment_index = 0u; segment_index < segment_count; ++segment_index) {
+        for (local_ring = 0u; local_ring < 2u; ++local_ring) {
+            const ReaperUiSpatialRing ring = ring_at(
+                description, segment_index, segment_count, local_ring);
+            const size_t ring_offset = (segment_index * 2u + local_ring) * point_count;
+            for (point_index = 0u; point_index < point_count; ++point_index) {
+                mesh->vertices[ring_offset + point_index] = make_side_vertex(
+                    description, &ring, point_index, points_per_corner, point_count);
+            }
         }
     }
 
-    first_ring = ring_at(description, 0u, ring_count);
-    last_ring = ring_at(description, ring_count - 1u, ring_count);
+    first_ring = ring_at(description, 0u, segment_count, 0u);
+    last_ring = ring_at(description, segment_count - 1u, segment_count, 1u);
     cap_start = side_vertex_count;
     for (point_index = 0u; point_index < point_count; ++point_index) {
         mesh->vertices[cap_start + point_index] = make_cap_vertex(
@@ -242,7 +267,9 @@ ReaperUiSpatialResult reaper_ui_spatial_rounded_rect_mesh(
         mesh->vertices[cap_start + point_count + 1u + point_index] = make_cap_vertex(
             description, &last_ring, point_index, points_per_corner, 1);
     }
-    memset(&mesh->vertices[cap_start + point_count], 0, sizeof mesh->vertices[cap_start + point_count]);
+    memset(&mesh->vertices[cap_start + point_count], 0,
+           sizeof mesh->vertices[cap_start + point_count]);
+    mesh->vertices[cap_start + point_count].position.z = 0.0f;
     mesh->vertices[cap_start + point_count].normal.z = -1.0f;
     mesh->vertices[cap_start + point_count].tangent[0] = 1.0f;
     mesh->vertices[cap_start + point_count].tangent[3] = 1.0f;
@@ -254,13 +281,15 @@ ReaperUiSpatialResult reaper_ui_spatial_rounded_rect_mesh(
     mesh->vertices[cap_start + 2u * point_count + 1u].tangent[3] = 1.0f;
 
     cursor = 0u;
-    for (ring_index = 0u; ring_index + 1u < ring_count; ++ring_index) {
+    for (segment_index = 0u; segment_index < segment_count; ++segment_index) {
+        const size_t lower_offset = segment_index * 2u * point_count;
+        const size_t upper_offset = lower_offset + point_count;
         for (point_index = 0u; point_index < point_count; ++point_index) {
             const size_t next = (point_index + 1u) % point_count;
-            const uint32_t lower_a = (uint32_t)(ring_index * point_count + point_index);
-            const uint32_t lower_b = (uint32_t)(ring_index * point_count + next);
-            const uint32_t upper_a = (uint32_t)((ring_index + 1u) * point_count + point_index);
-            const uint32_t upper_b = (uint32_t)((ring_index + 1u) * point_count + next);
+            const uint32_t lower_a = (uint32_t)(lower_offset + point_index);
+            const uint32_t lower_b = (uint32_t)(lower_offset + next);
+            const uint32_t upper_a = (uint32_t)(upper_offset + point_index);
+            const uint32_t upper_b = (uint32_t)(upper_offset + next);
             mesh->indices[cursor++] = lower_a;
             mesh->indices[cursor++] = lower_b;
             mesh->indices[cursor++] = upper_b;

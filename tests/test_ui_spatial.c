@@ -6,7 +6,7 @@
 #include <string.h>
 
 static void test_bevelled_rounded_rectangle(void) {
-    ReaperUiSpatialRoundedRectDesc description = {48.0f, 48.0f, 4.0f, 8.0f, 2.0f, 6u};
+    ReaperUiSpatialRoundedRectDesc description = {48.0f, 48.0f, 6.0f, 8.0f, 2.0f, 6u};
     ReaperUiSpatialVertex vertices[REAPER_UI_SPATIAL_MAX_VERTICES];
     uint32_t indices[REAPER_UI_SPATIAL_MAX_INDICES];
     ReaperUiSpatialMesh mesh = {vertices, REAPER_UI_SPATIAL_MAX_VERTICES, 7u,
@@ -14,8 +14,10 @@ static void test_bevelled_rounded_rectangle(void) {
     size_t i;
 
     assert(reaper_ui_spatial_rounded_rect_mesh(&description, &mesh) == REAPER_UI_SPATIAL_OK);
-    assert(mesh.vertex_count == 3u * 28u + 2u * 29u);
-    assert(mesh.index_count == 3u * 28u * 6u);
+    assert(mesh.vertex_count == 6u * 28u + 2u * 29u);
+    assert(mesh.index_count == 3u * 28u * 6u + 2u * 28u * 3u);
+    assert(mesh.vertices[2u * 28u].normal.z == 0.0f);
+    assert(mesh.vertices[4u * 28u].normal.z > 0.0f);
     for (i = 0u; i < mesh.vertex_count; ++i) {
         const ReaperUiSpatialVertex *vertex = &mesh.vertices[i];
         const float normal_length = sqrtf(vertex->normal.x * vertex->normal.x +
@@ -47,6 +49,26 @@ static void test_flat_extrusion_and_buffer_failures(void) {
     description.bevel = 3.0f;
     description.depth = 4.0f;
     assert(reaper_ui_spatial_rounded_rect_mesh(&description, &mesh) == REAPER_UI_SPATIAL_INVALID_ARGUMENT);
+}
+
+static void test_half_depth_bevel_meets_without_degenerate_wall(void) {
+    ReaperUiSpatialRoundedRectDesc description = {48.0f, 48.0f, 4.0f, 8.0f, 2.0f, 6u};
+    ReaperUiSpatialVertex vertices[REAPER_UI_SPATIAL_MAX_VERTICES];
+    uint32_t indices[REAPER_UI_SPATIAL_MAX_INDICES];
+    ReaperUiSpatialMesh mesh = {vertices, REAPER_UI_SPATIAL_MAX_VERTICES, 0u,
+                                indices, REAPER_UI_SPATIAL_MAX_INDICES, 0u};
+    const size_t point_count = 28u;
+    size_t i;
+
+    assert(reaper_ui_spatial_rounded_rect_mesh(&description, &mesh) == REAPER_UI_SPATIAL_OK);
+    assert(mesh.vertex_count == 4u * point_count + 2u * (point_count + 1u));
+    assert(mesh.index_count == 2u * point_count * 6u + 2u * point_count * 3u);
+    assert(fabsf(mesh.vertices[point_count].position.z - 2.0f) < 0.0001f);
+    assert(fabsf(mesh.vertices[2u * point_count].position.z - 2.0f) < 0.0001f);
+    assert(fabsf(mesh.vertices[3u * point_count].position.z - 4.0f) < 0.0001f);
+    assert(mesh.vertices[0u].normal.z < 0.0f);
+    assert(mesh.vertices[2u * point_count].normal.z > 0.0f);
+    for (i = 0u; i < mesh.index_count; ++i) assert(mesh.indices[i] < mesh.vertex_count);
 }
 
 static void test_material_contract(void) {
@@ -119,6 +141,7 @@ static void test_capability_fallbacks(void) {
 int main(void) {
     test_bevelled_rounded_rectangle();
     test_flat_extrusion_and_buffer_failures();
+    test_half_depth_bevel_meets_without_degenerate_wall();
     test_material_contract();
     test_light_and_environment_contracts();
     test_capability_fallbacks();
