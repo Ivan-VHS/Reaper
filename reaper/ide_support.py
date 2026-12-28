@@ -8,6 +8,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any, Iterator
 
 from .syntax_profiles import CORE_KEYWORDS, keyword_spellings, resolve_syntax_profile
+from .typecheck import BUILTIN_ARITY
 
 SOURCE_EXTENSIONS = frozenset({".rpr", ".most", ".most-uk", ".rclass", ".rflow", ".ka", ".js", ".mjs", ".cjs"})
 IGNORED_DIRECTORIES = frozenset({"__pycache__", "node_modules", "build", "dist", ".venv"})
@@ -41,6 +42,28 @@ _TOKEN_PATTERN = re.compile(
 
 
 
+# Canonical semantic role groups for Reaper Spectrum. These names are
+# presentation metadata; they do not alter parser/runtime acceptance.
+_REAPER_CONSTANTS = frozenset({"true", "false", "nothing"})
+_REAPER_DECLARATIONS = frozenset({"make", "vary", "change", "craft", "reg", "scenario"})
+_REAPER_CONTROL = frozenset({
+    "yield", "emit", "when", "otherwise", "each", "in", "loop", "while",
+    "continue", "and", "or", "not", "attempt", "recover", "finally", "throw",
+    "raise", "fail", "match", "case",
+})
+_REAPER_IMPORTS = frozenset({"import", "export", "as"})
+_REAPER_TYPES = frozenset({
+    "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "isize",
+    "usize", "f32", "f64", "bool", "string", "unit", "option", "result",
+    "Int", "Float", "Number", "Text", "Bool", "Unit", "Result", "Option",
+    "List", "Map",
+})
+_REAPER_BUILTINS = frozenset(BUILTIN_ARITY) | frozenset({
+    "ok", "err", "some", "none", "result_is_ok", "result_is_err",
+    "result_value", "result_error", "option_is_some", "option_is_none",
+    "option_value", "option_or", "len", "min", "max", "first", "last",
+    "has_key", "get", "contains", "starts_with", "ends_with",
+})
 DIAGNOSTIC_SEVERITIES = frozenset({"error", "warning", "information", "hint"})
 
 
@@ -243,7 +266,7 @@ def _reaper_highlight_spans(
             elif value == ")" and parameter_depth:
                 parameter_depth -= 1
         elif kind == "identifier":
-            if canonical in _REAPER_CONSTANTS:
+            if canonical in _REAPER_CONSTANTS or (value.isupper() and any(char.isalpha() for char in value)):
                 role = "constant"
             elif canonical in _REAPER_DECLARATIONS:
                 role = "declaration"
@@ -252,7 +275,7 @@ def _reaper_highlight_spans(
                 role = "control"
             elif canonical in _REAPER_IMPORTS:
                 role = "import"
-            elif type_context or canonical in _REAPER_TYPES or (canonical[:1].isupper() and canonical in {"Int","Float","Number","Text","Bool","Unit","Result","Option","List","Map"}):
+            elif type_context or canonical in _REAPER_TYPES or (canonical[:1].isupper() and not canonical.isupper()):
                 role = "type"
             elif canonical in CORE_KEYWORDS or value in KEYWORDS:
                 role = "reserved"
