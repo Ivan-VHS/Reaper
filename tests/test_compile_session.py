@@ -38,10 +38,6 @@ class CompileSessionTests(unittest.TestCase):
         self.assertEqual(len(result.as_dict()["diagnostics"]), len(result.unit.diagnostics))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_compile_session_cache_reuses_verified_immutable_results(self):
         from reaper.compile_session import clear_compile_cache, compile_cache_info
 
@@ -68,3 +64,7 @@ if __name__ == "__main__":
         source = "#" + ("x" * 262_200) + "\\n"
         compile_session(source, "large.rpr", strict=False)
         self.assertEqual(compile_cache_info()["current_entries"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
