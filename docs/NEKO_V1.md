@@ -70,3 +70,35 @@ reaper_neko_compose_file_extension("image.png", "notes.txt", code, sizeof code) 
 reaper_neko_compose_codes("ne", "ka", code, sizeof code, &length) returns neka.
 
 The native test target is reaper-neko-tests; the Python tests are tests/test_neko.py.
+
+
+## NEKO container v1
+
+The byte-exact \`compose\` operation above remains unchanged for compatibility. It produces exactly \`bytes(A) + bytes(B)\`; it intentionally has no embedded boundary metadata.
+
+Use \`pack\` when the result must retain two recoverable components. The container stores:
+- a versioned \`NEKO\\0\\1\\0\\0\` signature and bounded fixed header;
+- the four-letter ordered extension code, both original filenames and original suffixes;
+- each part's 64-bit offset and byte length;
+- SHA-256 and CRC32C for both payloads, plus a CRC32C for the header and metadata.
+
+The payloads are streamed as-is. No transcoding, compression, inserted separator or implicit program conversion occurs. The reader checks header sizes, UTF-8 metadata, safe basenames, offsets, end-of-file alignment, extension derivation and payload digests before extraction.
+
+## Commands
+
+\`\`\`sh
+reaper-neko pack image.jpeg audio.mp3 --name media
+reaper-neko inspect media.jpmp
+reaper-neko unpack media.jpmp --output-dir extracted
+reaper-neko open media.jpmp --output-dir opened
+\`\`\`
+
+- \`pack\` creates the recoverable container; \`inspect\` verifies structure and payload integrity; \`unpack\` restores the two original byte streams; \`open\` selects a deterministic inspection/presentation mode and routes only explicitly registered host adapters.
+- The legacy \`compose\` still creates raw concatenation and cannot be losslessly split without external boundary metadata.
+- An unhandled payload is extracted and reported, never auto-launched. Execution-capable adapters require an explicit host grant and must integrate with Reaper's existing capability authority. The adapter registry is a routing boundary, not an OS sandbox.
+- A four-letter extension is a deterministic label, not a unique identity or proof of MIME type. Full original extensions and SHA-256 values remain in the container header.
+- Empty files are permitted; the source paths must resolve to two distinct regular files. Existing outputs are not replaced unless overwrite is explicitly requested.
+
+## NEKO profile catalog
+
+The former NEKA-27 catalogue is now a profile extension owned by NEKO. Its validated module list and bounded epoch facade are exposed through \`reaper-neko catalog validate/list/show\`; there is no second CLI or independent composition implementation. Foreign adapters remain catalogue-only until backed by a registered, verified implementation. Reaper's \`::\` syntax and existing grammar remain canonical.
