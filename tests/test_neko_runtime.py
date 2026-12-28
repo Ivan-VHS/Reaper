@@ -100,6 +100,28 @@ class NekoRuntimePackageTests(unittest.TestCase):
         status = run_package(artifact.output_path, timeout_seconds=10, memory_mib=256)
         self.assertEqual(status, 0)
 
+    def test_reaper_component_is_routed_to_the_verified_vm(self) -> None:
+        entry = self.root / "main.rpr"
+        command = _launch_command(
+            entry, runtime=None, runtime_args=(), program_args=("alpha",),
+            max_steps=321,
+        )
+        self.assertEqual(command[:4], [sys.executable, "-m", "reaper", str(entry)])
+        self.assertIn("--engine", command)
+        self.assertEqual(command[command.index("--engine") + 1], "vm")
+        self.assertEqual(command[command.index("--steps") + 1], "321")
+        self.assertEqual(
+            json.loads(command[command.index("--program-args-json") + 1]),
+            ["alpha"],
+        )
+
+    def test_reaper_language_facade_parses_as_native_source(self) -> None:
+        facade = Path(__file__).resolve().parents[1] / "reaper" / "stdlib" / "neko_runtime.rpr"
+        tree = parse(facade.read_text(encoding="utf-8"), str(facade))
+        exports = [node for node in tree.children or [] if node.kind == "export"]
+        self.assertEqual(len(exports), 3)
+        self.assertTrue(all(node.children and node.children[0].kind == "function" for node in exports))
+
 
 if __name__ == "__main__":
     unittest.main()
