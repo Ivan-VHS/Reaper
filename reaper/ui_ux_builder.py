@@ -747,8 +747,14 @@ class UIUXBuilderWindow(tk.Toplevel):
         step = GRID_SIZE if self.snap_enabled.get() else 1
         if event.state & 0x0001:
             step *= 4
-        node["x"] = max(0, min(100000, node["x"] + delta_x * step))
-        node["y"] = max(0, min(100000, node["y"] + delta_y * step))
+        target_x = node["x"] + delta_x * step
+        target_y = node["y"] + delta_y * step
+        if self.snap_enabled.get():
+            node["x"] = max(0, min(100000, snap_to_grid(target_x)))
+            node["y"] = max(0, min(100000, snap_to_grid(target_y)))
+        else:
+            node["x"] = max(0, min(100000, target_x))
+            node["y"] = max(0, min(100000, target_y))
         if node["x"] == self._selected_node()["x"] and node["y"] == self._selected_node()["y"]:
             return "break"
         candidate["revision"] = before["revision"] + 1
