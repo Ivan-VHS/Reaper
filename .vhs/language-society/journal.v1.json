@@ -366,9 +366,80 @@
       "sequence": 6,
       "task_id": "reaper-neko-unified-extension-composition-v1",
       "task_kind": "code"
+    },
+    {
+      "checks": [
+        {
+          "command": "Reviewed Reaper-native planner, strict descriptor validation, canonical plan/lock generation, C17 workspace API, rollback policy and regression fixtures; source review only.",
+          "id": "hyter-source-contract-review",
+          "status": "passed"
+        },
+        {
+          "command": "Hyter reference-planner GitHub Actions job for PR #1374 was queued; no completed conclusion was available when this result was recorded.",
+          "id": "hyter-python-reference-ci",
+          "status": "unknown"
+        },
+        {
+          "command": "Hyter native C17 Ubuntu job for PR #1374 was queued; no completed conclusion was available when this result was recorded.",
+          "id": "hyter-c17-ubuntu-ci",
+          "status": "unknown"
+        },
+        {
+          "command": "Hyter native C17 macOS job for PR #1374 was queued; no completed conclusion was available when this result was recorded.",
+          "id": "hyter-c17-macos-ci",
+          "status": "unknown"
+        },
+        {
+          "command": "Hyter native C17 Windows job for PR #1374 was queued; no completed conclusion was available when this result was recorded.",
+          "id": "hyter-c17-windows-ci",
+          "status": "unknown"
+        },
+        {
+          "command": "Existing Workframe autoscaling regression tests are included in the Hyter reference workflow; the workflow had not completed.",
+          "id": "workframe-autoscaling-regression",
+          "status": "unknown"
+        },
+        {
+          "command": "Not run locally: this session had no working repository checkout/toolchain; full repository CI remains required.",
+          "id": "full-reaper-cmake-and-python-suite",
+          "status": "skipped"
+        },
+        {
+          "command": "The reaper-task-evolve CLI was not executed in this session; task/result/journal records were constructed against its documented schema and hash-chain algorithm.",
+          "id": "reaper-task-evolve-cli-roundtrip",
+          "status": "skipped"
+        }
+      ],
+      "event_hash": "2b4dfeddf7162bd8c0a1792bb3304e574252dc6e7932435be221dd55f632f468",
+      "insights": [
+        "No repeated pattern is established yet; preserve the observation and collect more verified task evidence."
+      ],
+      "manifest_sha256": "a5a8b0605fd8669f40421000f94cc85af1ad928b1f8d6d6311926595241473c7",
+      "observations": [
+        "Hyter v1 accepts validated framework descriptors and composes a deterministic plan; source-level C/C++/Rust/Zig frontends, universal typed-SSA fusion and native executable code generation are not claimed.",
+        "The native C17 core uses caller-owned workspace, preserves mandatory work and fails closed on unreachable mandatory nodes.",
+        "PR #1374 was open with all Hyter jobs queued at the time of this evidence record; no CI pass is claimed."
+      ],
+      "outcome": "partial",
+      "previous_hash": "a294e343e1e5f3f38fe5712e4c229844a310a575a480c65102a1a67f785b15f5",
+      "primary_language": "reaper",
+      "primary_workstream": "language-engineering",
+      "recorded_at": "2026-12-28T19:22:17+00:00",
+      "repository": "Ivan-VHS/Reaper",
+      "result_sha256": "277e9be05221cc63e69193688297c4a9695bb690c563cdd2c8d719a2e4c275a2",
+      "revision": "5451d0491bf09a341e2fececb04bc59d1c0de4a6",
+      "schema": "reaper.language-society-event.v1",
+      "selected_languages": [
+        "c",
+        "python",
+        "reaper"
+      ],
+      "sequence": 7,
+      "task_id": "reaper-hyter-framework-unifier-v1",
+      "task_kind": "code"
     }
   ],
-  "head_hash": "a294e343e1e5f3f38fe5712e4c229844a310a575a480c65102a1a67f785b15f5",
+  "head_hash": "2b4dfeddf7162bd8c0a1792bb3304e574252dc6e7932435be221dd55f632f468",
   "schema": "reaper.language-society-journal.v1",
   "version": 1
 }
