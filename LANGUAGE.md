@@ -144,7 +144,8 @@ The standard library now includes a bounded repository-analysis and planning con
 `reaper/stdlib/repository_fabric.rpr`. It provides a validated component registry,
 canonical taxonomy, dependency/node analysis, dead-code candidates, adaptive resource
 profiles, bundle and monolith plans, signature/change-integrity reports, cross-target
-admission, driver-ABI plans and documentation coverage. Every operation is data-only:
+admission, driver-ABI plans and documentation coverage. Diagnostics reuse the canonical
+`reaper.error.v1` envelope. Every operation is data-only:
 it does not edit source files, execute build tools, start a watcher or change devices.
 See [Repository Fabric v1](docs/REAPER_REPOSITORY_FABRIC_V1.md) and
 [its executable conformance fixture](tests/repository_fabric_v1.rpr).
