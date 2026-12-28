@@ -1132,6 +1132,9 @@ class ReaperStudio(tk.Tk):
         self._studio_palette = studio_palette_for(self._theme_name, self._dak_palette)
         self._configure_styles()
         self._apply_editor_visuals()
+        rpr_editor = getattr(self, "_rpr_file_editor_window", None)
+        if self._widget_exists(rpr_editor):
+            rpr_editor.apply_host_theme()
         if hasattr(self, "run_button"):
             self.run_button.set_palette(self._studio_palette)
 
@@ -1170,6 +1173,9 @@ class ReaperStudio(tk.Tk):
         self._studio_palette = studio_palette_for(self._theme_name, self._dak_palette)
         self._configure_styles()
         self._apply_editor_visuals()
+        rpr_editor = getattr(self, "_rpr_file_editor_window", None)
+        if self._widget_exists(rpr_editor):
+            rpr_editor.apply_host_theme()
         if hasattr(self, "run_button"):
             self.run_button.set_palette(self._studio_palette)
 
