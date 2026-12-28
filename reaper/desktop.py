@@ -116,6 +116,7 @@ class ReaperStudio(tk.Tk):
         self._motion.fade_in()
         self._bind_shortcuts()
         self.bind_all("<Control-k>", self._command_palette_shortcut, add="+")
+        self.bind_all("<Control-Shift-R>", lambda _event: self.open_rpr_editor(), add="+")
         self.bind_all("<Control-Shift-G>", lambda _event: self.open_gui_builder(), add="+")
         self.editor.bind("<Control-k>", self._command_palette_shortcut, add="+")
         self._insert_starter()
@@ -259,6 +260,7 @@ class ReaperStudio(tk.Tk):
         product_menu = tk.Menu(menu, tearoff=False)
         product_menu.add_command(label="Показать зарегистрированные плагины…", command=self.show_plugins)
         product_menu.add_command(label="UI/UX Builder…", command=self.show_uiux_builder)
+        product_menu.add_command(label="RPR File Editor…", command=self.open_rpr_editor, accelerator="Ctrl+Shift+R")
         menu.add_cascade(label="Внутренние продукты", menu=product_menu)
 
         tools_menu = tk.Menu(menu, tearoff=False)
@@ -337,6 +339,7 @@ class ReaperStudio(tk.Tk):
             ("Проверить профиль MCU", self.embedded_inspect_project),
             ("Менеджер плагинов", self.show_plugins),
             ("UI/UX Builder", self.show_uiux_builder),
+            ("RPR File Editor", self.open_rpr_editor),
             ("Настройки движения", self.show_motion_settings),
             ("Переключить атмосферу", self.toggle_ui_theme),
         ]
@@ -480,6 +483,35 @@ class ReaperStudio(tk.Tk):
         window.update_idletasks()
         window.geometry(f"+{self.winfo_rootx() + 120}+{self.winfo_rooty() + 100}")
 
+    def open_rpr_editor(self) -> None:
+        """Open the dedicated multi-document Reaper source editor."""
+        existing = getattr(self, "_rpr_file_editor_window", None)
+        if existing is not None:
+            try:
+                if existing.winfo_exists():
+                    existing.lift()
+                    existing.focus_force()
+                    return
+            except tk.TclError:
+                self._rpr_file_editor_window = None
+
+        initial_path = self.current_file
+        if initial_path is not None and initial_path.suffix.lower() == ".rpr" and self._dirty:
+            if not self.save_file():
+                return
+        elif initial_path is not None and initial_path.suffix.lower() != ".rpr":
+            initial_path = None
+
+        try:
+            from reaper.rpr_editor import RprFileEditorWindow
+            self._rpr_file_editor_window = RprFileEditorWindow(self, initial_path=initial_path)
+        except (ImportError, tk.TclError, ReaperError) as error:
+            messagebox.showerror(
+                "RPR File Editor",
+                f"Cannot open the RPR File Editor: {error}",
+                parent=self,
+            )
+
     def open_gui_builder(self) -> None:
         """Open the visual RGUI designer without interrupting the code editor."""
         existing = getattr(self, "_gui_builder_window", None)
@@ -534,6 +566,7 @@ class ReaperStudio(tk.Tk):
             ttk.Button(bar, text=label, command=command, style="Studio.Toolbar.TButton").pack(side="left", padx=(0, 5))
         ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=8, pady=4)
         ttk.Button(bar, text="UI Builder", command=self.open_gui_builder, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
+        ttk.Button(bar, text="RPR Editor", command=self.open_rpr_editor, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
         ttk.Button(bar, text="Plugins", command=self.show_plugins, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
         ttk.Button(bar, text="Embedded build", command=self.embedded_build, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
         self.run_button = HardwareButton(bar, text="Run  F5", command=self.run_source, palette=self._studio_palette, width=100, height=46, variant="primary")
