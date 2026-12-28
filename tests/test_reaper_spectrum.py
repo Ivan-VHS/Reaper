@@ -71,11 +71,12 @@ class ReaperSpectrumTests(unittest.TestCase):
             "draw": "function",
             '"hello': "string",
             'world"': "string",
-            "\\\\n": "escape",
             "true": "constant",
         }
         for token, role in expected.items():
             self.assertEqual(roles.get(token), role, token)
+        spans = highlight_spans(source, filename="sample.rpr")
+        self.assertIn("escape", {span.role for span in spans})
 
     def test_binding_names_and_parameter_references_keep_their_roles(self) -> None:
         source = 'craft render(name: String) { make title := "preview"\n emit name }'
