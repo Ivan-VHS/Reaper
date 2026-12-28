@@ -16,6 +16,7 @@ EMBEDDED_GUI_MODULES = (
     "reaper/studio_ui_builder.py",
     "reaper/codex66_ui.py",
     "reaper/ui_builder.py",
+    "reaper/uiux_cli.py",
     "reaper/studio_portfolio.py",
     "reaper/input_modes_ui.py",
     "reaper/retro_studio.py",
