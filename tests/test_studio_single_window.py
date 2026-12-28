@@ -23,8 +23,8 @@ EMBEDDED_GUI_MODULES = (
     "reaper/polyglot_studio.py",
     "reaper/imageforge/studio.py",
 )
-TOPLEVEL_CONSTRUCTOR = re.compile(r"\\b(?:tk\\.)?Toplevel\\s*\\(")
-SECOND_ROOT_CONSTRUCTOR = re.compile(r"\\btk\\.Tk\\s*\\(")
+TOPLEVEL_CONSTRUCTOR = re.compile(r"\b(?:tk\.)?Toplevel\s*\(")
+SECOND_ROOT_CONSTRUCTOR = re.compile(r"\btk\.Tk\s*\(")
 
 
 class ReaperSingleWindowContractTests(unittest.TestCase):
