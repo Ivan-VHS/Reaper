@@ -1,0 +1,112 @@
+{
+  "schema": "reaper.unified-semantic-contract/v1",
+  "language": "Reaper",
+  "source_extension": ".rpr",
+  "orchestration": {
+    "python_module": "reaper.semantic_pipeline",
+    "entrypoint": "analyze_source_semantics",
+    "default_profile": "platform-v2",
+    "default_compiler": "reaper.platform_v2.core.compile_source",
+    "compatibility_profiles": [
+      "source-v1"
+    ]
+  },
+  "effect_domains": {
+    "source-v1": {
+      "owner": "reaper.effects",
+      "kind": "coarse-source-requirements",
+      "effects": [
+        "console",
+        "filesystem",
+        "network",
+        "clock",
+        "native",
+        "process",
+        "device",
+        "unsafe",
+        "allocate",
+        "synchronize"
+      ]
+    },
+    "platform-v2": {
+      "owner": "reaper.platform_v2.effects",
+      "kind": "compiler-and-runtime-effect-profile",
+      "effects": [
+        "io",
+        "mmio",
+        "irq",
+        "dma",
+        "clock",
+        "process",
+        "network",
+        "unsafe",
+        "alloc",
+        "panic"
+      ]
+    },
+    "selfhost-host-effect-contract-v1": {
+      "owner": "selfhost/effects.rpr",
+      "kind": "declarative-function-effects-and-host-capability-manifest",
+      "effects": [
+        "io.read",
+        "io.write",
+        "fs.read",
+        "fs.write",
+        "clock.read",
+        "process.spawn",
+        "process.signal",
+        "net.connect",
+        "net.listen",
+        "ffi.call",
+        "mmio.read",
+        "mmio.write",
+        "irq.register",
+        "dma.transfer",
+        "alloc.heap",
+        "unsafe"
+      ],
+      "capabilities": "separate-host-defined-namespace"
+    },
+    "target-obligations-v1": {
+      "owner": "reaper.semantic_obligations",
+      "kind": "target-abi-resource-effect-and-budget-admission",
+      "effects": [
+        "file.read",
+        "file.write",
+        "process",
+        "clock",
+        "network",
+        "device.read",
+        "device.write",
+        "randomness"
+      ]
+    }
+  },
+  "mappings": {
+    "source-v1-to-platform-v2": "not_implemented",
+    "platform-v2-to-target-obligations-v1": "not_implemented",
+    "selfhost-host-effect-contract-v1-to-target-obligations-v1": "not_implemented",
+    "conversion_policy": "no-implicit-or-lossy-conversion"
+  },
+  "pipeline_stages": {
+    "source-parse": "implemented",
+    "type-solve": "implemented-conservative-subset",
+    "effect-row": "implemented-per-versioned-profile",
+    "source-ownership": "implemented-known-resource-subset",
+    "cap-affine": "partial",
+    "typed-ast-v2": "implemented-and-structurally-validated",
+    "selfhost-effect-contract": "not_implemented-in-unified-orchestration",
+    "source-to-target-effect-map": "not_implemented",
+    "target-obligations": "optional-explicit-contract",
+    "proof-ir": "not_implemented",
+    "runtime-capability-authority": "host-runtime-only-not-evaluated-by-static-facade"
+  },
+  "security_invariants": [
+    "source-effect-declarations-are-requirements-not-capability-grants",
+    "static-analysis-never-issues-or-activates-runtime-capabilities",
+    "target-obligations-require-an-explicit-versioned-contract",
+    "unknown-effects-are-rejected-by-the-selected-profile",
+    "effect-domains-are-not-converted-without-an-explicit-versioned-operation-aware-adapter",
+    "unimplemented-proof-ir-is-never-reported-as-verified"
+  ]
+}
