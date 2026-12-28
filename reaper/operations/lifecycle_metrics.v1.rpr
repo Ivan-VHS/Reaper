@@ -1,0 +1,83 @@
+# Reaper lifecycle and observability primitives v1.
+# Pure deterministic policy: no filesystem, process, network or device effects.
+
+craft ratio_basis_points(part, whole) {
+    when whole <= 0 or part < 0 or part > whole {
+        yield -1
+    }
+    yield (part * 10000 + whole // 2) // whole
+}
+
+craft loss_coefficient_basis_points(lost, total) {
+    yield ratio_basis_points(lost, total)
+}
+
+craft loss_within_budget(lost, total, maximum_basis_points) {
+    make coefficient := loss_coefficient_basis_points(lost, total)
+    when coefficient < 0 or maximum_basis_points < 0 or maximum_basis_points > 10000 {
+        yield false
+    }
+    yield coefficient <= maximum_basis_points
+}
+
+craft percentile_nearest_rank(values, percentile_basis_points) {
+    when kind(values) != "list" or size(values) == 0 {
+        yield -1
+    }
+    when percentile_basis_points < 0 or percentile_basis_points > 10000 {
+        yield -1
+    }
+    make ordered := sorted(values, "asc")
+    make rank := (percentile_basis_points * size(ordered) + 9999) // 10000
+    when rank < 1 {
+        yield ordered[0]
+    }
+    yield ordered[rank - 1]
+}
+
+craft telemetry_permitted(consent_granted, purpose_declared, anonymous_only, aggregate_only, opted_out, retention_days, maximum_retention_days) {
+    yield consent_granted == true and
+        purpose_declared == true and
+        anonymous_only == true and
+        aggregate_only == true and
+        opted_out == false and
+        retention_days > 0 and
+        maximum_retention_days > 0 and
+        retention_days <= maximum_retention_days
+}
+
+craft crash_report_permitted(consent_granted, redacted, memory_dump_included, report_bytes, maximum_bytes) {
+    yield consent_granted == true and
+        redacted == true and
+        memory_dump_included == false and
+        report_bytes > 0 and
+        maximum_bytes > 0 and
+        report_bytes <= maximum_bytes
+}
+
+craft release_gate(required_checks, passed_checks, pending_checks, failed_checks, artifact_verified, digest_verified, signature_verified, policy_approved) {
+    yield required_checks > 0 and
+        passed_checks == required_checks and
+        pending_checks == 0 and
+        failed_checks == 0 and
+        artifact_verified == true and
+        digest_verified == true and
+        signature_verified == true and
+        policy_approved == true
+}
+
+craft retry_permitted(attempt_index, maximum_attempts, transient_failure, idempotent_operation) {
+    yield attempt_index >= 0 and
+        maximum_attempts > 0 and
+        attempt_index < maximum_attempts and
+        transient_failure == true and
+        idempotent_operation == true
+}
+
+craft correlation_fields_valid(trace_id, span_id, event_id) {
+    yield kind(trace_id) == "text" and size(trace_id) > 0 and size(trace_id) <= 128 and
+        kind(span_id) == "text" and size(span_id) > 0 and size(span_id) <= 128 and
+        kind(event_id) == "text" and size(event_id) > 0 and size(event_id) <= 128
+}
+
+emit "REAPER_LIFECYCLE_METRICS_V1:READY"
