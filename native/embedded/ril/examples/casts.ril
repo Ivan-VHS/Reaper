@@ -1,0 +1,17 @@
+module cast_demo
+
+fn main() -> i32 {
+entry:
+    %small = const i8 42
+    %wide = zext i64 %small
+    %back = trunc i32 %wide
+    %expected = const i32 42
+    %same = icmp eq %back, %expected
+    %pass = const i32 0
+    %fail = const i32 1
+    cbr %same, success, failure
+success:
+    ret %pass
+failure:
+    ret %fail
+}

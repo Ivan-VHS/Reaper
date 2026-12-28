@@ -1,0 +1,45 @@
+name: Reaper RIL toolchain
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "native/embedded/ril/**"
+      - ".github/workflows/reaper-ril-toolchain.yml"
+  push:
+    branches: [main]
+    paths:
+      - "native/embedded/ril/**"
+      - ".github/workflows/reaper-ril-toolchain.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ril-host-toolchain:
+    name: RIL host compiler and C ABI bridge
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Clang and CMake
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake
+      - name: Install RIL
+        run: python -m pip install ./native/embedded/ril
+      - name: Run RIL compiler tests
+        run: python -m unittest discover -s native/embedded/ril/tests -v
+      - name: Configure C ABI bridge and smoke tests
+        run: >-
+          cmake -S native/embedded/ril/integration/reaper
+          -B build/reaper-ril-bridge
+          -DREAPER_RIL_BUILD_SMOKE_TEST=ON
+          -DCMAKE_BUILD_TYPE=Release
+      - name: Build C ABI bridge
+        run: cmake --build build/reaper-ril-bridge --parallel 2
+      - name: Run C ABI and end-to-end bridge tests
+        run: ctest --test-dir build/reaper-ril-bridge --output-on-failure

@@ -1,0 +1,28 @@
+module branch_demo
+
+fn absolute(value: i64) -> i64 {
+entry:
+    %zero = const i64 0
+    %negative = icmp slt %value, %zero
+    cbr %negative, negate, keep
+negate:
+    %result = sub %zero, %value
+    ret %result
+keep:
+    ret %value
+}
+
+fn main() -> i32 {
+entry:
+    %minus = const i64 -12
+    %abs = call i64 @absolute(%minus)
+    %twelve = const i64 12
+    %ok = icmp eq %abs, %twelve
+    %pass = const i32 0
+    %fail = const i32 1
+    cbr %ok, success, failure
+success:
+    ret %pass
+failure:
+    ret %fail
+}
