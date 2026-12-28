@@ -60,7 +60,7 @@ class NekoProfileRegistryTests(unittest.TestCase):
                 NekoProfileRegistry.load(path)
 
 
-class Neka27EpochTests(unittest.TestCase):
+class NekoProfileEpochTests(unittest.TestCase):
     def test_success_commits_state_and_releases_epoch_objects(self) -> None:
         class Retained:
             pass
