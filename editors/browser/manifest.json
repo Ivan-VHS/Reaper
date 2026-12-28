@@ -1,18 +1,26 @@
 {
   "manifest_version": 3,
   "name": "Reaper Syntax — MORA",
-  "version": "0.2.0",
-  "description": "Local Reaper and MOST syntax highlighting for GitHub source views and Gists using the MORA semantic palette.",
+  "version": "0.3.0",
+  "description": "Local Reaper Spectrum highlighting for Reaper/MOST source on GitHub, Gists, GitLab, Bitbucket, Codeberg and SourceHut.",
   "permissions": [],
   "host_permissions": [
     "https://github.com/*",
-    "https://gist.github.com/*"
+    "https://gist.github.com/*",
+    "https://gitlab.com/*",
+    "https://bitbucket.org/*",
+    "https://codeberg.org/*",
+    "https://sr.ht/*"
   ],
   "content_scripts": [
     {
       "matches": [
         "https://github.com/*",
-        "https://gist.github.com/*"
+        "https://gist.github.com/*",
+        "https://gitlab.com/*",
+        "https://bitbucket.org/*",
+        "https://codeberg.org/*",
+        "https://sr.ht/*"
       ],
       "js": [
         "content.js"
