@@ -531,6 +531,22 @@ target_include_directories(reaper_native_backend PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 target_link_libraries(reaper_native_backend PUBLIC reaper_core reaper_dabi64_runtime)
+
+# One supported facade over the existing C17 lexer, parser, typed-IR verifier
+# and bounded expression compiler. The prior source pipeline is now built.
+add_library(reaper_compiler_pipeline STATIC src/compiler_pipeline.c)
+target_include_directories(reaper_compiler_pipeline PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_compiler_pipeline PUBLIC reaper_core)
+add_library(reaper_facade STATIC src/facade.c)
+target_include_directories(reaper_facade PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_facade PUBLIC reaper_core reaper_compiler_pipeline)
+if(MSVC)
+    target_compile_options(reaper_compiler_pipeline PRIVATE /W4)
+    target_compile_options(reaper_facade PRIVATE /W4)
+else()
+    target_compile_options(reaper_compiler_pipeline PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    target_compile_options(reaper_facade PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
 set_target_properties(reaper_native_backend PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
     target_compile_options(reaper_native_backend PRIVATE /W4)
@@ -735,6 +751,10 @@ add_executable(reaper-harw src/harw_cli.c)
 target_link_libraries(reaper-harw PRIVATE reaper_core)
 if(REAPER_BUILD_TESTS)
  enable_testing()
+ add_executable(reaper-facade-tests tests/test_facade.c)
+ target_link_libraries(reaper-facade-tests PRIVATE reaper_facade)
+ add_test(NAME native-reaper-facade-contract COMMAND reaper-facade-tests)
+
  add_test(NAME native-reaper-c-program-check
   COMMAND $<TARGET_FILE:reaper-c> --check-program
    "${CMAKE_CURRENT_SOURCE_DIR}/examples/native/program.rpr")
