@@ -121,6 +121,6 @@ make bundles := fabric["bundle_plan"](components)
 
 The module lives in the packaged Reaper standard library. It validates component records,
 summarizes dependencies and taxonomy, plans deterministic bundles/monolith candidates,
-compares caller-supplied signatures, checks protected components, and prepares platform
+compares caller-supplied signatures and component metadata, checks protected components, and prepares platform
 or driver-contract review plans, and emits documentation drafts as data. Its diagnostics reuse `stdlib/error_envelope.rpr` and the canonical `reaper.error.v1` schema.
 It never mutates source files, performs a build, or grants host capabilities. See `docs/REAPER_REPOSITORY_FABRIC_V1.md`.
