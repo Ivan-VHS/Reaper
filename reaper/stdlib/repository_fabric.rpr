@@ -1,6 +1,7 @@
 # Reaper Repository Fabric v1.
 # Pure planning and static analysis over host-supplied project records.
 # This module never writes files, runs compilers, installs drivers or starts a watcher.
+import "stdlib/error_envelope.rpr" as error_model
 
 export make FABRIC_SCHEMA := "reaper.repository-fabric.v1"
 export make FABRIC_REPORT_SCHEMA := "reaper.repository-fabric-report.v1"
@@ -22,7 +23,8 @@ export make FABRIC_MAX_COMPONENTS := 2048
 export make FABRIC_MAX_SOURCE_BYTES := 64000000
 
 craft fabric_error(code, message, source) {
-    yield ["err", code, message, source, "error", []]
+    make envelope := error_model["error_make"](code, message, source, "error", [])
+    yield ["err", envelope[1]]
 }
 
 craft fabric_ok(value) {
