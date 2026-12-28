@@ -1,0 +1,26 @@
+import "../stdlib/physical_quantities.rpr" as physical
+import "../stdlib/statistical_mechanics.rpr" as science
+
+make temperature := physical.quantity_scale(physical.unit_value("K"), 300)
+make argon_mass := physical.quantity_make(6.6335209e-26, [1, 0, 0, 0, 0])
+make scales := science.maxwell_velocity_scales(temperature, argon_mass)
+make excitation := physical.quantity_scale(physical.unit_value("eV"), 0.025)
+make weight := science.boltzmann_weight(excitation, temperature)
+make half_entropy := science.entropy_nats([0.5, 0.5])
+make two_level_partition := science.partition_function([
+    physical.quantity_make(0, physical.PHYSICAL_ENERGY),
+    excitation
+], temperature)
+
+assert(science.positive_temperature_valid(temperature), "positive SI temperature")
+assert(scales.most_probable.value > 353.3826 and scales.most_probable.value < 353.3827, "Maxwell most-probable speed")
+assert(scales.mean.value > 398.7495 and scales.mean.value < 398.7498, "Maxwell mean speed")
+assert(scales.rms.value > 432.8034 and scales.rms.value < 432.8038, "Maxwell RMS speed")
+assert(weight > 0.38020 and weight < 0.38021, "Boltzmann weight")
+assert(half_entropy > 0.69314 and half_entropy < 0.69316, "Shannon/Gibbs entropy in nats")
+assert(two_level_partition > 1.38020 and two_level_partition < 1.38021, "discrete partition function")
+assert(science.mean_numeric([1, 2, 3, 4]) == 2.5, "mean")
+assert(science.sample_variance_numeric([1, 2, 3, 4]) == 1.6666666666666667, "unbiased sample variance")
+assert(science.exp_negative(0) == 1, "zero exponent")
+assert(science.exp_negative(746) == 0, "underflow guard")
+emit "REAPER_STATISTICAL_MECHANICS_CONTRACT:PASS"
