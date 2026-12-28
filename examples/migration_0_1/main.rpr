@@ -1,0 +1,30 @@
+# Migrated and expanded from the Reaper 0.1.0 example program.
+import "geometry.rpr" as geo
+
+craft square(value) {
+    yield value * value
+}
+
+make values := range(1, 6)
+make squares := values :: map(square)
+emit "squares: " ++ text(squares) ++ " sum: " ++ text(squares :: sum())
+emit "minimum: " ++ text(min(values)) ++ " maximum: " ++ text(max(values))
+emit "circle area: " ++ text(geo.area(2))
+emit "square roots: " ++ text(values :: map(sqrt))
+
+make settings := json_parse(json_text({"language": "Reaper", "version": "0.2"}))
+emit settings.language ++ " " ++ settings.version
+
+vary counts := map_new()
+each word in "to be or not to be" :: split(" ") {
+    change counts := put(counts, word, get(counts, word, 0) + 1)
+}
+emit counts
+
+attempt {
+    throw "demonstration failure"
+} recover failure {
+    emit "recovered: " ++ failure
+} finally {
+    emit "cleanup complete"
+}
