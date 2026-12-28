@@ -3,6 +3,7 @@ from __future__ import annotations
 import time
 import tkinter as tk
 from pathlib import Path
+from typing import Callable
 from tkinter import filedialog, messagebox, ttk
 from reaper.retro import CHIP8_HEIGHT, CHIP8_WIDTH, SYSTEMS, RetroError, RetroLibrary, RetroSession
 
