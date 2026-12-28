@@ -125,7 +125,12 @@ jobs:
           cmake --build build-native --config Release --target reaper-studio-native reaper-studio-shell-tests --parallel
           ctest --test-dir build-native -C Release --output-on-failure -R native-studio-shell-contract
       - name: Build standalone desktop application
-        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Reaper-Studio --add-data "reaper/ui_ux_builder;reaper/ui_ux_builder" reaper_desktop.py
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Reaper-Studio --collect-data reaper --add-data "reaper/ui_ux_builder;reaper/ui_ux_builder" reaper_desktop.py
+      - name: Smoke-test frozen Windows desktop package resources
+        shell: pwsh
+        run: |
+          & "dist/Reaper-Studio.exe" --smoke-test
+          if ($LASTEXITCODE -ne 0) { throw "Frozen Reaper Studio package smoke test failed (exit $LASTEXITCODE)." }
       - name: Prepare distributable archive
         shell: pwsh
         run: |
