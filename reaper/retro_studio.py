@@ -197,9 +197,11 @@ class RetroStudioWindow(tk.Frame):
 
 
 def main()->int:
-    root=tk.Tk(); root.withdraw(); window=RetroStudioWindow(root)
-    window.protocol("WM_DELETE_WINDOW",lambda:(window._close(),root.destroy()))
-    root.mainloop(); return 0
+    from reaper.desktop import ReaperStudio
+    root=ReaperStudio()
+    root.after_idle(root.show_retro_studio)
+    root.mainloop()
+    return 0
 
 
 if __name__=="__main__":
