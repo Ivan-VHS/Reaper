@@ -139,3 +139,8 @@ The next gates are:
 6. integrate Reaper DSL syntax through typed AST/IR and diagnostics;
 7. add code generation, packaging and sample applications;
 8. validate accessibility, DPI and multi-monitor behavior on real targets.
+
+
+## Legacy Flow UI import bridge
+
+A compatibility importer translates the data-only Flow UI Builder files supplied with the legacy 15-screen pack into the existing `reaper.gui-builder.v1` project format. Reaper Studio exposes this through **Import Flow**; the CLI is `python -m reaper ui-import-flow`. The importer is bounded and rejects executable expressions and arbitrary imports. Callback names and properties not expressible in RGUI v1 remain inert project metadata. See [REAPER_LEGACY_FLOW_UI_IMPORT_V1.md](REAPER_LEGACY_FLOW_UI_IMPORT_V1.md) for the supported source subset, conversion rules and verification commands.
