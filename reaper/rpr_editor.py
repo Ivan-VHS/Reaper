@@ -60,7 +60,7 @@ class RprFileEditorWindow(tk.Frame):
         self.host = host or master
         self._documents: dict[str, _Document] = {}
         self._untitled_count = 0
-        self._palette = getattr(master, "_studio_palette", {})
+        self._palette = getattr(self.host, "_studio_palette", {})
         self._surface = self._palette.get("surface", "#171A1D")
         self._foreground = self._palette.get("fg", "#F3F4F6")
         self._muted = self._palette.get("muted", "#8A929A")
