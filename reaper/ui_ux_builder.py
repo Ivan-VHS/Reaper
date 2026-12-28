@@ -204,12 +204,12 @@ def _generate_reaper_source(document: dict[str, Any], target_path: Path) -> str:
     )
 
 
-class UIUXBuilderWindow(tk.Toplevel):
+class UIUXBuilderWindow(tk.Frame):
     """Canvas, component tree and inspector backed by the Reaper UI/UX domain."""
 
-    def __init__(self, master: tk.Misc) -> None:
+    def __init__(self, master: tk.Misc, *, host: tk.Misc | None = None) -> None:
         super().__init__(master)
-        self.master = master
+        self.host = host or master
         self.document = _default_document()
         self.current_path: Path | None = None
         self.selected_id = "root"
@@ -219,8 +219,8 @@ class UIUXBuilderWindow(tk.Toplevel):
         self._drag_id: str | None = None
         self._drag_origin: tuple[float, float, dict[str, Any]] | None = None
         self._inspector_after: str | None = None
-        inherited = dict(getattr(master, "_dak_palette", {}))
-        selected_theme = getattr(master, "_dak_theme", "dark")
+        inherited = dict(getattr(self.host, "_dak_palette", {}))
+        selected_theme = getattr(self.host, "_dak_theme", "dark")
         self.palette = dict(PALETTES.get(selected_theme, PALETTES["dark"]))
         self.palette.update({
             "canvas": inherited.get("bg", self.palette["canvas"]),
@@ -235,16 +235,12 @@ class UIUXBuilderWindow(tk.Toplevel):
         })
         self._module_rows = _read_module_catalog()
 
-        self.title("Reaper UI/UX Builder")
-        self.geometry("1440x920")
-        self.minsize(1080, 700)
         self.configure(background=self.palette.get("bg", self.palette["canvas"]))
         self._build_styles()
         self._build_toolbar()
         self._build_workspace()
         self._build_statusbar()
         self._refresh_everything()
-        self.protocol("WM_DELETE_WINDOW", self._close)
 
     def _build_styles(self) -> None:
         style = ttk.Style(self)
@@ -454,7 +450,6 @@ class UIUXBuilderWindow(tk.Toplevel):
         self._refresh_source()
         self.theme_var.set(self.document["theme"])
         self.revision_var.set(f"Revision {self.document['revision']}")
-        self.title(f"Reaper UI/UX Builder — {self.document['title']}")
 
     def _refresh_layers(self) -> None:
         for item in self.layers_tree.get_children(""):
@@ -929,4 +924,6 @@ class UIUXBuilderWindow(tk.Toplevel):
         self.validation_view.configure(state="disabled")
 
     def _close(self) -> None:
-        self.destroy()
+        callback = getattr(self.host, "show_ide", None)
+        if callable(callback):
+            callback()
