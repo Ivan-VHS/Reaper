@@ -48,6 +48,8 @@ jobs:
         run: python -m unittest discover -s tests -p test_typecheck.py
       - name: Verify unified source and target semantic report
         run: python -m unittest discover -s tests -p test_semantic_pipeline.py
+      - name: Verify Platform v2 types and typed-AST contract
+        run: python -m unittest discover -s tests -p test_language_platform_v2.py
       - name: Verify target semantic obligations remain stable
         run: python -m unittest discover -s tests -p test_semantic_obligations.py
 
