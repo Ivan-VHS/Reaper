@@ -34,7 +34,7 @@ The final filename extension is used (for example, backup.tar.gz has extension g
 | First file | Second file | Result |
 |---|---|---|
 | image.png → pn | notes.txt → tx | pntx |
-| cover.jpeg → jp | archive.tar.gz → gz | jegz |
+| cover.jpeg → jp | archive.tar.gz → gz | jpgz |
 | first.bin → bi | second.bin → bi | bibi |
 
 A valid two-letter code is always produced. When an extension has fewer than two ASCII letters, has no ASCII letters, is non-ASCII, or is absent (including a dotfile such as .gitignore), a stable FNV-1a-derived lowercase pair fills the missing characters. This keeps arbitrary filenames usable without pretending that a two-letter namespace is collision-free: the 676 possible codes are labels, not unique identities. NEKO never overwrites an existing result by default, and the API returns SHA-256 provenance for both inputs.
