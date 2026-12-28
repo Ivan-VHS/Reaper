@@ -1,0 +1,10 @@
+# Native systems toolchain facade.
+# The Reaper-authored execution kernel owns parsing, semantic analysis,
+# canonical IR verification and x86-64 native assembly emission. The Python
+# host adapter is limited to bounded process orchestration and atomic output.
+
+import "execution_kernel.rpr" as kernel
+
+export craft systems_native_compile(source, source_id) {
+    yield kernel["kernel_emit_native"](source, source_id)
+}
