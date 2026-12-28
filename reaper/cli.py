@@ -542,18 +542,22 @@ def main(argv: list[str] | None = None) -> int:
             audit.record("source_loaded", source_name=path.name, source_sha256=source_sha256)
         if args.check:
             try:
-                tree = parse(source, str(path), syntax=args.syntax)
+                if args.syntax_only:
+                    parse(source, str(path), syntax=args.syntax)
+                    checked = None
+                else:
+                    from .typecheck import check_source
+
+                    checked = check_source(source, str(path), syntax=args.syntax)
             except ReaperError as error:
                 if audit:
                     audit.record("syntax_check_failed", error_type=type(error).__name__)
                 raise
 
-            diagnostics = []
-            if not args.syntax_only:
-                from .typecheck import TypeChecker
-
-                checked = TypeChecker(str(path)).check(tree)
-                diagnostics = [item.as_dict() for item in checked.diagnostics]
+            diagnostics = (
+                [] if checked is None
+                else [item.as_dict() for item in checked.diagnostics]
+            )
 
             errors = [item for item in diagnostics if item["severity"] == "error"]
             if audit:
