@@ -77,6 +77,13 @@ class ReaperSpectrumTests(unittest.TestCase):
         for token, role in expected.items():
             self.assertEqual(roles.get(token), role, token)
 
+    def test_binding_names_and_parameter_references_keep_their_roles(self) -> None:
+        source = 'craft render(name: String) { make title := "preview"\n emit name }'
+        roles = role_map(source)
+        self.assertEqual(roles["render"], "function")
+        self.assertEqual(roles["name"], "parameter")
+        self.assertEqual(roles["title"], "identifier")
+
     def test_reserved_words_are_not_misrepresented_as_executable(self) -> None:
         roles = role_map("fn future_feature() { return nothing }")
         self.assertEqual(roles["fn"], "reserved")
