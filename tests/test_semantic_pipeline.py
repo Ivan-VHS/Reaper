@@ -22,6 +22,7 @@ class UnifiedSemanticPipelineTests(unittest.TestCase):
             }
             """,
             "pipeline.rpr",
+            profile="source-v1",
         )
 
         self.assertTrue(result.ok, result.as_dict())
@@ -35,6 +36,55 @@ class UnifiedSemanticPipelineTests(unittest.TestCase):
         self.assertEqual(stages["proof-ir"].status, "not_implemented")
         self.assertEqual(stages["target-obligations"].status, "not_requested")
         self.assertEqual(stages["runtime-capability-authority"].status, "not_evaluated")
+
+    def test_default_profile_uses_platform_v2_typed_ast_pipeline(self):
+        result = analyze_source_semantics(
+            """
+            craft leaf() effects(io) {
+                emit "leaf"
+            }
+            craft root() effects(io) {
+                leaf()
+            }
+            root()
+            """,
+            "platform-v2.rpr",
+            allowed_effects={"io", "alloc", "panic"},
+        )
+
+        self.assertTrue(result.ok, result.as_dict())
+        self.assertEqual(result.profile, "platform-v2")
+        self.assertEqual(result.compilation.typed_ast["schema"], "reaper.typed-ast.v2")
+        self.assertEqual(
+            result.compilation.effects.function_effects["root"],
+            frozenset({"io"}),
+        )
+        stages = {stage.name: stage for stage in result.stages}
+        self.assertEqual(stages["source-parse"].status, "passed")
+        self.assertEqual(stages["type-solve"].status, "passed")
+        self.assertEqual(stages["effect-row"].status, "passed")
+        self.assertEqual(stages["typed-ast-v2"].status, "passed")
+        self.assertEqual(stages["source-to-target-effect-map"].status, "not_implemented")
+        self.assertEqual(stages["proof-ir"].status, "not_implemented")
+
+    def test_source_v1_is_available_only_as_an_explicit_compatibility_profile(self):
+        result = analyze_source_semantics(
+            """
+            craft report() -> Nothing effects(console) {
+                say("ready")
+            }
+            """,
+            profile="source-v1",
+        )
+
+        self.assertTrue(result.ok, result.as_dict())
+        self.assertEqual(result.profile, "source-v1")
+        self.assertEqual(
+            result.as_dict()["function_effects"][0]["inferred_effects"],
+            ["console"],
+        )
+        with self.assertRaises(ValueError):
+            analyze_source_semantics("emit 1", profile="source-v1", allowed_effects={"console"})
 
     def test_missing_effect_is_reported_by_the_shared_entry_point(self):
         result = analyze_source_semantics(
@@ -94,7 +144,7 @@ class UnifiedSemanticPipelineTests(unittest.TestCase):
         result = analyze_source_semantics("emit 1", target_contract=contract)
 
         self.assertFalse(result.ok)
-        self.assertFalse(result.target_qualified)
+        self.assertFalse(result.target_obligations_verified)
         self.assertEqual(
             next(stage for stage in result.stages if stage.name == "target-obligations").status,
             "failed",
