@@ -169,11 +169,44 @@ static void invalid_regions_ownership_and_masks_are_rejected(void) {
     module.version = REAPER_TIR_V2_VERSION;
 }
 
+static void malformed_module_arrays_fail_closed(void) {
+    ReaperTypedIrV2Error error;
+    ReaperTypedIrV2Module broken = module;
+
+    assert(!reaper_typed_ir_v2_verify(NULL, &error));
+    assert(error.code == REAPER_TIR_V2_ERROR_BASE_IR);
+
+    broken.base = NULL;
+    assert(!reaper_typed_ir_v2_verify(&broken, &error));
+    assert(error.code == REAPER_TIR_V2_ERROR_BASE_IR);
+
+    broken = module;
+    broken.functions = NULL;
+    assert(!reaper_typed_ir_v2_verify(&broken, &error));
+    assert(error.code == REAPER_TIR_V2_ERROR_FUNCTION_CONTRACT);
+
+    broken = module;
+    broken.values = NULL;
+    assert(!reaper_typed_ir_v2_verify(&broken, &error));
+    assert(error.code == REAPER_TIR_V2_ERROR_VALUE_CONTRACT);
+
+    broken = module;
+    broken.function_count = 0u;
+    assert(!reaper_typed_ir_v2_verify(&broken, &error));
+    assert(error.code == REAPER_TIR_V2_ERROR_FUNCTION_CONTRACT);
+
+    broken = module;
+    broken.value_count = 0u;
+    assert(!reaper_typed_ir_v2_verify(&broken, &error));
+    assert(error.code == REAPER_TIR_V2_ERROR_VALUE_CONTRACT);
+}
+
 int main(void) {
     valid_pure_module_is_accepted();
     effects_require_module_policy_and_capabilities();
     language_profile_flags_are_checked();
     invalid_regions_ownership_and_masks_are_rejected();
-    puts("Typed IR v2 contract tests: 4 groups passed");
+    malformed_module_arrays_fail_closed();
+    puts("Typed IR v2 contract tests: 5 groups passed");
     return 0;
 }
