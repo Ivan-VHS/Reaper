@@ -223,7 +223,7 @@ def _format_reaper_literal(value: Any, depth: int = 0) -> str:
             "    " * (depth + 1) + _format_reaper_literal(item, depth + 1)
             for item in value
         ]
-        return "[\\n" + ",\\n".join(rows) + "\\n" + indentation + "]"
+        return "[\n" + ",\n".join(rows) + "\n" + indentation + "]"
     raise GuiBuilderRprError(
         f"unsupported RGUI source literal type: {type(value).__name__}"
     )
