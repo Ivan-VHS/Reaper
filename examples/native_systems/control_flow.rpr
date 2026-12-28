@@ -1,0 +1,19 @@
+# Reaper Native Systems example: fixed arrays, iteration, match and defer.
+vary total := 0
+each item in [1, 2, 3, 4] {
+    change total := total + item
+}
+
+match total {
+    case 10 {
+        emit total
+    }
+    otherwise {
+        emit 0
+    }
+}
+
+defer {
+    emit 7
+}
+emit 99
