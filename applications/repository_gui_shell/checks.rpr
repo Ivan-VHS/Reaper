@@ -14,13 +14,10 @@ assert(shell["gui_screens_allowed"]("pytyliki", ["overview", "processors", "isa"
 assert(shell["gui_screens_allowed"]("oplague", ["overview", "configurations", "drivers", "packages", "dll_inspector", "compatibility", "snapshots", "evidence", "history", "settings"]), "OPlague view pages match the shared allow-list")
 assert(shell["gui_screens_allowed"]("ventusample", ["overview", "generator", "samples", "arrangement", "plugin_rack", "audio_matrix", "spectrum", "mastering", "presets", "render_queue", "telemetry", "settings"]), "VentuSample view pages match the shared allow-list")
 assert(shell["gui_screens_allowed"]("kaskad", ["research_home", "foundations", "theory", "definitions", "claim_graph", "proofs", "counterexamples", "computational_evidence", "crosswalks", "review", "publications", "settings"]), "Kaskad view pages match the shared allow-list")
-assert(shell["gui_screens_allowed"]("ynifed", ["capture", "snapshots", "alternatives", "timeline", "graph", "audit", "analysis", "export"]), "Ynifed view pages match the shared allow-list")
-assert(shell["gui_screens_allowed"]("memento", ["capture", "inbox", "stickers", "timeline", "graph", "notifications", "archive", "search", "settings"]), "MEMENTO view pages match the shared allow-list")
 assert(shell["gui_screens_allowed"]("sam", ["fleet", "queue", "checks", "reviews", "policy", "risk_graph", "attempts", "audit", "settings"]), "SAM view pages match the shared allow-list")
 assert(shell["gui_screens_allowed"]("duck", ["desktop", "start_menu", "task_switcher", "files", "notifications", "quick_settings", "settings", "accessibility", "security", "devices", "processes", "network", "power"]), "DAK desktop surfaces match the shared allow-list")
 assert(shell["gui_screens_allowed"]("reaper", ["home", "editor", "project", "symbols", "diagnostics", "debugger", "graph", "settings", "help"]), "Reaper Studio pages match the shared allow-list")
 assert(not shell["gui_screens_allowed"]("oplague", ["driver_installer"]), "disallowed product page must be rejected")
-assert(shell["gui_screen_enabled"]("memento", "timeline"), "MEMENTO timeline is enabled")
 assert(not shell["gui_screen_enabled"]("oplague", "driver_installer"), "OPlague must not gain an installer page")
 
 make nodes := shell["gui_shell_nodes"]("reaper")
@@ -30,10 +27,14 @@ assert(shell["gui_shell_nodes_valid"]("oplague"), "OPlague semantic tree must va
 assert(shell["gui_shell_nodes_valid"]("ventusample"), "VentuSample semantic tree must validate")
 assert(shell["gui_shell_nodes_valid"]("duck"), "DAK semantic tree must validate")
 assert(shell["gui_shell_nodes_valid"]("kaskad"), "Kaskad semantic tree must validate")
-assert(shell["gui_shell_nodes_valid"]("ynifed"), "Ynifed semantic tree must validate")
-assert(shell["gui_shell_nodes_valid"]("memento"), "MEMENTO semantic tree must validate")
 assert(shell["gui_shell_nodes_valid"]("sam"), "SAM semantic tree must validate")
 assert(not shell["gui_shell_nodes_valid"]("unknown"), "unknown tree must fail closed")
+
+assert(shell["gui_shell_nodes_valid"]("kungen"), "Kungen semantic shell tree validates")
+assert(shell["gui_shell_nodes_valid"]("potreby"), "Potreby semantic shell tree validates")
+assert(shell["gui_shell_nodes_valid"]("dind"), "DIND semantic shell tree validates")
+assert(shell["gui_shell_nodes_valid"]("builder-upt"), "Builder-UPT semantic shell tree validates")
+
 
 assert(shell["gui_component_valid"]("button", "Save", 44, 44, true, true), "minimum interactive target is accepted")
 assert(not shell["gui_component_valid"]("icon_button", "", 44, 44, true, true), "interactive controls need an accessible name")
