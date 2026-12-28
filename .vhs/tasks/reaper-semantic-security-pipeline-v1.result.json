@@ -1,0 +1,56 @@
+{
+  "schema": "reaper.task-result.v1",
+  "outcome": "partial",
+  "revision": "5f67fa1d0c539f17e98b7c6a64cb3835458af949",
+  "checks": [
+    {
+      "id": "semantic-gate-c17-harness",
+      "status": "passed",
+      "command": "cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror -I /tmp/reaper-semantic-check/include /tmp/reaper-semantic-check/src/semantic_gate.c /tmp/reaper-semantic-check/tests/test_semantic_gate.c -o /tmp/reaper-semantic-check/test_semantic_gate && /tmp/reaper-semantic-check/test_semantic_gate (5 groups passed; equivalent zero-initialized gate harness)."
+    },
+    {
+      "id": "semantic-pipeline-source-review",
+      "status": "passed",
+      "command": "Reviewed semantic_security.py integration with existing TypeChecker, ownership diagnostics, TypeSystem TypeRef, CapabilityAuthority and the effect vocabulary from reaper.typecheck."
+    },
+    {
+      "id": "native-core-and-ctest-wiring",
+      "status": "passed",
+      "command": "Verified reaper_semantic_gate target, common static-leaf warning/PIC policy, PUBLIC linkage into reaper_core and native-reaper-semantic-security-gate CTest registration."
+    },
+    {
+      "id": "trends-registry-and-schema",
+      "status": "passed",
+      "command": "Validated 55 ordered unique trend IDs; effect-row, cap-affine, proof-ir and type-solve are integrated-slice; all declared anchor paths exist and schema permits the new status."
+    },
+    {
+      "id": "python-semantic-security-tests",
+      "status": "skipped",
+      "command": "Not run locally: no complete repository checkout was available in this session; tests/test_semantic_security.py is registered for Reaper CI."
+    },
+    {
+      "id": "repository-verify-all",
+      "status": "skipped",
+      "command": "make verify-all not run locally because the full repository checkout/toolchain is unavailable in this session."
+    },
+    {
+      "id": "github-reaper-ci",
+      "status": "unknown",
+      "command": "Reaper Native C, Reaper CI, Native C17 compiler evidence and C + GitHub Language Gate runs for the latest PR head were queued or pending at inspection time."
+    },
+    {
+      "id": "task-evolution-cli-roundtrip",
+      "status": "skipped",
+      "command": "The reaper-task-evolve CLI could not be executed without the full checkout; this journal append is manually assembled and hash-chain verified."
+    }
+  ],
+  "observations": [
+    "One analysis API now composes the existing Reaper source type/effect/ownership checks, explicit TypeRef unification, effect-row inclusion, capability authorization and a versioned ProofIR.",
+    "TypeConstraintSolver applies a strict occurs check and rejects undeclared type variables and incompatible reference qualifiers.",
+    "EffectRowSolver supports bounded open declared tails and rejects unrelated unresolved row variables.",
+    "AffineCapabilityLedger consumes a token only after the existing HMAC authority has authorized principal, resource, action, expiry and revocation state; the authority lock is held through the protected operation.",
+    "The C17 semantic gate validates source effect masks, host-granted capability masks, verified proof-kind masks and one-use affine capability bits; it does not verify HMAC signatures or prove compiler facts itself.",
+    "The four trend entries are marked integrated-slice, not complete source syntax or backend support.",
+    "The focused native C17 harness passed five groups; Python semantic-security tests and repository-wide CI remain outstanding."
+  ]
+}

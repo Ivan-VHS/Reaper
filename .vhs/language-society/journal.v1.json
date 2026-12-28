@@ -432,9 +432,84 @@
       "sequence": 7,
       "task_id": "reaper-trend-codec-core-link-v1",
       "task_kind": "code"
+    },
+    {
+      "checks": [
+        {
+          "command": "cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror -I /tmp/reaper-semantic-check/include /tmp/reaper-semantic-check/src/semantic_gate.c /tmp/reaper-semantic-check/tests/test_semantic_gate.c -o /tmp/reaper-semantic-check/test_semantic_gate && /tmp/reaper-semantic-check/test_semantic_gate (5 groups passed; equivalent zero-initialized gate harness).",
+          "id": "semantic-gate-c17-harness",
+          "status": "passed"
+        },
+        {
+          "command": "Reviewed semantic_security.py integration with existing TypeChecker, ownership diagnostics, TypeSystem TypeRef, CapabilityAuthority and the effect vocabulary from reaper.typecheck.",
+          "id": "semantic-pipeline-source-review",
+          "status": "passed"
+        },
+        {
+          "command": "Verified reaper_semantic_gate target, common static-leaf warning/PIC policy, PUBLIC linkage into reaper_core and native-reaper-semantic-security-gate CTest registration.",
+          "id": "native-core-and-ctest-wiring",
+          "status": "passed"
+        },
+        {
+          "command": "Validated 55 ordered unique trend IDs; effect-row, cap-affine, proof-ir and type-solve are integrated-slice; all declared anchor paths exist and schema permits the new status.",
+          "id": "trends-registry-and-schema",
+          "status": "passed"
+        },
+        {
+          "command": "Not run locally: no complete repository checkout was available in this session; tests/test_semantic_security.py is registered for Reaper CI.",
+          "id": "python-semantic-security-tests",
+          "status": "skipped"
+        },
+        {
+          "command": "make verify-all not run locally because the full repository checkout/toolchain is unavailable in this session.",
+          "id": "repository-verify-all",
+          "status": "skipped"
+        },
+        {
+          "command": "Reaper Native C, Reaper CI, Native C17 compiler evidence and C + GitHub Language Gate runs for the latest PR head were queued or pending at inspection time.",
+          "id": "github-reaper-ci",
+          "status": "unknown"
+        },
+        {
+          "command": "The reaper-task-evolve CLI could not be executed without the full checkout; this journal append is manually assembled and hash-chain verified.",
+          "id": "task-evolution-cli-roundtrip",
+          "status": "skipped"
+        }
+      ],
+      "event_hash": "f999ec196970de022f6bdee52690505952b36d09eecf1b0a229426172d96029e",
+      "insights": [
+        "No repeated pattern is established yet; preserve the observation and collect more verified task evidence."
+      ],
+      "manifest_sha256": "336c3c81b6f9e10a0a29715608ff176f16be825b7d447f30ecdb93cfddca377e",
+      "observations": [
+        "One analysis API now composes the existing Reaper source type/effect/ownership checks, explicit TypeRef unification, effect-row inclusion, capability authorization and a versioned ProofIR.",
+        "TypeConstraintSolver applies a strict occurs check and rejects undeclared type variables and incompatible reference qualifiers.",
+        "EffectRowSolver supports bounded open declared tails and rejects unrelated unresolved row variables.",
+        "AffineCapabilityLedger consumes a token only after the existing HMAC authority has authorized principal, resource, action, expiry and revocation state; the authority lock is held through the protected operation.",
+        "The C17 semantic gate validates source effect masks, host-granted capability masks, verified proof-kind masks and one-use affine capability bits; it does not verify HMAC signatures or prove compiler facts itself.",
+        "The four trend entries are marked integrated-slice, not complete source syntax or backend support.",
+        "The focused native C17 harness passed five groups; Python semantic-security tests and repository-wide CI remain outstanding."
+      ],
+      "outcome": "partial",
+      "previous_hash": "396e334f97b9b41732a403728aa9864456a84dfd6bdd809b3ad1b53f7002f13c",
+      "primary_language": "reaper",
+      "primary_workstream": "language-engineering",
+      "recorded_at": "2026-12-28T16:15:37+00:00",
+      "repository": "Ivan-VHS/Reaper",
+      "result_sha256": "365fbcb140015b3c6fab19df6bb142163feeb3e5b3caf97e32e21ce46dc9b74d",
+      "revision": "5f67fa1d0c539f17e98b7c6a64cb3835458af949",
+      "schema": "reaper.language-society-event.v1",
+      "selected_languages": [
+        "c",
+        "python",
+        "reaper"
+      ],
+      "sequence": 8,
+      "task_id": "reaper-semantic-security-pipeline-v1",
+      "task_kind": "code"
     }
   ],
-  "head_hash": "396e334f97b9b41732a403728aa9864456a84dfd6bdd809b3ad1b53f7002f13c",
+  "head_hash": "f999ec196970de022f6bdee52690505952b36d09eecf1b0a229426172d96029e",
   "schema": "reaper.language-society-journal.v1",
   "version": 1
 }
