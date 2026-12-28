@@ -9,6 +9,12 @@ on:
   workflow_run:
     branches-ignore: [main]
     workflows:
+      - "Reaper CI"
+      - "Reaper Native C"
+      - "Architecture Contract"
+      - "Beelzebul security gate"
+      - "CodeQL"
+      - "Quality, Repeatability and Native Contract"
       - "Orchestration Contract"
     types: [completed]
   push:
