@@ -775,6 +775,15 @@ add_executable(wf-cli src/workframe_cli.c)
 target_link_libraries(wf-cli PRIVATE reaper_workframe_rollback)
 if(REAPER_BUILD_TESTS)
  enable_testing()
+  add_executable(reaper-crc32c-tests tests/test_crc32c.c)
+  target_link_libraries(reaper-crc32c-tests PRIVATE reaper_crc32c)
+  reaper_enable_native_test_assertions(reaper-crc32c-tests)
+  add_test(NAME native-crc32c-v1 COMMAND reaper-crc32c-tests)
+
+  add_executable(reaper-workframe-rollback-tests tests/test_workframe_rollback.c)
+  target_link_libraries(reaper-workframe-rollback-tests PRIVATE reaper_workframe_rollback)
+  reaper_enable_native_test_assertions(reaper-workframe-rollback-tests)
+  add_test(NAME native-workframe-rollback-v1 COMMAND reaper-workframe-rollback-tests)
  add_test(NAME native-reaper-c-program-check
   COMMAND $<TARGET_FILE:reaper-c> --check-program
    "${CMAKE_CURRENT_SOURCE_DIR}/examples/native/program.rpr")
