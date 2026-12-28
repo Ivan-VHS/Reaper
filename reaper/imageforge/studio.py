@@ -5,36 +5,34 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from .engine import ImageForge, ImageForgeError, ImageRequest
 
-class ImageForgeStudio:
-    def __init__(self, root: tk.Tk, engine: ImageForge):
-        self.root, self.engine = root, engine
-        root.title("REAPER · IMAGEFORGE")
-        root.geometry("1220x900")
-        root.minsize(1020, 760)
-        root.configure(bg="#101010")
+class ImageForgeStudio(ttk.Frame):
+    def __init__(self, parent: tk.Misc, engine: ImageForge, *, host: tk.Misc | None = None):
+        super().__init__(parent)
+        self.root = host or parent
+        self.engine = engine
+        self._closing = False
         style = ttk.Style(root)
-        style.theme_use("clam")
-        style.configure("TFrame", background="#101010")
-        style.configure("Panel.TFrame", background="#1A1A1A")
-        style.configure("TLabel", background="#101010", foreground="#EEEEEE", font=("Segoe UI", 10))
-        style.configure("Panel.TLabel", background="#1A1A1A", foreground="#AAAAAA", font=("Segoe UI", 9))
-        style.configure("Title.TLabel", background="#101010", foreground="#E7C83A", font=("Segoe UI Semibold", 19))
-        style.configure("TButton", background="#E7C83A", foreground="#101010", padding=(12, 8))
-        style.configure("TEntry", fieldbackground="#252525", foreground="#EEEEEE", insertcolor="#EEEEEE")
-        style.configure("TCombobox", fieldbackground="#252525", foreground="#EEEEEE", arrowcolor="#E7C83A")
-        shell = ttk.Frame(root, padding=18)
+        style.configure("ImageForge.TFrame", background="#101010")
+        style.configure("ImageForge.Panel.TFrame", background="#1A1A1A")
+        style.configure("ImageForge.TLabel", background="#101010", foreground="#EEEEEE", font=("Segoe UI", 10))
+        style.configure("ImageForge.Panel.TLabel", background="#1A1A1A", foreground="#AAAAAA", font=("Segoe UI", 9))
+        style.configure("ImageForge.Title.TLabel", background="#101010", foreground="#E7C83A", font=("Segoe UI Semibold", 19))
+        style.configure("ImageForge.TButton", background="#E7C83A", foreground="#101010", padding=(12, 8))
+        style.configure("ImageForge.TEntry", fieldbackground="#252525", foreground="#EEEEEE", insertcolor="#EEEEEE")
+        style.configure("ImageForge.TCombobox", fieldbackground="#252525", foreground="#EEEEEE", arrowcolor="#E7C83A")
+        shell = ttk.Frame(self, padding=18, style="ImageForge.TFrame")
         shell.pack(fill="both", expand=True)
-        header = ttk.Frame(shell)
+        header = ttk.Frame(shell, style="ImageForge.TFrame")
         header.pack(fill="x", pady=(0, 16))
-        ttk.Label(header, text="IMAGEFORGE", style="Title.TLabel").pack(side="left")
-        ttk.Label(header, text="LOCAL GENERATIVE IMAGE STUDIO").pack(side="left", padx=14)
-        body = ttk.Frame(shell)
+        ttk.Label(header, text="IMAGEFORGE", style="ImageForge.Title.TLabel").pack(side="left")
+        ttk.Label(header, text="LOCAL GENERATIVE IMAGE STUDIO", style="ImageForge.TLabel").pack(side="left", padx=14)
+        body = ttk.Frame(shell, style="ImageForge.TFrame")
         body.pack(fill="both", expand=True)
-        left = ttk.Frame(body, style="Panel.TFrame", padding=15)
+        left = ttk.Frame(body, style="ImageForge.Panel.TFrame", padding=15)
         left.pack(side="left", fill="y", padx=(0, 14))
-        right = ttk.Frame(body, style="Panel.TFrame", padding=14)
+        right = ttk.Frame(body, style="ImageForge.Panel.TFrame", padding=14)
         right.pack(side="left", fill="both", expand=True)
-        ttk.Label(left, text="MODEL", style="Panel.TLabel").pack(anchor="w")
+        ttk.Label(left, text="MODEL", style="ImageForge.Panel.TLabel").pack(anchor="w")
         self.model_var = tk.StringVar()
         self.models = ttk.Combobox(left, textvariable=self.model_var, state="readonly", width=34)
         self.models.pack(fill="x", pady=(4, 12))
@@ -67,7 +65,7 @@ class ImageForgeStudio:
         self._file_row(left, "SOURCE / CONTROL IMAGE", self.image_var, self._choose_image)
         self._file_row(left, "INPAINT MASK (WHITE = REGENERATE)", self.mask_var, self._choose_mask)
         self._file_row(left, "OPTIONAL LoRA WEIGHTS", self.lora_var, self._choose_lora)
-        self.run_button = ttk.Button(left, text="GENERATE", command=self._generate)
+        self.run_button = ttk.Button(left, text="GENERATE", command=self._generate, style="ImageForge.TButton")
         self.run_button.pack(fill="x", pady=(8, 7))
         self.status = tk.StringVar(value="Ready · local inference")
         ttk.Label(left, textvariable=self.status, style="Panel.TLabel", wraplength=280).pack(anchor="w")
@@ -81,7 +79,7 @@ class ImageForgeStudio:
 
     def _file_row(self, parent, label, variable, callback):
         ttk.Label(parent, text=label, style="Panel.TLabel").pack(anchor="w")
-        row = ttk.Frame(parent, style="Panel.TFrame")
+        row = ttk.Frame(parent, style="ImageForge.Panel.TFrame")
         row.pack(fill="x", pady=(3, 10))
         ttk.Entry(row, textvariable=variable).pack(side="left", fill="x", expand=True)
         ttk.Button(row, text="…", width=3, command=callback).pack(side="left", padx=(5, 0))
@@ -99,7 +97,7 @@ class ImageForgeStudio:
             self.status.set(str(exc))
 
     def _choose_image(self):
-        path = filedialog.askopenfilename(filetypes=(("Images", "*.png *.jpg *.jpeg *.webp"), ("All files", "*.*")))
+        path = filedialog.askopenfilename(parent=self, filetypes=(("Images", "*.png *.jpg *.jpeg *.webp"), ("All files", "*.*")))
         if path:
             self.image_var.set(path)
 
@@ -116,7 +114,7 @@ class ImageForgeStudio:
     def _generate(self):
         model = self._model_map.get(self.model_var.get())
         if not model:
-            messagebox.showerror("ImageForge", "No local model is registered. See the model installation guide.")
+            messagebox.showerror("ImageForge", "No local model is registered. See the model installation guide.", parent=self)
             return
         try:
             source, task = self.image_var.get().strip() or None, self.task_var.get()
@@ -138,7 +136,7 @@ class ImageForgeStudio:
                 data["mask"] = self.mask_var.get().strip() or None
             request = ImageRequest.from_payload(data)
         except (ValueError, ImageForgeError) as exc:
-            messagebox.showerror("Invalid request", str(exc))
+            messagebox.showerror("Invalid request", str(exc), parent=self)
             return
         self.run_button.configure(state="disabled")
         self.status.set("Generating · local model is running…")
@@ -147,9 +145,20 @@ class ImageForgeStudio:
     def _run(self, request):
         try:
             result = self.engine.generate(request)
-            self.root.after(0, self._show_result, result)
+            if not self._closing:
+                try:
+                    self.root.after(0, self._show_result, result)
+                except tk.TclError:
+                    pass
         except Exception as exc:
-            self.root.after(0, self._show_error, str(exc))
+            if not self._closing:
+                try:
+                    self.root.after(0, self._show_error, str(exc))
+                except tk.TclError:
+                    pass
+
+    def close_for_host_shutdown(self) -> None:
+        self._closing = True
 
     def _show_result(self, result):
         try:
@@ -168,7 +177,7 @@ class ImageForgeStudio:
     def _show_error(self, error):
         self.status.set("Generation failed")
         self.run_button.configure(state="normal")
-        messagebox.showerror("ImageForge", error)
+        messagebox.showerror("ImageForge", error, parent=self)
 
 def main() -> int:
     import argparse
@@ -178,8 +187,12 @@ def main() -> int:
     parser.add_argument("--device", choices=("auto", "cuda", "mps", "cpu"), default="auto")
     parser.add_argument("--low-vram", action="store_true")
     args = parser.parse_args()
-    root = tk.Tk()
-    ImageForgeStudio(root, ImageForge(args.models_dir, args.output_dir, args.device, args.low_vram))
+    from reaper.desktop import ReaperStudio
+
+    root = ReaperStudio()
+    root.after_idle(lambda: root.show_imageforge_studio(
+        args.models_dir, args.output_dir, args.device, args.low_vram
+    ))
     root.mainloop()
     return 0
 
