@@ -117,7 +117,7 @@ def apply_sovereign_ttk(
               background=[("disabled", raised), ("pressed", accent_secondary), ("active", accent_secondary)],
               foreground=[("disabled", muted)])
     theme.configure("Sovereign.Primary.TButton", background=accent,
-                    foreground=pick("accent_ink", "on_blue", fallback=canvas),
+                    foreground=pick("accent_ink", "on_blue", fallback="#10151B"),
                     bordercolor=accent, padding=(16, pad_y), font=("Segoe UI Semibold", 10))
     theme.configure("Sovereign.Quiet.TButton", background=raised, foreground=text,
                     bordercolor=line, padding=(13, pad_y))
