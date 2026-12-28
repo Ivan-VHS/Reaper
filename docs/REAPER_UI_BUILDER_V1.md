@@ -6,6 +6,8 @@
 **Verification:** `tests/test_ui_builder.py`  
 **Maturity:** AST-backed design model, validated source round-trip and desktop builder surface; not a general application runtime or production UI renderer.
 
+> **Scope note:** this document covers the AST-backed component design model in `reaper/ui_builder.py`. The Reaper-native project/canvas product is the separate **UI/UX Builder** in `reaper/ui_ux_builder.py`; its 8 px mouse move/resize workflow is documented in [UI_UX_BUILDER_V1_RU.md](UI_UX_BUILDER_V1_RU.md). The two schemas are intentionally not interchangeable.
+
 ## Purpose
 
 The UI Builder is a visual editing surface for Reaper-native UI descriptions. It does not export React, HTML or a second proprietary project format. The design is stored as ordinary Reaper map/list/scalar values inside the current source file. The existing Reaper parser reads the declaration; the existing editor buffer receives validated builder changes. This keeps source control, review and compilation workflows attached to one canonical artifact.
