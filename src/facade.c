@@ -1,27 +1,51 @@
 #include "reaper/facade.h"
 
-/* The facade is intentionally thin: all semantics remain in the canonical
- * lexer, parser, typed-IR verifier and expression pipeline. */
-int reaper_facade_lex(const char *source, ReaperLexProfile profile,
-                      ReaperTokenArray *out, ReaperLexError *error) {
-    return reaper_lex_with_profile(source, profile, out, error);
-}
+/*
+ * One stable native API for Studio, CLI, tests and host integration.
+ * It centralizes argument validation and dispatch while leaving lexer,
+ * parser, typed-IR verification and lowering semantics in their own modules.
+ */
+int reaper_facade_execute(const ReaperFacadeRequest *request) {
+    if (request == NULL) {
+        return 0;
+    }
 
-int reaper_facade_parse(const ReaperTokenArray *tokens, ReaperAst *out,
-                        ReaperParseError *error) {
-    return reaper_parse_expression(tokens, out, error);
-}
+    switch (request->operation) {
+    case REAPER_FACADE_LEX:
+        if (request->source == NULL || request->token_output == NULL) {
+            return 0;
+        }
+        return reaper_lex_with_profile(
+            request->source, request->lex_profile,
+            request->token_output, request->lex_error);
 
-int reaper_facade_verify_ir(const ReaperCompilerIrModule *module,
-                            ReaperCompilerIrStage expected_stage,
-                            ReaperCompilerIrError *error) {
-    return reaper_compiler_ir_verify(module, expected_stage, error);
-}
+    case REAPER_FACADE_PARSE:
+        if (request->tokens == NULL || request->ast_output == NULL) {
+            return 0;
+        }
+        return reaper_parse_expression(
+            request->tokens, request->ast_output, request->parse_error);
 
-int reaper_facade_compile_expression(
-    const char *source, const char *source_name, const char *target,
-    char *output, size_t output_capacity, size_t *output_length,
-    ReaperCompilerPipelineError *error) {
-    return reaper_native_compile_expression_c17(
-        source, source_name, target, output, output_capacity, output_length, error);
+    case REAPER_FACADE_VERIFY_IR:
+        if (request->ir_module == NULL) {
+            return 0;
+        }
+        return reaper_compiler_ir_verify(
+            request->ir_module, request->ir_stage, request->ir_error);
+
+    case REAPER_FACADE_COMPILE_EXPRESSION:
+        if (request->source == NULL || request->source_name == NULL ||
+            request->target == NULL || request->text_output == NULL ||
+            request->text_output_capacity == 0u ||
+            request->text_output_length == NULL) {
+            return 0;
+        }
+        return reaper_native_compile_expression_c17(
+            request->source, request->source_name, request->target,
+            request->text_output, request->text_output_capacity,
+            request->text_output_length, request->pipeline_error);
+
+    default:
+        return 0;
+    }
 }
