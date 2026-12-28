@@ -1,0 +1,22 @@
+import "../capability_registry.rpr" as registry
+import "../decision_ledger.rpr" as ledger
+
+assert(registry["capability_known"]("system"), "system capability must be registered")
+assert(not registry["capability_known"]("unknown-domain"), "unknown capability must be rejected")
+assert(registry["capability_route"]("audio") == "audio-engine", "audio route mismatch")
+assert(registry["capability_route"]("video") == "production-studio", "video route mismatch")
+assert(registry["module_contract_valid"]("reaper.capability-registry.v1", 1, true, true), "valid contract rejected")
+assert(not registry["capability_may_execute"]("install", true, false), "unconfirmed install must be denied")
+assert(registry["capability_may_execute"]("inspect", false, false), "inspection should not need a write grant")
+assert(registry["readiness_state"](3, 3, 3, true) == "ready", "ready-state calculation failed")
+assert(registry["readiness_state"](3, 2, 3, true) == "missing-capability", "missing capability not surfaced")
+assert(registry["dependency_set_valid"](true, true, true), "valid dependencies rejected")
+assert(not registry["dependency_set_valid"](true, false, true), "dependency cycle must fail closed")
+assert(ledger["decision_update_allowed"](4, 4, true, true, true), "valid update rejected")
+assert(not ledger["decision_update_allowed"](5, 4, true, true, true), "stale update must fail")
+assert(ledger["decision_transition_allowed"]("review", "accepted"), "valid transition rejected")
+assert(not ledger["decision_transition_allowed"]("accepted", "draft"), "invalid transition accepted")
+assert(ledger["evidence_record_valid"](true, true, true, true), "complete evidence rejected")
+assert(not ledger["restore_allowed"](true, false, true, true), "stale restore must be denied")
+assert(ledger["archive_capsule_valid"](true, true, 1024, 4096), "valid archive capsule rejected")
+emit "REAPER_PORTS_V1:PASS"
