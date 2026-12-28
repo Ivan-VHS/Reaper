@@ -44,6 +44,8 @@ extern "C" {
 #define REAPER_SEM_PROOF_CAPABILITY (UINT64_C(1) << 3)
 #define REAPER_SEM_PROOF_ALL        ((UINT64_C(1) << 4) - UINT64_C(1))
 
+#define REAPER_SEMANTIC_GATE_INIT {0}
+
 typedef enum {
     REAPER_SEMANTIC_GATE_OK = 0,
     REAPER_SEMANTIC_GATE_INVALID_ARGUMENT = -1,
@@ -78,6 +80,7 @@ typedef struct {
 } ReaperSemanticGate;
 
 /*
+ * Initialize gate storage with REAPER_SEMANTIC_GATE_INIT before calling init().
  * The host builds this config only after verifying source proofs and original
  * capability tokens. The gate validates the admitted mask contract; it does
  * not verify HMAC tokens or prove compiler facts. Each instance belongs to one

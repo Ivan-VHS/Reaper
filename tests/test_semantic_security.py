@@ -40,6 +40,8 @@ class TypeConstraintTests(unittest.TestCase):
             TypeConstraintSolver({"T"}).solve([TypeEquation("List<T>", "Map<Text, Int>")])
         with self.assertRaises(TypeConstraintError):
             TypeConstraintSolver({"T"}).solve([TypeEquation("&T", "&mut Int")])
+        borrowed = TypeConstraintSolver({"T"}).solve([TypeEquation("&T", "&Int")])
+        self.assertEqual(borrowed.as_dict(), {"T": "Int"})
 
     def test_unknown_type_does_not_become_an_inferred_variable(self):
         with self.assertRaises(TypeConstraintError):

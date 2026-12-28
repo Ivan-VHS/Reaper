@@ -15,7 +15,7 @@ static ReaperSemanticGateConfig valid_config(void) {
 }
 
 static void accepts_verified_effect_and_capability_request(void) {
-    ReaperSemanticGate gate;
+    ReaperSemanticGate gate = REAPER_SEMANTIC_GATE_INIT;
     ReaperSemanticGateConfig config = valid_config();
     ReaperSemanticGateRequest request = {
         REAPER_SEM_EFFECT_FILESYSTEM,

@@ -139,6 +139,13 @@ class TypeConstraintSolver:
                 "RPR-TS0001",
                 f"{subject}: incompatible reference qualifiers {left} and {right}",
             )
+        if left.reference:
+            self._unify(
+                TypeRef(left.name, left.arguments),
+                TypeRef(right.name, right.arguments),
+                subject,
+            )
+            return
         if left.name != right.name or len(left.arguments) != len(right.arguments):
             raise TypeConstraintError("RPR-TS0001", f"{subject}: cannot unify {left} with {right}")
         for first, second in zip(left.arguments, right.arguments):
@@ -351,9 +358,15 @@ class ProofIR:
 
     @classmethod
     def create(cls, source_sha256: str, nodes: Iterable[ProofNode]) -> "ProofIR":
-        ordered = tuple(sorted(nodes, key=lambda item: item.proof_id))
-        if len({item.proof_id for item in ordered}) != len(ordered):
-            raise ValueError("proof IR contains duplicate node IDs")
+        source_nodes = tuple(sorted(nodes, key=lambda item: (item.proof_id, item.subject, item.outcome, item.evidence)))
+        counts: dict[str, int] = {}
+        normalized: list[ProofNode] = []
+        for item in source_nodes:
+            occurrence = counts.get(item.proof_id, 0) + 1
+            counts[item.proof_id] = occurrence
+            proof_id = item.proof_id if occurrence == 1 else f"{item.proof_id}-{occurrence}"
+            normalized.append(ProofNode(proof_id, item.kind, item.subject, item.outcome, item.evidence))
+        ordered = tuple(normalized)
         payload = _proof_payload(source_sha256, ordered)
         digest = hashlib.sha256(
             json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
