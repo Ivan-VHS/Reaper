@@ -1067,13 +1067,94 @@ static void start_engine(int check_only) {
 #define ID_SYNTAX_HIGHLIGHT_TIMER 3001u
 #define STUDIO_HIGHLIGHT_MAX_BYTES (256u * 1024u)
 
+static int syntax_word_in(const char *word, const char *const *items, size_t count) {
+    if (word == NULL) return 0;
+    for (size_t index = 0u; index < count; ++index) {
+        if (strcmp(word, items[index]) == 0) return 1;
+    }
+    return 0;
+}
+
+static COLORREF syntax_keyword_color(const char *word, DWORD *effects) {
+    static const char *const declarations[] = {
+        "make", "vary", "change", "craft", "reg", "scenario"
+    };
+    static const char *const controls[] = {
+        "yield", "emit", "when", "otherwise", "each", "in", "loop", "while",
+        "continue", "and", "or", "not", "attempt", "recover", "finally",
+        "throw", "raise", "fail", "match", "case"
+    };
+    static const char *const imports[] = {"import", "export", "as"};
+    static const char *const constants[] = {"true", "false", "nothing"};
+    static const char *const types[] = {
+        "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "isize",
+        "usize", "f32", "f64", "bool", "string", "unit", "option", "result",
+        "Int", "Float", "Number", "Text", "Bool", "Unit", "Result", "Option",
+        "List", "Map", "String"
+    };
+    if (effects != NULL) *effects = 0u;
+    if (syntax_word_in(word, declarations, sizeof declarations / sizeof declarations[0])) {
+        if (effects != NULL) *effects = CFE_BOLD;
+        return RGB(199, 146, 234);
+    }
+    if (syntax_word_in(word, controls, sizeof controls / sizeof controls[0])) {
+        if (effects != NULL) *effects = CFE_BOLD;
+        return RGB(255, 158, 100);
+    }
+    if (syntax_word_in(word, imports, sizeof imports / sizeof imports[0]))
+        return RGB(180, 160, 245);
+    if (syntax_word_in(word, constants, sizeof constants / sizeof constants[0])) {
+        if (effects != NULL) *effects = CFE_BOLD;
+        return RGB(255, 203, 107);
+    }
+    if (syntax_word_in(word, types, sizeof types / sizeof types[0]))
+        return RGB(86, 214, 201);
+    if (effects != NULL) *effects = CFE_ITALIC;
+    return RGB(183, 161, 200);
+}
+
+static int syntax_is_builtin(const char *word) {
+    static const char *const builtins[] = {
+        "ok", "err", "some", "none", "len", "min", "max", "first", "last",
+        "has_key", "get", "contains", "starts_with", "ends_with", "assert",
+        "print", "say", "text", "number", "to_int", "to_float", "to_str",
+        "map", "filter", "fold", "reduce", "sum", "range", "split", "join",
+        "path_exists", "path_is_file", "path_is_dir", "file_read", "file_write"
+    };
+    return syntax_word_in(word, builtins, sizeof builtins / sizeof builtins[0]);
+}
+
+static int syntax_is_upper_constant(const char *word) {
+    int has_letter = 0;
+    if (word == NULL || word[0] == 0) return 0;
+    for (const unsigned char *cursor = (const unsigned char *)word; *cursor != 0u; ++cursor) {
+        if (*cursor >= 0x80u) return 0;
+        if (*cursor >= (unsigned char)'a' && *cursor <= (unsigned char)'z') return 0;
+        if (*cursor >= (unsigned char)'A' && *cursor <= (unsigned char)'Z') has_letter = 1;
+    }
+    return has_letter;
+}
+
+static int syntax_is_pascal_type(const char *word) {
+    if (word == NULL || word[0] < 'A' || word[0] > 'Z') return 0;
+    for (const unsigned char *cursor = (const unsigned char *)word; *cursor != 0u; ++cursor) {
+        if (*cursor >= 0x80u) return 0;
+        if (*cursor >= (unsigned char)'A' && *cursor <= (unsigned char)'Z') continue;
+        if (*cursor >= (unsigned char)'a' && *cursor <= (unsigned char)'z') continue;
+        if (*cursor >= (unsigned char)'0' && *cursor <= (unsigned char)'9') continue;
+        if (*cursor == (unsigned char)'_') continue;
+        return 0;
+    }
+    return !syntax_is_upper_constant(word);
+}
+
 static void apply_syntax_format(LONG start, LONG end, COLORREF color,
                                 DWORD effects) {
     CHARFORMAT2W format;
     if (start < 0 || end <= start) return;
     ZeroMemory(&format, sizeof format);
     format.cbSize = sizeof format;
-    format.dwMask = CFM_COLOR | CFM_BOLD | CFM_ITALIC;
+    format.dwMask = CFM_COLOR | CFM_BOLD | CFM_ITALIC | CFM_UNDERLINE;
     format.dwEffects = effects;
     format.crTextColor = color;
     SendMessageW(g_studio.editor, EM_SETSEL, (WPARAM)start, (LPARAM)end);
@@ -1133,7 +1214,7 @@ static void highlight_comment_gaps(const char *source,
                 if (offsets[byte] <= (size_t)LONG_MAX &&
                     offsets[end] <= (size_t)LONG_MAX) {
                     apply_syntax_format((LONG)offsets[byte], (LONG)offsets[end],
-                                        RGB(133, 133, 133), CFE_ITALIC);
+                                        RGB(161, 173, 184), CFE_ITALIC);
                 }
                 byte = end;
             }
@@ -1201,36 +1282,77 @@ static void highlight_source_tokens(void) {
 
     for (size_t index = 0u; index < tokens.length; ++index) {
         const ReaperToken *token = &tokens.items[index];
+        const ReaperToken *previous = index > 0u ? &tokens.items[index - 1u] : NULL;
+        const ReaperToken *next = index + 1u < tokens.length ? &tokens.items[index + 1u] : NULL;
+        const char *word = token->text;
+        const char *canonical = reaper_token_canonical_text(token);
         COLORREF color = COLOR_TEXT;
         DWORD effects = 0u;
+        if (canonical != NULL && canonical[0] != 0) word = canonical;
         if (token->byte_start > source_bytes || token->byte_end > source_bytes ||
             token->byte_end < token->byte_start) continue;
+
         switch (token->kind) {
             case REAPER_TOK_KEYWORD:
-                color = COLOR_ACCENT;
-                effects = CFE_BOLD;
+                color = syntax_keyword_color(word, &effects);
                 break;
             case REAPER_TOK_STRING:
-                color = RGB(250, 229, 143);
+                color = RGB(195, 232, 141);
                 break;
             case REAPER_TOK_NUMBER:
-                color = RGB(255, 196, 92);
+                color = RGB(247, 140, 108);
                 break;
             case REAPER_TOK_CATALOG_OPERATOR:
-                color = RGB(255, 215, 0);
+                color = RGB(86, 214, 201);
                 effects = CFE_BOLD;
                 break;
             case REAPER_TOK_OPERATOR:
-                color = RGB(212, 212, 212);
+                color = RGB(214, 222, 235);
                 break;
+            case REAPER_TOK_PUNCTUATION:
+                color = RGB(174, 185, 197);
+                break;
+            case REAPER_TOK_IDENTIFIER: {
+                const char *previous_word = previous != NULL ? previous->text : NULL;
+                const int parameter_boundary = previous_word != NULL &&
+                    (strcmp(previous_word, "(") == 0 || strcmp(previous_word, ",") == 0);
+                const int next_is_type_colon = next != NULL &&
+                    next->kind == REAPER_TOK_PUNCTUATION && strcmp(next->text, ":") == 0;
+                const int after_type_marker = previous_word != NULL &&
+                    (strcmp(previous_word, ":") == 0 || strcmp(previous_word, "->") == 0);
+                const int after_type_declaration = previous_word != NULL &&
+                    (strcmp(previous_word, "struct") == 0 || strcmp(previous_word, "enum") == 0 ||
+                     strcmp(previous_word, "trait") == 0 || strcmp(previous_word, "type") == 0);
+                const int after_member_separator = previous_word != NULL &&
+                    strcmp(previous_word, ".") == 0;
+                const int after_function_declaration = previous_word != NULL &&
+                    (strcmp(previous_word, "craft") == 0 || strcmp(previous_word, "scenario") == 0);
+                const int next_is_call = next != NULL &&
+                    next->kind == REAPER_TOK_PUNCTUATION && strcmp(next->text, "(") == 0;
+
+                if (syntax_is_upper_constant(word)) {
+                    color = RGB(255, 203, 107);
+                    effects = CFE_BOLD;
+                } else if (parameter_boundary && next_is_type_colon) {
+                    color = RGB(227, 203, 165);
+                } else if (after_type_marker || after_type_declaration || syntax_is_pascal_type(word)) {
+                    color = RGB(86, 214, 201);
+                } else if (after_member_separator) {
+                    color = RGB(168, 200, 179);
+                } else if (syntax_is_builtin(word)) {
+                    color = RGB(79, 193, 255);
+                } else if (after_function_declaration || next_is_call) {
+                    color = RGB(130, 170, 255);
+                }
+                break;
+            }
             default:
                 continue;
         }
         if (offsets[token->byte_start] <= (size_t)maximum_selection &&
             offsets[token->byte_end] <= (size_t)maximum_selection) {
             apply_syntax_format((LONG)offsets[token->byte_start],
-                                (LONG)offsets[token->byte_end],
-                                color, effects);
+                                (LONG)offsets[token->byte_end], color, effects);
         }
     }
     highlight_comment_gaps(source, &tokens, offsets, source_bytes);
