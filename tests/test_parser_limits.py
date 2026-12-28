@@ -5,7 +5,8 @@ from __future__ import annotations
 import unittest
 
 from reaper.errors import ParseError
-from reaper.parser import MAX_BLOCK_DEPTH, MAX_EXPRESSION_DEPTH, parse
+from reaper.parser import MAX_BLOCK_DEPTH, MAX_EXPRESSION_DEPTH, MAX_TYPE_DEPTH, Parser, parse
+from reaper.lexer import tokenize
 
 
 class ParserBoundTests(unittest.TestCase):
@@ -53,6 +54,14 @@ class ParserBoundTests(unittest.TestCase):
             self.assertIsNotNone(node.span)
             self.assertEqual(node.span.source_id, "span.ka")
             self.assertLess(node.span.start, node.span.end)
+
+    def test_nested_generic_types_are_bounded(self) -> None:
+        depth = MAX_TYPE_DEPTH + 1
+        source = "Box<" * depth + "Number" + ">" * depth
+        parser = Parser(tokenize(source, "deep-type.rpr"), "deep-type.rpr")
+        with self.assertRaises(ParseError) as caught:
+            parser._type_expression()
+        self.assertIn("type nesting exceeds maximum depth", str(caught.exception))
 
     def test_attempt_recover_finally_uses_the_restored_block_parser(self) -> None:
         tree = parse(
