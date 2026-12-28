@@ -340,20 +340,23 @@ def resolve_action(
 class PortfolioWorkspaceWindow:
     """A native ttk control room for the linked project portfolio."""
 
-    def __init__(self, parent: tk.Misc, workspace_root: Path | str | None = None) -> None:
+    def __init__(
+        self,
+        parent: tk.Misc,
+        workspace_root: Path | str | None = None,
+        *,
+        host: tk.Misc | None = None,
+    ) -> None:
         self.parent = parent
+        self.host = host or parent
         self.workspace_root = Path(workspace_root).expanduser().resolve() if workspace_root else detect_workspace_root()
-        self.window = tk.Toplevel(parent)
-        self.window.title("Reaper Studio · Portfolio Workspace")
-        self.window.geometry("1440x900")
-        self.window.minsize(960, 640)
+        self.window = parent
         self._selected_id = "reaper"
         self._action_queue: queue.Queue[tuple[str, str]] = queue.Queue()
         self._busy = False
         self._build()
         self._select_product("reaper")
         self.window.after(80, self._drain_actions)
-        self.window.transient(parent)
 
     def _build(self) -> None:
         shell = ttk.Frame(self.window, padding=12)
