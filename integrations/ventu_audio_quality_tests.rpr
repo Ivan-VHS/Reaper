@@ -1,0 +1,57 @@
+import "ventu_audio_quality.rpr" as quality
+
+make reference := [93, 0.92, 58, true, 6.2, 72, 22, 50, 28, 132]
+make base := [90, 50, 64, 70]
+make guidance := quality["generation_guidance"](reference, base, 80)
+
+assert(quality["reference_profile_valid"](reference), "measured reference should validate")
+assert(quality["generation_base_valid"](base), "generation base should validate")
+assert(guidance[0] == "GUIDANCE_READY", "valid reference should produce guidance")
+assert(guidance[1] > 92 and guidance[1] < 93, "tempo should blend toward the measured BPM")
+assert(guidance[2] > 56 and guidance[2] < 57, "swing should blend only when detected")
+assert(guidance[3] > 70 and guidance[3] < 71, "density should blend toward the measured recommendation")
+assert(guidance[5] == "reinforce-low-mid", "low-band guidance should be bounded and explicit")
+assert(guidance[6] == "preserve-presence", "balanced upper band should not be boosted")
+assert(guidance[7] == "check-mono-and-narrow-low-end", "wide references should trigger a mono check")
+assert(guidance[8] == "apply-subtle-reference-swing", "swing guidance should remain explicit")
+
+make weak_reference := [105, 0.30, 66, true, 4.0, 55, 30, 45, 25, 80]
+make weak_guidance := quality["generation_guidance"](weak_reference, base, 100)
+assert(weak_guidance[1] == 90, "low-confidence tempo must not replace the base")
+assert(weak_guidance[2] == 50, "low-confidence swing must not replace the base")
+
+make invalid_reference := [10, 0.9, 50, true, 4.0, 55, 30, 45, 25, 80]
+assert(not quality["reference_profile_valid"](invalid_reference), "out-of-range BPM must fail")
+assert(quality["generation_guidance"](invalid_reference, base, 50)[0] == "REJECT", "invalid reference must fail closed")
+assert(quality["generation_guidance"](reference, base, 101)[0] == "REJECT", "excessive influence must fail closed")
+
+make clean_export := [-0.2, -1.2, -9.5, 0.25, 0.0001, 0.0]
+make clean_decision := quality["export_quality_decision"](clean_export, -9.5, -1.0)
+assert(clean_decision[0] == "READY", "clean export within targets should pass")
+
+make review_export := [-0.3, -0.7, -7.7, -0.5, 0.002, 0.0]
+make review_decision := quality["export_quality_decision"](review_export, -9.5, -1.0)
+assert(review_decision[0] == "REVIEW", "true peak, loudness, phase and DC risks require review")
+assert(review_decision[2] and review_decision[3] and review_decision[4] and review_decision[5],
+       "all measured export risks should remain visible")
+
+make clipped_export := [0.2, 0.3, -8.0, 0.2, 0.0, 0.01]
+make clipped_decision := quality["export_quality_decision"](clipped_export, -9.5, -1.0)
+assert(clipped_decision[0] == "REJECT", "clipped exports must be rejected")
+
+assert(not quality["export_metrics_valid"]([-0.2, -1.0, -9.0, 1.2, 0.0, 0.0]),
+       "invalid stereo correlation must be rejected")
+assert(quality["neural_worker_admission"]("local_model", false, false, false, false) == "DENY_MODEL_ASSETS_MISSING",
+       "neural inference must be denied without local model assets")
+assert(quality["neural_worker_admission"]("remote_model", true, false, false, false) == "DENY_REMOTE_BACKEND",
+       "remote model execution must be denied")
+assert(quality["neural_worker_admission"]("local_model", true, true, false, false) == "DENY_OFFLINE_BOUNDARY",
+       "network access must be denied")
+assert(quality["neural_worker_admission"]("local_model", true, false, true, false) == "DENY_OFFLINE_BOUNDARY",
+       "raw audio upload must be denied")
+assert(quality["neural_worker_admission"]("local_model", true, false, false, true) == "DENY_OFFLINE_BOUNDARY",
+       "model inference must stay outside the audio callback")
+assert(quality["neural_worker_admission"]("local_model", true, false, false, false) == "ALLOW_LOCAL_OFFLINE_WORKER",
+       "a verified local worker may be admitted")
+
+emit "REAPER_VENTU_QUALITY_DIRECTOR_V1:PASS"
