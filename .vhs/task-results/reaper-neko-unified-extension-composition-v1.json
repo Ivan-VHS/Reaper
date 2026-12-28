@@ -1,0 +1,38 @@
+{
+  "checks": [
+    {
+      "command": "Ran 7 focused NEKO Python tests in an isolated harness against the committed implementation: extension prefixes and fallback pairs, ordered/open code chains, legacy .rpr extraction, byte-exact binary joining, preservation of inputs, collision and same-file rejection, limits, and explicit overwrite; 0 failures.",
+      "id": "neko-python-focused-tests",
+      "status": "passed"
+    },
+    {
+      "command": "Compiled src/neko.c with tests/test_neko.c using cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow; executable reported: NEKO native tests: 4 groups passed.",
+      "id": "neko-native-c17-core",
+      "status": "passed"
+    },
+    {
+      "command": "Compiled src/neko.c, src/source_extension.c and tests/test_source_extension.c with C17 warning flags; executable reported: native Reaper source-extension tests: 5 groups passed.",
+      "id": "reaper-source-extension-c17-compatibility",
+      "status": "passed"
+    },
+    {
+      "command": "Full repository checkout and CMake/CTest suite not run: git clone failed because github.com DNS resolution was unavailable in this session.",
+      "id": "full-reaper-cmake-build-and-ctest",
+      "status": "skipped"
+    },
+    {
+      "command": "For PR #1368 head 19af9fa1b3383f3a75f5adecf2cc94937062806b, GitHub returned zero workflow runs and zero combined status checks.",
+      "id": "github-actions-pr-ci",
+      "status": "unknown"
+    }
+  ],
+  "observations": [
+    "NEKO now owns generic pair normalization, code-chain validation, ordered composition, extension-derived pairs and legacy .rpr code extraction; the former Python and C APIs remain adapters.",
+    "The universal join operation streams two distinct regular files in argument order and writes exactly bytes(first) + bytes(second); extension codes use the two-letter pair for each input without sorting or deduplication.",
+    "JPEG uses its literal first two ASCII letters JP; cover.jpeg combined with archive.tar.gz produces jpgz. This was corrected in both test suites and the specification.",
+    "Focused Python and C17 checks passed in isolated harnesses; they are not a substitute for the full repository CMake build, full Python suite or GitHub CI."
+  ],
+  "outcome": "partial",
+  "revision": "19af9fa1b3383f3a75f5adecf2cc94937062806b",
+  "schema": "reaper.task-result.v1"
+}
