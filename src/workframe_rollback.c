@@ -350,8 +350,6 @@ int reaper_wflog_reader_open(ReaperWfLogReader *reader, FILE *stream,
                   "WFRL header is truncated");
         return 0;
     }
-        return 0;
-    }
     if (!decode_header(encoded, &reader->header)) {
         set_error(error, REAPER_WF_LOG_CORRUPT, 0u,
                   "WFRL magic or header CRC32C is invalid");
