@@ -4,6 +4,7 @@
 #include <string.h>
 
 int main(void) {
+    ReaperFacadeRequest request;
     ReaperTokenArray tokens = {0};
     ReaperLexError lex_error = {{0}, 0u, 0u};
     ReaperAst ast = {0};
@@ -14,30 +15,52 @@ int main(void) {
     char output[4096];
     size_t output_length = 0u;
 
-    assert(reaper_facade_lex("1 + 2", REAPER_LEX_PROFILE_MOST_RU,
-                             &tokens, &lex_error));
+    memset(&request, 0, sizeof request);
+    request.operation = REAPER_FACADE_LEX;
+    request.source = "1 + 2";
+    request.lex_profile = REAPER_LEX_PROFILE_MOST_RU;
+    request.token_output = &tokens;
+    request.lex_error = &lex_error;
+    assert(reaper_facade_execute(&request));
     assert(tokens.length >= 3u);
-    assert(reaper_facade_parse(&tokens, &ast, &parse_error));
+
+    memset(&request, 0, sizeof request);
+    request.operation = REAPER_FACADE_PARSE;
+    request.tokens = &tokens;
+    request.ast_output = &ast;
+    request.parse_error = &parse_error;
+    assert(reaper_facade_execute(&request));
     assert(ast.length > 0u);
     reaper_ast_free(&ast);
     reaper_tokens_free(&tokens);
 
-    assert(!reaper_facade_verify_ir(&invalid_module, REAPER_COMPILER_IR_HIR,
-                                    &ir_error));
+    memset(&request, 0, sizeof request);
+    request.operation = REAPER_FACADE_VERIFY_IR;
+    request.ir_module = &invalid_module;
+    request.ir_stage = REAPER_COMPILER_IR_HIR;
+    request.ir_error = &ir_error;
+    assert(!reaper_facade_execute(&request));
 
-    memset(output, 0x7f, sizeof output);
-    assert(reaper_facade_compile_expression(
-        "1 + 2", "facade-test.rpr", "host-c17",
-        output, sizeof output, &output_length, &pipeline_error));
+    memset(&request, 0, sizeof request);
+    request.operation = REAPER_FACADE_COMPILE_EXPRESSION;
+    request.source = "1 + 2";
+    request.source_name = "facade-test.rpr";
+    request.target = "host-c17";
+    request.text_output = output;
+    request.text_output_capacity = sizeof output;
+    request.text_output_length = &output_length;
+    request.pipeline_error = &pipeline_error;
+    assert(reaper_facade_execute(&request));
     assert(output_length > 0u);
     assert(output[output_length] == '\0');
 
-    output[0] = 'x';
-    output_length = 99u;
-    assert(!reaper_facade_compile_expression(
-        "1 +", "facade-invalid.rpr", "host-c17",
-        output, sizeof output, &output_length, &pipeline_error));
+    request.source = "1 +";
+    assert(!reaper_facade_execute(&request));
     assert(output[0] == '\0');
     assert(output_length == 0u);
+
+    request.operation = (ReaperFacadeOperation)99;
+    assert(!reaper_facade_execute(&request));
+    assert(!reaper_facade_execute(NULL));
     return 0;
 }
