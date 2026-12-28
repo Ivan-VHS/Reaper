@@ -67,6 +67,38 @@ class UnifiedSemanticPipelineTests(unittest.TestCase):
         self.assertEqual(stages["source-to-target-effect-map"].status, "not_implemented")
         self.assertEqual(stages["proof-ir"].status, "not_implemented")
 
+    def test_platform_v2_parse_failure_does_not_claim_typed_ast_passed(self):
+        result = analyze_source_semantics("craft (", "broken.rpr")
+
+        self.assertFalse(result.ok)
+        stages = {stage.name: stage for stage in result.stages}
+        self.assertEqual(stages["source-parse"].status, "failed")
+        self.assertEqual(stages["typed-ast-v2"].status, "not_evaluated")
+
+    def test_machine_contract_keeps_effect_domains_separate(self):
+        import json
+        from pathlib import Path
+
+        contract_path = (
+            Path(__file__).resolve().parents[1]
+            / "language"
+            / "unified_semantic_contract.v1.json"
+        )
+        contract = json.loads(contract_path.read_text(encoding="utf-8"))
+
+        self.assertEqual(
+            contract["schema"],
+            "reaper.unified-semantic-contract/v1",
+        )
+        self.assertEqual(
+            contract["mappings"]["conversion_policy"],
+            "no-implicit-or-lossy-conversion",
+        )
+        self.assertEqual(
+            contract["pipeline_stages"]["proof-ir"],
+            "not_implemented",
+        )
+
     def test_source_v1_is_available_only_as_an_explicit_compatibility_profile(self):
         result = analyze_source_semantics(
             """
