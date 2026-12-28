@@ -64,6 +64,7 @@ class UnifiedSemanticPipelineTests(unittest.TestCase):
         self.assertEqual(stages["type-solve"].status, "passed")
         self.assertEqual(stages["effect-row"].status, "passed")
         self.assertEqual(stages["typed-ast-v2"].status, "passed")
+        self.assertEqual(stages["selfhost-effect-contract"].status, "not_implemented")
         self.assertEqual(stages["source-to-target-effect-map"].status, "not_implemented")
         self.assertEqual(stages["proof-ir"].status, "not_implemented")
 
