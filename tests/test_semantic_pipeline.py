@@ -119,6 +119,16 @@ class UnifiedSemanticPipelineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             analyze_source_semantics("emit 1", profile="source-v1", allowed_effects={"console"})
 
+    def test_source_v1_parse_error_is_returned_as_a_pipeline_diagnostic(self):
+        result = analyze_source_semantics("craft (", "legacy-broken.rpr", profile="source-v1")
+
+        self.assertFalse(result.ok)
+        self.assertEqual(result.filename, "legacy-broken.rpr")
+        stages = {stage.name: stage for stage in result.stages}
+        self.assertEqual(stages["source-parse"].status, "failed")
+        self.assertEqual(stages["type-solve"].status, "not_evaluated")
+        self.assertEqual(stages["effect-row"].status, "not_evaluated")
+
     def test_missing_effect_is_reported_by_the_shared_entry_point(self):
         result = analyze_source_semantics(
             """
