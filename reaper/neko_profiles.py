@@ -57,7 +57,7 @@ class NekoProfileModule:
 
 
 class NekoProfileRegistry:
-    """Immutable, validated view of the NEKO profile catalog module catalog."""
+    """Immutable, validated view of NEKO profile modules."""
 
     def __init__(self, document: Mapping[str, Any]) -> None:
         if not isinstance(document, Mapping):
@@ -71,6 +71,8 @@ class NekoProfileRegistry:
         language = document.get("language")
         if not isinstance(source, Mapping) or not isinstance(language, Mapping):
             raise NekoProfileError("registry source and language contracts must be objects")
+        if source.get("catalog_identity") != "NEKO profile catalog":
+            raise NekoProfileError("source catalog identity must be NEKO profile catalog")
 
         if language.get("canonical") != _CANONICAL_LANGUAGE:
             raise NekoProfileError("NEKO profile catalog must use the canonical Reaper language")
