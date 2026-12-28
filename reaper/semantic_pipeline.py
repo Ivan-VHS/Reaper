@@ -312,10 +312,12 @@ def analyze_source_semantics(
         SemanticStageResult(
             "typed-ast-v2",
             "not_requested" if profile == "source-v1" else (
-                "not_evaluated" if (
-                    compilation is None or
-                    (compilation.typed_ast is None and not syntax_failed)
-                ) else ("failed" if typed_ast_codes else "passed")
+                "not_evaluated" if compilation is None or (
+                    compilation.typed_ast is None and syntax_failed
+                ) else (
+                    "failed" if compilation is not None and compilation.typed_ast is None
+                    or typed_ast_codes else "passed"
+                )
             ),
             "reaper.typed-ast.v2 node IDs, bindings, recursive types, effects and UTF-8 byte spans",
             typed_ast_codes,
