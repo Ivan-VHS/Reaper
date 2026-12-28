@@ -464,10 +464,23 @@ class RprFileEditorWindow(tk.Frame):
             return self.save_current()
         return True
 
-    def close_window(self) -> None:
+    def confirm_close(self) -> bool:
+        """Ask about every dirty document without destroying the embedded page."""
         for document in list(self._documents.values()):
             if not self._confirm_document_close(document):
-                return
+                return False
+        return True
+
+    def close_window(self, *, confirmed: bool = False) -> bool:
+        """Close the embedded page after its host has completed shutdown preflight."""
+        if not confirmed and not self.confirm_close():
+            return False
+        for document in list(self._documents.values()):
+            if document.highlight_job:
+                try:
+                    self.after_cancel(document.highlight_job)
+                except tk.TclError:
+                    pass
         self._documents.clear()
         try:
             if getattr(self.host, "_rpr_file_editor_window", None) is self:
@@ -475,6 +488,7 @@ class RprFileEditorWindow(tk.Frame):
         except (AttributeError, tk.TclError):
             pass
         self.destroy()
+        return True
 
     def _jump_to_diagnostic(self, _event: tk.Event | None = None) -> None:
         selection = self.diagnostics.selection()
