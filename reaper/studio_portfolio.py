@@ -352,6 +352,7 @@ class PortfolioWorkspaceWindow:
         self.workspace_root = Path(workspace_root).expanduser().resolve() if workspace_root else detect_workspace_root()
         self.window = parent
         self._selected_id = "reaper"
+        self._closed = False
         self._action_queue: queue.Queue[tuple[str, str]] = queue.Queue()
         self._busy = False
         self._build()
@@ -530,6 +531,8 @@ class PortfolioWorkspaceWindow:
             self._action_queue.put(("error", f"Could not start command: {exc}"))
 
     def _drain_actions(self) -> None:
+        if self._closed:
+            return
         try:
             while True:
                 kind, content = self._action_queue.get_nowait()
@@ -538,8 +541,11 @@ class PortfolioWorkspaceWindow:
                 self.status_var.set("Command finished" if kind == "result" else "Command failed")
         except queue.Empty:
             pass
-        if self.window.winfo_exists():
+        if not self._closed and self.window.winfo_exists():
             self.window.after(80, self._drain_actions)
+
+    def close(self) -> None:
+        self._closed = True
 
     def _open_folder(self, path: Path) -> None:
         try:
