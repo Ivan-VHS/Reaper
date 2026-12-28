@@ -80,4 +80,27 @@ craft correlation_fields_valid(trace_id, span_id, event_id) {
         kind(event_id) == "text" and size(event_id) > 0 and size(event_id) <= 128
 }
 
+craft feedback_submission_permitted(user_requested, purpose_declared, redacted, secret_scan_clear, contact_provided, contact_consent, logs_attached, log_attachment_consent, payload_bytes, maximum_bytes) {
+    yield user_requested == true and purpose_declared == true and
+        redacted == true and secret_scan_clear == true and
+        (contact_provided == false or contact_consent == true) and
+        (logs_attached == false or log_attachment_consent == true) and
+        payload_bytes > 0 and maximum_bytes > 0 and
+        payload_bytes <= maximum_bytes
+}
+
+craft reproduction_ticket_ready(version_known, reproduction_steps_known, expected_result_known, actual_result_known, minimal_fixture_attached, fixture_bytes, maximum_fixture_bytes) {
+    yield version_known == true and reproduction_steps_known == true and
+        expected_result_known == true and actual_result_known == true and
+        fixture_bytes >= 0 and maximum_fixture_bytes > 0 and
+        fixture_bytes <= maximum_fixture_bytes and
+        (minimal_fixture_attached == false or fixture_bytes > 0)
+}
+
+craft project_site_publish_permitted(build_passed, links_valid, accessibility_checked, licenses_reviewed, security_checked, release_approved) {
+    yield build_passed == true and links_valid == true and
+        accessibility_checked == true and licenses_reviewed == true and
+        security_checked == true and release_approved == true
+}
+
 emit "REAPER_LIFECYCLE_METRICS_V1:READY"
