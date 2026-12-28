@@ -271,7 +271,7 @@ def write_source_archive(project_root: Path | None, active_file: Path | None,
 class NativeStudioWorkbench:
     """Native Tk workbench linked to the live ReaperStudio source editor."""
 
-    def __init__(self, app: Any) -> None:
+    def __init__(self, app: Any, parent: Any | None = None) -> None:
         import tkinter as tk
         from tkinter import filedialog, messagebox, ttk
         from tkinter.scrolledtext import ScrolledText
@@ -282,10 +282,13 @@ class NativeStudioWorkbench:
         self.messagebox = messagebox
         self.ScrolledText = ScrolledText
         self.app = app
-        self.window = tk.Toplevel(app)
-        self.window.title("Reaper Studio — Native Workbench")
-        self.window.geometry("1360x860")
-        self.window.minsize(1040, 680)
+        self._owns_window = parent is None
+        self.window = tk.Toplevel(app) if parent is None else parent
+        if self._owns_window:
+            self.window.title("Reaper Studio — Native Workbench")
+            self.window.geometry("1360x860")
+            self.window.minsize(1040, 680)
+        self._editor_bind_id: str | None = None
         self._tree_nodes: dict[str, Node] = {}
         self._flow_nodes: dict[str, Node] = {}
         self._analysis: dict[str, Any] = {}
@@ -302,10 +305,11 @@ class NativeStudioWorkbench:
         self._build()
         self.refresh()
         try:
-            app.editor.bind("<KeyRelease>", self._schedule_refresh, add="+")
+            self._editor_bind_id = app.editor.bind("<KeyRelease>", self._schedule_refresh, add="+")
         except Exception:
-            pass
-        self.window.protocol("WM_DELETE_WINDOW", self.close)
+            self._editor_bind_id = None
+        if self._owns_window:
+            self.window.protocol("WM_DELETE_WINDOW", self.close)
 
     def _build(self) -> None:
         ttk = self.ttk
@@ -932,14 +936,21 @@ class NativeStudioWorkbench:
         self._event(f"Открыт файл проекта: {path.name}")
 
     def close(self) -> None:
+        """Release refresh hooks and destroy only a window owned by this workbench."""
         try:
             if self._refresh_job is not None:
                 self.window.after_cancel(self._refresh_job)
         except self.tk.TclError:
             pass
         try:
-            self.window.destroy()
-        except self.tk.TclError:
+            if self._editor_bind_id:
+                self.app.editor.unbind("<KeyRelease>", self._editor_bind_id)
+        except (AttributeError, self.tk.TclError):
             pass
+        if self._owns_window:
+            try:
+                self.window.destroy()
+            except self.tk.TclError:
+                pass
         if getattr(self.app, "_native_workbench", None) is self:
             self.app._native_workbench = None
