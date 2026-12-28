@@ -55,3 +55,28 @@ The reaper_ui_shell_layout function supplements the existing C17 geometry API. I
 ## Maturity
 
 The Reaper source and C17 layout code are executable contracts/geometry. They do not establish that every native toolkit renderer, operating-system service or kernel compositor is complete. Each product host must supply and test its own rendering, event dispatch, accessibility and system-service adapters.
+
+
+## Shared visual system
+
+The shared semantic scale defines 4-point spacing, control/card/panel/dialog radii, 44 logical-pixel minimum interactive targets, visible 2-pixel focus, compact/comfortable/wide viewport modes, four bounded elevation levels and three motion durations. Native hosts map these semantic roles to their own toolkit; web surfaces may use CSS variables, desktop hosts use their native style system, and game/creative hosts retain their own render loops.
+
+All hosts must honor reduced-motion preferences, keep text and non-text contrast targets explicit, and collapse optional navigation/inspector/output regions before clipping the primary work surface. Visual states include default, hover, pressed, selected, disabled, busy, error and keyboard focus. Decorative depth must never imply an action is available.
+
+## Native stack map
+
+| Product | Rendering and UI stack | Shared contract responsibility |
+|---|---|---|
+| Reaper | Reaper semantic scenes plus bounded C17 layout | View semantics, keyboard, accessibility and capability admission |
+| Pytyliki | Python Tk/ttk workbench and native C mechanisms | Shared controls and responsive workspace regions |
+| OPlague | Rust + Slint desktop | Read-only device/package inspection and visible evidence state |
+| VentuSample | Kotlin + Jetpack Compose; C++20/C11 offline engine | Generator, samples and render state; UI stays outside audio callbacks |
+| Duck | Native Python/Tk user-space shell plus OS-specific Reaper contracts | Desktop sessions and user-space tools; kernel/compositor maturity remains distinct |
+| Kaskad | Python/Tk research workbench | Research navigation and evidence-kind presentation; mathematical claims remain authoritative |
+| SAM | HTML/CSS/JavaScript control center | Fleet/queue inspection; merge admission remains host-owned |
+| Kungen | MkDocs with product CSS | Readable karate handbook and curriculum navigation |
+| Potreby | Native C++20/X11 renderer | Fighter selection, planner, match and training surfaces |
+| DIND | Reaper contracts with native host adapters | Timeline, storyboard, viewer and production evidence |
+| Builder-UPT | Python/Tk desktop | Project detection, plan/build/verify/package flow and receipts |
+
+Noi is intentionally not assigned a shell: its current repository contains no application or presentation surface. A real UI must exist before a profile is added.
