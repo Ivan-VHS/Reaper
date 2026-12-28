@@ -198,6 +198,8 @@ def _reaper_highlight_spans(
     awaiting_binding_role: str | None = None
     awaiting_parameters = False
     parameter_depth = 0
+    parameter_names: set[str] = set()
+    brace_depth = 0
     type_context = False
     generic_depth = 0
 
@@ -266,22 +268,30 @@ def _reaper_highlight_spans(
                 parameter_depth += 1
             elif value == ")" and parameter_depth:
                 parameter_depth -= 1
+            elif value == "{":
+                brace_depth += 1
+            elif value == "}":
+                brace_depth = max(0, brace_depth - 1)
+                if brace_depth == 0:
+                    parameter_names.clear()
         elif kind == "identifier":
             if awaiting_function_name:
                 role = "function"
                 awaiting_function_name = False
                 awaiting_parameters = True
             elif awaiting_binding_role is not None:
-                role = awaiting_binding_role
+                role = (
+                    "constant"
+                    if value.isupper() and any(char.isalpha() for char in value)
+                    else awaiting_binding_role
+                )
                 awaiting_binding_role = None
             elif canonical in _REAPER_CONSTANTS or (value.isupper() and any(char.isalpha() for char in value)):
                 role = "constant"
             elif canonical in _REAPER_DECLARATIONS:
                 role = "declaration"
                 awaiting_function_name = canonical in {"craft", "scenario"}
-                if canonical == "make":
-                    awaiting_binding_role = "constant"
-                elif canonical in {"vary", "change", "reg"}:
+                if canonical in {"make", "vary", "change", "reg"}:
                     awaiting_binding_role = "identifier"
             elif canonical in _REAPER_CONTROL:
                 role = "control"
@@ -295,8 +305,11 @@ def _reaper_highlight_spans(
                 role = "builtin"
             elif parameter_depth:
                 role = "parameter"
+                parameter_names.add(canonical)
             elif previous_word == ".":
                 role = "property"
+            elif canonical in parameter_names:
+                role = "parameter"
             elif re.match(r'\s*\(', source[match.end():]):
                 role = "function"
             else:
