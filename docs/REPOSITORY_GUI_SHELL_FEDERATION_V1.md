@@ -18,11 +18,13 @@ The profile registry is synchronized to the current GitHub account inventory (11
 | Pytyliki | Pytyliki Station | Processor, memory and bounded measurement workspace | Read-only discovery and bounded native capabilities |
 | OPlague | OPlague Workbench | Device/package inventory | Static read-only inspection; no install, load, extract or execute |
 | VentuSample | VentuSample Studio | Samples, generator recipe and timeline | Offline rendering only; UI never enters audio callbacks |
-| DAK (product: Duck) | Duck Desktop | Desktop, launcher, sessions and workspaces | Host desktop, kernel services and compositor have separate maturity |
+| DAK (product: Duck) | Duck Desktop | Desktop, launcher, sessions and workspaces | User-space shell, kernel services and compositor remain separate maturity boundaries |
 | Kaskad | Kaskad Research Workspace | Foundations, theory and research corpus | Mathematics-first; computation does not become proof |
-| Ynifed | Ynifed Decision Archive | Decisions, alternatives and snapshots | Archive/YNI remain domain-owned; peer repositories stay independent |
-| Kungen | Kungen Editorial Dojo | Karate handbook, curriculum and learning materials | Source, terminology, safety and editorial review |
 | SAM | SAM Control Plane | Repository fleet, PRs and merge queue | UI may inspect/plan; host policy gates any auto-merge request |
+| Kungen | Kungen Editorial Dojo | Karate handbook, curriculum and learning materials | Preserve karate-only scope, sourcing and safety boundaries |
+| Potreby | Potreby Arena | Fighter select, eight-cell planner and match | Native C++20/X11; preserve deterministic 60 Hz simulation |
+| DIND | DIND Studio | Project, storyboard, viewer and timeline | Native host adapters render; generation state is evidence-backed |
+| Builder-UPT | Builder-UPT Project Foundry | Project inventory, build, verification and packaging | Preserve safe execution and output-root boundaries |
 
 ## Shared semantic components
 
