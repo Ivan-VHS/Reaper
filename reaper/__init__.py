@@ -69,6 +69,14 @@ from .semantic_obligations import (
     SemanticObligationError, TargetABI, analyze_semantic_obligations,
     verify_semantic_obligations,
 )
+
+from .effects import (
+    BUILTIN_EFFECTS, SUPPORTED_EFFECTS, effects_for_builtin,
+    validate_effect_set,
+)
+from .semantic_pipeline import (
+    SemanticStageResult, UnifiedSemanticResult, analyze_source_semantics,
+)
 from .vm import BytecodeProgram, VirtualMachine, assemble as assemble_bytecode
 from .vhs_ir_v2 import (
     ExecutionResult as VHSIRExecutionResult,
@@ -150,6 +158,9 @@ __all__ = [
     "TargetABI", "FunctionEffects", "MemoryRegion", "Resource", "OwnershipEvent",
     "ResourceBudget", "SemanticObligationContract", "SemanticObligationError",
     "SemanticObligationAnalysis", "analyze_semantic_obligations", "verify_semantic_obligations",
+    "BUILTIN_EFFECTS", "SUPPORTED_EFFECTS", "effects_for_builtin",
+    "validate_effect_set", "SemanticStageResult", "UnifiedSemanticResult",
+    "analyze_source_semantics",
     "VirtualMachine", "assemble_bytecode", "ModuleCycleError", "ModuleError",
     "VHSIRDiagnostic", "VHSIRExecutionError", "VHSIRExecutionResult",
     "VHSIRVerificationReport", "verify_vhs_ir_module", "execute_vhs_ir_module",
