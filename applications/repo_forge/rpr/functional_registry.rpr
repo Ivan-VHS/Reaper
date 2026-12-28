@@ -23,6 +23,8 @@ craft text_handler(rule_id, args) {
     when rule_id == "text_max" { yield size(args[0]) <= args[1] }
     when rule_id == "text_trimmed_max" { yield size(trim(args[0])) > 0 and size(args[0]) <= args[1] }
     when rule_id == "text_pair" { yield size(trim(args[0])) > 0 and size(trim(args[1])) > 0 }
+    when rule_id == "text_pair_raw" { yield size(args[0]) > 0 and size(args[1]) > 0 }
+    when rule_id == "enum" { yield contains(args[1], args[0]) }
     yield ["error", "unknown-text-rule"]
 }
 
@@ -48,7 +50,7 @@ craft relation_handler(rule_id, args) {
     when rule_id == "not_equal" { yield args[0] != args[1] }
     when rule_id == "equal" { yield args[0] == args[1] }
     when rule_id == "greater_equal" { yield args[0] >= args[1] }
-    when rule_id == "nonnegative_pair" { yield args[0] >= 0 and args[1] >= 0 }
+    when rule_id == "nonnegative_pair" { yield args[0] >= 0 and args[1] > 0 }
     when rule_id == "readiness" { yield args[0] > 0 and args[1] >= 0 and args[2] == 0 and args[3] == 0 }
     when rule_id == "health" {
         when args[0] > 0 or args[1] > 0 { yield "FAIL" }
@@ -89,7 +91,7 @@ export craft execute(execution_plan) {
     when execution_plan[0] != "plan" { yield ["error", "unplanned-input"] }
     make rule_id := execution_plan[1]
     make args := execution_plan[2]
-    when rule_id == "text_nonempty" or rule_id == "text_trimmed" or rule_id == "text_max" or rule_id == "text_trimmed_max" or rule_id == "text_pair" {
+    when rule_id == "text_nonempty" or rule_id == "text_trimmed" or rule_id == "text_max" or rule_id == "text_trimmed_max" or rule_id == "text_pair" or rule_id == "text_pair_raw" or rule_id == "enum" {
         yield text_handler(rule_id, args)
     }
     when rule_id == "range" or rule_id == "nonnegative" or rule_id == "positive" or rule_id == "percent" or rule_id == "sum" or rule_id == "sum_zero" or rule_id == "sum_max" or rule_id == "density" {
