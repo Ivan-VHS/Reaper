@@ -321,7 +321,9 @@ class ReaperStudio(tk.Tk):
             return
         selected = tree.selection()
         selected_id = selected[0] if selected else None
-        tree.delete(*tree.get_children())
+        children = tree.get_children()
+        if children:
+            tree.delete(*children)
         query = self._adapter_filter.get() if hasattr(self, "_adapter_filter") else ""
         entries = self.adapter_registry.search(query)
         for entry in entries:
