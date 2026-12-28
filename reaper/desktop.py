@@ -28,11 +28,11 @@ from reaper.parser import parse
 from reaper.runtime import Interpreter
 from reaper.debugger import DebuggerStopped, RuntimeDebugger
 from reaper.plugins import PluginError, PluginManager
+from reaper.products import list_products
 from reaper.ide_support import SOURCE_EXTENSIONS, highlight_spans, iter_project_entries, normalize_diagnostics
 from reaper.language_service import LanguageService
 from reaper.codex66 import export_json as export_codex66_json
-from reaper.codex66_ui import Codex66Window
-from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences
+from reaper.ui_motion import MotionController, MotionPreferences
 from reaper.ui_ux_builder import UIUXBuilderWindow
 from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
 from reaper.ui_materials import HardwareButton
@@ -260,6 +260,149 @@ class ReaperStudio(tk.Tk):
             self._uiux_builder_window = UIUXBuilderWindow(self.uiux_page, host=self)
             self._uiux_builder_window.pack(fill="both", expand=True)
         self._select_tool("uiux")
+
+    def open_gui_builder(self, project_path: str | Path | None = None) -> None:
+        """Select the embedded RGUI Designer page."""
+        try:
+            current = getattr(self, "_gui_builder_window", None)
+            if current is None or not current.winfo_exists():
+                from reaper.gui_builder_studio import RguiDesignerWindow
+                current = RguiDesignerWindow(self.rgui_page, project_path, host=self)
+                current.pack(fill="both", expand=True)
+                self._gui_builder_window = current
+            elif project_path is not None:
+                current.open_project(project_path)
+            self._select_tool("rgui")
+        except (ImportError, tk.TclError, OSError, ValueError) as error:
+            messagebox.showerror("RGUI Studio", str(error), parent=self)
+
+    def show_native_ui_builder(self) -> None:
+        """Select the schema-backed Native UI Builder."""
+        try:
+            builder = getattr(self, "_native_ui_builder", None)
+            if builder is None or not builder.window.winfo_exists():
+                from reaper.studio_ui_builder import NativeUIBuilder
+                builder = NativeUIBuilder(self.native_ui_page, host=self)
+                self._native_ui_builder = builder
+            self._select_tool("native_ui")
+        except (ImportError, tk.TclError, OSError, ValueError) as error:
+            messagebox.showerror("Native UI Builder", str(error), parent=self)
+
+    def show_reaper_ui_builder(self) -> None:
+        """Select the AST-backed make ui builder, sharing the canonical editor buffer."""
+        try:
+            builder = getattr(self, "_reaper_ui_builder", None)
+            if builder is None or not builder.winfo_exists():
+                from reaper.ui_builder import ReaperUIBuilder
+                builder = ReaperUIBuilder(
+                    self.ast_ui_page,
+                    self._source,
+                    self._replace_source_from_builder,
+                    self._source_name,
+                    host=self,
+                )
+                builder.pack(fill="both", expand=True)
+                self._reaper_ui_builder = builder
+            self._select_tool("ast_ui")
+        except (ImportError, tk.TclError, OSError, ValueError) as error:
+            messagebox.showerror("AST UI Builder", str(error), parent=self)
+
+    def _replace_source_from_builder(self, source: str) -> None:
+        if not self._confirm_discard():
+            return
+        self.editor.delete("1.0", "end")
+        self.editor.insert("1.0", source)
+        self.editor.edit_modified(True)
+        self._on_modified()
+        self._sync_language_document()
+        self._schedule_highlight()
+        self.show_ide()
+
+    def show_plugins(self) -> None:
+        self._select_tool("plugins")
+
+    def show_motion_settings(self) -> None:
+        self._select_tool("motion")
+
+    def show_command_palette(self) -> None:
+        self._select_tool("commands")
+        self._command_search.focus_set()
+        self._command_search.selection_range(0, "end")
+
+    def show_vhs66(self) -> None:
+        try:
+            page = getattr(self, "_vhs66_page", None)
+            if page is None or not page.winfo_exists():
+                from reaper.codex66_ui import VHS66Window
+                commands = {
+                    "open_ide": self.show_ide,
+                    "open_rpr_editor": self.open_rpr_editor,
+                    "open_uiux_builder": self.show_uiux_builder,
+                    "open_gui_builder": self.open_gui_builder,
+                    "open_workbench": self.show_native_workbench,
+                    "open_adapters": self.show_studio_adapters,
+                    "open_plugins": self.show_plugins,
+                    "open_kaskad": self.open_kaskad_workspace,
+                    "run_source": self.run_source,
+                    "check_source": self.check_source,
+                    "debug_source": self.debug_source,
+                }
+                page = VHS66Window(self.codex_page, commands, host=self)
+                page.pack(fill="both", expand=True)
+                self._vhs66_page = page
+            self._select_tool("codex")
+        except (ImportError, tk.TclError, OSError, ValueError) as error:
+            messagebox.showerror("VHS-66", str(error), parent=self)
+
+    def show_portfolio_workspace(self) -> None:
+        try:
+            page = getattr(self, "_portfolio_workspace", None)
+            if page is None:
+                from reaper.studio_portfolio import PortfolioWorkspaceWindow
+                page = PortfolioWorkspaceWindow(self.portfolio_page, host=self)
+                self._portfolio_workspace = page
+            self._select_tool("portfolio")
+        except (ImportError, tk.TclError, OSError, ValueError) as error:
+            messagebox.showerror("Portfolio Workspace", str(error), parent=self)
+
+    def _insert_tool_source(self, source: str) -> None:
+        self.show_ide()
+        self.editor.insert("insert", source)
+        self.editor.edit_modified(True)
+        self._on_modified()
+        self._sync_language_document()
+        self._schedule_highlight()
+
+    def show_joystick_studio(self) -> None:
+        try:
+            page = getattr(self, "_joystick_studio", None)
+            if page is None or not self._widget_exists(page):
+                from reaper.input_modes_ui import JoystickStudio
+                page = JoystickStudio(self.joystick_page, self._insert_tool_source, on_close=self.show_ide)
+                page.pack(fill="both", expand=True)
+                self._joystick_studio = page
+            self._select_tool("joystick")
+        except (ImportError, tk.TclError, OSError, ValueError) as error:
+            messagebox.showerror("Joystick authoring mode", str(error), parent=self)
+
+    def show_retro_studio(self) -> None:
+        try:
+            page = getattr(self, "_retro_studio", None)
+            if page is None or not self._widget_exists(page):
+                from reaper.retro_studio import RetroStudioWindow
+                page = RetroStudioWindow(self.retro_page, on_close=self.show_ide)
+                page.pack(fill="both", expand=True)
+                self._retro_studio = page
+            self._select_tool("retro")
+        except (ImportError, tk.TclError, OSError, ValueError) as error:
+            messagebox.showerror("Reaper Retro", str(error), parent=self)
+
+    @staticmethod
+    def _widget_exists(widget: Any) -> bool:
+        try:
+            return bool(widget.winfo_exists())
+        except (AttributeError, tk.TclError):
+            return False
 
     def _build_toolbar(self) -> None:
         """Create a quiet command deck with one tactile primary action."""
@@ -1514,17 +1657,32 @@ class ReaperStudio(tk.Tk):
                     return
             except tk.TclError:
                 pass
+        ast_builder = getattr(self, "_reaper_ui_builder", None)
+        if self._widget_exists(ast_builder) is not False and ast_builder is not None:
+            try:
+                if not ast_builder.confirm_close():
+                    return
+            except (AttributeError, tk.TclError):
+                pass
+        uiux_builder = getattr(self, "_uiux_builder_window", None)
+        if uiux_builder is not None:
+            try:
+                if uiux_builder.winfo_exists() and not uiux_builder.confirm_close():
+                    return
+            except tk.TclError:
+                pass
         joystick = getattr(self, "_joystick_studio", None)
-        if joystick is not None and joystick.winfo_exists():
+        if self._widget_exists(joystick):
             joystick.close()
         retro = getattr(self, "_retro_studio", None)
-        if retro is not None and retro.winfo_exists():
+        if self._widget_exists(retro):
             retro._close()
         portfolio = getattr(self, "_portfolio_workspace", None)
         if portfolio is not None:
             portfolio.close()
         self._closing = True
         self._hide_completion_popup()
+        self._motion.cancel()
         workbench = getattr(self, "_native_workbench", None)
         if workbench is not None:
             workbench.close()
