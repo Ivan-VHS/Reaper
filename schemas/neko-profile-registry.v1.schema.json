@@ -15,11 +15,12 @@
     "source": {
       "type": "object",
       "required": [
-        "filename", "sha256", "worksheet_count", "module_worksheet_count",
+        "filename", "catalog_identity", "sha256", "worksheet_count", "module_worksheet_count",
         "records_per_module", "normalized_record_count", "dashboard_worksheet", "note"
       ],
       "properties": {
         "filename": { "const": "NEKA27_Polyglot_Spec_64x128.xlsx" },
+        "catalog_identity": { "const": "NEKO profile catalog" },
         "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
         "worksheet_count": { "const": 64 },
         "module_worksheet_count": { "const": 63 },
