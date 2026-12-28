@@ -136,6 +136,8 @@ class ReaperStudio(tk.Tk):
             (StudioAdapter("reaper.ide", "Reaper IDE", "Workspace", "Main .rpr editor, project tree, diagnostics, runtime and debugger."), self.show_ide),
             (StudioAdapter("reaper.rpr-file-editor", "RPR File Editor", "Workspace", "Multi-document .rpr editing with canonical diagnostics and atomic saves."), self.open_rpr_editor),
             (StudioAdapter("reaper.native-workbench", "Native Studio Workbench", "Analysis", "AST, Program Flow, Quality Forge, theme inspection and source export."), self.show_native_workbench),
+            (StudioAdapter("reaper.polyglot-studio", "Polyglot Studio", "Workspace", "Repository fleet IDE, Git, language toolchains and LSP/DAP sessions."), self.show_polyglot_studio),
+            (StudioAdapter("reaper.imageforge", "ImageForge Studio", "Generative", "Local image generation, model catalogue and inference controls."), self.show_imageforge_studio),
             (StudioAdapter("reaper.portfolio", "Portfolio Workspace", "Workspace", "Local project portfolio and repository workbench hosted inside Reaper Studio."), self.show_portfolio_workspace),
             (StudioAdapter("reaper.uiux-builder", "UI/UX Builder", "Design", "Component tree, canvas, inspector and Reaper UI source workflow."), self.show_uiux_builder),
             (StudioAdapter("reaper.gui-builder", "RGUI Designer", "Design", "Native visual GUI designer for Reaper GUI declarations."), self.open_gui_builder),
@@ -203,6 +205,7 @@ class ReaperStudio(tk.Tk):
         self.rpr_page = self._add_tool_page(workspace_views, "workspace", "rpr", "RPR Files")
         self.studio_page = self._add_tool_page(workspace_views, "workspace", "studio", "Studio Workbench")
         self.portfolio_page = self._add_tool_page(workspace_views, "workspace", "portfolio", "Portfolio")
+        self.polyglot_page = self._add_tool_page(workspace_views, "workspace", "polyglot", "Polyglot")
 
         self.uiux_page = self._add_tool_page(design_views, "design", "uiux", "UI/UX")
         self.rgui_page = self._add_tool_page(design_views, "design", "rgui", "RGUI")
@@ -216,6 +219,7 @@ class ReaperStudio(tk.Tk):
         self.codex_page = self._add_tool_page(tools_views, "tools", "codex", "VHS-66")
         self.joystick_page = self._add_tool_page(tools_views, "tools", "joystick", "Joystick")
         self.retro_page = self._add_tool_page(tools_views, "tools", "retro", "Retro")
+        self.imageforge_page = self._add_tool_page(tools_views, "tools", "imageforge", "ImageForge")
 
         self._build_workspace(parent=self.ide_page)
         from reaper.rpr_editor import RprFileEditorWindow
@@ -365,6 +369,45 @@ class ReaperStudio(tk.Tk):
         except (ImportError, tk.TclError, OSError, ValueError) as error:
             messagebox.showerror("Portfolio Workspace", str(error), parent=self)
 
+    def show_polyglot_studio(self, workspace: Path | str | None = None) -> None:
+        """Mount the repository-fleet IDE inside the same Reaper Studio window."""
+        try:
+            page = getattr(self, "_polyglot_page", None)
+            if page is None or not self._widget_exists(page.container):
+                from reaper.polyglot_studio import launch_gui
+                page = launch_gui(
+                    Path(workspace) if workspace is not None else None,
+                    parent=self.polyglot_page,
+                    host=self,
+                )
+                self._polyglot_page = page
+            elif workspace is not None:
+                page._set_workspace(Path(workspace))
+            self._select_tool("polyglot")
+        except (ImportError, tk.TclError, OSError, ValueError) as error:
+            messagebox.showerror("Polyglot Studio", str(error), parent=self)
+
+    def show_imageforge_studio(
+        self,
+        models_dir: str = "models/image",
+        output_dir: str = "output/image",
+        device: str = "auto",
+        low_vram: bool = False,
+    ) -> None:
+        """Mount local ImageForge generation controls inside Reaper Studio."""
+        try:
+            page = getattr(self, "_imageforge_studio", None)
+            if page is None or not self._widget_exists(page):
+                from reaper.imageforge.engine import ImageForge
+                from reaper.imageforge.studio import ImageForgeStudio
+                engine = ImageForge(models_dir, output_dir, device, low_vram)
+                page = ImageForgeStudio(self.imageforge_page, engine, host=self)
+                page.pack(fill="both", expand=True)
+                self._imageforge_studio = page
+            self._select_tool("imageforge")
+        except (ImportError, tk.TclError, OSError, ValueError, RuntimeError) as error:
+            messagebox.showerror("ImageForge Studio", str(error), parent=self)
+
     def _insert_tool_source(self, source: str) -> None:
         self.show_ide()
         self.editor.insert("insert", source)
@@ -487,12 +530,14 @@ class ReaperStudio(tk.Tk):
         workspace_menu.add_command(label="RPR File Editor", command=self.open_rpr_editor)
         workspace_menu.add_command(label="Native Workbench", command=self.show_native_workbench)
         workspace_menu.add_command(label="Portfolio Workspace", command=self.show_portfolio_workspace)
+        workspace_menu.add_command(label="Polyglot Studio", command=self.show_polyglot_studio)
         workspace_menu.add_command(label="Joystick Authoring", command=self.show_joystick_studio)
         workspace_menu.add_command(label="Reaper Retro", command=self.show_retro_studio)
         menu.add_cascade(label="Рабочая область", menu=workspace_menu)
 
         tools_menu = tk.Menu(menu, tearoff=False)
         tools_menu.add_command(label="Адаптеры", command=self.show_studio_adapters)
+        tools_menu.add_command(label="ImageForge Studio", command=self.show_imageforge_studio)
         tools_menu.add_command(label="Внутренние продукты", command=self.show_plugins)
         tools_menu.add_command(label="VHS-66", command=self.show_vhs66)
         tools_menu.add_command(label="Настройки движения", command=self.show_motion_settings)
@@ -732,7 +777,8 @@ class ReaperStudio(tk.Tk):
             ("AST UI Builder", self.show_reaper_ui_builder), ("Portfolio Workspace", self.show_portfolio_workspace),
             ("Plugins", self.show_plugins), ("VHS-66", self.show_vhs66), ("Adapters", self.show_studio_adapters),
             ("Motion", self.show_motion_settings), ("Joystick", self.show_joystick_studio),
-            ("Reaper Retro", self.show_retro_studio), ("Embedded C profiles", self.embedded_show_targets),
+            ("Reaper Retro", self.show_retro_studio), ("Polyglot Studio", self.show_polyglot_studio),
+            ("ImageForge Studio", self.show_imageforge_studio), ("Embedded C profiles", self.embedded_show_targets),
             ("Kaskad Research Workbench", self.open_kaskad_workspace), ("Node.js diagnostics", self.noo_tah_doctor),
             ("Toggle theme", self.toggle_ui_theme),
         ]
@@ -2060,6 +2106,9 @@ class ReaperStudio(tk.Tk):
         retro = getattr(self, "_retro_studio", None)
         if self._widget_exists(retro):
             retro._close()
+        polyglot = getattr(self, "_polyglot_page", None)
+        if self._widget_exists(polyglot) and not polyglot.close_for_host_shutdown():
+            return
         portfolio = getattr(self, "_portfolio_workspace", None)
         if portfolio is not None:
             portfolio.close()
