@@ -8,11 +8,11 @@ This contract governs documentation presentation. A diagram or visual concept is
 
 | Surface | Responsibility | Authority |
 |---|---|---|
-| `README.md` | Product identity, live Studio capture, current capabilities, commands and boundaries | Main branch and CI |
+| `README.md` | Product identity, current capabilities, commands and boundaries | Main branch and CI |
 | `README.ru.md`, `README.uk.md`, `README.zh-CN.md` | Localized product entry points | Same capability status and release facts as English |
 | `docs/README.md` | Canonical technical-documentation navigation | Existing files in `docs/` |
 | `docs/VISUAL_DOCUMENTATION.md` | This visual and rendering contract | Architecture and UI contracts |
-| `assets/` | Editable diagrams and real application captures | Original SVG source / desktop workflow |
+| `assets/` | Product assets and editable architecture diagrams | Source-controlled assets; no desktop screenshot pipeline |
 
 Keep root `README.md` as the GitHub entry point. Do not maintain a competing `README.mdx`. Use `.mdx` only inside an actual configured docs site when reusable interactive components justify it.
 
@@ -33,7 +33,7 @@ Use static SVG for architecture maps, compiler/language flow, UI callouts and in
 
 ### Screenshots, rasterization and textures
 
-The Windows 11 Studio screenshot must come from a real desktop build/run. Never present a designed SVG, browser prototype or synthetic window as a shipped IDE screenshot. Keep PNG for broad GitHub compatibility. WebP and AVIF are optional derivatives for a real documentation website, with the PNG source/fallback retained. Rasterize SVG from its master at the target density; do not upscale low-resolution artwork. Avoid textured or translucent backgrounds behind source text, diagnostics, debugger state or terminal output.
+Desktop screenshots and screenshot-generation jobs are not part of the product or documentation pipeline. Do not add capture scripts, screenshot workflows, screenshot atlases or generated desktop images. Validate the actual running application with build, interaction, accessibility and responsive tests. Architecture diagrams remain source-controlled explanatory assets and must never be presented as product UI.
 
 ### Palette, lighting and composition
 
