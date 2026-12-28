@@ -77,6 +77,12 @@ The preview offers nominal desktop (1280 px), tablet (768 px) and mobile (375 px
 - Invalid source, duplicate design declarations, unsupported values and invalid component trees are rejected.
 - Source changes are made in the editor buffer and remain unsaved until the user saves the file.
 
+## Built-in template gallery
+
+Reaper Studio now provides a built-in gallery of fifteen canonical Reaper UI workbench layouts. Open UI/UX Builder with Ctrl+Shift+B, then choose “Открыть галерею шаблонов”. Applying a template updates only the AST-ranged make ui declaration in the editor buffer; surrounding source remains intact and still requires Ctrl+S to save.
+
+The archive loader validates the manifest and every design before listing the template. These are design-time layouts, not connected application backends. See docs/REAPER_UI_WORKBENCH_GALLERY_V1.md for the archive contract, safety limits and verification commands.
+
 ## Deliberate gaps
 
 This version does **not** claim the complete five-pillar manifesto:
