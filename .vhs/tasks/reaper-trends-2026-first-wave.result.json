@@ -1,0 +1,49 @@
+{
+  "schema": "reaper.task-result.v1",
+  "outcome": "partial",
+  "revision": "cca05a58415faf3246b33145d4be8231f9b17bc9",
+  "checks": [
+    {
+      "id": "trend-archive-shape",
+      "status": "passed",
+      "command": "Inspected the uploaded archive: 55 .rpr files with a repeated illustrative scaffold; all 55 proposals are represented in the adoption register."
+    },
+    {
+      "id": "uleb128-c17-focused-tests",
+      "status": "passed",
+      "command": "cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror -I include src/varint.c tests/test_varint.c -o test_varint && ./test_varint (8 groups passed)."
+    },
+    {
+      "id": "trend-register-integrity",
+      "status": "passed",
+      "command": "Validated 55 ordered unique IDs, four maturity states, and resolved every declared source anchor against the branch tree."
+    },
+    {
+      "id": "cmake-native-test-registration",
+      "status": "passed",
+      "command": "Reviewed the CMake library target and native-reaper-varint-canonical-codec CTest registration in the changed build file."
+    },
+    {
+      "id": "repository-verify-all",
+      "status": "skipped",
+      "command": "make verify-all was not run; this session has no complete local repository checkout."
+    },
+    {
+      "id": "github-native-ci",
+      "status": "unknown",
+      "command": "GitHub Actions results had not been queried when this result was prepared."
+    },
+    {
+      "id": "task-evolution-cli-roundtrip",
+      "status": "skipped",
+      "command": "The reaper-task-evolve CLI could not run without a complete local checkout; the journal event is assembled and hash-checked against its v1 canonical hash-chain rules."
+    }
+  ],
+  "observations": [
+    "Implemented codec-var as a bounded, allocation-free C17 ULEB128 uint64 API with canonicality, truncation, output-capacity and overflow checks.",
+    "Recorded all 55 archive proposals with owner, status and source anchors; 21 are foundation-only, 7 are delegated, 26 remain planned and 1 native slice is implemented.",
+    "Related foundations are not promoted to complete features; delegated native mechanisms remain Pytyliki-owned.",
+    "The codec is a native library API and is not yet exposed as a Reaper source-level standard-library builtin.",
+    "The repository-wide verification suite and target-specific CI remain outstanding, so the overall task status is partial."
+  ]
+}
