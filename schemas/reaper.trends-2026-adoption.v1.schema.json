@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/reaper.trends-2026-adoption.v1.schema.json",
+  "title": "Reaper 2026 Trends Adoption Registry v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "source",
+    "policy",
+    "count",
+    "entries"
+  ],
+  "properties": {
+    "schema": {
+      "const": "reaper.trends-2026-adoption.v1"
+    },
+    "version": {
+      "const": "1.0.0"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "archive",
+        "supplied_modules",
+        "assessment"
+      ],
+      "properties": {
+        "archive": {
+          "type": "string",
+          "minLength": 1
+        },
+        "supplied_modules": {
+          "const": 55
+        },
+        "assessment": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "canonical_language",
+        "primary_workstream",
+        "native_implementation_anchor",
+        "default_execution",
+        "promotion_rule",
+        "delegated_native_owner"
+      ],
+      "properties": {
+        "canonical_language": {
+          "const": "Reaper"
+        },
+        "primary_workstream": {
+          "const": "language-engineering"
+        },
+        "native_implementation_anchor": {
+          "const": "C17"
+        },
+        "default_execution": {
+          "const": "disabled"
+        },
+        "promotion_rule": {
+          "type": "string",
+          "minLength": 1
+        },
+        "delegated_native_owner": {
+          "const": "Pytyliki"
+        }
+      }
+    },
+    "count": {
+      "const": 55
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 55,
+      "maxItems": 55,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "index",
+          "id",
+          "title",
+          "domain",
+          "owner",
+          "status",
+          "anchors",
+          "note"
+        ],
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 55
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "domain": {
+            "type": "string",
+            "minLength": 1
+          },
+          "owner": {
+            "enum": [
+              "reaper",
+              "pytyliki"
+            ]
+          },
+          "status": {
+            "enum": [
+              "foundation-only",
+              "planned",
+              "delegated",
+              "native-slice"
+            ]
+          },
+          "anchors": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

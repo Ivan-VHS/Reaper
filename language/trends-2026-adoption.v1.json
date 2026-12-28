@@ -1,0 +1,640 @@
+{
+  "schema": "reaper.trends-2026-adoption.v1",
+  "version": "1.0.0",
+  "source": {
+    "archive": "rpr-55-trends-2026-200l.zip",
+    "supplied_modules": 55,
+    "assessment": "The supplied .rpr files repeat a shared illustrative UI/state/flow template; they are proposals, not 55 executable language modules."
+  },
+  "policy": {
+    "canonical_language": "Reaper",
+    "primary_workstream": "language-engineering",
+    "native_implementation_anchor": "C17",
+    "default_execution": "disabled",
+    "promotion_rule": "No proposal becomes a source builtin, backend or capability grant without implementation, versioned contract, negative/boundary tests and target evidence.",
+    "delegated_native_owner": "Pytyliki"
+  },
+  "count": 55,
+  "entries": [
+    {
+      "index": 1,
+      "id": "effect-row",
+      "title": "Row-polymorphic effect handler with deterministic rollback",
+      "domain": "language-semantics",
+      "owner": "reaper",
+      "status": "foundation-only",
+      "anchors": [
+        "reaper/effects.py",
+        "reaper/platform_v2/effects.py",
+        "selfhost/effects.rpr"
+      ],
+      "note": "Current effect registries are coarse; row polymorphism and source-level rollback are not implemented."
+    },
+    {
+      "index": 2,
+      "id": "cap-affine",
+      "title": "Affine capability token for zero-copy buffer ownership",
+      "domain": "security-memory",
+      "owner": "reaper",
+      "status": "foundation-only",
+      "anchors": [
+        "reaper/capabilities.py"
+      ],
+      "note": "Scoped, revocable host grants exist; affine ownership and zero-copy lease semantics do not."
+    },
+    {
+      "index": 3,
+      "id": "replay-log",
+      "title": "Deterministic event-sourced replay journal with hash chain",
+      "domain": "runtime-observability",
+      "owner": "reaper",
+      "status": "foundation-only",
+      "anchors": [
+        "src/execution_trace.c"
+      ],
+      "note": "Execution tracing exists; deterministic event capture/replay is a separate feature."
+    },
+    {
+      "index": 4,
+      "id": "proof-ir",
+      "title": "Refinement-typed intermediate representation guard",
+      "domain": "compiler-semantics",
+      "owner": "reaper",
+      "status": "foundation-only",
+      "anchors": [
+        "reaper/ir.py",
+        "reaper/typecheck.py"
+      ],
+      "note": "Typed IR and type checks exist; refinement proof objects and proof-carrying lowering do not."
+    },
+    {
+      "index": 5,
+      "id": "wasm-cell",
+      "title": "Capability-isolated WebAssembly component cell",
+      "domain": "interop-runtime",
+      "owner": "reaper",
+      "status": "planned",
+      "anchors": [],
+      "note": "Requires a versioned component adapter, admission policy and sandbox conformance."
+    },
+    {
+      "index": 6,
+      "id": "arena-epoch",
+      "title": "Epoch-scoped bump allocator with compile-time lifetime tags",
+      "domain": "memory",
+      "owner": "reaper",
+      "status": "foundation-only",
+      "anchors": [
+        "src/memory.c"
+      ],
+      "note": "Native memory primitives exist; epoch-tagged source lifetimes are not compiler-enforced."
+    },
+    {
+      "index": 7,
+      "id": "actor-lease",
+      "title": "Lease-bounded supervision actor with backpressure credit",
+      "domain": "concurrency",
+      "owner": "reaper",
+      "status": "foundation-only",
+      "anchors": [
+        "reaper/actors.py"
+      ],
+      "note": "Actor-oriented host surface exists; lease expiry, credit accounting and supervision bounds need implementation."
+    },
+    {
+      "index": 8,
+      "id": "query-fuse",
+      "title": "Fused columnar predicate pipeline without intermediate heap",
+      "domain": "data-runtime",
+      "owner": "reaper",
+      "status": "planned",
+      "anchors": [],
+      "note": "Needs a query IR, fusion passes and allocation/semantic parity tests."
+    },
+    {
+      "index": 9,
+      "id": "tensor-tile",
+      "title": "Tiled NPU/SIMD kernel descriptor with bank-conflict checks",
+      "domain": "native-compute",
+      "owner": "pytyliki",
+      "status": "delegated",
+      "anchors": [
+        "docs/REAPER_BACKEND_FOUNDATIONS_V1.md"
+      ],
+      "note": "Reaper owns typed requests; ISA/NPU kernels and bank-conflict controls belong to Pytyliki."
+    },
+    {
+      "index": 10,
+      "id": "agent-fence",
+      "title": "Tool-call permission fence with audit digest",
+      "domain": "security-tooling",
+      "owner": "reaper",
+      "status": "foundation-only",
+      "anchors": [
+        "reaper/capabilities.py",
+        "src/toolforge_host.c"
+      ],
+      "note": "Capability and host-dispatch surfaces exist; an agent-specific fence and audit digest are not complete."
+    },
+    {
+      "index": 11,
+      "id": "crdt-delta",
+      "title": "Delta-state CRDT sync frame with causal vector clock",
+      "domain": "distributed-data",
+      "owner": "reaper",
+      "status": "planned",
+      "anchors": [],
+      "note": "Needs a versioned CRDT model and convergence/property tests."
+    },
+    {
+      "index": 12,
+      "id": "txn-saga",
+      "title": "Compensating transaction state machine",
+      "domain": "workflow",
+      "owner": "reaper",
+      "status": "planned",
+      "anchors": [],
+      "note": "Needs durable compensation, crash recovery and idempotent retry semantics."
+    },
+    {
+      "index": 13,
+      "id": "schema-evo",
+      "title": "Expand/contract schema migration guard",
+      "domain": "data-compatibility",
+      "owner": "reaper",
+      "status": "planned",
+      "anchors": [],
+      "note": "Needs versioned migration plans, compatibility checks and rollback gates."
+    },
+    {
+      "index": 14,
+      "id": "trace-span",
+      "title": "Parent-linked trace span with bounded attributes",
+      "domain": "runtime-observability",
+      "owner": "reaper",
+      "status": "foundation-only",
+      "anchors": [
+        "src/execution_trace.c"
+      ],
+      "note": "Trace foundations exist; span parenting and bounded attribute contracts do not."
+    },
+    {
+      "index": 15,
+      "id": "chaos-fault",
+      "title": "Deterministic fault injection schedule",
+      "domain": "testing",
+      "owner": "reaper",
+      "status": "planned",
+      "anchors": [],
+      "note": "Needs replayable fault schedules and an executable injection harness."
+    },
+    {
+      "index": 16,
+      "id": "sec-taint",
+      "title": "Taint-labelled value refinement gate",
+      "domain": "security-semantics",
+      "owner": "reaper",
+      "status": "planned",
+      "anchors": [],
+      "note": "No source-level taint lattice or refinement gate is currently established."
+    },
+    {
+      "index": 17,
+      "id": "gc-pin",
+      "title": "Pinned object lease preventing relocation during native calls",
+      "domain": "ffi-memory",
+      "owner": "reaper",
+      "status": "foundation-only",
+      "anchors": [
+        "reaper/ffi.py",
+        "src/ffi.c"
+      ],
+      "note": "FFI boundaries exist; pinning leases and relocation guarantees need runtime ownership enforcement."
+    },
+    {
+      "index": 18,
+      "id": "simd-lane",
+      "title": "Width-aware vector lane abstraction",
+      "domain": "native-compute",
+      "owner": "pytyliki",
+      "status": "delegated",
+      "anchors": [
+        "docs/REAPER_BACKEND_FOUNDATIONS_V1.md"
+      ],
+      "note": "Reaper owns target policy; lane widths, ISA dispatch and native kernels belong to Pytyliki."
+    },
+    {
+      "index": 19,
+      "id": "kv-epoch",
+      "title": "Epoch-based key-value snapshot consistency",
+      "domain": "storage",
+      "owner": "reaper",
+      "status": "planned",
+      "anchors": [],
+      "note": "Needs a key-value storage contract and explicit snapshot conflict semantics."
+    },
+    {
+      "index": 20,
+      "id": "net-quic",
+      "title": "Connection migration and congestion state model",
+      "domain": "network-runtime",
+      "owner": "reaper",
+      "status": "planned",
+      "anchors": [],
+      "note": "A generic network effect does not provide QUIC transport support."
+    },
+    {
+      "index": 21,
+      "id": "auth-paseto",
+      "title": "Typed PASETO token profile",
+      "domain": "security",
+      "owner": "reaper",
+      "status": "planned",
+      "anchors": [],
+      "note": "Needs token-profile typing, key lifecycle and independent security review."
+    },
+    {
+      "index": 22,
+      "id": "cron-drift",
+      "title": "Monotonic scheduling with drift compensation",
+      "domain": "scheduling",
+      "owner": "reaper",
+      "status": "planned",
+      "anchors": [],
+      "note": "Needs clock injection, drift rules and deterministic scheduler tests."
+    },
+    {
+      "index": 23,
+      "id": "diff-patch",
+      "title": "Bounded patch application with conflict detection",
+      "domain": "tooling",
+      "owner": "reaper",
+      "status": "foundation-only",
+      "anchors": [
+        "reaper/ast_diff.py"
+      ],
+      "note": "AST diff support exists; bounded patch application and conflict-safe writes need implementation."
+    },
+    {
+      "index": 24,
+      "id": "cache-sieve",
+      "title": "Cache admission and eviction policy",
+      "domain": "runtime-performance",
+      "owner": "reaper",
+      "status": "planned",
+      "anchors": [],
+      "note": "Needs workload-defined admission and eviction behavior with benchmarks."
+    },
+    {
+      "index": 25,
+      "id": "lock-cohort",
+      "title": "Cohort mutex with starvation bound",
+      "domain": "concurrency",
+      "owner": "pytyliki",
+      "status": "delegated",
+      "anchors": [
+        "docs/LANGUAGE_WORK_ROUTER_V1.md"
+      ],
+      "note": "Native lock algorithms and starvation guarantees belong to Pytyliki."
+    },
+    {
+      "index": 26,
+      "id": "pipe-back",
+      "title": "Backpressure-aware streaming pipeline",
+      "domain": "runtime-dataflow",
+      "owner": "reaper",
+      "status": "planned",
+      "anchors": [],
+      "note": "Needs explicit buffer, cancellation, error and backpressure semantics."
+    },
+    {
+      "index": 27,
+      "id": "codec-var",
+      "title": "Canonical varint codec with malformed-input rejection",
+      "domain": "binary-format",
+      "owner": "reaper",
+      "status": "native-slice",
+      "anchors": [
+        "include/reaper/varint.h",
+        "src/varint.c",
+        "tests/test_varint.c"
+      ],
+      "note": "C17 ULEB128 uint64 encode/decode with canonicality, bounds and overflow checks is implemented in this increment."
+    },
+    {
+      "index": 28,
+      "id": "gpu-graph",
+      "title": "GPU command DAG with resource lifetime edges",
+      "domain": "native-compute",
+      "owner": "pytyliki",
+      "status": "delegated",
+      "anchors": [
+        "docs/REAPER_BACKEND_FOUNDATIONS_V1.md"
+      ],
+      "note": "Reaper owns graph/resource contracts; GPU submission and target memory lifetimes are delegated."
+    },
+    {
+      "index": 29,
+      "id": "lang-macro",
+      "title": "Hygienic macro scope expansion",
+      "domain": "compiler-semantics",
+      "owner": "reaper",
+      "status": "planned",
+      "anchors": [
+        "spec/language/macro_expansion.v1.schema.json"
+      ],
+      "note": "A schema anchor is not an expander; hygienic expansion, provenance and recursion bounds remain open."
+    },
+    {
+      "index": 30,
+      "id": "type-solve",
+      "title": "Constraint-based type unification with occurs check",
+      "domain": "type-system",
+      "owner": "reaper",
+      "status": "foundation-only",
+      "anchors": [
+        "reaper/platform_v2/types.py"
+      ],
+      "note": "Type foundations exist; complete unification and occurs-check behavior is not claimed."
+    },
+    {
+      "index": 31,
+      "id": "lint-rule",
+      "title": "Incremental lint rule with suppression scope",
+      "domain": "diagnostics",
+      "owner": "reaper",
+      "status": "foundation-only",
+      "anchors": [
+        "reaper/diagnostic_catalog.py"
+      ],
+      "note": "Diagnostic infrastructure exists; incremental invalidation and suppression scopes need implementation."
+    },
+    {
+      "index": 32,
+      "id": "fuzz-seed",
+      "title": "Replayable property-test seed capsule",
+      "domain": "testing",
+      "owner": "reaper",
+      "status": "planned",
+      "anchors": [],
+      "note": "Needs a deterministic property-testing capsule and minimized-corpus workflow."
+    },
+    {
+      "index": 33,
+      "id": "bench-stat",
+      "title": "Robust benchmark summary with percentile and MAD",
+      "domain": "performance-tooling",
+      "owner": "reaper",
+      "status": "foundation-only",
+      "anchors": [
+        "src/latency_rank.c"
+      ],
+      "note": "Latency ranking exists; reproducible percentile/MAD reports need separate implementation."
+    },
+    {
+      "index": 34,
+      "id": "dep-sieve",
+      "title": "Artifact dependency allowlist and provenance",
+      "domain": "package-security",
+      "owner": "reaper",
+      "status": "foundation-only",
+      "anchors": [
+        "src/package_tree.c"
+      ],
+      "note": "Package tree foundations exist; signed provenance allowlists and resolver enforcement are not established."
+    },
+    {
+      "index": 35,
+      "id": "env-hermit",
+      "title": "Hermetic environment manifest",
+      "domain": "build-reproducibility",
+      "owner": "reaper",
+      "status": "foundation-only",
+      "anchors": [
+        "reaper/platform_v2/environment.py"
+      ],
+      "note": "Environment configuration exists; hermetic build isolation needs build-system enforcement."
+    },
+    {
+      "index": 36,
+      "id": "io-uring",
+      "title": "Completion-queue-based asynchronous I/O model",
+      "domain": "native-io",
+      "owner": "pytyliki",
+      "status": "delegated",
+      "anchors": [
+        "docs/REAPER_BACKEND_FOUNDATIONS_V1.md"
+      ],
+      "note": "Completion-queue I/O is a bounded native mechanism and belongs behind Pytyliki/host contracts."
+    },
+    {
+      "index": 37,
+      "id": "mmap-guard",
+      "title": "Page-aligned mapped-region capability",
+      "domain": "native-memory",
+      "owner": "pytyliki",
+      "status": "delegated",
+      "anchors": [
+        "docs/REAPER_BACKEND_FOUNDATIONS_V1.md"
+      ],
+      "note": "Mapping, alignment and host permissions are native mechanisms; Reaper can only request them."
+    },
+    {
+      "index": 38,
+      "id": "orch-dag",
+      "title": "Durable DAG scheduler with idempotent nodes",
+      "domain": "orchestration",
+      "owner": "reaper",
+      "status": "foundation-only",
+      "anchors": [
+        "reaper/plan_ir.py"
+      ],
+      "note": "Plan representation exists; durable scheduling, idempotency and crash recovery do not follow from it."
+    },
+    {
+      "index": 39,
+      "id": "rag-chunk",
+      "title": "Provenance-preserving retrieval chunk",
+      "domain": "data-provenance",
+      "owner": "reaper",
+      "status": "planned",
+      "anchors": [],
+      "note": "Needs a versioned chunk format and trust-boundary tests."
+    },
+    {
+      "index": 40,
+      "id": "eval-gate",
+      "title": "Multi-metric evaluation threshold gate",
+      "domain": "ai-tooling",
+      "owner": "reaper",
+      "status": "planned",
+      "anchors": [],
+      "note": "Needs explicit metrics, uncertainty handling and evidence-backed threshold semantics."
+    },
+    {
+      "index": 41,
+      "id": "prompt-pin",
+      "title": "Immutable prompt template version",
+      "domain": "ai-tooling",
+      "owner": "reaper",
+      "status": "planned",
+      "anchors": [],
+      "note": "Needs content-addressed template records and a reviewed migration policy."
+    },
+    {
+      "index": 42,
+      "id": "vec-quant",
+      "title": "Quantized vector with per-block scales",
+      "domain": "numeric-compute",
+      "owner": "reaper",
+      "status": "planned",
+      "anchors": [],
+      "note": "Needs a versioned numeric format and precision/parity tests."
+    },
+    {
+      "index": 43,
+      "id": "edge-kv",
+      "title": "Edge-local store with synchronization cursor",
+      "domain": "storage",
+      "owner": "reaper",
+      "status": "planned",
+      "anchors": [],
+      "note": "Needs a storage owner, sync cursor rules and conflict semantics."
+    },
+    {
+      "index": 44,
+      "id": "stream-cdc",
+      "title": "Change-data-capture event envelope",
+      "domain": "data-streaming",
+      "owner": "reaper",
+      "status": "planned",
+      "anchors": [],
+      "note": "Ordering, retention and replay guarantees need a separate event contract."
+    },
+    {
+      "index": 45,
+      "id": "sql-plan",
+      "title": "Cost-based join order verifier",
+      "domain": "query-runtime",
+      "owner": "reaper",
+      "status": "planned",
+      "anchors": [],
+      "note": "Needs a relational plan model, cost semantics and a plan verifier."
+    },
+    {
+      "index": 46,
+      "id": "ui-signal",
+      "title": "Fine-grained reactive signal graph",
+      "domain": "ui-runtime",
+      "owner": "reaper",
+      "status": "foundation-only",
+      "anchors": [
+        "src/ui_runtime.c"
+      ],
+      "note": "Native UI runtime exists; fine-grained dependency tracking and invalidation are not claimed."
+    },
+    {
+      "index": 47,
+      "id": "layout-flex",
+      "title": "Constraint-based 8px grid solver",
+      "domain": "ui-layout",
+      "owner": "reaper",
+      "status": "foundation-only",
+      "anchors": [
+        "src/ui_layout.c",
+        "src/ui_extent.c"
+      ],
+      "note": "Layout primitives exist; a responsive constraint solver remains open."
+    },
+    {
+      "index": 48,
+      "id": "a11y-tree",
+      "title": "Semantic accessibility node projector",
+      "domain": "ui-accessibility",
+      "owner": "reaper",
+      "status": "planned",
+      "anchors": [],
+      "note": "Needs semantic control metadata and platform accessibility conformance."
+    },
+    {
+      "index": 49,
+      "id": "i18n-icu",
+      "title": "Compile-time message pluralization checker",
+      "domain": "localization",
+      "owner": "reaper",
+      "status": "foundation-only",
+      "anchors": [
+        "src/locale_tag.c"
+      ],
+      "note": "Locale tags exist; ICU message/plural compilation and locale-data packaging do not."
+    },
+    {
+      "index": 50,
+      "id": "bin-repro",
+      "title": "Bit-for-bit reproducible linker script",
+      "domain": "build-reproducibility",
+      "owner": "reaper",
+      "status": "planned",
+      "anchors": [],
+      "note": "Needs pinned toolchain/input manifests and binary reproducibility checks."
+    },
+    {
+      "index": 51,
+      "id": "abi-check",
+      "title": "Struct layout and alignment ABI auditor",
+      "domain": "abi",
+      "owner": "pytyliki",
+      "status": "delegated",
+      "anchors": [
+        "src/dabi64.c",
+        "docs/REAPER_BACKEND_FOUNDATIONS_V1.md"
+      ],
+      "note": "Reaper DABI64 framing exists; target-specific layout auditing belongs to Pytyliki."
+    },
+    {
+      "index": 52,
+      "id": "ffi-marsh",
+      "title": "Zero-copy C17/Rust/Reaper boundary marshaler",
+      "domain": "ffi-memory",
+      "owner": "reaper",
+      "status": "foundation-only",
+      "anchors": [
+        "reaper/ffi.py",
+        "src/ffi.c"
+      ],
+      "note": "FFI surfaces exist; zero-copy multi-language marshalling is not implemented."
+    },
+    {
+      "index": 53,
+      "id": "vm-jit",
+      "title": "Tiered bytecode-to-native trace compiler",
+      "domain": "execution-engine",
+      "owner": "reaper",
+      "status": "foundation-only",
+      "anchors": [
+        "docs/REAPER_BYTECODE_VM_V1.md"
+      ],
+      "note": "The bytecode VM exists; trace compilation, tiering and native-code safety gates do not."
+    },
+    {
+      "index": 54,
+      "id": "pkg-lock",
+      "title": "Cryptographic lockfile resolver",
+      "domain": "package-security",
+      "owner": "reaper",
+      "status": "planned",
+      "anchors": [],
+      "note": "Needs a canonical lock format, authenticated artifact metadata and resolver verification."
+    },
+    {
+      "index": 55,
+      "id": "doc-graph",
+      "title": "Cross-referenced symbol graph builder",
+      "domain": "documentation-tooling",
+      "owner": "reaper",
+      "status": "planned",
+      "anchors": [],
+      "note": "Needs symbol extraction, cross-reference indexing and incremental graph validation."
+    }
+  ]
+}

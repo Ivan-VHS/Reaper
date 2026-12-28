@@ -567,6 +567,14 @@ else()
     target_compile_options(reaper2_catalog PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+add_library(reaper_varint STATIC src/varint.c)
+target_include_directories(reaper_varint PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_varint PRIVATE /W4)
+else()
+    target_compile_options(reaper_varint PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 if(REAPER_BUILD_TESTS)
  function(reaper_enable_native_test_assertions target)
   # Keep assert-based checks active in Windows Release and all other configurations.
@@ -581,6 +589,11 @@ if(REAPER_BUILD_TESTS)
     target_link_libraries(reaper2-catalog-tests PRIVATE reaper2_catalog)
     reaper_enable_native_test_assertions(reaper2-catalog-tests)
     add_test(NAME native-reaper2-catalog-selection COMMAND reaper2-catalog-tests)
+
+    add_executable(reaper-varint-tests tests/test_varint.c)
+    target_link_libraries(reaper-varint-tests PRIVATE reaper_varint)
+    reaper_enable_native_test_assertions(reaper-varint-tests)
+    add_test(NAME native-reaper-varint-canonical-codec COMMAND reaper-varint-tests)
 endif()
 
 add_library(reaper_system STATIC src/system.c)
