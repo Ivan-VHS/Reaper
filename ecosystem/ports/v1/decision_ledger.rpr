@@ -1,0 +1,36 @@
+# Local-first decision and evidence records; persistence and time are host inputs.
+export craft decision_update_allowed(current_version, expected_version, actor_present, reason_present, evidence_linked) {
+    when current_version < 1 or expected_version < 1 { yield false }
+    yield current_version == expected_version and actor_present == true and reason_present == true and evidence_linked == true
+}
+
+export craft decision_transition_allowed(current, next) {
+    when current == "draft" { yield next == "review" or next == "cancelled" }
+    otherwise {
+        when current == "review" { yield next == "accepted" or next == "rejected" or next == "draft" }
+        otherwise {
+            when current == "accepted" { yield next == "superseded" or next == "reopened" }
+            otherwise {
+                when current == "reopened" { yield next == "review" or next == "cancelled" }
+                otherwise { yield false }
+            }
+        }
+    }
+}
+
+export craft evidence_record_valid(source_hash, claim_present, captured_by, version_present) {
+    yield source_hash == true and claim_present == true and captured_by == true and version_present == true
+}
+
+export craft restore_allowed(snapshot_verified, current_matches, owner_matches, confirmed) {
+    yield snapshot_verified == true and current_matches == true and owner_matches == true and confirmed == true
+}
+
+export craft review_signal_active(now_value, due_value, explicit_trigger) {
+    when kind(now_value) != "number" or kind(due_value) != "number" { yield false }
+    yield now_value >= due_value or explicit_trigger == true
+}
+
+export craft archive_capsule_valid(payload_hash_present, schema_supported, size_bytes, size_limit) {
+    yield payload_hash_present == true and schema_supported == true and size_bytes >= 0 and size_bytes <= size_limit
+}
