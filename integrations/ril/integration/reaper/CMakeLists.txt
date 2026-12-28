@@ -1,0 +1,20 @@
+cmake_minimum_required(VERSION 3.16)
+project(reaper_ril_bridge C)
+
+add_library(reaper_ril_bridge STATIC reaper_ril_bridge.c)
+target_include_directories(reaper_ril_bridge PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_features(reaper_ril_bridge PUBLIC c_std_11)
+if(MSVC)
+  target_compile_options(reaper_ril_bridge PRIVATE /W4)
+else()
+  target_compile_options(reaper_ril_bridge PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+option(REAPER_RIL_BUILD_SMOKE_TEST "Build a small executable that exercises the bridge" OFF)
+if(REAPER_RIL_BUILD_SMOKE_TEST)
+  add_executable(reaper_ril_bridge_smoke smoke_test.c)
+  target_link_libraries(reaper_ril_bridge_smoke PRIVATE reaper_ril_bridge)
+endif()
+
+install(TARGETS reaper_ril_bridge ARCHIVE DESTINATION lib)
+install(FILES reaper_ril_bridge.h DESTINATION include)
