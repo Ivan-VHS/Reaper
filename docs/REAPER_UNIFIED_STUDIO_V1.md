@@ -1,55 +1,54 @@
-# Reaper Studio — unified desktop application v1
+# Reaper Studio — one-window desktop application
 
-## Product boundary
+## Single application boundary
 
-Reaper remains the language, compiler toolchain and runtime. Reaper Studio is the single primary desktop application. The installed entry point remains:
+reaper-studio is the only top-level Reaper desktop application. It owns the single Tk root, global menu, toolbar, status bar, theme, command palette, keyboard shortcuts, and close / unsaved-work lifecycle.
 
-~~~sh
-reaper-studio
-~~~
+Every IDE and Studio surface is an embeddable page inside that root. No internal tool page creates a tk.Toplevel, another tk.Tk root, or a second application shell. Standalone GUI entry points delegate back to ReaperStudio and select their page.
 
-This change consolidates first-party Reaper IDE and Studio adapters in one native Tk desktop shell. It does not introduce another parser, compiler, runtime, document store or language semantics.
+## Main navigation
 
-## Unified workspace
+The main window has three persistent groups with nested pages. Switching a tool changes the selected page; it does not launch another window.
 
-The main window has three persistent workspace tabs:
+| Group | Embedded pages |
+|---|---|
+| Workspace | IDE Editor, multi-document RPR Files, Native Studio Workbench, Portfolio Workspace, Polyglot Studio |
+| Design | UI/UX Builder, RGUI Designer, Native UI Builder, AST-backed UI Builder |
+| Tools | Adapter Registry, Internal Products, Motion / Accessibility, Command Palette, VHS-66, Joystick Authoring, Reaper Retro, ImageForge Studio |
 
-| Tab | Responsibility | Existing owner |
-|---|---|---|
-| IDE · Editor | .rpr source editing, project tree, syntax coloring, language service, check/run/debug, output and breakpoints | reaper.desktop.ReaperStudio |
-| Studio · Workbench | Canonical AST inspection, Program Flow, Quality Forge, theme inspection and safe source export | reaper.studio_native.NativeStudioWorkbench |
-| Adapters | Searchable registry, integration maturity and dispatch into the existing first-party tools | reaper.studio_adapters.StudioAdapterRegistry |
+The global command palette (Ctrl+K) and autocomplete are embedded in the app. Toasts use the shared status strip.
 
-The Native Workbench is mounted into the Studio tab and reads the same active editor buffer. It does not open a second document or create a second compiler pipeline. UI/UX Builder and RGUI Designer remain focused native tool windows launched from the same application shell.
+## Shared services and source ownership
 
-Ctrl+Alt+W selects the Studio Workbench. Ctrl+K opens the shared command palette. The toolbar and Workspace menu switch between the three views.
+- Reaper remains the canonical language, parser, type checker, formatter, runtime and debugger owner.
+- Native Workbench reads and analyzes the active IDE buffer; it does not create another document or compiler pipeline.
+- RPR Files is a multi-document editor hosted as an in-app page and uses the canonical Reaper parser, type checker, formatter and safe-save implementation.
+- AST UI Builder edits the current IDE .rpr buffer. UI/UX Builder, RGUI Designer and Native UI Builder retain their typed project models, but their views remain embedded.
+- Polyglot Studio reuses the same root and global command palette while retaining repository-fleet buffers, language adapters, Git actions and LSP/DAP sessions. Those sessions are services, not GUI windows.
+- ImageForge Studio reuses the same root while local inference runs in a worker thread.
+- Portfolio, joystick and retro workbenches are in-app pages with explicit timer, worker and resource close hooks.
 
-## Adapter registry
+## Adapter maturity
 
-StudioAdapterRegistry owns stable IDs, labels, categories, descriptions, maturity and optional in-process handlers. The catalogue distinguishes:
-- integrated: callable in-process adapter already mounted in Reaper Studio;
-- protocol: separate CLI/stdio endpoint such as reaper-lsp or reaper-dap;
-- partial: a known incomplete implementation that is visible but not presented as an equivalent replacement.
+StudioAdapterRegistry contains stable IDs, category, description, maturity and optional in-process dispatch:
+- integrated: opens a page or action inside the one Reaper Studio root;
+- protocol: a separate stdio endpoint such as reaper-lsp or reaper-dap; it serves clients but creates no GUI;
+- partial: a visible implementation boundary, not a competing desktop host.
 
-Entries without a handler are inspectable and searchable but cannot be dispatched. This prevents a catalogue row from becoming a fake button.
+The partial native C17 shell remains an implementation path, not a second GUI.
 
-The initial catalog registers the IDE/editor, multi-document RPR File Editor, language service, runtime debugger, Native Workbench, UI/UX Builder, RGUI Designer, plugin catalog, Embedded C workbench, and NOO TAH diagnostics. LSP/DAP stdio servers and the partial native C17 shell are visible with their actual integration boundaries.
+## Window and shutdown invariant
 
-## Deliberately separate products and boundaries
+tests/test_studio_single_window.py enforces the one-window contract. It scans integrated UI modules and fails if they instantiate tk.Toplevel or another tk.Tk root.
 
-- reaper-polyglot-studio remains a repository-federation IDE for multiple independent projects and toolchains. It is not a second Reaper compiler adapter and is not embedded into the language IDE.
-- The native C17 shell remains a partial alternative host. It does not replace the existing desktop shell until the editor, DAP, visual workbench, build/run, accessibility and platform parity gates are demonstrated.
-- Compiler semantics stay in the canonical Reaper frontend/runtime. The UI thread never runs programs or builds; existing worker and debugger paths remain authoritative.
-- Opening a workspace does not run source or project commands automatically. Existing explicit execution and capability boundaries remain unchanged.
+On shutdown, Reaper Studio asks about unsaved IDE, RPR, UI/UX, RGUI and Native UI documents; stops Node, LSP and DAP sessions; cancels timers; releases editor/workbench bindings; and closes the single root only after the user accepts.
 
 ## Verification
 
-Run focused checks:
-
 ~~~sh
-python -m unittest tests.test_studio_adapters tests.test_studio_native -v
+python -m unittest tests.test_studio_single_window tests.test_studio_adapters tests.test_studio_native -v
 python -m compileall -q reaper tests
 python -m unittest discover -s tests -v
 ~~~
 
-The adapter registry tests cover deterministic ordering, search, duplicate rejection, maturity validation and dispatch boundaries. The native desktop integration still requires a Windows/macOS/Linux GUI smoke test in a display-capable environment; no platform parity claim is implied by the shared shell.
+The source-level no-secondary-window invariant is testable headlessly. Final interactive acceptance still requires the desktop workflow to launch Windows, macOS and Linux packages and exercise page navigation, unsaved prompts, long-running generation, and LSP/DAP shutdown paths.
