@@ -89,6 +89,8 @@ The v1 model and schema are documented in [REAPER_UI_BUILDER_V1.md](REAPER_UI_BU
 
 ReaperUXFlow, ReaperDataUI and ReaperQualityForge are not represented as implemented services: route graphs, runtime data binding/offline simulation, automated contrast/touch/localization analysis and native rendering remain separate workstreams. The Builder must continue to report those gaps rather than presenting visual controls as working features.
 
+The related **RGUI Studio** designer is a separate, project-oriented surface backed by the bounded RGUI model and native host. It can import/export data-only RGUI declarations from `.rpr`, load the bundled Studio / VentuSample / Potreby layouts, snap geometry to a configurable grid and preview the generated `.rpr`, C17 source and RGUI JSON. See [RGUI Builder v2](REAPER_GUI_BUILDER_V2_RU.md). This does not extend the simpler `make ui` AST editor's component grammar or make arbitrary UI callback names executable.
+
 ## Systems and hardware workspace roadmap
 
 Reaper Studio is being reoriented around firmware and systems projects. The existing editor, command palette, LSP and DAP remain the current desktop foundation. A Systems / Hardware menu and command-palette action now show the bundled MCU profiles and the exact hardware-access boundary; the deeper hardware panels below remain roadmap capabilities unless explicitly marked otherwise.
