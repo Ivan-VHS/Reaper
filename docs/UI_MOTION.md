@@ -1,6 +1,6 @@
 # Desktop UI Motion System — 2026
 
-The Reaper Studio desktop UI follows the AETHER-ANAS white/blue/red contract, extended by the shared Dak / shared motion Motion profile. Motion is functional feedback, not ambient decoration. The 2026 Motion Lab concepts are implemented as native Tk transitions; browser-only CSS effects are not copied into the desktop IDE.
+The Reaper Studio desktop UI follows the Sovereign Noir / White / Gold semantic contract. Gold marks primary action and focus; red is reserved for destructive or error states. Motion is functional feedback, not ambient decoration. The 2026 Motion Lab concepts are implemented as native Tk transitions; browser-only CSS effects are not copied into the desktop IDE.
 
 ## Motion modes
 
@@ -18,7 +18,7 @@ The spring uses a semi-implicit Euler step with a 32 ms frame clamp and two subs
 - Hover and press feedback stays on native controls. It must not move focus targets or change hit-area geometry.
 - Notifications are native, dismissible toast surfaces; their entrance uses the spring solver and becomes static under Reduced Motion / Eco.
 - Panel depth is expressed through spacing, border hierarchy and restrained elevation. Native Tk/Win32/Qt surfaces do not pretend to provide browser backdrop blur.
-- Blue #0039A6 / navy #0B1F3A are used for navigation and calm feedback. Red #D52B1E / #B51A10 remains reserved for warnings, mutation and safety feedback. Decorative rainbow cycling, large-area flashing and uncontrolled parallax are not used.
+- Sovereign Gold #D4AF37 marks primary actions and keyboard focus. Graphite surfaces and white text carry the workbench hierarchy; red #DC2626 is reserved for errors and destructive actions. Decorative rainbow cycling, large-area flashing and uncontrolled parallax are not used.
 
 ## Accessibility and performance
 
