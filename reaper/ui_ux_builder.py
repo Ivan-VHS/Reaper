@@ -923,6 +923,22 @@ class UIUXBuilderWindow(tk.Frame):
         self.validation_view.insert("1.0", ("FAILED\n" if failed else "PASSED\n") + report)
         self.validation_view.configure(state="disabled")
 
+    def confirm_close(self) -> bool:
+        if not self._undo and not self._redo:
+            return True
+        choice = messagebox.askyesnocancel(
+            "Unsaved UI/UX project",
+            "Save changes before closing Reaper Studio?",
+            parent=self,
+        )
+        if choice is None:
+            return False
+        if choice:
+            before_undo = len(self._undo)
+            self.save_project()
+            return self.current_path is not None and len(self._undo) <= before_undo
+        return True
+
     def _close(self) -> None:
         callback = getattr(self.host, "show_ide", None)
         if callable(callback):
