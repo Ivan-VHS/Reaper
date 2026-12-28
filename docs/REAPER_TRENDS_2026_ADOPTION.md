@@ -25,10 +25,13 @@ This is a native library API, not yet a Reaper source-level standard-library bui
 
 | Disposition | Count | Meaning |
 |---|---:|---|
-| Native slice | 1 | `codec-var`: implemented and focused-tested in this increment. |
-| Foundation only | 21 | Related Reaper infrastructure exists; the named trend is not complete. |
+| Native slice | 1 | `codec-var`: implemented and focused-tested. |
+| Integrated slice | 4 | `effect-row`, `cap-affine`, `proof-ir` and `type-solve`: connected through the v1 semantic-security pipeline and C17 admission gate. |
+| Foundation only | 17 | Related Reaper infrastructure exists; the named trend is not complete. |
 | Delegated | 7 | Reaper owns request/policy boundaries; Pytyliki owns the low-level native mechanism. |
 | Planned | 26 | No executable implementation is claimed from the supplied example. |
+
+The four linked trends now have `integrated-slice` status. This means executable Reaper/native contracts exist, while the existing `.rpr` grammar and every backend are not yet promoted to full support.
 
 ## Complete 55-trend register
 

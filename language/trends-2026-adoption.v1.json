@@ -22,13 +22,15 @@
       "title": "Row-polymorphic effect handler with deterministic rollback",
       "domain": "language-semantics",
       "owner": "reaper",
-      "status": "foundation-only",
+      "status": "integrated-slice",
       "anchors": [
-        "reaper/effects.py",
-        "reaper/platform_v2/effects.py",
-        "selfhost/effects.rpr"
+        "reaper/semantic_security.py",
+        "include/reaper/semantic_gate.h",
+        "src/semantic_gate.c",
+        "tests/test_semantic_security.py",
+        "tests/test_semantic_gate.c"
       ],
-      "note": "Current effect registries are coarse; row polymorphism and source-level rollback are not implemented."
+      "note": "Integrated into SemanticSecurityPipeline: source effect rows are checked for inclusion and declared open tails bind missing labels."
     },
     {
       "index": 2,
@@ -36,11 +38,15 @@
       "title": "Affine capability token for zero-copy buffer ownership",
       "domain": "security-memory",
       "owner": "reaper",
-      "status": "foundation-only",
+      "status": "integrated-slice",
       "anchors": [
-        "reaper/capabilities.py"
+        "reaper/semantic_security.py",
+        "include/reaper/semantic_gate.h",
+        "src/semantic_gate.c",
+        "tests/test_semantic_security.py",
+        "tests/test_semantic_gate.c"
       ],
-      "note": "Scoped, revocable host grants exist; affine ownership and zero-copy lease semantics do not."
+      "note": "Integrated through AffineCapabilityLedger over the existing HMAC authority, with scoped verification and one successful use per affine token."
     },
     {
       "index": 3,
@@ -60,12 +66,15 @@
       "title": "Refinement-typed intermediate representation guard",
       "domain": "compiler-semantics",
       "owner": "reaper",
-      "status": "foundation-only",
+      "status": "integrated-slice",
       "anchors": [
-        "reaper/ir.py",
-        "reaper/typecheck.py"
+        "reaper/semantic_security.py",
+        "include/reaper/semantic_gate.h",
+        "src/semantic_gate.c",
+        "tests/test_semantic_security.py",
+        "tests/test_semantic_gate.c"
       ],
-      "note": "Typed IR and type checks exist; refinement proof objects and proof-carrying lowering do not."
+      "note": "Integrated as versioned ProofIR nodes for type, effect-row, ownership and capability outcomes, with a canonical digest and native proof-kind mask."
     },
     {
       "index": 5,
@@ -351,11 +360,15 @@
       "title": "Constraint-based type unification with occurs check",
       "domain": "type-system",
       "owner": "reaper",
-      "status": "foundation-only",
+      "status": "integrated-slice",
       "anchors": [
-        "reaper/platform_v2/types.py"
+        "reaper/semantic_security.py",
+        "include/reaper/semantic_gate.h",
+        "src/semantic_gate.c",
+        "tests/test_semantic_security.py",
+        "tests/test_semantic_gate.c"
       ],
-      "note": "Type foundations exist; complete unification and occurs-check behavior is not claimed."
+      "note": "Integrated as TypeConstraintSolver over TypeRef with declared variables, structural unification and a recursive-type occurs check."
     },
     {
       "index": 31,
