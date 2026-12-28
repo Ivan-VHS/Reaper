@@ -108,6 +108,7 @@ from .syntax_profiles import (
     SyntaxProfile, SyntaxProfileError, available_syntax_profiles,
     get_syntax_profile, register_syntax_profile, resolve_syntax_profile,
 )
+from .neko import NekoArtifact, NekoError, compose_file_extension, compose_files, extension_pair
 from .source_extensions import (
     CompositionArtifact, EssenceRule, SourceExtensionError,
     assign_two_letter_by_essence, compose_extension_codes,
@@ -154,6 +155,7 @@ __all__ = [
     "VHSIRDiagnostic", "VHSIRExecutionError", "VHSIRExecutionResult",
     "VHSIRVerificationReport", "verify_vhs_ir_module", "execute_vhs_ir_module",
     "ModuleLoader", "MemoryManager", "HeapLimitError", "RegionError",
+    "NekoArtifact", "NekoError", "compose_file_extension", "compose_files", "extension_pair",
     "CompositionArtifact", "EssenceRule", "SourceExtensionError",
     "assign_two_letter_by_essence", "compose_extension_codes",
     "get_composition_extension", "get_extension_pairs", "get_two_letter_ext",
