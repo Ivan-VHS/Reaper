@@ -1,0 +1,262 @@
+# Reaper Repository Intelligence v1
+# Pure analysis and planning over caller-supplied project inventories.
+# No filesystem writes, process execution, network access or implicit host effects.
+
+make CONTRACT := "reaper.repository-intelligence.v1"
+make MAX_MODULES := 256
+make MAX_PATHS := 8192
+
+craft contains(values, wanted) {
+    each value in values {
+        when value == wanted {
+            yield true
+        }
+    }
+    yield false
+}
+
+craft append_unique(values, value) {
+    when contains(values, value) {
+        yield values
+    }
+    yield push(values, value)
+}
+
+craft remove_value(values, unwanted) {
+    vary kept := []
+    each value in values {
+        when value != unwanted {
+            change kept := push(kept, value)
+        }
+    }
+    yield kept
+}
+
+# Module row:
+# [id, domain, version, public_contract, dependencies, implementation_digest, owner]
+craft module_ids(modules) {
+    vary result := []
+    each module in modules {
+        change result := push(result, module[0])
+    }
+    yield result
+}
+
+craft duplicate_ids(modules) {
+    vary seen := []
+    vary duplicates := []
+    each module in modules {
+        make module_id := module[0]
+        when not contains(seen, module_id) {
+            change seen := push(seen, module_id)
+            vary occurrences := 0
+            each candidate in modules {
+                when candidate[0] == module_id {
+                    change occurrences := occurrences + 1
+                }
+            }
+            when occurrences > 1 {
+                change duplicates := push(duplicates, module_id)
+            }
+        }
+    }
+    yield duplicates
+}
+
+craft missing_dependencies(modules, identifiers) {
+    vary missing := []
+    each module in modules {
+        each dependency in module[4] {
+            when not contains(identifiers, dependency) {
+                change missing := push(missing, [module[0], dependency])
+            }
+        }
+    }
+    yield missing
+}
+
+craft path_drift(declared_paths, observed_paths) {
+    vary missing := []
+    vary undeclared := []
+    each path in declared_paths {
+        when not contains(observed_paths, path) {
+            change missing := push(missing, path)
+        }
+    }
+    each path in observed_paths {
+        when not contains(declared_paths, path) {
+            change undeclared := push(undeclared, path)
+        }
+    }
+    yield [missing, undeclared]
+}
+
+craft topological_order(modules, identifiers) {
+    vary remaining := identifiers
+    vary ordered := []
+
+    loop while size(remaining) > 0 {
+        vary next_id := nothing
+        each module in modules {
+            when contains(remaining, module[0]) and next_id == nothing {
+                vary ready := true
+                each dependency in module[4] {
+                    when contains(remaining, dependency) {
+                        change ready := false
+                    }
+                }
+                when ready {
+                    change next_id := module[0]
+                }
+            }
+        }
+
+        when next_id == nothing {
+            yield ["cycle_or_unresolved_edge", ordered]
+        }
+
+        change ordered := push(ordered, next_id)
+        change remaining := remove_value(remaining, next_id)
+    }
+
+    yield ["ok", ordered]
+}
+
+# Candidates require matching domain, public contract, implementation digest
+# and owner. Public IDs are retained; the result is advisory, never a merge.
+craft consolidation_candidates(modules) {
+    vary seen_keys := []
+    vary candidates := []
+    each module in modules {
+        make key := module[1] ++ "|" ++ module[3] ++ "|" ++ module[5] ++ "|" ++ module[6]
+        when contains(seen_keys, key) {
+            vary anchor := nothing
+            each earlier in modules {
+                when earlier[0] != module[0] and
+                    earlier[1] == module[1] and
+                    earlier[3] == module[3] and
+                    earlier[5] == module[5] and
+                    earlier[6] == module[6] and
+                    anchor == nothing {
+                    change anchor := earlier[0]
+                }
+            }
+            when anchor != nothing {
+                change candidates := push(candidates, [anchor, module[0], "identical_contract_and_digest"])
+            }
+        } otherwise {
+            change seen_keys := push(seen_keys, key)
+        }
+    }
+    yield candidates
+}
+
+export craft analyze_project(project) {
+    when project["project_id"] == "" {
+        yield ["error", "RPI-E0001 project_id is required"]
+    }
+    when size(project["modules"]) > MAX_MODULES {
+        yield ["error", "RPI-E0002 module limit exceeded"]
+    }
+    when size(project["declared_paths"]) > MAX_PATHS or size(project["observed_paths"]) > MAX_PATHS {
+        yield ["error", "RPI-E0003 path inventory limit exceeded"]
+    }
+
+    make modules := project["modules"]
+    make identifiers := module_ids(modules)
+    make duplicates := duplicate_ids(modules)
+    make missing := missing_dependencies(modules, identifiers)
+    make drift := path_drift(project["declared_paths"], project["observed_paths"])
+    make order := topological_order(modules, identifiers)
+    make candidates := consolidation_candidates(modules)
+
+    vary findings := []
+    when size(duplicates) > 0 {
+        change findings := push(findings, ["duplicate_module_ids", duplicates])
+    }
+    when size(missing) > 0 {
+        change findings := push(findings, ["missing_dependencies", missing])
+    }
+    when order[0] != "ok" {
+        change findings := push(findings, ["dependency_cycle_or_unresolved_edge", order[1]])
+    }
+    when size(drift[0]) > 0 {
+        change findings := push(findings, ["declared_but_missing_paths", drift[0]])
+    }
+    when size(drift[1]) > 0 {
+        change findings := push(findings, ["observed_but_undeclared_paths", drift[1]])
+    }
+
+    vary status := "clean"
+    when size(findings) > 0 {
+        change status := "review_required"
+    }
+
+    yield {
+        "schema": CONTRACT,
+        "project_id": project["project_id"],
+        "status": status,
+        "module_count": size(modules),
+        "duplicate_ids": duplicates,
+        "missing_dependencies": missing,
+        "dependency_order_status": order[0],
+        "dependency_order": order[1],
+        "missing_paths": drift[0],
+        "undeclared_paths": drift[1],
+        "consolidation_candidates": candidates,
+        "findings": findings,
+        "execution": "report_only"
+    }
+}
+
+export craft build_refactor_plan(project) {
+    make report := analyze_project(project)
+    when report[0] == "error" {
+        yield report
+    }
+
+    vary actions := []
+    each candidate in report["consolidation_candidates"] {
+        change actions := push(actions, {
+            "kind": "review_duplicate_implementation",
+            "keep_public_ids": [candidate[0], candidate[1]],
+            "basis": candidate[2],
+            "preserve_external_contracts": true,
+            "requires_tests_and_owner_approval": true,
+            "apply_automatically": false
+        })
+    }
+
+    yield {
+        "schema": "reaper.repository-refactor-plan.v1",
+        "project_id": report["project_id"],
+        "source_status": report["status"],
+        "actions": actions,
+        "execution": "proposal_only",
+        "filesystem_mutation": false
+    }
+}
+
+export craft compare_target_profiles(targets) {
+    vary verified := []
+    vary partial := []
+    vary unsupported := []
+    each target in targets {
+        when target[4] == "verified" {
+            change verified := push(verified, target[0])
+        } otherwise {
+            when target[4] == "partial" {
+                change partial := push(partial, target[0])
+            } otherwise {
+                change unsupported := push(unsupported, target[0])
+            }
+        }
+    }
+    yield {
+        "schema": "reaper.target-matrix.v1",
+        "verified": verified,
+        "partial": partial,
+        "unsupported_or_unverified": unsupported,
+        "unknown_is_not_supported": true
+    }
+}
