@@ -25,11 +25,14 @@ class UnifiedSemanticPipelineTests(unittest.TestCase):
         )
 
         self.assertTrue(result.ok, result.as_dict())
-        self.assertFalse(result.target_qualified)
+        self.assertFalse(result.target_obligations_verified)
         stages = {stage.name: stage for stage in result.stages}
         self.assertEqual(stages["type-solve"].status, "passed")
         self.assertEqual(stages["effect-row"].status, "passed")
         self.assertEqual(stages["source-ownership"].status, "passed")
+        self.assertEqual(stages["cap-affine"].status, "partial")
+        self.assertEqual(stages["source-to-target-effect-map"].status, "not_implemented")
+        self.assertEqual(stages["proof-ir"].status, "not_implemented")
         self.assertEqual(stages["target-obligations"].status, "not_requested")
         self.assertEqual(stages["runtime-capability-authority"].status, "not_evaluated")
 
@@ -72,7 +75,7 @@ class UnifiedSemanticPipelineTests(unittest.TestCase):
         result = analyze_source_semantics("emit 1", target_contract=contract)
 
         self.assertTrue(result.ok, result.as_dict())
-        self.assertTrue(result.target_qualified)
+        self.assertTrue(result.target_obligations_verified)
         self.assertEqual(
             next(stage for stage in result.stages if stage.name == "target-obligations").status,
             "passed",
