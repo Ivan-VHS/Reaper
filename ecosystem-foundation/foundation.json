@@ -1,0 +1,175 @@
+{
+  "schema": "ecosystem-foundation.profile.v1",
+  "version": 1,
+  "repository": {
+    "name": "Reaper",
+    "full_name": "Ivan-VHS/Reaper",
+    "kind": "Systems programming language and developer toolchain",
+    "subtitle": "Parse · Type · Verify · Lower · Package"
+  },
+  "ownership": {
+    "primary_owner": "Reaper",
+    "rule": "One canonical owner per subsystem; consumers use versioned adapters."
+  },
+  "media": {
+    "role": "media_abi_and_orchestration",
+    "ownership": [
+      "Define typed stream, packet, clock and capability contracts",
+      "Verify media graphs and target constraints",
+      "Expose adapters to DIND, Noi and Duck through versioned APIs"
+    ],
+    "consumes": [
+      "Media artifacts and adapter manifests from domain owners"
+    ],
+    "built_in_foundation_capabilities": [
+      "media-header-probe",
+      "integer-pcm-wav-decode",
+      "pcm16-wav-encode",
+      "bounded-linear-resampling",
+      "packet-timestamp-model",
+      "playback-transport-state-core"
+    ],
+    "host_required": [
+      "Duplicate audio DSP engine",
+      "Bundled proprietary codecs",
+      "Implicit device/process/network authority",
+      "Unverified GPU execution"
+    ],
+    "honesty_rule": "PCM WAV is the only built-in codec path; other codecs, containers, muxing and physical output require installed, conformance-tested host adapters."
+  },
+  "cross_platform": {
+    "foundation_targets": [
+      "Windows",
+      "Linux",
+      "macOS"
+    ],
+    "product_targets": {
+      "Windows": "compiler and Studio",
+      "Linux": "compiler and toolchain",
+      "macOS": "portable compiler; Studio verification required",
+      "Duck": "DABI64 target contract"
+    }
+  },
+  "subsystems": [
+    {
+      "id": "frontend",
+      "title": "Flow frontend",
+      "domain": "compiler"
+    },
+    {
+      "id": "meaning",
+      "title": "Meaning and diagnostics",
+      "domain": "compiler"
+    },
+    {
+      "id": "ir",
+      "title": "Typed FlowIR",
+      "domain": "compiler"
+    },
+    {
+      "id": "verify",
+      "title": "Effect Gate",
+      "domain": "security"
+    },
+    {
+      "id": "media_abi",
+      "title": "Media ABI",
+      "domain": "media"
+    },
+    {
+      "id": "targets",
+      "title": "Target packs",
+      "domain": "toolchain"
+    },
+    {
+      "id": "studio",
+      "title": "Studio and language services",
+      "domain": "developer-tools"
+    }
+  ],
+  "main_functions": [
+    {
+      "id": "parse",
+      "action": "Parse source and manifests",
+      "status": "declared-contract"
+    },
+    {
+      "id": "typecheck",
+      "action": "Resolve types and effects",
+      "status": "declared-contract"
+    },
+    {
+      "id": "verify_ir",
+      "action": "Verify FlowIR",
+      "status": "declared-contract"
+    },
+    {
+      "id": "lower_target",
+      "action": "Lower target packs",
+      "status": "declared-contract"
+    },
+    {
+      "id": "bind_media",
+      "action": "Bind media contracts",
+      "status": "declared-contract"
+    },
+    {
+      "id": "inspect_project",
+      "action": "Analyze project structure",
+      "status": "declared-contract"
+    },
+    {
+      "id": "improve_source",
+      "action": "Propose source improvements",
+      "status": "declared-contract"
+    }
+  ],
+  "integrations": [
+    "VentuSample owns audio DSP and production.",
+    "Duck owns native OS services, drivers and device policy.",
+    "DIND owns production planning; Reaper owns language/runtime semantics.",
+    "SAM owns merge policy; Reaper may author and validate policy."
+  ],
+  "verification": {
+    "build_or_check": [
+      "python -m pip install -e .",
+      "python -m reaper --check examples/flow.rpr"
+    ],
+    "foundation_tests": "python -m unittest discover -s ecosystem-foundation/tests -v"
+  },
+  "observability": {
+    "enabled": false,
+    "mode": "local",
+    "file": ".ecosystem-foundation/events.jsonl",
+    "collect_source_contents": false,
+    "network_export": false
+  },
+  "analysis": {
+    "exclude_dirs": [
+      "vendor",
+      "generated",
+      "artifacts",
+      "coverage",
+      "CMakeFiles"
+    ],
+    "max_files": 30000,
+    "max_file_bytes": 8388608
+  },
+  "improvement_policy": {
+    "default": "preview-only",
+    "apply_requires_explicit_flag": true,
+    "backup_directory": ".ecosystem-foundation/backups",
+    "safe_extensions": [
+      ".json",
+      ".md",
+      ".txt",
+      ".toml",
+      ".yaml",
+      ".yml",
+      ".ini",
+      ".cfg"
+    ],
+    "source_code_rewrite": "disabled-without-native-parser-and-formatter",
+    "automatic_merge": "forbidden"
+  }
+}
