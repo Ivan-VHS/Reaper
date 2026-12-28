@@ -118,7 +118,7 @@ def error_payload(exc: Exception) -> tuple[int, dict]:
 
 
 def resolve_workspace_path(root: str | Path, relative: str, must_exist: bool = True) -> Path:
-    if not isinstance(relative, str) or not relative or "\\0" in relative:
+    if not isinstance(relative, str) or not relative or "\0" in relative:
         raise ValueError("relative_path_invalid")
     base = Path(root).resolve(strict=True)
     path = (base / relative).resolve(strict=must_exist)
