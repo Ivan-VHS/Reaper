@@ -17,6 +17,7 @@ from typing import Any
 from .errors import ReaperError
 from .formatter import format_document
 from .ide_support import highlight_spans
+from .ui_theme import syntax_palette_for
 from .parser import parse
 from .typecheck import TypeChecker
 
@@ -61,6 +62,7 @@ class RprFileEditorWindow(tk.Frame):
         self._documents: dict[str, _Document] = {}
         self._untitled_count = 0
         self._palette = getattr(self.host, "_studio_palette", {})
+        self._syntax_palette = syntax_palette_for(getattr(self.host, "_theme_name", "dark"))
         self._surface = self._palette.get("surface", "#171A1D")
         self._foreground = self._palette.get("fg", "#F3F4F6")
         self._muted = self._palette.get("muted", "#8A929A")
@@ -179,14 +181,7 @@ class RprFileEditorWindow(tk.Frame):
             selectforeground=self._palette.get("selection_fg", "#FFFFFF"),
         )
         editor.pack(fill="both", expand=True)
-        editor.tag_configure("keyword", foreground=self._accent, font=("Cascadia Code", 12, "bold"))
-        editor.tag_configure("string", foreground="#9BCB8B")
-        editor.tag_configure("comment", foreground=self._muted)
-        editor.tag_configure("number", foreground="#E5A96B")
-        editor.tag_configure("operator", foreground="#6FB5E8")
-        editor.tag_configure("type", foreground="#B7A0E8")
-        editor.tag_configure("function", foreground="#6FC7BD")
-        editor.tag_configure("invalid", foreground="#FF6B6B", underline=True)
+        self._configure_syntax_tags(editor)
         editor.tag_configure("search-hit", background="#5A4A12", foreground="#FFF5C2")
 
         document = _Document(frame=frame, editor=editor, path=path)
@@ -221,6 +216,57 @@ class RprFileEditorWindow(tk.Frame):
                 pass
         document.highlight_job = self.after(180, lambda: self._apply_highlight(document))
 
+    def _configure_syntax_tags(self, editor: ScrolledText) -> None:
+        """Apply Reaper Spectrum semantic roles to one RPR document editor."""
+        palette = self._syntax_palette
+        for role, color in palette.items():
+            editor.tag_configure(role, foreground=color)
+        editor.tag_configure(
+            "keyword", foreground=palette["declaration"],
+            font=("Cascadia Code", 12, "bold"),
+        )
+        editor.tag_configure(
+            "comment", foreground=palette["comment"],
+            font=("Cascadia Code", 12, "italic"),
+        )
+        editor.tag_configure(
+            "reserved", foreground=palette["reserved"],
+            font=("Cascadia Code", 12, "italic"),
+        )
+        editor.tag_configure(
+            "declaration", foreground=palette["declaration"],
+            font=("Cascadia Code", 12, "bold"),
+        )
+        editor.tag_configure(
+            "control", foreground=palette["control"],
+            font=("Cascadia Code", 12, "bold"),
+        )
+        editor.tag_configure(
+            "pipeline", foreground=palette["pipeline"],
+            font=("Cascadia Code", 12, "bold"),
+        )
+        editor.tag_configure("invalid", foreground=palette["invalid"], underline=True)
+        editor.tag_configure("search-hit", background="#5A4A12", foreground="#FFF5C2")
+
+    def apply_host_theme(self) -> None:
+        """Refresh document surfaces and Spectrum roles after the host theme changes."""
+        self._palette = getattr(self.host, "_studio_palette", self._palette)
+        self._syntax_palette = syntax_palette_for(getattr(self.host, "_theme_name", "dark"))
+        self._surface = self._palette.get("surface", self._surface)
+        self._foreground = self._palette.get("fg", self._foreground)
+        self._muted = self._palette.get("muted", self._muted)
+        self._accent = self._palette.get("brand", self._accent)
+        for document in self._documents.values():
+            document.editor.configure(
+                background=self._surface,
+                foreground=self._foreground,
+                insertbackground=self._accent,
+                selectbackground=self._palette.get("selection", "#3A424A"),
+                selectforeground=self._palette.get("selection_fg", "#FFFFFF"),
+            )
+            self._configure_syntax_tags(document.editor)
+            self._schedule_highlight(document)
+
     def _apply_highlight(self, document: _Document) -> None:
         document.highlight_job = None
         editor = document.editor
@@ -231,18 +277,16 @@ class RprFileEditorWindow(tk.Frame):
         if len(source) > MAX_DOCUMENT_BYTES:
             self.status.set("Highlight paused · document exceeds 2 MiB")
             return
-        tags = ("keyword", "string", "comment", "number", "operator", "type", "function", "invalid")
-        for tag in tags:
+        for tag in (*self._syntax_palette.keys(), "keyword"):
             editor.tag_remove(tag, "1.0", "end")
         filename = str(document.path) if document.path else "Untitled.rpr"
         try:
-            spans = highlight_spans(source, filename, syntax="reaper")
+            spans = highlight_spans(source, filename=filename)
             for span in spans:
                 role = getattr(span, "role", None) or getattr(span, "kind", "")
-                tag = role if role in tags else getattr(span, "kind", "")
-                if tag not in tags:
-                    continue
-                editor.tag_add(tag, f"1.0+{int(span.start)}c", f"1.0+{int(span.end)}c")
+                if role not in self._syntax_palette and role != "keyword":
+                    role = "identifier"
+                editor.tag_add(role, f"1.0+{int(span.start)}c", f"1.0+{int(span.end)}c")
             editor.tag_raise("sel")
         except (tk.TclError, ValueError, TypeError):
             return
