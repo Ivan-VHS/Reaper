@@ -11,6 +11,7 @@ import subprocess
 import tkinter as tk
 from pathlib import Path
 from tkinter import colorchooser, filedialog, messagebox, simpledialog, ttk
+from typing import Any
 
 from .gui_builder_rpr import (
     GuiBuilderRprError,
@@ -873,7 +874,7 @@ class RguiDesignerWindow(tk.Toplevel):
         return True
 
     def _replace_with_imported_project(
-        self, project: dict[str, object], status: str
+        self, project: dict[str, Any], status: str
     ) -> None:
         self.project = copy.deepcopy(project)
         self.history = ProjectHistory(self.project)
