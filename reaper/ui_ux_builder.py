@@ -831,6 +831,7 @@ class UIUXBuilderWindow(tk.Frame):
             messagebox.showerror("Cannot open project", str(error), parent=self)
             return
         self.document = candidate
+        self._saved_document = copy.deepcopy(candidate)
         self.current_path = path
         self.selected_id = "root"
         self._undo.clear()
