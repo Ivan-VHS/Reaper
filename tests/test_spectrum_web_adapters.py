@@ -61,13 +61,16 @@ class ReaperSpectrumWebAdapterTests(unittest.TestCase):
         folder = ROOT / "editors/vscode"
         package = json.loads((folder / "package.json").read_text(encoding="utf-8"))
         themes = {entry["label"]: entry for entry in package["contributes"]["themes"]}
-        for label in ("Reaper Spectrum Dark", "Reaper Spectrum Light"):
+        for label in ("Reaper Spectrum Dark", "Reaper Spectrum Light", "Reaper Spectrum High Contrast"):
             self.assertIn(label, themes)
             path = folder / themes[label]["path"].removeprefix("./")
             theme = json.loads(path.read_text(encoding="utf-8"))
             self.assertTrue(theme["semanticHighlighting"])
         dark = json.loads((folder / "themes/reaper-spectrum-dark-color-theme.json").read_text(encoding="utf-8"))
         self.assertEqual(dark["tokenColors"][1]["settings"]["foreground"], DARK_SYNTAX_PALETTE["declaration"])
+        high_contrast = json.loads((folder / "themes/reaper-spectrum-high-contrast-color-theme.json").read_text(encoding="utf-8"))
+        self.assertEqual(high_contrast["type"], "hc-black")
+        self.assertEqual(high_contrast["colors"]["editor.background"], "#000000")
 
     def test_rouge_and_linguist_submission_materials_are_present(self) -> None:
         rouge = (ROOT / "editors/rouge/reaper.rb").read_text(encoding="utf-8")
