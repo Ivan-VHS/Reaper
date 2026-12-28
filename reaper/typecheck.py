@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from .errors import ReaperError
+from .effects import BUILTIN_EFFECTS, SUPPORTED_EFFECTS
 from .parser import Node, parse
 from .fixed_width import fixed_integer_fits, is_fixed_integer_type
 from .source_profile import localize_type_message, span_for_node
@@ -32,50 +33,6 @@ def _integer_literal_value(node: Node) -> int | None:
 ANY = "Any"
 NOTHING = "Nothing"
 NUMERIC = {"Int", "Float", "Number", "i8", "u8", "i16", "u16", "i32", "u32", "i64", "u64", "isize", "usize"}
-
-SUPPORTED_EFFECTS = frozenset({
-    "bridge",
-    "clock",
-    "console",
-    "ffi",
-    "filesystem",
-    "hardware",
-    "memory",
-    "network",
-    "process",
-    "random",
-    "security",
-    "ui",
-})
-
-BUILTIN_EFFECTS: dict[str, str] = {
-    "say": "console",
-    "ask": "console",
-    "file_open": "filesystem",
-    "file_read": "filesystem",
-    "file_write": "filesystem",
-    "file_close": "filesystem",
-    "with_file": "filesystem",
-    "read_json": "filesystem",
-    "write_json": "filesystem",
-    "resource_stats": "memory",
-    "heap_stats": "memory",
-    "heap_collect": "memory",
-    "region_begin": "memory",
-    "region_end": "memory",
-    "ffi_open": "ffi",
-    "ffi_bind": "ffi",
-    "ffi_close": "ffi",
-    "app_run": "process",
-    "pytyliki_open": "bridge",
-    "maza_status": "bridge",
-    "maza_links": "bridge",
-    "maza_refresh": "bridge",
-    "maza_detach": "bridge",
-    "consent_check": "security",
-    "consent_revoke": "security",
-}
-
 
 BUILTIN_ARITY: dict[str, tuple[int, int | None]] = {
     "ok": (1, 2), "err": (1, 4), "some": (1, 1), "none": (0, 0),
