@@ -5,6 +5,7 @@ Notable changes to Reaper are recorded here. This file records delivered behavio
 ## [Unreleased]
 
 ### Added
+- Integrated the RPR File Editor into Reaper Studio: multi-document tabs, UTF-8 open/save, Reaper-aware syntax highlighting, canonical parser/type-check diagnostics, and token-preserving formatting.
 - Reaper-native release lifecycle policy with Alpha/Beta/RC/GA/LTS admission gates, SemVer validation, deprecation cadence, local crash-intake rules and LTS backport evidence.
 - Release lifecycle specification, source grammar, migration policy and evidence-based known-issues ledger.
 - Deterministic IVHS release-manifest timestamps from SOURCE_DATE_EPOCH and regression tests for repeatable manifests.
