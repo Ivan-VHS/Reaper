@@ -251,7 +251,7 @@ def serialize_rpr_project(
         literal = _format_reaper_value(payload)
     except UIBuilderError as exc:
         raise GuiBuilderRprError(f"cannot serialize RGUI project: {exc}") from exc
-    return f"make {declaration} := {literal}\\n"
+    return f"make {declaration} := {literal}\n"
 
 
 def save_rpr_project(
@@ -266,7 +266,7 @@ def save_rpr_project(
     temporary_name: str | None = None
     try:
         with tempfile.NamedTemporaryFile(
-            "w", encoding="utf-8", newline="\\n", dir=destination.parent,
+            "w", encoding="utf-8", newline="\n", dir=destination.parent,
             prefix=f".{destination.name}.", suffix=".tmp", delete=False,
         ) as stream:
             temporary_name = stream.name
