@@ -31,6 +31,10 @@ python -m pip install -e .
 python -m reaper --check examples/flow.rpr
 ~~~
 
+## One Reaper Studio application
+
+The `reaper-studio` entry point owns one desktop window. IDE, RPR Files, Native Workbench, UI/UX/RGUI builders, Portfolio, Polyglot Studio, ImageForge, VHS-66 and the other workbenches open as pages inside that same application. Shared navigation, theme, command palette, status and shutdown behavior are owned by the host. See [the one-window architecture](docs/REAPER_UNIFIED_STUDIO_V1.md).
+
 ## Reaper Studio RPR File Editor
 
 Open the embedded editor from **Reaper Studio → Workspace → RPR Files**, the shared toolbar, or `Ctrl+Shift+R`. It supports multiple `.rpr` tabs, UTF-8 open/save, bounded document size, syntax highlighting, canonical parser/type-check diagnostics (`F5`), and token-preserving formatting (`Ctrl+Shift+F`). Saving uses an atomic same-directory replacement and refuses symbolic-link targets. Source is edited but never executed implicitly. See [RPR File Editor](docs/RPR_FILE_EDITOR.md).
