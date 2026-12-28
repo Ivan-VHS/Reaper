@@ -1,8 +1,8 @@
 # Reaper: core function compression architecture
 
-**Version:** 1.0  
-**Status:** target architecture / migration blueprint  
-**Target public domain operations:** **18** (within the portfolio standard of 4–40)  
+**Version:** 1.0
+**Status:** target architecture / migration blueprint
+**Target public domain operations:** **18** (within the portfolio standard of 4–40)
 **Primary implementation:** Reaper language frontend with native C17 compiler, typed IR and runtime modules
 
 ## 1. Objective and scope
