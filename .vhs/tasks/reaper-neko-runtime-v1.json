@@ -1,0 +1,14 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-neko-runtime-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "c",
+    "python",
+    "reaper"
+  ],
+  "rationale": "Reaper owns .rpr semantics and runtime policy; the Python host adapter implements the NEKO container, integrity verification and explicitly supervised child-process launch, while C17 validates the bounded binary envelope. Foreign artifacts are never auto-executed."
+}
