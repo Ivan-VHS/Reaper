@@ -87,10 +87,14 @@ def _reject_constant(value: str) -> None:
 
 
 def _safe_component_name(value: Any) -> str:
+    if not isinstance(value, str) or not value:
+        raise NekoRuntimeError(f"unsafe component filename: {value!r}")
+    try:
+        encoded_length = len(value.encode("utf-8"))
+    except UnicodeError as error:
+        raise NekoRuntimeError("component filenames must be valid UTF-8") from error
     if (
-        not isinstance(value, str)
-        or not value
-        or len(value.encode("utf-8")) > _MAX_COMPONENT_NAME
+        encoded_length > _MAX_COMPONENT_NAME
         or value in {".", ".."}
         or "/" in value
         or "\\" in value
@@ -268,7 +272,10 @@ def create_package(
             output.flush()
             os.fsync(output.fileno())
         _publish_atomically(temporary, destination, overwrite=overwrite)
-        temporary.unlink(missing_ok=True)
+        try:
+            temporary.unlink(missing_ok=True)
+        except OSError:
+            pass
         temporary = None
         return PackageArtifact(
             output_path=destination,
@@ -298,7 +305,8 @@ def _validate_manifest(value: Any, payload_size: int) -> dict[str, Any]:
         raise NekoRuntimeError("unsupported NEKO runtime schema or version")
     if value["created_by"] != "Reaper NEKO":
         raise NekoRuntimeError("runtime manifest creator does not match Reaper NEKO")
-    if value["entrypoint"] not in {"first", "second"}:
+    entrypoint = value["entrypoint"]
+    if not isinstance(entrypoint, str) or entrypoint not in {"first", "second"}:
         raise NekoRuntimeError("runtime manifest has an invalid entrypoint")
     components = value["components"]
     if not isinstance(components, list) or len(components) != 2:
@@ -539,24 +547,33 @@ def _posix_resource_limits(timeout_seconds: float, memory_mib: int):
 
 
 def _stop_process(process: subprocess.Popen[Any]) -> None:
-    try:
-        if os.name == "posix":
-            os.killpg(process.pid, signal.SIGTERM)
-        else:
-            process.terminate()
-        process.wait(timeout=1.0)
-    except (OSError, subprocess.TimeoutExpired):
+    if os.name == "posix":
         try:
-            if os.name == "posix":
-                os.killpg(process.pid, signal.SIGKILL)
-            else:
-                process.kill()
+            os.killpg(process.pid, signal.SIGTERM)
         except OSError:
             pass
         try:
-            process.wait(timeout=2.0)
+            process.wait(timeout=1.0)
         except subprocess.TimeoutExpired:
             pass
+        # Also kill remaining descendants if the group leader exited first.
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except OSError:
+            pass
+    else:
+        try:
+            process.terminate()
+            process.wait(timeout=1.0)
+        except (OSError, subprocess.TimeoutExpired):
+            try:
+                process.kill()
+            except OSError:
+                pass
+    try:
+        process.wait(timeout=2.0)
+    except subprocess.TimeoutExpired:
+        pass
 
 
 def run_package(
@@ -569,6 +586,7 @@ def run_package(
     timeout_seconds: float = 30.0,
     max_steps: int = 1_000_000,
     memory_mib: int = 1024,
+    native: bool = False,
 ) -> int:
     if not isinstance(timeout_seconds, (int, float)) or isinstance(timeout_seconds, bool) or not 0 < timeout_seconds <= MAX_TIMEOUT_SECONDS:
         raise NekoRuntimeError(f"timeout must be greater than 0 and at most {MAX_TIMEOUT_SECONDS} seconds")
@@ -584,17 +602,27 @@ def run_package(
     if selected not in {"first", "second"}:
         raise NekoRuntimeError("component must be 'first' or 'second'")
 
+    if native and runtime is not None:
+        raise NekoRuntimeError("--native cannot be combined with --runtime")
     with tempfile.TemporaryDirectory(prefix="reaper-neko-") as temporary:
         workspace = Path(temporary)
         extracted = _extract_components(package, workspace)
         entry = extracted[selected]
-        command = _launch_command(
-            entry,
-            runtime=runtime,
-            runtime_args=runtime_args,
-            program_args=program_args,
-            max_steps=max_steps,
-        )
+        if native:
+            if os.name != "nt":
+                try:
+                    entry.chmod(0o700)
+                except OSError as error:
+                    raise NekoRuntimeError(f"cannot mark native component executable: {error}") from error
+            command = [str(entry), *program_args]
+        else:
+            command = _launch_command(
+                entry,
+                runtime=runtime,
+                runtime_args=runtime_args,
+                program_args=program_args,
+                max_steps=max_steps,
+            )
         options: dict[str, Any] = {
             "args": command,
             "cwd": str(workspace),
@@ -692,6 +720,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("package", type=Path)
     run.add_argument("--component", choices=("first", "second"))
     run.add_argument("--runtime", help="explicit interpreter executable for an otherwise unsupported extension")
+    run.add_argument("--native", action="store_true", help="explicitly execute the selected component as a host-native program")
     run.add_argument("--runtime-arg", action="append", default=[], help="argument passed to the selected interpreter; may be repeated")
     run.add_argument("--timeout", type=float, default=30.0)
     run.add_argument("--memory-mib", type=int, default=1024)
@@ -729,6 +758,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 args.package, component_id=args.component, runtime=args.runtime,
                 runtime_args=args.runtime_arg, program_args=program_args,
                 timeout_seconds=args.timeout, max_steps=args.steps, memory_mib=args.memory_mib,
+                native=args.native,
             )
     except (NekoRuntimeError, OSError, UnicodeError, ValueError, TypeError, struct.error) as error:
         print(f"reaper neko: {error}", file=sys.stderr)
