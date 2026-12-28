@@ -32,3 +32,10 @@ hi Search guifg=#080E14 guibg=#F78C6C ctermfg=232 ctermbg=222
 hi Identifier guifg=#E7EDF5 ctermfg=255
 hi PreProc guifg=#B4A0F5 ctermfg=141
 hi Tag guifg=#A8C8B3 ctermfg=115
+
+" Reaper Spectrum semantic-role overrides (dark palette).
+hi reaperBuiltin guifg=#4FC1FF ctermfg=81
+hi reaperParameter guifg=#E3CBA5 ctermfg=223
+hi reaperProperty guifg=#A8C8B3 ctermfg=151
+hi reaperCustomType guifg=#56D6C9 ctermfg=86
+hi reaperConstant guifg=#FFCB6B gui=bold ctermfg=221 cterm=bold
