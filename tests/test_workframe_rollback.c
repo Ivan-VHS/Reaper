@@ -218,3 +218,198 @@ static void test_existing_compensation_is_skipped(void)
     FILE *stream = make_log(79u, 1, 0, &writer, &error);
     context.expected_run_id = 79u;
     append_existing_compensation(&writer, 7u, 4u, UINT64_C(0x2222), 202u, 2u, &error);
+
+    assert(reaper_wflog_rollback(stream, lock_digest, 500u, apply_undo,
+                                 budget_for_undo, quarantine_node,
+                                 &context, &report, &error) == REAPER_WF_LOG_OK);
+    assert(report.skipped_steps == 1u);
+    assert(context.calls == 1u && context.order[0] == 2u);
+    assert(context.mutations[4] == 0u && context.mutations[2] == 1u);
+    fclose(stream);
+}
+
+static void test_truncated_tail_is_dropped(void)
+{
+    ReaperWfLogWriter writer;
+    ReaperWfLogError error = {0};
+    ReaperWfLogReport report;
+    TestUndoContext context = {0};
+    FILE *stream = make_log(80u, 1, 0, &writer, &error);
+    const size_t length = stream_length(stream);
+    int duplicate_fd;
+    assert(length >= 11u);
+    assert(fflush(stream) == 0);
+#if defined(_WIN32)
+    duplicate_fd = _dup(_fileno(stream));
+#else
+    duplicate_fd = dup(fileno(stream));
+#endif
+    assert(duplicate_fd >= 0);
+    assert(fclose(stream) == 0);
+#if defined(_WIN32)
+    assert(_chsize_s(duplicate_fd, (long long)(length - 11u)) == 0);
+    stream = _fdopen(duplicate_fd, "r+b");
+#else
+    assert(ftruncate(duplicate_fd, (off_t)(length - 11u)) == 0);
+    stream = fdopen(duplicate_fd, "r+b");
+#endif
+    assert(stream != NULL);
+    context.expected_run_id = 80u;
+    assert(reaper_wflog_rollback(stream, lock_digest, 500u, apply_undo,
+                                 budget_for_undo, quarantine_node,
+                                 &context, &report, &error) == REAPER_WF_LOG_OK);
+    assert(report.truncated_tail_dropped == 1);
+    assert(context.calls == 2u && context.order[0] == 4u && context.order[1] == 2u);
+    fclose(stream);
+}
+
+static void test_compensation_failure_quarantines(void)
+{
+    ReaperWfLogWriter writer;
+    ReaperWfLogError error = {0};
+    ReaperWfLogReport report;
+    TestUndoContext context = {0};
+    FILE *stream = make_log(81u, 1, 0, &writer, &error);
+    context.expected_run_id = 81u;
+    context.fail_on_seq = 4u;
+
+    assert(reaper_wflog_rollback(stream, lock_digest, 500u, apply_undo,
+                                 budget_for_undo, quarantine_node,
+                                 &context, &report, &error) == REAPER_WF_LOG_QUARANTINED);
+    assert(report.needs_manual_review == 1);
+    assert(report.escalation_epoch == 8u);
+    assert(report.quarantine_step_hash == UINT64_C(0x2222));
+    assert(context.quarantine_calls == 1u);
+    assert(context.quarantined_hash == UINT64_C(0x2222));
+
+    /* A restart must retain the manual-review state from the sealed abort log. */
+    memset(&context, 0, sizeof context);
+    context.expected_run_id = 81u;
+    assert(reaper_wflog_rollback(stream, lock_digest, 500u, apply_undo,
+                                 budget_for_undo, quarantine_node,
+                                 &context, &report, &error) == REAPER_WF_LOG_QUARANTINED);
+    assert(report.needs_manual_review == 1 && context.quarantine_calls == 1u);
+    fclose(stream);
+}
+
+static void test_digest_mismatch_has_no_side_effects(void)
+{
+    ReaperWfLogWriter writer;
+    ReaperWfLogError error = {0};
+    ReaperWfLogReport report;
+    TestUndoContext context = {0};
+    uint8_t wrong_digest[REAPER_WFLOG_DIGEST_SIZE];
+    FILE *stream = make_log(82u, 1, 0, &writer, &error);
+    size_t before = stream_length(stream);
+    memcpy(wrong_digest, lock_digest, sizeof wrong_digest);
+    wrong_digest[0] ^= 0xffu;
+    context.expected_run_id = 82u;
+
+    assert(reaper_wflog_rollback(stream, wrong_digest, 500u, apply_undo,
+                                 budget_for_undo, quarantine_node,
+                                 &context, &report, &error) == REAPER_WF_LOG_DIGEST_MISMATCH);
+    assert(context.calls == 0u && context.mutations[2] == 0u);
+    assert(stream_length(stream) == before);
+    fclose(stream);
+}
+
+static void test_isolation_boundary_stops_older_domain(void)
+{
+    ReaperWfLogWriter writer;
+    ReaperWfLogError error = {0};
+    ReaperWfLogReport report;
+    TestUndoContext context = {0};
+    FILE *stream = make_log(83u, 1, 1, &writer, &error);
+    context.expected_run_id = 83u;
+
+    assert(reaper_wflog_rollback(stream, lock_digest, 500u, apply_undo,
+                                 budget_for_undo, quarantine_node,
+                                 &context, &report, &error) == REAPER_WF_LOG_OK);
+    assert(context.calls == 1u && context.order[0] == 5u);
+    assert(context.mutations[2] == 0u && context.mutations[5] == 1u);
+    fclose(stream);
+}
+
+static void test_canonical_sequence_is_seed_independent(void)
+{
+    uint32_t baseline_seq[8];
+    uint16_t baseline_kind[8];
+    uint64_t baseline_hash[8];
+    size_t baseline_count = 0u;
+    for (uint32_t seed = 0u; seed < 50u; ++seed) {
+        ReaperWfLogWriter writer;
+        ReaperWfLogError error = {0};
+        ReaperWfLogReport report;
+        TestUndoContext context = {0};
+        FILE *stream = make_log(90u, 1, 0, &writer, &error);
+        context.expected_run_id = 90u;
+        context.fail_on_seq = 0u;
+        /* Vary a test-only seed; it must not enter canonical scheduling data. */
+        context.mutations[0] = seed;
+        assert(reaper_wflog_rollback(stream, lock_digest, 500u, apply_undo,
+                                     budget_for_undo, quarantine_node,
+                                     &context, &report, &error) == REAPER_WF_LOG_OK);
+        assert(fseek(stream, 0L, SEEK_SET) == 0);
+        ReaperWfLogReader reader;
+        ReaperWfLogEntry entry;
+        assert(reaper_wflog_reader_open(&reader, stream, lock_digest, &error));
+        size_t count = 0u;
+        int status;
+        while ((status = reaper_wflog_reader_next(&reader, &entry, &error)) > 0) {
+            if (seed == 0u) {
+                assert(count < 8u);
+                baseline_seq[count] = entry.record.seq;
+                baseline_kind[count] = entry.record.kind;
+                baseline_hash[count] = entry.record.step_hash;
+                ++baseline_count;
+            } else {
+                assert(count < baseline_count);
+                assert(entry.record.seq == baseline_seq[count]);
+                assert(entry.record.kind == baseline_kind[count]);
+                assert(entry.record.step_hash == baseline_hash[count]);
+            }
+            ++count;
+            reaper_wflog_entry_release(&entry);
+        }
+        assert(status == 0 && reader.sealed);
+        assert(count == baseline_count);
+        fclose(stream);
+    }
+}
+
+static void test_bad_crc_is_rejected_before_undo(void)
+{
+    ReaperWfLogWriter writer;
+    ReaperWfLogError error = {0};
+    ReaperWfLogReport report;
+    TestUndoContext context = {0};
+    FILE *stream = make_log(91u, 1, 0, &writer, &error);
+    assert(fseek(stream, 64L + 64L + 3L, SEEK_SET) == 0);
+    int byte = fgetc(stream);
+    assert(byte != EOF);
+    assert(fseek(stream, -1L, SEEK_CUR) == 0);
+    assert(fputc(byte ^ 0x01, stream) != EOF);
+    fflush(stream);
+    context.expected_run_id = 91u;
+
+    assert(reaper_wflog_rollback(stream, lock_digest, 500u, apply_undo,
+                                 budget_for_undo, quarantine_node,
+                                 &context, &report, &error) == REAPER_WF_LOG_CORRUPT);
+    assert(context.calls == 0u);
+    fclose(stream);
+}
+
+int main(void)
+{
+    test_reverse_topological_rollback();
+    test_replay_deduplicates_after_crash_window();
+    test_existing_compensation_is_skipped();
+    test_truncated_tail_is_dropped();
+    test_compensation_failure_quarantines();
+    test_digest_mismatch_has_no_side_effects();
+    test_isolation_boundary_stops_older_domain();
+    test_canonical_sequence_is_seed_independent();
+    test_bad_crc_is_rejected_before_undo();
+    puts("native Workframe rollback log v1: 9 scenarios passed");
+    return 0;
+}
