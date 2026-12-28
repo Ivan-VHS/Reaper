@@ -123,6 +123,19 @@ class MapLanguageTests(unittest.TestCase):
         self.assertEqual(self.capture(source), expected)
         self.assertEqual(self.capture(source, engine="vm"), expected)
 
+    def test_file_format_builtins_are_bound_during_runtime_startup(self) -> None:
+        source = """
+        emit file_format("sample.txt")["format_id"]
+        emit file_is_text("sample.txt")
+        emit file_kind("sample.png")
+        emit file_format_registry() :: len()
+        """
+        output = self.capture(source)
+        self.assertEqual(output[0], "text.plain")
+        self.assertEqual(output[1], "true")
+        self.assertEqual(output[2], "image")
+        self.assertGreater(int(output[3]), 0)
+
     def test_sequence_toolbox(self) -> None:
         source = """
         craft parity(value) { yield value % 2 }
