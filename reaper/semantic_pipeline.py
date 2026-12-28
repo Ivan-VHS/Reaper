@@ -248,6 +248,24 @@ def analyze_source_semantics(
         and item.get("severity", "error") == "error"
     }))
     syntax_failed = any(item.get("stage") == "syntax" for item in source_diagnostics)
+    type_status: StageStatus = (
+        "not_evaluated" if source_result is None and not type_codes
+        else ("failed" if type_codes else "passed")
+    )
+    ownership_status: StageStatus = (
+        "not_evaluated" if source_result is None
+        else ("failed" if ownership_codes else "passed")
+    )
+    cap_affine_status: StageStatus = (
+        "not_evaluated" if source_result is None
+        else ("failed" if ownership_codes else "partial")
+    )
+    if profile == "source-v1":
+        typed_ast_status: StageStatus = "not_requested"
+    elif compilation is None or compilation.typed_ast is None:
+        typed_ast_status = "not_evaluated" if syntax_failed else "failed"
+    else:
+        typed_ast_status = "failed" if typed_ast_codes else "passed"
 
     target_analysis: TargetSemanticAnalysis | None = None
     target_error: SemanticObligationError | None = None
@@ -271,9 +289,7 @@ def analyze_source_semantics(
         ),
         SemanticStageResult(
             "type-solve",
-            "not_evaluated" if source_result is None else (
-                "failed" if type_codes else "passed"
-            ),
+            type_status,
             "existing Reaper conservative typechecker under the selected effect profile",
             type_codes,
             "Unknown host/import values may remain Any; full language-wide type soundness is not claimed.",
@@ -295,30 +311,21 @@ def analyze_source_semantics(
         ),
         SemanticStageResult(
             "source-ownership",
-            "not_evaluated" if source_result is None else (
-                "failed" if ownership_codes else "passed"
-            ),
+            ownership_status,
             "known File, Library, Bridge and Region resource operations",
             ownership_codes,
             "Current linear-owner checker subset; not a general affine capability or CFG borrow proof.",
         ),
         SemanticStageResult(
             "cap-affine",
-            "failed" if ownership_codes else "partial",
+            cap_affine_status,
             "implemented source resource checks and explicit target ownership traces",
             ownership_codes,
             "Known resource transitions are checked; general affine capabilities and path-sensitive CFG borrow proofs remain unimplemented.",
         ),
         SemanticStageResult(
             "typed-ast-v2",
-            "not_requested" if profile == "source-v1" else (
-                "not_evaluated" if compilation is None or (
-                    compilation.typed_ast is None and syntax_failed
-                ) else (
-                    "failed" if compilation is not None and compilation.typed_ast is None
-                    or typed_ast_codes else "passed"
-                )
-            ),
+            typed_ast_status,
             "reaper.typed-ast.v2 node IDs, bindings, recursive types, effects and UTF-8 byte spans",
             typed_ast_codes,
             "Produced and structurally checked by the existing Platform v2 compiler pipeline.",
