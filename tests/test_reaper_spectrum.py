@@ -69,7 +69,9 @@ class ReaperSpectrumTests(unittest.TestCase):
             "width": "property",
             "::": "pipeline",
             "draw": "function",
-            '"hello\\nworld"': "string",
+            '"hello': "string",
+            'world"': "string",
+            "\\\\n": "escape",
             "true": "constant",
         }
         for token, role in expected.items():
@@ -88,7 +90,7 @@ class ReaperSpectrumTests(unittest.TestCase):
         for left, right in zip(spans, spans[1:]):
             self.assertLessEqual(left.end, right.start)
         for span in spans:
-            self.assertEqual(source[span.start:span.end], source[span.start:span.end])
+            self.assertTrue(source[span.start:span.end])
 
 
 if __name__ == "__main__":
