@@ -22,6 +22,7 @@ class NekoAddonRegistryTests(unittest.TestCase):
 
     def test_registry_normalizes_all_module_sheets(self) -> None:
         self.assertEqual(len(self.registry.modules), 63)
+        self.assertEqual(self.registry.get("neko").id, "neko")
         self.assertEqual(len(self.registry.list_modules("core-runtime")), 10)
         self.assertEqual(len(self.registry.adapter_modules()), 14)
         self.assertEqual(len(self.registry.list_modules("runtime-domain")), 39)
@@ -48,6 +49,16 @@ class NekoAddonRegistryTests(unittest.TestCase):
         self.assertEqual(self.registry.find_token("МОСТ")[0].id, "most")
         self.assertEqual(self.registry.find_token("MOST"), ())
         self.assertEqual(self.registry.get("epoch").id, "epoch")
+
+    def test_registry_rejects_wrong_addon_host_contract(self) -> None:
+        source_path = Path(__file__).resolve().parents[1] / "reaper" / "neko_addon_registry.v1.json"
+        data = json.loads(source_path.read_text(encoding="utf-8"))
+        data["addon"]["host"] = "NEKA"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "registry.json"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            with self.assertRaisesRegex(NekoAddonError, "NEKO host contract"):
+                NekoAddonRegistry.load(path)
 
     def test_invalid_operator_contract_is_rejected(self) -> None:
         source_path = Path(__file__).resolve().parents[1] / "reaper" / "neko_addon_registry.v1.json"
