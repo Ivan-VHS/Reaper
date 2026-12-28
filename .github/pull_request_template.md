@@ -78,3 +78,6 @@ Do not claim self-hosting or backend parity from reference-runtime success alone
 <!-- DESIGN_REVIEW_CHECKLIST:END -->
 
 See [DESIGN_REVIEW.md](../DESIGN_REVIEW.md) for the complete criteria, matrix and review protocol. For non-UI changes, set Design impact to `None` and explain briefly if the changed paths look like UI sources.
+
+
+**Required running-app screenshot:** For visible UI changes, attach an actual screenshot of the built/running application showing the changed screen and state. A Figma frame or SVG concept alone is not evidence.
