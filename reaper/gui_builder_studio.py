@@ -834,16 +834,15 @@ class RguiDesignerWindow(tk.Frame):
 
 
 def main() -> int:
-    """Open RGUI Studio as a standalone desktop application."""
+    """Open the RGUI designer as a page in the one Reaper Studio application."""
     import argparse
+    from reaper.desktop import ReaperStudio
 
     parser = argparse.ArgumentParser(prog="reaper-gui-builder", description="Open the Reaper visual GUI Builder.")
     parser.add_argument("project", nargs="?", help="optional .rgui.json project to open")
     args = parser.parse_args()
-    root = tk.Tk()
-    root.withdraw()
-    designer = RguiDesignerWindow(root, args.project)
-    designer.bind("<Destroy>", lambda event: root.destroy() if event.widget is designer else None, add="+")
+    root = ReaperStudio()
+    root.after_idle(lambda: root.open_gui_builder())
     root.mainloop()
     return 0
 
