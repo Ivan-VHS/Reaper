@@ -2104,61 +2104,73 @@ class ReaperStudio(tk.Tk):
         self.status.set("План компиляции сформирован; компилятор не запускался")
 
     def _on_close(self) -> None:
+        """Two-phase shutdown: confirm every document first, then release services."""
         if not self._confirm_discard():
             return
-        if self._running and not messagebox.askyesno("Программа выполняется", "Закрыть IDE во время выполнения?", parent=self):
+        if self._running and not messagebox.askyesno(
+            "Программа выполняется", "Закрыть IDE во время выполнения?", parent=self
+        ):
             return
+
+        rpr_editor = getattr(self, "_rpr_file_editor_window", None)
+        if self._widget_exists(rpr_editor) and not rpr_editor.confirm_close():
+            return
+
+        gui_builder = getattr(self, "_gui_builder_window", None)
+        if self._widget_exists(gui_builder) and not gui_builder.confirm_close():
+            return
+
+        native_builder = getattr(self, "_native_ui_builder", None)
+        if native_builder is not None and self._widget_exists(getattr(native_builder, "window", None)):
+            if not native_builder._confirm_discard():
+                return
+
+        uiux_builder = getattr(self, "_uiux_builder_window", None)
+        if self._widget_exists(uiux_builder) and not uiux_builder.confirm_close():
+            return
+
+        polyglot = getattr(self, "_polyglot_page", None)
+        if polyglot is not None and self._widget_exists(getattr(polyglot, "container", None)):
+            if not polyglot.confirm_close():
+                return
+
+        # Every unsaved-work prompt has been accepted. Only now stop workers and
+        # destroy embedded surfaces, so cancelling a later prompt never loses a page.
+        self._closing = True
         if self._debug_wait:
             self.stop_debug()
         if self._node_process and self._node_process.poll() is None:
             self._node_process.terminate()
-        rpr_editor = getattr(self, "_rpr_file_editor_window", None)
-        if rpr_editor is not None:
-            try:
-                rpr_editor.close_window()
-                if getattr(self, "_rpr_file_editor_window", None) is rpr_editor:
-                    return
-            except (AttributeError, tk.TclError):
-                return
-        gui_builder = getattr(self, "_gui_builder_window", None)
-        if gui_builder is not None:
-            try:
-                if gui_builder.winfo_exists() and not gui_builder.confirm_close():
-                    return
-            except tk.TclError:
-                pass
-        native_builder = getattr(self, "_native_ui_builder", None)
-        if native_builder is not None:
-            try:
-                if native_builder.window.winfo_exists() and not native_builder._confirm_discard():
-                    return
-            except tk.TclError:
-                pass
-        uiux_builder = getattr(self, "_uiux_builder_window", None)
-        if uiux_builder is not None:
-            try:
-                if uiux_builder.winfo_exists() and not uiux_builder.confirm_close():
-                    return
-            except tk.TclError:
-                pass
+
+        self._hide_completion_popup()
+        self._motion.cancel()
+
+        if self._widget_exists(rpr_editor):
+            rpr_editor.close_window(confirmed=True)
+
         joystick = getattr(self, "_joystick_studio", None)
         if self._widget_exists(joystick):
             joystick.close()
+
         retro = getattr(self, "_retro_studio", None)
         if self._widget_exists(retro):
             retro._close()
-        polyglot = getattr(self, "_polyglot_page", None)
-        if self._widget_exists(polyglot) and not polyglot.close_for_host_shutdown():
-            return
+
+        if polyglot is not None and self._widget_exists(getattr(polyglot, "container", None)):
+            polyglot.close_for_host_shutdown(confirmed=True)
+
         portfolio = getattr(self, "_portfolio_workspace", None)
         if portfolio is not None:
             portfolio.close()
-        self._closing = True
-        self._hide_completion_popup()
-        self._motion.cancel()
+
+        imageforge = getattr(self, "_imageforge_studio", None)
+        if imageforge is not None:
+            imageforge.close_for_host_shutdown()
+
         workbench = getattr(self, "_native_workbench", None)
         if workbench is not None:
             workbench.close()
+
         self.language_service.shutdown()
         self.destroy()
 
