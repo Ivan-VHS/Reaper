@@ -109,6 +109,15 @@ from .syntax_profiles import (
     get_syntax_profile, register_syntax_profile, resolve_syntax_profile,
 )
 from .neko import NekoArtifact, NekoError, compose_file_extension, compose_files, extension_pair
+from .neko_container import (
+    NekoContainerError, NekoContainerInfo, NekoStreamInfo,
+    extension_from_path as neko_extension_from_path,
+    inspect_file as neko_inspect_file,
+    pack_files as neko_pack_files,
+    resolve_extension as neko_resolve_extension,
+    unpack_file as neko_unpack_file,
+    verify_file as neko_verify_file,
+)
 from .source_extensions import (
     CompositionArtifact, EssenceRule, SourceExtensionError,
     assign_two_letter_by_essence, compose_extension_codes,
@@ -156,6 +165,9 @@ __all__ = [
     "VHSIRVerificationReport", "verify_vhs_ir_module", "execute_vhs_ir_module",
     "ModuleLoader", "MemoryManager", "HeapLimitError", "RegionError",
     "NekoArtifact", "NekoError", "compose_file_extension", "compose_files", "extension_pair",
+    "NekoContainerError", "NekoContainerInfo", "NekoStreamInfo",
+    "neko_extension_from_path", "neko_inspect_file", "neko_pack_files",
+    "neko_resolve_extension", "neko_unpack_file", "neko_verify_file",
     "CompositionArtifact", "EssenceRule", "SourceExtensionError",
     "assign_two_letter_by_essence", "compose_extension_codes",
     "get_composition_extension", "get_extension_pairs", "get_two_letter_ext",

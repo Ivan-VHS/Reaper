@@ -50,6 +50,8 @@ The C17 API in include/reaper/neko.h is the authoritative native implementation 
 - reaper_file_extension_compose uses the NEKO ordered, open two-letter code space. The neural/composition module validator still owns its separate ne, ka and cp semantic-role constraints.
 - reaper-neko is the general-purpose file operation. reaper-compose remains a Reaper-source-specific tool and does not claim arbitrary binary-file support.
 
+For the self-describing, lossless indexed container (NEKO v2), use reaper-neko pack/verify/inspect/unpack and the Reaper neko.* namespace described in [NEKO v2](NEKO_V2.md). The older compose operation deliberately remains raw concatenation for compatibility.
+
 The final extension does not change a file's bytes into a Reaper program. A merged binary file is an artifact, not automatically a valid source module, executable, archive or linked object.
 
 ## Limits and failure behavior

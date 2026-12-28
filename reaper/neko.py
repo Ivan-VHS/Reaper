@@ -216,6 +216,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     compose_parser.add_argument("--overwrite", action="store_true")
     compose_parser.add_argument("--chunk-size", type=int, default=_DEFAULT_CHUNK_SIZE)
     compose_parser.add_argument("--max-bytes", type=int)
+    pack_parser = commands.add_parser("pack", help="create one lossless NEKO v2 container")
+    pack_parser.add_argument("first")
+    pack_parser.add_argument("second")
+    pack_parser.add_argument("-o", "--output", dest="output_path")
+    pack_parser.add_argument("--overwrite", action="store_true")
+    pack_parser.add_argument("--max-bytes", type=int)
+
+    inspect_parser = commands.add_parser("inspect", help="verify and inspect a NEKO v2 container")
+    inspect_parser.add_argument("container")
+
+    verify_parser = commands.add_parser("verify", help="verify a NEKO v2 container and every stream hash")
+    verify_parser.add_argument("container")
+
+    unpack_parser = commands.add_parser("unpack", help="verify and extract both original streams")
+    unpack_parser.add_argument("container")
+    unpack_parser.add_argument("output_directory")
+    unpack_parser.add_argument("--overwrite", action="store_true")
     args = parser.parse_args(argv)
     try:
         if args.command == "extension":
@@ -224,6 +241,30 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "combine-extension":
             print(compose_file_extension(args.first, args.second))
             return 0
+        if args.command == "pack":
+            from .neko_container import NekoContainerError, pack_files
+            info = pack_files(args.first, args.second, args.output_path,
+                              overwrite=args.overwrite, max_bytes=args.max_bytes)
+            print(f"output={info.path} bytes={info.payload_size} extension=.{info.extension} "
+                  f"mode={info.compatibility_mode} sha256={info.container_sha256}")
+            return 0
+        if args.command in {"inspect", "verify"}:
+            from .neko_container import verify_file
+            info = verify_file(args.container)
+            if args.command == "verify":
+                print(f"valid=true streams=2 bytes={info.file_size} sha256={info.container_sha256}")
+            else:
+                import json
+                print(json.dumps(info.to_dict(), ensure_ascii=False, indent=2, sort_keys=True))
+            return 0
+        if args.command == "unpack":
+            from .neko_container import unpack_file
+            result = unpack_file(args.container, args.output_directory, overwrite=args.overwrite)
+            print(f"output_directory={result['output_directory']}")
+            for item in result["files"]:
+                print(f"extracted={item}")
+            print(f"manifest={result['manifest']}")
+            return 0
         artifact = compose_files(args.first, args.second, output_dir=args.output_dir,
             output_name=args.output_name, overwrite=args.overwrite,
             chunk_size=args.chunk_size, max_bytes=args.max_bytes)
@@ -231,7 +272,7 @@ def main(argv: Sequence[str] | None = None) -> int:
               f"extension=.{artifact.extension_code} first_sha256={artifact.source_hashes[0]} "
               f"second_sha256={artifact.source_hashes[1]}")
         return 0
-    except NekoError as error:
+    except (NekoError, ValueError, OSError) as error:
         parser.exit(1, f"reaper-neko: {error}\n")
 
 if __name__ == "__main__":

@@ -2127,6 +2127,80 @@ class Interpreter:
         register("path_is_file", path_is_file, 1, 1)
         register("path_is_dir", path_is_dir, 1, 1)
 
+        # NEKO is a first-class Reaper namespace. Dict member access is already
+        # capability-bounded by ZDMO; the namespace exposes only these explicit
+        # file operations and never permits arbitrary host reflection.
+        from . import neko_container as neko_container_api
+
+        def neko_require_path(value: Any, label: str) -> str:
+            if not isinstance(value, str) or not value or "\x00" in value:
+                raise TypeError(f"{label} must be non-empty path text")
+            return value
+
+        def neko_pack_builtin(path_a: Any, path_b: Any, *options: Any) -> dict[str, Any]:
+            if len(options) > 2:
+                raise TypeError("neko.pack accepts two paths, optional output path, and optional overwrite flag")
+            output_path = None
+            overwrite = False
+            if options:
+                output_path = neko_require_path(options[0], "neko.pack output path")
+            if len(options) == 2:
+                if not isinstance(options[1], bool):
+                    raise TypeError("neko.pack overwrite flag must be boolean")
+                overwrite = options[1]
+            return neko_container_api.pack_files(
+                neko_require_path(path_a, "neko.pack first input"),
+                neko_require_path(path_b, "neko.pack second input"),
+                output_path,
+                overwrite=overwrite,
+            ).to_dict()
+
+        def neko_verify_builtin(path: Any) -> dict[str, Any]:
+            info = neko_container_api.verify_file(neko_require_path(path, "neko.verify path"))
+            return {"valid": True, **info.to_dict()}
+
+        def neko_inspect_builtin(path: Any) -> dict[str, Any]:
+            return neko_container_api.inspect_file(neko_require_path(path, "neko.inspect path"))
+
+        def neko_unpack_builtin(path: Any, output_directory: Any, *options: Any) -> dict[str, Any]:
+            if len(options) > 1:
+                raise TypeError("neko.unpack accepts a container, output directory, and optional overwrite flag")
+            overwrite = False
+            if options:
+                if not isinstance(options[0], bool):
+                    raise TypeError("neko.unpack overwrite flag must be boolean")
+                overwrite = options[0]
+            return neko_container_api.unpack_file(
+                neko_require_path(path, "neko.unpack container"),
+                neko_require_path(output_directory, "neko.unpack output directory"),
+                overwrite=overwrite,
+            )
+
+        neko_namespace = {
+            "pack": Builtin("neko.pack", neko_pack_builtin, 2, 4),
+            "verify": Builtin("neko.verify", neko_verify_builtin, 1, 1),
+            "inspect": Builtin("neko.inspect", neko_inspect_builtin, 1, 1),
+            "unpack": Builtin("neko.unpack", neko_unpack_builtin, 2, 3),
+            "extension": Builtin(
+                "neko.extension",
+                lambda path: neko_container_api.extension_from_path(
+                    neko_require_path(path, "neko.extension path")
+                ),
+                1, 1,
+            ),
+            "combine_extension": Builtin(
+                "neko.combine_extension",
+                lambda first, second: neko_container_api.resolve_extension(
+                    neko_container_api.extension_from_path(neko_require_path(first, "first input")),
+                    neko_container_api.extension_from_path(neko_require_path(second, "second input")),
+                ),
+                2, 2,
+            ),
+        }
+        if "neko" not in self.globals.values:
+            self.globals.define("neko", neko_namespace)
+
+
         def file_path_metadata(path: Any) -> str:
             if not isinstance(path, str):
                 raise TypeError("file format operations expect a text path")
