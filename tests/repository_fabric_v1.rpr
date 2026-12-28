@@ -178,7 +178,9 @@ assert(driver_plan[1]["plans"][0]["install_or_load_performed"] == false, "driver
 make docs := fabric["documentation_plan"](components)
 assert(docs[0] == "ok", "documentation coverage is reported")
 assert(docs[1]["count"] == 1, "missing description and docs reference are detected")
-assert(docs[1]["generation_performed"] == false, "documentation plan does not write files")
+assert(docs[1]["generation_performed"], "documentation plan creates deterministic Markdown drafts")
+assert(docs[1]["file_writes_performed"] == false, "documentation drafts are not written automatically")
+assert(contains(docs[1]["drafts"][0]["markdown"], "Purpose not declared"), "documentation draft preserves missing information as an explicit placeholder")
 
 make duplicate_registry := fabric["registry_validate"]([app, app])
 assert(duplicate_registry[0] == "err", "duplicate component IDs are rejected")
