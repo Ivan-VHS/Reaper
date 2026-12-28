@@ -25,7 +25,7 @@ EMBEDDED_GUI_MODULES = (
     "reaper/imageforge/studio.py",
 )
 TOPLEVEL_CONSTRUCTOR = re.compile(r"\b(?:tk\.)?Toplevel\s*\(")
-SECOND_ROOT_CONSTRUCTOR = re.compile(r"\btk\.Tk\s*\(")
+SECOND_ROOT_CONSTRUCTOR = re.compile(r"\b(?:tk\.)?Tk\s*\(")
 
 
 class ReaperSingleWindowContractTests(unittest.TestCase):
@@ -45,8 +45,15 @@ class ReaperSingleWindowContractTests(unittest.TestCase):
         self.assertEqual(violations, [], "Integrated tools must be frames/pages under ReaperStudio.")
 
     def test_reaper_studio_is_the_only_root_owner(self) -> None:
+        root_owner = re.compile(r"^class ([A-Za-z_]\\w*)\\((?:tk\\.)?Tk\\):", re.MULTILINE)
+        owners = []
+        for relative_path in EMBEDDED_GUI_MODULES:
+            owners.extend(
+                (relative_path, name)
+                for name in root_owner.findall(self._source(relative_path))
+            )
+        self.assertEqual(owners, [("reaper/desktop.py", "ReaperStudio")])
         desktop = self._source("reaper/desktop.py")
-        self.assertIn("class ReaperStudio(tk.Tk):", desktop)
         self.assertIn("self.main_views = ttk.Notebook(self)", desktop)
         self.assertIn('("workspace", "Workspace")', desktop)
         self.assertIn('("design", "Design")', desktop)
