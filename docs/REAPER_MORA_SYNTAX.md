@@ -1,6 +1,7 @@
-# Reaper syntax highlighting — MORA semantic distribution
+# Reaper Spectrum — unified Reaper syntax highlighting
 
-**Canonical design system:** MORA  
+**Canonical syntax palette:** Reaper Spectrum (`reaper.syntax-spectrum.v1`)  
+**Product chrome:** MORA  
 **Themes:** MORA Light / MORA Dark  
 **Language file ownership:** the existing VS Code `most` ID continues to own both `.rpr` and `.most`.  
 **Grammar source of truth:** the implemented Reaper lexical and syntax contract, not the reserved token catalogue.
@@ -9,23 +10,46 @@
 
 | Role | Meaning | Presentation |
 |---|---|---|
-| Declaration | Implemented `make`, `vary`, `change`, `craft`, `reg` and `scenario` | Structural accent |
-| Control | Implemented control/expression words, including `continue` | High-visibility control tone |
-| Import | `import`, `export`, `as` | Warm contextual tone |
-| Constants | `true`, `false`, `nothing` and localized spellings | Green/cyan family |
-| Types | Primitive names and names in typed-signature positions | Cyan |
-| Function | Function declarations and call sites | Warm copper |
-| Builtin | Registered runtime functions that are not reserved grammar words | Golden amber |
-| String / escape | String contents, valid escapes, invalid escapes | Green / violet / explicit error |
-| Number | Numeric literals | Amber |
-| Operator / pipeline | Operators and `::` separately | Rose / blue-cyan |
-| Punctuation | Delimiters and separators | Neutral alloy |
-| Comment | `#` line comments | Muted alloy |
+| Declaration | Implemented `make`, `vary`, `change`, `craft`, `reg` and `scenario` | Violet `#C792EA` |
+| Control | Implemented control/expression words, including `continue` | Orange `#FF9E64` |
+| Import | `import`, `export`, `as` | Lavender `#B4A0F5` |
+| Constants | `true`, `false`, `nothing`, uppercase constants | Gold `#FFCB6B` |
+| Types | Primitive names and PascalCase/typed-signature names | Teal `#56D6C9` |
+| Function | Function declarations and call sites | Blue `#82AAFF` |
+| Builtin | Registered runtime functions that are not reserved grammar words | Sky `#4FC1FF` |
+| String / escape | String contents, valid escapes, invalid escapes | Green `#C3E88D` / violet `#D9A5ED` / red `#FF7777` |
+| Number | Numeric literals | Coral `#F78C6C` |
+| Operator / pipeline | Operators and `::` separately | Pale neutral `#D6DEEB` / teal `#56D6C9` |
+| Punctuation | Delimiters and separators | Alloy `#AEB9C5` |
+| Comment | `#` line comments | Muted `#A1ADB8` |
 | Reserved | Catalogued words without an implemented parser production | Muted, italicized; not styled as executable syntax |
-| Identifier / parameter / property | Ordinary names, function parameters and property names | Neutral, sand and green-gray |
+| Identifier / parameter / property | Ordinary names, function parameters and property names | White `#E7EDF5`, sand `#E3CBA5`, sage `#A8C8B3` |
 
-The typed-signature milestone is partial: type names are colored when the scanner sees signature annotation positions, while the highlighter remains a presentation layer rather than a full type checker. The theme classifies tokens for presentation only. It does not authorize new syntax or turn reserved catalogue entries into parser productions. The Reaper `.rpr` lexical comment marker is `#`; legacy generic-language highlighting remains separate.
+The editor scanner recognizes declarations, binding names, parameters, property names, known built-ins, literals and type-like names for presentation. PascalCase custom types and some binding roles remain lexical heuristics, not a compiler-owned scope/type resolution pass. The LSP semantic-token response uses the same role classifier and UTF-16 source coordinates; it does not claim cross-file type inference. The theme classifies tokens for presentation only. It does not authorize new syntax or turn reserved catalogue entries into parser productions. The Reaper `.rpr` lexical comment marker is `#`; legacy generic-language highlighting remains separate.
 
+
+## Canonical palettes
+
+All adapters consume the same stable role names from `reaper/syntax_spectrum.py` and `design-system/mora/tokens.v1.json`. MORA owns editor chrome; Reaper Spectrum owns source-code colours. Changing a shell accent never recolours syntax.
+
+| Role | Dark | Light |
+|---|---|---|
+| Declaration | `#C792EA` | `#70409B` |
+| Control flow | `#FF9E64` | `#A94D20` |
+| Function | `#82AAFF` | `#285AA5` |
+| Type | `#56D6C9` | `#08766F` |
+| String | `#C3E88D` | `#426E1D` |
+| Constant | `#FFCB6B` | `#875C00` |
+| Number | `#F78C6C` | `#A64D20` |
+| Import | `#B4A0F5` | `#5B4A9E` |
+| Built-in | `#4FC1FF` | `#006D9E` |
+| Reserved | `#B7A1C8` | `#73577F` |
+| Operator / `::` | `#D6DEEB` / `#56D6C9` | `#34465D` / `#08766F` |
+| Identifier | `#E7EDF5` | `#17212B` |
+| Parameter / property | `#E3CBA5` / `#A8C8B3` | `#684C39` / `#385D50` |
+| Comment | `#A1ADB8` | `#596A73` |
+
+`high_contrast` is a separate palette in the token source and preserves the same role keys. Invalid strings/escapes use an explicit error treatment; diagnostics remain a separate status channel.
 ## VS Code
 
 Open `editors/vscode` as an Extension Development Host folder, or package it with the VS Code extension tooling.
@@ -61,7 +85,7 @@ The formatter emits ANSI terminal colors. Terminal palette fidelity depends on t
 
 ## Native Reaper Studio
 
-The native editor uses the `highlight_spans` semantic role output and `syntax_palette_for()` from `reaper.ui_theme`. Theme mode and persona accent are independent. The accent is selectable in **View → Акцентное семейство MORA** (MORA base, Cable, Jack Harper / Призрак, Ging Freecss, Shanks) and persists beside the theme choice in the Studio UI settings. `MORA_UI_ACCENT=cable|harper|ging|shanks|mora` can override the saved choice for managed deployments; the default is `harper`. Syntax role colors follow light/dark/high-contrast mode and do not rewrite source, parser or language-service semantics.
+The native Tk editor uses the shared `highlight_spans` roles and `syntax_palette_for()` from `reaper.ui_theme`. Native Win32 Studio applies the same role family through its C17 lexer adapter. The Reaper LSP also advertises `textDocument/semanticTokens/full` with UTF-16 positions. Theme mode and persona accent are independent. The accent is selectable in **View → Акцентное семейство MORA** (MORA base, Cable, Jack Harper / Призрак, Ging Freecss, Shanks) and persists beside the theme choice in the Studio UI settings. `MORA_UI_ACCENT=cable|harper|ging|shanks|mora` can override the saved choice for managed deployments; the default is `harper`. Syntax role colors follow light/dark/high-contrast mode and do not rewrite source, parser or language-service semantics.
 
 ## Platform boundaries
 
