@@ -56,6 +56,17 @@ craft fabric_relative_path(value) {
     yield true
 }
 
+craft fabric_digest(value) {
+    when kind(value) != "text" or size(value) != 64 { yield false }
+    make alphabet := "0123456789abcdefABCDEF"
+    vary position := 0
+    while position < 64 {
+        when not contains(alphabet, value[position]) { yield false }
+        change position := position + 1
+    }
+    yield true
+}
+
 craft fabric_unique_text_list(values, maximum_items, maximum_text) {
     when kind(values) != "list" { yield false }
     when size(values) > maximum_items { yield false }
@@ -105,8 +116,8 @@ craft fabric_component_check(component) {
     when not ("signature" in component) or kind(component["signature"]) != "text" {
         yield fabric_error("RPR-FABRIC-0012", "signature must be host-supplied text (empty means unsigned)", "integrity")
     }
-    when size(component["signature"]) != 0 and size(component["signature"]) != 64 {
-        yield fabric_error("RPR-FABRIC-0013", "signature must be empty or a 64-character SHA-256 digest", "integrity")
+    when size(component["signature"]) != 0 and not fabric_digest(component["signature"]) {
+        yield fabric_error("RPR-FABRIC-0013", "signature must be empty or a 64-character hexadecimal SHA-256 digest", "integrity")
     }
     when not ("depends_on" in component) or not fabric_unique_text_list(component["depends_on"], 2048, 128) {
         yield fabric_error("RPR-FABRIC-0014", "depends_on must be a bounded list of unique component ids", "graph")
@@ -565,6 +576,11 @@ export craft watchdog_report(baseline, current) {
     vary protected_changes := []
     each old_component in baseline {
         when old_component["protected"] {
+            when size(old_component["signature"]) == 0 {
+                change protected_changes := push(protected_changes, {
+                    "id": old_component["id"], "change": "unsigned_baseline"
+                })
+            }
             make now := fabric_find_component(current, old_component["id"])
             when now == nothing {
                 change protected_changes := push(protected_changes, {
@@ -572,11 +588,26 @@ export craft watchdog_report(baseline, current) {
                 })
             }
             otherwise {
+                when not now["protected"] {
+                    change protected_changes := push(protected_changes, {
+                        "id": old_component["id"], "change": "protection_downgraded"
+                    })
+                }
                 when old_component["signature"] != now["signature"] {
                     change protected_changes := push(protected_changes, {
                         "id": old_component["id"], "change": "modified"
                     })
                 }
+            }
+        }
+    }
+    each new_component in current {
+        when new_component["protected"] {
+            make previous := fabric_find_component(baseline, new_component["id"])
+            when previous == nothing {
+                change protected_changes := push(protected_changes, {
+                    "id": new_component["id"], "change": "new_protected_component"
+                })
             }
         }
     }
@@ -648,10 +679,45 @@ export craft driver_adaptation_plan(components, target_os, target_abi) {
     })
 }
 
+export craft documentation_draft(component) {
+    make checked := fabric_component_check(component)
+    when checked[0] != "ok" { yield checked }
+    vary purpose := component["description"]
+    when size(purpose) == 0 {
+        change purpose := "Purpose not declared; author input is required."
+    }
+    vary reference := "not_declared"
+    when "docs_ref" in component { change reference := component["docs_ref"] }
+    make markdown := "# " ++ component["id"] ++ "\\n\\n"
+        ++ purpose ++ "\\n\\n"
+        ++ "## Ownership\\n\\n"
+        ++ "- Owner: " ++ component["owner"] ++ "\\n"
+        ++ "- Domain: " ++ component["domain"] ++ "\\n"
+        ++ "- Language: " ++ component["language"] ++ "\\n"
+        ++ "- Path: " ++ component["path"] ++ "\\n"
+        ++ "- Kind: " ++ component["kind"] ++ "\\n"
+        ++ "- State: " ++ component["state"] ++ "\\n\\n"
+        ++ "## Contract\\n\\n"
+        ++ "- Inputs: " ++ text(component["inputs"]) ++ "\\n"
+        ++ "- Outputs: " ++ text(component["outputs"]) ++ "\\n"
+        ++ "- Effects: " ++ text(component["effects"]) ++ "\\n"
+        ++ "- Dependencies: " ++ text(component["depends_on"]) ++ "\\n"
+        ++ "- Targets: " ++ text(component["targets"]) ++ "\\n\\n"
+        ++ "## Source reference\\n\\n"
+        ++ reference ++ "\\n"
+    yield fabric_ok({
+        "schema": "reaper.component-document-draft.v1",
+        "component_id": component["id"],
+        "markdown": markdown,
+        "file_write_performed": false
+    })
+}
+
 export craft documentation_plan(components) {
     make checked := registry_validate(components)
     when checked[0] != "ok" { yield checked }
     vary missing := []
+    vary drafts := []
     each component in components {
         make has_doc_ref := "docs_ref" in component
         when size(component["description"]) == 0 or not has_doc_ref {
@@ -663,12 +729,16 @@ export craft documentation_plan(components) {
                 ],
                 "write_performed": false
             })
+            make draft := documentation_draft(component)
+            when draft[0] == "ok" { change drafts := push(drafts, draft[1]) }
         }
     }
     yield fabric_ok({
         "schema": "reaper.documentation-plan.v1",
         "missing_documentation": missing,
+        "drafts": drafts,
         "count": size(missing),
-        "generation_performed": false
+        "generation_performed": true,
+        "file_writes_performed": false
     })
 }
