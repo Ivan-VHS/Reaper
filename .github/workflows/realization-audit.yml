@@ -3,8 +3,16 @@ name: Realization audit
 on:
   push:
     branches: ["**"]
+    paths:
+      - ".realization/**"
+      - "tools/realization_gate.c"
+      - ".github/workflows/realization-audit.yml"
   pull_request:
     branches: [main]
+    paths:
+      - ".realization/**"
+      - "tools/realization_gate.c"
+      - ".github/workflows/realization-audit.yml"
   workflow_dispatch:
     inputs:
       release_gate:

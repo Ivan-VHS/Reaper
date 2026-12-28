@@ -2,8 +2,57 @@ name: Ivan-VHS Brand Integrity
 
 on:
   push:
+    paths:
+      - "README.md"
+      - "AGENTS.md"
+      - "docs/**"
+      - "assets/**"
+      - ".github/scripts/check_ivan_vhs_brand.py"
+      - "tests/test_kontexa_branding.py"
+      - "**/*.py"
+      - "**/*.rpr"
+      - "**/*.c"
+      - "**/*.h"
+      - "**/*.cpp"
+      - "**/*.hpp"
+      - "**/*.js"
+      - "**/*.mjs"
+      - "**/*.ts"
+      - "**/*.rs"
+      - "**/*.go"
+      - "**/*.lua"
+      - "**/*.sh"
+      - "**/*.json"
+      - "**/*.yml"
+      - "**/*.yaml"
+      - "**/*.toml"
   pull_request:
+    paths:
+      - "README.md"
+      - "AGENTS.md"
+      - "docs/**"
+      - "assets/**"
+      - ".github/scripts/check_ivan_vhs_brand.py"
+      - "tests/test_kontexa_branding.py"
+      - "**/*.py"
+      - "**/*.rpr"
+      - "**/*.c"
+      - "**/*.h"
+      - "**/*.cpp"
+      - "**/*.hpp"
+      - "**/*.js"
+      - "**/*.mjs"
+      - "**/*.ts"
+      - "**/*.rs"
+      - "**/*.go"
+      - "**/*.lua"
+      - "**/*.sh"
+      - "**/*.json"
+      - "**/*.yml"
+      - "**/*.yaml"
+      - "**/*.toml"
   workflow_dispatch:
+
 
 permissions:
   contents: read

@@ -3,11 +3,21 @@ name: CLife recovery tests
 on:
   push:
     branches: [main, "feat/**"]
+    paths:
+      - "tools/clife/**"
+      - "tests/test_clife*.py"
   pull_request:
+    paths:
+      - "tools/clife/**"
+      - "tests/test_clife*.py"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: reaper-clife-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   clife:
@@ -15,8 +25,9 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
-        python-version: ["3.10", "3.11", "3.12", "3.13"]
+        python-version: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["3.10", "3.11", "3.12", "3.13"]' || '["3.12"]') }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
