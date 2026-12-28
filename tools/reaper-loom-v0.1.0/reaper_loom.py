@@ -40,13 +40,13 @@ DEFAULT_CONFIG: dict[str, Any] = {
 # define the complete Reaper grammar. They can be extended once the real grammar
 # is available.
 IMPORT_PATTERNS = [
-    re.compile(r"^\\s*(?:import|use|include|require)\\s+(?:[\\\"']([^\\\"']+)[\\\"']|([A-Za-z_][\\w.:/\\\\-]*))", re.M),
-    re.compile(r"^\\s*from\\s+[\\\"']?([A-Za-z_][\\w.:/\\\\-]*)[\\\"']?\\s+import\\b", re.M),
-    re.compile(r"^\\s*#\\s*include\\s+[\\\"']([^\\\"']+)[\\\"']", re.M),
+    re.compile(r"^\s*(?:import|use|include|require)\s+(?:[\"']([^\"']+)[\"']|([A-Za-z_][\w.:/\\-]*))", re.M),
+    re.compile(r"^\s*from\s+[\"']?([A-Za-z_][\w.:/\\-]*)[\"']?\s+import\b", re.M),
+    re.compile(r"^\s*#\s*include\s+[\"']([^\"']+)[\"']", re.M),
 ]
 PROJECT_REF_RE = re.compile(
-    r"^\\s*(?:FILE|SOURCE|IMPORT|INCLUDE|MODULE|RESOURCE|ASSET)\\s+"
-    r"(?:\\\"([^\\\"]+)\\\"|'([^']+)'|([^\\s#]+))", re.I | re.M
+    r"^\s*(?:FILE|SOURCE|IMPORT|INCLUDE|MODULE|RESOURCE|ASSET)\s+"
+    r"(?:\"([^\"]+)\"|'([^']+)'|([^\s#]+))", re.I | re.M
 )
 
 
@@ -60,7 +60,7 @@ def read_text_safely(path: Path, max_bytes: int) -> tuple[str | None, str | None
         if size > max_bytes:
             return None, f"File exceeds scan limit ({size} bytes > {max_bytes})"
         raw = path.read_bytes()
-        if b"\\x00" in raw[:8192]:
+        if b"\x00" in raw[:8192]:
             return None, "Binary file; text parsing skipped"
         try:
             return raw.decode("utf-8-sig"), None
@@ -118,7 +118,7 @@ def strip_comments(text: str) -> str:
         if quote:
             if escaped:
                 escaped = False
-            elif ch == "\\\\":
+            elif ch == "\\":
                 escaped = True
             elif ch == quote:
                 quote = None
@@ -130,7 +130,7 @@ def strip_comments(text: str) -> str:
             continue
         if ch == "/" and nxt == "/":
             j = i
-            while j < len(text) and text[j] != "\\n":
+            while j < len(text) and text[j] != "\n":
                 out[j] = " "
                 j += 1
             i = j
@@ -138,7 +138,7 @@ def strip_comments(text: str) -> str:
         if ch == "/" and nxt == "*":
             j = i
             while j < len(text):
-                if text[j] == "\\n":
+                if text[j] == "\n":
                     j += 1
                     continue
                 out[j] = " "
@@ -149,12 +149,12 @@ def strip_comments(text: str) -> str:
                 j += 1
             i = j
             continue
-        if ch == "#" and (i == 0 or text[text.rfind("\\n", 0, i) + 1:i].strip() == ""):
-            line_end = text.find("\\n", i)
+        if ch == "#" and (i == 0 or text[text.rfind("\n", 0, i) + 1:i].strip() == ""):
+            line_end = text.find("\n", i)
             if line_end < 0:
                 line_end = len(text)
             directive = text[i:line_end]
-            if not re.match(r"#\\s*include\\b", directive):
+            if not re.match(r"#\s*include\b", directive):
                 for j in range(i, line_end):
                     out[j] = " "
                 i = line_end
@@ -164,14 +164,14 @@ def strip_comments(text: str) -> str:
 
 
 def normalize_module_name(name: str) -> str:
-    cleaned = name.strip().replace("\\\\", "/")
+    cleaned = name.strip().replace("\\", "/")
     if cleaned.endswith((".reaper", ".rpl", ".rp")):
         return cleaned
     return cleaned.replace(".", "/")
 
 
 def resolve_reference(source_rel: str, raw_ref: str, root: Path, source_files: set[str]) -> str | None:
-    ref = raw_ref.strip().replace("\\\\", "/")
+    ref = raw_ref.strip().replace("\\", "/")
     if not ref or ref.startswith(("http://", "https://", "$", "${")):
         return None
     candidates: list[Path] = []
@@ -195,14 +195,14 @@ def resolve_reference(source_rel: str, raw_ref: str, root: Path, source_files: s
 
 
 def resolve_project_reference(project_rel: str, raw_ref: str, root: Path, known_files: set[str]) -> str | None:
-    ref = raw_ref.strip().replace("\\\\", "/")
+    ref = raw_ref.strip().replace("\\", "/")
     if not ref or ref.startswith(("http://", "https://")):
         return None
     candidate = (Path(project_rel).parent / ref).as_posix()
-    candidate = os.path.normpath(candidate).replace("\\\\", "/")
+    candidate = os.path.normpath(candidate).replace("\\", "/")
     if candidate in known_files:
         return candidate
-    candidate = os.path.normpath(ref).replace("\\\\", "/")
+    candidate = os.path.normpath(ref).replace("\\", "/")
     if candidate in known_files:
         return candidate
     # Common project formats store media paths relative to project root.
@@ -327,12 +327,12 @@ def write_index(root: Path, data: dict[str, Any]) -> Path:
     out_dir = root / ".loom"
     out_dir.mkdir(parents=True, exist_ok=True)
     target = out_dir / "index.json"
-    target.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    target.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return target
 
 
 def dashboard_html(data: dict[str, Any]) -> str:
-    payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\\\/")
+    payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     return r'''<!doctype html>
 <html lang="en">
 <head>
@@ -390,11 +390,11 @@ def command_init(path: Path) -> int:
     if config_path.exists():
         print(f"Config already exists: {config_path}")
     else:
-        config_path.write_text(json.dumps(DEFAULT_CONFIG, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+        config_path.write_text(json.dumps(DEFAULT_CONFIG, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"Created: {config_path}")
     for folder in DEFAULT_CONFIG["roots"]:
         (path / folder).mkdir(parents=True, exist_ok=True)
-    print(f"\\nReaper Loom workspace initialized at {path}")
+    print(f"\nReaper Loom workspace initialized at {path}")
     print("Next: python reaper_loom.py scan .")
     return 0
 
@@ -421,7 +421,7 @@ def command_check(root: Path) -> int:
     if not diagnostics:
         print("LOOM OK · no integrity findings in configured scan scope")
     else:
-        print(f"\\n{len(diagnostics)} finding(s): {data['summary']['diagnostics']['error']} error(s), {data['summary']['diagnostics']['warning']} warning(s)")
+        print(f"\n{len(diagnostics)} finding(s): {data['summary']['diagnostics']['error']} error(s), {data['summary']['diagnostics']['warning']} warning(s)")
     write_index(root.resolve(), data)
     return 1 if data["summary"]["diagnostics"]["error"] else (2 if data["summary"]["diagnostics"]["warning"] else 0)
 
