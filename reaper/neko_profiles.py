@@ -16,7 +16,7 @@ from reaper.epoch import EpochArena
 from reaper.transactions import RuntimeTransaction, Snapshot
 
 
-SCHEMA_ID = "reaper.neka27-polyglot-registry.v1"
+SCHEMA_ID = "reaper.neko-profile-registry.v1"
 REGISTRY_VERSION = "2027.4"
 _CANONICAL_LANGUAGE = "Reaper"
 _CANONICAL_OPERATOR = "::"
