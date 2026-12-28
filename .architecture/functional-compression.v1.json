@@ -1,0 +1,110 @@
+{
+  "schema": "ivhs.functional-compression.v1",
+  "version": 1,
+  "repository": "Ivan-VHS/Reaper",
+  "status": "target-contract-added; source-refactor-pending-callgraph-and-parity-audit",
+  "goal": "Expose exactly four orchestration mechanisms while preserving specialized leaf handlers and all current behavior.",
+  "api_contract": {
+    "resolve": "resolve(input, context) -> ResolvedInput | Diagnostic",
+    "plan": "plan(resolved, operation, budget) -> ExecutionPlan | Diagnostic",
+    "execute": "execute(plan, backend) -> ExecutionResult | Diagnostic",
+    "commit": "commit(result, target, telemetry) -> CommitReceipt | Diagnostic"
+  },
+  "mechanisms": [
+    {
+      "id": "resolve",
+      "api": "resolve(input, context)",
+      "responsibility": "Нормализовать исходный текст, профиль .rpr/.ka, импорты, модули и контекст компиляции; вернуть AST/диагностику и проверенные инварианты.",
+      "absorbs": [
+        "lexer/parser",
+        "import/module resolution",
+        "syntax validation",
+        "source/profile normalization"
+      ],
+      "owner_paths": [
+        "reaper/",
+        "language/",
+        "language-fabric/",
+        "stdlib/",
+        "contracts/"
+      ]
+    },
+    {
+      "id": "plan",
+      "api": "plan(input, context)",
+      "responsibility": "Построить типизированный IR и граф компиляции: зависимости, lowering, оптимизации и выбор backend с учётом target/resource budget.",
+      "absorbs": [
+        "type/semantic passes",
+        "IR lowering",
+        "dependency graph",
+        "optimization selection",
+        "backend selection"
+      ],
+      "owner_paths": [
+        "compiler/",
+        "reaper/",
+        "language/",
+        ".architecture/",
+        "contracts/"
+      ]
+    },
+    {
+      "id": "execute",
+      "api": "execute(input, context)",
+      "responsibility": "Выполнить выбранный compile/runtime plan специализированными pass/host/backend handlers без повторения выбора форматов в каждом алгоритме.",
+      "absorbs": [
+        "codegen",
+        "runtime dispatch",
+        "host adapters",
+        "optimization passes",
+        "execution handlers"
+      ],
+      "owner_paths": [
+        "compiler/",
+        "runtime/",
+        "hosts/",
+        "native/",
+        "reaper/"
+      ]
+    },
+    {
+      "id": "commit",
+      "api": "commit(input, context)",
+      "responsibility": "Зафиксировать артефакты и согласованные выходы: бинарники, source maps, diagnostics, metadata и build telemetry.",
+      "absorbs": [
+        "emit/write artifacts",
+        "diagnostics publication",
+        "source maps",
+        "package metadata",
+        "telemetry"
+      ],
+      "owner_paths": [
+        "build/",
+        "tools/",
+        "diagnostics/",
+        "tests/",
+        "release/"
+      ]
+    }
+  ],
+  "guards": [
+    "Языковая семантика и стабильные коды диагностики не меняются при переносе orchestration.",
+    ".rpr и .ka остаются разными поверхностями над канонической семантикой.",
+    "Host, privilege и realtime границы не схлопываются в общий backend.",
+    "Существующие функции становятся leaf handlers; удаление возможно только после caller graph и parity tests."
+  ],
+  "migration_sequence": [
+    "Inventory exported functions and actual callers; classify wrappers, configuration data and leaf algorithms.",
+    "Move repeated formats, presets, thresholds, units and profiles into typed declarative registries.",
+    "Route public operations through the four orchestration mechanisms; retain domain-specific handlers behind them.",
+    "Add old/new parity tests for success, boundary, failure, determinism and compatibility cases.",
+    "Remove duplicate public implementations only after zero-caller proof and passing CI."
+  ],
+  "acceptance": [
+    "There are four public orchestration entry points; internal leaf handlers may be numerous and specialized.",
+    "No mode-flag mega-function, 300-line branch or generic untyped argument bag is introduced.",
+    "Existing API/ABI, serialized forms, identifiers and user-visible behavior are preserved.",
+    "Planning is deterministic and side-effect-free unless the domain explicitly defines a later commit stage.",
+    "Tests and CI validate each stage independently."
+  ]
+}
