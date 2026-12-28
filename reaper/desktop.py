@@ -143,7 +143,7 @@ class ReaperStudio(tk.Tk):
             (StudioAdapter("reaper.gui-builder", "RGUI Designer", "Design", "Native visual GUI designer for Reaper GUI declarations."), self.open_gui_builder),
             (StudioAdapter("reaper.native-ui-builder", "Native UI Builder", "Design", "Schema-backed native UI document editor and preview."), self.show_native_ui_builder),
             (StudioAdapter("reaper.ast-ui-builder", "AST UI Builder", "Design", "Edits the canonical make ui declaration through the Reaper parser."), self.show_reaper_ui_builder),
-            (StudioAdapter("reaper.uiux-manifest", "UI/UX Manifest Preview", "Design", "Mounts validated Reaper UI/UX manifests in the shared design workspace."), self.show_uiux_manifest),
+            (StudioAdapter("reaper.uiux-manifest", "UI/UX Manifest Preview", "Design", "Mounts validated Reaper UI/UX manifests in the shared design workspace."), self.show_uiux_manifest_picker),
             (StudioAdapter("reaper.plugins", "Plugin Catalog", "Tools", "Inspect the Reaper host's registered internal products and service ownership."), self.show_plugins),
             (StudioAdapter("reaper.vhs66", "VHS-66 Capability Browser", "Tools", "Search implementation maturity, constraints and linked IDE actions."), self.show_vhs66),
             (StudioAdapter("reaper.motion", "Motion Settings", "Tools", "Configure reduced motion, eco visuals and bounded spring response."), self.show_motion_settings),
@@ -312,6 +312,23 @@ class ReaperStudio(tk.Tk):
             self._select_tool("ast_ui")
         except (ImportError, tk.TclError, OSError, ValueError) as error:
             messagebox.showerror("AST UI Builder", str(error), parent=self)
+
+    def show_uiux_manifest_picker(self) -> None:
+        """Choose and mount a validated manifest in the embedded Design workspace."""
+        filename = filedialog.askopenfilename(
+            parent=self,
+            title="Open Reaper UI/UX manifest",
+            filetypes=(("UI/UX manifest", "*.json"), ("All files", "*.*")),
+        )
+        if not filename:
+            return
+        try:
+            from reaper.uiux import load_manifest
+            manifest = load_manifest(filename)
+        except (ImportError, OSError, ValueError, RuntimeError) as error:
+            messagebox.showerror("UI/UX Manifest", str(error), parent=self)
+            return
+        self.show_uiux_manifest(manifest)
 
     def show_uiux_manifest(self, manifest: dict[str, Any], *, theme: str | None = None) -> None:
         """Mount a validated manifest preview as a Design page in the single host."""
@@ -510,7 +527,7 @@ class ReaperStudio(tk.Tk):
         for label, command in (
             ("CODE", self.show_ide),
             ("STUDIO", self.show_native_workbench),
-            ("DESIGN", lambda: self._select_tool("uiux")),
+            ("DESIGN", self.show_uiux_builder),
             ("TOOLS", self.show_studio_adapters),
         ):
             ttk.Button(nav, text=label, command=command, style="Studio.Nav.TButton").pack(side="left", padx=2)
@@ -562,7 +579,7 @@ class ReaperStudio(tk.Tk):
         design_menu.add_command(label="RGUI Designer", command=self.open_gui_builder)
         design_menu.add_command(label="Native UI Builder", command=self.show_native_ui_builder)
         design_menu.add_command(label="AST UI Builder", command=self.show_reaper_ui_builder)
-        design_menu.add_command(label="UI/UX Manifest Preview", command=lambda: self._select_tool("uiux_manifest"))
+        design_menu.add_command(label="UI/UX Manifest Preview", command=self.show_uiux_manifest_picker)
         menu.add_cascade(label="Дизайн", menu=design_menu)
 
         workspace_menu = tk.Menu(menu, tearoff=False)
@@ -814,7 +831,7 @@ class ReaperStudio(tk.Tk):
             ("IDE", self.show_ide), ("RPR File Editor", self.open_rpr_editor),
             ("Native Workbench", self.show_native_workbench), ("UI/UX Builder", self.show_uiux_builder),
             ("RGUI Designer", self.open_gui_builder), ("Native UI Builder", self.show_native_ui_builder),
-            ("AST UI Builder", self.show_reaper_ui_builder), ("UI/UX Manifest Preview", lambda: self._select_tool("uiux_manifest")),
+            ("AST UI Builder", self.show_reaper_ui_builder), ("UI/UX Manifest Preview", self.show_uiux_manifest_picker),
             ("Portfolio Workspace", self.show_portfolio_workspace),
             ("Plugins", self.show_plugins), ("VHS-66", self.show_vhs66), ("Adapters", self.show_studio_adapters),
             ("Motion", self.show_motion_settings), ("Joystick", self.show_joystick_studio),
