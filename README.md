@@ -3,7 +3,6 @@
 <p align="center"><strong>A general-purpose systems programming language and developer toolchain.</strong></p>
 <p align="center">[English](README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · [Українська](README.uk.md)</p>
 
-<p align="center"><img src="assets/screenshots/reaper-studio.png" alt="Reaper Studio desktop preview" width="100%"></p>
 
 ## Project Atlas
 
