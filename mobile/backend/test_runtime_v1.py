@@ -50,7 +50,7 @@ class RuntimeV1Tests(unittest.TestCase):
             b'{"operation":"a","operation":"b"}',
             b'{"operation":"a","v":NaN}',
             b"[]",
-            b"\\xff",
+            b"\xff",
         )
         for payload in invalid_payloads:
             with self.assertRaises((RequestError, ValueError)):
