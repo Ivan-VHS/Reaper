@@ -12,25 +12,26 @@ from .codex66 import (
 )
 
 
-class VHS66Window(tk.Toplevel):
+class VHS66Window(tk.Frame):
     """Searchable, evidence-based VHS-66 browser for the 66 IDE capability records."""
 
-    def __init__(self, master: tk.Misc, commands: Mapping[str, Callable[[], object]]) -> None:
+    def __init__(
+        self,
+        master: tk.Misc,
+        commands: Mapping[str, Callable[[], object]],
+        *,
+        host: tk.Misc | None = None,
+    ) -> None:
         super().__init__(master)
-        self.master = master
+        self.host = host or master
         self.commands = dict(commands)
         self._visible = ()
         self._selected_id: str | None = None
-        self.title("VHS-66 // Reaper Studio IDE")
-        self.geometry("1180x760")
-        self.minsize(900, 590)
-        self.transient(master)
         self._build()
         self._refresh()
 
-        self.bind("<Escape>", lambda _event: self.destroy())
+        self.bind("<Escape>", lambda _event: self.host.show_ide())
         self.bind("<Control-f>", lambda _event: (self.search_entry.focus_set(), "break")[1])
-        self.protocol("WM_DELETE_WINDOW", self.destroy)
 
     def _build(self) -> None:
         root = ttk.Frame(self, padding=14)
