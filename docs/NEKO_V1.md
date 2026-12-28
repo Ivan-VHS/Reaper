@@ -1,7 +1,7 @@
 # NEKO — universal extension composition and file joining
 
 **Owner:** Reaper  
-**Status:** Implemented reference API and native C17 extension-code core; verification is recorded in the NEKO task result and CI.
+**Status:** Implemented in PR #1368. Focused Python and native C17 compatibility checks passed in isolated harnesses; the full Reaper CMake build, project-wide test suite and GitHub CI remain unverified.
 
 NEKO is the single owner of two-letter extension-code normalization, code-chain validation, ordered code composition, filename extension classification and arbitrary file joining. Legacy Reaper extension APIs remain compatibility adapters over NEKO. Domain-specific Reaper source checks may call NEKO, but they do not maintain a second extension-composition algorithm.
 
