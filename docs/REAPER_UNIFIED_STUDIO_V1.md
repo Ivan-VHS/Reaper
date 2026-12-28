@@ -13,7 +13,7 @@ The main window has three persistent groups with nested pages. Switching a tool 
 | Group | Embedded pages |
 |---|---|
 | Workspace | IDE Editor, multi-document RPR Files, Native Studio Workbench, Portfolio Workspace, Polyglot Studio |
-| Design | UI/UX Builder, RGUI Designer, Native UI Builder, AST-backed UI Builder |
+| Design | UI/UX Builder, RGUI Designer, Native UI Builder, AST-backed UI Builder, validated UI/UX Manifest Preview |
 | Tools | Adapter Registry, Internal Products, Motion / Accessibility, Command Palette, VHS-66, Joystick Authoring, Reaper Retro, ImageForge Studio |
 
 The global command palette (Ctrl+K) and autocomplete are embedded in the app. Toasts use the shared status strip.
@@ -26,6 +26,7 @@ The global command palette (Ctrl+K) and autocomplete are embedded in the app. To
 - AST UI Builder edits the current IDE .rpr buffer. UI/UX Builder, RGUI Designer and Native UI Builder retain their typed project models, but their views remain embedded.
 - Polyglot Studio reuses the same root and global command palette while retaining repository-fleet buffers, language adapters, Git actions and LSP/DAP sessions. Those sessions are services, not GUI windows.
 - ImageForge Studio reuses the same root while local inference runs in a worker thread.
+- UI/UX Manifest Runner mounts through the same Design page; its CLI run mode also delegates to ReaperStudio.
 - Portfolio, joystick and retro workbenches are in-app pages with explicit timer, worker and resource close hooks.
 
 ## Adapter maturity
