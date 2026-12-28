@@ -45,7 +45,7 @@ class ReaperSingleWindowContractTests(unittest.TestCase):
         self.assertEqual(violations, [], "Integrated tools must be frames/pages under ReaperStudio.")
 
     def test_reaper_studio_is_the_only_root_owner(self) -> None:
-        root_owner = re.compile(r"^class ([A-Za-z_]\\w*)\\((?:tk\\.)?Tk\\):", re.MULTILINE)
+        root_owner = re.compile(r"^class ([A-Za-z_]\w*)\((?:tk\.)?Tk\):", re.MULTILINE)
         owners = []
         for relative_path in EMBEDDED_GUI_MODULES:
             owners.extend(
