@@ -215,6 +215,7 @@ class ReaperStudio(tk.Tk):
     def show_studio_adapters(self) -> None:
         self.main_views.select(self.adapters_page)
         self._refresh_adapter_list()
+        self._adapter_search.focus_set()
 
     def open_rpr_editor(self) -> None:
         """Open or focus the multi-document Reaper source editor."""
@@ -274,6 +275,7 @@ class ReaperStudio(tk.Tk):
         self._adapter_filter = tk.StringVar()
         search = ttk.Entry(filter_row, textvariable=self._adapter_filter)
         search.pack(side="left", fill="x", expand=True)
+        self._adapter_search = search
         self._adapter_filter.trace_add("write", self._refresh_adapter_list)
 
         split = ttk.Panedwindow(root, orient="horizontal")
@@ -313,7 +315,6 @@ class ReaperStudio(tk.Tk):
         )
         self._adapter_open_button.pack(anchor="e", pady=(12, 0))
         self._refresh_adapter_list()
-        search.focus_set()
 
     def _refresh_adapter_list(self, *_args: object) -> None:
         tree = getattr(self, "_adapter_tree", None)
@@ -2004,6 +2005,14 @@ class ReaperStudio(tk.Tk):
             self.stop_debug()
         if self._node_process and self._node_process.poll() is None:
             self._node_process.terminate()
+        rpr_editor = getattr(self, "_rpr_file_editor_window", None)
+        if rpr_editor is not None:
+            try:
+                rpr_editor.close_window()
+                if getattr(self, "_rpr_file_editor_window", None) is rpr_editor:
+                    return
+            except (AttributeError, tk.TclError):
+                self._rpr_file_editor_window = None
         self._closing = True
         self._hide_completion_popup()
         workbench = getattr(self, "_native_workbench", None)
