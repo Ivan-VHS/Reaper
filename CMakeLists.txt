@@ -10,6 +10,15 @@ set(CMAKE_C_EXTENSIONS OFF)
 add_library(reaper_sha256 STATIC src/sha256.c)
 target_include_directories(reaper_sha256 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+# Shared portable Castagnoli CRC32C framing for HARW and Workframe WFRL.
+add_library(reaper_crc32c STATIC src/crc32c.c)
+target_include_directories(reaper_crc32c PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_crc32c PRIVATE /W4)
+else()
+    target_compile_options(reaper_crc32c PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 add_library(reaper_repo_fabric STATIC src/repo_fabric.c)
 target_include_directories(reaper_repo_fabric PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(reaper_repo_fabric PUBLIC reaper_sha256)
@@ -515,6 +524,16 @@ else()
     target_compile_options(reaper_tensor_compute PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+# Durable, bounded level-3 compensation journal for composed Workframes.
+add_library(reaper_workframe_rollback STATIC src/workframe_rollback.c)
+target_include_directories(reaper_workframe_rollback PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_workframe_rollback PUBLIC reaper_crc32c reaper_sha256)
+if(MSVC)
+    target_compile_options(reaper_workframe_rollback PRIVATE /W4)
+else()
+    target_compile_options(reaper_workframe_rollback PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_frontend_objects>
     $<TARGET_OBJECTS:reaper_ir_objects>
@@ -524,7 +543,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_cfg_dominance reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_polyglot)
+target_link_libraries(reaper_core PUBLIC reaper_cfg_dominance reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_polyglot reaper_crc32c)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -752,6 +771,8 @@ add_executable(reaper-godra src/godra_cli.c)
 target_link_libraries(reaper-godra PRIVATE reaper_core)
 add_executable(reaper-harw src/harw_cli.c)
 target_link_libraries(reaper-harw PRIVATE reaper_core)
+add_executable(wf-cli src/workframe_cli.c)
+target_link_libraries(wf-cli PRIVATE reaper_workframe_rollback)
 if(REAPER_BUILD_TESTS)
  enable_testing()
  add_test(NAME native-reaper-c-program-check
