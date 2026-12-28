@@ -1,40 +1,32 @@
 # Reaper
 
-<p align="center"><strong>A general-purpose systems programming language and developer toolchain.</strong></p>
-<p align="center">[English (US)](README.md) · [Українська](README.uk.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md)</p>
+<p align="center"><strong>LANGUAGE CORE / TOOLCHAIN / STUDIO</strong></p>
+<p align="center">[English (US)](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)</p>
+<p align="center"><sub>SOVEREIGN EDITION 2027 · REAPER</sub></p>
 
-<p align="center"><img src="assets/screenshots/reaper-studio.png" alt="Reaper Studio desktop preview" width="100%"></p>
+## 1. 🜏 ONTOLOGICAL CONTRACT
 
-[Project Atlas](https://cdn.jsdelivr.net/gh/Ivan-VHS/Reaper@main/PROJECT_ATLAS.html) · [Machine-readable manifest](project-atlas/atlas.json) · [Atlas builder](tools/project_atlas.py)
+Reaper is the language substrate that turns authored source into structured, inspectable program intent; editor, compiler, runtime, and integrations are separate stages of one contract-driven toolchain.
 
-## Overview
+## 2. ⚔️ SOVEREIGNTY DECLARATION
 
-Reaper is a language and tooling project for readable systems and application code. The repository brings together the language frontend, reference runtime, compiler and toolchain work, diagnostics, conformance tests, command-line workflows, and Reaper Studio. The language, editor, diagnostic model, and ecosystem integrations are developed as one coherent toolchain, while their implementation maturity is tracked separately.
+CLI and Studio run locally, but the current toolchain requires its documented Python package/runtime. ImageForge is an optional local service and does not bundle foundation-model weights. No zero-dependency or fully self-hosted compiler claim is made.
 
-## Core capabilities
+## 3. 🩸 BLOOD PACT SPEC
 
-- Explicit language syntax and typed program structures.
-- Diagnostics and conformance tests for language behavior.
-- Command-line workflows and a desktop Studio environment.
-- RPR File Editor: multiple `.rpr` documents, syntax highlighting, canonical parser/type diagnostics, safe saves, and token-preserving formatting.
-- ImageForge: offline local image generation, a model registry, inference runtime, Reaper Studio UI, and loopback API for approved integrations.
-- Repository Intelligence: bounded project analysis, dependency review, path-drift detection, and review-only refactor plans.
+- Opening or saving `.rpr` never executes source implicitly.
+- Preserve stable `RPR-E####` diagnostics where defined.
+- RPR File Editor uses atomic same-directory save and rejects symlink targets.
+- Track compiler, runtime, self-hosting, and packaging maturity separately.
+- Never claim local inference without a compatible backend and installed model.
 
-## How the parts fit together
+## 4. 🔮 STAGE Ω ROADMAP
 
-The language frontend defines how source text is parsed and checked. Compiler, runtime, and self-hosting components have separate maturity levels and must be evaluated independently. Reaper Studio is the desktop integration surface; the CLI remains suitable for scripted checks and automation. The RPR File Editor is deliberately separated from execution: opening, formatting, or saving a source file does not execute it. ImageForge owns local model loading and inference; consuming applications own creative context and human review.
+Current: language frontend, diagnostics, CLI, Studio, and safe RPR editor. Next: compiler/runtime parity, conformance fixtures, and versioned integration contracts. Ω: a mature native toolchain with reproducible builds and stable cross-project IR/ABI boundaries; roadmap, not current guarantee.
 
-A practical development loop: undefined
+## 5. ⚙️ BOOTSTRAP CHAIN
 
-## RPR File Editor
-
-Open the editor from Reaper Studio → Internal Products → RPR File Editor, the toolbar, or `Ctrl+Shift+R`. It supports multiple `.rpr` tabs, UTF-8 open/save, bounded document size, syntax highlighting, canonical parser/type diagnostics (`F5`), and token-preserving formatting (`Ctrl+Shift+F`). Saving uses an atomic same-directory replacement and refuses symbolic-link targets. Source is edited but never executed implicitly. See `docs/RPR_FILE_EDITOR.md`.
-
-## Local ImageForge service
-
-For local image generation, install the optional extra and start the loopback service: `python -m pip install -e '.[imageforge]'`, then `reaper-imageforge serve --host 127.0.0.1 --port 8765`. The service does not bundle foundation-model weights. Model availability, VRAM needs, inference speed, and output quality depend on the local backend and selected model. Generated images are candidate assets, not evidence of a finished animation or film.
-
-## Quick start
+The documented chain installs the Python package in editable mode, checks a small `.rpr` program, then advances to editor and runtime workflows. ImageForge is installed separately when needed. No C89 seed compiler or dependency-free native bootstrap is claimed.
 
 ~~~sh
 python -m pip install -e .
@@ -42,35 +34,68 @@ python -m reaper --check examples/flow.rpr
 python -m reaper --help
 ~~~
 
-For ImageForge, install the optional extra only when local generation is required. The model files are managed separately from the Python package.
+## 6. 🛡️ THREAT MODEL MATRIX
 
-## Validation and evidence
+| Threat surface | Control / response | Limit |
+|---|---|---|
+| Accidental source execution | Separate edit/save/format operations from execution. | Safe-save is not an execution sandbox. |
+| Symlink/path redirection | Atomic replace in the same directory; RPR editor rejects symlink targets. | Other file operations still depend on OS permissions. |
+| Untrusted model/provider inputs | ImageForge is local and opt-in; validate backend and model availability. | Weights and backends are installed separately. |
 
-A passing check establishes only the behavior exercised by that command, revision, and environment. Compiler, runtime, self-hosting, desktop packaging, and external inference must be tested as separate capabilities. Preserve stable diagnostic identifiers, add regression fixtures for rejected syntax as well as valid syntax, and record the exact command used. Do not promote a plan, preview, or source-level check into a claim of a completed native build or rendered asset.
+## 7. 📐 CONFORMANCE VECTORS
 
-- Run the small language check before expanding the program.
-- Verify stable diagnostic codes and test both positive and negative cases.
-- Treat source validation, runtime execution, native compilation, and media rendering as separate stages.
-- Keep external dependencies and approvals explicit in automated workflows.
+Use language examples, parser/type diagnostics, regression fixtures, editor file-safety tests, and CLI checks. No compiler or self-hosting pass rate is claimed without the matching test suite and CI run.
 
-## Status and boundaries
+~~~sh
+python -m pip install -e .
+python -m reaper --check examples/flow.rpr
+python -m reaper --help
+python -m pytest
+~~~
 
-Compiler, runtime, self-hosting, and desktop-package maturity are tracked separately. The commands below require the Python package/runtime to be available in the checkout or installed environment. ImageForge does not bundle model weights. A successful source check does not prove that a native executable has been produced, and a valid production plan does not prove that a provider rendered the requested media.
+The commands below define the reproducibility route. They are not a universal pass-rate promise; use the CI run attached to the exact commit for current status.
 
-Reaper is an evolving toolchain. Check the current feature documentation and Releases before depending on a capability in a production workflow.
+## 8. 🗣️ ERROR DIALECT
 
-## Contribution and security
+The diagnostic dialect uses stable `RPR-E####` identifiers where defined. Editor errors should retain file path, line/column, operation, and OS error. Do not collapse parser, type, runtime, native compiler, and packaging failures into one status.
 
-Use the language guide and small fixtures to understand current syntax before building larger programs. When a diagnostic changes, preserve its stable code and add a fixture for both the triggering input and nearby valid input. Treat editor saves, parser checks, runtime execution, native compilation, and packaging as separate claims. For ImageForge, record the model identifier, backend version, configuration, and approval state; do not imply a local render happened because a plan was accepted.
+Preserve subsystem, operation, input context, native error details, and actionable recovery guidance. Stable numeric codes are used only where the project actually defines them; no code family is invented here.
 
-The editor's safe-save behavior reduces the risk of accidental writes to symbolic-link targets; it does not sandbox source execution. The local ImageForge service binds to loopback by default and requires a compatible local backend and separately installed model weights. Keep model files, generated media, tokens, and private user data out of Git. Review external workflows and network integrations explicitly before enabling them.
+## 9. 🧬 ABI / TYPE ALGEBRA
 
-Keep changes scoped to the language, compiler, runtime, Studio, editor, or a named integration. Update the matching contract, tests, and user documentation together. Prefer deterministic fixtures and minimal reproducers. A good issue includes the expected behavior, actual behavior, Reaper revision, Python/toolchain versions, operating system, and exact command. A good pull request describes what was verified and what remains host-dependent.
+`.rpr` is the language-source contract. Diagnostics, editor operations, runtime interfaces, and ImageForge provider boundaries are distinct typed surfaces. Cross-project integrations must pin schema versions.
 
-## Documentation
+## 10. ⏳ TEMPORAL ANCHOR
 
-[Language overview](LANGUAGE.md) · [Architecture](ARCHITECTURE.md) · [Getting started](GETTING_STARTED.md) · [RPR File Editor](docs/RPR_FILE_EDITOR.md) · [ImageForge](docs/IMAGEFORGE_V1.md) · [Repository Intelligence](docs/REAPER_REPOSITORY_INTELLIGENCE_V1.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [License](LICENSE) · [Licensing & collaboration](LICENSING_AND_COLLABORATION.md)
+- **Anchor date:** 2026-12-28
+- **Baseline commit:** `efb9d17044465b736b31d5c6a90674e2faa55726`
+- **Git tree object:** `b44f578f2bbe95ed7ed8dc0c9bc527d1c6a1decf`
+- **Digest semantics:** native Git object ID; not relabelled as SHA-3 or a release signature.
+
+The commit and Git tree IDs below identify the exact baseline snapshot used for this README rewrite. They are native Git object identifiers, not a fabricated SHA-3 digest or a claim of a signed release.
+
+## 11. 🎭 AESTHETIC ARCHETYPE
+
+Dark Architect / Language Foundry: ink-black editorial surfaces, severe typographic hierarchy, precise diagnostics, restrained metallic accents, and minimal visual noise. README style does not dictate every Studio theme token.
+
+## 12. 🔄 ECOSYSTEM SYMBIOSIS
+
+Reaper is the language/automation layer for DIND production plans, OPlague evidence work orders, Noi workflow contracts, and local integrations. ImageForge provides optional local image inference; consumers own review and production decisions.
+
+## 13. 🪦 ANTI-PATTERNS GRAVEYARD
+
+No implicit execution on file open. No claim that the current frontend is already a complete native compiler. No bundled model weights. No hidden cloud inference. Do not conflate syntax checking, execution, compilation, and packaging.
+
+## 14. 📜 LICENSE AS COVENANT
+
+Apache License 2.0. Preserve LICENSE, NOTICE, and third-party notices. Patent, attribution, redistribution, and trademark terms follow the actual Apache-2.0 text; this README adds no proprietary covenant.
+
+## 15. ✍️ AUTHORIAL SIGNATURE
+
+Repository owner / maintainer handle: `Ivan-VHS`. No personal GPG fingerprint is asserted in this README. Verify commit signatures through GitHub's commit-verification metadata.
+
+**Maintainer seal:** Ivan-VHS · **Repository:** Reaper · **Edition:** Sovereign 2027
 
 ---
 
-<p align="center"><sub>Reaper · Systems programming language · Developer toolchain · Four-language documentation</sub></p>
+<p align="center"><sub>Cold clarity. Explicit boundaries. Verifiable claims. No decorative promises.</sub></p>
