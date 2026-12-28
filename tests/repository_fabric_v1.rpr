@@ -148,12 +148,35 @@ make app_changed := {
     "inputs": ["request:Map"],
     "outputs": ["result:Map"]
 }
-make current := [app_changed, library, orphan, driver]
+make library_relocated := {
+    "id": "lib.common",
+    "path": "src/common-v2.rpr",
+    "domain": "general",
+    "owner": "Reaper",
+    "language": "Reaper",
+    "kind": "source",
+    "state": "active",
+    "entrypoint": false,
+    "protected": false,
+    "size_bytes": 800,
+    "signature": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "depends_on": [],
+    "effects": [],
+    "targets": ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"],
+    "description": "Shared deterministic helper contract.",
+    "docs_ref": "docs/common.md",
+    "inputs": ["value:Text"],
+    "outputs": ["normalized:Text"]
+}
+
+make current := [app_changed, library_relocated, orphan, driver]
 
 make radar := fabric["signature_radar"](components, current)
 assert(radar[0] == "ok", "signature radar compares snapshots")
 assert(size(radar[1]["changed"]) == 1, "signature radar identifies changed content")
 assert(radar[1]["changed"][0] == "app.main", "signature radar reports the changed component")
+assert(size(radar[1]["metadata_changed"]) == 1, "signature radar detects metadata drift without a content digest change")
+assert(radar[1]["metadata_changed"][0] == "lib.common", "metadata drift is attributed to the relocated component")
 
 make snitch := fabric["snitch_scan"](components, current)
 assert(snitch[0] == "ok", "snitch detector returns a bounded comparison report")
