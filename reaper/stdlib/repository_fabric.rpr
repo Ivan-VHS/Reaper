@@ -362,18 +362,18 @@ export craft adaptive_constraints(request, host_report) {
     when not ("bytes_per_module" in host_report) or not fabric_integer(host_report["bytes_per_module"], 16384, 16777216) {
         yield fabric_error("RPR-FABRIC-0205", "host_report.bytes_per_module must be a declared estimate", "constraints")
     }
-    make memory_module_cap := host_report["available_memory_bytes"] // host_report["bytes_per_module"]
+    vary memory_module_cap := host_report["available_memory_bytes"] // host_report["bytes_per_module"]
     when memory_module_cap < 1 {
         yield fabric_error("RPR-FABRIC-0206", "reported memory budget cannot admit one module", "constraints")
     }
     when memory_module_cap > FABRIC_MAX_COMPONENTS {
-        make memory_module_cap := FABRIC_MAX_COMPONENTS
+        change memory_module_cap := FABRIC_MAX_COMPONENTS
     }
     vary max_modules := request["max_modules"]
     when max_modules > memory_module_cap { change max_modules := memory_module_cap }
-    make memory_byte_cap := host_report["available_memory_bytes"] * 4
+    vary memory_byte_cap := host_report["available_memory_bytes"] * 4
     when memory_byte_cap > FABRIC_MAX_SOURCE_BYTES {
-        make memory_byte_cap := FABRIC_MAX_SOURCE_BYTES
+        change memory_byte_cap := FABRIC_MAX_SOURCE_BYTES
     }
     vary max_total_bytes := request["max_total_bytes"]
     when max_total_bytes > memory_byte_cap { change max_total_bytes := memory_byte_cap }
