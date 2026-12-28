@@ -31,6 +31,6 @@ const html = highlighter.codeToHtml(source, {
 });
 \`\`\`
 
-The TextMate scope contract is stable across VS Code, TextMate-compatible editors and Shiki. Use the theme token mappings in \`editors/vscode/themes/reaper-mora-dark-color-theme.json\` and \`reaper-mora-light-color-theme.json\` for a consistent light/dark appearance.
+The TextMate grammar publishes the canonical `source.reaper` scope and stable child scopes across VS Code, TextMate-compatible editors and Shiki. Use the theme token mappings in \`editors/vscode/themes/reaper-mora-dark-color-theme.json\` and \`reaper-mora-light-color-theme.json\` for a consistent light/dark appearance.
 
 Shiki's custom language registration is documented at https://shiki.matsu.io/guide/load-lang. This adapter is a local integration recipe; Shiki does not automatically include Reaper as a built-in grammar until its language registry accepts it.
