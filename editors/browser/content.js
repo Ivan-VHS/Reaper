@@ -25,13 +25,14 @@
     if (value.startsWith("#")) return "reaper-token-comment";
     if (value.startsWith('"')) return "reaper-token-string";
     if (/^[0-9]/.test(value)) return "reaper-token-number";
-    if (/^(?:true|false|nothing|истина|ложь|ничего)$/.test(value)) return "reaper-token-constant";
+    if (/^(?:true|false|nothing|истина|ложь|ничего)$/.test(value) || /^[A-Z][A-Z0-9_]*$/.test(value)) return "reaper-token-constant";
     if (DECLARATIONS.has(value)) return "reaper-token-declaration";
     if (CONTROL.has(value)) return "reaper-token-control";
     if (IMPORTS.has(value)) return "reaper-token-import";
     if (TYPES.has(value)) return "reaper-token-type";
     if (RESERVED.has(value)) return "reaper-token-reserved";
     if (BUILTINS.has(value)) return "reaper-token-builtin";
+    if (/^[\\p{Lu}][\\p{L}\\p{N}_]*$/u.test(value) && value !== value.toUpperCase()) return "reaper-token-type";
     if (value === "::") return "reaper-token-pipeline";
     if (/^(?::=|==|!=|<=|>=|\/\/|\*\*|\+\+|\.\.|->|[+\-*\/%<>=!])$/.test(value)) return "reaper-token-operator";
     if (/^[()[\]{}.,;:]$/.test(value)) return "reaper-token-punctuation";

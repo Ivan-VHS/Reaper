@@ -1,82 +1,76 @@
-# Reaper syntax distribution — Ghost & Cable
+# Reaper Spectrum — syntax highlighting distribution
 
-**Grammar:** source.reaper  
-**Source extension:** .rpr  
-**Theme:** Reaper — Ghost & Cable  
-**Status:** editor/browser/terminal adapters and a platform-neutral UI design system are in the feature branch; store publication and GitHub Linguist upstream acceptance are not claimed.
+**Language scopes:** `source.reaper`  
+**Files:** `.rpr` and `.most` remain owned by the existing VS Code `most` language ID.  
+**Canonical palette:** `reaper/syntax_spectrum.py` mirrored in `design-system/mora/tokens.v1.json`.  
+**Status:** source adapters and regression tests are included in this branch; marketplace publication and GitHub Linguist upstream acceptance are not claimed.
 
-## Expanded syntax spectrum
+## Color system
 
-The shared dark editor palette now follows the full GHOST CABLE / LEGACY FUTURE color system:
+Reaper Spectrum separates language meaning from product chrome. MORA remains the editor/workbench design system; Spectrum owns all source-code role colours.
 
-| Scope | Color | Semantic role |
+| Semantic role | Dark | Light |
 |---|---|---|
-| Declarations | #73C2F0 | Harper spectral blue |
-| Control flow | #E17A70 | Shanks scarlet |
-| Import / export | #D5B477 | Ging khaki-gold |
-| Reserved / catalog-only words | #BD927E | Warm alloy; not guaranteed executable |
-| Types | #9DD7E7 | Cold steel-cyan |
-| Functions | #E4B17B | Cable copper |
-| Built-ins | #E7C77C | XP hardware gold |
-| Strings | #AFC58A | Tactical field green |
-| Numbers | #F0BD72 | Cable amber |
-| Constants | #91D4C3 | Cool green-cyan |
-| Operators | #D98C8A | Oxide red |
-| Punctuation | #B1BEC7 | Titanium |
-| Comments | #91A0AA | Muted alloy |
-| Invalid / lexical error | #FF9C94 | High-visibility warning |
+| Declaration | `#C792EA` | `#70409B` |
+| Control flow | `#FF9E64` | `#A94D20` |
+| Function | `#82AAFF` | `#285AA5` |
+| Type | `#56D6C9` | `#08766F` |
+| String / escape | `#C3E88D` / `#D9A5ED` | `#426E1D` / `#744F8C` |
+| Constant / number | `#FFCB6B` / `#F78C6C` | `#875C00` / `#A64D20` |
+| Import / built-in | `#B4A0F5` / `#4FC1FF` | `#5B4A9E` / `#006D9E` |
+| Reserved / identifier | `#B7A1C8` / `#E7EDF5` | `#73577F` / `#17212B` |
+| Parameter / property | `#E3CBA5` / `#A8C8B3` | `#684C39` / `#385D50` |
+| Operator / `::` | `#D6DEEB` / `#56D6C9` | `#34465D` / `#08766F` |
+| Comment / invalid | `#A1ADB8` / `#FF7777` | `#596A73` / `#B42332` |
 
-Dark editor background is #080E14. Each dark token foreground has been selected for high contrast against that background. Light and high-contrast product UI tokens live in design-system/ghost-cable/tokens.v1.json; the current VS Code grammar theme is intentionally a dark code theme.
+The `high_contrast` mode keeps the same role names with stronger foregrounds. The registry distinguishes executable syntax from reserved catalog words; colour never makes an unsupported grammar form executable.
 
-## Shared product design system
+## Editor integrations
 
-The desktop/mobile UI foundation is in design-system/ghost-cable:
-- tokens.v1.json: five archetype palettes, dark/light/high-contrast semantic roles, typography, shape, spacing, density, breakpoints, motion and interaction tokens.
-- tokens.css: platform-neutral CSS theme and accent variables.
-- components.css: responsive shell, navigation rail, mobile bottom command bar, taskbar, title chrome, cards, inputs, alerts, tabs, lists, menus and overlay primitives.
-- preview.html: desktop-to-mobile responsive specimen.
-- README.md: Pocket PC / Windows Mobile 2003 and Windows XP heritage rules, 2026 interaction rules, component usage and accessibility boundaries.
+### Reaper IDE and Reaper Studio
 
-The visual references inform color and tone only; the package does not include character artwork, logos or copied assets. Keep the common shell graphite / spectral-blue. Use one persona accent at a time; keep semantic status colors reserved for actual feedback.
-
-See design-system/ghost-cable/README.md for desktop, tablet and mobile composition rules.
-
-## Visual language
-
-The palette combines the Illusive Man / Jack Harper’s command blue, Cable's tactical olive and warm metal, Ging's exploratory forest and khaki, Shanks' restrained crimson and gold, and XP's bright shell chrome. It is an original palette inspired by broad visual cues, not copied character artwork or logos.
-
-## Included integrations
+The Tk IDE uses `reaper.ide_support.highlight_spans()` plus the shared `syntax_palette_for()` adapter from `reaper.ui_theme`. It passes the active filename into the scanner, applies individual tags for each semantic role, and refreshes them after edits/theme changes. Native Win32 Studio uses the C17 lexer and the same Spectrum color family for keywords, functions, types, parameters, properties, literals, operators and comments.
 
 ### VS Code
 
-Open editors/vscode as the extension folder and install from location, or use it as an Extension Development Host. Open a .rpr file and choose the Reaper — Ghost & Cable theme. The package preserves the established most language ID and both .rpr / .most file associations for compatibility, while attaching the Reaper source.reaper TextMate grammar to that language mode.
+Open `editors/vscode` as an Extension Development Host or package it using the repository's VS Code extension workflow. Open `.rpr` or `.most`, then select one of:
 
-### TextMate-compatible editors and JetBrains IDEs
+- **Reaper Spectrum Dark**
+- **Reaper Spectrum Light**
+- **Reaper Spectrum High Contrast**
 
-The TextMate grammar is editors/vscode/syntaxes/reaper.tmLanguage.json; the matching shared color theme is editors/textmate/Reaper-Ghost-Cable.tmTheme. TextMate, Sublime Text and other TextMate-compatible editors can load the grammar as a language bundle and import the .tmTheme color theme. JetBrains IDEs that ship the TextMate Bundles feature can register the grammar through Settings → Editor → TextMate Bundles; editor-specific steps and bundled plugin versions vary by IDE.
+The existing `most` language ID and `.rpr` / `.most` extension associations are preserved. MORA Dark and MORA Light remain available as compatible shell themes with the same syntax-token mapping.
 
-For Sublime Text, copy editors/sublime/Reaper.sublime-syntax into the user Packages/User directory. For bat, place the same file in the configured syntax directory and map the extension with: bat --map-syntax '*.rpr:Reaper' program.rpr.
+### TextMate-compatible editors, Sublime, Vim and Neovim
 
-### Vim and Neovim
+- TextMate-compatible editors: `editors/textmate/Reaper.tmLanguage.json` plus the synchronized dark `.tmTheme` adapter.
+- Sublime Text: `editors/sublime/Reaper.sublime-syntax`.
+- Vim/Neovim: add `editors/vim` to `runtimepath`; use the `reaper-ghost-cable` compatibility colorscheme alias.
 
-Add editors/vim to runtimepath, or copy its ftdetect/reaper.vim and syntax/reaper.vim files into the equivalent user runtime directories. Add colors/reaper-ghost-cable.vim to the Vim colors directory and select :colorscheme reaper-ghost-cable for the matching palette.
+### Terminal
 
-### Browsers
+Install Pygments in the highlighting environment and use:
 
-Load editors/browser as an unpacked extension in Chromium-based browsers. In Firefox, load manifest.json through about:debugging for a temporary development install. It highlights tagged Reaper code blocks, .rpr pages and high-confidence snippets rendered as HTML code. The content script is local-only and has no remote service. For privacy, users may narrow the extension's site access in browser settings.
+```sh
+python editors/pygments/highlight_reaper.py program.rpr --theme dark
+python editors/pygments/highlight_reaper.py program.rpr --theme light
+```
 
-Browser extension source is not automatically installed by pushing this repository. Chrome Web Store, Edge Add-ons, Opera Add-ons and Firefox AMO publication each require a separate package, account/policy review and signing/publishing workflow. Safari needs a native Safari Web Extension packaging step.
+### Browser
 
-### Terminal and static documentation
+`editors/browser` is a local-only Manifest V3 adapter for supported GitHub/Gist code blocks. It restyles HTML text nodes only; it does not upload code or execute snippets. It cannot recolor arbitrary native applications, screenshots, PDF canvases or inaccessible cross-origin frames.
 
-Install Pygments in the environment where syntax coloring is required, then use: python editors/pygments/highlight_reaper.py program.rpr. Documentation generators using Pygments should register ReaperGhostCableLexer as a lexer and use the reaper code-fence language name. The exact configuration depends on Sphinx, MkDocs or the host static-site generator.
+## LSP semantic tokens
 
-## GitHub: important platform boundary
+`reaper/lsp.py` advertises `textDocument/semanticTokens/full`, shares the Reaper Studio role scanner, maps roles to the standard LSP legend and encodes ranges in UTF-16 code units. This is lexical/structural highlighting, not a fully resolved cross-file type stream.
 
-GitHub.com uses GitHub Linguist to detect language and selects a TextMate-compatible grammar from its own maintained language registry. GitHub does not load an arbitrary .tmLanguage.json file from a repository as that repository's custom highlighter. A .gitattributes override can select a language Linguist already knows; it cannot independently publish a new grammar to GitHub.com.
+## GitHub.com boundary
 
-The local grammar and extension are ready to serve as the basis of a Linguist contribution. Native GitHub highlighting for .rpr requires a separate upstream contribution to github-linguist/linguist (language definition, sample, grammar mapping and tests) and acceptance/deployment by GitHub. Until then, use the browser extension on GitHub pages for local client-side highlighting.
+GitHub does not load an arbitrary `.tmLanguage.json` file from a repository as that repository's custom highlighter. A `.gitattributes` override can select a language Linguist already knows; it cannot independently publish a new grammar to GitHub.com.
+
+The local grammar and browser adapter provide usable highlighting in supported clients. Native GitHub `.rpr` highlighting still requires a separate upstream contribution to `github-linguist/linguist` (language definition, sample, grammar mapping and tests), acceptance and deployment. Until then, repository presence is not evidence of GitHub.com native syntax-color support.
 
 ## Semantic boundary
 
-The grammar follows docs/REAPER_LANGUAGE_GRAMMAR_V1.md and the profile aliases in reaper/syntax_profiles.py. Blue declaration scopes, red control scopes and gold import scopes identify the implemented core words. Muted brown identifies catalog/reserved words which do not automatically become valid statements. Highlighting is presentation only: it does not parse, type-check, execute or grant capabilities. The installed LSP remains a separate service and this VS Code package does not auto-launch it.
+Reaper Spectrum is a presentation layer. It does not parse, type-check, execute code, grant capabilities or add syntax. PascalCase custom types and some context-sensitive binding roles are lexical heuristics until the compiler publishes resolved symbols for editor consumption.
+

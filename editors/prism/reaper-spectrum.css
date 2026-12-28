@@ -1,0 +1,18 @@
+/* Reaper Spectrum — PrismJS token theme. */
+.token.comment{color:#A1ADB8;font-style:italic}
+.token.declaration,.token.function-definition .token.keyword{color:#C792EA;font-weight:700}
+.token.control{color:#FF9E64;font-weight:700}
+.token.import{color:#B4A0F5}
+.token.reserved{color:#B7A1C8;font-style:italic}
+.token.type{color:#56D6C9}
+.token.function,.token.function-definition .token.function{color:#82AAFF}
+.token.builtin{color:#4FC1FF}
+.token.string{color:#C3E88D}
+.token.string .token.escape{color:#D9A5ED;font-weight:700}
+.token.string .token.invalid{color:#FF7777;text-decoration:underline wavy}
+.token.constant{color:#FFCB6B;font-weight:700}
+.token.number{color:#F78C6C}
+.token.operator{color:#D6DEEB}
+.token.pipeline{color:#56D6C9;font-weight:700}
+.token.punctuation{color:#AEB9C5}
+.token.important,.token.bold{font-weight:700}

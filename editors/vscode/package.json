@@ -1,11 +1,16 @@
 {
   "name": "reaper-most-language",
   "displayName": "Reaper / KA українська / MOST / GENREFLOW",
-  "description": "Підсвічування синтаксису та налаштування редактора для Reaper, KA українською, MOST і GENREFLOW.",
+  "description": "Reaper language support and Reaper Spectrum semantic highlighting across VS Code editors.",
   "version": "0.1.0",
   "publisher": "reaper-project",
-  "engines": { "vscode": "^1.80.0" },
-  "categories": ["Programming Languages", "Themes"],
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Themes"
+  ],
   "contributes": {
     "languages": [
       {
@@ -77,6 +82,21 @@
         "label": "MOST White Red Blue",
         "uiTheme": "vs",
         "path": "./themes/most-white-red-blue-color-theme.json"
+      },
+      {
+        "label": "Reaper Spectrum Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/reaper-spectrum-dark-color-theme.json"
+      },
+      {
+        "label": "Reaper Spectrum Light",
+        "uiTheme": "vs",
+        "path": "./themes/reaper-spectrum-light-color-theme.json"
+      },
+      {
+        "label": "Reaper Spectrum High Contrast",
+        "uiTheme": "hc-black",
+        "path": "./themes/reaper-spectrum-high-contrast-color-theme.json"
       }
     ]
   }

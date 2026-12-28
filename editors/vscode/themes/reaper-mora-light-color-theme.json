@@ -78,34 +78,34 @@
     {
       "scope": "keyword.declaration.reaper",
       "settings": {
-        "foreground": "#155D9B",
+        "foreground": "#70409B",
         "fontStyle": "bold"
       }
     },
     {
       "scope": "keyword.control.reaper",
       "settings": {
-        "foreground": "#9A3449",
+        "foreground": "#A94D20",
         "fontStyle": "bold"
       }
     },
     {
       "scope": "keyword.import.reaper",
       "settings": {
-        "foreground": "#795A17"
+        "foreground": "#5B4A9E"
       }
     },
     {
       "scope": "keyword.other.reserved.reaper",
       "settings": {
-        "foreground": "#76564B",
+        "foreground": "#73577F",
         "fontStyle": "italic"
       }
     },
     {
       "scope": "string.quoted.double.reaper",
       "settings": {
-        "foreground": "#496C2B"
+        "foreground": "#426E1D"
       }
     },
     {
@@ -118,38 +118,38 @@
     {
       "scope": "constant.numeric.reaper",
       "settings": {
-        "foreground": "#875015"
+        "foreground": "#A64D20"
       }
     },
     {
       "scope": "constant.language.reaper",
       "settings": {
-        "foreground": "#17695B",
+        "foreground": "#875C00",
         "fontStyle": "bold"
       }
     },
     {
       "scope": "entity.name.function.reaper",
       "settings": {
-        "foreground": "#894A1B"
+        "foreground": "#285AA5"
       }
     },
     {
       "scope": "entity.name.function.call.reaper",
       "settings": {
-        "foreground": "#894A1B"
+        "foreground": "#285AA5"
       }
     },
     {
       "scope": "support.function.builtin.reaper",
       "settings": {
-        "foreground": "#75520C"
+        "foreground": "#006D9E"
       }
     },
     {
       "scope": "storage.type.reaper",
       "settings": {
-        "foreground": "#126477"
+        "foreground": "#08766F"
       }
     },
     {
@@ -167,14 +167,14 @@
     {
       "scope": "keyword.operator.pipeline.reaper",
       "settings": {
-        "foreground": "#1D5D89",
+        "foreground": "#08766F",
         "fontStyle": "bold"
       }
     },
     {
       "scope": "keyword.operator.reaper",
       "settings": {
-        "foreground": "#923B58"
+        "foreground": "#34465D"
       }
     },
     {
@@ -189,25 +189,32 @@
         "foreground": "#B42332",
         "fontStyle": "underline"
       }
+    },
+    {
+      "scope": "constant.other.uppercase.reaper",
+      "settings": {
+        "foreground": "#875C00",
+        "fontStyle": "bold"
+      }
     }
   ],
   "semanticTokenColors": {
-    "keyword": "#155D9B",
-    "function": "#894A1B",
-    "method": "#894A1B",
+    "keyword": "#70409B",
+    "function": "#285AA5",
+    "method": "#285AA5",
     "parameter": "#684C39",
     "variable": "#17212B",
     "property": "#385D50",
-    "type": "#126477",
-    "class": "#126477",
-    "enum": "#17695B",
-    "enumMember": "#875015",
-    "number": "#875015",
-    "string": "#496C2B",
+    "type": "#08766F",
+    "class": "#08766F",
+    "enum": "#08766F",
+    "enumMember": "#875C00",
+    "number": "#A64D20",
+    "string": "#426E1D",
     "comment": {
       "foreground": "#596A73",
       "italic": true
     },
-    "operator": "#923B58"
+    "operator": "#34465D"
   }
 }

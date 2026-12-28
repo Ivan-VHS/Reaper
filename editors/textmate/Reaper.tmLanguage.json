@@ -38,6 +38,15 @@
       "include": "#types"
     },
     {
+      "include": "#parameters"
+    },
+    {
+      "include": "#properties"
+    },
+    {
+      "include": "#custom-types"
+    },
+    {
       "include": "#builtins"
     },
     {
@@ -118,6 +127,10 @@
         {
           "name": "constant.language.reaper",
           "match": "\\b(?:true|false|nothing|истина|ложь|ничего)\\b"
+        },
+        {
+          "name": "constant.other.uppercase.reaper",
+          "match": "\\b[A-Z][A-Z0-9_]*\\b"
         }
       ]
     },
@@ -194,6 +207,30 @@
         {
           "name": "punctuation.separator.reaper",
           "match": "[(){}\\[\\],;.:]"
+        }
+      ]
+    },
+    "custom-types": {
+      "patterns": [
+        {
+          "name": "storage.type.reaper",
+          "match": "\\b[A-Z][A-Za-z0-9_]*\\b"
+        }
+      ]
+    },
+    "parameters": {
+      "patterns": [
+        {
+          "name": "variable.parameter.reaper",
+          "match": "\\b[\\p{L}_][\\p{L}\\p{N}_]*(?=\\s*:)"
+        }
+      ]
+    },
+    "properties": {
+      "patterns": [
+        {
+          "name": "variable.other.property.reaper",
+          "match": "(?<=\\.)[\\p{L}_][\\p{L}\\p{N}_]*"
         }
       ]
     }
