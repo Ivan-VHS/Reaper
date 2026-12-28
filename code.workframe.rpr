@@ -1,0 +1,129 @@
+# Reaper Workframe rollback-log policy surface.
+# Durable bytes, CRC32C, the SHA-256 chain and host undo execution are owned by
+# the native workframe_rollback module. This file is the Reaper-level contract.
+
+export make WORKFRAME_ROLLBACK_SCHEMA := "reaper.workframe.rollback-log.v1"
+export make WORKFRAME_WFLOG_VERSION := 1
+export make WORKFRAME_WFLOG_MAX_RECORDS := 65536
+export make WORKFRAME_WFLOG_MAX_PAYLOAD := 16777216
+export make WORKFRAME_WFLOG_MAX_SAFE_INTEGER := 9007199254740991
+export make WORKFRAME_WFLOG_KINDS := [
+    "STEP_ENTER",
+    "STEP_COMMIT",
+    "STEP_FAIL",
+    "COMPENSATE_OK",
+    "COMPENSATE_FAIL",
+    "EPOCH_SEAL",
+    "ISOLATION_BOUNDARY"
+]
+
+# Logical row: [seq, kind, topo_depth, step_hash_hex, undo_ref_id,
+#               payload_len, record_crc32c, target_seq].
+# target_seq is non-zero only for COMPENSATE_OK / COMPENSATE_FAIL. The native
+# disk header remains the fixed-width 32-byte little-endian WfLogRecord.
+export craft workframe_rollback_record_valid(record) {
+    when kind(record) != "list" or size(record) != 8 { yield false }
+    when kind(record[0]) != "number" or record[0] % 1 != 0 or
+         record[0] < 1 or record[0] > WORKFRAME_WFLOG_MAX_SAFE_INTEGER {
+        yield false
+    }
+    when kind(record[1]) != "text" or not contains(WORKFRAME_WFLOG_KINDS, record[1]) {
+        yield false
+    }
+    when kind(record[2]) != "number" or record[2] % 1 != 0 or
+         record[2] < 0 or record[2] > 65535 {
+        yield false
+    }
+    when kind(record[3]) != "text" or size(record[3]) != 18 { yield false }
+    when kind(record[4]) != "number" or record[4] % 1 != 0 or
+         record[4] < 0 or record[4] > WORKFRAME_WFLOG_MAX_SAFE_INTEGER {
+        yield false
+    }
+    when kind(record[5]) != "number" or record[5] % 1 != 0 or
+         record[5] < 0 or record[5] > WORKFRAME_WFLOG_MAX_PAYLOAD {
+        yield false
+    }
+    when kind(record[6]) != "number" or record[6] % 1 != 0 or
+         record[6] < 0 or record[6] > 4294967295 {
+        yield false
+    }
+    when kind(record[7]) != "number" or record[7] % 1 != 0 or record[7] < 0 {
+        yield false
+    }
+    when contains(["COMPENSATE_OK", "COMPENSATE_FAIL"], record[1]) {
+        yield record[7] > 0 and record[7] < record[0] and record[5] == 4 and record[4] > 0
+    }
+    when record[1] == "ISOLATION_BOUNDARY" {
+        yield record[7] == 0 and record[5] == 0
+    }
+    yield record[7] == 0
+}
+
+export craft workframe_rollback_batch_valid(records) {
+    when kind(records) != "list" or size(records) > WORKFRAME_WFLOG_MAX_RECORDS {
+        yield false
+    }
+    vary expected_seq := 1
+    each record in records {
+        when not workframe_rollback_record_valid(record) { yield false }
+        when record[0] != expected_seq { yield false }
+        change expected_seq := expected_seq + 1
+    }
+    yield true
+}
+
+export craft workframe_rollback_digest_matches(journal_digest, lock_digest) {
+    when kind(journal_digest) != "text" or kind(lock_digest) != "text" {
+        yield false
+    }
+    yield size(journal_digest) == 64 and
+          size(lock_digest) == 64 and
+          journal_digest == lock_digest
+}
+
+# Return committed steps that still need compensation. Candidate ordering is
+# descending topo_depth, then descending seq, and never crosses the last
+# isolation boundary before failure_seq. target_seq is explicit in rows so
+# a replay can skip a prior COMPENSATE_OK without guessing from undo_ref_id.
+export craft workframe_rollback_candidates(records, failure_seq, failure_depth, boundary_seq) {
+    when not workframe_rollback_batch_valid(records) { yield nothing }
+    when kind(failure_seq) != "number" or failure_seq % 1 != 0 or failure_seq < 1 {
+        yield nothing
+    }
+    when kind(failure_depth) != "number" or failure_depth % 1 != 0 or
+         failure_depth < 0 or failure_depth > 65535 {
+        yield nothing
+    }
+    when kind(boundary_seq) != "number" or boundary_seq % 1 != 0 or boundary_seq < 0 {
+        yield nothing
+    }
+
+    vary compensated := []
+    each record in records {
+        when record[1] == "COMPENSATE_OK" {
+            change compensated := push(compensated, record[7])
+        }
+    }
+
+    vary ordered := []
+    each record in records {
+        when record[1] == "STEP_COMMIT" and
+             record[0] > boundary_seq and record[0] < failure_seq and
+             not contains(compensated, record[0]) {
+            vary next_order := []
+            vary inserted := false
+            each current in ordered {
+                when not inserted and
+                     (record[2] > current[2] or
+                      (record[2] == current[2] and record[0] > current[0])) {
+                    change next_order := push(next_order, record)
+                    change inserted := true
+                }
+                change next_order := push(next_order, current)
+            }
+            when not inserted { change next_order := push(next_order, record) }
+            change ordered := next_order
+        }
+    }
+    yield ordered
+}
