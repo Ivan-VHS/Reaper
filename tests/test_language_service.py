@@ -325,11 +325,11 @@ class LspAdapterTests(unittest.TestCase):
 
         uri = "file:///spectrum.rpr"
         source = (
-            "craft render(window: Window, title: String) {\\n"
-            "  make MAX_WIDTH := 1920\\n"
-            "  emit renderer::draw(\\\"😀\\")\\n"
-            "  yield true\\n"
-            "}\\n"
+            'craft render(window: Window, title: String) {\n'
+            '  make MAX_WIDTH := 1920\n'
+            '  emit renderer::draw("😀")\n'
+            '  yield true\n'
+            '}\n'
         )
         self.server.dispatch({"method": "textDocument/didOpen", "params": {
             "textDocument": {"uri": uri, "version": 1, "text": source}
@@ -352,8 +352,8 @@ class LspAdapterTests(unittest.TestCase):
         tokens = []
         lines = source.splitlines()
         for line, character, length, token_type, modifiers in decoded:
-            text = lines[line].encode("utf-16-le")
-            raw = text[character * 2:(character + length) * 2]
+            encoded_line = lines[line].encode("utf-16-le")
+            raw = encoded_line[character * 2:(character + length) * 2]
             value = raw.decode("utf-16-le")
             tokens.append((value, token_type, modifiers))
         roles = {(value, token_type) for value, token_type, _ in tokens}
@@ -369,7 +369,6 @@ class LspAdapterTests(unittest.TestCase):
         declaration_bit = 1 << SEMANTIC_TOKEN_MODIFIERS.index("declaration")
         render = next(item for item in tokens if item[0] == "render")
         self.assertTrue(render[2] & declaration_bit)
-
     def test_semantic_tokens_reject_closed_documents(self):
         response = self.server.dispatch({
             "jsonrpc": "2.0", "id": 23, "method": "textDocument/semanticTokens/full",
