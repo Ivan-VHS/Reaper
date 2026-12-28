@@ -42,8 +42,8 @@ class CompileSessionTests(unittest.TestCase):
         from reaper.compile_session import clear_compile_cache, compile_cache_info
 
         clear_compile_cache()
-        first = compile_session("make cached := 6 * 7\\n", "cache.rpr", strict=True)
-        second = compile_session("make cached := 6 * 7\\n", "cache.rpr", strict=True)
+        first = compile_session("make cached := 6 * 7\n", "cache.rpr", strict=True)
+        second = compile_session("make cached := 6 * 7\n", "cache.rpr", strict=True)
         self.assertIs(first, second)
         self.assertEqual(compile_cache_info()["hits"], 1)
         self.assertEqual(compile_cache_info()["misses"], 1)
@@ -52,16 +52,16 @@ class CompileSessionTests(unittest.TestCase):
         from reaper.compile_session import clear_compile_cache, compile_cache_info
 
         clear_compile_cache()
-        compile_session("emit 42\\n", "one.rpr", strict=True)
-        compile_session("emit 42\\n", "two.rpr", strict=True)
-        compile_session("emit 42\\n", "two.rpr", strict=False)
+        compile_session("emit 42\n", "one.rpr", strict=True)
+        compile_session("emit 42\n", "two.rpr", strict=True)
+        compile_session("emit 42\n", "two.rpr", strict=False)
         self.assertEqual(compile_cache_info()["misses"], 3)
 
     def test_large_source_bypasses_the_bounded_cache(self):
         from reaper.compile_session import clear_compile_cache, compile_cache_info
 
         clear_compile_cache()
-        source = "#" + ("x" * 262_200) + "\\n"
+        source = "#" + ("x" * 262_200) + "\n"
         compile_session(source, "large.rpr", strict=False)
         self.assertEqual(compile_cache_info()["current_entries"], 0)
 
