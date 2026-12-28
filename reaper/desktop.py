@@ -86,7 +86,7 @@ class ReaperStudio(tk.Tk):
         self.language_service = LanguageService(workers=1)
         self._language_uri = "reaper-studio://active-buffer.rpr"
         self._language_version = 0
-        self._completion_window: tk.Toplevel | None = None
+        self._completion_window: ttk.Frame | None = None
         self._completion_items: list[dict[str, str]] = []
         self._completion_job: str | None = None
         self._debug_line: int | None = None
@@ -1501,12 +1501,19 @@ class ReaperStudio(tk.Tk):
             except (AttributeError, tk.TclError):
                 return
         gui_builder = getattr(self, "_gui_builder_window", None)
-        if gui_builder is not None and gui_builder.winfo_exists() and not gui_builder.confirm_close():
-            return
+        if gui_builder is not None:
+            try:
+                if gui_builder.winfo_exists() and not gui_builder.confirm_close():
+                    return
+            except tk.TclError:
+                pass
         native_builder = getattr(self, "_native_ui_builder", None)
-        if native_builder is not None and native_builder.window.winfo_exists():
-            if not native_builder._confirm_discard():
-                return
+        if native_builder is not None:
+            try:
+                if native_builder.window.winfo_exists() and not native_builder._confirm_discard():
+                    return
+            except tk.TclError:
+                pass
         joystick = getattr(self, "_joystick_studio", None)
         if joystick is not None and joystick.winfo_exists():
             joystick.close()
