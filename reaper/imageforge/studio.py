@@ -40,12 +40,12 @@ class ImageForgeStudio(ttk.Frame):
         self.task_var = tk.StringVar(value="text2img")
         ttk.Combobox(left, textvariable=self.task_var, state="readonly", style="ImageForge.TCombobox",
                      values=("text2img", "img2img", "inpaint", "outpaint", "upscale", "controlnet")).pack(fill="x", pady=(4, 12))
-        ttk.Label(left, text="PROMPT", style="Panel.TLabel").pack(anchor="w")
+        ttk.Label(left, text="PROMPT", style="ImageForge.Panel.TLabel").pack(anchor="w")
         self.prompt = tk.Text(left, width=38, height=7, wrap="word", bg="#252525", fg="#EEEEEE",
                               insertbackground="#EEEEEE", relief="flat", padx=8, pady=8)
         self.prompt.pack(fill="x", pady=(4, 10))
         self.prompt.insert("1.0", "Cinematic, highly detailed image, coherent composition, natural lighting")
-        ttk.Label(left, text="NEGATIVE PROMPT", style="Panel.TLabel").pack(anchor="w")
+        ttk.Label(left, text="NEGATIVE PROMPT", style="ImageForge.Panel.TLabel").pack(anchor="w")
         self.negative = tk.Text(left, width=38, height=3, wrap="word", bg="#252525", fg="#EEEEEE",
                                 insertbackground="#EEEEEE", relief="flat", padx=8, pady=8)
         self.negative.pack(fill="x", pady=(4, 10))
@@ -53,11 +53,11 @@ class ImageForgeStudio(ttk.Frame):
         for label, default in (("WIDTH", "1024"), ("HEIGHT", "1024"), ("STEPS", "30"),
                                ("GUIDANCE SCALE", "7.0"), ("SEED (-1 RANDOM)", "-1"),
                                ("STRENGTH", "0.65"), ("CONTROLNET SCALE", "1.0"), ("IMAGES (1–8)", "1")):
-            ttk.Label(left, text=label, style="Panel.TLabel").pack(anchor="w")
+            ttk.Label(left, text=label, style="ImageForge.Panel.TLabel").pack(anchor="w")
             var = tk.StringVar(value=default)
             ttk.Entry(left, textvariable=var, style="ImageForge.TEntry").pack(fill="x", pady=(3, 7))
             self.vars[label] = var
-        ttk.Label(left, text="SCHEDULER", style="Panel.TLabel").pack(anchor="w")
+        ttk.Label(left, text="SCHEDULER", style="ImageForge.Panel.TLabel").pack(anchor="w")
         self.scheduler_var = tk.StringVar(value="dpmpp")
         ttk.Combobox(left, textvariable=self.scheduler_var, state="readonly", style="ImageForge.TCombobox",
                      values=("default", "dpmpp", "euler", "ddim", "unipc")).pack(fill="x", pady=(3, 8))
@@ -68,17 +68,17 @@ class ImageForgeStudio(ttk.Frame):
         self.run_button = ttk.Button(left, text="GENERATE", command=self._generate, style="ImageForge.TButton")
         self.run_button.pack(fill="x", pady=(8, 7))
         self.status = tk.StringVar(value="Ready · local inference")
-        ttk.Label(left, textvariable=self.status, style="Panel.TLabel", wraplength=280).pack(anchor="w")
-        ttk.Label(right, text="OUTPUT PREVIEW", style="Panel.TLabel").pack(anchor="w")
+        ttk.Label(left, textvariable=self.status, style="ImageForge.Panel.TLabel", wraplength=280).pack(anchor="w")
+        ttk.Label(right, text="OUTPUT PREVIEW", style="ImageForge.Panel.TLabel").pack(anchor="w")
         self.preview = tk.Label(right, text="Generated image appears here", bg="#0D0D0D", fg="#777777")
         self.preview.pack(fill="both", expand=True, pady=(8, 10))
         self.result_text = tk.StringVar(value="No image generated yet")
-        ttk.Label(right, textvariable=self.result_text, style="Panel.TLabel", wraplength=680).pack(anchor="w")
+        ttk.Label(right, textvariable=self.result_text, style="ImageForge.Panel.TLabel", wraplength=680).pack(anchor="w")
         self._model_map = {}
         self._refresh_models()
 
     def _file_row(self, parent, label, variable, callback):
-        ttk.Label(parent, text=label, style="Panel.TLabel").pack(anchor="w")
+        ttk.Label(parent, text=label, style="ImageForge.Panel.TLabel").pack(anchor="w")
         row = ttk.Frame(parent, style="ImageForge.Panel.TFrame")
         row.pack(fill="x", pady=(3, 10))
         ttk.Entry(row, textvariable=variable, style="ImageForge.TEntry").pack(side="left", fill="x", expand=True)
@@ -107,7 +107,7 @@ class ImageForgeStudio(ttk.Frame):
             self.mask_var.set(path)
 
     def _choose_lora(self):
-        path = filedialog.askopenfilename(filetypes=(("LoRA weights", "*.safetensors *.bin"), ("All files", "*.*")))
+        path = filedialog.askopenfilename(parent=self, filetypes=(("LoRA weights", "*.safetensors *.bin"), ("All files", "*.*")))
         if path:
             self.lora_var.set(path)
 
