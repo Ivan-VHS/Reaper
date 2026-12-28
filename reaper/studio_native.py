@@ -486,21 +486,10 @@ class NativeStudioWorkbench:
         ttk.Label(root, textvariable=self.status_var, anchor="w").pack(fill="x", pady=(6, 0))
 
     def open_ui_builder(self) -> None:
-        """Open or focus the separate native component-tree builder."""
-        existing = getattr(self, "_ui_builder", None)
-        if existing is not None:
-            try:
-                if existing.window.winfo_exists():
-                    existing.window.deiconify()
-                    existing.window.lift()
-                    return
-            except self.tk.TclError:
-                self._ui_builder = None
+        """Switch to the native UI Builder page in the same Reaper Studio window."""
         try:
-            from .studio_ui_builder import NativeUIBuilder
-
-            self._ui_builder = NativeUIBuilder(self.window)
-        except (ImportError, self.tk.TclError, OSError, ValueError) as error:
+            self.app.show_native_ui_builder()
+        except (AttributeError, self.tk.TclError, OSError, ValueError) as error:
             self.messagebox.showerror("Reaper Studio UI Builder", str(error), parent=self.window)
 
     def _source(self) -> tuple[str, str]:
