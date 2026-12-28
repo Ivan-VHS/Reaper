@@ -1,0 +1,50 @@
+/* IVHS Product Palette v2 — Reaper / Ghost Cable. */
+:root,[data-product-theme="dark"]{color-scheme:dark;
+  --ivhs-page:#0A1017;
+  --ivhs-surface:#111B25;
+  --ivhs-elevated:#192633;
+  --ivhs-text:#EDF2F6;
+  --ivhs-secondary:#C6D1D9;
+  --ivhs-muted:#9BAAB5;
+  --ivhs-border:#344652;
+  --ivhs-accent:#66B9EC;
+  --ivhs-accent-hover:#91D0F3;
+  --ivhs-on-accent:#071725;
+  --ivhs-selection:#244B65;
+  --ivhs-focus:#A5D9F1;
+  --ivhs-success:#79C59B;
+  --ivhs-warning:#F0C16D;
+  --ivhs-danger:#F08A83;
+  --ivhs-info:#8FCBF0;
+  --ivhs-space-unit:4px;--ivhs-radius-control:8px;--ivhs-radius-card:12px;--ivhs-radius-panel:16px;--ivhs-radius-window:18px;--ivhs-target-min:48px;--ivhs-focus-width:2px;
+}
+[data-product-theme="light"]{color-scheme:light;
+  --ivhs-page:#E9EEF1;
+  --ivhs-surface:#F8FAFB;
+  --ivhs-elevated:#FFFFFF;
+  --ivhs-text:#172630;
+  --ivhs-secondary:#344B59;
+  --ivhs-muted:#506673;
+  --ivhs-border:#BAC8D0;
+  --ivhs-accent:#175D86;
+  --ivhs-accent-hover:#0E4C71;
+  --ivhs-on-accent:#FFFFFF;
+  --ivhs-selection:#C7DFED;
+  --ivhs-focus:#165E89;
+  --ivhs-success:#236A45;
+  --ivhs-warning:#79500B;
+  --ivhs-danger:#9A3034;
+  --ivhs-info:#175D86;
+  --ivhs-space-unit:4px;--ivhs-radius-control:8px;--ivhs-radius-card:12px;--ivhs-radius-panel:16px;--ivhs-radius-window:18px;--ivhs-target-min:48px;--ivhs-focus-width:2px;
+}
+:focus-visible{outline:2px solid var(--ivhs-focus);outline-offset:2px}::selection{background:var(--ivhs-selection);color:var(--ivhs-text)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* Unlayered last-mile GUI bindings intentionally outrank legacy unlayered product styles. */
+
+  html,body{background-color:var(--ivhs-page);color:var(--ivhs-text)} body{accent-color:var(--ivhs-accent)}
+  .topbar,.site-header,.top,.sidebar,.bar,.md-header,.md-tabs{background:var(--ivhs-surface)!important;color:var(--ivhs-text);border-color:var(--ivhs-border)!important}
+  .card,.panel,.surface,.stat,.metric-card,.hero-figure{background:var(--ivhs-elevated)!important;color:var(--ivhs-text);border-color:var(--ivhs-border)!important}
+  button.primary,.button-primary,.action:not(.secondary),.primary-action,.primary{background:var(--ivhs-accent)!important;color:var(--ivhs-on-accent)!important;border-color:var(--ivhs-accent)!important}
+  input,select,textarea,.editor,.terminal{background:var(--ivhs-surface);color:var(--ivhs-text);border-color:var(--ivhs-border)}
+  :focus-visible{outline:2px solid var(--ivhs-focus);outline-offset:2px}
