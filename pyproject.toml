@@ -63,6 +63,7 @@ reaper-imageforge-studio = "reaper.imageforge.studio:main"
 
 [project.gui-scripts]
 reaper-studio = "reaper.desktop:main"
+reaper-gui-builder = "reaper.gui_builder_studio:main"
 
 [tool.setuptools]
 packages = ["reaper", "reaper.apps", "reaper.kora", "reaper.harvest_bundle", "reaper.rvoid", "reaper.imageforge", "kontexa", "ivhs_installer"]
