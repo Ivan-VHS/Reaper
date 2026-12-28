@@ -1,0 +1,7 @@
+# Reaper front-end: validate or plan a DIND Motion Studio project.
+make input_path := ask("Motion project JSON path: ")
+make payload := read_json(input_path)
+make result := app_run("motion_studio", payload)
+make output_path := ask("Result JSON path: ")
+make saved := write_json(output_path, result)
+emit "Saved Motion Studio result: " ++ saved

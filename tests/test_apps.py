@@ -9,11 +9,11 @@ from reaper.apps import ApplicationInputError, describe_app, list_apps, run_app
 
 
 class ReaperApplicationSuiteTests(unittest.TestCase):
-    def test_registry_has_all_nineteen_handlers(self):
+    def test_registry_has_all_twenty_handlers(self):
         catalog = list_apps()
         self.assertEqual(catalog["schema"], "reaper.application-suite.v1")
-        self.assertEqual(catalog["count"], 19)
-        self.assertEqual(len({item["id"] for item in catalog["applications"]}), 19)
+        self.assertEqual(catalog["count"], 20)
+        self.assertEqual(len({item["id"] for item in catalog["applications"]}), 20)
 
     def test_application_forge_is_registered_and_executes_catalog(self):
         result = run_app("application_forge", {"task": "catalog"})
