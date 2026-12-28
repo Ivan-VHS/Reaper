@@ -2,7 +2,7 @@
 
 **Contract:** \`reaper.unified-semantic/v1\`  
 **Primary workstream:** Language Engineering  
-**Status:** additive integration facade; full typed-IR unification remains a gated migration  
+**Status:** additive integration facade; Platform v2 is the default profile; full typed-IR/proof-IR unification remains a gated migration  
 **Compatibility:** preserves the current \`.rpr\` grammar and existing backend contracts
 
 ## 1. Authority and design
@@ -53,7 +53,7 @@ The returned \`UnifiedSemanticResult\` exposes stage status, diagnostic codes, s
 
 ## 3. Two effect domains, one explicit boundary
 
-The language-level v1 source vocabulary is intentionally coarse:
+The explicit source-v1 compatibility vocabulary is intentionally coarse:
 
 | Source effect | Meaning |
 |---|---|
