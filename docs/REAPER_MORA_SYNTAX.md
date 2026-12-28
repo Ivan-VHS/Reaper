@@ -2,7 +2,8 @@
 
 **Canonical syntax palette:** Reaper Spectrum (`reaper.syntax-spectrum.v1`)  
 **Product chrome:** MORA  
-**Themes:** MORA Light / MORA Dark  
+**Syntax themes:** Reaper Spectrum Dark / Light / High Contrast  
+**Compatible shell themes:** MORA Light / MORA Dark  
 **Language file ownership:** the existing VS Code `most` ID continues to own both `.rpr` and `.most`.  
 **Grammar source of truth:** the implemented Reaper lexical and syntax contract, not the reserved token catalogue.
 
@@ -56,9 +57,9 @@ Open `editors/vscode` as an Extension Development Host folder, or package it wit
 
 1. Open the folder in VS Code and press F5 to launch an Extension Development Host.
 2. Open a `.rpr` or `.most` file.
-3. Run **Preferences: Color Theme** and choose **MORA Dark** or **MORA Light**.
+3. Run **Preferences: Color Theme** and choose **Reaper Spectrum Dark**, **Reaper Spectrum Light** or **Reaper Spectrum High Contrast**. MORA Dark and MORA Light remain as compatible shell-theme variants.
 
-The existing language ID and extensions are unchanged. The pre-existing MOST light theme remains registered. The themes provide editor chrome and semantic TextMate token colors, including terminal ANSI roles.
+The existing language ID and extensions are unchanged. The pre-existing MOST light theme remains registered. The Spectrum themes provide the canonical semantic token colors; shell UI colors remain independent.
 
 ## Browser: GitHub and Gists
 
@@ -80,7 +81,7 @@ The formatter emits ANSI terminal colors. Terminal palette fidelity depends on t
 ## Sublime Text, TextMate and Vim
 
 - Sublime Text: open a `.rpr` or `.most` file with `editors/sublime/Reaper.sublime-syntax`.
-- TextMate-compatible editors: install `editors/textmate/Reaper.tmLanguage.json` for `.rpr` / `.most` and load `editors/textmate/Reaper-MORA-Dark.tmTheme` as a color theme.
+- TextMate-compatible editors: install `editors/textmate/Reaper.tmLanguage.json` for `.rpr` / `.most` and load the synchronized `editors/textmate/Reaper-Ghost-Cable.tmTheme` compatibility file as a color theme.
 - Vim/Neovim: add `editors/vim` to the runtime path, enable filetype detection, then select `reaper-mora-dark` as colorscheme.
 
 ## Native Reaper Studio
