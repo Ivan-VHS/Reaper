@@ -153,13 +153,13 @@ craft consolidation_candidates(modules) {
 
 export craft analyze_project(project) {
     when project["project_id"] == "" {
-        yield ["error", "RPI-E0001 project_id is required"]
+        yield {"schema": CONTRACT, "project_id": "", "status": "invalid", "errors": ["RPI-E0001 project_id is required"], "consolidation_candidates": [], "execution": "report_only"}
     }
     when size(project["modules"]) > MAX_MODULES {
-        yield ["error", "RPI-E0002 module limit exceeded"]
+        yield {"schema": CONTRACT, "project_id": project["project_id"], "status": "invalid", "errors": ["RPI-E0002 module limit exceeded"], "consolidation_candidates": [], "execution": "report_only"}
     }
     when size(project["declared_paths"]) > MAX_PATHS or size(project["observed_paths"]) > MAX_PATHS {
-        yield ["error", "RPI-E0003 path inventory limit exceeded"]
+        yield {"schema": CONTRACT, "project_id": project["project_id"], "status": "invalid", "errors": ["RPI-E0003 path inventory limit exceeded"], "consolidation_candidates": [], "execution": "report_only"}
     }
 
     make modules := project["modules"]
@@ -211,7 +211,7 @@ export craft analyze_project(project) {
 
 export craft build_refactor_plan(project) {
     make report := analyze_project(project)
-    when report[0] == "error" {
+    when report["status"] == "invalid" {
         yield report
     }
 
