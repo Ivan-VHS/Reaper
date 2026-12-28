@@ -1,5 +1,5 @@
 {
-  "schema": "reaper.neka27-polyglot-registry.v1",
+  "schema": "reaper.neko-profile-registry.v1",
   "version": "2027.4",
   "source": {
     "filename": "NEKA27_Polyglot_Spec_64x128.xlsx",
@@ -9,12 +9,13 @@
     "records_per_module": 126,
     "normalized_record_count": 7938,
     "dashboard_worksheet": "64_Дашборд_NEKA27",
-    "note": "The 7,938 numbered examples are repetitive templates. The registry preserves the 63 module identities and exact vocabulary sets, while treating source status labels, sample SLA/arena numbers and generated ABI symbol names as illustrative metadata rather than implementation evidence."
+    "note": "The 7,938 numbered examples are repetitive templates. The registry preserves the 63 module identities and exact vocabulary sets, while treating source status labels, sample SLA/arena numbers and generated ABI symbol names as illustrative metadata rather than implementation evidence. The former NEKA-27 label is retained only in the original workbook filename as source provenance; the Reaper integration is owned and exposed by NEKO.",
+    "catalog_identity": "NEKO profile catalog"
   },
   "language": {
     "canonical": "Reaper",
     "source_extension": ".rpr",
-    "multi_file_example": "code.neka.rpr",
+    "multi_file_example": "code.neko.rpr",
     "grammar_id": "reaper-core-v1",
     "canonical_flow_operator": "::",
     "spreadsheet_flow_marker": "~>",
@@ -53,7 +54,7 @@
     "applies_to": "repeated spreadsheet examples only; not verified runtime targets"
   },
   "abi_template": {
-    "namespace": "neka27_abi",
+    "namespace": "neko_profile_abi",
     "status": "symbol names in workbook are illustrative; only the existing Reaper polyglot bridge ABI is implemented"
   },
   "modules": [

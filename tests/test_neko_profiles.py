@@ -8,17 +8,17 @@ import weakref
 from pathlib import Path
 
 from reaper.epoch import EpochCapacityError
-from reaper.neka27 import (
-    Neka27Error,
-    Neka27Execution,
-    Neka27Registry,
+from reaper.neko_profiles import (
+    NekoProfileError,
+    NekoProfileExecution,
+    NekoProfileRegistry,
 )
 
 
-class Neka27RegistryTests(unittest.TestCase):
+class NekoProfileRegistryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.registry = Neka27Registry.load()
+        cls.registry = NekoProfileRegistry.load()
 
     def test_registry_normalizes_all_module_sheets(self) -> None:
         self.assertEqual(len(self.registry.modules), 63)
@@ -26,6 +26,9 @@ class Neka27RegistryTests(unittest.TestCase):
         self.assertEqual(len(self.registry.adapter_modules()), 14)
         self.assertEqual(len(self.registry.list_modules("runtime-domain")), 39)
         self.assertEqual(self.registry.source["normalized_record_count"], 7_938)
+
+    def test_registry_is_owned_by_neko_catalog(self) -> None:
+        self.assertEqual(self.registry.source["catalog_identity"], "NEKO profile catalog")
 
     def test_canonical_reaper_flow_contract_is_preserved(self) -> None:
         self.assertEqual(self.registry.language["canonical_flow_operator"], "::")
@@ -50,17 +53,17 @@ class Neka27RegistryTests(unittest.TestCase):
         self.assertEqual(self.registry.get("epoch").id, "epoch")
 
     def test_invalid_operator_contract_is_rejected(self) -> None:
-        source_path = Path(__file__).resolve().parents[1] / "reaper" / "neka27_registry.v1.json"
+        source_path = Path(__file__).resolve().parents[1] / "reaper" / "neko_profiles.v1.json"
         data = json.loads(source_path.read_text(encoding="utf-8"))
         data["language"]["canonical_flow_operator"] = "~>"
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "registry.json"
             path.write_text(json.dumps(data), encoding="utf-8")
-            with self.assertRaisesRegex(Neka27Error, "canonical ::"):
-                Neka27Registry.load(path)
+            with self.assertRaisesRegex(NekoProfileError, "canonical ::"):
+                NekoProfileRegistry.load(path)
 
 
-class Neka27EpochTests(unittest.TestCase):
+class NekoProfileEpochTests(unittest.TestCase):
     def test_success_commits_state_and_releases_epoch_objects(self) -> None:
         class Retained:
             pass
@@ -71,7 +74,7 @@ class Neka27EpochTests(unittest.TestCase):
             epoch.bind("ready", True)
             return "committed"
 
-        receipt = Neka27Execution.run_epoch({"count": 1}, operation)
+        receipt = NekoProfileExecution.run_epoch({"count": 1}, operation)
         self.assertEqual(receipt.value, "committed")
         self.assertEqual(receipt.snapshot.payload, {"count": 2, "ready": True})
         self.assertEqual(receipt.snapshot.generation, 1)
@@ -93,7 +96,7 @@ class Neka27EpochTests(unittest.TestCase):
             raise RuntimeError("abort epoch")
 
         with self.assertRaisesRegex(RuntimeError, "abort epoch"):
-            Neka27Execution.run_epoch({"count": 1}, operation)
+            NekoProfileExecution.run_epoch({"count": 1}, operation)
         gc.collect()
         self.assertIsNone(references[0]())
 
@@ -103,11 +106,11 @@ class Neka27EpochTests(unittest.TestCase):
             epoch.retain(object())
 
         with self.assertRaises(EpochCapacityError):
-            Neka27Execution.run_epoch({}, operation, max_objects=1)
+            NekoProfileExecution.run_epoch({}, operation, max_objects=1)
 
     def test_non_callable_operation_is_rejected(self) -> None:
-        with self.assertRaisesRegex(Neka27Error, "must be callable"):
-            Neka27Execution.run_epoch({}, None)  # type: ignore[arg-type]
+        with self.assertRaisesRegex(NekoProfileError, "must be callable"):
+            NekoProfileExecution.run_epoch({}, None)  # type: ignore[arg-type]
 
 
 if __name__ == "__main__":
