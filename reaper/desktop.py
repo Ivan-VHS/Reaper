@@ -1359,6 +1359,7 @@ class ReaperStudio(tk.Tk):
         self.project_root = root
         self._populate_project_tree()
         self._load_file(contract)
+        self.show_ide()
         self.status.set("Kaskad Workbench · Reaper canonical frontend · research scope")
         self._append_output(
             "KASKAD WORKSPACE OPENED\n"
@@ -1537,6 +1538,7 @@ class ReaperStudio(tk.Tk):
         self.status.set("AST построено · read-only inspection")
 
     def check_source(self) -> None:
+        self.show_ide()
         if self.current_file and self.current_file.suffix.lower() in {".js", ".mjs", ".cjs"}:
             self.check_node_source()
             return
@@ -1571,6 +1573,7 @@ class ReaperStudio(tk.Tk):
         self.status.set("Синтаксис и поддерживаемые типы проверены")
 
     def run_source(self) -> None:
+        self.show_ide()
         if self.current_file and self.current_file.suffix.lower() in {".js", ".mjs", ".cjs"}:
             self.run_node_source()
             return
@@ -1712,6 +1715,7 @@ class ReaperStudio(tk.Tk):
             self.status.set("Выполнение завершено")
 
     def debug_source(self) -> None:
+        self.show_ide()
         if self.current_file and self.current_file.suffix.lower() in {".js", ".mjs", ".cjs"}:
             self.run_node_source(inspect=True)
             return
@@ -1839,6 +1843,7 @@ class ReaperStudio(tk.Tk):
         self.status.set("Stopping Node.js process")
 
     def noo_tah_doctor(self) -> None:
+        self.show_ide()
         def worker() -> None:
             try:
                 report = NooTahRuntime.discover().doctor()
@@ -1934,6 +1939,7 @@ class ReaperStudio(tk.Tk):
 
     def embedded_show_targets(self) -> None:
         """List the bounded C profiles implemented by the embedded reference module."""
+        self.show_ide()
         for profile in embedded_targets():
             toolchain = embedded_toolchain(profile["id"])
             availability = toolchain["executable"] or "not found on PATH"
@@ -1944,6 +1950,7 @@ class ReaperStudio(tk.Tk):
 
     def embedded_inspect_project(self) -> None:
         """Inspect one C source file with bounded lexical heuristics; never compile it."""
+        self.show_ide()
         filename = filedialog.askopenfilename(
             parent=self,
             title="Инспекция исходника C",
@@ -1969,6 +1976,7 @@ class ReaperStudio(tk.Tk):
 
     def embedded_build(self) -> None:
         """Create an argv-style build plan without starting a compiler process."""
+        self.show_ide()
         target = simpledialog.askstring(
             "Профиль встроенной C",
             "Идентификатор target (например, native-c11):",
@@ -2038,13 +2046,6 @@ class ReaperStudio(tk.Tk):
                 if native_builder.window.winfo_exists() and not native_builder._confirm_discard():
                     return
             except tk.TclError:
-                pass
-        ast_builder = getattr(self, "_reaper_ui_builder", None)
-        if self._widget_exists(ast_builder) is not False and ast_builder is not None:
-            try:
-                if not ast_builder.confirm_close():
-                    return
-            except (AttributeError, tk.TclError):
                 pass
         uiux_builder = getattr(self, "_uiux_builder_window", None)
         if uiux_builder is not None:
