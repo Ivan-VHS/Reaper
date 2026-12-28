@@ -10,18 +10,40 @@
 extern "C" {
 #endif
 
-/* Four stable entry points shared by CLI, Studio and future tooling adapters. */
-int reaper_facade_lex(const char *source, ReaperLexProfile profile,
-                      ReaperTokenArray *out, ReaperLexError *error);
-int reaper_facade_parse(const ReaperTokenArray *tokens, ReaperAst *out,
-                        ReaperParseError *error);
-int reaper_facade_verify_ir(const ReaperCompilerIrModule *module,
-                            ReaperCompilerIrStage expected_stage,
-                            ReaperCompilerIrError *error);
-int reaper_facade_compile_expression(
-    const char *source, const char *source_name, const char *target,
-    char *output, size_t output_capacity, size_t *output_length,
-    ReaperCompilerPipelineError *error);
+/* One public command contract for the native Reaper compiler services. */
+typedef enum {
+    REAPER_FACADE_LEX = 1,
+    REAPER_FACADE_PARSE,
+    REAPER_FACADE_VERIFY_IR,
+    REAPER_FACADE_COMPILE_EXPRESSION
+} ReaperFacadeOperation;
+
+typedef struct {
+    ReaperFacadeOperation operation;
+
+    const char *source;
+    const char *source_name;
+    const char *target;
+    ReaperLexProfile lex_profile;
+
+    const ReaperTokenArray *tokens;
+    ReaperTokenArray *token_output;
+    ReaperAst *ast_output;
+    const ReaperCompilerIrModule *ir_module;
+    ReaperCompilerIrStage ir_stage;
+
+    char *text_output;
+    size_t text_output_capacity;
+    size_t *text_output_length;
+
+    ReaperLexError *lex_error;
+    ReaperParseError *parse_error;
+    ReaperCompilerIrError *ir_error;
+    ReaperCompilerPipelineError *pipeline_error;
+} ReaperFacadeRequest;
+
+/* Exactly one entry point; operation-specific fields are validated per action. */
+int reaper_facade_execute(const ReaperFacadeRequest *request);
 
 #ifdef __cplusplus
 }
