@@ -1,0 +1,124 @@
+# UTKA OpenAI 34 — canonical Reaper registry and admission policy.
+# Reaper owns deterministic catalog and policy metadata.
+# It does not claim that ChatGPT executes .rpr or that providers are configured.
+
+export make OP34_SCHEMA := "reaper.openai-plugin-registry.v1"
+export make OP34_VERSION := "1.0.0"
+export make OP34_PLUGIN_COUNT := 34
+
+# [plugin_id, display_name, category, purpose, skill_path]
+export make OP34_PLUGINS := [
+    ["utka-quick-answer", "UTKA Quick Answer", "communication", "Gives direct, accurate answers and explains the essential point without unnecessary bulk.", "skills/quick-answer/SKILL.md"],
+    ["utka-deep-research", "UTKA Deep Research & Source Checker", "research", "Researches complex questions, reconciles evidence, and produces cited findings.", "skills/deep-research/SKILL.md"],
+    ["utka-brainstorm-studio", "UTKA Brainstorm & Idea Studio", "creative", "Generates useful options, concepts, names, and creative directions.", "skills/brainstorm-studio/SKILL.md"],
+    ["utka-tutor-coach", "UTKA Tutor & Learning Coach", "learning", "Teaches topics progressively through explanations, examples, exercises, and feedback.", "skills/tutor-coach/SKILL.md"],
+    ["utka-notes-flashcards", "UTKA Notes & Flashcards Maker", "knowledge", "Transforms source material into structured notes, revision sheets, and flashcards.", "skills/notes-flashcards/SKILL.md"],
+    ["utka-summarizer", "UTKA Long-Form Summarizer", "writing", "Summarizes long material while preserving structure, claims, evidence, and nuance.", "skills/summarizer/SKILL.md"],
+    ["utka-translator-localizer", "UTKA Translator & Localizer", "language", "Translates and localizes text while preserving meaning, register, terminology, and intent.", "skills/translator-localizer/SKILL.md"],
+    ["utka-editor-proofreader", "UTKA Editor & Proofreader", "writing", "Improves clarity, grammar, structure, and style without changing intended meaning.", "skills/editor-proofreader/SKILL.md"],
+    ["utka-email-writer", "UTKA Email & Message Writer", "communication", "Drafts clear emails, replies, and messages in the requested tone.", "skills/email-writer/SKILL.md"],
+    ["utka-document-builder", "UTKA Document & Report Builder", "writing", "Creates structured professional documents from goals, notes, and evidence.", "skills/document-builder/SKILL.md"],
+    ["utka-presentation-storyline", "UTKA Presentation Storyline Builder", "communication", "Shapes a clear narrative and slide-by-slide structure for presentations.", "skills/presentation-storyline/SKILL.md"],
+    ["utka-decision-matrix", "UTKA Comparison & Decision Matrix", "analysis", "Compares options using explicit criteria, evidence, and trade-offs.", "skills/decision-matrix/SKILL.md"],
+    ["utka-data-analyst", "UTKA Data Analysis & Insights", "analysis", "Interprets datasets, identifies patterns, and explains analytical results.", "skills/data-analyst/SKILL.md"],
+    ["utka-formula-calculator", "UTKA Calculator & Formula Lab", "analysis", "Solves calculations and develops transparent formulas and spreadsheet logic.", "skills/formula-calculator/SKILL.md"],
+    ["utka-task-planner", "UTKA Task & Checklist Planner", "planning", "Breaks goals into actionable tasks, dependencies, and completion checks.", "skills/task-planner/SKILL.md"],
+    ["utka-roadmap-strategist", "UTKA Roadmap & Priority Strategist", "planning", "Builds realistic roadmaps and prioritizes work against impact, effort, dependencies, and risk.", "skills/roadmap-strategist/SKILL.md"],
+    ["utka-meeting-brief", "UTKA Meeting Brief & Minutes", "productivity", "Prepares agendas, pre-reads, decision records, and action-oriented minutes.", "skills/meeting-brief/SKILL.md"],
+    ["utka-knowledge-organizer", "UTKA Knowledge Base Organizer", "knowledge", "Organizes scattered information into reusable, searchable knowledge structures.", "skills/knowledge-organizer/SKILL.md"],
+    ["utka-code-architect", "UTKA Code Architect", "engineering", "Designs maintainable software architecture and implementation boundaries.", "skills/code-architect/SKILL.md"],
+    ["utka-debug-refactor", "UTKA Code Debugger & Refactorer", "engineering", "Diagnoses software failures and proposes minimal, testable fixes.", "skills/debug-refactor/SKILL.md"],
+    ["utka-test-quality", "UTKA Test & Quality Engineer", "engineering", "Designs test strategies, cases, quality gates, and release verification.", "skills/test-quality/SKILL.md"],
+    ["utka-api-contract", "UTKA API & Schema Designer", "engineering", "Designs clear, versioned API contracts and interoperable data schemas.", "skills/api-contract/SKILL.md"],
+    ["utka-system-architect", "UTKA Systems & OS Architect", "systems", "Plans operating-system, runtime, hardware, and low-level software components.", "skills/system-architect/SKILL.md"],
+    ["utka-security-reviewer", "UTKA Security & Threat Reviewer", "security", "Reviews designs and workflows for security risks and practical mitigations.", "skills/security-reviewer/SKILL.md"],
+    ["utka-github-pr-review", "UTKA GitHub PR Review Helper", "engineering", "Reviews pull requests for correctness, regressions, maintainability, and CI evidence.", "skills/github-pr-review/SKILL.md"],
+    ["utka-automation-designer", "UTKA Automation Workflow Designer", "automation", "Designs safe workflows, triggers, approvals, retries, and operational observability.", "skills/automation-designer/SKILL.md"],
+    ["utka-diagram-mapper", "UTKA Diagram & Process Mapper", "design", "Turns complex descriptions into clear diagrams and process maps.", "skills/diagram-mapper/SKILL.md"],
+    ["utka-ux-flow-reviewer", "UTKA UX & Product Flow Reviewer", "design", "Audits user journeys for clarity, usability, accessibility, and failure recovery.", "skills/ux-flow-reviewer/SKILL.md"],
+    ["utka-creative-content", "UTKA Creative Naming & Content Studio", "creative", "Creates memorable names, taglines, concepts, and coherent creative copy.", "skills/creative-content/SKILL.md"],
+    ["utka-visual-prompt", "UTKA Visual Prompt & Asset Designer", "media", "Writes precise prompts and briefs for image generation and visual assets.", "skills/visual-prompt/SKILL.md"],
+    ["utka-audio-production", "UTKA Audio & Sample Production Assistant", "media", "Plans sampling, sound design, arrangement, mixing, and mastering workflows.", "skills/audio-production/SKILL.md"],
+    ["utka-film-storyboard", "UTKA Film Director & Storyboard Planner", "media", "Develops scenes, shot lists, storyboards, and continuity-aware production plans.", "skills/film-storyboard/SKILL.md"],
+    ["utka-productivity-organizer", "UTKA Productivity & Focus Organizer", "productivity", "Helps structure workload, reduce context switching, and build practical routines.", "skills/productivity-organizer/SKILL.md"],
+    ["utka-release-auditor", "UTKA Release Readiness Auditor", "engineering", "Checks release evidence, completeness, risks, and rollback readiness.", "skills/release-auditor/SKILL.md"]
+]
+
+export craft op34_catalog() {
+    yield OP34_PLUGINS
+}
+
+export craft op34_count() {
+    yield size(OP34_PLUGINS)
+}
+
+export craft op34_find(plugin_id) {
+    when kind(plugin_id) != "text" {
+        yield ["ERR", "OP34-E0001", "plugin id must be text"]
+    }
+    each plugin in OP34_PLUGINS {
+        when plugin[0] == plugin_id {
+            yield ["OK", plugin]
+        }
+    }
+    yield ["ERR", "OP34-E0002", "plugin id is not registered", plugin_id]
+}
+
+export craft op34_category(category) {
+    when kind(category) != "text" {
+        yield ["ERR", "OP34-E0003", "category must be text"]
+    }
+    vary matches := []
+    each plugin in OP34_PLUGINS {
+        when plugin[2] == category {
+            change matches := push(matches, plugin)
+        }
+    }
+    yield ["OK", matches]
+}
+
+export craft op34_catalog_valid() {
+    when size(OP34_PLUGINS) != OP34_PLUGIN_COUNT { yield false }
+    vary ids := []
+    each plugin in OP34_PLUGINS {
+        when kind(plugin) != "list" { yield false }
+        when size(plugin) != 5 { yield false }
+        when kind(plugin[0]) != "text" or size(plugin[0]) == 0 { yield false }
+        when kind(plugin[1]) != "text" or size(plugin[1]) == 0 { yield false }
+        when kind(plugin[2]) != "text" or size(plugin[2]) == 0 { yield false }
+        when kind(plugin[3]) != "text" or size(plugin[3]) == 0 { yield false }
+        when kind(plugin[4]) != "text" or size(plugin[4]) == 0 { yield false }
+        change ids := push(ids, plugin[0])
+    }
+    when size(unique(ids)) != OP34_PLUGIN_COUNT { yield false }
+    yield true
+}
+
+export craft op34_admit_action(action) {
+    when kind(action) != "text" {
+        yield ["ERR", "OP34-E0004", "action must be text"]
+    }
+    make safe_actions := ["answer", "explain", "brainstorm", "teach", "summarize", "translate", "edit", "draft", "analyze", "compare", "calculate", "plan", "review", "document", "test-design", "diagram"]
+    make confirm_actions := ["write-file", "modify-source", "create-branch", "open-pull-request", "merge", "publish", "deploy", "install", "driver-change", "system-change", "delete", "send-message", "send-email", "webhook", "automation-deploy"]
+    when contains(safe_actions, action) {
+        yield ["ALLOW", "assistant-only workflow; no external side effect"]
+    }
+    when contains(confirm_actions, action) {
+        yield ["CONFIRM", "identify the target and impact; require explicit user authorization and host confirmation"]
+    }
+    yield ["DENY", "unknown action is not admitted by the UTKA OpenAI 34 policy", action]
+}
+
+export craft op34_plugin_contract(plugin_id) {
+    make found := op34_find(plugin_id)
+    when found[0] != "OK" { yield found }
+    yield {
+        "schema": OP34_SCHEMA,
+        "registry_version": OP34_VERSION,
+        "plugin": found[1],
+        "execution_plane": "ChatGPT skill runtime",
+        "Reaper_role": "catalog-and-admission-policy",
+        "provider_adapter": false,
+        "external_effects": "host-tools-only-with-explicit-authorization"
+    }
+}
