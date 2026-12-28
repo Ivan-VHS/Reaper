@@ -30,6 +30,10 @@ internal static class VhsPolyglotNative
         CallingConvention = CallingConvention.Cdecl)]
     internal static extern int ValidateModule(ref VhsPolyglotModuleV1 module);
 
+    [DllImport(LibraryName, EntryPoint = "vhs_polyglot_validate_module_v1", ExactSpelling = true,
+        CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int ValidateModulePointer(nint module);
+
     [DllImport(LibraryName, EntryPoint = "vhs_polyglot_status_name", ExactSpelling = true,
         CallingConvention = CallingConvention.Cdecl)]
     internal static extern nint StatusName(int status);

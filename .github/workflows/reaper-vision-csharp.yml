@@ -1,0 +1,82 @@
+name: Reaper Vision C# Runtime
+
+on:
+  pull_request:
+    paths:
+      - "vision/**"
+      - "polyglot/**"
+      - ".github/workflows/reaper-vision-csharp.yml"
+  push:
+    branches: [main]
+    paths:
+      - "vision/**"
+      - "polyglot/**"
+      - ".github/workflows/reaper-vision-csharp.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reaper-vision-csharp
+  cancel-in-progress: true
+
+jobs:
+  managed-linux:
+    name: .NET 10 build and tests on Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore vision/Reaper.Vision.sln
+      - run: dotnet build vision/Reaper.Vision.sln --configuration Release --no-restore
+      - run: dotnet test vision/Reaper.Vision.sln --configuration Release --no-build --logger "console;verbosity=normal"
+
+  managed-windows:
+    name: .NET 10 build and tests on Windows
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore vision/Reaper.Vision.sln
+      - run: dotnet build vision/Reaper.Vision.sln --configuration Release --no-restore
+      - run: dotnet test vision/Reaper.Vision.sln --configuration Release --no-build --logger "console;verbosity=normal"
+
+  managed-macos:
+    name: .NET 10 build and tests on macOS
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore vision/Reaper.Vision.sln
+      - run: dotnet build vision/Reaper.Vision.sln --configuration Release --no-restore
+      - run: dotnet test vision/Reaper.Vision.sln --configuration Release --no-build --logger "console;verbosity=normal"
+
+  native-managed-abi:
+    name: C17 ABI conformance consumed by C#
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build native ABI and conformance tests
+        run: |
+          cmake -S polyglot -B build/polyglot -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+          cmake --build build/polyglot --config Release --parallel 2
+          ctest --test-dir build/polyglot -C Release --output-on-failure
+      - name: Run the managed consumer against the native ABI
+        shell: bash
+        run: |
+          export VHS_POLYGLOT_NATIVE_DIR="$GITHUB_WORKSPACE/build/polyglot/managed-native"
+          dotnet run --project polyglot/csharp/VhsPolyglot.Smoke.csproj --configuration Release

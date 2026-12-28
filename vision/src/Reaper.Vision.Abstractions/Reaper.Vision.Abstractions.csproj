@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Reaper.Vision.Abstractions</AssemblyName>
+    <RootNamespace>Reaper.Vision.Abstractions</RootNamespace>
+  </PropertyGroup>
+</Project>
