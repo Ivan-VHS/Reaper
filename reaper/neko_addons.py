@@ -69,6 +69,19 @@ class NekoAddonRegistry:
         if document.get("version") != REGISTRY_VERSION:
             raise NekoAddonError(f"unsupported registry version: {document.get('version')!r}")
 
+        addon = document.get("addon")
+        if not isinstance(addon, Mapping):
+            raise NekoAddonError("registry add-on descriptor must be an object")
+        expected_addon = {
+            "id": "polyglot-profile",
+            "host": "NEKO",
+            "api_version": 1,
+            "activation": "explicit-only",
+            "foreign_adapters": "catalog-only",
+        }
+        if any(addon.get(key) != value for key, value in expected_addon.items()):
+            raise NekoAddonError("registry add-on descriptor does not match the NEKO host contract")
+
         source = document.get("source")
         language = document.get("language")
         if not isinstance(source, Mapping) or not isinstance(language, Mapping):
@@ -325,7 +338,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Readiness: {module.adapter_readiness}")
         return 0
     except NekoAddonError as error:
-        print(f"reaper-neko_addons: {error}", file=sys.stderr)
+        print(f"reaper-neko addon: {error}", file=sys.stderr)
         return 2
 
 
