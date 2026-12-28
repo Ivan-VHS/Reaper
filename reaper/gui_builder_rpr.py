@@ -7,8 +7,8 @@ imports, host effects or arbitrary Reaper expressions.
 from __future__ import annotations
 
 import argparse
-import json
 import math
+import unicodedata
 import os
 import tempfile
 from pathlib import Path
@@ -63,6 +63,14 @@ def _literal_value(node: Any, *, depth: int = 0, budget: list[int] | None = None
             _literal_value(child, depth=depth + 1, budget=budget)
             for child in (node.children or [])
         ]
+    if node.kind == "unary":
+        children = node.children or []
+        if node.value not in {"-", "MINUS"} or len(children) != 1:
+            raise GuiBuilderRprError("only unary minus over a numeric literal is supported")
+        operand = _literal_value(children[0], depth=depth + 1, budget=budget)
+        if isinstance(operand, bool) or not isinstance(operand, (int, float)):
+            raise GuiBuilderRprError("negative literal values must be numeric")
+        return -operand
     raise GuiBuilderRprError(
         f"executable or unresolved expression is not allowed: {node.kind}"
     )
@@ -208,7 +216,26 @@ def _format_reaper_literal(value: Any, depth: int = 0) -> str:
             value.encode("utf-8")
         except UnicodeEncodeError as exc:
             raise GuiBuilderRprError("RGUI source strings must be valid UTF-8") from exc
-        return json.dumps(value, ensure_ascii=False)
+        escaped: list[str] = ['"']
+        for character in value:
+            if character == '"':
+                escaped.append('\\"')
+            elif character == "\\\\":
+                escaped.append("\\\\\\\\")
+            elif character == "\\n":
+                escaped.append("\\\\n")
+            elif character == "\\r":
+                escaped.append("\\\\r")
+            elif character == "\\t":
+                escaped.append("\\\\t")
+            elif unicodedata.category(character) == "Cc":
+                raise GuiBuilderRprError(
+                    "RGUI source strings cannot contain unsupported control characters"
+                )
+            else:
+                escaped.append(character)
+        escaped.append('"')
+        return "".join(escaped)
     if isinstance(value, int) and not isinstance(value, bool):
         return str(value)
     if isinstance(value, float):
@@ -238,7 +265,22 @@ def project_to_payload(project: dict[str, Any]) -> list[Any]:
         raise GuiBuilderRprError(f"invalid RGUI project: {exc}") from exc
 
     nodes: list[list[Any]] = []
-    for node in project["nodes"]:
+    for index, node in enumerate(project["nodes"]):
+        try:
+            text_bytes = node.get("text", "").encode("utf-8")
+            message_bytes = node.get("event_message", "").encode("utf-8")
+        except UnicodeEncodeError as exc:
+            raise GuiBuilderRprError(
+                f"node {index} contains text that is not valid UTF-8"
+            ) from exc
+        if len(text_bytes) > 127:
+            raise GuiBuilderRprError(
+                f"node {index} text exceeds the 127-byte native UTF-8 capacity"
+            )
+        if len(message_bytes) > 512:
+            raise GuiBuilderRprError(
+                f"node {index} event message exceeds the 512-byte native UTF-8 capacity"
+            )
         frame = node["frame"]
         row = [
             node["id"], node["parent_id"], node["component"], node["layout"],
