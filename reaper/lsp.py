@@ -8,6 +8,7 @@ from .language_service import BUILTINS, KEYWORDS, LanguageService, Span, _offset
 from .lexer import KEYWORD_ALIASES
 from .formatter import format_document
 from .source import SourceBuffer, Span as SourceSpan
+from .ide_support import highlight_spans
 
 SEMANTIC_TOKEN_TYPES = [
     "namespace", "type", "class", "enum", "interface", "struct",
@@ -291,6 +292,63 @@ class LspServer:
 
         return actions
 
+    def _semantic_tokens(self, uri):
+        """Return Reaper Spectrum tokens encoded with LSP UTF-16 coordinates."""
+        snapshot = self.service._docs.get(uri)
+        if snapshot is None:
+            raise ValueError(f"document is not open: {uri}")
+
+        token_types = {name: index for index, name in enumerate(SEMANTIC_TOKEN_TYPES)}
+        modifier_types = {name: index for index, name in enumerate(SEMANTIC_TOKEN_MODIFIERS)}
+        role_types = {
+            "declaration": "keyword", "control": "keyword", "reserved": "keyword",
+            "import": "namespace", "type": "type", "function": "function",
+            "builtin": "function", "parameter": "parameter", "identifier": "variable",
+            "property": "property", "constant": "enumMember", "string": "string",
+            "escape": "string", "number": "number", "operator": "operator",
+            "pipeline": "operator", "punctuation": "operator", "comment": "comment",
+            "invalid": "keyword", "keyword": "keyword",
+        }
+        buffer = SourceBuffer.from_text(snapshot.text, uri)
+        absolute_tokens = []
+        for span in highlight_spans(snapshot.text, filename=uri):
+            role = span.role or span.kind
+            token_name = role_types.get(role)
+            if token_name is None:
+                continue
+            start_line, start_character = buffer.line_index.lsp_position(span.start)
+            end_line, end_character = buffer.line_index.lsp_position(span.end)
+            if start_line != end_line or end_character <= start_character:
+                continue
+            modifiers = 0
+            prefix = snapshot.text[max(0, span.start - 48):span.start]
+            if role == "function" and re.search(r"\\b(?:craft|scenario)\\s+$", prefix):
+                modifiers |= 1 << modifier_types["declaration"]
+            elif role == "identifier" and re.search(r"\\b(?:vary|change|reg)\\s+$", prefix):
+                modifiers |= 1 << modifier_types["declaration"]
+            elif role == "constant":
+                modifiers |= 1 << modifier_types["readonly"]
+                if re.search(r"\\bmake\\s+$", prefix):
+                    modifiers |= 1 << modifier_types["declaration"]
+            elif role == "builtin":
+                modifiers |= 1 << modifier_types["defaultLibrary"]
+            absolute_tokens.append((
+                start_line, start_character, end_character - start_character,
+                token_types[token_name], modifiers,
+            ))
+
+        absolute_tokens.sort(key=lambda item: (item[0], item[1]))
+        data = []
+        previous_line = 0
+        previous_character = 0
+        for line, character, length, token_type, modifiers in absolute_tokens:
+            delta_line = line - previous_line
+            delta_character = character - previous_character if delta_line == 0 else character
+            data.extend((delta_line, delta_character, length, token_type, modifiers))
+            previous_line = line
+            previous_character = character
+        return data
+
     def dispatch(self, message):
         method, params, request_id = message.get("method"), message.get("params") or {}, message.get("id")
         result = None
@@ -307,6 +365,14 @@ class LspServer:
                         "documentSymbolProvider": True,
                         "documentFormattingProvider": True,
                         "workspaceSymbolProvider": True,
+                        "semanticTokensProvider": {
+                            "legend": {
+                                "tokenTypes": SEMANTIC_TOKEN_TYPES,
+                                "tokenModifiers": SEMANTIC_TOKEN_MODIFIERS,
+                            },
+                            "full": True,
+                            "range": False,
+                        },
                         "codeActionProvider": {"codeActionKinds": ["quickfix"], "resolveProvider": False},
                     },
                     "serverInfo": {"name": "reaper-language-server", "version": "0.2.0"},
