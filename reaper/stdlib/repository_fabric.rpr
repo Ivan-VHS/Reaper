@@ -59,10 +59,8 @@ craft fabric_relative_path(value) {
 craft fabric_digest(value) {
     when kind(value) != "text" or size(value) != 64 { yield false }
     make alphabet := "0123456789abcdefABCDEF"
-    vary position := 0
-    while position < 64 {
-        when not contains(alphabet, value[position]) { yield false }
-        change position := position + 1
+    each character in value {
+        when not contains(alphabet, character) { yield false }
     }
     yield true
 }
