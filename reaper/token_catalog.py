@@ -1,10 +1,10 @@
 """Canonical reserved Reaper symbolic-token catalogue."""
 from __future__ import annotations
 import json
-from importlib.resources import files
+from pathlib import Path
 from typing import Any
 
-_DATA = json.loads(files(__package__).joinpath("token_catalog.json").read_text(encoding="utf-8"))
+_DATA = json.loads(Path(__file__).with_name("token_catalog.json").read_text(encoding="utf-8"))
 TOKEN_ALPHABET = tuple(_DATA["alphabet"])
 TOKEN_WIDTH = int(_DATA["token_width"])
 TOKEN_CATALOG_SIZE = int(_DATA["entry_count"])
