@@ -48,3 +48,36 @@
   button.primary,.button-primary,.action:not(.secondary),.primary-action,.primary{background:var(--ivhs-accent)!important;color:var(--ivhs-on-accent)!important;border-color:var(--ivhs-accent)!important}
   input,select,textarea,.editor,.terminal{background:var(--ivhs-surface);color:var(--ivhs-text);border-color:var(--ivhs-border)}
   :focus-visible{outline:2px solid var(--ivhs-focus);outline-offset:2px}
+
+ 
+/* Sovereign Interface System — Reaper developer-workbench palette. */
+:root {
+  --bg: #0A0A0A;
+  --panel: #1A1A1A;
+  --ink: #FFFFFF;
+  --muted: #BDBDBD;
+  --dim: #8A8A8A;
+  --line: #3A3A3A;
+  --yellow: #D4AF37;
+  --mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+  --ui: Inter, "Segoe UI", Arial, sans-serif;
+  --sovereign-grid-unit: 8px;
+  --sovereign-fast: 150ms;
+  --sovereign-panel: 300ms;
+}
+body { background-color:#0A0A0A; color:#FFFFFF; }
+.embedded-app-surface, .metric, .card, .panel, .aside {
+  border-color:#3A3A3A;
+  background-color:#1A1A1A;
+}
+.primary, .button.primary {
+  color:#0A0A0A;
+  background:#D4AF37;
+  border-color:#D4AF37;
+}
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline:2px solid #D4AF37; outline-offset:3px;
+}
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after { transition-duration:.01ms!important; animation-duration:.01ms!important; scroll-behavior:auto!important; }
+}
