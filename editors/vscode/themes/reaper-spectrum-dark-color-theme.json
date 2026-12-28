@@ -189,6 +189,12 @@
         "foreground": "#FF7777",
         "fontStyle": "underline"
       }
+    },
+    {
+      "scope": "constant.other.uppercase.reaper",
+      "settings": {
+        "foreground": "#FFCB6B"
+      }
     }
   ],
   "semanticTokenColors": {
@@ -200,7 +206,7 @@
     "property": "#A8C8B3",
     "type": "#56D6C9",
     "class": "#56D6C9",
-    "enum": "#56D6C9",
+    "enum": "#FFCB6B",
     "enumMember": "#FFCB6B",
     "number": "#F78C6C",
     "string": "#C3E88D",
