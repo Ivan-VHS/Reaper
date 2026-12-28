@@ -10,6 +10,7 @@ import pprint
 import queue
 import re
 import subprocess
+import sys
 import threading
 from pathlib import Path
 import tkinter as tk
@@ -27,7 +28,15 @@ from reaper.errors import ReaperError
 from reaper.parser import parse
 from reaper.runtime import Interpreter
 from reaper.debugger import DebuggerStopped, RuntimeDebugger
-from reaper.plugins import PluginError, PluginManager
+from reaper.plugins import PluginError
+
+_SOVEREIGN_UI_DIR = Path(__file__).resolve().parents[1] / "design-system" / "sovereign"
+if _SOVEREIGN_UI_DIR.is_dir():
+    sys.path.insert(0, str(_SOVEREIGN_UI_DIR))
+try:
+    from sovereign_tk import apply_sovereign_theme
+except ImportError:  # Keep the IDE runnable in minimal source packages.
+    apply_sovereign_theme = None, PluginManager
 from reaper.products import list_products
 from reaper.ide_support import SOURCE_EXTENSIONS, highlight_spans, iter_project_entries, normalize_diagnostics
 from reaper.language_service import LanguageService
@@ -60,6 +69,8 @@ class ReaperStudio(tk.Tk):
     def __init__(self) -> None:
         set_dpi_awareness()
         super().__init__()
+        if apply_sovereign_theme is not None:
+            apply_sovereign_theme(self)
         self.title(APP_TITLE)
         screen_width = self.winfo_screenwidth()
         screen_height = self.winfo_screenheight()
