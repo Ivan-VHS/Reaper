@@ -66,6 +66,24 @@ endif()
 
 add_library(reaper_ui_extent STATIC src/ui_extent.c)
 
+add_library(reaper_ui_spatial STATIC src/ui_spatial.c)
+target_include_directories(reaper_ui_spatial PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_ui_spatial PROPERTIES
+    C_STANDARD 17
+    C_STANDARD_REQUIRED ON
+    C_EXTENSIONS OFF
+    POSITION_INDEPENDENT_CODE ON
+)
+if(UNIX)
+    target_link_libraries(reaper_ui_spatial PUBLIC m)
+endif()
+if(MSVC)
+    target_compile_options(reaper_ui_spatial PRIVATE /W4)
+else()
+    target_compile_options(reaper_ui_spatial PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+
 # Typed, bounded host-neutral web render plan and browser event mailbox.
 add_library(reaper_web_frontend STATIC
     src/web_frontend.c
@@ -1317,6 +1335,11 @@ if(REAPER_BUILD_TESTS)
     reaper_enable_native_test_assertions(reaper-ui-extent-tests)
     add_test(NAME native-ui-extent-geometry COMMAND reaper-ui-extent-tests)
 
+    add_executable(reaper-ui-spatial-tests tests/test_ui_spatial.c)
+    target_link_libraries(reaper-ui-spatial-tests PRIVATE reaper_ui_spatial)
+    reaper_enable_native_test_assertions(reaper-ui-spatial-tests)
+    add_test(NAME native-ui-spatial-mesh-material-plan COMMAND reaper-ui-spatial-tests)
+
     add_executable(reaper-web-frontend-tests tests/test_web_frontend.c)
     target_link_libraries(reaper-web-frontend-tests PRIVATE reaper_web_frontend)
     reaper_enable_native_test_assertions(reaper-web-frontend-tests)
@@ -1397,6 +1420,10 @@ install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_toolforge ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
+install(TARGETS reaper_ui_spatial ARCHIVE DESTINATION lib)
+install(FILES include/reaper/ui_spatial.h DESTINATION include/reaper)
+install(FILES frameworks/ui_spatial_v1.rpr DESTINATION share/reaper/frameworks)
+install(FILES shaders/ui_spatial.vert shaders/ui_pbr.frag shaders/ui_msdf.frag shaders/ui_spring.comp DESTINATION share/reaper/shaders)
 install(TARGETS reaper_web_frontend ARCHIVE DESTINATION lib)
 install(FILES include/reaper/web_frontend.h include/reaper/web_render_plan.h include/reaper/web_wasm.h DESTINATION include/reaper)
 install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/hope_you_rise_combat.h include/reaper/hope_you_rise_presentation.h DESTINATION include/reaper)
