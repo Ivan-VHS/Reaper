@@ -1,0 +1,44 @@
+{
+  "schema": "reaper.task-result.v1",
+  "outcome": "partial",
+  "revision": "ed35d6ee33c527483a40bc3c1f2e7957cadb9269",
+  "checks": [
+    {
+      "id": "neko-runtime-c17-standalone",
+      "status": "passed",
+      "command": "Compiled src/neko_runtime.c and tests/test_neko_runtime.c with cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror; executable reported: NEKO runtime envelope tests: 2 groups passed."
+    },
+    {
+      "id": "neko-runtime-python-focused-suite",
+      "status": "unknown",
+      "command": "The new tests/test_neko_runtime.py cases are committed; GitHub Reaper CI is queued, so no Python test result is available yet."
+    },
+    {
+      "id": "reaper-language-facade-parser",
+      "status": "unknown",
+      "command": "A focused parser test for reaper/stdlib/neko_runtime.rpr is committed; GitHub Reaper CI is queued, so no parser result is available yet."
+    },
+    {
+      "id": "reaper-native-cmake-ctest",
+      "status": "unknown",
+      "command": "The NEKO Runtime C17 library and CTest target are integrated into CMake; GitHub native-C17 configure/build/test workflow is queued."
+    },
+    {
+      "id": "legacy-neko-compatibility-suite",
+      "status": "unknown",
+      "command": "Existing NEKO composer tests remain in the repository and were not changed; full Reaper CI is queued, so compatibility regression status is pending."
+    },
+    {
+      "id": "full-reaper-ci",
+      "status": "unknown",
+      "command": "GitHub Actions Reaper CI for PR #1370 has been created but remains queued; no full-suite result is claimed."
+    }
+  ],
+  "observations": [
+    "Legacy Reaper NEKO compose remains byte-for-byte concatenation with its existing ordered four-letter extension rule; the new runtime envelope is a separate opt-in package operation.",
+    "Runtime package v1 carries exactly two ordered component records, an explicit first/second entrypoint, bounded offsets and SHA-256 payload hashes. Hashes detect corruption but do not authenticate the publisher.",
+    "The Reaper language facade only creates declarative package/launch requests. Starting an artifact remains an explicit host CLI operation through a supervised child process.",
+    "The standalone native C17 envelope test passed two test groups under strict warnings including -Werror. Full CMake/CTest, Python CI, and cross-platform process-launch behavior remain pending CI evidence.",
+    "The host supervisor does not provide network isolation or a complete security sandbox; POSIX resource limits are conditional and Windows Job Object containment is not implemented."
+  ]
+}
