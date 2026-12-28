@@ -1,0 +1,33 @@
+# Mouse canvas sample for the canonical Reaper UI/UX Builder.
+# Run from the repository root:
+#   python -m reaper reaper/ui_ux_builder/mouse_canvas_example.rpr
+
+import "domain.rpr" as builder
+
+make theme_tokens := builder["uiux_theme_tokens"]("mora")
+make ui_project := [
+    "reaper.uiux.project.v1",
+    "mouse-ui.builder",
+    "Mouse UI Builder",
+    1024,
+    640,
+    1,
+    [
+        ["root", "", "canvas", "Mouse UI Builder", 0, 0, 1024, 640, [], nothing, true],
+        ["top.bar", "root", "container", "Toolbar", 16, 16, 992, 64, [], nothing, true],
+        ["title.text", "top.bar", "text", "RPR MOUSE UI BUILDER", 32, 28, 360, 40, [], nothing, true],
+        ["build.button", "top.bar", "button", "Build project", 840, 24, 144, 48, [], nothing, true],
+        ["inspector.card", "root", "card", "Inspector", 16, 96, 248, 520, [], nothing, true],
+        ["canvas.card", "root", "card", "Design canvas", 280, 96, 728, 520, [], nothing, true],
+        ["sample.input", "inspector.card", "input", "Component name", 32, 128, 208, 48, [], nothing, true],
+        ["sample.slider", "inspector.card", "slider", "Preview scale", 32, 200, 208, 48, [], nothing, true]
+    ],
+    theme_tokens,
+    "mora"
+]
+assert(builder["uiux_document_valid"](ui_project), "mouse canvas project must satisfy Reaper schema")
+make layout := builder["uiux_layout_plan"](ui_project, 1024, 640, 1, 8)
+assert(layout[0] == "OK", "mouse canvas layout must resolve")
+emit "REAPER_MOUSE_UI_CANVAS_OK"
+emit "components = " ++ text(size(ui_project[6]) - 1)
+emit "grid = " ++ text(layout[1][2]) ++ " px"
