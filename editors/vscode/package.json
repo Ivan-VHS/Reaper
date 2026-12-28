@@ -92,6 +92,11 @@
         "label": "Reaper Spectrum Light",
         "uiTheme": "vs",
         "path": "./themes/reaper-spectrum-light-color-theme.json"
+      },
+      {
+        "label": "Reaper Spectrum High Contrast",
+        "uiTheme": "hc-black",
+        "path": "./themes/reaper-spectrum-high-contrast-color-theme.json"
       }
     ]
   }
