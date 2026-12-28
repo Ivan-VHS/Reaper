@@ -35,8 +35,14 @@ class ReaperSpectrumWebAdapterTests(unittest.TestCase):
             encoding="utf-8"
         )
         monaco = (ROOT / "editors/monaco/reaper.ts").read_text(encoding="utf-8")
+        highlightjs_theme = (folder / "reaper-spectrum.css").read_text(
+            encoding="utf-8"
+        )
         self.assertIn('aliases: ["rpr", "most"]', highlightjs)
         self.assertIn('extensions: [".rpr", ".most"]', monaco)
+        for role in ("declaration", "control", "import", "reserved", "type"):
+            self.assertIn(DARK_SYNTAX_PALETTE[role], highlightjs_theme)
+            self.assertIn(LIGHT_SYNTAX_PALETTE[role], highlightjs_theme)
         for role in ("declaration", "control", "import", "reserved", "type"):
             self.assertIn(DARK_SYNTAX_PALETTE[role].lstrip("#"), monaco)
             self.assertIn(DARK_SYNTAX_PALETTE[role], highlightjs_theme)
