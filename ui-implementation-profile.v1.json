@@ -1,0 +1,72 @@
+{
+  "schema": "ivhs.ui-implementation-profile.v1",
+  "version": "1.0.0",
+  "repository": "Ivan-VHS/Reaper",
+  "product": "Reaper Studio",
+  "status": "existing-native-ui",
+  "primary_surface": "studio/native/win32_main.c",
+  "renderer": {
+    "framework": "Win32 native controls + RichEdit",
+    "language": "C11 host shell + Reaper UI policy",
+    "platform": "Windows desktop",
+    "maturity": "implemented"
+  },
+  "supporting_stack": [
+    "C11",
+    "Win32",
+    "Common Controls",
+    "RichEdit",
+    "Reaper language",
+    "LSP/DAP services",
+    "CMake"
+  ],
+  "shared_contracts": [
+    "docs/UI_ECOSYSTEM_REWORK_V1.md",
+    "schemas/ivhs-ui-implementation-profile.v1.schema.json",
+    "design-system/ivhs-unified-design-tokens-2027.json",
+    "studio/shell_component_catalog.rpr"
+  ],
+  "reuse_from": [
+    {
+      "repository": "Ivan-VHS/Pytyliki",
+      "contract": "bounded native host capability and hardware evidence",
+      "mode": "versioned-data"
+    },
+    {
+      "repository": "Ivan-VHS/DAK",
+      "contract": "native window and accessibility capability contracts",
+      "mode": "host-capability"
+    },
+    {
+      "repository": "Ivan-VHS/SAM",
+      "contract": "merge-gate conformance and receipt inspection",
+      "mode": "versioned-data"
+    }
+  ],
+  "owned_surfaces": [
+    "project explorer",
+    "source editor",
+    "compiler pipeline",
+    "diagnostics",
+    "debugger",
+    "typed IR viewer",
+    "conformance workbench"
+  ],
+  "guardrails": [
+    "Keep compiler and runtime independent of the renderer.",
+    "All commands must pass capability and scope checks.",
+    "Never display a build/run success without a completed engine receipt.",
+    "Preserve Reaper source and diagnostic contracts."
+  ],
+  "next_steps": [
+    "Refine native docking and pane persistence in Win32 without adding a web runtime.",
+    "Unify keyboard command routing with the Reaper-language shell policy.",
+    "Add high-DPI layout tests and accessible names to every toolbar action."
+  ],
+  "validation": [
+    "Build the native Studio target with the repository's CMake presets.",
+    "Run Reaper shell and language-service tests.",
+    "Test large source files, cancelled builds, stale diagnostics and missing workspace state.",
+    "Capture screenshots at the supported window sizes."
+  ]
+}
