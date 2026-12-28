@@ -120,6 +120,7 @@ class ReaperStudio(tk.Tk):
         self._motion.fade_in()
         self._bind_shortcuts()
         self.bind_all("<Control-k>", self._command_palette_shortcut, add="+")
+        self.bind_all("<Control-Shift-R>", lambda _event: self.open_rpr_editor(), add="+")
         self.bind_all("<Control-Shift-G>", lambda _event: self.open_gui_builder(), add="+")
         self.bind_all("<Control-Alt-w>", lambda _event: (self.show_native_workbench(), "break")[1], add="+")
         self.editor.bind("<Control-k>", self._command_palette_shortcut, add="+")
@@ -147,6 +148,10 @@ class ReaperStudio(tk.Tk):
             "reaper.native-workbench", "Native Studio Workbench", "Analysis",
             "AST, Program Flow, Quality Forge, theme inspection and source export.",
         ), self.show_native_workbench)
+        register(StudioAdapter(
+            "reaper.rpr-file-editor", "RPR File Editor", "Editor",
+            "Multi-document .rpr editor with canonical parser/type diagnostics and safe atomic saves.",
+        ), self.open_rpr_editor)
         register(StudioAdapter(
             "reaper.uiux-builder", "UI/UX Builder", "Design",
             "Component tree, canvas and inspector backed by the existing Reaper UI domain.",
@@ -210,6 +215,32 @@ class ReaperStudio(tk.Tk):
     def show_studio_adapters(self) -> None:
         self.main_views.select(self.adapters_page)
         self._refresh_adapter_list()
+
+    def open_rpr_editor(self) -> None:
+        """Open or focus the multi-document Reaper source editor."""
+        existing = getattr(self, "_rpr_file_editor_window", None)
+        if existing is not None:
+            try:
+                if existing.winfo_exists():
+                    existing.lift()
+                    existing.focus_force()
+                    return
+            except tk.TclError:
+                self._rpr_file_editor_window = None
+
+        initial_path = self.current_file
+        if initial_path is not None and initial_path.suffix.lower() == ".rpr" and self._dirty:
+            if not self.save_file():
+                return
+        elif initial_path is not None and initial_path.suffix.lower() != ".rpr":
+            initial_path = None
+
+        try:
+            from reaper.rpr_editor import RprFileEditorWindow
+
+            self._rpr_file_editor_window = RprFileEditorWindow(self, initial_path=initial_path)
+        except (ImportError, tk.TclError, ReaperError, OSError, ValueError) as error:
+            messagebox.showerror("RPR File Editor", str(error), parent=self)
 
     def show_uiux_builder(self) -> None:
         """Open or focus the native Reaper UI/UX Builder."""
@@ -480,6 +511,7 @@ class ReaperStudio(tk.Tk):
         product_menu = tk.Menu(menu, tearoff=False)
         product_menu.add_command(label="Показать зарегистрированные плагины…", command=self.show_plugins)
         product_menu.add_command(label="UI/UX Builder…", command=self.show_uiux_builder)
+        product_menu.add_command(label="RPR File Editor…", command=self.open_rpr_editor, accelerator="Ctrl+Shift+R")
         menu.add_cascade(label="Внутренние продукты", menu=product_menu)
 
         tools_menu = tk.Menu(menu, tearoff=False)
@@ -558,6 +590,7 @@ class ReaperStudio(tk.Tk):
             ("Проверить профиль MCU", self.embedded_inspect_project),
             ("Менеджер плагинов", self.show_plugins),
             ("UI/UX Builder", self.show_uiux_builder),
+            ("RPR File Editor", self.open_rpr_editor),
             ("Настройки движения", self.show_motion_settings),
             ("Переключить атмосферу", self.toggle_ui_theme),
         ]
@@ -761,6 +794,7 @@ class ReaperStudio(tk.Tk):
             ttk.Button(bar, text=label, command=command, style="Studio.Toolbar.TButton").pack(side="left", padx=(0, 5))
         ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=8, pady=4)
         ttk.Button(bar, text="UI Builder", command=self.open_gui_builder, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
+        ttk.Button(bar, text="RPR Editor", command=self.open_rpr_editor, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
         ttk.Button(bar, text="Workbench", command=self.show_native_workbench, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
         ttk.Button(bar, text="Adapters", command=self.show_studio_adapters, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
         ttk.Button(bar, text="Plugins", command=self.show_plugins, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
