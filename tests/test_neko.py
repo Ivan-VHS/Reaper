@@ -12,6 +12,7 @@ class NekoTests(unittest.TestCase):
         self.assertEqual(extension_pair("image.PNG"), "pn")
         self.assertEqual(extension_pair("archive.tar.GZ"), "gz")
         self.assertEqual(extension_pair(r"C:\media\cover.JPEG"), "jp")
+        self.assertEqual(compose_file_extension("cover.jpeg", "archive.tar.gz"), "jpgz")
         self.assertEqual(compose_file_extension("image.png", "notes.txt"), "pntx")
         self.assertEqual(compose_file_extension("same.bin", "other.bin"), "bibi")
 
