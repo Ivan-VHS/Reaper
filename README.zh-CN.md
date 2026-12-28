@@ -1,40 +1,32 @@
 # Reaper
 
-<p align="center"><strong>通用系统编程语言与开发工具链。</strong></p>
-<p align="center">[English (US)](README.md) · [Українська](README.uk.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md)</p>
+<p align="center"><strong>语言核心 / 工具链 / STUDIO</strong></p>
+<p align="center">[English (US)](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)</p>
+<p align="center"><sub>SOVEREIGN EDITION 2027 · REAPER</sub></p>
 
-<p align="center"><img src="assets/screenshots/reaper-studio.png" alt="Reaper Studio desktop preview" width="100%"></p>
+## 1. 🜏 本体契约
 
-[Project Atlas](https://cdn.jsdelivr.net/gh/Ivan-VHS/Reaper@main/PROJECT_ATLAS.html) · [Machine-readable manifest](project-atlas/atlas.json) · [Atlas builder](tools/project_atlas.py)
+Reaper 是语言基础设施，将人工编写的源代码转换为结构化、可检查的程序意图；编辑器、编译器、运行时和集成是同一契约驱动工具链中的独立阶段。
 
-## 项目概览
+## 2. ⚔️ 主权宣言
 
-Reaper 是面向可读系统代码和应用代码的语言及工具链项目。仓库整合语言前端、参考运行时、编译器与工具链开发、诊断、符合性测试、命令行工作流和 Reaper Studio。语言、编辑器、诊断模型和生态集成共同构成一个连贯的开发工具链，但各组件的实现成熟度分别跟踪。
+CLI 和 Studio 在本地运行，但当前工具链需要文档规定的 Python 包/运行时。ImageForge 是可选本地服务，不附带基础模型权重。不宣称零依赖或完全自托管编译。
 
-## 核心能力
+## 3. 🩸 血契规范
 
-- 明确的语言语法与类型化程序结构。
-- 用于语言行为的诊断信息和符合性测试。
-- 命令行工作流与桌面 Studio 环境。
-- RPR File Editor：多份 `.rpr` 文档、语法高亮、规范解析器/类型诊断、安全保存和保留 token 的格式化。
-- ImageForge：离线本地图像生成、模型注册表、推理运行时、Reaper Studio UI，以及供获准集成使用的 loopback API。
-- Repository Intelligence：范围受限的项目分析、依赖审查、路径漂移检测和仅供审查的重构计划。
+- 打开或保存 `.rpr` 不会隐式执行源代码。
+- 已定义的 `RPR-E####` 诊断标识必须保持稳定。
+- RPR File Editor 使用同目录原子保存，并拒绝符号链接目标。
+- 分别跟踪编译器、运行时、自举和打包的成熟度。
+- 没有兼容后端和已安装模型时，不宣称发生了本地推理。
 
-## 组件如何协同
+## 4. 🔮 Ω 阶段路线图
 
-语言前端定义源代码的解析和检查方式。编译器、运行时和自举能力具有不同成熟度，应分别评估。Reaper Studio 是桌面集成界面；CLI 适用于脚本化检查。RPR File Editor 与执行刻意分离：打开、格式化或保存源文件不会执行它。ImageForge 负责本地模型加载和推理；使用它的应用负责创作上下文和人工审核。
+当前：语言前端、诊断、CLI、Studio 和安全 RPR 编辑器。下一阶段：编译器/运行时一致性、符合性 fixture 和版本化集成契约。Ω：具备可复现构建和稳定跨项目 IR/ABI 边界的成熟原生工具链；这是路线图，不是当前保证。
 
-A practical development loop: undefined
+## 5. ⚙️ 自举链
 
-## RPR File Editor
-
-可通过 Reaper Studio → Internal Products → RPR File Editor、工具栏或 `Ctrl+Shift+R` 打开编辑器。支持多个 `.rpr` 标签页、UTF-8 打开/保存、文档大小限制、语法高亮、规范解析器/类型诊断（`F5`）以及保留 token 的格式化（`Ctrl+Shift+F`）。保存采用同目录原子替换，并拒绝符号链接目标。编辑源代码不会隐式执行它。详见 `docs/RPR_FILE_EDITOR.md`。
-
-## 本地 ImageForge 服务
-
-如需本地图像生成，请安装可选组件 `python -m pip install -e '.[imageforge]'`，然后启动 loopback 服务：`reaper-imageforge serve --host 127.0.0.1 --port 8765`。项目不附带基础模型权重。模型是否可用、VRAM 需求、推理速度和输出质量取决于本地后端及所选模型。生成图像只是候选素材，不能证明动画或影片已经完成。
-
-## 快速开始
+文档流程以 editable 模式安装 Python 包，检查小型 `.rpr` 程序，再进入编辑器和运行时工作流。ImageForge 按需单独安装。不宣称 C89 种子编译器或无依赖原生自举。
 
 ~~~sh
 python -m pip install -e .
@@ -42,35 +34,68 @@ python -m reaper --check examples/flow.rpr
 python -m reaper --help
 ~~~
 
-仅在需要本地图像生成时安装 ImageForge 可选组件。模型文件与 Python 包分开管理。
+## 6. 🛡️ 威胁模型矩阵
 
-## 验证与证据
+| 威胁面 | 控制 / 响应 | 边界 |
+|---|---|---|
+| 意外执行源码 | 将编辑/保存/格式化与执行分离。 | 安全保存不是代码执行沙箱。 |
+| 符号链接/路径重定向 | RPR 编辑器采用同目录原子替换并拒绝符号链接目标。 | 其他文件操作仍受操作系统权限约束。 |
+| 不可信模型/provider 输入 | ImageForge 本地且需 opt-in；验证后端和模型可用性。 | 模型权重和后端需单独安装。 |
 
-测试通过只能证明相应命令在该提交版本和环境中实际覆盖的行为。编译器、运行时、自举能力、桌面打包和外部推理必须作为不同能力分别测试。保留稳定的诊断标识符，为无效语法和有效语法都添加回归 fixture，并记录确切命令。不要将计划、预览或源代码级检查描述成已完成的原生构建或媒体渲染。
+## 7. 📐 一致性向量
 
-- 扩展程序前，先运行小型语言检查。
-- 验证诊断代码稳定性，并同时测试正向和负向情况。
-- 将源代码验证、运行时执行、原生编译和媒体渲染视为不同阶段。
-- 在自动化工作流中明确记录外部依赖和审批。
+一致性路径包括语言示例、解析器/类型诊断、回归 fixture、编辑器文件安全测试和 CLI 检查。没有对应测试套件和 CI run，不宣称编译器或自举通过率。
 
-## 状态与边界
+~~~sh
+python -m pip install -e .
+python -m reaper --check examples/flow.rpr
+python -m reaper --help
+python -m pytest
+~~~
 
-编译器、运行时、自举能力和桌面打包的成熟度分别跟踪。下方命令要求 checkout 或安装环境中存在相应 Python 包/运行时。ImageForge 不附带模型权重。源文件检查成功并不意味着已生成原生可执行文件；production 计划有效也不意味着服务提供商已经完成媒体渲染。
+以下命令定义可复现的验证路径，并非对通用通过率的承诺。当前状态应以对应 commit 的 CI workflow run 为准。
 
-Reaper 工具链仍在持续演进。将某项能力用于生产流程前，请查看当前功能文档和 Releases。
+## 8. 🗣️ 错误方言
 
-## 贡献与安全
+诊断体系在已定义的地方使用稳定 `RPR-E####` 标识。编辑器错误应保留文件路径、行列、操作和 OS error。不要把解析器、类型、运行时、原生编译和打包错误合并为一个状态。
 
-在编写大型程序前，先通过语言指南和小型 fixture 了解当前语法。诊断规则发生变化时，应保留稳定代码，并为触发问题的输入和相邻的有效输入添加 fixture。编辑器保存、解析器检查、运行时执行、原生编译和打包是不同的能力声明，应分别验证。使用 ImageForge 时，请记录模型标识、后端版本、配置和批准状态；计划被接受不代表本地推理已经执行。
+保留子系统、操作、输入上下文、原生错误详情和可执行的恢复建议。仅在项目实际定义稳定数字代码时才使用；本文不会虚构错误代码体系。
 
-编辑器的安全保存功能可降低意外写入符号链接目标的风险，但它并不是源代码执行沙箱。ImageForge 本地服务默认绑定 loopback，并且需要兼容的本地后端和单独安装的模型权重。不要将模型文件、生成媒体、令牌或私人用户数据提交到 Git。启用外部工作流和网络集成前，应明确审查其行为。
+## 9. 🧬 ABI / 类型代数
 
-将改动限定在语言、编译器、运行时、Studio、编辑器或明确命名的集成范围内。同步更新对应契约、测试和用户文档。优先使用确定性 fixture 和最小复现。高质量 issue 应包含预期行为、实际行为、Reaper 修订版本、Python/工具链版本、操作系统和确切命令。高质量 pull request 应说明已验证的内容以及仍依赖主机环境的部分。
+`.rpr` 是语言源代码契约。诊断、编辑器操作、运行时接口和 ImageForge provider 边界是独立类型化表面。跨项目集成必须固定 schema 版本。
 
-## 文档
+## 10. ⏳ 时间锚点
 
-[语言概览](LANGUAGE.md) · [架构](ARCHITECTURE.md) · [快速开始](GETTING_STARTED.md) · [RPR File Editor](docs/RPR_FILE_EDITOR.md) · [ImageForge](docs/IMAGEFORGE_V1.md) · [Repository Intelligence](docs/REAPER_REPOSITORY_INTELLIGENCE_V1.md) · [发行版本](https://github.com/Ivan-VHS/Reaper/releases) · [许可证](LICENSE) · [许可与协作](LICENSING_AND_COLLABORATION.md)
+- **Anchor date:** 2026-12-28
+- **Baseline commit:** `efb9d17044465b736b31d5c6a90674e2faa55726`
+- **Git tree object:** `b44f578f2bbe95ed7ed8dc0c9bc527d1c6a1decf`
+- **Digest semantics:** native Git object ID; not relabelled as SHA-3 or a release signature.
+
+下方的 commit 和 Git tree ID 标识本次 README 改版所依据的精确仓库快照。它们是原生 Git 对象标识，不是虚构的 SHA-3 摘要，也不代表已签名发行版。
+
+## 11. 🎭 美学原型
+
+Dark Architect / Language Foundry：墨黑编辑表面、严格字体层次、精确诊断、克制金属色强调和极低视觉噪声。README 风格不强制 Studio 的所有设计 token。
+
+## 12. 🔄 生态共生
+
+Reaper 是 DIND production plan、OPlague 证据 work order、Noi 工作流契约和其他本地集成的语言与自动化层。ImageForge 提供可选本地图像推理；审核与制作决策由消费方负责。
+
+## 13. 🪦 反模式墓园
+
+不允许打开文件时隐式执行。不宣称当前前端已是完整原生编译器。不附带模型权重。没有隐藏云推理。不得混淆语法检查、执行、编译和打包。
+
+## 14. 📜 许可证即契约
+
+Apache License 2.0。保留 LICENSE、NOTICE 和第三方声明。专利、署名、再分发和商标事项以实际 Apache-2.0 文本为准；README 不增加专有契约。
+
+## 15. ✍️ 作者签名
+
+仓库所有者 / 维护者标识：`Ivan-VHS`。本 README 不声明个人 GPG 指纹。请通过 GitHub commit 验证元数据核验提交签名。
+
+**Maintainer seal:** Ivan-VHS · **Repository:** Reaper · **Edition:** Sovereign 2027
 
 ---
 
-<p align="center"><sub>Reaper · Systems programming language · Developer toolchain · Four-language documentation</sub></p>
+<p align="center"><sub>Cold clarity. Explicit boundaries. Verifiable claims. No decorative promises.</sub></p>
