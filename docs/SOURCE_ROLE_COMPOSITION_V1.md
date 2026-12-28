@@ -4,6 +4,8 @@
 
 ## Purpose
 
+**Extension ownership:** all generic two-letter code validation, ordered composition and filename-derived extension labels are now owned by [NEKO](NEKO_V1.md). The historical helpers below remain compatibility APIs and delegate to that shared core. The NE/KA/CP module composer retains its Reaper-specific source and dependency validation; it is not the general-purpose binary-file joiner.
+
 A tagged Reaper source keeps `.rpr` as its final source-language suffix. The preceding segment is metadata describing semantic role, not a new grammar:
 
 - `module.ne.rpr` — one role pair (`ne`).

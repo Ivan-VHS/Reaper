@@ -39,6 +39,7 @@ imageforge = [
 [project.scripts]
 reaper-compatibility = "reaper.compatibility:main"
 reaper = "reaper.cli:main"
+reaper-neko = "reaper.neko:main"
 reaper-neural = "reaper.neural:main"
 reaper-neural-teacher = "reaper.neural_teacher:main"
 reaper-os = "reaper.os_toolchain:main"

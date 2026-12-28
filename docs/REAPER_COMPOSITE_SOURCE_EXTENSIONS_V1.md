@@ -5,6 +5,8 @@
 
 ## 1. Filename model
 
+Generic letter-pair validation, ordered code-chain concatenation and extension parsing are owned by [NEKO](NEKO_V1.md). This document describes only Reaper-specific semantic roles and module composition; the closed NE/KA/CP role set is not a restriction on NEKO or arbitrary file composition.
+
 A Reaper source filename has this shape:
 
     <base>[.<two-letter-atom>...].rpr
