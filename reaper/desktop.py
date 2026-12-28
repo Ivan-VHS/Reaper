@@ -37,6 +37,8 @@ from reaper.ui_ux_builder import UIUXBuilderWindow
 from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
 from reaper.ui_materials import HardwareButton
 from reaper.studio_visual import studio_palette_for
+from reaper.studio_native import NativeStudioWorkbench
+from reaper.studio_adapters import StudioAdapter, StudioAdapterRegistry
 
 APP_TITLE = "Reaper Studio 2027 · RPR IDE"
 EDITOR_FONT_MIN = 10
@@ -106,10 +108,12 @@ class ReaperStudio(tk.Tk):
         self._highlight_job: str | None = None
 
         self._configure_styles()
+        self.adapter_registry = StudioAdapterRegistry()
+        self._register_studio_adapters()
         self._build_brand_strip()
         self._build_menu()
         self._build_toolbar()
-        self._build_workspace()
+        self._build_main_views()
         self._apply_editor_visuals()
         self._build_statusbar()
         self._motion = MotionController(self, app_key="reaper-studio")
@@ -118,10 +122,256 @@ class ReaperStudio(tk.Tk):
         self.bind_all("<Control-k>", self._command_palette_shortcut, add="+")
         self.bind_all("<Control-Shift-R>", lambda _event: self.open_rpr_editor(), add="+")
         self.bind_all("<Control-Shift-G>", lambda _event: self.open_gui_builder(), add="+")
+        self.bind_all("<Control-Alt-w>", lambda _event: (self.show_native_workbench(), "break")[1], add="+")
         self.editor.bind("<Control-k>", self._command_palette_shortcut, add="+")
         self._insert_starter()
+        self._native_workbench.refresh(log_event=False)
         self.after(50, self._drain_run_queue)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
+
+    def _register_studio_adapters(self) -> None:
+        """Register first-party Reaper tools in one inspectable dispatch table."""
+        register = self.adapter_registry.register
+        register(StudioAdapter(
+            "reaper.ide", "Reaper IDE", "Editor",
+            "Канонический редактор .rpr, проект, language service, проверка и runtime.",
+        ), self.show_ide)
+        register(StudioAdapter(
+            "reaper.language-service", "Language Service / LSP", "Language",
+            "Completion, hover/navigation baseline and diagnostics через общий frontend.",
+        ), self.show_ide)
+        register(StudioAdapter(
+            "reaper.runtime-debugger", "Runtime Debugger", "Execution",
+            "Breakpoints, stepping, variables and call stack на существующем runtime debugger.",
+        ), self.show_ide)
+        register(StudioAdapter(
+            "reaper.native-workbench", "Native Studio Workbench", "Analysis",
+            "AST, Program Flow, Quality Forge, theme inspection and source export.",
+        ), self.show_native_workbench)
+        register(StudioAdapter(
+            "reaper.rpr-file-editor", "RPR File Editor", "Editor",
+            "Multi-document .rpr editor with canonical parser/type diagnostics and safe atomic saves.",
+        ), self.open_rpr_editor)
+        register(StudioAdapter(
+            "reaper.uiux-builder", "UI/UX Builder", "Design",
+            "Component tree, canvas and inspector backed by the existing Reaper UI domain.",
+        ), self.show_uiux_builder)
+        register(StudioAdapter(
+            "reaper.gui-builder", "RGUI Designer", "Design",
+            "Native visual GUI designer for Reaper GUI declarations.",
+        ), self.open_gui_builder)
+        register(StudioAdapter(
+            "reaper.plugins", "Plugin Catalog", "Extensions",
+            "Inspect registered Reaper host products and their declared services.",
+        ), self.show_plugins)
+        register(StudioAdapter(
+            "reaper.embedded-c", "Embedded C Workbench", "Targets",
+            "MCU profiles, C source inspection and explicit embedded build planning.",
+        ), self.embedded_show_targets)
+        register(StudioAdapter(
+            "reaper.noo-tah", "NOO TAH / Node.js", "Runtime",
+            "Node runtime diagnostics and explicit JavaScript check/run/debug actions.",
+        ), self.noo_tah_doctor)
+        register(StudioAdapter(
+            "reaper.lsp-stdio", "LSP stdio server", "Protocol",
+            "Отдельный reaper-lsp transport для внешних клиентов; Studio использует общий LanguageService.",
+            maturity="protocol",
+        ))
+        register(StudioAdapter(
+            "reaper.dap-stdio", "DAP stdio server", "Protocol",
+            "Отдельный reaper-dap transport; встроенный отладчик IDE использует RuntimeDebugger напрямую.",
+            maturity="protocol",
+        ))
+        register(StudioAdapter(
+            "reaper.native-c17-shell", "Native C17 Shell", "Platform",
+            "Частичная native shell-ветка. Не заменяет основной Studio host до подтверждения parity.",
+            maturity="partial",
+        ))
+
+    def _build_main_views(self) -> None:
+        """Mount the IDE, analysis workbench and adapter registry in one window."""
+        self.main_views = ttk.Notebook(self)
+        self.main_views.pack(fill="both", expand=True, padx=10, pady=(8, 7))
+
+        self.ide_page = ttk.Frame(self.main_views, style="Studio.Pane.TFrame")
+        self.studio_page = ttk.Frame(self.main_views, style="Studio.Pane.TFrame")
+        self.adapters_page = ttk.Frame(self.main_views, style="Studio.Pane.TFrame")
+        self.main_views.add(self.ide_page, text="IDE · Editor")
+        self.main_views.add(self.studio_page, text="Studio · Workbench")
+        self.main_views.add(self.adapters_page, text="Adapters")
+
+        self._build_workspace(parent=self.ide_page)
+        self._native_workbench = NativeStudioWorkbench(self, parent=self.studio_page)
+        self._build_adapter_page()
+
+    def show_ide(self) -> None:
+        self.main_views.select(self.ide_page)
+        self.editor.focus_set()
+
+    def show_native_workbench(self) -> None:
+        self.main_views.select(self.studio_page)
+        self._native_workbench.refresh(log_event=False)
+
+    def show_studio_adapters(self) -> None:
+        self.main_views.select(self.adapters_page)
+        self._refresh_adapter_list()
+
+    def open_rpr_editor(self) -> None:
+        """Open or focus the multi-document Reaper source editor."""
+        existing = getattr(self, "_rpr_file_editor_window", None)
+        if existing is not None:
+            try:
+                if existing.winfo_exists():
+                    existing.lift()
+                    existing.focus_force()
+                    return
+            except tk.TclError:
+                self._rpr_file_editor_window = None
+
+        initial_path = self.current_file
+        if initial_path is not None and initial_path.suffix.lower() == ".rpr" and self._dirty:
+            if not self.save_file():
+                return
+        elif initial_path is not None and initial_path.suffix.lower() != ".rpr":
+            initial_path = None
+
+        try:
+            from reaper.rpr_editor import RprFileEditorWindow
+
+            self._rpr_file_editor_window = RprFileEditorWindow(self, initial_path=initial_path)
+        except (ImportError, tk.TclError, ReaperError, OSError, ValueError) as error:
+            messagebox.showerror("RPR File Editor", str(error), parent=self)
+
+    def show_uiux_builder(self) -> None:
+        """Open or focus the native Reaper UI/UX Builder."""
+        window = getattr(self, "_uiux_builder_window", None)
+        try:
+            if window is not None and window.winfo_exists():
+                window.deiconify()
+                window.lift()
+                window.focus_force()
+                return
+        except tk.TclError:
+            self._uiux_builder_window = None
+        try:
+            self._uiux_builder_window = UIUXBuilderWindow(self)
+        except (ImportError, tk.TclError, OSError, ValueError) as error:
+            messagebox.showerror("Reaper UI/UX Builder", str(error), parent=self)
+
+    def _build_adapter_page(self) -> None:
+        root = ttk.Frame(self.adapters_page, padding=14, style="Studio.Pane.TFrame")
+        root.pack(fill="both", expand=True)
+        ttk.Label(root, text="REAPER ADAPTER REGISTRY", style="Studio.PaneTitle.TLabel").pack(anchor="w")
+        ttk.Label(
+            root,
+            text="Единый каталог точек входа. Статус показывает зрелость интеграции, а не просто наличие кнопки.",
+            style="Studio.Meta.TLabel",
+        ).pack(anchor="w", pady=(3, 10))
+
+        filter_row = ttk.Frame(root, style="Studio.Pane.TFrame")
+        filter_row.pack(fill="x", pady=(0, 8))
+        ttk.Label(filter_row, text="Поиск").pack(side="left", padx=(0, 8))
+        self._adapter_filter = tk.StringVar()
+        search = ttk.Entry(filter_row, textvariable=self._adapter_filter)
+        search.pack(side="left", fill="x", expand=True)
+        self._adapter_filter.trace_add("write", self._refresh_adapter_list)
+
+        split = ttk.Panedwindow(root, orient="horizontal")
+        split.pack(fill="both", expand=True)
+        list_frame = ttk.Frame(split, style="Studio.Pane.TFrame")
+        detail_frame = ttk.Frame(split, style="Studio.Pane.TFrame", padding=12)
+        split.add(list_frame, weight=3)
+        split.add(detail_frame, weight=2)
+
+        self._adapter_tree = ttk.Treeview(
+            list_frame, columns=("category", "maturity"), show="tree headings", selectmode="browse"
+        )
+        self._adapter_tree.heading("#0", text="Адаптер")
+        self._adapter_tree.heading("category", text="Раздел")
+        self._adapter_tree.heading("maturity", text="Состояние")
+        self._adapter_tree.column("#0", width=260, stretch=True)
+        self._adapter_tree.column("category", width=110, stretch=False)
+        self._adapter_tree.column("maturity", width=130, stretch=False)
+        self._adapter_tree.pack(fill="both", expand=True)
+        self._adapter_tree.bind("<<TreeviewSelect>>", self._on_adapter_selected)
+        self._adapter_tree.bind("<Double-1>", lambda _event: self._dispatch_selected_adapter())
+
+        self._adapter_detail_title = tk.StringVar(value="Выберите адаптер")
+        self._adapter_detail_body = tk.StringVar(value="В каталоге собраны встроенные модули, протоколы и платформенные границы.")
+        self._adapter_detail_status = tk.StringVar(value="")
+        ttk.Label(detail_frame, textvariable=self._adapter_detail_title, style="Studio.Brand.TLabel").pack(anchor="w")
+        ttk.Label(
+            detail_frame, textvariable=self._adapter_detail_status, style="Studio.Badge.TLabel"
+        ).pack(anchor="w", pady=(8, 10))
+        ttk.Label(
+            detail_frame, textvariable=self._adapter_detail_body,
+            style="Studio.Meta.TLabel", wraplength=440, justify="left",
+        ).pack(anchor="w", fill="x", expand=True)
+        self._adapter_open_button = ttk.Button(
+            detail_frame, text="Открыть адаптер", command=self._dispatch_selected_adapter,
+            style="Studio.Primary.TButton", state="disabled",
+        )
+        self._adapter_open_button.pack(anchor="e", pady=(12, 0))
+        self._refresh_adapter_list()
+        search.focus_set()
+
+    def _refresh_adapter_list(self, *_args: object) -> None:
+        tree = getattr(self, "_adapter_tree", None)
+        if tree is None:
+            return
+        selected = tree.selection()
+        selected_id = selected[0] if selected else None
+        tree.delete(*tree.get_children())
+        query = self._adapter_filter.get() if hasattr(self, "_adapter_filter") else ""
+        entries = self.adapter_registry.search(query)
+        for entry in entries:
+            state = {
+                "integrated": "Встроен",
+                "protocol": "CLI / protocol",
+                "partial": "Частичный",
+            }.get(entry.maturity, entry.maturity)
+            tree.insert("", "end", iid=entry.adapter_id, text=entry.title,
+                        values=(entry.category, state))
+        if selected_id and tree.exists(selected_id):
+            tree.selection_set(selected_id)
+        elif entries:
+            tree.selection_set(entries[0].adapter_id)
+        self._on_adapter_selected()
+
+    def _on_adapter_selected(self, _event: tk.Event | None = None) -> None:
+        tree = getattr(self, "_adapter_tree", None)
+        if tree is None:
+            return
+        selection = tree.selection()
+        if not selection:
+            self._adapter_detail_title.set("Выберите адаптер")
+            self._adapter_detail_status.set("")
+            self._adapter_detail_body.set("Выберите запись, чтобы увидеть назначение и доступность действия.")
+            self._adapter_open_button.configure(state="disabled")
+            return
+        entry = self.adapter_registry.get(selection[0])
+        launchable = self.adapter_registry.can_launch(entry.adapter_id)
+        state = {
+            "integrated": "Встроен в Reaper Studio",
+            "protocol": "Самостоятельный protocol endpoint",
+            "partial": "Частичная реализация · не заменяет основной host",
+        }.get(entry.maturity, entry.maturity)
+        self._adapter_detail_title.set(entry.title)
+        self._adapter_detail_status.set(state)
+        self._adapter_detail_body.set(entry.description)
+        self._adapter_open_button.configure(
+            state="normal" if launchable else "disabled",
+            text="Открыть адаптер" if launchable else "Только сведения",
+        )
+
+    def _dispatch_selected_adapter(self) -> None:
+        selection = self._adapter_tree.selection()
+        if not selection:
+            return
+        try:
+            self.adapter_registry.dispatch(selection[0])
+        except Exception as error:
+            messagebox.showerror("Reaper Studio adapter", str(error), parent=self)
 
     def _configure_styles(self) -> None:
         """Apply the Reaper Studio skin to the native ttk control set."""
@@ -242,6 +492,7 @@ class ReaperStudio(tk.Tk):
         run_menu.add_command(label="Остановить отладку", command=self.stop_debug)
         run_menu.add_command(label="Очистить вывод", command=self.clear_output)
         menu.add_cascade(label="Выполнение", menu=run_menu)
+
         node_menu = tk.Menu(menu, tearoff=False)
         node_menu.add_command(label="Run JavaScript (NOO TAH)", command=self.run_node_source)
         node_menu.add_command(label="Check JavaScript", command=self.check_node_source)
@@ -264,22 +515,20 @@ class ReaperStudio(tk.Tk):
         menu.add_cascade(label="Внутренние продукты", menu=product_menu)
 
         tools_menu = tk.Menu(menu, tearoff=False)
-        tools_menu.add_command(
-            label="Визуальный GUI Builder…",
-            command=self.open_gui_builder,
-            accelerator="Ctrl+Shift+G",
-        )
+        tools_menu.add_command(label="Визуальный GUI Builder…", command=self.open_gui_builder, accelerator="Ctrl+Shift+G")
+        tools_menu.add_command(label="Native Workbench", command=self.show_native_workbench, accelerator="Ctrl+Alt+W")
+        tools_menu.add_command(label="Каталог адаптеров…", command=self.show_studio_adapters)
         tools_menu.add_separator()
-        tools_menu.add_command(
-            label="Палитра команд…",
-            command=self.show_command_palette,
-            accelerator="Ctrl+K",
-        )
-        tools_menu.add_command(
-            label="Открыть Kaskad Research Workbench…",
-            command=self.open_kaskad_workspace,
-        )
-        menu.add_cascade(label="Математические исследования", menu=research_menu)
+        tools_menu.add_command(label="Палитра команд…", command=self.show_command_palette, accelerator="Ctrl+K")
+        tools_menu.add_command(label="Открыть Kaskad Research Workbench…", command=self.open_kaskad_workspace)
+        menu.add_cascade(label="Инструменты", menu=tools_menu)
+
+        workspace_menu = tk.Menu(menu, tearoff=False)
+        workspace_menu.add_command(label="IDE · редактор", command=self.show_ide)
+        workspace_menu.add_command(label="Studio · Native Workbench", command=self.show_native_workbench)
+        workspace_menu.add_command(label="Все адаптеры", command=self.show_studio_adapters)
+        menu.add_cascade(label="Рабочая область", menu=workspace_menu)
+
         view_menu = tk.Menu(menu, tearoff=False)
         for mode, label in (
             ("system", "Системная"), ("light", "Светлая"), ("dark", "Тёмная"),
@@ -330,12 +579,14 @@ class ReaperStudio(tk.Tk):
             ("Инспекция AST", self.inspect_ast),
             ("Запустить программу", self.run_source),
             ("Запустить отладку", self.debug_source),
+            ("IDE · редактор", self.show_ide),
+            ("Studio · Native Workbench", self.show_native_workbench),
+            ("Каталог адаптеров", self.show_studio_adapters),
             ("Увеличить текст редактора", lambda: self.adjust_editor_font(1)),
             ("Уменьшить текст редактора", lambda: self.adjust_editor_font(-1)),
             ("Сбросить размер текста", self.reset_editor_font),
             ("Профили встроенной C", self.embedded_show_targets),
             ("Открыть Kaskad Research Workbench", self.open_kaskad_workspace),
-            ("Профили встроенной C", self.embedded_show_targets),
             ("Проверить профиль MCU", self.embedded_inspect_project),
             ("Менеджер плагинов", self.show_plugins),
             ("UI/UX Builder", self.show_uiux_builder),
@@ -343,6 +594,12 @@ class ReaperStudio(tk.Tk):
             ("Настройки движения", self.show_motion_settings),
             ("Переключить атмосферу", self.toggle_ui_theme),
         ]
+        for adapter in self.adapter_registry.all():
+            if self.adapter_registry.can_launch(adapter.adapter_id):
+                commands.append((
+                    f"Адаптер · {adapter.title}",
+                    lambda adapter_id=adapter.adapter_id: self.adapter_registry.dispatch(adapter_id),
+                ))
         visible: list[tuple[str, Any]] = []
 
         def refresh(*_args: object) -> None:
@@ -483,35 +740,6 @@ class ReaperStudio(tk.Tk):
         window.update_idletasks()
         window.geometry(f"+{self.winfo_rootx() + 120}+{self.winfo_rooty() + 100}")
 
-    def open_rpr_editor(self) -> None:
-        """Open the dedicated multi-document Reaper source editor."""
-        existing = getattr(self, "_rpr_file_editor_window", None)
-        if existing is not None:
-            try:
-                if existing.winfo_exists():
-                    existing.lift()
-                    existing.focus_force()
-                    return
-            except tk.TclError:
-                self._rpr_file_editor_window = None
-
-        initial_path = self.current_file
-        if initial_path is not None and initial_path.suffix.lower() == ".rpr" and self._dirty:
-            if not self.save_file():
-                return
-        elif initial_path is not None and initial_path.suffix.lower() != ".rpr":
-            initial_path = None
-
-        try:
-            from reaper.rpr_editor import RprFileEditorWindow
-            self._rpr_file_editor_window = RprFileEditorWindow(self, initial_path=initial_path)
-        except (ImportError, tk.TclError, ReaperError) as error:
-            messagebox.showerror(
-                "RPR File Editor",
-                f"Cannot open the RPR File Editor: {error}",
-                parent=self,
-            )
-
     def open_gui_builder(self) -> None:
         """Open the visual RGUI designer without interrupting the code editor."""
         existing = getattr(self, "_gui_builder_window", None)
@@ -567,6 +795,8 @@ class ReaperStudio(tk.Tk):
         ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=8, pady=4)
         ttk.Button(bar, text="UI Builder", command=self.open_gui_builder, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
         ttk.Button(bar, text="RPR Editor", command=self.open_rpr_editor, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
+        ttk.Button(bar, text="Workbench", command=self.show_native_workbench, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
+        ttk.Button(bar, text="Adapters", command=self.show_studio_adapters, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
         ttk.Button(bar, text="Plugins", command=self.show_plugins, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
         ttk.Button(bar, text="Embedded build", command=self.embedded_build, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
         self.run_button = HardwareButton(bar, text="Run  F5", command=self.run_source, palette=self._studio_palette, width=100, height=46, variant="primary")
@@ -580,10 +810,11 @@ class ReaperStudio(tk.Tk):
         ttk.Button(bar, text="Theme", command=self.toggle_ui_theme, style="Studio.Toolbar.TButton").pack(side="right", padx=3)
 
 
-    def _build_workspace(self) -> None:
-        """Compose explorer, editor, debugger and terminal as one IDE workspace."""
+    def _build_workspace(self, parent: tk.Misc | None = None) -> None:
+        """Compose explorer, editor, debugger and terminal inside the IDE page."""
         p = self._studio_palette
-        self.workspace_layout = ttk.Panedwindow(self, orient="horizontal")
+        host = parent if parent is not None else self
+        self.workspace_layout = ttk.Panedwindow(host, orient="horizontal")
         self.workspace_layout.pack(fill="both", expand=True, padx=10, pady=(8, 7))
         project_shell = ttk.Frame(self.workspace_layout, style="Studio.Pane.TFrame", width=260)
         center_shell = ttk.Frame(self.workspace_layout, style="Studio.Pane.TFrame")
@@ -1773,6 +2004,9 @@ class ReaperStudio(tk.Tk):
             self._node_process.terminate()
         self._closing = True
         self._hide_completion_popup()
+        workbench = getattr(self, "_native_workbench", None)
+        if workbench is not None:
+            workbench.close()
         self.language_service.shutdown()
         self.destroy()
 
