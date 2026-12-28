@@ -42,6 +42,30 @@ class ReaperGuiBuilderPresetTests(unittest.TestCase):
                 restored = project_from_rpr_source(exported, "round_trip")
                 self.assertEqual(restored, original)
 
+    def test_export_round_trips_negative_geometry_and_supported_string_escapes(self) -> None:
+        project = load_rpr_project(PRESETS, "deck")
+        button = next(node for node in project["nodes"] if node["text"] == "CHOP A")
+        button["frame"]["x"] = -24
+        button["frame"]["y"] = -8
+        button["text"] = 'Say "hello" \\\\ safely\\nnext\\tline'
+        button["on_click"] = "show-message"
+        button["event_message"] = "first line\\r\\nsecond line"
+
+        exported = serialize_rpr_project(project, "escaped_round_trip")
+        restored = project_from_rpr_source(exported, "escaped_round_trip")
+        self.assertEqual(restored, project)
+
+    def test_export_rejects_strings_outside_native_utf8_contract(self) -> None:
+        project = load_rpr_project(PRESETS, "studio")
+        label = next(node for node in project["nodes"] if node["component"] == "label")
+        label["text"] = "я" * 64
+        with self.assertRaisesRegex(GuiBuilderRprError, "127-byte native UTF-8"):
+            serialize_rpr_project(project, "too_wide")
+
+        label["text"] = "invalid\\bcontrol"
+        with self.assertRaisesRegex(GuiBuilderRprError, "unsupported control characters"):
+            serialize_rpr_project(project, "invalid_control")
+
     def test_atomic_rpr_save_can_be_imported_again(self) -> None:
         project = load_rpr_project(PRESETS, "studio")
         with tempfile.TemporaryDirectory() as directory:
