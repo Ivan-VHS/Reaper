@@ -324,6 +324,12 @@ def analyze_source_semantics(
             "Produced and structurally checked by the existing Platform v2 compiler pipeline.",
         ),
         SemanticStageResult(
+            "selfhost-effect-contract",
+            "not_implemented",
+            "selfhost/effects.rpr function effect and host capability manifest validation",
+            detail="The Reaper-native descriptor validator is not yet invoked by the Python Platform v2 orchestration facade.",
+        ),
+        SemanticStageResult(
             "source-to-target-effect-map",
             "not_implemented",
             "source profile effects to fine-grained target admission effects",
