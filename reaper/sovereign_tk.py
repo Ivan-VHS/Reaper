@@ -1,4 +1,4 @@
-"""Sovereign Depth 2.1 — shared native Tk/ttk visual adapter.
+"""Sovereign Depth 2.2 — shared native Tk/ttk visual adapter.
 
 The adapter owns chrome, hierarchy, focus and control density. Product data and
 diagnostic severity colors remain controlled by each application.
@@ -17,7 +17,7 @@ def apply_sovereign_ttk(
     accent_secondary: str = "#78C8B8",
     density: str = "comfortable",
 ) -> ttk.Style:
-    """Apply the Sovereign control language to an existing Tk widget tree."""
+    """Apply Sovereign controls while inheriting the active product theme."""
     if density not in {"comfortable", "compact"}:
         raise ValueError("density must be 'comfortable' or 'compact'")
 
@@ -28,13 +28,29 @@ def apply_sovereign_ttk(
     except tk.TclError:
         pass
 
-    canvas = "#080C12"
-    surface = "#121923"
-    raised = "#1B2633"
-    floating = "#263648"
-    text = "#F2F5F8"
-    muted = "#A6B3C1"
-    line = "#344354"
+    palette = getattr(root, "_palette", None)
+    if not isinstance(palette, dict):
+        palette = getattr(root, "_dak_palette", None)
+    if not isinstance(palette, dict):
+        palette = {}
+
+    def pick(*keys: str, fallback: str) -> str:
+        for key in keys:
+            value = palette.get(key)
+            if isinstance(value, str) and value:
+                return value
+        return fallback
+
+    canvas = pick("page", "bg", fallback="#080C12")
+    surface = pick("surface", fallback="#121923")
+    raised = pick("raised", "elevated", "surfaceRaised", fallback="#1B2633")
+    floating = pick("active", "selection", "surfaceActive", fallback="#263648")
+    text = pick("text", "fg", fallback="#F2F5F8")
+    muted = pick("muted", "textMuted", "secondary", fallback="#A6B3C1")
+    line = pick("border", fallback="#344354")
+    accent = pick("accent", "blue", fallback=accent)
+    accent_secondary = pick("accent_secondary", fallback=accent_secondary)
+
     pad_y = 8 if density == "comfortable" else 5
     row_height = 34 if density == "comfortable" else 28
 
@@ -46,17 +62,17 @@ def apply_sovereign_ttk(
             "*Text.foreground": text,
             "*Text.insertBackground": accent,
             "*Text.selectBackground": accent,
-            "*Text.selectForeground": "#10151B",
+            "*Text.selectForeground": text,
             "*Text.highlightBackground": line,
             "*Text.highlightColor": accent,
             "*Listbox.background": surface,
             "*Listbox.foreground": text,
-            "*Listbox.selectBackground": "#35465A",
-            "*Listbox.selectForeground": "#FFFFFF",
+            "*Listbox.selectBackground": floating,
+            "*Listbox.selectForeground": text,
             "*Menu.background": surface,
             "*Menu.foreground": text,
             "*Menu.activeBackground": floating,
-            "*Menu.activeForeground": "#FFFFFF",
+            "*Menu.activeForeground": text,
         }.items():
             root.option_add(option, value)
     except tk.TclError:
@@ -94,13 +110,14 @@ def apply_sovereign_ttk(
     theme.map("TButton",
               background=[("disabled", surface), ("pressed", floating), ("active", floating)],
               foreground=[("disabled", muted), ("pressed", text), ("active", text)])
-    theme.configure("Accent.TButton", background=accent, foreground="#10151B",
+    theme.configure("Accent.TButton", background=accent, foreground=pick("accent_ink", "on_blue", fallback=canvas),
                     bordercolor=accent, lightcolor=accent, darkcolor=accent,
                     font=("Segoe UI Semibold", 10), padding=(16, pad_y))
     theme.map("Accent.TButton",
               background=[("disabled", raised), ("pressed", accent_secondary), ("active", accent_secondary)],
-              foreground=[("disabled", muted), ("!disabled", "#10151B")])
-    theme.configure("Sovereign.Primary.TButton", background=accent, foreground="#10151B",
+              foreground=[("disabled", muted)])
+    theme.configure("Sovereign.Primary.TButton", background=accent,
+                    foreground=pick("accent_ink", "on_blue", fallback=canvas),
                     bordercolor=accent, padding=(16, pad_y), font=("Segoe UI Semibold", 10))
     theme.configure("Sovereign.Quiet.TButton", background=raised, foreground=text,
                     bordercolor=line, padding=(13, pad_y))
@@ -125,8 +142,8 @@ def apply_sovereign_ttk(
                     foreground=text, bordercolor=line, rowheight=row_height)
     theme.configure("Treeview.Heading", background=raised, foreground=muted,
                     relief="flat", padding=(10, pad_y), font=("Segoe UI Semibold", 9))
-    theme.map("Treeview", background=[("selected", "#35465A")],
-              foreground=[("selected", "#FFFFFF")])
+    theme.map("Treeview", background=[("selected", floating)],
+              foreground=[("selected", text)])
 
     theme.configure("TNotebook", background=canvas, borderwidth=0,
                     tabmargins=(3, 4, 3, 0))
