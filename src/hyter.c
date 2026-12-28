@@ -203,7 +203,6 @@ HyterStatus hyter_prune(
         if (framework_count >= 5u && workspace->bridge_degree[node_index] == 0u &&
             node->mandatory == 0u) {
             decisions[node_index] = HYTER_DECISION_LINEAR_LEAF;
-            if (summary != NULL) summary->linear_leaf_count++;
         }
     }
 
@@ -318,6 +317,8 @@ HyterStatus hyter_prune(
         if (decisions[node_index] == HYTER_DECISION_KEEP ||
             decisions[node_index] == HYTER_DECISION_LINEAR_LEAF) {
             ordered_node_indices[retained++] = node_index;
+            if (decisions[node_index] == HYTER_DECISION_LINEAR_LEAF &&
+                summary != NULL) summary->linear_leaf_count++;
         }
     }
 
