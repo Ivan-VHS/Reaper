@@ -47,9 +47,9 @@ class ReaperGuiBuilderPresetTests(unittest.TestCase):
         button = next(node for node in project["nodes"] if node["text"] == "CHOP A")
         button["frame"]["x"] = -24
         button["frame"]["y"] = -8
-        button["text"] = 'Say "hello" \\\\ safely\\nnext\\tline'
+        button["text"] = 'Say "hello" \\ safely\nnext\tline'
         button["on_click"] = "show-message"
-        button["event_message"] = "first line\\r\\nsecond line"
+        button["event_message"] = "first line\r\nsecond line"
 
         exported = serialize_rpr_project(project, "escaped_round_trip")
         restored = project_from_rpr_source(exported, "escaped_round_trip")
@@ -62,7 +62,7 @@ class ReaperGuiBuilderPresetTests(unittest.TestCase):
         with self.assertRaisesRegex(GuiBuilderRprError, "127-byte native UTF-8"):
             serialize_rpr_project(project, "too_wide")
 
-        label["text"] = "invalid\\bcontrol"
+        label["text"] = "invalid\bcontrol"
         with self.assertRaisesRegex(GuiBuilderRprError, "unsupported control characters"):
             serialize_rpr_project(project, "invalid_control")
 
