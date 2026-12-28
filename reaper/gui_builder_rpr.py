@@ -220,14 +220,14 @@ def _format_reaper_literal(value: Any, depth: int = 0) -> str:
         for character in value:
             if character == '"':
                 escaped.append('\\"')
-            elif character == "\\\\":
-                escaped.append("\\\\\\\\")
-            elif character == "\\n":
-                escaped.append("\\\\n")
-            elif character == "\\r":
-                escaped.append("\\\\r")
-            elif character == "\\t":
-                escaped.append("\\\\t")
+            elif character == "\\":
+                escaped.append("\\\\")
+            elif character == "\n":
+                escaped.append("\\n")
+            elif character == "\r":
+                escaped.append("\\r")
+            elif character == "\t":
+                escaped.append("\\t")
             elif unicodedata.category(character) == "Cc":
                 raise GuiBuilderRprError(
                     "RGUI source strings cannot contain unsupported control characters"
