@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import mimetypes
 import os
 import shutil
 import stat
@@ -197,7 +196,27 @@ def _mime_hint(path: Path, stream) -> str:
         return "application/x-elf"
     if head.startswith(b"MZ"):
         return "application/vnd.microsoft.portable-executable"
-    return mimetypes.guess_type(path.name, strict=False)[0] or "application/octet-stream"
+    extension = _origin_extension(path).lower()
+    # Keep this table in source control: the same input must not produce
+    # different container bytes because the host OS has a different MIME database.
+    return {
+        "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png",
+        "gif": "image/gif", "bmp": "image/bmp", "webp": "image/webp",
+        "svg": "image/svg+xml", "tif": "image/tiff", "tiff": "image/tiff",
+        "wav": "audio/wav", "mp3": "audio/mpeg", "flac": "audio/flac",
+        "ogg": "audio/ogg", "opus": "audio/opus", "aac": "audio/aac",
+        "m4a": "audio/mp4", "mp4": "video/mp4", "mkv": "video/x-matroska",
+        "avi": "video/x-msvideo", "mov": "video/quicktime", "webm": "video/webm",
+        "srt": "text/plain", "txt": "text/plain", "md": "text/markdown",
+        "csv": "text/csv", "json": "application/json", "xml": "application/xml",
+        "html": "text/html", "htm": "text/html", "css": "text/css",
+        "js": "text/javascript", "py": "text/x-python", "c": "text/x-c",
+        "h": "text/x-c", "rpr": "text/x-reaper", "yaml": "text/yaml",
+        "yml": "text/yaml", "pdf": "application/pdf", "zip": "application/zip",
+        "gz": "application/gzip", "tar": "application/x-tar", "wasm": "application/wasm",
+        "exe": "application/vnd.microsoft.portable-executable",
+        "dll": "application/vnd.microsoft.portable-executable",
+    }.get(extension, "application/octet-stream")
 
 
 def _compatibility_mode(mime_a: str, mime_b: str) -> str:

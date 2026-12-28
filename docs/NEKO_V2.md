@@ -34,7 +34,7 @@ The four-character suffix is an origin hint, not a unique identifier. True sourc
 
 ## Container v2 format
 
-The layout is little-endian and has no time or random fields, so identical inputs with identical basenames produce byte-identical containers.
+The layout is little-endian and has no time or random fields. MIME hints come from a source-controlled signature/extension table, never the host operating system's MIME database, so identical inputs with identical basenames produce byte-identical containers.
 
 | Region | Contents |
 |---|---|

@@ -53,6 +53,16 @@ class NekoContainerTests(unittest.TestCase):
             self.assertEqual(image.read_bytes(), original_a)
             self.assertEqual(audio.read_bytes(), original_b)
 
+    def test_container_bytes_are_reproducible(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            first, second = root / "photo.jpg", root / "track.mp3"
+            first.write_bytes(b"same image input")
+            second.write_bytes(b"same audio input")
+            left = pack_files(first, second, root / "left.jpmp")
+            right = pack_files(first, second, root / "right.jpmp")
+            self.assertEqual(Path(left.path).read_bytes(), Path(right.path).read_bytes())
+
     def test_unknown_and_identical_inputs_are_still_packable(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
