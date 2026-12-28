@@ -47,7 +47,8 @@ All operations return either `["ok", value]` or `["err", error]`, where the nest
 - `watchdog_report(baseline, current)` highlights changed/removed protected records and requires review.
 - `cross_compile_plan(components, target)` admits only components that explicitly declare a matching target. It does not invoke a compiler.
 - `driver_adaptation_plan(components, target_os, target_abi)` emits review-only ABI plans for driver-contract records. It never installs, loads or modifies a driver.
-- `documentation_plan(components)` detects missing descriptions/document references and lists required documentation sections. It does not write docs.
+- `documentation_draft(component)` emits a deterministic Markdown draft from declared component fields and marks unavailable purpose/interface information explicitly.
+- `documentation_plan(components)` detects missing descriptions/document references and returns drafts plus suggested sections. It does not write files.
 
 ## Safety and ownership
 
