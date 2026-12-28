@@ -467,8 +467,11 @@ else()
     target_compile_options(reaper_global_builder_neuro PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+add_library(reaper_varint STATIC src/varint.c)
+target_include_directories(reaper_varint PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
 set(_reaper_static_leaf_targets
-    reaper_locale_tag reaper_capability_suite reaper_chatgpt_github_fabric reaper_hardware
+    reaper_varint reaper_locale_tag reaper_capability_suite reaper_chatgpt_github_fabric reaper_hardware
     reaper_system_features reaper_evolution reaper_lineage
     reaper_architecture reaper_snapshot_audit reaper_repo_rule_host_contract
 )
@@ -505,7 +508,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_cfg_dominance reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_polyglot)
+target_link_libraries(reaper_core PUBLIC reaper_cfg_dominance reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_polyglot reaper_varint)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -565,14 +568,6 @@ if(MSVC)
     target_compile_options(reaper2_catalog PRIVATE /W4)
 else()
     target_compile_options(reaper2_catalog PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-add_library(reaper_varint STATIC src/varint.c)
-target_include_directories(reaper_varint PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-if(MSVC)
-    target_compile_options(reaper_varint PRIVATE /W4)
-else()
-    target_compile_options(reaper_varint PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
 if(REAPER_BUILD_TESTS)

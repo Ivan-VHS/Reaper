@@ -14,7 +14,7 @@ The complete list is preserved in `language/trends-2026-adoption.v1.json` and va
 This increment adds canonical, allocation-free ULEB128 encode/decode for `uint64_t`:
 
 - public C17 API: `include/reaper/varint.h`;
-- implementation: `src/varint.c`;
+- implementation: `src/varint.c`, linked as a public static dependency of `reaper_core`;
 - native regression coverage: `tests/test_varint.c`;
 - strict checks for output capacity, truncation, non-canonical encodings and 64-bit overflow;
 - failure leaves output parameters and undersized output buffers unchanged.

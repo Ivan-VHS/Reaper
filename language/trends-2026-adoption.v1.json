@@ -319,7 +319,7 @@
         "src/varint.c",
         "tests/test_varint.c"
       ],
-      "note": "C17 ULEB128 uint64 encode/decode with canonicality, bounds and overflow checks is implemented in this increment."
+      "note": "C17 ULEB128 uint64 encode/decode is linked into reaper_core with canonicality, bounds and overflow checks."
     },
     {
       "index": 28,
