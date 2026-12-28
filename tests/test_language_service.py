@@ -311,5 +311,71 @@ class LspAdapterTests(unittest.TestCase):
         self.assertIn("effects(console)", edit["newText"])
         self.assertTrue(response["result"][0]["title"].startswith("Add missing effects"))
 
+    def test_initialize_advertises_spectrum_semantic_token_legend(self):
+        result = self.server.dispatch({"jsonrpc": "2.0", "id": 21, "method": "initialize"})
+        provider = result["result"]["capabilities"]["semanticTokensProvider"]
+        self.assertTrue(provider["full"])
+        self.assertFalse(provider["range"])
+        self.assertIn("type", provider["legend"]["tokenTypes"])
+        self.assertIn("parameter", provider["legend"]["tokenTypes"])
+        self.assertIn("defaultLibrary", provider["legend"]["tokenModifiers"])
+
+    def test_spectrum_semantic_tokens_cover_reaper_roles_and_utf16(self):
+        from reaper.lsp import SEMANTIC_TOKEN_MODIFIERS, SEMANTIC_TOKEN_TYPES
+
+        uri = "file:///spectrum.rpr"
+        source = (
+            "craft render(window: Window, title: String) {\\n"
+            "  make MAX_WIDTH := 1920\\n"
+            "  emit renderer::draw(\\\"😀\\")\\n"
+            "  yield true\\n"
+            "}\\n"
+        )
+        self.server.dispatch({"method": "textDocument/didOpen", "params": {
+            "textDocument": {"uri": uri, "version": 1, "text": source}
+        }})
+        response = self.server.dispatch({
+            "jsonrpc": "2.0", "id": 22, "method": "textDocument/semanticTokens/full",
+            "params": {"textDocument": {"uri": uri}},
+        })
+        data = response["result"]["data"]
+        self.assertEqual(len(data) % 5, 0)
+        decoded = []
+        previous_line = 0
+        previous_character = 0
+        for offset in range(0, len(data), 5):
+            delta_line, delta_character, length, token_type, modifiers = data[offset:offset + 5]
+            line = previous_line + delta_line
+            character = previous_character + delta_character if delta_line == 0 else delta_character
+            decoded.append((line, character, length, SEMANTIC_TOKEN_TYPES[token_type], modifiers))
+            previous_line, previous_character = line, character
+        tokens = []
+        lines = source.splitlines()
+        for line, character, length, token_type, modifiers in decoded:
+            text = lines[line].encode("utf-16-le")
+            raw = text[character * 2:(character + length) * 2]
+            value = raw.decode("utf-16-le")
+            tokens.append((value, token_type, modifiers))
+        roles = {(value, token_type) for value, token_type, _ in tokens}
+        self.assertIn(("render", "function"), roles)
+        self.assertIn(("window", "parameter"), roles)
+        self.assertIn(("Window", "type"), roles)
+        self.assertIn(("String", "type"), roles)
+        self.assertIn(("MAX_WIDTH", "enumMember"), roles)
+        self.assertIn(("1920", "number"), roles)
+        self.assertIn(("draw", "function"), roles)
+        self.assertIn(("::", "operator"), roles)
+        self.assertIn(("true", "enumMember"), roles)
+        declaration_bit = 1 << SEMANTIC_TOKEN_MODIFIERS.index("declaration")
+        render = next(item for item in tokens if item[0] == "render")
+        self.assertTrue(render[2] & declaration_bit)
+
+    def test_semantic_tokens_reject_closed_documents(self):
+        response = self.server.dispatch({
+            "jsonrpc": "2.0", "id": 23, "method": "textDocument/semanticTokens/full",
+            "params": {"textDocument": {"uri": "file:///closed.rpr"}},
+        })
+        self.assertEqual(response["error"]["code"], -32602)
+
 if __name__ == "__main__":
     unittest.main()
