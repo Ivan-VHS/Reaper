@@ -1,0 +1,20 @@
+# FrameForge Studio — Reaper-owned project policy and orchestration contract.
+# Frame rendering, raster memory and codec execution remain in DAK/user space.
+
+craft frameforge_project_valid(width, height, fps, frame_count, layer_count) {
+    yield width >= 1 and width <= 8192
+        and height >= 1 and height <= 8192
+        and width * height <= 33177600
+        and fps >= 1 and fps <= 120
+        and frame_count >= 1 and frame_count <= 30000
+        and layer_count >= 1 and layer_count <= 64
+}
+
+make hd_project := frameforge_project_valid(1920, 1080, 24, 120, 4)
+make project_limits_hold := frameforge_project_valid(7680, 4320, 60, 30000, 64)
+make oversized_project_rejected := not frameforge_project_valid(8192, 8192, 24, 120, 4)
+
+emit "FRAMEFORGE_REAPER_CONTRACT_V1"
+emit "hd_project = " ++ text(hd_project)
+emit "declared_limits = " ++ text(project_limits_hold)
+emit "oversized_project_rejected = " ++ text(oversized_project_rejected)
