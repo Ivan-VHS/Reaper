@@ -1,0 +1,63 @@
+# Reaper offline compute-fabric policy conformance.
+import "../stdlib/offline_compute_fabric.rpr" as compute
+
+make policy := [
+    "reaper.offline-compute-fabric/v1",
+    false,
+    false,
+    true,
+    8
+]
+assert(compute["offline_compute_policy_valid"](policy))
+assert(not compute["offline_compute_policy_valid"]([
+    "reaper.offline-compute-fabric/v1", true, false, true, 8
+]))
+assert(not compute["offline_compute_policy_valid"]([
+    "reaper.offline-compute-fabric/v1", false, true, true, 8
+]))
+
+make cpu := [
+    "cpu0", "cpu_reference", 8589934592, true,
+    ["compute.matmul_f32", "compute.add_f32", "tensor.fp32"]
+]
+make npu := [
+    "npu0", "npu_local", 8589934592, true,
+    ["compute.matmul_f32", "compute.attention", "tensor.fp16"]
+]
+make gpu := [
+    "gpu0", "gpu_local", 17179869184, true,
+    ["compute.matmul_f32", "compute.image", "tensor.fp16", "render.raster"]
+]
+make remote := [
+    "remote0", "gpu_local", 68719476736, false,
+    ["compute.matmul_f32", "tensor.fp16"]
+]
+make required := ["compute.matmul_f32"]
+
+assert(compute["offline_compute_provider_valid"](cpu))
+assert(compute["offline_compute_provider_valid"](gpu))
+assert(not compute["offline_compute_provider_valid"](remote))
+assert(compute["offline_compute_provider_supports"](gpu, required, 1073741824))
+assert(not compute["offline_compute_provider_supports"](gpu, ["compute.attention"], 1073741824))
+assert(not compute["offline_compute_provider_supports"](gpu, required, 34359738368))
+
+make selected := compute["offline_compute_select_provider"](
+    [cpu, npu, gpu, remote], required, 1073741824, true
+)
+assert(selected[0] == "gpu0")
+assert(selected[1] == "gpu_local")
+
+make fallback := compute["offline_compute_select_provider"](
+    [cpu], required, 1073741824, true
+)
+assert(fallback[0] == "cpu0")
+assert(compute["offline_compute_select_provider"](
+    [cpu], required, 1073741824, false
+) == [])
+
+make preferred_accelerator := compute["offline_compute_select_provider"](
+    [cpu, npu], required, 1073741824, false
+)
+assert(preferred_accelerator[0] == "npu0")
+
+emit "REAPER_OFFLINE_COMPUTE_FABRIC_V1:PASS"
