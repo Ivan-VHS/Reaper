@@ -64,10 +64,10 @@ flow nested -> Window {
                 'flow deck -> Window { title: "Deck" children: [Button { id: "play" label: "Play" }] }',
                 encoding="utf-8",
             )
+            self.assertEqual(load_theme_tokens(theme_path)["name"], "DAK-RPR-QUIET-PRISM")
             project = import_flow_file(source_path, write=False)
         self.assertEqual(project["theme"]["accent"], "#FFD600")
         self.assertIn("cobalt=#0055FF", project["metadata"]["description"])
-        self.assertEqual(load_theme_tokens(theme_path)["name"], "DAK-RPR-QUIET-PRISM")
 
     def test_import_writes_project_without_modifying_source(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
