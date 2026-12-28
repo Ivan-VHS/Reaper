@@ -11,7 +11,14 @@ import tkinter as tk
 from tkinter import ttk
 from typing import Iterator
 
+from .syntax_spectrum import syntax_palette_for as _spectrum_palette_for
+
 THEME_ENV = "REAPER_UI_THEME"
+
+
+def syntax_palette_for(mode: str = "dark") -> dict[str, str]:
+    """Expose Reaper Spectrum syntax colours independently from Studio chrome."""
+    return _spectrum_palette_for(mode)
 PALETTES: dict[str, dict[str, str]] = {
     "light": {
         "bg": "#FCFBF7", "surface": "#FFFFFF", "elevated": "#F1F0EB",
