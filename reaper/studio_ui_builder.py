@@ -222,12 +222,11 @@ def save_ui_document(path: Path, document: dict[str, Any]) -> None:
 class NativeUIBuilder:
     """Native component-tree editor and interactive Tk preview."""
 
-    def __init__(self, parent: tk.Misc) -> None:
+    def __init__(self, parent: tk.Misc, *, host: tk.Misc | None = None) -> None:
         self.parent = parent
-        self.window = tk.Toplevel(parent)
-        self.window.title("Reaper Studio — Native UI Builder")
-        self.window.geometry("1420x900")
-        self.window.minsize(1120, 720)
+        self.host = host or parent
+        self.window = ttk.Frame(parent)
+        self.window.pack(fill="both", expand=True)
         self.document = default_ui_document()
         self.document_path: Path | None = None
         self._dirty = False
@@ -244,7 +243,6 @@ class NativeUIBuilder:
         self._refresh_duration_ms = 0.0
         self._build()
         self.refresh_all()
-        self.window.protocol("WM_DELETE_WINDOW", self.close)
 
     def _build(self) -> None:
         root = ttk.Frame(self.window, padding=8)
@@ -713,6 +711,9 @@ class NativeUIBuilder:
         if not self._confirm_discard():
             return
         self.window.destroy()
+        callback = getattr(self.host, "show_native_workbench", None)
+        if callable(callback):
+            callback()
 
     def new_document(self) -> None:
         if not self._confirm_discard():
