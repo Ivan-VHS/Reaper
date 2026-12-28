@@ -1,11 +1,33 @@
-# LSP semantic tokens
+# Reaper Spectrum — LSP semantic tokens
 
-The stdio language server now advertises `textDocument/semanticTokens/full` and returns standard delta-encoded semantic tokens.
+The Reaper stdio language server advertises `textDocument/semanticTokens/full` and returns standard five-integer delta-encoded tokens. Its legend uses the LSP token categories for keywords, types, parameters, variables, properties, functions, comments, strings, numbers and operators.
 
-The current lexical categories cover keywords, built-ins, user identifiers, function/variable declarations, comments, strings, numeric literals and operators. Position and token lengths are encoded in UTF-16 code units, matching the LSP coordinate contract. Declaration tokens carry the `declaration` modifier.
+## Shared role mapping
 
-This is lexical highlighting, not a type checker or semantic compiler pass. The language service only analyzes explicitly opened documents; it does not crawl the disk or execute source while producing tokens. Unsupported or unknown documents return the normal invalid-params response.
+The server calls the same `highlight_spans()` classifier used by Reaper Studio. Reaper Spectrum roles map to LSP categories as follows:
 
-## Catalog links
+| Reaper Spectrum role | LSP token type |
+|---|---|
+| Declaration / control / reserved | `keyword` |
+| Import | `namespace` |
+| Type | `type` |
+| Function / built-in | `function` |
+| Parameter | `parameter` |
+| Identifier | `variable` |
+| Property | `property` |
+| Constant | `enumMember` |
+| String / escape | `string` |
+| Number | `number` |
+| Operator / pipeline / punctuation | `operator` |
+| Comment | `comment` |
 
-This adopts the language-server/editor integration patterns represented by clangd, gopls, TypeScript Language Server, lua-language-server and the LSP specification (catalog items 323–360). No third-party server code is copied into Reaper.
+Declaration names, immutable bindings and registered built-ins receive LSP modifiers where the lexical context is unambiguous. Token positions and lengths are encoded in UTF-16 code units, as required by LSP.
+
+## Scope and limitations
+
+This is shared lexical/structural highlighting, not a compiler-owned resolved-symbol stream. Custom PascalCase types and some context-sensitive roles are inferred lexically; the service does not claim cross-file type resolution or general type inference. It only analyzes explicitly opened documents, does not crawl the workspace from this request, and does not execute source. Unknown or closed documents return the normal invalid-params response.
+
+## Palette ownership
+
+The protocol returns semantic categories, not RGB values. Clients render them with the Reaper Spectrum palette in `reaper/syntax_spectrum.py` and the synchronized `design-system/mora/tokens.v1.json` token source. This lets native Studio, VS Code-compatible clients and other LSP editors share the same syntax meaning while respecting each client's theme.
+
