@@ -390,6 +390,11 @@ add_library(reaper_semantic_obligations STATIC src/semantic_obligations.c)
 target_include_directories(reaper_semantic_obligations PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 set_target_properties(reaper_semantic_obligations PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+# Canonical coarse source-language effect vocabulary (distinct from target effects).
+add_library(reaper_source_effect_registry STATIC src/effect_registry.c)
+target_include_directories(reaper_source_effect_registry PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_source_effect_registry PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
 target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
@@ -681,6 +686,7 @@ target_link_libraries(reaper_ffi_shared PRIVATE reaper_core)
 # BUA is the consumer-facing aggregate for the canonical language/runtime base.
 add_library(reaper_bua INTERFACE)
 target_link_libraries(reaper_bua INTERFACE
+    reaper_source_effect_registry
     reaper_core
     reaper_system
     reaper_dabi64_desktop
@@ -990,6 +996,11 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-semantic-obligations-tests PRIVATE reaper_semantic_obligations)
  reaper_enable_native_test_assertions(reaper-semantic-obligations-tests)
  add_test(NAME native-semantic-obligations-v1 COMMAND reaper-semantic-obligations-tests)
+
+ add_executable(reaper-source-effect-registry-tests tests/test_effect_registry.c)
+ target_link_libraries(reaper-source-effect-registry-tests PRIVATE reaper_source_effect_registry)
+ reaper_enable_native_test_assertions(reaper-source-effect-registry-tests)
+ add_test(NAME native-source-effect-registry-v1 COMMAND reaper-source-effect-registry-tests)
 
  add_executable(reaper-typed-ir-v2-tests tests/test_typed_ir_v2.c)
  target_link_libraries(reaper-typed-ir-v2-tests PRIVATE reaper_typed_ir_v2)
