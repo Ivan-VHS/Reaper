@@ -182,6 +182,8 @@ assert(docs[1]["generation_performed"] == false, "documentation plan does not wr
 
 make duplicate_registry := fabric["registry_validate"]([app, app])
 assert(duplicate_registry[0] == "err", "duplicate component IDs are rejected")
+assert(size(duplicate_registry[1]) == 6, "errors use the canonical six-field envelope")
+assert(duplicate_registry[1][0] == "reaper.error.v1", "errors reuse the canonical Reaper error schema")
 
 make bad_path := fabric["component_validate"]({
     "id": "escape",
