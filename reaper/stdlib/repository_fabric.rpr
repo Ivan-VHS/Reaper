@@ -687,7 +687,11 @@ export craft documentation_draft(component) {
         change purpose := "Purpose not declared; author input is required."
     }
     vary reference := "not_declared"
+    vary inputs := []
+    vary outputs := []
     when "docs_ref" in component { change reference := component["docs_ref"] }
+    when "inputs" in component { change inputs := component["inputs"] }
+    when "outputs" in component { change outputs := component["outputs"] }
     make markdown := "# " ++ component["id"] ++ "\\n\\n"
         ++ purpose ++ "\\n\\n"
         ++ "## Ownership\\n\\n"
@@ -698,8 +702,8 @@ export craft documentation_draft(component) {
         ++ "- Kind: " ++ component["kind"] ++ "\\n"
         ++ "- State: " ++ component["state"] ++ "\\n\\n"
         ++ "## Contract\\n\\n"
-        ++ "- Inputs: " ++ text(component["inputs"]) ++ "\\n"
-        ++ "- Outputs: " ++ text(component["outputs"]) ++ "\\n"
+        ++ "- Inputs: " ++ text(inputs) ++ "\\n"
+        ++ "- Outputs: " ++ text(outputs) ++ "\\n"
         ++ "- Effects: " ++ text(component["effects"]) ++ "\\n"
         ++ "- Dependencies: " ++ text(component["depends_on"]) ++ "\\n"
         ++ "- Targets: " ++ text(component["targets"]) ++ "\\n\\n"
