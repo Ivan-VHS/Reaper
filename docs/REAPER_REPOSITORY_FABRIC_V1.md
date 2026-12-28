@@ -30,7 +30,7 @@ Canonical domains are: `general`, `hardware`, `device-evidence`, `audio`, `os`, 
 
 ## API
 
-All operations return either `["ok", value]` or a structured `["err", code, message, source, severity, context]` record consistent with Reaper's six-field error envelope.
+All operations return either `["ok", value]` or `["err", error]`, where the nested error is created by the packaged canonical `reaper.error.v1` module (`stdlib/error_envelope.rpr`). The existing six-field error envelope is reused, not redefined.
 
 - `component_validate(component)` validates one descriptor, including taxonomy, paths, effect names and bounded fields.
 - `registry_validate(components)` validates unique IDs/paths, dependency references, aggregate size, and acyclicity. It returns entrypoint, protected-component and size totals.
