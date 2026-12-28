@@ -6,7 +6,7 @@
 **CLI:** `reaper-neko addon`  
 **Status:** NEKO-hosted versioned add-on; normalized catalog and bounded reference-runtime epoch integration; foreign runtime adapters are catalog-only.
 
-The original workbook filename and worksheet labels remain unchanged as source provenance. The standalone NEKA module and command have been retired.
+The original workbook filename and worksheet labels remain unchanged as source provenance. The historic catalog entry previously identified as `neka` is now exposed as `neko` under the NEKO add-on; its old sheet identifier remains only as source provenance. The standalone NEKA module and command have been retired.
 
 ## 1. Source normalization
 
@@ -18,7 +18,7 @@ The workbook's four status strings (including "Эталон" and "Верифиц
 
 NEKO polyglot add-on is a profile/catalog for Reaper, not a second compiler or independent language:
 
-- source files remain `.rpr`; `code.neko.rpr` is an ordinary Reaper source filename;
+- source files remain `.rpr`; `code.neka.rpr` is an ordinary Reaper source filename;
 - the selected grammar remains `reaper-core-v1`;
 - `::` remains the canonical composition operator;
 - the workbook's `~>` is kept as documentation metadata and is **not** accepted as a Reaper pipeline operator;
@@ -80,7 +80,7 @@ receipt = NekoAddonExecution.run_epoch(
 assert receipt.snapshot.payload["frames"] == 1
 ```
 
-The Python reference epoch is a bounded orchestration helper, not a hard-real-time path. Do not call it from audio callbacks, IRQs or other latency-critical code. Native zero-copy SHM, SIMD, network isolation, DAP unification, foreign compilers and the workbook's generated `neka27_abi::*` symbols remain separate implementation projects.
+The Python reference epoch is a bounded orchestration helper, not a hard-real-time path. Do not call it from audio callbacks, IRQs or other latency-critical code. Native zero-copy SHM, SIMD, network isolation, DAP unification, foreign compilers and the workbook's generated `neko_addon_abi::*` symbols remain separate implementation projects.
 
 
 The `.neka.rpr` suffix remains a valid ordered role composition (`ne` + `ka`) in Reaper source tooling. It is not the name of the retired standalone catalog and is not rewritten by this product migration.
