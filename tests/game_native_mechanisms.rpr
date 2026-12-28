@@ -6,6 +6,7 @@ import "../backend/game_network_stack.rpr" as network
 import "../backend/game_crypto_auth.rpr" as crypto
 import "../backend/game_durable_store.rpr" as store
 import "../backend/software_gpu_fallback.rpr" as softgpu
+import "../backend/native_gpu_backend_router.rpr" as router
 
 make Q := 65536
 make moving := [1, 1, 0, 0, 131072, 0, 0, 0, 0, 0, Q, Q, Q, 32768, Q, 0, 0, 16384, 0]
@@ -111,5 +112,32 @@ make over_budget_request := ["reaper.software-gpu-request/v1", 3, 1, 2, "vector_
 assert(not softgpu["software_gpu_request_valid"](over_budget_request, software_device), "software request above the caller budget must fail")
 make false_hardware_claim := ["reaper.software-gpu/v1", [3, 2], "ready", "pytyliki-softgpu", 4096, 4096, 268435456, ["f32_vector", "f32_matrix", "rgba8_raster"], true]
 assert(not softgpu["software_gpu_device_valid"](false_hardware_claim), "software backend must not claim hardware acceleration")
+
+make native_vulkan := ["reaper.native-gpu-device/v1", [1, 1], "ready", "vulkan", "discrete_gpu", "NVIDIA Vulkan", true, 8589934592, ["graphics", "compute", "present", "storage"], true, true]
+make native_cuda := ["reaper.native-gpu-device/v1", [2, 1], "ready", "cuda", "discrete_gpu", "NVIDIA CUDA", true, 8589934592, ["compute", "storage"], true, false]
+make native_d3d12 := ["reaper.native-gpu-device/v1", [3, 1], "ready", "d3d12", "discrete_gpu", "Direct3D 12 adapter", true, 8589934592, ["graphics", "compute", "present"], true, true]
+make native_warp := ["reaper.native-gpu-device/v1", [4, 1], "ready", "d3d12_warp", "cpu_software", "Microsoft WARP", false, 1073741824, ["graphics", "present"], true, true]
+make native_lavapipe := ["reaper.native-gpu-device/v1", [5, 1], "ready", "vulkan_cpu", "cpu_software", "Mesa lavapipe", false, 1073741824, ["graphics", "compute", "present"], true, true]
+make native_cpu := ["reaper.native-gpu-device/v1", [6, 1], "ready", "cpu_simd", "software_fallback", "Pytyliki CPU SIMD", false, 268435456, ["compute", "vector", "matrix", "rgba8"], true, false]
+make gpu_graphics_request := ["reaper.native-gpu-request/v1", 1, "graphics", ["graphics"], 1048576, true, true]
+make gpu_compute_request := ["reaper.native-gpu-request/v1", 2, "compute", ["compute"], 1048576, true, true]
+make gpu_present_request := ["reaper.native-gpu-request/v1", 3, "present", ["present"], 1048576, true, true]
+assert(router["native_gpu_device_valid"](native_vulkan), "native Vulkan GPU descriptor must validate")
+assert(router["native_gpu_device_valid"](native_cuda), "CUDA physical device descriptor must validate")
+assert(router["native_gpu_device_valid"](native_d3d12), "native D3D12 GPU descriptor must validate")
+assert(router["native_gpu_device_valid"](native_warp), "WARP must validate as a software adapter")
+assert(not router["native_gpu_route_is_hardware"](["reaper.native-gpu-route/v1", "d3d12_warp", [4, 1], "Microsoft WARP", false, 2]), "WARP must never be classified as hardware")
+make graphics_route := router["native_gpu_route"]([native_cuda, native_vulkan, native_d3d12, native_warp], gpu_graphics_request)
+assert(graphics_route[1] == "d3d12" and graphics_route[4], "graphics routing should prefer native D3D12")
+make compute_route := router["native_gpu_route"]([native_vulkan, native_cuda, native_d3d12, native_cpu], gpu_compute_request)
+assert(compute_route[1] == "cuda" and compute_route[4], "compute routing should prefer CUDA when available")
+make software_route := router["native_gpu_route"]([native_warp, native_lavapipe, native_cpu], gpu_graphics_request)
+assert(software_route[1] == "d3d12_warp" and not software_route[4], "software API route must remain explicitly non-hardware")
+make native_only_request := ["reaper.native-gpu-request/v1", 4, "graphics", ["graphics"], 1024, false, false]
+assert(router["native_gpu_route"]([native_warp, native_lavapipe, native_cpu], native_only_request)[1] == "unavailable", "hardware-only request must reject WARP/lavapipe/CPU")
+make present_only_d3d := ["reaper.native-gpu-device/v1", [7, 1], "ready", "d3d12", "discrete_gpu", "No present queue", true, 8589934592, ["graphics", "compute"], true, false]
+assert(router["native_gpu_route"]([present_only_d3d], gpu_present_request)[1] == "unavailable", "present request must reject an adapter without present support")
+make wrong_kind_cuda := ["reaper.native-gpu-device/v1", [8, 1], "ready", "cuda", "discrete_gpu", "CUDA incorrectly claims present", true, 8589934592, ["compute", "present"], true, true]
+assert(not router["native_gpu_device_valid"](wrong_kind_cuda), "CUDA driver provider must not claim presentation")
 
 emit "game-native-mechanisms-v1:PASS"
