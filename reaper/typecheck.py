@@ -241,8 +241,28 @@ class TypeCheckResult:
 class TypeChecker:
     """Infer a conservative type model without rejecting unknown host values."""
 
-    def __init__(self, filename: str = "<memory>") -> None:
+    def __init__(
+        self,
+        filename: str = "<memory>",
+        *,
+        effect_profile: str = "source-v1",
+    ) -> None:
+        if effect_profile == "source-v1":
+            supported_effects = SUPPORTED_EFFECTS
+            builtin_effects = BUILTIN_EFFECTS
+        elif effect_profile == "platform-v2":
+            from .platform_v2.effects import EFFECTS, BUILTIN_EFFECTS as PLATFORM_V2_BUILTIN_EFFECTS
+
+            supported_effects = EFFECTS
+            builtin_effects = PLATFORM_V2_BUILTIN_EFFECTS
+        else:
+            raise ValueError(
+                "effect_profile must be 'source-v1' or 'platform-v2'"
+            )
         self.filename = filename
+        self.effect_profile = effect_profile
+        self.supported_effects = supported_effects
+        self.builtin_effects = builtin_effects
         self.scopes: list[dict[str, Binding]] = [{}]
         self.functions: dict[str, FunctionInfo] = {}
         self.morphs: dict[str, dict[str, tuple[str, Any]]] = {}
@@ -382,7 +402,7 @@ class TypeChecker:
                 effects=effects,
             )
             for effect in effects or ():
-                if effect not in SUPPORTED_EFFECTS:
+                if effect not in self.supported_effects:
                     self._report(child, "RPR-EFF0001", f"unknown effect '{effect}'")
             for declared_type in [*(parameter_types or ()), metadata.get("return_type")]:
                 if declared_type is not None:
@@ -409,7 +429,7 @@ class TypeChecker:
                 if len(parameter_types) != len(parameters):
                     self._report(role_node, "RPR-M004", "morph role parameter metadata does not match its arity")
                 for effect in effects or ():
-                    if effect not in SUPPORTED_EFFECTS:
+                    if effect not in self.supported_effects:
                         self._report(role_node, "RPR-EFF0001", f"unknown effect '{effect}'")
                 for declared_type in [*parameter_types, metadata.get("return_type")]:
                     if declared_type is not None:
@@ -1061,7 +1081,7 @@ class TypeChecker:
         if not self.function_stack:
             return
         info = self.function_stack[-1]
-        for effect in sorted(BUILTIN_EFFECTS.get(name, frozenset())):
+        for effect in sorted(self.builtin_effects.get(name, frozenset())):
             info.direct_effects.add(effect)
             info.effect_sites.append((name, effect, node))
 
