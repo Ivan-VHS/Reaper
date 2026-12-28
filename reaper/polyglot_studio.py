@@ -577,27 +577,22 @@ def launch_gui(
                 self.root.protocol("WM_DELETE_WINDOW", self._close)
 
         def _build_styles(self) -> None:
+            """Define only Polyglot-specific accents; the Reaper host owns global ttk styles."""
             style = ttk.Style(self.root)
-            try:
-                style.theme_use("clam")
-            except tk.TclError:
-                pass
-            style.configure("TFrame", background="#090909")
-            style.configure("TLabel", background="#090909", foreground="#f4f4f4")
-            style.configure("Title.TLabel", font=("Segoe UI Semibold", 17), foreground="#f5d800")
-            style.configure("Section.TLabel", font=("Segoe UI Semibold", 10), foreground="#f5d800")
-            style.configure("TButton", padding=(8, 6), background="#1b1b1b", foreground="#f5f5f5")
-            style.map("TButton", background=[("active", "#3a3400"), ("pressed", "#5b5000")])
-            style.configure("Treeview", background="#111111", fieldbackground="#111111", foreground="#e8e8e8", rowheight=25)
-            style.map("Treeview", background=[("selected", "#5a4e00")], foreground=[("selected", "#ffffff")])
-            style.configure("TNotebook", background="#090909", borderwidth=0)
-            style.configure("TNotebook.Tab", background="#171717", foreground="#eeeeee", padding=(10, 6))
-            style.map("TNotebook.Tab", background=[("selected", "#3b3300")], foreground=[("selected", "#ffffff")])
-            style.configure("Vertical.TScrollbar", background="#292929", troughcolor="#090909")
+            style.configure(
+                "Polyglot.Title.TLabel",
+                font=("Segoe UI Semibold", 17),
+                foreground="#f5d800",
+            )
+            style.configure(
+                "Polyglot.Section.TLabel",
+                font=("Segoe UI Semibold", 10),
+                foreground="#f5d800",
+            )
 
         def _panel(self, parent, title: str):
             outer = ttk.Frame(parent)
-            label = ttk.Label(outer, text=title, style="Section.TLabel")
+            label = ttk.Label(outer, text=title, style="Polyglot.Section.TLabel")
             label.pack(anchor="w", padx=8, pady=(7, 4))
             return outer
 
@@ -610,7 +605,7 @@ def launch_gui(
         def _build_header(self) -> None:
             header = ttk.Frame(self.container)
             header.pack(fill="x", padx=10, pady=(8, 4))
-            ttk.Label(header, text="VHS POLYGLOT STUDIO", style="Title.TLabel").pack(side="left")
+            ttk.Label(header, text="VHS POLYGLOT STUDIO", style="Polyglot.Title.TLabel").pack(side="left")
             ttk.Label(header, text="  ONE WORKSPACE  /  MANY NATIVE TOOLCHAINS  /  SHARED CONTROL PLANE").pack(side="left", padx=14)
             self.workspace_label = ttk.Label(header, text="NO WORKSPACE")
             self.workspace_label.pack(side="right")
