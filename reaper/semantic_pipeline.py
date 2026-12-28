@@ -17,7 +17,7 @@ from .semantic_obligations import (
 )
 from .typecheck import TypeCheckResult, check_source
 
-StageStatus = Literal["passed", "failed", "not_requested", "not_evaluated"]
+StageStatus = Literal["passed", "failed", "partial", "not_requested", "not_evaluated", "not_implemented"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,13 +55,9 @@ class UnifiedSemanticResult:
         return self.source.ok and self.target_error is None
 
     @property
-    def target_qualified(self) -> bool:
-        """True only when a supplied target contract passed its validator."""
-        return (
-            self.source.ok
-            and self.target_analysis is not None
-            and self.target_error is None
-        )
+    def target_obligations_verified(self) -> bool:
+        """True only when the supplied target contract passed its own validator."""
+        return self.target_analysis is not None and self.target_error is None
 
     def as_dict(self) -> dict[str, object]:
         if self.target_error is not None:
@@ -89,7 +85,7 @@ class UnifiedSemanticResult:
             "schema": "reaper.unified-semantic-report/v1",
             "file": self.source.filename,
             "ok": self.ok,
-            "target_qualified": self.target_qualified,
+            "target_obligations_verified": self.target_obligations_verified,
             "stages": [stage.as_dict() for stage in self.stages],
             "diagnostics": [
                 diagnostic.as_dict() for diagnostic in self.source.diagnostics
@@ -196,6 +192,25 @@ def analyze_source_semantics(
             "known File, Library, Bridge and Region resource operations",
             ownership_codes,
             "Current linear-owner checker subset; not general affine capability or CFG proof.",
+        ),
+        SemanticStageResult(
+            "cap-affine",
+            "failed" if ownership_codes else "partial",
+            "source ownership and supplied target ownership-trace validators",
+            ownership_codes,
+            "Known resource transitions are checked, but a whole-program affine capability type system and CFG borrow proof are not implemented.",
+        ),
+        SemanticStageResult(
+            "source-to-target-effect-map",
+            "not_implemented",
+            "coarse source effect rows to fine-grained target effects",
+            detail="A versioned, operation-aware mapping is required; no implicit conversion is attempted.",
+        ),
+        SemanticStageResult(
+            "proof-ir",
+            "not_implemented",
+            "machine-checkable evidence bound to canonical typed IR and source maps",
+            detail="Current validators emit structured results, not a canonical proof-carrying IR artifact.",
         ),
         target_stage,
         SemanticStageResult(
