@@ -34,7 +34,7 @@ from reaper.codex66 import export_json as export_codex66_json
 from reaper.codex66_ui import Codex66Window
 from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences
 from reaper.ui_ux_builder import UIUXBuilderWindow
-from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
+from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, syntax_palette_for, toggle_theme
 from reaper.ui_materials import HardwareButton
 from reaper.studio_visual import studio_palette_for
 
@@ -811,15 +811,17 @@ class ReaperStudio(tk.Tk):
         self.line_numbers.configure(background=gutter_bg, highlightbackground=border,
                                     highlightcolor=focus, highlightthickness=0)
         self.editor.tag_configure("debug-line", background=selection)
-        syntax = {
-            "keyword": p.get("syntax_keyword", "#6B35C8"),
-            "string": p.get("syntax_string", "#087C79"),
-            "number": p.get("syntax_number", "#9B5700"),
-            "comment": p.get("syntax_comment", "#64748B"),
-        }
+        syntax = syntax_palette_for(getattr(self, "_theme_name", "dark"))
         for token, color in syntax.items():
             self.editor.tag_configure(token, foreground=color)
+        # Compatibility tag for non-Reaper documents shown in the same editor.
+        self.editor.tag_configure("keyword", foreground=syntax["declaration"], font=("Cascadia Code", 10, "bold"))
         self.editor.tag_configure("comment", foreground=syntax["comment"], font=("Cascadia Code", 10, "italic"))
+        self.editor.tag_configure("reserved", foreground=syntax["reserved"], font=("Cascadia Code", 10, "italic"))
+        self.editor.tag_configure("declaration", foreground=syntax["declaration"], font=("Cascadia Code", 10, "bold"))
+        self.editor.tag_configure("control", foreground=syntax["control"], font=("Cascadia Code", 10, "bold"))
+        self.editor.tag_configure("pipeline", foreground=syntax["pipeline"], font=("Cascadia Code", 10, "bold"))
+        self.editor.tag_configure("invalid", foreground=syntax["invalid"], underline=True)
         self.editor.tag_configure("reference", background=selection, foreground=selection_fg)
         if hasattr(self, "output"):
             self.output.configure(background=editor_bg, foreground=editor_fg, insertbackground=focus)
@@ -1644,12 +1646,17 @@ class ReaperStudio(tk.Tk):
 
     def _highlight_source(self) -> None:
         self._highlight_job = None
-        for tag in ("keyword", "string", "number", "comment"):
+        syntax = syntax_palette_for(getattr(self, "_theme_name", "dark"))
+        for tag in (*syntax.keys(), "keyword"):
             self.editor.tag_remove(tag, "1.0", "end")
         source = self._source()
-        for span in highlight_spans(source):
+        filename = str(self.current_file) if self.current_file else "untitled.rpr"
+        for span in highlight_spans(source, filename=filename):
+            role = span.role or span.kind
+            if role not in syntax and role != "keyword":
+                role = "identifier"
             self.editor.tag_add(
-                span.kind,
+                role,
                 f"1.0+{span.start}c",
                 f"1.0+{span.end}c",
             )
