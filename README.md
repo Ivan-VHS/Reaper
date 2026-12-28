@@ -35,3 +35,9 @@ python -m reaper --check examples/flow.rpr
 Compiler, runtime, self-hosting, and desktop-package maturity are tracked separately. Check the feature documentation and Releases before assuming a capability or binary is available.
 
 **Explore:** [ImageForge](docs/IMAGEFORGE_V1.md) · [Language overview](LANGUAGE.md) · [Architecture](ARCHITECTURE.md) · [Getting started](GETTING_STARTED.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [License](LICENSE) · [Licensing & collaboration](LICENSING_AND_COLLABORATION.md)
+
+## Repository Intelligence v1
+
+[frameworks/ecosystem/repo_intelligence.rpr](frameworks/ecosystem/repo_intelligence.rpr) · [Integration contract](docs/REAPER_REPOSITORY_INTELLIGENCE_V1.md)
+
+Reusable bounded project analysis, dependency graph review, path drift and review-only refactor planning.
