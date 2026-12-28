@@ -167,6 +167,24 @@ static void reachability_and_dead_barrier_are_explicit(void) {
     fixture_destroy(&fixture);
 }
 
+static void duplicate_isolated_hooks_fold_to_one_linear_leaf(void) {
+    HyterNode nodes[] = {
+        { "root::init", "root", "root", "INIT", "root-digest", 0u, 100u, 1u, 0u, 1u, 1u, 0u, 0u, HYTER_NODE_NORMAL },
+        { "trace::hook-a", "trace", "trace", "WORK", "same-digest", 1u, 2u, 2u, 0u, 0u, 0u, 1u, 1u, HYTER_NODE_NORMAL },
+        { "trace::hook-b", "trace", "trace", "WORK", "same-digest", 1u, 3u, 2u, 0u, 0u, 0u, 1u, 1u, HYTER_NODE_NORMAL }
+    };
+    Fixture fixture = fixture_create(3u, 0u);
+    HyterSummary summary;
+    size_t order[3];
+    assert(solve(&fixture, nodes, 3u, NULL, 0u, 5u, 0u, 8u, order, &summary) == HYTER_OK);
+    assert(fixture.decisions[1] == HYTER_DECISION_LINEAR_LEAF);
+    assert(fixture.decisions[2] == HYTER_DECISION_FOLDED);
+    assert(summary.linear_leaf_count == 1u);
+    assert(summary.folded_count == 1u);
+    assert(summary.retained_count == 2u);
+    fixture_destroy(&fixture);
+}
+
 static void malformed_bridges_and_missing_roots_fail_closed(void) {
     HyterNode nodes[] = {
         { "root::a", "root", "root", "WORK", "a", 0u, 1u, 1u, 0u, 0u, 0u, 0u, 0u, HYTER_NODE_NORMAL }
@@ -216,7 +234,8 @@ int main(void) {
     budget_preserves_mandatory_and_prefers_high_weight();
     reachability_and_dead_barrier_are_explicit();
     malformed_bridges_and_missing_roots_fail_closed();
+    duplicate_isolated_hooks_fold_to_one_linear_leaf();
     canonical_order_is_independent_of_input_order();
-    puts("Hyter C17 core: 7 test groups passed");
+    puts("Hyter C17 core: 8 test groups passed");
     return 0;
 }
