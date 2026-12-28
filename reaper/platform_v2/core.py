@@ -8,7 +8,7 @@ from typing import Any, Iterable
 
 from ..errors import ReaperError
 from ..parser import Node, parse
-from ..typecheck import TypeChecker
+from ..typecheck import TypeChecker, TypeCheckResult
 from .effects import EffectReport, analyze_effects
 from .typed_ast import TypedAstResult, build_typed_ast
 
@@ -21,6 +21,7 @@ class CoreCompilation:
     typed_ast: dict[str, Any] | None
     effects: EffectReport | None
     diagnostics: tuple[dict[str, Any], ...]
+    type_result: TypeCheckResult | None = None
 
     @property
     def ok(self) -> bool:
@@ -68,8 +69,9 @@ def compile_source(
             source_id, digest, "reaper.syntax/core-v2", None, None, tuple(diagnostics)
         )
 
-    checker = TypeChecker(source_id)
+    checker = TypeChecker(source_id, effect_profile="platform-v2")
     types_by_node: dict[int, str] = {}
+    type_result: TypeCheckResult | None = None
     original_expression = checker._expression
 
     def tracked_expression(node: Node) -> str:
@@ -121,4 +123,5 @@ def compile_source(
         typed_result.document,
         effect_report,
         tuple(diagnostics),
+        type_result,
     )
