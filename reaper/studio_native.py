@@ -271,7 +271,7 @@ def write_source_archive(project_root: Path | None, active_file: Path | None,
 class NativeStudioWorkbench:
     """Native Tk workbench linked to the live ReaperStudio source editor."""
 
-    def __init__(self, app: Any, parent: Any | None = None) -> None:
+    def __init__(self, app: Any, parent: Any) -> None:
         import tkinter as tk
         from tkinter import filedialog, messagebox, ttk
         from tkinter.scrolledtext import ScrolledText
@@ -282,12 +282,8 @@ class NativeStudioWorkbench:
         self.messagebox = messagebox
         self.ScrolledText = ScrolledText
         self.app = app
-        self._owns_window = parent is None
-        self.window = tk.Toplevel(app) if parent is None else parent
-        if self._owns_window:
-            self.window.title("Reaper Studio — Native Workbench")
-            self.window.geometry("1360x860")
-            self.window.minsize(1040, 680)
+        self._owns_window = False
+        self.window = parent
         self._editor_bind_id: str | None = None
         self._tree_nodes: dict[str, Node] = {}
         self._flow_nodes: dict[str, Node] = {}
@@ -308,9 +304,6 @@ class NativeStudioWorkbench:
             self._editor_bind_id = app.editor.bind("<KeyRelease>", self._schedule_refresh, add="+")
         except Exception:
             self._editor_bind_id = None
-        if self._owns_window:
-            self.window.protocol("WM_DELETE_WINDOW", self.close)
-
     def _build(self) -> None:
         ttk = self.ttk
         root = ttk.Frame(self.window, padding=8)
