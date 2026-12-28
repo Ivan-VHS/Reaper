@@ -30,3 +30,15 @@ python -m reaper --check examples/flow.rpr
 Зрелость компилятора, runtime, самохостинга и настольных пакетов учитывается раздельно. Перед использованием возможностей и загрузкой бинарных сборок проверь документацию по функциям и раздел Releases.
 
 **Подробнее:** [Обзор языка](LANGUAGE.md) · [Архитектура](ARCHITECTURE.md) · [Начало работы](GETTING_STARTED.md) · [Релизы](https://github.com/Ivan-VHS/Reaper/releases) · [Лицензия](LICENSE)
+
+## Единая карта рабочего пространства
+
+**Reaper Loom** объединяет объявленные проекты, `.rpr`-модули, точки входа и связи импортов в один Reaper-native граф. Он формирует JSON-паспорт рабочего пространства, который открывается в автономной HTML-панели:
+
+~~~sh
+reaper examples/reaper_loom_build.rpr
+~~~
+
+Затем открой `tools/reaper-loom-dashboard.html` и загрузи `reaper-loom-report.json`. В v1 состав модулей задаётся явно в `examples/reaper_loom_workspace.json`: автоматическое сканирование, проверка существования файлов и компиляция исходников пока не заявляются.
+
+**Подробнее:** [Контракт Reaper Loom](docs/REAPER_LOOM_V1.md) · [Офлайн-панель](tools/reaper-loom-dashboard.html) · [Обзор языка](LANGUAGE.md) · [Архитектура](ARCHITECTURE.md) · [Начало работы](GETTING_STARTED.md) · [Релизы](https://github.com/Ivan-VHS/Reaper/releases) · [Лицензия](LICENSE)
