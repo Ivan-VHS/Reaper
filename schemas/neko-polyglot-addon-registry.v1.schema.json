@@ -88,7 +88,7 @@
           "const": ".rpr"
         },
         "multi_file_example": {
-          "const": "code.neko.rpr"
+          "const": "code.neka.rpr"
         },
         "grammar_id": {
           "const": "reaper-core-v1"
