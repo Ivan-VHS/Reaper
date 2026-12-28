@@ -110,7 +110,7 @@ def apply_sovereign_ttk(
     theme.map("TButton",
               background=[("disabled", surface), ("pressed", floating), ("active", floating)],
               foreground=[("disabled", muted), ("pressed", text), ("active", text)])
-    theme.configure("Accent.TButton", background=accent, foreground=pick("accent_ink", "on_blue", fallback=canvas),
+    theme.configure("Accent.TButton", background=accent, foreground=pick("accent_ink", "on_blue", fallback="#10151B"),
                     bordercolor=accent, lightcolor=accent, darkcolor=accent,
                     font=("Segoe UI Semibold", 10), padding=(16, pad_y))
     theme.map("Accent.TButton",
