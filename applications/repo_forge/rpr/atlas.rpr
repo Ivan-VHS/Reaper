@@ -6,7 +6,7 @@ export craft node_id_valid(id) { yield rules["evaluate"]("text_nonempty", [id]) 
 export craft node_title_valid(title) { yield rules["evaluate"]("text_trimmed", [title]) }
 export craft node_kind_valid(kind) { yield rules["evaluate"]("enum", [kind, ["chapter", "concept", "module", "tool", "policy", "example"]]) }
 export craft tag_count_valid(tags, maximum) { yield rules["evaluate"]("range", [size(tags), 0, maximum]) }
-export craft edge_endpoints_valid(source_id, target_id) { yield rules["evaluate"]("text_pair", [source_id, target_id]) }
+export craft edge_endpoints_valid(source_id, target_id) { yield rules["evaluate"]("text_pair_raw", [source_id, target_id]) }
 export craft edge_not_self_referential(source_id, target_id) { yield rules["evaluate"]("not_equal", [source_id, target_id]) }
 export craft degree_total(incoming, outgoing) { yield rules["evaluate"]("sum", [incoming, outgoing]) }
 export craft node_is_orphan(incoming, outgoing) { yield rules["evaluate"]("sum_zero", [incoming, outgoing]) }
