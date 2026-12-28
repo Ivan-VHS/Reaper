@@ -1,0 +1,9 @@
+Reaper:
+  type: programming
+  color: "#C792EA"
+  extensions:
+    - ".rpr"
+  tm_scope: source.reaper
+  ace_mode: text
+  aliases:
+    - RPR
