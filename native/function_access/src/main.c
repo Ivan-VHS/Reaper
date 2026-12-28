@@ -88,13 +88,21 @@ int main(int argc, char **argv)
         return 0;
     }
     if (strcmp(argv[1], "search") == 0 && argc >= 3) {
+        char query[FA_REQUEST_CAPACITY];
         const fa_item *matches[FA_MATCH_CAPACITY];
-        const size_t found = fa_registry_find_matches(argv[2], matches, FA_MATCH_CAPACITY);
-        const size_t shown = found < FA_MATCH_CAPACITY ? found : FA_MATCH_CAPACITY;
+        size_t found;
+        size_t shown;
+
+        if (!join_request(argc, argv, 2, query, sizeof(query))) {
+            fputs("Search query exceeds the native input limit.\\n", stderr);
+            return 2;
+        }
+        found = fa_registry_find_matches(query, matches, FA_MATCH_CAPACITY);
+        shown = found < FA_MATCH_CAPACITY ? found : FA_MATCH_CAPACITY;
         for (index = 0u; index < shown; ++index) {
             print_item(matches[index]);
         }
-        printf("%zu match(es)\n", found);
+        printf("%zu match(es)\\n", found);
         return found == 0u ? 1 : 0;
     }
     if (strcmp(argv[1], "show") == 0 && argc == 3) {
