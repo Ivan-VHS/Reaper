@@ -4,13 +4,13 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 import re, threading
-from .errors import LexError, ReaperError
+from .errors import ReaperError
 from .source import SourceBuffer, SourceSpan
 from .diagnostics import diagnostic_from_error
 from .diagnostic_catalog import explain_diagnostic
 from .syntax_profiles import REAPER_KEYWORD_ALIASES as KEYWORD_ALIASES
 from .shellfish_taxonomy import SHELLFISH_FUNCTION_NAMES
-from .parser import parse
+from .typecheck import check_source
 from .syntax_profiles import keyword_spellings, resolve_syntax_profile
 from .source import SourceBuffer
 
@@ -201,9 +201,7 @@ def _scan(snapshot):
             source_span, "parser", source_span.syntax_mode,
         ))
     try:
-        tree = parse(snapshot.text, snapshot.uri)
-        from .typecheck import TypeChecker
-        checked = TypeChecker(snapshot.uri).check(tree)
+        checked = check_source(snapshot.text, snapshot.uri)
         for item in checked.diagnostics:
             if item.span is not None:
                 source_span = _span_from_offsets(
@@ -218,34 +216,39 @@ def _scan(snapshot):
                 source_span,
                 item.code,
                 (explain_diagnostic(item.code, profile.locale) or {}).get("help"),
-                source_span,
+                item.span,
                 "typecheck",
-                getattr(source_span, "syntax_mode", buffer.syntax_mode),
+                getattr(item.span, "syntax_mode", buffer.syntax_mode),
+                getattr(item, "details", None) or None,
             ))
     except (ReaperError, ValueError) as error:
-        raw = str(error)
-        parts = raw.rsplit(":", 3)
-        try:
-            row, column, message = int(parts[-3]) - 1, int(parts[-2]) - 1, parts[-1].strip()
-        except (ValueError, IndexError):
-            row, column, message = 0, 0, raw
-        source_span = getattr(error, "span", None)
+        mapped = diagnostic_from_error(error, syntax_mode=buffer.syntax_mode)
+        source_span = mapped.span
         if source_span is not None:
             source_range = _span_from_offsets(
                 snapshot.text, source_span.start, source_span.end
             )
         else:
+            raw = str(error)
+            parts = raw.rsplit(":", 3)
+            try:
+                row, column, _message = int(parts[-3]) - 1, int(parts[-2]) - 1, parts[-1].strip()
+            except (ValueError, IndexError):
+                row, column = 0, 0
             source_range = Span(
                 max(0, row), max(0, column), max(0, column) + 1
             )
-        code = "RPR-E0001" if isinstance(error, LexError) else "RPR-E0013"
-        definition = explain_diagnostic(code, profile.locale)
+        definition = explain_diagnostic(mapped.code, profile.locale)
         diagnostics.append(Diagnostic(
-            message,
-            "error",
+            mapped.message,
+            mapped.severity,
             source_range,
-            code,
+            mapped.code,
             definition["help"] if definition else None,
+            source_span,
+            mapped.stage,
+            mapped.syntax_mode or buffer.syntax_mode,
+            mapped.details or None,
         ))
     return Analysis(snapshot, tuple(symbols), tuple(identifiers), tuple(diagnostics))
 
