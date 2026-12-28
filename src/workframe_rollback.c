@@ -715,3 +715,303 @@ static int validate_journal_semantics(const ReaperWfLogEntry *entries,
              committed->undo_ref_id == 0u ||
              committed->undo_ref_id != entered->undo_ref_id ||
              committed->topo_depth != entered->topo_depth))
+            goto invalid_step_group;
+        if (entered != NULL && failed != NULL &&
+            (failed->seq <= entered->seq ||
+             failed->undo_ref_id != entered->undo_ref_id ||
+             failed->topo_depth != entered->topo_depth))
+            goto invalid_step_group;
+        index = end;
+        continue;
+
+invalid_step_group:
+        set_error(error, REAPER_WF_LOG_CORRUPT, 0u,
+                  "STEP_ENTER/COMMIT/FAIL records do not form a valid step lifecycle");
+        goto cleanup;
+    }
+
+    valid = 1;
+cleanup:
+    free(step_refs);
+    free(compensation_seen);
+    return valid;
+}
+
+static void release_entries(ReaperWfLogEntry *entries, size_t count)
+{
+    size_t index;
+    for (index = 0u; index < count; ++index)
+        reaper_wflog_entry_release(&entries[index]);
+    free(entries);
+}
+
+static void writer_resume(ReaperWfLogWriter *writer, FILE *stream,
+                          const ReaperWfLogReader *reader)
+{
+    memset(writer, 0, sizeof *writer);
+    writer->stream = stream;
+    writer->header = reader->header;
+    writer->chain = reader->chain;
+    writer->byte_offset = reader->last_good_offset;
+    writer->last_seq = reader->last_seq;
+    writer->initialized = 1;
+}
+
+static int append_compensation(ReaperWfLogWriter *writer,
+                               const ReaperWfLogRecord *source,
+                               uint16_t kind, uint32_t target_seq,
+                               ReaperWfLogError *error)
+{
+    ReaperWfLogRecord record;
+    uint8_t payload[4];
+    memset(&record, 0, sizeof record);
+    if (writer->last_seq == UINT32_MAX) {
+        set_error(error, REAPER_WF_LOG_LIMIT, writer->byte_offset,
+                  "WFRL sequence space is exhausted");
+        return 0;
+    }
+    record.seq = writer->last_seq + 1u;
+    record.kind = kind;
+    record.topo_depth = source->topo_depth;
+    record.step_hash = source->step_hash;
+    record.undo_ref_id = source->undo_ref_id;
+    record.payload_len = 4u;
+    reaper_wflog_encode_target_seq(target_seq, payload);
+    return reaper_wflog_writer_append(writer, &record, payload, error);
+}
+
+ReaperWfLogStatus reaper_wflog_rollback(
+    FILE *stream,
+    const uint8_t expected_tensor_digest[REAPER_WFLOG_DIGEST_SIZE],
+    uint32_t timeout_ms,
+    ReaperWfLogUndoFn undo,
+    ReaperWfLogUndoBudgetFn budget_for_undo,
+    ReaperWfLogQuarantineFn quarantine,
+    void *context,
+    ReaperWfLogReport *report,
+    ReaperWfLogError *error)
+{
+    ReaperWfLogReader reader;
+    ReaperWfLogWriter writer;
+    ReaperWfLogEntry *entries = NULL;
+    WfLogCandidate *candidates = NULL;
+    size_t count = 0u;
+    size_t capacity = 0u;
+    size_t candidate_count = 0u;
+    size_t total_payload = 0u;
+    uint8_t *compensated_seq = NULL;
+    size_t failure_index = SIZE_MAX;
+    uint32_t failure_seq = UINT32_MAX;
+    uint32_t boundary_seq = 0u;
+    size_t index;
+    ReaperWfLogStatus result = REAPER_WF_LOG_OK;
+
+    if (report != NULL) memset(report, 0, sizeof *report);
+    if (stream == NULL || expected_tensor_digest == NULL || timeout_ms == 0u ||
+        undo == NULL || report == NULL || error == NULL) {
+        set_error(error, REAPER_WF_LOG_INVALID_ARGUMENT, 0u,
+                  "stream, expected digest, timeout, undo hook and report are required");
+        return REAPER_WF_LOG_INVALID_ARGUMENT;
+    }
+    if (!reaper_wflog_reader_open(&reader, stream, expected_tensor_digest, error)) {
+        if (error != NULL && error->code == REAPER_WF_LOG_DIGEST_MISMATCH)
+            return REAPER_WF_LOG_DIGEST_MISMATCH;
+        return error != NULL ? (ReaperWfLogStatus)error->code : REAPER_WF_LOG_CORRUPT;
+    }
+
+    for (;;) {
+        ReaperWfLogEntry entry;
+        const int read_status = reaper_wflog_reader_next(&reader, &entry, error);
+        if (read_status < 0) {
+            result = (ReaperWfLogStatus)read_status;
+            goto cleanup;
+        }
+        if (read_status == 0) break;
+        if (count >= REAPER_WFLOG_MAX_RECORDS ||
+            (size_t)entry.record.payload_len >
+                REAPER_WFLOG_MAX_TOTAL_PAYLOAD - total_payload) {
+            reaper_wflog_entry_release(&entry);
+            set_error(error, REAPER_WF_LOG_LIMIT, reader.byte_offset,
+                      "WFRL replay exceeds its bounded record or payload budget");
+            result = REAPER_WF_LOG_LIMIT;
+            goto cleanup;
+        }
+        if (count == capacity) {
+            size_t next_capacity = capacity == 0u ? 32u : capacity * 2u;
+            ReaperWfLogEntry *next_entries;
+            if (next_capacity > REAPER_WFLOG_MAX_RECORDS)
+                next_capacity = REAPER_WFLOG_MAX_RECORDS;
+            next_entries = (ReaperWfLogEntry *)realloc(
+                entries, next_capacity * sizeof *entries);
+            if (next_entries == NULL) {
+                reaper_wflog_entry_release(&entry);
+                set_error(error, REAPER_WF_LOG_LIMIT, reader.byte_offset,
+                          "cannot grow bounded WFRL replay index");
+                result = REAPER_WF_LOG_LIMIT;
+                goto cleanup;
+            }
+            entries = next_entries;
+            capacity = next_capacity;
+        }
+        total_payload += (size_t)entry.record.payload_len;
+        entries[count++] = entry;
+    }
+    report->records_read = (uint32_t)count;
+    report->last_sequence = reader.last_seq;
+    if (!validate_journal_semantics(entries, count, error)) {
+        result = error != NULL ? (ReaperWfLogStatus)error->code :
+                                 REAPER_WF_LOG_CORRUPT;
+        goto cleanup;
+    }
+    report->truncated_tail_dropped = reader.truncated_tail_dropped;
+    if (has_compensation_failure(entries, count, &failure_index)) {
+        const ReaperWfLogRecord *failed = &entries[failure_index].record;
+        report->needs_manual_review = 1;
+        report->quarantine_step_hash = failed->step_hash;
+        report->escalation_epoch = reader.header.epoch > 0u
+            ? reader.header.epoch - 1u : 0u;
+        if (quarantine != NULL)
+            quarantine(context, failed->step_hash, failed->undo_ref_id);
+        set_error(error, REAPER_WF_LOG_QUARANTINED, reader.last_good_offset,
+                  "COMPENSATE_FAIL already exists; manual review is required");
+        result = REAPER_WF_LOG_QUARANTINED;
+        goto cleanup;
+    }
+    if (reader.sealed) {
+        set_error(error, REAPER_WF_LOG_SEALED, reader.last_good_offset,
+                  "sealed WFRL journals are immutable and cannot be replayed");
+        result = REAPER_WF_LOG_SEALED;
+        goto cleanup;
+    }
+
+    for (index = 0u; index < count; ++index) {
+        const ReaperWfLogRecord *record = &entries[index].record;
+        if (record->kind == (uint16_t)REAPER_WF_LOG_STEP_FAIL &&
+            record->seq < failure_seq) {
+            failure_seq = record->seq;
+        }
+    }
+    for (index = 0u; index < count; ++index) {
+        const ReaperWfLogRecord *record = &entries[index].record;
+        if (record->kind == (uint16_t)REAPER_WF_LOG_ISOLATION_BOUNDARY &&
+            record->seq < failure_seq && record->seq > boundary_seq)
+            boundary_seq = record->seq;
+    }
+
+    compensated_seq = (uint8_t *)calloc(count + 1u, sizeof *compensated_seq);
+    candidates = (WfLogCandidate *)calloc(count == 0u ? 1u : count,
+                                           sizeof *candidates);
+    if (compensated_seq == NULL || candidates == NULL) {
+        set_error(error, REAPER_WF_LOG_LIMIT, reader.last_good_offset,
+                  "cannot allocate WFRL rollback order");
+        result = REAPER_WF_LOG_LIMIT;
+        goto cleanup;
+    }
+    for (index = 0u; index < count; ++index) {
+        uint32_t target_seq = 0u;
+        if (entries[index].record.kind == (uint16_t)REAPER_WF_LOG_COMPENSATE_OK &&
+            entry_target_seq(&entries[index], &target_seq) && target_seq <= count)
+            compensated_seq[target_seq] = 1u;
+    }
+    for (index = 0u; index < count; ++index) {
+        const ReaperWfLogRecord *record = &entries[index].record;
+        if (record->kind != (uint16_t)REAPER_WF_LOG_STEP_COMMIT ||
+            record->seq <= boundary_seq || record->seq >= failure_seq)
+            continue;
+        ++report->committed_steps;
+        if (compensated_seq[record->seq] != 0u) {
+            ++report->skipped_steps;
+            ++report->compensated_steps;
+            continue;
+        }
+        candidates[candidate_count].entry_index = index;
+        candidates[candidate_count].topo_depth = record->topo_depth;
+        candidates[candidate_count].seq = record->seq;
+        ++candidate_count;
+    }
+    qsort(candidates, candidate_count, sizeof *candidates, candidate_compare);
+
+    if (!truncate_stream(stream, reader.last_good_offset)) {
+        set_error(error, REAPER_WF_LOG_IO_ERROR, reader.last_good_offset,
+                  "cannot discard the torn tail before appending rollback results");
+        result = REAPER_WF_LOG_IO_ERROR;
+        goto cleanup;
+    }
+    writer_resume(&writer, stream, &reader);
+
+    for (index = 0u; index < candidate_count; ++index) {
+        ReaperWfLogEntry *entry = &entries[candidates[index].entry_index];
+        const uint32_t hook_budget = budget_for_undo != NULL
+            ? budget_for_undo(context, entry->record.undo_ref_id) : timeout_ms;
+        const int undo_status = hook_budget == 0u ? -1 :
+            undo(context, reader.header.run_id,
+                 entry->record.seq,
+                 entry->record.undo_ref_id,
+                 entry->payload,
+                 entry->record.payload_len,
+                 hook_budget);
+        const uint16_t compensation_kind = undo_status == 0
+            ? (uint16_t)REAPER_WF_LOG_COMPENSATE_OK
+            : (uint16_t)REAPER_WF_LOG_COMPENSATE_FAIL;
+        if (undo_status != 0) {
+            report->needs_manual_review = 1;
+            report->quarantine_step_hash = entry->record.step_hash;
+            report->escalation_epoch = reader.header.epoch > 0u
+                ? reader.header.epoch - 1u : 0u;
+        }
+        if (!append_compensation(&writer, &entry->record, compensation_kind,
+                                 entry->record.seq, error)) {
+            if (undo_status != 0 && quarantine != NULL)
+                quarantine(context, entry->record.step_hash,
+                           entry->record.undo_ref_id);
+            result = REAPER_WF_LOG_IO_ERROR;
+            goto cleanup;
+        }
+        if (undo_status != 0) {
+            report->needs_manual_review = 1;
+            report->quarantine_step_hash = entry->record.step_hash;
+            report->escalation_epoch = reader.header.epoch > 0u
+                ? reader.header.epoch - 1u : 0u;
+            if (quarantine != NULL)
+                quarantine(context, entry->record.step_hash,
+                           entry->record.undo_ref_id);
+            (void)reaper_wflog_writer_seal(&writer, REAPER_WF_LOG_TRAILER_ABORT,
+                                          error);
+            set_error(error, REAPER_WF_LOG_QUARANTINED, writer.byte_offset,
+                      "undo hook failed or exceeded its declared budget; node quarantined");
+            result = REAPER_WF_LOG_QUARANTINED;
+            goto cleanup;
+        }
+        ++report->compensated_steps;
+    }
+
+    if (!reaper_wflog_writer_seal(&writer, REAPER_WF_LOG_TRAILER_ABORT, error)) {
+        result = REAPER_WF_LOG_IO_ERROR;
+        goto cleanup;
+    }
+    report->last_sequence = writer.last_seq;
+    result = REAPER_WF_LOG_OK;
+
+cleanup:
+    free(compensated_seq);
+    free(candidates);
+    release_entries(entries, count);
+    return result;
+}
+
+const char *reaper_wflog_status_name(ReaperWfLogStatus status)
+{
+    switch (status) {
+        case REAPER_WF_LOG_OK: return "ok";
+        case REAPER_WF_LOG_INVALID_ARGUMENT: return "invalid-argument";
+        case REAPER_WF_LOG_IO_ERROR: return "io-error";
+        case REAPER_WF_LOG_CORRUPT: return "corrupt";
+        case REAPER_WF_LOG_DIGEST_MISMATCH: return "E_DIGEST_MISMATCH";
+        case REAPER_WF_LOG_LIMIT: return "limit";
+        case REAPER_WF_LOG_UNDO_FAILED: return "undo-failed";
+        case REAPER_WF_LOG_QUARANTINED: return "quarantined";
+        case REAPER_WF_LOG_SEALED: return "sealed";
+        case REAPER_WF_LOG_SEQUENCE: return "sequence";
+        default: return "unknown";
+    }
+}
