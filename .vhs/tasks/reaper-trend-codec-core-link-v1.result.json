@@ -1,0 +1,38 @@
+{
+  "schema": "reaper.task-result.v1",
+  "outcome": "partial",
+  "revision": "6cc44c04fc85d9eed9e280306ffa01a40a6ad4aa",
+  "checks": [
+    {
+      "id": "core-static-linkage",
+      "status": "passed",
+      "command": "Reviewed CMake: reaper_varint is defined before the core, included in the PIC/warning-managed static leaf list, and linked PUBLIC into reaper_core."
+    },
+    {
+      "id": "native-regression-coverage",
+      "status": "passed",
+      "command": "The unchanged src/varint.c and tests/test_varint.c previously passed the focused C17 compile/run (8 groups)."
+    },
+    {
+      "id": "repository-verify-all",
+      "status": "skipped",
+      "command": "make verify-all was not run; no complete local repository checkout is available in this session."
+    },
+    {
+      "id": "github-native-ci",
+      "status": "unknown",
+      "command": "The latest PR-head workflow runs have not completed."
+    },
+    {
+      "id": "task-evolution-cli-roundtrip",
+      "status": "skipped",
+      "command": "The reaper-task-evolve CLI could not run without a complete local checkout; the journal event is assembled and hash-checked against its v1 canonical hash-chain rules."
+    }
+  ],
+  "observations": [
+    "Moved reaper_varint ahead of the core target declaration and added it to the repository's common static-leaf policy.",
+    "Linked reaper_varint PUBLIC into reaper_core so downstream native consumers of the Reaper core inherit the codec dependency.",
+    "Kept the codec allocation-free and native-only; no Reaper source-level builtin or backend-wide support is claimed.",
+    "Repository-wide build and CI qualification remain outstanding, so the task status is partial."
+  ]
+}

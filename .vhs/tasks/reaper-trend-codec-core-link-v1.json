@@ -1,0 +1,13 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-trend-codec-core-link-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "c",
+    "reaper"
+  ],
+  "rationale": "Promote the new canonical varint implementation into Reaper's public static core dependency graph and preserve its native test contract."
+}

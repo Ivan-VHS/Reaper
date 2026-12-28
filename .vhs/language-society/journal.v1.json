@@ -376,9 +376,65 @@
       "sequence": 6,
       "task_id": "reaper-trends-2026-first-wave",
       "task_kind": "code"
+    },
+    {
+      "checks": [
+        {
+          "command": "Reviewed CMake: reaper_varint is defined before the core, included in the PIC/warning-managed static leaf list, and linked PUBLIC into reaper_core.",
+          "id": "core-static-linkage",
+          "status": "passed"
+        },
+        {
+          "command": "The unchanged src/varint.c and tests/test_varint.c previously passed the focused C17 compile/run (8 groups).",
+          "id": "native-regression-coverage",
+          "status": "passed"
+        },
+        {
+          "command": "make verify-all was not run; no complete local repository checkout is available in this session.",
+          "id": "repository-verify-all",
+          "status": "skipped"
+        },
+        {
+          "command": "The latest PR-head workflow runs have not completed.",
+          "id": "github-native-ci",
+          "status": "unknown"
+        },
+        {
+          "command": "The reaper-task-evolve CLI could not run without a complete local checkout; the journal event is assembled and hash-checked against its v1 canonical hash-chain rules.",
+          "id": "task-evolution-cli-roundtrip",
+          "status": "skipped"
+        }
+      ],
+      "event_hash": "396e334f97b9b41732a403728aa9864456a84dfd6bdd809b3ad1b53f7002f13c",
+      "insights": [
+        "No repeated pattern is established yet; preserve the observation and collect more verified task evidence."
+      ],
+      "manifest_sha256": "021101b960118a30a7c4e2fa483845b0fd6f245f7d783f1a32d74651d5468167",
+      "observations": [
+        "Moved reaper_varint ahead of the core target declaration and added it to the repository's common static-leaf policy.",
+        "Linked reaper_varint PUBLIC into reaper_core so downstream native consumers of the Reaper core inherit the codec dependency.",
+        "Kept the codec allocation-free and native-only; no Reaper source-level builtin or backend-wide support is claimed.",
+        "Repository-wide build and CI qualification remain outstanding, so the task status is partial."
+      ],
+      "outcome": "partial",
+      "previous_hash": "db023e1a29b276e03f5264d39c2040b83244662696c311dd1d4c061188f46007",
+      "primary_language": "reaper",
+      "primary_workstream": "language-engineering",
+      "recorded_at": "2026-12-28T16:00:21+00:00",
+      "repository": "Ivan-VHS/Reaper",
+      "result_sha256": "f95b930921d7ec61505c180b477aad6834c1462a561ca7db2e48fa6bef767777",
+      "revision": "6cc44c04fc85d9eed9e280306ffa01a40a6ad4aa",
+      "schema": "reaper.language-society-event.v1",
+      "selected_languages": [
+        "c",
+        "reaper"
+      ],
+      "sequence": 7,
+      "task_id": "reaper-trend-codec-core-link-v1",
+      "task_kind": "code"
     }
   ],
-  "head_hash": "db023e1a29b276e03f5264d39c2040b83244662696c311dd1d4c061188f46007",
+  "head_hash": "396e334f97b9b41732a403728aa9864456a84dfd6bdd809b3ad1b53f7002f13c",
   "schema": "reaper.language-society-journal.v1",
   "version": 1
 }
