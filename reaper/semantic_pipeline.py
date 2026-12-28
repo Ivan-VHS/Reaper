@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterable, Literal
 
+from .errors import ReaperError
 from .semantic_obligations import (
     SemanticAnalysis as TargetSemanticAnalysis,
     SemanticObligationContract,
@@ -50,6 +51,7 @@ class UnifiedSemanticResult:
     """Unified report over a versioned source profile and optional target contract."""
 
     profile: SemanticProfile
+    source_id: str
     source: TypeCheckResult | None
     compilation: CoreCompilation | None
     target_analysis: TargetSemanticAnalysis | None
@@ -58,11 +60,7 @@ class UnifiedSemanticResult:
 
     @property
     def filename(self) -> str:
-        if self.compilation is not None:
-            return self.compilation.source_id
-        if self.source is not None:
-            return self.source.filename
-        return "<memory>"
+        return self.source_id
 
     @property
     def source_ok(self) -> bool:
@@ -233,8 +231,16 @@ def analyze_source_semantics(
         source_result = compilation.type_result
         source_diagnostics = [dict(item) for item in compilation.diagnostics]
     else:
-        source_result = check_source(source_text, filename)
-        source_diagnostics = [item.as_dict() for item in source_result.diagnostics]
+        try:
+            source_result = check_source(source_text, filename)
+            source_diagnostics = [item.as_dict() for item in source_result.diagnostics]
+        except ReaperError as error:
+            source_diagnostics = [{
+                "code": "RPR-SYN-0001",
+                "message": str(error),
+                "severity": "error",
+                "stage": "syntax",
+            }]
 
     type_codes = _codes(source_diagnostics, "RPR-T")
     effect_codes = _codes(source_diagnostics, "RPR-EFF")
@@ -296,7 +302,7 @@ def analyze_source_semantics(
         ),
         SemanticStageResult(
             "effect-row",
-            "not_evaluated" if (
+            "not_evaluated" if syntax_failed or (
                 profile == "platform-v2"
                 and compilation is not None
                 and compilation.effects is None
@@ -359,6 +365,7 @@ def analyze_source_semantics(
 
     return UnifiedSemanticResult(
         profile=profile,
+        source_id=filename,
         source=source_result,
         compilation=compilation,
         target_analysis=target_analysis,
