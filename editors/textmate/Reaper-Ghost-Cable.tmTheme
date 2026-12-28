@@ -12,7 +12,7 @@
 <dict><key>name</key><string>Strings</string><key>scope</key><string>string.quoted.double.reaper</string><key>settings</key><dict><key>foreground</key><string>#C3E88D</string></dict></dict>
 <dict><key>name</key><string>Escape sequences</string><key>scope</key><string>constant.character.escape.reaper</string><key>settings</key><dict><key>foreground</key><string>#D9A5ED</string><key>fontStyle</key><string>bold</string></dict></dict>
 <dict><key>name</key><string>Numbers</string><key>scope</key><string>constant.numeric.reaper</string><key>settings</key><dict><key>foreground</key><string>#F78C6C</string></dict></dict>
-<dict><key>name</key><string>Constants</string><key>scope</key><string>constant.language.reaper</string><key>settings</key><dict><key>foreground</key><string>#FFCB6B</string><key>fontStyle</key><string>bold</string></dict></dict>
+<dict><key>name</key><string>Constants</string><key>scope</key><string>constant.language.reaper, constant.other.uppercase.reaper</string><key>settings</key><dict><key>foreground</key><string>#FFCB6B</string><key>fontStyle</key><string>bold</string></dict></dict>
 <dict><key>name</key><string>Functions</string><key>scope</key><string>entity.name.function.reaper, entity.name.function.call.reaper</string><key>settings</key><dict><key>foreground</key><string>#82AAFF</string></dict></dict>
 <dict><key>name</key><string>Built-ins</string><key>scope</key><string>support.function.builtin.reaper</string><key>settings</key><dict><key>foreground</key><string>#4FC1FF</string></dict></dict>
 <dict><key>name</key><string>Types</string><key>scope</key><string>storage.type.reaper</string><key>settings</key><dict><key>foreground</key><string>#56D6C9</string></dict></dict>
