@@ -3,6 +3,7 @@ from __future__ import annotations
 import time
 import tkinter as tk
 from pathlib import Path
+from typing import Callable
 from tkinter import filedialog, messagebox, ttk
 from reaper.retro import CHIP8_HEIGHT, CHIP8_WIDTH, SYSTEMS, RetroError, RetroLibrary, RetroSession
 
@@ -10,14 +11,11 @@ KEY_MAP = {"1":1,"2":2,"3":3,"4":12,"q":4,"w":5,"e":6,"r":13,
            "a":7,"s":8,"d":9,"f":14,"z":10,"x":0,"c":11,"v":15}
 
 
-class RetroStudioWindow(tk.Toplevel):
+class RetroStudioWindow(tk.Frame):
     """Focused native frontend; guest CPU work is split into bounded UI ticks."""
-    def __init__(self, master: tk.Misc) -> None:
+    def __init__(self, master: tk.Misc, *, on_close: Callable[[], None] | None = None) -> None:
         super().__init__(master)
-        self.title("Reaper Retro · Game Workbench")
-        self.geometry("1120x760")
-        self.minsize(900, 620)
-        self.transient(master)
+        self.on_close = on_close
         self._session: RetroSession | None = None
         self._library: RetroLibrary | None = None
         self._running = False
@@ -39,7 +37,6 @@ class RetroStudioWindow(tk.Toplevel):
         self._refresh()
         self.bind("<KeyPress>", self._key_down)
         self.bind("<KeyRelease>", self._key_up)
-        self.protocol("WM_DELETE_WINDOW", self._close)
         self.after(16, self._tick)
 
     def _build_shell(self) -> None:
@@ -195,13 +192,17 @@ class RetroStudioWindow(tk.Toplevel):
             try:self.after_cancel(self._frame_job)
             except tk.TclError:pass
         if self._session is not None:self._session.close(); self._session=None
+        if self.on_close is not None:
+            self.on_close()
         self.destroy()
 
 
 def main()->int:
-    root=tk.Tk(); root.withdraw(); window=RetroStudioWindow(root)
-    window.protocol("WM_DELETE_WINDOW",lambda:(window._close(),root.destroy()))
-    root.mainloop(); return 0
+    from reaper.desktop import ReaperStudio
+    root=ReaperStudio()
+    root.after_idle(root.show_retro_studio)
+    root.mainloop()
+    return 0
 
 
 if __name__=="__main__":

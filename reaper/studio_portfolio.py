@@ -340,20 +340,24 @@ def resolve_action(
 class PortfolioWorkspaceWindow:
     """A native ttk control room for the linked project portfolio."""
 
-    def __init__(self, parent: tk.Misc, workspace_root: Path | str | None = None) -> None:
+    def __init__(
+        self,
+        parent: tk.Misc,
+        workspace_root: Path | str | None = None,
+        *,
+        host: tk.Misc | None = None,
+    ) -> None:
         self.parent = parent
+        self.host = host or parent
         self.workspace_root = Path(workspace_root).expanduser().resolve() if workspace_root else detect_workspace_root()
-        self.window = tk.Toplevel(parent)
-        self.window.title("Reaper Studio · Portfolio Workspace")
-        self.window.geometry("1440x900")
-        self.window.minsize(960, 640)
+        self.window = parent
         self._selected_id = "reaper"
+        self._closed = False
         self._action_queue: queue.Queue[tuple[str, str]] = queue.Queue()
         self._busy = False
         self._build()
         self._select_product("reaper")
         self.window.after(80, self._drain_actions)
-        self.window.transient(parent)
 
     def _build(self) -> None:
         shell = ttk.Frame(self.window, padding=12)
@@ -527,6 +531,8 @@ class PortfolioWorkspaceWindow:
             self._action_queue.put(("error", f"Could not start command: {exc}"))
 
     def _drain_actions(self) -> None:
+        if self._closed:
+            return
         try:
             while True:
                 kind, content = self._action_queue.get_nowait()
@@ -535,8 +541,11 @@ class PortfolioWorkspaceWindow:
                 self.status_var.set("Command finished" if kind == "result" else "Command failed")
         except queue.Empty:
             pass
-        if self.window.winfo_exists():
+        if not self._closed and self.window.winfo_exists():
             self.window.after(80, self._drain_actions)
+
+    def close(self) -> None:
+        self._closed = True
 
     def _open_folder(self, path: Path) -> None:
         try:

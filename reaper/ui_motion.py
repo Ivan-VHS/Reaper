@@ -315,7 +315,7 @@ class MotionController:
         self.preferences = load_preferences(app_key)
         self._after_id: str | None = None
         self._enabled = self._motion_enabled()
-        self._toasts: list[tk.Toplevel] = []
+        self._toast_after_id: str | None = None
 
     def _motion_enabled(self) -> bool:
         return not (
@@ -377,74 +377,41 @@ class MotionController:
     def show_toast(
         self, message: str, kind: str = "info", *, lifetime_ms: int = 2800,
     ) -> None:
-        """Show a compact, dismissible native toast with a spring entrance."""
+        """Announce feedback in the single application's status strip."""
         if not isinstance(message, str) or not message.strip():
             return
-        try:
-            toast = tk.Toplevel(self.root)
-            toast.overrideredirect(True)
-            toast.transient(self.root)
-            danger = kind.casefold() in {"error", "danger", "warning"}
-            accent = "#B51A10" if danger else "#0039A6"
-            surface = "#0B1F3A"
-            frame = tk.Frame(
-                toast, bg=surface, padx=14, pady=10,
-                highlightthickness=1, highlightbackground="#58718F",
-            )
-            frame.pack(fill="both", expand=True)
-            tk.Frame(frame, bg=accent, height=3).pack(fill="x", pady=(0, 8))
-            tk.Label(
-                frame, text=message[:220], bg=surface, fg="#FFFFFF",
-                justify="left", anchor="w", wraplength=360,
-                font=("Segoe UI", 9, "bold"),
-            ).pack(fill="x")
-            toast.update_idletasks()
-            self.root.update_idletasks()
-            width = toast.winfo_reqwidth()
-            height = toast.winfo_reqheight()
-            root_x = self.root.winfo_rootx()
-            root_y = self.root.winfo_rooty()
-            root_w = max(1, self.root.winfo_width())
-            root_h = max(1, self.root.winfo_height())
-            x = max(8, root_x + root_w - width - 20)
-            stack_offset = len(self._toasts) * (height + 8)
-            target_y = max(8, root_y + root_h - height - 20 - stack_offset)
-            toast.geometry(f"+{x}+{target_y + (12 if self._enabled else 0)}")
-            self._toasts.append(toast)
-
-            def dismiss(_event: object = None) -> None:
-                if toast in self._toasts:
-                    self._toasts.remove(toast)
-                try:
-                    toast.destroy()
-                except tk.TclError:
-                    pass
-
-            toast.bind("<Button-1>", dismiss)
-            if self._enabled:
-                spring = Spring1D(
-                    12.0, self.preferences.stiffness, self.preferences.damping,
-                )
-
-                def animate() -> None:
-                    try:
-                        value = spring.step(
-                            0.016, self.preferences.stiffness, self.preferences.damping,
-                        )
-                        toast.geometry(f"+{x}+{target_y + max(0, round(value))}")
-                        if abs(value) > 0.25:
-                            stagger = max(0, min(720, (len(self._toasts) - 1) * self.preferences.stagger_ms))
-                            toast.after(stagger, animate)
-                    except tk.TclError:
-                        return
-
-                toast.after(16, animate)
-            toast.after(max(800, int(lifetime_ms)), dismiss)
-        except (tk.TclError, TypeError, RuntimeError):
+        status = getattr(self.root, "status", None)
+        if status is None or not hasattr(status, "set"):
             return
+        try:
+            if self._toast_after_id is not None:
+                self.root.after_cancel(self._toast_after_id)
+                self._toast_after_id = None
+            previous = status.get()
+            level = kind.strip().upper() or "INFO"
+            rendered = f"{level} · {message.strip()[:220]}"
+            status.set(rendered)
+
+            def restore() -> None:
+                self._toast_after_id = None
+                try:
+                    if status.get() == rendered:
+                        status.set(previous)
+                except tk.TclError:
+                    return
+
+            self._toast_after_id = self.root.after(max(800, int(lifetime_ms)), restore)
+        except (tk.TclError, TypeError, RuntimeError, AttributeError):
+            self._toast_after_id = None
 
     def cancel(self) -> None:
-        """Cancel a pending animation and leave the window fully visible."""
+        """Cancel pending animations and status-strip notifications."""
+        if self._toast_after_id is not None:
+            try:
+                self.root.after_cancel(self._toast_after_id)
+            except tk.TclError:
+                pass
+            self._toast_after_id = None
         if self._after_id is not None:
             try:
                 self.root.after_cancel(self._after_id)

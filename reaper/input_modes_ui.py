@@ -17,7 +17,7 @@ from .accessible_input import (
 )
 
 
-class JoystickStudio(tk.Toplevel):
+class JoystickStudio(tk.Frame):
     """A large-control, block-oriented authoring mode sharing Reaper's real parser."""
 
     def __init__(
@@ -31,10 +31,6 @@ class JoystickStudio(tk.Toplevel):
         self.on_insert = on_insert
         self.on_close = on_close
         self._closed = False
-        self.title("Reaper Studio · Джойстик")
-        self.geometry("1040x760")
-        self.minsize(900, 680)
-        self.transient(master)
 
         self._blocks: list[ProgramBlock] = []
         self._current = -1
@@ -53,7 +49,6 @@ class JoystickStudio(tk.Toplevel):
 
         self._configure_style()
         self._build()
-        self.protocol("WM_DELETE_WINDOW", self.close)
         self.bind("<Up>", lambda _event: self._focus_step(-1), add="+")
         self.bind("<Left>", lambda _event: self._focus_step(-1), add="+")
         self.bind("<Down>", lambda _event: self._focus_step(1), add="+")

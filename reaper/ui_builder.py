@@ -413,7 +413,7 @@ def _move_sibling(node: UIComponent, component_id: str, delta: int) -> UICompone
     return move(node)
 
 
-class ReaperUIBuilder(tk.Toplevel):
+class ReaperUIBuilder(tk.Frame):
     """Live visual projection of a literal Reaper UI declaration."""
 
     def __init__(
@@ -422,8 +422,11 @@ class ReaperUIBuilder(tk.Toplevel):
         source_provider: Callable[[], str],
         source_setter: Callable[[str], None],
         source_name_provider: Callable[[], str],
+        *,
+        host: tk.Misc | None = None,
     ) -> None:
         super().__init__(master)
+        self.host = host or master
         self.source_provider = source_provider
         self.source_setter = source_setter
         self.source_name_provider = source_name_provider
@@ -444,16 +447,11 @@ class ReaperUIBuilder(tk.Toplevel):
         self.checked_var = tk.BooleanVar(value=False)
         self.disabled_var = tk.BooleanVar(value=False)
         self.status_var = tk.StringVar(value="AST-backed design · изменения синхронизируются с редактором")
-        self.title("Reaper Studio // UI Builder")
-        self.geometry("1320x780")
-        self.minsize(1040, 640)
-        self.transient(master)
         self._build()
         self._refresh_tree()
         self._refresh_inspector()
         self._draw_preview()
-        self.bind("<Escape>", lambda _event: self.destroy())
-        self.protocol("WM_DELETE_WINDOW", self.destroy)
+        self.bind("<Escape>", lambda _event: self.host.show_ide())
 
     def _build(self) -> None:
         root = ttk.Frame(self, padding=12)
