@@ -1,0 +1,74 @@
+# Positive, negative and boundary checks for the Reaper-native prototype port.
+import "universal_language_v1.rpr" as universal
+
+make contract := universal["universal_language_contract"]()
+assert(contract[0] == "reaper.universal-language.v1", "universal contract schema mismatch")
+assert(contract[1] == "Reaper", "Reaper must remain the language authority")
+assert(contract[2] == "PARTIAL", "bounded implementations must not claim full parity")
+assert(size(contract[3]) == 11, "migration map must cover every archived Python subsystem")
+
+make source := "make answer := 2 + 3 * 4\nemit answer\n"
+make checked := universal["universal_check"](source, "memory:universal-check")
+assert(checked[0] == "OK", "Reaper-native compile check failed")
+assert(checked[1][0] == "reaper.compiler-pipeline.v1", "canonical compiler pipeline was bypassed")
+assert(checked[1][4][0] == "reaper.typed-ast.v1", "Typed AST stage is missing")
+assert(checked[1][8][0] == "reaper.ir.v1", "verified optimized IR is missing")
+
+make executed := universal["universal_run"](source, "memory:universal-run", 10000, 16)
+assert(executed[0] == "OK", "Reaper execution kernel rejected the sample")
+assert(executed[1][0] == "reaper.execution-result.v2", "execution result schema mismatch")
+
+make unresolved := universal["universal_check"]("emit missing\n", "memory:universal-unresolved")
+assert(unresolved[0] == "ERR" and unresolved[1] == "RPR-E3101", "unknown identifier was accepted")
+
+make native := universal["universal_emit_c17"]("make answer := 40 + 2\nemit answer\n", "memory:universal-native")
+assert(native[0] == "OK", "supported scalar program did not emit C17")
+assert(native[1][0] == "reaper.c17-artifact.v1", "C17 artifact schema mismatch")
+assert(size(native[1][3]) > 0, "C17 emitter returned an empty source file")
+
+make expression_ast := ["OK", ["binary", "+",
+    ["name", "input", 1, 1],
+    ["literal", "NUMBER", "5", 1, 9],
+    1, 7
+]]
+make bytecode_module := universal["universal_compile_expression"](
+    expression_ast,
+    [["PARAM", "input", 0]]
+)
+assert(bytecode_module[0] == "OK", "expression did not lower to verified Reaper bytecode")
+make bytecode_result := universal["universal_execute_expression"](
+    bytecode_module[1],
+    "expression",
+    [["VM_VALUE_V1", "i64", 42]]
+)
+assert(bytecode_result[0] == "OK", "Reaper bytecode VM execution failed")
+assert(bytecode_result[1][0] == "VM_VALUE_V1" and bytecode_result[1][2] == 47,
+    "Reaper bytecode VM returned an incorrect value")
+
+make formatted := universal["universal_format"]("emit 1   \r\n")
+assert(formatted[0] == "OK" and formatted[1] == "emit 1\n",
+    "formatter did not trim trailing whitespace and normalize line endings")
+
+make linted := universal["universal_lint"]("emit\t1\n", "memory:universal-lint")
+assert(linted[0] == "OK", "linter rejected a valid input envelope")
+assert(linted[1][0] == "reaper.lint-report.v1", "linter report schema mismatch")
+assert(linted[1][2] == 1 and linted[1][3][0][0] == "RPR-LINT-0001",
+    "tab character was not diagnosed")
+
+make position := universal["universal_lsp_position_to_offset"]("hello\nworld", 1, 5)
+assert(position == ["OK", 11], "LSP UTF-16 position conversion mismatch")
+make initialized := universal["universal_lsp_dispatch"](
+    ["JSONRPC_REQUEST_V1", 7, "initialize", []]
+)
+assert(initialized[0] == "JSONRPC_RESPONSE_V1" and initialized[1] == 7,
+    "LSP initialize request was not dispatched")
+make unknown_method := universal["universal_lsp_dispatch"](
+    ["JSONRPC_REQUEST_V1", 8, "workspace/unknown", []]
+)
+assert(unknown_method[0] == "JSONRPC_ERROR_V1" and unknown_method[2] == -32601,
+    "unknown LSP method did not fail with method-not-found")
+
+make invalid_package := universal["universal_resolve_offline_packages"]([], [], [], [], [])
+assert(invalid_package[0] == "ERR", "invalid package metadata must fail closed")
+
+emit "REAPER_UNIVERSAL_LANGUAGE_V1:PASS"
