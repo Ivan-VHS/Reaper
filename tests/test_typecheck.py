@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import unittest
 
+from reaper.effects import CALLBACK_ARGUMENTS
 from reaper.typecheck import BUILTIN_EFFECTS, SUPPORTED_EFFECTS, check_source
 
 
@@ -82,6 +83,17 @@ class StaticTypeCheckerTests(unittest.TestCase):
         self.assertEqual(result.diagnostics[0].code, "RPR-T0003")
 
     def test_recognizes_collection_pipeline(self):
+        result = check_source("""
+        craft double(value) { yield value * 2 }
+        make values := [1, 2, 3] :: map(double)
+        emit values
+        """)
+        self.assertTrue(result.ok, result.as_dict())
+
+    def test_callback_argument_registry_is_available_to_typechecker(self):
+        self.assertEqual(CALLBACK_ARGUMENTS["map"], (1,))
+        self.assertEqual(CALLBACK_ARGUMENTS["filter"], (1,))
+        self.assertEqual(CALLBACK_ARGUMENTS["fold"], (2,))
         result = check_source("""
         craft double(value) { yield value * 2 }
         make values := [1, 2, 3] :: map(double)
