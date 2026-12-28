@@ -33,6 +33,7 @@ from reaper.ide_support import SOURCE_EXTENSIONS, highlight_spans, iter_project_
 from reaper.language_service import LanguageService
 from reaper.codex66 import export_json as export_codex66_json
 from reaper.ui_motion import MotionController, MotionPreferences
+from reaper.sovereign_tk import apply_sovereign_ttk
 from reaper.ui_ux_builder import UIUXBuilderWindow
 from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, syntax_palette_for, toggle_theme
 from reaper.ui_materials import HardwareButton
@@ -108,6 +109,8 @@ class ReaperStudio(tk.Tk):
         self._highlight_job: str | None = None
 
         self._configure_styles()
+        apply_sovereign_ttk(self, accent=self._dak_palette.get("blue", "#A78BFA"),
+                            accent_secondary="#72D4FF")
         self.adapter_registry = StudioAdapterRegistry()
         self._register_studio_adapters()
         self._build_brand_strip()
