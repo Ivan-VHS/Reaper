@@ -271,7 +271,7 @@ def write_source_archive(project_root: Path | None, active_file: Path | None,
 class NativeStudioWorkbench:
     """Native Tk workbench linked to the live ReaperStudio source editor."""
 
-    def __init__(self, app: Any) -> None:
+    def __init__(self, app: Any, parent: Any) -> None:
         import tkinter as tk
         from tkinter import filedialog, messagebox, ttk
         from tkinter.scrolledtext import ScrolledText
@@ -282,10 +282,9 @@ class NativeStudioWorkbench:
         self.messagebox = messagebox
         self.ScrolledText = ScrolledText
         self.app = app
-        self.window = tk.Toplevel(app)
-        self.window.title("Reaper Studio — Native Workbench")
-        self.window.geometry("1360x860")
-        self.window.minsize(1040, 680)
+        self._owns_window = False
+        self.window = parent
+        self._editor_bind_id: str | None = None
         self._tree_nodes: dict[str, Node] = {}
         self._flow_nodes: dict[str, Node] = {}
         self._analysis: dict[str, Any] = {}
@@ -302,11 +301,9 @@ class NativeStudioWorkbench:
         self._build()
         self.refresh()
         try:
-            app.editor.bind("<KeyRelease>", self._schedule_refresh, add="+")
+            self._editor_bind_id = app.editor.bind("<KeyRelease>", self._schedule_refresh, add="+")
         except Exception:
-            pass
-        self.window.protocol("WM_DELETE_WINDOW", self.close)
-
+            self._editor_bind_id = None
     def _build(self) -> None:
         ttk = self.ttk
         root = ttk.Frame(self.window, padding=8)
@@ -482,21 +479,10 @@ class NativeStudioWorkbench:
         ttk.Label(root, textvariable=self.status_var, anchor="w").pack(fill="x", pady=(6, 0))
 
     def open_ui_builder(self) -> None:
-        """Open or focus the separate native component-tree builder."""
-        existing = getattr(self, "_ui_builder", None)
-        if existing is not None:
-            try:
-                if existing.window.winfo_exists():
-                    existing.window.deiconify()
-                    existing.window.lift()
-                    return
-            except self.tk.TclError:
-                self._ui_builder = None
+        """Switch to the native UI Builder page in the same Reaper Studio window."""
         try:
-            from .studio_ui_builder import NativeUIBuilder
-
-            self._ui_builder = NativeUIBuilder(self.window)
-        except (ImportError, self.tk.TclError, OSError, ValueError) as error:
+            self.app.show_native_ui_builder()
+        except (AttributeError, self.tk.TclError, OSError, ValueError) as error:
             self.messagebox.showerror("Reaper Studio UI Builder", str(error), parent=self.window)
 
     def _source(self) -> tuple[str, str]:
@@ -932,14 +918,21 @@ class NativeStudioWorkbench:
         self._event(f"Открыт файл проекта: {path.name}")
 
     def close(self) -> None:
+        """Release refresh hooks and destroy only a window owned by this workbench."""
         try:
             if self._refresh_job is not None:
                 self.window.after_cancel(self._refresh_job)
         except self.tk.TclError:
             pass
         try:
-            self.window.destroy()
-        except self.tk.TclError:
+            if self._editor_bind_id:
+                self.app.editor.unbind("<KeyRelease>", self._editor_bind_id)
+        except (AttributeError, self.tk.TclError):
             pass
+        if self._owns_window:
+            try:
+                self.window.destroy()
+            except self.tk.TclError:
+                pass
         if getattr(self.app, "_native_workbench", None) is self:
             self.app._native_workbench = None
