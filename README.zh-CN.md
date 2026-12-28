@@ -3,7 +3,6 @@
 <p align="center"><strong>通用系统编程语言与开发工具链。</strong></p>
 <p align="center">[English](README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · [Українська](README.uk.md)</p>
 
-<p align="center"><img src="assets/screenshots/reaper-studio.png" alt="Reaper Studio 桌面预览" width="100%"></p>
 
 ## 项目简介
 
