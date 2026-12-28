@@ -211,6 +211,7 @@ class UIUXBuilderWindow(tk.Frame):
         super().__init__(master)
         self.host = host or master
         self.document = _default_document()
+        self._saved_document = copy.deepcopy(self.document)
         self.current_path: Path | None = None
         self.selected_id = "root"
         self.zoom = 1.0
@@ -798,6 +799,7 @@ class UIUXBuilderWindow(tk.Frame):
         if self._undo and not messagebox.askyesno("New project", "Create a new project and discard the current unsaved history?", parent=self):
             return
         self.document = _default_document()
+        self._saved_document = copy.deepcopy(self.document)
         self.current_path = None
         self.selected_id = "root"
         self._undo.clear()
@@ -838,19 +840,19 @@ class UIUXBuilderWindow(tk.Frame):
         self._show_validation(report)
         self.status_var.set(f"Opened {path.name} · Reaper validated")
 
-    def save_project(self) -> None:
+    def save_project(self) -> bool:
         if self.current_path is None:
             filename = filedialog.asksaveasfilename(
                 parent=self, title="Save UI/UX project", defaultextension=".uix.json",
                 filetypes=(("Reaper UI project", "*.uix.json"), ("JSON files", "*.json")),
             )
             if not filename:
-                return
+                return False
             self.current_path = Path(filename)
         valid, report = _validate_with_reaper(self.document)
         if not valid:
             messagebox.showerror("Project rejected by Reaper", report, parent=self)
-            return
+            return False
         target = self.current_path
         payload = json.dumps(self.document, ensure_ascii=False, indent=2) + "\n"
         temporary: Path | None = None
@@ -867,9 +869,11 @@ class UIUXBuilderWindow(tk.Frame):
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
             messagebox.showerror("Cannot save project", str(error), parent=self)
-            return
+            return False
+        self._saved_document = copy.deepcopy(self.document)
         self.status_var.set(f"Saved {target.name} · Reaper validated")
         self._show_validation(report)
+        return True
 
     def export_reaper(self) -> None:
         filename = filedialog.asksaveasfilename(
@@ -924,7 +928,7 @@ class UIUXBuilderWindow(tk.Frame):
         self.validation_view.configure(state="disabled")
 
     def confirm_close(self) -> bool:
-        if not self._undo and not self._redo:
+        if self.document == self._saved_document:
             return True
         choice = messagebox.askyesnocancel(
             "Unsaved UI/UX project",
@@ -934,9 +938,7 @@ class UIUXBuilderWindow(tk.Frame):
         if choice is None:
             return False
         if choice:
-            before_undo = len(self._undo)
-            self.save_project()
-            return self.current_path is not None and len(self._undo) <= before_undo
+            return self.save_project()
         return True
 
     def _close(self) -> None:
