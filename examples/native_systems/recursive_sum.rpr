@@ -1,0 +1,16 @@
+# Reaper Native Systems example: static calls, recursion, checked arithmetic.
+craft add(left, right) {
+    yield left + right
+}
+
+craft factorial(value) {
+    when value <= 1 {
+        yield 1
+    } otherwise {
+        yield value * factorial(value - 1)
+    }
+}
+
+make sum := add(19, 23)
+emit sum
+emit factorial(5)

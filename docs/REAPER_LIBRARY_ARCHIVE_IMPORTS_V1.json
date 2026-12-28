@@ -1,0 +1,134 @@
+{
+  "schema": "reaper.library-archive-imports.v1",
+  "generated_at": "2026-12-28",
+  "destination_repository": "Ivan-VHS/Reaper",
+  "policy": [
+    "Extract safe relative paths only; reject traversal and symlinks.",
+    "Exclude bytecode caches and compiled binaries.",
+    "Keep optional/experimental toolchains isolated; do not make them alternate canonical frontends.",
+    "Do not expose the optional MCP adapter publicly by default; its host now defaults to loopback.",
+    "Do not copy private ChatGPT plugin account identifiers or private URLs."
+  ],
+  "source_archives": [
+    {
+      "name": "Reaper-Native-Systems-Toolchain-v1.zip",
+      "size_bytes": 13514,
+      "sha256": "c47cddd4794fdad12b0ccf4716445b97b92b66236a12a3a167d479cb97f54854"
+    },
+    {
+      "name": "reaper-ril-0.1.0.zip",
+      "size_bytes": 30150,
+      "sha256": "e74546a07b44f55e83a5a38d4449d016606134fb29f518c2e219e8630d4d3cf6"
+    },
+    {
+      "name": "reaper-loom-v0.1.0.zip",
+      "size_bytes": 45598,
+      "sha256": "2b2d95f2cbde1d87786993b68738dd6ec94ab7d2887b82dd1516146173ea9f8a"
+    },
+    {
+      "name": "UTKA_OpenAI_34_Reaper_Source.zip",
+      "size_bytes": 10530,
+      "sha256": "f731200e63e63f93d2e4e64e7d949be70e4ddf80a1820e7613ed569374dd2e97"
+    },
+    {
+      "name": "Reaper-Pro-Workbench-50.zip",
+      "size_bytes": 52404,
+      "sha256": "e1519128754839ce0f4c1a5a04736b619279aa619e4cee7c59ca69245b04688b"
+    },
+    {
+      "name": "Reaper-ChatGPT-50-Plugins.zip",
+      "size_bytes": 168520,
+      "sha256": "615889a4004b23f001d1d0b90d05079e4a9db7dbecbd5a12ebade08315093081"
+    },
+    {
+      "name": "reaper-universal-language-rpr-port.zip",
+      "size_bytes": 8442,
+      "sha256": "315526f12be2cef6d7b717cc280849696b7a82c6ffa82c06059fa7041964c5e7"
+    }
+  ],
+  "imported_components": [
+    {
+      "name": "Native Systems Toolchain v1",
+      "destination_prefix": "reaper/",
+      "file_count": 1
+    },
+    {
+      "name": "RIL 0.1.0",
+      "destination_prefix": "integrations/ril/",
+      "file_count": 31
+    },
+    {
+      "name": "Reaper Loom v0.1.0",
+      "destination_prefix": "tools/reaper-loom-v0.1.0/",
+      "file_count": 14
+    },
+    {
+      "name": "OpenAI 34 integration",
+      "destination_prefix": "integrations/openai-34/",
+      "file_count": 5
+    },
+    {
+      "name": "Reaper Pro Workbench 50",
+      "destination_prefix": "integrations/chatgpt/workbench-50/",
+      "file_count": 257
+    },
+    {
+      "name": "Universal Language v1 experiment",
+      "destination_prefix": "experiments/universal-language-v1/",
+      "file_count": 5
+    }
+  ],
+  "summary": {
+    "files_extracted": 320,
+    "generated_indexes": 1,
+    "special_safety_edits": 1,
+    "skipped": 3,
+    "nested_chatgpt_plugins": 50
+  },
+  "already_covered_by_open_prs": [
+    {
+      "archive": "reaper-rpr-migration-package.zip",
+      "pr": 1197,
+      "status": "open",
+      "decision": "not duplicated; source migration is already represented in PR #1197"
+    },
+    {
+      "archive": "VentuSample-Reaper-Integration-Patch-v1.zip",
+      "pr": 1200,
+      "status": "open",
+      "decision": "not duplicated; Reaper-owned federation source is already represented in PR #1200"
+    },
+    {
+      "archive": "DAK-Reaper-Systems-Migration-v1.zip",
+      "pr": 1284,
+      "status": "open draft",
+      "decision": "not duplicated; Reaper-owned DAK target source is already represented in PR #1284"
+    }
+  ],
+  "excluded_or_superseded": [
+    {
+      "archive": "reaper-loom-mvp.zip",
+      "reason": "superseded by newer reaper-loom-v0.1.0.zip"
+    },
+    {
+      "archive": "reaper-universal-lang-v1.zip",
+      "reason": "standalone parallel frontend/compiler; not imported as a second canonical implementation"
+    },
+    {
+      "archive": "Reaper-0.1.0-alpha.zip",
+      "reason": "historical full-source snapshot would duplicate and obscure the current repository"
+    },
+    {
+      "archive": "Reaper-Studio-windows-x64.zip",
+      "reason": "binary distribution, not source"
+    },
+    {
+      "archive": "DAK-OS-Reaper-Engineering-Preview-0.2.0.zip",
+      "reason": "belongs to DAK repository"
+    },
+    {
+      "archive": "DIND_Reaper_Engines_Source_0.1.0.zip",
+      "reason": "DIND-owned engine source; not language/toolchain core"
+    }
+  ]
+}
